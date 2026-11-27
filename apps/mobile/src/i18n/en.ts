@@ -5892,4 +5892,14 @@ export const en: Dict = {
   "line.paidAll": "Paid {paid}",
   "line.owes": "owes {due}",
   "line.noDebt": "no balance",
+  // #3061 the client's overview
+  "ov3061.important": "Good to know",
+  "ov3061.ahead": "Coming up",
+  "ov3061.tasks": "Tasks",
+  "ov3061.money": "Money",
+  "ov3061.pinnedTeam": "{who} · {when} · team sees it",
+  "ov3061.pinnedMine": "{who} · {when} · only you see it",
+  "ov3061.unpin": "Unpin the note",
+  "ov3061.unpinned": "Note unpinned",
+  "ov3061.all": "All",
 };
