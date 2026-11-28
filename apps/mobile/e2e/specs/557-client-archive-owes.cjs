@@ -15,7 +15,8 @@ exports.run = async (h) => {
   await h.go("/");
   const db = await h.db();
   const owes = (id) => db.invoices.filter((i) => i.customerId === id).reduce((s, i) => s + Math.max(0, i.totalCents - i.paidCents), 0);
-  const debtor = db.customers.find((c) => owes(c.id) > 0 && (c.status ?? "active") === "active");
+  // with a phone: the row's actions (SMS…) open a menu even without «в архив» — the swipe check reads that menu
+  const debtor = db.customers.find((c) => owes(c.id) > 0 && (c.status ?? "active") === "active" && c.phone);
   const free = db.customers.find((c) => owes(c.id) === 0 && (c.status ?? "active") === "active");
   h.expect(!!debtor && !!free, "the demo has a client who owes and one who does not");
 

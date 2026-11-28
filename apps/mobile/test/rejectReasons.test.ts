@@ -34,7 +34,7 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       merge_payment_in_flight: "clientDup.rej.inFlight",
       merge_already_merged: "clientDup.rej.merged",
       customer_merged: "clientDup.rej.cardMerged",
-      client_owes: "c3162.rej.owes",
+      client_owes: "clients.rej.owes",
       // spec 37: purchase orders (migration 20261110090000, db T156, T157)
       po_receiving: "po.rej.receiving",
       po_cancelled: "po.rej.cancelled",
@@ -68,6 +68,16 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     expect(rejectedHint(r, "director")).toBe("sync.stuck.reason.estimateLines");
     const att = buildAttention(makeSeed(), "director", NOW, { rejected: [r] }).find((x) => x.kind === "rejected")!;
     expect(att).toMatchObject({ label: "att.rejected.estimate", hint: "sync.stuck.reason.estimateLines", href: "/estimate/e1" });
+  });
+  it("#3162: «Неактивный» refused because the client owes — a card on the client, our words; without the code — not kept (as before)", () => {
+    const st = { id: "o-st", op: { k: "customer.status", id: "c2", status: "archived" } } as never;
+    const r = rejectedOf(st, SERVER_TEXT, NOW, me, "client_owes")!;
+    expect(r).toMatchObject({ what: "client", href: "/client/c2", reason: "client_owes", kind: "customer.status" });
+    expect(rejectedLabel(r)).toBe("att.rejected.client");
+    expect(rejectedHint(r, "director")).toBe("clients.rej.owes");
+    const att = buildAttention(makeSeed(), "director", NOW, { rejected: [r] }).find((x) => x.kind === "rejected")!;
+    expect(att).toMatchObject({ label: "att.rejected.client", hint: "clients.rej.owes", href: "/client/c2" });
+    expect(rejectedOf(st, SERVER_TEXT, NOW, me, undefined)).toBeNull();
   });
   it("a quick estimate signed on site sends first: its refusal is the same card", () => {
     const sign = { ...send, op: { k: "estimate.sign", id: "e2", signer: "Ann", svg: "M0 0" } as unknown as Op };

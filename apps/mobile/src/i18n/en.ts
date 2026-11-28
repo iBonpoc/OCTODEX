@@ -4767,12 +4767,13 @@ export const en: Dict = {
   "pay.online.wait": "We'll confirm the payment shortly. You don't need to pay again.",
   // step 17 C3 «Лиды и клиенты»: duplicate clients and the merge (docs/specs/04 §13)
   "att.rejected.merge": "Clients not merged on the server",
+  // #3162: the server refused to make a client who owes inactive (outboxRejected client_owes): the card's title and why
+  "att.rejected.client": "The client was not made inactive",
+  "clients.rej.owes": "The client was not made inactive: there is an unpaid invoice. Inactive — once it is paid.",
   "clientDup.rej.inFlight": "A payment or refund of the other card is in progress. The cards are two again — merge them once it settles.",
   "clientDup.rej.merged": "One of the cards is already merged into another. The cards are shown as on the server — check whether a merge is still needed.",
   "clientDup.rej.cardMergedTitle": "Client change not saved",
   "clientDup.rej.cardMerged": "While you were editing, the card was merged into another. Open it — the app shows the kept card — and make the change there.",
-  // #3162: the server refused to make a client who owes inactive (outboxRejected client_owes)
-  "c3162.rej.owes": "The client was not made inactive: there is an unpaid invoice. Inactive — once it is paid.",
   "clientDup.taxExempt": "One card was “No sales tax” — the kept card keeps it.",
   "clientDup.sign": "Possible duplicate",
   "clientDup.title": "Possible duplicate: {name}",
