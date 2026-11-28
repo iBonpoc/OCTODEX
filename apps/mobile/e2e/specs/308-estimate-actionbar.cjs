@@ -107,6 +107,12 @@ exports.run = async (h) => {
   const apart = (a, b) => !a || !b || a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
   const wholeTotal = async (what) => {
     for (const x of [SUM, TAX]) {
+      // #3166: a leaf measured before the layout gave it its width reads «cut» (138>5 on #3165, the sum seen whole on the
+      // screenshot) — wait until every visible leaf with the text HAS a width; a real cut (a width, less than the text) still fails
+      await p.waitForFunction((t) => {
+        const leaves = [...document.querySelectorAll("body *")].filter((e) => e.childElementCount === 0 && e.offsetParent !== null && (e.textContent || "").includes(t));
+        return leaves.length > 0 && leaves.every((e) => e.clientWidth > 0);
+      }, x, { timeout: 3000 });
       const r = await whole(x);
       h.expect(r.n >= 1 && r.cut.length === 0, `${what}: ${x} is seen whole (${r.n} seen; cut: ${r.cut.join(", ") || "none"})`);
     }
