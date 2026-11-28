@@ -4771,6 +4771,8 @@ export const es: Dict = {
   "clientDup.rej.merged": "Una de las fichas ya está unida a otra. Las fichas se muestran como en el servidor: revise si aún hace falta unirlas.",
   "clientDup.rej.cardMergedTitle": "Cambio del cliente no guardado",
   "clientDup.rej.cardMerged": "Mientras editaba, la ficha se unió a otra. Ábrala (la app muestra la ficha principal) y haga el cambio allí.",
+  // #3162: the server refused to make a client who owes inactive (outboxRejected client_owes)
+  "c3162.rej.owes": "El cliente no se marcó como inactivo: tiene una factura sin pagar. Inactivo — una vez pagada.",
   "clientDup.taxExempt": "Una ficha estaba «Sin impuesto»: la principal lo conserva.",
   "clientDup.sign": "Posible duplicado",
   "clientDup.title": "Posible duplicado: {name}",

@@ -4771,6 +4771,8 @@ export const ru = {
   "clientDup.rej.merged": "Одна из карточек уже слита с другой. Карточки показаны как на сервере — проверьте, нужно ли слияние.",
   "clientDup.rej.cardMergedTitle": "Изменение клиента не сохранено",
   "clientDup.rej.cardMerged": "Пока вы правили, карточку слили с другой. Откройте её — приложение покажет основную карточку — и внесите изменение там.",
+  // #3162: the server refused to make a client who owes inactive (outboxRejected client_owes)
+  "c3162.rej.owes": "Клиент не стал неактивным: у него есть неоплаченный счёт. Неактивным — после оплаты.",
   "clientDup.taxExempt": "«Без налога» было у одной из карточек — останется у основной.",
   "clientDup.sign": "Возможный дубль",
   "clientDup.title": "Возможный дубль: {name}",

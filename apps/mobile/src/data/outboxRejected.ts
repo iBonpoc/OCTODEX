@@ -37,6 +37,8 @@ export const REJECT_REASONS = {
   merge_already_merged: "clientDup.rej.merged",
   // an old phone's people / tags for a card merged meanwhile (save_customer_people, set_customer_tags)
   customer_merged: "clientDup.rej.cardMerged",
+  // #3162 (migration 20261117710000): a client who owes is not made inactive — an older phone's move the server refused
+  client_owes: "c3162.rej.owes",
   // spec 37 (migration 20261110090000): purchase orders
   po_receiving: "po.rej.receiving",
   po_cancelled: "po.rej.cancelled",

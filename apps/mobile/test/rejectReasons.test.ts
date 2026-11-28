@@ -34,6 +34,7 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       merge_payment_in_flight: "clientDup.rej.inFlight",
       merge_already_merged: "clientDup.rej.merged",
       customer_merged: "clientDup.rej.cardMerged",
+      client_owes: "c3162.rej.owes",
       // spec 37: purchase orders (migration 20261110090000, db T156, T157)
       po_receiving: "po.rej.receiving",
       po_cancelled: "po.rej.cancelled",
