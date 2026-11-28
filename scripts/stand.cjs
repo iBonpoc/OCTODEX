@@ -21,7 +21,6 @@
  */
 const LABEL = "стенд";
 const BRANCH = "stand/auto";
-const ALIAS = "stand";
 const STAND_ISSUE = 3123; // «Стенд — ссылка и состав», pinned; its body is written by stand.yml
 const MAX_BREAKERS = 3; // the build job drops at most this many PRs; then the stand stays as it was
 const WORKFLOWS_RE = /^\.github\/workflows\//;
@@ -157,13 +156,14 @@ function whereLine(body) {
 }
 
 /** The manifest: what the stand is. */
-function manifest({ mainSha, stand, included, skipped, at = new Date().toISOString() }) {
+/** branches: PR number → its head branch, so the pinned task says whose PR is out (#3180). */
+function manifest({ mainSha, stand, included, skipped, branches = {}, at = new Date().toISOString() }) {
   return {
     main: mainSha,
     stand,
     at,
     included: included.map((p) => ({ number: p.number, sha: p.sha, title: p.title || "", where: whereLine(p.body) })),
-    skipped: [...skipped].sort((a, b) => a.number - b.number).map((s) => ({ number: s.number, sha: s.sha || "", reason: s.reason })),
+    skipped: [...skipped].sort((a, b) => a.number - b.number).map((s) => ({ number: s.number, sha: s.sha || "", branch: branches[s.number] || "", reason: s.reason })),
   };
 }
 
@@ -189,10 +189,13 @@ const line = (t) => { const x = String(t ?? "").replace(/[\r\n\t]+/g, " ").repla
 function renderIssue(m, url) {
   const short = (s) => (/^[0-9a-f]{7,40}$/.test(String(s || "")) ? String(s).slice(0, 7) : "");
   const n = (x) => (Number.isInteger(Number(x)) ? Number(x) : 0);
-  url = /^https:\/\/[a-z0-9-]+--stand\.expo\.app\/?$/.test(String(url || "")) ? url : "";
+  // the deployment's own link (no fixed alias: the Expo free plan has 5 of them, #3180): https://<project>--<id>.expo.app
+  url = /^https:\/\/[a-z0-9-]+--[a-z0-9-]+\.expo\.app\/?$/.test(String(url || "")) ? url : "";
   const lines = [
     "<!-- stand.yml пишет это тело сам после каждой сборки: руками не править -->",
     `**Стенд:** ${url || "—"}`,
+    "",
+    "Ссылка новая у каждой сборки — брать только отсюда.",
     "",
     "⚠ На стенде входить только в демо или в тестовый проект: это код PR, ещё не принятый, а база у него общая с приложением.",
     "",
@@ -204,7 +207,7 @@ function renderIssue(m, url) {
   for (const p of m.included) lines.push(`- #${n(p.number)} \`${short(p.sha)}\` ${md(p.title)}${p.where ? `\n  - где смотреть — что увидеть: ${md(p.where)}` : "\n  - где смотреть — что увидеть: (в описании PR нет такой строки)"}`);
   lines.push("", `### Не вошли (${m.skipped.length})`);
   if (!m.skipped.length) lines.push("—");
-  for (const s of m.skipped) lines.push(`- #${n(s.number)}${short(s.sha) ? ` \`${short(s.sha)}\`` : ""} — ${line(s.reason)}`);
+  for (const s of m.skipped) lines.push(`- #${n(s.number)}${short(s.sha) ? ` \`${short(s.sha)}\`` : ""}${s.branch ? ` (ветка ${md(s.branch)})` : ""} — ${line(s.reason)}`);
   lines.push("", "Как попасть на стенд: ярлык «" + LABEL + "» на PR. Пересборка — сама после каждого пуша в такой PR и каждого влития в main (#3117).");
   const body = lines.join("\n");
   return body.length > BODY_MAX ? body.slice(0, BODY_MAX) + "\n\n… (обрезано)" : body;
@@ -302,7 +305,7 @@ function copyDistSafe(src, dst) {
 /** git options for the worktree checkout of the stand: the LFS filters are off (they would run on the runner, with its network). */
 const WORKTREE_GIT = ["-c", "filter.lfs.smudge=", "-c", "filter.lfs.process=", "-c", "filter.lfs.required=false"];
 
-module.exports = { WORKTREE_GIT, copyDistSafe, pushArgv, md, FIELD_MAX, BODY_MAX, BUILD_IMAGE, buildArgv, LABEL, BRANCH, ALIAS, STAND_ISSUE, MAX_BREAKERS, INSTALL_CMD, BUILD_CMD, dependencyOf, plan, mergeAll, findBreaker, whereLine, manifest, renderIssue, gitMerger };
+module.exports = { WORKTREE_GIT, copyDistSafe, pushArgv, md, FIELD_MAX, BODY_MAX, BUILD_IMAGE, buildArgv, LABEL, BRANCH, STAND_ISSUE, MAX_BREAKERS, INSTALL_CMD, BUILD_CMD, dependencyOf, plan, mergeAll, findBreaker, whereLine, manifest, renderIssue, gitMerger };
 
 // ---------------------------------------------------------------------------------------------------------------------- CLI
 if (require.main === module) {
@@ -364,7 +367,8 @@ if (require.main === module) {
       for (const s of b.excluded || []) if (inNow.has(Number(s.number))) exclude[Number(s.number)] = "ломает сборку вместе с остальными (typecheck или expo export), найдено делением списка";
     }
     const r = mergeAll({ mainSha: base, order, deps, merge: gitMerge(base), exclude });
-    const m = { ...manifest({ mainSha: base, stand: r.stand, included: r.included, skipped: [...skipped, ...r.skipped] }), input, deps };
+    const branches = Object.fromEntries(input.prs.map((p) => [p.number, p.headRef || ""]));
+    const m = { ...manifest({ mainSha: base, stand: r.stand, included: r.included, skipped: [...skipped, ...r.skipped], branches }), input, deps };
     if (opt("expect") && opt("expect") !== r.stand) throw new Error(`the build job built ${opt("expect")}, the merge gives ${r.stand}`);
     writeJson(opt("out") || "manifest.json", m);
     console.log(`stand ${r.stand}: in ${r.included.map((p) => `#${p.number}`).join(" ") || "—"}; out ${m.skipped.map((s) => `#${s.number}`).join(" ") || "—"}`);
