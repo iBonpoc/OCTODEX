@@ -3,8 +3,7 @@
  * only on the first send. One rule (features/estimateStatus): sentOnceAt = the later of lastSentAt / sentAt.
  */
 import { describe, expect, it } from "vitest";
-import { changedAfterSend, estimateView, laterIso, sentOnceAt } from "../src/features/estimateStatus";
-import { isFirstSend } from "../src/features/estimateStatus";
+import { changedAfterSend, draftSendKey, draftWentOut, estimateView, isFirstSend, laterIso, sentOnceAt } from "../src/features/estimateStatus";
 import { sendIssues } from "../src/features/estimateDoc";
 import { normalizeDB } from "../src/data/normalize";
 import { makeSeed } from "../src/data/seed";
@@ -58,5 +57,22 @@ describe("an estimate that went out (#3058)", () => {
     expect(n6.lastSentAt).toBeUndefined();
     expect(sentOnceAt(n6)).toBe(n6.sentAt);
     expect(n6.status).toBe(e6.status);
+  });
+});
+
+describe("#3160: the card's step of a draft that went out", () => {
+  it("a draft sent before (lastSentAt or sentAt) went out — «Отправить изменения»; a never-sent draft did not — «Отправить»", () => {
+    expect(draftWentOut({ status: "draft", lastSentAt: SENT })).toBe(true);
+    expect(draftWentOut({ status: "draft", sentAt: SENT })).toBe(true);
+    expect(draftWentOut({ status: "draft" })).toBe(false);
+  });
+  it("only a draft: a sent one has its own step («Напомнить»), a signed one has none", () => {
+    expect(draftWentOut({ status: "sent", sentAt: SENT })).toBe(false);
+    expect(draftWentOut({ status: "approved", sentAt: SENT })).toBe(false);
+  });
+  it("the card's words for a draft's send: went out — «Отправить изменения», never sent — «Отправить» (draftSendKey, both looks of the card)", () => {
+    expect(draftSendKey({ status: "draft", lastSentAt: SENT })).toBe("r1.est.sendChanges");
+    expect(draftSendKey({ status: "draft", sentAt: SENT })).toBe("r1.est.sendChanges");
+    expect(draftSendKey({ status: "draft" })).toBe("ue.send");
   });
 });
