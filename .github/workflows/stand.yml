@@ -1,4 +1,5 @@
-# The stand (#3117 Б, #3120): one web copy at a fixed link (alias «stand») = fresh main + every open PR labelled «стенд».
+# The stand (#3117 Б, #3120): one web copy = fresh main + every open PR labelled «стенд». Its link is new with every build
+# (no fixed alias: the Expo free plan allows 5 and they are used up, #3180) — the one place to take it is the pinned task #3123.
 # The branch stand/auto is rebuilt from origin/main every time, only by the job «merge» below — nobody writes it by hand.
 # scripts/stand.cjs decides the order (dependencies, then number) and what is left out (a conflict — git merge-tree, a PR
 # that depends on one left out, a PR changing .github/workflows, a PR that breaks the build — found by halving the list).
@@ -8,7 +9,7 @@
 #   merge  — contents: write, no npm: git merge-tree / commit-tree, push stand/auto; no code of a PR is run
 #   build  — contents: read, no key, no cache: npm ci, typecheck, expo export (the code of the PRs runs only here)
 #   merge-again — only when build dropped a PR: the same merges without it, the SHA must be the one build built
-#   deploy — environment preview-web (the key), static files only, checked like preview-deploy.yml; eas deploy --alias stand
+#   deploy — environment preview-web (the key), static files only, checked like preview-deploy.yml; eas deploy (own link)
 # eas-cli pinned as in preview-deploy.yml (27.4.1).
 name: Stand
 
@@ -250,16 +251,16 @@ jobs:
           [ "$size_mb" -le 300 ] || { echo "::error::dist is $size_mb MB"; exit 1; }
           mkdir -p "$GITHUB_WORKSPACE/apps/mobile/dist"
           cp -R dist/. "$GITHUB_WORKSPACE/apps/mobile/dist/"
-      - name: Deploy the stand (the fixed alias «stand»)
+      - name: Deploy the stand (its own link, no alias — #3180)
         id: web
         working-directory: apps/mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -o pipefail
-          npx eas-cli@27.4.1 deploy --non-interactive --alias stand | tee deploy.log
-          # the alias URL: https://<project>--stand.expo.app
-          url="$(grep -oE 'https://[a-z0-9-]+--stand\.expo\.app' deploy.log | head -1)"
+          npx eas-cli@27.4.1 deploy --non-interactive | tee deploy.log
+          # the deployment's own URL, as in preview-deploy.yml: https://<project>--<id>.expo.app (never the production site)
+          url="$(grep -oE 'https://[a-z0-9-]+--[a-z0-9-]+\.expo\.app' deploy.log | head -1)"
           [ -n "$url" ] || { echo "::error::eas deploy printed no stand URL"; exit 1; }
           for i in $(seq 1 12); do
             code="$(curl -s -o /dev/null -w '%{http_code}' "$url")"; [ "$code" = "200" ] && break; sleep 5
