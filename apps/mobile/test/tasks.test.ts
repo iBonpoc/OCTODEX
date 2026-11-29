@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import type { DB, Task } from "../src/data/types";
 import {
-  defaultTaskScope, filterTasks, taskAssignees, matchTask, taskCounts, taskPlaces, taskProgress, taskState, taskSubject, taskWhen, tasksOf,
+  defaultTaskScope, filterTasks, subjectLink, taskAssignees, matchTask, taskCounts, taskPlaces, taskProgress, taskState, taskSubject, taskWhen, tasksOf,
 } from "../src/features/tasks/tasks";
 
 const NOW = Date.parse("2026-11-06T18:00:00Z");
@@ -137,3 +137,17 @@ describe("tasks: who a task may be for (S26, docs/specs/23 §5)", () => {
   });
 });
 
+describe("#3210 «К чему» of the task form never throws you out of a new task", () => {
+  it("a new task: the row goes nowhere — the form stays (founder 29.11: «меня выкидывают из создания задачи»)", () => {
+    expect(subjectLink("/lead/l1", { saved: false, here: "/lead/l1" })).toBeUndefined();
+    expect(subjectLink("/client/c1", { saved: false, here: "/tasks" })).toBeUndefined();
+  });
+  it("a saved task on its own subject's screen: nowhere (it would open the same screen)", () => {
+    expect(subjectLink("/lead/l1", { saved: true, here: "/lead/l1" })).toBeUndefined();
+    expect(subjectLink("/client/c1?tab=tasks", { saved: true, here: "/client/c1" })).toBeUndefined();
+  });
+  it("a saved task from elsewhere («Задачи»): its subject, as before (13 §3.7, e2e 90)", () => {
+    expect(subjectLink("/client/c1", { saved: true, here: "/tasks" })).toBe("/client/c1");
+    expect(subjectLink(undefined, { saved: true, here: "/tasks" })).toBeUndefined();
+  });
+});
