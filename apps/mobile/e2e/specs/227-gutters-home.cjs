@@ -105,7 +105,8 @@ exports.run = async (h) => {
     // an open field without the focus is folding (a blur): wait until it is gone, then open it again
     if ((await field.count()) && !(await field.evaluate((el) => el === document.activeElement))) await field.waitFor({ state: "detached", timeout: 5000 });
     if (!(await field.count())) {
-      await tid("filter-search-toggle").click();
+      // the phone / tablet: the header's magnifier (DS «значки в шапке»); 1280: FilterBar's own row
+      await p.locator('[data-testid="measurements-search"], [data-testid="filter-search-toggle"]').locator("visible=true").first().click();
       await tid("filter-search-field").waitFor({ timeout: 5000 });
     }
     await tid("filter-search-field").fill(q);

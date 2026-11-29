@@ -536,8 +536,10 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     : action.kind === "make" || action.kind === "update" || action.kind === "open"
       ? { label: t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"), onPress: doEstimate, testID: `view-action-${action.kind === "open" && action.signed ? "signed" : action.kind}` }
       : undefined;
-  // founder 29.11 (#3182): «Править чертёж» in one row with the step («Открыть смету»); another estimate of the lead — in «⋯»
-  const second = { label: t("mod.gutters.view.edit"), onPress: edit, testID: "view-edit" };
+  // founder 29.11 (#3182): «Править чертёж» in one row with the step («Открыть смету»); another estimate of the lead — in «⋯».
+  // design-reviewer 29.11 (#3183): the round pencil 40 at the end of the pair (`ButtonPair icon`, DS §7.4) — the row holds on 390 in
+  // every language and state; a word beside the step put it in a column («Править чертёж» 163 > the half 159, «Edit the drawing» 211)
+  const pencil = { icon: "pencil" as const, a11y: t("mod.gutters.view.edit"), onPress: edit, testID: "view-edit" };
   const extra = money$ && other && action.kind === "make" ? { label: t("mod.gutters.card.openEst", { n: other.number ?? "" }), onPress: () => router.push(`/estimate/${other.id}` as Href), testID: "view-open-other" } : undefined;
   // «Сейчас» (#3028, as the lead's and the client's cards): why this step, the one button, a second one beside it
   const reason =
@@ -546,7 +548,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     : action.kind === "update" ? t("mod.gutters.now.update")
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")
     : t("mod.gutters.view.empty");
-  const now = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} second={second} />;
+  const now = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },
     { key: "photos" as const, label: t("mod.gutters.sec.photos") },

@@ -4253,7 +4253,7 @@ export const es: Dict = {
   "mod.gutters.photo.open": "Fotos",
   // M8b (spec 33 П23.8): «Смета» from the measurement
   "mod.gutters.est.make": "Hacer presupuesto",
-  "mod.gutters.est.update": "Pasar los cambios al presupuesto",
+  "mod.gutters.est.update": "Actualizar presupuesto",
   "mod.gutters.est.stale": "La medición cambió después del estimado",
   "mod.gutters.est.staleHint": "El dibujo se editó después de hacer este estimado: tiene las cantidades anteriores.",
   "mod.gutters.est.staleUpdate": "Actualizar desde la medición",

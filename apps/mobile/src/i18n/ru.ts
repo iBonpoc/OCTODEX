@@ -4253,7 +4253,7 @@ export const ru = {
   "mod.gutters.photo.open": "Фото",
   // M8b (spec 33 П23.8): «Смета» from the measurement
   "mod.gutters.est.make": "Сделать смету",
-  "mod.gutters.est.update": "Перенести изменения в смету",
+  "mod.gutters.est.update": "Обновить смету",
   "mod.gutters.est.stale": "Замер изменился после сметы",
   "mod.gutters.est.staleHint": "Рисунок правили после того, как сделана смета: в ней старые количества.",
   "mod.gutters.est.staleUpdate": "Обновить из замера",
