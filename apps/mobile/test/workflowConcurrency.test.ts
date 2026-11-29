@@ -50,6 +50,9 @@ describe("Checks: the «labeled» run queues behind the run in progress (#2480)"
     expect(group).toMatch(/format\('pr-\{0\}', github\.event\.pull_request\.number\)/);
     expect(group).not.toMatch(/action/);
   });
+  it("a re-run (attempt > 1) cancels nothing: it waits instead of cancelling the «к-влитию» run (#3178)", () => {
+    expect(cancel).toMatch(/^\$\{\{ github\.run_attempt == 1 && \(/);
+  });
   it("the summary job keeps if: always(): a skipped «checks» would read as passed", () => {
     expect(job).toMatch(/\n    if: always\(\)/);
     expect(job).not.toMatch(/cancelled\(\)/);
