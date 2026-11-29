@@ -74,9 +74,8 @@ exports.run = async (h) => {
   h.expect((await tid("view-action-make").count()) === 1, "«Сделать смету» from the measurement is still the main step");
   // founder 29.11 (#3182): no «Позвонить · SMS · Маршрут» on the measurement (they are the client's)
   h.expect((await p.locator('[data-testid="view-call"], [data-testid="view-sms"], [data-testid="view-route"]').locator("visible=true").count()) === 0, "no call / SMS / route row on the measurement");
-  // founder 29.11: «Править чертёж» in one row with the step in «Сейчас»
-  const stepBox = await tid("view-action-make").boundingBox(), editBox = await tid("view-edit").locator("visible=true").first().boundingBox();
-  h.expect(!!stepBox && !!editBox && Math.abs(stepBox.y + stepBox.height / 2 - (editBox.y + editBox.height / 2)) < 4, `«Править чертёж» beside the step (${stepBox && Math.round(stepBox.y)} / ${editBox && Math.round(editBox.y)})`);
+  // founder 29.11: «Править чертёж» together with the step in «Сейчас» (a row where both fit, DS §7.4; on 390 the pair stacks)
+  h.expect((await tid("view-now").locator('[data-testid="view-edit"]').count()) === 1, "«Править чертёж» stands in «Сейчас» with the step");
   await h.shot("after-link");
 
   // «Открыть лид» → the lead; back; «Открыть EST-…» → that estimate — both in «⋯» (founder 29.11: the lead's buttons are not the measurement's)

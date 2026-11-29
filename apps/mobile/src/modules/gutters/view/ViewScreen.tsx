@@ -537,7 +537,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
       ? { label: t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"), onPress: doEstimate, testID: `view-action-${action.kind === "open" && action.signed ? "signed" : action.kind}` }
       : undefined;
   // founder 29.11 (#3182): «Править чертёж» in one row with the step («Открыть смету»); another estimate of the lead — in «⋯»
-  const second = { label: t("mod.gutters.view.edit"), icon: "pencil" as const, onPress: edit, testID: "view-edit" };
+  const second = { label: t("mod.gutters.view.edit"), onPress: edit, testID: "view-edit" };
   const extra = money$ && other && action.kind === "make" ? { label: t("mod.gutters.card.openEst", { n: other.number ?? "" }), onPress: () => router.push(`/estimate/${other.id}` as Href), testID: "view-open-other" } : undefined;
   // «Сейчас» (#3028, as the lead's and the client's cards): why this step, the one button, a second one beside it
   const reason =

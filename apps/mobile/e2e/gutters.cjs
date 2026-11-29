@@ -87,7 +87,8 @@ async function pressWhenStill(btn) {
 // «Править чертёж» (#2995): on the measurement's own screen it is in «⋯» (the object frame); the 1280 panel of «Замеры» keeps its button
 async function editDrawing(p) {
   const btn = p.getByTestId("view-edit").locator("visible=true").first();
-  if (await btn.count()) return pressWhenStill(btn.getByRole("button"));
+  // the body's wrapper (a View around the Button) or, beside the step in «Сейчас» (founder 29.11), the button itself
+  if (await btn.count()) return pressWhenStill((await btn.getAttribute("role")) === "button" ? btn : btn.getByRole("button"));
   await pressWhenStill(p.getByTestId("view-more").locator("visible=true").first().getByRole("button"));
   await p.getByRole("menuitem", { name: "Править чертёж", exact: true }).click();
 }
