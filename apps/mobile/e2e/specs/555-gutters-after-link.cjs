@@ -71,6 +71,8 @@ exports.run = async (h) => {
   h.expect((await text("view-next-other")).includes(est.number) && /без этого чертежа/.test(await text("view-next-other")), `the lead's estimate without this drawing (${await text("view-next-other")})`);
   h.expect(/Без сметы из замера/.test(await text("view-head-status")), `the state is not a bare «Без сметы» (${await text("view-head-status")})`);
   h.expect((await tid("view-action-make").count()) === 1, "«Сделать смету» from the measurement is still the main step");
+  // founder 29.11 (#3182): no «Позвонить · SMS · Маршрут» on the measurement (they are the client's)
+  h.expect((await p.locator('[data-testid="view-call"], [data-testid="view-sms"], [data-testid="view-route"]').locator("visible=true").count()) === 0, "no call / SMS / route row on the measurement");
   await h.shot("after-link");
 
   // «Открыть лид» → the lead; back; «Открыть EST-…» → that estimate

@@ -2,7 +2,7 @@
  * The measurement's card on its own screen in the open cards' one frame (#2995, ObjectScreen; proposed by «Открытые карточки» after
  * design + crm + layout review 27.11, taken by the director of shift 9): «‹ · ⋯», the name (the client, the lead, else the address or
  * «Без клиента») | what it is and its state in ONE line; «изменён» / «движок» — in «⌄» (no row of chips, founder 27.11 #2978); the row of
- * actions «Позвонить · SMS · Маршрут» (the person first); the one step under it («Сделать / Обновить смету», «Привязать…»); «Править чертёж»,
+ * no row «Позвонить · SMS · Маршрут» (founder 29.11: «эти кнопки касаются клиента, а не замера»); the one step under the name («Сделать / Обновить смету», «Привязать…»); «Править чертёж»,
  * «Привязать к другому», «Отвязать», «Документы бригады», «Дублировать», «Удалить» — in «⋯» (rule 29: no menu of its own on the name).
  * The 1280 panel of «Замеры» keeps `CardHead` (a panel has no frame of its own).
  */
@@ -12,10 +12,8 @@ import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { cleanPhone, smsHref } from "@/features/contactLinks";
 import { estimateStatusView } from "@/features/estimateStatus";
 import { StatusChip } from "@/ui/controls";
-import type { IconRowItem } from "@/ui/iconRow";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen } from "@/ui/templates/ObjectScreen";
 import type { MainAction } from "@/ui/templates/types";
@@ -56,12 +54,7 @@ export function MeasurementObject({ m, drawn, back, onGone, onEdit, onCrewDocs, 
     ...(v.engineChanged ? [<View key="e" testID={v.state === "signed" ? "view-engine-signed" : "view-engine-changed"}><StatusChip status="warn" label={t(v.state === "signed" ? "mod.gutters.list.s.engineSigned" : "mod.gutters.list.s.engine")} /></View>] : []),
   ];
   const acts = useMeasurementActions(m, onGone, onCrewDocs);
-  const phone = cleanPhone(client?.phone ?? lead?.phone ?? "");
-  const actions: IconRowItem[] = [
-    { icon: "phone", label: t("client.call"), a11y: `${t("client.call")} ${title}`, onPress: () => void Linking.openURL(`tel:${phone}`).catch(() => {}), disabled: !phone, reason: t("proto.leads.noPhone"), testID: "view-call" },
-    { icon: "sms", label: t("cc.sms"), a11y: `${t("cc.sms")} ${title}`, onPress: () => void Linking.openURL(smsHref(client?.phone ?? lead?.phone ?? "") ?? "").catch(() => {}), disabled: !phone, reason: t("proto.leads.noPhone"), testID: "view-sms" },
-    ...(where ? [{ icon: "navigate" as const, label: t("client.route"), a11y: `${t("client.route")}: ${where}`, onPress: () => void Linking.openURL(mapsUrl(where, Platform.OS as OS)).catch(() => {}), testID: "view-route" }] : []),
-  ];
+  // founder 29.11 (#3182): «Позвонить · SMS · Маршрут» are the client's, not the measurement's — no row of actions on its card
   const more = [
     { key: "edit", label: t("mod.gutters.view.edit"), testID: "view-more-edit" },
     ...acts.whoItems,
@@ -86,8 +79,6 @@ export function MeasurementObject({ m, drawn, back, onGone, onEdit, onCrewDocs, 
           ...(flags.length ? { details: <View style={{ gap: space[2] }}>{flags}</View>, defaultOpen: false } : {}),
           labels: { expand: t("proto.client.expand"), collapse: t("proto.client.collapse"), more: (n) => t("cw4.moreTags", { n }) },
         }}
-        // a draft without anyone: no one to call — no row (its one step is «Привязать…»)
-        actions={lead || client ? actions : undefined}
         main={main}
         second={second}
         sections={[]}
