@@ -13,16 +13,16 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 type Pr = { number: number; sha: string; title?: string; body?: string; baseRef?: string; headRef?: string; files?: string[]; fork?: boolean };
-type Skip = { number: number; sha: string; reason: string };
+type Skip = { number: number; sha: string; reason: string; branch?: string };
 const S = require("../../../scripts/stand.cjs") as {
-  LABEL: string; BRANCH: string; ALIAS: string; STAND_ISSUE: number;
+  LABEL: string; BRANCH: string; STAND_ISSUE: number;
   dependencyOf: (p: Pr, heads?: Record<string, number>) => { number: number | null; how: string; unknown?: string } | null;
   plan: (a: { prs: Pr[]; open?: number[]; openHeads?: Record<string, number> }) => { order: Pr[]; skipped: Skip[]; deps: Record<number, number> };
   mergeAll: (a: { mainSha: string; order: Pr[]; deps?: Record<number, number>; merge: (base: string, p: Pr) => { ok: boolean; commit?: string; files?: string[] }; exclude?: Record<number, string> }) =>
     { stand: string; included: Pr[]; skipped: Skip[] };
   findBreaker: (list: Pr[], builds: (prefix: Pr[]) => boolean) => Pr | null;
   whereLine: (body: string) => string;
-  manifest: (a: { mainSha: string; stand: string; included: Pr[]; skipped: Skip[]; at?: string }) =>
+  manifest: (a: { mainSha: string; stand: string; included: Pr[]; skipped: Skip[]; branches?: Record<number, string>; at?: string }) =>
     { main: string; stand: string; at: string; included: Array<{ number: number; sha: string; title: string; where: string }>; skipped: Skip[] };
   renderIssue: (m: ReturnType<typeof S.manifest>, url: string) => string;
   WORKTREE_GIT: string[];
@@ -48,8 +48,8 @@ const fakeMerge = (taken: string[] = []) => {
 };
 
 describe("stand: what it is called", () => {
-  it("the label «стенд», the branch stand/auto, the alias stand, the pinned task #3123", () => {
-    expect([S.LABEL, S.BRANCH, S.ALIAS, S.STAND_ISSUE]).toEqual(["стенд", "stand/auto", "stand", 3123]);
+  it("the label «стенд», the branch stand/auto, the pinned task #3123", () => {
+    expect([S.LABEL, S.BRANCH, S.STAND_ISSUE]).toEqual(["стенд", "stand/auto", 3123]);
   });
 });
 
@@ -170,8 +170,9 @@ describe("stand.manifest and the pinned task", () => {
     expect(S.whereLine("ничего")).toBe("");
   });
   it("the body: the link, SHAs, in with «где смотреть — что увидеть», out with the reason", () => {
-    const b = S.renderIssue(m, "https://octodex--stand.expo.app");
-    expect(b).toContain("**Стенд:** https://octodex--stand.expo.app");
+    const b = S.renderIssue(m, "https://gorix--gxsj3m2ql6.expo.app");
+    expect(b).toContain("**Стенд:** https://gorix--gxsj3m2ql6.expo.app");
+    expect(b).toContain("Ссылка новая у каждой сборки — брать только отсюда.");
     expect(b).toContain("main `1111111` · стенд `2222222`");
     expect(b).toContain("На стенде входить только в демо или в тестовый проект"); // review of #3125 п.9
     expect(b).toContain("### Вошли (2)");
@@ -243,6 +244,18 @@ describe("stand: text from a PR is inert in the task body (review of #3125 п.3)
     const r = S.mergeAll({ mainSha: "M", order: [pr(1, { files: ["[x](http://e).ts"] }), pr(2, { files: ["[x](http://e).ts"] })], merge: fakeMerge() });
     expect(r.skipped[0].reason).toBe("конфликт с #1, файлы \\[x\\]\\(http\u200b://e\\).ts");
     expect(S.plan({ prs: [pr(3, { baseRef: "@user/[x]" })] }).skipped[0].reason).toContain("@\u200buser/\\[x\\]");
+  });
+  it("the body: a PR left out shows its branch, so the lead knows whose it is (#3180); the branch comes through escaped", () => {
+    const mm = S.manifest({ mainSha: "1".repeat(40), stand: "2".repeat(40), included: [],
+      skipped: [{ number: 3073, sha: "5".repeat(40), reason: "конфликт с main" }, { number: 7, sha: "", reason: "x" }],
+      branches: { 3073: "fix/3065-gutters-buttons", 7: "@user/[x]" } });
+    expect(mm.skipped.map((x) => x.branch)).toEqual(["@user/[x]", "fix/3065-gutters-buttons"]);
+    const b = S.renderIssue(mm, "");
+    expect(b).toContain("- #3073 `5555555` (ветка fix/3065-gutters-buttons) — конфликт с main");
+    expect(b).toContain("- #7 (ветка @\u200buser/\\[x\\]) — x");
+    // the old manifest without branches still renders (no «ветка»)
+    const old = { ...mm, skipped: mm.skipped.map(({ branch, ...rest }) => rest) } as unknown as typeof mm;
+    expect(S.renderIssue(old, "")).toContain("- #3073 `5555555` — конфликт с main");
   });
   it("the body: the title and «где смотреть» from a PR come through escaped; a strange link or SHA is not shown", () => {
     const m = S.manifest({ mainSha: "1".repeat(40), stand: "2".repeat(40), included: [pr(5, { title: evil, body: `Где смотреть: ${evil}` })],
@@ -420,7 +433,10 @@ describe("stand.yml: who writes, where the code of the PRs runs, where the key i
     expect(s).toMatch(/push:\n\s+branches: \[main\]/);
     expect(s).toContain("workflow_dispatch:");
     expect(s).not.toMatch(/^ {2}pull_request/m);
-    expect(s).toMatch(/concurrency:\n\s+group: stand\n\s+cancel-in-progress: true/);
+    // #3173: the group is on the jobs after «should», never on the workflow — an event that is not the stand's cancels nothing
+    expect(s).not.toMatch(/^concurrency:/m);
+    expect(job("should")).not.toMatch(/concurrency:/);
+    for (const j of ["merge", "build", "merge-again", "deploy"]) expect(job(j), j).toMatch(/concurrency:\n\s+group: stand\n\s+cancel-in-progress: true/);
   });
   it("the trigger takes only the label «стенд» (put on / off) or closing such a PR, and runs nothing of the PR", () => {
     const t = wf("stand-trigger.yml");
@@ -479,11 +495,14 @@ describe("stand.yml: who writes, where the code of the PRs runs, where the key i
     expect(d).toContain("if: ${{ !cancelled() && needs.build.result == 'success' && (needs.merge-again.result == 'success' || needs.merge-again.result == 'skipped') }}");
     expect(s).not.toMatch(/always\(\)/);
   });
-  it("deploy: the environment preview-web, static files checked as in the preview, the alias stand, the pinned task", () => {
+  it("deploy: the environment preview-web, static files checked as in the preview, its own link (no alias), the pinned task", () => {
     const d = job("deploy");
     expect(d).toMatch(/environment: preview-web/);
     for (const c of ["dist/index.html", "dist/server", "find dist -type l"]) expect(d).toContain(c);
-    expect(d).toContain("npx eas-cli@27.4.1 deploy --non-interactive --alias stand");
+    // no alias: the Expo free plan has 5 and they are used up (#3180); the deployment's own link goes to the pinned task
+    expect(d).toContain("npx eas-cli@27.4.1 deploy --non-interactive | tee deploy.log");
+    expect(d).not.toMatch(/--alias|--prod/);
+    expect(d).toContain("grep -oE 'https://[a-z0-9-]+--[a-z0-9-]+\\.expo\\.app' deploy.log");
     expect(d).toContain("node scripts/stand.cjs issue --manifest");
     // the manifest of a write job, never the build job's
     expect(d).not.toContain("name: stand-build");
