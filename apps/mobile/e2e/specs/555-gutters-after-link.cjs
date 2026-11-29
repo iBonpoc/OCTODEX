@@ -72,11 +72,19 @@ exports.run = async (h) => {
   h.expect((await text("view-now")).includes(est.number) && /без этого чертежа/.test(await text("view-now")), `«Сейчас»: the lead's estimate without this drawing (${await text("view-now")})`);
   h.expect(/Без сметы из замера/.test(await text("view-head-status")), `the state is not a bare «Без сметы» (${await text("view-head-status")})`);
   h.expect((await tid("view-action-make").count()) === 1, "«Сделать смету» from the measurement is still the main step");
+  // founder 29.11 (#3182): no «Позвонить · SMS · Маршрут» on the measurement (they are the client's)
+  h.expect((await p.locator('[data-testid="view-call"], [data-testid="view-sms"], [data-testid="view-route"]').locator("visible=true").count()) === 0, "no call / SMS / route row on the measurement");
+  // founder 29.11: «Править чертёж» in one row with the step in «Сейчас»
+  const stepBox = await tid("view-action-make").boundingBox(), editBox = await tid("view-edit").locator("visible=true").first().boundingBox();
+  h.expect(!!stepBox && !!editBox && Math.abs(stepBox.y + stepBox.height / 2 - (editBox.y + editBox.height / 2)) < 4, `«Править чертёж» beside the step (${stepBox && Math.round(stepBox.y)} / ${editBox && Math.round(editBox.y)})`);
   await h.shot("after-link");
 
-  // «Открыть лид» → the lead; back; «Открыть EST-…» → that estimate
-  // #3028: «Лид» is a place in the row of actions (no loose «Открыть лид ›» line)
-  await pressWhenStill(tid("view-open-who"));
+  // «Открыть лид» → the lead; back; «Открыть EST-…» → that estimate — both in «⋯» (founder 29.11: the lead's buttons are not the measurement's)
+  const more = async (name) => {
+    await pressWhenStill(p.getByTestId("view-more").locator("visible=true").first().getByRole("button"));
+    await p.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await more("Открыть лид");
   await waitFor(() => new URL(p.url()).pathname === `/lead/${lead.id}`, `«Открыть лид» opens the lead (${p.url()})`);
   // the lead's card: the measurement's buttons on top of «Обзор», above the events (not at the very bottom)
   await tid("module-place-lead").waitFor({ timeout: 8000 });
@@ -84,8 +92,7 @@ exports.run = async (h) => {
   h.expect(!!mp && !!ev && mp.y < ev.y, `the measurement is above the lead's events (${mp && Math.round(mp.y)} < ${ev && Math.round(ev.y)})`);
   await h.shot("lead");
   await p.goBack();
-  // the second step stands beside the main one in «Сейчас» (#3028)
-  await tid("view-open-other").waitFor({ timeout: 8000 });
-  await pressWhenStill(tid("view-open-other"));
+  await tid("view-action-make").waitFor({ timeout: 8000 });
+  await more(`Открыть ${est.number}`);
   await waitFor(() => new RegExp(`/estimate/${est.id}$`).test(new URL(p.url()).pathname), `«Открыть ${est.number}» opens it (${p.url()})`);
 };

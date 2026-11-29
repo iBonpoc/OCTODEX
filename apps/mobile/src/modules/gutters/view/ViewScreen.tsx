@@ -341,7 +341,10 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
           {!obj && money$ && other && action.kind === "make" ? (
             <View testID="view-open-other"><Button label={t("mod.gutters.card.openEst", { n: other.number ?? "" })} variant="secondary" onPress={() => router.push(`/estimate/${other.id}` as Href)} /></View>
           ) : null}
-          <View testID="view-edit" style={obj ? { alignItems: "flex-start" } : undefined}><Button label={t("mod.gutters.view.edit")} icon="pencil" variant="secondary" onPress={edit} /></View>
+          {/* founder 29.11 (#3182): on its own card «Править чертёж» stands beside the step in «Сейчас»; here only without a step (a technician) */}
+          {!obj || !money$ || !["needLead", "make", "update", "open"].includes(action.kind) ? (
+            <View testID="view-edit" style={obj ? { alignItems: "flex-start" } : undefined}><Button label={t("mod.gutters.view.edit")} icon="pencil" variant="secondary" onPress={edit} /></View>
+          ) : null}
           {!obj && linkedTo ? (
             <View testID="view-open-who" style={{ alignItems: "flex-start" }}>
               <Button label={t(linkedTo.kind === "lead" ? "mod.gutters.card.openLead" : "mod.gutters.card.openClient")} icon="chevronRight" variant="ghost" onPress={() => router.push(linkedTo.href as Href)} />
@@ -533,7 +536,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     : action.kind === "make" || action.kind === "update" || action.kind === "open"
       ? { label: t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"), onPress: doEstimate, testID: `view-action-${action.kind === "open" && action.signed ? "signed" : action.kind}` }
       : undefined;
-  const second = money$ && other && action.kind === "make" ? { label: t("mod.gutters.card.openEst", { n: other.number ?? "" }), onPress: () => router.push(`/estimate/${other.id}` as Href), testID: "view-open-other" } : undefined;
+  // founder 29.11 (#3182): «Править чертёж» in one row with the step («Открыть смету»); another estimate of the lead — in «⋯»
+  const second = { label: t("mod.gutters.view.edit"), icon: "pencil" as const, onPress: edit, testID: "view-edit" };
+  const extra = money$ && other && action.kind === "make" ? { label: t("mod.gutters.card.openEst", { n: other.number ?? "" }), onPress: () => router.push(`/estimate/${other.id}` as Href), testID: "view-open-other" } : undefined;
   // «Сейчас» (#3028, as the lead's and the client's cards): why this step, the one button, a second one beside it
   const reason =
     action.kind === "needLead" ? t("mod.gutters.now.needLead")
@@ -549,7 +554,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     { key: "history" as const, label: t("mod.gutters.sec.history") },
   ];
   return (
-    <MeasurementObject m={m} drawn={drawing.runs.length > 0} back={route.back} onGone={onGone} onEdit={edit} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} now={now} sections={sections} section={section} onSection={setSection}>
+    <MeasurementObject m={m} drawn={drawing.runs.length > 0} back={route.back} onGone={onGone} onEdit={edit} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} now={now} extra={extra} sections={sections} section={section} onSection={setSection}>
       {content}
     </MeasurementObject>
   );
