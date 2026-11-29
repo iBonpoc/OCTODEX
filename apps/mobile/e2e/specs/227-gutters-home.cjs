@@ -103,13 +103,16 @@ exports.run = async (h) => {
   const search = async (q) => {
     const field = p.getByTestId("filter-search-field");
     // an open field without the focus is folding (a blur): wait until it is gone, then open it again
-    if ((await field.count()) && !(await field.evaluate((el) => el === document.activeElement))) await field.waitFor({ state: "detached", timeout: 5000 });
+    // FilterBar's own row (1280) folds an unfocused field; the header's field (390/820) stays open while it holds text
+    const headerSearch = (await tid("measurements-search").count()) > 0;
+    if (!headerSearch && (await field.count()) && !(await field.evaluate((el) => el === document.activeElement || el.contains(document.activeElement)))) await field.waitFor({ state: "detached", timeout: 5000 });
     if (!(await field.count())) {
       // the phone / tablet: the header's magnifier (DS «значки в шапке»); 1280: FilterBar's own row
       await p.locator('[data-testid="measurements-search"], [data-testid="filter-search-toggle"]').locator("visible=true").first().click();
       await tid("filter-search-field").waitFor({ timeout: 5000 });
     }
-    await tid("filter-search-field").fill(q);
+    // the header's field carries its testID on the TextField's frame (the input inside); FilterBar's own row — on the input
+    await p.locator('input[data-testid="filter-search-field"], [data-testid="filter-search-field"] input').locator("visible=true").first().fill(q);
   };
   await search(client.name.split(" ")[0]);
   await waitFor(async () => { const xs = await ids(); return xs.includes("e2e227-sent") && xs.includes("e2e227-signed") && !xs.includes("e2e227-draft"); }, "by the client's name");
