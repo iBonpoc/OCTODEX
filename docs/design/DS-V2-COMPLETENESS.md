@@ -505,5 +505,12 @@
 По просьбе основателя; список от руководителя смены 12. По правилу 29 взятое отсюда сначала попадает в DS и `src/ui`, потом в экраны.
 - **React Native / Expo (код переносится):** animatereactnative.com (Pro $79.99), docs.swmansion.com/react-native-reanimated/examples, reactnativereusables.com, reanimate.dev, shopify.github.io/react-native-skia, gorhom.dev/react-native-bottom-sheet, marceloprado.github.io/flash-calendar, docs.expo.dev/versions/latest/sdk/ui, snack.expo.dev, tamagui.dev, gluestack.io, heroui.com/docs/native, nativewindui.com (Pro $299), nearform.com/open-source/victory-native, youtube.com/@wcandillon.
 - **Веб (только идеи движения, переписывать на Reanimated):** ui.aceternity.com, magicui.design, reactbits.dev, motion-primitives.com, cult-ui.com, animate-ui.com, smoothui.dev, coss.com/ui, reui.io, animata.design, skiper-ui.com ($129), hover.dev ($49), uiverse.io, hextaui.com, motion.dev/examples, ui.shadcn.com, kokonutui.com/docs/navigation/toolbar (Tool Dock — образец панели холста Gutters).
+- **Песочница, где любой пример запускается в браузере или на телефоне: https://snack.expo.dev** (основатель просил сохранить отдельно, 30.11).
 - **Платные киты:** tailwindcss.com/plus ($299), untitledui.com (от $129), shadcnblocks.com.
 - **Галереи экранов и движения:** mobbin.com, 60fps.design, pageflows.com, refero.design, uxkin.com, screensdesign.com, nicelydone.club, rive.app/marketplace, lottiefiles.com, tympanus.net/codrops.
+
+## 30.11 — образец «Arc carousel» — карусель палитры (https://www.animatereactnative.com/post/arc-carousel-reanimated)
+Карусель по дуге на Reanimated — образец для выбора цвета из палитры поставщика (правило 2, третье исключение). Задача #3218, вопрос о покупке — #3219. Только внесено в опись, не разобрано.
+
+## 30.11 — образец «Tool Dock» (https://kokonutui.com/docs/navigation/toolbar, kokonutui)
+Образец панели инструментов холста Gutters; к записи «складная панель инструментов (FoldToolbar)» выше. На странице «Образцы компонентов GoRix» — раздел 1. Только внесено в опись, не разобрано.
