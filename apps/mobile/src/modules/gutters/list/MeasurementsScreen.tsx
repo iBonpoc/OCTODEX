@@ -6,7 +6,7 @@
  * A card opens the measurement's card («Просмотр замера», `view`); 1280 — beside the list in the ListPanel.
  */
 import { useRef, useState, type ComponentRef } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { usePersistentState } from "@/data/persist";
 import { useStore } from "@/data/store";
@@ -17,9 +17,11 @@ import { Banner } from "@/ui/banner";
 import { useListPanel } from "@/nav/listPanel";
 import { useDevice } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "@/ui/controls";
-import { FilterBar } from "@/ui/filterBar";
+import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
-import type { CardSign, CardStatus } from "@/ui/listCard";
+import { openContact, type CardSign, type CardStatus } from "@/ui/listCard";
+import { mapsUrl, type OS } from "@/ui/listCardLayout";
+import { telHref } from "@/features/contactLinks";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { estimateListAmount } from "@/features/estimateDoc";
 import { ListPanel } from "@/ui/listPanel";
@@ -27,6 +29,7 @@ import { Empty, RowView, Screen } from "@/ui/surfaces";
 import { Menu } from "@/ui/overlays";
 import { asMeasurementFilter, filterMeasurements, MEASUREMENT_FILTERS, measurementList, type MeasurementFilter, type MeasurementItem } from "../measurements";
 import { MeasurementView } from "../view/ViewScreen";
+import { initialsOf } from "@/features/invoice/moneySummary";
 
 const CHIP: Record<MeasurementFilter, DictKey> = {
   all: "mod.gutters.list.f.all",
@@ -38,7 +41,7 @@ const CHIP: Record<MeasurementFilter, DictKey> = {
 
 export default function MeasurementsScreen() {
   const store = useStore();
-  const { t, day, money } = useI18n();
+  const { t, day, moneyWhole } = useI18n();
   const { device } = useDevice();
   const draw = moduleHref("gutters", "draw");
   const view = moduleHref("gutters", "view");
@@ -59,8 +62,12 @@ export default function MeasurementsScreen() {
     (id) => `${view}?m=${encodeURIComponent(id)}`,
     (id) => items.some((x) => x.id === id),
   );
+  // DS §12 «FilterBar значки в шапке» (founder 29.11 on the stand: «кнопка поиска находится не там, где должна быть»): on the phone and
+  // the tablet the search is the first icon of the header, as on «Клиенты», «Лиды», «План»; 1280 — FilterBar's own row
+  const fh = useFilterHeader({ search: { value: q }, searchA11y: t("tpl.searchIn", { x: t("mod.gutters.list.tab") }), testID: "measurements" });
   const openItem = panel.openId ? items.find((x) => x.id === panel.openId) : undefined;
-  const titleOf = (m: MeasurementItem) => (m.forKind === "lead" ? t("mod.gutters.list.lead", { name: m.forName ?? "" }) : (m.forName ?? t("mod.gutters.list.noClient")));
+  // #3028 (founder 26.11, the lists' rule #3017): who it is for by name (no «Лид:»), a draft for nobody — «Черновик» (its state says why)
+  const titleOf = (m: MeasurementItem) => m.forName ?? t("mod.gutters.list.draft");
 
   /** П25.4: the state's chip; an estimate's — the core's own words and tone of its status */
   const statusOf = (m: MeasurementItem): CardStatus => {
@@ -90,18 +97,29 @@ export default function MeasurementsScreen() {
     const sign = signsOf(m)?.[0];
     const st = statusOf(m);
     const sum = office && m.view.estimate ? estimateListAmount(m.view.estimate) : undefined;
+    const tel = telHref(m.phone ?? undefined);
     return (
       <GroupRow
         key={m.id}
         testID={`measurement-${m.id}`}
         title={titleOf(m)}
-        // #3018 (founder #3017): 2 — the address; 3 — what is drawn (the module's own words)
-        subtitle={m.address ?? undefined}
-        extra={t("mod.gutters.list.what", { runs: m.runs, ft: Math.round(m.lengthIn / 12), ds: m.downspouts })}
-        lead={{ icon: "pencil" }}
-        value={sum ? money(sum.cents) : m.updatedAt ? day(m.updatedAt) : undefined}
+        // the lists' one rule (founder #3033, #3038; «Списки» #3034): 1 — the name · [the state's icon] the estimate's sum (no cents, #3029)
+        // or a draft's day; 2 — the address, the town never cut; 3 — what is measured (feet, downspouts); on the right
+        // «Позвонить · Маршрут» — no phone in the row (the call button IS the phone); left — the initials, a draft — the measure's icon
+        subtitle={m.address ?? (m.forKind === "none" ? t("mod.gutters.list.noAddress") : undefined)}
+        addressLine={!!m.address}
+        // the state is the icon in line 1 (its word is the screen reader's, #3033): line 3 is what is measured, never cut to «2 do…»
+        extra={t("mod.gutters.list.what2", { ft: Math.round(m.lengthIn / 12), ds: m.downspouts })}
+        lead={m.forName ? { initials: initialsOf(m.forName) } : { icon: "measure" }}
+        value={sum ? moneyWhole(sum.cents) : m.updatedAt && !m.forName ? day(m.updatedAt) : undefined}
         valueMark={!sum}
-        status={sign ? { status: sign.tone, label: sign.label } : { status: st.tone, label: st.label, draft: st.draft }}
+        valueTop
+        wrap
+        status={sign ? { status: sign.tone, label: sign.label, iconOnly: true } : { status: st.tone, label: st.label, draft: st.draft, iconOnly: true }}
+        actions={[
+          ...(tel ? [{ icon: "phone" as const, a11y: `${t("client.call")} ${m.forName ?? ""}`, onPress: () => openContact({ kind: "call", icon: "phone", url: tel, value: m.phone ?? "" }), testID: `mrow-call-${m.id}` }] : []),
+          ...(m.address ? [{ icon: "route" as const, a11y: `${t("client.route")}: ${m.address}`, onPress: () => openContact({ kind: "map", icon: "map", url: mapsUrl(m.address!, Platform.OS as OS), value: m.address! }), testID: `mrow-route-${m.id}` }] : []),
+        ]}
         selected={m.id === panel.openId}
         onPress={() => panel.open(m.id)}
       />
@@ -139,8 +157,10 @@ export default function MeasurementsScreen() {
 
   return (
     <Screen
-      title={t("mod.gutters.list.title")}
-      subtitle={t("mod.gutters.title")}
+      // the tab's own word (DS §12.13: the title is the menu word, exactly; founder 29.11: «Замеры (Водостоки Gutters)» — непонятно):
+      // «Gutters» over the groups «Черновики» and «Замеры», no second line
+      title={t("mod.gutters.list.tab")}
+      headerIcons={device === "desktop" || items.length === 0 ? undefined : fh.icons}
       back={asTab ? undefined : back}
       // DS §12.2: «?» first on the right of the header
       help={t("mod.gutters.list.help")}
@@ -174,7 +194,7 @@ export default function MeasurementsScreen() {
       {items.length === 0 ? (
         // DS §13 «Пусто — данных нет вообще»: the object's icon, the words, why, and the one button to start
         <Empty
-          icon="note"
+          icon="measure"
           testID="measurements-empty"
           title={t("mod.gutters.list.empty")}
           hint={t("mod.gutters.list.emptyHint")}
@@ -188,6 +208,7 @@ export default function MeasurementsScreen() {
         <>
           <FilterBar<MeasurementFilter>
             search={{ value: q, onChange: setQ, placeholder: t("mod.gutters.list.search") }}
+            header={device === "desktop" ? undefined : fh.state}
             value={f}
             onChange={pick}
             items={MEASUREMENT_FILTERS.map((k) => ({ key: k, label: t(CHIP[k]), count: counts[k] }))}
@@ -195,8 +216,10 @@ export default function MeasurementsScreen() {
           {shown.length === 0 ? (
             <Empty icon="note" title={t("mod.gutters.list.emptyFilter")} action={f !== "all" ? <View testID="measurements-show-all"><Button label={t("mod.gutters.list.showAll")} variant="secondary" onPress={() => pick("all")} /></View> : undefined} />
           ) : (
+            // spec 67 §8.9 п.1 (founder 25.11: «два списка»): «Черновики» — nobody yet, «Замеры» — for a lead or a client; each row its own frame
             <GroupedList testID="measurements-list">
-              <ListGroup separate>{shown.map(row)}</ListGroup>
+              <ListGroup separate title={t("mod.gutters.list.gDrafts")} count={shown.filter((m) => m.forKind === "none").length} testID="measurements-drafts">{shown.filter((m) => m.forKind === "none").map(row)}</ListGroup>
+              <ListGroup separate title={t("mod.gutters.list.gLinked")} count={shown.filter((m) => m.forKind !== "none").length} testID="measurements-linked">{shown.filter((m) => m.forKind !== "none").map(row)}</ListGroup>
             </GroupedList>
           )}
         </>

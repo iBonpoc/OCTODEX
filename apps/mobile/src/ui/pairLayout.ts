@@ -30,6 +30,15 @@ export function buttonPairLayout(buttons: readonly { label: string; icon?: boole
 }
 
 /**
+ * #3151: before its width is measured (0) a pair of buttons is laid out by the labels alone, and on 820 / 1280 it changes to «words»
+ * ~40 ms later (onLayout) — a press in between landed where no button stood any more. Until measured the pair is not shown and
+ * takes no press; once measured it is drawn where it stays.
+ */
+export function pairShell(width: number | undefined): { opacity?: number; pointerEvents?: "none"; hidden: boolean } {
+  return width ? { hidden: false } : { opacity: 0, pointerEvents: "none", hidden: true };
+}
+
+/**
  * A pair of fields (a date and a time, «с — по», a quantity and a unit) stands in a row when the width holds `count` fields of at
  * least `pair.fieldMin` with `space[2]` between them; a narrow screen keeps the column. Not measured yet — a row (the phone of 390
  * holds two).
