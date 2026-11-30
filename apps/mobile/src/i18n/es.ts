@@ -4802,6 +4802,9 @@ export const es: Dict = {
   "pay.online.wait": "Confirmaremos el pago en breve. No necesita pagar de nuevo.",
   // step 17 C3 «Лиды и клиенты»: duplicate clients and the merge (docs/specs/04 §13)
   "att.rejected.merge": "Clientes no unidos en el servidor",
+  // #3162: the server refused to make a client who owes inactive (outboxRejected client_owes): the card's title and why
+  "att.rejected.client": "El cliente no se marcó como inactivo",
+  "clients.rej.owes": "El cliente no se marcó como inactivo: tiene una factura sin pagar. Inactivo — una vez pagada.",
   "clientDup.rej.inFlight": "Hay un pago o reembolso en curso de la otra ficha. Las fichas vuelven a ser dos: únalas cuando termine.",
   "clientDup.rej.merged": "Una de las fichas ya está unida a otra. Las fichas se muestran como en el servidor: revise si aún hace falta unirlas.",
   "clientDup.rej.cardMergedTitle": "Cambio del cliente no guardado",
