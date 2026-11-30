@@ -1026,7 +1026,9 @@ export function Screen({
   // only when the chip changes: `tabs` is a new element on every render — on it, every re-render of a list (↓/↑ of the 1280 panel)
   // scrolled the page back up to the strip and cut the open row's scrollIntoView short (#2737)
   useEffect(() => {
-    if (tabs && offset.current > tabsY.current - stickOff) scrollRef.current?.scrollTo({ y: Math.max(0, tabsY.current - stickOff), animated: true });
+    // #3060 (founder: «Объекты нажимаются со второго раза»): a jump, not a glide — a finger on the new section during an animated scroll
+    // only stops the scroll on iPhone (the tap is eaten); the strip is at the top at once
+    if (tabs && offset.current > tabsY.current - stickOff) scrollRef.current?.scrollTo({ y: Math.max(0, tabsY.current - stickOff), animated: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabKey, !!tabs]);
   const column = { width: "100%" as const, maxWidth: layout.contentMax, alignSelf: "center" as const };
@@ -1203,7 +1205,13 @@ export function Screen({
                 </View>
                 </Animated.View>
               ) : null}
-              {tabs ? <View style={[column, { gap: space[3], paddingTop: space[2], minHeight: winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff }]}>{below}</View> : null}
+              {/* #3154: the open tab gets the scroll lock too (a signature on the estimate's «Подпись» stops the page under the finger);
+                  its own provider, not one around all children — the sticky tabs stay child 1 (stickyHeaderIndices) */}
+              {tabs ? (
+                <ScrollLockCtx.Provider value={setScrollLocked}>
+                  <View style={[column, { gap: space[3], paddingTop: space[2], minHeight: winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff }]}>{below}</View>
+                </ScrollLockCtx.Provider>
+              ) : null}
             </Animated.ScrollView>
           </KeyboardAvoidingView>
         ) : (

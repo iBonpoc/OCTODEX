@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ID, Task } from "@/data/types";
@@ -19,11 +19,12 @@ import { FieldAnchor, FieldError, useRequiredForm, type Problem } from "@/ui/req
 import { T } from "@/ui/primitives";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { Divider, ListRow, RowView } from "@/ui/surfaces";
-import { SUBJECT_KIND, taskAssignees, taskPlaces, taskSubject } from "./tasks";
+import { SUBJECT_KIND, subjectLink, taskAssignees, taskPlaces, taskSubject } from "./tasks";
 import { goneId } from "@/features/team";
 
 /**
- * The one task form (docs/specs/13 §3.7, 20 §7): what it is tied to (on top, opens it), the title, the due date,
+ * The one task form (docs/specs/13 §3.7, 20 §7): what it is tied to (on top, opens it — a saved task's, not from its own screen,
+ * never a new one's: #3210 subjectLink), the title, the due date,
  * «В Плане» (no time / all day / with a time — then the task shows in the Plan), the description, who.
  * Used by the «Задачи» screen, the lead and the client. A new task without a subject first asks «к чему» (13 §2.4:
  * nothing is created loose). One id per opening: a double tap saves the same task twice, never two tasks.
@@ -62,6 +63,7 @@ export function TaskSheet({ value, onClose }: { value: TaskDraft | null; onClose
 
 function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft; onClose: () => void; visible: boolean; onExited: () => void }) {
   const store = useStore();
+  const here = usePathname();
   const { db, role } = store;
   const { t, day: dayText, time } = useI18n();
   const toast = useToast();
@@ -121,6 +123,8 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
     onClose();
   };
   const s = draft.subjectId ? taskSubject(db, draft) : undefined;
+  // #3210: a new task, or the screen the form is on — the row stays put (no closing, nothing typed lost)
+  const go = subjectLink(s?.href, { saved: !!value.id, here });
   const places = draft.subjectId ? [] : taskPlaces(db, role, placeQuery).slice(0, 20);
 
   return (
@@ -132,7 +136,7 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
             <ListRow
               title={s.label || t("w6.task.subjectGone")}
               subtitle={t(SUBJECT_KIND[s.kind])}
-              onPress={s.href ? () => { onClose(); router.push(s.href as never); } : undefined}
+              onPress={go ? () => { onClose(); router.push(go as never); } : undefined}
               right={!value.subjectId ? <IconButton icon="close" label={t("w6.task.subjectChange")} onPress={() => setSubject({ subjectType: "customer", subjectId: "" })} /> : undefined}
             />
           ) : (
