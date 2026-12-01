@@ -26,7 +26,7 @@ import { withSendablePages } from "@/features/docPages";
 import { versionRows } from "./estimateRows";
 
 export type Op =
-  /** at: when the tech left (step en_route), phone time — visits.en_route_at (П3c) */
+  /** at: phone time of the step — en_route: visits.en_route_at (П3c); working: visits.work_started_at (#866); older ops have none */
   | { k: "visit.step"; visitId: string; to: VisitStep; at?: string }
   | { k: "photo.add"; id: string; visitId: string; jobId?: string; stage: "before" | "after"; uri?: string }
   | { k: "photo.remove"; id: string }
@@ -78,7 +78,8 @@ export type Op =
   | { k: "po.receive"; id: string; lines: { id: string; received: string }[]; rowVersion?: number }
   /** the company's photo rules, whole (owner, admin) */
   | { k: "company.visitSettings"; settings: VisitSettings }
-  | { k: "visit.sign"; visitId: string; svg: string }
+  /** at: when the client signed on the phone — visits.signed_at (#866); an op queued by an older build has none — the send time */
+  | { k: "visit.sign"; visitId: string; svg: string; at?: string }
   /** dueDate: the company's day when the invoice was made (offline at 11:50 PM it stays that day); older queued ops have none */
   | { k: "visit.pay"; visitId: string; jobId: string; customerId: string; invoiceId: string; paymentId: string; amountCents: number; method: PaymentMethod; dueDate?: string }
   | { k: "lead.reply"; leadId: string }
@@ -618,7 +619,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // «on the way» carries the phone time; an op queued by an older build has none — the server notes now() (migration 20261105360000)
       if (op.to === "en_route") return run(supabase.from("visits").update(op.at ? { status: op.to, en_route_at: op.at } : { status: op.to }).eq("id", op.visitId));
       if (op.to === "on_site") return run(supabase.from("visits").update({ status: op.to }).eq("id", op.visitId));
-      if (op.to === "working") return run(supabase.from("visits").update({ work_started_at: new Date().toISOString() }).eq("id", op.visitId));
+      if (op.to === "working") return run(supabase.from("visits").update({ work_started_at: op.at ?? new Date().toISOString() }).eq("id", op.visitId));
       // an inspection ends on site: completed (S10); a job visit with nothing to pay ends here too
       if (op.to === "done") return run(supabase.from("visits").update({ status: "completed" }).eq("id", op.visitId).eq("status", "on_site"));
       return;
@@ -717,7 +718,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "company.visitSettings":
       return run(supabase.from("companies").update({ visit_settings: op.settings }).eq("id", c));
     case "visit.sign":
-      return run(supabase.from("visits").update({ signed_at: new Date().toISOString(), signature_svg: op.svg }).eq("id", op.visitId));
+      return run(supabase.from("visits").update({ signed_at: op.at ?? new Date().toISOString(), signature_svg: op.svg }).eq("id", op.visitId));
     case "visit.pay":
       // one server function (#757, audit B-02 / B-05 / A-17): the tech may not insert an invoice himself, and the job may
       // already have its final invoice — the server picks the invoice, counts the amount and completes the visit. An old
