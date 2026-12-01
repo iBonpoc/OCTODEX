@@ -5893,6 +5893,8 @@ export const ru = {
   "line.paidAll": "Оплачено {paid}",
   "line.owes": "должен {due}",
   "line.noDebt": "долга нет",
+  // #3245: the visit form with nobody chosen says where the visit goes
+  "v3245.noTech": "Без мастера — попадёт в «Требует внимания»",
 } as const;
 
 export type DictKey = keyof typeof ru;
