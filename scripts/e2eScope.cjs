@@ -9,9 +9,13 @@
  * - a DRAFT PR without the label (#3117 А): no e2e and no iOS/Android bundle at all — only the quick checks (pause, fast,
  *   numbers, rule22, scenarios). «Ready for review» (pull_request «ready_for_review») starts the usual run; the label still
  *   starts the full matrix, draft or not.
+ * FAST MODE until the launch (#3220, founder 30.11.2026): the lead merges on the PR's own green checks — the label «к-влитию» is
+ * optional; a push to main runs, like a PR, only the specs the push changed (a helper — the full matrix); the FULL matrix runs
+ * nightly on main and by hand (workflow_dispatch). Before stage 6 set FAST_MODE = false: a push to main runs the full matrix again.
  * `decide` is pure; the CLI part reads the diff and the PR's labels NOW (a re-run keeps the old payload, see pipelinePause #1253).
  */
 const MERGE_LABEL = "к-влитию";
+const FAST_MODE = true;
 const ALL_VIEWS = ["390-dark", "390-light", "820-dark", "820-light", "1280-dark", "1280-light"];
 const SPEC_RE = /^apps\/mobile\/e2e\/specs\/([\w.-]+\.cjs)$/;
 const HELPER_RE = /^apps\/mobile\/e2e\/[\w.-]+\.cjs$/;
@@ -32,8 +36,16 @@ function specsFrom(paths) {
  * @returns {{mode: "full" | "changed" | "none", views: string[], parts: number[], specs: string[], draft: boolean, message: string}}
  *   draft true = a draft without the label: e2e and the bundle are skipped (checks.yml reads it as green)
  */
-function decide({ event, labels, changedSpecs, helper = false, draft = false }) {
+function decide({ event, labels, changedSpecs, helper = false, draft = false, fast = FAST_MODE }) {
   const full = (why) => ({ mode: "full", views: ALL_VIEWS, parts: [1, 2], specs: [], draft: false, message: `full e2e matrix: ${why}` });
+  if (event === "push" && fast) {
+    // fast mode (#3220): the push's own specs at all 6 views; the full matrix comes at night
+    if (changedSpecs == null) return full("the push's diff could not be read");
+    if (helper) return full("an e2e helper changed (it reaches every spec)");
+    const pushed = specsFrom(changedSpecs.map((s) => (s.includes("/") ? s : `apps/mobile/e2e/specs/${s}`)));
+    if (!pushed.length) return { mode: "none", views: [], parts: [], specs: [], draft: false, message: "fast mode (#3220): the push changed no spec — no e2e; the full matrix runs nightly" };
+    return { mode: "changed", views: ["all"], parts: [1], specs: pushed, draft: false, message: `fast mode (#3220): only the push's specs at all 6 views: ${pushed.join(" ")}` };
+  }
   if (event !== "pull_request") return full(`«${event}»`);
   if ((labels || []).includes(MERGE_LABEL)) return full(`label «${MERGE_LABEL}»`);
   if (draft === true) return { mode: "none", views: [], parts: [], specs: [], draft: true, message: "draft PR: no e2e and no bundle until «Ready for review» or the label «" + MERGE_LABEL + "»" };
@@ -44,7 +56,7 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false }) 
   return { mode: "changed", views: ["all"], parts: [1], specs, draft: false, message: `only the PR's specs at all 6 views: ${specs.join(" ")} (full matrix after the label «${MERGE_LABEL}»)` };
 }
 
-module.exports = { MERGE_LABEL, ALL_VIEWS, specsFrom, helperChanged, decide };
+module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, specsFrom, helperChanged, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
@@ -69,6 +81,16 @@ if (require.main === module) {
       changedSpecs = specsFrom(paths);
       helper = helperChanged(paths);
     } catch { changedSpecs = null; }
+  } else if (env.EVENT_NAME === "push") {
+    // fast mode (#3220): what this push brought to main (before..after); an unknown «before» (a new branch, zeros) — the full matrix
+    const before = String(env.BEFORE_SHA || "");
+    if (/^[0-9a-f]{40}$/.test(before) && !/^0+$/.test(before)) {
+      try {
+        const paths = sh("git", ["diff", "--name-only", "--diff-filter=AMR", before, env.PUSH_SHA || "HEAD"]).split("\n");
+        changedSpecs = specsFrom(paths);
+        helper = helperChanged(paths);
+      } catch { changedSpecs = null; }
+    }
   }
   const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft });
   console.log(r.message);

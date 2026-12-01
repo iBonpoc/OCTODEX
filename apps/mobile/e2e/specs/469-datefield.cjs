@@ -43,8 +43,22 @@ exports.run = async (h) => {
   h.expect(/selected/.test(sel.state) && !/rgba\(0, 0, 0, 0\)|transparent/.test(sel.bg), `С9 the chosen day is a filled circle (${JSON.stringify(sel)})`);
   h.expect(/today/.test(now.state) && now.ring > 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(now.bg), `С9 today is a ring with no fill (${JSON.stringify(now)})`);
   h.expect(/сегодня/.test(now.label), `С9 the screen reader hears «сегодня» (${now.label})`);
-  // С11: on the month of `min` there is no «‹»; the panel is not wider than popoverW (360) — at 1280 too
-  h.expect((await p.getByTestId("showcase-date-day-prev-off").locator("visible=true").count()) === 1 && (await p.getByTestId("showcase-date-day-prev").locator("visible=true").count()) === 0, "С11 no «‹» on the month of min");
+  // С11: on the month of `min` (today) there is no «‹»; the panel is not wider than popoverW (360) — at 1280 too.
+  // The calendar opens on the month of the value (tomorrow): on the last day of a month that is the next month — «‹» is there,
+  // one step back is the month of min (#3225: the nightly of 30.11 went red here), then forward again for С12
+  const prevOn = async () => (await p.getByTestId("showcase-date-day-prev").locator("visible=true").count()) === 1;
+  const prevOff = async () => (await p.getByTestId("showcase-date-day-prev-off").locator("visible=true").count()) === 1 && !(await prevOn());
+  const edge = tomorrow.slice(0, 7) !== today.slice(0, 7);
+  if (edge) {
+    h.expect(await prevOn(), "С11 the month after the month of min has «‹»");
+    await tid("showcase-date-day-prev").click();
+    await p.getByTestId("showcase-date-day-prev-off").locator("visible=true").first().waitFor({ timeout: 3000 });
+  }
+  h.expect(await prevOff(), "С11 no «‹» on the month of min");
+  if (edge) {
+    await tid("showcase-date-day-next").click();
+    await p.getByTestId("showcase-date-day-prev").locator("visible=true").first().waitFor({ timeout: 3000 });
+  }
   const pw = (await tid("showcase-date-panel").boundingBox()).width;
   h.expect(pw <= 360 + 1, `С11 the calendar is not wider than 360 (${pw})`);
   // С12: the calendar is one Tab stop; the arrows move the focus by a day and a week (web, WAI-ARIA date grid)

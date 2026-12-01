@@ -7,7 +7,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
 import { createWriter, flushAllWriters, liveWriters } from "../src/data/persist";
 import { dirtySheetCount, noteQuestionCancelled, registerDirtySheet, settleDirtySheets } from "../src/ui/dirtySheets";
-import { applyUpdate, CHECK_EVERY_MS, MIN_GAP_MS, needsNewBuild, parseCompat, rowState, shouldCheck, updateView } from "../src/features/updateRules";
+import {
+  applyUpdate,
+  CHECK_EVERY_MS,
+  MIN_GAP_MS,
+  needsNewBuild,
+  parseCompat,
+  parseWebVersion,
+  rowState,
+  runningWebVersion,
+  shouldCheck,
+  TIMER_SLACK_MS,
+  updateView,
+  WEB_CHECK_EVERY_MS,
+  WEB_MIN_GAP_MS,
+  webVersionChanged,
+} from "../src/features/updateRules";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -20,8 +35,52 @@ describe("unit:update — when to look", () => {
   it("coming back waits MIN_GAP_MS, the timer waits CHECK_EVERY_MS", () => {
     expect(shouldCheck({ reason: "foreground", now: MIN_GAP_MS - 1, lastAt: 0 })).toBe(false);
     expect(shouldCheck({ reason: "foreground", now: MIN_GAP_MS, lastAt: 0 })).toBe(true);
-    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS - 1, lastAt: 0 })).toBe(false);
-    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS, lastAt: 0 })).toBe(true);
+    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS - TIMER_SLACK_MS - 1, lastAt: 0 })).toBe(false);
+    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS - TIMER_SLACK_MS, lastAt: 0 })).toBe(true);
+  });
+});
+
+describe("unit:update — the web (#3227)", () => {
+  it("the web looks every few minutes, and at once on coming back — not more often than a minute", () => {
+    expect(WEB_CHECK_EVERY_MS).toBeLessThanOrEqual(5 * 60 * 1000);
+    expect(shouldCheck({ reason: "timer", now: WEB_CHECK_EVERY_MS - TIMER_SLACK_MS - 1, lastAt: 0, web: true })).toBe(false);
+    expect(shouldCheck({ reason: "timer", now: WEB_CHECK_EVERY_MS, lastAt: 0, web: true })).toBe(true);
+  });
+  it("every tick looks: lastAt is set after the network answered, the next tick still passes (review: 5 minutes became 10)", () => {
+    const answeredAfter = 2000; // the look at mount ended 2 s later
+    expect(shouldCheck({ reason: "timer", now: WEB_CHECK_EVERY_MS, lastAt: answeredAfter, web: true })).toBe(true);
+    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS, lastAt: answeredAfter })).toBe(true);
+    expect(shouldCheck({ reason: "foreground", now: WEB_MIN_GAP_MS - 1, lastAt: 0, web: true })).toBe(false);
+    expect(shouldCheck({ reason: "foreground", now: WEB_MIN_GAP_MS, lastAt: 0, web: true })).toBe(true);
+    // the phone keeps its own pause
+    expect(shouldCheck({ reason: "foreground", now: WEB_MIN_GAP_MS, lastAt: 0 })).toBe(false);
+  });
+  it("version.json: bad shapes are not known (null); builtAt is optional", () => {
+    expect(parseWebVersion(null)).toBeNull();
+    expect(parseWebVersion("x")).toBeNull();
+    expect(parseWebVersion({ build: "12" })).toBeNull();
+    expect(parseWebVersion({ build: -1 })).toBeNull();
+    expect(parseWebVersion({ build: 1.5 })).toBeNull();
+    expect(parseWebVersion({ build: 12 })).toEqual({ build: 12, builtAt: "" });
+    expect(parseWebVersion({ build: 12, builtAt: " 2026-12-01T10:00:00.000Z " })).toEqual({ build: 12, builtAt: "2026-12-01T10:00:00.000Z" });
+  });
+  it("the tab knows its version from the build; a local build (0) does not", () => {
+    expect(runningWebVersion(3227, "2026-12-01T10:00:00.000Z")).toEqual({ build: 3227, builtAt: "2026-12-01T10:00:00.000Z" });
+    expect(runningWebVersion(0, "")).toBeNull();
+  });
+  it("another build on the site → changed, whether its number is bigger or smaller (PR numbers do not grow in merge order)", () => {
+    const run = { build: 3227, builtAt: "2026-12-01T10:00:00.000Z" };
+    expect(webVersionChanged(run, { build: 3230, builtAt: "2026-12-01T11:00:00.000Z" })).toBe(true);
+    expect(webVersionChanged(run, { build: 3201, builtAt: "2026-12-01T11:00:00.000Z" })).toBe(true);
+    // the same PR published again (a re-run of the release): the moment tells
+    expect(webVersionChanged(run, { build: 3227, builtAt: "2026-12-01T12:00:00.000Z" })).toBe(true);
+  });
+  it("the same build, or anything unknown — silence", () => {
+    const run = { build: 3227, builtAt: "2026-12-01T10:00:00.000Z" };
+    expect(webVersionChanged(run, { ...run })).toBe(false);
+    expect(webVersionChanged(run, { build: 3227, builtAt: "" })).toBe(false);
+    expect(webVersionChanged(run, null)).toBe(false);
+    expect(webVersionChanged(null, run)).toBe(false);
   });
 });
 
