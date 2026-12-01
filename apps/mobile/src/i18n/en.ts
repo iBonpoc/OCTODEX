@@ -5606,7 +5606,10 @@ export const en: Dict = {
   "px1.tile.leadsWait": "waiting {m}",
   "px1.tile.estimates": "Estimates waiting",
   "px1.tile.estDays": "up to {n} d",
-  "px1.tile.overdue": "{n} overdue",
+  "px1.tile.overdueN.one": "{n} overdue",
+  "px1.tile.overdueN.few": "{n} overdue",
+  "px1.tile.overdueN.many": "{n} overdue",
+  "px1.tile.overdueN.other": "{n} overdue",
   "px1.payN.one": "{n} payment",
   "px1.payN.few": "{n} payments",
   "px1.payN.many": "{n} payments",
@@ -5770,4 +5773,6 @@ export const en: Dict = {
   "line.paidAll": "Paid {paid}",
   "line.owes": "owes {due}",
   "line.noDebt": "no balance",
+  // #3245: the visit form with nobody chosen says where the visit goes
+  "v3245.noTech": "No technician — it goes to “Needs attention”",
 };
