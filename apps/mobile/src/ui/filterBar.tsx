@@ -61,6 +61,7 @@ export function FilterBar<K extends string>({
   groups = [],
   onReset,
   header,
+  shown: shownN,
 }: {
   /** row 1: the search field of the list */
   search?: { value: string; onChange: (s: string) => void; placeholder: string };
@@ -75,6 +76,8 @@ export function FilterBar<K extends string>({
   onReset?: () => void;
   /** «значки в шапке»: the search and «Фильтры» are the header's icons (useFilterHeader); the bar draws only what they open */
   header?: FilterHeaderState;
+  /** how many the list shows with these filters: the sheet's pinned button says «Показать N» (DS Б1, А11); without it — «Готово» */
+  shown?: number;
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -226,7 +229,19 @@ export function FilterBar<K extends string>({
   ) : null;
 
   const sheetEl = (
-    <Sheet visible={open !== null} onClose={closeSheet} title={open === "*" ? t("fix.filters.title") : (sheetGroups[0]?.title ?? t("fix.filters.title"))}>
+    <Sheet
+      visible={open !== null}
+      onClose={closeSheet}
+      title={open === "*" ? t("fix.filters.title") : (sheetGroups[0]?.title ?? t("fix.filters.title"))}
+      // DS §9 А11, Б1 (#3236): «Сбросить» — the header's tertiary word on the left, always in its place (dim with nothing on); applied
+      // at once, so closing is applying — the pinned button says what the list will show
+      lead={onReset ? { label: t("fix.filters.reset"), onPress: onReset, disabled: active === 0, testID: "filter-reset" } : undefined}
+      footer={
+        <View testID="filter-done">
+          <Button label={shownN === undefined ? t("fix.filters.done") : t("fix.filters.showN", { n: shownN })} variant="secondary" full onPress={closeSheet} />
+        </View>
+      }
+    >
       {sheetGroups.map((g) => (
         <View key={g.key} style={{ gap: space[1] }}>
           {open === "*" ? (
@@ -244,10 +259,6 @@ export function FilterBar<K extends string>({
           ))}
         </View>
       ))}
-      <View style={{ flexDirection: "row", gap: space[2], marginTop: space[3] }}>
-        {active > 0 && onReset ? <Button label={t("fix.filters.reset")} variant="secondary" onPress={onReset} /> : null}
-        <Button label={t("fix.filters.done")} variant="secondary" onPress={closeSheet} />
-      </View>
     </Sheet>
   );
   // «значки в шапке» with nothing open and nothing on: no row at all (the sheet is a layer, it takes no place)

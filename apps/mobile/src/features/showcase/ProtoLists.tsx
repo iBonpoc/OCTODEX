@@ -54,7 +54,7 @@ export function ProtoLists() {
         <RowView style={{ justifyContent: "flex-end" }} gap={space[2]}>
           <HeaderIcons icons={fh.icons} />
         </RowView>
-        <FilterBar<string> header={fh.state} items={[]} value="" onChange={() => undefined} search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchPlan") }} groups={groups} onReset={() => setWho(null)} />
+        <FilterBar<string> header={fh.state} items={[]} value="" onChange={() => undefined} search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchPlan") }} groups={groups} onReset={() => setWho(null)} shown={who ? 1 : DEMO.length} />
       </View>
       <ChoiceChips
         layout="strip"

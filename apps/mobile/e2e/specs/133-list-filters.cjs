@@ -127,7 +127,7 @@ exports.run = async (h) => {
     const name = (L.single ? `${L.group}: ` : "") + labels[i].replace(/ · \d+$/, "");
     const n = Number(labels[i].match(/· (\d+)$/)[1]);
     await rows.nth(i).click();
-    await h.sheet().getByText("Готово", { exact: true }).click(); await p.waitForTimeout(400);
+    await h.sheet().getByTestId("filter-done").getByRole("button").click(); await p.waitForTimeout(400);
     const chosen = vis(p.getByTestId("filter-chosen")).first();
     h.expect((await chosen.getByRole("button", { name: `Убрать фильтр: ${name}` }).count()) === 1, `${L.path}: the chosen line «${name} ✕»`);
     h.expect((await vis(p.getByRole("button", { name: "Фильтры, включено: 1" })).count()) >= 1, `${L.path}: the button says how many are on`);

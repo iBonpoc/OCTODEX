@@ -104,6 +104,8 @@ export default function Plan() {
   const soon = planner && !(mode === "day" && wide) ? unassignedSoon(db).length : 0;
   const waiting = planner ? waitingJobs(db).length : 0;
   const dayItems = planRows(items, date, h);
+  // «Показать N» of the filters sheet (DS А11, #3236): what the open view shows — the day, its week, its month
+  const shownN = items.filter((x) => (mode === "day" ? x.day === date : mode === "week" ? week.includes(x.day) : x.day.slice(0, 7) === date.slice(0, 7))).length;
   const today = todayKey();
   const dayTitle = date === today ? `${t("common.today")} · ${dayOf(date)}` : dayOf(date);
   // Week, Month and the 820 / 1280 board by person are not the day's rows: they stand where the template draws its body
@@ -165,6 +167,7 @@ export default function Plan() {
             search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchPlan") }}
             groups={filterGroups}
             onReset={reset}
+            shown={shownN}
             header={desktop ? undefined : fh.state}
           />
         }

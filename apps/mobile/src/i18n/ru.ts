@@ -3472,6 +3472,7 @@ export const ru = {
   "fix.filters.a11y": "Фильтры, включено: {n}",
   "fix.filters.reset": "Сбросить",
   "fix.filters.done": "Готово",
+  "fix.filters.showN": "Показать {n}",
   "fix.filters.tags": "Метки",
   // fix.more.* — «Ещё» as rows with counters (spec 25, founder fixes chat)
   "fix.more.groupCompany": "Компания",

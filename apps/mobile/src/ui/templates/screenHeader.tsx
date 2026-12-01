@@ -22,7 +22,7 @@ import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValu
 import { BlurView } from "expo-blur";
 import { component, motion, pastels, radius, size, space, spaceHalf, statusGlyph, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Avatar } from "../controls";
+import { Avatar, Button } from "../controls";
 import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
@@ -623,7 +623,14 @@ const noRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as ViewSt
  * A sheet's head (v2 «Шторка»): the row 52 — the title 22/700 on the left (a 12 line under it), «×» 32 on the right; no «←», no
  * avatar (a sheet with a step back keeps its «‹» before the title). testIDs `sheet-title`, `sheet-close`.
  */
-export function SheetHead({ title, sub, onClose, closeLabel, back, after }: { title?: string; sub?: string; onClose: () => void; closeLabel: string; back?: { label: string; onPress: () => void }; /** right after the title («?» of the sheet, DS Б7) */ after?: ReactNode }) {
+/** the sheet header's tertiary word on the left (DS Б1, А11) */
+export interface SheetLead {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  testID?: string;
+}
+export function SheetHead({ title, sub, onClose, closeLabel, back, after, lead }: { title?: string; sub?: string; onClose: () => void; closeLabel: string; back?: { label: string; onPress: () => void }; /** right after the title («?» of the sheet, DS Б7) */ after?: ReactNode; /** a tertiary word on the left of the title (DS Б1, А11: «Сбросить» of the filters sheet); dim when it has nothing to do */ lead?: SheetLead }) {
   const { c } = useTheme();
   const s = H.sheetClose;
   return (
@@ -634,6 +641,11 @@ export function SheetHead({ title, sub, onClose, closeLabel, back, after }: { ti
             <Icon name="chevronLeft" s={size.iconSm} color={c.ink} />
           </View>
         </Press>
+      ) : null}
+      {lead ? (
+        <View testID={lead.testID}>
+          <Button label={lead.label} variant="ghost" size="sm" disabled={lead.disabled} onPress={lead.onPress} />
+        </View>
       ) : null}
       {/* «?» right after the title, «×» stays on the right; a long title gives way, «?» stays by it */}
       <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[2] }}>

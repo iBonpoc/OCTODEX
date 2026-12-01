@@ -3473,6 +3473,7 @@ export const en: Dict = {
   "fix.filters.a11y": "Filters, on: {n}",
   "fix.filters.reset": "Reset",
   "fix.filters.done": "Done",
+  "fix.filters.showN": "Show {n}",
   "fix.filters.tags": "Tags",
   // fix.more.* — «Ещё» as rows with counters (spec 25, founder fixes chat)
   "fix.more.groupCompany": "Company",

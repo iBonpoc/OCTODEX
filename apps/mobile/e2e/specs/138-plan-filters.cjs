@@ -74,7 +74,7 @@ exports.run = async (h) => {
   await find.first().locator("input").fill("Tech138 C"); await p.waitForTimeout(300);
   h.expect((await sheet.getByRole("radio").count()) === 1, "the search leaves one person");
   await h.shot("plan-master-search");
-  await sheet.getByText("Готово", { exact: true }).click(); await p.waitForTimeout(400);
+  await sheet.getByTestId("filter-done").getByRole("button").click(); await p.waitForTimeout(400);
 
   await planMaster(p, "Ivan");
   h.expect((await planMasterChosen(p)) === "Мастер: Ivan Sokolov", "the chip «Мастер: Ivan Sokolov ✕»");
@@ -95,7 +95,7 @@ exports.run = async (h) => {
   if (!wide) {
     await vis(p.getByTestId("plan-filters")).first().click(); await p.waitForTimeout(400);
     h.expect((await h.sheet().getByRole("checkbox", { name: /^Выполненные/ }).count()) === 0, "the Day: no «Выполненные» in the sheet");
-    await h.sheet().getByText("Готово", { exact: true }).click(); await p.waitForTimeout(300);
+    await h.sheet().getByTestId("filter-done").getByRole("button").click(); await p.waitForTimeout(300);
   }
   await h.clickText("Неделя"); await p.waitForTimeout(300);
 };

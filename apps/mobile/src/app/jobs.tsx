@@ -140,6 +140,7 @@ export default function Jobs() {
             : []),
         ]}
         onReset={() => { setWho([]); setTrades([]); }}
+        shown={list.length}
       />
       {list.length === 0 ? (
         <Empty icon="wrench" title={t("jobs.empty")} />

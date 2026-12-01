@@ -22,7 +22,7 @@ async function openGroup(p, key) {
   await p.waitForTimeout(400);
 }
 async function done(p) {
-  await sheet(p).getByText("Готово", { exact: true }).click();
+  await sheet(p).getByTestId("filter-done").getByRole("button").click();
   await p.waitForTimeout(400);
 }
 

@@ -25,7 +25,7 @@ import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import type { GuardedUndo } from "@/data/undo";
-import { SheetHead } from "./templates/screenHeader";
+import { SheetHead, type SheetLead } from "./templates/screenHeader";
 
 /**
  * Every modal turns with the device (docs/specs/32): without it an iPhone shows a modal in portrait only
@@ -312,6 +312,7 @@ export function Sheet({
   height: heightNow = "fit",
   onBack: onBackNow,
   help: helpNow,
+  lead: leadNow,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -327,6 +328,8 @@ export function Sheet({
   /** «?» right after the title (DS Б1, Б7): what it is, then the way to where it is set or made (`to`). It opens as a page inside
    *  this sheet (header «‹ Назад» + the help's title), never a second sheet; «‹» goes back to the content as it was */
   help?: SheetHelp;
+  /** a tertiary word on the left of the header (DS Б1, А11: «Сбросить» of the filters sheet); not on a nested page or the help */
+  lead?: SheetLead;
   /** unsaved changes in the sheet */
   dirty?: boolean;
   /** "Save" in the unsaved-changes question */
@@ -340,9 +343,9 @@ export function Sheet({
 }) {
   // While the sheet goes out the owner has often already emptied what it showed (`visible={!!x}`, `{x ? … : null}`):
   // it keeps showing the last render from while it was open, so it does not collapse or jump on the way out
-  const seen = useRef({ title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow });
-  if (visible) seen.current = { title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow };
-  const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help } = seen.current;
+  const seen = useRef({ title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow, lead: leadNow });
+  if (visible) seen.current = { title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow, lead: leadNow };
+  const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help, lead } = seen.current;
   const { c } = useTheme();
   const { wide } = useDevice();
   const insets = useSafeAreaInsets();
@@ -796,7 +799,7 @@ export function Sheet({
               ) : null}
               {title || onBack ? (
                 // the one header's sheet kind (visual-v2 «Шторка»): the title 22/700 on the left, «×» 32 on the right
-                <SheetHead title={title} onClose={() => requestClose()} closeLabel={t("common.close")} back={onBack ? { label: t("common.back"), onPress: onBack } : undefined} after={hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
+                <SheetHead title={title} onClose={() => requestClose()} closeLabel={t("common.close")} back={onBack ? { label: t("common.back"), onPress: onBack } : undefined} after={hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} lead={onBack ? undefined : lead} />
               ) : (
                 <View style={{ height: space[2] }} />
               )}
