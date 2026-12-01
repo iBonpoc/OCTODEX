@@ -151,7 +151,9 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
             }}
           />
         ) : null}
-        {planner && f.techIds.length === 0 ? <View testID="vf-tech-none"><T v="caption" tone="mut">{t("vf.dispatcherAssigns")}</T></View> : null}
+        {/* #3245 (founder 01.12 «можно сохранить без мастера… обдумай»): saving with nobody is allowed (Jobber, Housecall Pro: «Unassigned»),
+            but the form says where the visit goes — the card «Без мастера» of «Требует внимания» */}
+        {planner && f.techIds.length === 0 ? <View testID="vf-tech-none"><T v="caption" tone="mut">{t("v3245.noTech")}</T></View> : null}
       </Field>
       {f.allowAllDay ? (
         // on / off — a row with a switch (spec 56 §3 row 2: «Весь день»)
