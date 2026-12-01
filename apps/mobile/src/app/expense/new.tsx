@@ -19,8 +19,6 @@ import { expenseVendors } from "@/features/suppliers";
 import { prepPicked, type PickedPhoto } from "@/data/photoShrink";
 
 const CATS: ExpenseCategory[] = ["materials", "fuel", "dump", "tools", "other"];
-/** the usual vendors after the company's own suppliers (spec 36 §7) */
-const USUAL = ["Home Depot", "Lowe's", "ABC Supply", "Chevron"];
 
 /** Receipt → expense, linked to a job so job profit is real. AI reading of the receipt comes in wave 6. */
 export default function NewExpense() {
@@ -28,8 +26,9 @@ export default function NewExpense() {
   const { db, addExpense, online } = useStore();
   const toast = useToast();
   const [amount, setAmount] = useState("");
-  const VENDORS = expenseVendors(db, USUAL);
-  const [vendor, setVendor] = useState(VENDORS[0] ?? "Home Depot");
+  // #3231: the company's suppliers and its past stores; nothing picked for the person — a wrong store is worse than none
+  const VENDORS = expenseVendors(db);
+  const [vendor, setVendor] = useState("");
   const [category, setCategory] = useState<ExpenseCategory>("materials");
   const todays = myVisitsToday(db);
   // a subcontractor: only a job of his today, never «Общий расход» (Р-8a: the server refuses it)
@@ -73,7 +72,7 @@ export default function NewExpense() {
           {t("exp.aiNote")}
         </T>
         <TextField type="money" value={amount} onChangeText={setAmount} placeholder={t("exp.amount")} icon="dollar" field={form.field("amount")} />
-        <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} />
+        {VENDORS.length ? <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} /> : null}
         <ChoiceChips<ExpenseCategory> label={t("exp.category")} testID="expense-category" value={category} onChange={setCategory} items={CATS.map((c) => ({ key: c, label: t(`exp.cat.${c}`) }))} />
         <ChoiceChips label={t("exp.job")} testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />
       </FieldGroup>

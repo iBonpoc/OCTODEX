@@ -82,6 +82,8 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
         return { section: "estimates", kind: "ue.newTitle", up };
       }
       const e = db.estimates.find((x) => x.id === id);
+      // #3228: opened from the «Сметы» list — «‹ Сметы», back where you came from (not the lead / client of the estimate)
+      if (one(params.from) === "list") return { section: "estimates", kind: "est.detail", up: estList };
       const up = e?.leadId && lead(e.leadId) ? toLead(e.leadId) : e?.customerId ? toClient(e.customerId) : estList;
       return { section: "estimates", kind: "est.detail", up };
     }
@@ -92,6 +94,8 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
         const cid = one(params.customer);
         return cid && client(cid) ? { section: "invoices", up: toClient(cid) } : { section: "invoices" };
       }
+      // #3228: opened from the «Счета» list — «‹ Счета», back where you came from (not the job's title)
+      if (one(params.from) === "list") return { section: "invoices", kind: "inv.title", up: invList };
       const inv = db.invoices.find((x) => x.id === id);
       const j = inv ? job(inv.jobId) : undefined;
       const up = j?.estimateId ? toEstimate(j.estimateId) : j ? toJob(j.id) : invList;
@@ -279,6 +283,8 @@ export function activeSection(pathname: string, params: P, db: DB, role: Role): 
   // the role's own home lights «Главная» (sales: its home is the Sales lists on /leads)
   if ((split(pathname).path.split("/").filter(Boolean)[0] ?? "") === roleHome[role]) return "home";
   const sec = sectionOfHref(pathname + (params.tab ? `?tab=${one(params.tab)}` : "")) ?? navContext(pathname, params, db, role).section;
+  // #3228: «Ещё» itself is a place of its own (phone only, no menu item): it lights no tab, never «Главная»
+  if (sec === "more") return "more";
   // a section this role is not shown (the technician on an invoice he takes payment for) lives under his Home
   return sec && !hasSection(role, sec) ? "home" : sec;
 }

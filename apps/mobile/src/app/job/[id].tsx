@@ -12,6 +12,7 @@ import { canSeeProfit } from "@/nav/roles";
 import { JobOrdersBlock } from "@/features/JobOrdersBlock";
 import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
 import { useI18n, type DictKey } from "@/i18n";
+import { expenseTitle } from "@/features/expenseAmount";
 import { ContractStatement } from "@/features/ContractStatement";
 import { jobServable, jobStatusView } from "@/features/jobs";
 import { peopleOf } from "@/data/people";
@@ -484,7 +485,7 @@ export default function JobScreen() {
               key={x.id}
               testID={`job-expense-${x.id}`}
               lead={{ icon: "wallet" }}
-              title={x.vendor}
+              title={expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))}
               subtitle={`${t(`exp.cat.${x.category}` as DictKey)} · ${day(x.at)}`}
               value={money(x.amountCents)}
             />

@@ -2784,6 +2784,15 @@ export const ru = {
   "ds.sheet.page2": "Вторая страница",
   "ds.sheet.page2Body": "Заголовок сменился, слева «‹ Назад» — вернёт на первую страницу.",
   "ui.picker.search": "Поиск",
+  "ui.picker.recent": "Недавние",
+  "ui.picker.all": "Все",
+  // #3247: the one client picker (estimate, «Новый замер»)
+  "pick.client": "Клиент",
+  "pick.lead": "Лид",
+  "pick.recent": "недавний",
+  "pick.newClientQ": "Новый клиент «{q}»",
+  "pick.newLead": "Новый лид",
+  "pick.draft": "Без клиента — черновик",
   "ui.picker.empty": "Ничего не нашлось по «{q}»",
   "ui.select.choose": "Выберите",
   "ui.date.none": "Без даты",
@@ -2808,6 +2817,10 @@ export const ru = {
   "ds.pick.l3": "Крюк для кирпича с анкером, оцинкованный",
   "ds.pick.l4": "Подвес скрытый с винтом из нержавеющей стали",
   "ds.pick.l5": "Держатель трубы с шарниром, круглый профиль",
+  "ds.clientPick.title": "Выбор клиента",
+  "ds.clientPick.hint": "Поиск сразу и закреплён; «Новый клиент», «Новый лид», «Без клиента — черновик»; недавние, потом все; поиск по имени, телефону (от 3 цифр), адресу, компании.",
+  "ds.clientPick.open": "Открыть выбор",
+  "ds.clientPick.sheet": "Для кого замер?",
   "ds.select.title": "Поле-меню (SelectField)",
   "ds.select.hint": "Одно значение поля формы из 2–12, в том числе два названных: строка в форме, меню у строки, галочка у выбранного. Больше 12 — шторка с поиском.",
   "ds.select.unit": "Единица",
@@ -5772,7 +5785,10 @@ export const ru = {
   "px1.tile.leadsWait": "{m} ждёт",
   "px1.tile.estimates": "Сметы ждут",
   "px1.tile.estDays": "до {n} дн",
-  "px1.tile.overdue": "{n} просроч.",
+  "px1.tile.overdueN.one": "{n} просроч.",
+  "px1.tile.overdueN.few": "{n} просроч.",
+  "px1.tile.overdueN.many": "{n} просроч.",
+  "px1.tile.overdueN.other": "{n} просроч.",
   "px1.payN.one": "{n} оплата",
   "px1.payN.few": "{n} оплаты",
   "px1.payN.many": "{n} оплат",
@@ -5908,6 +5924,8 @@ export const ru = {
   "line.paidAll": "Оплачено {paid}",
   "line.owes": "должен {due}",
   "line.noDebt": "долга нет",
+  // #3245: the visit form with nobody chosen says where the visit goes
+  "v3245.noTech": "Без мастера — попадёт в «Требует внимания»",
 } as const;
 
 export type DictKey = keyof typeof ru;
