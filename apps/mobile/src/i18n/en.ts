@@ -3579,6 +3579,7 @@ export const en: Dict = {
   // модуль: холст замера и проверка скорости (спека 33 П20)
   "mod.noScreen": "The module has no such screen",
   // #3247 (spec 71): the module's own page «Компания → Модули → <module>» (ModulePage)
+  "mod.page.crumb": "Module",
   "mod.page.on": "Module on",
   "mod.page.onHint": "Its actions are on the client, lead and job cards and in «＋»",
   "mod.page.disableAsk": "Turn off «{name}»?",

@@ -3579,6 +3579,7 @@ export const ru = {
   // модуль: холст замера и проверка скорости (спека 33 П20)
   "mod.noScreen": "Такого экрана у модуля нет",
   // #3247 (spec 71): the module's own page «Компания → Модули → <module>» (ModulePage)
+  "mod.page.crumb": "Модуль",
   "mod.page.on": "Модуль включён",
   "mod.page.onHint": "Его действия — на карточках клиента, лида, работы и в «＋»",
   "mod.page.disableAsk": "Отключить модуль «{name}»?",
