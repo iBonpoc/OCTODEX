@@ -101,7 +101,6 @@ describe("design system: components", () => {
     "features/PhotoStrip.tsx": 2,
     "features/estimate/SwipeRow.tsx": 1,
     "features/showcase/Rows.tsx": 1,
-    "modules/gutters/draw/CornerSheet.tsx": 1,
     "modules/gutters/draw/DrawScreen.tsx": 2,
     "modules/gutters/draw/FracPicker.tsx": 1,
     "modules/gutters/settings/SettingsScreen.tsx": 1,
@@ -452,15 +451,11 @@ describe("design system: tokens only", () => {
   // <ListCard is red, a moved one must be struck off here.
   it("lists are ListGroup/GroupRow: ListCard only in the files not moved yet (the list only shrinks)", () => {
     const LISTCARD_LEFT = new Set([
-      "app/catalog/index.tsx", "app/client/import.tsx", "app/client/imports.tsx", "app/company/checklists.tsx",
-      "app/company/intake.tsx", "app/estimate/templates.tsx", "app/job/[id].tsx", "app/jobs.tsx", "app/messages/[key].tsx",
-      "app/money.tsx", "app/property/[id].tsx", "app/purchase-orders/index.tsx", "app/reports/[id].tsx",
-      "app/reports/index.tsx", "app/suppliers/[id].tsx", "app/suppliers/index.tsx", "app/team.tsx",
-      "features/AttentionCards.tsx", "features/ContractStatement.tsx", "features/JobOrdersBlock.tsx",
+      "app/client/import.tsx", "app/client/imports.tsx", "app/company/checklists.tsx", "app/company/intake.tsx", "app/estimate/templates.tsx", "app/messages/[key].tsx", "app/property/[id].tsx", "app/purchase-orders/index.tsx", "app/reports/[id].tsx", "app/suppliers/[id].tsx", "app/suppliers/index.tsx", "app/team.tsx", "features/AttentionCards.tsx", "features/JobOrdersBlock.tsx",
       "features/ServiceCategoryPicker.tsx", "features/client/ClientDuplicates.tsx", "features/client/PropertySections.tsx",
-      "features/comms/CommsScreen.tsx", "features/comms/MessagesScreen.tsx", "features/invoice/VoidInvoice.tsx",
+      "features/comms/MessagesScreen.tsx", "features/invoice/VoidInvoice.tsx",
       "features/lead/LeadParts.tsx", "features/listCards.tsx", "features/notices.tsx", "features/payments/AdvancesBlock.tsx",
-      "modules/gutters/list/MeasurementsScreen.tsx", "modules/gutters/list/StartScreen.tsx",
+      "modules/gutters/list/StartScreen.tsx",
       "modules/gutters/prices/PricesScreen.tsx",
     ]);
     const using = outsideUi
@@ -672,20 +667,11 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ts = require("typescript") as typeof import("typescript");
   const BUTTON_COLUMNS_LEFT: Record<string, number> = {
-    "app/(tabs)/triage.tsx": 1,
     "app/estimate/new.tsx": 1, // stays: founder 23.11 (audit MAP wave 1 п.6, picture n09) — the four ways to add, two pairs over the lines
-    "app/purchase-order/[id].tsx": 1,
-    "features/PhotoStrip.tsx": 1,
-    "features/RelatedBlock.tsx": 1,
-    "features/StuckOps.tsx": 1,
-    "features/VisitChecklist.tsx": 1,
-    "features/VisitForm.tsx": 2,
-    "features/lead/LeadSheets.tsx": 3,
     "features/showcase/Buttons.tsx": 2, // stays: the «wrong» example of §7.5 on purpose; the two ButtonPair samples (row | column) side by side
     "features/showcase/ProtoV2.tsx": 1,
-    "modules/ModulePlaces.tsx": 2,
-    "modules/gutters/draw/AttrPanel.tsx": 1,
     "modules/gutters/settings/SettingsScreen.tsx": 1,
+    "modules/gutters/view/ViewScreen.tsx": 1, // came with main (#2990, «Привязать» · «Открыть EST-…» · «Открыть лид / клиента» under the drawing) — the Gutters zone's next wave
     "ui/confirmDialog.tsx": 2, // stays: a dialog may have three answers in a column (HIG Alerts; «Сохранить изменения?», DS §7.5)
     "ui/dateField.tsx": 1, // the quick days «Сегодня · Завтра · Без даты» are a choice, not actions — goes when they become ChoiceChips
   };
