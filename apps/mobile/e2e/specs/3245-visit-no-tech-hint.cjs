@@ -27,6 +27,6 @@ exports.run = async (h) => {
   for (const id of rows) if (!first && (await p.getByTestId(`vf-tech-${id}`).locator("visible=true").count())) first = id;
   h.expect(!!first, `С2 ${L}: the form lists people`);
   await tid(`vf-tech-${first}`).click();
-  await tid("vf-tech-none").waitFor({ state: "hidden", timeout: 4000 }).catch(() => {});
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="vf-tech-none"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 4000 });
   h.expect((await p.getByTestId("vf-tech-none").locator("visible=true").count()) === 0, `С2 ${L}: a person chosen — no line`);
 };
