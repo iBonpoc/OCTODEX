@@ -2,9 +2,9 @@
  * #3058: an estimate that went out remembers it after an edit — «Изменена после отправки», «Отправить изменения», the price reminder
  * only on the first send. One rule (features/estimateStatus): sentOnceAt = the later of lastSentAt / sentAt.
  */
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { changedAfterSend, draftWentOut, estimateView, laterIso, sentOnceAt } from "../src/features/estimateStatus";
+import { changedAfterSend, draftSendKey, draftWentOut, estimateView, isFirstSend, laterIso, sentOnceAt } from "../src/features/estimateStatus";
+import { sendIssues } from "../src/features/estimateDoc";
 import { normalizeDB } from "../src/data/normalize";
 import { makeSeed } from "../src/data/seed";
 
@@ -30,18 +30,23 @@ describe("an estimate that went out (#3058)", () => {
     expect(changedAfterSend({ status: "sent", sentAt: EDIT, savedAt: SENT })).toBe(false);
     expect(changedAfterSend({ status: "sent", sentAt: SENT, savedAt: EDIT })).toBe(true);
     expect(estimateView({ status: "sent", sentAt: SENT, savedAt: EDIT }).l).toBe("st.sent");
+    // #3162: not only «sent» — a client-signed estimate saved after it went is changed after it went too; before it went — not
+    expect(changedAfterSend({ status: "awaiting_countersign", sentAt: SENT, savedAt: EDIT })).toBe(true);
+    expect(changedAfterSend({ status: "awaiting_countersign", sentAt: EDIT, savedAt: SENT })).toBe(false);
   });
-  it("the store keeps it on save, the cloud reads it from the sent version, the editor and the price reminder use it", () => {
-    const store = readFileSync(new URL("../src/data/store.tsx", import.meta.url), "utf8");
-    expect(store).toContain("lastSentAt: laterIso(prev?.lastSentAt, prev?.sentAt)");
-    const repo = readFileSync(new URL("../src/cloud/repo.ts", import.meta.url), "utf8");
-    expect(repo).toContain("lastSentAt: (versionOf.get(s(e.sent_version_id))?.sent_at");
-    const editor = readFileSync(new URL("../src/app/estimate/new.tsx", import.meta.url), "utf8");
-    // the rule itself, not a variable name: «Отправить изменения» for an estimate that ever went out — in the header's ➤ here, in
-    // barSteps' `sentBefore` once #2970 lands (both read the same words)
-    expect(editor).toContain('existing.status !== "draft" || !!sentOnceAt(existing)');
-    const send = readFileSync(new URL("../src/features/sendEstimate.ts", import.meta.url), "utf8");
-    expect(send).toContain('firstSend: e.status === "draft" && !sentOnceAt(e)');
+  // the cloud reads it from the sent version — test/repoSentOnce.test.ts; the editor's «Отправить изменения» — e2e 558 (#3162:
+  // behaviour, not reading the source)
+  it("the price reminder is said only before the first send: a draft that went out does not repeat it (isFirstSend → sendIssues, as beforeSend)", () => {
+    const seed = makeSeed();
+    const e0 = seed.estimates.find((e) => e.doc && e.doc.options[0]?.lines.length)!;
+    const line = e0.doc!.options[0]!.lines[0]!;
+    // one line with the catalog's sample price still on it
+    const doc = { ...e0.doc!, options: e0.doc!.options.map((o, i) => (i ? o : { ...o, lines: o.lines.map((l) => (l.id === line.id ? { ...l, unitPriceCents: 1200, source: { module: "gutters", key: "k", testPrice: true, priceCents: 1200 } } : l)) })) } as never;
+    expect(isFirstSend({ status: "draft" })).toBe(true);
+    expect(sendIssues(doc, { firstSend: isFirstSend({ status: "draft" }) }).testPrice).toHaveLength(1);
+    expect(isFirstSend({ status: "draft", lastSentAt: SENT })).toBe(false);
+    expect(sendIssues(doc, { firstSend: isFirstSend({ status: "draft", lastSentAt: SENT }) }).testPrice).toHaveLength(0);
+    expect(isFirstSend({ status: "sent", sentAt: SENT })).toBe(false);
   });
   it("old data without lastSentAt (a phone of an older version, the demo seed) loads as before: sentOnceAt falls back to sentAt", () => {
     const seed = makeSeed();
@@ -65,11 +70,9 @@ describe("#3160: the card's step of a draft that went out", () => {
     expect(draftWentOut({ status: "sent", sentAt: SENT })).toBe(false);
     expect(draftWentOut({ status: "approved", sentAt: SENT })).toBe(false);
   });
-  it("both looks of the card use the rule and the editor's words: the object's step and the panel's button (1280)", () => {
-    const card = readFileSync(new URL("../src/features/EstimateCard.tsx", import.meta.url), "utf8");
-    // each `draftWentOut(e)` is followed (within its branch) by the editor's words
-    const at = [...card.matchAll(/draftWentOut\(e\)/g)].map((m) => m.index!);
-    expect(at.length).toBe(2);
-    for (const i of at) expect(card.slice(i, i + 260)).toContain('"r1.est.sendChanges"');
+  it("the card's words for a draft's send: went out — «Отправить изменения», never sent — «Отправить» (draftSendKey, both looks of the card)", () => {
+    expect(draftSendKey({ status: "draft", lastSentAt: SENT })).toBe("r1.est.sendChanges");
+    expect(draftSendKey({ status: "draft", sentAt: SENT })).toBe("r1.est.sendChanges");
+    expect(draftSendKey({ status: "draft" })).toBe("ue.send");
   });
 });

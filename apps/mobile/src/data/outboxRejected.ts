@@ -20,7 +20,7 @@ export const REJECTED_KEEP_MS = 30 * 24 * 3600_000;
 
 /** module: a batch of an add-on module's changes the server refused because the module is not active (spec 33 П21.1);
  *  estimate: a send the server refused for a known reason (REJECT_REASONS) */
-export type RejectedWhat = "deposit" | "invoice" | "payment" | "expense" | "module" | "estimate" | "merge" | "price" | "supplier" | "job";
+export type RejectedWhat = "deposit" | "invoice" | "payment" | "expense" | "module" | "estimate" | "merge" | "price" | "supplier" | "job" | "client";
 /**
  * The server's refusals we can explain: its hint (a code we chose in a migration) → our own words. Only these: the
  * server's text is never shown (review #259). estimate_lines_mismatch — the lock check of a version (migration
@@ -37,6 +37,9 @@ export const REJECT_REASONS = {
   merge_already_merged: "clientDup.rej.merged",
   // an old phone's people / tags for a card merged meanwhile (save_customer_people, set_customer_tags)
   customer_merged: "clientDup.rej.cardMerged",
+  // #3162 (migration 20261117710000): a client who owes is not made inactive — the move the server refused (the phone thought he
+  // owed nothing: an invoice came from another phone meanwhile); the client is back «Активный», the card says why
+  client_owes: "clients.rej.owes",
   // spec 37 (migration 20261110090000): purchase orders
   po_receiving: "po.rej.receiving",
   po_cancelled: "po.rej.cancelled",
@@ -119,6 +122,8 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   if (op.k === "estimate.reopen" && reason === "estimate_signed_meanwhile") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason };
   // a merge of two clients the phone showed as done (step 17 C3): never back silently — the kept card, and why
   if ((op.k === "customer.people" || op.k === "customer.tags") && reason === "customer_merged") return { ...base, what: "merge", href: `/client/${op.id}`, labelKey: "clientDup.rej.cardMergedTitle", reason };
+  // #3162: «Неактивный» refused — the client owes (an invoice from another phone meanwhile): never back to «Активный» silently
+  if (op.k === "customer.status" && reason === "client_owes") return { ...base, what: "client", href: `/client/${op.id}`, reason };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
