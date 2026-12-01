@@ -11,7 +11,8 @@ const { decide, stopsFrom, prLabelsFrom } = require("../../../scripts/pipelinePa
   decide: (a: { event: string; prLabels: string[]; stops: { number: number }[] }) => { pause: boolean; message: string };
   stopsFrom: (l: unknown) => { number: number }[];
 };
-const { pickRuns, waitFor } = require("../../../scripts/pipelineResume.cjs") as {
+const { pickRuns, waitFor, withRetry } = require("../../../scripts/pipelineResume.cjs") as {
+  withRetry: <T>(fn: () => T, o?: { tries?: number; pause?: (s: number) => void }) => T;
   waitFor: (runs: { id: number; status: string }[]) => boolean;
   pickRuns: (a: { prs: { number: number; runs: { id: number; conclusion: string; headSha: string; pauseFailed: boolean }[] }[]; prHeads: Record<number, string> }) => number[];
 };
@@ -112,5 +113,30 @@ describe("#1253: «починка» put on after the push still counts (a re-run
   });
   it("the pause step passes the PR number so the script can read the labels now", () => {
     expect(wf("checks.yml")).toMatch(/PR_NUMBER: \$\{\{ github\.event\.pull_request\.number \}\}/);
+  });
+});
+
+describe("pipelineResume: a GitHub server error is tried again (#3298)", () => {
+  const fail = (stderr: string) => Object.assign(new Error("Command failed: gh api"), { stderr });
+  it("two 502s, then the answer: the answer, after two pauses of 5 and 10 s", () => {
+    let n = 0;
+    const pauses: number[] = [];
+    const r = withRetry(() => { if (++n < 3) throw fail("gh: Server Error (HTTP 502)\n"); return "ok"; }, { pause: (s) => pauses.push(s) });
+    expect([r, n, pauses]).toEqual(["ok", 3, [5, 10]]);
+  });
+  it("a client error (404) is thrown at once, no pause", () => {
+    let n = 0;
+    const pauses: number[] = [];
+    expect(() => withRetry(() => { n++; throw fail("gh: Not Found (HTTP 404)\n"); }, { pause: (s) => pauses.push(s) })).toThrow();
+    expect([n, pauses]).toEqual([1, []]);
+  });
+  it("still 5xx after 3 calls: thrown, so the run is red and the director sees it", () => {
+    let n = 0;
+    expect(() => withRetry(() => { n++; throw fail("gh: Server Error (HTTP 503)\n"); })).toThrow();
+    expect(n).toBe(3);
+  });
+  it("every gh call of the script goes through the retry", () => {
+    const src = readFileSync(join(repo, "scripts/pipelineResume.cjs"), "utf8");
+    expect(src).toMatch(/const gh = \(args\) => withRetry\(\(\) => execFileSync\("gh"/);
   });
 });

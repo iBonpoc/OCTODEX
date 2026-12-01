@@ -124,8 +124,9 @@ export function appStackRoutes(state: NavState): string[] {
 export const LIGHTS_NO_TAB: readonly string[] = ["search"];
 /** the bar's own targets that are cards over the tabs, not tabs: they light their section, not the tab lying under them. «Деньги» opens
  *  /invoice (#3025; /finance redirects there) and its segment switches «Сметы · Счета · Оплаты» (features/moneyTabs HREF) — all three
- *  light «Деньги» (#3197: /invoice was missing, the tab the press came from stayed lit) */
-export const LIGHTS_OWN: readonly string[] = ["finance", "estimates", "invoice", "payments"];
+ *  light «Деньги» (#3197: /invoice was missing, the tab the press came from stayed lit); «Расходы» (/money, opened from «Ещё») is money
+ *  too — it lights «Деньги», not the «Ещё» under it (#3228) */
+export const LIGHTS_OWN: readonly string[] = ["finance", "estimates", "invoice", "payments", "money"];
 
 /** the tab a card was opened from: the focused route of the tab navigator lying under the cards; none when the tabs are on top
  *  or not in the stack (a deep link) */

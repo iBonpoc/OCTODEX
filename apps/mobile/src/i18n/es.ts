@@ -5691,7 +5691,7 @@ export const es: Dict = {
   "w2a.missedN.many": "{n} no realizadas",
   "w2a.missedN.other": "{n} no realizadas",
   "w2a.onSite": "en el sitio",
-  "w2a.checklist": "checklist",
+  "w2a.checklist": "lista de control",
   "w2a.tech": "técnico",
   "w2a.ofN": "{a} de {b}",
   "w2a.visitTitle": "Visita · {when}",
@@ -5728,7 +5728,10 @@ export const es: Dict = {
   "px1.tile.leadsWait": "espera {m}",
   "px1.tile.estimates": "Presupuestos en espera",
   "px1.tile.estDays": "hasta {n} d",
-  "px1.tile.overdue": "{n} vencidas",
+  "px1.tile.overdueN.one": "{n} vencida",
+  "px1.tile.overdueN.few": "{n} vencidas",
+  "px1.tile.overdueN.many": "{n} vencidas",
+  "px1.tile.overdueN.other": "{n} vencidas",
   "px1.payN.one": "{n} pago",
   "px1.payN.few": "{n} pagos",
   "px1.payN.many": "{n} pagos",
@@ -5898,4 +5901,6 @@ export const es: Dict = {
   "v2799.enRoute": "En camino",
   "v2799.enRouteSince": "En camino desde las {time}",
   "v2799.moveWhy": "La hora de la visita ya pasó: elija otra",
+  // #3245: the visit form with nobody chosen says where the visit goes
+  "v3245.noTech": "Sin técnico: irá a «Requiere atención»",
 };
