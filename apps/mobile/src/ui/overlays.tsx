@@ -309,6 +309,7 @@ export function Sheet({
   onEscape,
   canClose,
   footer: footerNow,
+  sticky,
   height: heightNow = "fit",
   onBack: onBackNow,
   help: helpNow,
@@ -319,6 +320,8 @@ export function Sheet({
   children: ReactNode;
   /** the pinned bottom bar (DS Б1): the main action, always in view above the keyboard; the body scrolls above it */
   footer?: ReactNode;
+  /** #3247 (DS А3): what stays pinned under the header while the body scrolls — the search of a long list */
+  sticky?: ReactNode;
   /** `fit` — by the content (default), at most `sheetHeightRatio`; `medium` — half the screen, can be pulled to `large`;
    *  `large` — nearly the full screen. Centred windows from 820 are always by the content. */
   height?: "fit" | "medium" | "large";
@@ -801,6 +804,7 @@ export function Sheet({
                 <View style={{ height: space[2] }} />
               )}
             </View>
+            {sticky && !ask ? <View testID="sheet-sticky" style={{ paddingBottom: space[2] }}>{sticky}</View> : null}
             {ask ? (
               <View style={{ gap: space[3] }} accessibilityLiveRegion="polite">
                 <T v="heading">{t("sheet.unsavedTitle")}</T>
