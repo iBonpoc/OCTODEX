@@ -76,6 +76,13 @@ export function parseBpsUpTo(text: string, maxBps: number): Parsed<number> {
   const p = parseBps(text);
   return p.state === "ok" && p.value > maxBps ? { state: "bad" } : p;
 }
+/** #869: what a typed text does to a money or percent value that may be 0 when empty: a number → that number; empty → 0;
+ *  unfinished («12,») or not a number → nothing (null), the value stays and the field says why */
+export function typedValue(p: Parsed<number>): number | null {
+  return p.state === "ok" ? p.value : p.state === "empty" ? 0 : null;
+}
+/** #869: leaving a field whose text is not its value (not a number, unfinished): the saved value is shown again */
+export const showSavedOnLeave = (p: Parsed<unknown>): boolean => p.state === "bad" || p.state === "partial";
 export function parseQuantity(text: string): Parsed<string> {
   return parseWith<string>(text, "", (c) => {
     if (fracDigits(c) > MAX_QTY_FRAC_DIGITS || c.split(".")[0]!.length > MAX_QTY_INT_DIGITS) return { state: "bad" };

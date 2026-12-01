@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { parseMoneyToCents } from "@octo/estimating-engine";
-import { parseBps, parseBpsUpTo, parseCents } from "../src/ui/numberInput";
+import { parseBps, parseBpsUpTo, parseCents, showSavedOnLeave, typedValue } from "../src/ui/numberInput";
 
 const src = (p: string) => fs.readFileSync(path.join(__dirname, "../src", p), "utf8");
 const ok = (value: number) => ({ state: "ok", value });
@@ -33,12 +33,30 @@ describe("#869 money text → cents (the fields' reading)", () => {
   });
 });
 
+describe("#869 what a typed text does to the value (the fields' hook, useParsedNumber)", () => {
+  it("a number → the value; empty → 0; unfinished or bad → nothing (the value that stood stays, the screen is told)", () => {
+    expect(typedValue(parseCents("12,50"))).toBe(1250);
+    expect(typedValue(parseCents(""))).toBe(0);
+    for (const s of ["12,", "-5", "1e5", "1.500,5", "0,5000"]) expect(typedValue(parseCents(s)), s).toBeNull();
+    expect(typedValue(parseBpsUpTo("150", 10000))).toBeNull();
+  });
+  it("leaving the field: a bad or unfinished text shows the saved value again; a right one stays", () => {
+    expect(showSavedOnLeave(parseCents("-5"))).toBe(true);
+    expect(showSavedOnLeave(parseCents("12,"))).toBe(true);
+    expect(showSavedOnLeave(parseCents("12,50"))).toBe(false);
+    expect(showSavedOnLeave(parseCents(""))).toBe(false);
+  });
+});
+
 describe("#869 percent with a ceiling", () => {
   it("above 100 % is an error, not 100 %", () => {
     expect(parseBpsUpTo("150", 10000)).toEqual(BAD);
     expect(parseBpsUpTo("100", 10000)).toEqual(ok(10000));
     expect(parseBpsUpTo("8,25", 10000)).toEqual(ok(825));
     expect(parseBps("150")).toEqual(ok(15000));
+  });
+  it("more than two decimals is an error, not a quiet rounding (was 8.875 → 8.88)", () => {
+    expect(parseBps("8.875")).toEqual(BAD);
   });
 });
 
@@ -47,8 +65,13 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   it("MoneyField and PctField do not parse with the engine's en-US parsers", () => {
     expect(fields).not.toMatch(/parseMoneyToCents/);
     expect(fields).not.toMatch(/parsePctToBps/);
-    expect(fields).toMatch(/useParsedNumber\(cents, centsToText, parseCents, onChange\)/);
+    expect(fields).toMatch(/useParsedNumber\(cents, centsToText, parseCents, onChange, onBad\)/);
     expect(fields).toMatch(/parseBpsUpTo\(s, maxBps\)/);
+  });
+  it("the sheets that record money turn their button off while the field says its text is wrong", () => {
+    expect(src("features/ContractStatement.tsx")).toMatch(/disabled=\{progress <= 0 \|\| badAmount\}/);
+    expect(src("features/payments/PaySheet.tsx")).toMatch(/disabled=\{amount <= 0 \|\| badAmount\}/);
+    expect(src("features/payments/RefundSheet.tsx")).toMatch(/const valid = amount > 0 && amount <= max && !badAmount;/);
   });
   it("the progress bill, the supplier tax of an item and the company's deposit do not cut a percent to 100 quietly", () => {
     for (const p of ["features/ContractStatement.tsx", "app/catalog/[id].tsx", "app/company/[section].tsx"]) {
