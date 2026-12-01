@@ -5926,6 +5926,13 @@ export const es: Dict = {
   "line.paidAll": "Pagado {paid}",
   "line.owes": "debe {due}",
   "line.noDebt": "sin deuda",
+  /* #3074 «Открыть форму ›» в «Заявки с сайта» («Открытые карточки» №3) */
+  "c3074.open": "Abrir formulario",
+  "c3074.openHint": "Así lo ven sus clientes; desde la vista previa no se envía nada",
+  "c3074.shareOff": "El formulario está desactivado: el enlace no funciona. Actívelo primero.",
+  "c3074.copiedOff": "Copiado. El formulario está desactivado: no llegarán solicitudes hasta que lo active.",
+  "c3074.openOff": "El formulario está desactivado: los clientes no lo ven. Actívelo arriba para verlo.",
+  "c3074.previewNote": "Vista previa: así ven el formulario sus clientes. Desde aquí no se envía nada.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "Sin técnico: irá a «Requiere atención»",
 };
