@@ -44,18 +44,26 @@ export const laterIso = (a?: string, b?: string): string | undefined => (a && b 
 /** #3058: when it last went to the client — the sent version's moment, or this version's own (an estimate never sent: none) */
 export const sentOnceAt = (e: { sentAt?: string; lastSentAt?: string }): string | undefined => laterIso(e.lastSentAt, e.sentAt);
 
+/** #1873 / #3058: the estimate goes to the client for the first time — a draft that never went out (the price reminder is said only then) */
+export const isFirstSend = (e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string }): boolean => e.status === "draft" && !sentOnceAt(e);
+
 /**
  * #3160: a draft that already went to the client (edited after «Отправить», #3058) — its next step is «Отправить изменения», never
  * «Отправить … клиент её ещё не видел»; the moment it went out is `sentOnceAt` (the same rule as the editor's «sentBefore»)
  */
 export const draftWentOut = (e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string }): boolean => e.status === "draft" && !!sentOnceAt(e);
 
+/** the words of a draft's send button on the card (its step and the panel's button, 1280): went out — «Отправить изменения», else «Отправить» */
+export const draftSendKey = (e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string }): "r1.est.sendChanges" | "ue.send" =>
+  draftWentOut(e) ? "r1.est.sendChanges" : "ue.send";
+
 /**
  * #3058 (founder: «изменена после отправки»; map S6): the client has an older version than this one — a draft that went out before and
- * was saved since, or a sent one saved after it went (the editor, before «Готово»)
+ * was saved since, or one that went out (sent, signed by the client, …) saved after it went (the editor, before «Готово»; #3162: not
+ * only «sent» — a client-signed estimate edited is changed after it went too)
  */
 export function changedAfterSend(e: { status: EstimateStatus; sentAt?: string; lastSentAt?: string; savedAt?: string; doc?: { savedAt?: string } }): boolean {
-  const sent = e.status === "draft" ? sentOnceAt(e) : e.status === "sent" ? e.sentAt : undefined;
+  const sent = e.status === "draft" ? sentOnceAt(e) : e.sentAt;
   const saved = e.doc?.savedAt ?? e.savedAt;
   return !!sent && !!saved && saved > sent;
 }
