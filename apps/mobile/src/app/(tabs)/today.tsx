@@ -3,7 +3,7 @@ import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
 import { visitDueCents } from "@/features/visitDue";
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { daysSince, isAssigned, isOpenVisit, visitEnd } from "@/features/schedule";
 import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
@@ -149,7 +149,7 @@ export default function Today() {
     }
     const { customer, property, job } = visitContext(db, v);
     const running = v.step !== "scheduled";
-    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v));
+    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company));
     const mine = isAssigned(v, db.me);
     // «мастер»: the assignee's first name; a sub — its company and «субподрядчик» (bug 20.11: «Valley · мастер»); nobody — «Не назначен»
     const who = visitWho(v, db.members, t);
@@ -202,7 +202,7 @@ export default function Today() {
   const crewSt = crew.map((x) => {
     const free = !(x.assigneeIds ?? (x.techId ? [x.techId] : [])).some((id) => db.members.some((m) => m.id === id));
     if (free) return { status: "warn" as const, label: t("proto.home.noTech"), kind: null };
-    const st = visitStatus(x, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, x));
+    const st = visitStatus(x, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, x), companyTz(db.company));
     const kind = st.label === "st.missed" ? ("missed" as const) : st.label === "late.enRoute" || st.label === "late.notLeft" ? ("late" as const) : null;
     // «Запланирован» says nothing more than its hour
     return x.step === "scheduled" && st.status === "neutral" ? undefined : { status: st.status, label: kind === "late" ? t("st.late") : t(st.label), kind };

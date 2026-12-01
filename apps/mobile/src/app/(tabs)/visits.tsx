@@ -1,6 +1,6 @@
 import { Linking, Platform } from "react-native";
 import { router } from "expo-router";
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { visitDueCents } from "@/features/visitDue";
 import { useI18n } from "@/i18n";
 import { useStore } from "@/data/store";
@@ -60,7 +60,7 @@ export default function Visits() {
     const lead = focus.leadId ? db.leads.find((l) => l.id === focus.leadId) : undefined;
     const addr = property ? `${property.address}, ${property.city}` : undefined;
     const running = focus.step !== "scheduled";
-    const st = visitStatus(focus, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, focus));
+    const st = visitStatus(focus, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, focus), companyTz(db.company));
     const soon = running ? undefined : startsIn(focus.start, Date.now(), t);
     const tel = (customer?.phone ?? lead?.phone)?.replace(/[^\d+]/g, "");
     return {
@@ -117,7 +117,7 @@ export default function Visits() {
   const rest = d.visits.filter((v) => v.id !== focus?.id);
   // one pill for a problem — on its first row; the others say it as a word (audit 12 §2.3: a wall of «Пропущен» / «Опаздывает»)
   const restSt = rest.map((v) => {
-    const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v)));
+    const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company)));
     return v.step === "scheduled" && st.status === "neutral" ? undefined : st;
   });
   const restShown = quietStatuses(restSt.map((s) => s?.status));

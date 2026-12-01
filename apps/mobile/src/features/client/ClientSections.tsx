@@ -40,7 +40,7 @@ import { isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { plateHalves } from "@/features/planSlots";
 import { visitStatus } from "@/features/visitStatus";
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { mailtoHref } from "@/features/contactLinks";
 import {
@@ -319,7 +319,7 @@ function useAheadRow(f: ClientFacts) {
     const today = off === 0;
     const tech = memberName(db, v.techId, t)?.split(" ")[0];
     const past = new Date(v.start).getTime() <= Date.now();
-    const own = visitStatus(v, db.members, Date.now(), lateAfterOf(db));
+    const own = visitStatus(v, db.members, Date.now(), lateAfterOf(db), undefined, companyTz(db.company));
     const ownWord = own.label === "late.enRoute" || own.label === "late.notLeft" ? "st.late" : own.label;
     const todayPill = going ? { status: "info" as const, label: t("px2.cv.going") } : past ? { status: own.status, label: t(ownWord) } : { status: "info" as const, label: t("px2.cv.soon") };
     const job = findJob(db, v.jobId);
@@ -496,7 +496,7 @@ export function useClientVisitRow(f: ClientFacts) {
   const { db, r } = f;
   return (v: Visit, testID = `client-visit-${v.id}`) => {
     const job = findJob(db, v.jobId);
-    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db));
+    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), undefined, companyTz(db.company));
     const people = (v.assigneeIds?.length ? v.assigneeIds : [v.techId]).map((id) => memberName(db, id, t)?.split(" ")[0]).filter(Boolean).join(", ");
     const end = new Date(new Date(v.start).getTime() + (v.durationMin || 0) * 60_000).toISOString();
     // «1:00–3:00 PM», but «10:00 AM–1:00 PM» across noon (rule 7; design review #3072: «10:00–1:00 PM» read as the night);
