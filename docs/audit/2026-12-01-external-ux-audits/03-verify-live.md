@@ -1,5 +1,7 @@
 # Live verification of external UX audit claims — https://gorix.expo.app (build "GoRix v1.0.0 · 3114 · Sun, Nov 29 11:22 PM")
 
+Статус: **проверка внешних аудитов для основателя (01.12.2026)**; итог и задачи — README этой папки.
+
 Checked 01.12.2026 ~12:20–1:00 PM LA, Playwright Chromium, 390×844 (isMobile, touch), also 360 and 1024; light + dark; EN default, ES and RU via App settings.
 Shots dir: `(снимок в сессии руководителя №12)` (paths below are relative to it). Scripts: `.../scratchpad/live/s*.js`.
 

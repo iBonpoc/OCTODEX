@@ -1,5 +1,7 @@
 # Проверка внешних аудитов UX (29–30.11) по коду и правилам — origin/main 78f90fd06 (30.11)
 
+Статус: **проверка внешних аудитов для основателя (01.12.2026)**; итог и задачи — README этой папки.
+
 Только чтение. Код — `git show origin/main:…`, DS — `design/naryad-ds/DESIGN-SYSTEM.md` на main. Задачи — поиск через `gh api search/issues` (поиск по-русски слабый: «нет задачи» значит «не нашёл»).
 
 Вердикты: TRUE / FALSE / PARTLY / OUTDATED / BY DESIGN / CAN'T TELL.

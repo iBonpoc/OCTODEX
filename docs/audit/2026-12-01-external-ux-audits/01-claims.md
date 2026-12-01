@@ -1,5 +1,7 @@
 # Claims to verify — two external UX audits of gorix.expo.app (29–30.11.2026)
 
+Статус: **проверка внешних аудитов для основателя (01.12.2026)**; итог и задачи — README этой папки.
+
 Source: the founder pasted two audits written by other AIs ("Muse" — Playwright + computed styles, 390×844, also 360/320/1024; and "ChatGPT" — accessibility tree + screenshots 397×844). Treat every claim as unverified. Demo data and app state may differ between their sessions and now (main has moved since 29.11).
 IDs: C = critical, M = major, m = minor, DS = design-system, Q = "decision for the owner", P = positive claim.
 
