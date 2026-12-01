@@ -356,8 +356,8 @@ describe("design system: the showcase covers everything (#1093, Настройк
     const missing = Object.keys(tokens).filter((g) => !listed(g));
     expect(missing, "add the token group to a section of features/showcase/registry.ts").toEqual([]);
   });
-  it("every section points to a heading that exists in DESIGN-SYSTEM.md", () => {
-    const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "naryad-ds", "DESIGN-SYSTEM.md"), "utf8");
+  it("every section points to a heading that exists in GORIX-DS.md", () => {
+    const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
     const bad: string[] = [];
     for (const m of reg.matchAll(/ds: "§(\d+(?:\.\d+)?)"/g)) {
       const n = m[1]!;
@@ -369,14 +369,14 @@ describe("design system: the showcase covers everything (#1093, Настройк
 
 // #2350 (SCREEN-SPECS.md): every variant of the last v2 pass is written in DS §12.14 and drawn by the showcase
 describe("design system: the v2 variants are written and shown (DS §12.14)", () => {
-  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "naryad-ds", "DESIGN-SYSTEM.md"), "utf8");
+  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
   const sec = ds.slice(ds.indexOf("### 12.14."), ds.indexOf("### 12.15."));
   it("DS §12.14 exists and comes before §12.15", () => expect(sec.length).toBeGreaterThan(1000));
   it.each(V2_VARIANTS.map((v) => [`${v.part} ${v.prop}`, v] as const))("%s", (_, v) => {
     const src = readFileSync(join(ROOT, v.src), "utf8");
     expect(new RegExp(`\\b${v.part}\\b`).test(src), `${v.part} is not in ${v.src} any more — update V2_VARIANTS`).toBe(true);
     expect(new RegExp(`\\b${v.prop}\\b`).test(src), `${v.part}: prop «${v.prop}» is not in ${v.src} any more`).toBe(true);
-    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in DESIGN-SYSTEM.md §12.14`).toBe(true);
+    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in GORIX-DS.md §12.14`).toBe(true);
     if (v.shown) expect(readFileSync(join(ROOT, "features", "showcase", v.shown), "utf8").includes(v.use), `show ${v.part} ${v.use.trim()} in features/showcase/${v.shown}`).toBe(true);
     else expect(v.why ?? "", "a variant not in the showcase says where it is seen").not.toBe("");
   });
