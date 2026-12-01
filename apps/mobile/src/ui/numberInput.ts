@@ -70,6 +70,12 @@ export function parseBps(text: string): Parsed<number> {
     return v === null || v > MAX_BPS ? { state: "bad" } : { state: "ok", value: v };
   });
 }
+/** #869: a percent with a ceiling (a deposit or a progress bill is at most 100 %): above it is an error under the field, never a
+ *  quiet cut to the ceiling */
+export function parseBpsUpTo(text: string, maxBps: number): Parsed<number> {
+  const p = parseBps(text);
+  return p.state === "ok" && p.value > maxBps ? { state: "bad" } : p;
+}
 export function parseQuantity(text: string): Parsed<string> {
   return parseWith<string>(text, "", (c) => {
     if (fracDigits(c) > MAX_QTY_FRAC_DIGITS || c.split(".")[0]!.length > MAX_QTY_INT_DIGITS) return { state: "bad" };

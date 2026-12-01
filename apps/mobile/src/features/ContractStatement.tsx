@@ -156,12 +156,13 @@ export function ContractStatement({
             full
             value={mode}
             onChange={setMode}
+            testID="statement-progress-mode"
             items={[
               { key: "pct", label: t("ue.depositPct") },
               { key: "fixed", label: t("ue.depositUsd") },
             ]}
           />
-          {mode === "pct" ? <PctField bps={bps} onChange={(b) => setBps(Math.min(b, 10000))} /> : <MoneyField cents={cents} onChange={setCents} />}
+          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} /> : <MoneyField cents={cents} onChange={setCents} />}</View>
           <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("inv.progressTitle")} />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">
