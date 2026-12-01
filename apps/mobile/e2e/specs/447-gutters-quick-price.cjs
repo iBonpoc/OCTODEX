@@ -35,7 +35,7 @@ exports.run = async (h) => {
   const tap = async (loc) => { taps++; await loc.click(); };
 
   await h.seed("octo.role.v1", "director");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitDb((db) => !!db.company?.modules?.gutters?.enabled, "on");
   await h.go("/module/gutters/prices");

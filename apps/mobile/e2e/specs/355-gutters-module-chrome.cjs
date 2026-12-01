@@ -20,7 +20,7 @@ exports.run = async (h) => {
     h.expect(false, what);
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 

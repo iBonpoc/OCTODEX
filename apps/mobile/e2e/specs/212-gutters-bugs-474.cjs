@@ -53,7 +53,7 @@ exports.run = async (h) => {
     await p.waitForTimeout(400);
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitFor(async () => (await tid("module-gutters-status").count()) === 1, "the module's status");
   await h.go("/module/gutters/draw");

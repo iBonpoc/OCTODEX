@@ -60,7 +60,7 @@ exports.run = async (h) => {
   h.expect(/Водостоки \(Gutters\)/.test(chk) && !/Модуль: gutters/.test(chk), `the module's name on the checklist card: ${chk}`);
 
   // switched on: the module's own starters are offered (the core has none; #1323)
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitFor(async () => !!(await h.db()).company?.modules?.gutters?.enabled, "Gutters on");
   await h.go("/estimate/templates");

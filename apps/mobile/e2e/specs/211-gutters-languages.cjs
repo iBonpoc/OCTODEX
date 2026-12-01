@@ -94,7 +94,7 @@ exports.run = async (h) => {
     await clean("the module's prices", lang);
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitFor(async () => (await tid("module-gutters-enable").count()) === 0 || !/^(Off|Выкл)/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await pass("EN");

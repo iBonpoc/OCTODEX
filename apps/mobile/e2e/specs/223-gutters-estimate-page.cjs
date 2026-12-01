@@ -37,7 +37,7 @@ exports.run = async (h) => {
 
   await h.go("/today");
   const lead = (await db()).leads.find((l) => l.propertyId) || (await db()).leads[0];
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
 

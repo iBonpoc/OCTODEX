@@ -44,7 +44,7 @@ exports.run = async (h) => {
   h.expect((await measureBtn().count()) === 0, "off: no «Замер» on the lead");
 
   // on (the trial)
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 

@@ -24,7 +24,7 @@ exports.run = async (h) => {
   h.expect((await tid("client-measure").count()) === 0, "no measuring module — no «Замер» icon");
 
   // Gutters on — the icon is the address's measurement
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await tid("module-gutters-status").waitFor({ timeout: 8000 });
   await h.go(`/client/${one.id}`);

@@ -33,7 +33,7 @@ exports.run = async (h) => {
     await item.waitFor({ state: "hidden", timeout: 3000 });
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");

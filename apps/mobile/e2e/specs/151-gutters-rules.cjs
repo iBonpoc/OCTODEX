@@ -51,7 +51,7 @@ exports.run = async (h) => {
 
   await h.go("/today");
   await setRole(h, "director");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
 

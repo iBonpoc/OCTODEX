@@ -37,7 +37,8 @@ function resolve(from: string, spec: string): string | null {
   return null;
 }
 const TEMPLATES = join(SRC, "ui", "templates") + sep;
-const TEMPLATE_NAMES = ["OverviewScreen", "ListScreen", "ObjectScreen", "EditorScreen", "CalendarScreen"];
+// #3247: «Страница модуля» (ModulePage, GORIX-DS §12.3) — the sixth template
+const TEMPLATE_NAMES = ["OverviewScreen", "ListScreen", "ObjectScreen", "EditorScreen", "CalendarScreen", "ModulePage"];
 const TEMPLATE_FILES = new Set(TEMPLATE_NAMES.map((n) => join(SRC, "ui", "templates", `${n}.tsx`)));
 const SEARCHED = [APP, join(SRC, "features"), join(SRC, "modules")].map((d) => d + sep);
 const stripComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");

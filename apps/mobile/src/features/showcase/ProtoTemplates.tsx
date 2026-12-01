@@ -12,13 +12,13 @@ import { useI18n } from "@/i18n";
 import { NO_UNDO } from "@/data/undo";
 import { addDays, todayKey, type DayKey } from "@/features/calendar";
 import type { DayLoad } from "@/features/planFeed";
-import { Segmented, TextField } from "@/ui/controls";
+import { Button, Segmented, TextField } from "@/ui/controls";
 import { GroupRow } from "@/ui/groupedList";
 import { ListPanel } from "@/ui/listPanel";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Empty, FieldGroup } from "@/ui/surfaces";
-import { CalendarScreen, EditorScreen, ListScreen, ObjectScreen, OverviewScreen } from "@/ui/templates";
+import { CalendarScreen, EditorScreen, ListScreen, ModulePage, ObjectScreen, OverviewScreen } from "@/ui/templates";
 
 /** demo people and sums (not UI words) */
 const DEMO = [
@@ -216,6 +216,30 @@ export function ProtoTemplates() {
         empty={<Empty icon="calendar" title={t("ds.tpl.freeDay")} />}
         undated={{ label: t("ds.tpl.undated", { n: 3 }), onPress: said(t("ds.tpl.undated", { n: 3 })) }}
       />
+      {/* #3247 (spec 71 §4.4): the module's own page — three states side by side: off (the main step), on (the switch), trial over */}
+      <Heading title={t("ds.tpl.module")} hint={t("ds.tpl.moduleHint")} />
+      {(["off", "on", "over"] as const).map((st) => (
+        <ModulePage
+          key={st}
+          preview
+          testID={`tpl-module-${st}`}
+          title={t("ds.tpl.modName")}
+          subtitle={t("mod.title")}
+          back={said(t("common.back"))}
+          icon="home"
+          heading={t("ds.tpl.modFull")}
+          hint={t("ds.tpl.modWhat")}
+          status={st === "on" ? { status: "info", label: t("mod.st.trial", { n: 5 }) } : st === "over" ? { status: "warn", label: t("mod.st.expired") } : { status: "neutral", label: t("mod.st.off") }}
+          banner={st === "over" ? { title: t("mod.st.expired"), hint: t("mod.lockedHint") } : undefined}
+          toggle={st === "on" ? { label: t("mod.page.on"), caption: t("mod.page.onHint"), value: true, onChange: () => said(t("mod.disable"))() } : undefined}
+          main={st === "off" ? <Button label={t("mod.startNoTerm")} icon="check" onPress={said(t("mod.startNoTerm"))} /> : st === "over" ? <Button label={t("mod.pay")} icon="wallet" disabled onPress={() => {}} /> : undefined}
+          groups={[
+            { key: "work", title: t("mod.page.groupWork"), rows: [{ key: "a", title: t("ds.tpl.modRowA"), lead: { icon: "note" }, chevron: true, onPress: said(t("ds.tpl.modRowA")) }] },
+            { key: "set", title: t("mod.page.groupSettings"), rows: [{ key: "b", title: t("ds.tpl.modRowB"), lead: { icon: "box" }, chevron: true, onPress: said(t("ds.tpl.modRowB")) }] },
+          ]}
+          disable={st === "on" ? { label: t("mod.disable"), onPress: said(t("mod.disable")) } : undefined}
+        />
+      ))}
     </View>
   );
 }

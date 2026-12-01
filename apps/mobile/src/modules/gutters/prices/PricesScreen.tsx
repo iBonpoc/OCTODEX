@@ -50,7 +50,7 @@ export default function GutterPricesScreen() {
   const ro = !staff || !active;
   const catalog = store.db.catalog;
   const companyId = store.db.company?.id ?? "demo";
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules/gutters"));
 
   const labor = useMemo(() => laborRows(), []);
   const parts = useMemo(() => materialRows(raw), [raw]);
@@ -176,7 +176,7 @@ export default function GutterPricesScreen() {
             testID="gpr-locked"
             title={t("mod.gutters.set.locked")}
             hint={t(k("lockedHint"))}
-            action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
+            action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
           />
         ) : !staff ? (
           <Banner tone="info" testID="gpr-ro" title={t(k("askOffice"))} />

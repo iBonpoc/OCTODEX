@@ -67,7 +67,7 @@ exports.run = async (h) => {
     order: text(await printVia("view-pdf-shop-order")),
   });
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   const d0 = await db();

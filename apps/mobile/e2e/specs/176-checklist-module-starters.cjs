@@ -20,7 +20,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("chk-starter-gutters-pre").count()) === 0, "module off: no starters");
 
   // on: the three starters
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   for (let i = 0; i < 20 && !(await h.db()).company?.modules?.gutters?.enabled; i++) await p.waitForTimeout(150);
   await h.go("/company/checklists");

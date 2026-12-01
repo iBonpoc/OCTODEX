@@ -194,7 +194,7 @@ export default function BenchScreen() {
     await Clipboard.setStringAsync(reportText(results, head, word, (k) => t(nameKey[k])));
     toast.show(t("mod.gutters.bench.copied"));
   };
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules/gutters"));
   const done = results.length === ORDER.length && !phase;
   const canvasH = Math.round(win.height * (done ? 0.36 : 0.5));
 

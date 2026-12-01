@@ -155,7 +155,7 @@ export default function GutterSettingsScreen() {
   const active = moduleUsable(access);
   const director = store.role === "director";
   const ro = !director || !active;
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules/gutters"));
 
   /**
    * A refusal (the last choice, too large, a colour twice, the palette full) is said under its own field: a toast would
@@ -231,7 +231,7 @@ export default function GutterSettingsScreen() {
             testID="gset-locked"
             title={t(k("locked"))}
             hint={t(k("lockedHint"))}
-            action={director ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
+            action={director ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
           />
         ) : !director ? (
           <Banner tone="info" testID="gset-ro" title={t(k("askOwner"))} />

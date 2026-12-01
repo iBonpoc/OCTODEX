@@ -7,6 +7,8 @@
  * - a stored row with a term (unlimited: false — only e2e writes it) whose trial is over → «Пробный период закончился»,
  *   the «nothing is saved» note, «Подключить» off with «Оплата — скоро»;
  * - the step «Направления» links to the page; the office (dispatcher) sees it read-only: the note, no buttons.
+ * - #3247 (spec 71 §4.4): «Модули» is a list — one row per module (its mark, name, status) → the module's own page
+ *   /company/modules/gutters; «Отключить» asks in the middle (DS Б3) before it switches off.
  * Waits on the stored data by condition (the phone's copy is written with a pause), finds things by testID.
  */
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
@@ -35,6 +37,12 @@ exports.run = async (h) => {
   await tid("company-modules").scrollIntoViewIfNeeded();
   await tid("company-modules").getByRole("button").click();
   await p.waitForURL(/\/company\/modules$/, { timeout: 5000 });
+  // the list: a row per module with its status (icon + word) → the module's page
+  await tid("module-row-gutters").waitFor({ timeout: 5000 });
+  h.expect(/Не подключён/.test(await tid("module-row-gutters").innerText()), "the row says the status");
+  await h.shot("list");
+  await tid("module-row-gutters").click();
+  await p.waitForURL(/\/company\/modules\/gutters$/, { timeout: 5000 });
   await tid("module-gutters").waitFor({ timeout: 5000 });
   await waitStatus(/^Не подключён$/, "never switched on");
   const card = await tid("module-gutters").innerText();
@@ -58,6 +66,10 @@ exports.run = async (h) => {
   await waitStatus(/^Без срока$/, "on again");
   db = await waitDb((d) => gut(d) && gut(d).enabled, "on again is saved");
   await tid("module-gutters-disable").getByRole("button").click();
+  // DS Б3: asked in the middle; «Отмена» keeps it on
+  await tid("module-gutters-disable-ask").waitFor({ timeout: 3000 });
+  await tid("module-gutters-disable-yes").click();
+  await tid("module-gutters-disable-ask").waitFor({ state: "detached", timeout: 3000 });
   await waitStatus(/^Отключён$/, "switched off");
   await waitDb((d) => gut(d) && gut(d).enabled === false, "off is saved, the row stays");
   await tid("module-gutters-enable").waitFor({ timeout: 3000 });
@@ -75,7 +87,7 @@ exports.run = async (h) => {
     raw.db.company.modules.gutters.unlimited = false;
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
   });
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters").waitFor({ timeout: 5000 });
   await waitStatus(/^Пробный период закончился$/, "the trial is over");
   const over = await tid("module-gutters").innerText();
@@ -94,7 +106,7 @@ exports.run = async (h) => {
 
   // the office: read-only
   await setRole(h, "dispatcher");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters").waitFor({ timeout: 5000 });
   await h.expectText(/Только просмотр — менять может директор/, "the read-only note for the office");
   h.expect((await tid("module-gutters-pay").count()) === 0 && (await tid("module-gutters-disable").count()) === 0, "no buttons for the office");

@@ -188,7 +188,7 @@ export default function MeasurementsScreen() {
           testID="measurements-expired"
           title={t("mod.st.expired")}
           hint={t("mod.lockedHint")}
-          action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
+          action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
         />
       ) : null}
       {items.length === 0 ? (

@@ -70,7 +70,7 @@ exports.run = async (h) => {
     await move(best, [best[0], best[1] + travel], steps);
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");

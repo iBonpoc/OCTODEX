@@ -1363,7 +1363,7 @@ function DrawCanvas() {
   const back = () => {
     flush();
     if (router.canGoBack()) router.back();
-    else router.replace("/company/modules");
+    else router.replace("/company/modules/gutters");
   };
 
   // the save mark (#507): saved at all, and whether something still waits to go out
@@ -1579,7 +1579,7 @@ function DrawCanvas() {
             <StatusChip status="warn" label={t("mod.gutters.draw.notSaved")} />
             <T v="caption">{t(access === "expired" ? "mod.gutters.draw.expired" : "mod.gutters.draw.off")}</T>
             <RowView style={{ flexWrap: "wrap", gap: space[2] }}>
-              <Button label={t("mod.gutters.draw.connect")} variant="secondary" onPress={() => router.push("/company/modules")} />
+              <Button label={t("mod.gutters.draw.connect")} variant="secondary" onPress={() => router.push("/company/modules/gutters")} />
               {/* past the trial a draft opens for reading — its photos too (founder О2) */}
               {mPhotos && !wide ? (
                 <View testID="draw-photos-open">

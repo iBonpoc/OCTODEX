@@ -146,7 +146,7 @@ exports.run = async (h) => {
 
   // Gutters: the tape keeps the finger — a drag down over it does not close «Длина желоба»
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   for (let i = 0; i < 40 && !/^Без срока/.test((await tid("module-gutters-status").innerText()).trim()); i++) await p.waitForTimeout(150);
   await h.go("/module/gutters/draw");

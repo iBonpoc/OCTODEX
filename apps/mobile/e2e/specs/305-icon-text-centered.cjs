@@ -8,7 +8,7 @@ const { skipLength, closeDsMenu, openView, showSection } = require("../gutters.c
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-enable").getByRole("button").click();
   await p.waitForFunction(() => /^Без срока/.test(document.querySelector('[data-testid="module-gutters-status"]')?.textContent?.trim() ?? ""), null, { timeout: 8000 });
   await h.go("/module/gutters/draw");
