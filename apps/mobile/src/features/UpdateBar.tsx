@@ -1,19 +1,38 @@
 /**
  * «Обновить» (#1912, DS §15.3а): the strip under the header of every screen — «Доступна новая версия · Обновить» — and the driver that looks for
- * updates. The strip is a state of the app, not a result of an action (so not a toast): one at a time, closable, comes back at the next launch.
+ * updates (the phone — over the air; the web — `/version.json` of the site, #3227). The strip is a state of the app, not a result of an action (so not a toast): one at a time, closable, comes back at the next launch.
  */
 import { useEffect } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import * as Updates from "expo-updates";
 import { useI18n } from "@/i18n";
 import { Banner } from "@/ui/banner";
 import { applyDownloadedUpdate, checkForUpdate, hideStrip, noteDownloaded, updatesSupported, useUpdateState } from "./appUpdate";
-import { CHECK_EVERY_MS, updateView } from "./updateRules";
+import { CHECK_EVERY_MS, updateView, WEB_CHECK_EVERY_MS } from "./updateRules";
 
 /** mounted once in the shell: the first look, a look at every return to the app and one every `CHECK_EVERY_MS` while it is open */
 export function UpdateDriver() {
+  if (Platform.OS === "web") return <WebDriver />;
   if (!updatesSupported()) return null;
   return <NativeDriver />;
+}
+
+/** the web (#3227): the same looks — at the start, when the tab comes back into view, every `WEB_CHECK_EVERY_MS` while it is seen */
+function WebDriver() {
+  useEffect(() => {
+    void checkForUpdate("foreground");
+    const seen = () => document.visibilityState === "visible";
+    const onVisible = () => seen() && void checkForUpdate("foreground");
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(() => {
+      if (seen()) void checkForUpdate("timer");
+    }, WEB_CHECK_EVERY_MS);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
+    };
+  }, []);
+  return null;
 }
 
 function NativeDriver() {
