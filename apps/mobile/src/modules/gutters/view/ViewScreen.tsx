@@ -32,8 +32,8 @@ import { docWho } from "../docWho";
 import { fmtLen } from "../canvas/format";
 import { fromElements } from "../canvas/model";
 import { gutterData, KEY, measurementOf } from "../data";
-import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, makeEstimate, ofMeasurement, otherEstimates, pageIdOf } from "../estimateLink";
-import { estimateView } from "@/features/estimateStatus";
+import { clientLangOf, estimateAction, estimateOfMeasurement, makeEstimate, ofMeasurement, otherEstimates, pageIdOf } from "../estimateLink";
+import { estimateStatusView } from "@/features/estimateStatus";
 import { CardHead } from "./CardHead";
 import { MeasurementObject } from "./MeasurementObject";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -144,14 +144,11 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     const d = docWho(store.db, m, tt("mod.gutters.pdf.draft"));
     return d.address ?? d.who;
   };
-  /** `silent` (#3027, spec 70 §4.1 А): the step that runs by itself — after «Готово» or a link the person stays on the card, a toast says
-   *  what was done with «Вернуть»; where the person may not make an estimate (a tech, «notHere») — nothing, no false toast */
-  const doEstimate = (silent = false) => {
+  const doEstimate = () => {
     if (!m || busy.current) return;
-    if (action.kind === "open") return silent ? undefined : router.push(`/estimate/${action.estimateId}` as Href);
+    if (action.kind === "open") return router.push(`/estimate/${action.estimateId}` as Href);
     busy.current = true;
     const tc = tFor(clientLangOf(store.db, m));
-    const companyTz = companyForPortal(store.db, store.companyName ?? APP_NAME).timezone;
     // the drawing as on paper (#739), in the client's language: the estimate's page on /p/ and in its PDF (S6g, #705)
     const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
     const page = drawing.runs.length
@@ -162,38 +159,17 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
           blueprint(drawing, tc, { company: company.name, address: placeText(tc), date: docDay(new Date().toISOString(), company.timezone), rough: m.accuracy !== "tape", fmt }, DP.pageW),
         )
       : undefined;
-    // #3027 (spec 70 §4.3): the measurement's own section in the estimate, in the client's language — «Gutters · по замеру 11/26»
-    const section = tc("mod.gutters.est.section", { d: docDay(new Date().toISOString(), companyTz) });
-    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, ...(page ? { page } : {}) });
+    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), ...(page ? { page } : {}) });
     if (!r.ok) {
       busy.current = false;
-      if (silent) return;
       toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
       return;
     }
-    const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
-    toast.show(r.joined ? t("mod.gutters.est.joined", { n: n ?? "" }) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made"), r.undo);
-    if (silent) {
-      busy.current = false;
-      return;
-    }
+    toast.show(t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.made"), r.undo);
     router.push(`/estimate/new?id=${encodeURIComponent(r.estimateId)}` as Href);
   };
   // «Смета из замера» (the lead) and «Обновить из замера» (the estimate's note) come here with estimate=1. Opening a link never writes:
   // an estimate to open is opened (nothing changes); one to make or update is ASKED — the person presses (the question on top)
-  // #3027 (founder 26.11, #3047 А, #3048 А): the estimate comes BY ITSELF — after «Готово» on the canvas (from=draw) and when a draft gets its
-  // lead or client here (a link): a new one, into the job's open one (a sent one too: «Изменена после отправки»), or its own draft
-  // brought up to the drawing. Its own sent or signed one is never changed by itself (the step asks). Once per arrival / per link.
-  const who = m ? m.leadId ?? m.propertyId ?? null : null;
-  const autoAt = useRef<{ who: string | null; done: boolean }>({ who, done: from !== "draw" });
-  useEffect(() => {
-    if (!m || panel) return;
-    const linked = !autoAt.current.who && !!who;
-    autoAt.current.who = who;
-    if (autoAt.current.done && !linked) return;
-    autoAt.current.done = true;
-    if (autoEstimateNow(store.db, m, drawing.runs.length > 0)) doEstimate(true);
-  });
   const auto = useRef(!!autoEstimate);
   const [ask, setAsk] = useState(false);
   useEffect(() => {
@@ -247,9 +223,6 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     return ld ? { kind: "lead" as const, name: ld.name, href: `/lead/${ld.id}` } : null;
   })();
   const other = otherEstimates(store.db, m)[0];
-  // #3027: the job's open estimate the step puts this drawing into — «Добавить в EST-0006» (not a second estimate)
-  const tg = action.kind === "make" ? estimateTarget(store.db, m) : null;
-  const joinTo = tg?.kind === "join" ? tg.estimate : null;
   /** the panel's (1280, `!obj`) one main button by the state (#699): «Привязать…», else the estimate's step — beside it only «Править чертёж» (#3065) */
   const panelMain: { props: { label: string; icon: "user" | "chevronRight" | "plus"; onPress: () => void }; id: string } | null =
     obj || !money$ ? null
@@ -257,7 +230,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     : action.kind === "make" || action.kind === "update" || action.kind === "open"
       ? {
           props: {
-            label: joinTo && action.kind === "make" ? t("mod.gutters.est.addTo", { n: joinTo.number ?? "" }) : t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"),
+            label: t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"),
             icon: action.kind === "open" ? "chevronRight" : "plus",
             onPress: () => doEstimate(),
           },
@@ -358,16 +331,17 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
             <View testID="view-next" style={{ gap: space[1] }}>
               <T v="body" w="semibold">{t(linkedTo.kind === "lead" ? "mod.gutters.card.atLead" : "mod.gutters.card.atClient", { name: linkedTo.name })}</T>
               {money$ && other && action.kind === "make" ? (
-                <View testID="view-next-other"><T v="caption" tone="mut">{t("mod.gutters.card.otherEst", { n: other.number ?? "", state: t(estimateView(other).l) })}</T></View>
+                <View testID="view-next-other"><T v="caption" tone="mut">{t("mod.gutters.card.otherEst", { n: other.number ?? "", state: t(estimateStatusView(other.status).l) })}</T></View>
               ) : null}
             </View>
           ) : null}
-          {/* one main and «Править чертёж» — the pair of DS §7.5 (side by side, or full width one under the other when they do not fit) */}
+          {/* one main and «Править чертёж» — the pair of DS §7.5 (side by side, or full width one under the other when they do not fit);
+              on its own card the step and the pencil stand in «Сейчас» (#3182, #3183) — here «Править чертёж» only without a step */}
           {panelMain ? (
             <ButtonPair main={panelMain.props} second={{ label: t("mod.gutters.view.edit"), icon: "pencil", onPress: edit }} ids={{ main: panelMain.id, second: "view-edit" }} />
-          ) : (
+          ) : !obj || !money$ || !["needLead", "make", "update", "open"].includes(action.kind) ? (
             <View testID="view-edit" style={{ alignItems: "flex-start" }}><Button label={t("mod.gutters.view.edit")} icon="pencil" variant="secondary" onPress={edit} /></View>
-          )}
+          ) : null}
           {action.kind === "update" ? (
             <View testID="view-stale"><T v="caption" tone="mut">{t("mod.gutters.view.stale")}</T></View>
           ) : null}
@@ -427,7 +401,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
             <ListGroup>
               {[
                 ...(m.updatedAt ? [{ key: "drawn", icon: "pencil" as const, title: t("mod.gutters.hist.drawn"), at: m.updatedAt }] : []),
-                ...estimates.map((e) => ({ key: e.id, icon: "invoice" as const, title: t("mod.gutters.hist.est", { n: e.number ?? "", state: t(estimateView(e).l) }), at: e.sentAt ?? "" })),
+                ...estimates.map((e) => ({ key: e.id, icon: "invoice" as const, title: t("mod.gutters.hist.est", { n: e.number ?? "", state: t(estimateStatusView(e.status).l) }), at: e.sentAt ?? "" })),
               ].sort((a, b) => b.at.localeCompare(a.at)).map((x) => (
                 <GroupRow key={x.key} compact lead={{ icon: x.icon }} title={x.title} subtitle={x.at ? day(x.at) : undefined} testID={`view-hist-${x.key}`} />
               ))}
@@ -565,17 +539,21 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   const main = !money$ ? undefined
     : action.kind === "needLead" ? { label: t("mod.gutters.view.link"), onPress: () => setLinkOpen(true), testID: "view-action-link" }
     : action.kind === "make" || action.kind === "update" || action.kind === "open"
-      ? { label: joinTo ? t("mod.gutters.est.addTo", { n: joinTo.number ?? "" }) : t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"), onPress: () => doEstimate(), testID: `view-action-${action.kind === "open" && action.signed ? "signed" : action.kind}` }
+      ? { label: t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"), onPress: doEstimate, testID: `view-action-${action.kind === "open" && action.signed ? "signed" : action.kind}` }
       : undefined;
-  const second = money$ && other && action.kind === "make" ? { label: t("mod.gutters.card.openEst", { n: other.number ?? "" }), onPress: () => router.push(`/estimate/${other.id}` as Href), testID: "view-open-other" } : undefined;
+  // founder 29.11 (#3182): «Править чертёж» in one row with the step («Открыть смету»); another estimate of the lead — in «⋯».
+  // design-reviewer 29.11 (#3183): the round pencil 40 at the end of the pair (`ButtonPair icon`, DS §7.4) — the row holds on 390 in
+  // every language and state; a word beside the step put it in a column («Править чертёж» 163 > the half 159, «Edit the drawing» 211)
+  const pencil = { icon: "pencil" as const, a11y: t("mod.gutters.view.edit"), onPress: edit, testID: "view-edit" };
+  const extra = money$ && other && action.kind === "make" ? { label: t("mod.gutters.card.openEst", { n: other.number ?? "" }), onPress: () => router.push(`/estimate/${other.id}` as Href), testID: "view-open-other" } : undefined;
   // «Сейчас» (#3028, as the lead's and the client's cards): why this step, the one button, a second one beside it
   const reason =
     action.kind === "needLead" ? t("mod.gutters.now.needLead")
-    : action.kind === "make" ? (other ? t("mod.gutters.card.otherEst", { n: other.number ?? "", state: t(estimateView(other).l) }) : t("mod.gutters.now.make"))
+    : action.kind === "make" ? (other ? t("mod.gutters.card.otherEst", { n: other.number ?? "", state: t(estimateStatusView(other.status).l) }) : t("mod.gutters.now.make"))
     : action.kind === "update" ? t("mod.gutters.now.update")
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")
     : t("mod.gutters.view.empty");
-  const now = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} second={second} />;
+  const now = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },
     { key: "photos" as const, label: t("mod.gutters.sec.photos") },
@@ -583,7 +561,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     { key: "history" as const, label: t("mod.gutters.sec.history") },
   ];
   return (
-    <MeasurementObject m={m} drawn={drawing.runs.length > 0} back={route.back} onGone={onGone} onEdit={edit} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} now={now} sections={sections} section={section} onSection={setSection}>
+    <MeasurementObject m={m} drawn={drawing.runs.length > 0} back={route.back} onGone={onGone} onEdit={edit} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} now={now} extra={extra} sections={sections} section={section} onSection={setSection}>
       {content}
     </MeasurementObject>
   );

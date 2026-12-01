@@ -5,7 +5,7 @@ import { useStore } from "@/data/store";
 import { assigneesOf, canPlan, dayVisits, hiddenAssignees, keepableAssignees } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { isoDayKey, todayKey } from "@/features/calendar";
-import { sourceName } from "@/features/leads";
+import { leadReplyDraft, sourceName } from "@/features/leads";
 import { smsWithBody } from "@/features/sms";
 import type { ID } from "@/data/types";
 import { useI18n } from "@/i18n";
@@ -25,7 +25,7 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
   const v = canPlan([role]) ? db.visits.find((x) => x.id === visitId) : undefined;
   const [picked, setPicked] = useState<ID[]>([]);
   // only people at work stay picked: a switched-off or deleted person is not in the list and the server would refuse (S22)
-  useEffect(() => setPicked(v ? keepableAssignees(assigneesOf(v), db.members) : []), [visitId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setPicked(v ? keepableAssignees(assigneesOf(v), db.members) : []), [visitId]);
   const techs = db.members.filter((m) => m.roles.includes("tech") && !m.pending);
   // the day of the visit on the company's calendar (П4b)
   const day = v ? isoDayKey(v.start) : todayKey();
@@ -67,8 +67,9 @@ export function ReplySheet({ leadId, onClose }: { leadId: ID | null; onClose: ()
   const { t } = useI18n();
   const toast = useToast();
   const lead = db.leads.find((l) => l.id === leadId);
-  const [text, setText] = useState(t("inbox.autoReply"));
-  useEffect(() => setText(t("inbox.autoReply")), [leadId, t]);
+  // #3211: the draft goes to the client — in the client's language (rule 7), not the app's
+  const [text, setText] = useState(() => (leadId ? leadReplyDraft(db, leadId) : ""));
+  useEffect(() => setText(leadId ? leadReplyDraft(db, leadId) : ""), [leadId]);
   return (
     <Sheet visible={!!lead} onClose={onClose} title={lead ? `${t("inbox.reply")}: ${lead.name}` : ""}>
       {lead ? (

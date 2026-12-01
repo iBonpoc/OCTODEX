@@ -11,13 +11,13 @@ import { router, type Href } from "expo-router";
 import { usePersistentState } from "@/data/persist";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
-import { estimateView } from "@/features/estimateStatus";
+import { estimateStatusView } from "@/features/estimateStatus";
 import { moduleDef, moduleHref, moduleState, moduleTabs } from "@/modules/registry";
 import { Banner } from "@/ui/banner";
 import { useListPanel } from "@/nav/listPanel";
 import { useDevice } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "@/ui/controls";
-import { FilterBar } from "@/ui/filterBar";
+import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
 import { openContact, type CardSign, type CardStatus } from "@/ui/listCard";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
@@ -62,6 +62,9 @@ export default function MeasurementsScreen() {
     (id) => `${view}?m=${encodeURIComponent(id)}`,
     (id) => items.some((x) => x.id === id),
   );
+  // DS §12 «FilterBar значки в шапке» (founder 29.11 on the stand: «кнопка поиска находится не там, где должна быть»): on the phone and
+  // the tablet the search is the first icon of the header, as on «Клиенты», «Лиды», «План»; 1280 — FilterBar's own row
+  const fh = useFilterHeader({ search: { value: q }, searchA11y: t("tpl.searchIn", { x: t("mod.gutters.list.tab") }), testID: "measurements" });
   const openItem = panel.openId ? items.find((x) => x.id === panel.openId) : undefined;
   // #3028 (founder 26.11, the lists' rule #3017): who it is for by name (no «Лид:»), a draft for nobody — «Черновик» (its state says why)
   const titleOf = (m: MeasurementItem) => m.forName ?? t("mod.gutters.list.draft");
@@ -71,7 +74,7 @@ export default function MeasurementsScreen() {
     const v = m.view;
     if (v.state === "signed") return { tone: "ok", label: t("mod.gutters.list.s.signed") };
     if (v.state === "estimate" && v.estimate) {
-      const s = estimateView(v.estimate);
+      const s = estimateStatusView(v.estimate.status);
       return { tone: s.s, label: t(s.l), draft: s.d };
     }
     return { tone: "neutral", label: t(v.state === "unlinked" ? "mod.gutters.list.draft" : "mod.gutters.list.s.noEstimate"), draft: v.state === "unlinked" };
@@ -154,8 +157,10 @@ export default function MeasurementsScreen() {
 
   return (
     <Screen
-      title={t("mod.gutters.list.title")}
-      subtitle={t("mod.gutters.title")}
+      // the tab's own word (DS §12.13: the title is the menu word, exactly; founder 29.11: «Замеры (Водостоки Gutters)» — непонятно):
+      // «Gutters» over the groups «Черновики» and «Замеры», no second line
+      title={t("mod.gutters.list.tab")}
+      headerIcons={device === "desktop" || items.length === 0 ? undefined : fh.icons}
       back={asTab ? undefined : back}
       // DS §12.2: «?» first on the right of the header
       help={t("mod.gutters.list.help")}
@@ -203,6 +208,7 @@ export default function MeasurementsScreen() {
         <>
           <FilterBar<MeasurementFilter>
             search={{ value: q, onChange: setQ, placeholder: t("mod.gutters.list.search") }}
+            header={device === "desktop" ? undefined : fh.state}
             value={f}
             onChange={pick}
             items={MEASUREMENT_FILTERS.map((k) => ({ key: k, label: t(CHIP[k]), count: counts[k] }))}
