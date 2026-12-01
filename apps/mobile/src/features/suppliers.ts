@@ -212,9 +212,11 @@ export function historyFromRow(r: Record<string, unknown>): CostHistoryEntry {
 }
 
 /** the vendor chips of a new expense: the company's active suppliers first, then the usual ones; no doubles; at most 8 */
-export function expenseVendors(db: DB, usual: readonly string[]): string[] {
+export function expenseVendors(db: DB): string[] {
   const out: string[] = [];
-  for (const n of [...sortedSuppliers(suppliersOf(db).filter((x) => x.active)).map((x) => x.name), ...usual]) {
+  // #3231: the company's own suppliers, then where its people bought before (newest first) — no store names built into the core
+  const past = [...db.expenses].sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.vendor.trim()).filter(Boolean);
+  for (const n of [...sortedSuppliers(suppliersOf(db).filter((x) => x.active)).map((x) => x.name), ...past]) {
     if (!out.some((x) => x.toLowerCase() === n.toLowerCase())) out.push(n);
   }
   return out.slice(0, 8);
