@@ -57,6 +57,8 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const { c } = useTheme();
   const toast = useToast();
   const [amount, setAmount] = useState(startCents);
+  // #869: the field's text is not a sum — nothing is recorded on the sum that stood before
+  const [badAmount, setBadAmount] = useState(false);
   const [way, setWay] = useState<Way>("tap");
   const [ref, setRef] = useState("");
   /** step 2: the payment just written (its receipt), and how to take it back */
@@ -170,7 +172,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
             icon={way === "tap" ? "wallet" : "check"}
             size="bar"
             full
-            disabled={amount <= 0}
+            disabled={amount <= 0 || badAmount}
             onPress={record}
           />
         </View>
@@ -188,7 +190,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
           </View>
         ) : (
           <View testID="pay-owed" style={{ gap: space[2] }}>
-            <MoneyField big cents={amount} onChange={setAmount} label={t("proto.money.pay.amount")} testID="pay-amount" />
+            <MoneyField big cents={amount} onChange={setAmount} onBad={setBadAmount} label={t("proto.money.pay.amount")} testID="pay-amount" />
             {quick.length > 1 ? (
               // the quick amounts in one row (#2217): a tap puts the sum in the field; the one that matches is shown chosen
               <Segmented<QuickKey | "own">
