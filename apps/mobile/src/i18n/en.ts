@@ -5912,6 +5912,13 @@ export const en: Dict = {
   "ov3068.stories.many": "{n} stories",
   "ov3068.stories.other": "{n} stories",
   "ov3061.all": "All",
+  /* #3074 «Открыть форму ›» в «Заявки с сайта» («Открытые карточки» №3) */
+  "c3074.open": "Open form",
+  "c3074.openHint": "As your clients see it; nothing is sent from the preview",
+  "c3074.shareOff": "The form is off — the link does not work. Turn the form on first.",
+  "c3074.copiedOff": "Copied. The form is off — no requests come in until you turn it on.",
+  "c3074.openOff": "The form is off: clients can't see it. Turn the form on above to look at it.",
+  "c3074.previewNote": "Preview: this is how clients see the form. Nothing is sent from here.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "No technician — it goes to “Needs attention”",
 };
