@@ -17,6 +17,7 @@ import {
   rowState,
   runningWebVersion,
   shouldCheck,
+  TIMER_SLACK_MS,
   updateView,
   WEB_CHECK_EVERY_MS,
   WEB_MIN_GAP_MS,
@@ -34,16 +35,21 @@ describe("unit:update — when to look", () => {
   it("coming back waits MIN_GAP_MS, the timer waits CHECK_EVERY_MS", () => {
     expect(shouldCheck({ reason: "foreground", now: MIN_GAP_MS - 1, lastAt: 0 })).toBe(false);
     expect(shouldCheck({ reason: "foreground", now: MIN_GAP_MS, lastAt: 0 })).toBe(true);
-    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS - 1, lastAt: 0 })).toBe(false);
-    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS, lastAt: 0 })).toBe(true);
+    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS - TIMER_SLACK_MS - 1, lastAt: 0 })).toBe(false);
+    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS - TIMER_SLACK_MS, lastAt: 0 })).toBe(true);
   });
 });
 
 describe("unit:update — the web (#3227)", () => {
   it("the web looks every few minutes, and at once on coming back — not more often than a minute", () => {
     expect(WEB_CHECK_EVERY_MS).toBeLessThanOrEqual(5 * 60 * 1000);
-    expect(shouldCheck({ reason: "timer", now: WEB_CHECK_EVERY_MS - 1, lastAt: 0, web: true })).toBe(false);
+    expect(shouldCheck({ reason: "timer", now: WEB_CHECK_EVERY_MS - TIMER_SLACK_MS - 1, lastAt: 0, web: true })).toBe(false);
     expect(shouldCheck({ reason: "timer", now: WEB_CHECK_EVERY_MS, lastAt: 0, web: true })).toBe(true);
+  });
+  it("every tick looks: lastAt is set after the network answered, the next tick still passes (review: 5 minutes became 10)", () => {
+    const answeredAfter = 2000; // the look at mount ended 2 s later
+    expect(shouldCheck({ reason: "timer", now: WEB_CHECK_EVERY_MS, lastAt: answeredAfter, web: true })).toBe(true);
+    expect(shouldCheck({ reason: "timer", now: CHECK_EVERY_MS, lastAt: answeredAfter })).toBe(true);
     expect(shouldCheck({ reason: "foreground", now: WEB_MIN_GAP_MS - 1, lastAt: 0, web: true })).toBe(false);
     expect(shouldCheck({ reason: "foreground", now: WEB_MIN_GAP_MS, lastAt: 0, web: true })).toBe(true);
     // the phone keeps its own pause

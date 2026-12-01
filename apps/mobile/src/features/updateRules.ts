@@ -16,6 +16,12 @@ export const MIN_GAP_MS = 5 * 60 * 1000;
 export const WEB_CHECK_EVERY_MS = 5 * 60 * 1000;
 export const WEB_MIN_GAP_MS = 60 * 1000;
 
+/**
+ * The timer's tick comes a moment early against `lastAt`: `lastAt` is set when the previous look ENDED (after the network), the interval counts
+ * from when it started — without this slack every second tick was skipped (5 minutes became 10; review of #3227).
+ */
+export const TIMER_SLACK_MS = 30 * 1000;
+
 export type CheckReason = "foreground" | "timer" | "manual";
 
 /** is it time to look? `manual` (the person pressed «Проверить обновление») always is */
@@ -23,7 +29,7 @@ export function shouldCheck(p: { reason: CheckReason; now: number; lastAt: numbe
   if (p.reason === "manual") return true;
   if (p.lastAt === null) return true;
   const gap = p.now - p.lastAt;
-  if (p.reason === "timer") return gap >= (p.web ? WEB_CHECK_EVERY_MS : CHECK_EVERY_MS);
+  if (p.reason === "timer") return gap >= (p.web ? WEB_CHECK_EVERY_MS : CHECK_EVERY_MS) - TIMER_SLACK_MS;
   return gap >= (p.web ? WEB_MIN_GAP_MS : MIN_GAP_MS);
 }
 
