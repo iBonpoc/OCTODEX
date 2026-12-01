@@ -576,6 +576,9 @@ describe("unit:undoOwnStore — a store's reverse step inside undoTogether (revi
     const c = valueOf(r).db.customers[0]!;
     const undoLine = call(r, "saveJobLine", { id: "00000000-0000-4000-8000-0000000007a2", jobId: job.id, position: 99, name: "Extra (test)", quantity: "1", unitPriceCents: 500, taxable: false }, true);
     await settle();
+    // #3230: the demo's job is billed exactly its lines — bill the new $5 too, so taking the line back would go under the billed
+    expect(call(r, "issueInvoice", job.id, "progress", 500, "Extra (test)")).not.toBeNull();
+    await settle();
     const undoName = call(r, "updateCustomer", c.id, { name: "Renamed (test)" });
     await settle();
     expect((call(r, "undoTogether", [undoLine, undoName]) as () => unknown)()).toBe(false);

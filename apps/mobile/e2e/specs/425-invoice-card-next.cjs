@@ -3,7 +3,7 @@
  * - under the title one line «what now and what next»: overdue by N days and no reminder yet / waiting until the due day / paid in full;
  * - an overdue invoice carries the same words on the card as in the list of invoices («Просрочен 9 дн»), not «Просрочено»;
  * - with no payment yet the receipts' empty text says where a payment will appear.
- * Seed: i1 — $1,840 owed, due 9 days ago, sent, never reminded; i2 — owed, due in 3 days, sent; i3 — paid in full.
+ * Seed: i1 — $680 owed (#3230), due 9 days ago, sent, never reminded; i2 — owed, due in 3 days, sent; i3 — paid in full.
  */
 exports.run = async (h) => {
   const p = h.page;

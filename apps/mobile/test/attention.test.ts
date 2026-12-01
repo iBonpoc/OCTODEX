@@ -106,8 +106,9 @@ describe("unit:attention — the amount of an overdue invoice (#1995)", () => {
     const d2 = { ...db, invoices: db.invoices.map((i) => (i.id === "i1" ? { ...i, ...patch } : i)) };
     return buildAttention(d2, "director").find((x) => x.kind === "overdue" && x.refId === "i1");
   };
-  it("С4. ДАНО просроченный счёт 1 840, оплачено 600. КОГДА строится «Требует внимания». ТОГДА сумма строки 1 240", () => {
-    expect(overdueOf({ paidCents: 60000 })?.amountCents).toBe(124000);
+  // #3230: the demo's i1 is $680 (was $1,840)
+  it("С4. ДАНО просроченный счёт 680, оплачено 200. КОГДА строится «Требует внимания». ТОГДА сумма строки 480", () => {
+    expect(overdueOf({ paidCents: 20000 })?.amountCents).toBe(48000);
   });
   it("С5. ДАНО просроченный счёт, оплачено больше итога. КОГДА строится «Требует внимания». ТОГДА строки нет", () => {
     expect(overdueOf({ paidCents: 190000 })).toBeUndefined();
