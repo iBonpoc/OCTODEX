@@ -5892,4 +5892,6 @@ export const es: Dict = {
   "line.paidAll": "Pagado {paid}",
   "line.owes": "debe {due}",
   "line.noDebt": "sin deuda",
+  // #3245: the visit form with nobody chosen says where the visit goes
+  "v3245.noTech": "Sin técnico: irá a «Requiere atención»",
 };
