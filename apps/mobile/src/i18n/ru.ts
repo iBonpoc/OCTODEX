@@ -5757,7 +5757,10 @@ export const ru = {
   "px1.tile.leadsWait": "{m} ждёт",
   "px1.tile.estimates": "Сметы ждут",
   "px1.tile.estDays": "до {n} дн",
-  "px1.tile.overdue": "{n} просроч.",
+  "px1.tile.overdueN.one": "{n} просроч.",
+  "px1.tile.overdueN.few": "{n} просроч.",
+  "px1.tile.overdueN.many": "{n} просроч.",
+  "px1.tile.overdueN.other": "{n} просроч.",
   "px1.payN.one": "{n} оплата",
   "px1.payN.few": "{n} оплаты",
   "px1.payN.many": "{n} оплат",
@@ -5900,6 +5903,8 @@ export const ru = {
   "c3074.copiedOff": "Скопировано. Форма выключена — заявки не придут, пока её не включите.",
   "c3074.openOff": "Форма выключена: клиенты её не видят. Включите форму выше, чтобы посмотреть.",
   "c3074.previewNote": "Предпросмотр: так форму видит клиент. Отсюда заявка не уйдёт.",
+  // #3245: the visit form with nobody chosen says where the visit goes
+  "v3245.noTech": "Без мастера — попадёт в «Требует внимания»",
 } as const;
 
 export type DictKey = keyof typeof ru;

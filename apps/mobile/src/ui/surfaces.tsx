@@ -327,11 +327,11 @@ export function Empty({ icon, title, hint, action, testID }: { icon: IconKey; ti
 
 /* ---------- Sync badge (DS rule 11: queue counter visible; 13 v2 §2.2, §2.6) ----------
  * Only while there is something to say: no network (warn) or the queue still going out (info). */
-export function SyncBadge({ compact }: { compact?: boolean }) {
+export function SyncBadge({ compact, noSync }: { compact?: boolean; /** the screen says the network itself (Home's `home-sync` icon, #3233): only «Не сохранено на устройстве» is left */ noSync?: boolean }) {
   const { notSavedOnDevice } = useStore();
   const { c } = useTheme();
   const { t } = useI18n();
-  const sync = <SyncChip compact={compact} />;
+  const sync = noSync ? null : <SyncChip compact={compact} />;
   if (!notSavedOnDevice) return sync;
   // the device refused a write (full storage, A-02): its own line next to «Не отправлено: N», never instead of it
   const label = t("storage.notSaved.badge");
@@ -542,6 +542,7 @@ export function Screen({
   headerIcons,
   titleHidden,
   home,
+  sync,
   footer,
   onScrollY,
   onLeave,
@@ -588,6 +589,8 @@ export function Screen({
   titleHidden?: boolean;
   /** «Главная» of a role: the bell, the sync badge and the profile on the right (13 v2 §2.2, §3.14) */
   home?: boolean;
+  /** false — the screen says the connection itself (the profile card of «Ещё», 13 §2.3): no second badge under the title (#3233) */
+  sync?: boolean;
   /** the pinned panel of the screen's main action (ui/actionBar.tsx, DS §8.9): phone — at the bottom over the content, which leaves room
    *  for it; hidden while the keyboard is up (the keys cover it, the field is what the person is in). From 820 the screen puts the same
    *  buttons in its own column. */
@@ -808,7 +811,9 @@ export function Screen({
         {headerIconRow}
         {headerFab}
         {right}
-        {home ? headerIcons?.length ? <SyncBadge compact /> : <HomeHeader /> : null}
+        {/* #3233: with its own icons the Overview has the network icon (`home-sync`) — a second «Без сети · в очереди» chip went off the
+            right edge of 390; only «Не сохранено на устройстве» is left to say here */}
+        {home ? headerIcons?.length ? <SyncBadge compact noSync /> : <HomeHeader /> : null}
       </>
     ) : null;
   const bar = (
@@ -869,7 +874,7 @@ export function Screen({
       {/* spec 42 S34: the company's name ▾ (two or more companies); a company not loaded here yet, offline — what to do */}
       {home ? <CompanyLine /> : null}
       {home ? <CompanyWaiting /> : null}
-      {home ? null : <SyncBadge />}
+      {home || sync === false ? null : <SyncBadge />}
       {/* «Искать везде» on «Главная» (13 v2 §2.2) */}
       {/* redesign #2348: on a phone search is its own tab — the line stays on 820/1280 only */}
       {home && wide ? <SearchEntry /> : null}
