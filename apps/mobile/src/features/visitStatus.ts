@@ -2,8 +2,7 @@ import type { StatusName } from "@octo/design-tokens";
 import type { Visit, VisitStep } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { assigneesOf, dayDiffIn, lateKind, liveAssignees, type People } from "@/features/schedule";
-
-const LA = "America/Los_Angeles";
+import { DEFAULT_ZONE as LA } from "@/features/zone";
 
 /** Visit status → DS status color (4+1) and word. */
 export function visitStatus(

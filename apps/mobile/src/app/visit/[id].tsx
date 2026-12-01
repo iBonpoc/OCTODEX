@@ -27,6 +27,7 @@ import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
 import { useTheme } from "@/theme/ThemeProvider";
 import { visitStatus } from "@/features/visits";
+import { useTick } from "@/features/sheets";
 import { lateMinutes, onVisit, startStepOf, visitProblem } from "@/features/visitStatus";
 import { MoveVisitSheet } from "@/features/PlanParts";
 import { SignaturePad } from "@/features/SignaturePad";
@@ -59,7 +60,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
 
 const haptic = () => haptics.medium();
-type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel";
+type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute";
 
 /**
  * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», wireframes-v2 №7; Jobber's visit:
@@ -71,6 +72,8 @@ type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel";
  * Works offline.
  */
 export default function VisitScreen() {
+  // #2799: «Опаздывает · N мин» counts on, the late threshold and the company's midnight («Не состоялся») come while the screen is open
+  useTick();
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const { db } = store;
@@ -295,6 +298,8 @@ export default function VisitScreen() {
     ...(signing && v.step === "working" ? [{ key: "backToWork" as const, label: t("proto.visit.backToWork"), icon: "undo" as const, testID: "visit-act-back-to-work" }] : []),
     ...(mayEditChecklist ? [{ key: "checklist" as const, label: t("visit.editChecklist"), icon: "pencil" as const, testID: "visit-act-checklist" }] : []),
     ...(mayAddItem ? [{ key: "addItem" as const, label: t("visit.addCheckItem"), icon: "plus" as const, testID: "visit-act-add-item" }] : []),
+    // #2799: the office's main step is «Перенести» — «В пути» for a tech who called stays one tap away
+    ...(v.step === "scheduled" && startStep === "reschedule" ? [{ key: "enRoute" as const, label: t("proto.visit.enRoute"), icon: "route" as const, testID: "visit-act-en-route" }] : []),
     ...(noShowOk ? [{ key: "noShow" as const, label: t("noShow.btn"), icon: "alert" as const, testID: "visit-no-show" }] : []),
     ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, testID: "visit-act-cancel" }] : []),
   ];
@@ -302,6 +307,7 @@ export default function VisitScreen() {
     if (k === "checklist") setEditingChecklist(true);
     else if (k === "addItem") setAddingItem(true);
     else if (k === "noShow") setNoShow(true);
+    else if (k === "enRoute") enRoute();
     else if (k === "backToWork") setSigning(false);
     else if (k === "cancel") setCancelling(true);
   };

@@ -3,12 +3,14 @@
  * Six views (h.layout). Was: one minute after the window «Пропущен», the main button still «В пути».
  * С3а ДАНО my visit, nobody started, its window ended a minute ago, the same company day, КОГДА I (the tech) open it, ТОГДА the pill
  *     «Опаздывает · 40 мин», a line «Не выехал», the main step «В пути»; no «Пропущен» / «Не состоялся».
- * С3б ДАНО the same visit of another person, КОГДА the office opens it, ТОГДА the main step «Перенести» opens the reschedule sheet.
+ * С3б ДАНО the same visit of another person, КОГДА the office opens it, ТОГДА the main step «Перенести» opens the reschedule sheet;
+ *     «В пути» (a tech who called) is an item of «⋯».
  * С3в ДАНО a visit of yesterday (the company's day) nobody started, КОГДА the office opens it, ТОГДА «Не состоялся» and «Перенести».
  * The clock: any E2E_NOW — «the same day» is 40 min back with the window ending 1 min ago, never before the company's midnight (then
  * it crosses it and belongs to today), «yesterday» is 9:00 AM of the company's day before (the last day of the month too: E2E_NOW=…-12-01T08:10Z).
  */
-const { pressEscUntilClosed } = require("../sheet.cjs");
+const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
+const { visitHas } = require("../visitScreen.cjs");
 const { addDays, atMinute, todayKey } = require("../companyTime.cjs");
 
 const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
@@ -60,9 +62,12 @@ exports.run = async (h) => {
   h.expect(!(await vis(p, "visit-main-en-route").isVisible()), `С3б ${L}: no «В пути» for the office`);
   await vis(p, "visit-main-reschedule").click();
   const sheet = h.sheet();
-  await sheet.getByText("Перенести").first().waitFor({ timeout: 5000 });
+  await sheet.getByTestId("vf-date").first().waitFor({ timeout: 5000 });
   await h.shot("office-reschedule");
   await pressEscUntilClosed(p);
+  await sheetGone(p);
+  // a tech who called «on my way»: «В пути» stays in «⋯» for the office
+  h.expect(await visitHas(p, "visit-act-en-route"), `С3б ${L}: «В пути» is in «⋯»`);
 
   // С3в: yesterday's visit — «Не состоялся», the office reschedules
   await h.go("/visit/e2e-2799-yesterday");

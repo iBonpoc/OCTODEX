@@ -42,6 +42,9 @@ describe("unit:visitMissed — #2799 «Опаздывает» the day of the win
     // the same moment in New York is 7:00 PM of the 20th; New York's midnight comes 3 hours before LA's
     expect(visitMissed(visit(), members, at(12 * 60 + 30), "America/New_York")).toBe(true);
     expect(visitMissed(visit(), members, at(12 * 60 + 30), LA)).toBe(false);
+    // visitStatus takes the company's zone through to the rule
+    expect(visitStatus(visit(), members, at(12 * 60 + 30), 15, undefined, "America/New_York").label).toBe("st.missed");
+    expect(visitStatus(visit(), members, at(12 * 60 + 30), 15, undefined, LA).label).toBe("late.notLeft");
   });
   it("the last day of the month: a visit of Nov 30 is «Не состоялся» on Dec 1 (12:00 AM LA), «Опаздывает» at 11:59 PM", () => {
     const v = visit({ start: "2026-11-30T17:00:00.000Z", durationMin: 120 }); // 9:00–11:00 AM Nov 30, LA

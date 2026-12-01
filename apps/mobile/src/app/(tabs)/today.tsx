@@ -128,7 +128,8 @@ export default function Today() {
 
   // «Дальше»: the next visit of the day; the running ones are in «Сегодня у бригад»
   const day = todayVisits(db);
-  // a visit nobody started whose window is over is «Пропущен» (a row of «Сегодня у бригад»), never «Дальше» with «В пути»
+  // a visit nobody started whose window is over is «Опаздывает» / «Не состоялся» (a row of «Сегодня у бригад»), never the office's
+  // «Дальше» with «В пути» (the office reschedules it from the visit, #2799)
   const nowMs = Date.now();
   const { current, next } = crewNow(day.filter((x) => isOpenVisit(x) && !(x.step === "scheduled" && Date.parse(visitEnd(x)) <= nowMs)));
   const v: Visit | undefined = next ?? current;

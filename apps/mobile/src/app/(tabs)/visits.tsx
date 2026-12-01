@@ -6,10 +6,11 @@ import { useI18n } from "@/i18n";
 import { useStore } from "@/data/store";
 import { techDay } from "@/features/techDay";
 import { visitStatus } from "@/features/visits";
+import { visitMissed } from "@/features/visitStatus";
 import { visitContext } from "@/data/selectors";
 import type { Visit } from "@/data/types";
 import { useTick } from "@/features/sheets";
-import { isAssigned, visitEnd, visitWhen } from "@/features/schedule";
+import { isAssigned, visitWhen } from "@/features/schedule";
 import { quietStatuses } from "@/features/planSlots";
 import { timeLead } from "@/features/planFeed";
 import { isoDayKey, todayKey } from "@/features/calendar";
@@ -38,9 +39,10 @@ export default function Visits() {
   const { db, queue, online } = useStore();
   const header = useHomeHeader();
   const d = techDay(db, db.me);
-  // the next not over: a visit whose window has ended without him is «Пропущен» in the rest of the day, never «Дальше · В пути»
+  // #2799 (spec 68 С3): the whole company day of its window a visit he has not started is «Опаздывает» and «Дальше · В пути»; only
+  // from the next day it is «Не состоялся» (the rest of the day), never «Дальше»
   const nowMs = Date.now();
-  const next = d.visits.find((v) => v.step === "scheduled" && !v.closed && Date.parse(visitEnd(v)) > nowMs);
+  const next = d.visits.find((v) => v.step === "scheduled" && !v.closed && !visitMissed(v, db.members, nowMs, companyTz(db.company)));
   const focus: Visit | undefined = d.current ?? next;
   const enRoute = useEnRoute(focus);
   const today = todayKey();
