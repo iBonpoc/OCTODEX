@@ -1,10 +1,11 @@
 # Every PR and push to main: types, unit tests (engine money scenarios, design-system guard, tokens contrast, story map),
-# database tests (RLS, money safety, client page), then the end-to-end browser runs (scripts/e2eScope.cjs decides which):
-# - push to main, nightly, by hand, and a PR labelled «к-влитию»: the FULL matrix — every spec at all 3 widths × 2 themes,
-#   each view in 2 parallel parts (CLAUDE.md rule 4, docs/ai/CHECKS.md §1); 08-layouts checks every screen at all 6 views;
-# - a PR without the label: only the specs it added or changed, at all 6 views in one job; none — no e2e (stop of 18.11,
-#   rule 26: 9 PRs × the full matrix held every runner). Putting the label on («labeled») starts the full run; the lead
-#   merges only after it.
+# database tests (RLS, money safety, client page), then the end-to-end browser runs (scripts/e2eScope.cjs decides which).
+# FAST MODE until the launch (#3220, founder 30.11.2026; CLAUDE.md rule 13): the lead merges on these green checks of the PR.
+# - nightly and by hand (workflow_dispatch), and a PR labelled «к-влитию» (optional now): the FULL matrix — every spec at all
+#   3 widths × 2 themes, each view in 2 parallel parts (rule 4, docs/ai/CHECKS.md §1); 08-layouts checks every screen;
+# - a PR without the label and a push to main: only the specs it added or changed, at all 6 views in one job; none — no e2e;
+#   a changed e2e helper — the full matrix (stop of 18.11, rule 26). Before stage 6: FAST_MODE = false in scripts/e2eScope.cjs
+#   (a push to main runs the full matrix again) and the lead merges only after the full run.
 # - a DRAFT PR without the label (#3117 А): no e2e and no bundle — only pause, fast, numbers, rule22, scenarios.
 #   «Ready for review» («ready_for_review») starts the usual run; «к-влитию» the full one, draft or not.
 # The job "checks" is green only when all of them are — that is the one branch protection requires, and the release
@@ -23,7 +24,8 @@ on:
   push:
     branches: [main]
   # Nightly on main: every spec at all 3 widths × 2 themes (docs/ai/CHECKS.md §1). 10:17 UTC = 2:17 AM in Los Angeles,
-  # away from the company-midnight window (CHECKS §5). A red nightly opens an issue for the director.
+  # away from the company-midnight window (CHECKS §5). A red nightly opens an issue for the director (nightly-alert below):
+  # in fast mode (#3220) it is the only full matrix of the day — the lead fixes it in the morning, one change (rule 30).
   schedule:
     - cron: '17 10 * * *'
   workflow_dispatch:
@@ -133,6 +135,9 @@ jobs:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # fast mode (#3220): a push to main runs the specs it changed — from the commit before it to this one
+          BEFORE_SHA: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
         run: node scripts/e2eScope.cjs
 
   fast:
@@ -416,8 +421,8 @@ jobs:
           docs=false
           if [ "${{ needs.changes.result }}" = "success" ] && [ "${{ needs.changes.outputs.app }}" = "false" ]; then docs=true; fi
           if [ "$docs" = true ] && [ "$e2e" = "skipped" ]; then e2e=success; fi
-          # a PR without «к-влитию» that changed no spec runs no e2e (scripts/e2eScope.cjs mode none); the full matrix
-          # (mode full) skipped is red — the lead merges only after the full run of the label
+          # a PR (or, in fast mode #3220, a push to main) that changed no spec runs no e2e (scripts/e2eScope.cjs mode none);
+          # the full matrix (mode full) skipped is red
           if [ "${{ needs.changes.outputs.e2e }}" = "none" ] && [ "$e2e" = "skipped" ] && [ "${{ needs.build-web.result }}" = "skipped" ]; then e2e=success; fi
           echo "e2e mode: ${{ needs.changes.outputs.e2e }}"
           if [ "$docs" = true ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
@@ -449,4 +454,6 @@ jobs:
           n=$(gh issue list -R "${{ github.repository }}" --state open --label nightly-red --json number -q '.[0].number')
           if [ -n "$n" ]; then gh issue comment "$n" -R "${{ github.repository }}" --body "Red again: $url"
           else gh label create nightly-red -R "${{ github.repository }}" --color B60205 2>/dev/null || true
-               gh issue create -R "${{ github.repository }}" --label nightly-red --title "Nightly checks red on main" --body "Full run (6 views) failed: $url"; fi
+               # fast mode (#3220): the nightly is the day's only full matrix — the issue says so and who fixes it
+               gh issue create -R "${{ github.repository }}" --label nightly-red --label ошибка --label проверки --title "Ночная полная матрица красная на main" \
+                 --body "Полный прогон (3 ширины × 2 темы) упал: $url. Быстрый режим до запуска (#3220): это единственная полная матрица за сутки — руководитель утром назначает чинящего, одна правка под одну причину (правило 30)."; fi
