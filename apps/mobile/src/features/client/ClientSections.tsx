@@ -28,8 +28,6 @@ import { jobStatusView } from "@/features/jobs";
 import { leadStatusView, sourceName } from "@/features/leads";
 import { NotesBlock } from "@/features/NotesBlock";
 import { AdvancesBlock } from "@/features/payments/AdvancesBlock";
-import { ModulePlaces } from "@/modules/ModulePlaces";
-import { clientPlaceCtx } from "@/features/client/clientMeasure";
 import { ClientDupCards } from "@/features/client/ClientDuplicates";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
@@ -289,11 +287,8 @@ export function ClientOverview({ c, f, onSection, withNow }: {
           ))}
         </ListGroup>
       </GroupedList>
-      {/* add-on modules' place (spec 33 П24 А3): nothing unless a module is switched on */}
-      <ModulePlaces
-        place="client"
-        ctx={clientPlaceCtx(db, c.id, r.leadIds, r.properties)}
-      />
+      {/* #3247 (founder 01.12): a module's action on the client is its icon in the row of actions («Замер», clientMeasure.ts) —
+          no second row of the same thing here */}
     </View>
   );
 }

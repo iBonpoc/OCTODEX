@@ -43,8 +43,9 @@ export interface PlaceCtx {
   propertyId?: string;
   /** a visit's screen: the visit (its lead, client and property come in the fields above) */
   visitId?: string;
-  /** #3247: a job's card — the job (its client and property come in the fields above) */
+  /** #3247: a job's card — the job (its client and property come in the fields above) and its estimate, if any */
   jobId?: string;
+  estimateId?: string;
   /** the leads of this address or client (a lead that got the address: what was made on the lead shows here too —
    *  spec 33 П24 Б4, S4h) */
   leadIds?: string[];

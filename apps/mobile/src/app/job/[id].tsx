@@ -283,7 +283,7 @@ export default function JobScreen() {
     { icon: "camera" as const, label: t("proto.job.photo"), a11y: `${t("proto.job.photo")}: ${j.title}`, onPress: () => open("photos"), testID: "job-photo" },
     // #3247 (founder 01.12, spec 71 §4.2): an add-on module's action on the job — its own mark and word in the same row (the module
     // decides what it opens: the job's measurement for the crew, or a new one); nothing unless a module is switched on
-    ...placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}) }, undefined, store.db.moduleData).map((a) => ({
+    ...placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId } : {}) }, undefined, store.db.moduleData).map((a) => ({
       icon: a.icon,
       label: t(a.labelKey),
       a11y: `${t(a.labelKey)}: ${j.title}`,
