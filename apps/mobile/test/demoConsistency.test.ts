@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { makeSeed, SEED_CATALOG } from "../src/data/seed";
 import { catalogUnitPrice, summarize } from "../src/features/estimateDoc";
+import { totalOf } from "../src/features/jobLines";
 import type { Lang } from "../src/i18n/translate";
 
 /**
@@ -26,6 +27,8 @@ describe.each<Lang>(["en", "ru", "es"])("unit:demoConsistency — the demo's mon
       expect(lines.filter((l) => !l.optional).every((l) => l.catalogItemId && cat.has(l.catalogItemId)), e.id).toBe(true);
       expect(e.totalCents, e.id).toBe(summarize(e.doc!).totalCents);
       expect(e.lines?.length, e.id).toBeGreaterThan(0);
+      // the margin is counted (every line has its cost), not «маржа не посчитана»
+      if (e.id !== "e6") expect(e.marginPct ?? summarize(e.doc!).marginPct, e.id).not.toBeNull();
     }
   });
 
@@ -40,9 +43,11 @@ describe.each<Lang>(["en", "ru", "es"])("unit:demoConsistency — the demo's mon
         expect(own.length, `${j.id}: a job without an estimate has its lines`).toBeGreaterThan(0);
         for (const l of own) {
           expect(l.unitPriceCents, `${j.id} ${l.name}`).toBe(catalogUnitPrice(cat.get(l.catalogItemId!)!));
-          expect(l.totalCents).toBe(l.unitPriceCents * Number(l.quantity));
         }
-        expect(j.amountCents, j.id).toBe(own.reduce((a, l) => a + l.totalCents, 0));
+        // the engine's totals (rule 8), as a phone counts a job's own lines
+        const t = totalOf(own, j);
+        expect(own.map((l) => l.totalCents), j.id).toEqual(t.lineTotals);
+        expect(j.amountCents, j.id).toBe(t.total);
       }
     }
   });

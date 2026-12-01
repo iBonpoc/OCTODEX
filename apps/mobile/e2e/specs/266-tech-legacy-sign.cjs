@@ -3,11 +3,14 @@
  * the phone showed «awaiting the company's signature», the server refused (a tech may not send — the server signs only a
  * sent, locked version) and the client's signature was lost. Now a draft shows «the office sends it first» and no signature
  * pad; once sent, the client signs on his phone as before.
- * The demo seed: e4 is a quick estimate (no document) of the tech's (m-alex); made a draft here, from a page without the app.
+ * The demo's e4 of the tech's (m-alex), made here an older quick estimate (its document taken off — every demo estimate has lines
+ * since #3230) and a draft, from a page without the app.
  */
 async function setStatus(h, status) {
   const raw = await h.page.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
-  Object.assign(raw.db.estimates.find((x) => x.id === "e4"), { status });
+  const e4 = raw.db.estimates.find((x) => x.id === "e4");
+  delete e4.doc;
+  Object.assign(e4, { status });
   await h.seed("octo.db.v5", raw);
 }
 

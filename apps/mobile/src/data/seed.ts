@@ -5,6 +5,7 @@
 import { JOB_TYPE_SEED_KEYS, MEMBER_PREFS_DEFAULT, type DB, type ChecklistItem, type ChecklistTemplate, type CatalogItem, type Company, type EstimateDoc, type JobLineItem, type JobType, type ServiceCategory, type Source, type Supplier, type Tag } from "./types";
 import { DEFAULT_SETTINGS, catalogUnitPrice, linesFromCatalog, summarize } from "@/features/estimateDoc";
 import { addDays } from "@/features/calendar";
+import { totalOf } from "@/features/jobLines";
 import { checklistFor } from "@/features/checklist";
 import { DEMO_ZONE, demoToday, wallToInstant } from "@/features/zone";
 import { translate, type Lang } from "@/i18n/translate";
@@ -12,7 +13,8 @@ import type { DictKey } from "@/i18n/ru";
 
 /** The demo catalog for several trades (rule 9: example prices the company changes for its own; nothing of a module here). */
 const S = (id: string, name: string, unit: string, priceCents: number, kind: "service" | "labor" = "service"): CatalogItem => ({
-  id, kind, name, unit, priceCents, placeholder: true,
+  // #3230: an example cost too (about 55 % of the price — crew time, fuel), so a demo estimate shows its margin, not «not counted»
+  id, kind, name, unit, priceCents, costCents: Math.round(priceCents * 0.55), placeholder: true,
 });
 /** test suppliers (spec 36): names only, no real terms or accounts */
 export const SEED_SUPPLIERS: Supplier[] = [
@@ -106,12 +108,14 @@ function demoEstimate(id: keyof typeof DEMO_DOCS, n: number) {
 /** #3230: the lines of a job made without an estimate that has an invoice (j3, nothing billed yet, stays empty) — from the catalog, no
  *  tax: the job's total is their sum (jobLines) */
 function demoJobLines(jobId: string, rows: [string, string][]): JobLineItem[] {
-  return rows.map(([itemId, qty], i) => {
+  const lines = rows.map(([itemId, qty], i) => {
     const it = SEED_CATALOG.find((x) => x.id === itemId);
     if (!it) throw new Error(`demo: no catalog item ${itemId}`);
-    const unitPriceCents = catalogUnitPrice(it);
-    return { id: `jl-${jobId}-${i + 1}`, jobId, position: i, name: it.name, catalogItemId: it.id, quantity: qty, unitPriceCents, taxable: false, totalCents: unitPriceCents * Number(qty) };
+    return { id: `jl-${jobId}-${i + 1}`, jobId, position: i, name: it.name, catalogItemId: it.id, quantity: qty, unitPriceCents: catalogUnitPrice(it), taxable: false };
   });
+  // the line totals are the engine's (rule 8), the same as a job's lines on a phone (jobLines.totalOf)
+  const t = totalOf(lines, {});
+  return lines.map((l, i) => ({ ...l, totalCents: t.lineTotals[i] ?? 0 }));
 }
 const DEMO_JOB_LINES: JobLineItem[] = [
   // David Kim's faucet + disposal — $680, its invoice INV-0101 is the same $680 (was $1,840 on a $680 job)
@@ -119,7 +123,7 @@ const DEMO_JOB_LINES: JobLineItem[] = [
   ...demoJobLines("j4", [["cat-paint-room", "2"], ["cat-touchup", "1"]]),
   ...demoJobLines("j8", [["cat-tvmount", "1"], ["cat-shelf", "2"]]),
 ];
-const jobTotal = (jobId: string) => DEMO_JOB_LINES.filter((l) => l.jobId === jobId).reduce((a, l) => a + l.totalCents, 0);
+const jobTotal = (jobId: string) => totalOf(DEMO_JOB_LINES.filter((l) => l.jobId === jobId), {}).total;
 
 function demoDoc(): EstimateDoc {
   const L = (id: string, group: "service" | "labor" | "material", name: string, quantity: string, unit: string, unitPriceCents: number, extra: object = {}) => ({
@@ -362,11 +366,7 @@ export function makeSeed(lang: Lang = "en"): DB {
         message: "Carpet removal, stair railing, a light fixture and haul-away after renovation." },
     ],
     estimates: [
-      { id: "e1", customerId: "c6", propertyId: "p6", title: "Panel upgrade 200A", ...est.e1, status: "approved", sentAt: daysAgo(6), approvedAt: todayMinutesAgo(180) },
-      { id: "e2", customerId: "c7", propertyId: "p7", title: "Fence repair + new gate", ...est.e2, status: "sent", sentAt: daysAgo(3) },
-      { id: "e3", customerId: "c5", propertyId: "p5", title: "Deep clean after move-out", ...est.e3, status: "approved", sentAt: daysAgo(9), approvedAt: daysAgo(4) },
-      { id: "e4", customerId: "c3", propertyId: "p3", title: "Kitchen backsplash tile", ...est.e4, status: "sent", sentAt: daysAgo(6) },
-      { id: "e5", customerId: "c1", propertyId: "p1", title: "Bathroom remodel", ...est.e5, status: "approved", sentAt: daysAgo(12), approvedAt: daysAgo(8), depositPaidAt: daysAgo(8) },
+      // e6 first: specs and screens that take «the first estimate with a document» keep the handyman example (#3230)
       (() => {
         const doc = demoDoc();
         return {
@@ -374,6 +374,11 @@ export function makeSeed(lang: Lang = "en"): DB {
           sentAt: daysAgo(1), token: "demo0handyman0estimate0000000001", doc, ...summarize(doc),
         };
       })(),
+      { id: "e1", customerId: "c6", propertyId: "p6", title: "Panel upgrade 200A", ...est.e1, status: "approved", sentAt: daysAgo(6), approvedAt: todayMinutesAgo(180) },
+      { id: "e2", customerId: "c7", propertyId: "p7", title: "Fence repair + new gate", ...est.e2, status: "sent", sentAt: daysAgo(3) },
+      { id: "e3", customerId: "c5", propertyId: "p5", title: "Deep clean after move-out", ...est.e3, status: "approved", sentAt: daysAgo(9), approvedAt: daysAgo(4) },
+      { id: "e4", customerId: "c3", propertyId: "p3", title: "Kitchen backsplash tile", ...est.e4, status: "sent", sentAt: daysAgo(6) },
+      { id: "e5", customerId: "c1", propertyId: "p1", title: "Bathroom remodel", ...est.e5, status: "approved", sentAt: daysAgo(12), approvedAt: daysAgo(8), depositPaidAt: daysAgo(8) },
     ],
     catalog: SEED_CATALOG,
     suppliers: SEED_SUPPLIERS,
