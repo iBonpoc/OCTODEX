@@ -7,7 +7,7 @@ import { Divider, ListRow } from "@/ui/surfaces";
 import { applyDownloadedUpdate, checkForUpdate, updatesSupported, useUpdateState } from "./appUpdate";
 import { rowState, updateView } from "./updateRules";
 
-/** Settings → «О приложении»: «Версия · Проверить обновление» (phone builds only); a press looks now, or applies a ready update */
+/** Settings → «О приложении»: «Версия · Проверить обновление» (a phone build and the web, #3227); a press looks now, or applies a ready update */
 export function UpdateRow() {
   const { t } = useI18n();
   const { c } = useTheme();
