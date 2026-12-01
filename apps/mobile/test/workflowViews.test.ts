@@ -10,8 +10,9 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 type Scope = { mode: string; views: string[]; parts: number[]; specs: string[]; draft: boolean; message: string };
-const { decide, specsFrom, helperChanged, MERGE_LABEL, ALL_VIEWS } = require("../../../scripts/e2eScope.cjs") as {
-  decide: (a: { event: string; labels: string[]; changedSpecs: string[] | null; helper?: boolean; draft?: boolean }) => Scope;
+const { decide, specsFrom, helperChanged, MERGE_LABEL, ALL_VIEWS, FAST_MODE } = require("../../../scripts/e2eScope.cjs") as {
+  decide: (a: { event: string; labels: string[]; changedSpecs: string[] | null; helper?: boolean; draft?: boolean; fast?: boolean }) => Scope;
+  FAST_MODE: boolean;
   helperChanged: (p: unknown) => boolean;
   specsFrom: (p: unknown) => string[];
   MERGE_LABEL: string;
@@ -30,8 +31,8 @@ describe("e2eScope.decide: the full matrix only with «к-влитию» (and al
     expect(MERGE_LABEL).toBe("к-влитию");
     expect(ALL_VIEWS).toEqual(SIX);
   });
-  it("push to main, the nightly and a manual run: full matrix, 2 parts per view, every spec", () => {
-    for (const event of ["push", "schedule", "workflow_dispatch"]) {
+  it("the nightly and a manual run: full matrix, 2 parts per view, every spec", () => {
+    for (const event of ["schedule", "workflow_dispatch"]) {
       const r = decide({ event, labels: [], changedSpecs: [] });
       expect(r).toMatchObject({ mode: "full", views: SIX, parts: [1, 2], specs: [] });
     }
@@ -59,6 +60,35 @@ describe("e2eScope.decide: the full matrix only with «к-влитию» (and al
   });
 });
 
+describe("e2eScope.decide: fast mode until the launch (#3220) — a push to main runs only its own specs", () => {
+  it("fast mode is on until stage 6 (set FAST_MODE = false to bring the full matrix back on every push)", () => {
+    expect(FAST_MODE).toBe(true);
+  });
+  it("a push that changed specs: only those, all 6 views in one job", () => {
+    expect(decide({ event: "push", labels: [], changedSpecs: ["469-date-field.cjs", "12-tech-day.cjs"] })).toMatchObject({ mode: "changed", views: ["all"], parts: [1], specs: ["12-tech-day.cjs", "469-date-field.cjs"] });
+  });
+  it("a push that changed no spec: no e2e (the nightly runs every spec)", () => {
+    expect(decide({ event: "push", labels: [], changedSpecs: [] })).toMatchObject({ mode: "none", views: [], parts: [] });
+  });
+  it("a push that changed an e2e helper, or whose diff is unknown: the full matrix (never less by accident)", () => {
+    expect(decide({ event: "push", labels: [], changedSpecs: [], helper: true }).mode).toBe("full");
+    expect(decide({ event: "push", labels: [], changedSpecs: null }).mode).toBe("full");
+  });
+  it("strict mode (before stage 6): a push to main runs the full matrix again", () => {
+    expect(decide({ event: "push", labels: [], changedSpecs: ["68-a.cjs"], fast: false })).toMatchObject({ mode: "full", views: SIX, parts: [1, 2] });
+  });
+  it("checks.yml gives the CLI what the push brought (before..after)", () => {
+    expect(yml).toContain("BEFORE_SHA: ${{ github.event.before }}");
+    expect(yml).toContain("PUSH_SHA: ${{ github.sha }}");
+  });
+  it("a red nightly opens an issue the lead sees in the morning (the day's only full matrix)", () => {
+    const a = job("nightly-alert");
+    expect(a).toMatch(/if: failure\(\) && github\.event_name == 'schedule'/);
+    expect(a).toContain("--label nightly-red --label ошибка --label проверки");
+    expect(yml).toMatch(/schedule:\n\s+- cron: '17 10 \* \* \*'/);
+  });
+});
+
 describe("e2eScope.decide: a draft PR runs only the quick checks (#3117 А)", () => {
   it("a draft without the label: no e2e (mode none) and draft=true (no bundle), even with changed specs or a helper", () => {
     for (const a of [{ changedSpecs: ["68-a.cjs"] }, { changedSpecs: [], helper: true }, { changedSpecs: null }]) {
@@ -73,7 +103,8 @@ describe("e2eScope.decide: a draft PR runs only the quick checks (#3117 А)", ()
     expect(decide({ event: "pull_request", labels: [], changedSpecs: [] }).draft).toBe(false);
   });
   it("push to main is never a draft", () => {
-    expect(decide({ event: "push", labels: [], changedSpecs: [], draft: true })).toMatchObject({ mode: "full", draft: false });
+    expect(decide({ event: "push", labels: [], changedSpecs: ["68-a.cjs"], draft: true })).toMatchObject({ mode: "changed", draft: false });
+    expect(decide({ event: "push", labels: [], changedSpecs: [], draft: true, fast: false })).toMatchObject({ mode: "full", draft: false });
   });
 });
 
