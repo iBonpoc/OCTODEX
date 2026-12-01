@@ -3,7 +3,7 @@
  * By testID (rule 19): the caption is one line, centred, with room (≥ space[1]) between it and the frame; the icon is centred;
  * the tile keeps the thumbnail's width; the frame is the hairline. A large system font: the tile grows, the caption stays inside.
  */
-const { skipLength, closeDsMenu, openView } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, showSection } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -22,6 +22,8 @@ exports.run = async (h) => {
   await skipLength(p);
   await closeDsMenu(p).catch(() => {});
   await openView(p);
+  // #3028: the measurement's photos are its own section «Фото» (Обзор · Фото · Сметы · История)
+  await showSection(p, "view-photos");
 
   const tile = tid("photo-add").first();
   await tile.waitFor({ timeout: 5000 });

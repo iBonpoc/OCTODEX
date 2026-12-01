@@ -5,6 +5,8 @@
  *   «Главная» (no `money-tile-owed`, the old overview's yellow tile);
  * - an old link /finance comes to the same screen;
  * - «Счета» in the side menu (820/1280) is that screen too.
+ * #3197 (founder 29.11: «нажимаю на „Деньги“, то она не желтеет»): pressed from «Клиенты», the tab «Деньги» is the lit one (not
+ * «Клиенты» under it), and stays lit on its part «Оплаты».
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -18,8 +20,17 @@ exports.run = async (h) => {
 
   await h.go("/");
   if (h.layout.width < 820) {
+    const lit = async (id) => (await tid(id).getAttribute("aria-selected")) === "true";
+    await tid("tab-clients").click();
+    await p.waitForURL(/\/clients/, { timeout: 8000 });
     await tid("tab-finance").click();
     await oneScreen("the tab «Деньги»");
+    await p.locator('[data-testid="tab-finance"][aria-selected="true"]').first().waitFor({ timeout: 4000 });
+    h.expect(!(await lit("tab-clients")), "#3197: «Клиенты», the tab it was pressed from, is not lit");
+    await tid("invoice-list-chips-payments").click();
+    await p.waitForURL(/\/payments/, { timeout: 8000 });
+    await p.locator('[data-testid="tab-finance"][aria-selected="true"]').first().waitFor({ timeout: 4000 });
+    h.expect(!(await lit("tab-clients")), "#3197: on «Оплаты» «Деньги» stays lit");
   }
   await h.go("/finance");
   await oneScreen("an old link /finance");

@@ -114,6 +114,11 @@ describe("unit:tabBarRule — which tab is lit (by the source)", () => {
   it("«Деньги» is a card over the tabs, not a tab: it and its lists light «Деньги», not the tab it was pressed from (was: «Клиенты»)", () => {
     expect(litSection("finance", "finance", "clients")).toBe("finance");
     expect(litSection("estimates", "estimates", "clients")).toBe("estimates");
+    // #3197 (founder 29.11: «нажимаю на „Деньги“, то она не желтеет»): since #3025 the tab opens /invoice, and its segment switches
+    // «Сметы · Счета · Оплаты» — each of the three lists lights «Деньги» (its own section), not the tab it was pressed from
+    expect(litSection("invoice", "invoices", "clients")).toBe("invoices");
+    expect(litSection("payments", "payments", "plan")).toBe("payments");
+    expect(litSection("invoice", "invoices", "index")).toBe("invoices");
     // the card of one estimate still lights the tab it was opened from (above)
     expect(litSection("estimate/[id]", "estimates", "clients")).toBe("clients");
   });

@@ -23,4 +23,5 @@ jobs:
         env:
           ACTION: ${{ github.event.action }}
           PR: ${{ github.event.pull_request.number }}
-        run: echo "PR #$PR $ACTION → stand.yml rebuilds the stand"
+        # no « #» in a plain run: line — YAML reads it as a comment and bash got `echo "PR` (#3207, CHECKS §9)
+        run: echo "PR $PR $ACTION → stand.yml rebuilds the stand"
