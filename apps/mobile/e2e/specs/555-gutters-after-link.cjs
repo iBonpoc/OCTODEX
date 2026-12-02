@@ -51,7 +51,8 @@ exports.run = async (h) => {
   h.expect(JSON.stringify(cardDocs) === JSON.stringify(["view-doc-client", "view-doc-shop-order"]), `the card: «Чертёж» and «Заказ материалов» only (${cardDocs})`);
   h.expect(/Чертёж/.test(await text("view-doc-client")) && /Заказ материалов/.test(await text("view-doc-shop-order")), "their names");
   await docsFor(p, "view-doc-crew");
-  h.expect((await tid("view-doc-crew").count()) === 1 && (await tid("view-doc-shop").count()) === 1, "«⋯ → Документы бригады»: the cut and the shop drawings");
+  // #3526 (founder 02.12): the shop drawings G-1/G-2 are gone — the cut only
+  h.expect((await tid("view-doc-crew").count()) === 1 && (await tid("view-doc-shop").count()) === 0, "«⋯ → Документы бригады»: the cut, no shop drawings");
   await h.shot("crew-docs");
   await docsFor(p, "view-docs");
   await sheetGone(p);

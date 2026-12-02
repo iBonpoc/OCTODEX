@@ -48,7 +48,6 @@ export const radius = {
   /** redesign #2348: calmer, iOS 26 inset-grouped */
   card: 22,
   inner: 14,
-  sheet: 28,
   tip: 8,
 } as const;
 
@@ -340,16 +339,19 @@ export const component = {
   statTile: { h: 112, hSm: 92, icon: 28, glyph: 18 },
   /** DayStrip (visual v2): pills 46 × 64 (radius 23), 7 fill the 358 row with `gap` 6; the day 12/600 over the number 17/700, the «есть выезды» dot `dot` 4 */
   dayPill: { w: 46, h: 64, dot: 4, gap: 6 },
-  /** StatusPill (visual v2): 24 high (`chip.h`), radius 12, the icon `icon` 13 and the word 12/600, padding `padL` 7 · `padR` 9 */
-  statusPill: { icon: 16, padL: 7, padR: 9 },
+  /** StatusPill: 24 high (`chip.h`), radius 12, the icon `icon` 16 and the word 13/600, padding `padL` 7 · `padR` 9; the badge that opens the
+   *  status menu (`StatusMenu`, DS А10) — `hMenu` 32 high with a field's frame, so it reads as a thing to press */
+  statusPill: { icon: 16, padL: 7, padR: 9, hMenu: 32 },
   /** CheckList (visual v2): the circle `dot` 20 (empty — a dashed `dash` 1.5 ring), a row `row` 34, one line `line` 1 on the left through the circles */
   checkList: { dot: 20, row: 34, line: 1, dash: 1.5, glyph: 13 },
   /** FigureRow «цифры справа» (visual v2): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 13, a value column `colW` 64 */
   figureRow: { h: 64, icon: 40, iconRadius: 13, colW: 64 },
   /** TimeSlot (visual v2): the hour column `timeW` 44 (hour 15/700, duration 12), the interval plate `interval` 26 of two halves, the notch `notch` 8 */
   /** `meridiem` — «AM»/«PM» in the interval plate: two letters in a column beside the hour, the column as high as a digit
-   *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 5 */
-  timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 5 },
+   *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 4.5;
+   *  `meridiemShift` 1 — the column moved down so its top and bottom meet the digits' top and bottom (founder 02.12, #3234: «криво стоит,
+   *  не в одной линии с цифрами… остаётся вертикально, но одного размера с цифрами»; measured on Manrope Bold 13: ±0.4 px) */
+  timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1 },
   /** #2363 q72 (founder 21.11: вариант А): the estimate's «Итого» folds into a capsule on the right after scrolling down `down`
    *  24 pt; it opens again after scrolling up `up` 8 pt, at the very top, or by a tap */
   totalFold: { down: 24, up: 8 },
@@ -429,17 +431,6 @@ export const layout = { contentMax: 1200, formMax: 560, gridCols: { phone: 1, ta
 export type ThemeName = "dark" | "light";
 export type StatusName = "ok" | "info" | "warn" | "bad" | "neutral";
 
-export interface GlowSpot {
-  /** position as fraction of the screen */
-  cx: number;
-  cy: number;
-  /** radius in px (ellipse rx/ry) */
-  rx: number;
-  ry: number;
-  color: string;
-  opacity: number;
-}
-
 /** the screen ground as a linear gradient (founder 21.11: «тёплый 100 %» in the accent picker); points are fractions of the screen */
 export interface GroundGradient {
   x1: number;
@@ -498,7 +489,6 @@ export interface ThemeColors {
   blur: number;
   blurOverlay: number;
   blurTint: "dark" | "light";
-  glow: GlowSpot[];
   /** null — a flat `bg` */
   ground: GroundGradient | null;
   status: Record<StatusName, { fill: string; text: string; on: string }>;
@@ -575,7 +565,6 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "dark",
-    glow: [],
     // founder 21.11: «задний фон — градиент» → in the picker «Тёплый» 100 %: warm graphite at the top, deeper at the bottom (CSS 170°)
     ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#43392F" }, { offset: 0.55, color: "#26282C" }, { offset: 1, color: "#191A1D" }] },
     status: {
@@ -625,7 +614,6 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "light",
-    glow: [],
     ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#E1D9CA" }, { offset: 0.55, color: "#D6D7D1" }, { offset: 1, color: "#BBBCB6" }] },
     status: {
       ok: { fill: "#DCEBDF", text: "#1B6034", on: "#1B6034" },
