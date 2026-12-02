@@ -443,6 +443,7 @@
 | `component.statusPill.icon` | 16 |
 | `component.statusPill.padL` | 7 |
 | `component.statusPill.padR` | 9 |
+| `component.statusPill.hMenu` | 32 |
 | `component.checkList.dot` | 20 |
 | `component.checkList.row` | 34 |
 | `component.checkList.line` | 1 |

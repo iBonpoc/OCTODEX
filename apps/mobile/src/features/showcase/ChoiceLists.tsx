@@ -20,6 +20,7 @@ const BIG_TEAM = [
   "Ivan Sokolov", "Emily Park", "Carlos Ruiz", "José Álvarez", "Ana Torres", "Mike Chen", "Sarah Mitchell", "David Kim", "Laura Gómez", "Tom Baker",
   "Nina Petrova", "Alex Romero", "Grace Lee", "Omar Haddad", "Kate Wilson", "Luis Ortega", "Ben Carter", "Mia Russo", "Sam Patel", "Olga Ivanova",
 ];
+const LONG_NAME = "Alexandria Montgomery-Rodríguez";
 const slug = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
 
 /** the lead's status in the demo (#3441): what the badge shows and what its menu offers (DS А10 table, «Лид new / replied») */
@@ -47,7 +48,8 @@ export function ChoiceListsSection() {
   const [lead, setLead] = useState<LeadSt>("new");
   const [leadStep, setLeadStep] = useState<string | null>(null);
   const team = (names: string[]): PersonItem<string>[] => names.map((name, i) => ({ key: slug(name), name, subtitle: t("ds.cw.visits", { n: i % 3 }) }));
-  const smallTeam = team(BIG_TEAM.slice(0, 4));
+  // a long name too: in the field it gives way with «…», never pushes the arrow out (#3539 review)
+  const smallTeam = team([...BIG_TEAM.slice(0, 3), LONG_NAME]);
   const bigTeam = team(BIG_TEAM);
   /** the lead's transitions (DS А10): «на связи» only from «Новый»; the main step «Записать на оценку» is the ActionBar's, not here */
   const leadItems: StatusMenuItem[] = [
@@ -162,6 +164,15 @@ export function ChoiceListsSection() {
           <T v="caption">{t("ds.cw.step", { name: leadStep ?? "—" })}</T>
         </View>
         <T v="caption" tone="mut">{t("ds.cw.mainStep")}</T>
+        <T v="caption" tone="mut">{t("ds.cw.offlineHint")}</T>
+        <StatusMenu
+          testID="showcase-status-offline"
+          title={t("ds.cw.leadStatus")}
+          status="info"
+          label={t("ds.cw.ldNew")}
+          since={t("ds.cw.since", { date: "Nov 28" })}
+          items={leadItems.map((it) => (it.key === "client" ? { ...it, dim: t("ds.cw.needNet") } : it))}
+        />
         <StatusMenu testID="showcase-status-won" title={t("ds.cw.leadStatus")} status="ok" label={t("ds.cw.ldWon")} items={[]} />
         <T v="caption" tone="mut">{t("ds.cw.wonHint")}</T>
       </Card>

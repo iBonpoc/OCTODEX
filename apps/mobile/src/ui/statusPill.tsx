@@ -1,7 +1,8 @@
 /**
- * StatusPill (visual v2 «Плашка статуса»): a status as an icon and a word — `chip.h` 24, radius 12, the icon `statusPill.icon` 13
+ * StatusPill («Плашка статуса», DS §3.3): a status as an icon and a word — `chip.h` 24, radius 12, the icon `statusPill.icon` 16
  * and the word `caption` 13/600 in the quiet tones `status[x].fill` / `.text` of the theme (ok #86D3A0/#1C2E23 …), padding 7 · 9. Five: ok ✓, info ◷, warn !, bad ×, neutral — with `draft` a dashed ring (черновик), without it a ring with a dash (нет / отменён). It presses only
- * where the office changes the status (the object's header → `StatusPicker`); elsewhere it is text.
+ * where the office changes the status (the object's header → `StatusMenu`, DS А10: then 32 high (`statusPill.hMenu`) with a field's frame
+ * and «⌄»); elsewhere it is text.
  */
 import { View } from "react-native";
 import { component, radius, space, spaceHalf, statusGlyph, type StatusName } from "@octo/design-tokens";
@@ -25,13 +26,17 @@ export function StatusPill({ status, label, draft, onPress, a11y, testID, menu, 
 }) {
   const { c } = useTheme();
   const st = c.status[status];
+  // a badge that opens the status menu looks pressable: 32 high, a field's thin frame (DS А10); the plain badge stays as it was
+  const opens = !!(menu && onPress);
   const pill = (
     <View
       accessibilityRole={onPress ? undefined : "text"}
       accessibilityLabel={onPress ? undefined : label}
       testID={onPress ? undefined : testID}
       style={{
-        minHeight: component.chip.h,
+        minHeight: opens ? component.statusPill.hMenu : component.chip.h,
+        borderWidth: opens ? component.hairline : 0,
+        borderColor: c.bdField,
         paddingLeft: component.statusPill.padL,
         paddingRight: component.statusPill.padR,
         paddingVertical: spaceHalf.hair,
@@ -51,14 +56,14 @@ export function StatusPill({ status, label, draft, onPress, a11y, testID, menu, 
       <T v="caption" w="semibold" capped style={{ color: st.text, flexShrink: 1 }}>
         {label}
       </T>
-      {menu && onPress ? <Icon name="chevronDown" s={component.statusPill.icon} color={st.text} /> : null}
+      {opens ? <Icon name="chevronDown" s={component.statusPill.icon} color={st.text} /> : null}
     </View>
   );
   if (!onPress) return pill;
   return (
     <Press
       onPress={onPress}
-      visibleHeight={component.chip.h}
+      visibleHeight={opens ? component.statusPill.hMenu : component.chip.h}
       accessibilityRole="button"
       accessibilityLabel={a11y ?? label}
       testID={testID}

@@ -6,6 +6,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { ChoiceList, type ChoiceItem } from "./choiceList";
 import { Avatar, Button, TextField } from "./controls";
 import { Menu, Sheet, useSheetEscape, type MenuItem } from "./overlays";
+import { iconAsAvatar } from "./choiceRowRule";
 import { initialsOf, peopleMode, peopleRows, peopleSummary } from "./peopleFieldRule";
 import { Icon, T } from "./primitives";
 import { SelectField } from "./selectField";
@@ -133,7 +134,9 @@ export function PeopleField<K extends string>(
   const byKey = (k: K) => people.find((p) => p.key === k);
   const chosen = props.multiple ? props.value.map(byKey).filter((p): p is PersonItem<K> => !!p) : props.value ? [byKey(props.value)].filter((p): p is PersonItem<K> => !!p) : [];
   const sum = peopleSummary(chosen.map((p) => p.name));
-  const shown = chosen.length ? `${sum.names}${sum.more ? ` ${t("ui.people.more", { n: sum.more })}` : ""}` : (none ?? placeholder ?? t("ui.select.choose"));
+  const shown = chosen.length ? sum.names : (none ?? placeholder ?? t("ui.select.choose"));
+  // «+N» is its own word after the names: the names give way («…»), the count is never cut (#3539 review)
+  const more = sum.more ? t("ui.people.more", { n: sum.more }) : undefined;
   const first = chosen[0];
   // web: the focus goes back to the field when the sheet closes (DS А3), as the menu does by itself
   const opener = useRef<Element | null>(null);
@@ -150,21 +153,28 @@ export function PeopleField<K extends string>(
   };
   const open = () => (mode === "menu" ? ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h })) : openSheet());
   const ordered = peopleRows(people, { me, none: !!none });
-  const avatar = (p: PersonItem<K>) => <Avatar initials={p.initials ?? initialsOf(p.name)} s={component.avatar.sm} />;
+  // the field 44 holds the small avatar 28; a menu row — the avatar 32 of the sheet's list (`choiceRow.avatar`)
+  const avatar = (p: PersonItem<K>, s: number = component.avatar.sm) => <Avatar initials={p.initials ?? initialsOf(p.name)} s={s} />;
+  const A = component.choiceRow.avatar;
   const menu: MenuItem<K>[] = ordered.map((r) =>
     r.none
       ? {
           key: NOBODY as K,
           label: none!,
           selected: !props.multiple && !props.value,
-          lead: <Icon name="minusCircle" s={component.avatar.sm} color={c.mut} />,
+          // the circle as wide as an avatar (as in the sheet's list): the icon overflows only its box's empty corners
+          lead: (
+            <View style={{ width: A, alignItems: "center" }}>
+              <Icon name="minusCircle" s={iconAsAvatar(A)} color={c.mut} />
+            </View>
+          ),
           testID: testID ? `${testID}-${NOBODY}` : undefined,
         }
       : {
           key: r.person.key,
           label: r.person.key === me ? `${r.person.name} · ${t("ui.people.me")}` : r.person.name,
           selected: !props.multiple && props.value === r.person.key,
-          lead: avatar(r.person),
+          lead: avatar(r.person, A),
           testID: testID ? `${testID}-${r.person.key}` : undefined,
         },
   );
@@ -188,6 +198,7 @@ export function PeopleField<K extends string>(
         opens={mode === "menu" ? "menu" : "list"}
         expanded={!!anchor || sheet}
         lead={first ? avatar(first) : undefined}
+        more={more}
         disabled={disabled}
         rowRef={(n: React.ComponentRef<typeof View> | null) => {
           ref.current = n;

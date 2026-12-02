@@ -5940,4 +5940,5 @@ export const en: Dict = {
   "ds.cw.closeRisk": "Dangerous action: the lead leaves the pipeline, a reason is needed",
   "ds.cw.mainStep": "The main step is the button at the bottom: “Book an estimate”",
   "ds.cw.wonHint": "“Client” — no manual transitions: the badge has no “⌄” and does not press",
+  "ds.cw.offlineHint": "Offline: a transition that needs the server is pale; a tap says “Needs a connection”",
 };

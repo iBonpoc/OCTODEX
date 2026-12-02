@@ -38,6 +38,7 @@ export function SelectField<K extends string>({
   list,
   lead,
   opens,
+  more,
 }: {
   label: string;
   value: K | null | undefined;
@@ -73,6 +74,8 @@ export function SelectField<K extends string>({
   lead?: React.ReactNode;
   /** with `onOpen`: what the owner opens — a menu at the field («⌄», `aria-haspopup` menu) or a list («›», a dialog) (DS §9б.2) */
   opens?: "menu" | "list";
+  /** a word after the value that never gives way («+2» after the names of `PeopleField multiple`): the value is cut first */
+  more?: string;
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -119,8 +122,8 @@ export function SelectField<K extends string>({
           visibleHeight={size.fieldPhone}
           accessibilityRole="button"
           // the web reads the label instead of the button's text and ignores the value: the chosen one goes into the label
-          accessibilityLabel={Platform.OS === "web" ? `${label}, ${shown}` : label}
-          accessibilityValue={{ text: shown }}
+          accessibilityLabel={Platform.OS === "web" ? `${label}, ${shown}${more ? ` ${more}` : ""}` : label}
+          accessibilityValue={{ text: more ? `${shown} ${more}` : shown }}
           accessibilityState={{ expanded: !!anchor || picker || !!expanded, disabled: !!(disabled || ro) }}
           // the web reads `aria-expanded` only when it is set on the element (as est-bar-total does)
           {...({ "aria-expanded": !!anchor || picker || !!expanded } as object)}
@@ -138,15 +141,23 @@ export function SelectField<K extends string>({
           }}
         >
           {labelAbove || bare ? null : (
-            <T v="body" style={{ flex: 1 }} numberOfLines={1}>
+            // a field with a person («Кто», «Бригада»): the label is short and always whole — the names give way (#3539 review)
+            <T v="body" style={lead || more ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 }} numberOfLines={1}>
               {label}
             </T>
           )}
           {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
           {lead ?? null}
-          <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1} style={labelAbove || bare ? { flex: 1 } : { flexShrink: 1 }}>
+          <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1} style={(labelAbove || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
             {shown}
           </T>
+          {more ? (
+            <View style={(labelAbove || bare) ? { flex: 1, flexShrink: 0 } : { flexShrink: 0 }}>
+              <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1}>
+                {more}
+              </T>
+            </View>
+          ) : null}
           <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
       </View>

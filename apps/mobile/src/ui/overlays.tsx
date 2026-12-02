@@ -108,9 +108,15 @@ export function Menu<K extends string>({
   header?: ReactNode;
 }) {
   const { c } = useTheme();
+  const { wide } = useDevice();
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
+  // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
+  // none — its words stand on one line with its header (#3539 review)
+  const checks = items.some((it) => it.selected !== undefined);
+  // a row with a person (`lead`) is as high as a row of the sheet's list: 48 (`rowOption`), the avatar 32 (#3539 review)
+  const rowH = items.some((it) => it.lead) ? component.rowOption : size.hitMin;
   // an item picked runs only once the menu's Modal is gone (#743: on iOS a sheet opened while it closes never shows,
   // and its invisible layer takes every touch) — menuPick.ts
   const live = useRef({ onSelect, onClose });
@@ -160,7 +166,8 @@ export function Menu<K extends string>({
   if (!at) return null;
   const open = visible && !!anchor;
   // the edges: 16 from the window, and clear of the notch and the home indicator (docs/specs/32)
-  const e = { l: Math.max(insets.left, space[4]), r: Math.max(insets.right, space[4]), t: Math.max(insets.top, space[4]), b: Math.max(insets.bottom, space[4]) };
+  const e = { l: Math.max(insets.left, space[4]), r: Math.max(insets.right, space[4]), t: Math.max(insets.top, space[4]), b: Math.max(insets.bottom, space[4]) + (wide ? 0 : size.tabbarH) };
+  // ↑ the phone: a menu never stands over the tab bar — near the bottom it opens upward (#3539 review)
   const w = Math.min(fit ? component.select.menuMaxW : matchWidth ? Math.min(Math.max(component.menuW, at.w), component.modalW) : actionMenuWidth(items.map((it) => it.label)), winW - e.l - e.r);
   const left = Math.max(e.l, Math.min(at.x, winW - w - e.r));
   // a value menu: the right edge on the field's when the field is as wide as the menu can be; else from the field's left edge
@@ -171,7 +178,7 @@ export function Menu<K extends string>({
   // at most `menuMaxRows` rows show (the last one half: it scrolls); a window shorter than that cuts it further
   // the lines between groups (drawn below, before a group's first item) take their place too
   const lines = items.filter((it, i) => i > 0 && ((it.destructive && !items[i - 1]!.destructive) || it.group)).length;
-  const listH = menuListHeight({ count: items.length, rowH: size.hitMin, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) });
+  const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) });
   const scrollToChosen = () => {
     if (scrolled.current) return;
     const rows = Object.values(rowAt.current);
@@ -230,20 +237,21 @@ export function Menu<K extends string>({
                 scrollToChosen(); // every row has its place, or not yet: tried at each
               }}
               onPress={() => picker.pick(it.key)}
-              visibleHeight={size.hitMin}
+              visibleHeight={rowH}
               accessibilityRole="menuitem"
               accessibilityState={{ selected: !!it.selected }}
               accessibilityLabel={it.label}
               accessibilityHint={it.hint}
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
-              style={{ minHeight: size.hitMin, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
+              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
             >
-              <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View>
+              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
               {it.lead ?? null}
               <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
                 {it.label}
               </T>
-              {it.icon ? <Icon name={it.icon} /> : null}
+              {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
+              {it.icon ? <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} /> : null}
               {it.next ? (
                 <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                   <Icon name="chevronRight" s={size.iconSm} color={c.mut} />

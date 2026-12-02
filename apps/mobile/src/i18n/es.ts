@@ -5940,4 +5940,5 @@ export const es: Dict = {
   "ds.cw.closeRisk": "Acción peligrosa: el prospecto sale del trabajo, se necesita un motivo",
   "ds.cw.mainStep": "El paso principal es el botón de abajo: «Agendar evaluación»",
   "ds.cw.wonHint": "«Cliente» — sin cambios manuales: la insignia no tiene «⌄» y no se pulsa",
+  "ds.cw.offlineHint": "Sin conexión: el cambio que necesita el servidor está atenuado; al tocarlo dice «Se necesita conexión»",
 };
