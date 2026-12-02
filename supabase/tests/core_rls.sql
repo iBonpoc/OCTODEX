@@ -20551,4 +20551,61 @@ reset role;
 rollback;
 \echo 'T490 a client''s file is never tied to another client''s visit or job (#3169)'
 
+-- T491 (#3623): a property deleted (properties.deleted_at) is not «his» for a tech any
+-- more (app.is_property_assignee): an estimate on it that someone else made is not seen, a draft on it is refused — even
+-- while his visit there still counts. Restored — his again. His own estimate (created_by) stays seen. Own people (T474).
+\set as_tech491 'reset role; set request.jwt.claim.sub = ''a4910000-0000-4000-8000-000000000001''; set role authenticated;'
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4910000-0000-4000-8000-000000000001', 'tech491@a.test', '{"full_name":"Tia Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4910000-0000-4000-8000-000000000001', 'tech', 'active');
+insert into public.customers (id, company_id, display_name) values
+  ('c4910000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T491 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4910000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4910000-0000-4000-8000-000000000001', '91 Elm St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id) values
+  ('e4910000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T491 job', 'c4910000-0000-4000-8000-000000000001', 'd4910000-0000-4000-8000-000000000001');
+insert into public.visits (id, company_id, job_id, property_id, starts_at, ends_at) values
+  ('f4910000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'e4910000-0000-4000-8000-000000000001',
+   'd4910000-0000-4000-8000-000000000001', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f4910000-0000-4000-8000-000000000011', 'a4910000-0000-4000-8000-000000000001');
+:as_office_a
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('54910000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4910000-0000-4000-8000-000000000001', 'd4910000-0000-4000-8000-000000000001', 'T491 office estimate');
+:as_super
+insert into public.gutter_measurements (id, company_id, label, property_id, created_by) values
+  ('9e491000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T491 office measurement', 'd4910000-0000-4000-8000-000000000001',
+   'a0000000-0000-0000-0000-000000000001');
+:as_tech491
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e491000-0000-4000-8000-000000000001'$q$) = 1, 'T491 before: he sees the office''s measurement there');
+select tst.ok(app.is_property_assignee('d4910000-0000-4000-8000-000000000001'), 'T491 before: the property of his visit is his');
+select tst.ok(tst.cnt($q$select 1 from public.estimates where id = '54910000-0000-4000-8000-000000000001'$q$) = 1, 'T491 before: he sees the office''s estimate there');
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('54910000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4910000-0000-4000-8000-000000000001', 'd4910000-0000-4000-8000-000000000001', 'T491 his draft');
+-- the property is deleted past the trash guard (a server path); his visit still counts
+:as_super
+update public.properties set deleted_at = now() where id = 'd4910000-0000-4000-8000-000000000001';
+:as_tech491
+select tst.ok(not app.is_property_assignee('d4910000-0000-4000-8000-000000000001'), 'T491 a deleted property is not his any more');
+select tst.ok(tst.cnt($q$select 1 from public.estimates where id = '54910000-0000-4000-8000-000000000001'$q$) = 0, 'T491 nor the office''s estimate on it');
+select tst.ok(tst.cnt($q$select 1 from public.estimates where id = '54910000-0000-4000-8000-000000000002'$q$) = 1, 'T491 his own draft stays seen (created_by)');
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e491000-0000-4000-8000-000000000001'$q$) = 0, 'T491 nor the office''s measurement on it');
+select tst.fails($q$insert into public.estimates (company_id, customer_id, property_id, title) values ('ca000000-0000-0000-0000-000000000000', 'c4910000-0000-4000-8000-000000000001', 'd4910000-0000-4000-8000-000000000001', 'T491 x')$q$,
+                 'T491 nor a new draft on it');
+-- restored — his again; a deleted client with a live property stays his (#597, T175 №3: the house is alive, a late task
+-- of the tech lands, not 42501) — the trash of a client deletes its properties anyway
+:as_super
+update public.properties set deleted_at = null where id = 'd4910000-0000-4000-8000-000000000001';
+update public.customers set deleted_at = now() where id = 'c4910000-0000-4000-8000-000000000001';
+:as_tech491
+select tst.ok(app.is_property_assignee('d4910000-0000-4000-8000-000000000001')
+              and tst.cnt($q$select 1 from public.estimates where id = '54910000-0000-4000-8000-000000000001'$q$) = 1,
+              'T491 restored — his again, the office''s estimate seen (a client taken away, the house alive: #597)');
+reset role;
+rollback;
+\echo 'T491 a deleted property is not «his» for a tech (#3623)'
+
 \echo 'ALL TESTS PASSED'
