@@ -6033,6 +6033,7 @@ export const en: Dict = {
   "chg.st.sent": "Sent",
   "chg.st.approved": "Approved",
   "chg.st.declined": "Declined",
+  "chg.total": "Total",
   "chg.newLine": "New item",
   "chg.how": "How the client agreed",
   "chg.way.manual": "Client agreed",

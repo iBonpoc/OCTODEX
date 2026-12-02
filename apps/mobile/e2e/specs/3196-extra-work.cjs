@@ -5,8 +5,8 @@
  *   «Добавить» approves it — the job's sum grows by the change order's amount, a toast with «Вернуть»;
  * - DS §11 п.3: «Добавить» is never pale — pressed with no line, the error under «Из каталога» (useRequiredForm);
  * - С6: «Подпись клиента» shows the shared signature pad inside the sheet, the footer's button gives way to the pad's own;
- * - С5: the tech on a visit of the job: the sheet without a sum (no «+$» on the step, no prices in the catalog), no «Подпись клиента»
- *   (#3744 default Б: nobody signs a sum not shown), a trash on a line;
+ * - С5: the tech on a visit of the job: the sheet without a sum (no «+$» on the step, no prices in the catalog), a trash on a line;
+ *   at «Подпись клиента» the client's «Итого +$X» over the pad, in the client's language (#3744, founder: «Да показывать сумму»);
  * - rule 5: «Вернуть» takes back the approval and the change order together.
  */
 const { sheetGone, waited } = require("../sheet.cjs");
@@ -51,6 +51,7 @@ exports.run = async (h) => {
   await tid("chg-way-on_site").click();
   await tid("chg-sign").waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("chg-add").locator("visible=true").count()) === 0, "with the signature the pad's own button is the step");
+  h.expect(/^Total\s*\+\$/.test(await tid("chg-sign-total").innerText()), "the signature: «Total +$X» over the pad — the CLIENT's language (en), not the app's (#3744, rule 7)");
   await tid("chg-sign").scrollIntoViewIfNeeded();
   await h.shot("sheet-sign");
   await tid("chg-way-manual").click();
@@ -109,7 +110,12 @@ exports.run = async (h) => {
   h.expect(!(await tid("chg-add").innerText()).includes("$"), "the tech: no sum on the step");
   h.expect(!(await tid("chg-lines").innerText()).includes("$"), "the tech: no price or sum on the lines");
   h.expect((await p.getByTestId("chg-new-line").locator("visible=true").count()) === 0, "the tech: no «Новая позиция» (it needs a price)");
-  h.expect((await p.getByTestId("chg-way-on_site").locator("visible=true").count()) === 0, "the tech: no «Подпись клиента» — the client signs no sum the tech cannot show (#3744, default Б)");
+  // #3744 (founder: «Да показывать сумму»): the tech sees the sum ONLY at the client's signature — «Итого +$X» over the pad
+  h.expect(!(await tid("chg-sheet").innerText()).includes("$"), "the tech: no sum in the sheet before the signature");
+  await tid("chg-way-on_site").click();
+  await tid("chg-sign-total").waitFor({ timeout: 3000 });
+  h.expect(/^Total\s*\+\$/.test(await tid("chg-sign-total").innerText()), "the tech: at the signature the client sees «Total +$X» (the client's language)");
+  await tid("chg-way-manual").click();
   const del = p.locator('[data-testid^="chg-line-del-"]').locator("visible=true").first();
   h.expect(await del.isVisible(), "the tech: a wrong line goes by its trash");
   await h.shot("tech");

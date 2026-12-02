@@ -6034,6 +6034,7 @@ export const ru = {
   "chg.st.sent": "Отправлены",
   "chg.st.approved": "Одобрены",
   "chg.st.declined": "Отклонены",
+  "chg.total": "Итого",
   "chg.newLine": "Новая позиция",
   "chg.how": "Как согласовал клиент",
   "chg.way.manual": "Клиент согласился",
