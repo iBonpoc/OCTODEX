@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/** DESIGN-SYSTEM Б1а (#924): the input window never avoids the keyboard and holds at most two fields. */
+/** GORIX-DS Б1а (#924): the input window never avoids the keyboard and holds at most two fields. */
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 describe("InputWindow guard", () => {
   it("no KeyboardAvoidingView in the input window (it would move with the keyboard)", () => {
