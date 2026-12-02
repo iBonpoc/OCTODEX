@@ -16,15 +16,16 @@ import { T } from "@/ui/primitives";
 import { Card, SectionTitle } from "@/ui/surfaces";
 import { useToast } from "@/ui/overlays";
 import { addPhoto, photosOf, removePhoto, retryPhoto } from "../data";
-import { liveUri, madeHere } from "../photoUri";
+import { madeHere } from "../photoUri";
 
 export function MeasurePhotos({ measurementId, elementId, testID, onRemoved, readOnly, framed }: { measurementId: string; elementId?: string; testID: string; readOnly?: boolean; /** on a screen of cards («Просмотр замера»): a heading and a card like its neighbours; the count only when there are photos */ framed?: boolean; /** a sheet that holds the strip closes: the toast with «Отменить» is under it otherwise */ onRemoved?: () => void }) {
   const store = useStore();
   const toast = useToast();
   const { t } = useI18n();
   const title = t(elementId ? "mod.gutters.photo.element" : "mod.gutters.photo.measurement");
-  // #1441: a photo the cloud refused carries its mark, as a visit's (the strip shows it and «Повторить»)
-  const photos = photosOf(store.db, measurementId, elementId).map((f) => ({ id: f.id, kind: "before" as const, uri: liveUri(f.uri), ...(f.upload ? { upload: f.upload } : {}) }));
+  // #1441: a photo the cloud refused carries its mark, as a visit's (the strip shows it and «Повторить»). #1523: the address as
+  // kept — the strip reads it by the same rule (liveUri) at every render, so a web photo revived from IndexedDB shows up
+  const photos = photosOf(store.db, measurementId, elementId).map((f) => ({ id: f.id, kind: "before" as const, uri: f.uri, ...(f.upload ? { upload: f.upload } : {}) }));
   const add = (uri?: string) => {
     madeHere(uri);
     addPhoto(store, { id: Crypto.randomUUID(), measurementId, elementId, uri, at: new Date().toISOString() });
