@@ -1,3 +1,4 @@
+import type { SocialResult } from "./socialAuth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { AppState } from "react-native";
@@ -64,6 +65,8 @@ interface AuthCtx {
   sendCode: (email: string) => Promise<string | null>;
   verifyCode: (email: string, code: string) => Promise<string | null>;
   signInPassword: (email: string, password: string) => Promise<string | null>;
+  /** #1822: «Продолжить с Apple / Google» — null signed in; "cancel" / "redirect" / an error's text (cloud/socialAuth.ts) */
+  signInSocial: (via: "apple" | "google") => Promise<SocialResult>;
   createCompany: (name: string) => Promise<string | null>;
   /** #1662: `wipeDrafts` — «Выйти и стереть» in the sign-out window (the person's estimate drafts go too); otherwise kept */
   signOut: (o?: { wipeDrafts?: boolean }) => Promise<void>;
@@ -202,12 +205,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** a tick remembered on the sign-in screen goes to the server first; otherwise just ask where the person stands */
   const checkLegal = useCallback(
-    (email: string | null | undefined) => {
+    (email: string | null | undefined, provider?: string | null) => {
       sessionEmail.current = email ?? null;
       if (legalRun.current) return legalRun.current;
       const ticket = tickets.take();
       legalRun.current = (async () => {
-        const st = await resolveLegal(email, { store: AsyncStorage, accept: acceptLegal, status: legalStatus });
+        const st = await resolveLegal(email, { store: AsyncStorage, accept: acceptLegal, status: legalStatus, provider });
         // no network or an old server: «unknown» never blocks the work; asked again (the retry effect below)
         if (tickets.isNewest(ticket)) setLegal(st);
         setLegalChecked(true);
@@ -360,7 +363,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (s: Session) => {
       const mems = await reloadMemberships();
       const r = await gone.run(s.user.id, !!mems?.length);
-      if (r === false) await checkLegal(s.user.email);
+      if (r === false) await checkLegal(s.user.email, s.user.app_metadata?.provider as string | undefined);
       return r;
     },
     [reloadMemberships, checkLegal, gone],
@@ -458,6 +461,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
         if (!error) await reloadMemberships();
         return error?.message ?? null;
+      },
+      signInSocial: async (via) => {
+        // loaded on the tap: the sign-in modules stay out of the app's start (and of the tests that do not sign in)
+        const m = require("./socialAuth") as typeof import("./socialAuth");
+        const r = via === "apple" ? await m.signInApple() : await m.signInGoogle();
+        if (r === null) await reloadMemberships();
+        return r;
       },
       signInPassword: async (email, password) => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });

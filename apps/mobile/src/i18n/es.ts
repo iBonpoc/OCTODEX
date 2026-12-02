@@ -5923,4 +5923,12 @@ export const es: Dict = {
   "v3245.noTech": "Sin técnico: irá a «Requiere atención»",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Terminando la verificación antispam: si arriba aparece una casilla, márquela.",
+  // #1822: «Продолжить с Apple / Google» on the sign-in screen and the page Google comes back to
+  "c1822.google": "Continuar con Google",
+  "c1822.or": "o con un código por correo",
+  "c1822.signingIn": "Iniciando sesión…",
+  "c1822.back": "Volver al inicio de sesión",
+  "c1822.err.off": "Este acceso aún no está disponible aquí: use el código por correo.",
+  "c1822.err.failed": "Aún no ha iniciado sesión. Inténtelo de nuevo o use el código por correo.",
+  "c1822.dsNote": "Solo la pantalla de inicio de sesión: el botón de Apple es el del sistema (lo dibuja Apple, solo iPhone/iPad); la marca de Google, con sus colores.",
 };

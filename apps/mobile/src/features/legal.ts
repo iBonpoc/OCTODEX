@@ -38,14 +38,34 @@ const normEmail = (e: string | null | undefined) => (e ?? "").trim().toLowerCase
 export async function rememberAgreement(store: Pick<KV, "setItem">, email: string, at = new Date().toISOString()) {
   await store.setItem(PENDING_LEGAL_KEY, JSON.stringify({ versions: LEGAL_VERSIONS, email: normEmail(email), at }));
 }
+/** «Продолжить с Apple / Google» (#1822): the email is not known before — the tick is kept for THAT way in only, and for a
+ *  shorter time (the sheet or the window takes a minute, not half an hour) */
+export type SocialVia = "apple" | "google";
+export const PENDING_SOCIAL_TTL_MS = 10 * 60 * 1000;
+export async function rememberSocialAgreement(store: Pick<KV, "setItem">, via: SocialVia, at = new Date().toISOString()) {
+  await store.setItem(PENDING_LEGAL_KEY, JSON.stringify({ versions: LEGAL_VERSIONS, via, at }));
+}
 /**
  * The remembered tick — only for the editions of this app (an old tick for an old text does not count), for this
  * session's email and not older than the TTL.
  */
-export async function peekAgreement(store: Pick<KV, "getItem">, email: string | null | undefined, now = Date.now()): Promise<typeof LEGAL_VERSIONS | null> {
+export async function peekAgreement(
+  store: Pick<KV, "getItem">, email: string | null | undefined, now = Date.now(),
+  /** the session's way in (app_metadata.provider): a tick made for Apple / Google counts only for a session of it */
+  provider?: string | null,
+): Promise<typeof LEGAL_VERSIONS | null> {
   try {
-    const v = JSON.parse((await store.getItem(PENDING_LEGAL_KEY)) ?? "null") as { versions?: Record<string, string>; email?: string; at?: string } | null;
+    const v = JSON.parse((await store.getItem(PENDING_LEGAL_KEY)) ?? "null") as { versions?: Record<string, string>; email?: string; via?: string; at?: string } | null;
     const age = now - Date.parse(v?.at ?? "");
+    if (
+      v?.via &&
+      v.versions?.terms === LEGAL_VERSIONS.terms &&
+      v.versions.privacy === LEGAL_VERSIONS.privacy &&
+      v.via === provider &&
+      age >= 0 &&
+      age <= PENDING_SOCIAL_TTL_MS
+    )
+      return LEGAL_VERSIONS;
     if (
       v?.versions?.terms === LEGAL_VERSIONS.terms &&
       v.versions.privacy === LEGAL_VERSIONS.privacy &&
@@ -110,10 +130,12 @@ export async function resolveLegal(
     accept: () => Promise<LegalStatus>;
     status: () => Promise<LegalStatus>;
     now?: number;
+    /** the session's way in (#1822): «apple» / «google» take a tick made for that button */
+    provider?: string | null;
   },
 ): Promise<LegalState> {
   try {
-    if (await peekAgreement(deps.store, email, deps.now)) {
+    if (await peekAgreement(deps.store, email, deps.now, deps.provider)) {
       const s = legalState(await deps.accept());
       await deps.store.removeItem(PENDING_LEGAL_KEY).catch(() => {});
       return s;

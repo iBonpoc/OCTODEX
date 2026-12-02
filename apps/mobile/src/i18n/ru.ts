@@ -5924,6 +5924,14 @@ export const ru = {
   "v3245.noTech": "Без мастера — попадёт в «Требует внимания»",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Заканчиваем проверку от спама — если выше появилось поле, отметьте его.",
+  // #1822: «Продолжить с Apple / Google» on the sign-in screen and the page Google comes back to
+  "c1822.google": "Продолжить с Google",
+  "c1822.or": "или по коду из письма",
+  "c1822.signingIn": "Входим…",
+  "c1822.back": "Назад ко входу",
+  "c1822.err.off": "Этот вход здесь пока недоступен — войдите кодом из письма.",
+  "c1822.err.failed": "Вход не завершён. Попробуйте ещё раз или войдите кодом из письма.",
+  "c1822.dsNote": "Только экран входа: кнопка Apple — системная (рисует Apple, только iPhone/iPad), знак Google — фирменный цветной.",
 } as const;
 
 export type DictKey = keyof typeof ru;

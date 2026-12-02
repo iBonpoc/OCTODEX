@@ -5923,4 +5923,12 @@ export const en: Dict = {
   "v3245.noTech": "No technician — it goes to “Needs attention”",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Finishing the spam check — if a box shows above, tick it.",
+  // #1822: «Продолжить с Apple / Google» on the sign-in screen and the page Google comes back to
+  "c1822.google": "Continue with Google",
+  "c1822.or": "or with a code by email",
+  "c1822.signingIn": "Signing in…",
+  "c1822.back": "Back to sign-in",
+  "c1822.err.off": "This sign-in is not available here yet — use the code by email.",
+  "c1822.err.failed": "You are not signed in yet. Try again or use the code by email.",
+  "c1822.dsNote": "Sign-in screen only: the Apple button is the system one (drawn by Apple, iPhone/iPad only), the Google mark is the brand’s own colours.",
 };
