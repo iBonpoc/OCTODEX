@@ -9,4 +9,5 @@
 | `HANDOVER-2026-11-23-leader24.md` | хроника смены руководителя №24 (23.11); итог — `docs/ai/HANDOVER-2026-11-24-leader24.md` |
 | `HANDOVER-2026-11-24-leader24-FINAL.md` | дубль `docs/ai/HANDOVER-2026-11-24-leader24.md` (отличие в одной строке) |
 | `MAC-BRIDGE-HANDOVER.md` | памятка «мост GoRix 2» следующему мосту (25.11); выписана в `docs/ai/MAC.md` «Как работает чат-мост» |
+| `mac-2026-11-25/` | материалы по дизайну с Mac 25.11 (картинки, ответы основателя из лент чатов Mac). Сверено 02.12: незаписанные ответы (`answers/MISSING-CHECK.md`: 6 «нигде» и 3 «частично») перенесены 25.11 в журнал `../review-v2/founder-answers-1.md`, раздел «Восстановлено 25.11.2026»; правила Mac-стенда — `docs/ai/MAC.md`. 2 точные копии удалены (#3382): `side-session-notes/HANDOVER-2412-design.md` = `../review-v2/q10-gutters-menu/v3/HANDOVER.md`, `HANDOVER-estimate-round3.md` = `../review-v2/HANDOVER-estimate-round3.md` |
 | `matrix-2349/`, `matrix-2368/` | списки падений проверок; оба PR влиты, списки больше не нужны в работе |
