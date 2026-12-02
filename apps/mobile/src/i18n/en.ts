@@ -5261,7 +5261,7 @@ export const en: Dict = {
   "co.rej.conflict": "The change order was edited on another device while this waited for the network. Open it again and check the amount — the client must agree to what they see",
   "co.rej.totalMismatch": "The change order amount on the phone did not match the server. Open it again and save once more",
   "co.rej.belowBilled": "The job total would drop below what is already invoiced. Reduce the change order or fix the invoices in the office",
-  "co.rej.locked": "This change order is already approved or declined and cannot change. Add a new change order",
+  "co.rej.locked": "This change order's status has changed: it was approved or declined, sent to the client, or its link was revoked (a draft again). Open it and check",
   "co.rej.jobClosed": "The job is closed, cancelled or deleted — no change order can be added to it",
   "co.rej.signatureRequired": "The client's signature and consent to sign electronically are needed",
   "co.rej.badDoc": "A line of the change order has no quantity or price. Fix the line and save",

@@ -60,8 +60,8 @@ type Value = {
   approveChangeOrder: (id: string, method: "manual" | "on_site", svg?: string) => { ok: boolean; reason?: string; undo?: () => void };
   deleteChangeOrder: (id: string) => () => void;
   sendChangeOrder: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
-  changeOrderLink: (id: string) => Promise<string | null>;
-  revokeChangeOrderLink: (id: string) => () => void;
+  revokeChangeOrderLink: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
+  setRole: (r: string) => void;
   declineChangeOrder: (id: string, reason?: string) => { ok: boolean; reason?: string; undo?: () => void };
   payVisit: (visitId: string, method: "cash") => unknown;
 };
@@ -217,12 +217,10 @@ describe("unit:changeOrderStore — #3131", () => {
     const job = valueOf(r).db.jobs[0]!;
     const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("2", 5000)] }).id!;
     await settle();
-    expect(await valueOf(r).changeOrderLink(id)).toBeNull(); // a draft has no link
     expect(valueOf(r).sendChangeOrder(id).ok).toBe(true);
     await settle();
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("sent");
     expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("3", 5000)] })).toMatchObject({ ok: false, reason: "locked" });
-    expect(await valueOf(r).changeOrderLink(id)).toBe(`demo-${id}`);
     expect(valueOf(r).sendChangeOrder(id)).toMatchObject({ ok: true });
     expect(valueOf(r).sendChangeOrder("nope")).toMatchObject({ ok: false, reason: "not_found" });
   });
@@ -233,10 +231,10 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     valueOf(r).sendChangeOrder(id);
     await settle();
-    valueOf(r).revokeChangeOrderLink(id);
+    expect(valueOf(r).revokeChangeOrderLink(id).ok).toBe(true);
     await settle();
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
-    expect(await valueOf(r).changeOrderLink(id)).toBeNull();
+    expect(valueOf(r).revokeChangeOrderLink(id)).toMatchObject({ ok: false, reason: "locked" });
     expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("2", 700)] }).ok).toBe(true);
   });
   it("#3131 В2. ДАНО отправленные доп. работы. КОГДА клиент отказал по телефону. ТОГДА «отклонено» с причиной в одну строку, сумма работы как была; черновик не отклоняется", async () => {
@@ -256,5 +254,52 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(co.declinedAt).toBeTruthy();
     expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(before);
     expect(valueOf(r).approveChangeOrder(id, "manual")).toMatchObject({ ok: false, reason: "locked" });
+  });
+  it("#3131 В2. ДАНО отправленные доп. работы. КОГДА ссылку отзывает не офис (мастер). ТОГДА not_allowed, ничего не изменилось (сервер — только owner/admin/office)", async () => {
+    const r = await open((d) => {
+      const w = withJob(d);
+      return { ...w, members: w.members.map((m) => (m.id === w.me ? { ...m, roles: ["tech"] } : m)) } as DB;
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    await settle();
+    valueOf(r).sendChangeOrder(id);
+    await settle();
+    expect(valueOf(r).revokeChangeOrderLink(id)).toEqual({ ok: false, reason: "not_allowed" });
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("sent");
+  });
+  it("#3131 В2. ДАНО работа отменена. КОГДА отправить или записать отказ. ТОГДА job_closed до очереди", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    const sent = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 800)] }).id!;
+    await settle();
+    valueOf(r).sendChangeOrder(sent);
+    await settle();
+    root!.unmount();
+    const d = valueOf(r).db;
+    const r2 = await open(() => ({ ...d, cancelledJobs: [...(d.cancelledJobs ?? []), d.jobs.find((j) => j.id === job.id)!] }));
+    expect(valueOf(r2).sendChangeOrder(id)).toEqual({ ok: false, reason: "job_closed" });
+    expect(valueOf(r2).declineChangeOrder(sent, "no")).toEqual({ ok: false, reason: "job_closed" });
+  });
+  it("#3131 В2. «Вернуть» у отправки и у отказа — статус как был", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    await settle();
+    const send = valueOf(r).sendChangeOrder(id);
+    await settle();
+    send.undo!();
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+    valueOf(r).sendChangeOrder(id);
+    await settle();
+    const dec = valueOf(r).declineChangeOrder(id, "no");
+    await settle();
+    dec.undo!();
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "sent" });
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).not.toHaveProperty("declinedReason");
   });
 });

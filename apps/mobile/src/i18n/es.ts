@@ -5261,7 +5261,7 @@ export const es: Dict = {
   "co.rej.conflict": "La orden de cambio se editó en otro dispositivo mientras esto esperaba la red. Ábrala de nuevo y revise el monto: el cliente debe aceptar lo que ve",
   "co.rej.totalMismatch": "El monto de la orden de cambio en el teléfono no coincidió con el del servidor. Ábrala de nuevo y guarde otra vez",
   "co.rej.belowBilled": "El total del trabajo quedaría por debajo de lo ya facturado. Reduzca la orden de cambio o corrija las facturas en la oficina",
-  "co.rej.locked": "Esta orden de cambio ya fue aprobada o rechazada y no se puede cambiar. Agregue una nueva orden de cambio",
+  "co.rej.locked": "El estado de esta orden de cambio cambió: fue aprobada o rechazada, enviada al cliente o se revocó su enlace (otra vez borrador). Ábrala y revise",
   "co.rej.jobClosed": "El trabajo está cerrado, cancelado o eliminado: no se le puede agregar una orden de cambio",
   "co.rej.signatureRequired": "Se necesitan la firma del cliente y su consentimiento para firmar electrónicamente",
   "co.rej.badDoc": "Una línea de la orden de cambio no tiene cantidad o precio. Corrija la línea y guarde",

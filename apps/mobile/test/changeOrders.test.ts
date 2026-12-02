@@ -2,8 +2,10 @@
 import { describe, expect, it } from "vitest";
 import {
   approvedChangeOrdersCents, changeOrderApproveOp, changeOrderCount, changeOrderDeclineOp, changeOrderLinesOk, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp,
-  changeOrderTax, declineReasonOf, linkTokenOf, withChangeOrderMarks,
+  CHANGE_ORDER_MOVES, changeOrderTax, coJobCancelled, declineReasonOf, withChangeOrderMarks,
 } from "../src/data/changeOrders";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ChangeOrder, DB, Invoice } from "../src/data/types";
 
 const db = (over: Partial<Pick<DB, "jobs" | "estimates" | "customers">>) =>
@@ -121,8 +123,8 @@ describe("unit:changeOrders", () => {
     });
     it("revoke: only a sent one, back to a draft (+1); anything else — null", () => {
       expect(changeOrderRevokeOp(co({ status: "sent" }))).toEqual({ ok: true, next: { ...co(), status: "draft", rowVersion: 4 }, op: { k: "co.revoke", id: "c1", jobId: "j1" } });
-      for (const status of ["draft", "approved", "declined"] as const) expect(changeOrderRevokeOp(co({ status }))).toBeNull();
-      expect(changeOrderRevokeOp(undefined)).toBeNull();
+      for (const status of ["draft", "approved", "declined"] as const) expect(changeOrderRevokeOp(co({ status }))).toEqual({ ok: false, reason: "locked" });
+      expect(changeOrderRevokeOp(undefined)).toEqual({ ok: false, reason: "not_found" });
     });
     it("decline: sent → declined with the reason as the server keeps it; declined — nothing; draft / approved — locked", () => {
       const r = changeOrderDeclineOp(co({ status: "sent" }), " too\nmuch ");
@@ -137,17 +139,21 @@ describe("unit:changeOrders", () => {
     it("the reason: one line — control, zero-width, line separators and direction marks out (as the server, db T547); at most 1000 code points", () => {
       expect(declineReasonOf("a\u202eb\u2028c\u2029d\u061ce\u200ef\u200bg\ufeffh\u0085i\tj\r\nk")).toBe("a b c d e f g h i j k");
       expect(declineReasonOf("  ")).toBeUndefined();
+      // only plain spaces are cut at the ends (the server's btrim): a no-break space stays, as the server keeps it
+      expect(declineReasonOf(" \u00a0 ")).toBe("\u00a0");
       expect(declineReasonOf(undefined)).toBeUndefined();
       expect(declineReasonOf("😀".repeat(1200))).toBe("😀".repeat(1000));
     });
-    it("the link: only a token of a sent change order out of the server's answer", () => {
-      const token = "a".repeat(48);
-      expect(linkTokenOf({ token, status: "sent", row_version: 4 })).toBe(token);
-      expect(linkTokenOf({ token, status: "draft" })).toBeNull();
-      expect(linkTokenOf({ token: "short", status: "sent" })).toBeNull();
-      expect(linkTokenOf({ token: "<script>".padEnd(40, "x"), status: "sent" })).toBeNull();
-      expect(linkTokenOf(token)).toBeNull();
-      expect(linkTokenOf(null)).toBeNull();
+    it("the moves are the server's (app.status_transitions for change_order, migration 20261117830000)", () => {
+      const sql = readFileSync(join(__dirname, "../../../supabase/migrations/20261117830000_change_orders.sql"), "utf8");
+      const server = [...sql.matchAll(/\('change_order', '(\w+)', '(\w+)'\)/g)].map((m) => `${m[1]}>${m[2]}`).sort();
+      const phone = Object.entries(CHANGE_ORDER_MOVES).flatMap(([from, tos]) => tos.map((to) => `${from}>${to}`)).sort();
+      expect(server.length).toBe(5);
+      expect(phone).toEqual(server);
+    });
+    it("a cancelled job: the phone knows (cancelledJobs) — send and decline are refused before the queue", () => {
+      expect(coJobCancelled({ cancelledJobs: [{ id: "j1" } as never] }, "j1")).toBe(true);
+      expect(coJobCancelled({}, "j1")).toBe(false);
     });
   });
 });

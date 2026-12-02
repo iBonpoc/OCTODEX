@@ -135,28 +135,45 @@ export function changeOrderApproveOp(
 export type CoSendOp = { k: "co.send"; id: string; jobId: string };
 export type CoDeclineOp = { k: "co.decline"; id: string; jobId: string; reason?: string };
 export type CoRevokeOp = { k: "co.revoke"; id: string; jobId: string };
-export type ChangeOrderSendRefusal = "not_found" | "locked" | "bad_doc";
-export type ChangeOrderDeclineRefusal = "not_found" | "locked";
+export type ChangeOrderSendRefusal = "not_found" | "locked" | "bad_doc" | "job_closed";
+export type ChangeOrderDeclineRefusal = "not_found" | "locked" | "job_closed";
+export type ChangeOrderRevokeRefusal = "not_found" | "locked" | "not_allowed";
+
+/**
+ * The moves of a change order's status the phone makes — the server's app.status_transitions for `change_order`
+ * (migration 20261117830000; spec 82 §4.2): draft → sent / approved, sent → approved / declined / draft (the link revoked).
+ * approved and declined are final. Test: changeOrders «the moves are the server's».
+ */
+export const CHANGE_ORDER_MOVES: Readonly<Record<ChangeOrder["status"], readonly ChangeOrder["status"][]>> = {
+  draft: ["sent", "approved"], sent: ["approved", "declined", "draft"], approved: [], declined: [],
+};
+export const coMayMove = (from: ChangeOrder["status"], to: ChangeOrder["status"]): boolean => CHANGE_ORDER_MOVES[from].includes(to);
+
+/** the job was cancelled (db.cancelledJobs): the server refuses a send or a decline (change_order_job_closed). A «closed»
+ *  job is not told apart from «done» on the phone (statusMap) — that refusal comes back as a card */
+export const coJobCancelled = (d: Pick<DB, "cancelledJobs">, jobId: ID): boolean => (d.cancelledJobs ?? []).some((j) => j.id === jobId);
 
 /** a move of status the server makes with `row_version + 1` (its t10): the phone keeps the version it will then hold */
 const bumped = (co: ChangeOrder): Pick<ChangeOrder, "rowVersion"> => (co.rowVersion !== undefined ? { rowVersion: co.rowVersion + 1 } : {});
 
 /**
  * «Отправить клиенту»: draft → sent (the document is locked from then on — the server's change_order_save takes drafts only).
- * Sent already — nothing to send (the link is the same live one: changeOrderLink). An empty or bad document is not sent.
+ * Sent already — nothing to send. An empty or bad document is not sent.
  */
 export function changeOrderSendOp(co: ChangeOrder | undefined): { ok: false; reason: ChangeOrderSendRefusal } | { ok: true; next: ChangeOrder; op: CoSendOp | null } {
   if (!co) return { ok: false, reason: "not_found" };
   if (co.status === "sent") return { ok: true, next: co, op: null };
-  if (co.status !== "draft") return { ok: false, reason: "locked" };
+  if (!coMayMove(co.status, "sent")) return { ok: false, reason: "locked" };
   if (!co.lines.length || !changeOrderLinesOk(co.lines)) return { ok: false, reason: "bad_doc" };
   return { ok: true, next: { ...co, status: "sent", ...bumped(co) }, op: { k: "co.send", id: co.id, jobId: co.jobId } };
 }
 
-/** the reason as the server keeps it: one line (no control, zero-width or direction characters), at most 1000 */
+/** the reason as the server keeps it (decline_change_order): the same characters out — control (ASCII and U+0085), U+061C,
+ *  U+200B–200F, U+2028–202E, U+2060, U+2066–2069, U+FEFF — each run one space; only plain spaces cut at the ends
+ *  (btrim); at most 1000 code points */
 export function declineReasonOf(text: string | undefined): string | undefined {
   // eslint-disable-next-line no-control-regex
-  const one = (text ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]+/g, " ").trim();
+  const one = (text ?? "").replace(/[\u0000-\u001f\u007f\u0085\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]+/g, " ").replace(/^ +| +$/g, "");
   return one ? Array.from(one).slice(0, 1000).join("") : undefined;
 }
 
@@ -164,24 +181,17 @@ export function declineReasonOf(text: string | undefined): string | undefined {
 export function changeOrderDeclineOp(co: ChangeOrder | undefined, text?: string): { ok: false; reason: ChangeOrderDeclineRefusal } | { ok: true; next: ChangeOrder; op: CoDeclineOp | null } {
   if (!co) return { ok: false, reason: "not_found" };
   if (co.status === "declined") return { ok: true, next: co, op: null };
-  if (co.status !== "sent") return { ok: false, reason: "locked" };
+  if (!coMayMove(co.status, "declined")) return { ok: false, reason: "locked" };
   const reason = declineReasonOf(text);
   const { declinedReason: _old, ...rest } = co;
   const next: ChangeOrder = { ...rest, status: "declined", declinedAt: new Date().toISOString(), ...(reason ? { declinedReason: reason } : {}), ...bumped(co) };
   return { ok: true, next, op: { k: "co.decline", id: co.id, jobId: co.jobId, ...(reason ? { reason } : {}) } };
 }
 
-const LINK_TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
-/** the token out of send_change_order's answer ({ token, status, row_version }) — only a sent one's; anything else — null */
-export function linkTokenOf(data: unknown): string | null {
-  if (!data || typeof data !== "object") return null;
-  const r = data as { token?: unknown; status?: unknown };
-  return r.status === "sent" && typeof r.token === "string" && LINK_TOKEN.test(r.token) ? r.token : null;
-}
-
 /** «Отозвать ссылку» (the office): the link ends; a sent one comes back to a draft (edit and send again — a new link) */
-export function changeOrderRevokeOp(co: ChangeOrder | undefined): { ok: true; next: ChangeOrder; op: CoRevokeOp } | null {
-  if (!co || co.status !== "sent") return null;
+export function changeOrderRevokeOp(co: ChangeOrder | undefined): { ok: false; reason: "not_found" | "locked" } | { ok: true; next: ChangeOrder; op: CoRevokeOp } {
+  if (!co) return { ok: false, reason: "not_found" };
+  if (co.status !== "sent") return { ok: false, reason: "locked" };
   return { ok: true, next: { ...co, status: "draft", ...bumped(co) }, op: { k: "co.revoke", id: co.id, jobId: co.jobId } };
 }
 

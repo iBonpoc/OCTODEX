@@ -122,6 +122,9 @@ const orNoTable = (e: unknown): Row[] => {
 };
 const key = (...cols: string[]): Order[] => cols.map((col) => ({ col }));
 
+/** the change_orders columns the phone reads — every one changeOrderFromRow maps (test: changeOrderRow «every column it maps is read») */
+export const CHANGE_ORDER_COLS =
+  "id, job_id, number, seq, reason, doc, amount_cents, tax_cents, status, approval_method, approved_at, declined_at, declined_reason, billed_invoice_id, row_version";
 /** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs) */
 export function changeOrderFromRow(r: Row, costs: Row[] = []): ChangeOrder {
   const costOf = new Map(costs.filter((c) => s(c.change_order_id) === s(r.id)).map((c) => [s(c.line_id), n(c.unit_cost_cents)]));
@@ -285,7 +288,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   });
   // spec 82 (#3131, migration 20261117830000): «Доп. работы» of the jobs this person sees (RLS); costs stay on the server.
   // A server before the migration has no table: none on the phone
-  const coRows = await live<Row>("change_orders", "id, job_id, number, seq, reason, doc, amount_cents, tax_cents, status, approval_method, approved_at, billed_invoice_id, row_version")
+  const coRows = await live<Row>("change_orders", CHANGE_ORDER_COLS)
     .then((r) => r as Row[], (e) => {
       if (isMissingTable(e)) return [] as Row[];
       throw e;
