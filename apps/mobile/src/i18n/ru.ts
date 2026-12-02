@@ -6062,6 +6062,8 @@ export const ru = {
   // #3131 «Доп. работы» — screens (chg.*; co.* is the company settings' block)
   "chg.fab": "Доп. работы",
   "chg.fabHint": "Добавить к этой работе: строки, согласие клиента",
+  // #3760 wave 1 — the word after the label of an optional field (DS §11 п.4)
+  "w3760.optional": "необязательно",
   "chg.title": "Доп. работы",
   "chg.add": "Добавить",
   "chg.signAdd": "Подписать и добавить",
