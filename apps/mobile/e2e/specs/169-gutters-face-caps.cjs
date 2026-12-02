@@ -8,7 +8,7 @@
  * - an inside corner says «отбойник» (a splash guard by itself).
  * Finds things by id / testID; waits on what it checks.
  */
-const { skipLength, pastDoubleTap, winSave, winClose } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, winSave, winClose, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -36,7 +36,7 @@ exports.run = async (h) => {
   const chips = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

@@ -12,6 +12,10 @@
  *     deletes one old deployment (#3377: the copy of 14.11 that octodex.expo.app still serves). Refused when an alias of
  *     it is the production address, when it is the project's newest deployment, or when its page loads the same app
  *     bundle that https://gorix.expo.app serves now (it would be the live site). The name stays reserved at Expo.
+ *     The deployment is looked up among ALL the project's deployments (page by page), not only the last 30.
+ *   node scripts/easHosting.cjs find-deployment "<YYYY-MM-DD> <https://address>"
+ *     pages through all the deployments; prints those created that day with their app bundle, and marks the one whose
+ *     bundle is the one the address serves now (#3377: which deployment octodex.expo.app still shows). Nothing changes.
  */
 "use strict";
 
@@ -153,6 +157,37 @@ async function remove(text) {
   }
 }
 
+/** "2026-11-14 https://octodex.expo.app" → { day, url }; anything else throws. */
+function parseFind(text) {
+  const [day, url, extra] = String(text || "").trim().split(/\s+/);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day || "")) throw new Error("find-deployment: «YYYY-MM-DD https://address»");
+  if (!/^https:\/\/[a-z0-9.-]+\.expo\.app\/?$/.test(url || "") || extra) throw new Error("find-deployment: the address must be https://<name>.expo.app");
+  return { day, url };
+}
+
+const DEPLOYMENTS = `query($appId: String!, $after: String) {
+  app { byId(appId: $appId) {
+    workerDeployments(first: 50, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      edges { node { deploymentIdentifier url createdAt aliases { aliasName url } } }
+    }
+  } }
+}`;
+
+/** Every deployment of the project, newest first (the API pages by 50). */
+async function allDeployments(appId) {
+  const out = [];
+  let after = null;
+  for (let i = 0; i < 200; i++) {
+    const data = await gql(DEPLOYMENTS, { appId, after });
+    const conn = data.app.byId.workerDeployments;
+    out.push(...conn.edges.map((e) => e.node));
+    if (!conn.pageInfo.hasNextPage) break;
+    after = conn.pageInfo.endCursor;
+  }
+  return out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
 async function page(url) {
   const res = await fetch(url, { redirect: "follow" });
   return res.ok ? res.text() : "";
@@ -163,9 +198,9 @@ async function removeDeployment(text) {
   const all = await projects();
   const p = all.find((x) => x.fullName === app);
   if (!p) throw new Error(`project ${app} not found among: ${all.map((x) => x.fullName).join(", ")}`);
-  const sorted = [...p.deployments].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const sorted = await allDeployments(p.id);
   const dep = sorted.find((d) => d.deploymentIdentifier === id);
-  if (!dep) throw new Error(`${app} has no deployment «${id}» among its last ${sorted.length}`);
+  if (!dep) throw new Error(`${app} has no deployment «${id}» among its ${sorted.length}`);
   const liveEntry = entryOf(await page(PRODUCTION));
   const depEntry = entryOf(await page(dep.url));
   const why = refuseDeployment(dep, { newest: sorted[0] === dep, liveEntry, depEntry });
@@ -180,7 +215,23 @@ async function removeDeployment(text) {
   console.log(`gorix.expo.app still serves ${after}`);
 }
 
-module.exports = { parseTargets, refuseReason, parseDeployment, entryOf, refuseDeployment, PROTECTED_URLS };
+async function findDeployments(text) {
+  const { day, url } = parseFind(text);
+  const want = entryOf(await page(url));
+  console.log(`${url} serves ${want || "no app bundle"}`);
+  for (const p of await projects()) {
+    const all = await allDeployments(p.id);
+    const that = all.filter((d) => String(d.createdAt).startsWith(day));
+    console.log(`${p.fullName}: ${all.length} deployments, ${that.length} on ${day}`);
+    for (const d of that) {
+      const e = entryOf(await page(d.url));
+      const mark = want && e === want ? "  ← SAME BUNDLE AS " + url : "";
+      console.log(`    ${d.deploymentIdentifier} ${d.createdAt} ${d.url} ${e || "—"}${mark}`);
+    }
+  }
+}
+
+module.exports = { parseTargets, refuseReason, parseDeployment, parseFind, entryOf, refuseDeployment, PROTECTED_URLS };
 
 if (require.main === module) {
   const [mode, arg] = process.argv.slice(2);
@@ -191,7 +242,9 @@ if (require.main === module) {
         ? remove(arg)
         : mode === "delete-deployment"
           ? removeDeployment(arg)
-          : Promise.reject(new Error("mode: list | delete | delete-deployment"));
+          : mode === "find-deployment"
+            ? findDeployments(arg)
+            : Promise.reject(new Error("mode: list | delete | delete-deployment | find-deployment"));
   run.catch((e) => {
     console.error(`::error::${e.message}`);
     process.exit(1);

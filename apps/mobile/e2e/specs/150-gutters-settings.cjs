@@ -10,7 +10,7 @@
  * - the office (dispatcher): read only, «ask the owner».
  * Finds things by testID and the store; waits on what it checks (the toast's «Отменить» — `pressUndo`, once it is armed).
  */
-const { openProps, skipLength, pressUndo, attrKeys, openAttrMore } = require("../gutters.cjs");
+const { openProps, skipLength, pressUndo, attrKeys, openAttrMore, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 /** an in-app move: a full load would put the demo back online */
@@ -35,7 +35,7 @@ exports.run = async (h) => {
   await h.go("/today");
   await setRole(h, "director");
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => !!(await mod()).enabled, "on");
   await tid("module-gutters-settings").click(); // #3065: the module's places are rows «›» now, the row is the press
   await p.waitForURL(/\/module\/gutters\/settings$/, { timeout: 5000 });

@@ -6,7 +6,7 @@
  * - an edit and «Сохранить»: kept in the store; ONE «Назад» on the toolbar takes the whole window's edit back.
  * Finds things by testID; waits on what it checks; waits until the sheet has left (CHECKS §9).
  */
-const { openProps, skipLength, pickAttr, sheetGone, winSave, winClose } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, sheetGone, winSave, winClose, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -46,7 +46,7 @@ exports.run = async (h) => {
 
   // the trial on, one gutter
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

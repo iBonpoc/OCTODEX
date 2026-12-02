@@ -10,7 +10,7 @@
  * Finds things by testID; waits on what it checks.
  */
 
-const { doubleTap, canvasAt, pickAttr, winSave } = require("../gutters.cjs");
+const { doubleTap, canvasAt, pickAttr, winSave, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -59,7 +59,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
