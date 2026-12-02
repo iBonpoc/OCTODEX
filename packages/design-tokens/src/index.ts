@@ -194,6 +194,10 @@ export const component = {
   /** visual v2: the phone's capsule 40, the icon in it `glyph` 18 */
   button: { sm: 32, md: 36, phone: 40, hit: 44, glyph: 22 },
   field: { h: 40, phone: 44 },
+  /** #3430 (founder 02.12, #3478: «подпись поля уезжает вверх делаем»): a field whose label sits inside and goes up on focus / value —
+   *  52 phone / 48 wide (the label 12 + the text 16 do not fit 44), the label `labelTop` from the frame's top at `labelScale` of the
+   *  input size, the focus frame `focusW` wide (`ink`, not `acc`: `acc` on `in` is 1.27:1 in the light theme) */
+  floatField: { phone: 52, h: 48, labelTop: 6, labelScale: 0.75, focusW: 2 },
   chip: { h: 24, px: 10 },
   /** visual v2: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
   segmented: { h: 36, pad: 3 },

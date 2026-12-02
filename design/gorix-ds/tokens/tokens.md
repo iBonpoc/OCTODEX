@@ -306,6 +306,11 @@
 | `component.button.glyph` | 22 |
 | `component.field.h` | 40 |
 | `component.field.phone` | 44 |
+| `component.floatField.phone` | 52 |
+| `component.floatField.h` | 48 |
+| `component.floatField.labelTop` | 6 |
+| `component.floatField.labelScale` | 0.75 |
+| `component.floatField.focusW` | 2 |
 | `component.chip.h` | 24 |
 | `component.chip.px` | 10 |
 | `component.segmented.h` | 36 |

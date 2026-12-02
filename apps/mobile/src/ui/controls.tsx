@@ -18,6 +18,7 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { focusPlan, lateSelectOk } from "./fieldFocus";
+import { floatHeight, labelPose, labelUp, restTop, showExample, textTop } from "./floatLabelRule";
 import { offsetToShow } from "./segmentedScroll";
 
 /**
@@ -607,6 +608,7 @@ export function TextField({
   action,
   big,
   plate,
+  float,
 }: {
   value: string;
   onChangeText: (s: string) => void;
@@ -656,13 +658,19 @@ export function TextField({
   /** visual v2 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
    *  no frame (an error still draws the `status.bad` frame), its text 15/600 */
   plate?: boolean;
+  /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
+   *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 52 phone / 48 wide */
+  float?: boolean;
 }) {
   const ro = useReadOnly();
   const { c } = useTheme();
   const { wide } = useDevice();
   const f = FIELD[type];
   const multi = multiline ?? f.multiline ?? false;
-  const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
+  // #3430: the floating label — only with a label, never on the one big value of a sheet
+  const isFloat = !!float && !!label && !big;
+  const [focused, setFocused] = useState(false);
+  const h = big ? component.button.hit : isFloat ? floatHeight(wide) : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
   // one line empty: the text's own line height, the frame padded to the field's height (44 phone / 36 wide)
@@ -697,26 +705,73 @@ export function TextField({
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
   useFieldScroll(field);
+  // #3430: where the floating label stands; it moves by a transform (no layout jump), `durFast` easeOut, at once with reduced motion
+  const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
+  const up = labelUp(fState);
+  const reduce = useReducedMotion();
+  const padTop = multi ? space[2] : 0;
+  const rest = restTop(h, line, multi, padTop);
+  const lift = useSharedValue(up ? 1 : 0);
+  useEffect(() => {
+    lift.value = reduce ? (up ? 1 : 0) : withTiming(up ? 1 : 0, { duration: motion.durFast, easing: Easing.bezier(...motion.easeOut) });
+  }, [up, reduce, lift]);
+  const upPose = labelPose(true, rest);
+  const labelStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: upPose.y * lift.value }, { scale: 1 + (upPose.scale - 1) * lift.value }],
+  }));
+  const focusFrame = isFloat && focused && !shownError;
+  const fw = focusFrame ? component.floatField.focusW : 1;
+  const textPad = isFloat ? textTop(line) - padTop : 0;
   return (
     <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1] }}>
     <View
       style={{
         minHeight: h,
         borderRadius: radius.field,
-        borderWidth: 1,
-        borderColor: shownError ? c.status.bad.fill : plate ? "transparent" : c.bdField,
-        borderTopColor: shownError ? c.status.bad.fill : plate ? c.hl : c.bdField,
+        borderWidth: fw,
+        borderColor: shownError ? c.status.bad.fill : focusFrame ? c.ink : plate ? "transparent" : c.bdField,
+        borderTopColor: shownError ? c.status.bad.fill : focusFrame ? c.ink : plate ? c.hl : c.bdField,
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
-        paddingHorizontal: space[3],
+        // a thicker focus frame takes its extra width from the padding: the text does not move (#3430)
+        paddingHorizontal: space[3] - (fw - 1),
         // the same frame as a one-line field of this height (e2e 343 compares them)
-        paddingVertical: one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0,
+        paddingVertical: (one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0) - (multi || one ? fw - 1 : 0),
         gap: space[2],
       }}
     >
+      {isFloat ? (
+        <Animated.Text
+          testID={tid ? `${tid}-label` : undefined}
+          aria-hidden
+          numberOfLines={1}
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              left: space[3] - (fw - 1) + (icon ? sizes.iconSm + space[2] : 0),
+              right: space[3],
+              top: rest - (fw - 1),
+              color: c.mut,
+              fontFamily: font.families.regular,
+              fontSize: font.size.input,
+              lineHeight: line,
+              transformOrigin: "left top",
+            },
+            labelStyle,
+          ]}
+        >
+          {label}
+        </Animated.Text>
+      ) : null}
       {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
-      {prefix ? <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
+      {prefix ? (
+        // #3430: under a raised label the unit sits on the text's line, not in the middle of the frame
+        <View style={isFloat && !multi ? { transform: [{ translateY: textTop(line) + line / 2 - h / 2 }] } : undefined}>
+          <T v={big ? "title" : undefined} tone="mut">{prefix}</T>
+        </View>
+      ) : null}
       <TextInput
         ref={(n) => {
           input.current = n;
@@ -724,7 +779,8 @@ export function TextField({
         }}
         value={value}
         editable={!ro}
-        onFocus={selectOnFocus || onFocus ? () => {
+        onFocus={selectOnFocus || onFocus || isFloat ? () => {
+          if (isFloat) setFocused(true);
           onFocus?.();
           if (!selectOnFocus || ro) return;
           // all selected AT the focus (a digit typed at once replaces it), again a moment later (Safari's click, iOS) — but only while
@@ -737,7 +793,7 @@ export function TextField({
             if (lateSelectOk(typed.current, isFocused())) selectNow();
           }, 0);
         } : undefined}
-        onBlur={field || onBlurText ? () => { field?.blur(value); onBlurText?.(); } : undefined}
+        onBlur={field || onBlurText || isFloat ? () => { if (isFloat) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
         inputAccessoryViewID={accessoryID}
         aria-disabled={ro || undefined}
         // a key counts as typed even when it leaves the same text («1» over «1»: React sends no change then — code review of #2469)
@@ -753,7 +809,9 @@ export function TextField({
           onChangeText(nv);
         }}
         placeholder={placeholder}
-        placeholderTextColor={c.mut}
+        // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
+        // the attribute stays, so the field is still found by it
+        placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}
@@ -779,7 +837,10 @@ export function TextField({
           // the browser's <input> keeps its own width (~20 characters) and pushed the unit out of a narrow frame (#1990);
           // a phone's TextInput already shrinks — 0 changes nothing there
           minWidth: 0,
-          minHeight: minH,
+          minHeight: isFloat && !multi ? h - 2 * fw : minH,
+          // #3430: the text sits under the raised label
+          paddingTop: isFloat ? textPad - (multi ? 0 : fw) : undefined,
+          paddingBottom: isFloat && !multi ? Math.max(0, h - textTop(line) - line - fw) : undefined,
           // the browser's textarea does not grow by itself; a phone's multi-line field does (minHeight is enough there)
           height: multi && Platform.OS === "web" ? Math.max(minH, textH) : undefined,
           color: c.ink,
@@ -791,7 +852,11 @@ export function TextField({
           outlineStyle: "none",
         } as object}
       />
-      {suffix ? <T tone="mut">{suffix}</T> : null}
+      {suffix ? (
+        <View style={isFloat && !multi ? { transform: [{ translateY: textTop(line) + line / 2 - h / 2 }] } : undefined}>
+          <T tone="mut">{suffix}</T>
+        </View>
+      ) : null}
       {(action ? (Array.isArray(action) ? action : [action]) : []).map((a, i, all) => (
         <Press
           key={a.testID ?? a.label}

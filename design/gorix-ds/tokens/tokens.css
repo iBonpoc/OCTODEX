@@ -164,6 +164,11 @@
   --component-button-glyph: 22px;
   --component-field-h: 40px;
   --component-field-phone: 44;
+  --component-float-field-phone: 52;
+  --component-float-field-h: 48px;
+  --component-float-field-label-top: 6;
+  --component-float-field-label-scale: 0.75;
+  --component-float-field-focus-w: 2;
   --component-chip-h: 24px;
   --component-chip-px: 10px;
   --component-segmented-h: 36px;
