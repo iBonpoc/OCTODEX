@@ -8,7 +8,7 @@ import { useDevice } from "@/theme/ThemeProvider";
 import { ALL_ORIENTATIONS, Glass, Scrim, Sheet } from "@/ui/overlays";
 
 /**
- * The input window (DESIGN-SYSTEM Б1а, #924): a short input of one value with the keyboard. On a phone a small window
+ * The input window (GORIX-DS Б1а, #924): a short input of one value with the keyboard. On a phone a small window
  * pinned near the top (space[6] below the safe area), narrower than the screen — and the keyboard never moves it: laid out from the top
  * of the window, with no keyboard avoidance (a sheet sitting on the keyboard jumped with it, founder 11.11). From 820 it
  * is the ordinary centred sheet window (Б1). A tap outside = «Отменить» (`onClose`).

@@ -2832,7 +2832,7 @@ export const en: Dict = {
   "ds.scr.spacingHint": "Air between parts, rounded corners, heights, what lies over what",
   "ds.scr.selectorsHint": "Menu field, rows with a check, tabs",
   "ds.scr.windowsHint": "Sheets of every height",
-  "ds.rule": "Rule: DESIGN-SYSTEM.md {ds}",
+  "ds.rule": "Rule: GORIX-DS.md {ds}",
   "ds.where.base": "Seen on every screen: background, text, statuses",
   "ds.where.buttons": "Every screen: «Create estimate», «Save», «Send»",
   "ds.where.selectors": "Forms: «New job», «New expense», «Supplier»",

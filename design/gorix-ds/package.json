@@ -1,0 +1,8 @@
+{
+  "name": "gorix-design-system",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/contrast.test.mjs && node tests/tokens.test.mjs"
+  }
+}

@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
 <style>
 /* Прототип экрана сметы в дизайн-системе «Наряд».
-   Все значения — токены из design/naryad-ds/tokens/*.css и packages/design-tokens (зеркало).
+   Все значения — токены из design/gorix-ds/tokens/*.css и packages/design-tokens (зеркало).
    Новые значения помечены «новый токен» со ссылкой на раздел DS. Раскладка: телефон — одна колонка и закреплённая панель;
    планшет — колонка formMax; компьютер — колонка позиций + правая колонка panelW с кнопками и итогами. */
 :root{
@@ -451,7 +451,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let _id=100; const uid=p=>p+(++_id).toString(36);
 const store={get(k,d){try{const v=localStorage.getItem('gorix.proto.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('gorix.proto.'+k,JSON.stringify(v))}catch(e){}}};
 
-/* значки: design/naryad-ds/tokens/icons.json + packages/design-tokens extraIcons (24×24, линия 1,75) */
+/* значки: design/gorix-ds/tokens/icons.json + packages/design-tokens extraIcons (24×24, линия 1,75) */
 const ICON={
  alert:'M12 4l9.5 16h-19zM12 10v4M12 17h.01',check:'M5 12.5l4.5 4.5L19 7.5',chevronDown:'M6 9l6 6 6-6',chevronLeft:'M15 6l-6 6 6 6',chevronRight:'M9 6l6 6-6 6',
  close:'M6 6l12 12M18 6L6 18',more:'M6 12m-1.2 0a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M12 12m-1.2 0a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M18 12m-1.2 0a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0',
