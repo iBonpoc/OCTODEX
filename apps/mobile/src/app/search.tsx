@@ -20,9 +20,9 @@ const GROUP: Record<SearchGroup, { label: DictKey; kind: DictKey; icon: IconKey 
   leads: { label: "nav.search.g.leads", kind: "w6.task.kind.lead", icon: "leads" },
   properties: { label: "nav.search.g.properties", kind: "w6.task.kind.property", icon: "pin" },
   jobs: { label: "nav.search.g.jobs", kind: "w6.task.kind.job", icon: "wrench" },
-  estimates: { label: "nav.search.g.estimates", kind: "w6.task.kind.estimate", icon: "invoice" },
-  invoices: { label: "nav.search.g.invoices", kind: "proto.search.kind.invoice", icon: "wallet" },
-  payments: { label: "nav.search.g.payments", kind: "proto.search.kind.payment", icon: "wallet" },
+  estimates: { label: "nav.search.g.estimates", kind: "w6.task.kind.estimate", icon: "estimate" },
+  invoices: { label: "nav.search.g.invoices", kind: "proto.search.kind.invoice", icon: "invoice" },
+  payments: { label: "nav.search.g.payments", kind: "proto.search.kind.payment", icon: "dollar" },
 };
 
 type Scope = "all" | SearchGroup;
