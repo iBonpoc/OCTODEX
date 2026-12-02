@@ -8,7 +8,7 @@
  * - the lead has «Смета из замера»: nothing changed → it opens the same estimate, never a second one.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { skipLength, openView, backToCanvas, savedOnce, showSection } = require("../gutters.cjs");
+const { skipLength, openView, backToCanvas, savedOnce, showSection, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -45,7 +45,7 @@ exports.run = async (h) => {
   const lead = d0.leads.find((l) => free(l) && !["won", "lost", "declined"].includes(l.status));
   h.expect(!!lead, "the demo has a lead with no estimate");
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
 
   // the lead → «Замер» → a run → «Готово»: the estimate comes BY ITSELF (#3027, founder 26.11: «если замер уже есть, то смета уже должна

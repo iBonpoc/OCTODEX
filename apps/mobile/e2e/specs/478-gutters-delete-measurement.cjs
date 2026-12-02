@@ -4,7 +4,7 @@
  * measurement goes, the estimate stays with the same total and its lines no longer «from the measurement»; «Отменить» — both back.
  * Finds things by testID and the store; waits on what it checks.
  */
-const { freeLead, autoEstimateOf, skipLength, savedOnce, openView } = require("../gutters.cjs");
+const { freeLead, autoEstimateOf, skipLength, savedOnce, openView, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -17,7 +17,7 @@ exports.run = async (h) => {
   await h.go("/today");
   const lead = freeLead(await db()); // #3027: no open estimate of its own — «Готово» makes a new one
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, DB_KEY, { timeout: 8000 });
 
   // a lead's measurement with one run, its estimate (a draft)

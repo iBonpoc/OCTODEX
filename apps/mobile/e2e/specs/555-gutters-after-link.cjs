@@ -8,7 +8,7 @@
  * - #3028: the card is the object frame — the name, «Замер · лид», «Сейчас» with the step, the sections; «Документы» (#2989) on «Сметы»: only «Чертёж» and «Заказ материалов» on the card; «⋯ → Документы бригады» has the cut and the shop drawings.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, pressWhenStill, docsFor } = require("../gutters.cjs");
+const { skipLength, openView, pressWhenStill, docsFor, enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const DB_KEY = "octo.db.v5";
 
@@ -24,7 +24,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   const d0 = await db();
   // an open lead with an estimate of its own (the seed's Linda Alvarez has EST-0006 sent)

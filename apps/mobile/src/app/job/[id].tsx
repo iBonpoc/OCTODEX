@@ -51,7 +51,7 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { signedText } from "@/i18n/translate";
 import { jobCancelRefusal } from "@/features/jobCancel";
 import { CancelJobSheet, CancelledJobBody } from "@/features/job/CancelJob";
-import { jobFigures } from "@/features/client/nextStep";
+import { jobFigures, wholeFigures } from "@/features/client/nextStep";
 import { jobHeadParts } from "@/features/job/headName";
 import { NowCard } from "@/ui/nowCard";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
@@ -285,7 +285,9 @@ export default function JobScreen() {
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
   /* ---------- «Сейчас»: the next visit, the address small, the figures, the one step inside (v2 «Объект») ---------- */
-  const figs = showMoney ? jobFigures(j, invoices) : null;
+  const exact = showMoney ? jobFigures(j, invoices) : null;
+  // the trio in whole dollars adds up (#3631): «Остаток» is the difference of the shown sums
+  const figs = exact ? wholeFigures(exact) : null;
   const e0 = estimates[0];
   const nowCard = (
     <NowCard

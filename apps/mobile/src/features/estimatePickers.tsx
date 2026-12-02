@@ -6,11 +6,12 @@ import { useStore } from "@/data/store";
 import type { CatalogItem, CatalogKind } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { catalogUnitPrice, kitPrice } from "./estimateDoc";
-import { ChoiceChips, StatusChip, TextField } from "@/ui/controls";
+import { ChoiceChips, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, SheetScroll } from "@/ui/overlays";
 import { Divider, ListRow } from "@/ui/surfaces";
-import { canServe } from "@/features/clients";
+import { pickRows } from "@/features/clientPick";
+import { PickerSheet, type PickerAction } from "@/ui/pickerSheet";
 import { ActionRow } from "@/ui/multiValueField";
 
 const KINDS: (CatalogKind | "all")[] = ["all", "service", "labor", "material", "kit"];
@@ -68,29 +69,52 @@ export function CatalogPicker({ visible, onClose, onPick, exclude }: { visible: 
  * Pick a client and one of their properties. `onNew` (#2887): «⊕ Новый клиент» the first row over the list (as «New Contact» in
  * iOS; ActionRow, DS §9 А14а) — the client is made without leaving the estimate.
  */
-export function ClientPicker({ visible, onClose, onPick, onNew, onExited }: { visible: boolean; onClose: () => void; onPick: (customerId: string, propertyId: string) => void; onNew?: (typed: string) => void; onExited?: () => void }) {
+/**
+ * The one client picker (#3247, founder 01.12 in #3247 — the new estimate's and «Новый замер»'s; DS А3 «Выбор клиента»): the search
+ * open at once and pinned; under it the actions — «Новый клиент» (with a name typed that is nobody: «Новый клиент „Смит“»),
+ * «Новый лид», «Без клиента — черновик» — each only when the caller takes it; then «Недавние» (today's visit's client first), then
+ * «Все»; a row says «Клиент» / «Лид» and «недавний». The search reads the name, the address, the phone (from 3 digits), the company.
+ */
+export function ClientPicker({ visible, onClose, onPick, onNew, onExited, title, onPickLead, onNewLead, onDraft }: {
+  visible: boolean;
+  onClose: () => void;
+  onPick: (customerId: string, propertyId: string) => void;
+  onNew?: (typed: string) => void;
+  onExited?: () => void;
+  title?: string;
+  /** leads without a client in the list too (their row picks the lead) */
+  onPickLead?: (leadId: string) => void;
+  onNewLead?: (typed: string) => void;
+  /** «Без клиента — черновик» (a measurement made now, linked later) */
+  onDraft?: () => void;
+}) {
   const { db } = useStore();
   const { t } = useI18n();
-  const [q, setQ] = useState("");
-  const rows = db.properties
-    .map((p) => ({ p, c: db.customers.find((c) => c.id === p.customerId) }))
-    .filter((r) => r.c && canServe(db, r.c.id) && (!q.trim() || `${r.c.name} ${r.p.address}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const rows = useMemo(
+    () => (visible ? pickRows(db, { leads: !!onPickLead, now: Date.now(), words: { client: t("pick.client"), lead: t("pick.lead"), recent: t("pick.recent") } }) : []),
+    [db, visible, onPickLead, t],
+  );
+  const actions: PickerAction[] = [
+    ...(onNew ? [{ key: "new", label: t("clients.new"), queryLabel: (q: string) => t("pick.newClientQ", { q }), icon: "users" as const, testID: "est-client-new" }] : []),
+    ...(onNewLead ? [{ key: "lead", label: t("pick.newLead"), icon: "user" as const, testID: "pick-new-lead" }] : []),
+    ...(onDraft ? [{ key: "draft", label: t("pick.draft"), icon: "draft" as const, testID: "pick-draft" }] : []),
+  ];
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("est.for")} onExited={onExited}>
-      <View style={{ gap: space[3] }}>
-        <TextField type="search" value={q} onChangeText={setQ} placeholder={t("clients.title")} icon="search" />
-        <SheetScroll style={{ maxHeight: component.sheetListMax }} keyboardShouldPersistTaps="handled">
-          {onNew ? <ActionRow icon="plusCircle" label={t("clients.new")} onPress={() => onNew(q.trim())} testID="est-client-new" /> : null}
-          {onNew ? <Divider /> : null}
-          {rows.length === 0 ? <StatusChip status="neutral" label={t("clients.empty")} /> : null}
-          {rows.map(({ p, c }, i) => (
-            <View key={p.id} testID={`est-client-pick-${p.id}`}>
-              {i > 0 ? <Divider /> : null}
-              <ListRow title={c!.name} subtitle={`${p.address}, ${p.city}`} onPress={() => onPick(c!.id, p.id)} />
-            </View>
-          ))}
-        </SheetScroll>
-      </View>
-    </Sheet>
+    <PickerSheet<string>
+      visible={visible}
+      title={title ?? t("est.for")}
+      testID="est-client-pick"
+      value={null}
+      items={rows.map((r) => ({ key: r.key, label: r.label, subtitle: r.subtitle, match: r.match, recent: r.recent }))}
+      actions={actions}
+      onAction={(k, typed) => (k === "new" ? onNew?.(typed) : k === "lead" ? onNewLead?.(typed) : onDraft?.())}
+      onSelect={(k) => {
+        const r = rows.find((x) => x.key === k);
+        if (r?.kind === "lead" && r.leadId) onPickLead?.(r.leadId);
+        else if (r?.customerId && r.propertyId) onPick(r.customerId, r.propertyId);
+      }}
+      onClose={onClose}
+      onExited={onExited}
+    />
   );
 }

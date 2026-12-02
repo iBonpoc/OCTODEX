@@ -4,6 +4,7 @@
  * starters → «Добавить» one: a company template with the module's mark and the module's item ids, the offer is gone.
  * Added, it applies to «работа» visits (#607). «Отменить» brings the offer back. Archived — still not offered again. Found by testID and the db.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { pickVisitDay, pickVisitStart } = require("../visitForm.cjs");
 exports.run = async (h) => {
   const p = h.page;
@@ -21,7 +22,7 @@ exports.run = async (h) => {
 
   // on: the three starters
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   for (let i = 0; i < 20 && !(await h.db()).company?.modules?.gutters?.enabled; i++) await p.waitForTimeout(150);
   await h.go("/company/checklists");
   await tid("chk-starter-gutters-pre").waitFor();
