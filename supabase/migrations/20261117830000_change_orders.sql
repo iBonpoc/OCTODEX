@@ -19,6 +19,10 @@
 -- Rule 16: only additions (three tables, three columns, rows of the transitions table). Old app versions read none of it.
 -- New tables: revoke all from anon, authenticated, then select only; every write is a function's (security definer).
 -- Tests: supabase/tests/core_rls.sql T500–T514.
+-- Words (founder 02.12.2026, #2521 comment 7341521363; #2934: «договор мы не меняем, мы меняем только estimate invoice»): the
+-- signed estimate (the contract) never changes — a change order is an «extra estimate» («Доп. работы №N к смете EST-…») and
+-- changes the invoice. «The contract» in these comments is only the job's sum (jobs.contract_total_cents = the estimate or
+-- the job's lines + approved change orders), shown to people as «Смета + доп. работы»; no text here says «изменение к договору».
 
 -- ---- the job's sum of approved change orders; the company's setting ---------------------------------------------------
 alter table public.jobs add column if not exists co_total_cents bigint not null default 0;

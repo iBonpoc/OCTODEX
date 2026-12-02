@@ -33,6 +33,10 @@
 -- Old app versions: they read none of the new columns; the contract they read (contract_total_cents) holds the change
 -- orders; a visit payment on a paid final shows «nothing» on an old phone — the office takes it (safe).
 -- Tests: supabase/tests/core_rls.sql T500–T514; engine test/contract.test.ts (visitPayment into a change order invoice).
+-- Words (founder 02.12.2026, #2521 comment 7341521363; #2934: «договор мы не меняем, мы меняем только estimate invoice»): the
+-- signed estimate (the contract) never changes — a change order is an «extra estimate» («Доп. работы №N к смете EST-…») and
+-- changes the invoice. «The contract» in these comments is only the job's sum (jobs.contract_total_cents = the estimate or
+-- the job's lines + approved change orders), shown to people as «Смета + доп. работы»; no text here says «изменение к договору».
 
 -- ---- the amount of a change order (the engine's changeOrderTotals) ---------------------------------------------------
 -- the tax a change order of the job takes: the signed version's rate (a job of an estimate) or the job's own; an exempt
@@ -307,7 +311,7 @@ begin
    where i.company_id = j.company_id and i.job_id = j.id and i.kind in ('deposit', 'progress', 'final')
      and i.status = 'sent' and i.deleted_at is null;
   if v_next < v_floor then
-    raise exception 'change order: the contract would be below what is billed' using errcode = '22023', hint = 'change_order_below_billed';
+    raise exception 'change order: the job''s sum would be below what is billed' using errcode = '22023', hint = 'change_order_below_billed';
   end if;
 
   -- 5) the final's total (by the change order, never below what is paid on it), under the recalc flag
