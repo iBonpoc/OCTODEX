@@ -3,7 +3,7 @@ import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
 import { visitDueCents } from "@/features/visitDue";
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { daysSince, isAssigned, isOpenVisit, visitEnd } from "@/features/schedule";
 import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
@@ -17,7 +17,7 @@ import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { attentionHref, buildAttention } from "@/features/attention";
 import { waitParams } from "@/features/shortTime";
-import { startsIn, useAttentionNow, useEnRoute, useGreeting, useHomeHeader } from "@/features/AttentionCards";
+import { startsIn, useAttentionNow, useEnRoute, useHomeHeader } from "@/features/AttentionCards";
 import { todayVisits, visitStatus } from "@/features/visits";
 import { crewNow } from "@/features/crewList";
 import { roadShort, visitWho, waitShort } from "@/features/shortTime";
@@ -107,7 +107,6 @@ export default function Today() {
   useTick();
   const { t, time, day: dayOf, moneyWhole, tn, duration } = useI18n();
   const { db, role, rejectedOps, mode } = useStore();
-  const greeting = useGreeting();
   const header = useHomeHeader();
   const [period, setPeriod] = usePersistentState<Period>("octo.todayPeriod.v1", "today");
   const [details, setDetails] = usePersistentState<boolean>("octo.todayDetails.v1", false);
@@ -129,7 +128,8 @@ export default function Today() {
 
   // «Дальше»: the next visit of the day; the running ones are in «Сегодня у бригад»
   const day = todayVisits(db);
-  // a visit nobody started whose window is over is «Пропущен» (a row of «Сегодня у бригад»), never «Дальше» with «В пути»
+  // a visit nobody started whose window is over is «Опаздывает» / «Не состоялся» (a row of «Сегодня у бригад»), never the office's
+  // «Дальше» with «В пути» (the office reschedules it from the visit, #2799)
   const nowMs = Date.now();
   const { current, next } = crewNow(day.filter((x) => isOpenVisit(x) && !(x.step === "scheduled" && Date.parse(visitEnd(x)) <= nowMs)));
   const v: Visit | undefined = next ?? current;
@@ -150,7 +150,7 @@ export default function Today() {
     }
     const { customer, property, job } = visitContext(db, v);
     const running = v.step !== "scheduled";
-    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v));
+    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company));
     const mine = isAssigned(v, db.me);
     // «мастер»: the assignee's first name; a sub — its company and «субподрядчик» (bug 20.11: «Valley · мастер»); nobody — «Не назначен»
     const who = visitWho(v, db.members, t);
@@ -203,7 +203,7 @@ export default function Today() {
   const crewSt = crew.map((x) => {
     const free = !(x.assigneeIds ?? (x.techId ? [x.techId] : [])).some((id) => db.members.some((m) => m.id === id));
     if (free) return { status: "warn" as const, label: t("proto.home.noTech"), kind: null };
-    const st = visitStatus(x, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, x));
+    const st = visitStatus(x, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, x), companyTz(db.company));
     const kind = st.label === "st.missed" ? ("missed" as const) : st.label === "late.enRoute" || st.label === "late.notLeft" ? ("late" as const) : null;
     // «Запланирован» says nothing more than its hour
     return x.step === "scheduled" && st.status === "neutral" ? undefined : { status: st.status, label: kind === "late" ? t("st.late") : t(st.label), kind };
@@ -241,7 +241,7 @@ export default function Today() {
   return (
     <OverviewScreen
       testID="today"
-      title={greeting}
+      title={t("nav.home")}
       greeting={header.greeting}
       headerIcons={header.icons}
       create={header.create}
@@ -268,7 +268,7 @@ export default function Today() {
         <StatGrid testID="today-tiles">
           <StatTile testID="tile-leads" icon="leads" dense label={t("proto.home.tile.leads")} value={leadsWaiting.length} unit={longest ? t("px1.tile.leadsWait", { m: waitShort(longest, t) }) : undefined} onPress={() => router.push("/leads")} />
           <StatTile testID="tile-estimates" icon="doc" dense label={t("px1.tile.estimates")} value={estWaiting} unit={estDays ? t("px1.tile.estDays", { n: estDays }) : undefined} onPress={() => router.push("/estimates")} />
-          <StatTile testID="tile-owed" icon="dollar" dense label={t("proto.home.tile.owed")} value={moneyWhole(n.awaitingCents)} unit={aw.overdue ? t("px1.tile.overdue", { n: aw.overdue }) : undefined} unitTone="bad" onPress={() => router.push("/invoice?f=owed")} />
+          <StatTile testID="tile-owed" icon="dollar" dense label={t("proto.home.tile.owed")} value={moneyWhole(n.awaitingCents)} unit={aw.overdue ? tn("px1.tile.overdueN", aw.overdue) : undefined} unitTone="bad" onPress={() => router.push("/invoice?f=owed")} />
           <StatTile testID="tile-received" icon="trend" dense label={t("proto.home.tile.received")} value={moneyWhole(got.cents)} unit={got.count ? tn("px1.payN", got.count) : undefined} onPress={() => router.push("/figures/received?period=today")} />
         </StatGrid>
       </ListGroup>

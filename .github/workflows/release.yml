@@ -1,6 +1,9 @@
-# Release after the checks are green on a push to main (and by hand): 1) database migrations → 2) Expo Go update (EAS Update, channel "preview")
-# → 3) web app (Expo Hosting) → 4) check that Expo really serves the new update. A failed step stops the next ones,
-# so the app never goes out ahead of its database. Logs are visible in GitHub Actions.
+# Release after the checks are green on a push to main (and by hand): 1) database migrations → 2) web app (Expo Hosting,
+# gorix.expo.app) → 3) the phone update (EAS Update, channel "preview" — what the GoRix build from TestFlight takes) and a check
+# that Expo really serves it. A failed step stops the next ones, so the app never goes out ahead of its database.
+# FAST MODE until the launch (#3220, founder 30.11.2026: «строить в Safari… потом вливать на тест-флайт, раз в 3 дня»): every
+# green push to main releases the database and the WEB app; the phone update goes out only as a batch — by hand (Actions →
+# Release → Run workflow) and on the schedule every 3 days — from the newest green commit of main. Logs are in GitHub Actions.
 # Secrets (repo → Settings → Secrets and variables → Actions): SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD, EXPO_TOKEN.
 name: Release
 
@@ -11,7 +14,12 @@ on:
     workflows: [Checks]
     types: [completed]
     branches: [main]
+  # by hand: the database, the web app and the phone update (a TestFlight batch, #3220)
   workflow_dispatch:
+  # the TestFlight batch every 3 days (#3220): days 1, 4, 7… of the month, 11:41 UTC = 3:41 AM in Los Angeles (after the nightly
+  # full matrix of 10:17); nothing new since the last batch — nothing goes out
+  schedule:
+    - cron: '41 11 */3 * *'
 
 # One release at a time; the gate is outside the group so a skipped run never takes a queued release's place
 # (a newer queued release includes the older one's changes).
@@ -28,9 +36,14 @@ jobs:
   gate:
     name: Release this commit?
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: read   # the schedule: is the newest commit of main green (#3220)
     outputs:
       go: ${{ steps.g.outputs.go }}
       sha: ${{ steps.g.outputs.sha }}
+      # true — publish the phone update too (a TestFlight batch: by hand or the schedule); false — the web app only (#3220)
+      native: ${{ steps.g.outputs.native }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,13 +53,28 @@ jobs:
       - id: g
         env:
           GH_REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           no() { echo "$1 — no release"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; }
           docs_only() { [ -z "$1" ] || ! echo "$1" | grep -qvE '^docs/|\.md$'; }
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             [ "$GH_REF" = "refs/heads/main" ] || no "by hand only from main"
-            sha="$(git rev-parse origin/main)"; echo "sha=$sha" >> "$GITHUB_OUTPUT"; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0
+            sha="$(git rev-parse origin/main)"; echo "sha=$sha" >> "$GITHUB_OUTPUT"; echo "native=true" >> "$GITHUB_OUTPUT"; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            # the TestFlight batch (#3220): the newest commit of main, only when its «checks» is green and the app changed
+            # since the last batch (tag `released-native`)
+            sha="$(git rev-parse origin/main)"; echo "sha=$sha" >> "$GITHUB_OUTPUT"; echo "native=true" >> "$GITHUB_OUTPUT"
+            res="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=checks&per_page=20" --jq '[.check_runs[] | select(.status == "completed")] | sort_by(.completed_at) | last | .conclusion // empty')"
+            [ "$res" = "success" ] || no "the TestFlight batch: «checks» on ${sha::7} is ${res:-not finished}"
+            if git rev-parse -q --verify refs/tags/released-native >/dev/null; then
+              git merge-base --is-ancestor "$sha" released-native && no "the TestFlight batch: already out"
+              docs_only "$(git diff --name-only released-native "$sha")" && no "the TestFlight batch: only docs since the last one"
+            fi
+            echo "go=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # a green push (or the nightly) of main: the web app only — the phone update goes out as a batch (#3220)
+          echo "native=false" >> "$GITHUB_OUTPUT"
           sha="${{ github.event.workflow_run.head_sha }}"; echo "sha=$sha" >> "$GITHUB_OUTPUT"
           ev="${{ github.event.workflow_run.event }}"; res="${{ github.event.workflow_run.conclusion }}"
           [ "$res" = "success" ] || no "checks $res"
@@ -119,6 +147,7 @@ jobs:
       - name: Deploy edge functions
         run: |
           supabase functions deploy delete-account --project-ref "$PROJECT_REF" --yes
+          supabase functions deploy apple-token --project-ref "$PROJECT_REF" --yes
           supabase functions deploy erase-storage --project-ref "$PROJECT_REF" --yes
           supabase functions deploy send-push --project-ref "$PROJECT_REF" --yes
           supabase functions deploy lead-intake --project-ref "$PROJECT_REF" --yes
@@ -128,7 +157,7 @@ jobs:
           supabase functions deploy stripe-refund --project-ref "$PROJECT_REF" --yes
 
   publish:
-    name: Publish (Expo Go + web)
+    name: Publish (web; the phone update in a TestFlight batch)
     needs: [gate, migrate]
     concurrency:
       group: release
@@ -166,12 +195,15 @@ jobs:
         run: |
           pr="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq "[.[] | select(.merge_commit_sha == \"$SHA\")][0].number // empty" 2>/dev/null || true)"
           node scripts/setBuild.cjs "$pr" --message "$(git log -1 --format=%s "$SHA")"
+      # the phone update (TestFlight builds take it) — only in a batch: by hand or the schedule (#3220)
       - name: Publish the Expo Go update (channel preview)
+        if: needs.gate.outputs.native == 'true'
         working-directory: apps/mobile
         env:
           SHA: ${{ needs.gate.outputs.sha }}
         run: npx eas-cli@27.4.1 update --channel preview --platform all --non-interactive --message "main @ ${SHA::7}"
       - name: Check that Expo serves the new update
+        if: needs.gate.outputs.native == 'true'
         run: |
           created=$(curl -sS https://u.expo.dev/49d009d4-a05b-4911-b7da-1e47c4e10fba -H 'expo-platform: ios' -H 'expo-runtime-version: exposdk:58.0.0' \
             -H 'expo-channel-name: preview' -H 'accept: multipart/mixed' | grep -o '"createdAt":"[^"]*"' | head -1 | cut -d'"' -f4)
@@ -189,3 +221,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # the checkout keeps no credentials: the token goes only into this one push
         run: git tag -f released "$SHA" && git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/tags/released
+      # the last TestFlight batch (#3220): the schedule sends nothing new until the app changes after it
+      - name: Mark this commit the last TestFlight batch (tag `released-native`)
+        if: needs.gate.outputs.native == 'true'
+        env:
+          SHA: ${{ needs.gate.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: git tag -f released-native "$SHA" && git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/tags/released-native

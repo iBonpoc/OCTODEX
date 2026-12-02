@@ -40,7 +40,7 @@ export interface LineSource extends CoreLineSource {
   priceCents: number;
   name: string;
   unit: string;
-  /** no price: no item in the price list, or its price is broken, or a $0 TEST price — price 0 until someone sets it */
+  /** no price: no item in the price list, or its price is broken, or a $0 sample price — price 0 until someone sets it */
   noPrice?: true;
   /** the item's price is a TEST one (rule 9): the check before sending says so (C5) */
   testPrice?: true;
@@ -89,7 +89,7 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     const listPrice = it ? catalogUnitPrice(it) : undefined;
     const valid = listPrice !== undefined && Number.isSafeInteger(listPrice) && listPrice >= 0;
     const priceCents = valid ? listPrice : 0;
-    // never a silent $0 (П23.1): no item, a broken price, or a $0 test price is «нет цены»; a real $0 is the company's choice
+    // never a silent $0 (П23.1): no item, a broken price, or a $0 sample price is «нет цены»; a real $0 is the company's choice
     const noPrice = !it || !valid || (priceCents === 0 && !!it.placeholder);
     // a price borrowed from another degree's elbow (§2.7) keeps the part's own name: the client never reads «45°» on a 75° elbow
     // #2227: an item for every colour — the part's own name, colour included (the client reads «… · White»)
@@ -226,7 +226,7 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
   return out;
 }
 
-/** what the check before sending (C5) and the estimate's marks (C4) say: «нет цены», a test price still there, a changed
+/** what the check before sending (C5) and the estimate's marks (C4) say: «нет цены», a sample price still there, a changed
  *  line no longer in the measurement (it would bill a part twice — review M8a №6) */
 export const noPriceLines = (lines: readonly ModuleLine[]) => lines.filter((l) => isOurs(l) && l.source.noPrice && l.unitPriceCents === 0);
 export const testPriceLines = (lines: readonly ModuleLine[]) => lines.filter((l) => isOurs(l) && l.source.testPrice && l.unitPriceCents === l.source.priceCents);

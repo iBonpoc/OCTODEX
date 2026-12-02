@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { I18nOverride, useI18n } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import { categoryLabel } from "@/features/serviceCategories";
+import { turnstileKey, useTurnstile } from "@/features/turnstile";
 import {
   attribution, browserLang, canSend, fetchIntakeForm, newNonce, submitIntake, type IntakeFields, type IntakeForm,
 } from "@/cloud/intake";
 import { Button, TextField } from "@/ui/controls";
 import { SelectField } from "@/ui/selectField";
 import { ToggleRow } from "@/ui/toggleRow";
+import { Banner } from "@/ui/banner";
+import { useToast } from "@/ui/overlays";
 import { Icon, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Card, CardList, Empty, FieldGroup, FormMain, RowView, Screen } from "@/ui/surfaces";
@@ -22,7 +25,11 @@ import { Card, CardList, Empty, FieldGroup, FormMain, RowView, Screen } from "@/
  * client's language (rule 7): ?lang= → the browser → the company's; EN / ES / RU chips change it.
  */
 export default function IntakePage() {
-  const params = useLocalSearchParams<{ token: string; lang?: string }>();
+  const params = useLocalSearchParams<{ token: string; lang?: string; preview?: string }>();
+  // #3074: «Открыть форму ›» of «Заявки с сайта» — the contractor looks at the page; the note is in the app's language (theirs,
+  // not the homeowner's), and nothing can be sent
+  const { t: appT } = useI18n();
+  const preview = params.preview === "1" ? appT("c3074.previewNote") : undefined;
   const token = String(params.token ?? "");
   const [form, setForm] = useState<IntakeForm | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
@@ -31,12 +38,13 @@ export default function IntakePage() {
   useEffect(() => {
     setFailed(false);
     fetchIntakeForm(token)
-      // a form that asks for a captcha opens too: the page has no widget yet (В3), its request waits in the journal
-      // for a person (held / no_captcha, #2012) — never «not available», never dropped
+      // a form that asks for a captcha opens everywhere: where the widget cannot be (a PR preview, native) or does not answer,
+      // its request waits in the journal for a person (held / no_captcha, #2012, #3313) — never «not available», never dropped
       .then((f) => setForm(f))
       .catch(() => setFailed(true));
   }, [token, attempt]);
-  const back = router.canGoBack() ? () => router.back() : undefined;
+  // #3074: the contractor's preview always has a way back — to «Заявки с сайта» when there is nothing before it
+  const back = router.canGoBack() ? () => router.back() : params.preview === "1" ? () => router.replace("/company/intake") : undefined;
   if (!form) {
     // before the company is known: the browser's language (the parent's t would be the app's)
     return (
@@ -47,7 +55,7 @@ export default function IntakePage() {
   }
   return (
     <I18nOverride lang={lang ?? form.language}>
-      <IntakeBody token={token} form={form} lang={lang ?? form.language} setLang={setLang} back={back} search={params} />
+      <IntakeBody token={token} form={form} lang={lang ?? form.language} setLang={setLang} back={back} search={params} preview={preview} />
     </I18nOverride>
   );
 }
@@ -71,12 +79,16 @@ function IntakeState({ loading, failed, back, retry }: { loading: boolean; faile
 
 const EMPTY = { name: "", phone: "", email: "", address: "", city: "", state: "", zip: "", message: "", website: "" };
 
-function IntakeBody({ token, form, lang, setLang, back, search }: {
+function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
   token: string; form: IntakeForm; lang: DocLang; setLang: (l: DocLang) => void; back?: () => void;
   search: Record<string, string | string[] | undefined>;
+  /** #3074: the contractor's preview — this note on top, «Отправить» sends nothing (says so) */
+  preview?: string;
 }) {
+  const toast = useToast();
+  const appNote = preview ?? "";
   const { t } = useI18n();
-  const { c } = useTheme();
+  const { c, name: theme } = useTheme();
   // how long the page has been open, by this device's monotonic clock (a wrong phone time changes nothing)
   const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   const opened = useRef(clock());
@@ -89,6 +101,18 @@ function IntakeBody({ token, form, lang, setLang, back, search }: {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof EMPTY) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  // #3313: Cloudflare Turnstile when the form asks for a captcha — only on the key's hosts (not a PR preview, not the
+  // contractor's preview, not native); __e2eTurnstile: the browser runs use Cloudflare's always-pass test key
+  const captchaSlot = useRef<ComponentRef<typeof View>>(null);
+  const siteKey = form.captcha && !sent
+    ? turnstileKey({
+      web: Platform.OS === "web",
+      host: typeof location !== "undefined" ? location.hostname : undefined,
+      preview: !!preview,
+      forced: !!(globalThis as { __e2eTurnstile?: boolean }).__e2eTurnstile,
+    })
+    : null;
+  const captcha = useTurnstile(captchaSlot, { siteKey, theme: theme === "dark" ? "dark" : "light", lang });
 
   if (sent) {
     return (
@@ -102,6 +126,8 @@ function IntakeBody({ token, form, lang, setLang, back, search }: {
 
   const ready = canSend(f);
   const send = async () => {
+    // a preview never sends: the button looks as the homeowner's (#3074 design-reviewer), a tap says why nothing goes
+    if (preview) return void toast.show(appNote);
     if (!ready || sending.current) return; // a double tap sends once
     sending.current = true;
     setBusy(true);
@@ -109,9 +135,12 @@ function IntakeBody({ token, form, lang, setLang, back, search }: {
     const fields: IntakeFields = { ...f, categoryId: categoryId || undefined, language: lang, consent: form.smsConsent && consent };
     const referrer = typeof document !== "undefined" ? document.referrer : undefined;
     try {
-      await submitIntake(token, fields, { filledMs: Math.round(clock() - opened.current), nonce: nonce.current, utm: attribution(search, referrer) });
+      // a widget still solving gets a few seconds; without an answer the request still goes and waits for a person
+      const answer = await captcha.take();
+      await submitIntake(token, fields, { filledMs: Math.round(clock() - opened.current), nonce: nonce.current, utm: attribution(search, referrer), captcha: answer });
       setSent(true);
     } catch {
+      captcha.spent(); // an answer is good once: the retry gets a fresh one
       setError(t("intake.error")); // the same nonce on a retry: the server takes it as one request
     } finally {
       sending.current = false;
@@ -122,6 +151,7 @@ function IntakeBody({ token, form, lang, setLang, back, search }: {
   return (
     <Screen form="center" title={t("intake.title")} back={back}>
       <CardList>
+        {preview ? <Banner tone="info" title={preview} testID="intake-preview" /> : null}
         {/* one rhythm under the title: languages → the company's card → the fields, 20 each (#1728; was 16 and 20) */}
         {/* the language of the form and of what the company sends back — a form value, a row with a menu (spec 56 §3 row 4) */}
         <View style={{ marginBottom: space[3] }}>
@@ -170,6 +200,14 @@ function IntakeBody({ token, form, lang, setLang, back, search }: {
             <View style={{ flex: 1 }}><T v="caption" tone="bad">{error}</T></View>
           </View>
         ) : null}
+        {/* #3313: Cloudflare's own widget (Managed — mostly «Success» without a tap) in a card right above «Send» */}
+        {siteKey ? (
+          <Card>
+            <View ref={captchaSlot} testID="intake-captcha" />
+          </Card>
+        ) : null}
+        {/* «Send» waits for the check (Managed may ask for a tick): the page says so instead of a silent «Sending…» */}
+        {siteKey && captcha.waiting ? <View testID="intake-captcha-wait"><T v="caption" tone="mut">{t("c3313.wait")}</T></View> : null}
         <FormMain testID="intake-send">
           <Button label={busy ? t("intake.sending") : t("intake.send")} onPress={send} disabled={!ready || busy} full />
         </FormMain>

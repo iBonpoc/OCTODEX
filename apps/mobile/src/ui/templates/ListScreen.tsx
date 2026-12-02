@@ -19,11 +19,14 @@ import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { shownGroups, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction } from "./types";
+import { EmptySearch } from "../emptyStates";
+import { listEmptyKind } from "./listEmpty";
 
 export interface ListScreenProps<T> {
+  /** the menu word of the list, exactly — no number (DS §12.13 «Шапка», #2841: the number is in the chip «Все N» and the group titles) */
   title: string;
-  /** «Клиенты · 24» */
-  count?: number;
+  /** a list with no chips says its count here — a line under the title («Открытых: 5», ревью design/crm #2841) */
+  subtitle?: string;
   headerIcons?: IconAction[];
   create?: CreateAction;
   onCreate?: (key: string) => void;
@@ -42,11 +45,13 @@ export interface ListScreenProps<T> {
   onMore?: (key: string) => void;
   /** 1280: the open record beside the list (ListPanel); not drawn below the desktop width */
   aside?: ReactNode;
-  /** nothing found / nothing yet: Empty with one button */
+  /** nothing yet: Empty with one button (a search that found nothing — the template says «Ничего не нашлось по „…“» itself) */
   empty: ReactNode;
   back?: () => void;
   preview?: boolean;
   testID: string;
+  /** founder 27.11 (#3017, the stand: «Клиенты», «Лиды»): each row its own card, not the rows of one card */
+  separate?: boolean;
 }
 
 export function ListScreen<T>(p: ListScreenProps<T>) {
@@ -58,7 +63,12 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   const searchOpen = always || opened || p.search.value !== "";
   const groups = shownGroups(p.groups);
   const layout = templateLayout("list", { back: !!p.back, icons: !!p.headerIcons?.length, create: !!p.create, more: !!p.more?.length, chips: !!p.chips, filters: !!p.filters, searchOpen, empty: groups.length === 0 });
-  const title = p.count === undefined ? p.title : `${p.title} · ${p.count}`;
+  // a filter chip (not a view segment): its first item is «Все» — a search under another chip may miss what is in «Все»
+  const emptyKind = listEmptyKind(p.search.value, {
+    create: !!p.create,
+    filterChip: p.chips && p.chipsAs !== "segment" && p.chips.items.length ? { value: p.chips.value, first: p.chips.items[0].key } : undefined,
+  });
+  const title = p.title;
   const searchIcon: IconAction = { icon: "search", a11y: t("tpl.searchIn", { x: p.title }), onPress: () => setOpened((o) => !o || p.search.value !== ""), testID: `${p.testID}-search` };
   const icons = always ? (p.headerIcons ?? []) : [searchIcon, ...(p.headerIcons ?? [])];
   const chips =
@@ -85,11 +95,19 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   );
   // the screen: the chips are the strip that sticks under the folded header (v2 «полоса разделов / сегмент прилипает»)
   const body = layout.body.includes("empty") ? (
-    <View testID={`${p.testID}-empty`}>{p.empty}</View>
+    <View testID={`${p.testID}-empty`}>
+      {emptyKind === "search" ? (
+        <EmptySearch q={p.search.value.trim()} testID={`${p.testID}-empty-search`} />
+      ) : emptyKind === "searchInFilter" && p.chips ? (
+        <EmptySearch q={p.search.value.trim()} inFilter={{ onShowAll: () => p.chips?.onChange(p.chips.items[0].key) }} testID={`${p.testID}-empty-search-filter`} />
+      ) : (
+        p.empty
+      )}
+    </View>
   ) : (
     <GroupedList testID={`${p.testID}-groups`}>
       {groups.map((g) => (
-        <ListGroup key={g.key} title={g.title} all={g.all} testID={`${p.testID}-group-${g.key}`}>
+        <ListGroup key={g.key} title={g.title} all={g.all} separate={p.separate} testID={`${p.testID}-group-${g.key}`}>
           {g.rows.map((r) => {
             const { key, ...row } = p.row(r);
             return <GroupRow key={key} {...row} />;
@@ -139,6 +157,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
     <Screen
       testID={p.testID}
       title={title}
+      subtitle={p.subtitle}
       back={p.back}
       headerIcons={icons}
       right={tail}

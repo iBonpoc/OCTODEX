@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFieldScroll, type FieldBinding } from "./requiredForm";
-import { Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -13,6 +13,7 @@ import Animated, {
 import { component, spaceHalf, font, motion, radius, space, statusGlyph, type StatusName, size as sizes } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
+import { accEdgeFrame } from "./accEdge";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
@@ -28,8 +29,14 @@ export { ReadOnly, useReadOnly } from "./readOnly";
 import { useReadOnly } from "./readOnly";
 export { fieldSpec, type FieldType } from "./fieldTypes";
 
+/** brand marks (#1822, DS §8.0): the brand's own colours, in files — never recoloured, never a set icon */
+const BRAND_MARKS = { google: require("../../assets/brand/google-g.png") } as const;
+
 /* ---------- Button (DS: visible ≤ 36, hit 44) ---------- */
-type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
+/** `outline` (review 27.11, #2935 п.3): no fill, a `hairline` edge in `dash` (≥ 3:1 on the bar's cell `surf2` and on the screen, contrast.test.ts),
+ *  `ink` words — the second step beside the yellow one where the ground is itself `surf2` (the estimate bar's «Готово» by «Отправить»):
+ *  a `secondary` there is the bar's own colour and reads as a bare word */
+type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 export function Button({
   label,
   onPress,
@@ -42,7 +49,16 @@ export function Button({
   accessibilityLabel,
   selected,
   testID,
+  grow,
+  mark,
+  oneLine,
 }: {
+  /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
+  mark?: "google";
+  /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
+  oneLine?: boolean;
+  /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
+  grow?: boolean;
   label: string;
   onPress?: () => void;
   variant?: BtnVariant;
@@ -57,7 +73,7 @@ export function Button({
   accessibilityLabel?: string;
   testID?: string;
 }) {
-  const { c } = useTheme();
+  const { c, highContrast } = useTheme();
   const { wide } = useDevice();
   const bar = size === "bar";
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
@@ -72,6 +88,7 @@ export function Button({
       onPress={onPress}
       disabled={disabled}
       visibleHeight={h}
+      containerStyle={grow ? { flex: 1 } : undefined}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
@@ -82,15 +99,20 @@ export function Button({
           borderRadius: radius.pill,
           ...(bar ? { paddingVertical: space[1] } : null),
           backgroundColor: bg,
-          // v2: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label);
-          // #2363 F36: the yellow fill looks the same in both themes, the dark `accEdge` line in the light one is gone
-          borderWidth: 0,
-          borderColor: "transparent",
+          // v2: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
+          // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
+          // #2363 F36: the yellow fill looks the same in both themes, the dark `accEdge` line in the light one is gone —
+          // except under the system's «Повышение контраста» (#2935 п.2): then the yellow fill gets its `accEdge` back
+          ...(variant === "primary"
+            ? accEdgeFrame(c, highContrast)
+            : variant === "outline"
+              ? { borderWidth: component.hairline, borderColor: c.dash }
+              : { borderWidth: 0, borderColor: "transparent" }),
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
           gap: space[2],
-          alignSelf: full ? "stretch" : "flex-start",
+          alignSelf: full || grow ? "stretch" : "flex-start",
         },
         style,
       ]}
@@ -100,8 +122,10 @@ export function Button({
         <View style={{ flexShrink: 0 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
+      ) : mark ? (
+        <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0 }} accessibilityIgnoresInvertColors />
       ) : null}
-      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar ? 2 : 1}>
+      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar && !oneLine ? 2 : 1}>
         {label}
       </T>
     </Press>
@@ -130,7 +154,7 @@ export function IconButton({
   size?: "card";
   testID?: string;
 }) {
-  const { c } = useTheme();
+  const { c, highContrast } = useTheme();
   const s = size === "card" ? component.roundButton.card : component.roundButton.header;
   if (bare)
     return (
@@ -164,7 +188,7 @@ export function IconButton({
         justifyContent: "center",
         // v2: a round button is a cell on its card, no frame
         backgroundColor: filled ? c.acc : c.surf2,
-        borderWidth: 0,
+        ...(filled ? accEdgeFrame(c, highContrast) : { borderWidth: 0 }),
         // a toggle: off — no plate, `mut` icon; on — «Заливка» (the same as a chosen chip or tab)
         ...(active === false ? { backgroundColor: "transparent", borderWidth: 0 } : null),
         ...(active && !filled ? fillStyle(c) : null),

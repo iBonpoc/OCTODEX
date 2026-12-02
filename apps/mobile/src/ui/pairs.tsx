@@ -1,11 +1,11 @@
-import { Children, isValidElement, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
-import { View } from "react-native";
+import { Children, isValidElement, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
+import { Platform, View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { Button, IconButton } from "./controls";
 import { Menu, type MenuItem } from "./overlays";
 import type { IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
-import { buttonPairLayout, fieldRowLayout } from "./pairLayout";
+import { buttonPairLayout, fieldRowLayout, pairShell } from "./pairLayout";
 import { RowView } from "./surfaces";
 
 type ButtonProps = ComponentProps<typeof Button>;
@@ -23,10 +23,31 @@ export function ButtonPair({ main, second, icon, testID, ids }: { main: ButtonPr
   // the round icon takes its 40 and a gap out of the row first
   const reserve = icon ? component.roundButton.header + space[2] : 0;
   const how = buttonPairLayout(both.map((b) => ({ label: b.label, icon: !!b.icon })), w ? w - reserve : w);
+  // the web knows the width before the first paint: measured there, the pair is never hidden (and a press never waits for it)
+  const box = useRef<ComponentRef<typeof View>>(null);
+  useLayoutEffect(() => {
+    if (Platform.OS !== "web" || w) return;
+    const width = (box.current as unknown as { getBoundingClientRect?: () => { width: number } } | null)?.getBoundingClientRect?.().width;
+    if (width) setW(width);
+  }, [w]);
+  const shell = pairShell(w);
   const square = icon ? <IconButton icon={icon.icon} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} /> : null;
   return (
-    <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: how === "row" ? "row" : "column", alignItems: how === "row" ? "center" : "stretch", gap: space[2] }}>
-      {how === "row" && second ? (
+    // #3151: not shown, not pressable and hidden from VoiceOver/TalkBack until measured (pairShell) — the layout may jump to «words» right after the first measure
+    <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" ? "stretch" : "center", gap: space[2], opacity: shell.opacity }}>
+      {how === "words" ? (
+        <>
+          <View testID={ids?.main}>
+            <Button {...main} />
+          </View>
+          {second ? (
+            <View testID={ids?.second}>
+              <Button {...second} variant={second.variant ?? "secondary"} />
+            </View>
+          ) : null}
+          {square}
+        </>
+      ) : how === "row" && second ? (
         <>
           <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
             <Button {...main} full />

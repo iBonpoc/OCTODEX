@@ -6,7 +6,7 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "npm test --workspaces --if-present && npm test --prefix design/naryad-ds",
+    "test": "npm test --workspaces --if-present && npm test --prefix design/gorix-ds",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm test && bash supabase/tests/run.sh",
     "check:db:night": "DB_NOW=la-2340 bash supabase/tests/run.sh && DB_NOW=la-0020 bash supabase/tests/run.sh",

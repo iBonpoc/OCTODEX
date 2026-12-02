@@ -72,8 +72,13 @@ exports.run = async (h) => {
   await p.getByTestId("invoice-list-group-overdue").locator("visible=true").first().waitFor({ timeout: 5000 });
   const groups = await p.locator('[data-testid^="invoice-list-group-"]:visible').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
   h.expect(groups[0] === "invoice-list-group-overdue", `the invoices list opens on the overdue group (${groups.join(", ")})`);
-  // phone: the bar lights the tab a screen was opened from (tabBarRule litSection) — «Ещё» is no tab, so none is lit
-  if (phone) h.expect((await p.locator('[data-testid="tab-bar"]:visible [role="tab"][aria-selected="true"]').count()) === 0, "phone: «Счета» from «Ещё» lights no tab");
+  // phone: /invoice is the screen of the «Деньги» tab itself (#3025: one «Деньги»), so it lights «Деньги» wherever it was opened
+  // from — «Ещё» too (#3197, founder 29.11: «нажимаю на „Деньги“, то она не желтеет»; tabBarRule LIGHTS_OWN). A section of «Ещё»
+  // that is no tab's screen still lights none (specs 61, 122)
+  if (phone) {
+    const lit = await p.locator('[data-testid="tab-bar"]:visible [role="tab"][aria-selected="true"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+    h.expect(lit.length === 1 && lit[0] === "tab-finance", `phone: «Счета» from «Ещё» lights «Деньги» (${lit.join(", ")})`);
+  }
   await openMenu();
   if (!phone) h.expect((await menu().locator('[aria-current="page"]').innerText()).includes("Счета"), "«Счета» is marked as the current item");
   await m.close();

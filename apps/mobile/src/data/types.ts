@@ -705,6 +705,9 @@ export interface Estimate {
   totalCents: number;
   status: EstimateStatus;
   sentAt?: string;
+  /** #3058: when the last version that WENT to the client was sent — kept after an edit turns the estimate back into a draft (the server
+   *  keeps estimates.sent_version_id; the new version has no sent_at). App-only: the cloud reads it from the sent version, no column */
+  lastSentAt?: string;
   /** when this estimate was last SAVED by a phone: the document's own mark; for one saved before it existed — the time it was sent, else
    *  estimates.updated_at (that one moves with a client's view, so it is the last resort) */
   savedAt?: string;
@@ -1088,6 +1091,8 @@ export interface QueuedAction {
   id: ID;
   label: string;
   at: string;
+  /** #786 Ф-1б: the photo whose file this action carries (data/photoQueue.ts). Optional: older saves have none (rule 16) */
+  photoId?: ID;
 }
 
 /** A direction of the business: a preset (seedKey, translated) or the company's own name. Never deleted, only archived. */

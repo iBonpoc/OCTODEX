@@ -27,7 +27,10 @@ exports.run = async (h) => {
   await tid("est-send").first().click();
   await tid("send-sms").waitFor({ timeout: 8000 });
   h.expect((await est())?.status === "draft", "a draft before the press");
-  await tid("send-sms").getByRole("button").click();
+  // #3388 (mockup #3429): what the client gets is shown before the press; the ways are rows «SMS · phone»
+  h.expect((await tid("send-preview").count()) === 1, "the text the client gets is shown before the press");
+  h.expect(/SMS · /.test(await tid("send-sms").innerText()), "the SMS row names the number");
+  await tid("send-sms").click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k) ?? "{}")?.db?.estimates?.find((e) => e.id === id)?.status === "sent", [DB_KEY, EID], { timeout: 5000 });
   h.expect((await est())?.status === "sent", "the press sends at once — no countdown to wait out");
   h.expect((await tid("send-undo").count()) === 0, "no countdown button (send-undo)");

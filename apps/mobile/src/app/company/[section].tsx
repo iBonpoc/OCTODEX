@@ -222,7 +222,7 @@ export default function CompanySection() {
               ]}
             />
             {draft.estimate.depositBps !== null ? (
-              <PctField bps={draft.estimate.depositBps} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: Math.min(b, 10000) } })} />
+              <PctField bps={draft.estimate.depositBps} maxBps={10000} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: b } })} />
             ) : null}
           </FieldGroup>
           <FieldGroup testID="co-group-terms">

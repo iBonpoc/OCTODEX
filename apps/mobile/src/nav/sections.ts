@@ -103,8 +103,8 @@ export function sectionHref(id: SectionId, role: Role): string {
       // a section of its own for every role (founder 07.11, spec 31 §7а); /leads holds the leads only
       return "/estimates";
     case "finance":
-      // visual v2 №6 (#2344): the tab opens its overview; the tech has no «Деньги» tab (his estimates are in «Ещё»)
-      return role === "tech" ? "/estimates" : "/finance";
+      // #3025: ONE «Деньги» — the tab opens the lists on «Счета» (the overview repeated «Главная»); the tech has no «Деньги» tab
+      return role === "tech" ? "/estimates" : "/invoice";
     case "invoices":
       // the one path to debts (18 §1): the list opens on «Не оплачен · Просрочен»
       return "/invoice";
@@ -297,7 +297,7 @@ export const FAB_SETS: Record<FabSet, readonly FabDef[]> = {
 
 /**
  * Lists (DS §5.3, §12.2; founder 14.11, #1395 variant А): their «＋ <object>» is a secondary button in the screen's header on every width
- * (and the same button in an empty list); the floating yellow «＋» is «Главная»'s alone. Objects (client, job, visit) follow in the next groups.
+ * (and the same button in an empty list); there is no floating «＋» (DS §5.3). Objects (client, job, visit) follow in the next groups.
  */
 export const LIST_FABS: readonly FabSet[] = ["clients", "tasks", "plan", "calls", "messages"];
 

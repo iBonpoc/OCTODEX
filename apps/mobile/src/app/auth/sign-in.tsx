@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { component, space } from "@octo/design-tokens";
@@ -8,7 +8,9 @@ import { SUPPORT_EMAIL, SUPPORT_PLACEHOLDER, mailto } from "@/config/support";
 import { useStore } from "@/data/store";
 import { emailTypoFix } from "@/features/emailTypo";
 import { LegalAgree } from "@/features/LegalAgree";
-import { legalErrorKey, PENDING_LEGAL_KEY, rememberAgreement } from "@/features/legal";
+import { legalErrorKey, PENDING_LEGAL_KEY, rememberAgreement, rememberSocialAgreement } from "@/features/legal";
+import { socialButtons, socialError } from "@/cloud/socialAuth";
+import { SocialButtons } from "@/features/SocialButtons";
 import { codeAfterFail, codeDigits, CODE_LENGTH, CODE_MIN, errPlace, needsSupport, nextReadyAt, resendLeft, signInError, type SignInErr } from "@/features/signIn";
 import { useI18n } from "@/i18n";
 import { Button, TextField } from "@/ui/controls";
@@ -121,6 +123,64 @@ export default function SignIn() {
     }
   };
 
+  // #1822 (spec 52 §15): «Продолжить с Apple» only where Apple's own sheet is (iPhone / iPad build); Google everywhere
+  const [appleOk, setAppleOk] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let on = true;
+    try {
+      const Apple = require("expo-apple-authentication") as typeof import("expo-apple-authentication");
+      Apple.isAvailableAsync().then((v) => on && setAppleOk(v)).catch(() => {});
+    } catch {
+      /* a build without the module (Expo Go): no Apple button */
+    }
+    return () => {
+      on = false;
+    };
+  }, []);
+  const social = socialButtons({ os: Platform.OS, appleAvailable: appleOk, host: Platform.OS === "web" && typeof location !== "undefined" ? location.hostname : null });
+  // the site left for Google and the person came back with «Назад» (the page restored from the browser's cache): the
+  // buttons answer again
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const back = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      running.current = false;
+      setBusy(false);
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
+  /** Apple / Google: the same tick first; closing the sheet or the window is silence; the site leaves for Google */
+  const signInSocial = async (via: "apple" | "google") => {
+    if (busy || running.current) return;
+    if (!agreed) {
+      haptics.warning();
+      return setErr({ text: t("auth.need.agree"), place: "agree" });
+    }
+    if (!online) return setErr({ text: t("auth.need.net"), place: "form" });
+    running.current = true;
+    setBusy(true);
+    setErr(null);
+    setNote(null);
+    let leaving = false;
+    try {
+      await rememberSocialAgreement(AsyncStorage, via).catch(() => {});
+      const r = await auth.signInSocial(via).catch((x: unknown) => (x instanceof Error && x.message ? x.message : "network"));
+      if (r === null) await done();
+      else if (r === "redirect") leaving = true; // the page goes to Google; it comes back to /auth/callback
+      else {
+        await AsyncStorage.removeItem(PENDING_LEGAL_KEY).catch(() => {});
+        if (r !== "cancel") setErr({ text: t(socialError(r)), place: "form" });
+      }
+    } finally {
+      if (!leaving) {
+        running.current = false;
+        setBusy(false);
+      }
+    }
+  };
+
   /** what is missing before a code can go — under its field, never a grey button */
   const missing = (): Shown | null => {
     if (!email.trim()) return { text: t("auth.need.email"), place: "email" };
@@ -225,6 +285,7 @@ export default function SignIn() {
           </T>
         </View>
       ) : null}
+      {step === "email" ? <SocialButtons apple={social.apple} google={social.google} busy={busy} onPress={(via) => void signInSocial(via)} /> : null}
       <FieldGroup under testID="auth-fields">
         {step !== "code" ? (
           <>
@@ -300,9 +361,14 @@ export default function SignIn() {
           </View>
         ) : null}
         <FormMain>
-          {step === "email" ? <Button label={t("auth.sendCode")} icon="send" full onPress={sendCode} testID="auth-send-code" /> : null}
-          {step === "code" ? <Button label={t("auth.signIn")} icon="check" full onPress={() => void verify()} testID="auth-verify" /> : null}
-          {step === "password" ? <Button label={t("auth.signIn")} icon="check" full onPress={signInPassword} testID="auth-password-sign-in" /> : null}
+          {/* one main button for the step (DS §7.5): send the code, check it, or sign in with the password */}
+          {step === "email" ? (
+            <Button label={t("auth.sendCode")} icon="send" full onPress={sendCode} testID="auth-send-code" />
+          ) : step === "code" ? (
+            <Button label={t("auth.signIn")} icon="check" full onPress={() => void verify()} testID="auth-verify" />
+          ) : (
+            <Button label={t("auth.signIn")} icon="check" full onPress={signInPassword} testID="auth-password-sign-in" />
+          )}
         </FormMain>
         {doing ? (
           <View testID="auth-busy" accessibilityLiveRegion="polite">
@@ -328,13 +394,15 @@ export default function SignIn() {
       </FieldGroup>
       <View style={{ gap: space[2] }}>
         {/* one place for «Отправить ещё раз»: the countdown, then the button — nothing under the finger jumps (§14.4) */}
+        {/* the quiet ways of the step (DS §7.5: at most two): the code — «Отправить ещё раз» and «Не пришло письмо»; the password — «Войти по коду» */}
         {step === "code" ? (
-          <View style={{ minHeight: component.button.hit, justifyContent: "center" }}>
-            {ticking ? countdown : <Button label={t("auth.resend")} variant="ghost" icon="send" onPress={sendCode} testID="auth-resend" />}
-          </View>
-        ) : null}
-        {step === "code" ? <Button label={t("auth.noMail")} variant="ghost" onPress={() => setNoMail(true)} testID="auth-no-mail" /> : null}
-        {step === "password" ? (
+          <>
+            <View style={{ minHeight: component.button.hit, justifyContent: "center" }}>
+              {ticking ? countdown : <Button label={t("auth.resend")} variant="ghost" icon="send" onPress={sendCode} testID="auth-resend" />}
+            </View>
+            <Button label={t("auth.noMail")} variant="ghost" onPress={() => setNoMail(true)} testID="auth-no-mail" />
+          </>
+        ) : step === "password" ? (
           <Button
             label={t("auth.useCode")}
             variant="ghost"

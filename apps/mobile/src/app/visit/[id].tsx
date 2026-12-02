@@ -1,7 +1,7 @@
 import { ModulePlaces } from "@/modules/ModulePlaces";
 import { visitDueCents } from "@/features/visitDue";
 import { signedAction } from "@/features/visitSignedAction";
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -27,6 +27,9 @@ import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
 import { useTheme } from "@/theme/ThemeProvider";
 import { visitStatus } from "@/features/visits";
+import { useTick } from "@/features/sheets";
+import { lateMinutes, onVisit, startStepOf, visitProblem } from "@/features/visitStatus";
+import { MoveVisitSheet } from "@/features/PlanParts";
 import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { PhotoStrip } from "@/features/PhotoStrip";
@@ -51,12 +54,13 @@ import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen, type MainAction } from "@/ui/templates";
 import { canSeeVisit } from "@/features/access";
 import { isoDayKey, todayKey } from "@/features/calendar";
+import { visitHeadLine, visitHeadTitle } from "@/ui/templates/templateRules";
 import { plateHalves } from "@/features/planSlots";
 import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
 
 const haptic = () => haptics.medium();
-type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel";
+type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute";
 
 /**
  * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», wireframes-v2 №7; Jobber's visit:
@@ -68,10 +72,12 @@ type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel";
  * Works offline.
  */
 export default function VisitScreen() {
+  // #2799: «Опаздывает · N мин» counts on, the late threshold and the company's midnight («Не состоялся») come while the screen is open
+  useTick();
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const { db } = store;
-  const { t, time, day, money } = useI18n();
+  const { t, time, day, money, duration } = useI18n();
   const { c } = useTheme();
   const toast = useToast();
   const [method, setMethod] = useState<PaymentMethod>("card");
@@ -96,6 +102,8 @@ export default function VisitScreen() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
   const [folded, setFolded] = useState(false);
+  // #2799: «Перенести» — the main step of the office on a late or past visit (the Plan's sheet)
+  const [moving, setMoving] = useState(false);
   const ago = useAgo();
   // «Передать офису» (sales on a signed visit with money): one note per tap
   const handedOff = useRef(false);
@@ -132,7 +140,11 @@ export default function VisitScreen() {
 
   const { job, property, customer } = visitContext(db, v);
   const due = visitDueCents(db, v);
-  const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), due);
+  const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), due, companyTz(db.company));
+  // #2799 (founder #2768 В5 (б)): the day of the window «Опаздывает · 40 мин» and a line «не выехал» / «в пути с 8:40»; from the next
+  // day «Не состоялся»; the main step by the matrix (startStepOf): the people on it go, the office reschedules
+  const problem = visitProblem(v, db.members, Date.now(), lateAfterOf(db), companyTz(db.company));
+  const stWord = problem === "late" ? t("v2799.lateFor", { d: duration(lateMinutes(v)) }) : t(st.label);
   const before = v.photos.filter((p) => p.kind === "before");
   const after = v.photos.filter((p) => p.kind === "after");
   // #1431 «Повторить»: a photo the cloud did not take is sent again from this phone
@@ -143,6 +155,7 @@ export default function VisitScreen() {
   const queuedHint = () => (store.online ? undefined : t("offline.queued"));
   // «Перенести / Отменить»: the office only (owner / admin / office ↔ director / dispatcher), like cancel_visit on the server
   const office = canPlan([store.role]);
+  const startStep = startStepOf(problem, { office, onVisit: onVisit(v, db.me) });
 
   // #2018: what «Подпись» offers — never a dead end, never «Принять оплату» on $0
   const signed = signedAction(store.role, due);
@@ -244,7 +257,9 @@ export default function VisitScreen() {
 
   // THE one main step (BUILD-SPEC §2.6 table), pinned at the bottom
   const step: MainAction | null =
-    v.step === "scheduled"
+    v.step === "scheduled" && startStep === "reschedule"
+      ? { label: t("vw.reschedule"), reason: t("v2799.moveWhy"), onPress: () => setMoving(true), testID: "visit-main-reschedule" }
+      : v.step === "scheduled"
       ? { label: t("proto.visit.enRoute"), reason: t("proto.visit.enRouteWhy"), onPress: enRoute, testID: "visit-main-en-route" }
       : v.step === "en_route"
         ? { label: t("proto.visit.arrive"), reason: t("proto.visit.arriveWhy"), onPress: () => advance(t("toast.step", { step: t("step.on_site") })), testID: "visit-main-on-site" }
@@ -283,6 +298,8 @@ export default function VisitScreen() {
     ...(signing && v.step === "working" ? [{ key: "backToWork" as const, label: t("proto.visit.backToWork"), icon: "undo" as const, testID: "visit-act-back-to-work" }] : []),
     ...(mayEditChecklist ? [{ key: "checklist" as const, label: t("visit.editChecklist"), icon: "pencil" as const, testID: "visit-act-checklist" }] : []),
     ...(mayAddItem ? [{ key: "addItem" as const, label: t("visit.addCheckItem"), icon: "plus" as const, testID: "visit-act-add-item" }] : []),
+    // #2799: the office's main step is «Перенести» — «В пути» for a tech who called stays one tap away
+    ...(v.step === "scheduled" && startStep === "reschedule" ? [{ key: "enRoute" as const, label: t("proto.visit.enRoute"), icon: "route" as const, testID: "visit-act-en-route" }] : []),
     ...(noShowOk ? [{ key: "noShow" as const, label: t("noShow.btn"), icon: "alert" as const, testID: "visit-no-show" }] : []),
     ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, testID: "visit-act-cancel" }] : []),
   ];
@@ -290,6 +307,7 @@ export default function VisitScreen() {
     if (k === "checklist") setEditingChecklist(true);
     else if (k === "addItem") setAddingItem(true);
     else if (k === "noShow") setNoShow(true);
+    else if (k === "enRoute") enRoute();
     else if (k === "backToWork") setSigning(false);
     else if (k === "cancel") setCancelling(true);
   };
@@ -330,7 +348,7 @@ export default function VisitScreen() {
   const lead = (
     <RowView gap={space[2]} style={{ minHeight: size.hitMin }}>
       <View>
-        <StatusPill testID="visit-status" status={going ? "info" : st.status} label={going ? t("px2.cv.going") : t(st.label)} />
+        <StatusPill testID="visit-status" status={going ? "info" : st.status} label={going ? t("px2.cv.going") : stWord} />
       </View>
       {accessWord ? <TonePill testID="visit-access-pill" tone="neutral" icon="key" label={accessWord} onPress={() => setAccessOpen(true)} /> : null}
       <View style={{ flex: 1 }} />
@@ -351,16 +369,15 @@ export default function VisitScreen() {
   const whoLine = customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name ?? day(v.start);
   const header = {
     testID: "visit-head",
-    title: t("visit.title"),
+    // DS §12.13 «Шапка» (#2841, ревью design/crm): the visit is named by its day — «Выезд · Fri, Nov 6» (the app's day format)
+    title: visitHeadTitle(t("visit.title"), day(v.start)),
     meta: [{ id: "client", label: whoLine }],
-    status: { name: st.status, label: t(st.label) },
+    status: { name: st.status, label: stWord },
     amount: v.step === "signed" && due > 0 ? money(due) : isoDayKey(v.start) === todayKey() ? undefined : day(v.start),
     labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n: number) => t("proto.job.moreN", { n }) },
   };
-  const headSub = {
-    line1: whoLine,
-    line2: [isoDayKey(v.start) === todayKey() ? undefined : day(v.start), span, techFirst, v.step === "signed" && due > 0 ? money(due) : undefined].filter(Boolean).join(" · "),
-  };
+  // under the name, a whole line (no column right of the rule, no «…»): «8:30–12:30 · Alex · Sarah Mitchell»; the sum on the payment step
+  const headLine = visitHeadLine([span, techFirst, customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name, v.step === "signed" && due > 0 ? money(due) : undefined]);
 
   /* ---------- v2 макет 4: the work card — the job, its progress, the checklist cell with the timer, the step's buttons ---------- */
   const jobVisits = job ? db.visits.filter((x) => x.jobId === job.id).sort((a, b) => a.start.localeCompare(b.start)) : [];
@@ -420,6 +437,14 @@ export default function VisitScreen() {
               icon={noteSquare}
             />
           )}
+          {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
+          {problem === "late" && !timer ? (
+            <View testID="visit-late-line">
+              <T v="caption" tone="mut" numberOfLines={1}>
+                {v.step === "en_route" ? (v.enRouteAt ? t("v2799.enRouteSince", { time: time(v.enRouteAt) }) : t("v2799.enRoute")) : t("v2799.notLeft")}
+              </T>
+            </View>
+          ) : null}
           {v.step === "on_site" && gate.missing.photosBefore > 0 ? (
             <T v="caption" tone="mut" numberOfLines={2}>
               {step.reason}
@@ -439,7 +464,7 @@ export default function VisitScreen() {
         testID="visit-screen"
         back={back}
         header={header}
-        sub={headSub}
+        subtitle={headLine}
         lead={lead}
         now={card}
         sections={[]}
@@ -645,6 +670,7 @@ export default function VisitScreen() {
       </Sheet>
       {/* «Отменить выезд» asks the reason first — the sheet is the confirmation; a cancelled visit leaves the screens: the
           screen asks «Сообщить клиенту?» (cancelAsk outlives the visit), then goes back */}
+      <MoveVisitSheet visit={moving ? v : undefined} onClose={() => setMoving(false)} />
       <CancelVisitSheet visitId={cancelling ? v.id : null} onClose={() => setCancelling(false)} onDone={setCancelled} />
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />

@@ -20,6 +20,8 @@ import { applyOp, catalogCostChange, catalogItemChange, renewSession, sendVisitP
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
 import { keepLast, stepPending } from "@/features/location";
+import { canArchive } from "@/features/clients";
+import { laterIso } from "@/features/estimateStatus";
 import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
 import { leadCols, type LeadPatch } from "@/cloud/leadCols";
@@ -63,7 +65,8 @@ import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
 import { dropGroupPriceOps, dropModuleOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
-import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, type OwnedItem } from "./outboxOwner";
+import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
+import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
 import { removedUnsent, unsentIn as unsentInOf, withoutUnsentIn, type RemovedUnsent } from "@/features/closedCompany";
 export { mineOf, type OwnedItem } from "./outboxOwner";
 import { companyToday, setZone } from "@/features/zone";
@@ -132,6 +135,7 @@ import {
   type PurchaseOrder,
   type ItemVariant,
   type Photo,
+  type FileItem,
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
@@ -256,6 +260,10 @@ interface StoreCtx {
   queue: QueuedAction[];
   /** the signed-in person's unsent ops in every company (the account deletion removes them all, review #240 №4) */
   unsentAll: number;
+  /** #786 Ф-1б: the photos whose file still waits in my queue here (data/photoQueue.ts) — «Ждут отправки: N» */
+  queuedPhotos: string[];
+  /** #786 Ф-1б: of `unsentAll`, the photos (each once) — the sign-out window's «из них фото: K» */
+  unsentPhotos: number;
   /** a write to the device was refused (full storage, A-02): «Не сохранено на устройстве» next to «Не отправлено: N» */
   notSavedOnDevice: boolean;
   syncError: string | null;
@@ -304,6 +312,13 @@ interface StoreCtx {
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
   addPhoto: (visitId: ID, kind: "before" | "after", photo?: string | PickedPhoto) => Undo;
+  /** #3085: a photo of the client (from the client by SMS or mail): on the client, no visit; only a file made anew here (`prepPicked`) */
+  addClientFile: (customerId: ID, uri: string) => Undo;
+  /** #3161 «Повторить» on a client's photo without a visit the cloud refused: its row and bytes are sent again (file.add —
+   *  the insert ignores a row already there); nothing to send (no file on this phone, not refused) — no-op */
+  retryClientFile: (id: ID) => Undo;
+  /** #3161 «Удалить» a client's photo without a visit (photo.remove: deleted_at of the file row); «Вернуть» for 5 s */
+  removeClientFile: (id: ID) => Undo;
   toggleCheck: (visitId: ID, itemId: ID) => Undo;
   removePhoto: (visitId: ID, photoId: ID) => Undo;
   /** #1431 «Повторить»: a photo the cloud refused is sent again — made anew first (#1558: the file on this phone may be
@@ -1368,7 +1383,8 @@ export function StoreProvider({
         setOutbox(outboxRef.current);
       } else if (!onlineRef.current) {
         qid = uid();
-        setQueue((q) => [...q, { id: qid!, label, at: new Date().toISOString() }]);
+        const photoId = photoIdOf(op);
+        setQueue((q) => [...q, { id: qid!, label, at: new Date().toISOString(), ...(photoId ? { photoId } : {}) }]);
       }
       let done = false;
       /** the op that carries this action now: its own, or a later one it was folded into (#1265) */
@@ -1542,6 +1558,7 @@ export function StoreProvider({
   // stay on the phone until «Убрать»); no confirmed answer yet — every one counts, as before
   const activeIds = auth.membershipsFor && auth.membershipsFor === auth.userId ? new Set(auth.memberships.map((m) => m.companyId)) : null;
   const unsentAll = mode === "cloud" ? unsentOf(outbox, who?.userId ?? null, activeIds ? (c) => activeIds.has(c) : undefined) : 0;
+  const unsentPhotos = mode === "cloud" ? unsentPhotosOf(outbox, who?.userId ?? null, activeIds ? (c) => activeIds.has(c) : undefined) : 0;
   // (the tests' auth stand-ins have no closedCompanies: an empty list then)
   const closedIds = new Set((auth.closedCompanies ?? []).map((c) => c.companyId));
   const unsentRemoved = mode === "cloud" ? removedUnsent(outbox, who?.userId ?? null, activeIds, closedIds) : [];
@@ -1615,6 +1632,10 @@ export function StoreProvider({
   };
   const pendingQueue: QueuedAction[] =
     mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at })) : queue;
+  const queuedPhotos = useMemo(
+    () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : demoQueuePhotoIds(queue)),
+    [mode, outbox, who, queue],
+  );
 
   /** wave 6-2: the change and the op are pure (features/comms/contactEvents.ts); a call always has its outcome */
   const touchLead = (id: ID, t: LeadTouch): Undo => {
@@ -1686,7 +1707,7 @@ export function StoreProvider({
     return mutate(
       "photo.add",
       (d) => patchVisit(d, visitId, (x) => ({ ...x, photos: [...x.photos, kept] })),
-      v ? { k: "photo.add", id, visitId, jobId: v.jobId, stage: kind, uri } : undefined,
+      v ? { k: "photo.add", id, visitId, jobId: v.jobId, stage: kind, uri, at } : undefined,
     );
   };
   /**
@@ -1808,6 +1829,8 @@ export function StoreProvider({
       link: !online ? "offline" : mode === "cloud" ? link : "ok",
       queue: pendingQueue,
       unsentAll,
+      queuedPhotos,
+      unsentPhotos,
       notSavedOnDevice,
       syncError,
       stuckOps,
@@ -1847,7 +1870,10 @@ export function StoreProvider({
         const v = dbRef.current.visits.find((x) => x.id === id);
         // an inspection ends with "done" after "on site" (S10, docs/specs/03 §4.1); a job visit walks VISIT_STEPS
         // «on the way»: the phone time goes with the step, so the offline queue does not move it (docs/specs/03 П3c)
-        const { step, at } = stepChange(v, new Date().toISOString());
+        const now = new Date().toISOString();
+        const { step, at } = stepChange(v, now);
+        // #866: «work started» carries the phone time too (visits.work_started_at), not the moment the queue sends it
+        const opAt = at ?? (step === "working" ? now : undefined);
         return mutate(
           "visit.step",
           (d) => {
@@ -1855,10 +1881,24 @@ export function StoreProvider({
             // S10: the first visit «На месте» starts the job (the server: the visit trigger, migration 20261106045000)
             return v?.jobId ? { ...next, jobs: next.jobs.map((j) => (j.id === v.jobId ? { ...j, status: jobStatusAfterStep(j.status, step) } : j)) } : next;
           },
-          { k: "visit.step", visitId: id, to: step, ...(at ? { at } : {}) },
+          { k: "visit.step", visitId: id, to: step, ...(opAt ? { at: opAt } : {}) },
         );
       },
       addPhoto: addPhotoFn,
+      addClientFile: (customerId, uri) => {
+        const id = uid();
+        const file: FileItem = { id, kind: "photo", customerId, at: new Date().toISOString(), uri };
+        return mutate("file.add", (d) => ({ ...d, files: [...(d.files ?? []), file] }), { k: "file.add", id, customerId, uri, at: file.at });
+      },
+      retryClientFile: (id) => {
+        const f = (dbRef.current.files ?? []).find((x) => x.id === id);
+        if (!f || !f.customerId || f.visitId || f.upload?.failed !== "refused" || !f.uri) return noop;
+        return mutate("file.add", (d) => markPhoto(d, id, null, new Date().toISOString()), { k: "file.add", id, customerId: f.customerId, uri: f.uri, at: f.at });
+      },
+      removeClientFile: (id) =>
+        (dbRef.current.files ?? []).some((x) => x.id === id && !!x.customerId && !x.visitId)
+          ? mutate("photo.remove", (d) => ({ ...d, files: (d.files ?? []).filter((x) => x.id !== id) }), { k: "photo.remove", id })
+          : noop,
       toggleCheck: (visitId, itemId) => {
         const item = dbRef.current.visits.find((x) => x.id === visitId)?.checklist.find((c) => c.id === itemId);
         return checkItemFn(visitId, itemId, !item?.done);
@@ -2015,7 +2055,7 @@ export function StoreProvider({
       },
       addCheckItem: (visitId, label) => addVisitItemFn(visitId, label, false),
       signVisit: (visitId, path) =>
-        mutate("visit.sign", (d) => patchVisit(d, visitId, (v) => ({ ...v, signature: path, step: "signed" })), { k: "visit.sign", visitId, svg: path }),
+        mutate("visit.sign", (d) => patchVisit(d, visitId, (v) => ({ ...v, signature: path, step: "signed" })), { k: "visit.sign", visitId, svg: path, at: new Date().toISOString() }), // #866: the moment of the signature
       payVisit: (visitId, method) => {
         const d0 = dbRef.current;
         const v = d0.visits.find((x) => x.id === visitId);
@@ -2438,7 +2478,7 @@ export function StoreProvider({
         return mutate(
           "expense.add",
           (d) => ({ ...d, expenses: [{ ...x, ...receipt, ...local, id, at, memberId: d.me }, ...(d.expenses ?? [])] }),
-          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt },
+          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, at },
         );
       },
       payInvoice: (id, method) => {
@@ -2630,6 +2670,8 @@ export function StoreProvider({
               // «don't sign — change it»: the client signs the new version again (the old signature stays on the server)
               ...(prev?.status === "awaiting_countersign" ? { approval: undefined, signature: undefined } : {}),
               sentAt: prev?.status === "draft" ? prev.sentAt : undefined,
+              // #3058: an estimate that went out remembers it after an edit (the server keeps sent_version_id; the version's sent_at goes)
+              lastSentAt: laterIso(prev?.lastSentAt, prev?.sentAt),
               // a new estimate takes the direction of its lead / client / company (S16); an existing one keeps its own
               serviceCategoryId: prev ? prev.serviceCategoryId : inheritCategory(d, { kind: "estimate", leadId: leadId0, customerId }),
             };
@@ -2763,8 +2805,11 @@ export function StoreProvider({
       saveCustomerPeople,
       setCustomerTags: (id, tagIds) =>
         mutate("customer.tags", (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? { ...c, tagIds } : c)) }), { k: "customer.tags", id, tagIds }),
+      // #3044: a client who owes is never made inactive — whatever screen asks (the header, the list's swipe); the screen says why
       setCustomerStatus: (id, status, reason) =>
-        mutate(
+        status === "archived" && !canArchive(dbRef.current, id)
+          ? NO_UNDO
+          : mutate(
           "customer.status",
           (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? { ...c, status, statusReason: status === "do_not_service" ? reason : undefined } : c)) }),
           { k: "customer.status", id, status, reason: status === "do_not_service" ? reason : undefined },
@@ -3344,7 +3389,7 @@ export function StoreProvider({
       resetDemo: () => (mode === "demo" ? mutate("demo.reset", () => makeSeed(appLangNow() ?? "en")) : NO_UNDO),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [db, mode, company, role, online, link, pendingQueue.length, unsentAll, removedKey, notSavedOnDevice, outbox, rejected, sendingId, syncError, loading, mutate, undoTogether, setRole, setQueue, refresh, flush, auth.userId],
+    [db, mode, company, role, online, link, pendingQueue.length, unsentAll, queuedPhotos, unsentPhotos, removedKey, notSavedOnDevice, outbox, rejected, sendingId, syncError, loading, mutate, undoTogether, setRole, setQueue, refresh, flush, auth.userId],
   );
 
   // nothing is written while a state is not loaded: the screen only reads again (A-01)

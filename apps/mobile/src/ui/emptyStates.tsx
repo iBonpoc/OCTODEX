@@ -31,22 +31,27 @@ export function EmptyFilter({ onReset, testID = "empty-filter" }: { onReset: () 
   );
 }
 
-export function EmptySearch({ q, inAll, testID = "empty-search" }: { q: string; /** the search finds N in «All» (the filter hides them) */ inAll?: { n: number; onShow: () => void }; testID?: string }) {
+export function EmptySearch({ q, inAll, inFilter, testID = "empty-search" }: {
+  q: string;
+  /** the search finds N in «All» (the filter hides them) */
+  inAll?: { n: number; onShow: () => void };
+  /** a filter chip other than «Все» is on and N in «Все» is not known (the ListScreen template): «В этом отборе ничего не нашлось…»
+   *  and «Искать во всех», which switches to «Все» (DS §13, #3388) */
+  inFilter?: { onShowAll: () => void };
+  testID?: string;
+}) {
   const { t } = useI18n();
-  return (
-    <Empty
-      icon="search"
-      title={t("empty.search", { q })}
-      testID={testID}
-      action={
-        inAll && inAll.n > 0 ? (
-          <View testID={`${testID}-all`}>
-            <Button label={t("empty.searchAll", { n: inAll.n })} variant="secondary" onPress={inAll.onShow} />
-          </View>
-        ) : undefined
-      }
-    />
-  );
+  const action =
+    inAll && inAll.n > 0 ? (
+      <View testID={`${testID}-all`}>
+        <Button label={t("empty.searchAll", { n: inAll.n })} variant="secondary" onPress={inAll.onShow} />
+      </View>
+    ) : inFilter ? (
+      <View testID={`${testID}-all`}>
+        <Button label={t("ui.emptySearch.showAll")} variant="secondary" onPress={inFilter.onShowAll} />
+      </View>
+    ) : undefined;
+  return <Empty icon="search" title={t(inFilter && !(inAll && inAll.n > 0) ? "ui.emptySearch.inFilter" : "empty.search", { q })} testID={testID} action={action} />;
 }
 
 export function NotFound({ title, listLabel, onList, testID = "not-found" }: { /** «Estimate not found» — the object's own words */ title: string; listLabel: string; onList: () => void; testID?: string }) {

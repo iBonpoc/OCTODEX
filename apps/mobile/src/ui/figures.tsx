@@ -39,7 +39,8 @@ function PlainFig({ f }: { f: Fig }) {
       <T v="micro" w="semibold" tone="mut" numberOfLines={1}>
         {f.label}
       </T>
-      <T v="title" w="semibold" numberOfLines={1}>
+      {/* #2995 (layout review 27.11): «$3,420.…» was cut at 390 by the 22 figure in a 103 cell — the job's cells' size, sums whole */}
+      <T v="heading" w="bold" numberOfLines={1}>
         {f.value}
       </T>
     </View>
@@ -203,7 +204,7 @@ function PlateTime({ text, color }: { text: string; color: string }) {
         {m ? m[1] : text}
       </T>
       {m ? (
-        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ alignItems: "center" }}>
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ alignItems: "center", marginTop: k.meridiemShift }}>
           {[m[2]!, m[3]!].map((ch, i) => (
             <T key={i} v="micro" w="bold" capped style={{ color, fontSize: k.meridiem, lineHeight: k.meridiemLine }}>
               {ch.toUpperCase()}

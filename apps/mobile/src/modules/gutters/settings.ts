@@ -11,7 +11,7 @@
  * stay untouched (review #372 №2–3): an older phone never deletes a newer phone's settings.
  */
 import {
-  DEFAULT_GUARD_KITS, DEFAULT_GUTTER_RULES, DEFAULT_HANGER_BY_MOUNT, DEFAULT_HANGER_KITS, DEFAULT_JOINTS, DEFAULT_WALL_KITS, GUTTER_MOUNTS, type DsBottomKind, type GutterMount, type GutterProfile,
+  DEFAULT_GUARD_KITS, GUARD_CHOICES, DEFAULT_GUTTER_RULES, DEFAULT_HANGER_BY_MOUNT, DEFAULT_HANGER_KITS, DEFAULT_JOINTS, DEFAULT_WALL_KITS, GUTTER_MOUNTS, type DsBottomKind, type GutterMount, type GutterProfile,
   type GutterRulesOverride, type JointKind,
   ANCHORS,
   DEFAULT_SPIKE_LENGTH_IN,
@@ -99,6 +99,16 @@ export const PALETTE_ALL: readonly string[] = (() => {
   return out;
 })();
 export const MAX_PALETTE = 60;
+/**
+ * The palette a company has before it sets its own (founder 27.11, #2983 / #2986: «очень мало цветов»): the module's words first —
+ * the defaults and the drawings made before keep their colour («white» stays first) — then the founder's full list, a name the
+ * words already say (Linen, Almond, Clay, Bronze, Black) once.
+ */
+export const DEFAULT_PALETTE: readonly string[] = (() => {
+  const out: string[] = [...COLORS];
+  for (const n of PALETTE_ALL) if (!out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n);
+  return out.slice(0, MAX_PALETTE);
+})();
 export const MAX_COLOR_LEN = 40;
 /** what module_save_settings takes (bytes of the JSON; Postgres counts its own jsonb a little differently — a margin) */
 export const MAX_SETTINGS_BYTES = 30 * 1024;
@@ -141,14 +151,14 @@ export function colorName(v: unknown): string | null {
 }
 /** the palette: names, no repeats (case ignored), at most 60; none → the module's words */
 export function readPalette(v: unknown): string[] {
-  if (!Array.isArray(v)) return [...COLORS];
+  if (!Array.isArray(v)) return [...DEFAULT_PALETTE];
   const out: string[] = [];
   for (const x of v) {
     const n = colorName(x);
     if (n && !out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n);
     if (out.length >= MAX_PALETTE) break;
   }
-  return out.length ? out : [...COLORS];
+  return out.length ? out : [...DEFAULT_PALETTE];
 }
 
 function readOffer(raw: Record<string, unknown>): Offer {
@@ -352,6 +362,8 @@ export const USE_NUMS = {
   pointsPerTube: { min: 4, max: 20, def: 8, step: 1 },
   solderPointsPerLb: { min: 4, max: 20, def: 10, step: 1 },
   guardPieceFt: { min: 3, max: 10, def: 4, step: 1 },
+  /** screws a guard piece takes (Н6, spec 73 §4.4); the kit's own number by default */
+  guardScrews: { min: 0, max: 6, def: 2, step: 1 },
 } as const satisfies Record<string, NumRule>;
 
 export interface Rules {
@@ -390,6 +402,18 @@ export interface Use {
   anchor: (typeof ANCHORS)[number];
   /** a sealant tube per joint color (or one plain sealant) */
   sealantByColor: boolean;
+  /** «Защита и демонтаж» (spec 73 §4.4): screws a guard piece takes, by kind */
+  guardScrews: Record<string, number>;
+  /** the guard kinds the company does not offer (left out of the choice on a gutter); one always stays */
+  guardOff: string[];
+  /** the guard of a new gutter: «none» or an offered kind (spec 73 §4.1 «Для новых gutter») */
+  guardNew: string;
+  /** the work of a new gutter and downspout: new, or a replacement (the old one comes off) */
+  workNew: "new" | "replace";
+  /** «Вывоз мусора» its own line when anything comes off (§2.15 п.7) */
+  haulLine: boolean;
+  /** ask «Нужен демонтаж?» before the estimate when nothing comes off (§2.15 п.10) */
+  askTearOff: boolean;
 }
 /** gutter sizes a spike hangs (K, fascia, box) */
 export const SPIKE_SIZES = Object.keys(DEFAULT_SPIKE_LENGTH_IN);
@@ -424,6 +448,15 @@ export function readRules(raw: unknown): Rules {
 
 export const JOINT_KINDS = Object.keys(DEFAULT_JOINTS) as JointKind[];
 export const GUARD_KINDS = Object.keys(DEFAULT_GUARD_KITS);
+/** the kit's own screws a piece (the default of «Винтов на кусок») */
+const kitScrews = (id: string) => DEFAULT_GUARD_KITS[id]?.parts.find((p) => p.part === "screw")?.per ?? 0;
+/** the kinds the company offers on a gutter, in the choice's order (spec 73 §4.4); all off — the first stays */
+export function guardChoices(raw: unknown): string[] {
+  const off = readGuardOff(obj(obj(raw).use).guardOff);
+  const on = GUARD_CHOICES.filter((g) => !off.includes(g));
+  return on.length ? on : [GUARD_CHOICES[0]];
+}
+const readGuardOff = (v: unknown): string[] => (Array.isArray(v) ? (GUARD_CHOICES as readonly string[]).filter((g) => v.includes(g)) : []);
 
 export function readUse(raw: unknown): Use {
   const u = obj(obj(raw).use);
@@ -447,6 +480,12 @@ export function readUse(raw: unknown): Use {
     washer: bool(u.washer, false),
     anchor: one(u.anchor, ANCHORS, "masonry"),
     sealantByColor: bool(u.sealantByColor, DEFAULT_GUTTER_RULES.sealantByColor),
+    guardScrews: Object.fromEntries(GUARD_KINDS.map((id) => [id, num(obj(u.guardScrews)[id], USE_NUMS.guardScrews, kitScrews(id))])),
+    guardOff: readGuardOff(u.guardOff),
+    guardNew: typeof u.guardNew === "string" && guardChoices(raw).includes(u.guardNew) ? u.guardNew : "none",
+    workNew: u.workNew === "replace" ? "replace" : "new",
+    haulLine: bool(u.haulLine, DEFAULT_GUTTER_RULES.haulLine),
+    askTearOff: bool(u.askTearOff, true),
   };
 }
 
@@ -479,7 +518,14 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     solderPointsPerLb: u.solderPointsPerLb,
     touchUpPaint: u.touchUpPaint,
     dsJoin: u.dsJoin,
-    guardKits: Object.fromEntries(GUARD_KINDS.map((id) => [id, { ...DEFAULT_GUARD_KITS[id]!, pieceIn: u.guardPieceFt[id]! * 12 }])),
+    // a piece and its screws by the company (Н6): the kit's other parts stay; a kit without screws gets the #8 one when the company sets some
+    guardKits: Object.fromEntries(GUARD_KINDS.map((id) => {
+      const kit = DEFAULT_GUARD_KITS[id]!;
+      const n = u.guardScrews[id]!;
+      const screw = kit.parts.find((p) => p.part === "screw") ?? { part: "screw", per: n, attrs: { screw: "8x0.5" } };
+      return [id, { ...kit, pieceIn: u.guardPieceFt[id]! * 12, parts: [...kit.parts.filter((p) => p.part !== "screw"), ...(n > 0 ? [{ ...screw, per: n }] : [])] }];
+    })),
+    haulLine: u.haulLine,
     kitLengthIn: { spike: u.spikeBySize ? { ...u.spikeLenIn } : {} },
     woodScrew: { screw: u.woodScrew, washer: u.washer },
     anchor: u.anchor,

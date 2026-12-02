@@ -14,6 +14,6 @@
 | [ADR-005](ADR-005-estimating-engine.md) | Движок смет — общий детерминированный пакет, деньги в центах, decimal | **Действует** (сверено 26.11.2026): `packages/estimating-engine`, правило 8 |
 | [ADR-006](ADR-006-ai-assistant.md) | Архитектура AI-помощника на Claude | Предложено, не сделано (сверено 26.11.2026); спека `specs/43-ai-assistant.md` |
 | [ADR-007](ADR-007-payments-stripe.md) | Платежи: Stripe Connect, идемпотентность, вебхуки, Tap to Pay, подписка | **Действует частично** (сверено 26.11.2026): Connect, оплата, возврат, вебхук; Tap to Pay и подписки нет |
-| [ADR-008](archive/ADR-008-design-tokens-pipeline.md) | Конвейер дизайн-токенов | **Заменён, в архиве** (25.11.2026): токены «Наряда» `design/naryad-ds/tokens/*.css` → `packages/design-tokens`, сторож `mirror.test.ts` |
+| [ADR-008](archive/ADR-008-design-tokens-pipeline.md) | Конвейер дизайн-токенов | **Заменён, в архиве** (25.11.2026): токены «Наряда» `design/gorix-ds/tokens/*.css` → `packages/design-tokens`, сторож `mirror.test.ts` |
 
 Архив — `archive/`: заменённые ADR, у каждого в шапке «чем заменён». Ничего не удаляется (вопрос #2680).

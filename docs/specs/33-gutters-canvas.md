@@ -8,7 +8,7 @@
 |---|---|---|
 | Сделано ли уже? | **Нет.** Холста нет. Есть старый `DrawingScreen.tsx` (точки по фото, доли ширины, без маршрута) и `drawing.ts` — устарели (П14.2 №7). Геометрия M3 есть: `snapPoint`, `snapDirection`, `withLength`, `findCorners`, `nearestRun`, `toMeasurement` | `src/modules/gutters/geometry.ts`, `test/gutterGeometry.test.ts` |
 | Так ли, как в плане? | Да: П6.2 «А — svg + жесты, замер на старом телефоне, Б только если не уложимся»; §9 пороги | спека 33 П6.2, §9, П14.2 |
-| По указаниям основателя? | О3 — этажи цветом только на холсте + «эт N»; три положения панели (план основателя `gutters-plan.html`); «внизу всегда итог в долларах» | `docs/prototypes/gutters-plan.html` |
+| По указаниям основателя? | О3 — этажи цветом только на холсте + «эт N»; три положения панели (план основателя `gutters-plan.html`); «внизу всегда итог в долларах» | `docs/archive/prototypes/gutters-plan.html` |
 | Что сломается? | Ничего: новый экран модуля и новый общий маршрут модулей. Токенов `drawing.*` нет — добавляются (правило 1). Старые экраны модуля не трогаем | `packages/design-tokens/src` — нет `drawing` |
 
 ## П20.1 Брейншторм: чем рисовать
@@ -50,7 +50,7 @@
 - По концу жеста новый вид фиксируется в React, а живая трансформация сбрасывается в `useLayoutEffect`: на медленном телефоне возможен один кадр «двойного сдвига». Если основатель увидит рывок — сброс переносится в рисовальщик (M4b).
 
 ## П20.6 M4a — что сделано (07.11.2026)
-- **Токены** (`design/naryad-ds/tokens/theme.css`, `foundation.css` → `packages/design-tokens`): `themes[t].drawing = { node, story[4] }` (`--draw-node`, `--draw-story1..4`), `drawing = { runW, runWSel, dsR, nodeR, labelGap }` (`--draw-*`). Тесты: `mirror.test` (совпадение с CSS), `contrast.test` (этажи и узел ≥ 3:1 к фону и карточке в обеих темах, четыре разных цвета).
+- **Токены** (`design/gorix-ds/tokens/theme.css`, `foundation.css` → `packages/design-tokens`): `themes[t].drawing = { node, story[4] }` (`--draw-node`, `--draw-story1..4`), `drawing = { runW, runWSel, dsR, nodeR, labelGap }` (`--draw-*`). Тесты: `mirror.test` (совпадение с CSS), `contrast.test` (этажи и узел ≥ 3:1 к фону и карточке в обеих темах, четыре разных цвета).
 - **Маршрут модулей** (ядро без ниши): `src/app/module/[key]/[screen].tsx`, `ModuleDef.screens` (ленивая загрузка, `moduleScreen`, `moduleHref` в `registry.ts`); неизвестный модуль или экран — «Такого экрана у модуля нет». Без нижней панели (`tabBarRule` NO_TAB_BAR). Карточка модуля в «Компания → Модули» показывает действия места `settings` — у Gutters «Проверка скорости» (видна и у выключенного модуля: ничего не сохраняет) — только в Expo Go и dev-сборке: в магазинной сборке и на вебе этого экрана у модуля нет (17.11.2026).
 - **Холст** `src/modules/gutters/canvas/`: `scene.ts` (вид «север наверх», `fitView`, `zoomAt`, `panBy`, `buildScene` — данные в пикселях экрана), `labels.ts` (раскладка подписей без наложения, сетка-индекс), `format.ts` (`12′ 6″`), `SvgPainter.tsx` (рисовальщик, `memo` на элемент), `CanvasView.tsx` (сдвиг и щипок — трансформация на UI-потоке, фиксация по концу жеста), `stats.ts` (p90, пороги §9, текст итога).
 - **Стенд** `src/modules/gutters/bench/`: `benchScene.ts` (5 домов × 10 линий, 40 даунспотов, 60 меток этажа = 150 подписей), `BenchScreen.tsx` (открытие ×5, сдвиг+зум 4 с — кадры UI-потока `useFrameCallback`, перетаскивание 4 с — сцена пересобирается каждый кадр, 20 тапов; итог значком и словом, «Скопировать итог»).

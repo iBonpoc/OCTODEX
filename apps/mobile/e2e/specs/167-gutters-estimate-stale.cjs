@@ -56,7 +56,7 @@ exports.run = async (h) => {
   const mid = new URL(p.url()).searchParams.get("m");
   // «Готово» → «Просмотр замера» → «Сделать смету» (#698 #699)
   await openView(p);
-  await tid("view-action-make").getByRole("button").click();
+  await tid("view-action-make").click();
   await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
   const eid = new URL(p.url()).searchParams.get("id");
   await waitFor(async () => (await gutters()).measurements.some((m) => m.id === mid && m.status === "ready"), "the measurement is ready");
@@ -101,10 +101,10 @@ exports.run = async (h) => {
   await tid("send-check-module").waitFor({ timeout: 8000 });
   h.expect((await tid("send-check-review").count()) === 1, "«Проверьте перед отправкой», not a stop");
   for (const k of ["noPrice", "testPrice", "gone"]) h.expect((await tid(`send-check-${k}`).count()) === 0, `no ${k}: the word alone holds the send`);
-  h.expect((await tid("send-copy").getByRole("button").getAttribute("aria-disabled")) === "true", "the send waits for «Всё равно отправить»");
+  h.expect((await tid("send-copy").count()) === 0, "the send waits for «Всё равно отправить»");
   await h.shot("send-check");
   await tid("send-check-force").getByRole("button").click();
-  await waitFor(async () => (await tid("send-copy").getByRole("button").getAttribute("aria-disabled")) !== "true", "«Всё равно отправить» opens the send");
+  await waitFor(async () => (await tid("send-copy").count()) === 1, "«Всё равно отправить» opens the send");
   await pressEscUntilClosed(p);
   await h.go(`/estimate/${eid}`);
   await estAct(p, "pdf");

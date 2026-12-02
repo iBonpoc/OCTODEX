@@ -1,12 +1,13 @@
 /**
  * e2e 513 — #2159 (founder 18.11: «нет адреса, кому принадлежит»; «если это черновик, то тоже нужно обозначить»). Every view.
- * - a draft (tied to nobody): the client's drawing, the crew's cut, the shop drawings and the supplier's order each say
+ * - a draft (tied to nobody): the client's drawing, the crew's cut and the supplier's order each say (the shop drawings G-1/G-2 are
+ *   gone, #3526)
  *   «Черновик · без адреса» in the document's own language — never an empty head;
  * - tied to a lead with an address: each document says the lead's name and the lead's address (it was missing — only a
  *   client's property gave an address).
  * The web prints from a hidden frame: the spec reads the frame's HTML. Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, stands, sheetGone } = require("../gutters.cjs");
+const { skipLength, openView, stands, sheetGone, docsFor } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -38,8 +39,9 @@ exports.run = async (h) => {
         { timeout: ms },
       )
       .then(() => true, () => false);
-  /** press where the button stands, the paper's menu if any, and read the printed frame */
-  const printVia = async (id, choice) => {
+  /** press where the button stands and read the printed frame */
+  const printVia = async (id) => {
+    await docsFor(p, id); // #2989: the crew's documents are in «⋯ → Документы бригады»
     const btn = tid(id).getByRole("button");
     await btn.scrollIntoViewIfNeeded();
     await stands(btn);
@@ -47,12 +49,6 @@ exports.run = async (h) => {
     let ok = false;
     for (let i = 0; i < 3 && !ok; i++) {
       await btn.click();
-      if (choice) {
-        const open = await tid(choice).waitFor({ timeout: 3000 }).then(() => true, () => false);
-        if (!open) continue;
-        await tid(choice).click();
-        await p.getByTestId(choice).waitFor({ state: "hidden", timeout: 5000 });
-      }
       ok = await framed(i < 2 ? 3000 : 8000);
     }
     h.expect(ok, `${id}: a printed frame`);
@@ -62,7 +58,6 @@ exports.run = async (h) => {
   const docs = async () => ({
     client: text(await printVia("view-pdf-client")),
     crew: text(await printVia("view-pdf-crew")),
-    shop: text(await printVia("view-pdf-shop", "view-shop-paper-letter")),
     order: text(await printVia("view-pdf-shop-order")),
   });
 

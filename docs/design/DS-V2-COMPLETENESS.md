@@ -1,6 +1,6 @@
 # ДС v2 — полнота, оверлеи, утечки (аудит 21.11.2026)
 
-> **Материал, не правило** (решение основателя 26.11.2026, #2878; разбор #2847). Правила вида и поведения — только `design/naryad-ds/DESIGN-SYSTEM.md` и `CLAUDE.md`; где этот файл расходится с ними — прав DS. Правило, которое есть только здесь, сначала переносится в DS (§2.3).
+> **Материал, не правило** (решение основателя 26.11.2026, #2878; разбор #2847). Правила вида и поведения — только `design/gorix-ds/GORIX-DS.md` и `CLAUDE.md`; где этот файл расходится с ними — прав DS. Правило, которое есть только здесь, сначала переносится в DS (§2.3).
 
 Задача основателя 21.11 (по сути): «дизайн-систему v2 нужно обновить в начале… все токены, все сущности, все селекторы, все окна, кнопки… проверить, чтобы токены были новые и никуда не просочились… если чего-то нет — реструктуризация, рефакторинг, перевёрстка… определиться, где селекторы, где выезжающие листы, где дропдауны, где выпадающие меню… есть места, где вместо открывающегося окошка (окно-уведомление) выезжает снизу лист — продумать, исправить».
 
@@ -235,12 +235,12 @@
 | Где | Что | Действие |
 |---|---|---|
 | `packages/design-tokens/src/graphite.ts` + экспорт `index.ts:8` | токены пилота «Графит» (#2254) | после утверждения v2 — удалить (по слову аудита: пилот не правило, правило 3 держит его «до этапа II») |
-| `design/naryad-ds/tokens/graphite.css` | 203 переменные `--gr-*`, акцент `#FBFF00` (`:116, 126, 173`) | удалить вместе с пилотом |
+| `design/gorix-ds/tokens/graphite.css` | 203 переменные `--gr-*`, акцент `#FBFF00` (`:116, 126, 173`) | удалить вместе с пилотом |
 | `apps/mobile/src/features/showcase/graphite/**` | 15 файлов, 580 КБ, свой `Modal`, `Pressable`, `ActivityIndicator`, шрифт Jost | удалить; `ds.gr.*` ключи i18n; `useGraphiteFlag` в `app/settings/design-system/index.tsx:20`, `[section].tsx:31` |
-| `design/naryad-ds/graphite/OFL-Jost.txt`, загрузка Jost (7 мест в пилоте) | шрифт пилота | удалить |
+| `design/gorix-ds/graphite/OFL-Jost.txt`, загрузка Jost (7 мест в пилоте) | шрифт пилота | удалить |
 | `app/_layout.tsx:9, 79` | **грузится старый шрифт Onest** (4 начертания), хотя шрифт v2 — Manrope (`index.ts:14`) | убрать Onest из `useFonts` (быстрее старт) |
-| `design/naryad-ds/tokens/foundation.css:3` | `--font:'Onest'` | Manrope (зеркало, `mirror.test.ts`) |
-| `design/naryad-ds/CLAUDE.md` п.2, п.6 | «акцент #FBFF00», «шрифт Onest», «кнопки ≤ 36» | переписать на v2 или пометить «устарело» |
+| `design/gorix-ds/tokens/foundation.css:3` | `--font:'Onest'` | Manrope (зеркало, `mirror.test.ts`) |
+| `design/archive/naryad-2026-11/CLAUDE.md` п.2, п.6 | «акцент #FBFF00», «шрифт Onest», «кнопки ≤ 36» | переписать на v2 или пометить «устарело» |
 | `pastels.*.bar` (`index.ts:491`) | цвет полосы прогресса — в v2 полос нет | убрать `bar` |
 
 ### 3.3. Неиспользуемые токены (скрипт по именам ключей; 19)
@@ -273,7 +273,7 @@
 
 ## 4. Полнота ДС v2 — каждая сущность (проверено по `src/ui`, DS, `features/showcase/registry.ts`)
 
-Колонки: **Код** — компонент в `src/ui`; **DS** — описан в `DESIGN-SYSTEM.md`; **Витр.** — в витрине (раздел или `UI_PENDING`); **Сост.** — нажата / недоступна / загрузка / пусто / ошибка (по §12.15); **v2** — числа совпадают с §12.12 / `visual-v2.html`.
+Колонки: **Код** — компонент в `src/ui`; **DS** — описан в `GORIX-DS.md`; **Витр.** — в витрине (раздел или `UI_PENDING`); **Сост.** — нажата / недоступна / загрузка / пусто / ошибка (по §12.15); **v2** — числа совпадают с §12.12 / `visual-v2.html`.
 
 | Сущность | Код | DS | Витр. | Сост. | v2 | Чего нет |
 |---|---|---|---|---|---|---|
@@ -346,7 +346,7 @@
 
 | Шаг | Что | Файлы | Сторож (чтобы не вернулось) | Часы |
 |---|---|---|---|---|
-| **0. Документ** | Записать §1 этого файла в DS §10 как «Правило оверлеев» (таблица ситуация → вид), исправить §7.1 (40), §9 А1 (36/3), Б1 (28, ручка 5); `design/naryad-ds/CLAUDE.md` — пометка «устарело, правила — DESIGN-SYSTEM.md» | `DESIGN-SYSTEM.md`, `design/naryad-ds/CLAUDE.md` | раздел существует (`designSystem.test.ts` «section points to heading») | 3 |
+| **0. Документ** | Записать §1 этого файла в DS §10 как «Правило оверлеев» (таблица ситуация → вид), исправить §7.1 (40), §9 А1 (36/3), Б1 (28, ручка 5); `design/archive/naryad-2026-11/CLAUDE.md` — пометка «устарело, правила — GORIX-DS.md» | `GORIX-DS.md`, `design/archive/naryad-2026-11/CLAUDE.md` | раздел существует (`designSystem.test.ts` «section points to heading») | 3 |
 | **1. Окно-подтверждение** | `ui/confirmDialog.tsx`: `ConfirmDialog` + `useConfirm()` (Promise: `"yes" / "no" / "third"`), ряд / столбик, `danger`, фон не закрывает, Esc = отмена, `alertMaxW`, `alertScale`, `accessibilityRole="alert"`; витрина «Окна → Подтверждение» (удалить, выйти, 3 исхода) | `src/ui/confirmDialog.tsx`, `ui/overlays.tsx` (вопрос `dirty` → `useConfirm`), `features/showcase/Windows.tsx`, `registry.ts`, i18n `common.keep/discard/ok` | **«оверлей по правилу»**: `variant="danger"` внутри `<Sheet>` без `footer`-формы с полем — красный; список старых мест только сокращается | 8 |
 | **2. Перевод 21 подтверждения** | `ConfirmSheet` → `useConfirm`; все места §2.1 | `ui/templates/parts.tsx`, `EditorScreen.tsx`, `nav/TabBar.tsx`, `SignOutAsk.tsx`, `delete-account.tsx`, `purchase-order/[id].tsx`, `estimate/new.tsx`, `client/imports.tsx`, `company/intake.tsx`, `suppliers/[id].tsx`, `SupplierTaxAsk.tsx`, `VisitChecklist.tsx`, `LeadSheets.tsx`, `ClosedCompanyNotice.tsx`, `RemovedCompanyNotice.tsx`, `LocationParts.tsx`, `ClientDuplicates.tsx` + e2e по `testID` | `ConfirmSheet` нет в `src` (как `ItemCard`); e2e `confirm-dialog` у каждого действия Б3 | 10 |
 | **3. Окно ввода** | `ui/inputDialog.tsx` (закреплено у верха, без `KeyboardAvoidingView`, ≤ 2 полей); перевод §2.3; `InputWindow` Gutters — в волну G | `src/ui/inputDialog.tsx`, 5 файлов ядра, витрина | в `InputDialog` нет `KeyboardAvoidingView`; `<Sheet>` с одним `TextField` и без других детей — предупреждение-список | 6 |
@@ -356,7 +356,7 @@
 | **7. Редакторы модально** | `presentation: "fullScreenModal"` для 6 маршрутов-редакторов (iOS), проверка «Назад» Android и веб | `app/_layout.tsx` (`Stack.Screen`), e2e навигации | сторож: экран с шапкой `editor` объявлен модальным | 3 + натив (правило 27) |
 | **8. Загрузка и ошибка** | `Spinner` (после `spinnerDelayMs` 300), `Button loading` (22 места `disabled={busy}`), `Skeleton` списка (`skeletonCycle`), `ErrorState` «Повторить» | `src/ui/loading.tsx`, `controls.tsx`, `ListScreen.tsx`, витрина | `ActivityIndicator` только в `src/ui`; `disabled={busy}` без `loading` — предупреждение-список | 8 |
 | **9. Подсказка и поповер (820+)** | `Tooltip` (веб, iPad), `Popover` для `SelectField` с поиском, `DateField`, `StatusPicker`, `HelpButton` | `src/ui/popover.tsx`, `tooltip.tsx` | у `IconButton` есть `accessibilityLabel` (уже) → `Tooltip` из него, без нового текста | 8 |
-| **10. Чистка токенов и пилота** | удалить 7 мёртвых токенов (§3.3), `pastels.bar`, Onest из `_layout.tsx` и `foundation.css`; литералы §3.1 → токены; `DEBT` zIndex; пересмотр 5 `ds-allow`; пилот «Графит» целиком (по слову аудита) | `packages/design-tokens/src/index.ts`, `graphite.ts`, `design/naryad-ds/tokens/*.css`, `features/showcase/graphite/**`, i18n `ds.gr.*`, `app/settings/design-system/*` | **«нет мёртвых токенов»**: каждый лист `tokens` прочитан в `src` или в списке «ждёт компонента»; **«нет старых токенов»**: в `src`, `packages/design-tokens`, `tokens/*.css` нет `graphite`, `--gr-`, `FBFF00`, `Onest`, `Jost`, `stepBar`, `toastRing`; **«нет литералов-констант»**: `const [A-Z_]+ = число` в `src/app|features|nav` — только счётчики (список) | 6 |
+| **10. Чистка токенов и пилота** | удалить 7 мёртвых токенов (§3.3), `pastels.bar`, Onest из `_layout.tsx` и `foundation.css`; литералы §3.1 → токены; `DEBT` zIndex; пересмотр 5 `ds-allow`; пилот «Графит» целиком (по слову аудита) | `packages/design-tokens/src/index.ts`, `graphite.ts`, `design/gorix-ds/tokens/*.css`, `features/showcase/graphite/**`, i18n `ds.gr.*`, `app/settings/design-system/*` | **«нет мёртвых токенов»**: каждый лист `tokens` прочитан в `src` или в списке «ждёт компонента»; **«нет старых токенов»**: в `src`, `packages/design-tokens`, `tokens/*.css` нет `graphite`, `--gr-`, `FBFF00`, `Onest`, `Jost`, `stepBar`, `toastRing`; **«нет литералов-констант»**: `const [A-Z_]+ = число` в `src/app|features|nav` — только счётчики (список) | 6 |
 | **11. Свой вид и витрина** | 18 своих `Press` (ядро 12: `Fab`, `NavMenu`, `SideNav`, `SearchEntry`, `PhotoStrip`, `SwipeRow`, `LegalAgree`, `Rows`); `SignatureFullscreen`, `NavMenu` → `FullscreenOverlay` / `Sheet`; 31 компонент из `UI_PENDING` в витрину (или удалить устаревшие `StatusChip`, `ListRow`, `ListCard`) | `nav/*`, `features/*`, `features/showcase/*` | существующие `RULE29_*` (только сокращаются) → цель 0; `UI_PENDING` — цель 0 | 10 |
 | **12. Gutters (волна G, зона «в»)** | `DeleteMeasurementSheet` → окно; `DrawScreen` «⋯» → `Menu`; `InputWindow` → `InputDialog`; 24 `ChoiceChips` + 9 `MultiChips` в `SettingsScreen`, `AttrPanel`, `FracPicker`; 6 своих `Press`; 15 арифметик | `src/modules/gutters/**` | те же сторожа без исключения для модуля | 14 |
 | | **Итого** | | | **≈ 104 ч** (ядро ≈ 90, Gutters ≈ 14) |
@@ -451,3 +451,66 @@
 
 ## 21.11 — образец основателя «Smooth dropdown» (https://21st.dev/@0xUrvish/components/smooth-dropdown)
 Плавно раскрывающийся выпадающий список. Место по правилу оверлеев: выбор одного значения из ≤ 7 у поля/кнопки (тема, язык, роль, способ оплаты, единица) — вместо чипов и шторок, найденных в аудите (67 чипов-выборов). Наш `Dropdown` в `src/ui`: раскрывается от поля вниз (или вверх, если нет места) `transform: scaleY` + opacity 180 мс easeOut, строки 44, выбранная — галочка и слово `accText`, тень и радиус 14 как у ячейки; закрытие — нажатие мимо, выбор, смахивание; VoiceOver — «список, N вариантов». Больше 7 вариантов или с поиском — шторка. Шаг волны — «селекторы».
+
+## 29.11 — образец основателя «складная панель инструментов» (FoldToolbar)
+Прототип — страница «Образцы компонентов GoRix» (claude.ai/artifact/XG8L8oiAcXPiNyeVPLpxrQ). Место — холст модуля Gutters (панель инструментов складывается и раскрывается). Только внесено в опись (руководитель смены 12, 29.11), не разобрано; правило DS — по §2.3 до кода.
+
+## 29.11 — образец основателя «чек-лист с прогрессом» (Task Progress Card) (https://21st.dev/@emiralbayrak038/components/task-progress-card)
+Основатель об оригинале: «там сделано лучше, чем ты сделал» — наш прототип на странице «Образцы компонентов» переделать по оригиналу после паузы.
+Прототип — та же страница «Образцы компонентов GoRix» (claude.ai/artifact/XG8L8oiAcXPiNyeVPLpxrQ). Спор с правилом DS 21.11 «полос нет» (полоса прогресса) — решить до переноса в DS. Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Textarea with limit bar» (https://library.aimran.es/blocks/uv-in2-counter)
+Основатель 29.11: «сохрани». Поле текста с тонкой полосой и счётчиком «n/лимит»: у границы полоса меняет цвет, сверх лимита ввести нельзя. Место у нас: текст SMS клиенту (160 символов — одна SMS), шаблоны «Сообщения клиентам», короткие поля с лимитом. Спорно с правилом DS 21.11 «полос нет». Прототип — раздел 3 страницы «Образцы компонентов GoRix» (claude.ai/artifact/XG8L8oiAcXPiNyeVPLpxrQ). Только внесено в опись (руководитель смены 12), не разобрано.
+
+## 29.11 — образец основателя «Command search» (https://library.aimran.es/blocks/uv-in-command-search)
+Основатель: «такой поиск по всему приложению, как в МакБуке: и документы, и файлы, и записи, и пункты меню, и приложения». Место — общий поиск (⌘K; на телефоне — решить). Прототип — раздел 4 страницы «Образцы компонентов GoRix» (claude.ai/artifact/XG8L8oiAcXPiNyeVPLpxrQ). Записан и на странице «Отложенные правки по экранам», раздел «Поиск по всему приложению». Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Counter ring» (https://library.aimran.es/blocks/uv-in-counter-ring)
+Основатель: «и такое поле тоже сохраняй». Второй вид поля со счётчиком — кольцо вместо полосы; к записи «Textarea with limit bar» выше: при разборе выбрать один вид. Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Phone ghost mask» (https://library.aimran.es/blocks/uv-in-phone-ghost-mask)
+Основатель: «для ввода телефона сохрани». Место — поле телефона во всех формах (клиент, лид, сотрудник, компания), формат США. На странице «Образцы компонентов GoRix» — раздел «Сохранённые ссылки». Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Inline edit» (https://library.aimran.es/blocks/uv-in-inline-edit)
+Основатель: «поле тоже сохрани, с эффектом сохранения зелёным». Место — правка имени, названия, телефона прямо в карточке, без отдельной формы. Зелёное «Сохранено» — статус ok со словом (правило 2). Сверить с «Underline input» (дополнение 21.11 выше). Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Date segments» (https://library.aimran.es/blocks/uv-in-date-segments)
+Основатель: «нужный компонент для планирования». Место — срок задачи, дата выезда, план работ; формат США ММ/ДД/ГГГГ (правило 7). Сверить с окном «Срок» со страницы «Лиды — как есть | как будет», п. 8. Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Card stack (Throw Deck)» (https://kokonutui.com/docs/cards/card-stack, kokonutui, MIT)
+Основатель: «сохрани, он мне нравится, я бы его применил для моего каталога… фотографии добавлять, и уменьшенный вид есть, и увеличенный вид есть… нажимаю — открывается, срабатывает анимация». Суть: стопка карточек с фото, верхнюю смахиваешь (уходит под низ), стрелки < > и счётчик «01 / 05»; нажатие раскрывает карточку в подробный вид (фото, название, цена, описание, характеристики таблицей, главная кнопка). Место — каталог: вид «галерея» позиций с фото рядом со списком (правило 12 — список строками остаётся основным). Жесты — правило 27. Прототип — страница «Образцы компонентов GoRix», разделы 7–9 (кольцо, стопка каталога, принтер). Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Receipt printer» (https://kokonutui.com/docs/cards/receipt-printer, kokonutui)
+Основатель: «принтер квитанций… можно использовать для клиента, если он оплатил онлайн». Место — страница клиента `/p/` после онлайн-оплаты: квитанция «печатается» с анимацией (сумма, за что, остаток, номер RCT, дата), затем «Скачать PDF» и «Отправить на почту». Всё на языке клиента (правило 7), суммы с центами (#3029), при Reduce Motion — без анимации. Прототип — страница «Образцы компонентов GoRix», разделы 7–9 (кольцо, стопка каталога, принтер). Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Spending ring» (https://kokonutui.com/docs/cards/spending-ring, kokonutui)
+Основатель: «такое кольцо я бы хотел поставить по подразделениям… модуль Gutters, потом Roofing, электрика… смотреть, на какие позиции конкретно из модуля Gutters — желоба — я потратил денег, сколько». Место — Деньги/Отчёты: кольцо расходов по направлениям (модулям); нажатие на сектор раскрывает его в позиции каталога этого направления. Спорно с правилом 2 (цвет только для статуса): нужен вид секторов без своих цветов или исключение. Суммы на обзоре — целые доллары (#3029). Прототип — страница «Образцы компонентов GoRix», разделы 7–9 (кольцо, стопка каталога, принтер). Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Profile dropdown» (https://kokonutui.com/docs/navigation/profile-dropdown, kokonutui)
+Основатель: «такое меню должно быть, на аватар, когда нажимаешь». Место — меню аватара («Ещё»): профиль, компания, смена компании, настройки, язык, тема, помощь, «Выйти», внизу номер сборки (правило 11). Прототип — раздел 6 страницы «Образцы компонентов GoRix». Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Smooth drawer» (https://kokonutui.com/docs/navigation/smooth-drawer, kokonutui)
+Основатель: «очень интересное окошко… можно применить к инвойсам». Место — шторка счёта (быстрый просмотр и действия со счётом); сверить с общим правилом окон (страница «Общие правила экранов», раздел 10). Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Tip selector» (https://kokonutui.com/docs/inputs/tip-selector, kokonutui)
+Основатель: «когда отправляем клиенту ссылку на оплату… бегунок на чаевые… когда последний платёж делается, когда закрывается полностью счёт… перед тем как дать ему кнопку с оплатой… показать такое окно». Место — страница клиента `/p/`, последний платёж по счёту, до кнопки оплаты. Это деньги (К1): чаевые отдельной строкой, не в сумме счёта; включение — настройка компании; кому идут (компании/бригаде), налоги и комиссия карты — вопрос основателю, когда дойдём. Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Helpful rating» (https://kokonutui.com/docs/feedback/helpful-rating, kokonutui)
+Основатель: «вот такое кольцо для отзывов». Место — отзыв клиента после закрытия работы (страница клиента `/p/` после финальной оплаты или ссылка в SMS): оценка + короткий комментарий; высокая оценка — предложить оставить отзыв в Google/Yelp, низкая — сообщение компании, а не публично. На языке клиента (правило 7). Только внесено в опись, не разобрано.
+
+## 29.11 — образец основателя «Pull cord» (https://kokonutui.com/docs/buttons/pull-cord, kokonutui)
+Основатель: «когда заходишь в переключатель на светлую и тёмную тему, я хочу, чтобы был вот такой переключатель». Место — Настройки → Внешний вид → Тема: шнурок-выключатель (потянул — тема сменилась). Сверить с «Switch Button» (дополнение 21.11 выше: смена темы кругом от кнопки). Жест — правило 27; для VoiceOver и Reduce Motion — обычный переключатель «Светлая | Тёмная | Как в системе». Только внесено в опись, не разобрано.
+
+## Где брать идеи компонентов (проверено 29.11.2026)
+По просьбе основателя; список от руководителя смены 12. По правилу 29 взятое отсюда сначала попадает в DS и `src/ui`, потом в экраны.
+- **React Native / Expo (код переносится):** animatereactnative.com (Pro $79.99), docs.swmansion.com/react-native-reanimated/examples, reactnativereusables.com, reanimate.dev, shopify.github.io/react-native-skia, gorhom.dev/react-native-bottom-sheet, marceloprado.github.io/flash-calendar, docs.expo.dev/versions/latest/sdk/ui, snack.expo.dev, tamagui.dev, gluestack.io, heroui.com/docs/native, nativewindui.com (Pro $299), nearform.com/open-source/victory-native, youtube.com/@wcandillon.
+- **Веб (только идеи движения, переписывать на Reanimated):** ui.aceternity.com, magicui.design, reactbits.dev, motion-primitives.com, cult-ui.com, animate-ui.com, smoothui.dev, coss.com/ui, reui.io, animata.design, skiper-ui.com ($129), hover.dev ($49), uiverse.io, hextaui.com, motion.dev/examples, ui.shadcn.com, kokonutui.com/docs/navigation/toolbar (Tool Dock — образец панели холста Gutters).
+- **Песочница, где любой пример запускается в браузере или на телефоне: https://snack.expo.dev** (основатель просил сохранить отдельно, 30.11).
+- **Платные киты:** tailwindcss.com/plus ($299), untitledui.com (от $129), shadcnblocks.com.
+- **Галереи экранов и движения:** mobbin.com, 60fps.design, pageflows.com, refero.design, uxkin.com, screensdesign.com, nicelydone.club, rive.app/marketplace, lottiefiles.com, tympanus.net/codrops.
+
+## 30.11 — образец «Arc carousel» — карусель палитры (https://www.animatereactnative.com/post/arc-carousel-reanimated)
+Карусель по дуге на Reanimated — образец для выбора цвета из палитры поставщика (правило 2, третье исключение). Задача #3218, вопрос о покупке — #3219. Только внесено в опись, не разобрано.
+
+## 30.11 — образец «Tool Dock» (https://kokonutui.com/docs/navigation/toolbar, kokonutui)
+Образец панели инструментов холста Gutters; к записи «складная панель инструментов (FoldToolbar)» выше. На странице «Образцы компонентов GoRix» — раздел 1. Только внесено в опись, не разобрано.

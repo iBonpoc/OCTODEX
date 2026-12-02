@@ -1,10 +1,13 @@
 # Every PR and push to main: types, unit tests (engine money scenarios, design-system guard, tokens contrast, story map),
-# database tests (RLS, money safety, client page), then the end-to-end browser runs (scripts/e2eScope.cjs decides which):
-# - push to main, nightly, by hand, and a PR labelled «к-влитию»: the FULL matrix — every spec at all 3 widths × 2 themes,
-#   each view in 2 parallel parts (CLAUDE.md rule 4, docs/ai/CHECKS.md §1); 08-layouts checks every screen at all 6 views;
-# - a PR without the label: only the specs it added or changed, at all 6 views in one job; none — no e2e (stop of 18.11,
-#   rule 26: 9 PRs × the full matrix held every runner). Putting the label on («labeled») starts the full run; the lead
-#   merges only after it.
+# database tests (RLS, money safety, client page), then the end-to-end browser runs (scripts/e2eScope.cjs decides which).
+# FAST MODE until the launch (#3220, founder 30.11.2026; CLAUDE.md rule 13): the lead merges on these green checks of the PR.
+# - nightly and by hand (workflow_dispatch), and a PR labelled «к-влитию» (optional now): the FULL matrix — every spec at all
+#   3 widths × 2 themes, each view in 2 parallel parts (rule 4, docs/ai/CHECKS.md §1); 08-layouts checks every screen;
+# - a PR without the label and a push to main: only the specs it added or changed, at all 6 views in one job; none — no e2e;
+#   a changed e2e helper — the full matrix (stop of 18.11, rule 26). Before stage 6: FAST_MODE = false in scripts/e2eScope.cjs
+#   (a push to main runs the full matrix again) and the lead merges only after the full run.
+# - a DRAFT PR without the label (#3117 А): no e2e and no bundle — only pause, fast, numbers, rule22, scenarios.
+#   «Ready for review» («ready_for_review») starts the usual run; «к-влитию» the full one, draft or not.
 # The job "checks" is green only when all of them are — that is the one branch protection requires, and the release
 # (release.yml) starts only after it is green on main.
 # Docs-only changes (every changed file is under docs/ or ends in .md) skip the browser runs: they cannot change the app
@@ -14,12 +17,15 @@ name: Checks
 
 on:
   pull_request:
-    # «labeled»: putting «к-влитию» on starts the full e2e matrix (scripts/e2eScope.cjs)
-    types: [opened, synchronize, reopened, labeled]
+    # «labeled»: putting «к-влитию» on starts the full e2e matrix (scripts/e2eScope.cjs); any other label — a light run with
+    # no jobs whose «checks» repeats the commit's last result (scripts/labelRun.cjs, #3130); «ready_for_review»: a draft
+    # (quick checks only) becomes ready — the usual run with e2e and the bundle (#3117 А)
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   push:
     branches: [main]
   # Nightly on main: every spec at all 3 widths × 2 themes (docs/ai/CHECKS.md §1). 10:17 UTC = 2:17 AM in Los Angeles,
-  # away from the company-midnight window (CHECKS §5). A red nightly opens an issue for the director.
+  # away from the company-midnight window (CHECKS §5). A red nightly opens an issue for the director (nightly-alert below):
+  # in fast mode (#3220) it is the only full matrix of the day — the lead fixes it in the morning, one change (rule 30).
   schedule:
     - cron: '17 10 * * *'
   workflow_dispatch:
@@ -38,7 +44,9 @@ concurrency:
   # #2480: the «labeled» run of a PR (the label «к-влитию») does NOT cancel the run in progress — it waits behind it in the
   # same group, so no cancelled duplicate leaves a red «checks» (and a skipped one would read as «passed» without the full
   # matrix). A new push (synchronize) still cancels everything older.
-  cancel-in-progress: ${{ (github.event_name == 'pull_request' && github.event.action != 'labeled') || github.event_name == 'push' }}
+  # #3178: a re-run (run_attempt > 1) keeps its old event (synchronize), so without the attempt check it cancelled the
+  # «к-влитию» run in progress and that cancelled run's red «checks» blocked the merge. A re-run cancels nothing — it waits.
+  cancel-in-progress: ${{ github.run_attempt == 1 && ((github.event_name == 'pull_request' && github.event.action != 'labeled') || github.event_name == 'push') }}
 
 jobs:
   # Pipeline pause (#1087, rule 26): while a task labelled «остановка» is open, a pull request without the label «починка» stops
@@ -52,10 +60,23 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
+    outputs:
+      light: ${{ steps.light.outputs.light }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # #3130: a label other than «к-влитию» (стенд, принято, …) starts no jobs; «checks» repeats the commit's last result
+      - id: light
+        name: A light run (a label other than к-влитию)?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/labelRun.cjs light
       - name: No open stop (or the PR is a fix)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,6 +88,7 @@ jobs:
   changes:
     name: What changed
     needs: pause
+    if: needs.pause.outputs.light != 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -79,6 +101,7 @@ jobs:
       views: ${{ steps.views.outputs.views }}
       parts: ${{ steps.views.outputs.parts }}
       specs: ${{ steps.views.outputs.specs }}
+      draft: ${{ steps.views.outputs.draft }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -109,13 +132,18 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # fast mode (#3220): a push to main runs the specs it changed — from the commit before it to this one
+          BEFORE_SHA: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
         run: node scripts/e2eScope.cjs
 
   fast:
     name: Types, unit and database tests
     needs: pause
+    if: needs.pause.outputs.light != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -171,10 +199,10 @@ jobs:
 
   bundle:
     # CHECKS §3а п.2: the iOS and Android bundles build (Metro, Hermes) and the dependencies match the Expo SDK.
-    # Not EAS: no account, no network beyond npm. Skipped for docs-only, like e2e.
+    # Not EAS: no account, no network beyond npm. Skipped for docs-only, like e2e, and for a draft PR (#3117 А).
     name: iOS + Android bundle, Expo checks
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.draft != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -274,6 +302,9 @@ jobs:
         working-directory: apps/mobile
         env:
           SPECS: ${{ needs.changes.outputs.specs }}
+          # CHECKS §9 №87: a failed run of these specs keeps a Playwright trace in the artifact (e2e/traceOnFail.cjs); only the
+          # specs whose red is not understood yet — tracing costs CPU. Take a spec off once its cause is found
+          E2E_TRACE_SPECS: 37-service-categories.cjs 480-gutters-done-slow-network.cjs 12-tech-day.cjs 284-invoice-void.cjs 283-contract-invoices-tax.cjs
         run: |
           bash ../../scripts/aptRetries.sh
           bash ../../scripts/playwrightInstall.sh
@@ -300,7 +331,7 @@ jobs:
   numbers:
     name: Unique numbers (migrations, e2e, T)
     needs: pause
-    if: github.event_name == 'pull_request'
+    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -323,7 +354,7 @@ jobs:
   rule22:
     name: Rule 22 (PR names a до-1.0 task)
     needs: pause
-    if: github.event_name == 'pull_request'
+    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -344,7 +375,7 @@ jobs:
   scenarios:
     name: Scenarios in specs (С1 ДАНО/КОГДА/ТОГДА)
     needs: pause
-    if: github.event_name == 'pull_request'
+    if: needs.pause.outputs.light != 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -364,8 +395,23 @@ jobs:
     needs: [pause, changes, fast, bundle, build-web, e2e, rule22, scenarios, numbers]
     if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: read
     steps:
+      # #3130: a light run (a label other than к-влитию) did no work: green only when the commit's last finished «checks» is
+      - uses: actions/checkout@v4
+        if: needs.pause.outputs.light == 'true'
+        with:
+          persist-credentials: false
+      - name: A light run repeats the last result of this commit
+        if: needs.pause.outputs.light == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/labelRun.cjs reflect
       - name: All checks green
+        if: needs.pause.outputs.light != 'true'
         run: |
           # the pipeline pause (#1087): a stopped PR is RED — «skipped» jobs behind a failed pause must never read as green
           [ "${{ needs.pause.result }}" = "success" ] || { echo "::error::пауза конвейера (pause=${{ needs.pause.result }}): влить нельзя, пока открыта остановка"; exit 1; }
@@ -375,11 +421,14 @@ jobs:
           docs=false
           if [ "${{ needs.changes.result }}" = "success" ] && [ "${{ needs.changes.outputs.app }}" = "false" ]; then docs=true; fi
           if [ "$docs" = true ] && [ "$e2e" = "skipped" ]; then e2e=success; fi
-          # a PR without «к-влитию» that changed no spec runs no e2e (scripts/e2eScope.cjs mode none); the full matrix
-          # (mode full) skipped is red — the lead merges only after the full run of the label
+          # a PR (or, in fast mode #3220, a push to main) that changed no spec runs no e2e (scripts/e2eScope.cjs mode none);
+          # the full matrix (mode full) skipped is red
           if [ "${{ needs.changes.outputs.e2e }}" = "none" ] && [ "$e2e" = "skipped" ] && [ "${{ needs.build-web.result }}" = "skipped" ]; then e2e=success; fi
           echo "e2e mode: ${{ needs.changes.outputs.e2e }}"
           if [ "$docs" = true ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
+          # a draft PR without «к-влитию» (#3117 А): no bundle, no e2e (mode none above) — green on the quick checks
+          if [ "${{ needs.changes.outputs.draft }}" = "true" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi
+          echo "draft: ${{ needs.changes.outputs.draft }}"
           # rule22 runs on pull requests only: "skipped" on push/schedule is fine, failure is not
           [ "${{ needs.rule22.result }}" != "failure" ] && [ "${{ needs.rule22.result }}" != "cancelled" ] || { echo "::error::rule22=${{ needs.rule22.result }}"; exit 1; }
           # scenarios (#2068) runs on pull requests only, like rule22
@@ -405,4 +454,6 @@ jobs:
           n=$(gh issue list -R "${{ github.repository }}" --state open --label nightly-red --json number -q '.[0].number')
           if [ -n "$n" ]; then gh issue comment "$n" -R "${{ github.repository }}" --body "Red again: $url"
           else gh label create nightly-red -R "${{ github.repository }}" --color B60205 2>/dev/null || true
-               gh issue create -R "${{ github.repository }}" --label nightly-red --title "Nightly checks red on main" --body "Full run (6 views) failed: $url"; fi
+               # fast mode (#3220): the nightly is the day's only full matrix — the issue says so and who fixes it
+               gh issue create -R "${{ github.repository }}" --label nightly-red --label ошибка --label проверки --title "Ночная полная матрица красная на main" \
+                 --body "Полный прогон (3 ширины × 2 темы) упал: $url. Быстрый режим до запуска (#3220): это единственная полная матрица за сутки — руководитель утром назначает чинящего, одна правка под одну причину (правило 30)."; fi
