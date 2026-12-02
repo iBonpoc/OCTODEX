@@ -86,7 +86,8 @@ exports.run = async (h) => {
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
   // v2: the office's «late» notices are the bell's «Уведомления»
   await h.go("/notifications");
-  h.expect(!new RegExp(`${me.name} опаздывает на ${client.name}`).test(await h.text()), "on site: the office has no «late» for it");
+  // #3519: the notice's row says «tech → client» (the old sentence is the toast's)
+  h.expect(!(await h.text()).includes(`${me.name} → ${client.name}`), "on site: the office has no «late» for it");
 
   // answered once: the next «Я в пути» does not ask again
   await p.evaluate((v) => {

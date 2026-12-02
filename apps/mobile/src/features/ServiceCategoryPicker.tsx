@@ -48,7 +48,7 @@ export function ServiceCategoryRow({
     <Box>
       <ListRow title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : () => setOpen(true)} />
       <Sheet visible={open} onClose={() => setOpen(false)} title={t("dir.title")}>
-        {/* the sheet's one question — rows, a tap picks and closes, `CheckMark` at the chosen (spec 56 §3 row 5) */}
+        {/* the sheet's one question — rows, a tap picks and closes, the circle on the left (`ChoiceMark`, DS §9в.1, #2527) */}
         <OptionRows<string>
           testID="dir-options"
           label={t("dir.title")}

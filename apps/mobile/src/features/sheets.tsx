@@ -41,7 +41,10 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
   };
   return (
     <Sheet visible={!!v} onClose={onClose} title={t("plan.assignTo")}>
-      {/* several people — rows with a check, not «✓ » in the text (spec 56 §3 row 7, §9.3 №4); the load of the day under each */}
+      {/* several people — the circle-with-a-check on the left (DS §9в.1, #2527); said from the first frame (review #3710) */}
+      <T v="caption" tone="mut">
+        {t("ui.people.many")}
+      </T>
       <OptionRows<ID>
         multiple
         testID="assign-options"
