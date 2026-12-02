@@ -309,6 +309,11 @@ interface StoreCtx {
   addPhoto: (visitId: ID, kind: "before" | "after", photo?: string | PickedPhoto) => Undo;
   /** #3085: a photo of the client (from the client by SMS or mail): on the client, no visit; only a file made anew here (`prepPicked`) */
   addClientFile: (customerId: ID, uri: string) => Undo;
+  /** #3161 «Повторить» on a client's photo without a visit the cloud refused: its row and bytes are sent again (file.add —
+   *  the insert ignores a row already there); nothing to send (no file on this phone, not refused) — no-op */
+  retryClientFile: (id: ID) => Undo;
+  /** #3161 «Удалить» a client's photo without a visit (photo.remove: deleted_at of the file row); «Вернуть» for 5 s */
+  removeClientFile: (id: ID) => Undo;
   toggleCheck: (visitId: ID, itemId: ID) => Undo;
   removePhoto: (visitId: ID, photoId: ID) => Undo;
   /** #1431 «Повторить»: a photo the cloud refused is sent again — made anew first (#1558: the file on this phone may be
@@ -1691,7 +1696,7 @@ export function StoreProvider({
     return mutate(
       "photo.add",
       (d) => patchVisit(d, visitId, (x) => ({ ...x, photos: [...x.photos, kept] })),
-      v ? { k: "photo.add", id, visitId, jobId: v.jobId, stage: kind, uri } : undefined,
+      v ? { k: "photo.add", id, visitId, jobId: v.jobId, stage: kind, uri, at } : undefined,
     );
   };
   /**
@@ -1852,7 +1857,10 @@ export function StoreProvider({
         const v = dbRef.current.visits.find((x) => x.id === id);
         // an inspection ends with "done" after "on site" (S10, docs/specs/03 §4.1); a job visit walks VISIT_STEPS
         // «on the way»: the phone time goes with the step, so the offline queue does not move it (docs/specs/03 П3c)
-        const { step, at } = stepChange(v, new Date().toISOString());
+        const now = new Date().toISOString();
+        const { step, at } = stepChange(v, now);
+        // #866: «work started» carries the phone time too (visits.work_started_at), not the moment the queue sends it
+        const opAt = at ?? (step === "working" ? now : undefined);
         return mutate(
           "visit.step",
           (d) => {
@@ -1860,15 +1868,24 @@ export function StoreProvider({
             // S10: the first visit «На месте» starts the job (the server: the visit trigger, migration 20261106045000)
             return v?.jobId ? { ...next, jobs: next.jobs.map((j) => (j.id === v.jobId ? { ...j, status: jobStatusAfterStep(j.status, step) } : j)) } : next;
           },
-          { k: "visit.step", visitId: id, to: step, ...(at ? { at } : {}) },
+          { k: "visit.step", visitId: id, to: step, ...(opAt ? { at: opAt } : {}) },
         );
       },
       addPhoto: addPhotoFn,
       addClientFile: (customerId, uri) => {
         const id = uid();
         const file: FileItem = { id, kind: "photo", customerId, at: new Date().toISOString(), uri };
-        return mutate("file.add", (d) => ({ ...d, files: [...(d.files ?? []), file] }), { k: "file.add", id, customerId, uri });
+        return mutate("file.add", (d) => ({ ...d, files: [...(d.files ?? []), file] }), { k: "file.add", id, customerId, uri, at: file.at });
       },
+      retryClientFile: (id) => {
+        const f = (dbRef.current.files ?? []).find((x) => x.id === id);
+        if (!f || !f.customerId || f.visitId || f.upload?.failed !== "refused" || !f.uri) return noop;
+        return mutate("file.add", (d) => markPhoto(d, id, null, new Date().toISOString()), { k: "file.add", id, customerId: f.customerId, uri: f.uri, at: f.at });
+      },
+      removeClientFile: (id) =>
+        (dbRef.current.files ?? []).some((x) => x.id === id && !!x.customerId && !x.visitId)
+          ? mutate("photo.remove", (d) => ({ ...d, files: (d.files ?? []).filter((x) => x.id !== id) }), { k: "photo.remove", id })
+          : noop,
       toggleCheck: (visitId, itemId) => {
         const item = dbRef.current.visits.find((x) => x.id === visitId)?.checklist.find((c) => c.id === itemId);
         return checkItemFn(visitId, itemId, !item?.done);
@@ -2025,7 +2042,7 @@ export function StoreProvider({
       },
       addCheckItem: (visitId, label) => addVisitItemFn(visitId, label, false),
       signVisit: (visitId, path) =>
-        mutate("visit.sign", (d) => patchVisit(d, visitId, (v) => ({ ...v, signature: path, step: "signed" })), { k: "visit.sign", visitId, svg: path }),
+        mutate("visit.sign", (d) => patchVisit(d, visitId, (v) => ({ ...v, signature: path, step: "signed" })), { k: "visit.sign", visitId, svg: path, at: new Date().toISOString() }), // #866: the moment of the signature
       payVisit: (visitId, method) => {
         const d0 = dbRef.current;
         const v = d0.visits.find((x) => x.id === visitId);
@@ -2448,7 +2465,7 @@ export function StoreProvider({
         return mutate(
           "expense.add",
           (d) => ({ ...d, expenses: [{ ...x, ...receipt, ...local, id, at, memberId: d.me }, ...(d.expenses ?? [])] }),
-          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt },
+          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, at },
         );
       },
       payInvoice: (id, method) => {

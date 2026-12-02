@@ -37,7 +37,7 @@ exports.run = async (h) => {
   await h.go("/company/modules");
   await tid("module-gutters-enable").getByRole("button").click();
   await waitFor(async () => !!(await mod()).enabled, "on");
-  await tid("module-gutters-settings").getByRole("button").click();
+  await tid("module-gutters-settings").click();
   await p.waitForURL(/\/module\/gutters\/settings$/, { timeout: 5000 });
   await tid("gset-screen").waitFor({ timeout: 5000 });
   h.expect((await tid("gset-ro").count()) === 0 && (await tid("gset-locked").count()) === 0, "the director in the trial changes them");

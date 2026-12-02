@@ -31,7 +31,7 @@ async function check(h, { list, card, rowId, query = "" }) {
   const kept = () => [...keep].every(([k, v]) => new URLSearchParams(new URL(h.page.url()).search).get(k) === v);
   if (!desk) {
     await cards.first().click();
-    await p.waitForURL(new RegExp(`${card}/[\\w-]+$`));
+    await p.waitForURL(new RegExp(`${card}/[\\w-]+(\\?|$)`));
     h.expect((await panel(h).count()) === 0, `${list} @${h.layout.width}: no panel, the card's own screen`);
     return;
   }
@@ -53,7 +53,7 @@ async function check(h, { list, card, rowId, query = "" }) {
   await h.go(`${list}?open=${id1}`);
   await panel(h).waitFor();
   await p.getByTestId("list-panel-open").locator("visible=true").click();
-  await p.waitForURL(new RegExp(`${card}/${id1}$`));
+  await p.waitForURL(new RegExp(`${card}/${id1}(\\?|$)`));
 }
 
 exports.run = async (h) => {
@@ -68,10 +68,10 @@ exports.run = async (h) => {
   if (h.layout.width < 1280) {
     const e = db.estimates[0];
     await h.go(`/estimates?open=${e.id}`);
-    await p.waitForURL(new RegExp(`/estimate/${e.id}$`));
+    await p.waitForURL(new RegExp(`/estimate/${e.id}(\\?|$)`));
     const i = db.invoices[0];
     await h.go(`/invoice?open=${i.id}`);
-    await p.waitForURL(new RegExp(`/invoice/${i.id}$`));
+    await p.waitForURL(new RegExp(`/invoice/${i.id}(\\?|$)`));
     return;
   }
 

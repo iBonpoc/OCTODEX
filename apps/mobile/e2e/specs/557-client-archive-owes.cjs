@@ -15,7 +15,8 @@ exports.run = async (h) => {
   await h.go("/");
   const db = await h.db();
   const owes = (id) => db.invoices.filter((i) => i.customerId === id).reduce((s, i) => s + Math.max(0, i.totalCents - i.paidCents), 0);
-  const debtor = db.customers.find((c) => owes(c.id) > 0 && (c.status ?? "active") === "active");
+  // with a phone: the row's actions (SMS…) open a menu even without «в архив» — the swipe check reads that menu
+  const debtor = db.customers.find((c) => owes(c.id) > 0 && (c.status ?? "active") === "active" && c.phone);
   const free = db.customers.find((c) => owes(c.id) === 0 && (c.status ?? "active") === "active");
   h.expect(!!debtor && !!free, "the demo has a client who owes and one who does not");
 
@@ -30,6 +31,24 @@ exports.run = async (h) => {
   h.expect((await status(debtor.id)) === "active", "the debtor stays active");
   await h.shot("debtor-sheet");
   await pressEscUntilClosed(p);
+
+  // #3162: the list's swipe (a long press opens the same actions) — the debtor's has no «в архив», the paid-up client's has it
+  const swipeArchive = async (c) => {
+    await h.go("/clients");
+    const row = tid(`client-row-${c.id}`);
+    await row.waitFor({ timeout: 8000 });
+    await row.scrollIntoViewIfNeeded();
+    const box = await row.boundingBox();
+    await p.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
+    await p.mouse.down();
+    await tid("menu-items").waitFor({ timeout: 3000 });
+    await p.mouse.up();
+    const has = (await p.getByTestId(`client-row-swipe-archive-${c.id}-menu`).locator("visible=true").count()) > 0;
+    await pressEscUntilClosed(p);
+    return has;
+  };
+  h.expect(!(await swipeArchive(debtor)), "the debtor's swipe has no «в архив»");
+  h.expect(await swipeArchive(free), "the paid-up client's swipe has «в архив»");
 
   // the paid-up client: inactive and back
   await h.go(`/client/${free.id}`);

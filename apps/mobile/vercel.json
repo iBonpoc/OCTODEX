@@ -3,5 +3,13 @@
   "installCommand": "cd ../.. && npm install",
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "git": {
+    "deploymentEnabled": {
+      "shots/**": false,
+      "*-shots": false,
+      "**/*-shots": false
+    }
+  },
+  "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in shots/*|*-shots) echo 'a snapshots branch (PNG only) — no build (#3257)'; exit 0;; esac; exit 1"
 }

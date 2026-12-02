@@ -20,13 +20,32 @@ function waitFor(runs) {
   return !!latest && latest.status !== "completed";
 }
 
-module.exports = { pickRuns, waitFor };
+/**
+ * #3298: a GitHub API call that fails with a server error (HTTP 5xx: «Server Error (HTTP 502)») is tried again — one 502 used to
+ * stop the whole resume (01.12.2026, run 46751099329) and no paused PR was re-run. A client error (404, 422…) is thrown at once.
+ * `tries` calls at most, `pause(seconds)` between them (5, 10, …).
+ */
+const SERVER_ERROR_RE = /HTTP 5\d\d|Server Error/;
+function withRetry(fn, { tries = 3, pause = () => {} } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      return fn();
+    } catch (e) {
+      const text = `${(e && e.stderr) || ""}${(e && e.stdout) || ""}${(e && e.message) || ""}`;
+      if (i >= tries || !SERVER_ERROR_RE.test(text)) throw e;
+      pause(5 * i);
+    }
+  }
+}
+
+module.exports = { pickRuns, waitFor, withRetry, SERVER_ERROR_RE };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
   const repo = process.env.GITHUB_REPOSITORY;
   // maxBuffer: the open PR list (100 per page) is larger than the 1 MB default (ENOBUFS, 18.11.2026 #2192)
-  const gh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024 });
+  // #3298: a GitHub server error (5xx) is tried again, up to 3 calls
+  const gh = (args) => withRetry(() => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024 }), { pause: (sec) => execFileSync("sleep", [String(sec)]) });
   const api = (p, extra = []) => JSON.parse(gh(["api", "-X", "GET", ...extra, p]) || "null");
   const only = process.env.ONLY_PR ? Number(process.env.ONLY_PR) : null;
   const stops = api(`repos/${repo}/issues`, ["-f", "labels=остановка", "-f", "state=open", "-f", "per_page=100"]).filter((i) => !i.pull_request);
