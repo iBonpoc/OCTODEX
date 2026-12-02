@@ -1,7 +1,7 @@
 /**
  * e2e 3583 — #3583 п.1 (audit #3565; the leader's choice Б): with the Gutters module off, the canvas and a measurement's review say so with
  * the shared Banner (DS Б9) and the way to «Подключить». Every view.
- * - the canvas: the Banner «Модуль не подключён · Рисунок не сохранится · Подключить» (not a box of its own); «Подключить» opens the modules;
+ * - the canvas: the Banner «Модуль не подключён · Подключите модуль, чтобы сохранять замеры · Подключить» (not a box of its own); «Подключить» opens the modules;
  * - a measurement's review with the module off: the Banner alone — no «not found · maybe deleted» under it (design-review #3633: a second,
  *   wrong reason);
  * - not the director (a tech): the same Banner without «Подключить» (only the director can switch a module on).
@@ -18,7 +18,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   const banner = tid("draw-not-saved-banner").first();
   await banner.waitFor({ timeout: 8000 });
-  h.expect(/Модуль не подключён/.test(await banner.innerText()) && /Рисунок не сохранится/.test(await banner.innerText()), "the canvas: «Модуль не подключён · Рисунок не сохранится»");
+  h.expect(/Модуль не подключён/.test(await banner.innerText()) && /Подключите модуль, чтобы сохранять замеры/.test(await banner.innerText()), "the canvas: «Модуль не подключён · Подключите модуль, чтобы сохранять замеры»");
   h.expect((await tid("draw-not-saved-banner-icon").count()) === 1, "the shared Banner (its status icon), not a box of its own");
   await h.shot("draw");
   await tid("draw-not-saved-banner-action").getByRole("button").click();
