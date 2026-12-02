@@ -8,12 +8,12 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Labeled } from "@/features/fields";
 import { sourceGroups, sourceInUse, sourceOf } from "@/features/leads";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
+import { CheckMark } from "@/ui/checkMark";
 import { SelectField } from "@/ui/selectField";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Divider, ListRow, RowView } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
-import { ChoiceLead } from "@/ui/choiceMark";
 
 export const sourceKindLabel = (k: SourceKind): DictKey => `src.kind.${k}` as DictKey;
 
@@ -53,13 +53,14 @@ export function SourceSheet({ visible, value, onClose, onPick }: { visible: bool
       key={s.id}
       title={s.name}
       subtitle={[s.kind === "person" ? s.phone : undefined, !s.active ? t("src.hidden") : undefined].filter(Boolean).join(" · ") || undefined}
-      // the circle on the left first (DS §9в.1; founder 02.12.2026, #2527: «Кружок слева»), then the kind's icon; the pencil on the right
-      left={
-        <ChoiceLead on={s.id === value} testID={`src-${s.id}`}>
-          <Icon name={s.kind === "person" ? "user" : s.kind === "ads" ? "chart" : s.kind === "own" ? "home" : "star"} />
-        </ChoiceLead>
+      left={<Icon name={s.kind === "person" ? "user" : s.kind === "ads" ? "chart" : s.kind === "own" ? "home" : "star"} />}
+      // the chosen one: CheckMark on the right (DS §9 «Выделение выбранного»), the pencil after it
+      right={
+        <RowView gap={space[2]}>
+          {s.id === value ? <CheckMark testID={`src-check-${s.id}`} /> : null}
+          <IconButton icon="pencil" label={t("src.edit", { name: s.name })} onPress={() => setEdit(s)} />
+        </RowView>
       }
-      right={<IconButton icon="pencil" label={t("src.edit", { name: s.name })} onPress={() => setEdit(s)} />}
       selected={s.id === value}
       onPress={() => onPick(s.id)}
     />

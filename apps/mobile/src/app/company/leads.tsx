@@ -6,7 +6,6 @@
  */
 import { useState } from "react";
 import { View } from "react-native";
-import { component } from "@octo/design-tokens";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import type { ID, Member } from "@/data/types";
@@ -17,7 +16,6 @@ import { Avatar, Button, ReadOnly, StatusChip, Stepper } from "@/ui/controls";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, Empty, ListRow, Screen } from "@/ui/surfaces";
-import { ChoiceLead } from "@/ui/choiceMark";
 
 export default function CompanyLeads() {
   const store = useStore();
@@ -100,13 +98,7 @@ export default function CompanyLeads() {
             <ListRow
               title={t("co.leads.owner")}
               subtitle={owner ? t("co.leads.ownerNow", { name: owner.name }) : undefined}
-              // the circle on the left (DS §9в.1; founder 02.12.2026, #2527); the avatar's place kept empty, the names line up
-              left={
-                <ChoiceLead on={!chosen}>
-                  <View style={{ width: component.avatar.md }} />
-                </ChoiceLead>
-              }
-              selected={!chosen}
+              right={!chosen ? <Icon name="check" /> : undefined}
               onPress={() => pick(null)}
             />
           </View>
@@ -116,12 +108,8 @@ export default function CompanyLeads() {
               <ListRow
                 title={m.name}
                 subtitle={roles(m)}
-                left={
-                  <ChoiceLead on={m.id === chosen?.id}>
-                    <Avatar initials={m.initials} />
-                  </ChoiceLead>
-                }
-                selected={m.id === chosen?.id}
+                left={<Avatar initials={m.initials} />}
+                right={m.id === chosen?.id ? <Icon name="check" /> : undefined}
                 onPress={() => pick(m.id)}
               />
             </View>

@@ -1044,6 +1044,9 @@ export interface ChangeOrderLine {
   quantity: string;
   /** whole cents, may be < 0 (a removed item) */
   unitPriceCents: number;
+  /** #3754: the unit as the client reads it («ea», «sq ft»); ≤ 16 characters, no control / zero-width / direction
+   *  characters (the server's change_order_bad_doc; coUnitOf cleans one taken from the catalog). Absent in old data. */
+  unit?: string;
   taxable?: boolean;
   isOptional?: boolean;
   selected?: boolean;

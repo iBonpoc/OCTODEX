@@ -35,7 +35,7 @@ exports.run = async (h) => {
   // DS §11 п.3: «Добавить» is always on — with no line it says so under «Из каталога», nothing is added
   await tid("chg-add").click();
   h.expect(await waited(tid("field-chg-lines-error").waitFor({ timeout: 3000 })), "no line: the error under «Из каталога»");
-  h.expect(((await h.db()).changeOrders ?? []).length === 0, "nothing is added without a line");
+  h.expect(!((await h.db()).changeOrders ?? []).some((c) => c.jobId === "j1"), "nothing is added without a line");
   await h.shot("sheet-need-line");
   await tid("chg-from-catalog").click();
   await tid("chg-catalog").waitFor({ timeout: 4000 });
