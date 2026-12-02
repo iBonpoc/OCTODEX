@@ -19,6 +19,8 @@ import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { shownGroups, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction } from "./types";
+import { EmptySearch } from "../emptyStates";
+import { listEmptyKind } from "./listEmpty";
 
 export interface ListScreenProps<T> {
   /** the menu word of the list, exactly — no number (DS §12.13 «Шапка», #2841: the number is in the chip «Все N» and the group titles) */
@@ -43,7 +45,7 @@ export interface ListScreenProps<T> {
   onMore?: (key: string) => void;
   /** 1280: the open record beside the list (ListPanel); not drawn below the desktop width */
   aside?: ReactNode;
-  /** nothing found / nothing yet: Empty with one button */
+  /** nothing yet: Empty with one button (a search that found nothing — the template says «Ничего не нашлось по „…“» itself) */
   empty: ReactNode;
   back?: () => void;
   preview?: boolean;
@@ -88,7 +90,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   );
   // the screen: the chips are the strip that sticks under the folded header (v2 «полоса разделов / сегмент прилипает»)
   const body = layout.body.includes("empty") ? (
-    <View testID={`${p.testID}-empty`}>{p.empty}</View>
+    <View testID={`${p.testID}-empty`}>{listEmptyKind(p.search.value) === "search" ? <EmptySearch q={p.search.value.trim()} testID={`${p.testID}-empty-search`} /> : p.empty}</View>
   ) : (
     <GroupedList testID={`${p.testID}-groups`}>
       {groups.map((g) => (
