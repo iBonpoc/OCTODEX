@@ -1682,8 +1682,8 @@ end $$;
 do $$ begin
   perform tst.ok(
     (select array_agg(k order by k) from jsonb_object_keys(public.portal_estimate('tok_lang_0123456789abcdef')) k)
-    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending') x),
-    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131), nothing else');
+    = (select array_agg(k order by k) from (select jsonb_object_keys(app.portal_estimate_base('tok_lang_0123456789abcdef')) k union all select 'doc_language' union all select 'simulated_pay' union all select 'online_pay' union all select 'pending' union all select 'contract_total' union all select 'change_orders') x),
+    'answer keys = base keys + doc_language + simulated_pay (T54) + online_pay, pending (T131) + contract_total, change_orders (T577, #3131), nothing else');
 end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$ begin
@@ -22006,4 +22006,50 @@ select tst.ok((public.portal_change_order(:'t564_tok3') ->> 'status') = 'decline
 reset role;
 rollback;
 \echo 'T564–T567 a change order on a closed job (#3736) ok'
+
+-- T577–T580 (#3131 В3б-2c): the client's page of an estimate shows the contract in parts — the approved change orders of
+-- its job (seq, number, method, when, amount) and the contract; never a draft / sent / declined one, never costs; a
+-- token of another estimate shows its own (none); an unknown token — nothing.
+begin;
+reset role; reset request.jwt.claim.sub;
+select tst.co_fix('577', true, 120000);
+select tst.co_fix('578', true, 50000);
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id in (tst.co_id('577', '51'), tst.co_id('578', '51'));
+set session_replication_role = origin;
+select tst.set_token(tst.co_id('577', '51'), 'T577tokenParts0123456789abcdefghijk');
+select tst.set_token(tst.co_id('578', '51'), 'T578tokenOther0123456789abcdefghijk');
+reset role; select tst.co_as('577', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('577', 'a1'), tst.co_id('577', '31'), tst.co_doc(tst.co_line('outlet', '5', 9000, false, 4000)), null, 45000) is not null as t577_s1;
+select public.change_order_approve(tst.co_id('577', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('577', 'a1')), tst.co_ver(tst.co_id('577', 'a1'))) is not null as t577_a1;
+select public.change_order_save(tst.co_id('577', 'a2'), tst.co_id('577', '31'), tst.co_doc(tst.co_line('gate', '1', 30000)), null, 30000) is not null as t577_s2;
+select public.change_order_approve(tst.co_id('577', 'a2'), 'on_site', '<svg>s</svg>', true, tst.co_amt(tst.co_id('577', 'a2')), tst.co_ver(tst.co_id('577', 'a2'))) is not null as t577_a2;
+select public.change_order_save(tst.co_id('577', 'a3'), tst.co_id('577', '31'), tst.co_doc(tst.co_line('draft', '1', 7000)), null, 7000) is not null as t577_s3;
+select public.change_order_save(tst.co_id('577', 'a4'), tst.co_id('577', '31'), tst.co_doc(tst.co_line('sent', '1', 8000)), null, 8000) is not null as t577_s4;
+select public.send_change_order(tst.co_id('577', 'a4')) is not null as t577_sent;
+select public.change_order_save(tst.co_id('577', 'a5'), tst.co_id('577', '31'), tst.co_doc(tst.co_line('no', '1', 9000)), null, 9000) is not null as t577_s5;
+select public.send_change_order(tst.co_id('577', 'a5')) is not null as t577_sent5;
+select public.decline_change_order(tst.co_id('577', 'a5'), 'no') is not null as t577_declined;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select jsonb_array_length(r -> 'change_orders') = 2
+                      and (r -> 'change_orders' -> 0 ->> 'seq')::int = 1 and r -> 'change_orders' -> 0 ->> 'number' = 'CO-0001'
+                      and r -> 'change_orders' -> 0 ->> 'method' = 'manual' and (r -> 'change_orders' -> 0 ->> 'cents')::bigint = 45000
+                      and r -> 'change_orders' -> 0 ->> 'approved_at' is not null
+                      and (r -> 'change_orders' -> 1 ->> 'seq')::int = 2 and r -> 'change_orders' -> 1 ->> 'method' = 'on_site'
+                      and (r -> 'change_orders' -> 1 ->> 'cents')::bigint = 30000
+                      and (r ->> 'contract_total')::bigint = 195000
+                 from (select public.portal_estimate('T577tokenParts0123456789abcdefghijk') r) x),
+              'T577 the page of the estimate (anon, by token): the approved change orders by seq and the contract $1,950.00');
+select tst.ok((select bool_and(o ?& array['seq', 'number', 'method', 'approved_at', 'cents'] and (select count(*) from jsonb_object_keys(o)) = 5)
+                 from jsonb_array_elements(public.portal_estimate('T577tokenParts0123456789abcdefghijk') -> 'change_orders') o)
+              and (public.portal_estimate('T577tokenParts0123456789abcdefghijk') -> 'change_orders')::text !~ '(cost|signer|reason|outlet|4000)',
+              'T578 only seq, number, method, approved_at, cents — no costs ($40.00 a unit), no signer, no reason, no lines');
+select tst.ok((select jsonb_array_length(r -> 'change_orders') = 0 and (r ->> 'contract_total')::bigint = 50000
+                 from (select public.portal_estimate('T578tokenOther0123456789abcdefghijk') r) x),
+              'T579 another estimate''s token: its own contract, none of the other job''s change orders');
+select tst.ok(public.portal_estimate('T579tokenUnknown123456789abcdefghijk') is null,
+              'T580 an unknown token: nothing');
+reset role;
+rollback;
+\echo 'T577–T580 the estimate page: the contract in parts (#3131 В3б-2c) ok'
 \echo 'ALL TESTS PASSED'
