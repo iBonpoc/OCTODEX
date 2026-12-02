@@ -34,6 +34,7 @@ export function ChoiceSection() {
   const [tags, setTags] = useState<Tag[]>(["vip"]);
   const [corner, setCorner] = useState<"out" | "in">("out");
   const [dsKind, setDsKind] = useState<"rectPlain" | "rectRibbed" | "roundPlain" | "roundRibbed">("rectPlain");
+  const [cap, setCap] = useState<"on" | "off">("on");
   const [unlinked, setUnlinked] = useState(false);
   const [billing, setBilling] = useState(false);
   const [billTo, setBillTo] = useState<"manager" | "owner" | null>(null);
@@ -123,6 +124,18 @@ export function ChoiceSection() {
           ]}
           value={dsKind}
           onChange={setDsKind}
+        />
+        {/* the end cap's window (#3300, spec 72 §4.4): two tiles with a picture instead of rows; kept by the window's «Сохранить» */}
+        <T v="caption" tone="mut">{t("ds.ch.tile.capHint")}</T>
+        <OptionTiles
+          testID="showcase-option-tile-cap"
+          label={t("ds.ch.tile.capLabel")}
+          items={[
+            { key: "on", label: t("ds.ch.tile.capOn"), icon: "endCap" },
+            { key: "off", label: t("ds.ch.tile.capOff"), icon: "endOpen" },
+          ]}
+          value={cap}
+          onChange={setCap}
         />
       </Card>
       {/* a sample card like the others; what the row turns on is a menu field (a text field in a card is a form on a plate, DS §11 п.17) */}
