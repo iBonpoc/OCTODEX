@@ -3,7 +3,7 @@
  * - a line in the red ($1,000, cost $1,200) and an add-on «на выбор клиента» ($500, тестовые цены);
  * - phone (390): the panel's «Итого $1,000» is a figure (no sheet — founder 21.11, С5, #2387);
  * - every width: the totals card has «если клиент включит всё на выбор — итог $1,500» (the engine's) and «Только для вас»
- *   (cost $1,200, «в минус $200»);
+ *   (cost $1,200, «в минус $200.00 · −20.0%» — #3698: the percent has its minus);
  * - the tech: no «Только для вас» at all.
  */
 const DB_KEY = "octo.db.v5";
@@ -55,7 +55,8 @@ exports.run = async (h) => {
   h.expect((await card.getByTestId("est-tot-own").count()) === 1, "the card: «Только для вас»");
   h.expect(/\$1,200(\.00)?(?![.\d])/.test(await card.getByTestId("est-tot-cost").innerText()), "the card: the cost $1,200.00");
   const profit = await card.getByTestId("est-tot-profit").innerText();
-  h.expect(/в минус \$200(\.00)?(?![.\d])/.test(profit) && !/-/.test(profit), `the card: the profit in the red, one sign — the word (${profit})`);
+  // #3698 («Одна ДС» №4, вариант Б): the sum has no sign (the word carries it), the percent has its minus U+2212 — never «20.0%»
+  h.expect(/в минус \$200(\.00)?(?![.\d])/.test(profit) && !/-/.test(profit) && /· −20\.0%/.test(profit), `the card: the profit in the red — the word, the percent −20.0% (${profit})`);
   await h.shot("card");
 
   // the tech: no «Только для вас» at all (cost and profit are not his), «если включит» stays (the draft opens again)
