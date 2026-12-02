@@ -114,7 +114,8 @@ export default function ChangeOrderScreen() {
             key={l.id}
             compact
             title={l.name}
-            subtitle={showMoney ? `${shownLineQty(l.quantity)} × ${money(l.unitPriceCents)}` : shownLineQty(l.quantity)}
+            // the tech: «Кол-во: 1» until the line keeps its unit (#3754 — then «1 ea»); a bare «1» read as a line number
+            subtitle={showMoney ? `${shownLineQty(l.quantity)} × ${money(l.unitPriceCents)}` : `${t("ue.qty")}: ${shownLineQty(l.quantity)}`}
             value={showMoney ? money(roundCents(dec(l.quantity).mul(l.unitPriceCents))) : undefined}
           />
         ))}
