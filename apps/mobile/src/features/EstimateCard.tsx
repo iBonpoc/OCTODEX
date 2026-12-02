@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElem
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
 import { haptics } from "@/ui/haptics";
-import { space, type StatusName, size } from "@octo/design-tokens";
+import { rhythm, space, type StatusName, size } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { DB, Estimate, PaymentMethod } from "@/data/types";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
@@ -35,6 +35,7 @@ import { canCountersign, canManageLink, canSeeClientLink, canSignDraftOnSite, hi
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
 import { ActionList, type ActionItem } from "@/ui/actionList";
+import { GroupHead } from "@/ui/groupedList";
 import type { IconRowItem } from "@/ui/iconRow";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { estimateRemind } from "@/features/estimateRemind";
@@ -713,7 +714,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
   const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: e.token ? clientLink(e.token) : t("ue.sendWays.linkLater") }).text;
   const ways: ActionItem[] = [
-    ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "message" as const, onPress: () => go("sms") }] : []),
+    ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "sms" as const, onPress: () => go("sms") }] : []),
     ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, onPress: () => go("email") }] : []),
     { key: "copy", title: t("est.menu.copyLink"), icon: "link", onPress: () => go("copy") }, // one word with the «⋯» menu (design-reviewer, #3388)
   ];
@@ -750,10 +751,11 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
               </Card>
             </View>
             {look.length ? <ActionList label={t("ue.sendWays.preview")} items={look} testID="send-look" /> : null}
-            <T v="caption" tone="mut">
-              {t("ue.sendWays.title")}
-            </T>
-            <ActionList label={t("ue.sendWays.title")} items={ways} testID="send" />
+            {/* the group's own head (DS §12 GroupedList; «Одна ДС» №4), not a free text line */}
+            <View style={{ gap: rhythm.headGap }}>
+              <GroupHead title={t("ue.sendWays.title")} />
+              <ActionList label={t("ue.sendWays.title")} items={ways} testID="send" />
+            </View>
           </>
         )}
         {store.mode === "demo" ? (
