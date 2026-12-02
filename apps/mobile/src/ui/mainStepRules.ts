@@ -11,8 +11,7 @@ export type MainStepLayout = "single" | "pair" | "total";
 
 export function mainStepLayout(p: { second?: { label: string } | null; total?: unknown; reason?: string }): { layout: MainStepLayout; secondInMore: boolean } {
   if (p.total) return { layout: "total", secondInMore: !!p.second };
-  // the compact bar has one place on the left: the reason (why the step is held) takes it, the second one goes into «⋯»
-  if (p.second && p.reason) return { layout: "single", secondInMore: true };
+  // #3348: the hint stands OVER the buttons now (no longer in their row) — it does not push the second one into «⋯»
   if (!p.second) return { layout: "single", secondInMore: false };
   if (p.second.label.length > component.pair.labelMax) return { layout: "single", secondInMore: true };
   return { layout: "pair", secondInMore: false };

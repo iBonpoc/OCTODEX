@@ -118,3 +118,16 @@ export function inkPaths(d: string, base: number, unit = 1): { d: string; w: num
   }
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([w, list]) => ({ w, d: list.join(" ") }));
 }
+
+/**
+ * The signature for a document (the PDF, founder 02.12: «подпись в пдф должна выглядеть так же, рисуется рукой», #2215): the same
+ * ink as the field — the same paths and widths `inkPaths` gives the screen — as SVG markup in the 400 × 160 box, `w × h` on paper.
+ * `d` is the stored path (already fitted to the box); `color` the paper's ink.
+ */
+export function signatureSvg(d: string, color: string, box: { w: number; h: number }, size: { w: number; h: number }): string {
+  const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const paths = inkPaths(d, component.signStroke)
+    .map((p) => `<path d="${attr(p.d)}" stroke="${attr(color)}" stroke-width="${p.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`)
+    .join("");
+  return `<svg viewBox="0 0 ${box.w} ${box.h}" width="${size.w}" height="${size.h}">${paths}</svg>`;
+}

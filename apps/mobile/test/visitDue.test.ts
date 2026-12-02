@@ -20,4 +20,14 @@ describe("visitDueCents", () => {
     expect(visitDueCents({ jobs: [job("c", 50000)], invoices: [inv("x", "final", 50000, 0)] }, { jobId: "c" })).toBe(50000);
     expect(visitDueCents({ jobs: [], invoices: [] }, { jobId: undefined })).toBe(0);
   });
+  it("#3131 S12d: the final paid in full — the unpaid invoice of an approved change order is what the visit takes (the screen sees it)", () => {
+    const db = {
+      jobs: [job("d", 153000)],
+      invoices: [inv("d", "final", 108000, 108000), { id: "co-inv", customerId: "c", jobId: "d", kind: "progress", totalCents: 45000, paidCents: 0, dueDate: "2026-11-11" } as never],
+      changeOrders: [{ id: "co1", jobId: "d", lines: [], amountCents: 45000, taxCents: 0, status: "approved", billedInvoiceId: "co-inv" }] as never,
+    };
+    expect(visitDueCents(db, { jobId: "d" })).toBe(45000);
+    // without the change order's mark the paid final shows nothing to take (the old answer)
+    expect(visitDueCents({ ...db, changeOrders: [] }, { jobId: "d" })).toBe(0);
+  });
 });

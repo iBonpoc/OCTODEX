@@ -22,7 +22,12 @@ import { type GuardedUndo } from "@/data/undo";
 
 type Tab = "leads" | "clients";
 
-export function LinkSheet({ visible, onClose, measurementId }: { visible: boolean; onClose: () => void; measurementId: string }) {
+/**
+ * `onLinked` (review K1 #3186 №3): the card that opened the sheet takes the link's undo and says it itself — when the estimate
+ * comes by itself right after the link, ONE toast with ONE «Вернуть» takes back the estimate, the link and the new lead together
+ * (never an estimate left on a lead that is gone). None — the sheet says it, as before.
+ */
+export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visible: boolean; onClose: () => void; measurementId: string; onLinked?: (undo: GuardedUndo | null, who: string) => void }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -47,7 +52,8 @@ export function LinkSheet({ visible, onClose, measurementId }: { visible: boolea
   const done = (undo: GuardedUndo | null, who: string) => {
     reset();
     onClose();
-    toast.show(t("mod.gutters.link.done", { who }), undo ?? undefined);
+    if (onLinked) onLinked(undo, who);
+    else toast.show(t("mod.gutters.link.done", { who }), undo ?? undefined);
   };
   const toPlace = (c: Customer, p: Property) => done(relink(store, measurementId, { propertyId: p.id }), `${c.name} · ${p.address}`);
   const close = () => {

@@ -9,6 +9,7 @@
  * The core's order per supplier (С2) and «со своим поставщиком» along the screen's path (С3) — test/gutterSupplierGroups.test.ts.
  * Finds things by testID and the store; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const { undo } = require("../estimateLine.cjs");
 const KEY = "octo.db.v5";
@@ -33,7 +34,7 @@ exports.run = async (h) => {
 
   await h.seed("octo.role.v1", "director");
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/prices");
   await tid("gpr-sup").waitFor({ timeout: 5000 });

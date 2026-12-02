@@ -4,7 +4,8 @@
  *   `error` / `unhandledrejection` of the window → kind «js»; the crash screen records «render» (CrashScreen.tsx).
  * - Refusals of the outbox (rejectedOps) and ops that keep failing (stuckOps) → «outbox»: only the op's kind and the reason
  *   code, never its fields; a sync that failed with an answer of the server → «sync» (no answer — no record: not a bug).
- * - Sends the buffer (errorBuffer.ts) while signed in to a cloud company and online, at most once a minute.
+ * - Sends the buffer (errorBuffer.ts) while signed in to a cloud company and online, at most once a minute: at the start,
+ *   on the minute's tick and when the network comes back or the app is opened again (#3520).
  */
 import { useEffect } from "react";
 import { Platform } from "react-native";
@@ -14,6 +15,7 @@ import { BUILD } from "@/config/version";
 import { useAuth } from "@/cloud/auth";
 import { supabase } from "@/cloud/client";
 import { useStore } from "@/data/store";
+import { onAppActive } from "@/data/appActive";
 import { errorBuffer, errorContext as ctx, globalHandlerOf, mayFlush, outboxRecordsOf, recordError, SEND_EVERY_MS } from "@/data/errorBuffer";
 import { routeOf, type Device } from "@/data/errorReport";
 import { syncErrorKey } from "@/data/syncErrorText";
@@ -78,7 +80,17 @@ export function ErrorReporter() {
     };
     go();
     const timer = setInterval(go, SEND_EVERY_MS);
-    return () => clearInterval(timer);
+    // #3520: in a cloud company `online` follows the server's answers, not the browser — a short loss of the network
+    // changes nothing here, and a record made meanwhile waited for the minute's tick; the network back (the browser
+    // says so) or the phone back in the app — try now (the buffer still keeps its own minute)
+    const g = globalThis as { addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void };
+    g.addEventListener?.("online", go);
+    const offActive = onAppActive(go);
+    return () => {
+      clearInterval(timer);
+      g.removeEventListener?.("online", go);
+      offActive();
+    };
   }, [mode, online, userId]);
 
   return null;

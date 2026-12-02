@@ -163,6 +163,15 @@ export function ProtoObject() {
           <MainStep placement="top" main={{ label: `${t("ds.proto.issue")} · $3,078.00`, onPress: said(t("ds.proto.issue")), reason: t("ds.proto.issueReason"), testID: "showcase-main-top" }} />
         </View>
       </Card>
+      {/* #3348 (founder 02.12: «давай на всю длину и подсказку над ней»): the editor's bar — the hint over the button, the button across */}
+      <View style={{ gap: space[2] }} testID="showcase-bar-hint">
+        <T v="heading">{t("ds.proto.barHint")}</T>
+        <MainStep placement="bar" main={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.saveReason")), reason: t("ds.tpl.saveReason"), testID: "showcase-main-hint" }} />
+      </View>
+      <View style={{ gap: space[2] }} testID="showcase-bar-plain">
+        <T v="heading">{t("ds.proto.barPlain")}</T>
+        <MainStep placement="bar" main={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.save")), testID: "showcase-main-plain" }} />
+      </View>
       <View style={{ gap: space[2] }}>
         <T v="heading">{t("ds.proto.pair")}</T>
         <MainStep
