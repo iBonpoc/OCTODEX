@@ -359,7 +359,7 @@ minimum interval per user — **60 с** (= `RESEND_S`), sign-ups and sign-ins �
 
 1. ✅ 02.12 Supabase → Redirect URLs: `gorix://auth/callback`, `https://gorix.expo.app/auth/callback` (основатель).
 2. Apple Developer → Sign in with Apple for Email Communication: домен `auth.gorix.app`, адрес `login@auth.gorix.app` (своя почта Resend уже включена, 02.12) — иначе письма на скрытую почту не дойдут.
-3. #3395: отзыв токена Apple при удалении аккаунта (сервер с .p8; до App Store — обязательно, 5.1.1(v)).
+3. #3395: отзыв токена Apple при удалении аккаунта (сервер с .p8; до App Store — обязательно, 5.1.1(v)). **Шаг основателю — внести ключ .p8 и три секрета в Supabase (§15.9 п.7) до отправки в App Store.**
 4. #3396: секрет Apple для веба (JWT из .p8, напоминание раз в 6 мес.) → кнопка Apple на сайте и Android.
 5. #3397: приглашение для входа со скрытой почтой Apple (принять по коду приглашения при входе Apple).
 6. Google → Publish (Branding: сайт, privacy, terms — #836, #3223) — перед запуском.
@@ -368,3 +368,48 @@ minimum interval per user — **60 с** (= `RESEND_S`), sign-ups and sign-ins �
 
 - **PR-A (К1, этот):** зависимости `expo-apple-authentication`, `expo-web-browser` (правило 17, `npx expo install`), `app.json` (`ios.usesAppleSignIn`, plugin), `src/cloud/socialAuth.ts` (Apple nonce, Google окно, имя), `src/cloud/auth.tsx` (две функции в контексте), `auth/sign-in.tsx` (кнопки), маршрут `auth/callback` (сайт и натив), i18n блок `c1822.*`, DS (исключение Apple-кнопки, значок G), тесты С1–С5. Нужна сборка.
 - Ревью: code-reviewer + security-check; вид — «Одна дизайн-система»; design-reviewer и crm-reviewer — экран.
+
+### 15.9. Отзыв токена Apple при удалении аккаунта (#3395; этап 0, К1, 02.12.2026)
+
+**Зачем.** App Store 5.1.1(v): приложение с «Войти через Apple» при удалении учётной записи отзывает её токены у Apple (`POST https://appleid.apple.com/auth/revoke`). Без этого — отказ на проверке. Срок — до первой отправки в App Store (этап 6), но код — сейчас, пока свежи #1822 и спека 50.
+
+**Проверить, что уже сделано (`PLANNING.md` шаг 1а).** Сделано ли: нет — `delete-account` (`supabase/functions/delete-account/handler.ts`) закрывает вход в Supabase (`auth.admin.deleteUser`), но Apple не зовёт. Supabase при `signInWithIdToken` токенов Apple не хранит (он получает только `identityToken`), поэтому отзывать сейчас нечего — нужен свой refresh-токен. Что сломается: ничего, если без секретов всё молча пропускается.
+
+**Брейншторм — варианты.**
+
+| | Как | Плюсы | Минусы |
+|---|---|---|---|
+| А ✅ | После входа через Apple приложение шлёт `authorizationCode` (одноразовый, живёт 5 мин) в новую Edge-функцию `apple-token`; она меняет его у Apple (`/auth/token`) на `refresh_token` и хранит в `app.apple_tokens` (только сервер). `delete-account` перед закрытием входа зовёт `/auth/revoke` с ним и стирает строку | токен не бывает на телефоне; отзыв гарантирован при каждом удалении; так делают по документации Apple (TN3194) | новая функция, таблица и секрет .p8 |
+| Б | Отзывать `authorizationCode`, сохранённый на телефоне до удаления | без таблицы | код живёт 5 минут — к удалению давно мёртв; Apple такой отзыв не засчитывает |
+| В | Просить человека отозвать вручную (Настройки iPhone → Apple ID → «Вход с Apple») | без кода | не соответствует 5.1.1(v): отзыв — забота приложения |
+
+**Решение — А.** Подробно:
+1. `socialAuth.ts`: после успешного `signInWithIdToken` для Apple — `supabase.functions.invoke("apple-token", { body: { code: authorizationCode } })`, «выстрелил и забыл»: ошибка вход не ломает (повтор — при следующем входе через Apple; Apple отдаёт новый код на каждый вход).
+2. **Общий кусок Apple** `supabase/functions/_shared/apple.ts` (руководитель 02.12: один на #3395 и #3396): чтение секретов (`APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_CLIENT_ID`; неполный набор = «секретов нет»), `clientSecret()` — ES256 JWT (`iss` = Team ID, `sub` = client_id, `aud` = `https://appleid.apple.com`, `kid` = Key ID, живёт 5 мин), `exchangeCode()` и `revoke()` с тайм-аутом 3 с на запрос. #3396 (веб) берёт тот же кусок со своим client_id (Services ID).
+3. `apple-token` (verify_jwt): `uid` — только из токена; тело — только `{ code }` (строка ≤ 512, иначе 400, как `parseBody` в delete-account); не чаще раза в минуту на `uid`. Обмен кода у Apple; в ответе `id_token` — **`sub` должен совпасть с `auth.identities.provider_id` (provider = apple) этого `uid`, `aud` — с client_id**, иначе 403 и ничего не пишется (чужой код не прикрепить к себе). Повтор того же кода (`invalid_grant`) — 400 без подробностей, сохранённый токен не трогается. Пишет `public.apple_token_save(uid, client_id, token)` → `app.apple_tokens (user_id pk, client_id, refresh_token, updated_at)`.
+4. `delete-account`, шаг 2а — **до** `delete_account` (её стирание не трогает `app.apple_tokens`, а `on delete cascade` не сработает: удаление входа мягкое, строка в `auth.users` остаётся — поэтому строку стирает только этот шаг, проверяется тестом): `apple_token_get(uid)` → `/auth/revoke` (`token_type_hint = refresh_token`, client_id — из строки), до 3 попыток, общий бюджет шага ≤ 8 с → `apple_token_drop(uid)` после успеха **или** трёх неудач (тогда строка в `app.apple_revoke_failures (user_id, at, code)` — только код ошибки Apple, без токена). Падение функции посреди отзыва токен не теряет: он стирается отдельным вызовом после ответа Apple; повтор удаления (`repeat: true`) делает шаг снова. Ошибка Apple удаление **не** держит.
+5. Права (правило 18): `apple_token_save/get/drop` — `security definer set search_path = ''`, `revoke all … from public, anon, authenticated`, `grant execute … to service_role`; таблицы — `revoke all`, `enable` + `force row level security`; сторожа T52, T50/T59 (у таблиц есть `user_id`). Шифрование (Vault/pgsodium) не нужно: refresh-токен Apple даёт только проверку и отзыв, не данные; закрытой таблицы в `app`, как `app.erase_queue`, достаточно.
+6. Журнал: только `error` из ответа Apple (`invalid_grant`…), не тело ответа и не текст исключения; client_secret и `.p8` — никогда; нет секретов — одна строка «apple secrets missing». Токен — ни в ответ, ни в лог.
+7. Секретов нет — `apple-token` отвечает 204 и ничего не пишет, `delete-account` пропускает шаг. Кто вошёл через Apple до внесения секретов, получит токен при следующем входе через Apple. **Шаг основателю (обязателен до отправки в App Store, строка в 15.7):** Apple Developer → Certificates, Identifiers & Profiles → Keys → «+» → Sign in with Apple → скачать .p8; Supabase → Project Settings → Edge Functions → Secrets → добавить четыре секрета. Значения — только туда, не в чат и не в задачи. client_id для iPhone — Bundle ID приложения.
+
+**Оспаривание.**
+
+| № | Утверждение | Где | Вывод | Доказательство |
+|---|---|---|---|---|
+| О1 | «Отозвать токен при удалении — требование 5.1.1(v)» | #3395, §15.1 | **подтверждено** | App Review Guidelines 5.1.1(v); Apple TN3194 «Handling account deletions and revoking tokens for Sign in with Apple» |
+| О2 | «Приложение при первом входе сохраняет authorizationCode / refresh-токен на сервере» | #3395 | **оспорено** | не при первом — при **каждом** входе через Apple (новый код, старый refresh-токен заменяется); иначе человек, вошедший до этой правки, остаётся без токена |
+| О3 | «Серверная функция с ключом .p8 в секретах Supabase» | #3395 | **подтверждено** | тот же ключ нужен #3396 (веб-вход Apple); один секрет на обе задачи |
+| О4 | «Без отзыва удаление не завершать» | — (вариант) | **опровергнуто** | данные человека уже стёрты транзакцией `delete_account`; держать удаление из-за Apple — хуже для человека и для спеки 50 (удаление сразу); неудача — в журнал |
+
+**Приёмка — сценарии.**
+- С1. ДАНО вход через Apple; КОГДА приложение отправило `authorizationCode`; ТОГДА в `app.apple_tokens` строка этого человека, токена нет ни в ответе, ни в логе (unit функции с подделкой Apple).
+- С2. ДАНО человек вошёл почтой или Google; КОГДА зовёт `apple-token`; ТОГДА 403, строка не пишется.
+- С3. ДАНО у человека есть токен Apple; КОГДА он удаляет аккаунт; ТОГДА Apple получает `/auth/revoke` с этим токеном, строка стёрта, ответ `delete-account` прежний.
+- С4. ДАНО Apple отвечает ошибкой три раза; КОГДА удаление; ТОГДА аккаунт удалён, ответ прежний, строка в `app.apple_revoke_failures` с кодом ошибки, без токена; шаг уложился в 8 с.
+- С5. ДАНО секретов нет; ТОГДА `apple-token` — 204 без записи, `delete-account` — прежний путь.
+- С6. ДАНО `authenticated`/`anon`; КОГДА читают `app.apple_tokens`, `app.apple_revoke_failures` или зовут `apple_token_save/get/drop`; ТОГДА отказ (T-тест, правило 18).
+- С7. ДАНО человек с Apple-аккаунтом A; КОГДА присылает код от Apple-аккаунта B (`sub` в `id_token` не его); ТОГДА 403, строка не пишется.
+- С8. ДАНО функция удаления упала после чтения токена, до ответа Apple; КОГДА удаление повторяют; ТОГДА токен на месте и отзывается.
+- Натив (правило 27): вход через Apple на пачке TestFlight → строка в таблице; удаление → в Настройках iPhone «Вход с Apple» GoRix пропадает.
+
+**PR.** Один PR К1: миграция + T, `_shared/apple.ts`, `apple-token`, шаг 2а в `delete-account`, строка в `socialAuth.ts`, тесты (`appleToken.test.ts`, `deleteAccountFn.test.ts`). Ревью — `security-check` (этап 0 — внесено: сверка `sub`, отзыв до стирания, тайм-ауты, лимиты, права, журнал) и `code-reviewer`.
