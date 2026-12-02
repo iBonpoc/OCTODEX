@@ -2,11 +2,13 @@ import { useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
+import { useTheme } from "@/theme/ThemeProvider";
 import { ChoiceList, type ChoiceItem } from "./choiceList";
 import { Avatar, Button, TextField } from "./controls";
 import { Menu, Sheet, useSheetEscape, type MenuItem } from "./overlays";
+import { iconAsAvatar } from "./choiceRowRule";
 import { initialsOf, peopleMode, peopleRows, peopleSummary } from "./peopleFieldRule";
-import { T } from "./primitives";
+import { Icon, T } from "./primitives";
 import { SelectField } from "./selectField";
 
 /** an Esc this soon after the field emptied itself is the one that emptied it (the browser clears a search field on Esc) */
@@ -62,8 +64,7 @@ export function PeoplePicker<K extends string>(props: PickerProps<K>) {
   const rows = peopleRows(people, { query: search ? q : "", me, none: !!none });
   const items: ChoiceItem<K>[] = rows.map((r) =>
     r.none
-      ? // no icon: the circle on the left already says «choose»; the avatar's place stays empty, the words line up (review #3710)
-        { key: NOBODY as K, title: none! }
+      ? { key: NOBODY as K, title: none!, icon: "minusCircle", iconLarge: true }
       : {
           key: r.person.key,
           title: r.person.name,
@@ -73,14 +74,6 @@ export function PeoplePicker<K extends string>(props: PickerProps<K>) {
   );
   return (
     <View testID={testID} style={{ gap: space[3] }}>
-      {props.multiple ? (
-        // several: said from the first frame (review #3710), with «Готово · N» seen at once
-        <View testID={testID ? `${testID}-many` : undefined}>
-          <T v="caption" tone="mut">
-            {t("ui.people.many")}
-          </T>
-        </View>
-      ) : null}
       {search ? (
         <View testID={testID ? `${testID}-search` : undefined} accessibilityRole="search">
           <TextField type="search" icon="search" value={q} onChangeText={change} placeholder={t("ui.people.search")} label={`${label}: ${t("ui.people.search")}`} />
@@ -131,6 +124,7 @@ export function PeopleField<K extends string>(
   } & (One<K> | Many<K>),
 ) {
   const { label, people, none, me, placeholder, labelAbove, disabled, testID } = props;
+  const { c } = useTheme();
   const { t } = useI18n();
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -168,8 +162,12 @@ export function PeopleField<K extends string>(
           key: NOBODY as K,
           label: none!,
           selected: !props.multiple && !props.value,
-          // no icon (review #3710): the avatar's place stays empty, the words line up with the names
-          lead: <View style={{ width: A }} />,
+          // the circle as wide as an avatar (as in the sheet's list): the icon overflows only its box's empty corners
+          lead: (
+            <View style={{ width: A, alignItems: "center" }}>
+              <Icon name="minusCircle" s={iconAsAvatar(A)} color={c.mut} />
+            </View>
+          ),
           testID: testID ? `${testID}-${NOBODY}` : undefined,
         }
       : {
@@ -225,8 +223,7 @@ export function PeopleField<K extends string>(
           dirty={changed}
           onSave={apply}
           footer={
-            // seen from the first frame, pale until something is changed (review #3710)
-            props.multiple ? <Button testID={testID ? `${testID}-done` : undefined} variant="secondary" full label={t("ui.people.done", { n: draft.length })} disabled={!changed} onPress={apply} /> : undefined
+            props.multiple ? <Button testID={testID ? `${testID}-done` : undefined} variant="secondary" full label={t("ui.people.done", { n: draft.length })} onPress={apply} /> : undefined
           }
         >
           {props.multiple ? (

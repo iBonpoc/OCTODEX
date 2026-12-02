@@ -82,3 +82,14 @@ export const REQUIRED_FORMS: RequiredForm[] = [
   // the estimate editor is the exception of DS §12.8: its own rules (РС-4)
   { file: "estimate/new.tsx", route: "/estimate/new", status: "exempt", fields: [], why: "the editor: an open row checks itself in place (useRequiredForm for its fields, DS §8.3); the page's main buttons follow in РС-7 (ActionBar)" },
 ];
+
+/**
+ * #3760 (DS §11 п.4): is a field of a converted form optional? A form in this registry with status `done` lists ALL its required
+ * fields, so any other field of it (`fieldId` not listed, or a field with no id) is optional. A form outside the registry or not
+ * converted yet — unknown: false (no «необязательно» is guessed).
+ */
+export function isOptionalField(file: string, fieldId?: string): boolean {
+  const form = REQUIRED_FORMS.find((f) => f.file === file && f.status === "done");
+  if (!form) return false;
+  return !fieldId || !form.fields.some((f) => f.id === fieldId);
+}
