@@ -3,7 +3,7 @@
 -- company's records (activities.actor_id default auth.uid(), updated_by of the estimate and the job, status_events,
 -- audit_log) — a false «who did it» and another account's id in the company's data. Now, for the client's channel and a
 -- non-member, both JWT claims are cleared for the call (set_config local: until the end of PostgREST's transaction), the
--- same as portal_accept_change_order (#3723). A member keeps his claims, so #2020 (member_portal_sign) refuses him as
+-- same as the change order's page (#3131, PR #3723). A member keeps his claims, so #2020 (member_portal_sign) refuses him as
 -- before; on site (the company's tech, the right to sign) keeps them too.
 -- Body: 20261117270000_portal_pay_onsite_by_link.sql (the latest), one block added. Rule 16: the same signature.
 -- Test: core_rls.sql T550–T555.

@@ -21602,7 +21602,7 @@ begin;
 do $t$
 declare i int;
 begin
-  for i in 1..3 loop
+  for i in 1..4 loop
     insert into public.estimates (id, company_id, number, customer_id, property_id, title) values
       (('55000000-0000-4000-8000-00000000000' || i)::uuid, 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001',
        'd1a00000-0000-0000-0000-000000000001', 'T550 ' || i);
@@ -21655,6 +21655,15 @@ select tst.fails_like($q$select public.portal_accept('tok_t550_3_0123456789abcde
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(public.portal_accept('tok_t550_3_0123456789abcdef', '55020000-0000-4000-8000-000000000003', null, 'T550 Client', 'M0 0 L5 5', true) ->> 'status'
               = 'awaiting_countersign', 'T555 the anonymous client signs as before');
+-- on site the company's person keeps his identity: the signature names him (no clearing for on_site)
+:as_owner_a
+select tst.ok(public.portal_accept('tok_t550_4_0123456789abcdef', '55020000-0000-4000-8000-000000000004', null, 'T550 On site', 'M0 0 L5 5', true, 'on_site') ->> 'status'
+              = 'awaiting_countersign'
+          and auth.uid() = 'a0000000-0000-0000-0000-000000000001',
+  'T555 on site: signed, the person keeps his identity');
+:as_super
+select tst.ok((select signer_user_id from public.estimate_approvals where estimate_id = '55000000-0000-4000-8000-000000000004') = 'a0000000-0000-0000-0000-000000000001',
+  'T555 on site: the signature names the company''s person');
 rollback;
 \echo 'T550–T555 the client by the link has no account (#3724) ok'
 \echo 'ALL TESTS PASSED'
