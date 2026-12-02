@@ -4672,7 +4672,7 @@ export const en: Dict = {
   "intake.set.ready.none": "No form",
   "intake.set.ready.off": "Off",
   "intake.set.ready.held": "Requests wait for review",
-  "intake.set.readyHint.held": "The form asks for a captcha the page does not show yet: every request comes here as «Waiting» — accept or refuse it.",
+  "intake.set.readyHint.held": "The form asks for a captcha the server cannot check yet: every request comes here as «Waiting» — accept or refuse it.",
   "intake.set.ready.on": "Taking requests",
   "intake.set.readyHint.unknown": "We will check readiness when the server answers. Check the connection.",
   "intake.set.readyHint.noSecret": "Taking requests is not switched on yet: the form does not accept requests for now. Contact support and we will turn it on.",
@@ -4720,7 +4720,7 @@ export const en: Dict = {
   "intake.set.reason.no_ip": "The server saw no sender address, so the limits cannot count it. Check and decide.",
   "intake.set.reason.old_link": "The request came by the old link (it was changed). Update the link on your site.",
   "intake.set.reason.net_limit": "Many requests from one network in an hour — looks like spam.",
-  "intake.set.reason.no_captcha": "The form asks for a captcha, but the page does not show one yet. Check and decide.",
+  "intake.set.reason.no_captcha": "The form asks for a captcha, but none came with this request (the check did not load). Check and decide.",
   "intake.set.reason.other": "The request is held.",
   "intake.set.accept": "Accept — make a lead",
   "intake.set.reject": "Refuse",
@@ -5921,4 +5921,6 @@ export const en: Dict = {
   "c3074.previewNote": "Preview: this is how clients see the form. Nothing is sent from here.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "No technician — it goes to “Needs attention”",
+  // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
+  "c3313.wait": "Finishing the spam check — if a box shows above, tick it.",
 };
