@@ -1,6 +1,6 @@
 /**
  * StatusPill (visual v2 «Плашка статуса»): a status as an icon and a word — `chip.h` 24, radius 12, the icon `statusPill.icon` 13
- * and the word `caption` 13/600 (as in «Графит») in the quiet tones `status[x].fill` / `.text` of the theme (ok #86D3A0/#1C2E23 …), padding 7 · 9. Five: ok ✓, info ◷, warn !, bad ×, neutral — with `draft` a dashed ring (черновик), without it a ring with a dash (нет / отменён). It presses only
+ * and the word `caption` 13/600 in the quiet tones `status[x].fill` / `.text` of the theme (ok #86D3A0/#1C2E23 …), padding 7 · 9. Five: ok ✓, info ◷, warn !, bad ×, neutral — with `draft` a dashed ring (черновик), without it a ring with a dash (нет / отменён). It presses only
  * where the office changes the status (the object's header → `StatusPicker`); elsewhere it is text.
  */
 import { View } from "react-native";
