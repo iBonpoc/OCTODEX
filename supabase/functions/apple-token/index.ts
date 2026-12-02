@@ -16,7 +16,7 @@ Deno.serve(async (req: Request) => {
       appleSubsOf: async (uid) => {
         const { data, error } = await admin.auth.admin.getUserById(uid);
         if (error) throw new Error("user");
-        // provider_id is the Apple sub: newer Auth gives it as identity.id, every version keeps it in identity_data.sub
+        // provider_id is the Apple sub: supabase-js 2.x gives it as identity.id (identity_id is the uuid), identity_data.sub too
         return (data.user?.identities ?? [])
           .filter((i) => i.provider === "apple")
           .flatMap((i) => [i.id, (i.identity_data as { sub?: unknown } | undefined)?.sub])

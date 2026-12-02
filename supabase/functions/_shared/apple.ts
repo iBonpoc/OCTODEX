@@ -93,6 +93,19 @@ export function jwtClaims(jwt: unknown): Record<string, unknown> | null {
   }
 }
 
+/** the client secret, or null when the .p8 cannot be read (a broken secret never throws out of here) */
+async function secretOrNull(s: AppleSecrets, given?: string): Promise<string | null> {
+  if (given) return given;
+  try {
+    return await clientSecret(s);
+  } catch {
+    return null;
+  }
+}
+
+/** Apple's answers after which the token is gone or useless for good — the row may be dropped (anything else is retried) */
+export const FINAL_REVOKE_ERRORS = new Set(["invalid_grant", "unsupported_token_type"]);
+
 /** authorizationCode → { refreshToken, sub, aud } (sub and aud from the id_token Apple returned) */
 export async function exchangeCode(
   fetchFn: Fetch,
@@ -100,9 +113,11 @@ export async function exchangeCode(
   code: string,
   secret?: string,
 ): Promise<{ ok: true; refreshToken: string; sub: string | null; aud: string | null } | { ok: false; error: string }> {
+  const cs = await secretOrNull(s, secret);
+  if (!cs) return { ok: false, error: "bad_secret" };
   const r = await post(fetchFn, "/auth/token", {
     client_id: s.clientId,
-    client_secret: secret ?? (await clientSecret(s)),
+    client_secret: cs,
     code,
     grant_type: "authorization_code",
   });
@@ -115,9 +130,11 @@ export async function exchangeCode(
 
 /** revoke the refresh token at Apple (200 also when it was revoked already) */
 export async function revoke(fetchFn: Fetch, s: AppleSecrets, refreshToken: string, secret?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const cs = await secretOrNull(s, secret);
+  if (!cs) return { ok: false, error: "bad_secret" };
   const r = await post(fetchFn, "/auth/revoke", {
     client_id: s.clientId,
-    client_secret: secret ?? (await clientSecret(s)),
+    client_secret: cs,
     token: refreshToken,
     token_type_hint: "refresh_token",
   });

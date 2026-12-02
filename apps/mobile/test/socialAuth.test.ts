@@ -159,11 +159,15 @@ describe("signInApple — #3395 the code to the server (spec 52 §15.9 С1)", ()
     };
   };
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  it("after a sign-in the one-time code goes to apple-token", async () => {
-    const { d, sent } = base();
+  it("after a sign-in the one-time code goes to apple-token (the session first, then the code)", async () => {
+    const order: string[] = [];
+    const { d, sent } = base({ signIn: async () => (order.push("signIn"), { error: null, userId: "u1", keptName: "Ana" }) });
+    const send = d.sendCode;
+    d.sendCode = (c) => (order.push("send"), send(c));
     expect(await signInApple(d)).toBeNull();
     await tick();
     expect(sent).toEqual(["c.0.abc"]);
+    expect(order).toEqual(["signIn", "send"]);
   });
   it("a failed sign-in or no code sends nothing; a failed send never breaks the sign-in", async () => {
     const refused = base({ signIn: async () => ({ error: "Invalid id token" }) });

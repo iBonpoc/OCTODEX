@@ -71,10 +71,13 @@ async function inner(req: Req, d: AppleTokenDeps): Promise<Res> {
     d.log?.("apple-token: apple secrets missing");
     return empty(204);
   }
+  // the limit first: the Admin API below is not asked more than once a minute per person (security-check №4)
+  const allowed = await d.tryNow(uid).catch(() => null);
+  if (allowed === null) return json(500, { error: "failed" });
+  if (!allowed) return json(429, { error: "too many tries" });
   const subs = await d.appleSubsOf(uid).catch(() => null);
   if (!subs) return json(500, { error: "failed" });
   if (subs.length === 0) return json(403, { error: "not an apple account" });
-  if (!(await d.tryNow(uid).catch(() => false))) return json(429, { error: "too many tries" });
   const r = await exchangeCode(d.fetch, d.secrets, code);
   if (!r.ok) {
     d.log?.(`apple-token: exchange failed (${r.error})`);

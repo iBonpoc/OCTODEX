@@ -159,9 +159,21 @@ describe("apple-token — С1, С2, С5, С7", () => {
     expect((await handleAppleToken(req(), used.d)).status).toBe(400);
     expect(used.saved).toEqual([]);
     expect(used.logs).toEqual(["apple-token: exchange failed (invalid_grant)"]);
-    const busy = tokenDeps({ tryNow: async () => false });
+    let asked = 0;
+    const busy = tokenDeps({ tryNow: async () => false, appleSubsOf: async () => (asked++, [SUB]) });
     expect((await handleAppleToken(req(), busy.d)).status).toBe(429);
     expect(busy.apple.calls).toEqual([]);
+    expect(asked).toBe(0); // the Admin API is not asked past the limit
+    const dbDown = tokenDeps({ tryNow: async () => { throw new Error("db"); } });
+    expect((await handleAppleToken(req(), dbDown.d)).status).toBe(500);
+  });
+  it("a broken .p8 → 502 «apple refused», Apple not asked, the log has only the word", async () => {
+    await ready;
+    const { d, saved, logs, apple } = tokenDeps({ secrets: { ...SECRETS, privateKey: "garbage ***" } });
+    expect((await handleAppleToken(req(), d)).status).toBe(502);
+    expect(saved).toEqual([]);
+    expect(apple.calls).toEqual([]);
+    expect(logs).toEqual(["apple-token: exchange failed (bad_secret)"]);
   });
 });
 
@@ -170,6 +182,7 @@ function deleteDeps(o: { apple?: (path: string, form: URLSearchParams, n: number
   const order: string[] = [];
   const logs: string[] = [];
   const dropped: unknown[][] = [];
+  const failed: unknown[][] = [];
   const apple = fakeApple(o.apple ?? (() => ({ status: 200 })));
   const d: DeleteDeps = {
     userOf: async () => UID,
@@ -183,13 +196,17 @@ function deleteDeps(o: { apple?: (path: string, form: URLSearchParams, n: number
         if (o.dropThrows) throw new Error("db down");
         dropped.push(a);
       },
+      fail: async (...a) => {
+        order.push("fail");
+        failed.push(a);
+      },
       fetch: async (url, init) => (order.push("apple"), apple.fetch(url, init)),
       now: o.now,
     },
     log: (m) => logs.push(m),
     wait: async () => {},
   };
-  return { d, order, logs, dropped, apple };
+  return { d, order, logs, dropped, failed, apple };
 }
 const delReq = () => req({ body: JSON.stringify({ confirm: "DELETE" }) });
 
@@ -214,25 +231,43 @@ describe("delete-account step 2a — С3, С4, С5, С8", () => {
     expect((await handleDelete(delReq(), d)).status).toBe(400);
     expect(order).toEqual(["rpc"]);
   });
-  it("С4: Apple refuses three times — the account is deleted all the same, the row goes with Apple's code only", async () => {
+  it("С4: Apple fails three times (our config, 5xx…) — the account is deleted all the same; the row STAYS, the failure keeps Apple's word only", async () => {
     await ready;
-    const { d, dropped, apple, logs } = deleteDeps({ apple: () => ({ status: 400, body: { error: "invalid_client" } }) });
+    const { d, dropped, failed, apple, logs } = deleteDeps({ apple: () => ({ status: 400, body: { error: "invalid_client" } }) });
     const r = await handleDelete(delReq(), d);
     expect(r.status).toBe(200);
     expect(JSON.parse(r.body).auth).toBe("done");
     expect(apple.calls.length).toBe(3);
-    expect(dropped).toEqual([[UID, "invalid_client"]]);
+    expect(dropped).toEqual([]);
+    expect(failed).toEqual([[UID, "invalid_client"]]);
     expect(logs.join()).not.toMatch(/rt-secret/);
+  });
+  it("a final answer (invalid_grant: the token is dead anyway) drops the row at once, with the word", async () => {
+    await ready;
+    const { d, dropped, failed, apple } = deleteDeps({ apple: () => ({ status: 400, body: { error: "invalid_grant" } }) });
+    await revokeApple(UID, d, async () => {});
+    expect(apple.calls.length).toBe(1);
+    expect(dropped).toEqual([[UID, "invalid_grant"]]);
+    expect(failed).toEqual([]);
+  });
+  it("a broken .p8 never throws: Apple is not asked, the row stays, the failure is «bad_secret»", async () => {
+    await ready;
+    const { d, failed, apple } = deleteDeps();
+    d.apple!.secrets = (cid) => ({ ...SECRETS, privateKey: "-----BEGIN PRIVATE KEY-----\nnot base64 ***\n-----END PRIVATE KEY-----", clientId: cid });
+    await revokeApple(UID, d, async () => {});
+    expect(apple.calls).toEqual([]);
+    expect(failed).toEqual([[UID, "bad_secret"]]);
   });
   it("С4: the step keeps to 8 s — no new try that could not end inside the budget", async () => {
     await ready;
     let t = 0;
     // each request «takes» 3 s on the fake clock: 0 → 3 → 6; a third would end at 9 > 8 — not started
-    const { d, apple, dropped } = deleteDeps({ now: () => t, apple: () => ((t += 3000), { status: 503 }) });
+    const { d, apple, dropped, failed } = deleteDeps({ now: () => t, apple: () => ((t += 3000), { status: 503 }) });
     await revokeApple(UID, d, async () => {});
     expect(apple.calls.length).toBe(2);
     expect(t).toBeLessThanOrEqual(APPLE_BUDGET_MS);
-    expect(dropped).toEqual([[UID, "http_503"]]);
+    expect(dropped).toEqual([]);
+    expect(failed).toEqual([[UID, "http_503"]]);
   });
   it("Apple answers on the second try — one drop, no failure", async () => {
     await ready;
@@ -241,30 +276,41 @@ describe("delete-account step 2a — С3, С4, С5, С8", () => {
     expect(apple.calls.length).toBe(2);
     expect(dropped).toEqual([[UID]]);
   });
-  it("С5: no row or no secrets — Apple is not asked, the row stays (a later deletion with secrets revokes it)", async () => {
+  it("С5: no row — Apple is not asked; no secrets — Apple is not asked, the row stays and «no_secrets» is noted", async () => {
     await ready;
     const none = deleteDeps({ row: false });
     expect((await handleDelete(delReq(), none.d)).status).toBe(200);
     expect(none.order).toEqual(["rpc", "get", "close"]);
     const noSecrets = deleteDeps({ secrets: false });
     expect((await handleDelete(delReq(), noSecrets.d)).status).toBe(200);
-    expect(noSecrets.order).toEqual(["rpc", "get", "close"]);
+    expect(noSecrets.order).toEqual(["rpc", "get", "fail", "close"]);
+    expect(noSecrets.failed).toEqual([[UID, "no_secrets"]]);
     expect(noSecrets.logs).toEqual(["delete-account: apple secrets missing"]);
     const old = deleteDeps();
     delete old.d.apple;
     expect((await handleDelete(delReq(), old.d)).status).toBe(200);
   });
-  it("С8: the drop fails after Apple's answer — the deletion still answers; the row is there for the repeat, which revokes again", async () => {
+  it("a failed drop after Apple's «ok» never changes the answer", async () => {
     await ready;
     const first = deleteDeps({ dropThrows: true });
     const r = await handleDelete(delReq(), first.d);
     expect(r.status).toBe(200);
     expect(first.logs).toContain("delete-account: apple revoke step failed");
-    // the repeat (delete_account answers repeat: true) runs the step again and finds the token
+    expect(first.order.at(-1)).toBe("close");
+  });
+  it("С8: the step runs before the sign-in closes and reading does not take the token — a crash in it leaves both for the repeat", async () => {
+    await ready;
+    // a crash in the step = the process ends before close: everything before close is all that happened
+    const { d, order } = deleteDeps();
+    await handleDelete(delReq(), d);
+    expect(order.indexOf("get")).toBeLessThan(order.indexOf("close"));
+    expect(order.indexOf("drop")).toBeLessThan(order.indexOf("close"));
+    // the repeat (delete_account answers repeat: true) runs the step again (the row itself survives a read — T485)
     const again = deleteDeps();
     again.d.deleteAsUser = async () => ({ data: { deleted: true, repeat: true }, error: null });
     expect((await handleDelete(delReq(), again.d)).status).toBe(200);
     expect(again.apple.calls.map((c) => c.form.get("token"))).toEqual(["rt-secret-9"]);
     expect(again.dropped).toEqual([[UID]]);
   });
+
 });

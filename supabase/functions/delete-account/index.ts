@@ -47,6 +47,10 @@ Deno.serve(async (req: Request) => {
           const { error } = await admin.rpc("apple_token_drop", { p_user: uid, p_failed_code: failedCode ?? null });
           if (error) throw new Error("apple_token_drop");
         },
+        fail: async (uid, code) => {
+          const { error } = await admin.rpc("apple_revoke_failed", { p_user: uid, p_code: code });
+          if (error) throw new Error("apple_revoke_failed");
+        },
         fetch: (url, init) => fetch(url, init),
       },
       log: (m) => console.warn(m),

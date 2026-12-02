@@ -5075,11 +5075,16 @@ set request.jwt.claims = '{"is_anonymous": true, "amr": []}';
 select tst.fails_like($q$select public.delete_account('DELETE')$q$, '%sign in first%', 'an anonymous sign-in deletes nothing');
 :as_super
 select tst.ok((select status from public.memberships where user_id = 'a5000000-0000-4000-8000-000000000001') = 'active', 'the refusals changed nothing');
+-- #3395 (spec 52 §15.9 п.4): Tom signed in with Apple — his token must outlive delete_account (step 2a revokes, then drops it)
+:as_super
+insert into app.apple_tokens (user_id, client_id, refresh_token) values ('a5000000-0000-4000-8000-000000000001', 'com.example.app', 'rt-tom');
 -- delete Tom
 :as_tom50
 select tst.fresh(2);
 select tst.ok((public.delete_account('УДАЛИТЬ') ->> 'deleted')::boolean, 'Tom deletes his account (fresh sign-in, the word in Russian)');
 :as_super
+select tst.ok((select count(*) = 1 from app.apple_tokens where user_id = 'a5000000-0000-4000-8000-000000000001'),
+              'T50 #3395 delete_account leaves the Apple token for step 2a (no cascade, no erase)');
 select tst.ok((select every(status = 'deleted' and deleted_at is not null and title is null and not share_location) from public.memberships where user_id = 'a5000000-0000-4000-8000-000000000001'), 'his membership is deleted');
 select tst.ok((select full_name = 'Deleted user' and email = 'deleted+a5000000-0000-4000-8000-000000000001@deleted.invalid' and phone is null and deleted_at is not null from public.users where id = 'a5000000-0000-4000-8000-000000000001'), 'the profile is anonymised');
 select tst.ok((select count(*) from public.member_prefs where user_id = 'a5000000-0000-4000-8000-000000000001') = 0, 'his settings are gone');
@@ -20001,8 +20006,9 @@ select tst.ok(not has_function_privilege(r, f, 'EXECUTE') and has_function_privi
 ;
 select tst.ok((select bool_and(prosecdef and proconfig @> array['search_path=""'])
                  from pg_proc where oid in ('public.apple_token_try(uuid)'::regprocedure, 'public.apple_token_save(uuid,text,text)'::regprocedure,
-                                            'public.apple_token_get(uuid)'::regprocedure, 'public.apple_token_drop(uuid,text)'::regprocedure)),
-              'T484 the four are security definer with an empty search_path');
+                                            'public.apple_token_get(uuid)'::regprocedure, 'public.apple_token_drop(uuid,text)'::regprocedure,
+                                            'public.apple_revoke_failed(uuid,text)'::regprocedure)),
+              'T484 the five are security definer with an empty search_path');
 select tst.ok((select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
                 where oid in ('app.apple_tokens'::regclass, 'app.apple_token_tries'::regclass, 'app.apple_revoke_failures'::regclass)),
               'T484 the three tables: RLS enabled and forced');
@@ -20030,6 +20036,24 @@ select tst.ok((select count(*) = 0 from app.apple_tokens where user_id = 'e48500
           and (select code = 'invalid_clientrt-three' from app.apple_revoke_failures where user_id = 'e4850000-0000-4000-8000-000000000003'),
               'T485 С4 after three refusals the row goes, the failure keeps only a cleaned code');
 select tst.ok(not exists (select 1 from app.apple_revoke_failures f where f.code like '%rt-new%'), 'T485 no token in the failures');
+-- a sign-in racing a deletion: no token is kept for an erased person
+insert into auth.users (id, email) values ('e4850000-0000-4000-8000-000000000006', 'apple6@t.test');
+update public.users set deleted_at = now() where id = 'e4850000-0000-4000-8000-000000000006';
+set role service_role;
+select public.apple_token_save('e4850000-0000-4000-8000-000000000006', 'com.example.app', 'rt-six');
+reset role;
+select tst.ok((select count(*) = 0 from app.apple_tokens where user_id = 'e4850000-0000-4000-8000-000000000006'),
+              'T485 a save that comes after the deletion keeps nothing');
+-- a passing trouble: the failure is noted, the token row stays for a later try; a word of only bad characters is «unknown»
+set role service_role;
+select public.apple_token_save('e4850000-0000-4000-8000-000000000004', 'com.example.app', 'rt-four');
+select public.apple_revoke_failed('e4850000-0000-4000-8000-000000000004', '<>!!');
+select public.apple_token_drop('e4850000-0000-4000-8000-000000000005', '***');
+reset role;
+select tst.ok((select count(*) = 1 from app.apple_tokens where user_id = 'e4850000-0000-4000-8000-000000000004')
+          and (select code = 'unknown' from app.apple_revoke_failures where user_id = 'e4850000-0000-4000-8000-000000000004')
+          and (select code = 'unknown' from app.apple_revoke_failures where user_id = 'e4850000-0000-4000-8000-000000000005'),
+              'T485 a failure keeps the token row; an empty cleaned word is «unknown», never a rolled-back drop');
 rollback;
 \echo 'T485 Apple tokens: save, replace, get, drop, failure code ok'
 
