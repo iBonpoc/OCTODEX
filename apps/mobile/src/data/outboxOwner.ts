@@ -4,6 +4,7 @@
  * else deletes their account on this phone. Pure (no React): test/storeSync.test.ts, test/accountCloud.test.ts.
  */
 import type { OutboxItem } from "@/cloud/ops";
+import { queuedPhotoIds } from "./photoQueue";
 import { isDeviceKey } from "@/features/deleteAccount";
 
 export const OUTBOX_KEY = "octo.outbox.v1";
@@ -51,8 +52,13 @@ export function adoptLegacy(items: readonly OwnedItem[], who: Owner | null): rea
  * the person's unsent ops in every company (an account deletion removes them all, review #240 №4); `inCompany` — only
  * the companies the person is still in (#1633 A2: a removed one's ops do not hold the deletion; an op without owner counts)
  */
+const unsentItems = (items: readonly OwnedItem[], userId: string | null, inCompany?: (companyId: string) => boolean): OwnedItem[] =>
+  userId ? items.filter((o) => !o.owner || (o.owner.userId === userId && (!inCompany || inCompany(o.owner.companyId)))) : [];
 export const unsentOf = (items: readonly OwnedItem[], userId: string | null, inCompany?: (companyId: string) => boolean): number =>
-  userId ? items.filter((o) => !o.owner || (o.owner.userId === userId && (!inCompany || inCompany(o.owner.companyId)))).length : 0;
+  unsentItems(items, userId, inCompany).length;
+/** #786 Ф-1б: of the same unsent ops, the photos (each once) — «из них фото: K» in the sign-out window */
+export const unsentPhotosOf = (items: readonly OwnedItem[], userId: string | null, inCompany?: (companyId: string) => boolean): number =>
+  queuedPhotoIds(unsentItems(items, userId, inCompany)).length;
 
 /** the account of `userId` is deleted: what stays in the outbox — other people's ops (an op without owner counts as theirs) */
 export const othersOf = (items: readonly OwnedItem[], userId: string | null): OwnedItem[] =>
