@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useI18n, type DictKey } from "@/i18n";
-import { Button, ChoiceChips, ReadOnly, Stepper, TextField } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, ReadOnly, Stepper, TextField } from "@/ui/controls";
 import { component, space } from "@octo/design-tokens";
 import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
@@ -12,6 +12,8 @@ import { Card, FieldGroup, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { StatusNote } from "@/ui/statusNote";
 import { ViewTabs } from "@/ui/viewTabs";
+import { ScrollFadeRow } from "@/ui/scrollFade";
+import { useTheme } from "@/theme/ThemeProvider";
 
 const UNITS = ["ft", "in", "yd", "m", "cm", "mm"] as const;
 /** DS §9б: short words → the menu at the field; long names → the list («›»); a colour → the colour field (demo palette — data, not tokens) */
@@ -24,6 +26,8 @@ const PALETTE: { key: string; label: string; hex?: string }[] = [
   { key: "royal", label: "Royal Brown", hex: "#4A3226" },
   { key: "green", label: "Grecian Green", hex: "#4F6B52" },
 ];
+/** the sample row of keys: twelve different drawings (rule 32), wider than a phone row */
+const FADE_KEYS = ["home", "inbox", "phone", "mail", "camera", "calendar", "pin", "note", "user", "settings", "search", "star"] as const;
 const TWENTY = Array.from({ length: 20 }, (_, i) => `n${i + 1}`);
 const MANY = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12"] as const;
 type Unit = (typeof UNITS)[number];
@@ -64,6 +68,7 @@ export function SelectorsSection() {
   const [reqName, setReqName] = useState("");
   const [reqKind, setReqKind] = useState<"a" | "b" | null>(null);
   const [reqDone, setReqDone] = useState(false);
+  const { c } = useTheme();
   const [pickOpen, setPickOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   return (
@@ -77,6 +82,17 @@ export function SelectorsSection() {
         <View testID="showcase-vtabs-picked">
           <T v="caption">{t("ds.vtabs.picked", { name: t(VTABS.find(([k]) => k === vtab)![1]) })}</T>
         </View>
+      </Card>
+      {/* DS «ScrollFade» horizontal (#3080): a row of chips wider than its place fades at the edge with more past it */}
+      <Card>
+        <T v="heading">{t("ds.sfade.title")}</T>
+        <T v="caption" tone="mut">{t("ds.sfade.hint")}</T>
+        <ScrollFadeRow ground={c.surf} testID="showcase-sfade-row">
+          {/* DS «Ряд вбок с затуханием»: keys with no chosen state (a choice of one value is Segmented or a menu, А1в) */}
+          <View style={{ flexDirection: "row", gap: space[2] }}>
+            {FADE_KEYS.map((k, i) => <IconButton key={k} icon={k} label={t("ds.sfade.key", { n: i + 1 })} onPress={() => {}} />)}
+          </View>
+        </ScrollFadeRow>
       </Card>
       {/* DS А3 «Выбор клиента» (#3247): the search pinned under the header, the actions over the list, «Недавние / Все», «недавний» */}
       <Card>

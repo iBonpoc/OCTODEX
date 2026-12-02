@@ -5,7 +5,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, T } from "@/ui/primitives";
 import { Divider, RowView } from "@/ui/surfaces";
-import type { TotalsRow } from "./totalsRows";
+import { profitText, type TotalsRow } from "./totalsRows";
 
 const LABEL: Record<TotalsRow["key"], DictKey> = {
   subtotal: "ue.subtotal",
@@ -22,11 +22,9 @@ function Row({ r }: { r: TotalsRow }) {
   const { t } = useI18n();
   const { c } = useTheme();
   const big = r.key === "total";
-  // a loss reads «в минус $200 · 16.7 %» — the word carries the sign, no second minus
+  // a loss reads «в минус $200.00 · −20.0%» — the word carries the loss, the percent its minus (#3698, profitText)
   const loss = r.key === "profit" && r.loss;
-  const amount = (c: number) => docMoney(loss ? Math.abs(c) : c);
-  const pct = r.key === "profit" && r.pct !== null ? (loss ? r.pct.replace(/^-/, "") : r.pct) : null;
-  const value = r.cents === null ? "—" : r.key === "discount" ? `−${docMoney(r.cents)}` : pct !== null ? `${amount(r.cents)} · ${pct}%` : amount(r.cents);
+  const value = r.cents === null ? "—" : r.key === "discount" ? `−${docMoney(r.cents)}` : r.key === "profit" ? profitText(r.cents, r.pct, r.loss, docMoney) : docMoney(r.cents);
   return (
     <View testID={`est-tot-${r.key}`}>
       <RowView style={{ justifyContent: "space-between", alignItems: "flex-start", gap: space[2] }}>
