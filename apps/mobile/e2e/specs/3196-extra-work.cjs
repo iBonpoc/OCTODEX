@@ -5,7 +5,9 @@
  *   «Добавить» approves it — the job's sum grows by the change order's amount, a toast with «Вернуть»;
  * - DS §11 п.3: «Добавить» is never pale — pressed with no line, the error under «Из каталога» (useRequiredForm);
  * - С6: «Подпись клиента» shows the shared signature pad inside the sheet, the footer's button gives way to the pad's own;
- * - С5: the tech on a visit of the job: the sheet without a sum (no «+$» on the step, no prices in the catalog).
+ * - С5: the tech on a visit of the job: the sheet without a sum (no «+$» on the step, no prices in the catalog), no «Подпись клиента»
+ *   (#3744 default Б: nobody signs a sum not shown), a trash on a line;
+ * - rule 5: «Вернуть» takes back the approval and the change order together.
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 const { objSection, objMore } = require("../objectScreen.cjs");
@@ -107,6 +109,7 @@ exports.run = async (h) => {
   h.expect(!(await tid("chg-add").innerText()).includes("$"), "the tech: no sum on the step");
   h.expect(!(await tid("chg-lines").innerText()).includes("$"), "the tech: no price or sum on the lines");
   h.expect((await p.getByTestId("chg-new-line").locator("visible=true").count()) === 0, "the tech: no «Новая позиция» (it needs a price)");
+  h.expect((await p.getByTestId("chg-way-on_site").locator("visible=true").count()) === 0, "the tech: no «Подпись клиента» — the client signs no sum the tech cannot show (#3744, default Б)");
   const del = p.locator('[data-testid^="chg-line-del-"]').locator("visible=true").first();
   h.expect(await del.isVisible(), "the tech: a wrong line goes by its trash");
   await h.shot("tech");

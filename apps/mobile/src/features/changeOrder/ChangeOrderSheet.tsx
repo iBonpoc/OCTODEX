@@ -281,7 +281,9 @@ export function ChangeOrderSheet({
                 subtitle: clientName || undefined,
                 icon: "userCheck",
               },
-              { key: "on_site", title: t("chg.way.onSite"), icon: "signature" },
+              // #3744 (leader's default Б until the founder answers): the client signs a sum they see — the tech, who sees
+              // none, only takes the spoken yes; the signature is for those who see the sum (the office, sales)
+              ...(showMoney ? [{ key: "on_site" as const, title: t("chg.way.onSite"), icon: "signature" as const }] : []),
             ]}
           />
           {way === "on_site" ? (
