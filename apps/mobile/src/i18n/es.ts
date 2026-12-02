@@ -5697,6 +5697,7 @@ export const es: Dict = {
   "ql.none": "La cola está vacía.",
   "ql.toStuck": "Abrir lo no enviado",
   "sig.undoStroke": "Deshacer trazo",
+  "sig.need": "Falta la firma del cliente",
   "ds.note.stack": "Pila de avisos",
   "ds.note.stackHint": "Tres acciones seguidas — tres avisos, cada uno con su «Deshacer» y sus {s} s. Un dedo sobre el aviso lo mantiene; con VoiceOver un aviso con «Deshacer» no se va solo. El cuarto saca al más antiguo.",
   "ds.note.stackShow": "Tres acciones seguidas",

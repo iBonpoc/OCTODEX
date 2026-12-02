@@ -14,6 +14,9 @@ import { RowView, useScrollLock } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
 import { SIG_BOX, fitSignature, normalizeSignature } from "./signaturePath";
 import { padScrollLock } from "./signatureLock";
+import { signPress } from "./signatureGate";
+import { FieldError } from "@/ui/requiredForm";
+import { haptics } from "@/ui/haptics";
 
 /** Finger signature. Output is SVG path data (stored with the visit; PDF in wave 3). */
 export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent = "visit.signConsent" }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null }) {
@@ -23,6 +26,11 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   // takes no stroke, no full screen and no confirm — the gestures themselves are not changed
   const ro = useReadOnly();
   const [d, setD] = useState("");
+  // #3131: «Подтвердить» без росчерка — ошибка под полем (DS §11 п.3), а не бледная кнопка
+  const [need, setNeed] = useState(false);
+  useEffect(() => {
+    if (d) setNeed(false);
+  }, [d]);
   // rule А (docs/specs/28; the director's decision on #274): no bottom bar while a signature is being drawn here —
   // from the first stroke until it is confirmed, cleared or the screen is left; before that the bar stays
   useHideTabBar(!!d);
@@ -81,7 +89,16 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
     dRef.current = undoStroke(dRef.current);
     setD(dRef.current);
   };
-  const confirm = <Button label={confirmLabel ?? t("visit.confirmSign")} icon="check" full={device === "phone"} onPress={() => onConfirm(normalizeSignature(d, w, h))} disabled={ro || disabled || d.length < 20} />;
+  const press = () => {
+    const way = signPress(d, { readOnly: ro, disabled });
+    if (way === "confirm") onConfirm(normalizeSignature(d, w, h));
+    else if (way === "need") {
+      setNeed(true);
+      haptics.warning();
+    }
+  };
+  // always on (DS §11 п.3): no stroke — the error under the pad; only the read-only preview and a form that is not ready keep it off
+  const confirm = <Button label={confirmLabel ?? t("visit.confirmSign")} icon="check" full={device === "phone"} onPress={press} disabled={ro || disabled} testID="signature-confirm" />;
   return (
     <View style={{ gap: space[2] }}>
       <View
@@ -93,8 +110,9 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
           height: component.mediaH,
           borderRadius: radius.inner,
           borderWidth: component.hairline,
-          borderStyle: "dashed",
-          borderColor: c.bd,
+          // the error (DS §11 п.2): a solid frame in `status.bad.text` (≥ 3:1), the words under the pad
+          borderStyle: need ? "solid" : "dashed",
+          borderColor: need ? c.status.bad.text : c.bd,
           backgroundColor: c.in,
           overflow: "hidden",
           // web: the browser does not scroll or zoom the page under a finger on the field
@@ -116,6 +134,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
           <SignatureInk d={d} color={c.ink} />
         </Svg>
       </View>
+      <FieldError text={need ? t("sig.need") : undefined} testID="signature-need" />
       {consent ? (
         <T v="caption" tone="mut">
           {t(consent)}
@@ -125,9 +144,12 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
         {device === "phone" && !ro ? <IconButton icon="expand" label={t("fix.sign.expand")} onPress={() => setFull(true)} /> : null}
         {/* shown once there is a stroke to take back */}
         {ro || !d ? null : <IconButton icon="undo" label={t("sig.undoStroke")} onPress={undo} testID="signature-undo" />}
-        <View testID="signature-clear">
-          <Button label={t("visit.clear")} variant="secondary" onPress={clear} disabled={!d} />
-        </View>
+        {/* #3131: like «Отменить штрих» — only once there is something to clear; never a pale button */}
+        {ro || !d ? null : (
+          <View testID="signature-clear">
+            <Button label={t("visit.clear")} variant="secondary" onPress={clear} />
+          </View>
+        )}
         {/* a wide window: the confirm in the same row; a phone: its own full row — «Подтвердить подпись» never runs past the card */}
         {device === "phone" ? null : confirm}
       </RowView>
