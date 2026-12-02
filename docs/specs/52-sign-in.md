@@ -368,3 +368,43 @@ minimum interval per user — **60 с** (= `RESEND_S`), sign-ups and sign-ins �
 
 - **PR-A (К1, этот):** зависимости `expo-apple-authentication`, `expo-web-browser` (правило 17, `npx expo install`), `app.json` (`ios.usesAppleSignIn`, plugin), `src/cloud/socialAuth.ts` (Apple nonce, Google окно, имя), `src/cloud/auth.tsx` (две функции в контексте), `auth/sign-in.tsx` (кнопки), маршрут `auth/callback` (сайт и натив), i18n блок `c1822.*`, DS (исключение Apple-кнопки, значок G), тесты С1–С5. Нужна сборка.
 - Ревью: code-reviewer + security-check; вид — «Одна дизайн-система»; design-reviewer и crm-reviewer — экран.
+
+### 15.9. Отзыв токена Apple при удалении аккаунта (#3395; этап 0, К1, 02.12.2026)
+
+**Зачем.** App Store 5.1.1(v): приложение с «Войти через Apple» при удалении учётной записи отзывает её токены у Apple (`POST https://appleid.apple.com/auth/revoke`). Без этого — отказ на проверке. Срок — до первой отправки в App Store (этап 6), но код — сейчас, пока свежи #1822 и спека 50.
+
+**Проверить, что уже сделано (`PLANNING.md` шаг 1а).** Сделано ли: нет — `delete-account` (`supabase/functions/delete-account/handler.ts`) закрывает вход в Supabase (`auth.admin.deleteUser`), но Apple не зовёт. Supabase при `signInWithIdToken` токенов Apple не хранит (он получает только `identityToken`), поэтому отзывать сейчас нечего — нужен свой refresh-токен. Что сломается: ничего, если без секретов всё молча пропускается.
+
+**Брейншторм — варианты.**
+
+| | Как | Плюсы | Минусы |
+|---|---|---|---|
+| А ✅ | После входа через Apple приложение шлёт `authorizationCode` (одноразовый, живёт 5 мин) в новую Edge-функцию `apple-token`; она меняет его у Apple (`/auth/token`) на `refresh_token` и хранит в `app.apple_tokens` (только сервер). `delete-account` перед закрытием входа зовёт `/auth/revoke` с ним и стирает строку | токен не бывает на телефоне; отзыв гарантирован при каждом удалении; так делают по документации Apple (TN3194) | новая функция, таблица и секрет .p8 |
+| Б | Отзывать `authorizationCode`, сохранённый на телефоне до удаления | без таблицы | код живёт 5 минут — к удалению давно мёртв; Apple такой отзыв не засчитывает |
+| В | Просить человека отозвать вручную (Настройки iPhone → Apple ID → «Вход с Apple») | без кода | не соответствует 5.1.1(v): отзыв — забота приложения |
+
+**Решение — А.** Подробно:
+1. `socialAuth.ts`: после успешного `signInWithIdToken` для Apple — `supabase.functions.invoke("apple-token", { body: { code: authorizationCode } })`, «выстрелил и забыл»: ошибка вход не ломает (повтор — при следующем входе через Apple; Apple отдаёт новый код на каждый вход).
+2. `apple-token` (verify_jwt): `uid` — только из токена; `provider = apple` в `auth.identities` этого человека, иначе 403 без подробностей; client_secret — ES256 JWT (`iss` = Team ID, `sub` = Bundle ID, `aud` = `https://appleid.apple.com`, `kid` = Key ID, живёт 5 мин) из секрета `APPLE_PRIVATE_KEY`; ответ Apple — только `refresh_token` в `app.apple_tokens (user_id pk → auth.users on delete cascade, refresh_token, client_id, updated_at)`; таблица без прав для API, функция пишет через `public.apple_token_save(uid, token)` только для `service_role` (правило 18). Токен в лог и в ответ не попадает.
+3. `delete-account`: шаг 2а между `delete_account` и `closeSignIn` — `apple_token_take(uid)` (service_role; возвращает и стирает строку) → `/auth/revoke` (`token_type_hint = refresh_token`), до 3 попыток; не вышло — запись в журнал без токена и строка в `app.erase_log`, удаление **не** держит (данные уже закрыты; 5.1.1(v) требует попытки, а Apple не даёт повторить без токена — поэтому токен стирается только после успешного отзыва или трёх неудач).
+4. Секретов нет (`APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_CLIENT_ID`) — `apple-token` отвечает 204 и ничего не пишет, `delete-account` пропускает шаг. **Шаг основателю:** Apple Developer → Keys → ключ «Sign in with Apple» (.p8) → в Supabase → Edge Functions → Secrets.
+
+**Оспаривание.**
+
+| № | Утверждение | Где | Вывод | Доказательство |
+|---|---|---|---|---|
+| О1 | «Отозвать токен при удалении — требование 5.1.1(v)» | #3395, §15.1 | **подтверждено** | App Review Guidelines 5.1.1(v); Apple TN3194 «Handling account deletions and revoking tokens for Sign in with Apple» |
+| О2 | «Приложение при первом входе сохраняет authorizationCode / refresh-токен на сервере» | #3395 | **оспорено** | не при первом — при **каждом** входе через Apple (новый код, старый refresh-токен заменяется); иначе человек, вошедший до этой правки, остаётся без токена |
+| О3 | «Серверная функция с ключом .p8 в секретах Supabase» | #3395 | **подтверждено** | тот же ключ нужен #3396 (веб-вход Apple); один секрет на обе задачи |
+| О4 | «Без отзыва удаление не завершать» | — (вариант) | **опровергнуто** | данные человека уже стёрты транзакцией `delete_account`; держать удаление из-за Apple — хуже для человека и для спеки 50 (удаление сразу); неудача — в журнал |
+
+**Приёмка — сценарии.**
+- С1. ДАНО вход через Apple; КОГДА приложение отправило `authorizationCode`; ТОГДА в `app.apple_tokens` строка этого человека, токена нет ни в ответе, ни в логе (unit функции с подделкой Apple).
+- С2. ДАНО человек вошёл почтой или Google; КОГДА зовёт `apple-token`; ТОГДА 403, строка не пишется.
+- С3. ДАНО у человека есть токен Apple; КОГДА он удаляет аккаунт; ТОГДА Apple получает `/auth/revoke` с этим токеном, строка стёрта, ответ `delete-account` прежний.
+- С4. ДАНО Apple отвечает ошибкой три раза; КОГДА удаление; ТОГДА аккаунт удалён, ответ прежний, в журнале запись без токена.
+- С5. ДАНО секретов нет; ТОГДА `apple-token` — 204 без записи, `delete-account` — прежний путь.
+- С6. ДАНО `authenticated`/`anon`; КОГДА читают `app.apple_tokens` или зовут `apple_token_save/take`; ТОГДА отказ (T-тест, правило 18).
+- Натив (правило 27): вход через Apple на пачке TestFlight → строка в таблице; удаление → в Настройках iPhone «Вход с Apple» GoRix пропадает.
+
+**PR.** Один PR К1: миграция + T, `apple-token`, шаг в `delete-account`, строка в `socialAuth.ts`, тесты (`appleToken.test.ts`, `deleteAccountFn.test.ts`). Ревью — `security-check` и `code-reviewer`.
