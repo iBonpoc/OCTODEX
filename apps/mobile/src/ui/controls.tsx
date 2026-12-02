@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldScroll, type FieldBinding } from "./requiredForm";
 import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
@@ -18,7 +18,7 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { focusPlan, lateSelectOk } from "./fieldFocus";
-import { framePath, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
+import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
 
@@ -610,6 +610,7 @@ export function TextField({
   big,
   plate,
   float,
+  invalid,
 }: {
   value: string;
   onChangeText: (s: string) => void;
@@ -636,7 +637,7 @@ export function TextField({
   onFocus?: () => void;
   /** a required field of a form (`useRequiredForm().field(id)`): its error, its place for the scroll, its focus */
   field?: FieldBinding;
-  /** «что вписать» under the field: alert + text, the frame `status.bad` (DS §11 п.2; the form gives it through `field`) */
+  /** «что вписать» under the field: alert + text, the frame `status.bad.text` (≥ 3:1, #3760; DS §11 п.2; the form gives it through `field`) */
   error?: string;
   testID?: string;
   /** the unit sign inside the field: «$» before the number, «%» / «ft» / «ea» after it (`mut`, DS А6.2) */
@@ -660,8 +661,11 @@ export function TextField({
    *  no frame (an error still draws the `status.bad` frame), its text 15/600 */
   plate?: boolean;
   /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
-   *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 52 phone / 48 wide */
+   *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 44 phone / 40 wide */
   float?: boolean;
+  /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
+   *  телефон или email» under the phones); the frame is on the field itself, not around its row */
+  invalid?: boolean;
 }) {
   const ro = useReadOnly();
   const { c } = useTheme();
@@ -692,6 +696,7 @@ export function TextField({
     (input.current as unknown as { select?: () => void } | null)?.select?.();
   };
   const shownError = error ?? field?.error;
+  const badFrame = !!shownError || !!invalid;
   const tid = testID ?? field?.testID;
   useEffect(() => {
     if (!focusNow) return;
@@ -726,21 +731,23 @@ export function TextField({
       { scale: 1 + (upPose.scale - 1) * lift.value },
     ],
   }));
-  const focusFrame = isFloat && focused && !shownError;
+  const focusFrame = isFloat && focused && !badFrame;
   const fw = focusFrame ? component.floatField.focusW : 1;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
   const [labelW, setLabelW] = useState(0);
-  const frameColor = shownError ? c.status.bad.fill : focusFrame ? c.ink : c.bdField;
+  const frameColor = badFrame ? c.status.bad.text : focusFrame ? c.ink : c.bdField;
   return (
-    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1] }}>
+    // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
+    // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
+    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0 }}>
     <View
       style={{
         minHeight: h,
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : shownError ? c.status.bad.fill : plate ? "transparent" : c.bdField,
-        borderTopColor: isFloat ? "transparent" : shownError ? c.status.bad.fill : plate ? c.hl : c.bdField,
+        borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
+        borderTopColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? c.hl : c.bdField,
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -853,7 +860,7 @@ export function TextField({
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
         submitBehavior={multi ? "newline" : chain ? "submit" : "blurAndSubmit"}
         accessibilityLabel={a11yLabel ?? label ?? placeholder}
-        aria-invalid={shownError ? true : undefined}
+        aria-invalid={badFrame ? true : undefined}
         style={{
           flex: 1,
           // the browser's <input> keeps its own width (~20 characters) and pushed the unit out of a narrow frame (#1990);
@@ -907,6 +914,23 @@ export function TextField({
     ) : null}
     </View>
   );
+}
+
+/** #3760: the field components whose caption goes inside them (DS §11 п.5) — `TextField` and the fields built on it */
+const FLOAT_FIELDS = new Set<unknown>([TextField]);
+/** a field made of one `TextField` that takes `float` + `label` (`MoneyField`, `PctField` in features/fields) */
+export function registerFloatField(...fields: unknown[]) {
+  for (const f of fields) FLOAT_FIELDS.add(f);
+}
+
+/**
+ * #3760 wave 1 (founder decisions #3760 / #3761; DS §11 п.5): a form's caption over ONE text field goes into the field — the
+ * floating label (`float`). Returns the field with its label inside, or null: the caller then draws the caption above as before
+ * (chips, a select, a date, a stepper, a row, a field in a `View`, several children; `floatsInside`).
+ */
+export function labelInside(label: string, children: ReactNode): ReactElement | null {
+  if (!floatsInside(children, FLOAT_FIELDS)) return null;
+  return cloneElement(children as ReactElement<{ float?: boolean; label?: string }>, { float: true, label });
 }
 
 /* ---------- Stepper: − value + (buttons 36, hit 44) ---------- */
