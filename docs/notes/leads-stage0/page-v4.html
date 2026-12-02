@@ -1,0 +1,281 @@
+<title>Лиды — как есть и как будет</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column of numbered cards (the founder's points), each with a «Как есть | Как будет» switch; phone frames 300 wide side by side with the reasoning */
+:root{
+  --bg:#F1EEE8; --card:#FBFAF7; --ink:#1F2228; --mut:#5C616D; --line:#DDD8CF;
+  --acc:#E9C64B; --onacc:#1F2228; --ok:#176428; --info:#3647C4; --warn:#944600; --bad:#B4232A;
+  --ph:#EFEBE5; --phcard:#E7E3DC; --phline:#D3CEC5; --phink:#1C1F24; --phmut:#5D6270;
+  --f:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#1D1F24; --card:#262930; --ink:#ECEDEF; --mut:#C3C7D0; --line:#3A3E47;
+  --acc:#E9C64B; --onacc:#1F2228; --ok:#9CF0A8; --info:#C2CCFF; --warn:#FFB47E; --bad:#FFAAAA;
+  --ph:#24272D; --phcard:#30343C; --phline:#41464F; --phink:#ECEDEF; --phmut:#C3C7D0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1D1F24; --card:#262930; --ink:#ECEDEF; --mut:#C3C7D0; --line:#3A3E47;
+  --acc:#E9C64B; --onacc:#1F2228; --ok:#9CF0A8; --info:#C2CCFF; --warn:#FFB47E; --bad:#FFAAAA;
+  --ph:#24272D; --phcard:#30343C; --phline:#41464F; --phink:#ECEDEF; --phmut:#C3C7D0; color-scheme:dark}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<style>
+[hidden]{display:none!important}
+html,body{overflow-x:hidden}
+.ihead>div:first-child{flex:1 1 260px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);font-size:15px;line-height:1.45}
+.wrap{max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px;display:flex;flex-direction:column;gap:20px}
+h1{font-size:28px;line-height:1.2;margin:0;text-wrap:balance}
+h2{font-size:19px;margin:0;text-wrap:balance}
+p{margin:0}
+.lede{color:var(--mut);max-width:68ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px}
+.tag{font-size:12.5px;padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mut)}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.sum ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.q{border-left:3px solid var(--warn);padding-left:12px}
+.q b{color:var(--warn)}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px}
+nav.toc a{font-size:13px;color:var(--ink);text-decoration:none;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+nav.toc a:focus-visible,button:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:12px}
+.ihead{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;justify-content:space-between}
+.num{font-family:var(--mono);font-size:12px;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
+.said{color:var(--mut);font-size:14px;max-width:70ch}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex:none}
+.seg button{font:inherit;font-size:13.5px;border:0;background:transparent;color:var(--mut);padding:6px 12px;border-radius:8px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.body{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:700px){.body{grid-template-columns:minmax(0,1fr)}}
+.pane{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pane h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:0}
+.pane ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.better{border-top:1px dashed var(--line);padding-top:10px}
+.better b{color:var(--ok)}
+.shots{display:flex;flex-direction:column;gap:10px}
+.shot{width:100%;max-width:300px;border-radius:22px;border:1px solid var(--line);display:block}
+.shot.d{display:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .shot.l{display:none}:root:not([data-theme="light"]) .shot.d{display:block}}
+:root[data-theme="dark"] .shot.l{display:none}:root[data-theme="dark"] .shot.d{display:block}
+.cap{font-size:12px;color:var(--mut)}
+code{font-family:var(--mono);font-size:12.5px;background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+table{border-collapse:collapse;font-size:13.5px;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.tbl{overflow-x:auto}
+.ds{font-size:13.5px;background:var(--bg);border-radius:10px;padding:10px 12px;color:var(--mut)}
+/* --- phone mockups (prototype «как будет»; app tokens approximated) --- */
+.ph{width:100%;max-width:300px;background:var(--ph);color:var(--phink);border:1px solid var(--line);border-radius:26px;padding:14px 12px 16px;display:flex;flex-direction:column;gap:9px;font-size:12.5px;line-height:1.35;position:relative;overflow:hidden}
+.ph .top{display:flex;justify-content:space-between;align-items:center;color:var(--phmut);font-size:12px}
+.ph .circ{width:26px;height:26px;border-radius:50%;background:var(--phcard);display:inline-grid;place-items:center;font-size:14px;color:var(--phink)}
+.ph .name{font-size:21px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:11px;font-weight:500;padding:2px 7px;border-radius:999px;background:var(--phcard);white-space:nowrap}
+.pill.bad{color:var(--bad)} .pill.info{color:var(--info)} .pill.warn{color:var(--warn)} .pill.ok{color:var(--ok)}
+.grp{background:var(--phcard);border-radius:12px;display:flex;flex-direction:column}
+.row{display:flex;gap:9px;align-items:center;padding:8px 10px;border-top:1px solid var(--phline);min-height:34px}
+.row:first-child{border-top:0}
+.row .ic{width:22px;height:22px;border-radius:50%;background:var(--ph);display:grid;place-items:center;font-size:11px;flex:none}
+.row .tx{flex:1;min-width:0}
+.row .sub{color:var(--phmut);font-size:11.5px}
+.row .chev{color:var(--phmut)}
+.row.act{color:var(--info);font-weight:500}
+.row.red{color:var(--bad)}
+.gt{font-weight:600;font-size:13px;display:flex;justify-content:space-between}
+.gt span{font-weight:400;color:var(--phmut);font-size:11.5px}
+.now{background:var(--phcard);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.now .k{font-size:10px;letter-spacing:.06em;color:var(--phmut);text-transform:uppercase}
+.now .t{font-weight:600;font-size:14px}
+.btn{align-self:flex-start;background:var(--acc);color:var(--onacc);font-weight:600;border-radius:10px;padding:7px 14px;font-size:13px}
+.btn2{align-self:center;background:var(--phcard);border:1px solid var(--phline);border-radius:10px;padding:6px 12px;font-size:12.5px}
+.tabs{display:flex;gap:4px;font-size:12px;overflow:hidden;white-space:nowrap}
+.tabs span{padding:4px 8px;border-radius:8px;color:var(--phmut)}
+.tabs span.on{background:var(--phcard);color:var(--phink);font-weight:600}
+.tabs sup{font-size:9.5px}
+.sheet{background:var(--phcard);border-radius:16px 16px 0 0;margin:6px -12px -16px;padding:12px 12px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+.sheet .sh{font-weight:600;font-size:15px;display:flex;justify-content:space-between}
+.sheet .grp{background:var(--ph)}
+.sheet .row .ic{background:var(--phcard)}
+.fld{background:var(--ph);border:1px solid var(--phline);border-radius:9px;padding:7px 9px;display:flex;justify-content:space-between;gap:8px}
+.fld .ph2{color:var(--phmut)}
+.lbl{font-size:11px;color:var(--phmut)}
+.steps{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11.5px}
+.steps i{font-style:normal;color:var(--phmut)}
+.steps b{font-weight:600}
+.menu{position:absolute;right:12px;top:44px;width:200px;background:var(--phcard);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);display:flex;flex-direction:column;z-index:2}
+.menu div{padding:8px 11px;border-top:1px solid var(--phline)}
+.menu div:first-child{border-top:0}
+.tog{width:30px;height:18px;border-radius:9px;background:var(--ok);position:relative;flex:none}
+.tog::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--ph)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.grid3 div{aspect-ratio:1;border-radius:8px;background:var(--phcard);display:grid;place-items:center;font-size:10.5px;color:var(--phmut);text-align:center;padding:3px}
+.av{width:28px;height:28px;border-radius:50%;background:var(--ph);display:grid;place-items:center;font-size:10.5px;font-weight:600;flex:none}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hist .e{background:var(--phcard);border-radius:10px;padding:7px 9px}
+.hist .e .sub{color:var(--phmut);font-size:11px}
+@media (prefers-reduced-motion: no-preference){.seg button{transition:background .16s}}
+</style>
+<style>
+.global{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.global h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:0}
+.pairs{display:flex;flex-direction:column;gap:18px}
+.duo{display:flex;flex-direction:column;gap:6px}
+.duo .cap2{font-size:13px;color:var(--ink);font-weight:600}
+.duo .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px}
+.duo .side{display:flex;flex-direction:column;gap:4px;min-width:0}
+.duo .lab{font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.duo .lab.w{color:var(--ink)}
+.duo img.shot{max-width:100%;border-radius:16px;cursor:zoom-in}
+.duo .none{max-width:none;height:100%;display:grid;place-items:center;min-height:120px}
+#lb{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;gap:12px;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));cursor:zoom-out}
+#lb img{max-height:100%;max-width:min(430px,48vw);border-radius:18px;object-fit:contain}
+#lb .one{max-width:min(430px,100%)}
+.pairs figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pairs figcaption{font-size:12.5px;color:var(--mut)}
+.rule{font-size:13.5px;background:var(--bg);border-radius:10px;padding:10px 12px}
+.rule b{color:var(--ink)}
+.none{font-size:13px;color:var(--mut);border:1px dashed var(--line);border-radius:14px;padding:16px;text-align:center;max-width:300px}
+.ok-badge{display:inline-flex;gap:6px;align-items:center;font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.ok-badge b{color:var(--ok)}
+.answers li{margin-bottom:4px}
+.seg-all{display:none;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <div class="num">GoRix · этап 0 · папка #3196 · версия 4 по #3401</div>
+    <h1>Лиды: как есть и как будет</h1>
+    <p class="lede">Главное слово основателя: ничего своего. Каждая правка меняет общий компонент или правило дизайн-системы, а не один экран. Поэтому у каждого пункта есть блок «Глобальная правка: где ещё изменится» — те же снимки на других экранах: клиент, смета, счёт, работа. Слева «как есть», справа «как будет» — сняты с приложения одинаковыми данными; нажатие на снимок открывает пару крупно, 390, тема снимка следует теме страницы. «Как будет» снят с рабочей копии кода, в репозиторий это не попадало.</p>
+    <div class="meta"><span class="tag">main 02.12</span><span class="tag">390 · светлая и тёмная</span><span class="tag">согласовано: crm-reviewer · design-reviewer</span><span class="tag">статус и окна — с чатом дизайн-системы (#3402)</span></div>
+  </header>
+
+  <section class="sum" aria-labelledby="ah">
+    <h2 id="ah">Есть 1 вопрос</h2>
+    <p class="q"><b>#3407 — что обязательно лиду для сметы.</b> Совет: телефон или почта (хватит одного), адрес с zip и суть просьбы. Если ответа нет — делаем так. Подробно — пункт 3.</p>
+    <h2>Что вы приняли в версии 3 — остаётся</h2>
+    <ul class="answers" style="margin:0;padding-left:20px">
+      <li>«Сейчас» — две строки, кнопка справа.</li>
+      <li>«Переписка» отдельно; «История» — общая для лида, клиента и работы, по дням, один компонент ленты.</li>
+      <li>Файл можно добавить в любой момент.</li>
+    </ul>
+    <h2>Что переделано по вашему разбору (#3401)</h2>
+    <ul class="answers" style="margin:0;padding-left:20px">
+      <li>Строка списка — 4 строки, одна схема для лидов, клиентов, смет; шесть примеров «много всего» (пункт 1).</li>
+      <li>Статус в 2 строки убран: один светящийся бейдж, смена — меню у бейджа (пункт 2; правило окон — #3402).</li>
+      <li>«Чего не хватает» убрано, «Что нужно» → «Запрос клиента» (пункт 3).</li>
+      <li>Панель контактов — поверх, одна кнопка, прокрутка внутри, без дублей (пункт 4).</li>
+      <li>«Срок» + «Время» → одно поле «Когда» (пункт 5).</li>
+      <li>Пункты «Лид Roofing» и «прежние пункты» переписаны простыми словами (пункты 6, 8); ошибка про «одну группу» исправлена (пункт 7).</li>
+    </ul>
+    <h2>Хвосты</h2>
+    <ul class="answers" style="margin:0;padding-left:20px">
+      <li>Уже исправлено и влито 30.11: «К чему» не выкидывает из задачи (#3213); ответ лиду — на языке клиента (#3214).</li>
+      <li>Заведены задачи: #3404 — у «Новая задача» в «＋» лишняя галочка; #3405 — замер Gutters только у лидов на водостоки.</li>
+      <li>Окончательный вид меню статуса — после таблицы окон #3402 (сегодня).</li>
+    </ul>
+  </section>
+  <nav class="toc" aria-label="Пункты" id="toc"></nav>
+  <main id="items" style="display:flex;flex-direction:column;gap:20px"></main>
+</div>
+
+<script>
+const IMG=(set,k,n)=>set==='v2'?`img/${k}/${n}`:`img/${set}/${k}/${n}`;
+// a figure: was/will image pair keyed by mode; n=null → «экрана нет»
+const img=(k,n,cap,set)=>n===null?`<div class="none">Такого экрана сейчас нет</div>`:`<img class="shot l" data-zoom src="${IMG(set,k,n)}-light.jpg" alt="${cap} — ${k==='was'?'как есть':'как будет'}, светлая тема" loading="lazy"><img class="shot d" data-zoom src="${IMG(set,k,n)}-dark.jpg" alt="${cap} — ${k==='was'?'как есть':'как будет'}, тёмная тема" loading="lazy">`;
+// one pair: «как есть» left, «как будет» right; wasCap — when the left shot shows something else than the caption
+const duo=(w,v,cap,set='v4',wasCap)=>`<div class="duo"><div class="cap2">${cap}</div><div class="row2"><div class="side"><div class="lab">Как есть</div>${img('was',w,cap,set)}${wasCap?`<div class="cap">${wasCap}</div>`:''}</div><div class="side"><div class="lab w">Как будет</div>${img('will',v,cap,set)}</div></div></div>`;
+const pairs=(list)=>`<div class="pairs">${list.map(([w,v,cap,set,wasCap])=>duo(w,v,cap,set,wasCap)).join('')}</div>`;
+
+const ITEMS=[
+ {id:'p1',n:'1',t:'Строка списка — 4 строки, одна схема для всех списков',
+  said:'«Сделаем карточку не на 3 строки, а на 4… Почему у лида видно только город, а у клиента адрес и город? „Без ответа 3 дня“ и „fence repair“ в деньгах у нас в одной строке… Хочу видеть больше вариантов: где адрес, ошибки, проблемы, если много всего на карточке».',
+  lead:[['01-leads','01-leads','Список лидов: новый без адреса, ждёт 3 дня, записан на оценку']],
+  text:['<b>Каждая строка — одно дело:</b><br>1 — <b>имя</b>, справа <b>одна</b> плашка, значок и слово: самое срочное;<br>2 — <b>адрес «улица, город»</b> — у лида так же, как у клиента; нет адреса — «Без адреса · Encino»; несколько адресов — «+2»;<br>3 — <b>что за работа</b>: «Fence repair · сломаны 3 секции»;<br>4 — <b>одно</b>: ближайшее событие с датой («Оценка завтра 9:00 AM») или деньги <b>со словом</b> («Смета $2,400 · черновик», «Долг $1,840 · INV-0102»). Сказать нечего — строки нет.',
+   '<b>Когда «много всего»</b> — справа одна плашка, по важности: просрочен счёт → долг → ждёт ответа → смету открыли / нет ответа N дней → вернулся с паузы. Остальное — в «Требует внимания». Не влезает — сначала обрезается название работы, потом улица; город, сумма и слово при сумме не режутся.',
+   '«Ждёт 3 дня» теперь справа от имени, «Fence repair» — своей строкой, деньги — своей. Источник (Thumbtack, Yelp) из строки убран — он в «Сведениях» лида и в фильтре. Номер 0042 под аватаром убран — он в шапке лида, поиск по номеру остаётся.',
+   '<b>Найдено при проверке:</b> у клиента David Kim сейчас «⊗ $1,840» без слова — по значку не понять, что это (правило 2: всегда значок и слово). Будет «⊗ Просрочен 9 дн» справа и «Долг $1,840 · INV-0102» внизу.'],
+  table:`<div class="tbl"><table><tr><th>Пример</th><th>1 · имя · справа</th><th>2 · адрес</th><th>3 · работа</th><th>4 · событие или деньги</th></tr><tr><td>Лид новый, без адреса</td><td>Kevin Brooks · ⓘ Новый · 4 мин</td><td>Без адреса · Encino</td><td>Water heater</td><td>—</td></tr><tr><td>Лид ждёт 3 дня</td><td>Юрий Бонпок · ⊗ Ждёт 3 дн</td><td>12 Maple Ave, Glendale</td><td>Fence repair · сломаны 3 секции</td><td>Смета $2,400 · черновик</td></tr><tr><td>Лид на оценку</td><td>Мария Гарсия</td><td>48 Oak St, Burbank</td><td>Gutters · заменить водостоки</td><td>Оценка завтра 9:00 AM</td></tr><tr><td>Клиент с долгом и просрочкой</td><td>David Kim · ⊗ Просрочен 9 дн</td><td>4512 Ventura Can…, Sherman Oaks</td><td>Kitchen faucet + disposal</td><td>Долг $1,840 · INV-0102</td></tr><tr><td>Клиент, 3 адреса</td><td>Sarah Mitchell</td><td>1420 Oak Grove Ave, Pasadena +2</td><td>Bathroom remodel</td><td>Выезд завтра 9:00 AM</td></tr><tr><td>Смета</td><td>Robert Chen · $4,200</td><td>735 N Kenwood St, Glendale</td><td>Panel upgrade · EST-0006</td><td>ⓘ Открыта клиентом · сегодня</td></tr></table></div>`,
+  global:[['01b-clients','01b-clients','Клиенты — та же схема'],['01c-estimates','01c-estimates','Сметы — та же схема, справа сумма']],
+  rule:'<b>Согласовано:</b> design-reviewer и crm-reviewer (02.12). <b>Дописать в DS §5.5:</b> «Строка записи — до 4 строк: имя + одна плашка по важности; адрес „улица, город“ (+N); работа; событие с датой или деньги со словом; пустая строка не рисуется; в денежных списках справа сумма». Каждая запись — своей рамкой (правило 12).'},
+ {id:'p2',n:'2',t:'Статус — светится бейджем, смена — меню у бейджа',
+  said:'«Статус 2 строки не принимаю… Сделай какой-то статус где-то. Пусть он светится, виден будет, но чтобы или селектор появлялся, или окно модальное».',
+  lead:[['02-lead-top','02-lead-top','Лид: статус — один бейдж в шапке'],['02s-lead-status-menu','02s-lead-status-menu','Нажатие на бейдж — меню у бейджа','v4','сейчас — шторка «Статус» снизу']],
+  text:['Цепочки этапов в 2 строки больше нет. Под именем — <b>один бейдж</b> своей строкой: значок, слово в цвете статуса и «⌄» («Новый ⌄», «На связи ⌄»…). Пройденные этапы — в «Истории».',
+   'Нажатие на бейдж — <b>меню рядом с бейджем</b>, как в iPhone (не шторка снизу): сверху — текущий статус, ниже только то, что можно сделать руками: «Отметить: на связи», «Сделать клиентом…», «Отложить до…» (Завтра · Через 3 дня · Следующая неделя · Выбрать дату…); отдельно красным — «Закрыть лид…». Главного шага («Записать на оценку») в меню нет — он кнопкой «Сейчас». Делать нечего — у бейджа нет «⌄», он не нажимается; у закрытого лида — кнопка «Открыть лид снова». Пункт с «…» открывает окно, где нужно что-то указать (дата, кто, причина). «Вернуть сейчас» и «Открыть снова» — сразу, с тостом «Вернуть».',
+   'Этапы, которые ставятся сами (ответили, записали, отправили смету, клиент подписал), в меню не выбираются — их просто видно на бейдже.',
+   '<b>«Просрочен» — откуда:</b> счёт сам становится «Просрочен», когда срок оплаты прошёл, а он не оплачен полностью. Руками не ставится, в меню нет — только бейдж «⊗ Просрочен 9 дн».',
+   '<b>Пока предварительно:</b> правило «когда меню, когда окно, когда шторка снизу» делает чат дизайн-системы (#3402, приоритет). Его таблица окон прошла ревью (design + crm) и ждёт вашего «да» — этот пункт сделан по ней.'],
+  global:[['04b-estimate-top','04b-estimate-top','Смета: бейдж «Открыта»'],['04c-invoice-top','04c-invoice-top','Счёт: бейдж «Частично оплачен»'],['04d-job-top','04d-job-top','Работа: бейдж «Запланирована»']],
+  rule:'<b>Правило окон — #3402</b> (чат «Одна дизайн-система»): статус — бейдж; смена — меню у бейджа (pull-down, Apple HIG); опасное — отдельной группой красным; нужен ввод — шторка следующего шага. Одно для лида, сметы, счёта, работы. «Объединить», «Удалить ошибочный» — в «⋯» (это действия над лидом, не статус).'},
+ {id:'p3',n:'3',t:'«Что нужно» → «Запрос клиента»; «Чего не хватает» — убрать',
+  said:'«Не понимаю вообще сути этих 2 блоков… Обсуди с ревьюерами, нужно оно или нет. Если нужно — продумать, что там должно отображаться, как, вёрстку».',
+  lead:[['03-lead-overview','03-lead-overview','Обзор лида: «Запрос клиента»'],['03f-estimate-missing','03f-estimate-missing','«Составить смету» без адреса: спрашивает только адрес','v4','сейчас — жёлтая карточка «Чего не хватает для сметы»']],
+  text:['<b>Ревьюеры: первый блок нужен, второй — нет.</b>',
+   '<b>«Запрос клиента»</b> (было «Что нужно») — это и есть лид: что просит клиент. Сверху — его слова с подписью («написал в Thumbtack · вчера»), под ними направление, когда, бюджет. Каждая строка открывает свою правку. Так у Jobber (Request).',
+   '<b>«Чего не хватает для сметы»</b> — отдельной жёлтой карточки нет. Недостающее видно там, где оно живёт: «Без адреса» в строке списка, «＋ Адрес» в панели контактов. А когда нажимаешь «Составить смету» — одно окно просит <b>только то, чего нет</b> (как Jobber и Housecall Pro).',
+   '<b>Вопрос #3407:</b> что обязательно для сметы. Совет — телефон <b>или</b> почта (хватит одного), адрес с zip и суть просьбы. Сейчас обязательны все пять, и почта тоже, хотя смету можно отправить SMS.'],
+  global:[],
+  rule:'<b>Правило есть:</b> группа строк ListGroup, строка-действие «＋ поле» (DS §12.3 п.6). Новое — проверка недостающего в момент действия, а не отдельной карточкой.'},
+ {id:'p4',n:'4',t:'«Контакты и сведения» — поверх, одна кнопка, без дублей',
+  said:'«Чтобы информация не дублировалась, и анимация была нормальная: или с другим z-индексом, или выталкивает контент вниз… Одна кнопка или две? Если много информации — как скроллиться?»',
+  lead:[['03d-lead-contacts','03d-lead-contacts','Лид: панель контактов поверх экрана','v4','сейчас у лида такой панели нет — свои блоки в обзоре']],
+  text:['<b>Анимация — поверх, не раздвигает.</b> Панель выезжает из-под шапки и ложится поверх экрана, сзади — затемнение. Экран под ней не двигается (Apple: временная панель не сдвигает основной экран — так ничего не прыгает). В v3 она раздвигала экран — это и было некрасиво.',
+   '<b>Кнопка одна</b> — «⌄» у имени, при открытой панели она становится «⌃». Закрыть ещё можно нажатием на затемнение или смахиванием вверх. Нижнюю «Скрыть контакты» убираем — она повторяла верхнюю.',
+   '<b>Много информации:</b> панель не выше экрана (снизу всегда видна полоса затемнения — понятно, куда нажать, чтобы закрыть), внутри прокрутка; «Изменить» закреплено внизу панели.',
+   '<b>Без дублей:</b> один человек — одна строка («Tom Mitchell», под ним «Супруг(а) · (626) 555-0144», справа звонок и SMS); «Ведёт», источник и цена лида — только в «Сведениях»; у лида без адреса — строка «＋ Адрес».'],
+  global:[['03e-client-contacts','03e-client-contacts','Клиент: та же панель — много людей и адресов, прокрутка внутри']],
+  rule:'<b>Дописать в DS §12.13:</b> «Панель „⌄“ у объекта — всегда поверх с затемнением, не раздвигает; одна кнопка „⌄/⌃“; высота ≤ экран − 88, прокрутка внутри, „Изменить“ закреплено снизу». Найдено дизайнером: кнопки связи у клиента — круги без подписей, у лида — с подписями; станут одного вида (с подписями).'},
+ {id:'p5',n:'5',t:'Задача: «Срок» и «Время» → одно поле «Когда»',
+  said:'«Я не понимаю, что значит срок. Ну, типа время или нет? Есть ещё срок, а есть ещё время. Что это значит?»',
+  lead:[['08-task-when','08-task-when','Новая задача: «Когда»'],['08c-task-when-time','08c-task-when-time','Выбрали время — видна занятость','v4','сейчас — переключатель «Время» и «Начало»']],
+  text:['<b>Что было:</b> «Срок» — до какого дня сделать задачу; «Время» — во сколько она стоит в Плане. Это два разных понятия, а рядом ещё полоса занятости — задача выглядела как встреча.',
+   '<b>Будет одно поле «Когда»:</b> «Завтра, ср, 2 дек. · в любое время». Нажал — «Сегодня · Завтра · Выбрать день…» и строка «Во сколько» (необязательно). Выбрал время — задача встаёт в План на это время, и только тогда появляется полоса занятости. Как в Напоминаниях iPhone и в Jobber (дата + «Any time»).',
+   '«Задача по Юрий Бонпок» → «Для кого: Юрий Бонпок · Лид».',
+   '<b>«Записать на оценку»:</b> выбор людей (имена с галочкой прямо в форме) убираем. Один человек — меню у поля с аватарами; несколько — поле с именами, нажатие открывает окно с галочками и кнопкой «Готово · 2» (правило окон #3402). Время по умолчанию — первое свободное <b>в рабочие часы</b> (сейчас 8:00 AM сразу помечено «Вне рабочих часов»).'],
+  global:[],
+  rule:'<b>Дописать в DS А9:</b> «Срок задачи — поле „Когда“: день, время необязательно, по умолчанию „в любое время“; занятость — только после выбора времени». Блоки дня, которые понравились, остаются.'},
+ {id:'p6',n:'6',t:'Переформулировано: «Лид Roofing — ничего про замер»',
+  said:'«Не понял, что ты здесь предлагаешь. Переформулируй вопрос и продублируй мне».',
+  lead:[['05-lead-gutter','05-lead-gutter','Лид на водостоки (Gutters): кнопка «Сделать замер»','v3'],['03-lead-overview','03-lead-overview','Лид на крышу (Roofing): замера нет, кнопка «Составить смету»','v3']],
+  text:['<b>Простыми словами.</b> У компании включён модуль Gutters (водостоки). Пришёл лид «течёт крыша» — это Roofing, не водостоки.',
+   '<b>Сейчас:</b> у этого кровельного лида всё равно есть строка «Замер gutter» — модуль не знает, про что лид, и кладёт замер всем. Это лишнее.',
+   '<b>Будет:</b> у лида на крышу замера нет, главная кнопка — «Составить смету». У лида на водостоки — «Сделать замер», и смета соберётся сама из замера. Модуль Gutters не подключён — про замер нигде ничего.',
+   'Задача на исправление — #3405. Решать тут нечего, это показ правила.'],
+  global:[],
+  rule:'<b>Правило ядра и модулей:</b> шаг считает ядро; модуль заменяет его только для своего направления.'},
+ {id:'p7',n:'7',t:'Вкладка «Сметы» — каждая смета своей рамкой (исправлено)',
+  said:'«У нас общее правило списков как раз разделено по блокам… Где ты взял, что всё в одном блоке? Это какая-то ошибка. Найди, откуда взялось, и исправь».',
+  lead:[['09-lead-estimates','09-lead-estimates','Лид: «Сметы» — каждая своей рамкой']],
+  text:['<b>Откуда ошибка:</b> в правилах репозитория (CLAUDE.md, правило 12) оставался старый текст от 21.11 «одной карточкой». Ваше решение 26.11 (#3017) — каждая запись своей рамкой — было в коде, но не в тексте правила. Прошлая версия страницы прочитала старый текст.',
+   '<b>Исправлено:</b> текст правила 12 переписан (#3324), страница и спека — тоже. Сметы у лида и у клиента — каждая своей рамкой, «＋ Смета» последней.'],
+  global:[],
+  rule:'<b>Правило 12:</b> «Списки — каждая запись своей рамкой» (#3017).'},
+ {id:'p8',n:'8',t:'Переформулировано: прежние пункты («К чему», файлы, переключатель)',
+  said:'«Ошибка к чему. Файлы. Вообще не понимаю, что здесь появился переключатель какой-то… Перефразируй».',
+  lead:[['06-task-form','06-task-form','Задача: переключатель «Время» — это он','v2']],
+  text:['<b>«К чему»</b> — раньше в новой задаче строка с именем клиента выкидывала из формы, и набранное пропадало. <b>Уже исправлено</b> (влито 30.11, #3213) — решать ничего не нужно.',
+   '<b>Переключатель</b> на снимке — это «Время» в форме задачи. Он уходит: вместо «Срок» + переключатель + «Начало» — одно поле «Когда» (пункт 5).',
+   '<b>Файлы</b> — «Добавить файл в любой момент» вы приняли; делаем.',
+   'Ещё одно уже исправлено: «Ответить» лиду теперь пишет текст на языке клиента, а не на языке приложения (#3214, влито 30.11).'],
+  global:[],
+  rule:'Новых решений тут нет.'}
+];
+
+const toc=document.getElementById('toc'),box=document.getElementById('items');
+const setMode=(el,v)=>{el.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===v)));el.querySelectorAll('[data-p]').forEach(p=>p.hidden=p.dataset.p!==v);};
+for(const it of ITEMS){
+  const a=document.createElement('a');a.href='#'+it.id;a.textContent='п. '+it.n;toc.append(a);
+  const el=document.createElement('article');el.className='item';el.id=it.id;
+  const glob=it.global.length?`<div class="global"><h3>Глобальная правка: где ещё изменится</h3>${pairs(it.global)}</div>`:'';
+  el.innerHTML=`<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><div class="num">Пункт ${it.n}</div><h2>${it.t}</h2><p class="said">Основатель: ${it.said}</p></div>
+  ${pairs(it.lead)}${glob}
+  <div class="pane"><h3>Как будет</h3><ul>${it.text.map(x=>`<li>${x}</li>`).join('')}</ul>${it.table||''}<p class="rule">${it.rule}</p></div>`;
+  box.append(el);
+}
+// tap a shot — both sides of its pair large (one if the other side has no screen); tap again — close
+const lb=document.createElement('div');lb.id='lb';lb.hidden=true;lb.setAttribute('role','dialog');lb.setAttribute('aria-label','Снимок крупно');document.body.append(lb);
+const shown=el=>el.offsetParent!==null;
+document.addEventListener('click',e=>{
+  const t=e.target.closest('img[data-zoom]');
+  if(t){const row=t.closest('.row2');const imgs=[...row.querySelectorAll('img[data-zoom]')].filter(shown);lb.innerHTML=imgs.map(i=>`<img src="${i.src}" alt="${i.alt}" class="${imgs.length===1?'one':''}">`).join('');lb.hidden=false;return;}
+  if(!lb.hidden&&e.target.closest('#lb')){lb.hidden=true;lb.innerHTML='';}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){lb.hidden=true;lb.innerHTML='';}});
+</script>

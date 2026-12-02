@@ -1,0 +1,1655 @@
+diff --git a/apps/mobile/src/app/(tabs)/clients.tsx b/apps/mobile/src/app/(tabs)/clients.tsx
+index 8c23426..69f292c 100644
+--- a/apps/mobile/src/app/(tabs)/clients.tsx
++++ b/apps/mobile/src/app/(tabs)/clients.tsx
+@@ -1,4 +1,5 @@
+ import { useDayWord } from "@/features/useDayWord";
++import { shortAddress } from "@/features/shortAddress";
+ import { useMemo, useState } from "react";
+ import { View } from "react-native";
+ import { router } from "expo-router";
+@@ -126,7 +127,20 @@ export default function Clients() {
+         : dups.get(c.id)?.length
+           ? { status: "warn" as const, label: t("clientDup.sign") }
+           : undefined;
++    // v4 draft (#3401): the four lines
++    const props = db.properties.filter((p) => p.customerId === c.id);
++    const lateInv = db.invoices.filter((i) => i.customerId === c.id && i.paidCents < i.totalCents).sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""))[0];
++    const job = db.jobs.filter((j) => j.customerId === c.id).slice(-1)[0];
++    const four = {
++      badge: overdue ? { status: "bad" as const, label: t("w2m.due.late", { d: overdue.days }) } : m && m.owesCents > 0 ? { status: "warn" as const, label: "Долг" } : status ?? undefined,
++      addr: props[0] ? shortAddress(props[0].address, props[0].city) : undefined,
++      addrMore: props.length > 1 ? props.length - 1 : undefined,
++      work: (next ? db.jobs.find((j) => j.id === next.jobId)?.title : undefined) ?? job?.title,
++      next: m && m.owesCents > 0 ? `Долг ${moneyWhole(m.owesCents)}${lateInv?.number ? ` · ${lateInv.number}` : ""}` : next ? `Выезд ${nextDay.toLowerCase()} ${time(next.start)}` : undefined,
++      nextIcon: m && m.owesCents > 0 ? ("dollar" as const) : next ? ("calendar" as const) : undefined,
++    };
+     return {
++      four,
+       key: c.id,
+       testID: `client-row-${c.id}`,
+       title: c.name,
+diff --git a/apps/mobile/src/app/(tabs)/leads.tsx b/apps/mobile/src/app/(tabs)/leads.tsx
+index d5ca921..2368059 100644
+--- a/apps/mobile/src/app/(tabs)/leads.tsx
++++ b/apps/mobile/src/app/(tabs)/leads.tsx
+@@ -1,4 +1,6 @@
+ import { useState } from "react";
++import { useDayWord } from "@/features/useDayWord";
++import { categoryLabel } from "@/features/serviceCategories";
+ import { Linking } from "react-native";
+ import { Redirect, router, useLocalSearchParams } from "expo-router";
+ import { useListPanel } from "@/nav/listPanel";
+@@ -61,7 +63,8 @@ export default function Leads() {
+ 
+ function LeadsList() {
+   useTick();
+-  const { t, day } = useI18n();
++  const { t, day, time, moneyWhole } = useI18n();
++  const dw = useDayWord();
+   const store = useStore();
+   const { db, role } = store;
+   const toast = useToast();
+@@ -130,7 +133,34 @@ function LeadsList() {
+         ? [{ key: "reopen", label: t("swipe.reopen"), icon: "undo", onPress: () => toast.show(t("lead.reopened", { name: l.name }), store.reopenLead(l.id)), testID: `lead-row-reopen-${l.id}` }]
+         : [];
+     const sv = leadStatusView[l.status];
++    // v4 draft (#3401): the four lines
++    const ests = db.estimates.filter((e) => e.leadId === l.id);
++    const viewed = ests.find((e) => e.viewedAt && e.status === "sent");
++    const badge =
++      turn.kind === "step" && turn.status === "bad" ? { status: "bad" as const, label: "Просрочен" }
++      : turn.kind === "reply" && wait ? { status: turn.status, label: `Ждёт ${wait}` }
++      : viewed ? { status: "info" as const, label: "Смету открыли" }
++      : l.snoozedUntil && Date.parse(l.snoozedUntil) < Date.now() ? { status: "info" as const, label: "Вернулся с паузы" }
++      : !isOpenLead(l) ? { status: sv.status, label: t(sv.label) }
++      : undefined;
++    const cat = db.serviceCategories.find((x) => x.id === l.serviceCategoryId);
++    const words = (l.message || "").replace(/[.!?].*$/s, "").split(/\s+/).filter(Boolean);
++    const ask = words.length ? words.slice(0, 4).join(" ").toLowerCase() + (words.length > 4 ? "…" : "") : "";
++    const work = [l.service || (cat ? categoryLabel(cat, t as never) : ""), ask].filter(Boolean).join(" · ");
++    const visit = db.visits.filter((v) => v.leadId === l.id && !v.closed && Date.parse(v.start) > Date.now() - 3600e3).sort((a, b) => a.start.localeCompare(b.start))[0];
++    const est = ests[0];
++    const estWord = est ? (est.status === "draft" ? "черновик" : est.viewedAt ? "открыта" : est.status === "sent" ? "отправлена" : est.status === "approved" ? "подписана" : "") : "";
++    const next = visit ? `Оценка ${dw(visit.start).toLowerCase()} ${time(visit.start)}` : est ? `Смета ${moneyWhole(est.totalCents)}${estWord ? ` · ${estWord}` : ""}` : undefined;
++    const four = {
++      badge,
++      addr: l.address ? shortAddress(l.address, l.city) : `Без адреса${l.city ? ` · ${l.city}` : ""}`,
++      addrNone: !l.address,
++      work: work || undefined,
++      next,
++      nextIcon: visit ? ("calendar" as const) : est ? ("estimate" as const) : undefined,
++    };
+     return {
++      four,
+       key: l.id,
+       testID: `lead-row-${l.id}`,
+       title: l.name || "—",
+diff --git a/apps/mobile/src/app/integrations.tsx b/apps/mobile/src/app/integrations.tsx
+new file mode 100644
+index 0000000..91e9b23
+--- /dev/null
++++ b/apps/mobile/src/app/integrations.tsx
+@@ -0,0 +1,32 @@
++// ЧЕРНОВИК ДЛЯ СНИМКОВ (этап 0, #3206) — не коммитить.
++import { View } from "react-native";
++import { router } from "expo-router";
++import { space } from "@octo/design-tokens";
++import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
++import { T } from "@/ui/primitives";
++import { Screen } from "@/ui/surfaces";
++
++/** «Настройки → Интеграции»: каналы переписки и площадки лидов — каждый своей строкой со статусом; нажатие — настройка канала. */
++export default function Integrations() {
++  const back = () => (router.canGoBack() ? router.back() : router.replace("/more"));
++  const off = { status: "neutral" as const, label: "Не подключено" };
++  return (
++    <Screen title="Интеграции" back={back} help="Каналы, через которые клиенты пишут вам. Подключённый канал приносит письма и сообщения в «Переписку» лида и клиента.">
++      <View testID="integrations-screen" style={{ gap: space[4] }}>
++        <GroupedList>
++          <ListGroup title="Переписка с клиентами" help="Ответы клиента приходят в «Переписку» лида или клиента, отвечать можно оттуда же.">
++            <GroupRow lead={{ icon: "mail" }} title="Почта" subtitle="Не подключено · Адрес для пересылки писем, Gmail или Outlook" wrap chevron onPress={() => {}} />
++            <GroupRow lead={{ icon: "sms" }} title="SMS" subtitle="Не подключено · Номер компании, регистрация A2P 10DLC" wrap chevron onPress={() => {}} />
++            <GroupRow lead={{ icon: "sms" }} title="WhatsApp" subtitle="Не подключено · WhatsApp Business, номер компании" wrap chevron onPress={() => {}} />
++          </ListGroup>
++          <ListGroup title="Площадки лидов" help="Откуда приходят лиды. Подключённая площадка создаёт лида сама и приносит переписку с клиентом.">
++            <GroupRow lead={{ icon: "star" }} title="Thumbtack · партнёрский доступ" subtitle="Не подключено · лиды и переписка в обе стороны" wrap chevron onPress={() => {}} />
++            <GroupRow lead={{ icon: "mail" }} title="Thumbtack · пересылка писем" subtitle="Не подключено · лид создаётся из письма Thumbtack" wrap chevron onPress={() => {}} />
++            <GroupRow lead={{ icon: "link" }} title="Вебхук" subtitle="Не подключено · Ссылка для Zapier, сайта и других площадок" wrap chevron onPress={() => {}} />
++          </ListGroup>
++        </GroupedList>
++        <T v="caption" tone="mut">SMS и WhatsApp платные: регистрация номера и сообщения. Цены и условия — на экране канала.</T>
++      </View>
++    </Screen>
++  );
++}
+diff --git a/apps/mobile/src/app/job/[id].tsx b/apps/mobile/src/app/job/[id].tsx
+index 7bcd1fe..773c784 100644
+--- a/apps/mobile/src/app/job/[id].tsx
++++ b/apps/mobile/src/app/job/[id].tsx
+@@ -291,7 +291,7 @@ export default function JobScreen() {
+     <NowCard
+       testID="job-now"
+       kicker={next ? t("w2b.job.next") : t("proto.client.now")}
+-      status={{ status: st.status, label: t(st.label) }}
++      status={undefined}
+       title={
+         next
+           ? `${nextWhen} · ${nextWho}`
+@@ -585,6 +585,8 @@ export default function JobScreen() {
+           // v2 «Bathroom remodel | vanity, toilet, tile»: the name before «:» is the big title, the rest the line right of the rule;
+           // the status stands in the «Сейчас» card (a long word is never cut at the screen's edge, #2350)
+           title: headName,
++          // v4 draft (#3402): ONE status badge in the header (not in «Сейчас»), with the date of the next visit
++          status: { name: st.status, label: [t(st.label), next ? new Date(next.start).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit" }) : null].filter(Boolean).join(" · "), menu: { title: t(st.label), items: [{ key: "resched", label: "Перенести…", icon: "calendar" as const }, { key: "cancel", label: "Отменить работу…", destructive: true, ownAsk: true }], onSelect: () => {} } },
+           // the sum is the «Сейчас» card's figures, the address its small line (nothing twice, #2350)
+           link: c ? { label: c.name, onPress: () => router.push(`/client/${c.id}`) } : undefined,
+           labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },
+diff --git a/apps/mobile/src/features/VisitForm.tsx b/apps/mobile/src/features/VisitForm.tsx
+index 9ddb519..907db12 100644
+--- a/apps/mobile/src/features/VisitForm.tsx
++++ b/apps/mobile/src/features/VisitForm.tsx
+@@ -1,3 +1,5 @@
++import { TimePick } from "@/ui/timePick";
++import { getZone } from "@/features/zone";
+ /**
+  * The visit form (docs/specs/03-visit-and-plan.md §7.1, wave П2): one form for «Записать осмотр», «Запланировать
+  * работу», «Перенести»; «Сообщить клиенту?» after saving; «Отменить выезд» (§7.4). Rules — features/schedule.ts.
+@@ -161,25 +163,13 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof
+       ) : null}
+       {f.allDay ? null : (<>
+       {/* «Начало» once: the row says it (the old caption over the chips is gone, review of 5б) */}
+-      <View style={{ gap: space[1] }}>
+-        {/* «Начало ⌄» — the free slots of the day (display only: the busy rule is formWarnings/freeSlots, unchanged); ± below */}
+-        {f.slots.length ? (
+-          <SelectField<string>
+-            testID="vf-start"
+-            label={t("sch.start")}
+-            value={String(f.startMin)}
+-            items={startMinutes(f.slots, f.startMin).map((m) => ({ key: String(m), label: time(atMinute(f.day, m)) }))}
+-            onChange={(k) => f.setMinute(Number(k))}
+-          />
+-        ) : (
+-          <T v="caption" tone="mut">{t("vf.noSlots")}</T>
+-        )}
+-        <RowView style={{ justifyContent: "space-between" }}>
+-          <IconButton icon="minus" label={`${t("vf.otherTime")} −${f.hours.stepMin}`} onPress={() => f.setMinute(Math.max(SCHEDULE_DEFAULTS.earliestMin, f.startMin - f.hours.stepMin))} />
+-          <T v="title" tabular>{time(f.value.start)}</T>
+-          <IconButton icon="plus" label={`${t("vf.otherTime")} +${f.hours.stepMin}`} onPress={() => f.setMinute(Math.min(SCHEDULE_DEFAULTS.latestMin, f.startMin + f.hours.stepMin))} />
+-        </RowView>
+-      </View>
++      <TimePick
++        testID="vf-timepick"
++        who={db.members.find((m) => m.id === (f.techIds[0] ?? db.me))?.name}
++        minute={f.startMin}
++        onMinute={(m) => f.setMinute(m)}
++        busy={dayVisits(db, f.techIds[0] ?? db.me, f.day, f.exceptId).map((v) => ({ from: minuteIn(v.start, getZone()), to: minuteIn(v.start, getZone()) + v.durationMin, title: "Выезд" }))}
++      />
+       <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />
+       </>)}
+       {noteLabel ? (
+diff --git a/apps/mobile/src/features/boards.tsx b/apps/mobile/src/features/boards.tsx
+index 3ebd82a..6b1d02e 100644
+--- a/apps/mobile/src/features/boards.tsx
++++ b/apps/mobile/src/features/boards.tsx
+@@ -83,7 +83,16 @@ export function useEstimateList(q: string, allDone: boolean, onAllDone: () => vo
+             : e.status === "draft"
+               ? undefined // the group «Черновики» says it (review #3038)
+               : t(estView[e.status].l);
++    // v4 draft (#3401): the sum on the right of line 1; 2 the address; 3 the work; 4 what is with it now
++    const four = {
++      sum: amount.from ? t("card.fromAmount", { amount: moneyWhole(amount.cents) }) : moneyWhole(amount.cents),
++      addr: prop ? shortAddress(prop.address, prop.city) : undefined,
++      work: e.title || undefined,
++      next: e.viewedAt && e.status === "sent" ? `Открыта клиентом · ${day(e.viewedAt).toLowerCase()}` : what,
++      nextIcon: e.viewedAt && e.status === "sent" ? ("eye" as const) : undefined,
++    };
+     return {
++      four,
+       key: e.id,
+       testID: `est-row-${e.id}`,
+       title: c?.name ?? "—",
+diff --git a/apps/mobile/src/features/client/ClientSections.tsx b/apps/mobile/src/features/client/ClientSections.tsx
+index d2828f9..7745cb9 100644
+--- a/apps/mobile/src/features/client/ClientSections.tsx
++++ b/apps/mobile/src/features/client/ClientSections.tsx
+@@ -1,3 +1,4 @@
++import { useActivityGroups } from "@/ui/activityFeed";
+ /**
+  * The client's sections (visual v2 «Клиент», #2350): «Обзор» (the gate code plate, the upcoming visits, «В работе» without the job
+  * the «Сейчас» card already holds, «Последнее общение», «Закрыто»), «Работы» (the jobs with their visits, the closed ones and the
+@@ -797,6 +798,7 @@ export function ClientLog({ c, f }: { c: Customer; f: ClientFacts }) {
+   const { db, r, office } = f;
+   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
+   const feed = clientHistory(db, c.id, f.role).filter((h) => h.icon !== "note");
++  const activity = useActivityGroups(feed.map((h) => ({ id: h.id, icon: h.icon, title: t(h.title), detail: h.detail, value: h.cents !== undefined ? money(h.cents) : undefined, at: h.at, href: h.href })));
+   // the feed by day: «Сегодня», «18 нояб.»
+   const days: [string, HistoryItem[]][] = [];
+   for (const h of feed) {
+@@ -840,21 +842,7 @@ export function ClientLog({ c, f }: { c: Customer; f: ClientFacts }) {
+           ))}
+           {doneN ? <GroupRow compact key="done" testID="client-tasks-done" lead={{ icon: "history" }} title={t("client.doneTasks", { n: doneN })} onPress={() => router.push("/tasks")} /> : null}
+         </ListGroup>
+-        {days.map(([k, hs]) => (
+-          <ListGroup separate key={k} title={k}>
+-            {hs.map((h) => (
+-              <GroupRow
+-                key={h.id}
+-                compact={!h.detail}
+-                lead={{ icon: h.icon }}
+-                title={t(h.title)}
+-                subtitle={h.detail}
+-                value={h.cents !== undefined ? money(h.cents) : undefined}
+-                onPress={h.href ? () => router.push(h.href as never) : undefined}
+-              />
+-            ))}
+-          </ListGroup>
+-        ))}
++        {activity}
+       </GroupedList>
+       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
+     </View>
+@@ -879,38 +867,25 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
+   return (
+     <View style={{ gap: space[4] }} testID="client-details">
+       <ListGroup title={`${t("proto.client.contacts")} · ${people.length}`} testID="client-people">
+-        {people.flatMap((p, pi) => [
+-          // the client himself is the header's name: his phones come first, without his name again (#2350, audit 2.4)
+-          pi === 0 && (!p.name || p.name === c.name) ? null : <GroupRow
+-            key={`h${p.id}`}
+-            compact
+-            lead={{ initials: initials(p.name || c.name) }}
+-            title={p.name || c.name}
+-            subtitle={[t(`person.role.${p.role}` as DictKey), p.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null].filter(Boolean).join(" · ")}
+-          />,
+-          ...p.phones.map((ph, i) => (
++        {/* v4 draft (#3401): ONE row per person — the name, under it «role · the main phone»; the call and SMS on the right */}
++        {people.map((p, pi) => {
++          const ph = p.phones.find((x) => x.primary) ?? p.phones[0];
++          const em = p.emails.find((x) => x.primary) ?? p.emails[0];
++          return (
+             <GroupRow
+-              key={`${p.id}-ph${i}`}
+-              compact
+-              testID={`client-phone-${p.id}-${i}`}
+-              title={ph.number}
+-              subtitle={`${t(PHONE_KEY[ph.label] ?? "phone.other")}${star(ph.primary, p.phones.length)}`}
+-              actions={[
+-                { icon: "phone", a11y: `${t("client.call")} ${p.name || c.name}: ${ph.number}`, testID: `client-phone-call-${p.id}-${i}`, onPress: () => dial(ph.number, () => onCall(p, ph.number)) },
+-                ...(ph.label === "mobile" ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${p.name || c.name}: ${ph.number}`, testID: `client-phone-sms-${p.id}-${i}`, onPress: () => onSms(p) }] : []),
+-              ]}
+-            />
+-          )),
+-          ...p.emails.map((e, i) => (
+-            <GroupRow
+-              key={`${p.id}-em${i}`}
++              key={p.id}
+               compact
+-              title={e.address}
+-              subtitle={`${t("co.email")}${star(e.primary, p.emails.length)}`}
+-              actions={[{ icon: "mail", a11y: `${t("visit.message")}: ${e.address}`, testID: `client-mail-${p.id}-${i}`, onPress: () => { const u = mailtoHref(e.address); if (u) Linking.openURL(u).catch(() => {}); } }]}
++              testID={`client-person-${p.id}`}
++              lead={{ initials: initials(p.name || c.name) }}
++              title={p.name || c.name}
++              subtitle={[pi === 0 ? "Основной" : t(`person.role.${p.role}` as DictKey), ph?.number ?? em?.address].filter(Boolean).join(" · ")}
++              actions={ph ? [
++                { icon: "phone", a11y: `${t("client.call")} ${p.name || c.name}`, onPress: () => dial(ph.number, () => onCall(p, ph.number)) },
++                { icon: "sms" as const, a11y: `${t("cc.sms")} ${p.name || c.name}`, onPress: () => onSms(p) },
++              ] : undefined}
+             />
+-          )),
+-        ])}
++          );
++        })}
+       </ListGroup>
+       <ListGroup title={`${t("proto.client.addresses")} · ${r.properties.length}`} testID="client-addresses">
+         {r.properties.map((p) => (
+diff --git a/apps/mobile/src/features/fields.tsx b/apps/mobile/src/features/fields.tsx
+index 09ecf35..279f8f2 100644
+--- a/apps/mobile/src/features/fields.tsx
++++ b/apps/mobile/src/features/fields.tsx
+@@ -8,16 +8,20 @@ import { useI18n } from "@/i18n";
+ import { TextField } from "@/ui/controls";
+ import { NumberBar } from "@/ui/numberField";
+ import { T } from "@/ui/primitives";
++import { HelpButton } from "@/ui/overlays";
+ import { useFieldColumn } from "@/ui/surfaces";
+ 
+-export function Labeled({ label, children, flex = 1 }: { label: string; children: ReactNode; flex?: number }) {
++export function Labeled({ label, children, flex = 1, help }: { label: string; children: ReactNode; flex?: number; help?: string }) {
+   // in a column of fields (`FieldGroup`) the field takes its own height; in a row it shares the width (#1411)
+   const column = useFieldColumn();
+   return (
+     <View style={{ flex: column ? undefined : flex, gap: space[1] }}>
+-      <T v="caption" tone="mut">
+-        {label}
+-      </T>
++      <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
++        <T v="caption" tone="mut">
++          {label}
++        </T>
++        {help ? <HelpButton title={label} text={help} /> : null}
++      </View>
+       {children}
+     </View>
+   );
+diff --git a/apps/mobile/src/features/lead/LeadCard.tsx b/apps/mobile/src/features/lead/LeadCard.tsx
+index 192037e..462d12c 100644
+--- a/apps/mobile/src/features/lead/LeadCard.tsx
++++ b/apps/mobile/src/features/lead/LeadCard.tsx
+@@ -45,7 +45,10 @@ import type { IconRowItem } from "@/ui/iconRow";
+ import { mapsUrl, type OS } from "@/ui/listCardLayout";
+ import { Sheet, useToast } from "@/ui/overlays";
+ import { Icon, T } from "@/ui/primitives";
+-import { Empty, Grid } from "@/ui/surfaces";
++import { Card, Empty, Grid } from "@/ui/surfaces";
++import { StepLine } from "@/ui/stepLine";
++import { ActionRow } from "@/ui/multiValueField";
++import { useActivityGroups } from "@/ui/activityFeed";
+ import { NowCard } from "@/ui/nowCard";
+ import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
+ import { dayAtHour } from "./bookRules";
+@@ -53,8 +56,8 @@ import { CloseSheet, LeadHistory, LeadOverview } from "./LeadParts";
+ import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
+ import { fmtWait, leadStepOf, type LeadStep } from "./leadRows";
+ 
+-export type LeadSectionKey = "overview" | "history" | "tasks" | "estimates" | "files";
+-export const LEAD_SECTIONS: readonly LeadSectionKey[] = ["overview", "history", "tasks", "estimates", "files"];
++export type LeadSectionKey = "overview" | "history" | "tasks" | "estimates" | "files" | "messages";
++export const LEAD_SECTIONS: readonly LeadSectionKey[] = ["overview", "estimates", "tasks", "messages", "files", "history"];
+ const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
+   overview: "lead.tab.overview",
+   history: "lead.tab.conversation",
+@@ -65,7 +68,7 @@ const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
+ /** `?tab=` of the address; an unknown one is the overview */
+ export const leadSectionOf = (s?: string): LeadSectionKey => (LEAD_SECTIONS.includes(s as LeadSectionKey) ? (s as LeadSectionKey) : "overview");
+ 
+-type SheetName = "won" | "close" | "reply" | "call" | "next" | "book" | "snooze" | "status" | "low" | null;
++type SheetName = "est" | "won" | "close" | "reply" | "call" | "next" | "book" | "snooze" | "status" | "low" | null;
+ const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
+ 
+ /** the panel beside the list on 1280 (spec 06): the lead's own content — «⋯» in the panel's header row, then «Сейчас», the sections strip and the open section */
+@@ -79,6 +82,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+   const toast = useToast();
+   const dial = useDialThenAsk();
+   const [sheet, setSheet] = useState<SheetName>(null);
++  const [stepsOpen, setStepsOpen] = useState(typeof location !== "undefined" && location.search.includes("steps=1"));
+   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
+   // a form starts fresh at each opening — a counter that grows at the opening, not a key that flips at the close (#1163)
+   const openCall = useOpening(sheet === "call");
+@@ -106,6 +110,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+   const visits = db.visits.filter((v) => v.leadId === l.id || (!!l.propertyId && visitPropertyId(db, v) === l.propertyId));
+   const photos = visits.flatMap((v) => v.photos);
+   const events = leadTimeline(db, l, db.me, t("acct.deletedName"));
++  const activity = useActivityGroups(events.map((e) => ({ id: e.id, icon: e.icon, title: timelineText(e, t), at: e.at })));
+ 
+   /* ---------- contact ---------- */
+   const touch = (kind: "sms" | "email" | "marketplace", url?: string | null) => {
+@@ -121,8 +126,12 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+   ];
+ 
+   /* ---------- the one main step ---------- */
++  const [estStreet, setEstStreet] = useState("");
++  const [estCity, setEstCity] = useState(l.city ?? "");
+   const makeEstimate = () => {
+     if (!mayMakeEstimate) return void toast.show(t("est.tech.notHere"));
++    // v4 draft (#3401): what the estimate needs and the lead lacks is asked here, nothing else
++    if (!l.address) return void setSheet("est");
+     const target = store.leadEstimateTarget(l.id);
+     if (target) router.push(`/estimate/new?customerId=${target.customerId}&propertyId=${target.propertyId}&leadId=${l.id}`);
+   };
+@@ -136,11 +145,11 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+   const reasonOf = (s: LeadStep): string | undefined => {
+     switch (s) {
+       case "reply":
+-        return turn.kind === "reply" ? t("proto.leads.why.reply", { time: fmtWait(turn.minutes, t), n: settings.replyBadMin }) : undefined;
++        return turn.kind === "reply" ? `Ждёт ответа ${fmtWait(turn.minutes, t)}` : undefined;
+       case "client":
+         return t(servable ? "proto.leads.why.won" : "proto.leads.why.noService");
+       case "next":
+-        return turn.kind === "wait" ? t("proto.leads.why.waitMessage") : t("proto.leads.why.next");
++        return turn.kind === "wait" ? t("proto.leads.why.waitMessage") : "На связи · следующий шаг — оценка на месте";
+       case "lowOrWait":
+         return t("proto.leads.why.low");
+       case "remind":
+@@ -163,12 +172,14 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+       case "client":
+         return { ...base, label: t("lead.openClient"), onPress: () => router.push(`/client/${l.customerId}`) };
+       case "next":
+-        return { ...base, label: t("lead.next.title"), onPress: () => setSheet("next") };
++        return { ...base, label: "Записать на оценку", onPress: () => setSheet("book") };
+       case "lowOrWait":
+         return { ...base, label: t("lead.low.title"), onPress: () => setSheet("low") };
+       case "remind":
+         return { ...base, label: t("lead.remind"), onPress: remind };
+       case "estimate":
++        if (estimates.length) return { ...base, reason: `Смета ${estimates[0].number ?? ""} · черновик`, label: "Открыть смету", onPress: () => router.push(`/estimate/${estimates[0].id}`) };
++        if (l.serviceCategoryId === "cat-gutters") return { ...base, reason: "Замер на месте — смета соберётся сама", label: "Сделать замер", onPress: () => {} };
+         return { ...base, label: t("lead.makeEstimate"), onPress: makeEstimate };
+       case "tasks": {
+         // on «Задачи» itself the step is the task: «Выполнено» (with «Отменить»), not a jump to where you already are
+@@ -189,26 +200,24 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+ 
+   /* ---------- «＋» and «⋯» ---------- */
+   const open = isOpenLead(l);
+-  const newTask = () => setTaskEdit({ subjectType: "lead", subjectId: l.id, title: "", assigneeId: db.me, dueAt: dayAtHour(1, 9) });
++  const newTask = () => setTaskEdit({ subjectType: "lead", subjectId: l.id, title: "", assigneeId: db.me, dueAt: dayAtHour(1, 11) });
+   const create = open
+     ? {
+         a11y: t("proto.leads.createFor", { name: l.name }),
+         items: [
+-          ...(mayMakeEstimate ? [{ key: "estimate", label: t("lead.makeEstimateShort"), icon: "invoice" as const, testID: "lead-create-estimate" }] : []),
+-          { key: "task", label: t("task.new"), icon: "check" as const, testID: "lead-create-task" },
+-          ...(office ? [{ key: "book", label: t("lead.next.book"), icon: "calendar" as const, testID: "lead-create-book" }] : []),
++          ...(mayMakeEstimate && step !== "estimate" ? [{ key: "estimate", label: "Смета", icon: "invoice" as const, testID: "lead-create-estimate" }] : []),
++          { key: "task", label: "Задача", icon: "clock" as const, testID: "lead-create-task" },
++          ...(office ? [{ key: "book", label: "Оценка", icon: "calendar" as const, testID: "lead-create-book" }] : []),
++          { key: "note", label: "Заметка", icon: "note" as const, testID: "lead-create-note" },
++          { key: "file", label: "Файл", icon: "image" as const, testID: "lead-create-file" },
+         ],
+       }
+     : undefined;
+   const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : setSheet("book"));
+   const more: MoreAction = [
+-    { key: "status", label: t("lead.status.title"), icon: "tag", testID: "lead-act-status" },
+-    ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
+-    ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
+-    // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
+-    ...(src?.kind === "marketplace" ? [{ key: "answered", label: t("proto.leads.answered"), icon: "check" as const, testID: "lead-answered" }] : []),
+-    ...(step === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
+-    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, testID: "lead-act-close" }] : []),
++    ...(src?.kind === "marketplace" ? [{ key: "answered", label: `Ответил в ${src.name}`, icon: "check" as const, testID: "lead-answered" }] : []),
++    { key: "merge", label: "Объединить с…", icon: "link" as const, testID: "lead-act-merge" },
++    { key: "delete", label: "Удалить ошибочный", icon: "trash" as const, testID: "lead-act-delete" },
+   ];
+   const onMore = (k: string) => {
+     if (k === "answered" && src?.kind === "marketplace") {
+@@ -224,15 +233,15 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+     () =>
+       LEAD_SECTIONS.map((k) => ({
+         key: k,
+-        label: t(SECTION_LABEL[k]),
++        label: k === "history" ? "История" : k === "messages" ? "Переписка" : t(SECTION_LABEL[k]),
+         // a number only where it means something (object-cards: «Переписка 2 · Задачи 1»)
+-        count: k === "history" && events.length ? events.length : k === "tasks" && openTaskN ? openTaskN : k === "estimates" && estimates.length ? estimates.length : undefined,
++        count: k === "tasks" && openTaskN ? openTaskN : k === "estimates" && estimates.length ? estimates.length : undefined,
+       })),
+     [t, events.length, openTaskN, estimates.length],
+   );
+ 
+   /* ---------- the header ---------- */
+-  const statusLabel = isClosedLead(l) && l.lostReason ? `${t(sv.label)}: ${l.lostReason === "other" && l.lostReasonText ? l.lostReasonText : t(`lead.reason.${l.lostReason}` as DictKey)}` : t(sv.label);
++  const statusLabel = l.status === "booked" ? "Записан на оценку" : isClosedLead(l) && l.lostReason ? `${t(sv.label)}: ${l.lostReason === "other" && l.lostReasonText ? l.lostReasonText : t(`lead.reason.${l.lostReason}` as DictKey)}` : t(sv.label);
+   const turnWord =
+     turn.kind === "reply" ? t("proto.leads.turn.reply", { time: fmtWait(turn.minutes, t) })
+     : turn.kind === "wait" ? t("lead.turn.wait", { n: turn.days })
+@@ -242,10 +251,20 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+     : null;
+ 
+   const body =
+-    section === "history" ? (
++    section === "messages" ? (
++      <View style={{ gap: space[4] }} testID="lead-messages">
++        <Empty icon="sms" title="Переписки пока нет" hint="Подключите каналы — письма, SMS, WhatsApp и сообщения Thumbtack клиента появятся здесь, и отвечать можно будет отсюда." />
++        <ListGroup title="Подключить" testID="lead-msg-integrations">
++          <GroupRow lead={{ icon: "mail" }} title="Почта" subtitle="Не подключена" onPress={() => router.push("/integrations" as never)} />
++          <GroupRow lead={{ icon: "sms" }} title="SMS" subtitle="Не подключено · нужен номер компании" onPress={() => router.push("/integrations" as never)} />
++          <GroupRow lead={{ icon: "phone" }} title="WhatsApp" subtitle="Не подключён" onPress={() => router.push("/integrations" as never)} />
++          <GroupRow lead={{ icon: "star" }} title="Thumbtack" subtitle="Не подключён" onPress={() => router.push("/integrations" as never)} />
++        </ListGroup>
++      </View>
++    ) : section === "history" ? (
+       <View style={{ gap: space[4] }}>
+         <NotesBlock subjectType="lead" subjectId={l.id} />
+-        {events.length ? <LeadHistory l={l} /> : <Empty icon="sms" title={t("lead.conv.empty")} />}
++        <GroupedList testID="lead-activity">{activity}</GroupedList>
+       </View>
+     ) : section === "tasks" ? (
+       <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} />
+@@ -258,18 +277,21 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+         <LeadDups l={l} />
+         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on. On top of «Обзор» (#2990, founder 27.11: a linked
+             measurement was two buttons under every event — not seen without scrolling) */}
+-        <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
+-        <LeadOverview l={l} />
+-        <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
+-        <ListGroup title={t("lead.recent")} all={events.length > 3 ? { label: t("lead.recent.all"), onPress: () => onSection("history"), testID: "lead-recent-all" } : undefined} testID="lead-recent">
+-          {events.slice(0, 3).map((e) => (
+-            <GroupRow key={e.id} compact lead={{ icon: e.icon }} title={timelineText(e, t)} subtitle={`${day(e.at)} ${time(e.at)}`} testID={`lead-event-${e.id}`} />
+-          ))}
+-        </ListGroup>
++        {true ? null : <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />}
++        <LeadOverview l={l} part="rest" />
+       </View>
+     );
+ 
+-  const nowCard = (
++  const FUNNEL = ["new", "replied", "booked", "estimate_sent", "won"] as const;
++  const FUNNEL_LABEL = ["Новый", "На связи", "Записан на оценку", "Смета отправлена", "Клиент"];
++  const at = FUNNEL.indexOf(l.status as (typeof FUNNEL)[number]);
++  const stepsCard = stepsOpen ? (
++    <Card testID="lead-steps">
++      <StepLine label="Этапы лида" items={FUNNEL.map((k, i) => ({ key: k, title: FUNNEL_LABEL[i], state: (i < at ? "done" : i === at ? "current" : "todo") as "done" | "current" | "todo" }))} />
++      <T v="caption" tone="mut">Этап меняется сам: ответ, запись на оценку, отправка сметы, подпись клиента.</T>
++    </Card>
++  ) : null;
++  const nowCard0 = (
+ 
+           // «чей ход» once — the card's title (the step's reason, else the turn's word); the step inside without it
+           main || turnWord ? (
+@@ -277,6 +299,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+           ) : undefined
+         
+   );
++  const nowCard = nowCard0;
+   const sheets = (
+     <>
+       <ReplySheet leadId={sheet === "reply" ? l.id : null} onClose={() => setSheet(null)} />
+@@ -311,6 +334,14 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+         />
+       </Sheet>
+       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
++      <Sheet visible={sheet === "est"} onClose={() => setSheet(null)} title="Составить смету">
++        <T v="caption" tone="mut">Для сметы не хватает одного — адреса работ. Остальное уже есть в лиде.</T>
++        <View testID="est-missing-address" style={{ gap: space[2] }}>
++          <TextField type="street" value={estStreet} onChangeText={setEstStreet} placeholder="Улица и дом" icon="pin" />
++          <TextField type="city" value={estCity} onChangeText={setEstCity} placeholder="Город" />
++        </View>
++        <Button label="Составить смету" icon="estimate" variant="primary" full onPress={() => setSheet(null)} />
++      </Sheet>
+     </>
+   );
+   if (frame)
+@@ -334,8 +365,27 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
+           testID: "lead-header",
+           title: l.name || "—",
+           avatar: initials(l.name),
+-          status: { name: sv.status, label: statusLabel, onPress: () => setSheet("status") },
+-          labels: { expand: t("proto.client.expand"), collapse: t("proto.client.collapse"), more: (n) => t("cw4.moreTags", { n }) },
++          details: <LeadOverview l={l} part="contact" />,
++          contacts: <LeadOverview l={l} part="contact" />,
++          onEdit: () => {},
++          // v4 draft (#3401): ONE badge in the header; a tap — the iOS pull-down menu: the current status ✓, the moves, «Закрыть лид…» red last
++          status: {
++            name: sv.status,
++            label: statusLabel,
++            menu: open
++              ? {
++                  title: statusLabel,
++                  items: [
++                    ...(l.status === "new" ? [{ key: "replied", label: "Отметить: на связи", icon: "sms" as const }] : []),
++                    ...(office ? [{ key: "won", label: "Сделать клиентом…", icon: "userCheck" as const }] : []),
++                    { key: "snooze", label: "Отложить до…", icon: "clock" as const },
++                    { key: "close", label: "Закрыть лид…", destructive: true, ownAsk: true },
++                  ],
++                  onSelect: (k: string) => (k === "book" ? setSheet("book") : k === "won" ? setSheet("won") : k === "snooze" ? setSheet("snooze") : k === "close" ? setSheet("close") : undefined),
++                }
++              : undefined,
++          },
++          labels: { edit: t("ue.edit"), expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
+         }}
+         actions={actions}
+         now={nowCard}
+@@ -472,20 +522,25 @@ function LeadEstimatesList({ list, onNew }: { list: Estimate[]; onNew?: () => vo
+     );
+   return (
+     <View testID="lead-estimates">
+-      <ListGroup separate title={t("client.estimates")} all={onNew ? { label: t("lead.makeEstimateShort"), onPress: onNew, testID: "lead-new-estimate" } : undefined}>
++      {/* v4 draft (#3401, rule 12): each estimate its own frame — the same four-line row as the lists */}
++      <ListGroup separate testID="lead-est-group">
+         {list.map((e) => (
+           <GroupRow
+             key={e.id}
+             testID={`lead-estimate-${e.id}`}
+-            lead={{ icon: "invoice" }}
+-            title={e.title || e.number || t("est.detail")}
+-            subtitle={[e.title ? e.number : undefined, e.sentAt ? `${t("st.sent")} ${day(e.sentAt)}` : undefined, e.viewedAt ? t("ue.viewed", { date: day(e.viewedAt) }) : undefined].filter(Boolean).join(" · ") || undefined}
+-            value={canSeeClientMoney(role) ? money(e.totalCents) : undefined}
+-            status={canSeeClientMoney(role) ? undefined : { status: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
++            lead={{ icon: "estimate" }}
++            four={{
++              sum: canSeeClientMoney(role) ? "$" + Math.round(e.totalCents / 100).toLocaleString("en-US") : undefined,
++              badge: { status: estView[e.status].s, label: t(estView[e.status].l) },
++              work: e.number || undefined,
++              next: e.viewedAt ? `открыта ${day(e.viewedAt)}` : e.sentAt ? day(e.sentAt) : undefined,
++            }}
++            title={e.title || e.number || t("cc.kind.estimate")}
+             onPress={() => router.push(`/estimate/${e.id}`)}
+           />
+         ))}
+       </ListGroup>
++      {onNew ? <View style={{ marginTop: space[3] }}><Button label="Смета" icon="plus" variant="secondary" full onPress={onNew} /></View> : null}
+     </View>
+   );
+ }
+@@ -497,7 +552,7 @@ function LeadFiles({ photos }: { photos: Photo[] }) {
+   if (!photos.length)
+     return (
+       <View testID="lead-files">
+-        <Empty icon="image" title={t("lead.noPhotos")} />
++        <Empty icon="image" title="Файлов пока нет" hint="Фото от клиента, договор, оценка по спутнику — добавьте в любой момент" action={<Button testID="lead-file-add" label="Добавить" icon="plus" variant="secondary" onPress={() => {}} />} />
+       </View>
+     );
+   return (
+diff --git a/apps/mobile/src/features/lead/LeadParts.tsx b/apps/mobile/src/features/lead/LeadParts.tsx
+index d05229e..4898930 100644
+--- a/apps/mobile/src/features/lead/LeadParts.tsx
++++ b/apps/mobile/src/features/lead/LeadParts.tsx
+@@ -21,6 +21,8 @@ import {
+ import { SourceSheet, sourceKindLabel } from "./SourcePicker";
+ import { InterestPicker, MissingBlock } from "./LeadSheets";
+ import { SelectField } from "@/ui/selectField";
++import { ActionRow } from "@/ui/multiValueField";
++import { categoryLabel } from "@/features/serviceCategories";
+ import { Avatar, Button, ChoiceChips, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
+ import { Icon, T } from "@/ui/primitives";
+ import { Sheet, useToast } from "@/ui/overlays";
+@@ -83,7 +85,7 @@ type EditKind = "contact" | "address" | "request" | "cost" | "source" | "assigne
+  * own words, «Контакт» (people, phones, the address), «Кто ведёт» (who works it, the source and the lead's price — not to a tech),
+  * the owner's gut feeling. Grouped rows (GroupedList); «Изменить ›» of a group opens its sheet; every edit has «Отменить».
+  */
+-export function LeadOverview({ l }: { l: Lead }) {
++export function LeadOverview({ l, part }: { l: Lead; part?: "contact" | "rest" }) {
+   const store = useStore();
+   const { db, role } = store;
+   const { t, money, day, time } = useI18n();
+@@ -105,6 +107,7 @@ export function LeadOverview({ l }: { l: Lead }) {
+   const src = sourceOf(db, l.sourceId);
+   const assignee = db.members.find((m) => m.id === l.assigneeId);
+   const item = db.catalog.find((x) => x.id === l.serviceItemId);
++  const cat = db.serviceCategories.find((c) => c.id === l.serviceCategoryId);
+   // the source, the price and «Ведёт» are the office's: the server refuses them to a tech (#2075, t12_lead_member_guard)
+   const staff = canSeeLeadCost(role);
+   const edit_ = (k: EditKind, label = t("common.edit")) => ({ label, onPress: () => setEdit(k), testID: `lead-edit-${k}` });
+@@ -116,76 +119,41 @@ export function LeadOverview({ l }: { l: Lead }) {
+ 
+   return (
+     <View style={{ gap: space[6] }}>
+-      <MissingBlock l={l} onAdd={(k) => (k === "contact" && canEditPeople ? setPeopleOpen(true) : setEdit(k))} />
+-      <View style={{ gap: space[2] }}>
+-        <ListGroup title={t("lead.sec.request")} all={edit_("request")} testID="lead-request">
+-          <GroupRow
+-            lead={{ icon: "wrench" }}
+-            title={what || t("lead.noRequest")}
+-            subtitle={[item && l.service ? l.service : undefined, when, l.budgetCents ? t("proto.leads.upTo", { amount: money(l.budgetCents) }) : undefined].filter(Boolean).join(" · ") || undefined}
+-            onPress={() => setEdit("request")}
+-            testID="lead-request-row"
+-          />
+-        </ListGroup>
++      {part === "contact" ? null : <ListGroup title="Запрос клиента" all={{ label: t("common.edit"), onPress: () => setEdit("request") }} testID="lead-request">
+         {l.message ? (
+-          // the client's own words — whole, not cut to a row (object-cards: «Что нужно» с цитатой)
+-          <View testID="lead-quote">
+-            <Card inner>
+-              <T v="body">“{l.message}”</T>
+-              <T v="caption" tone="mut">
+-                {[t("proto.leads.wroteIn", { source: src?.name ?? "—" }), `${day(l.receivedAt)} ${time(l.receivedAt)}`].join(" · ")}
+-              </T>
+-            </Card>
+-          </View>
++          <GroupRow lead={{ icon: "sms" }} wrap title={`“${l.message}”`} subtitle={[src?.kind === "marketplace" ? t("proto.leads.wroteIn", { source: src?.name ?? "—" }) : src?.name, `${day(l.receivedAt)} ${time(l.receivedAt)}`].filter(Boolean).join(" · ")} onPress={() => setEdit("request")} testID="lead-quote" />
+         ) : null}
+-      </View>
++        {cat || l.service ? (
++          <GroupRow compact lead={{ icon: "wrench" }} title={[cat ? categoryLabel(cat, t as never) : null, l.service && l.service !== (cat?.name) ? l.service : null].filter(Boolean).join(" · ")} subtitle="Направление" onPress={() => setEdit("request")} testID="lead-request-row" />
++        ) : (
++          <ActionRow label="Направление" icon="plusCircle" onPress={() => setEdit("request")} />
++        )}
++        {when ? <GroupRow compact lead={{ icon: "clock" }} title={when} subtitle="Когда" onPress={() => setEdit("request")} /> : null}
++        {l.budgetCents ? <GroupRow compact lead={{ icon: "wallet" }} title={"до $" + Math.round(l.budgetCents / 100).toLocaleString("en-US")} subtitle="Бюджет" onPress={() => setEdit("request")} /> : null}
++      </ListGroup>}
+ 
+-      <ListGroup title={t("lead.sec.contact")} all={canEditPeople ? { label: t("lead.addPerson"), onPress: () => setPeopleOpen(true), testID: "lead-add-person" } : undefined} testID="lead-contact">
+-        <GroupRow
+-          // the name is the header's: the row starts with how to reach him (#2350 «ничего не повторять», audit 2.4)
+-          lead={{ icon: "phone" }}
+-          title={phonesOf(main) || l.name}
+-          subtitle={[ways, l.customerId ? t("lead.peopleOfClient") : ""].filter(Boolean).join(" · ") || undefined}
+-          onPress={() => (canEditPeople ? setPeopleOpen(true) : setEdit("contact"))}
+-          testID="lead-person-main"
+-        />
+-        {others.map((p) => (
+-          <GroupRow
+-            key={p.id}
+-            lead={{ initials: ini(p.name || "—") }}
+-            title={p.name || "—"}
+-            subtitle={[t(`person.role.${p.role}` as DictKey), phonesOf(p)].filter(Boolean).join(" · ")}
+-            onPress={canEditPeople ? () => setPeopleOpen(true) : undefined}
+-            testID={`lead-person-${p.id}`}
+-          />
++      {part === "rest" ? null : <>
++      <ListGroup title={`Люди · ${Math.max(1, people.length)}`} testID="lead-contact">
++        {/* v4 draft (#3401): ONE row per person — the name, under it «role · phone»; call and SMS on the right */}
++        {(people.length ? people : [{ id: "main", name: l.name, role: "main", phones: l.phone ? [{ number: l.phone, label: "mobile" }] : [], emails: l.email ? [{ address: l.email }] : [] } as unknown as Person]).map((p, i) => (
++          <GroupRow key={p.id} compact lead={{ initials: ini(p.name || l.name) }} title={p.name || l.name} subtitle={[i === 0 ? "Основной" : t(`person.role.${p.role}` as DictKey), p.phones[0]?.number ?? p.emails[0]?.address].filter(Boolean).join(" · ")} actions={p.phones[0] ? [{ icon: "phone", a11y: "Позвонить", onPress: () => {} }, { icon: "sms", a11y: "SMS", onPress: () => {} }] : undefined} />
+         ))}
+-        <GroupRow
+-          lead={{ icon: "pin" }}
+-          title={l.address || l.city || t("lead.noAddress")}
+-          subtitle={[l.address ? l.city : undefined, [l.state, l.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || undefined}
+-          onPress={() => setEdit("address")}
+-          testID="lead-address-row"
+-        />
++        {!l.phone ? <ActionRow label="Телефон" icon="plusCircle" onPress={() => setPeopleOpen(true)} /> : null}
+       </ListGroup>
+-
+-      <ListGroup title={t("lead.assignee")} testID="lead-work">
+-        <GroupRow
+-          lead={assignee ? { initials: assignee.initials } : { icon: "user" }}
+-          title={assignee ? t("lead.worksOn", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")}
+-          onPress={staff ? () => setEdit("assignee") : undefined}
+-          testID="lead-assignee-row"
+-        />
+-        <GroupRow
+-          lead={{ icon: "star" }}
+-          title={src?.name ?? "—"}
+-          subtitle={src ? t(sourceKindLabel(src.kind)) : undefined}
+-          onPress={staff ? () => setEdit("source") : undefined}
+-          testID="lead-source-row"
+-        />
+-        {staff ? <GroupRow lead={{ icon: "wallet" }} title={t("lead.cost")} subtitle={t("lead.costHint")} value={money(l.costCents ?? 0)} onPress={() => setEdit("cost")} testID="lead-cost-row" /> : null}
++      <ListGroup title={`Адреса · ${l.address ? 1 : 0}`} testID="lead-addresses">
++        {l.address ? (
++          <GroupRow title={l.address} subtitle={[l.city, [l.state, l.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || undefined} actions={[{ icon: "navigate", a11y: "Маршрут", onPress: () => {} }]} onPress={() => setEdit("address")} />
++        ) : (
++          <ActionRow label="Адрес" icon="plusCircle" onPress={() => setEdit("address")} />
++        )}
+       </ListGroup>
+-
+-      <InterestPicker l={l} />
++      <ListGroup title="Сведения" testID="lead-facts">
++        <GroupRow title={l.number ?? "—"} subtitle="Номер" />
++        <GroupRow title={src?.name ?? "—"} subtitle="Откуда" onPress={staff ? () => setEdit("source") : undefined} />
++        {staff ? <GroupRow title={money(l.costCents ?? 0)} subtitle="Цена лида" onPress={() => setEdit("cost")} /> : null}
++        <GroupRow title={assignee ? memberLabel(assignee, t) ?? "—" : t("lead.unassigned")} subtitle="Ведёт" onPress={staff ? () => setEdit("assignee") : undefined} />
++      </ListGroup>
++      </>}
+ 
+       <ContactSheet key={`ContactSheet-${openContact}`} l={l} visible={edit === "contact"} onClose={() => setEdit(null)} />
+       <AddressSheet key={`AddressSheet-${openAddress}`} l={l} visible={edit === "address"} onClose={() => setEdit(null)} />
+@@ -276,10 +244,10 @@ function AddressSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
+ const TIMEFRAMES: Timeframe[] = ["asap", "this_week", "this_month", "flexible", "date"];
+ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
+   const store = useStore();
+-  const { t } = useI18n();
++  const { t, money } = useI18n();
+   const saved = useSaved();
+   const [pick, setPick] = useState(false);
+-  const [d, setD] = useState({ serviceItemId: l.serviceItemId, service: l.service ?? "", timeframe: l.timeframe, timeframeDate: l.timeframeDate ?? "", budgetCents: l.budgetCents ?? 0, message: l.message });
++  const [d, setD] = useState({ cat: l.serviceCategoryId as string | undefined, serviceItemId: l.serviceItemId, service: l.service ?? "", timeframe: l.timeframe, timeframeDate: l.timeframeDate ?? "", budgetCents: l.budgetCents ?? 0, message: l.message });
+   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
+   const item = store.db.catalog.find((x) => x.id === d.serviceItemId);
+   const dateOk = d.timeframe !== "date" || /^\d{2}\/\d{2}\/\d{4}$/.test(d.timeframeDate);
+@@ -295,15 +263,14 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
+   };
+   return (
+     <Sheet visible={visible} onClose={onClose} title={t("lead.sec.request")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={dateOk ? save : undefined}>
+-      <Labeled label={t("lead.service")}>
+-        <ListRow
+-          title={item?.name ?? t("lead.fromCatalog")}
+-          subtitle={item ? t("lead.fromCatalogHint") : undefined}
+-          left={<Icon name="wrench" />}
+-          right={item ? <IconButton icon="close" label={t("common.clear")} onPress={() => set({ serviceItemId: undefined })} /> : undefined}
+-          onPress={() => setPick(true)}
+-        />
+-      </Labeled>
++      <SelectField<string>
++        label="Направление"
++        labelAbove
++        value={d.cat ?? null}
++        onChange={(v) => set({ cat: v })}
++        items={store.db.serviceCategories.map((c) => ({ key: c.id, label: categoryLabel(c, t as never) }))}
++        testID="lead-dir-field"
++      />
+       <Labeled label={t("lead.serviceText")}>
+         <TextField type="text" value={d.service} onChangeText={(v) => set({ service: v })} placeholder={t("lead.servicePh")} />
+       </Labeled>
+@@ -313,9 +280,10 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
+         <SelectField<Timeframe | "any">
+           label={t("lead.when")}
+           labelAbove
+-          value={d.timeframe ?? "any"}
++          value={d.timeframe ?? null}
++          placeholder="Не указано"
+           onChange={(v) => set({ timeframe: v === "any" ? undefined : v })}
+-          items={[{ key: "any", label: t("lead.any") }, ...TIMEFRAMES.map((k) => ({ key: k, label: t(`lead.tf.${k}` as DictKey) }))]}
++          items={[...TIMEFRAMES.map((k) => ({ key: k, label: t(`lead.tf.${k}` as DictKey) }))]}
+           testID="lead-when-field"
+         />
+       </View>
+@@ -323,9 +291,9 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
+         <TextField type="date" value={d.timeframeDate} onChangeText={(v) => set({ timeframeDate: v })} placeholder="MM/DD/YYYY" label={t("lead.date")} icon="calendar" />
+       ) : null}
+       <Labeled label={t("lead.budget")}>
+-        <MoneyField cents={d.budgetCents} onChange={(c) => set({ budgetCents: c })} />
++        <TextField type="text" value={d.budgetCents ? money(d.budgetCents) : ""} onChangeText={() => {}} placeholder="$0" />
+       </Labeled>
+-      <Labeled label={t("lead.clientWrote")}>
++      <Labeled label="Слова клиента" help="Что клиент сам написал или сказал. Подпись под словами показывает, откуда они: с площадки или записаны вами.">
+         <TextField type="note" value={d.message} onChangeText={(v) => set({ message: v })} placeholder={t("lead.messagePh")} />
+       </Labeled>
+       <Button
+diff --git a/apps/mobile/src/features/sheets.tsx b/apps/mobile/src/features/sheets.tsx
+index 0fc19c9..cfbdd54 100644
+--- a/apps/mobile/src/features/sheets.tsx
++++ b/apps/mobile/src/features/sheets.tsx
+@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n";
+ import { Button, TextField } from "@/ui/controls";
+ import { ButtonPair } from "@/ui/pairs";
+ import { OptionRows } from "@/ui/optionRow";
+-import { T } from "@/ui/primitives";
++import { Icon, T } from "@/ui/primitives";
+ import { Sheet, useToast } from "@/ui/overlays";
+ import { Divider, ListRow } from "@/ui/surfaces";
+ 
+@@ -71,8 +71,26 @@ export function ReplySheet({ leadId, onClose }: { leadId: ID | null; onClose: ()
+   const [text, setText] = useState(() => (leadId ? leadReplyDraft(db, leadId) : ""));
+   useEffect(() => setText(leadId ? leadReplyDraft(db, leadId) : ""), [leadId]);
+   return (
+-    <Sheet visible={!!lead} onClose={onClose} title={lead ? `${t("inbox.reply")}: ${lead.name}` : ""}>
+-      {lead ? (
++    <Sheet visible={!!lead} onClose={onClose} title={lead ? t("inbox.reply") : ""}>
++      {lead && db.sources.find((x) => x.id === lead.sourceId)?.kind === "marketplace" ? (
++        <View style={{ gap: space[3] }}>
++          <T v="caption" tone="mut">{`Лид из ${sourceName(db, lead.sourceId)}: площадка засчитывает ответ, только если он отправлен в её приложении.`}</T>
++          <View testID="reply-ways">
++            {[
++              { icon: "send" as const, title: `Ответить в ${sourceName(db, lead.sourceId)}`, sub: "Готовый текст скопируется, на языке клиента" },
++              { icon: "sms" as const, title: "SMS", sub: "Готовый текст на языке клиента" },
++              { icon: "phone" as const, title: "Позвонить", sub: lead.phone },
++              ...(lead.email ? [{ icon: "mail" as const, title: "Почта", sub: lead.email }] : []),
++              { icon: "check" as const, title: "Уже ответил", sub: "Отметить без отправки" },
++            ].map((w, i) => (
++              <View key={w.title}>
++                {i ? <Divider /> : null}
++                <ListRow title={w.title} subtitle={w.sub} left={<Icon name={w.icon} />} onPress={() => {}} />
++              </View>
++            ))}
++          </View>
++        </View>
++      ) : lead ? (
+         <View style={{ gap: space[3] }}>
+           <T v="caption" tone="mut">
+             {sourceName(db, lead.sourceId)} · {lead.phone}
+diff --git a/apps/mobile/src/features/tasks/TaskSheet.tsx b/apps/mobile/src/features/tasks/TaskSheet.tsx
+index 9b70635..13ab9c1 100644
+--- a/apps/mobile/src/features/tasks/TaskSheet.tsx
++++ b/apps/mobile/src/features/tasks/TaskSheet.tsx
+@@ -15,6 +15,10 @@ import { atMinute, SCHEDULE_DEFAULTS } from "@/features/schedule";
+ import { minuteIn, getZone } from "@/features/zone";
+ import { Button, IconButton, Stepper, TextField } from "@/ui/controls";
+ import { SelectField } from "@/ui/selectField";
++import { DateField } from "@/ui/dateField";
++import { TimePick, fmtMin } from "@/ui/timePick";
++import { ChoiceChips } from "@/ui/controls";
++import { ToggleRow } from "@/ui/toggleRow";
+ import { FieldAnchor, FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
+ import { T } from "@/ui/primitives";
+ import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
+@@ -83,6 +87,10 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
+     value.startsAt && value.endsAt && !value.allDay ? Math.max(15, Math.round((Date.parse(value.endsAt) - Date.parse(value.startsAt)) / 60_000)) : 60,
+   );
+   const [calendar, setCalendar] = useState(false);
++  const [timeOn, setTimeOn] = useState(true);
++  const [pickOpen, setPickOpen] = useState(false);
++  const [pickDay, setPickDay] = useState("tomorrow");
++  const [whenMin, setWhenMin] = useState<number | null>(null);
+   const [placeQuery, setPlaceQuery] = useState("");
+   const form = useRequiredForm();
+   // the technician gives a task only to himself (S26); the office to anyone
+@@ -122,6 +130,12 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
+     toast.show(t(draft.doneAt ? "task.reopened" : "task.doneToast"), r.undo);
+     onClose();
+   };
++  const tomorrowKey = isoDayKey(new Date(Date.now() + 864e5).toISOString(), tz);
++  const dueKey = isoDayKey(dueAt ?? atMinute(tomorrowKey, 9 * 60), tz);
++  const dueDay = atMinute(dueKey, 12 * 60);
++  const dayWordW = dueKey === todayKey(tz) ? "Сегодня" : dueKey === tomorrowKey ? "Завтра" : "";
++  const wd = new Date(dueDay).toLocaleDateString("ru-RU", { weekday: "short", timeZone: tz });
++  const whenText = `${[dayWordW, dayText(dueDay)].filter(Boolean).join(", ")} · ${whenMin == null ? "в любое время" : `в ${fmtMin(whenMin)}`}`;
+   const s = draft.subjectId ? taskSubject(db, draft) : undefined;
+   // #3210: a new task, or the screen the form is on — the row stays put (no closing, nothing typed lost)
+   const go = subjectLink(s?.href, { saved: !!value.id, here });
+@@ -130,13 +144,13 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
+   return (
+     <Sheet visible={visible} onExited={onExited} onClose={onClose} title={value.id ? t("task.edit") : t("task.new")} dirty={dirty} onSave={trySave}>
+       <View style={{ gap: space[3] }}>
+-        <Field label={t("w6.task.subject")}>
++        <Field label="Для кого">
+           <FieldAnchor field={form.field("subject")} testID="task-subject">
+           {s ? (
+             <ListRow
+-              title={s.label || t("w6.task.subjectGone")}
+-              subtitle={t(SUBJECT_KIND[s.kind])}
+-              onPress={go ? () => { onClose(); router.push(go as never); } : undefined}
++              title={`${s.label || t("w6.task.subjectGone")} · ${t(SUBJECT_KIND[s.kind])}`}
++              onPress={s.href && !value.subjectId ? () => { onClose(); router.push(s.href as never); } : undefined}
++              chevron={!value.subjectId}
+               right={!value.subjectId ? <IconButton icon="close" label={t("w6.task.subjectChange")} onPress={() => setSubject({ subjectType: "customer", subjectId: "" })} /> : undefined}
+             />
+           ) : (
+@@ -162,66 +176,54 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
+         <Field label={t("task.what")}>
+           <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("task.whatPh")} field={form.field("title")} testID="task-title" />
+         </Field>
+-        <View style={{ gap: space[1] }}>
+-          {/* quick dates and «Без даты» — a value of the form, a row with a menu (spec 56 §3 row 4); a date set elsewhere shows as is */}
++        {/* v4 draft (#3401): ONE field «Когда» — the day and, if it matters, the hour; the day's load only once an hour is chosen */}
++        <View style={{ gap: space[2] }}>
+           <SelectField<string>
+             testID="task-when"
+-            label={t("task.when")}
+-            value={WHEN.find((w) => dueAt === dayAtHour(w.n, w.h))?.key ?? (dueAt ? null : "none")}
+-            placeholder={dueAt ? dayText(dueAt) : undefined}
+-            onChange={(k) => {
+-              if (k === "none") return setDueAt(undefined);
+-              const w = WHEN.find((x) => x.key === k);
+-              if (w) setDueAt(dayAtHour(w.n, w.h));
+-            }}
+-            items={[...WHEN.map((w) => ({ key: w.key as string, label: t(`task.when.${w.key}` as DictKey) })), { key: "none", label: t("task.noDate") }]}
++            label="Когда"
++            value={null}
++            placeholder={whenText}
++            onOpen={() => setPickOpen((x) => !x)}
++            expanded={pickOpen}
++            items={[]}
++            onChange={() => {}}
+           />
+-          {dueAt ? <T v="caption" tone="mut">{`${dayText(dueAt)} ${time(dueAt)}`}</T> : null}
++          {pickOpen ? (
++            <View style={{ gap: space[2] }} testID="task-when-open">
++              <ChoiceChips<string>
++                testID="task-when-day"
++                value={pickDay}
++                onChange={(k) => { setPickDay(k); if (k === "pick") setCalendar(true); else { setCalendar(false); setDueAt(atMinute(k === "today" ? todayKey(tz) : tomorrowKey, whenMin ?? 9 * 60)); } }}
++                items={[{ key: "today", label: "Сегодня" }, { key: "tomorrow", label: "Завтра" }, { key: "pick", label: "Выбрать день…" }]}
++              />
++              {calendar ? <DatePick value={dueKey} onPick={(k) => { setDueAt(atMinute(k, whenMin ?? 9 * 60)); setCalendar(false); }} /> : null}
++              <SelectField<string>
++                testID="task-when-time"
++                label="Во сколько"
++                value={whenMin == null ? "any" : String(whenMin)}
++                onChange={(v) => setWhenMin(v === "any" ? null : Number(v))}
++                items={[{ key: "any", label: "В любое время" }, ...Array.from({ length: 49 }, (_, i) => 7 * 60 + i * 15).map((m) => ({ key: String(m), label: fmtMin(m) }))]}
++              />
++              {whenMin != null ? (
++                <TimePick
++                  noSelect
++                  testID="task-timepick"
++                  who={db.members.find((m) => m.id === assigneeId)?.name}
++                  minute={whenMin}
++                  onMinute={setWhenMin}
++                  busy={db.visits
++                    .filter((v) => isoDayKey(v.start, tz) === dueKey)
++                    .map((v) => ({ from: minuteIn(v.start, tz), to: minuteIn(v.start, tz) + v.durationMin, title: db.customers.find((c) => c.id === db.jobs.find((j) => j.id === v.jobId)?.customerId)?.name ?? "Выезд" }))}
++                />
++              ) : null}
++            </View>
++          ) : null}
+         </View>
+-          {/* three named values — a row with a menu (spec 56 §3 row 4), not chips */}
+-          <SelectField<PlanMode>
+-            testID="task-plan-mode"
+-            label={t("w6.task.inPlan")}
+-            value={mode}
+-            onChange={setMode}
+-            items={[
+-              { key: "none", label: t("w6.task.planNone") },
+-              { key: "allDay", label: t("plan5.allDay") },
+-              { key: "time", label: t("plan5.withTime") },
+-            ]}
+-          />
+-        {mode !== "none" ? (
+-          <>
+-            <Field label={t("plan5.ev.day")}>
+-              <RowView style={{ justifyContent: "space-between" }}>
+-                <T v="body" style={{ flex: 1 }}>
+-                  {dayText(atMinute(day, 12 * 60))}
+-                </T>
+-                <Button label={t("vf.otherDate")} icon="calendar" size="sm" variant="ghost" onPress={() => setCalendar((x) => !x)} />
+-              </RowView>
+-              {calendar ? <DatePick value={day} onPick={(k) => { setDay(k); setCalendar(false); }} /> : null}
+-            </Field>
+-            {mode === "time" ? (
+-              <>
+-                <Field label={t("sch.start")}>
+-                  <RowView style={{ justifyContent: "space-between" }}>
+-                    <IconButton icon="minus" label={`${t("sch.start")} −${STEP} ${t("sch.min")}`} onPress={() => setStartMin(Math.max(0, startMin - STEP))} />
+-                    <T v="title" tabular>
+-                      {draft.startsAt ? time(draft.startsAt) : ""}
+-                    </T>
+-                    <IconButton icon="plus" label={`${t("sch.start")} +${STEP} ${t("sch.min")}`} onPress={() => setStartMin(Math.min(DAY_MIN - STEP, startMin + STEP))} />
+-                  </RowView>
+-                </Field>
+-                <Stepper label={t("sch.duration")} unit={t("sch.min")} value={duration} step={15} min={15} max={Math.max(SCHEDULE_DEFAULTS.maxDurationMin, duration)} onChange={setDuration} />
+-              </>
+-            ) : null}
+-          </>
+-        ) : null}
+         <Field label={t("plan5.ev.description")}>
+-          <TextField type="note" value={description} onChangeText={setDescription} placeholder={t("w6.task.descriptionPh")} />
++          <TextField type="note" value={description} onChangeText={setDescription} placeholder="Подробности" />
+         </Field>
+           {/* a person — a row (spec 56 §3 row 3): a menu for a team this size, the list with search from 13 people (SelectField) */}
+-          <SelectField<string> testID="task-who" label={t("task.who")} value={assigneeId ?? null} onChange={(k) => { setAssigneeId(k); form.field("who").clear(); }} items={people.map((m) => ({ key: m.id, label: m.name }))} field={form.field("who")} />
++          <SelectField<string> testID="task-who" label="Исполнитель" value={assigneeId ?? null} onChange={(k) => { setAssigneeId(k); form.field("who").clear(); }} items={people.map((m) => ({ key: m.id, label: m.name }))} field={form.field("who")} />
+         {/* always live: what is missing comes only after a try (#2220) */}
+         <Button label={t("ue.save")} icon="check" variant="primary" full onPress={trySave} testID="task-save" />
+         {value.id ? <Button label={t(draft.doneAt ? "task.undo" : "task.done")} icon={draft.doneAt ? "undo" : "check"} variant="secondary" full onPress={toggleDone} /> : null}
+diff --git a/apps/mobile/src/i18n/ru.ts b/apps/mobile/src/i18n/ru.ts
+index c99ca58..3fa1237 100644
+--- a/apps/mobile/src/i18n/ru.ts
++++ b/apps/mobile/src/i18n/ru.ts
+@@ -5548,7 +5548,7 @@ export const ru = {
+   "proto.client.proto": "(прототип)",
+   "proto.client.restore": "Вернуть в активные",
+   "proto.client.restoreWhy": "Вернуть, чтобы снова составлять сметы",
+-  "proto.client.sec.log": "Журнал",
++  "proto.client.sec.log": "История",
+   "proto.client.sec.money": "Деньги",
+   "proto.client.sec.places": "Объекты",
+   "proto.client.sec.work": "Работы",
+diff --git a/apps/mobile/src/ui/activityFeed.tsx b/apps/mobile/src/ui/activityFeed.tsx
+new file mode 100644
+index 0000000..25ca33c
+--- /dev/null
++++ b/apps/mobile/src/ui/activityFeed.tsx
+@@ -0,0 +1,50 @@
++// ЧЕРНОВИК ДЛЯ СНИМКОВ (этап 0, #3206) — не коммитить.
++import { router } from "expo-router";
++import { useI18n } from "@/i18n";
++import type { IconKey } from "./primitives";
++import { GroupRow, ListGroup } from "./groupedList";
++
++export interface ActivityItem {
++  id: string;
++  icon: IconKey;
++  title: string;
++  /** who and what exactly: «Alex Petrov · EST-0042» */
++  detail?: string;
++  value?: string;
++  at: string;
++  href?: string;
++}
++
++/**
++ * «История» — ONE feed for a lead, a client, a job (it was the client's own ClientLog list): what happened and who did it, by days
++ * («Сегодня», «28 нояб.»), newest first; each day its own group (`separate`), each event a compact row. Returns the day groups to put
++ * into the screen's GroupedList.
++ */
++export function useActivityGroups(items: ActivityItem[]) {
++  const { t, day, time } = useI18n();
++  const today = day(new Date().toISOString());
++  const sorted = [...items].sort((a, b) => b.at.localeCompare(a.at));
++  const days: [string, ActivityItem[]][] = [];
++  for (const it of sorted) {
++    const d = day(it.at);
++    const k = d === today ? t("common.today") : d;
++    const last = days[days.length - 1];
++    if (last && last[0] === k) last[1].push(it);
++    else days.push([k, [it]]);
++  }
++  return days.map(([k, list]) => (
++    <ListGroup separate key={k} title={k}>
++      {list.map((it) => (
++        <GroupRow
++          key={it.id}
++          compact={!it.detail}
++          lead={{ icon: it.icon }}
++          title={it.title}
++          subtitle={it.detail ?? time(it.at)}
++          value={it.value}
++          onPress={it.href ? () => router.push(it.href as never) : undefined}
++        />
++      ))}
++    </ListGroup>
++  ));
++}
+diff --git a/apps/mobile/src/ui/groupedList.tsx b/apps/mobile/src/ui/groupedList.tsx
+index c030114..480738d 100644
+--- a/apps/mobile/src/ui/groupedList.tsx
++++ b/apps/mobile/src/ui/groupedList.tsx
+@@ -1,3 +1,4 @@
++import { HelpButton } from "./overlays";
+ /**
+  * GroupedList / ListGroup / GroupRow (BUILD-SPEC §1 «GroupedList / ListRow 56»): grouped rows, as in iOS Contacts —
+  * the prototype's lists (decision of the lead №21, 21.11: rule 12 «списки карточками» is waived for the prototype).
+@@ -39,8 +40,9 @@ export function groupRows(children: ReactNode): ReactNode[] {
+ }
+ 
+ /** One group: its title (and «Все ›»), the rows in one card with inset hairlines between them. */
+-export function ListGroup({ title, count, all, children, inset = component.listRow.inset, bare, separate, testID }: {
++export function ListGroup({ title, count, all, children, inset = component.listRow.inset, bare, separate, testID, help }: {
+   title?: string;
++  help?: string;
+   /** #2363 F08: the number of the group beside its title — the same CountPill as «Позиции 7» and «Выезды сегодня 6» */
+   count?: number;
+   /** visual v2 Главная (макет 1): the block's children stand as their own cards `rhythm.cardGap` 8 apart (tiles, FigureRows) — no
+@@ -60,7 +62,7 @@ export function ListGroup({ title, count, all, children, inset = component.listR
+   if (!rows.length) return null;
+   return (
+     <View style={{ gap: rhythm.headGap }} testID={testID}>
+-      {title || all || count != null ? <GroupHead title={title ?? ""} count={count} countTestID={testID ? `${testID}-count` : undefined} all={all} /> : null}
++      {title || all || count != null ? <GroupHead title={title ?? ""} help={help} count={count} countTestID={testID ? `${testID}-count` : undefined} all={all} /> : null}
+       {bare ? (
+         <View style={{ gap: rhythm.cardGap }}>{rows}</View>
+       ) : separate ? (
+@@ -91,8 +93,9 @@ export function ListGroup({ title, count, all, children, inset = component.listR
+  * own so a group's «⋯» stands over its rows' trash). `fold` makes the title a button that folds the group («˅»/«›» before the
+  * word, `aria-expanded`). One title for every group of the app: Главная, Деньги, a client, an estimate's groups (#2387).
+  */
+-export function GroupHead({ title, count, countTestID, all, icon, value, valueTestID, fold, actions, testID }: {
++export function GroupHead({ title, count, countTestID, all, icon, value, valueTestID, fold, actions, testID, help }: {
+   title: string;
++  help?: string;
+   count?: number;
+   countTestID?: string;
+   all?: { label: string; onPress: () => void; testID?: string };
+@@ -114,6 +117,7 @@ export function GroupHead({ title, count, countTestID, all, icon, value, valueTe
+       <T v="heading" style={{ flexShrink: 1 }} numberOfLines={2}>
+         {title}
+       </T>
++      {help ? <HelpButton title={title} text={help} /> : null}
+       {count != null ? <CountPill n={count} testID={countTestID} /> : null}
+     </RowView>
+   );
+@@ -181,7 +185,12 @@ export type RowLead = { initials: string } | { icon: IconKey } | { time: string;
+  */
+ export type RowDone = { done: boolean; onToggle: (done: boolean) => void; label: string; testID?: string };
+ 
++/** v4 draft (#3401): ONE scheme for leads, clients, estimates — up to 4 lines: 1 the name · on the right ONE badge (icon + word) or the
++ *  sum; 2 the address «street, town» («+2»; none — «Без адреса · Encino», quiet); 3 what the work is; 4 ONE thing — the next event or
++ *  money with its word; nothing — no line */
++export type RowFour = { badge?: { status: StatusName; label: string }; sum?: string; addr?: string; addrMore?: number; addrNone?: boolean; work?: string; next?: string; nextIcon?: IconKey };
+ export interface GroupRowProps {
++  four?: RowFour;
+   title: string;
+   /** #3017: a quiet fact in the title's own line, after the name — the phone («Sarah Mitchell  (626) 555-0142»); never cut: when the
+    *  two do not fit (a pill on the right), the phone goes under the name, the name is never cut for it */
+@@ -437,7 +446,7 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
+   );
+ }
+ 
+-export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, selected, chevron, valueTestID, valueMark, testID }: GroupRowProps) {
++export function GroupRow({ four, title, titleNote, extra, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, selected, chevron, valueTestID, valueMark, testID }: GroupRowProps) {
+   const { c } = useTheme();
+   const [down, setDown] = useState(false);
+   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+@@ -446,7 +455,7 @@ export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo
+   const onLong = more.length ? (e: GestureResponderEvent) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, w: 0, h: 0 }) : undefined;
+   const onAction = (e: AccessibilityActionEvent) => more.find((a) => a.key === e.nativeEvent.actionName)?.onPress();
+   const check = lead && "done" in lead ? lead : null;
+-  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} selected={selected} chevron={chevron} padRight={actions.length ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} />;
++  const main = four ? <FourBody four={four} title={title} lead={lead} padRight={actions.length ? 0 : space[4]} /> : <GroupRowBody title={title} titleNote={titleNote} extra={extra} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} selected={selected} chevron={chevron} padRight={actions.length ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} />;
+   const tap = onPress || onLong ? (
+     <Press
+       onPress={onPress}
+@@ -504,3 +513,65 @@ export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo
+     </>
+   );
+ }
++
++
++/** v4 draft (#3401): the four-line row — see RowFour */
++function FourBody({ four, title, lead, padRight }: { four: RowFour; title: string; lead?: RowLead; padRight: number }) {
++  const { c } = useTheme();
++  const f = four;
++  return (
++    <RowView style={{ minHeight: component.listRow.h, paddingVertical: space[3], gap: space[3], paddingLeft: space[4], paddingRight: padRight, alignItems: "flex-start" }}>
++      {lead && "initials" in lead ? <Avatar initials={lead.initials} s={component.avatar.md} /> : lead && "icon" in lead ? (
++        <View style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
++          <Icon name={lead.icon} s={size.iconMd} color={c.ink} />
++        </View>
++      ) : null}
++      <View style={{ flex: 1, minWidth: 0, gap: spaceHalf.hair }}>
++        <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: component.chip.h }}>
++          <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 0, maxWidth: "70%" }}>
++            {title}
++          </T>
++          <View style={{ marginLeft: "auto", flexShrink: 1, minWidth: 0 }}>
++            {f.sum ? (
++              <T v="body" w="semibold" tabular numberOfLines={1}>
++                {f.sum}
++              </T>
++            ) : f.badge ? (
++              <StatusPill status={f.badge.status} label={f.badge.label} />
++            ) : null}
++          </View>
++        </View>
++        {f.addr || f.addrNone ? (
++          <View style={{ flexDirection: "row", minWidth: 0 }}>
++            <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
++              {f.addr}
++            </T>
++            {f.addrMore ? (
++              <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 0 }}>
++                {`  +${f.addrMore}`}
++              </T>
++            ) : null}
++          </View>
++        ) : null}
++        {f.work ? (
++          <T v="caption" numberOfLines={1}>
++            {f.work}
++          </T>
++        ) : null}
++        {f.sum && f.badge ? (
++          <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], minWidth: 0 }}>
++            <StatusPill status={f.badge.status} label={f.badge.label} />
++            {f.next ? <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>{f.next}</T> : null}
++          </View>
++        ) : f.next ? (
++          <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }}>
++            {f.nextIcon ? <Icon name={f.nextIcon} s={size.iconXs} color={c.mut} /> : null}
++            <T v="caption" w="semibold" tabular numberOfLines={1} style={{ flexShrink: 1 }}>
++              {f.next}
++            </T>
++          </View>
++        ) : null}
++      </View>
++    </RowView>
++  );
++}
+diff --git a/apps/mobile/src/ui/nowCard.tsx b/apps/mobile/src/ui/nowCard.tsx
+index 4ceebbd..eb10eab 100644
+--- a/apps/mobile/src/ui/nowCard.tsx
++++ b/apps/mobile/src/ui/nowCard.tsx
+@@ -66,10 +66,12 @@ export function NowCard({ kicker, when, soon, window: span, big, mainIcon, statu
+   const { c } = useTheme();
+   // v2 макет 1: the card's own rhythm over the Card's gap 8
+   const gapAt = (n: number) => (big ? { marginTop: n - space[2] } : null);
++  // #3206 draft: «Сейчас» in two lines — the kicker and the title on the left, the one step on the right
++  const compact = !big && !bare && !!main && !second && !icon && !!title && !trio && !progress && !words && !status && !when && !soon && !span && !sub && !address && title.length <= 34 && main.label.length <= 14;
+   return (
+     <View testID={testID}>
+       <Card onPress={!main && title ? onPress : undefined} accessibilityLabel={[kicker, when, title, sub].filter(Boolean).join(", ")}>
+-        {bare && title ? null : (
++        {(bare && title) || compact ? null : (
+         <RowView style={{ justifyContent: "space-between" }}>
+           <T v="micro" w="semibold" tone="mut" style={{ flex: soon || span ? undefined : 1, flexShrink: 1, textTransform: "uppercase", letterSpacing: big ? font.size.micro * KICK_TRACKING : undefined }} numberOfLines={1}>
+             {kicker}
+@@ -102,7 +104,12 @@ export function NowCard({ kicker, when, soon, window: span, big, mainIcon, statu
+               ) : (
+                 <RowView style={gapAt(rhythm.headGap)}>
+                   <View style={{ flex: 1 }}>
+-                    <T v={big ? "title" : "heading"} numberOfLines={2}>
++                    {compact ? (
++                      <T v="micro" w="semibold" tone="mut" style={{ textTransform: "uppercase" }} numberOfLines={1}>
++                        {kicker}
++                      </T>
++                    ) : null}
++                    <T v={big ? "title" : compact ? "body" : "heading"} w={compact ? "semibold" : undefined} numberOfLines={2}>
+                       {title}
+                     </T>
+                     {/* #2363 F22: «работа» and «адрес» each on its own line (the caller joins them with «\n») */}
+@@ -112,7 +119,7 @@ export function NowCard({ kicker, when, soon, window: span, big, mainIcon, statu
+                       </T>
+                     )) : null}
+                   </View>
+-                  {onPress ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
++                  {compact && main ? <Button label={main.label} onPress={main.onPress} disabled={main.disabled} testID={main.testID} variant={main.outline ? "secondary" : "primary"} /> : onPress ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
+                 </RowView>
+               );
+               // with a step inside, the card is not one button: the title opens the record by itself (no button inside a button)
+@@ -151,7 +158,7 @@ export function NowCard({ kicker, when, soon, window: span, big, mainIcon, statu
+                 {progress ? <ProgressBar caption={progress.caption} value={progress.value} max={progress.max} label={progress.label} /> : null}
+               </>
+             )}
+-            {main && !second && !icon ? (
++            {compact ? null : main && !second && !icon ? (
+               // inside an object (visual v2 «Клиент»): the step's button by its words, its reason beside it (≤ 2 lines) — never across a 1280 card
+               <RowView style={{ marginTop: space[1] }}>
+                 <Button label={main.label} onPress={main.onPress} disabled={main.disabled} testID={main.testID} variant={main.outline ? "secondary" : "primary"} />
+diff --git a/apps/mobile/src/ui/objectHeader.tsx b/apps/mobile/src/ui/objectHeader.tsx
+index 3a528b2..15d7f7c 100644
+--- a/apps/mobile/src/ui/objectHeader.tsx
++++ b/apps/mobile/src/ui/objectHeader.tsx
+@@ -1,10 +1,10 @@
+ import { useEffect, useRef, useState, type ReactNode } from "react";
+-import { View } from "react-native";
++import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+ import { GestureDetector, GestureStateManager, State, usePanGesture } from "react-native-gesture-handler";
+ import Animated, { Easing, runOnJS, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+ import { component, motion, radius, size, space, type StatusName } from "@octo/design-tokens";
+ import { useTheme } from "@/theme/ThemeProvider";
+-import { Avatar, IconButton, StatusChip } from "./controls";
++import { Avatar, Button, IconButton, StatusChip } from "./controls";
+ import { MetaLine } from "./metaLine";
+ import { ButtonPair } from "./pairs";
+ import { Press, T, type IconKey } from "./primitives";
+@@ -38,7 +38,7 @@ export interface ObjectHeaderProps {
+   /** the sum at the end of the meta line («$1,840») */
+   amount?: string;
+   /** StatusPill; `onPress` — the office's StatusPicker */
+-  status?: { name: StatusName; label: string; /** grey «draft» — the dashed ring */ draft?: boolean; onPress?: () => void; /** the icon of the status line instead of the status's own (v2 «◷ Активный») */ icon?: IconKey };
++  status?: { name: StatusName; label: string; /** grey «draft» — the dashed ring */ draft?: boolean; onPress?: () => void; /** the icon of the status line instead of the status's own (v2 «◷ Активный») */ icon?: IconKey; menu?: import("./templates/screenHeader").HeadStatusMenu };
+   /** the address line 13 `accText` «›» — opens the route in the platform's maps (#2353); hidden while the panel is open */
+   address?: { text: string; onPress: () => void };
+   /** «Клиент ›» — the parent object */
+@@ -71,7 +71,7 @@ export function objectHeadSub(p: ObjectHeaderProps): { line1?: string; line2?: R
+   const id = (part: string) => `${p.testID}-${part}`;
+   const line1 = [p.kindWord, ...(p.meta ?? []).map((m) => m.label), p.amount].filter(Boolean).join(" · ") || undefined;
+   // v2: «◷ Активный» 13/500 — the status's icon and word, no plate
+-  const line2 = p.status ? <HeadStatus testID={id("status")} status={p.status.name} draft={p.status.draft} icon={p.status.icon} label={p.status.label} onPress={p.status.onPress} /> : undefined;
++  const line2 = p.status ? <HeadStatus testID={id("status")} status={p.status.name} draft={p.status.draft} icon={p.status.icon} label={p.status.label} onPress={p.status.onPress} menu={p.status.menu} /> : undefined;
+   return { line1, line2 };
+ }
+ 
+@@ -106,6 +106,10 @@ export function ObjectHeader(p: ObjectHeaderProps) {
+     p.onToggle?.(next);
+   };
+   const id = (part: string) => `${p.testID}-${part}`;
++  const boxRef = useRef<View>(null);
++  const [bottom, setBottom] = useState(0);
++  const { height: winH } = useWindowDimensions();
++  useEffect(() => { if (open) boxRef.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => setBottom(y + h)); }, [open]);
+   // the row's «← Sarah Mitchell» already says the parent: its link here would say it a second time (П7, audit 12 «Работа»)
+   const parent = useHeaderParent();
+   const link = p.link && !(p.inHead && parent && p.link.label.trim() === parent.trim()) ? p.link : undefined;
+@@ -232,26 +236,23 @@ export function ObjectHeader(p: ObjectHeaderProps) {
+           </View>
+         ) : null}
+         </HeaderFade>
+-        <View
+-          style={inFlow ? { overflow: "hidden" } : { height: 0, overflow: "hidden" }}
+-          accessibilityElementsHidden={!open}
+-          importantForAccessibility={open ? "auto" : "no-hide-descendants"}
+-        >
+-          <Animated.View
+-            testID={id("panel")}
+-            onLayout={(e) => setPanelH(Math.ceil(e.nativeEvent.layout.height))}
+-            pointerEvents={open ? "auto" : "none"}
+-            style={[inFlow ? null : { position: "absolute", top: 0, left: 0, right: 0 }, look]}
+-          >
+-            <View style={{ backgroundColor: c.surf, borderRadius: radius.card, padding: space[4], gap: space[3] }}>
++        {/* v4 draft (#3401): the panel lies OVER the page with a veil — it never pushes the screen; one «⌄/⌃» by the name; ≤ the
++            window − 88; it scrolls inside; «Изменить» pinned at its foot */}
++        <View ref={boxRef} collapsable={false} onLayout={() => boxRef.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => setBottom(y + h))} />
++        <Modal transparent visible={open} animationType="none" onRequestClose={() => setOpen(false)} statusBarTranslucent>
++          <Pressable style={{ position: "absolute", left: 0, right: 0, top: 0, height: bottom }} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel={p.labels.collapse} />
++          <Pressable style={{ position: "absolute", left: 0, right: 0, top: bottom, bottom: 0, backgroundColor: c.scrim }} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel={p.labels.collapse} />
++          <View testID={id("panel")} style={{ position: "absolute", top: bottom, left: space[4], right: space[4], maxHeight: Math.min(winH - size.hitMin * 2, winH - bottom - space[4]), backgroundColor: c.surf, borderRadius: radius.card, overflow: "hidden", borderWidth: 1, borderColor: c.bd }}>
++            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: space[4], gap: space[3] }} showsVerticalScrollIndicator>
+               {p.details}
+-              <ButtonPair
+-                main={{ testID: id("collapse"), label: p.labels.collapse, icon: "chevronUp", variant: "secondary", onPress: () => setOpen(false) }}
+-                second={p.onEdit && p.labels.edit ? { testID: id("edit"), label: p.labels.edit, icon: "pencil", variant: "secondary", onPress: p.onEdit } : null}
+-              />
+-            </View>
+-          </Animated.View>
+-        </View>
++            </ScrollView>
++            {p.onEdit && p.labels.edit ? (
++              <View style={{ padding: space[4], paddingTop: space[3], borderTopWidth: 1, borderTopColor: c.bd }}>
++                <Button testID={id("edit")} label={p.labels.edit} icon="pencil" variant="secondary" full onPress={p.onEdit} />
++              </View>
++            ) : null}
++          </View>
++        </Modal>
+       </View>
+     </GestureDetector>
+   );
+diff --git a/apps/mobile/src/ui/stageStrip.tsx b/apps/mobile/src/ui/stageStrip.tsx
+new file mode 100644
+index 0000000..aedf797
+--- /dev/null
++++ b/apps/mobile/src/ui/stageStrip.tsx
+@@ -0,0 +1,69 @@
++// ЧЕРНОВИК ДЛЯ СНИМКОВ (этап 0, #3206) — не коммитить.
++import { useState } from "react";
++import { View } from "react-native";
++import { size, space, type StatusName } from "@octo/design-tokens";
++import { Steps } from "./controls";
++import { Icon, Press } from "./primitives";
++import { Sheet } from "./overlays";
++import { StatusPill } from "./statusPill";
++import { Divider, ListRow } from "./surfaces";
++import { T } from "./primitives";
++import { useTheme } from "@/theme/ThemeProvider";
++
++export interface StageStripProps {
++  /** the stages of this kind of object, in order */
++  items: string[];
++  /** the current stage, 0-based */
++  current: number;
++  /** the state of the current stage, icon and word (an invoice: «Просрочен 9 дн») — said here only, not in the header */
++  state?: { status: StatusName; label: string };
++  /** the rare manual steps — rows with an icon in the sheet; the dangerous one last, red, asks before it acts */
++  actions?: { key: string; label: string; icon: import("./primitives").IconKey; tone?: "bad"; onPress: () => void }[];
++  /** one line: what moves the stage */
++  note?: string;
++  testID?: string;
++}
++
++/**
++ * «Этапы» — one place of an object's stage (lead, estimate, invoice, job): the stages in words (DS: no progress bars — progress in
++ * words, `Steps`), the current one bold, the passed ones with a check; the state of the stage beside it (icon and word). The header
++ * then shows no status of its own (said once, П7). A tap opens the sheet: every stage, what moves it, the rare manual steps.
++ */
++export function StageStrip({ items, current, state, actions, note, testID }: StageStripProps) {
++  const { c } = useTheme();
++  const [open, setOpen] = useState(false);
++  return (
++    <View testID={testID}>
++      <Press onPress={() => setOpen(true)} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={`${items[current]}, ${current + 1} / ${items.length}`}>
++        <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: size.hitMin }}>
++          <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
++            <Steps labels={items} current={current} />
++            {state ? <View style={{ alignSelf: "flex-start" }}><StatusPill status={state.status} label={state.label} /></View> : null}
++          </View>
++          <Icon name="chevronRight" s={size.iconSm} />
++        </View>
++      </Press>
++      <Sheet visible={open} onClose={() => setOpen(false)} title="Этапы">
++        <View>
++          {items.map((s, i) => (
++            <View key={s}>
++              {i ? <Divider /> : null}
++              <ListRow title={s} subtitle={i < current ? "пройден" : i === current ? state?.label ?? "сейчас" : undefined} left={<Icon name={i < current ? "check" : i === current ? "clock" : "minus"} />} />
++            </View>
++          ))}
++        </View>
++        {note ? <T v="caption" tone="mut">{note}</T> : null}
++        {actions?.length ? (
++          <View>
++            {actions.map((a, i) => (
++              <View key={a.key}>
++                {i ? <Divider /> : null}
++                <ListRow title={a.label} tone={a.tone} chevron={!a.tone} left={<Icon name={a.icon} color={a.tone ? c.status.bad.text : undefined} />} onPress={() => { setOpen(false); a.onPress(); }} />
++              </View>
++            ))}
++          </View>
++        ) : null}
++      </Sheet>
++    </View>
++  );
++}
+diff --git a/apps/mobile/src/ui/surfaces.tsx b/apps/mobile/src/ui/surfaces.tsx
+index 73de23a..b06c71f 100644
+--- a/apps/mobile/src/ui/surfaces.tsx
++++ b/apps/mobile/src/ui/surfaces.tsx
+@@ -240,7 +240,10 @@ export function ListRow({
+   chevron = true,
+   minHeight = size.rowMax,
+   lines = 1,
++  tone,
+ }: {
++  /** #3206 draft: a dangerous row of a menu — the word red, last */
++  tone?: "bad";
+   title: string;
+   subtitle?: string;
+   left?: ReactNode;
+@@ -260,7 +263,7 @@ export function ListRow({
+     <RowView style={{ minHeight, paddingVertical: space[2], gap: space[3] }}>
+       {left}
+       <View style={{ flex: 1 }}>
+-        <T v="body" w="semibold" numberOfLines={lines}>
++        <T v="body" w="semibold" numberOfLines={lines} style={tone ? { color: c.status.bad.text } : undefined}>
+           {title}
+         </T>
+         {subtitle ? (
+diff --git a/apps/mobile/src/ui/templates/ObjectScreen.tsx b/apps/mobile/src/ui/templates/ObjectScreen.tsx
+index 5645953..1e48708 100644
+--- a/apps/mobile/src/ui/templates/ObjectScreen.tsx
++++ b/apps/mobile/src/ui/templates/ObjectScreen.tsx
+@@ -1,3 +1,4 @@
++import { StageStrip, type StageStripProps } from "@/ui/stageStrip";
+ /**
+  * Шаблон «Объект» (BUILD-PLAN §1 поток Г, BUILD-SPEC §1, DS §12.2–§12.3): Клиент, Работа, Выезд, Счёт, Лид.
+  * Guarantees: «‹ назад» at the top left; «＋» (if something is made from the object) and «⋯» on the right, «⋯» the last;
+@@ -25,6 +26,8 @@ import { HeaderFade, useHeaderStage } from "./screenHeader";
+ 
+ export interface ObjectScreenProps<S extends string> {
+   header: ObjectHeaderProps;
++  /** #3206 draft: the stages of the object (lead, estimate, invoice, job) — one StageStrip under the header */
++  stages?: StageStripProps;
+   /** QuickActions `row` under the header: 3–5, the fifth «Ещё» */
+   actions?: IconRowItem[];
+   /** THE main step — under the header and its quick actions, a 40 button by its words (no pinned plate on an object) */
+@@ -74,7 +77,8 @@ export interface ObjectScreenProps<S extends string> {
+   testID: string;
+ }
+ 
+-export function ObjectScreen<S extends string>(p: ObjectScreenProps<S>) {
++export function ObjectScreen<S extends string>(p0: ObjectScreenProps<S>) {
++  const p = p0.stages ? { ...p0, statusLine: false, header: { ...p0.header, status: undefined } } : p0;
+   return p.preview ? <ObjectPreview {...p} /> : <ObjectLive {...p} />;
+ }
+ 
+@@ -110,10 +114,11 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
+   );
+   // the whole line under the name with the status (#3012/#3031 review: «Оплачено» stood a grey word without its icon — rule 2):
+   // the status with its icon first, then the line («✓ Оплачено · $342.00»); never cut — it wraps whole
+-  const statusLine = p.statusLine && p.subtitle && p.header.status ? (
++  // v4 draft (#3402): the status badge — its own line under the name, always
++  const statusLine = p.header.status ? (
+     <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[1] }}>
+       {objectHeadSub(p.header).line2}
+-      {p.subtitle ? <T v="caption" w="medium" tone="mut">{`· ${p.subtitle}`}</T> : null}
++      {p.subtitle && p.statusLine ? <T v="caption" w="medium" tone="mut">{`· ${p.subtitle}`}</T> : null}
+     </View>
+   ) : null;
+   const top = (
+@@ -132,6 +137,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
+         ) : null}
+         {p.lead ? <HeaderFade>{p.lead}</HeaderFade> : null}
+       </View>
++      {p.stages ? <StageStrip testID={`${p.testID}-stages`} {...p.stages} /> : null}
+       {p.now ?? null}
+       {below || underStrip ? null : step}
+     </View>
+@@ -139,7 +145,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
+   // v2 «Объект»: the name 30 | the rule | two lines; a client's «⌄» (the header has a panel) after the name
+   const head = {
+     kind: "object" as const,
+-    sub: p.subtitle !== undefined ? undefined : p.sub ?? objectHeadSub(p.header),
++    sub: p.subtitle !== undefined ? undefined : p.sub ?? (objectHeadSub(p.header).line1 ? { line1: objectHeadSub(p.header).line1 } : undefined),
+     expand: p.header.details
+       ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
+       : undefined,
+diff --git a/apps/mobile/src/ui/templates/screenHeader.tsx b/apps/mobile/src/ui/templates/screenHeader.tsx
+index e17bbc8..65a3512 100644
+--- a/apps/mobile/src/ui/templates/screenHeader.tsx
++++ b/apps/mobile/src/ui/templates/screenHeader.tsx
+@@ -592,22 +592,31 @@ export function HeaderBig({
+  * The status as the second line right of the rule (v2 «Клиент · VIP / ◷ Активный»): the status's icon and its word, 13/500 `mut` —
+  * no plate (rule 2: an icon and a word, never a colour alone). A tap — the office's StatusPicker.
+  */
+-export function HeadStatus({ status, icon, label, draft, onPress, testID }: { status: StatusName; icon?: IconKey; label: string; draft?: boolean; onPress?: () => void; testID?: string }) {
++export type HeadStatusMenu = { title?: string; items: import("../overlays").MenuItem<string>[]; onSelect: (k: string) => void };
++export function HeadStatus({ status, icon, label, draft, onPress, menu, testID }: { status: StatusName; icon?: IconKey; label: string; draft?: boolean; onPress?: () => void; menu?: HeadStatusMenu; testID?: string }) {
+   const { c } = useTheme();
++  const st = c.status[status];
++  const ref = useRef<View>(null);
++  const [at, setAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
++  // v4 draft (#3401): ONE badge — the status's icon and word in its colour on its own fill («светится»), «⌄» when it changes from here
+   const line = (
+-    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }}>
+-      <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconXs} color={c.mut} />
+-      <T v="caption" w="medium" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
++    <View ref={ref} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0, minHeight: component.chip.h, paddingHorizontal: component.chip.px, borderRadius: radius.pill, backgroundColor: st.fill, alignSelf: "flex-start" }}>
++      <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconSm} color={st.text} />
++      <T v="caption" w="semibold" numberOfLines={1} style={{ flexShrink: 1, color: st.text }}>
+         {label}
+       </T>
+-      {/* #3023: a status that changes from here says so — «⌄» after its word (the founder did not see it could be changed) */}
+-      {onPress ? <Icon name="chevronDown" s={size.iconXs} color={c.mut} /> : null}
++      {onPress || menu ? <Icon name="chevronDown" s={size.iconXs} color={st.text} /> : null}
+     </View>
+   );
+-  return onPress ? (
+-    <Press testID={testID} onPress={onPress} visibleHeight={component.chip.h} accessibilityRole="button" accessibilityLabel={label} containerStyle={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+-      {line}
+-    </Press>
++  const press = menu ? () => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h })) : onPress;
++  const { Menu } = require("../overlays") as typeof import("../overlays");
++  return press ? (
++    <>
++      <Press testID={testID} onPress={press} visibleHeight={component.chip.h} accessibilityRole="button" accessibilityLabel={label} containerStyle={{ alignSelf: "flex-start", maxWidth: "100%" }}>
++        {line}
++      </Press>
++      {menu ? <Menu visible={!!at} anchor={at} items={menu.items} onSelect={(k) => { setAt(null); menu.onSelect(k); }} onClose={() => setAt(null)} title={menu.title} a11yLabel={label} /> : null}
++    </>
+   ) : (
+     <View testID={testID} accessibilityRole="text" accessibilityLabel={label} style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+       {line}
+diff --git a/apps/mobile/src/ui/timePick.tsx b/apps/mobile/src/ui/timePick.tsx
+new file mode 100644
+index 0000000..b8c71b9
+--- /dev/null
++++ b/apps/mobile/src/ui/timePick.tsx
+@@ -0,0 +1,54 @@
++// ЧЕРНОВИК ДЛЯ СНИМКОВ (этап 0, #3206) — не коммитить.
++import { View } from "react-native";
++import { radius, space } from "@octo/design-tokens";
++import { useTheme } from "@/theme/ThemeProvider";
++import { T } from "./primitives";
++import { SelectField } from "./selectField";
++
++export interface BusyBlock {
++  from: number; // minutes of the day
++  to: number;
++  title: string;
++}
++
++const fmt = (m: number) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
++const DAY_FROM = 7 * 60;
++const DAY_TO = 19 * 60;
++const STEP = 15;
++
++/**
++ * DS А8 «Время» + the day's load: under the day (DateField) — the day's line 7 AM–7 PM, busy time filled `mut` (solid, ≥ 3:1 on
++ * `surf2`), the chosen time an `ink` mark; the busy list in words; then the time itself — TimeField: on iPhone the native wheel
++ * (DateTimePicker «spinner»), on Android the system clock, on the web a menu of 15-minute slots (this picture).
++ */
++export const fmtMin = (m: number) => fmt(m);
++export function TimePick({ minute, onMinute, busy, who, testID, noSelect }: { minute: number; onMinute: (m: number) => void; busy: BusyBlock[]; who?: string; testID?: string; noSelect?: boolean }) {
++  const { c } = useTheme();
++  const span = DAY_TO - DAY_FROM;
++  const pct = (m: number) => `${Math.max(0, Math.min(100, ((m - DAY_FROM) / span) * 100))}%` as const;
++  const slots = Array.from({ length: span / STEP + 1 }, (_, i) => DAY_FROM + i * STEP);
++  return (
++    <View testID={testID} style={{ gap: space[2] }}>
++      <View style={{ gap: space[1] }}>
++        {who ? <T v="caption" w="semibold">{`Занятость: ${who}`}</T> : null}
++        <View style={{ height: space[5], borderRadius: radius.tip, backgroundColor: c.surf2, overflow: "hidden" }}>
++          {busy.map((b, i) => (
++            <View key={i} style={{ position: "absolute", top: 0, bottom: 0, left: pct(b.from), width: `${((b.to - b.from) / span) * 100}%`, backgroundColor: c.mut }} />
++          ))}
++          <View style={{ position: "absolute", top: 0, bottom: 0, left: pct(minute), width: space[1], backgroundColor: c.ink }} />
++        </View>
++        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
++          {["7 AM", "10 AM", "1 PM", "4 PM", "7 PM"].map((x) => (
++            <T key={x} v="micro" tone="mut">{x}</T>
++          ))}
++        </View>
++        {busy.length ? (
++          busy.map((b, i) => <T key={i} v="caption" tone="mut" numberOfLines={1}>{`Занято ${fmt(b.from)}–${fmt(b.to)} · ${b.title}`}</T>)
++        ) : (
++          <T v="caption" tone="mut">Весь день свободен</T>
++        )}
++      </View>
++      {noSelect ? null : <SelectField<string> label="Время" value={String(minute)} onChange={(v) => onMinute(Number(v))} items={slots.map((m) => ({ key: String(m), label: fmt(m) + (busy.some((b) => m >= b.from && m < b.to) ? " · занято" : "") }))} />}
++    </View>
++  );
++}
