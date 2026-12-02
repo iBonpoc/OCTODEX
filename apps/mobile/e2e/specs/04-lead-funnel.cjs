@@ -36,7 +36,15 @@ exports.run = async (h) => {
   await h.go(`/lead/${tom.id}`);
   await h.page.getByTestId("lead-header-status").locator("visible=true").first().click(); await h.page.waitForTimeout(300);
   await h.sheet().getByRole("button", { name: "Закрыть лид" }).click(); await h.page.waitForTimeout(300);
+  // #3603 (DS §9в, §11 п.3): the reasons are a ChoiceList «Причина», none chosen; the button stays pressable and says what is missing
+  h.expect((await h.sheet().getByRole("radiogroup", { name: "Причина" }).count()) === 1, "close-lead reasons: one radiogroup «Причина»");
+  h.expect((await h.sheet().locator('[role="radio"][aria-checked="true"]').count()) === 0, "close-lead: no reason chosen at first");
+  await h.sheet().getByTestId("lead-close-confirm").click();
+  await h.sheet().getByTestId("field-closeReason-error").waitFor({ timeout: 3000 });
+  h.expect((await h.db()).leads.find((l) => l.id === tom.id).status !== "lost", "close-lead: no reason — not closed");
   await h.sheet().getByRole("radio", { name: "Дорого" }).click();
+  await h.sheet().getByTestId("field-closeReason-error").waitFor({ state: "detached", timeout: 3000 });
+  h.expect(await h.sheet().getByTestId("lead-close-confirm").isVisible(), "close-lead: a pick keeps the sheet open");
   await h.sheet().getByRole("button", { name: "Закрыть как потерянный" }).click(); await h.page.waitForTimeout(400);
   const nina = db.leads.find((l) => l.name === "Nina Patel");
   await h.go(`/lead/${nina.id}`);
