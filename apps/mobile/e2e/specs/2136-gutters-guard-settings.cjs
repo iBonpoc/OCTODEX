@@ -6,7 +6,7 @@
  * - «Вывоз мусора отдельной строкой» off: saved (`use.haulLine: false`);
  * - the kind Brush (a row «›») opens its window: «Винтов на кусок» + → 1, «Предлагать на gutter» off → `use.guardOff` has it,
  *   the row says «Не предлагаем»; the window closes;
- * - «Hinged» off while it is the guard of new gutters → the new gutter's guard goes back to «Нет» (only offered kinds).
+ * - «Hinged» off while it is the guard of new gutters → said under the switch, the new gutter's guard goes back to «Нет» (only offered kinds).
  * Finds things by testID and the store; waits on what it checks.
  */
 const { sheetGone } = require("../gutters.cjs");
@@ -63,6 +63,9 @@ exports.run = async (h) => {
   await tid("gset-guard-sheet").waitFor({ timeout: 5000 });
   await tid("gset-guard-on").getByRole("switch").click();
   await waitFor(async () => ((await use()).guardOff || []).includes("hinged"), "hinged is not offered any more");
+  // said, not silent (crm review №1): the guard of new gutters is «None» from now on
+  await tid("gset-guard-on-warn").waitFor({ timeout: 5000 });
+  await h.shot("default-off");
   await p.keyboard.press("Escape");
   await sheetGone(p);
   await waitFor(async () => !/Hinged/.test(await tid("gset-guards-new").innerText()), "the new gutter's guard is «Нет» again");

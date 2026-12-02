@@ -504,12 +504,13 @@ export default function GutterSettingsScreen() {
               onChange={(w) => put("gset-guards-work", ["use", "workNew"], w)} />
             <FieldWarn at="gset-guards-work" />
             <Switch testID="gset-guards-haul" on={use.haulLine} onChange={(v) => put("gset-guards-haul", ["use", "haulLine"], v)} label={t(k("g.haul"))} />
+            {use.haulLine ? null : <T v="caption" tone="mut">{t(k("g.haulOff"))}</T>}
             <Switch testID="gset-guards-ask" on={use.askTearOff} onChange={(v) => put("gset-guards-ask", ["use", "askTearOff"], v)} label={t(k("g.ask"))} />
-            <T v="caption" tone="mut">{t(k("g.kindsHint"))}</T>
             <ListGroup>
               {GUARD_KINDS.map((g) => (
                 <GroupRow key={g} compact chevron title={t(k(`g.${g}`))} testID={`gset-guard-${g}`}
-                  subtitle={offered.includes(g) ? t(k("g.kindLine"), { piece: use.guardPieceFt[g]!, screws: use.guardScrews[g]! }) : t(k("g.offOne"))}
+                  subtitle={!offered.includes(g) ? t(k("g.offOne"))
+                    : [use.guardScrews[g]! > 0 ? t(k("g.kindLine"), { piece: use.guardPieceFt[g]!, screws: use.guardScrews[g]! }) : t(k("g.kindLineNo"), { piece: use.guardPieceFt[g]! }), ...(use.guardNew === g ? [t(k("g.isNew"))] : [])].join(" · ")}
                   onPress={() => setGuardOpen(g)} />
               ))}
             </ListGroup>
@@ -523,6 +524,8 @@ export default function GutterSettingsScreen() {
                       const off = v ? use.guardOff.filter((x) => x !== guardOpen) : [...use.guardOff, guardOpen];
                       if (!v && offered.length <= 1) return setWarn({ at: "gset-guard-on", text: t(k("keepOne")) });
                       put("gset-guard-on", ["use", "guardOff"], off);
+                      // the kind new gutters get goes off: they get none from now on — said, not silently (crm review №1)
+                      if (!v && use.guardNew === guardOpen) setWarn({ at: "gset-guard-on", text: t(k("g.newGoesNone")) });
                     }} />
                   <Step testID="gset-guard-piece">
                     <Stepper label={t(k("g.piece"))} unit={t(k("ft"))} value={use.guardPieceFt[guardOpen]!} min={USE_NUMS.guardPieceFt.min} max={USE_NUMS.guardPieceFt.max} onChange={(v) => put("gset-guard-piece", ["use", "guardPieceFt", guardOpen], v)} />
