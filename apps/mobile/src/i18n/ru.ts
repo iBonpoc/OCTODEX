@@ -5925,8 +5925,8 @@ export const ru = {
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Заканчиваем проверку от спама — если выше появилось поле, отметьте его.",
   // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
-  "c3360.captcha": "Защита от спама в форме (Cloudflare)",
-  "c3360.captchaHint": "Чаще всего нажимать ничего не нужно. Заявка, пришедшая без проверки, ждёт вашего решения — ни одна не теряется.",
+  "c3360.captcha": "Защита от спама",
+  "c3360.captchaHint": "Обычно нажимать ничего не нужно. Заявка без проверки ждёт вашего решения.",
 } as const;
 
 export type DictKey = keyof typeof ru;

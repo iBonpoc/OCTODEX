@@ -5924,6 +5924,6 @@ export const es: Dict = {
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Terminando la verificación antispam: si arriba aparece una casilla, márquela.",
   // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
-  "c3360.captcha": "Protección antispam en el formulario (Cloudflare)",
-  "c3360.captchaHint": "La mayoría no tiene que pulsar nada. Una solicitud que llega sin la verificación espera su revisión; no se pierde ninguna.",
+  "c3360.captcha": "Protección antispam",
+  "c3360.captchaHint": "Normalmente no hay que pulsar nada. Una solicitud sin la verificación espera su decisión.",
 };
