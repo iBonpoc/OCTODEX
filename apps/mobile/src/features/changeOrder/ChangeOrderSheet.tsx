@@ -1,0 +1,276 @@
+/**
+ * «Доп. работы» of a job (#3131 В3а; spec 82 §7, spec 75 §5): one sheet, built of the shared parts only (rule 29) — the lines are
+ * the estimate's `LineRow`, «Из каталога» / «Новая позиция» are `ActionRow`s, the catalog is a page of this sheet (DS Б1: a nested
+ * step is a page, never a second sheet), «Как согласовал клиент» is `ChoiceList`, the signature is the shared `SignaturePad`,
+ * the main step is `MainStep` in the sheet's footer. Taps from the job: ＋ → Доп. работы → a catalog row → «Добавить · +$X» = 4
+ * («Клиент согласился» is the default). The tech sees no sums (spec 82 §7).
+ */
+import { useMemo, useState } from "react";
+import { View } from "react-native";
+import { space } from "@octo/design-tokens";
+import type { CustomLine } from "@octo/estimating-engine";
+import { useStore } from "@/data/store";
+import type { ID } from "@/data/types";
+import { useI18n } from "@/i18n";
+import { usableItems } from "@/features/catalogMatch";
+import { linesFromCatalog, newLine } from "@/features/estimateDoc";
+import { itemPrice, kindLabel } from "@/features/estimatePickers";
+import { rowFigures } from "@/features/estimateRows";
+import { LineRow, type RowApi } from "@/features/estimate/LineRow";
+import { SignaturePad } from "@/features/SignaturePad";
+import { changeOrderCount, changeOrderTax } from "@/data/changeOrders";
+import { ChoiceList } from "@/ui/choiceList";
+import { TextField } from "@/ui/controls";
+import { haptics } from "@/ui/haptics";
+import { MainStep } from "@/ui/mainStep";
+import { NumberField } from "@/ui/numberField";
+import { ActionRow } from "@/ui/multiValueField";
+import { Sheet, useToast } from "@/ui/overlays";
+import { T } from "@/ui/primitives";
+import { useRequiredForm } from "@/ui/requiredForm";
+import { Card, Divider, ListRow, SectionTitle } from "@/ui/surfaces";
+import {
+  addLabel,
+  sheetReady,
+  toChangeOrderLine,
+  type ChangeOrderWay,
+} from "./changeOrderSheetRule";
+
+export function ChangeOrderSheet({
+  jobId,
+  visible,
+  onClose,
+  clientName,
+  showMoney,
+}: {
+  jobId: ID;
+  visible: boolean;
+  onClose: () => void;
+  /** «Клиент согласился» names who said yes: the job's client (only text, no field — «Одна ДС» №4) */
+  clientName: string;
+  /** who sees the sums: the tech does not (spec 82 §7) */
+  showMoney: boolean;
+}) {
+  const store = useStore();
+  const { db } = store;
+  const { t, money } = useI18n();
+  const toast = useToast();
+  const form = useRequiredForm();
+  const [lines, setLines] = useState<CustomLine[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [page, setPage] = useState<"form" | "catalog">("form");
+  const [way, setWay] = useState<ChangeOrderWay>("manual");
+  const [q, setQ] = useState("");
+
+  const tax = changeOrderTax(db, jobId);
+  const coLines = lines.map((l) => toChangeOrderLine(l, showMoney));
+  const { amountCents } = changeOrderCount(coLines, tax);
+  const ready = sheetReady(lines);
+
+  const catalog = useMemo(
+    () =>
+      usableItems(db.catalog)
+        .filter(
+          (x) =>
+            !q.trim() || x.name.toLowerCase().includes(q.trim().toLowerCase()),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [db.catalog, q],
+  );
+
+  const reset = () => {
+    setLines([]);
+    setOpen(null);
+    setPage("form");
+    setWay("manual");
+    setQ("");
+  };
+  const close = () => {
+    reset();
+    onClose();
+  };
+
+  const api: RowApi = {
+    open: (id) => setOpen((cur) => (cur === id ? null : id)),
+    close: () => setOpen(null),
+    change: (id, patch) =>
+      setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))),
+    action: (id, a) =>
+      a === "delete"
+        ? setLines((ls) => ls.filter((l) => l.id !== id))
+        : undefined,
+    bad: () => {},
+    openInCatalog: () => {},
+  };
+
+  const add = (svg?: string) => {
+    if (!ready) return;
+    const saved = store.saveChangeOrder({ jobId, lines: coLines });
+    if (!saved.ok) return toast.show(t(`chg.err.${saved.reason}`));
+    const ok = store.approveChangeOrder(saved.id, way, svg);
+    if (!ok.ok) return toast.show(t(`chg.err.${ok.reason}`));
+    haptics.success();
+    toast.show(store.online ? t("chg.added") : t("offline.queued"), ok.undo);
+    close();
+  };
+
+  const footer =
+    page === "form" && way === "manual" ? (
+      <MainStep
+        placement="bar"
+        main={{
+          label: addLabel(t("chg.add"), amountCents, showMoney, money),
+          onPress: () => add(),
+          disabled: !ready,
+          reason: ready ? undefined : t("chg.needLine"),
+          testID: "chg-add",
+        }}
+      />
+    ) : undefined;
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={close}
+      title={page === "catalog" ? t("ue.fromCatalog") : t("chg.title")}
+      height="large"
+      dirty={lines.length > 0}
+      onBack={page === "catalog" ? () => setPage("form") : undefined}
+      footer={footer}
+    >
+      {page === "catalog" ? (
+        <View testID="chg-catalog" style={{ gap: space[3] }}>
+          <TextField
+            type="search"
+            value={q}
+            onChangeText={setQ}
+            placeholder={t("ue.catalogSearch")}
+            icon="search"
+          />
+          <Card>
+            {catalog.length === 0 ? (
+              <T v="body" tone="mut">
+                {t("cat.empty")}
+              </T>
+            ) : (
+              catalog.map((it, i) => (
+                <View key={it.id} testID={`chg-cat-${it.id}`}>
+                  {i > 0 ? <Divider /> : null}
+                  <ListRow
+                    title={it.name}
+                    subtitle={
+                      showMoney
+                        ? `${t(kindLabel(it.kind))} · ${money(itemPrice(it, db.catalog))} / ${it.unit}`
+                        : t(kindLabel(it.kind))
+                    }
+                    onPress={() => {
+                      const got = linesFromCatalog(it, db.catalog);
+                      setLines((ls) => [...ls, ...got]);
+                      setOpen(got[0]?.id ?? null);
+                      setQ("");
+                      setPage("form");
+                    }}
+                  />
+                </View>
+              ))
+            )}
+          </Card>
+        </View>
+      ) : (
+        <View testID="chg-sheet" style={{ gap: space[3] }}>
+          {lines.length ? (
+            <View testID="chg-lines" style={{ gap: space[2] }}>
+              {lines.map((l) =>
+                showMoney ? (
+                  <LineRow
+                    key={l.id}
+                    line={l}
+                    open={open === l.id}
+                    total={rowFigures(l, true).total}
+                    costsVisible={false}
+                    form={form}
+                    api={api}
+                    autoFocus="qty"
+                  />
+                ) : (
+                  // the tech (spec 82 §7: no sums): the line's name and its quantity only — no price, no sum
+                  <Card key={l.id}>
+                    <View testID={`chg-line-${l.id}`} style={{ gap: space[2] }}>
+                      <T v="body" w="semibold">
+                        {l.name}
+                      </T>
+                      <NumberField
+                        kind="qty"
+                        label={t("chg.qty")}
+                        unit={l.unit}
+                        qty={String(l.quantity)}
+                        onChange={(quantity) => api.change(l.id, { quantity })}
+                      />
+                    </View>
+                  </Card>
+                ),
+              )}
+            </View>
+          ) : (
+            <T v="body" tone="mut">
+              {t("chg.empty")}
+            </T>
+          )}
+          <Card>
+            <ActionRow
+              testID="chg-from-catalog"
+              icon="catalog"
+              label={t("ue.fromCatalog")}
+              onPress={() => setPage("catalog")}
+            />
+            {showMoney ? <Divider /> : null}
+            {/* a new item needs a price: the tech, who sees no sums, takes lines from the catalog only */}
+            {showMoney ? (
+              <ActionRow
+                testID="chg-new-line"
+                icon="plusCircle"
+                label={t("chg.newLine")}
+                onPress={() => {
+                  const l = newLine("service", { name: "", quantity: "1" });
+                  setLines((ls) => [...ls, l]);
+                  setOpen(l.id);
+                }}
+              />
+            ) : null}
+          </Card>
+          <SectionTitle title={t("chg.how")} />
+          <ChoiceList<ChangeOrderWay>
+            testID="chg-way"
+            label={t("chg.how")}
+            value={way}
+            onChange={setWay}
+            items={[
+              {
+                key: "manual",
+                title: t("chg.way.manual"),
+                subtitle: clientName || undefined,
+                icon: "userCheck",
+              },
+              { key: "on_site", title: t("chg.way.onSite"), icon: "signature" },
+            ]}
+          />
+          {way === "on_site" ? (
+            <View testID="chg-sign">
+              <SignaturePad
+                consent="chg.signConsent"
+                confirmLabel={addLabel(
+                  t("chg.signAdd"),
+                  amountCents,
+                  showMoney,
+                  money,
+                )}
+                disabled={!ready}
+                onConfirm={(svg) => add(svg)}
+              />
+            </View>
+          ) : null}
+        </View>
+      )}
+    </Sheet>
+  );
+}

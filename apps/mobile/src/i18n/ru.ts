@@ -6022,6 +6022,24 @@ export const ru = {
   // #3131 «Доп. работы» — screens (chg.*; co.* is the company settings' block)
   "chg.fab": "Доп. работы",
   "chg.fabHint": "Добавить к этой работе: строки, согласие клиента",
+  "chg.title": "Доп. работы",
+  "chg.add": "Добавить",
+  "chg.signAdd": "Подписать и добавить",
+  "chg.needLine": "Добавьте строку: из каталога или новую позицию",
+  "chg.empty": "Строки доп. работ — из каталога или новой позицией.",
+  "chg.qty": "Кол-во",
+  "chg.newLine": "Новая позиция",
+  "chg.how": "Как согласовал клиент",
+  "chg.way.manual": "Клиент согласился",
+  "chg.way.onSite": "Подпись клиента",
+  "chg.signConsent": "Подписывая, клиент соглашается на доп. работы и их сумму.",
+  "chg.added": "Доп. работы добавлены",
+  "chg.err.bad_doc": "Проверьте строки: название и количество",
+  "chg.err.locked": "Эти доп. работы уже нельзя менять",
+  "chg.err.not_found": "Работа не найдена",
+  "chg.err.signature_required": "Нужна подпись клиента",
+  "chg.err.job_closed": "Работа закрыта — доп. работы не добавить",
+  "chg.err.below_billed": "Сумма работы стала бы меньше выставленной в счетах",
 } as const;
 
 export type DictKey = keyof typeof ru;

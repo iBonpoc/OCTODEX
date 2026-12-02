@@ -56,6 +56,8 @@ import { jobHeadParts } from "@/features/job/headName";
 import { NowCard } from "@/ui/nowCard";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
+import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
+import { canWriteChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 
 /** the job's sections, in the strip under the header (BUILD-SPEC §2.5) */
 type Section = "overview" | "visits" | "estimates" | "invoices" | "expenses" | "orders" | "photos" | "notes";
@@ -92,6 +94,8 @@ export default function JobScreen() {
   const [restSent, setRestSent] = useState(false);
   const [calling, setCalling] = useState<CallPreset | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  // #3131 В3а: «＋ → Доп. работы» opens the sheet of this job
+  const [changeOrderOpen, setChangeOrderOpen] = useState(false);
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   // #3124 В1: the same look as the client card («⋯ → Вид»), one value on the device
   const [look, setLook] = useClientLook();
@@ -240,12 +244,13 @@ export default function JobScreen() {
                   : null;
   const cancelBlocked = jobCancelRefusal(db, j.id, "x", store.role);
   const estimateHref = c ? `/estimate/new?customerId=${c.id}${p ? `&propertyId=${p.id}` : ""}` : null;
-  const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id }) : [];
+  const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id, changeOrder: canWriteChangeOrder(db, store.role, j.id) }) : [];
   // «Создать» (Jobber Create): what is made from the job, the job already filled in
   const create = makes.length ? { a11y: `${t("proto.job.create")}: ${j.title}`, items: makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })) } : undefined;
   const onCreate = (k: string) => {
     const m = makes.find((x) => x.id === k);
     if (m?.href) router.push(m.href as never);
+    else if (m?.act === "changeOrder") setChangeOrderOpen(true);
   };
   // «⋯»: rare and dangerous; the number of the job first (wireframe №6 «номер JOB — в ⋯»), «Отменить работу…» red and last
   const more: MoreAction = [
@@ -615,6 +620,7 @@ export default function JobScreen() {
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
+      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} showMoney={showMoney} />
     </>
   );
 }
