@@ -25,8 +25,7 @@ import { Avatar, Button, ChoiceChips, IconButton, Segmented, StatusChip, TextFie
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, Empty, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
-import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { CardGrid, ListCard } from "@/ui/listCard";
+import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { mailtoHref, smsHref } from "@/features/contactLinks";
 import { dayAtHour } from "./bookRules";
 import { TaskSheet } from "@/features/tasks/TaskSheet";
@@ -436,24 +435,21 @@ export function TasksBlock({ subjectType, subjectId }: { subjectType: Task["subj
   const [edit, setEdit] = useState<(Omit<Task, "id"> & { id?: string }) | null>(null);
   const open = openTasks(db, subjectId);
   const done = db.tasks.filter((x) => x.subjectId === subjectId && x.doneAt).sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? ""));
-  const card = (x: Task) => {
+  const toggle = (x: Task) => saved(store.saveTask({ ...x, doneAt: x.doneAt ? undefined : new Date().toISOString() }).undo, x.doneAt ? t("task.reopened") : t("task.doneToast"));
+  // rule 12 (#3519 В1), as «Задачи» (app/tasks.tsx): each task its own frame; the DoneCircle on the left closes / reopens it (undo in
+  // the toast), the row opens the form; a swipe right — «Готово» / «Вернуть»
+  const row = (x: Task) => {
     const who = db.members.find((m) => m.id === x.assigneeId);
-    const overdue = isOverdueTask(x);
     return (
-      // recipe E (06 §3), as the client's tasks (B1): the tick on the left closes / reopens the task (undo in the toast), the card opens the form
-      <ListCard
+      <GroupRow
         key={x.id}
-        density="compact"
         testID={`${subjectType}-task-${x.id}`}
-        lead={{
-          kind: "check",
-          on: !!x.doneAt,
-          label: x.doneAt ? t("task.undo") : t("task.done"),
-          onToggle: () => saved(store.saveTask({ ...x, doneAt: x.doneAt ? undefined : new Date().toISOString() }).undo, x.doneAt ? t("task.reopened") : t("task.doneToast")),
-        }}
+        lead={{ done: !!x.doneAt, onToggle: () => toggle(x), label: `${x.doneAt ? t("task.undo") : t("task.done")}: ${x.title}`, testID: `${subjectType}-task-check-${x.id}` }}
         title={x.title}
-        when={[x.dueAt ? `${day(x.dueAt)} ${time(x.dueAt)}` : t("task.noDate"), memberLabel(who, t)].filter(Boolean).join(" · ")}
-        signs={overdue ? [{ tone: "bad", label: t("task.overdue") }] : undefined}
+        subtitle={[x.dueAt ? `${day(x.dueAt)} ${time(x.dueAt)}` : t("task.noDate"), memberLabel(who, t)].filter(Boolean).join(" · ")}
+        status={isOverdueTask(x) ? { status: "bad", label: t("task.overdue") } : undefined}
+        swipe={{ left: [{ key: "done", label: t(x.doneAt ? "swipe.reopen" : "swipe.done"), icon: x.doneAt ? "undo" : "check", tone: x.doneAt ? undefined : "ok", full: true, onPress: () => toggle(x), testID: `${subjectType}-task-done-${x.id}` }] }}
+        wrap
         onPress={() => setEdit(x)}
       />
     );
@@ -464,13 +460,10 @@ export function TasksBlock({ subjectType, subjectId }: { subjectType: Task["subj
         title={t("task.title")}
         right={<Button label={t("task.new")} icon="plus" size="sm" variant="ghost" onPress={() => setEdit({ subjectType, subjectId, title: "", assigneeId: db.me, dueAt: at(1, 9) })} />}
       />
-      {open.length ? <CardGrid>{open.map(card)}</CardGrid> : <T v="caption" tone="mut">{t("task.none")}</T>}
-      {done.length ? (
-        <>
-          <T v="micro" tone="mut" w="semibold">{t("task.doneList")}</T>
-          <CardGrid>{done.slice(0, 5).map(card)}</CardGrid>
-        </>
-      ) : null}
+      <GroupedList>
+        {open.length ? <ListGroup separate testID={`${subjectType}-tasks-open`}>{open.map(row)}</ListGroup> : <T v="caption" tone="mut">{t("task.none")}</T>}
+        <ListGroup separate title={t("task.doneList")} testID={`${subjectType}-tasks-done`}>{done.slice(0, 5).map(row)}</ListGroup>
+      </GroupedList>
       <TaskSheet value={edit} onClose={() => setEdit(null)} />
     </View>
   );

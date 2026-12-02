@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { router, usePathname, type Href } from "expo-router";
 import { noticeHref } from "@/nav/notices";
 import { useStore } from "@/data/store";
@@ -9,8 +9,8 @@ import { NOTICE_ICON, noticeText } from "./noticeText";
 import { Button } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
 import { SectionTitle } from "@/ui/surfaces";
-import { ListCard } from "@/ui/listCard";
-import { space } from "@octo/design-tokens";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { telHref } from "./contactLinks";
 import { lateNotices, noticeTime } from "./lateNotice";
 import { companyTz } from "./scheduleSettings";
 
@@ -43,7 +43,11 @@ export function NoticeWatcher() {
 }
 
 
-/** One notice as a list card (spec 06, PR9) — «Сегодня» and the bell's screen (/notifications) draw the same card. */
+/**
+ * One notice as a row of its own frame (rule 12, #3519 В1; DS §5.5) — «Сегодня» and the bell's screen (/notifications) draw the
+ * same row; the caller puts the rows in a `ListGroup separate`. The wrapper keeps `notice-card` round the row AND its quick
+ * actions (they are the row's neighbours, not its children): «Запланировать работу» and «Позвонить» are icons named for VoiceOver.
+ */
 export function useNoticeCard() {
   const { db } = useStore();
   const { t, day, money } = useI18n();
@@ -52,17 +56,16 @@ export function useNoticeCard() {
     const href = noticeHref(n);
     return href ? () => router.push(href as Href) : undefined;
   };
-  const lateCard = (n: Notice) => (
-    <ListCard
-      key={n.id}
-      testID="notice-card"
-      title={text(n)}
-      lead={{ kind: "icon", icon: NOTICE_ICON[n.kind], tone: "warn" }}
-      status={{ tone: "warn", label: t(n.late === "en_route" ? "late.enRoute" : "late.notLeft") }}
-      density="rich"
-      onPress={go(n)}
-    />
-  );
+  const lateCard = (n: Notice) => {
+    const word = t(n.late === "en_route" ? "late.enRoute" : "late.notLeft");
+    return (
+      <View key={n.id} testID="notice-card">
+        {/* the status word is the title, its icon on the right (rule 2: icon + word); the sentence — the tech, the client, the
+            start — two lines under it */}
+        <GroupRow title={word} subtitle={text(n)} lead={{ icon: NOTICE_ICON[n.kind] }} status={{ status: "warn", label: word, iconOnly: true }} wrap onPress={go(n)} />
+      </View>
+    );
+  };
   return (n: Notice) => {
     if (n.kind === "visit.late") return lateCard(n);
     const est = n.estimateId ? db.estimates.find((e) => e.id === n.estimateId) : undefined;
@@ -74,28 +77,34 @@ export function useNoticeCard() {
     const paid = n.kind === "deposit.paid" || n.kind === "invoice.paid";
     const cents = n.kind === "estimate.approved" || clientSigned ? n.totalCents : paid ? (n.depositCents ?? n.totalCents) : undefined;
     const needsDate = n.kind === "estimate.approved" && !!n.jobId && !db.visits.some((v) => v.jobId === n.jobId);
+    const name = n.customer || c?.name || "—";
+    const tel = telHref(c?.phone);
+    const what = cents && n.kind === "deposit.paid" ? t("card.val.deposit") : undefined;
     return (
-      <ListCard
-        key={n.id}
-        testID="notice-card"
-        title={n.customer || c?.name || "—"}
-        when={day(n.at)}
-        lead={{ kind: "icon", icon: NOTICE_ICON[n.kind] }}
-        value={cents ? money(cents) : undefined}
-        valueLabel={cents ? (n.kind === "deposit.paid" ? t("card.val.deposit") : paid ? t("card.val.paid") : t("card.val.total")) : undefined}
-        // read only: the notice tells what the client did, nothing to move by hand
-        status={clientSigned ? { tone: "warn", label: t("est.awaitingCountersign") } : { tone: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("st.approved") }}
-        facts={{ num: est?.number, phone: c?.phone, addr, work: est?.title }}
-        contact={{ phone: c?.phone, email: c?.email, addr }}
-        action={needsDate ? { label: t("sch.title"), icon: "calendar", onPress: () => router.push(`/job/schedule?jobId=${n.jobId}`) } : undefined}
-        density="rich"
-        onPress={go(n)}
-      />
+      <View key={n.id} testID="notice-card">
+        <GroupRow
+          // #3017 (as clients and leads): the phone beside the name; line 2 (two lines) — which estimate, when, where; line 3 — the
+          // sum and the StatusPill; the right side keeps only the icons
+          title={name}
+          titleNote={c?.phone}
+          subtitle={[est?.number, est?.title, what, day(n.at), addr].filter(Boolean).join(" · ")}
+          wrap
+          lead={{ icon: NOTICE_ICON[n.kind] }}
+          value={cents ? money(cents) : undefined}
+          // read only: the notice tells what the client did, nothing to move by hand
+          status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("st.approved") }}
+          actions={[
+            ...(needsDate ? [{ icon: "calendar" as const, a11y: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${n.jobId}`), testID: `notice-schedule-${n.id}` }] : []),
+            ...(tel ? [{ icon: "phone" as const, a11y: `${t("visit.call")} ${name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `notice-call-${n.id}` }] : []),
+          ]}
+          onPress={go(n)}
+        />
+      </View>
     );
   };
 }
 
-/** Unread notices on the office «Today» (spec 06, PR9): one list card per event; «Pick a date» inside the card. */
+/** Unread notices on the office «Today» (spec 06, PR9): one row per event, each its own frame; «Pick a date» an icon of the row. */
 export function NoticesCard() {
   const { db, readNotices, role } = useStore();
   const { t } = useI18n();
@@ -109,7 +118,7 @@ export function NoticesCard() {
   return (
     <View>
       <SectionTitle title={`${t("notice.title")} · ${unread.length}`} right={server.length ? <Button label={t("common.gotIt")} variant="ghost" size="sm" onPress={readNotices} /> : undefined} />
-      <View style={{ gap: space[2] }}>{unread.map(card)}</View>
+      <ListGroup separate>{unread.map(card)}</ListGroup>
     </View>
   );
 }

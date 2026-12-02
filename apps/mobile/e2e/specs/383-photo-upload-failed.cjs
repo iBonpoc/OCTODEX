@@ -114,7 +114,7 @@ exports.run = async (h) => {
   h.expect(/Не загружено/.test(await h.text()), "the bad chip with its word");
   await h.shot("triage");
   const cards = p.getByTestId("list-card").filter({ hasText: "фото не загрузились" });
-  const retry = cards.getByRole("button", { name: "Повторить", exact: true });
+  const retry = cards.getByRole("button", { name: /^Повторить( |$)/ }); // #3519 В1: the verb icon is named with its person («Повторить Sarah Mitchell»)
   h.expect((await retry.count()) === 1, `«Повторить» only on the signed visit's card (${await retry.count()})`);
   await retry.first().click();
   await waitMark(w.id, "e383-done", "preparing");

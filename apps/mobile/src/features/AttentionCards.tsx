@@ -7,7 +7,6 @@
 import { useState } from "react";
 import { Linking, View } from "react-native"; // ds-allow: layout only
 import { router, type Href } from "expo-router";
-import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { visitContext } from "@/data/selectors";
 import { canRetry } from "@/data/photoUpload";
@@ -15,7 +14,7 @@ import { useI18n } from "@/i18n";
 import { attentionHref, type AttentionItem } from "./attention";
 import { attentionPeople, subjectOf } from "./attentionPeople";
 import { AssignSheet, ReplySheet } from "./sheets";
-import { cleanPhone } from "./contactLinks";
+import { cleanPhone, telHref } from "./contactLinks";
 import { enRouteSms } from "./jobHistory";
 import { useConsentQuestion } from "./LocationParts";
 import { smsWithBody } from "./sms";
@@ -27,9 +26,8 @@ import { useSearchIcon } from "@/nav/HeaderIcons";
 import { unreadCount } from "@/nav/notices";
 import type { Visit } from "@/data/types";
 import { useDevice } from "@/theme/ThemeProvider";
-import { GroupRow } from "@/ui/groupedList";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { haptics } from "@/ui/haptics";
-import { ListCard } from "@/ui/listCard";
 import { useToast } from "@/ui/overlays";
 import type { IconKey } from "@/ui/primitives";
 import type { CreateAction, IconAction } from "@/ui/templates/types";
@@ -240,39 +238,58 @@ export function useGreeting() {
   return greetingFor(me?.name ?? "", minuteIn(Date.now()), t);
 }
 
-/** «Triage»: the rest of the queue — one reason per card, every card opens its record (it did not before). */
+/**
+ * «Triage»: the rest of the queue — one reason per row, each its own frame (rule 12, #3519 В1; DS §5.5), every row opens its record.
+ * The reason is the title (two lines) with the phone beside it, the person the line under it, the amount and the reason's StatusPill
+ * line 3; the verb and the call are icons named for VoiceOver (as «Требует действия» of «Главная»). The wrapper keeps
+ * `list-card` round the row AND its icons (the icons are the row's neighbours, not its children).
+ */
 export function AttentionRows({ items }: { items: AttentionItem[] }) {
   const { db, role } = useStore();
   const { t, money } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   return (
-    <View style={{ gap: space[2] }}>
-      {items.map((it) => {
-        const s = subjectOf(db, it);
-        const who = s.customerId ? db.customers.find((c) => c.id === s.customerId) : undefined;
-        const lead = s.leadId ? db.leads.find((x) => x.id === s.leadId) : undefined;
-        // a reason with no client or lead (a refused money change): its status word, not empty initials
-        const name = who?.name ?? lead?.name ?? (it.name || t(it.chip, waitParams(it.params, t)));
-        return (
-          <ListCard
-            key={it.id}
-            title={t(it.label, waitParams(it.params, t))}
-            when={name}
-            lead={{ kind: "initials", text: initials(name), dashed: !!lead }}
-            // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8)
-            value={(office || it.kind === "rejected") && it.amountCents ? money(it.amountCents) : undefined}
-            status={{ tone: it.status, label: t(it.chip, waitParams(it.params, t)) }}
-            edge={it.status === "bad" || it.status === "warn" ? it.status : null}
-            facts={{ phone: who?.phone ?? lead?.phone }}
-            contact={{ phone: who?.phone ?? lead?.phone }}
-            action={verb(it)}
-            density="regular"
-            onPress={() => router.push(attentionHref(it))}
-          />
-        );
-      })}
+    <>
+      <ListGroup separate testID="triage-rest">
+        {items.map((it) => {
+          const s = subjectOf(db, it);
+          const who = s.customerId ? db.customers.find((c) => c.id === s.customerId) : undefined;
+          const lead = s.leadId ? db.leads.find((x) => x.id === s.leadId) : undefined;
+          // a reason with no client or lead (a refused money change): its status word, not empty initials
+          const name = who?.name ?? lead?.name ?? (it.name || t(it.chip, waitParams(it.params, t)));
+          const phone = who?.phone ?? lead?.phone;
+          const v = verb(it);
+          const label = t(it.label, waitParams(it.params, t));
+          const icon = VERB_ICON[it.kind];
+          // «Мастер опаздывает»: its verb already is the call
+          const tel = it.kind === "late" ? null : telHref(phone);
+          return (
+            <View key={it.id} testID="list-card">
+              <GroupRow
+                // #3017 (as clients and leads): the phone beside the reason (under it when they do not fit), the person in line 2, the
+                // amount and the StatusPill in line 3 — the right side keeps only the icons, the reason keeps the width
+                title={label}
+                titleNote={phone}
+                // the reason mostly names the person already («Просрочен счёт · David Kim») — then the name is not said twice
+                subtitle={label.includes(name) ? undefined : name}
+                lead={{ initials: initials(name) }}
+                // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8)
+                value={(office || it.kind === "rejected") && it.amountCents ? money(it.amountCents) : undefined}
+                status={{ status: it.status, label: t(it.chip, waitParams(it.params, t)) }}
+                actions={[
+                  ...(v && icon ? [{ icon, a11y: `${v.label} ${name}`, onPress: v.onPress, testID: `triage-verb-${it.id}` }] : []),
+                  ...(tel ? [{ icon: "phone" as IconKey, a11y: `${t("visit.call")} ${name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `triage-call-${it.id}` }] : []),
+                ]}
+                wrap
+                onPress={() => router.push(attentionHref(it))}
+              />
+            </View>
+          );
+        })}
+      </ListGroup>
       {sheets}
-    </View>
+    </>
   );
 }
+
