@@ -305,7 +305,7 @@ export const testPriceCents = (p: Pick<PartQty, "section" | "unit">, rates: Prev
  * price marked `placeholder`. A row whose fixed id is already on the phone is skipped (made before, maybe renamed or
  * re-bound since); two rows of one item make it once.
  */
-export function missingItems(companyId: string, rows: readonly PriceRow[], catalog: readonly CatalogItem[], name: (p: PartQty) => string): CatalogItem[] {
+export function missingItems(companyId: string, rows: readonly PriceRow[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, supplierOf?: (p: PartQty) => string | undefined): CatalogItem[] {
   const ids = new Set(catalog.map((it) => it.id));
   const out = new Map<string, CatalogItem>();
   for (const { key, part } of rows) {
@@ -333,7 +333,10 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
     // #2227: the one item for every colour takes the price of a colour already in that group, the same way
     const g = made.attributes?.priceGroup;
     const peer = g ? catalog.find((c) => c.attributes?.priceGroup === g) : undefined;
-    out.set(id, peer ? { ...made, priceCents: peer.priceCents, placeholder: peer.placeholder, costCents: peer.costCents, vendorTaxBps: peer.vendorTaxBps, markupBps: peer.markupBps } : made);
+    // spec 51 §14 С4 (#3321): a new item gets the supplier of its part's group
+    const sup = part.kind === "labor" ? undefined : supplierOf?.(part);
+    const priced = peer ? { ...made, priceCents: peer.priceCents, placeholder: peer.placeholder, costCents: peer.costCents, vendorTaxBps: peer.vendorTaxBps, markupBps: peer.markupBps } : made;
+    out.set(id, sup ? { ...priced, supplierId: sup } : priced);
   }
   return [...out.values()];
 }
