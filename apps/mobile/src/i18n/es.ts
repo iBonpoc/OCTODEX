@@ -5946,4 +5946,11 @@ export const es: Dict = {
   "ds.cw.mainStep": "El paso principal es el botón de abajo: «Agendar evaluación»",
   "ds.cw.wonHint": "«Cliente» — sin cambios manuales: la insignia no tiene «⌄» y no se pulsa",
   "ds.cw.offlineHint": "Sin conexión: el cambio que necesita el servidor está atenuado; al tocarlo dice «Se necesita conexión»",
+  // #1832 (Pantallas №3): la ventana al guardar un presupuesto en pérdida — un aviso, no una prohibición (el fundador 02.12)
+  "est.loss.saveQ": "Este presupuesto está en pérdida. ¿Guardar así?",
+  "est.loss.sendQ": "Este presupuesto está en pérdida. ¿Enviar así?",
+  "est.loss.lines": "Líneas por debajo del costo: {n}.",
+  "est.loss.profit": "Ganancia del presupuesto: en pérdida de {sum}.",
+  "est.loss.save": "Guardar así",
+  "est.loss.send": "Enviar así",
 };
