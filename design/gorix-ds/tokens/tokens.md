@@ -443,11 +443,11 @@
 | `component.statusPill.padL` | 7 |
 | `component.statusPill.padR` | 9 |
 | `component.statusPill.hMenu` | 32 |
-| `component.checkList.dot` | 20 |
-| `component.checkList.row` | 34 |
-| `component.checkList.line` | 1 |
+| `component.checkList.dot` | 22 |
+| `component.checkList.row` | 44 |
 | `component.checkList.dash` | 1.5 |
-| `component.checkList.glyph` | 13 |
+| `component.checkList.glyph` | 14 |
+| `component.checkList.bar` | 4 |
 | `component.figureRow.h` | 64 |
 | `component.figureRow.icon` | 40 |
 | `component.figureRow.iconRadius` | 13 |
