@@ -201,7 +201,7 @@
 
 ## 7. Статус сборки (обновлено 04.11.2026, ночная сессия)
 
-Рабочая ветка `main` (сливаю сам через PR). **Сайт (Expo Hosting, обновляется с каждым изменением `main`): https://octodex.expo.app** — работает с базой OCTODEX после входа. Демо-ссылка: https://claude.ai/artifact/PPyEow5B9ir6GMRUVB1uHc. Сборки iOS/Android: Expo `octodex-team/octodex`, профили `preview` (APK) и `production`.
+Рабочая ветка `main` (сливаю сам через PR). **Сайт (Expo Hosting, обновляется с каждым изменением `main`): https://gorix.expo.app** (старый адрес octodex.expo.app закрывается — слово основателя 02.12.2026) — работает с базой OCTODEX после входа. Демо-ссылка: https://claude.ai/artifact/PPyEow5B9ir6GMRUVB1uHc. Сборки iOS/Android: Expo `octodex-team/octodex`, профили `preview` (APK) и `production`.
 
 | Волна | Статус | Что сделано |
 |---|---|---|

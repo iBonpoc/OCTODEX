@@ -1,0 +1,38 @@
+# Daily (#1555, spec 78 §5): the app's own error reports. Reads platform.errors_counts(7) — numbers only — and keeps ONE task
+# «Ошибки приложения» with the top groups; a group at ≥ 3 companies gets its own task «ошибка». The repository is public:
+# nothing the app sent is shown (§3.5 Б3); texts are read in Studio. The answer of the database is never printed.
+name: Client errors
+on:
+  schedule:
+    - cron: '41 14 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: client-errors
+  cancel-in-progress: false
+jobs:
+  summary:
+    name: Error reports summary
+    # main only, in code as well as in the environment's rule: a branch could change the query (security-check of PR-3 №1)
+    if: github.ref == 'refs/heads/main'
+    # the key lives in the environment `release` (only branch main may use it)
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PROJECT_REF: kgiaxygsjkyiquhjbxdg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Keep the task «Ошибки приложения» in step
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/clientErrorsIssue.cjs
