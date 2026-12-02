@@ -4,7 +4,9 @@
  * GET → the company's form; POST → always {ok: true}. The page speaks the client's language (the browser's, ?lang=, the
  * chips), sends only what the form has (the hidden field empty, the opening time, a nonce kept for a retry), shows the
  * SMS box only when the company turned it on, and says «Request sent». An unknown token: «not available». A form that asks
- * for a captcha opens and sends too (no widget yet, В3): the server holds its request for a person (#2012).
+ * for a captcha (#3313): on a host without the Turnstile key (here, a PR preview) no widget — it opens and sends, the server
+ * holds the request for a person (#2012); with the widget (Cloudflare's script put in by the browser, ?e2eTurnstile) the
+ * answer goes with the request, «Send» waits for a widget still solving, a widget that fails never blocks the send.
  */
 const TOKEN = "f0123456789abcdef0123456789abcdef";
 exports.run = async (h) => {
@@ -29,6 +31,24 @@ exports.run = async (h) => {
     }
     return route.fulfill({ status: 204, body: "" });
   });
+  // #3313: Cloudflare's script, put in by the browser (no network): a widget that answers after a moment, or fails
+  let widgetFails = false;
+  await p.addInitScript(() => { if (location.search.includes("e2eTurnstile")) window.__e2eTurnstile = true; });
+  await p.route("**/turnstile/v0/api.js*", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: `
+    window.turnstile = { n: 0, w: null,
+      render(el, o) {
+        const d = document.createElement("div");
+        d.setAttribute("data-testid", "fake-turnstile");
+        d.dataset.sitekey = o.sitekey; d.dataset.action = o.action; d.dataset.theme = o.theme; d.dataset.lang = o.language; d.dataset.size = o.size;
+        d.textContent = "Success";
+        el.appendChild(d);
+        this.w = { d, o };
+        setTimeout(() => ${widgetFails ? '{ d.dataset.state = "error"; o["error-callback"](); }' : 'o.callback("e2e-token-" + (++this.n))'}, 600);
+        return "w1";
+      },
+      reset() { const o = this.w.o; setTimeout(() => o.callback("e2e-token-" + (++this.n)), 100); },
+      remove() { if (this.w) this.w.d.remove(); },
+    };` }));
   const input = (id) => p.locator(`[data-testid="${id}"] input, [data-testid="${id}"] textarea`).first();
   const send = () => p.locator('[data-testid="intake-send"] [role="button"], [data-testid="intake-send"] button').first();
 
@@ -91,8 +111,8 @@ exports.run = async (h) => {
   await h.expectText(/Request sent/, "sent after a double tap");
   h.expect(posts.length === 1, `a double tap sends once: ${posts.length}`);
 
-  // a form that asks for a captcha: no widget here yet (В3) — the form opens and sends; the server holds the request
-  // for a person (held / no_captcha, #2012), never «not available», never a lost request
+  // a form that asks for a captcha on a host without the key (a PR preview, this run): no widget — the form opens and sends;
+  // the server holds the request for a person (held / no_captcha, #2012), never «not available», never a lost request
   captcha = true;
   posts.length = 0;
   await h.go(`/f/${TOKEN}`);
@@ -102,6 +122,53 @@ exports.run = async (h) => {
   await send().click();
   await h.expectText(/Request sent/, "a captcha form sends");
   h.expect(posts.length === 1 && posts[0].email === "cap@example.com" && !("captcha" in posts[0]), "sent once, with no captcha answer (the server holds it)");
+  h.expect(await p.getByTestId("intake-captcha").count() === 0, "no widget where the key does not work");
+
+  // С1 #3313: the widget on a captcha form — in a card right above «Send», the form's language and theme, action «lead»;
+  // «Send» tapped while it is still solving waits for its answer, and the answer goes with the request
+  posts.length = 0;
+  await h.go(`/f/${TOKEN}?e2eTurnstile=1&lang=es`);
+  await p.getByTestId("fake-turnstile").waitFor({ timeout: 6000 });
+  const w = p.getByTestId("fake-turnstile");
+  h.expect(await w.getAttribute("data-sitekey") === "1x00000000000000000000AA", "the browser runs use Cloudflare's test key, never the real one");
+  h.expect(await w.getAttribute("data-action") === "lead" && await w.getAttribute("data-lang") === "es" && await w.getAttribute("data-size") === "flexible", "action «lead» (the server checks it), the form's language, the card's width");
+  h.expect(await w.getAttribute("data-theme") === h.layout.theme, `the widget follows the theme: ${await w.getAttribute("data-theme")}`);
+  const above = await p.evaluate(() => {
+    const c = document.querySelector('[data-testid="intake-captcha"]').getBoundingClientRect();
+    const b = document.querySelector('[data-testid="intake-send"]').getBoundingClientRect();
+    return c.bottom <= b.top + 1;
+  });
+  h.expect(above, "the widget stands above «Send»");
+  await input("intake-email").fill("widget@example.com");
+  await send().click(); // the fake answers 600 ms after it appears: a quick tap waits for it
+  await h.expectText(/Solicitud enviada/, "sent with the widget");
+  h.expect(posts.length === 1 && /^e2e-token-\d+$/.test(posts[0].captcha || ""), `the widget's answer goes with the request: ${posts[0] && posts[0].captcha}`);
+  await h.shot("captcha-sent-es");
+
+  // С2 #3313: a busy server — the retry carries a fresh answer (one answer is good once) and the same nonce
+  posts.length = 0;
+  await h.go(`/f/${TOKEN}?e2eTurnstile=1`);
+  await p.getByTestId("fake-turnstile").waitFor({ timeout: 6000 });
+  await h.shot("captcha-form-en");
+  await input("intake-phone").fill("6265550199");
+  failNext = true;
+  await send().click();
+  await h.expectText(/Check the connection and send again/, "a busy server keeps the form");
+  await send().click();
+  await h.expectText(/Request sent/, "sent on the retry");
+  h.expect(posts.length === 2 && posts[0].nonce === posts[1].nonce, "the same nonce on the retry");
+  h.expect(posts[1].captcha && posts[1].captcha !== posts[0].captcha, `a fresh answer on the retry: ${posts[0].captcha} → ${posts[1].captcha}`);
+
+  // С3 #3313: a widget that fails (blocked, Cloudflare down) never blocks the send: it goes without an answer, held for a person
+  posts.length = 0;
+  widgetFails = true;
+  await h.go(`/f/${TOKEN}?e2eTurnstile=1`);
+  await p.locator('[data-testid="fake-turnstile"][data-state="error"]').waitFor({ timeout: 6000 }); // the widget has failed
+  await input("intake-email").fill("nowidget@example.com");
+  await send().click();
+  await h.expectText(/Request sent/, "a failed widget still sends");
+  h.expect(posts.length === 1 && !("captcha" in posts[0]), "sent without an answer");
+  widgetFails = false;
   captcha = false;
 
   // a company without the SMS box; ?lang=ru

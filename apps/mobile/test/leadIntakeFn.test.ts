@@ -35,7 +35,7 @@ const form = (extra: Record<string, unknown> = {}) => ({
   nonce: "0b6c8d2e-1f3a-4b5c-8d7e-9f0a1b2c3d4e", ...extra,
 });
 
-function deps(o: { status?: string; throws?: boolean; captcha?: { success: boolean; hostname?: string; action?: string } | "throw"; info?: Record<string, unknown> } = {}) {
+function deps(o: { status?: string; throws?: boolean; captcha?: { success: boolean; hostname?: string; action?: string; "error-codes"?: string[] } | "throw"; info?: Record<string, unknown> } = {}) {
   const calls: IntakeCall[] = [];
   const logs: string[] = [];
   const waits: number[] = [];
@@ -134,7 +134,10 @@ describe("lead-intake: the page's request", () => {
       [{ captcha: { success: true, hostname: "gorix--pr421.expo.app", action: "lead" } }, { captcha: "tok" }, "ok"], // a PR preview
       [{ captcha: { success: true, hostname: "octodex.expo.app", action: "lead" } }, { captcha: "tok" }, "fail"], // the released old name (#656)
       [{ captcha: { success: true, hostname: "gorix.expo.app.evil.com", action: "lead" } }, { captcha: "tok" }, "fail"],
-      [{ captcha: "throw" }, { captcha: "tok" }, "fail"],
+      // #2080: Cloudflare's failure is not the visitor's — «none» (held with the fields), never «fail» (refused without them)
+      [{ captcha: "throw" }, { captcha: "tok" }, "none"],
+      [{ captcha: { success: false, "error-codes": ["internal-error"] } }, { captcha: "tok" }, "none"],
+      [{ captcha: { success: false, "error-codes": ["timeout-or-duplicate"] } }, { captcha: "tok" }, "fail"],
       [{}, {}, "none"],
     ];
     for (const [o, extra, want] of cases) {

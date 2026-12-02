@@ -31,6 +31,13 @@ describe("intake settings", () => {
     expect(readiness({ ipSecret: true }, { ...cap, enabled: false })).toBe("off"); // switched off says so first
     expect(readiness({ ipSecret: false }, cap)).toBe("noSecret"); // no secret still beats everything
   });
+  // #3313: ДАНО капча включена и у сервера есть TURNSTILE_SECRET (страница показывает Turnstile); ТОГДА «Принимает заявки»
+  it("С4а #3313: with the captcha secret the page shows the widget — a captcha form takes requests («on»)", () => {
+    const cap = { ...form(true), captcha: true };
+    expect(readiness({ ipSecret: true, captchaSecret: true }, cap)).toBe("on");
+    expect(readiness({ ipSecret: true, captchaSecret: false }, cap)).toBe("held");
+    expect(readiness({ ipSecret: true, captchaSecret: true }, form(true))).toBe("on");
+  });
   it("a held request's reason: known ones have words, an unknown one (a newer server) says «отложена», never its key", () => {
     expect(heldReasonKey("no_captcha")).toBe("intake.set.reason.no_captcha");
     expect(heldReasonKey("ip_limit")).toBe("intake.set.reason.ip_limit");

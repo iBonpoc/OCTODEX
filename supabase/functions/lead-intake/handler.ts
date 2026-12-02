@@ -70,7 +70,7 @@ export interface IntakeDeps {
   /** public.intake_form → {} or {company, language, captcha, sms_consent, categories} */
   formInfo: (tokenHash: string) => Promise<Record<string, unknown>>;
   /** Cloudflare Turnstile siteverify; null when no secret is configured */
-  verifyCaptcha: ((token: string, ip: string | null) => Promise<{ success: boolean; hostname?: string; action?: string }>) | null;
+  verifyCaptcha: ((token: string, ip: string | null) => Promise<{ success: boolean; hostname?: string; action?: string; "error-codes"?: string[] }>) | null;
   sha256: (s: string) => Promise<string>;
   /** HMAC-SHA256 with the function's secret INTAKE_IP_SECRET; null when it is missing (then no IP is kept) */
   hmac: ((s: string) => Promise<string>) | null;
@@ -289,9 +289,12 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
   if (ct && d.verifyCaptcha) {
     try {
       const v = await d.verifyCaptcha(ct, ip);
-      captcha = v.success && !!v.hostname && d.allowedOrigin(`https://${v.hostname}`) && v.action === "lead" ? "ok" : "fail";
+      // Cloudflare's own failure is not the visitor's: «none» — held for a person with its fields (#2080, spec 34 §3д)
+      if (!v.success && (v["error-codes"] ?? []).includes("internal-error")) captcha = "none";
+      else captcha = v.success && !!v.hostname && d.allowedOrigin(`https://${v.hostname}`) && v.action === "lead" ? "ok" : "fail";
     } catch {
-      captcha = "fail";
+      // Cloudflare did not answer (timeout, network, not JSON): never «fail» — a fail is refused without its fields (#2080)
+      captcha = "none";
     }
   }
   const consent = body.consent === true;
