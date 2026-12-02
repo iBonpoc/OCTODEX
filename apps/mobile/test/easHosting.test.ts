@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { parseTargets, refuseReason, parseDeployment, entryOf, refuseDeployment } = require("../../../scripts/easHosting.cjs");
+const { parseTargets, refuseReason, parseDeployment, parseFind, entryOf, refuseDeployment } = require("../../../scripts/easHosting.cjs");
 
 const wf = readFileSync(join(__dirname, "..", "..", "..", ".github", "workflows", "eas-hosting.yml"), "utf8");
 
@@ -57,6 +57,17 @@ describe("EAS hosting: which deployment may go (#3377)", () => {
   });
 });
 
+describe("EAS hosting: finding an old deployment (#3377)", () => {
+  it("reads «YYYY-MM-DD https://<name>.expo.app»; anything else stops", () => {
+    expect(parseFind("2026-11-14 https://octodex.expo.app")).toEqual({ day: "2026-11-14", url: "https://octodex.expo.app" });
+    expect(() => parseFind("")).toThrow();
+    expect(() => parseFind("14.11 https://octodex.expo.app")).toThrow();
+    expect(() => parseFind("2026-11-14 http://octodex.expo.app")).toThrow();
+    expect(() => parseFind("2026-11-14 https://evil.example.com")).toThrow();
+    expect(() => parseFind("2026-11-14 https://octodex.expo.app; rm -rf")).toThrow();
+  });
+});
+
 describe("eas-hosting.yml", () => {
   it("runs only by hand from main, with the release environment's key", () => {
     expect(wf).toMatch(/on:\s*\n\s*workflow_dispatch:/);
@@ -64,14 +75,16 @@ describe("eas-hosting.yml", () => {
     expect(wf).toMatch(/if: github\.ref == 'refs\/heads\/main'/);
     expect(wf).toMatch(/environment: release/);
   });
-  it("always lists first; deletes only when the mode is not list, then lists again and checks the live site", () => {
+  it("always lists first; deletes only in the delete modes, then lists again and checks the live site", () => {
     const list = wf.indexOf("scripts/easHosting.cjs list");
     const del = wf.indexOf('scripts/easHosting.cjs "$MODE"');
     expect(list).toBeGreaterThan(0);
     expect(del).toBeGreaterThan(list);
-    expect(wf.slice(list, del)).toMatch(/if: inputs\.mode != 'list'/);
+    expect(wf.slice(list, del)).toMatch(/if: inputs\.mode == 'delete' \|\| inputs\.mode == 'delete-deployment'/);
     expect(wf.lastIndexOf("scripts/easHosting.cjs list")).toBeGreaterThan(del);
-    expect(wf).toMatch(/options: \[list, delete, delete-deployment\]/);
+    expect(wf).toMatch(/options: \[list, delete, delete-deployment, find-deployment\]/);
+    // find-deployment only reads: the delete step never runs for it
+    expect(wf).toMatch(/if: inputs\.mode == 'find-deployment'\n.*\n.*\n.*run: node scripts\/easHosting\.cjs find-deployment "\$TARGET"/);
     expect(wf).toMatch(/gorix\.expo\.app → \$code/);
   });
   it("the inputs reach the script through env, never pasted into the shell", () => {

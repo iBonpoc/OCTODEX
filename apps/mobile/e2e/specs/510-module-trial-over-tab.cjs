@@ -9,6 +9,7 @@
  * - switched off → the tab goes, «План» is back, «Модули» says «Отключён» (the only way the tab leaves).
  * The stored state is changed on a page where the app does not run (h.seed); waits on what it checks, by testID.
  */
+const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -28,7 +29,7 @@ exports.run = async (h) => {
 
   // switched on once, then the stored row is made the founder's: the trial ran out a week ago, no payment
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await status(/^Без срока/);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.seed("e2e.510.left", 1); // off the app: it has written its own copy as it left

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import { relatedOf, type RelatedKind } from "../src/features/related";
-import { enRouteSms, filterJobHistory, jobHistory, nextOpenVisit } from "../src/features/jobHistory";
+import { enRouteSms, filterJobHistory, jobHistory, lateSms, nextOpenVisit } from "../src/features/jobHistory";
 import type { DB, Role } from "../src/data/types";
 
 const kinds = (d: DB, of: Parameters<typeof relatedOf>[1], role: Role = "director") => relatedOf(d, of, role).map((l) => l.kind);
@@ -140,5 +140,16 @@ describe("enRouteSms: «В пути» in the client's language, not the app's (r
     expect(es).toMatch(/^¡Hola, /);
     expect(es).toContain("3:30 PM");
     expect(enRouteSms(d, "c3", "9:00 AM")).toMatch(/^Hi .*on the way.*9:00 AM/);
+  });
+});
+
+describe("lateSms: «Мастер опаздывает» to the client in the client's language (#3519, rule 7)", () => {
+  it("es client → Spanish, en client → English; no arrival time in it", () => {
+    const d = makeSeed();
+    const main = (name: string, language: "es" | "en") => [{ id: `m-${name}`, name, role: "main" as const, phones: [], emails: [], language }];
+    d.customers = d.customers.map((c) => (c.id === "c2" ? { ...c, people: main(c.name, "es") } : c.id === "c3" ? { ...c, people: main(c.name, "en") } : c));
+    expect(lateSms(d, "c2")).toMatch(/^¡Hola, .*se retrasa/);
+    expect(lateSms(d, "c3")).toMatch(/^Hi .*running a little late/);
+    expect(lateSms(d, "c3")).not.toMatch(/\d:\d\d/);
   });
 });

@@ -23,6 +23,20 @@ const base = (over: Partial<DB> = {}) =>
   }) as unknown as DB;
 
 describe("jobLine (#3124 В1)", () => {
+  it("#3131 В3а: «Доп. работы» — шаг пути: одобренные закрыты и стоят по дате согласия; черновик — открыт; мастеру без суммы", () => {
+    const d = base({ changeOrders: [
+      { id: "co1", jobId: "j1", seq: 1, lines: [], amountCents: 45_000, taxCents: 0, status: "approved", approvedAt: "2026-11-12T10:00:00Z" },
+      { id: "co2", jobId: "j1", lines: [], amountCents: 9_000, taxCents: 0, status: "draft" },
+      { id: "co3", jobId: "other", lines: [], amountCents: 1, taxCents: 0, status: "approved" },
+    ] } as Partial<DB>);
+    const line = jobLineOf(d, "j1", true);
+    const co = line.steps.filter((s) => s.kind === "changeOrder");
+    expect(co.map((s) => s.id)).toEqual(["changeOrder:co2", "changeOrder:co1"]);
+    expect(co.find((s) => s.id === "changeOrder:co1")).toMatchObject({ state: "done", cents: 45_000 });
+    // the draft has no time yet: it stands first, open — the client has not said yes
+    expect(line.current?.id).toBe("changeOrder:co2");
+    expect(jobLineOf(d, "j1", false).steps.find((s) => s.kind === "changeOrder")?.cents).toBeUndefined();
+  });
   it("steps oldest first: estimate → deposit → payment → expense → visit → final → next visit", () => {
     const line = jobLineOf(base(), "j1", true);
     expect(line.steps.map((s) => s.kind)).toEqual(["estimate", "deposit", "payment", "expense", "visit", "final", "visit"]);

@@ -6,7 +6,7 @@
  *   never the app's — ru here, #2158 rule 7), no $.
  * The web prints from a hidden frame: the spec catches the frame's HTML instead of the print dialog.
  */
-const { skipLength, openView, docsFor } = require("../gutters.cjs");
+const { skipLength, openView, docsFor, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -78,7 +78,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

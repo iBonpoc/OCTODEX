@@ -9,6 +9,7 @@
  * - «Hinged» off while it is the guard of new gutters → said under the switch, the new gutter's guard goes back to «Нет» (only offered kinds).
  * Finds things by testID and the store; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { MODAL, pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.seed("octo.role.v1", r); // from a page without the app (CHECKS §9 №12)
@@ -40,7 +41,7 @@ exports.run = async (h) => {
   await h.go("/today");
   await setRole(h, "director");
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(((JSON.parse(localStorage.getItem(k) || "null") || {}).db || {}).company?.modules?.gutters?.enabled), KEY);
   await h.go("/module/gutters/settings");
   await tid("gset-guards").waitFor({ timeout: 5000 });
