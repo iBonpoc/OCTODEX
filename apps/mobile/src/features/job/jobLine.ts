@@ -1,5 +1,5 @@
 /**
- * #3124 В1 (spec 71 §16): «Линия работы» — the steps of one job built from what the app already has (no new data,
+ * #3124 В1 (spec 74 §16): «Линия работы» — the steps of one job built from what the app already has (no new data,
  * the base does not change): its estimate, contract invoices (deposit / progress / final) and extra ones, payments and
  * refunds, visits, expenses and purchase orders. Oldest first; the current step is the first one not closed on the work's path
  * (an order or an expense is never current). Money only

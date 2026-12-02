@@ -1,15 +1,16 @@
 import { Linking, Platform } from "react-native";
 import { router } from "expo-router";
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { visitDueCents } from "@/features/visitDue";
 import { useI18n } from "@/i18n";
 import { useStore } from "@/data/store";
 import { techDay } from "@/features/techDay";
 import { visitStatus } from "@/features/visits";
+import { visitMissed } from "@/features/visitStatus";
 import { visitContext } from "@/data/selectors";
 import type { Visit } from "@/data/types";
 import { useTick } from "@/features/sheets";
-import { isAssigned, visitEnd, visitWhen } from "@/features/schedule";
+import { isAssigned, visitWhen } from "@/features/schedule";
 import { quietStatuses } from "@/features/planSlots";
 import { timeLead } from "@/features/planFeed";
 import { isoDayKey, todayKey } from "@/features/calendar";
@@ -38,9 +39,10 @@ export default function Visits() {
   const { db, queue, online } = useStore();
   const header = useHomeHeader();
   const d = techDay(db, db.me);
-  // the next not over: a visit whose window has ended without him is «Пропущен» in the rest of the day, never «Дальше · В пути»
+  // #2799 (spec 68 С3): the whole company day of its window a visit he has not started is «Опаздывает» and «Дальше · В пути»; only
+  // from the next day it is «Не состоялся» (the rest of the day), never «Дальше»
   const nowMs = Date.now();
-  const next = d.visits.find((v) => v.step === "scheduled" && !v.closed && Date.parse(visitEnd(v)) > nowMs);
+  const next = d.visits.find((v) => v.step === "scheduled" && !v.closed && !visitMissed(v, db.members, nowMs, companyTz(db.company)));
   const focus: Visit | undefined = d.current ?? next;
   const enRoute = useEnRoute(focus);
   const today = todayKey();
@@ -60,7 +62,7 @@ export default function Visits() {
     const lead = focus.leadId ? db.leads.find((l) => l.id === focus.leadId) : undefined;
     const addr = property ? `${property.address}, ${property.city}` : undefined;
     const running = focus.step !== "scheduled";
-    const st = visitStatus(focus, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, focus));
+    const st = visitStatus(focus, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, focus), companyTz(db.company));
     const soon = running ? undefined : startsIn(focus.start, Date.now(), t);
     const tel = (customer?.phone ?? lead?.phone)?.replace(/[^\d+]/g, "");
     return {
@@ -117,7 +119,7 @@ export default function Visits() {
   const rest = d.visits.filter((v) => v.id !== focus?.id);
   // one pill for a problem — on its first row; the others say it as a word (audit 12 §2.3: a wall of «Пропущен» / «Опаздывает»)
   const restSt = rest.map((v) => {
-    const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v)));
+    const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company)));
     return v.step === "scheduled" && st.status === "neutral" ? undefined : st;
   });
   const restShown = quietStatuses(restSt.map((s) => s?.status));

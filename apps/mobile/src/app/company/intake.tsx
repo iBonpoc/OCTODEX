@@ -5,6 +5,7 @@
  * The director changes the ways in (owner / admin); the office reads the journal and decides held requests (T112).
  * The top line says in words whether the form takes requests — never silently «on» without the IP secret on the server (director 08.11).
  */
+import { ToggleRow } from "@/ui/toggleRow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -36,7 +37,7 @@ export default function CompanyIntake() {
   const director = store.role === "director";
   const [eps, setEps] = useState<IntakeEndpoint[] | null>(null);
   const [events, setEvents] = useState<IntakeEvent[]>([]);
-  const [status, setStatus] = useState<{ ipSecret: boolean } | null | undefined>(undefined);
+  const [status, setStatus] = useState<{ ipSecret: boolean; captchaSecret: boolean } | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [sourceId, setSourceId] = useState<string>("");
   const [shownKey, setShownKey] = useState<string | null>(null);
@@ -127,6 +128,9 @@ export default function CompanyIntake() {
                   <ReadOnly value={busy}>
                     <Toggle label={t("intake.set.enabled")} on={form.enabled} onChange={(on) => run(() => setEndpoint(form.id, { enabled: on }))} />
                     <Toggle label={t("intake.set.smsBox")} on={form.smsConsent} onChange={(on) => run(() => setEndpoint(form.id, { smsConsent: on }))} />
+                    {/* #3360: Cloudflare Turnstile on the form's page — on by default; off — no check, every request is a lead */}
+                    <ToggleRow testID="intake-captcha-toggle" label={t("c3360.captcha")} caption={t("c3360.captchaHint")} value={form.captcha}
+                      onChange={(on) => run(() => setEndpoint(form.id, { captcha: on }))} />
                   </ReadOnly>
                 </View>
               ) : (

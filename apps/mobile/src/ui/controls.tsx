@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFieldScroll, type FieldBinding } from "./requiredForm";
-import { Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -29,6 +29,9 @@ export { ReadOnly, useReadOnly } from "./readOnly";
 import { useReadOnly } from "./readOnly";
 export { fieldSpec, type FieldType } from "./fieldTypes";
 
+/** brand marks (#1822, DS §8.0): the brand's own colours, in files — never recoloured, never a set icon */
+const BRAND_MARKS = { google: require("../../assets/brand/google-g.png") } as const;
+
 /* ---------- Button (DS: visible ≤ 36, hit 44) ---------- */
 /** `outline` (review 27.11, #2935 п.3): no fill, a `hairline` edge in `dash` (≥ 3:1 on the bar's cell `surf2` and on the screen, contrast.test.ts),
  *  `ink` words — the second step beside the yellow one where the ground is itself `surf2` (the estimate bar's «Готово» by «Отправить»):
@@ -47,7 +50,13 @@ export function Button({
   selected,
   testID,
   grow,
+  mark,
+  oneLine,
 }: {
+  /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
+  mark?: "google";
+  /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
+  oneLine?: boolean;
   /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
   grow?: boolean;
   label: string;
@@ -113,8 +122,10 @@ export function Button({
         <View style={{ flexShrink: 0 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
+      ) : mark ? (
+        <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0 }} accessibilityIgnoresInvertColors />
       ) : null}
-      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar ? 2 : 1}>
+      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar && !oneLine ? 2 : 1}>
         {label}
       </T>
     </Press>

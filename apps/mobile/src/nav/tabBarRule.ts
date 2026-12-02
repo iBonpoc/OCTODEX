@@ -13,7 +13,7 @@ import { sectionOfRoute, type SectionId } from "./sections";
 
 /** creating or editing something, signing, signing in, the client page, the legal texts */
 export const NO_TAB_BAR = [
-  "auth/company", "auth/invite", "auth/sign-in", "auth/terms", "auth/trade",
+  "auth/callback", "auth/company", "auth/invite", "auth/sign-in", "auth/terms", "auth/trade",
   // a catalog item is a form («Новая позиция» / edit, «Сохранить»): a tab would drop what is not saved (review #274)
   "catalog/[id]",
   // founder 21.11 (#2350): an object's card keeps the tab bar — its next step lives in the «Сейчас» card at the top, no pinned slab

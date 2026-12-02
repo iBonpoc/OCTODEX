@@ -41,7 +41,7 @@ describe("какие свойства важны по виду детали", ()
   it("образец работы: только то, за что платит клиент (без рулона, палок, заклёпок), без работы", () => {
     expect(rows.every((r) => r.part.use !== "purchase" && r.part.kind === "material")).toBe(true);
     expect(rows.map((r) => matchAttrs(r.part).part)).toEqual(expect.arrayContaining(["gutter", "end_cap", "hanger", "downspout", "elbow", "outlet", "extension"]));
-    expect(laborRows().map((r) => r.part.attrs.work)).toEqual(["install", "install", "install", "install", "downspout", "downspout", "downspout", "downspout", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install"]);
+    expect(laborRows().map((r) => r.part.attrs.work)).toEqual(["install", "install", "install", "install", "downspout", "downspout", "downspout", "downspout", "corner_cut", "bend", "solder", "tearoff", "tearoff", "tearoff", "tearoff", "tearoff_ds", "tearoff_ds", "tearoff_ds", "tearoff_ds", "guard_remove", "haul", "tile", "cleaning", "flush", "guard_install"]);
   });
   it("образец — по умолчаниям компании: K6 медь → строки K6 медь; метод угла strip → угол strip", () => {
     const raw = { run: { profile: "k", size: "6", material: "copper" }, rules: { corner: "strip" } };
@@ -60,6 +60,17 @@ describe("поиск позиции", () => {
     expect(findItem([item({ id: "c", unit: "ea", attributes: { work: "install", story: "1" } })], p)).toBeUndefined();
     expect(findItem([item({ id: "d", unit: " FT ", attributes: { work: "Install", story: "1" } })], p)?.id).toBe("d");
     expect(findItem([item({ id: "e", attributes: { work: "install", story: "2" } })], p)).toBeUndefined();
+  });
+  it("С5 (спека 73): демонтаж этажа берёт старую позицию «Демонтаж» без этажа, пока у компании нет своей позиции этажа", () => {
+    const t2 = LABOR_PARTS.find((x) => x.key === "labor.tearoff.story2")!;
+    const plain = item({ id: "plain", kind: "labor", attributes: { work: "tearoff" } });
+    const own = item({ id: "own", kind: "labor", attributes: { work: "tearoff", story: "2" } });
+    expect(findItem([plain], t2)?.id).toBe("plain");
+    expect(findItem([plain, own], t2)?.id).toBe("own");
+    // only the tear-off borrows: an install of storey 2 never takes the storeyless install item
+    expect(findItem([item({ id: "i", kind: "labor", attributes: { work: "install" } })], LABOR_PARTS.find((x) => x.key === "labor.install.story2")!)).toBeUndefined();
+    // a storey-3 item is not storey 2's
+    expect(findItem([item({ id: "s3", kind: "labor", attributes: { work: "tearoff", story: "3" } })], t2)).toBeUndefined();
   });
   it("набор (kit) не цена детали", () => {
     expect(findItem([item({ kind: "kit", attributes: { work: "install", story: "1" } })], p)).toBeUndefined();

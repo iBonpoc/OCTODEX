@@ -1,7 +1,7 @@
 /**
  * Витрина дизайн-системы (#1093): Настройки → «Дизайн-система». The registry is what the guard in designSystem.test.ts
  * reads — a UI component or a token group that is not here turns the checks red, so the showcase cannot fall behind.
- * Rule of the founder (11.11.2026): any change to DESIGN-SYSTEM.md, the tokens or src/ui/** changes the showcase in the
+ * Rule of the founder (11.11.2026): any change to GORIX-DS.md, the tokens or src/ui/** changes the showcase in the
  * same PR, and the PR says «Проверить в витрине: Настройки → Дизайн-система → <раздел> — что сделать, что увидеть».
  */
 import type { DictKey } from "@/i18n";
@@ -9,7 +9,7 @@ import type { IconKey } from "@/ui/primitives";
 
 /**
  * One screen of the showcase = one row of its first screen (#1150: a list of sections, each its own screen).
- * `ds` is the DESIGN-SYSTEM.md section the screen is about, shown on the row.
+ * `ds` is the GORIX-DS.md section the screen is about, shown on the row.
  */
 export interface ShowcaseScreen {
   id: string;
@@ -32,7 +32,7 @@ export interface ShowcaseSection {
   id: string;
   /** which screen of the showcase shows it (ShowcaseScreen.id) */
   screen: string;
-  /** the DESIGN-SYSTEM.md section the samples belong to, «§14.1» — the guard checks the heading exists */
+  /** the GORIX-DS.md section the samples belong to, «§14.1» — the guard checks the heading exists */
   ds: string;
   title: DictKey;
   /** groups of `tokens` (packages/design-tokens) this section draws, live */
@@ -113,7 +113,7 @@ export const UI_NOT_SHOWN: Record<string, string> = {
 
 /**
  * The variants of the last v2 pass (#2350; docs/design/SCREEN-SPECS.md, DS §12.14): a prop of a detail that changes how it looks.
- * The guard (designSystem.test.ts) checks each one three ways: the prop still exists in `src` of the detail, DESIGN-SYSTEM.md §12.14
+ * The guard (designSystem.test.ts) checks each one three ways: the prop still exists in `src` of the detail, GORIX-DS.md §12.14
  * names it, and the showcase file `shown` draws it (the snippet `use` is in that file). `shown: null` — not a sample of the showcase
  * (a function or a screen part), `why` says where it is seen. A new variant of a detail is added here in the same PR.
  */

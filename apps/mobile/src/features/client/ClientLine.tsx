@@ -1,5 +1,5 @@
 /**
- * #3124 В1 (spec 71 §16): the client in the look «Линия работы» — instead of the sections strip, the client's work in rows
+ * #3124 В1 (spec 74 §16): the client in the look «Линия работы» — instead of the sections strip, the client's work in rows
  * (rule 12: `ListGroup` / `GroupRow`): «Идут» — the jobs going, each with its current step and «шаг N из M», and an estimate not
  * signed yet with no job of its own («Ждёт подписи»); «Закрытые» — done and cancelled jobs; then «Объекты · N ›» and «Без работы · N ›»
  * (a visit or an invoice with no job) that open in place, and «История» from «⋯». A row opens the job in the same look — «‹» comes back.
