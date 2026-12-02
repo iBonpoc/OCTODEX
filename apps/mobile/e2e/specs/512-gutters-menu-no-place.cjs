@@ -5,14 +5,14 @@
  * - the toolbar still moves — by its grip (e2e 171); its kept place still comes back (nothing about the place is lost).
  * Finds things by testID / role; waits on what it checks.
  */
-const { skipLength, sheetGone, pressWhenStill, canvasAt } = require("../gutters.cjs");
+const { skipLength, sheetGone, pressWhenStill, canvasAt, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

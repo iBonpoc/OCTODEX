@@ -28,10 +28,11 @@ describe("screen templates: one main button (BUILD-PLAN §1 Г)", () => {
   it("a second step is never a second main one: in an editor it stands beside it or goes into «⋯»; on an object always «⋯»", () => {
     expect(templateLayout("editor", { main, second }).bottom).toEqual(["second", "main"]);
     expect(templateLayout("editor", { main, second: longSecond }).bottom).toEqual(["main"]);
-    expect(templateLayout("editor", { main: { ...main, reason: "No signature" }, second }).bottom).toEqual(["main"]);
+    // #3348: the hint stands over the row — it no longer pushes the second one into «⋯»
+    expect(templateLayout("editor", { main: { ...main, reason: "No signature" }, second }).bottom).toEqual(["second", "main"]);
     expect(moreItems([], longSecond).map((i) => i.key)).toEqual([SECOND_KEY]);
     expect(moreItems([], second)).toEqual([]);
-    expect(moreItems([], second, undefined, false, "No signature").map((i) => i.key)).toEqual([SECOND_KEY]);
+    expect(moreItems([], second, undefined, false, "No signature")).toEqual([]);
     expect(moreItems([], second, undefined, true).map((i) => i.key)).toEqual([SECOND_KEY]);
     expect(templateLayout("object", { main, second }).under).not.toContain("second");
   });

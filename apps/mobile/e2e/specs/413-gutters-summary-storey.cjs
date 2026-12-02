@@ -5,7 +5,7 @@
  * - a second gutter on storey 2: the picked one says «· эт 2», and the first, picked again, «· эт 1».
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, canvasAt, sheetGone } = require("../gutters.cjs");
+const { skipLength, canvasAt, sheetGone, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -20,7 +20,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

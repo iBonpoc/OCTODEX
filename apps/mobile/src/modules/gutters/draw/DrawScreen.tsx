@@ -345,8 +345,8 @@ function DrawCanvas() {
   const canvas = useCanvasGestures(viewNow, onTouchView, live, 2, { lim: zoomLim, viewport: size.w > 0 ? size : { w: 390, h: 844 }, onEdge: () => haptics.selection() });
 
   // the latest values for gesture callbacks and the delayed save
-  const cur = useRef({ drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef });
-  cur.current = { drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef };
+  const cur = useRef({ drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide });
+  cur.current = { drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide };
   // the store of this render for the save that runs later (module.op through the core's queue)
   const storeRef = useRef(store);
   storeRef.current = store;
@@ -738,7 +738,9 @@ function DrawCanvas() {
       if ((lab?.id.startsWith("len:") || lab?.id.startsWith("ds:")) && liftTap.current) return;
       if (lab?.id.startsWith("len:")) {
         setSelected(lab.id.slice(4));
-        setLenEdit(lab.id.slice(4));
+        // 820/1280: the column on the right already holds this gutter's length (its tape) — no window over it, one place to edit
+        // (design-review #3066 №13); 390: the length window
+        if (!cur.current.wide) setLenEdit(lab.id.slice(4));
         return;
       }
       // (the lift of a drag of an end or a corner is a tap on the spot on the web: not a tap on its label, #818 review)
@@ -1010,7 +1012,16 @@ function DrawCanvas() {
   const cut = corner ? cornerCut(drawing, corner) : null;
   const cornerKind = (kind: "in" | "out") => {
     // the sheet stays open (founder 09.11: a tap closed it) — the kind switches, the cut below follows
-    if (corner && corner.kind !== kind && corner.kind !== "bay") commit(flipFace(cur.current.drawing, corner.runs[0].id));
+    if (!corner || corner.kind === kind || corner.kind === "bay") return;
+    const before = cur.current.drawing;
+    const next = flipFace(before, corner.runs[0].id);
+    winCommit(next); // a draft of the corner's window: «Сохранить» keeps it, «Не сохранять» takes it back (DS §7.3, #3071)
+    // the whole line's side changed: its other corners changed too, under the window — say so (#3071, crm review №4); the window's
+    // «Закрыть → Не сохранять» takes it all back
+    const kinds = (x: Drawing) => new Map(findCorners(x).map((k) => [k.id, k.kind]));
+    const was = kinds(before), now = kinds(next);
+    const others = [...now].filter(([id, k]) => id !== corner.id && was.get(id) !== undefined && was.get(id) !== k).length;
+    if (others > 0) toast.show(t("mod.gutters.draw.sideFlipped", { n: others }));
   };
   // photos (П21.10): only of what the server has (a files row points at the measurement and its element — FK). The
   // module does not save (off, past the trial — founder О2): the photos it has are shown, nothing is added (M5e)
@@ -1127,6 +1138,7 @@ function DrawCanvas() {
   };
   /** «Разъединить угол» (#933): two gutters with their own end caps; the toast brings it back — from the corner's window and from 🗑 with the corner picked (#3066) */
   const splitAt = (cornerId: string) => {
+    if (winRef.current) saveWin(); // «Разъединить» is an action: what the window changed before it stays (DS §7.3, #3071)
     const before = cur.current.drawing;
     const f = findCorners(before).find((x) => x.id === cornerId);
     setCornerSheet(null);
@@ -1728,7 +1740,9 @@ function DrawCanvas() {
 
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
       {wide ? (
-        <View testID="draw-panel" style={{ position: "absolute", right: ins.right + space[3], top: ins.top + space[2], bottom: ins.bottom + space[3], width: component.panelW, padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, gap: space[2] }}>
+        // the length window of a new gutter (it goes away on «Отменить») stands over the column: the column dims and takes no
+        // touch until it closes — one place to edit the length (design-review #3066 №13)
+        <View testID="draw-panel" pointerEvents={quick ? "none" : "auto"} accessibilityElementsHidden={!!quick} importantForAccessibility={quick ? "no-hide-descendants" : "auto"} style={{ opacity: quick ? component.dimOpacity : 1, position: "absolute", right: ins.right + space[3], top: ins.top + space[2], bottom: ins.bottom + space[3], width: component.panelW, padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, gap: space[2] }}>
           {newSheet ? (
             <>
               <AttrBody>{newBody()}</AttrBody>
@@ -1787,7 +1801,15 @@ function DrawCanvas() {
           />
         ) : null}
       </Sheet>
-      <Sheet visible={canSave && !!corner} onClose={() => setCornerSheet(null)}>
+      {/* half the screen on the phone (#3071, design review №8): the corner on the canvas stays in view while its kind changes; pulled up — all of it */}
+      <Sheet
+        visible={canSave && !!corner}
+        onClose={() => { discardWin(); setCornerSheet(null); }}
+        height="medium"
+        dirty={winEdited}
+        onSave={() => { saveWin(); setCornerSheet(null); }}
+        footer={<WinButtons onClose={() => { discardWin(); setCornerSheet(null); }} onSave={() => { saveWin(); setCornerSheet(null); }} />}
+      >
         {corner ? (
           <CornerSheet
             d={drawing}
@@ -1797,9 +1819,9 @@ function DrawCanvas() {
             tape={tape}
             splashOn={!splashOff(drawing, corner)}
             onKind={cornerKind}
-            onSplash={(on) => commit(setCornerSplash(cur.current.drawing, corner, on))}
+            onSplash={(on) => winCommit(setCornerSplash(cur.current.drawing, corner, on))}
             onSplit={() => splitAt(corner.id)}
-            onAngle={(deg) => commit(setCornerAngle(cur.current.drawing, corner, deg))}
+            onAngle={(deg) => winCommit(setCornerAngle(cur.current.drawing, corner, deg))}
           />
         ) : null}
       </Sheet>

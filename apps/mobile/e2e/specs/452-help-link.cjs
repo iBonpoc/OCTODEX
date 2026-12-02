@@ -6,7 +6,7 @@
  *   parts' own «?» leads to «Цены и прайс», where the parts are made and priced (#2118).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, pressWhenStill, canvasAt } = require("../gutters.cjs");
+const { skipLength, openView, pressWhenStill, canvasAt, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -40,7 +40,7 @@ exports.run = async (h) => {
 
   // Gutters: a group of parts — its «?» next to the title, to the module's settings
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

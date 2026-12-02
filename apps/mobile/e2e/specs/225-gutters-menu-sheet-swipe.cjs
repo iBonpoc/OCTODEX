@@ -9,7 +9,7 @@
  *   820/1280: the side panel keeps its own scroll.
  * Finds things by testID / role; waits on what it checks.
  */
-const { openProps, skipLength, sheetGone, pressWhenStill, canvasAt, stands } = require("../gutters.cjs");
+const { openProps, skipLength, sheetGone, pressWhenStill, canvasAt, stands, enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 
 exports.run = async (h) => {
@@ -71,7 +71,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

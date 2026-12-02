@@ -8,7 +8,7 @@
  * - the office reads the rules, cannot change them.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
@@ -52,7 +52,7 @@ exports.run = async (h) => {
   await h.go("/today");
   await setRole(h, "director");
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
 
   // the rules

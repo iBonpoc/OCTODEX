@@ -5,6 +5,7 @@
  * - Gutters on, a client with one address: the icon → that address's measurement on the module's canvas, never /estimate/new.
  * Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -25,7 +26,7 @@ exports.run = async (h) => {
 
   // Gutters on — the icon is the address's measurement
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").waitFor({ timeout: 8000 });
   await h.go(`/client/${one.id}`);
   await tid("client-measure").first().waitFor({ timeout: 8000 });

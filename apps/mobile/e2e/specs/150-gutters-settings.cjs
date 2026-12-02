@@ -10,7 +10,7 @@
  * - the office (dispatcher): read only, «ask the owner».
  * Finds things by testID and the store; waits on what it checks (the toast's «Отменить» — `pressUndo`, once it is armed).
  */
-const { openProps, skipLength, pressUndo, attrKeys, openAttrMore } = require("../gutters.cjs");
+const { openProps, skipLength, pressUndo, attrKeys, openAttrMore, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 /** an in-app move: a full load would put the demo back online */
@@ -35,9 +35,9 @@ exports.run = async (h) => {
   await h.go("/today");
   await setRole(h, "director");
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => !!(await mod()).enabled, "on");
-  await tid("module-gutters-settings").click();
+  await tid("module-gutters-settings").click(); // #3065: the module's places are rows «›» now, the row is the press
   await p.waitForURL(/\/module\/gutters\/settings$/, { timeout: 5000 });
   await tid("gset-screen").waitFor({ timeout: 5000 });
   h.expect((await tid("gset-ro").count()) === 0 && (await tid("gset-locked").count()) === 0, "the director in the trial changes them");
@@ -62,8 +62,10 @@ exports.run = async (h) => {
   h.expect((await off("sizes", "fascia")).join() === "7" && (await checked("gset-sizes-fascia-6")), "fascia keeps 6″");
 
   // the palette: Berger's; the default run colour — its 5th
-  await tid("gset-palette-berger").scrollIntoViewIfNeeded();
-  await tid("gset-palette-berger").getByRole("button").click();
+  // #3065: the supplier's palette is one choice (a field and its menu), not three buttons
+  await tid("gset-palette-from-button").scrollIntoViewIfNeeded();
+  await tid("gset-palette-from-button").click();
+  await tid("gset-palette-from-berger").click();
   await waitFor(async () => ((await settings()).palette || []).length === 8, "Berger's 8 colours saved");
   const pal = (await settings()).palette;
   h.expect((await tid("gset-color-0").innerText()).trim() === pal[0], "the palette is on the page");
@@ -140,7 +142,7 @@ exports.run = async (h) => {
   }, KEY);
   await h.go("/module/gutters/settings");
   await tid("gset-ro").waitFor({ timeout: 5000 });
-  h.expect((await tid("gset-color-add").count()) === 0 && (await tid("gset-palette-berger").count()) === 0 && (await tid("gset-locked-action").count()) === 0, "the office adds no colours");
+  h.expect((await tid("gset-color-add").count()) === 0 && (await tid("gset-palette-from").count()) === 0 && (await tid("gset-locked-action").count()) === 0, "the office adds no colours");
   await tid("gset-profiles-k").click({ force: true });
   await p.waitForTimeout(400);
   h.expect(!(await off("profiles")).includes("k"), "the office cannot uncheck");

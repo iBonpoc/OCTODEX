@@ -6,7 +6,7 @@
  * - Sales without our costs: told who does it, nothing to press.
  * By testID and the store; waits on what it checks. Seeded on the app's own data (editDb, as e2e 152).
  */
-const { pressUndo } = require("../gutters.cjs");
+const { pressUndo, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const ATTR = { part: "gutter", profile: "k", size: "5", material: "aluminum", gauge: ".027", finish: "painted" };
 
@@ -24,7 +24,7 @@ exports.run = async (h) => {
 
   // the module on, two colours of one part at different prices (the white changed last)
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   const mk = (id, color, priceCents, sku, at) => ({ id, kind: "material", name: `Gutter ${color} (test)`, unit: "ft", priceCents, attributes: { ...ATTR, color }, supplierSku: sku, updatedAt: at });
   await editDb((db) => ({ ...db, catalog: [...db.catalog.filter((x) => !x.id.startsWith("e2e-470")), mk("e2e-470-w", "white", 800, "W-1", "2026-11-12T10:00:00.000Z"), mk("e2e-470-b", "brown", 900, "B-1", "2026-11-10T10:00:00.000Z")] }));

@@ -17,6 +17,7 @@ import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage 
 import { useScrollFade } from "./scrollFade";
 import { noteQuestionCancelled, registerDirtySheet } from "./dirtySheets";
 import { BlurView } from "expo-blur";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
@@ -1296,4 +1297,20 @@ export function useToast() {
   const v = useContext(ToastCtx);
   if (!v) throw new Error("useToast outside ToastProvider");
   return v;
+}
+
+/**
+ * A full-screen mode (DS Б11: the signature, the canvas, a photo, a colour sample): the whole screen, no tabs, closed only by its own
+ * button or Android «Назад» / Esc (`onClose`) — no swipe down, so it does not close by accident. `statusBar` — the icons' tone over the
+ * content (a light sample — "dark"). Fades in and out; every orientation. The one place a full-screen `Modal` is drawn (rule 29).
+ */
+export function FullscreenOverlay({ visible, onClose, statusBar, testID, children }: { visible: boolean; onClose: () => void; statusBar?: "light" | "dark"; testID?: string; children: ReactNode }) {
+  return (
+    <Modal visible={visible} animationType="fade" onRequestClose={onClose} supportedOrientations={ALL_ORIENTATIONS} statusBarTranslucent>
+      {statusBar ? <StatusBar style={statusBar} /> : null}
+      <View testID={testID} style={{ flex: 1 }}>
+        {children}
+      </View>
+    </Modal>
+  );
 }

@@ -51,6 +51,7 @@ import {
   clientToBill,
   jobChain,
   jobFigures,
+  wholeFigures,
   workProgress,
   type ClientNow,
   type ClientState,
@@ -295,8 +296,10 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
   /** the card's name: the estimate's (the figures are its), else the job's */
   const jobName = (j: Job) => f.r.estimates.find((x) => x.id === j.estimateId)?.title || j.title;
   const figures = (j: Job) => {
-    const x = f.office ? jobFigures(j, f.r.invoices) : null;
-    if (!x) return undefined;
+    const exact = f.office ? jobFigures(j, f.r.invoices) : null;
+    if (!exact) return undefined;
+    // whole dollars that add up (#3631): «Остаток» is the difference of the shown sums
+    const x = wholeFigures(exact);
     const e = f.r.estimates.find((e) => e.id === j.estimateId);
     return [
       { value: moneyWhole(x.contract), label: t(e ? "proto.client.stEstimate" : "w2b.job.contract") },

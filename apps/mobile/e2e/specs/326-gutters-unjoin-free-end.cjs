@@ -4,7 +4,7 @@
  * pulled; the toast «Отменить» puts everything back (the points, the marks). Every view. Finds things by testID / id;
  * waits on what it checks (no pauses).
  */
-const { doubleTap, skipLength, canvasAt } = require("../gutters.cjs");
+const { doubleTap, skipLength, canvasAt, enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -26,7 +26,7 @@ exports.run = async (h) => {
   const same = (u, v) => Math.abs(u[0] - v[0]) < 1.5 && Math.abs(u[1] - v[1]) < 1.5;
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

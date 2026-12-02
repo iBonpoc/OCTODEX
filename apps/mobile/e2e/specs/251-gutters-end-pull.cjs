@@ -6,7 +6,7 @@
  * - «Желоб»: along the gutter = a pull (above), across it = a new gutter from the end (decided on the first move).
  * Finds things by testID / id; waits on what it checks.
  */
-const { skipLength } = require("../gutters.cjs");
+const { skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

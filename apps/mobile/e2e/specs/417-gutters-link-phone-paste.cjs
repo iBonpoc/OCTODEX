@@ -6,7 +6,7 @@
  * - a press pastes the number from the clipboard, formatted «(555) 555-0199»; «Создать» is then on.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength } = require("../gutters.cjs");
+const { skipLength, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -15,7 +15,7 @@ exports.run = async (h) => {
   const box = async (id) => (await tid(id).count() ? tid(id).first().boundingBox() : null);
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 
   // a draft without a client → «Привязать» → the sheet

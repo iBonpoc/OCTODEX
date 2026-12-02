@@ -4,6 +4,7 @@
  * soldering work by the points (named in the client's language); no sealant, no separate solder or flux. Seeded on the app's own data (as e2e 488);
  * by testID and the store; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -28,7 +29,7 @@ exports.run = async (h) => {
     }, KEY);
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
 
   // a copper half-round gutter (20 ft) on a lead, a copper round downspout on it

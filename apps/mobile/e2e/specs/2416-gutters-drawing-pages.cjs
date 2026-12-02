@@ -5,7 +5,7 @@
  * The measurement is put in before the app loads (h.seed: the whole stored state with it added); the printed HTML is caught from
  * the print frame (as e2e 222) and printed by the browser to a PDF whose pages are counted.
  */
-const { docsFor, stands } = require("../gutters.cjs");
+const { docsFor, stands, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e2416";
 
@@ -17,8 +17,8 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
   await h.seed("octo.role.v1", "director");
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.modules?.gutters?.enabled, KEY, { timeout: 5000 });
 

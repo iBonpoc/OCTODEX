@@ -10,6 +10,7 @@ import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutt
 import { engineStaleMeasurements, staleMeasurements } from "./estimateLink";
 import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
+import { demoExample } from "./demo";
 
 const draw = moduleHref("gutters", "draw");
 /** «Просмотр замера» (#698): the drawing whole, its list, the estimate by the state; estimate=1 asks to make / update it (a press writes) */
@@ -32,6 +33,7 @@ const gutters: ModuleDef = {
   titleKey: "mod.gutters.title",
   // #3247 (spec 71 §4.4): the module's short name and its own mark on «Компания → Модули» and its page
   nameKey: "mod.gutters.list.tab",
+  // #3065: the module's mark — the measure (as a draft measurement's row), not the gear of its «Настройки»
   icon: "measure",
   hintKey: "mod.gutters.hint",
   trialDays: 7,
@@ -85,7 +87,8 @@ const gutters: ModuleDef = {
       ...(ctx.role === "director" || ctx.role === "dispatcher" ? [{ id: "settings", labelKey: "mod.gutters.set.action" as const, icon: "sliders" as const, href: moduleHref("gutters", "settings") }] : []),
       // «Цены и прайс» (M7d, spec 33 П22.10): who writes the price list (all but a tech — app.is_staff, the core's /catalog)
       ...(ctx.role !== "tech" ? [{ id: "prices", labelKey: "mod.gutters.pr.action" as const, icon: "box" as const, href: moduleHref("gutters", "prices") }] : []),
-      { id: "list", labelKey: "mod.gutters.list.action", icon: "note", href: moduleHref("gutters", "list") },
+      // #3065 (crm-reviewer): no «Замеры» here — it is the module's own tab; «Холст замера» stays: before the module is on it is the one
+      // way to try the canvas (it says nothing will be saved)
       { id: "draw", labelKey: "mod.gutters.draw.action", icon: "pencil", href: draw },
       // the speed check is a developer's screen (DS §12.8, #1426): offered in Expo Go and a dev build only, never to an owner of the store app or the web
       ...(benchOfferedHere() ? [{ id: "bench", labelKey: "mod.gutters.bench.action" as const, icon: "clock" as const, href: moduleHref("gutters", "bench") }] : []),
@@ -185,6 +188,8 @@ const gutters: ModuleDef = {
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
   fullScreen: ["draw", ...(benchOfferedHere() ? ["bench"] : [])],
+  // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house)
+  demo: { example: (db) => demoExample(db) },
   screens: {
     draw: () => require("./draw/DrawScreen").default,
     view: () => require("./view/ViewScreen").default,
