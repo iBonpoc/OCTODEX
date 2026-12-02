@@ -22,9 +22,10 @@ exports.run = async (h) => {
   // #3131 В3б: a long status line wraps inside its text — the «·» stays on the first line beside the status, never starts a line.
   // The column is narrowed in the page so the line must wrap at every width.
   const wrap = await p.evaluate(() => {
-    const line = [...document.querySelectorAll('[data-testid="invoice-subtitle"]')].find((n) => n.offsetParent);
-    const sep = line?.querySelector('[data-testid="invoice-subtitle-sep"]');
-    const text = line?.querySelector('[data-testid="invoice-subtitle-text"]');
+    // `<screen>-subtitle` is also the Screen's own subtitle (see above): the line is found from its separator
+    const sep = [...document.querySelectorAll('[data-testid="invoice-screen-subtitle-sep"]')].find((n) => n.offsetParent);
+    const line = sep?.parentElement;
+    const text = line?.querySelector('[data-testid="invoice-screen-subtitle-text"]');
     if (!line || !sep || !text) return null;
     line.style.width = "140px";
     const lh = parseFloat(getComputedStyle(text.firstElementChild ?? text).lineHeight) || 16;
