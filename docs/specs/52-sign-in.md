@@ -345,20 +345,20 @@ minimum interval per user — **60 с** (= `RESEND_S`), sign-ups and sign-ins �
 - Nonce Apple: случайные 32 байта (`expo-crypto`), Apple получает sha256, Supabase — исходный.
 - Redirect `gorix://auth/callback` и `https://gorix.expo.app/auth/callback` — в Supabase → Auth → URL Configuration → Redirect URLs (шаг основателю, 15.7). Предпросмотры PR (`gorix--*.expo.app`) — Google на них не входит (нет в списке), кнопка остаётся, ошибка Supabase «redirect not allowed» показывается как «Вход через Google здесь недоступен» — или кнопку прячем на хостах не из списка (решается в PR, тестом).
 
-### 15.6. Тесты (С — сценарии)
+### 15.6. Приёмка — сценарии (у теста тот же номер)
 
-- С1 (unit): видимость кнопок по платформе и доступности (iOS + Apple доступен → обе; сайт → только Google; Expo Go → только Google; Android → только Google).
-- С2 (unit): nonce — sha256 исходного равен отправленному в Apple; исходный уходит в `signInWithIdToken`.
-- С3 (unit): разбор ответа окна Google: `code` → `exchangeCodeForSession`; отмена/закрытие → тишина; `error=` → ошибка словами.
-- С4 (unit): имя Apple сохраняется только когда пришло (второй вход без имени не стирает).
-- С5 (e2e веб, 6 видов): «Продолжить с Google» без галочки — подсказка у галочки, запроса нет; с галочкой — уход на `/auth/v1/authorize?provider=google` (перехват `page.route`), возврат с `?code=` → вход; кнопки Apple на сайте нет.
-- С6 (облачная e2e): нет — настоящий Google/Apple в CI не войти; проверка на TestFlight (правило 27).
-- Натив: на iPhone (TestFlight-пачка) — Apple: Face ID → вход, второй вход, «Скрыть e-mail» → новый аккаунт; Google: окно → «Продолжить» → вход; отмена в обоих → тишина. Строка «Натив:» в PR, «нужна сборка» (новые нативные модули `expo-apple-authentication`, `expo-web-browser`).
+- С1. ДАНО экран входа, шаг 1; КОГДА он открыт на iPhone-сборке с листом Apple; ТОГДА видны «Продолжить с Apple» и «Продолжить с Google». На сайте, в Android и в Expo Go — только «Продолжить с Google», кнопки Apple нет совсем (unit `socialButtons`).
+- С2. ДАНО вход через Apple; КОГДА приложение просит лист Apple; ТОГДА Apple получает sha256 одноразового nonce, а Supabase — исходный nonce, и у каждого входа он новый (unit `appleNonce`).
+- С3. ДАНО окно Google вернуло адрес; КОГДА в нём код; ТОГДА код обменивается на сессию (PKCE). КОГДА в адресе ошибка — ТОГДА экран показывает свои слова, а не текст Google. КОГДА человек нажал «Отмена» (access_denied) или закрыл окно — ТОГДА тишина, без ошибки (unit `parseCallback`, `socialError`).
+- С4. ДАНО первый вход через Apple с именем; КОГДА Apple прислал имя; ТОГДА оно сохраняется в профиль. КОГДА при следующем входе имени нет — ТОГДА сохранённое не стирается (unit `appleName`).
+- С5. ДАНО сайт, шаг 1 входа; КОГДА человек нажимает «Продолжить с Google» без галочки согласия; ТОГДА подсказка стоит у галочки, а окно не открывается. КОГДА галочка стоит — ТОГДА страница уходит на authorize Supabase для Google с PKCE (code_challenge) и возвратом на `/auth/callback`. КОГДА возврат пришёл с отказом — ТОГДА экран говорит, что делать, и ведёт «Назад ко входу» (e2e `1822-sign-in-social`, 6 видов).
+- С6. ДАНО галочка согласия поставлена перед кнопкой Google; КОГДА через 10 минут или позже в этом же браузере входят иначе (кодом или через Apple); ТОГДА эта галочка не засчитывается чужому входу (unit `rememberSocialAgreement`).
+- Натив (правило 27, проверка на пачке TestFlight): Apple — Face ID → вход; второй вход; «Скрыть e-mail» → новый аккаунт. Google — окно → «Продолжить» → вход. Отмена в обоих — тишина. Строка «Натив:» в PR, «нужна сборка» (новые нативные модули `expo-apple-authentication`, `expo-web-browser`). Настоящий Google и Apple в CI не войти, облачной e2e нет.
 
 ### 15.7. Вне PR — задачи и шаги основателю
 
-1. Supabase → Redirect URLs: `gorix://auth/callback`, `https://gorix.expo.app/auth/callback`.
-2. Apple Developer → Sign in with Apple for Email Communication: домен/адрес отправителя писем (Supabase SMTP / Resend) — иначе письма на скрытую почту не дойдут.
+1. ✅ 02.12 Supabase → Redirect URLs: `gorix://auth/callback`, `https://gorix.expo.app/auth/callback` (основатель).
+2. Apple Developer → Sign in with Apple for Email Communication: домен `auth.gorix.app`, адрес `login@auth.gorix.app` (своя почта Resend уже включена, 02.12) — иначе письма на скрытую почту не дойдут.
 3. #3395: отзыв токена Apple при удалении аккаунта (сервер с .p8; до App Store — обязательно, 5.1.1(v)).
 4. #3396: секрет Apple для веба (JWT из .p8, напоминание раз в 6 мес.) → кнопка Apple на сайте и Android.
 5. #3397: приглашение для входа со скрытой почтой Apple (принять по коду приглашения при входе Apple).
