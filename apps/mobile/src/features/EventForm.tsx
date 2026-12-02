@@ -9,7 +9,7 @@ import { addDays, todayKey, type DayKey } from "@/features/calendar";
 import { uid } from "@/features/estimateDoc";
 import { eventFields, eventProblems, eventRange } from "@/features/planFeed";
 import { atMinute, SCHEDULE_DEFAULTS } from "@/features/schedule";
-import { ChoiceChips, Stepper, TextField } from "@/ui/controls";
+import { ChoiceChips, Stepper, labelInside, TextField } from "@/ui/controls";
 import { DateField } from "@/ui/dateField";
 import { ButtonPair } from "@/ui/pairs";
 import { SelectField } from "@/ui/selectField";
@@ -33,6 +33,9 @@ const STEP = 30;          // the start moves by half an hour
 const DAY_MIN = 24 * 60;
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
+  const inside = labelInside(label, children);
+  if (inside) return inside;
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut">

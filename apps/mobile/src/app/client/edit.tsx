@@ -176,6 +176,7 @@ export default function EditClient() {
           valueType="phone"
           noteFor={(_r, k) => (k === 0 && phones.length > 1 ? t("person.primary") : undefined)}
           placeholder="(555) 555-0100"
+          fieldLabel={t("co.phone")}
           addLabel={t("cw4.addPhone")}
           removeLabel={t("cw4.removePhone")}
           menuTitle={t("cw4.menu")}
@@ -192,6 +193,7 @@ export default function EditClient() {
           valueType="email"
           noteFor={(_r, k) => (k === 0 && emails.length > 1 ? t("person.primary") : undefined)}
           placeholder="client@example.com"
+          fieldLabel={t("co.email")}
           addLabel={t("cw4.addEmail")}
           removeLabel={t("cw4.removeEmail")}
           menuTitle={t("co.email")}
