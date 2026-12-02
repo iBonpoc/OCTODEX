@@ -59,6 +59,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(size.hitMin).toBe(px("hit-min"));
     expect(size.hitMinAndroid).toBe(px("hit-min-android"));
     expect([component.rowOption, component.tileMin]).toEqual([px("row-option"), px("tile-min")]);
+    expect(component.choiceRow).toEqual({ sub: px("choice-row-sub"), avatar: px("choice-row-avatar") });
     expect(component.button).toEqual({ sm: px("btn-sm"), md: px("btn-md"), phone: px("btn-phone-visible"), hit: px("hit-min"), glyph: px("btn-glyph") });
     expect(component.field).toEqual({ h: px("field-h"), phone: px("field-phone") });
     expect(component.chip).toEqual({ h: px("chip-h"), px: px("chip-px") });
