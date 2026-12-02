@@ -3060,7 +3060,7 @@ export const es: Dict = {
   "ds.v2.h": "h",
   "ds.v2.owed": "Adeudado",
   "ds.v2.jobs": "Trabajos",
-  "ds.v2.hint": "Capas, botones, segmento, lista, temporizador, cifras, hora — los números v2",
+  "ds.v2.hint": "Capas, botones, segmento, lista, temporizador, cifras, hora",
   "ds.proto.expand": "Desplegar",
   "ds.proto.collapse": "Contraer",
   "ds.proto.moreN": "{n} más",

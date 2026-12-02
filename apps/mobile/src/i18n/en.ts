@@ -3060,7 +3060,7 @@ export const en: Dict = {
   "ds.v2.h": "h",
   "ds.v2.owed": "Owed",
   "ds.v2.jobs": "Jobs",
-  "ds.v2.hint": "Layers, buttons, segment, checklist, timer, figures, time — the v2 numbers",
+  "ds.v2.hint": "Layers, buttons, segment, checklist, timer, figures, time",
   "ds.proto.expand": "Expand",
   "ds.proto.collapse": "Collapse",
   "ds.proto.moreN": "{n} more",
