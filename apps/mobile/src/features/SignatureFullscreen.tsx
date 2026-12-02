@@ -3,7 +3,7 @@ import { Modal, PanResponder, Platform, View, useWindowDimensions } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg from "react-native-svg";
 import { SignatureInk } from "./SignatureInkView";
-import { undoStroke } from "./signatureInk";
+import { strokeController, undoStroke } from "./signaturePen";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -72,10 +72,19 @@ export function SignatureFullscreen({
   }, [k, visible]);
 
   const measure = () => canvasRef.current?.measureInWindow((x: number, y: number) => (box.current = { x, y }));
-  const point = (pageX: number, pageY: number) => {
-    const p = geo.current.rotate ? turnedToCanvas(pageX, pageY, box.current, geo.current.h) : uprightToCanvas(pageX, pageY, box.current);
-    return `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-  };
+  const point = (pageX: number, pageY: number) =>
+    geo.current.rotate ? turnedToCanvas(pageX, pageY, box.current, geo.current.h) : uprightToCanvas(pageX, pageY, box.current);
+  // S15 (#2215): the same spring pen as the field, in this canvas's pixels
+  const [pen] = useState(() =>
+    strokeController(
+      () => pathRef.current,
+      (v) => {
+        pathRef.current = v;
+        setPath(v);
+      },
+    ),
+  );
+  const ts = (e: { nativeEvent: { timestamp?: number } }) => e.nativeEvent.timestamp ?? Date.now();
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -83,13 +92,11 @@ export function SignatureFullscreen({
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         measure();
-        pathRef.current += `M${point(e.nativeEvent.pageX, e.nativeEvent.pageY)} `;
-        setPath(pathRef.current);
+        pen.down(point(e.nativeEvent.pageX, e.nativeEvent.pageY), ts(e));
       },
-      onPanResponderMove: (e) => {
-        pathRef.current += `L${point(e.nativeEvent.pageX, e.nativeEvent.pageY)} `;
-        setPath(pathRef.current);
-      },
+      onPanResponderMove: (e) => pen.move(point(e.nativeEvent.pageX, e.nativeEvent.pageY), ts(e)),
+      onPanResponderRelease: () => pen.up(),
+      onPanResponderTerminate: () => pen.up(),
     }),
   ).current;
 

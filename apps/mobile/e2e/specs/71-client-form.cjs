@@ -17,13 +17,19 @@ exports.run = async (h) => {
   h.expect((await field("Фамилия").inputValue()) === "Kim", `last name from the name (${await field("Фамилия").inputValue()})`);
   await field("Если клиент — фирма").fill("Kim Remodeling");
 
-  // name is required: no first, last or company → save disabled
+  // name is required: no first, last or company → «Сохранить» stays on (DS §11 п.3, #3348); the hint over it and, once pressed,
+  // the error under the name say why; nothing is saved
   const save = p.getByRole("button", { name: "Сохранить", exact: true }).last();
+  const vis = (id) => p.getByTestId(id).locator("visible=true").first();
   await field("Имя").fill("");
   await field("Фамилия").fill("");
   await field("Если клиент — фирма").fill("");
-  h.expect(await save.isDisabled(), "save needs a name or a company");
-  await h.expectText(/Нужно имя или компания/, "the form says why");
+  h.expect(!(await save.isDisabled()), "save is on with no name");
+  h.expect(/Нужно имя или компания/.test(await vis("client-save-reason").innerText()), "the hint over the button says why");
+  await save.click();
+  await vis("field-clientName-error").waitFor({ timeout: 3000 });
+  h.expect(/Нужно имя или компания/.test(await vis("field-clientName-error").innerText()), "the error under the name says why");
+  h.expect(/\/client\/edit/.test(p.url()) && (await h.db()).customers.find((c) => c.id === "c2").name === "David Kim", "nothing saved, the form stays");
   await field("Имя").fill("David");
   await field("Фамилия").fill("Kim");
   await field("Если клиент — фирма").fill("Kim Remodeling");
@@ -39,7 +45,10 @@ exports.run = async (h) => {
   // billing: «Счета на другой адрес» — a switch, the address fields right under it
   await p.getByRole("switch", { name: /^Счета на другой адрес/ }).click();
   await p.waitForTimeout(200);
-  h.expect(await save.isDisabled(), "another address needs a street and a city");
+  // another address needs a street and a city: a press says so under the street (#3348)
+  await save.click();
+  await vis("field-billing-error").waitFor({ timeout: 3000 });
+  h.expect(/\/client\/edit/.test(p.url()), "another address needs a street and a city: the form stays");
   await field("Улица и дом").fill("PO Box 4512");
   await field("Город").fill("Sherman Oaks");
   await field("91103").fill("91413");
