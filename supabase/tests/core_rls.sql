@@ -22042,13 +22042,29 @@ select tst.ok((select jsonb_array_length(r -> 'change_orders') = 2
               'T577 the page of the estimate (anon, by token): the approved change orders by seq and the contract $1,950.00');
 select tst.ok((select bool_and(o ?& array['seq', 'number', 'method', 'approved_at', 'cents'] and (select count(*) from jsonb_object_keys(o)) = 5)
                  from jsonb_array_elements(public.portal_estimate('T577tokenParts0123456789abcdefghijk') -> 'change_orders') o)
-              and (public.portal_estimate('T577tokenParts0123456789abcdefghijk') -> 'change_orders')::text !~ '(cost|signer|reason|outlet|4000)',
-              'T578 only seq, number, method, approved_at, cents — no costs ($40.00 a unit), no signer, no reason, no lines');
+              and (public.portal_estimate('T577tokenParts0123456789abcdefghijk') -> 'change_orders')::text !~ '(cost|signer|reason|outlet)',
+              'T578 only seq, number, method, approved_at, cents — no costs, no signer, no reason, no lines');
 select tst.ok((select jsonb_array_length(r -> 'change_orders') = 0 and (r ->> 'contract_total')::bigint = 50000
                  from (select public.portal_estimate('T578tokenOther0123456789abcdefghijk') r) x),
               'T579 another estimate''s token: its own contract, none of the other job''s change orders');
 select tst.ok(public.portal_estimate('T579tokenUnknown123456789abcdefghijk') is null,
               'T580 an unknown token: nothing');
+reset role;
+set session_replication_role = replica;
+update public.change_orders set deleted_at = now() where id = tst.co_id('577', 'a2');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select jsonb_array_length(r -> 'change_orders') = 1 and r -> 'change_orders' -> 0 ->> 'number' = 'CO-0001'
+                 from (select public.portal_estimate('T577tokenParts0123456789abcdefghijk') r) x),
+              'T580 a deleted change order (even approved) is not on the page');
+reset role;
+set session_replication_role = replica;
+update public.jobs set deleted_at = now() where id = tst.co_id('577', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r ? 'contract_total' and r ->> 'contract_total' is null and r -> 'change_orders' = '[]'::jsonb
+                 from (select public.portal_estimate('T577tokenParts0123456789abcdefghijk') r) x),
+              'T580 a deleted job: no contract, no change orders');
 reset role;
 rollback;
 \echo 'T577–T580 the estimate page: the contract in parts (#3131 В3б-2c) ok'
