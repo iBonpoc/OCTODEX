@@ -1,7 +1,6 @@
 /**
  * Long lists in a form row (#1164, DS А2 / А3), every view:
- * - a menu shows at most 6.5 rows (the last one half) and scrolls;
- * - it opens at the chosen item (the tenth of twelve is on the screen, not scrolled out);
+ * - #3571 (DS А2, #3429): a value of 2–6 is the menu, shown whole (six rows, no scroll); seven and more — a list sheet;
  * - more than twelve items are not a menu but a sheet with search: search narrows, «Ничего не нашлось», a pick fills the field.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -12,36 +11,23 @@ exports.run = async (h) => {
   await h.go("/settings/design-system/selectors");
   await vis("showcase-selectors").waitFor({ timeout: 5000 });
 
-  // twelve, nothing chosen: 6.5 rows high, scrolls
-  await vis("showcase-select-long").scrollIntoViewIfNeeded();
-  await vis("showcase-select-long").getByRole("button").first().click();
+  // six, nothing chosen: the whole menu — six rows, none cut in half, no scroll
+  await vis("showcase-select-empty").scrollIntoViewIfNeeded();
+  await vis("showcase-select-empty").getByRole("button").first().click();
   const menu = p.getByTestId("menu-items").locator("visible=true").last();
   await menu.waitFor({ timeout: 3000 });
   const box = await menu.boundingBox();
-  h.expect(Math.abs(box.height - 6.5 * 44) <= 2, `the menu shows 6.5 rows (${box.height} of ${6.5 * 44})`);
+  h.expect(box.height >= 6 * 44 - 2 && box.height < 6.5 * 44 - 2, `the menu shows its six rows whole (${box.height}, 6 × 44 = ${6 * 44})`);
   const scrolls = await menu.evaluate((el) => [...el.querySelectorAll("*"), el].some((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== "visible"));
-  h.expect(scrolls, "…and it scrolls");
+  h.expect(!scrolls, "…and it does not scroll");
   await pressEscUntilClosed(p, p.getByRole("menu").locator("visible=true").last());
 
-  // the tenth is chosen: the menu opens at it
-  await vis("showcase-select-tenth").scrollIntoViewIfNeeded();
-  await vis("showcase-select-tenth").getByRole("button").first().click();
-  const m2 = p.getByTestId("menu-items").locator("visible=true").last();
-  await m2.waitFor({ timeout: 3000 });
-  // the menu opens at the chosen item: within a moment (the rows are placed first) the tenth is in the window
-  const inWindow = () => p.evaluate(() => {
-    const win = [...document.querySelectorAll('[data-testid="menu-items"]')].pop().getBoundingClientRect();
-    const it = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.getAttribute("aria-label") === "a10" || e.textContent.trim() === "a10").getBoundingClientRect();
-    return { ok: it.top >= win.top - 1 && it.bottom <= win.bottom + 1, it: [Math.round(it.top), Math.round(it.bottom)], win: [Math.round(win.top), Math.round(win.bottom)] };
-  });
-  await p.waitForFunction(() => {
-    const win = [...document.querySelectorAll('[data-testid="menu-items"]')].pop().getBoundingClientRect();
-    const it = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.getAttribute("aria-label") === "a10" || e.textContent.trim() === "a10").getBoundingClientRect();
-    return it.top >= win.top - 1 && it.bottom <= win.bottom + 1;
-  }, null, { timeout: 3000 });
-  const w = await inWindow();
-  h.expect(w.ok, `the chosen item is inside the menu window (${w.it} in ${w.win})`);
-  await pressEscUntilClosed(p, p.getByRole("menu").locator("visible=true").last());
+  // seven: a list sheet, no menu; Esc closes it
+  await vis("showcase-select-seven").scrollIntoViewIfNeeded();
+  await vis("showcase-select-seven").getByRole("button").first().click();
+  await vis("showcase-select-seven-picker").waitFor({ timeout: 3000 });
+  h.expect((await p.getByRole("menu").locator("visible=true").count()) === 0, "seven: a list, not a menu");
+  await pressEscUntilClosed(p, p.getByTestId("showcase-select-seven-picker").locator("visible=true").first());
 
   // twenty: a sheet with search
   await vis("showcase-select-search").scrollIntoViewIfNeeded();
