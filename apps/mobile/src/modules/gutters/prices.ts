@@ -6,8 +6,8 @@
  * C3): the properties that matter for the kind of part (`matchAttrs`) and the same unit. Labor is an item too
  * (kind = labor, properties work / story — founder О4: labor on its own lines).
  *
- * «Создать позиции сразу» makes the missing items with TEST prices only (rule 9: `placeholder`, the core shows
- * «тестовая цена»). Each made item's id is fixed by the company and the part (`stableItemId`) and goes to the server as
+ * «Создать позиции сразу» makes the missing items with sample prices only (rule 9: `placeholder` — the company changes them;
+ * no «test» mark anywhere, only one reminder before the first sending). Each made item's id is fixed by the company and the part (`stableItemId`) and goes to the server as
  * «insert, or nothing if it is there» (catalog.save onlyNew): a second press, a second phone, the queue sending twice —
  * one item, and a price someone already set is never overwritten by the test one.
  */
@@ -297,7 +297,7 @@ export function stableItemId(companyId: string, key: string): string {
   return uuid ? uuidV5(companyId, `gutters:${key}`) : uuidV5(MODULE_NS, `${companyId}:gutters:${key}`);
 }
 
-/** the TEST price of a part (rule 9): the $ under the drawing's rate of its section and unit; none → $0 */
+/** the sample price of a part (rule 9): the $ under the drawing's rate of its section and unit; none → $0 */
 export const testPriceCents = (p: Pick<PartQty, "section" | "unit">, rates: PreviewRates = TEST_RATES) => rates[`${p.section}.${p.unit}`] ?? 0;
 
 /**
@@ -305,7 +305,7 @@ export const testPriceCents = (p: Pick<PartQty, "section" | "unit">, rates: Prev
  * price marked `placeholder`. A row whose fixed id is already on the phone is skipped (made before, maybe renamed or
  * re-bound since); two rows of one item make it once.
  */
-export function missingItems(companyId: string, rows: readonly PriceRow[], catalog: readonly CatalogItem[], name: (p: PartQty) => string): CatalogItem[] {
+export function missingItems(companyId: string, rows: readonly PriceRow[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, supplierOf?: (p: PartQty) => string | undefined): CatalogItem[] {
   const ids = new Set(catalog.map((it) => it.id));
   const out = new Map<string, CatalogItem>();
   for (const { key, part } of rows) {
@@ -333,7 +333,10 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
     // #2227: the one item for every colour takes the price of a colour already in that group, the same way
     const g = made.attributes?.priceGroup;
     const peer = g ? catalog.find((c) => c.attributes?.priceGroup === g) : undefined;
-    out.set(id, peer ? { ...made, priceCents: peer.priceCents, placeholder: peer.placeholder, costCents: peer.costCents, vendorTaxBps: peer.vendorTaxBps, markupBps: peer.markupBps } : made);
+    // spec 51 §14 С4 (#3321): a new item gets the supplier of its part's group
+    const sup = part.kind === "labor" ? undefined : supplierOf?.(part);
+    const priced = peer ? { ...made, priceCents: peer.priceCents, placeholder: peer.placeholder, costCents: peer.costCents, vendorTaxBps: peer.vendorTaxBps, markupBps: peer.markupBps } : made;
+    out.set(id, sup ? { ...priced, supplierId: sup } : priced);
   }
   return [...out.values()];
 }
@@ -355,21 +358,18 @@ export const bindItem = (it: CatalogItem, p: Pick<PartQty, "key" | "kind" | "att
 /* ---------- the $ under the drawing ---------- */
 
 /**
- * The $ under the drawing from the company's list (M7d): a part with an item takes its price, the rest the TEST rate.
- * `test` — some of the sum is a test price (a rate, or an item still marked «тестовая цена»): the chip stays.
+ * The $ under the drawing from the company's list (M7d): a part with an item takes its price, the rest the sample rate.
+ * No «test» flag (#3344, rule 9: founder 16.11 «Нигде нет её. Надписи этой») — nothing on a screen may say a price is a test one.
  */
 export function listPreview(parts: readonly PartQty[], catalog: readonly CatalogItem[], rates: PreviewRates = TEST_RATES) {
-  let test = false;
   const priced = catalog.filter(live);
   const r = gutterPreview(parts, rates, (p) => {
     const it = findPriced(priced, p).it;
     if (!it) return undefined;
-    if (it.placeholder) test = true;
     // the core's price of an item (a material: cost × supplier tax × markup, as the estimate's line from the list)
     return catalogUnitPrice(it);
   });
-  const client = parts.filter((p) => p.use !== "purchase").length;
-  return { ...r, test: test || r.listed < client };
+  return r;
 }
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
