@@ -5239,6 +5239,17 @@ export const en: Dict = {
   // #3639 «Надёжность»: a write on a property deleted meanwhile
   "sync.rej.propertyDeletedTitle": "Not saved: the property was deleted",
   "sync.rej.propertyDeleted": "The property was deleted while this change waited for the network, so the server did not keep it. Ask the office whether the property is still needed, then try again",
+  // «Доп. работы» (spec 82, #3131): the server's refusals
+  "co.rej.title": "Change order not saved",
+  "co.rej.approveTitle": "The client's approval of the change order was not recorded",
+  "co.rej.deleteTitle": "Change order not deleted",
+  "co.rej.conflict": "The change order was edited on another device while this waited for the network. Open it again and check the amount — the client must agree to what they see",
+  "co.rej.totalMismatch": "The change order amount on the phone did not match the server. Open it again and save once more",
+  "co.rej.belowBilled": "The job total would drop below what is already invoiced. Reduce the change order or fix the invoices in the office",
+  "co.rej.locked": "This change order is already approved or declined and cannot change. Add a new change order",
+  "co.rej.jobClosed": "The job is closed, cancelled or deleted — no change order can be added to it",
+  "co.rej.signatureRequired": "The client's signature and consent to sign electronically are needed",
+  "co.rej.badDoc": "A line of the change order has no quantity or price. Fix the line and save",
   "price.group.rejConflict": "The group price was not saved: it was changed on another phone. Open the item and set the price again",
   "sup.rej.taxStale": "The supplier's tax was not saved: someone changed it first. Open the supplier and try again",
   "price.cost.rejConflict": "Cost not saved: it was changed on another phone or by a price list upload. Open the item and check it",
