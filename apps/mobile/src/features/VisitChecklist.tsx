@@ -16,6 +16,7 @@ import { PhotoStrip } from "@/features/PhotoStrip";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { DoneCircle } from "@/ui/doneCircle";
 import { ProgressWords } from "@/ui/figures";
+import { ChecklistProgress } from "@/ui/checklistProgress";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -56,17 +57,14 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
   if (cell) {
     const doneN = v.checklist.filter((i) => itemDone(i, v.photos)).length;
     const all = v.checklist.length;
-    const ticks = v.checklist.every((i) => itemKind(i) !== "photo");
     return (
       <Card inner>
         <View testID="chk-left">
-          <ProgressWords caption={t("px2.cv.checklist")} value={all ? (doneN ? t("px2.cv.ofPct", { n: doneN, m: all, p: Math.round((doneN / all) * 100) }) : tn("r1.itemsN", all)) : undefined /* #2363 F38: not begun — «4 пункта» */} />
+          {/* the header with progress (DS §9 А4, S41, #3480): «Сделано 1 из 4» and the bar; not begun — «4 пункта» (#2363 F38) */}
+          {all ? <ChecklistProgress caption={t("px2.cv.checklist")} done={doneN} total={all} idle={tn("r1.itemsN", all)} /> : <ProgressWords caption={t("px2.cv.checklist")} />}
         </View>
         {folded ? null : (
           <View>
-            {ticks && all > 1 ? (
-              <View pointerEvents="none" style={{ position: "absolute", left: (component.checkList.dot - component.checkList.line) / 2, top: component.checkList.row / 2, bottom: component.checkList.row / 2, width: component.checkList.line, backgroundColor: c.off }} />
-            ) : null}
             {v.checklist.map((item) => (
               <ItemRow key={item.id} v={v} item={item} quiet />
             ))}
