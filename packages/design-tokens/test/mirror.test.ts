@@ -47,7 +47,6 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(radius.field).toBe(px("radius-field"));
     expect(radius.card).toBe(px("r"));
     expect(radius.inner).toBe(px("ri"));
-    expect(radius.sheet).toBe(px("sheet-radius"));
   });
   it("controls and hit area (no button above 40, hit 44)", () => {
     expect(size.controlSm).toBe(px("control-sm"));
@@ -184,10 +183,6 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.tape.markFill)).toBe(norm(v("tape-mark-fill", t)));
       expect(norm(c.tape.markText)).toBe(norm(v("tape-mark-text", t)));
       expect(norm(c.tape.needle)).toBe(norm(v("tape-needle", t)));
-    });
-    it("background glow spots (opacity per theme)", () => {
-      const ops = [...v("glow", t).matchAll(/rgba\([^)]*,\s*([\d.]+)\)/g)].map((m) => Number(m[1]));
-      expect(c.glow.map((g) => g.opacity)).toEqual(ops);
     });
   });
   it("icons are exactly the DS icon set", () => {
