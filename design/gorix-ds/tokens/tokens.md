@@ -424,7 +424,6 @@
 | `component.arcPicker.card.h` | 375 |
 | `component.arcPicker.phoneShare` | 0.72 |
 | `component.arcPicker.strip.h` | 64 |
-| `component.arcPicker.arc.radius` | 2300 |
 | `component.arcPicker.stepDeg` | 7 |
 | `component.arcPicker.minScale` | 0.85 |
 | `component.rowOption` | 48 |

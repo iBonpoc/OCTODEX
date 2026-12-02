@@ -137,3 +137,37 @@ export function carouselColors<T extends { none?: boolean; top?: boolean }>(colo
 export function chosenIndex(keys: readonly string[], value: string | null | undefined): number {
   return value == null ? -1 : keys.indexOf(value);
 }
+
+/**
+ * The card's size for the row's width (#3555 «образцы крупнее»; designer #3611): on a phone `share` of the row (≈ 72 %), never wider
+ * than `maxW` (820 / 1280); the height keeps the card's proportion `maxH / maxW` (a paper paint chip, taller than wide).
+ */
+export function cardSize(rowWidth: number, c: { maxW: number; maxH: number; share: number }): { w: number; h: number } {
+  const w = Math.round(Math.min(c.maxW, Math.max(0, rowWidth) * c.share));
+  return { w, h: Math.round((w * c.maxH) / c.maxW) };
+}
+
+/** the arc for a card `w` wide: one step's arc length is the card's width — the side cards (shrunk) peek at the edges, never overlap */
+export function arcFor(w: number, stepDeg: number): ArcGeometry {
+  return { radius: w / (stepDeg * RAD), stepDeg };
+}
+
+/** a colour is light (WCAG relative luminance > 0.5): the full-screen sample then gets dark status-bar icons */
+export function isLight(hex: string | undefined): boolean {
+  if (!hex) return false;
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const n = parseInt(m[1]!, 16);
+  const lin = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return L > 0.5;
+}
+
+/** the full-screen sample pages by a sideways swipe: past `min` points (or a quick flick) — the next / previous colour, inside the list */
+export function pageStep(dx: number, velocityX: number, i: number, n: number, min = 60): number {
+  const go = Math.abs(dx) >= min || Math.abs(velocityX) >= 800 ? (dx < 0 ? 1 : -1) : 0;
+  return clampIndex(i + go, n);
+}

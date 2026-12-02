@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { a11yPosition, arcSpacing, cardPose, carouselColors, chosenIndex, clampIndex, drawWindow, dragPos, flickCards, indexAfterChange, rowHeight, snapIndex, stepsThatFit } from "../src/ui/arcPickerRule";
+import { arcFor, cardSize, isLight, pageStep, a11yPosition, arcSpacing, cardPose, carouselColors, chosenIndex, clampIndex, drawWindow, dragPos, flickCards, indexAfterChange, rowHeight, snapIndex, stepsThatFit } from "../src/ui/arcPickerRule";
 
 const G = { radius: 900, stepDeg: 14 };
 const CARD = { w: 208, h: 280 };
@@ -100,5 +100,34 @@ describe("arc colour picker — the math a finger depends on (rule 27а)", () =>
     expect(chosenIndex(["a", "b"], null)).toBe(-1);
     expect(chosenIndex(["a", "b"], "b")).toBe(1);
     expect(chosenIndex(["a", "b"], "gone")).toBe(-1);
+  });
+});
+
+describe("arc colour picker — big cards and the full-screen sample (#3555, #3611)", () => {
+  const C = { maxW: 300, maxH: 375, share: 0.72 };
+  it("card: 72 % of a phone's row, never wider than 300, proportion kept", () => {
+    expect(cardSize(390, C)).toEqual({ w: 281, h: 351 });
+    expect(cardSize(1200, C)).toEqual({ w: 300, h: 375 });
+    expect(cardSize(0, C).w).toBe(0);
+  });
+  it("arc: one step's arc length is the card's width (side cards do not overlap the centre one)", () => {
+    const g = arcFor(281, 7);
+    expect(arcSpacing(g)).toBeCloseTo(281);
+  });
+  it("light colours get dark status-bar icons; dark and missing — light", () => {
+    expect(isLight("#F7F7F4")).toBe(true);
+    expect(isLight("#E9DCC3")).toBe(true);
+    expect(isLight("#1B1B1B")).toBe(false);
+    expect(isLight("#6E5A45")).toBe(false);
+    expect(isLight(undefined)).toBe(false);
+    expect(isLight("nope")).toBe(false);
+  });
+  it("full screen: a swipe past 60 pt or a flick pages, inside the list; a small move stays", () => {
+    expect(pageStep(-80, 0, 2, 5)).toBe(3);
+    expect(pageStep(80, 0, 2, 5)).toBe(1);
+    expect(pageStep(-20, 0, 2, 5)).toBe(2);
+    expect(pageStep(-10, -1200, 2, 5)).toBe(3);
+    expect(pageStep(-80, 0, 4, 5)).toBe(4);
+    expect(pageStep(80, 0, 0, 5)).toBe(0);
   });
 });

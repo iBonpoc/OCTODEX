@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, type SharedValue } from "react-native-reanimated";
 import { component, motion, radius, space } from "@octo/design-tokens";
@@ -9,11 +10,16 @@ import { CheckMark } from "./checkMark";
 import { Button } from "./controls";
 import { colorItems, type ColorChoice } from "./colorField";
 import { haptics } from "./haptics";
+import { FullscreenOverlay, Glass } from "./overlays";
 import { PickerSheet } from "./pickerSheet";
 import { Press, T } from "./primitives";
 import {
   a11yPosition,
+  arcFor,
   arcSpacing,
+  cardSize,
+  isLight,
+  pageStep,
   cardPose,
   carouselColors,
   chosenIndex,
@@ -28,8 +34,7 @@ import {
 } from "./arcPickerRule";
 
 const A = component.arcPicker;
-const GEO: ArcGeometry = { radius: A.arc.radius, stepDeg: A.stepDeg };
-const SPACING = arcSpacing(GEO);
+const CARD = { maxW: A.card.w, maxH: A.card.h, share: A.phoneShare };
 const TOP = space[2];
 
 /**
@@ -38,8 +43,10 @@ const TOP = space[2];
  * to a client: a swipe turns the row, a tap on a side card brings it to the centre — that is only looking. The colour is chosen by the one
  * button «Выбрать «<name>»» (or a pick in «Все цвета»): a client leafing through 8 colours does not write 8 colours (crm-reviewer).
  * The chosen one is marked by the check in the corner, not by being in the centre; nothing chosen — no card marked and «Цвет не выбран».
- * Only the palette rides the arc: «Без покраски» and the special group stay in the list. Every card has the colour's name under its
- * sample (rule 2, 3rd exception — only in a colour choice); the name stays level while the card turns. The screen reader hears one
+ * Only the palette rides the arc: «Без покраски» and the special group stay in the list. A card is a paper paint chip: the colour fills
+ * it, the name on a strip at its foot (rule 2, 3rd exception — only in a colour choice); on a phone it is ≈ 72 % of the row (#3555
+ * «образцы крупнее»). A tap on the centre card opens the full-screen sample (DS Б11): the screen is the colour, a strip at the foot says
+ * what it is, «Выбрать этот цвет»; a sideways swipe pages the colours; closed only by «Закрыть» / «Назад» / Esc. The screen reader hears one
  * adjustable control «<title>», its value «<name>, N из M». Reduced motion: no inertia, at once. Web: ← → Home End.
  * The math is `arcPickerRule.ts` (unit-tested, rule 27а).
  */
@@ -48,8 +55,11 @@ export function ArcColorPicker<K extends string>({
   value,
   onChange,
   title,
+  group,
   testID = "arc-picker",
 }: {
+  /** what the colour is for, on the full-screen sample: «Образец цвета · <the part>», the module names the part */
+  group?: string;
   colors: ColorChoice<K>[];
   value: K | null | undefined;
   onChange: (k: K) => void;
@@ -71,12 +81,17 @@ export function ArcColorPicker<K extends string>({
   const pos = useSharedValue(index);
   const start = useRef(index);
   const dragging = useRef(false);
-  // a drag that started on a card ends with that card's press on the web: a press right after a drag is not a tap
+  // a drag that started on a card ends with that card's press on the web: a press whose finger came down before a drag ended is not a tap
   const draggedAt = useRef(0);
+  const pressInAt = useRef(0);
   const [listOpen, setListOpen] = useState(false);
-  const [halfW, setHalfW] = useState(0);
-  const steps = halfW ? stepsThatFit(halfW, GEO, A.card.w) : 1;
-  const rowH = rowHeight(GEO, A.card, steps, TOP, A.minScale);
+  const [rowW, setRowW] = useState(0);
+  const [full, setFull] = useState(false);
+  const size = cardSize(rowW || A.card.w / A.phoneShare, CARD);
+  const geo: ArcGeometry = arcFor(size.w, A.stepDeg);
+  const SPACING = arcSpacing(geo);
+  const steps = rowW ? stepsThatFit(rowW / 2, geo, size.w) : 1;
+  const rowH = rowHeight(geo, size, steps, TOP, A.minScale);
 
   const passing = (at: number) => {
     const r = clampIndex(at, n);
@@ -166,13 +181,27 @@ export function ArcColorPicker<K extends string>({
           accessibilityHint={t("ui.arcPicker.hint")}
           accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
           onAccessibilityAction={(e) => goTo(index + (e.nativeEvent.actionName === "increment" ? 1 : -1))}
-          onLayout={(e) => setHalfW(e.nativeEvent.layout.width / 2)}
+          onLayout={(e) => setRowW(e.nativeEvent.layout.width)}
           {...keyNav}
           style={{ height: rowH, alignItems: "center", overflow: "hidden" }}
         >
           {colors.map((x, i) =>
             i >= from && i <= to ? (
-              <ArcCard key={x.key} i={i} pos={pos} color={x} chosen={i === chosen} onPress={() => (Date.now() - draggedAt.current < motion.durSlow ? undefined : goTo(i))} testID={`${testID}-card-${x.key}`} />
+              <ArcCard
+                key={x.key}
+                i={i}
+                pos={pos}
+                geo={geo}
+                size={size}
+                color={x}
+                chosen={i === chosen}
+                // the centre card opens its full-screen sample; a side card comes to the centre
+                onPressIn={() => {
+                  pressInAt.current = Date.now();
+                }}
+                onPress={() => (draggedAt.current >= pressInAt.current ? undefined : i === index ? setFull(true) : goTo(i))}
+                testID={`${testID}-card-${x.key}`}
+              />
             ) : null,
           )}
         </View>
@@ -191,6 +220,21 @@ export function ArcColorPicker<K extends string>({
         ) : null}
         <Button variant="ghost" icon="list" label={t("ui.arcPicker.all")} onPress={() => setListOpen(true)} testID={`${testID}-all`} />
       </View>
+      <ColorSample
+        visible={full}
+        colors={colors}
+        index={index}
+        chosen={chosen}
+        group={group}
+        onIndex={(i) => goTo(i)}
+        onChoose={(k) => {
+          haptics.success();
+          onChange(k);
+          setFull(false);
+        }}
+        onClose={() => setFull(false)}
+        testID={`${testID}-sample`}
+      />
       <PickerSheet
         visible={listOpen}
         title={title}
@@ -209,61 +253,178 @@ export function ArcColorPicker<K extends string>({
   );
 }
 
-function ArcCard<K extends string>({ i, pos, color, chosen, onPress, testID }: { i: number; pos: SharedValue<number>; color: ColorChoice<K>; chosen: boolean; onPress: () => void; testID: string }) {
+function ArcCard<K extends string>({ i, pos, geo, size, color, chosen, onPress, onPressIn, testID }: { i: number; pos: SharedValue<number>; geo: ArcGeometry; size: { w: number; h: number }; color: ColorChoice<K>; chosen: boolean; onPress: () => void; onPressIn: () => void; testID: string }) {
   const { c } = useTheme();
   const { t } = useI18n();
   const look = useAnimatedStyle(() => {
-    const p = cardPose(i - pos.value, GEO, { minScale: A.minScale });
+    const p = cardPose(i - pos.value, geo, { minScale: A.minScale });
     return {
       opacity: p.opacity,
       zIndex: Math.round(100 - Math.abs(i - pos.value) * 10),
       transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rotateDeg}deg` }, { scale: p.scale }],
     };
-  });
-  // the name stays level while its card turns (design-reviewer: a turned small name reads worse over the shoulder)
-  const level = useAnimatedStyle(() => ({ transform: [{ rotate: `${-cardPose(i - pos.value, GEO).rotateDeg}deg` }] }));
+  }, [geo.radius, geo.stepDeg]);
   return (
-    <Animated.View style={[{ position: "absolute", top: TOP, width: A.card.w, height: A.card.h }, look]}>
+    <Animated.View style={[{ position: "absolute", top: TOP, width: size.w, height: size.h }, look]}>
+      {/* a paper paint chip: the colour fills the card, the name on a strip at its foot; the frame `bdField` keeps White and Black apart from the page (§3.4 п.3) */}
       <Press
         testID={testID}
         onPress={onPress}
+        onPressIn={onPressIn}
         accessible={false}
         importantForAccessibility="no-hide-descendants"
         style={{
           flex: 1,
+          overflow: "hidden",
           borderRadius: radius.card,
-          backgroundColor: c.surf,
+          backgroundColor: color.hex ?? c.surf2,
           borderWidth: chosen ? component.selectedBorder : component.hairline,
-          borderColor: chosen ? c.ink : c.bd,
-          padding: space[2],
-          gap: space[2],
+          borderColor: chosen ? c.ink : c.bdField,
         }}
       >
-        <View
-          testID={color.hex ? "arc-swatch" : "arc-swatch-empty"}
-          style={{
-            height: A.swatch.h,
-            borderRadius: radius.inner,
-            borderWidth: component.hairline,
-            borderColor: c.bdField,
-            backgroundColor: color.hex ?? c.surf2,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
+        <View testID={color.hex ? "arc-swatch" : "arc-swatch-empty"} style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           {color.hex ? null : (
             <T v="caption" tone="mut">
               {t("ui.arcPicker.noSample")}
             </T>
           )}
         </View>
-        <Animated.View style={level}>
-          <T v="body" w="semibold" center numberOfLines={2}>
+        <View style={{ height: A.strip.h, backgroundColor: c.surf, justifyContent: "center", paddingHorizontal: space[3] }}>
+          <T v="body" w="semibold" numberOfLines={2}>
             {color.label}
           </T>
-        </Animated.View>
+        </View>
         {chosen ? <CheckMark placement="corner" testID={`${testID}-check`} /> : null}
       </Press>
     </Animated.View>
+  );
+}
+
+/**
+ * The full-screen sample (DS Б11 via `FullscreenOverlay`; founder 02.12 #3555: «нажимаешь на образец, он открывается на весь экран…
+ * заливка экрана… с подписью… видно, что это… образец цвета»): the screen is the colour; at the foot a paint-chip strip — «Образец цвета ·
+ * <group>», the name, «N из M», «Цвет на экране примерный…», «Выбрать этот цвет»; a tap on the colour hides / shows the strip (a clean
+ * fill to show); a sideways swipe or ← → pages; «Закрыть» top left, Android «Назад» / Esc — no swipe down (Б11). The status bar's icons
+ * follow the colour's lightness.
+ */
+function ColorSample<K extends string>({
+  visible,
+  colors,
+  index,
+  chosen,
+  group,
+  onIndex,
+  onChoose,
+  onClose,
+  testID,
+}: {
+  visible: boolean;
+  colors: ColorChoice<K>[];
+  index: number;
+  chosen: number;
+  group?: string;
+  onIndex: (i: number) => void;
+  onChoose: (k: K) => void;
+  onClose: () => void;
+  testID: string;
+}) {
+  const { c } = useTheme();
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const [strip, setStrip] = useState(true);
+  const cur = colors[index];
+  const n = colors.length;
+  const page = (dx: number, vx: number) => {
+    const to = pageStep(dx, vx, index, n);
+    if (to !== index) {
+      haptics.selection();
+      onIndex(to);
+    }
+  };
+  const swipe = usePanGesture({
+    runOnJS: true,
+    enabled: visible && n > 1,
+    activeOffsetX: [-component.sheetBodySlop, component.sheetBodySlop],
+    onDeactivate: (e) => page(e.translationX, e.velocityX),
+  });
+  if (!cur) return null;
+  const where = a11yPosition(index, n);
+  const pos1 = { n: String(where.n), of: String(where.of) };
+  const keyNav =
+    Platform.OS === "web"
+      ? ({
+          onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            e.preventDefault();
+            page(e.key === "ArrowRight" ? -999 : 999, 0);
+          },
+        } as object)
+      : null;
+  return (
+    <FullscreenOverlay visible={visible} onClose={onClose} statusBar={isLight(cur.hex) ? "dark" : "light"} testID={testID}>
+      <GestureDetector gesture={swipe}>
+        <View style={{ flex: 1, backgroundColor: cur.hex ?? c.surf2 }}>
+          <Press
+            testID={`${testID}-fill`}
+            onPress={() => setStrip((v) => !v)}
+            accessible
+            focusable
+            accessibilityRole="adjustable"
+            accessibilityLabel={t("ui.arcPicker.sampleA11y", { name: cur.label, ...pos1 })}
+            accessibilityValue={{ text: t("ui.arcPicker.a11y", { name: cur.label, ...pos1 }) }}
+            aria-valuetext={t("ui.arcPicker.a11y", { name: cur.label, ...pos1 })}
+            accessibilityActions={[{ name: "increment" }, { name: "decrement" }, { name: "escape" }]}
+            onAccessibilityAction={(e) => (e.nativeEvent.actionName === "escape" ? onClose() : onIndex(clampIndex(index + (e.nativeEvent.actionName === "increment" ? 1 : -1), n)))}
+            {...keyNav}
+            containerStyle={{ flex: 1 }}
+            style={{ flex: 1 }}
+          >
+            <View style={{ flex: 1 }} />
+          </Press>
+          <View style={{ position: "absolute", top: insets.top + space[2], left: insets.left + space[4] }}>
+            <Glass solid style={{ borderRadius: radius.pill }}>
+              <Button variant="ghost" icon="close" label={t("ui.arcPicker.close")} onPress={onClose} testID={`${testID}-close`} />
+            </Glass>
+          </View>
+          {strip ? (
+            <View
+              testID={`${testID}-strip`}
+              style={{
+                backgroundColor: c.surf,
+                borderTopLeftRadius: radius.card,
+                borderTopRightRadius: radius.card,
+                paddingTop: space[4],
+                paddingHorizontal: space[4] + Math.max(insets.left, insets.right),
+                paddingBottom: insets.bottom + space[4],
+                gap: space[1],
+              }}
+            >
+              <T v="caption" tone="mut">
+                {group ? t("ui.arcPicker.sampleOf", { group }) : t("ui.arcPicker.sample")}
+              </T>
+              <T v="title" numberOfLines={2}>
+                {cur.label}
+              </T>
+              <T v="caption" tone="mut" tabular>
+                {t("ui.arcPicker.pos", pos1)}
+              </T>
+              <T v="caption" tone="mut">
+                {t("ui.arcPicker.approx")}
+              </T>
+              <View style={{ marginTop: space[2] }}>
+                <Button
+                  full
+                  label={index === chosen ? t("ui.arcPicker.chosenThis") : t("ui.arcPicker.chooseThis")}
+                  icon={index === chosen ? "check" : undefined}
+                  disabled={index === chosen}
+                  onPress={() => onChoose(cur.key)}
+                  testID={`${testID}-choose`}
+                />
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </GestureDetector>
+    </FullscreenOverlay>
   );
 }
