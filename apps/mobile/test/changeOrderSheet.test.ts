@@ -1,7 +1,7 @@
 /** unit:changeOrderSheet — the rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7): who writes, the lines, the step. */
 import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
-import { addLabel, canWriteChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
+import { addLabel, canWriteChangeOrder, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
 import type { DB } from "../src/data/types";
 
 const d = (over: { status?: string; cancelledAt?: string; tech?: string | null } = {}) =>
@@ -46,5 +46,17 @@ describe("unit:changeOrderSheet", () => {
     expect(addLabel("Добавить", -1500, true, money)).toBe("Добавить · −$15.00");
     expect(addLabel("Добавить", 45000, false, money)).toBe("Добавить");
     expect(addLabel("Добавить", 0, true, money)).toBe("Добавить");
+  });
+  it("доп. работы работы — по номеру, черновик без номера последним; «Смета + доп. работы» — только при одобренной", () => {
+    const cos = [
+      { id: "b", jobId: "j", lines: [], amountCents: 1, taxCents: 0, status: "draft" },
+      { id: "a", jobId: "j", seq: 2, lines: [], amountCents: 1, taxCents: 0, status: "sent" },
+      { id: "c", jobId: "j", seq: 1, lines: [], amountCents: 1, taxCents: 0, status: "declined" },
+      { id: "x", jobId: "k", seq: 1, lines: [], amountCents: 1, taxCents: 0, status: "approved" },
+    ] as DB["changeOrders"];
+    expect(changeOrdersOf({ changeOrders: cos }, "j").map((c) => c.id)).toEqual(["c", "a", "b"]);
+    expect(hasApprovedChangeOrder({ changeOrders: cos }, "j")).toBe(false);
+    expect(hasApprovedChangeOrder({ changeOrders: cos }, "k")).toBe(true);
+    expect(hasApprovedChangeOrder({}, "j")).toBe(false);
   });
 });

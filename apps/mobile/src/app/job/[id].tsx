@@ -17,13 +17,25 @@ import { jobServable, jobStatusView } from "@/features/jobs";
 import { peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
-import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
-import { enRouteSms, filterJobHistory, jobHistory, nextOpenVisit, type JobHistoryFilter } from "@/features/jobHistory";
+import {
+  MessageSheet,
+  type MessagePreset,
+} from "@/features/comms/MessageSheet";
+import {
+  enRouteSms,
+  filterJobHistory,
+  jobHistory,
+  nextOpenVisit,
+  type JobHistoryFilter,
+} from "@/features/jobHistory";
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe } from "@octo/estimating-engine";
-import { contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
+import {
+  contractToInvoiceCents,
+  restInvoiceKind,
+} from "@/features/contractKind";
 import { RelatedBlock } from "@/features/RelatedBlock";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
 import { JobTypeTags } from "@/features/JobTypeTags";
@@ -57,10 +69,22 @@ import { NowCard } from "@/ui/nowCard";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
-import { canWriteChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
+import {
+  canWriteChangeOrder,
+  changeOrdersOf,
+  hasApprovedChangeOrder,
+} from "@/features/changeOrder/changeOrderSheetRule";
 
 /** the job's sections, in the strip under the header (BUILD-SPEC §2.5) */
-type Section = "overview" | "visits" | "estimates" | "invoices" | "expenses" | "orders" | "photos" | "notes";
+type Section =
+  | "overview"
+  | "visits"
+  | "estimates"
+  | "invoices"
+  | "expenses"
+  | "orders"
+  | "photos"
+  | "notes";
 const SECTION_LABEL: Record<Section, DictKey> = {
   overview: "client.tab.overview",
   visits: "jobs.visits",
@@ -82,7 +106,8 @@ const SECTION_LABEL: Record<Section, DictKey> = {
  * address in the card only. Rare and dangerous — «⋯», what is made from the job — «＋».
  */
 export default function JobScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `co=1` — «⋯ → Доп. работы» of the job's approved estimate: the job opens with the sheet
+  const { id, co } = useLocalSearchParams<{ id: string; co?: string }>();
   const store = useStore();
   const { db } = store;
   const { t, moneyWhole, day, time, duration } = useI18n();
@@ -95,11 +120,12 @@ export default function JobScreen() {
   const [calling, setCalling] = useState<CallPreset | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   // #3131 В3а: «＋ → Доп. работы» opens the sheet of this job
-  const [changeOrderOpen, setChangeOrderOpen] = useState(false);
+  const [changeOrderOpen, setChangeOrderOpen] = useState(co === "1");
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   // #3124 В1: the same look as the client card («⋯ → Вид»), one value on the device
   const [look, setLook] = useClientLook();
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace("/jobs");
   const open = useCallback((k: Section) => {
     setFocusNote(false);
     setTab(k);
@@ -127,7 +153,9 @@ export default function JobScreen() {
     );
   const p = db.properties.find((x) => x.id === j.propertyId);
   const c = db.customers.find((x) => x.id === (j.customerId ?? p?.customerId));
-  const visits = db.visits.filter((v) => v.jobId === j.id).sort((a, b) => a.start.localeCompare(b.start));
+  const visits = db.visits
+    .filter((v) => v.jobId === j.id)
+    .sort((a, b) => a.start.localeCompare(b.start));
   const next = nextOpenVisit(db, j.id);
   const chkVisit = jobChecklistVisit(db, store.role, j.id);
   const expenses = db.expenses.filter((x) => x.jobId === j.id);
@@ -145,7 +173,11 @@ export default function JobScreen() {
   const estimates = db.estimates.filter((e) => e.id === j.estimateId);
   const orders = ordersOfJob(db, j.id).filter((o) => o.status !== "cancelled");
   const photos = visits.flatMap((v) => v.photos ?? []);
-  const team = [...new Set(visits.flatMap((v) => v.assigneeIds ?? (v.techId ? [v.techId] : [])))]
+  const team = [
+    ...new Set(
+      visits.flatMap((v) => v.assigneeIds ?? (v.techId ? [v.techId] : [])),
+    ),
+  ]
     .map((mid) => memberName(db, mid, t))
     .filter(Boolean)
     .join(", ");
@@ -161,20 +193,38 @@ export default function JobScreen() {
   };
   const sms = () => {
     // wave 6-3: a ready text in the client's language through the messages sheet; without a person — the phone's SMS
-    if (c && main) return setWriting({ owner: { type: "customer", id: c.id }, person: main });
+    if (c && main)
+      return setWriting({
+        owner: { type: "customer", id: c.id },
+        person: main,
+      });
     Linking.openURL(smsWithBody(tel, "")).catch(() => {});
   };
   // «Маршрут»: the platform's own maps (#2353) through the one shared rule
-  const route = () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
+  const route = () =>
+    Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
   // «В пути»: until our own number (#2352) the phone's SMS opens with a ready text in the CLIENT's language (rule 7) — nothing is promised as sent
   const enRoute = () => {
     if (!tel) return toast.show(t("job3.noPhone"));
-    Linking.openURL(smsWithBody(tel, enRouteSms(db, c?.id, time(next?.start ?? new Date().toISOString())))).catch(() => {});
+    Linking.openURL(
+      smsWithBody(
+        tel,
+        enRouteSms(db, c?.id, time(next?.start ?? new Date().toISOString())),
+      ),
+    ).catch(() => {});
   };
   const addNote = () => {
     const body = noteText.trim();
     if (!body) return;
-    toast.show(store.online ? t("notes.added") : t("offline.queued"), store.addNote({ subjectType: "job", subjectId: j.id, body, visibility: "team" }));
+    toast.show(
+      store.online ? t("notes.added") : t("offline.queued"),
+      store.addNote({
+        subjectType: "job",
+        subjectId: j.id,
+        body,
+        visibility: "team",
+      }),
+    );
     setNoteText("");
   };
 
@@ -187,31 +237,53 @@ export default function JobScreen() {
     if (block === "openVisits") return toast.show(t("job3.done.openVisits"));
     if (block === "notStarted") return toast.show(t("job3.done.notStarted"));
     if (block) return;
-    toast.show(store.online ? t("job3.done.closed") : t("offline.queued"), store.completeJob(j.id));
+    toast.show(
+      store.online ? t("job3.done.closed") : t("offline.queued"),
+      store.completeJob(j.id),
+    );
   };
   const invoiceRest = () => {
     // one tap = one balance invoice (a double tap before the re-render made two)
     if (restSent) return;
     setRestSent(true);
     // review of #2061: one final per job (the server refuses a second) — with a final already, the rest is a progress invoice
-    const undo = store.issueInvoice(j.id, restInvoiceKind(db, j.id), rest, t("job3.done.restTitle"));
+    const undo = store.issueInvoice(
+      j.id,
+      restInvoiceKind(db, j.id),
+      rest,
+      t("job3.done.restTitle"),
+    );
     // #865: refused (above the contract) — said so, nothing to undo; the button works again
     if (!undo) {
       setRestSent(false);
       toast.show(t("inv.overContract.screen"));
       return;
     }
-    toast.show(store.online ? t("job3.done.invoiced") : t("offline.queued"), undo);
+    toast.show(
+      store.online ? t("job3.done.invoiced") : t("offline.queued"),
+      undo,
+    );
   };
   const canSchedule = office && servable && j.status !== "done";
   const schedule = () => router.push(`/job/schedule?jobId=${j.id}`);
   // where «Оплата» leads: the open invoice, else the visit that takes money on site
-  const payTo = openInvoice ? `/invoice/${openInvoice.id}` : next && visitDueCents(db, next) > 0 ? `/visit/${next.id}` : null;
+  const payTo = openInvoice
+    ? `/invoice/${openInvoice.id}`
+    : next && visitDueCents(db, next) > 0
+      ? `/visit/${next.id}`
+      : null;
   const payCents = dueCents || (next ? visitDueCents(db, next) : 0);
   const restShown = office && j.status === "done" && rest > 0 && !restSent;
   const mine = !!next && isAssigned(next, db.me);
-  const nextWhen = next ? `${day(next.start)} ${visitWhen(next, time, t("plan5.allDay"), false)}` : "";
-  const nextWho = next ? (memberLabel(db.members.find((m) => m.id === next.techId), t) ?? t("sch.noTech")) : "";
+  const nextWhen = next
+    ? `${day(next.start)} ${visitWhen(next, time, t("plan5.allDay"), false)}`
+    : "";
+  const nextWho = next
+    ? (memberLabel(
+        db.members.find((m) => m.id === next.techId),
+        t,
+      ) ?? t("sch.noTech"))
+    : "";
 
   /**
    * The ONE main step by the state table of §2.5: the office closes a job whose visits are over («Нужен ещё выезд» beside it) →
@@ -223,30 +295,110 @@ export default function JobScreen() {
   const step: Step | null =
     office && awaiting
       ? {
-          main: { label: t("job3.done.yes"), onPress: complete, reason: t("job3.done.ask"), testID: "job-next-close" },
-          second: servable ? { label: t("job3.done.more"), onPress: schedule, testID: "job-next-more" } : undefined,
+          main: {
+            label: t("job3.done.yes"),
+            onPress: complete,
+            reason: t("job3.done.ask"),
+            testID: "job-next-close",
+          },
+          second: servable
+            ? {
+                label: t("job3.done.more"),
+                onPress: schedule,
+                testID: "job-next-more",
+              }
+            : undefined,
         }
       : restShown
-        ? { main: { label: t("w2b.job.rest"), onPress: invoiceRest, reason: t("job6.why.rest"), testID: "job-next-rest" } }
+        ? {
+            main: {
+              label: t("w2b.job.rest"),
+              onPress: invoiceRest,
+              reason: t("job6.why.rest"),
+              testID: "job-next-rest",
+            },
+          }
         : next && mine
           ? {
               // #2995 (crm + design review 27.11): ONE button — «Начать выезд»; «Сообщить «В пути»» is in «⋯» (never two of a size)
-              main: { label: t("job3.main.start"), onPress: () => openVisit(next.id), reason: t("proto.job.nextVisit", { when: nextWhen, who: nextWho }), testID: "job-next-start" },
+              main: {
+                label: t("job3.main.start"),
+                onPress: () => openVisit(next.id),
+                reason: t("proto.job.nextVisit", {
+                  when: nextWhen,
+                  who: nextWho,
+                }),
+                testID: "job-next-start",
+              },
             }
           : next
-            ? { main: { label: t("proto.job.openVisit"), onPress: () => openVisit(next.id), reason: t("proto.job.nextVisit", { when: nextWhen, who: nextWho }), testID: "job-next-open" } }
+            ? {
+                main: {
+                  label: t("proto.job.openVisit"),
+                  onPress: () => openVisit(next.id),
+                  reason: t("proto.job.nextVisit", {
+                    when: nextWhen,
+                    who: nextWho,
+                  }),
+                  testID: "job-next-open",
+                },
+              }
             : payTo
-              ? { main: { label: t("job3.main.pay"), onPress: () => router.push(payTo as never), reason: payCents > 0 ? `${t("job3.dueNow")} ${moneyWhole(payCents)}` : undefined, testID: "job-next-pay" } }
+              ? {
+                  main: {
+                    label: t("job3.main.pay"),
+                    onPress: () => router.push(payTo as never),
+                    reason:
+                      payCents > 0
+                        ? `${t("job3.dueNow")} ${moneyWhole(payCents)}`
+                        : undefined,
+                    testID: "job-next-pay",
+                  },
+                }
               : canSchedule && !visits.length
-                ? { main: { label: t("proto.job.schedule"), onPress: schedule, reason: t("job3.noVisit"), testID: "job-next-schedule" } }
+                ? {
+                    main: {
+                      label: t("proto.job.schedule"),
+                      onPress: schedule,
+                      reason: t("job3.noVisit"),
+                      testID: "job-next-schedule",
+                    },
+                  }
                 : office && j.status !== "done" && j.status !== "unscheduled"
-                  ? { main: { label: t("proto.job.complete"), onPress: complete, reason: t("proto.job.completeWhy"), testID: "job-next-complete" } }
+                  ? {
+                      main: {
+                        label: t("proto.job.complete"),
+                        onPress: complete,
+                        reason: t("proto.job.completeWhy"),
+                        testID: "job-next-complete",
+                      },
+                    }
                   : null;
   const cancelBlocked = jobCancelRefusal(db, j.id, "x", store.role);
-  const estimateHref = c ? `/estimate/new?customerId=${c.id}${p ? `&propertyId=${p.id}` : ""}` : null;
-  const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id, changeOrder: canWriteChangeOrder(db, store.role, j.id) }) : [];
+  const estimateHref = c
+    ? `/estimate/new?customerId=${c.id}${p ? `&propertyId=${p.id}` : ""}`
+    : null;
+  const makes =
+    c && servable
+      ? fabItems("job", store.role, {
+          jobId: j.id,
+          customerId: c.id,
+          propertyId: p?.id,
+          changeOrder: canWriteChangeOrder(db, store.role, j.id),
+        })
+      : [];
   // «Создать» (Jobber Create): what is made from the job, the job already filled in
-  const create = makes.length ? { a11y: `${t("proto.job.create")}: ${j.title}`, items: makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })) } : undefined;
+  const create = makes.length
+    ? {
+        a11y: `${t("proto.job.create")}: ${j.title}`,
+        items: makes.map((m) => ({
+          key: m.id,
+          label: t(m.label),
+          icon: m.icon,
+          testID: `job-create-${m.id}`,
+        })),
+      }
+    : undefined;
   const onCreate = (k: string) => {
     const m = makes.find((x) => x.id === k);
     if (m?.href) router.push(m.href as never);
@@ -254,26 +406,83 @@ export default function JobScreen() {
   };
   // «⋯»: rare and dangerous; the number of the job first (wireframe №6 «номер JOB — в ⋯»), «Отменить работу…» red and last
   const more: MoreAction = [
-    { key: "number", label: t("proto.job.number", { no: jobNo }), icon: "copy", testID: "job-act-number" },
-    ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, testID: "job-act-enRoute" }] : []),
-    ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
-    ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
-    ...(next ? [{ key: "file", label: t("job3.more.file"), icon: "camera" as const, testID: "job-act-file" }] : []),
+    {
+      key: "number",
+      label: t("proto.job.number", { no: jobNo }),
+      icon: "copy",
+      testID: "job-act-number",
+    },
+    ...(next && (office || mine)
+      ? [
+          {
+            key: "enRoute",
+            label: t("job3.more.enRoute"),
+            icon: "navigate" as const,
+            testID: "job-act-enRoute",
+          },
+        ]
+      : []),
+    ...(payTo && step?.main.testID !== "job-next-pay"
+      ? [
+          {
+            key: "pay",
+            label: t("job3.more.pay"),
+            icon: "dollar" as const,
+            testID: "job-act-pay",
+          },
+        ]
+      : []),
+    ...(office &&
+    j.status !== "done" &&
+    j.status !== "unscheduled" &&
+    !awaiting &&
+    step?.main.testID !== "job-next-complete"
+      ? [
+          {
+            key: "complete",
+            label: t("job3.done.complete"),
+            icon: "check" as const,
+            testID: "job-act-complete",
+          },
+        ]
+      : []),
+    ...(next
+      ? [
+          {
+            key: "file",
+            label: t("job3.more.file"),
+            icon: "camera" as const,
+            testID: "job-act-file",
+          },
+        ]
+      : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)
-    ...(j.status !== "done" && (store.role === "director" || store.role === "dispatcher")
-      ? [{ key: "cancel", label: t("job.cancel.menu"), icon: "close" as const, destructive: true, dim: !!cancelBlocked, testID: "job-act-cancel" }]
+    ...(j.status !== "done" &&
+    (store.role === "director" || store.role === "dispatcher")
+      ? [
+          {
+            key: "cancel",
+            label: t("job.cancel.menu"),
+            icon: "close" as const,
+            destructive: true,
+            dim: !!cancelBlocked,
+            testID: "job-act-cancel",
+          },
+        ]
       : []),
     ...lookItems(look, t, "job"),
   ];
   const onMore = (k: string) => {
-    if (k === "look.plain" || k === "look.line") return setLook(k === "look.line" ? "line" : "plain");
+    if (k === "look.plain" || k === "look.line")
+      return setLook(k === "look.line" ? "line" : "plain");
     if (k === "number") toast.show(jobNo);
     else if (k === "enRoute") enRoute();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();
     else if (k === "file" && next) openVisit(next.id);
     else if (k === "cancel") {
-      if (cancelBlocked) toast.show(t(`job.cancel.why.${cancelBlocked}` as DictKey));
+      if (cancelBlocked)
+        toast.show(t(`job.cancel.why.${cancelBlocked}` as DictKey));
       else setCancelOpen(true);
     }
   };
@@ -281,10 +490,46 @@ export default function JobScreen() {
   /* ---------- QuickActions row: Позвонить · SMS · Маршрут · Фото ---------- */
   const who = c?.name ?? tel;
   const actions: IconRowItem[] = [
-    ...(tel ? [{ icon: "phone" as const, label: t("proto.job.call"), a11y: `${t("proto.job.call")} ${who}`, onPress: call, testID: "job-call" }] : []),
-    ...(tel || main ? [{ icon: "sms" as const, label: t("proto.job.sms"), a11y: `${t("proto.job.sms")} ${who}`, onPress: sms, testID: "job-write" }] : []),
-    ...(addr ? [{ icon: "route" as const, label: t("proto.job.route"), a11y: `${t("proto.job.route")}: ${addr}`, onPress: route, testID: "job-route" }] : []),
-    { icon: "camera" as const, label: t("proto.job.photo"), a11y: `${t("proto.job.photo")}: ${j.title}`, onPress: () => open("photos"), testID: "job-photo" },
+    ...(tel
+      ? [
+          {
+            icon: "phone" as const,
+            label: t("proto.job.call"),
+            a11y: `${t("proto.job.call")} ${who}`,
+            onPress: call,
+            testID: "job-call",
+          },
+        ]
+      : []),
+    ...(tel || main
+      ? [
+          {
+            icon: "sms" as const,
+            label: t("proto.job.sms"),
+            a11y: `${t("proto.job.sms")} ${who}`,
+            onPress: sms,
+            testID: "job-write",
+          },
+        ]
+      : []),
+    ...(addr
+      ? [
+          {
+            icon: "route" as const,
+            label: t("proto.job.route"),
+            a11y: `${t("proto.job.route")}: ${addr}`,
+            onPress: route,
+            testID: "job-route",
+          },
+        ]
+      : []),
+    {
+      icon: "camera" as const,
+      label: t("proto.job.photo"),
+      a11y: `${t("proto.job.photo")}: ${j.title}`,
+      onPress: () => open("photos"),
+      testID: "job-photo",
+    },
   ];
 
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
@@ -303,7 +548,9 @@ export default function JobScreen() {
         next
           ? `${nextWhen} · ${nextWho}`
           : step?.main.testID === "job-next-pay" && openInvoice
-            ? t("w2b.client.payWhy", { n: openInvoice.number || invoiceTitle(openInvoice, t) })
+            ? t("w2b.client.payWhy", {
+                n: openInvoice.number || invoiceTitle(openInvoice, t),
+              })
             : (step?.main.reason ?? (addr || t("proto.client.nowNothing")))
       }
       sub={next || step?.main.reason ? addr || undefined : undefined}
@@ -311,9 +558,21 @@ export default function JobScreen() {
       trio={
         figs
           ? [
-              { value: moneyWhole(figs.contract), label: t(e0 ? "proto.client.stEstimate" : "w2b.job.contract") },
+              {
+                value: moneyWhole(figs.contract),
+                label: t(
+                  hasApprovedChangeOrder(db, j.id)
+                    ? "chg.estimatePlus"
+                    : e0
+                      ? "proto.client.stEstimate"
+                      : "w2b.job.contract",
+                ),
+              },
               { value: moneyWhole(figs.paid), label: t("cl6.money.paid") },
-              { value: moneyWhole(figs.remaining), label: t("w2b.client.left") },
+              {
+                value: moneyWhole(figs.remaining),
+                label: t("w2b.client.left"),
+              },
             ]
           : undefined
       }
@@ -326,21 +585,45 @@ export default function JobScreen() {
   /* ---------- sections ---------- */
   // AccessNote (BUILD-SPEC §1): the first line of the overview; the tech sees the code on the visit day and the day before
   const accessText = p?.accessNotes?.trim();
-  const codeLine = p?.gateCode ? (gate ? `${t("prop.gate")}: ${p.gateCode}` : t("proto.job.gateLater")) : undefined;
+  const codeLine = p?.gateCode
+    ? gate
+      ? `${t("prop.gate")}: ${p.gateCode}`
+      : t("proto.job.gateLater")
+    : undefined;
   const access =
     accessText || codeLine ? (
-      <Banner tone="warn" testID="job-access" title={`${t("job3.access")}: ${codeLine && gate ? codeLine : accessText ?? codeLine}`} hint={codeLine && gate ? accessText : accessText ? codeLine : undefined} />
+      <Banner
+        tone="warn"
+        testID="job-access"
+        title={`${t("job3.access")}: ${codeLine && gate ? codeLine : (accessText ?? codeLine)}`}
+        hint={codeLine && gate ? accessText : accessText ? codeLine : undefined}
+      />
     ) : null;
   const overview = (
     <>
       {access}
-      {!servable ? <Banner tone="warn" testID="job-no-service" title={t("client.st.doNotService")} hint={`${t("job5.noService")} ${t("job5.noServiceHint")}`} /> : null}
+      {!servable ? (
+        <Banner
+          tone="warn"
+          testID="job-no-service"
+          title={t("client.st.doNotService")}
+          hint={`${t("job5.noService")} ${t("job5.noServiceHint")}`}
+        />
+      ) : null}
       {/* «Позиции · N» — the job's own lines (the technician reads them, changes nothing — server: app.is_staff) */}
       <JobLinesBlock job={j} />
       {/* связанное: what the header does not name already (смета, задаток, расход, заказ) */}
-      <RelatedBlock of={{ type: "job", id: j.id }} hide={["customer", "property", "estimate", "invoice"]} />
+      <RelatedBlock
+        of={{ type: "job", id: j.id }}
+        hide={["customer", "property", "estimate", "invoice"]}
+      />
       <ListGroup testID="job-facts" inset={space[4]}>
-        <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
+        <GroupRow
+          compact
+          testID="job-team"
+          title={t("job3.team")}
+          subtitle={team || t("job3.noTeam")}
+        />
         {showMoney && j.amountCents > 0 ? (
           <GroupRow
             compact
@@ -361,7 +644,13 @@ export default function JobScreen() {
       <View testID="job-kind">
         <Card>
           <JobTypeTags job={j} canEdit={canEditJobLines(store.role)} />
-          <ServiceCategoryRow bare value={j.serviceCategoryId} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
+          <ServiceCategoryRow
+            bare
+            value={j.serviceCategoryId}
+            onChange={(cid) =>
+              toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))
+            }
+          />
         </Card>
       </View>
     </>
@@ -374,7 +663,11 @@ export default function JobScreen() {
         right={
           canSchedule && visits.length ? (
             <View testID="job-schedule">
-              <IconButton icon="plus" label={t("sch.another")} onPress={schedule} />
+              <IconButton
+                icon="plus"
+                label={t("sch.another")}
+                onPress={schedule}
+              />
             </View>
           ) : undefined
         }
@@ -383,7 +676,14 @@ export default function JobScreen() {
         // #3022 (founder 26.11: «заходишь в работы, там тоже списки… разделить»): each record its own frame, the lists' rows (#3017)
         <ListGroup separate testID="job-visits">
           {visits.map((v) => {
-            const vs = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company));
+            const vs = visitStatus(
+              v,
+              db.members,
+              Date.now(),
+              lateAfterOf(db),
+              visitDueCents(db, v),
+              companyTz(db.company),
+            );
             const tech = db.members.find((m) => m.id === v.techId);
             return (
               <GroupRow
@@ -391,7 +691,12 @@ export default function JobScreen() {
                 testID={`job-visit-${v.id}`}
                 lead={{ icon: "calendar" }}
                 title={`${day(v.start)} · ${visitWhen(v, time, t("plan5.allDay"), false)}`}
-                subtitle={[memberLabel(tech, t) ?? t("sch.noTech"), v.allDay ? undefined : duration(v.durationMin)].filter(Boolean).join(" · ")}
+                subtitle={[
+                  memberLabel(tech, t) ?? t("sch.noTech"),
+                  v.allDay ? undefined : duration(v.durationMin),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
                 status={{ status: vs.status, label: t(vs.label) }}
                 onPress={() => openVisit(v.id)}
               />
@@ -402,7 +707,15 @@ export default function JobScreen() {
         <Empty icon="calendar" title={t("job3.noVisit")} />
       )}
       {/* #606: the office edits the checklist of the job's first visit not started yet — the same editor as on the visit */}
-      {chkVisit ? <ChecklistEditor key={chkVisit.id} v={chkVisit} title={t("chk4.jobVisit", { date: `${day(chkVisit.start)} · ${visitWhen(chkVisit, time, t("plan5.allDay"), false)}` })} /> : null}
+      {chkVisit ? (
+        <ChecklistEditor
+          key={chkVisit.id}
+          v={chkVisit}
+          title={t("chk4.jobVisit", {
+            date: `${day(chkVisit.start)} · ${visitWhen(chkVisit, time, t("plan5.allDay"), false)}`,
+          })}
+        />
+      ) : null}
     </>
   );
 
@@ -422,18 +735,56 @@ export default function JobScreen() {
       />
     );
   };
-  const newEstimate = office && estimateHref && !j.estimateId && makes.some((m) => m.id === "estimate") ? () => router.push(estimateHref as never) : undefined;
-  const estimatesSection = estimates.length ? (
-    <ListGroup separate testID="job-estimates">{estimates.map(estimateCard)}</ListGroup>
-  ) : (
-    <View testID="job-money-no-estimate">
-      <Empty
-        icon="invoice"
-        title={t("visitP2.att.noEstimateChip")}
-        action={newEstimate ? <Button testID="job-rel-new-estimate" label={t("path.estimateNew")} icon="plus" size="sm" variant="secondary" onPress={newEstimate} /> : undefined}
+  const newEstimate =
+    office &&
+    estimateHref &&
+    !j.estimateId &&
+    makes.some((m) => m.id === "estimate")
+      ? () => router.push(estimateHref as never)
+      : undefined;
+  // #3131 В3а (spec 82 §7, spec 74 п.3): «Доп. работы №N · CO-0001 · статус · +$X» under the estimate
+  const changeOrders = changeOrdersOf(db, j.id);
+  const changeOrderCard = (co: (typeof changeOrders)[number], i: number) => {
+    const v = estView[co.status];
+    return (
+      <GroupRow
+        key={co.id}
+        testID={`job-co-${co.id}`}
+        lead={{ icon: "hammer" }}
+        title={t("chg.row", { n: co.seq ?? i + 1 })}
+        titleNote={co.number}
+        figureRight
+        value={`${co.amountCents < 0 ? "−" : "+"}${moneyWhole(Math.abs(co.amountCents))}`}
+        status={{ status: v.s, label: t(v.l), draft: v.d }}
       />
-    </View>
-  );
+    );
+  };
+  const estimatesSection =
+    estimates.length || changeOrders.length ? (
+      <ListGroup separate testID="job-estimates">
+        {estimates.map(estimateCard)}
+        {changeOrders.map(changeOrderCard)}
+      </ListGroup>
+    ) : (
+      <View testID="job-money-no-estimate">
+        <Empty
+          icon="invoice"
+          title={t("visitP2.att.noEstimateChip")}
+          action={
+            newEstimate ? (
+              <Button
+                testID="job-rel-new-estimate"
+                label={t("path.estimateNew")}
+                icon="plus"
+                size="sm"
+                variant="secondary"
+                onPress={newEstimate}
+              />
+            ) : undefined
+          }
+        />
+      </View>
+    );
 
   const invoicesSection = showMoney ? (
     j.amountCents > 0 ? (
@@ -464,14 +815,26 @@ export default function JobScreen() {
     <>
       {/* the result first: spent and the profit, then the receipts */}
       <ListGroup testID="job-expense-sum" inset={space[4]}>
-        <GroupRow compact title={t("jobs.expenses")} value={moneyWhole(pr.expenses)} />
-        <GroupRow compact title={t("jobs.profit")} value={`${moneyWhole(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`} />
+        <GroupRow
+          compact
+          title={t("jobs.expenses")}
+          value={moneyWhole(pr.expenses)}
+        />
+        <GroupRow
+          compact
+          title={t("jobs.profit")}
+          value={`${moneyWhole(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`}
+        />
       </ListGroup>
       <SectionTitle
         title={t("jobs.costs")}
         right={
           <View testID="job-add-expense">
-            <IconButton icon="plus" label={t("quick.receipt")} onPress={() => router.push("/expense/new")} />
+            <IconButton
+              icon="plus"
+              label={t("quick.receipt")}
+              onPress={() => router.push("/expense/new")}
+            />
           </View>
         }
       />
@@ -530,7 +893,13 @@ export default function JobScreen() {
               key={e.id}
               lead={{ icon: e.icon }}
               title={t(e.title)}
-              subtitle={[day(e.at), e.reason ? t(e.reason) : undefined, e.detail].filter(Boolean).join(" · ")}
+              subtitle={[
+                day(e.at),
+                e.reason ? t(e.reason) : undefined,
+                e.detail,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
               value={e.cents !== undefined ? moneyWhole(e.cents) : undefined}
               onPress={e.href ? () => router.push(e.href as never) : undefined}
             />
@@ -549,7 +918,9 @@ export default function JobScreen() {
     estimates: showMoney,
     invoices: true,
     expenses: showMoney,
-    orders: (canEditOrders(store.role) && !db.purchaseOrdersLegacy) || orders.length > 0,
+    orders:
+      (canEditOrders(store.role) && !db.purchaseOrdersLegacy) ||
+      orders.length > 0,
     photos: true,
     notes: true,
   };
@@ -562,25 +933,32 @@ export default function JobScreen() {
     notes: filterJobHistory(jobHistory(db, j.id, store.role), "note").length,
   };
   // empty sections at the end (BUILD-SPEC §1 SectionStrip)
-  const keys = (Object.keys(SECTION_LABEL) as Section[]).filter((k) => shown[k]);
-  const ordered = [...keys.filter((k) => k === "overview" || counts[k] !== 0), ...keys.filter((k) => k !== "overview" && counts[k] === 0)];
+  const keys = (Object.keys(SECTION_LABEL) as Section[]).filter(
+    (k) => shown[k],
+  );
+  const ordered = [
+    ...keys.filter((k) => k === "overview" || counts[k] !== 0),
+    ...keys.filter((k) => k !== "overview" && counts[k] === 0),
+  ];
   const current: Section = shown[tab] ? tab : "overview";
   const body =
-    current === "overview"
-      ? overview
-      : current === "visits"
-        ? visitsSection
-        : current === "estimates"
-          ? estimatesSection
-          : current === "invoices"
-            ? invoicesSection
-            : current === "expenses"
-              ? expensesSection
-              : current === "orders"
-                ? <JobOrdersBlock job={j} />
-                : current === "photos"
-                  ? photosSection
-                  : notesSection;
+    current === "overview" ? (
+      overview
+    ) : current === "visits" ? (
+      visitsSection
+    ) : current === "estimates" ? (
+      estimatesSection
+    ) : current === "invoices" ? (
+      invoicesSection
+    ) : current === "expenses" ? (
+      expensesSection
+    ) : current === "orders" ? (
+      <JobOrdersBlock job={j} />
+    ) : current === "photos" ? (
+      photosSection
+    ) : (
+      notesSection
+    );
 
   return (
     <>
@@ -593,14 +971,28 @@ export default function JobScreen() {
           // the status stands in the «Сейчас» card (a long word is never cut at the screen's edge, #2350)
           title: headName,
           // the sum is the «Сейчас» card's figures, the address its small line (nothing twice, #2350)
-          link: c ? { label: c.name, onPress: () => router.push(`/client/${c.id}`) } : undefined,
-          labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },
+          link: c
+            ? { label: c.name, onPress: () => router.push(`/client/${c.id}`) }
+            : undefined,
+          labels: {
+            expand: t("proto.job.expand"),
+            collapse: t("proto.job.collapse"),
+            more: (n) => t("proto.job.moreN", { n }),
+          },
         }}
         actions={actions}
         // #2995 (layout review 27.11): the title's tail «vanity, toilet, tile» was cut right of the rule on 390 — a whole line under the name
         subtitle={headRest || undefined}
         now={look === "line" ? undefined : nowCard}
-        sections={look === "line" ? [] : ordered.map((k) => ({ key: k, label: t(SECTION_LABEL[k]), count: counts[k] || undefined }))}
+        sections={
+          look === "line"
+            ? []
+            : ordered.map((k) => ({
+                key: k,
+                label: t(SECTION_LABEL[k]),
+                count: counts[k] || undefined,
+              }))
+        }
         section={current}
         onSection={open}
         sectionsLabel={t("proto.job.sections")}
@@ -610,7 +1002,13 @@ export default function JobScreen() {
         onCreate={onCreate}
       >
         {look === "line" ? (
-          <JobLine jobId={j.id} showMoney={showMoney} main={step?.main} add={create?.items ?? []} onAdd={onCreate} />
+          <JobLine
+            jobId={j.id}
+            showMoney={showMoney}
+            main={step?.main}
+            add={create?.items ?? []}
+            onAdd={onCreate}
+          />
         ) : (
           <View testID={`job-section-${current}`} style={{ gap: space[3] }}>
             {body}
@@ -619,8 +1017,18 @@ export default function JobScreen() {
       </ObjectScreen>
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
-      <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
-      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} showMoney={showMoney} />
+      <CancelJobSheet
+        jobId={j.id}
+        visible={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+      />
+      <ChangeOrderSheet
+        jobId={j.id}
+        visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)}
+        onClose={() => setChangeOrderOpen(false)}
+        clientName={c?.name ?? ""}
+        showMoney={showMoney}
+      />
     </>
   );
 }

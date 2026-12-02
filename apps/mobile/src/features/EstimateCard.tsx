@@ -2,7 +2,15 @@ import { APP_NAME } from "@/config/product";
 import { keepCosts, seeCosts } from "./access";
 import { canPlan, visitWhen } from "@/features/schedule";
 import { useHeldSheet } from "@/ui/heldSheet";
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
 import { haptics } from "@/ui/haptics";
@@ -13,25 +21,74 @@ import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
 import { SignBlock } from "@/features/SignBlock";
+import { canWriteChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
-import { clientDoc, issueCount, isUniversal, mainOption, marginView, newToken, SEND_ISSUE_KINDS, sendIssues, uid, type SendIssues } from "@/features/estimateDoc";
-import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, toTemplateDoc } from "@/features/estimateTemplate";
+import {
+  clientDoc,
+  issueCount,
+  isUniversal,
+  mainOption,
+  marginView,
+  newToken,
+  SEND_ISSUE_KINDS,
+  sendIssues,
+  uid,
+  type SendIssues,
+} from "@/features/estimateDoc";
+import {
+  canEditEstimateTemplates,
+  cleanEstimateTemplate,
+  ESTIMATE_TEMPLATE_NAME_MAX,
+  toTemplateDoc,
+} from "@/features/estimateTemplate";
 import { ContractStatement } from "@/features/ContractStatement";
-import { estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
-import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
+import {
+  estimateFileName,
+  estimateHtml,
+  saveEstimatePdf,
+} from "@/features/estimatePdf";
+import {
+  beforeSend,
+  clientLink,
+  copyText,
+  estimateMessage,
+  openEmail,
+  openSms,
+} from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
 import { estimateNotes, type ModuleNote } from "@/modules/registry";
 import { docLanguageFor } from "@/data/people";
 import { termsForClient } from "@/features/estimateTerms";
-import { Button, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
+import {
+  Button,
+  IconButton,
+  Segmented,
+  StatusChip,
+  TextField,
+} from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Menu, Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
-import { canChangeEstimateCategory, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
+import {
+  canChangeEstimateCategory,
+  draftSendKey,
+  draftWentOut,
+  estimateStatusView,
+  estimateView,
+  isEstimateEditable,
+  sentOnceAt,
+} from "@/features/estimateStatus";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
-import { canCountersign, canManageLink, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
+import {
+  canCountersign,
+  canManageLink,
+  canSeeClientLink,
+  canSignDraftOnSite,
+  hisWarning,
+  mySignature,
+} from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
@@ -44,12 +101,16 @@ import { estimateRemind } from "@/features/estimateRemind";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
 
-
 /** under the estimate's title (its screen and the panel on 1280): «client · address, city» */
 export function estimateSubtitle(db: DB, e: Estimate): string {
   const customer = db.customers.find((c) => c.id === e.customerId);
   const property = db.properties.find((p) => p.id === e.propertyId);
-  return [customer?.name, [property?.address, property?.city].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  return [
+    customer?.name,
+    [property?.address, property?.city].filter(Boolean).join(", "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
@@ -62,7 +123,12 @@ export function estimateSubtitle(db: DB, e: Estimate): string {
  * header row), `main` — the one main button, the estimate's next step (the screen's pinned bar on a phone, the top of the content
  * from 820), `body` — the rest. No frame: «⋯» and the main button in one row above the body.
  */
-export type EstimateFrame = (parts: { more: ReactNode; main: ReactNode | null; mainBar: ReactNode | null; body: ReactNode }) => ReactElement;
+export type EstimateFrame = (parts: {
+  more: ReactNode;
+  main: ReactNode | null;
+  mainBar: ReactNode | null;
+  body: ReactNode;
+}) => ReactElement;
 
 type EstAction = "edit" | "client" | "template" | "pdf" | "revoke";
 
@@ -100,47 +166,141 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const job = db.jobs.find((j) => j.estimateId === e.id);
 
   // C5 for the PDF (spec 33 П23.10): an unsigned estimate's PDF goes to the client by hand — the same check as «Отправить»
-  const pdfIssues = (e.status === "draft" || e.status === "sent") && e.doc ? sendIssues(e.doc, { firstSend: e.status === "draft" && !sentOnceAt(e) }) : null;
+  const pdfIssues =
+    (e.status === "draft" || e.status === "sent") && e.doc
+      ? sendIssues(e.doc, { firstSend: e.status === "draft" && !sentOnceAt(e) })
+      : null;
   // C5b (spec 33 П23.11): the modules' words on an open estimate (e.g. «the measurement changed after it»)
   const notes = estimateNotes(db, e);
   const pdf = (checked = false) => {
-    if (!checked && pdfIssues && (issueCount(pdfIssues) > 0 || notes.length > 0)) return setPdfOpen(true);
+    if (
+      !checked &&
+      pdfIssues &&
+      (issueCount(pdfIssues) > 0 || notes.length > 0)
+    )
+      return setPdfOpen(true);
     setPdfOpen(false);
     const p = portalFromEstimate(db, e, store.companyName ?? APP_NAME);
-    saveEstimatePdf(estimateHtml(p, { lang: p.lang }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave")));
+    saveEstimatePdf(
+      estimateHtml(p, { lang: p.lang }),
+      estimateFileName(p),
+    ).catch(() => toast.show(t("err.pdfSave")));
   };
 
   // #1412: one main button (the next step) and «⋯» with the rest in Б4's order (Изменить, PDF, the rest; the dangerous last; «…» where a
   // sheet asks for more) — no row of pills under the card
   // a client-signed estimate changes only through «don't sign — change it» (with a reason)
-  const canEdit = universal && isEstimateEditable(e.status) && e.status !== "awaiting_countersign";
+  const canEdit =
+    universal &&
+    isEstimateEditable(e.status) &&
+    e.status !== "awaiting_countersign";
   // sending (and its «Copy link») is the office side's: a tech with the link could sign as the client (spec 35 §4д п.10)
-  const canSend = universal && (e.status === "draft" || e.status === "sent") && maySend;
+  const canSend =
+    universal && (e.status === "draft" || e.status === "sent") && maySend;
   // E2b: only an unsigned link can be revoked (the signed client keeps their copy); director and office
-  const canRevoke = universal && !!e.token && !e.linkRevokedAt && (e.status === "sent" || e.status === "draft") && canManageLink(store.db, store.db.me);
-  const actions: { key: EstAction; label: string; icon: "pencil" | "user" | "copy" | "invoice" | "close"; destructive?: boolean; testID: string }[] = [
-    ...(canEdit ? [{ key: "edit" as const, label: t("ue.edit"), icon: "pencil" as const, testID: "est-act-edit" }] : []),
-    ...(universal ? [{ key: "pdf" as const, label: t("ue.pdf"), icon: "invoice" as const, testID: "est-act-pdf" }] : []),
+  const canRevoke =
+    universal &&
+    !!e.token &&
+    !e.linkRevokedAt &&
+    (e.status === "sent" || e.status === "draft") &&
+    canManageLink(store.db, store.db.me);
+  const actions: {
+    key: EstAction;
+    label: string;
+    icon: "pencil" | "user" | "copy" | "invoice" | "close";
+    destructive?: boolean;
+    testID: string;
+  }[] = [
+    ...(canEdit
+      ? [
+          {
+            key: "edit" as const,
+            label: t("ue.edit"),
+            icon: "pencil" as const,
+            testID: "est-act-edit",
+          },
+        ]
+      : []),
+    ...(universal
+      ? [
+          {
+            key: "pdf" as const,
+            label: t("ue.pdf"),
+            icon: "invoice" as const,
+            testID: "est-act-pdf",
+          },
+        ]
+      : []),
     // the client's page only for the office side (spec 35 §4д п.10)
-    ...(universal && e.token && canSeeClientLink(store.role) ? [{ key: "client" as const, label: t("ue.openClient"), icon: "user" as const, testID: "est-act-client" }] : []),
+    ...(universal && e.token && canSeeClientLink(store.role)
+      ? [
+          {
+            key: "client" as const,
+            label: t("ue.openClient"),
+            icon: "user" as const,
+            testID: "est-act-client",
+          },
+        ]
+      : []),
     // E3 (spec 07 §11): any status; the director and the office (the server refuses others — never queued)
-    ...(universal && e.doc && canEditEstimateTemplates(store.role) && !store.db.estimateTemplatesMissing ? [{ key: "template" as const, label: t("est.view.saveTemplate"), icon: "copy" as const, testID: "est-act-template" }] : []),
+    ...(universal &&
+    e.doc &&
+    canEditEstimateTemplates(store.role) &&
+    !store.db.estimateTemplatesMissing
+      ? [
+          {
+            key: "template" as const,
+            label: t("est.view.saveTemplate"),
+            icon: "copy" as const,
+            testID: "est-act-template",
+          },
+        ]
+      : []),
     // undone by the toast's «Отменить» (rule 5): no dialog (Б4 — a dialog only for what cannot be undone)
-    ...(canRevoke ? [{ key: "revoke" as const, label: t("est.revoke.button"), icon: "close" as const, destructive: true, testID: "est-act-revoke" }] : []),
+    ...(canRevoke
+      ? [
+          {
+            key: "revoke" as const,
+            label: t("est.revoke.button"),
+            icon: "close" as const,
+            destructive: true,
+            testID: "est-act-revoke",
+          },
+        ]
+      : []),
   ];
   const act = (k: EstAction) => {
     if (k === "edit") router.push(`/estimate/new?id=${e.id}`);
     else if (k === "client" && e.token) router.push(`/p/${e.token}`);
     else if (k === "template") setTplOpen(true);
     else if (k === "pdf") pdf();
-    else if (k === "revoke") toast.show(t("est.revoke.done"), store.revokeEstimateLink(e.id));
+    else if (k === "revoke")
+      toast.show(t("est.revoke.done"), store.revokeEstimateLink(e.id));
   };
   const sheets = (
     <>
-      {universal && maySend ? <SendSheet e={e} visible={sendOpen} onClose={() => setSendOpen(false)} /> : null}
-      {tplHeld.value ? <SaveTemplateSheet key={tplHeld.opening} e={tplHeld.value} visible={tplHeld.visible} onExited={tplHeld.onExited} onClose={() => setTplOpen(false)} /> : null}
+      {universal && maySend ? (
+        <SendSheet
+          e={e}
+          visible={sendOpen}
+          onClose={() => setSendOpen(false)}
+        />
+      ) : null}
+      {tplHeld.value ? (
+        <SaveTemplateSheet
+          key={tplHeld.opening}
+          e={tplHeld.value}
+          visible={tplHeld.visible}
+          onExited={tplHeld.onExited}
+          onClose={() => setTplOpen(false)}
+        />
+      ) : null}
       {pdfIssues ? (
-        <Sheet visible={pdfOpen} onClose={() => setPdfOpen(false)} title={t("ue.pdf")}>
+        <Sheet
+          visible={pdfOpen}
+          onClose={() => setPdfOpen(false)}
+          title={t("ue.pdf")}
+        >
           <SendCheck
             id="pdf-check"
             issues={pdfIssues}
@@ -159,29 +319,107 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
       ) : null}
     </>
   );
-  return { store, db, t, money, day, toast, method, setMethod, maySend, sendOpen, setSendOpen, customer, property, st, q, universal, facts, margin, job, notes, pdf, canEdit, canSend, canRevoke, actions, act, sheets };
+  return {
+    store,
+    db,
+    t,
+    money,
+    day,
+    toast,
+    method,
+    setMethod,
+    maySend,
+    sendOpen,
+    setSendOpen,
+    customer,
+    property,
+    st,
+    q,
+    universal,
+    facts,
+    margin,
+    job,
+    notes,
+    pdf,
+    canEdit,
+    canSend,
+    canRevoke,
+    actions,
+    act,
+    sheets,
+  };
 }
 
-export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
-  const { store, db, t, money, day, toast, method, setMethod, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+export function EstimateCardBody({
+  e,
+  openSend,
+  frame,
+}: {
+  e: Estimate;
+  openSend?: boolean;
+  frame?: EstimateFrame;
+}) {
+  const {
+    store,
+    db,
+    t,
+    money,
+    day,
+    toast,
+    method,
+    setMethod,
+    setSendOpen,
+    st,
+    q,
+    universal,
+    facts,
+    margin,
+    job,
+    notes,
+    canSend,
+    actions,
+    act,
+    sheets,
+  } = useEstimateCore(e, openSend);
   const moreRef = useRef<ComponentRef<typeof View>>(null);
-  const [moreAt, setMoreAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [moreAt, setMoreAt] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
   const label = [e.number, e.title].filter(Boolean).join(" · ");
   const more = actions.length ? (
     <View ref={moreRef} collapsable={false} testID="est-more">
       <IconButton
         icon="more"
         label={label ? `${t("est.actions")}: ${label}` : t("est.actions")}
-        onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setMoreAt({ x, y, w, h }))}
+        onPress={() =>
+          moreRef.current?.measureInWindow(
+            (x: number, y: number, w: number, h: number) =>
+              setMoreAt({ x, y, w, h }),
+          )
+        }
       />
     </View>
   ) : null;
   const sendButton = (bar: boolean) =>
     canSend ? (
-      <View testID="est-send" style={bar ? undefined : { alignSelf: "flex-start" }}>
+      <View
+        testID="est-send"
+        style={bar ? undefined : { alignSelf: "flex-start" }}
+      >
         {/* a sent estimate is sent again (not «Отправить клиенту» — it reads as not sent yet); a draft that went out — «Отправить
             изменения» (#3160, as the object's step); from 820 as wide as its words */}
-        <Button label={t(e.status === "sent" ? "est.view.sendAgain" : draftSendKey(e))} icon="send" size={bar ? "bar" : undefined} full={bar} onPress={() => setSendOpen(true)} />
+        <Button
+          label={t(
+            e.status === "sent" ? "est.view.sendAgain" : draftSendKey(e),
+          )}
+          icon="send"
+          size={bar ? "bar" : undefined}
+          full={bar}
+          onPress={() => setSendOpen(true)}
+        />
       </View>
     ) : null;
 
@@ -209,7 +447,11 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           ) : null}
           {margin?.kind === "missing" ? (
             <View testID="est-margin-missing" style={{ maxWidth: "100%" }}>
-              <StatusChip status="warn" soft label={t("est.marginMissing", { n: margin.lines })} />
+              <StatusChip
+                status="warn"
+                soft
+                label={t("est.marginMissing", { n: margin.lines })}
+              />
             </View>
           ) : null}
           {/* the facts joined by «·» between them, not before the first one (#1427 031) */}
@@ -220,7 +462,10 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           ) : null}
         </RowView>
         {e.viewedAt && e.status === "sent" ? (
-          <StatusChip status="info" label={t("ue.viewed", { date: day(e.viewedAt) })} />
+          <StatusChip
+            status="info"
+            label={t("ue.viewed", { date: day(e.viewedAt) })}
+          />
         ) : null}
       </Card>
 
@@ -232,12 +477,22 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
       <ServiceCategoryRow
         value={e.serviceCategoryId}
         readOnly={!canChangeEstimateCategory(e.status, store.role)}
-        onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))}
+        onChange={(cid) =>
+          toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))
+        }
       />
 
       {universal ? (
         <>
-          {e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? <View testID="est-send-office"><T v="caption" tone="mut">{t("est.tech.officeSends")}</T></View> : null}
+          {e.status === "draft" &&
+          store.role === "tech" &&
+          canServe(db, e.customerId) ? (
+            <View testID="est-send-office">
+              <T v="caption" tone="mut">
+                {t("est.tech.officeSends")}
+              </T>
+            </View>
+          ) : null}
           {e.status === "approved" && e.approval ? (
             <ApprovedCard e={e} jobId={job?.id} />
           ) : e.status === "awaiting_countersign" ? (
@@ -252,7 +507,9 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         <LegacyBody e={e} />
       )}
 
-      {job && e.status === "approved" ? <ContractStatement jobId={job.id} /> : null}
+      {job && e.status === "approved" ? (
+        <ContractStatement jobId={job.id} />
+      ) : null}
 
       {!job && e.status === "approved" && e.depositCents ? (
         <Card status={e.depositPaidAt ? "ok" : "warn"}>
@@ -279,7 +536,16 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
                 label={t("est.recordDeposit")}
                 icon="dollar"
                 full
-                onPress={() => toast.show(q(t("est.depositToast", { amount: money(e.depositCents ?? 0) })), store.payDeposit(e.id, method))}
+                onPress={() =>
+                  toast.show(
+                    q(
+                      t("est.depositToast", {
+                        amount: money(e.depositCents ?? 0),
+                      }),
+                    ),
+                    store.payDeposit(e.id, method),
+                  )
+                }
               />
             </>
           ) : (
@@ -293,7 +559,13 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         visible={!!moreAt}
         anchor={moreAt}
         title={t("est.actions")}
-        items={actions.map(({ key, label: l, icon, destructive, testID }) => ({ key, label: l, icon, destructive, testID }))}
+        items={actions.map(({ key, label: l, icon, destructive, testID }) => ({
+          key,
+          label: l,
+          icon,
+          destructive,
+          testID,
+        }))}
         onSelect={(k) => {
           setMoreAt(null);
           act(k);
@@ -319,7 +591,13 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
 }
 
 type EstSection = "doc" | "sign";
-type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink";
+type EstMore =
+  | EstAction
+  | "signHere"
+  | "reopen"
+  | "decline"
+  | "copyLink"
+  | "changeOrder";
 
 /**
  * «Смета — просмотр» — the Object template (prototype v2 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.8, object-cards «Смета»).
@@ -331,8 +609,41 @@ type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink";
  * there the signature's own button is the step, the screen draws no other). «⋯»: «Подписать здесь», «Как видит клиент»,
  * «Сохранить как шаблон», «Не подписывать — изменить», «Отказать», «Отозвать ссылку» (red, last).
  */
-export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
-  const { store, db, t, money, day, toast, method, setMethod, maySend, setSendOpen, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+export function EstimateObject({
+  e,
+  openSend,
+  back,
+}: {
+  e: Estimate;
+  openSend?: boolean;
+  back: () => void;
+}) {
+  const {
+    store,
+    db,
+    t,
+    money,
+    day,
+    toast,
+    method,
+    setMethod,
+    maySend,
+    setSendOpen,
+    customer,
+    property,
+    st,
+    q,
+    universal,
+    margin,
+    job,
+    notes,
+    pdf,
+    canEdit,
+    canSend,
+    actions,
+    act,
+    sheets,
+  } = useEstimateCore(e, openSend);
   const [section, setSection] = useState<EstSection>("doc");
   const [ask, setAsk] = useState<"reopen" | "decline" | null>(null);
   const planner = canPlan([store.role]);
@@ -344,10 +655,24 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // the client signs on this phone: an unsigned universal estimate; the company signs: one the client signed (S8b)
   const signHere = universal && (e.status === "draft" || e.status === "sent");
   const countersign = universal && e.status === "awaiting_countersign";
-  const sections: { key: EstSection; label: string }[] = signHere || countersign ? [{ key: "doc", label: t("proto.est.sec.doc") }, { key: "sign", label: t(countersign ? "proto.est.sec.countersign" : "proto.est.sec.sign") }] : [];
+  const sections: { key: EstSection; label: string }[] =
+    signHere || countersign
+      ? [
+          { key: "doc", label: t("proto.est.sec.doc") },
+          {
+            key: "sign",
+            label: t(
+              countersign ? "proto.est.sec.countersign" : "proto.est.sec.sign",
+            ),
+          },
+        ]
+      : [];
   const onSign = sections.length > 0 && section === "sign";
-  const toSchedule = e.status === "approved" && !!job && visits.length === 0 && planner;
-  const sentOn = e.sentAt ? t("proto.est.reason.sentOn", { date: day(e.sentAt) }) : undefined;
+  const toSchedule =
+    e.status === "approved" && !!job && visits.length === 0 && planner;
+  const sentOn = e.sentAt
+    ? t("proto.est.reason.sentOn", { date: day(e.sentAt) })
+    : undefined;
   // #2997, спека 68 В8 (в): «Напомнить» видна всегда; до срока компании (remindDays) — тихая, со счётом дней; срок прошёл — главная
   const remind = estimateRemind(e, leadSettingsOf(db.company).remindDays);
   const sentReason = !remind
@@ -365,11 +690,29 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const mainOf = (): MainAction | undefined =>
     canSend
       ? e.status === "sent"
-        ? { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: sentReason, outline: !remind?.overdue, testID: "est-send" }
+        ? {
+            label: t("proto.est.main.remind"),
+            onPress: () => setSendOpen(true),
+            reason: sentReason,
+            outline: !remind?.overdue,
+            testID: "est-send",
+          }
         : draftWentOut(e)
           ? // #3160: it went out before and was edited — the client has the older version (the chip: «Изменена после отправки»)
-            { label: t(draftSendKey(e)), onPress: () => setSendOpen(true), reason: t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }), testID: "est-send" }
-          : { label: t("ue.send"), onPress: () => setSendOpen(true), reason: t("proto.est.reason.notSeen"), testID: "est-send" }
+            {
+              label: t(draftSendKey(e)),
+              onPress: () => setSendOpen(true),
+              reason: t("proto.est.reason.sentOn", {
+                date: day(sentOnceAt(e)!),
+              }),
+              testID: "est-send",
+            }
+          : {
+              label: t("ue.send"),
+              onPress: () => setSendOpen(true),
+              reason: t("proto.est.reason.notSeen"),
+              testID: "est-send",
+            }
       : countersign && signer
         ? {
             label: t("est.countersign.sign"),
@@ -377,55 +720,180 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
             onPress: mine
               ? () => {
                   haptics.success();
-                  toast.show(store.online ? t("est.countersign.done") : t("offline.queued"), store.countersignEstimate(e.id, { savedId: mine.id }));
+                  toast.show(
+                    store.online
+                      ? t("est.countersign.done")
+                      : t("offline.queued"),
+                    store.countersignEstimate(e.id, { savedId: mine.id }),
+                  );
                 }
               : () => setSection("sign"),
-            reason: a?.at ? t("est.countersign.clientSigned", { name: a.signerName, date: day(a.at) }) : t("est.countersign.clientSignedNoDate"),
+            reason: a?.at
+              ? t("est.countersign.clientSigned", {
+                  name: a.signerName,
+                  date: day(a.at),
+                })
+              : t("est.countersign.clientSignedNoDate"),
             testID: "est-countersign-main",
           }
         : toSchedule
-          ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" }
+          ? {
+              label: t("sch.title"),
+              onPress: () => router.push(`/job/schedule?jobId=${job!.id}`),
+              reason: t("ue.toSchedule"),
+              testID: "est-schedule-main",
+            }
           : undefined;
   const step = mainOf();
-  const main: MainAction | undefined = step && onSign ? { ...step, outline: true } : step;
+  const main: MainAction | undefined =
+    step && onSign ? { ...step, outline: true } : step;
   // a second step goes into «⋯» on an object: «Подписать здесь» — the client is beside you
-  const signSecond: MainAction | undefined = signHere && !onSign && canCountersign(db, db.me) ? { label: t("proto.est.second.signHere"), onPress: () => setSection("sign"), testID: "est-sign-here" } : undefined;
+  const signSecond: MainAction | undefined =
+    signHere && !onSign && canCountersign(db, db.me)
+      ? {
+          label: t("proto.est.second.signHere"),
+          onPress: () => setSection("sign"),
+          testID: "est-sign-here",
+        }
+      : undefined;
   const second = signSecond;
 
   const who = customer?.name ?? "";
-  const of = (what: string) => (who ? t("proto.money.actOf", { what, who }) : what);
+  const of = (what: string) =>
+    who ? t("proto.money.actOf", { what, who }) : what;
   // #2995 / #2997 (design + crm review 27.11): the row is the same on every object — the person first: Позвонить · SMS · Почта, then
   // the estimate's PDF (shown to the client on site). A missing contact is left out, not dimmed. Nothing here sends the estimate:
   // SMS and Почта open the phone's own app to the client; sending is the main step and its sheet. «Изменить», «Показать клиенту» — in «⋯»
   const tel = cleanPhone(customer?.phone);
   const sms = smsHref(customer?.phone);
   const mail = mailtoHref(customer?.email);
-  const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
+  const open = (url: string) =>
+    void Linking.openURL(url).catch(() => undefined);
   const iconActions: IconRowItem[] = [
-    ...(tel ? [{ icon: "phone" as const, label: t("client.call"), a11y: `${t("client.call")} ${who}`, onPress: () => open(`tel:${tel}`), testID: "est-call" }] : []),
-    ...(sms ? [{ icon: "sms" as const, label: t("cc.sms"), a11y: `${t("cc.sms")} ${who}`, onPress: () => open(sms), testID: "est-client-sms" }] : []),
-    ...(mail ? [{ icon: "mail" as const, label: t("cl6.writeMail"), a11y: `${t("cl6.writeMail")} ${who}`, onPress: () => open(mail), testID: "est-client-mail" }] : []),
-    ...(universal ? [{ icon: "invoice" as const, label: t("proto.money.act.pdf"), a11y: of(t("ue.pdf")), onPress: () => pdf(), testID: "est-act-pdf" }] : []),
+    ...(tel
+      ? [
+          {
+            icon: "phone" as const,
+            label: t("client.call"),
+            a11y: `${t("client.call")} ${who}`,
+            onPress: () => open(`tel:${tel}`),
+            testID: "est-call",
+          },
+        ]
+      : []),
+    ...(sms
+      ? [
+          {
+            icon: "sms" as const,
+            label: t("cc.sms"),
+            a11y: `${t("cc.sms")} ${who}`,
+            onPress: () => open(sms),
+            testID: "est-client-sms",
+          },
+        ]
+      : []),
+    ...(mail
+      ? [
+          {
+            icon: "mail" as const,
+            label: t("cl6.writeMail"),
+            a11y: `${t("cl6.writeMail")} ${who}`,
+            onPress: () => open(mail),
+            testID: "est-client-mail",
+          },
+        ]
+      : []),
+    ...(universal
+      ? [
+          {
+            icon: "invoice" as const,
+            label: t("proto.money.act.pdf"),
+            a11y: of(t("ue.pdf")),
+            onPress: () => pdf(),
+            testID: "est-act-pdf",
+          },
+        ]
+      : []),
   ];
   const moreList: MoreAction = [
-    ...actions.filter((x) => x.key !== "pdf").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
+    ...actions
+      .filter((x) => x.key !== "pdf")
+      .map(({ key, label, icon, destructive, testID }) => ({
+        key,
+        label,
+        icon,
+        destructive,
+        testID,
+      })),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
-    ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, testID: "est-act-copy-link" }] : []),
+    ...(universal &&
+    maySend &&
+    e.token &&
+    !e.linkRevokedAt &&
+    e.status !== "draft" &&
+    e.status !== "declined"
+      ? [
+          {
+            key: "copyLink",
+            label: t("est.menu.copyLink"),
+            icon: "link" as const,
+            testID: "est-act-copy-link",
+          },
+        ]
+      : []),
+    // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
+    ...(e.status === "approved" &&
+    job &&
+    canWriteChangeOrder(db, store.role, job.id)
+      ? [
+          {
+            key: "changeOrder",
+            label: t("chg.fab"),
+            icon: "hammer" as const,
+            testID: "est-act-change-order",
+          },
+        ]
+      : []),
     // «Подписать здесь» keeps its place in «⋯» when «Позвонить» holds the second step
-    ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
+    ...(countersign && manage
+      ? [
+          {
+            key: "reopen",
+            label: t("est.reopen.button"),
+            icon: "pencil" as const,
+            testID: "est-act-reopen",
+          },
+          {
+            key: "decline",
+            label: t("est.decline.button"),
+            icon: "close" as const,
+            testID: "est-act-decline",
+          },
+        ]
+      : []),
   ];
   const onMore = (k: string) => {
     const key = k as EstMore;
     if (key === "reopen" || key === "decline") return setAsk(key);
     if (key === "signHere") return setSection("sign");
+    if (key === "changeOrder") {
+      if (job) router.push(`/job/${job.id}?co=1`);
+      return;
+    }
     if (key === "copyLink") {
-      if (e.token) copyText(clientLink(e.token)).then(() => toast.show(t("ue.linkCopied")), () => toast.show(t("est.menu.copyLinkFail")));
+      if (e.token)
+        copyText(clientLink(e.token)).then(
+          () => toast.show(t("ue.linkCopied")),
+          () => toast.show(t("est.menu.copyLinkFail")),
+        );
       return;
     }
     act(key);
   };
 
-  const address = [property?.address, property?.city].filter(Boolean).join(", ");
+  const address = [property?.address, property?.city]
+    .filter(Boolean)
+    .join(", ");
   const details = (
     <View style={{ gap: space[2] }}>
       {/* the work's title: the line under the name keeps only who and the deposit — never cut (#2997) */}
@@ -449,27 +917,56 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         </View>
       ) : null}
       {margin?.kind === "missing" ? (
-        <View testID="est-margin-missing" style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
-          <StatusChip status="warn" soft label={t("est.marginMissing", { n: margin.lines })} />
+        <View
+          testID="est-margin-missing"
+          style={{ alignSelf: "flex-start", maxWidth: "100%" }}
+        >
+          <StatusChip
+            status="warn"
+            soft
+            label={t("est.marginMissing", { n: margin.lines })}
+          />
         </View>
       ) : null}
       {/* T2 (S16): the direction of the business; read-only once the client signed — the job keeps its own */}
-      <ServiceCategoryRow value={e.serviceCategoryId} readOnly={!canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
+      <ServiceCategoryRow
+        value={e.serviceCategoryId}
+        readOnly={!canChangeEstimateCategory(e.status, store.role)}
+        onChange={(cid) =>
+          toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))
+        }
+      />
     </View>
   );
 
   const doc = e.doc;
   const docView = (() => {
     if (!universal || !doc) return <LegacyBody e={e} />;
-    if (e.status === "approved" && a) return <ApprovedCard e={e} jobId={job?.id} noPlan={toSchedule} />;
-    if (e.status === "declined") return (
-      <>
-        <DeclinedCard e={e} />
-        <EstimateView doc={clientDoc(doc)} optionId={mainOption(doc).id} addonIds={[]} readOnly terms={clientTerms(db, e)} />
-      </>
-    );
+    if (e.status === "approved" && a)
+      return <ApprovedCard e={e} jobId={job?.id} noPlan={toSchedule} />;
+    if (e.status === "declined")
+      return (
+        <>
+          <DeclinedCard e={e} />
+          <EstimateView
+            doc={clientDoc(doc)}
+            optionId={mainOption(doc).id}
+            addonIds={[]}
+            readOnly
+            terms={clientTerms(db, e)}
+          />
+        </>
+      );
     // signed by the client: what they chose; unsigned: the document as the client will read it (no hidden $0 lines, no costs)
-    return <EstimateView doc={clientDoc(doc)} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} readOnly terms={clientTerms(db, e)} />;
+    return (
+      <EstimateView
+        doc={clientDoc(doc)}
+        optionId={a?.optionId ?? mainOption(doc).id}
+        addonIds={a?.addonIds ?? []}
+        readOnly
+        terms={clientTerms(db, e)}
+      />
+    );
   })();
   // #2363 (founder 21.11: «кнопка „Отправить клиенту“ сдвигает контент»): with the «Смета · Подпись на месте» strip the step lived
   // ABOVE the strip and left on «Подпись» — the strip and all under it jumped 79 pt. Now the step is the first thing of «Смета»
@@ -479,17 +976,35 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       {notes.map((n) => (
         <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} />
       ))}
-      {e.status === "draft" && store.role === "tech" && canServe(db, e.customerId) ? (
+      {e.status === "draft" &&
+      store.role === "tech" &&
+      canServe(db, e.customerId) ? (
         <View testID="est-send-office">
           <T v="caption" tone="mut" numberOfLines={1}>
             {t("est.tech.officeSends")}
           </T>
         </View>
       ) : null}
-      {onSign ? (countersign ? <CountersignCard e={e} onAsk={setAsk} /> : <OnSiteSign e={e} />) : docView}
+      {onSign ? (
+        countersign ? (
+          <CountersignCard e={e} onAsk={setAsk} />
+        ) : (
+          <OnSiteSign e={e} />
+        )
+      ) : (
+        docView
+      )}
       {/* #2997: before the work is done the rest is not billed from the estimate — the statement's buttons are quiet (one accent) */}
-      {!onSign && job && e.status === "approved" ? <ContractStatement jobId={job.id} quiet={job.status !== "done"} /> : null}
-      {!onSign && e.status === "approved" && !job && e.depositCents && e.depositPaidAt ? <StatusNote tone="ok">{t("est.depositPaid")}</StatusNote> : null}
+      {!onSign && job && e.status === "approved" ? (
+        <ContractStatement jobId={job.id} quiet={job.status !== "done"} />
+      ) : null}
+      {!onSign &&
+      e.status === "approved" &&
+      !job &&
+      e.depositCents &&
+      e.depositPaidAt ? (
+        <StatusNote tone="ok">{t("est.depositPaid")}</StatusNote>
+      ) : null}
     </>
   );
 
@@ -503,13 +1018,33 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           // the number alone is the name (30 → 22,5, then «…»): with the work's title too it took the line and cut the status off;
           // the work goes into the line under it, after the client
           // DS §12.13 «Шапка» (#2841, founder #2843 (а)): «Смета EST-0005»; without a number — the work's title
-          title: e.number ? `${t("est.detail")} ${e.number}` : e.title || t("est.detail"),
+          title: e.number
+            ? `${t("est.detail")} ${e.number}`
+            : e.title || t("est.detail"),
           status: { name: st.s, label: t(st.l), draft: st.d },
           amount: money(e.totalCents),
           // «Linda Alvarez › · задаток $77.24» (object-cards): who, and what is taken before the work — once
-          link: customer ? { label: [customer.name, e.depositCents ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : ""].filter(Boolean).join(" · "), onPress: () => router.push(`/client/${customer.id}`) } : undefined,
+          link: customer
+            ? {
+                label: [
+                  customer.name,
+                  e.depositCents
+                    ? t("proto.est.depositShort", {
+                        amount: money(e.depositCents),
+                      })
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                onPress: () => router.push(`/client/${customer.id}`),
+              }
+            : undefined,
           details,
-          labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
+          labels: {
+            expand: t("ds.proto.expand"),
+            collapse: t("ds.proto.collapse"),
+            more: (n) => t("ds.proto.moreN", { n }),
+          },
         }}
         actions={iconActions}
         main={main}
@@ -524,26 +1059,49 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         {body}
       </ObjectScreen>
       {sheets}
-      {countersign ? <ReasonSheets e={e} sheet={ask} onClose={() => setAsk(null)} /> : null}
+      {countersign ? (
+        <ReasonSheets e={e} sheet={ask} onClose={() => setAsk(null)} />
+      ) : null}
     </>
   );
 }
 
 /** `noPlan` — the screen's main step is «Запланировать работу» already (the estimate's screen): the card does not repeat it */
-function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPlan?: boolean }) {
+function ApprovedCard({
+  e,
+  jobId,
+  noPlan,
+}: {
+  e: Estimate;
+  jobId?: string;
+  noPlan?: boolean;
+}) {
   const { t, day, time } = useI18n();
   const { db, role } = useStore();
   // #2016: «Запланировать» opens a screen of the planners only — the others see where the job stands, not the button
   const planner = canPlan([role]);
-  const visits = jobId ? db.visits.filter((v) => v.jobId === jobId).sort((x, y) => x.start.localeCompare(y.start)) : [];
+  const visits = jobId
+    ? db.visits
+        .filter((v) => v.jobId === jobId)
+        .sort((x, y) => x.start.localeCompare(y.start))
+    : [];
   const a = e.approval!;
   const doc = e.doc!;
   return (
     <>
       <Card status="ok">
         <StatusChip status="ok" label={t("portal.approved")} />
-        <T v="body">{t("ue.approvedBy", { name: a.signerName, date: day(a.at) })}</T>
-        {e.countersign ? <T v="body">{t("est.countersign.by", { name: e.countersign.signerName, date: day(e.countersign.at) })}</T> : null}
+        <T v="body">
+          {t("ue.approvedBy", { name: a.signerName, date: day(a.at) })}
+        </T>
+        {e.countersign ? (
+          <T v="body">
+            {t("est.countersign.by", {
+              name: e.countersign.signerName,
+              date: day(e.countersign.at),
+            })}
+          </T>
+        ) : null}
         {jobId && visits.length === 0 ? (
           <>
             <StatusChip status="warn" label={t("st.toSchedule")} />
@@ -551,26 +1109,55 @@ function ApprovedCard({ e, jobId, noPlan }: { e: Estimate; jobId?: string; noPla
               {t("ue.toSchedule")}
             </T>
             {/* v2 «одна жёлтая на экран»: beside the deposit card (its «Взять задаток» is the step first) the plan is the dark one */}
-            {planner && !noPlan ? <Button label={t("sch.title")} icon="calendar" variant="secondary" onPress={() => router.push(`/job/schedule?jobId=${jobId}`)} /> : null}
+            {planner && !noPlan ? (
+              <Button
+                label={t("sch.title")}
+                icon="calendar"
+                variant="secondary"
+                onPress={() => router.push(`/job/schedule?jobId=${jobId}`)}
+              />
+            ) : null}
           </>
         ) : null}
         {visits.map((v) => (
           <T key={v.id} v="body" tabular>
-            {t("ue.scheduledOn", { date: day(v.start), time: visitWhen(v, time, t("plan5.allDay"), false) })}
+            {t("ue.scheduledOn", {
+              date: day(v.start),
+              time: visitWhen(v, time, t("plan5.allDay"), false),
+            })}
           </T>
         ))}
         {jobId && visits.length && planner ? (
-          <Button label={t("sch.another")} icon="plus" variant="ghost" size="sm" onPress={() => router.push(`/job/schedule?jobId=${jobId}`)} />
+          <Button
+            label={t("sch.another")}
+            icon="plus"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push(`/job/schedule?jobId=${jobId}`)}
+          />
         ) : null}
       </Card>
-      <EstimateView doc={clientDoc(doc)} optionId={a.optionId} addonIds={a.addonIds} readOnly terms={clientTerms(db, e)} />
+      <EstimateView
+        doc={clientDoc(doc)}
+        optionId={a.optionId}
+        addonIds={a.addonIds}
+        readOnly
+        terms={clientTerms(db, e)}
+      />
     </>
   );
 }
 
 /** #1304: the Terms the client reads before signing on site — the same rule as /p/ and the PDF (termsForClient) */
 const clientTerms = (db: DB, e: Estimate) =>
-  termsForClient(e.doc, db.company, docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign");
+  termsForClient(
+    e.doc,
+    db.company,
+    docLanguageFor(db, { customerId: e.customerId, leadId: e.leadId }),
+    !!e.approval ||
+      e.status === "approved" ||
+      e.status === "awaiting_countersign",
+  );
 
 function OnSiteSign({ e }: { e: Estimate }) {
   const store = useStore();
@@ -587,13 +1174,23 @@ function OnSiteSign({ e }: { e: Estimate }) {
   const notes = estimateNotes(store.db, e);
   const issues = linesOrNotes(check, notes, force);
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
-  const clientLang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  const clientLang = docLanguageFor(store.db, {
+    customerId: e.customerId,
+    leadId: e.leadId,
+  });
   const shown = useMemo(() => clientDoc(doc), [doc]);
   return (
     <>
       <I18nOverride lang={clientLang}>
         <View testID="sign-client-doc" style={{ gap: space[3] }}>
-          <EstimateView doc={shown} optionId={optionId} onOption={setOptionId} addonIds={addonIds} onAddons={setAddonIds} terms={clientTerms(store.db, e)} />
+          <EstimateView
+            doc={shown}
+            optionId={optionId}
+            onOption={setOptionId}
+            addonIds={addonIds}
+            onAddons={setAddonIds}
+            terms={clientTerms(store.db, e)}
+          />
         </View>
       </I18nOverride>
       <View testID="onsite-sign">
@@ -607,7 +1204,11 @@ function OnSiteSign({ e }: { e: Estimate }) {
             notes={notes}
             canForce={issues.canForce}
             optionName={optionNameOf(doc)}
-            onEdit={isEstimateEditable(e.status) ? () => router.push(`/estimate/new?id=${e.id}`) : undefined}
+            onEdit={
+              isEstimateEditable(e.status)
+                ? () => router.push(`/estimate/new?id=${e.id}`)
+                : undefined
+            }
             onForce={() => setForce(true)}
           />
         </Card>
@@ -632,8 +1233,19 @@ function OnSiteSign({ e }: { e: Estimate }) {
               defaultName={customer?.name ?? ""}
               onSign={(name, svg) => {
                 haptics.success();
-                const undo = store.approveEstimate(e.id, { optionId, addonIds, signerName: name, signature: svg, channel: "on_site" });
-                toast.show(store.online ? t("est.signedToast", { name }) : t("offline.queued"), undo);
+                const undo = store.approveEstimate(e.id, {
+                  optionId,
+                  addonIds,
+                  signerName: name,
+                  signature: svg,
+                  channel: "on_site",
+                });
+                toast.show(
+                  store.online
+                    ? t("est.signedToast", { name })
+                    : t("offline.queued"),
+                  undo,
+                );
               }}
             />
           </I18nOverride>
@@ -654,7 +1266,17 @@ function useSendGo(e: Estimate, force: boolean) {
   const customer = store.db.customers.find((c) => c.id === e.customerId);
   const company = store.companyName ?? APP_NAME;
   /** to the client in the client's language (rule 7), whatever the app language is */
-  const msg = (url: string) => estimateMessage(docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId }), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url });
+  const msg = (url: string) =>
+    estimateMessage(
+      docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId }),
+      {
+        company,
+        name: customer?.name ?? "",
+        totalCents: e.totalCents,
+        number: e.number,
+        link: url,
+      },
+    );
   // C5 (spec 33 П23.9): «Всё равно отправить» for a test price / a line not in the measurement; never for «нет цены»
   const check = beforeSend(store.db, e, { force });
   const notes = estimateNotes(store.db, e);
@@ -663,17 +1285,32 @@ function useSendGo(e: Estimate, force: boolean) {
   const queue = (): { undo: GuardedUndo; url: string } | null => {
     // «do not service» sends nothing; a taxed draft of a client who became «Без налога» is re-saved first (04 §12)
     const pre = beforeSend(store.db, e, { force });
-    if (!pre.ok) return pre.reason === "no_service" ? (toast.show(t("client.noServiceHint")), null) : null;
+    if (!pre.ok)
+      return pre.reason === "no_service"
+        ? (toast.show(t("client.noServiceHint")), null)
+        : null;
     if (notes.length && !force) return null;
-    if (pre.resave) store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: pre.resave, leadId: e.leadId });
+    if (pre.resave)
+      store.saveEstimate({
+        id: e.id,
+        customerId: e.customerId,
+        propertyId: e.propertyId,
+        title: e.title,
+        doc: pre.resave,
+        leadId: e.leadId,
+      });
     const token = e.token ?? newToken();
     return { undo: store.sendEstimate(e.id, token), url: clientLink(token) };
   };
   /** what goes to the client once the send is final: the SMS / mail with the link, or the link copied */
-  const deliver = async (how: "sms" | "email" | "copy", url: string): Promise<boolean> => {
+  const deliver = async (
+    how: "sms" | "email" | "copy",
+    url: string,
+  ): Promise<boolean> => {
     try {
       if (how === "sms") await openSms(customer?.phone ?? "", msg(url).text);
-      if (how === "email") await openEmail(customer?.email ?? "", msg(url).subject, msg(url).text);
+      if (how === "email")
+        await openEmail(customer?.email ?? "", msg(url).subject, msg(url).text);
       if (how === "copy") await copyText(url);
       return true;
     } catch {
@@ -687,7 +1324,14 @@ function useSendGo(e: Estimate, force: boolean) {
     if (!q) return false;
     if (!(await deliver(how, q.url))) return false;
     // rule 6: without the network the send waits in the queue — the toast says so, not «Отправлено» (crm-reviewer, #3388)
-    toast.show(how === "copy" ? t("ue.linkCopied") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
+    toast.show(
+      how === "copy"
+        ? t("ue.linkCopied")
+        : store.online
+          ? t("est.sentToast", { name: customer?.name ?? "" })
+          : t("offline.queued"),
+      e.status === "draft" ? q.undo : undefined,
+    );
     return true;
   };
   return { customer, notes, issues, go, queue, deliver };
@@ -699,7 +1343,15 @@ function useSendGo(e: Estimate, force: boolean) {
  * once (MAP §13 п.1: no countdown, the press is the confirmation) and the sheet goes; the send's own toast carries «Вернуть» for a
  * draft (rule 5), so the rows carry no `done` of their own.
  */
-function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
+function SendSheet({
+  e,
+  visible,
+  onClose,
+}: {
+  e: Estimate;
+  visible: boolean;
+  onClose: () => void;
+}) {
   const store = useStore();
   const { t } = useI18n();
   const [force, setForce] = useState(false);
@@ -712,28 +1364,79 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   const go = (how: "sms" | "email" | "copy") => {
     void send(how);
   };
-  const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
-  const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
+  const lang = docLanguageFor(store.db, {
+    customerId: e.customerId,
+    leadId: e.leadId,
+  });
+  const loss = e.doc
+    ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode))
+    : null;
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
-  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: e.token ? clientLink(e.token) : t("ue.sendWays.linkLater") }).text;
+  const preview = estimateMessage(lang, {
+    company: store.companyName ?? APP_NAME,
+    name: customer?.name ?? "",
+    totalCents: e.totalCents,
+    number: e.number,
+    link: e.token ? clientLink(e.token) : t("ue.sendWays.linkLater"),
+  }).text;
   const ways: ActionItem[] = [
-    ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "sms" as const, onPress: () => go("sms") }] : []),
-    ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, onPress: () => go("email") }] : []),
-    { key: "copy", title: t("est.menu.copyLink"), icon: "link", onPress: () => go("copy") }, // one word with the «⋯» menu (design-reviewer, #3388)
+    ...(customer?.phone
+      ? [
+          {
+            key: "sms",
+            title: `${t("ue.sendSms")} · ${customer.phone}`,
+            subtitle: t("ue.sendWays.smsHint"),
+            icon: "sms" as const,
+            onPress: () => go("sms"),
+          },
+        ]
+      : []),
+    ...(customer?.email
+      ? [
+          {
+            key: "email",
+            title: `${t("ue.sendEmail")} · ${customer.email}`,
+            subtitle: t("ue.sendWays.emailHint"),
+            icon: "mail" as const,
+            onPress: () => go("email"),
+          },
+        ]
+      : []),
+    {
+      key: "copy",
+      title: t("est.menu.copyLink"),
+      icon: "link",
+      onPress: () => go("copy"),
+    }, // one word with the «⋯» menu (design-reviewer, #3388)
   ];
   /** «Как увидит клиент ›» — the client's page, a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10) */
-  const look: ActionItem[] = e.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${e.token}`) }] : [];
+  const look: ActionItem[] = e.token
+    ? [
+        {
+          key: "look",
+          title: t("ue.sendWays.preview"),
+          icon: "eye",
+          next: true,
+          screen: true,
+          onPress: () => router.push(`/p/${e.token}`),
+        },
+      ]
+    : [];
   return (
     <Sheet visible={visible} onClose={close} title={t("ue.send")}>
       <View style={{ gap: space[3] }}>
         <T v="caption" tone="mut">
-          {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
+          {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)]
+            .filter(Boolean)
+            .join(" · ")}
         </T>
         {/* #1832 (founder 02.12: «запрещать не надо, но нужно предупреждать»): the estimate in the red — a `warn` line here, never a second
             window at the send (DS Б3); only for who sees costs */}
         {loss ? (
           <View testID="send-loss">
-            <StatusNote tone="warn">{t("est.loss.note", { what: lossWords(loss, t, docMoney) })}</StatusNote>
+            <StatusNote tone="warn">
+              {t("est.loss.note", { what: lossWords(loss, t, docMoney) })}
+            </StatusNote>
           </View>
         ) : null}
         {issues ? (
@@ -757,14 +1460,26 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
           <>
             <View testID="send-preview">
               <Card>
-                <T v="body" numberOfLines={3}>{preview}</T>
+                <T v="body" numberOfLines={3}>
+                  {preview}
+                </T>
               </Card>
             </View>
-            {look.length ? <ActionList label={t("ue.sendWays.preview")} items={look} testID="send-look" /> : null}
+            {look.length ? (
+              <ActionList
+                label={t("ue.sendWays.preview")}
+                items={look}
+                testID="send-look"
+              />
+            ) : null}
             {/* the group's own head (DS §12 GroupedList; «Одна ДС» №4), not a free text line */}
             <View style={{ gap: rhythm.headGap }}>
               <GroupHead title={t("ue.sendWays.title")} />
-              <ActionList label={t("ue.sendWays.title")} items={ways} testID="send" />
+              <ActionList
+                label={t("ue.sendWays.title")}
+                items={ways}
+                testID="send"
+              />
             </View>
           </>
         )}
@@ -778,7 +1493,11 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
 
 const NO_ISSUES: SendIssues = { noPrice: [], testPrice: [], gone: [] };
 /** what the check shows: the lines' issues (C5), else the modules' words until «Всё равно» (C5b, spec 33 П23.11) */
-function linesOrNotes(check: ReturnType<typeof beforeSend>, notes: readonly ModuleNote[], force: boolean): { issues: SendIssues; canForce: boolean } | null {
+function linesOrNotes(
+  check: ReturnType<typeof beforeSend>,
+  notes: readonly ModuleNote[],
+  force: boolean,
+): { issues: SendIssues; canForce: boolean } | null {
   if (!check.ok) return check.reason === "lines" ? check : null;
   return notes.length && !force ? { issues: NO_ISSUES, canForce: true } : null;
 }
@@ -796,8 +1515,16 @@ function ModuleNoteCard({ n }: { n: ModuleNote & { module: string } }) {
           {t(n.hintKey)}
         </T>
         {n.action ? (
-          <View testID={`module-${n.module}-${n.action.id}`} style={{ flexDirection: "row" }}>
-            <Button label={t(n.action.labelKey)} icon={n.action.icon} variant="secondary" onPress={() => router.push(n.action!.href as never)} />
+          <View
+            testID={`module-${n.module}-${n.action.id}`}
+            style={{ flexDirection: "row" }}
+          >
+            <Button
+              label={t(n.action.labelKey)}
+              icon={n.action.icon}
+              variant="secondary"
+              onPress={() => router.push(n.action!.href as never)}
+            />
           </View>
         ) : null}
       </View>
@@ -805,7 +1532,11 @@ function ModuleNoteCard({ n }: { n: ModuleNote & { module: string } }) {
   );
 }
 
-const CHECK_WORD = { noPrice: "ue.src.noPrice", testPrice: "ue.check.samplePrices", gone: "ue.src.gone" } as const;
+const CHECK_WORD = {
+  noPrice: "ue.src.noPrice",
+  testPrice: "ue.check.samplePrices",
+  gone: "ue.src.gone",
+} as const;
 
 /** C5: what stops a send — by kind, icon + word + count and the lines' names (rule 2); a way out in one tap. */
 /** the option a line is in, when there is more than one (a blank name → its number) */
@@ -816,7 +1547,27 @@ const optionNameOf = (doc: Estimate["doc"]) => (id: string) => {
   return opts[i]?.name.trim() || `#${i + 1}`;
 };
 
-function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; optionName: (id: string) => string; onEdit?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
+function SendCheck({
+  id,
+  issues,
+  canForce,
+  optionName,
+  onEdit,
+  onForce,
+  notes = [],
+  forceLabel = "ue.check.force",
+  titles = ["ue.check.review", "ue.check.blocked"],
+}: {
+  id: "send-check" | "sign-check" | "pdf-check";
+  issues: SendIssues;
+  canForce: boolean;
+  optionName: (id: string) => string;
+  onEdit?: () => void;
+  onForce: () => void;
+  notes?: readonly ModuleNote[];
+  forceLabel?: DictKey;
+  titles?: [DictKey, DictKey];
+}) {
   const { t } = useI18n();
   return (
     <View testID={id} style={{ gap: space[2] }}>
@@ -826,15 +1577,28 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
       {SEND_ISSUE_KINDS.filter((k) => issues[k].length).map((k) => (
         <View key={k} testID={`${id}-${k}`} style={{ gap: space[1] }}>
           <View style={{ flexDirection: "row" }}>
-            <StatusChip status={k === "noPrice" ? "bad" : "warn"} label={`${t(CHECK_WORD[k])} · ${issues[k].length}`} />
+            <StatusChip
+              status={k === "noPrice" ? "bad" : "warn"}
+              label={`${t(CHECK_WORD[k])} · ${issues[k].length}`}
+            />
           </View>
           <T v="caption" tone="mut">
-            {issues[k].map((l) => (optionName(l.optionId) ? `${l.name} (${optionName(l.optionId)})` : l.name)).join(", ")}
+            {issues[k]
+              .map((l) =>
+                optionName(l.optionId)
+                  ? `${l.name} (${optionName(l.optionId)})`
+                  : l.name,
+              )
+              .join(", ")}
           </T>
         </View>
       ))}
       {notes.map((n) => (
-        <View key={`${"module" in n ? String(n.module) : ""}-${n.id}`} testID={`${id}-module`} style={{ gap: space[1] }}>
+        <View
+          key={`${"module" in n ? String(n.module) : ""}-${n.id}`}
+          testID={`${id}-module`}
+          style={{ gap: space[1] }}
+        >
           <View style={{ flexDirection: "row" }}>
             <StatusChip status="warn" label={t(n.labelKey)} />
           </View>
@@ -844,17 +1608,33 @@ function SendCheck({ id, issues, canForce, optionName, onEdit, onForce, notes = 
         </View>
       ))}
       <T v="caption" tone="mut">
-        {t(!canForce ? "ue.check.noPriceHint" : issueCount(issues) > 0 ? "ue.check.forceHint" : "ue.check.moduleHint")}
+        {t(
+          !canForce
+            ? "ue.check.noPriceHint"
+            : issueCount(issues) > 0
+              ? "ue.check.forceHint"
+              : "ue.check.moduleHint",
+        )}
       </T>
       <RowView style={{ flexWrap: "wrap" }}>
         {onEdit ? (
           <View testID={`${id}-edit`}>
-            <Button label={t("ue.check.edit")} icon="pencil" variant="secondary" onPress={onEdit} />
+            <Button
+              label={t("ue.check.edit")}
+              icon="pencil"
+              variant="secondary"
+              onPress={onEdit}
+            />
           </View>
         ) : null}
         {canForce ? (
           <View testID={`${id}-force`}>
-            <Button label={t(forceLabel)} icon={forceLabel === "ue.check.force" ? "send" : "invoice"} variant="secondary" onPress={onForce} />
+            <Button
+              label={t(forceLabel)}
+              icon={forceLabel === "ue.check.force" ? "send" : "invoice"}
+              variant="secondary"
+              onPress={onForce}
+            />
           </View>
         ) : null}
       </RowView>
@@ -878,8 +1658,17 @@ function LegacyBody({ e }: { e: Estimate }) {
           e.lines.map((l, i) => (
             <View key={`${l.name}-${i}`}>
               {i > 0 ? <Divider /> : null}
-              <RowView style={{ justifyContent: "space-between", minHeight: size.controlMdPhone }}>
-                <T v="body" tone={l.optional ? "mut" : "ink"} style={{ flex: 1 }}>
+              <RowView
+                style={{
+                  justifyContent: "space-between",
+                  minHeight: size.controlMdPhone,
+                }}
+              >
+                <T
+                  v="body"
+                  tone={l.optional ? "mut" : "ink"}
+                  style={{ flex: 1 }}
+                >
                   {l.name} × {l.qty}
                   {l.optional ? ` (${t("est.optional")})` : ""}
                 </T>
@@ -895,7 +1684,8 @@ function LegacyBody({ e }: { e: Estimate }) {
           </T>
         )}
       </Card>
-      {(e.status === "draft" || e.status === "sent") && !canCountersign(store.db, store.db.me) ? (
+      {(e.status === "draft" || e.status === "sent") &&
+      !canCountersign(store.db, store.db.me) ? (
         <Card>
           <T v="body" tone="mut">
             {t("est.countersign.noRightOnSite")}
@@ -924,7 +1714,10 @@ function LegacyBody({ e }: { e: Estimate }) {
                 consent="est.signConsent"
                 onConfirm={(path) => {
                   haptics.success();
-                  toast.show(q(t("est.signedToast", { name: customer?.name ?? "" })), store.signEstimate(e.id, path));
+                  toast.show(
+                    q(t("est.signedToast", { name: customer?.name ?? "" })),
+                    store.signEstimate(e.id, path),
+                  );
                 }}
               />
             </View>
@@ -942,7 +1735,13 @@ function LegacyBody({ e }: { e: Estimate }) {
  * Wave E2a: drawn with a finger; the saved signature, the sheet and «My signature» come in E2b.
  */
 /** `onAsk` — the screen holds «Не подписывать — изменить» and «Отказать» (in its «⋯», `ReasonSheets`): the card does not draw them */
-function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "decline") => void }) {
+function CountersignCard({
+  e,
+  onAsk,
+}: {
+  e: Estimate;
+  onAsk?: (k: "reopen" | "decline") => void;
+}) {
   const store = useStore();
   const { t, day, money } = useI18n();
   const toast = useToast();
@@ -950,7 +1749,10 @@ function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "de
   const me = store.db.members.find((m) => m.id === store.db.me);
   const a = e.approval;
   const company = store.companyName ?? APP_NAME;
-  const option = a && e.doc ? e.doc.options.find((o) => o.id === a.optionId)?.name ?? "" : "";
+  const option =
+    a && e.doc
+      ? (e.doc.options.find((o) => o.id === a.optionId)?.name ?? "")
+      : "";
   const manage = canManageLink(store.db, store.db.me);
   const mine = mySignature(store.db, store.db.me);
   return (
@@ -958,19 +1760,34 @@ function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "de
       <SectionTitle title={t("est.countersign.title")} />
       <Card status="warn">
         <StatusChip status="warn" label={t("est.awaitingCountersign")} />
-        <T v="body">{a?.at ? t("est.countersign.clientSigned", { name: a.signerName, date: day(a.at) }) : t("est.countersign.clientSignedNoDate")}</T>
+        <T v="body">
+          {a?.at
+            ? t("est.countersign.clientSigned", {
+                name: a.signerName,
+                date: day(a.at),
+              })
+            : t("est.countersign.clientSignedNoDate")}
+        </T>
         {a ? (
           <T v="caption" tone="mut" tabular>
-            {t("est.countersign.summary", { option, total: money(a.totalCents), deposit: money(a.depositCents) })}
+            {t("est.countersign.summary", {
+              option,
+              total: money(a.totalCents),
+              deposit: money(a.depositCents),
+            })}
           </T>
         ) : null}
         {canCountersign(store.db, store.db.me) ? (
           <>
             <T v="body" w="semibold">
-              {a?.channel === "on_site" ? t("est.countersign.onSite", { company }) : t("est.countersign.asYou", { name: me?.name ?? "", company })}
+              {a?.channel === "on_site"
+                ? t("est.countersign.onSite", { company })
+                : t("est.countersign.asYou", { name: me?.name ?? "", company })}
             </T>
             {hisWarning(store.db, store.db.me) ? (
-              <StatusNote tone="warn">{t("est.countersign.hisWarning")}</StatusNote>
+              <StatusNote tone="warn">
+                {t("est.countersign.hisWarning")}
+              </StatusNote>
             ) : null}
             {mine ? (
               <>
@@ -981,13 +1798,20 @@ function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "de
                   full
                   onPress={() => {
                     haptics.success();
-                    toast.show(store.online ? t("est.countersign.done") : t("offline.queued"), store.countersignEstimate(e.id, { savedId: mine.id }));
+                    toast.show(
+                      store.online
+                        ? t("est.countersign.done")
+                        : t("offline.queued"),
+                      store.countersignEstimate(e.id, { savedId: mine.id }),
+                    );
                   }}
                 />
               </>
             ) : null}
             <T v="caption" tone="mut">
-              {mine ? t("est.countersign.orDraw") : t("est.countersign.becomesSaved")}
+              {mine
+                ? t("est.countersign.orDraw")
+                : t("est.countersign.becomesSaved")}
             </T>
             <StackBackGestureOff />
             <SignaturePad
@@ -997,7 +1821,12 @@ function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "de
               onConfirm={(path) => {
                 haptics.success();
                 const undo = store.countersignEstimate(e.id, path);
-                toast.show(store.online ? t("est.countersign.done") : t("offline.queued"), undo);
+                toast.show(
+                  store.online
+                    ? t("est.countersign.done")
+                    : t("offline.queued"),
+                  undo,
+                );
               }}
             />
           </>
@@ -1009,18 +1838,40 @@ function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "de
         {/* director and office: change it (back to draft) or decline — both with a reason; a tech does not see these */}
         {manage && !onAsk ? (
           <RowView style={{ flexWrap: "wrap" }}>
-            <Button label={t("est.reopen.button")} icon="pencil" variant="secondary" size="sm" onPress={() => setSheet("reopen")} />
-            <Button label={t("est.decline.button")} icon="close" variant="ghost" size="sm" onPress={() => setSheet("decline")} />
+            <Button
+              label={t("est.reopen.button")}
+              icon="pencil"
+              variant="secondary"
+              size="sm"
+              onPress={() => setSheet("reopen")}
+            />
+            <Button
+              label={t("est.decline.button")}
+              icon="close"
+              variant="ghost"
+              size="sm"
+              onPress={() => setSheet("decline")}
+            />
           </RowView>
         ) : null}
       </Card>
-      {onAsk ? null : <ReasonSheets e={e} sheet={sheet} onClose={() => setSheet(null)} />}
+      {onAsk ? null : (
+        <ReasonSheets e={e} sheet={sheet} onClose={() => setSheet(null)} />
+      )}
     </>
   );
 }
 
 /** «Не подписывать — изменить» (back to a draft, then the editor) and «Отказать» — both with a reason (the director and the office) */
-function ReasonSheets({ e, sheet, onClose }: { e: Estimate; sheet: "reopen" | "decline" | null; onClose: () => void }) {
+function ReasonSheets({
+  e,
+  sheet,
+  onClose,
+}: {
+  e: Estimate;
+  sheet: "reopen" | "decline" | null;
+  onClose: () => void;
+}) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -1044,7 +1895,12 @@ function ReasonSheets({ e, sheet, onClose }: { e: Estimate; sheet: "reopen" | "d
         hint={t("est.decline.hint")}
         confirmLabel={t("est.decline.button")}
         required
-        onConfirm={(reason) => toast.show(t("est.decline.done"), store.declineCountersign(e.id, reason))}
+        onConfirm={(reason) =>
+          toast.show(
+            t("est.decline.done"),
+            store.declineCountersign(e.id, reason),
+          )
+        }
       />
     </>
   );
@@ -1055,7 +1911,10 @@ function DeclinedCard({ e }: { e: Estimate }) {
   const { t } = useI18n();
   return (
     <Card status="bad">
-      <StatusChip status="bad" label={e.declinedText ? t("est.declined.title") : t("st.declined")} />
+      <StatusChip
+        status="bad"
+        label={e.declinedText ? t("est.declined.title") : t("st.declined")}
+      />
       {e.declinedText ? (
         <T v="body" tone="mut">
           {t("est.declined.reason", { text: e.declinedText })}
@@ -1066,7 +1925,17 @@ function DeclinedCard({ e }: { e: Estimate }) {
 }
 
 /** «Сохранить как шаблон» (spec 07 §7.1, §11): a name, then the estimate without client, property, lead or signatures */
-function SaveTemplateSheet({ e, onClose, visible, onExited }: { e: Estimate; onClose: () => void; visible: boolean; onExited: () => void }) {
+function SaveTemplateSheet({
+  e,
+  onClose,
+  visible,
+  onExited,
+}: {
+  e: Estimate;
+  onClose: () => void;
+  visible: boolean;
+  onExited: () => void;
+}) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -1076,8 +1945,13 @@ function SaveTemplateSheet({ e, onClose, visible, onExited }: { e: Estimate; onC
     if (!e.doc || done || !name.trim()) return;
     // #1837: the template keeps the costs the phone holds unless the server said «no» (a write, not a view)
     const costsSeen = keepCosts(store.db);
-    const exempt = !!store.db.customers.find((c) => c.id === e.customerId)?.taxExempt;
-    const tpl = { id: uid(), name, doc: toTemplateDoc(e.doc, costsSeen, exempt) };
+    const exempt = !!store.db.customers.find((c) => c.id === e.customerId)
+      ?.taxExempt;
+    const tpl = {
+      id: uid(),
+      name,
+      doc: toTemplateDoc(e.doc, costsSeen, exempt),
+    };
     // what the server would refuse is never queued: say so instead of «сохранён»
     if (!cleanEstimateTemplate(tpl)) {
       toast.show(t("est.tpl.cannot"));
@@ -1085,18 +1959,43 @@ function SaveTemplateSheet({ e, onClose, visible, onExited }: { e: Estimate; onC
     }
     setDone(true);
     const undo = store.saveEstimateTemplate(tpl);
-    toast.show(store.online ? t("est.tpl.saved", { name: name.trim() }) : t("offline.queued"), undo);
+    toast.show(
+      store.online
+        ? t("est.tpl.saved", { name: name.trim() })
+        : t("offline.queued"),
+      undo,
+    );
     onClose();
   };
   return (
-    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("est.tpl.saveAs")}>
+    <Sheet
+      visible={visible}
+      onExited={onExited}
+      onClose={onClose}
+      title={t("est.tpl.saveAs")}
+    >
       <View testID="est-tpl-save-sheet" style={{ gap: space[3] }}>
-        <T v="caption" tone="mut">{t("est.tpl.saveHint")}</T>
+        <T v="caption" tone="mut">
+          {t("est.tpl.saveHint")}
+        </T>
         <View testID="est-tpl-save-name">
-          <TextField type="text" label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
+          <TextField
+            type="text"
+            label={t("est.tpl.name")}
+            value={name}
+            onChangeText={(v) =>
+              setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))
+            }
+          />
         </View>
         <View testID="est-tpl-save">
-          <Button label={t("est.tpl.saveAs")} icon="copy" full disabled={!name.trim() || done} onPress={save} />
+          <Button
+            label={t("est.tpl.saveAs")}
+            icon="copy"
+            full
+            disabled={!name.trim() || done}
+            onPress={save}
+          />
         </View>
       </View>
     </Sheet>

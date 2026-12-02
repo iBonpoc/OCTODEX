@@ -7,6 +7,7 @@
  * - С5: the tech on a visit of the job: the sheet without a sum (no «+$» on the step, no prices in the catalog).
  */
 const { sheetGone, waited } = require("../sheet.cjs");
+const { objSection, objMore } = require("../objectScreen.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -53,6 +54,22 @@ exports.run = async (h) => {
   const co = ((await h.db()).changeOrders ?? []).find((c) => c.jobId === "j1");
   h.expect(co && co.status === "approved" && co.approvalMethod === "manual", "the change order is approved, «Клиент согласился»");
   h.expect(after === before + co.amountCents, `the job's sum grew by the change order (${before} → ${after})`);
+  // «Сейчас»: «Смета + доп. работы»; «Сметы»: the row «Доп. работы №1 · +$X · Одобрена» under the estimate
+  h.expect(await waited(p.getByTestId("job-now").locator("visible=true").first().getByText("Смета + доп.", { exact: true }).first().waitFor({ timeout: 3000 })), "«Сейчас» says «Смета + доп.» (the trio's short «Смета + доп. работы»)");
+  await objSection(p, "job-screen", "estimates");
+  const row = tid(`job-co-${co.id}`);
+  h.expect(await waited(row.waitFor({ timeout: 3000 })), "the row of the change order is in «Сметы»");
+  h.expect(/Доп\. работы №\d/.test(await row.innerText()) && (await row.innerText()).includes("+$"), "the row reads «Доп. работы №N … +$X»");
+  await h.shot("row");
+
+  // the approved estimate's «⋯ → Доп. работы» opens its job with the sheet
+  const db1 = await h.db();
+  const withEst = db1.jobs.find((j) => j.estimateId && db1.estimates.find((e) => e.id === j.estimateId)?.status === "approved" && j.status !== "done" && !j.cancelledAt);
+  h.expect(withEst, "demo has an open job of an approved estimate");
+  await h.go(`/estimate/${withEst.estimateId}`);
+  await objMore(p, "estimate-screen", "est-act-change-order", { confirm: false });
+  h.expect(await waited(tid("chg-sheet").waitFor({ timeout: 6000 })), "«⋯ → Доп. работы» of the estimate opens the sheet");
+  h.expect(p.url().includes(`/job/${withEst.id}`), "on the estimate's job");
 
   // С5 — the tech: no sums
   await h.seed("octo.role.v1", "tech");
