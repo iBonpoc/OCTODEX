@@ -33,6 +33,7 @@ export function DateField({
   error,
   field,
   beside,
+  labelAbove,
   testID,
 }: {
   label: string;
@@ -48,6 +49,8 @@ export function DateField({
   field?: FieldBinding;
   /** a field beside the day (a time): one row while both fit, the calendar under both */
   beside?: ReactNode;
+  /** the label over the field, alone too (a window whose fields are labelled above, DS §9б.2; #3594 draft) */
+  labelAbove?: boolean;
   /** the row is `<id>-row-button`, the panel `<id>-panel`; the quick days `<id>-today | -tomorrow | -none`; a day `<id>-day-YYYY-MM-DD` */
   testID?: string;
 }) {
@@ -62,7 +65,7 @@ export function DateField({
   const first = min ?? today;
   const word = value === today ? t("common.today") : value === tomorrow ? t("common.tomorrow") : null;
   // in a row with `beside` the half is narrow: the day alone («пт, 20 нояб.»), the calendar still marks today
-  const shown = value ? (word ? (beside ? `${word}, ${dayOf(value).replace(/^[^,]+,\s*/, "")}` : `${word}, ${dayOf(value)}`) : dayOf(value)) : null;
+  const shown = value ? (word ? (beside || labelAbove ? `${word}, ${dayOf(value).replace(/^[^,]+,\s*/, "")}` : `${word}, ${dayOf(value)}`) : dayOf(value)) : null;
   // the focus goes back to the row (as SelectField does when its picker closes, DS А3)
   const back = () => {
     if (Platform.OS === "web") {
@@ -97,7 +100,7 @@ export function DateField({
       <FieldRow>
         <SelectField<string>
           label={label}
-          labelAbove={!!beside}
+          labelAbove={!!beside || !!labelAbove}
           value={shown ? "v" : null}
           items={shown ? [{ key: "v", label: shown }] : []}
           placeholder={optional ? t("ui.date.none") : undefined}

@@ -5950,18 +5950,19 @@ export const ru = {
   "ds.cw.wonHint": "«Клиент» — ручных переходов нет: бейдж без «⌄», не нажимается",
   "ds.cw.offlineHint": "Без сети: переход, которому нужен сервер, — бледный; нажатие говорит «Нужна сеть»",
   // #3594 proposal (draft, ds/3594-schedule-proposal)
-  "p3594.noTech": "Без мастера",
+  "p3594.noTech": "Не назначать",
   "p3594.many": "Выбрать нескольких",
-  "p3594.assign": "Назначить · {n}",
   "p3594.overlap": "занят {ranges} · наложение",
-  "p3594.free": "Свободно",
-  "p3594.busy": "Занято",
-  "p3594.busyAt": "занят · {ranges}",
+  "p3594.busyAt": "занят у {who} · {ranges}",
   "p3594.otherTime": "Другое время…",
   "p3594.otherDur": "Другая…",
+  "p3594.noTechSub": "Попадёт в «Требует внимания»",
+  "p3594.busyWho": "{who} занят {ranges}",
+  "p3594.take": "Взять {when}",
+  "p3594.noneFor": "{who}: в {day} свободного времени нет",
+  "p3594.startTitle": "Начало · {day}",
+  "p3594.untilWindow": "До {time} · клиент увидит окно {from}–{to}",
   "p3594.until": "До {time}",
-  "p3594.nearest": "Ближайшее свободное у {who} — {next}",
-  "p3594.noneOn": "В {day} свободного времени нет",
 } as const;
 
 export type DictKey = keyof typeof ru;
