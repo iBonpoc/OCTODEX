@@ -339,9 +339,17 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
                   <Icon name={statusIcon[status.status]} s={size.iconSm} color={c.status[status.status].text} />
                 </View>
               ) : null}
-              <T v="body" w="semibold" tabular tone={quiet ? "mut" : "ink"} numberOfLines={1}>
-                {value}
-              </T>
+              {/* #3519 (review of #3566): a quiet mark in the name's line (a message's day and time, a task's hour) stays quiet — 13
+                  `mut`, not a sum */}
+              {valueMark ? (
+                <T v="caption" tone="mut" tabular numberOfLines={1}>
+                  {value}
+                </T>
+              ) : (
+                <T v="body" w="semibold" tabular tone={quiet ? "mut" : "ink"} numberOfLines={1}>
+                  {value}
+                </T>
+              )}
             </View>
           ) : null}
         </View>
@@ -519,7 +527,7 @@ export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo
   // #3519 (review of #3566): the circle's zone 44 stands centred over the avatar's column, so a task's words start where every row's
   // do (`listRow.inset` 64) — the lead is as wide as the circle's column, not wider
   const circlePad = (size.hitMin - component.avatar.md) / 2;
-  const line = (
+  const row = (
     <RowView gap={0} style={{ backgroundColor: down || selected ? c.surf2 : c.surf }}>
       {check ? (
         <View style={{ paddingLeft: space[4] - circlePad, paddingRight: space[3] - circlePad }}>
@@ -537,19 +545,19 @@ export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo
       ) : null}
     </RowView>
   );
-  const row = verbUnder ? (
+  const shown = verbUnder ? (
     <View style={{ backgroundColor: c.surf }}>
-      {line}
+      {row}
       {/* under the words, where they start; the row's neighbour, not its child (no button in a button) */}
       <View style={{ paddingLeft: lead ? component.listRow.inset : space[4], paddingRight: space[4], paddingBottom: space[3] }}>{verbButton}</View>
     </View>
   ) : (
-    line
+    row
   );
   return (
     <>
       <SwipeRow left={swipe?.left} right={swipe?.right} round={0} testID={testID ? `${testID}-swipe` : undefined}>
-        {row}
+        {shown}
       </SwipeRow>
       {more.length ? (
         <Menu

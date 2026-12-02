@@ -34,8 +34,9 @@ export function MessagesScreen() {
                 testID={`thread-${th.key}`}
                 title={th.title || t("nav.comms.unknown")}
                 value={`${day(last.at)} · ${time(last.at)}`}
-                // the day and the time are a quiet mark (13 `mut`), not a figure (review of #3566)
+                // the day and the time: a quiet mark (13 `mut`) at the end of the name's line, not a figure (review of #3566)
                 valueMark
+                valueTop
                 subtitle={last.note || undefined}
                 extra={[
                   ...(whose && whose !== th.title ? [whose] : []),
