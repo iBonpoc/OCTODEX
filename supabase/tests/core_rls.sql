@@ -21399,4 +21399,41 @@ select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, n
 rollback;
 \echo 'T518 a bad change order line: change_order_bad_doc ok'
 
+-- T519 (review of #3711, second pass п.2): the office approves by word («Клиент согласился»), then the client signs on the
+-- tech's phone — the same change order, on_site: a second approval row with the signature and the consent; the change order,
+-- the job's sum and the invoices as they were; the answer «replay», signature_added. Signing again writes nothing twice; a
+-- signature without the consent is refused; a manual call again — «replay», nothing written. And the rate of 8.875 %
+-- (ratePpm 88750): $100.00 taxable → $8.88 (887.5 → 888), −$100.00 → −$8.88 — the engine's mirror in
+-- packages/estimating-engine/test/changeOrder.test.ts.
+begin;
+select tst.co_fix('537', true, 120000, 0, 88750);
+reset role; select tst.co_as('537', '12'); set role authenticated;
+select tst.ok((public.change_order_save(tst.co_id('537', 'a1'), tst.co_id('537', '31'), tst.co_doc(tst.co_line('a', '1', 10000, true)), null, 10888) ->> 'tax_cents')::bigint = 888,
+              'T519 8.875 %: $100.00 taxable → $8.88 of tax');
+select tst.ok((public.change_order_save(tst.co_id('537', 'a9'), tst.co_id('537', '31'), tst.co_doc(tst.co_line('a', '-1', 10000, true)), null, -10888) ->> 'tax_cents')::bigint = -888,
+              'T519 8.875 %: −$100.00 → −$8.88, half away from zero');
+select public.change_order_approve(tst.co_id('537', 'a1'), 'manual', null, false, 10888);
+reset role;
+select contract_total_cents as t519_contract from public.jobs where id = tst.co_id('537', '31') \gset
+reset role; select tst.co_as('537', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', false, 10888)$q$, tst.co_id('537', 'a1')))
+                = '22023 change_order_signature_required', 'T519 a signature without the consent: refused');
+select tst.ok((select (r ->> 'status', (r ->> 'signature_added')::boolean) = ('replay', true)
+                 from (select public.change_order_approve(tst.co_id('537', 'a1'), 'on_site', '<svg>sig</svg>', true, 10888) r) x),
+              'T519 the client signs after the office''s «yes»: replay, signature_added');
+select tst.ok((public.change_order_approve(tst.co_id('537', 'a1'), 'on_site', '<svg>sig2</svg>', true, 10888) ->> 'signature_added') is null,
+              'T519 signing again: replay, nothing added');
+select tst.ok((public.change_order_approve(tst.co_id('537', 'a1'), 'manual', null, false, 10888) ->> 'status') = 'replay', 'T519 manual again: replay');
+reset role;
+select tst.ok((select array_agg(channel || ':' || (signature_svg is not null)::text || ':' || esign_consent::text order by channel)
+                 from public.change_order_approvals where change_order_id = tst.co_id('537', 'a1')) = array['manual:false:false', 'on_site:true:true'],
+              'T519 two approval rows: the word, then the signature with the consent');
+select tst.ok((select (status, approval_method) = ('approved', 'manual') from public.change_orders where id = tst.co_id('537', 'a1'))
+                and (select contract_total_cents from public.jobs where id = tst.co_id('537', '31')) = :t519_contract,
+              'T519 the change order and the job''s sum as they were');
+select tst.ok(exists (select 1 from public.activities where subject_id = tst.co_id('537', '31') and body = 'change_order_signed'),
+              'T519 the job''s journal notes the signature');
+rollback;
+\echo 'T519 a signature after the office''s «yes» is kept; 8.875 % ok'
+
 \echo 'ALL TESTS PASSED'
