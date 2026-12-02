@@ -3,7 +3,7 @@ import { toastArmed } from "./toastArm";
 import { stackDrop, stackLife, stackReplace, stackShow, stackTop } from "./toastStack";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
-import { actionMenuWidth, fitMenuMaxW, fitMenuPlace, menuListHeight, menuScrollTo } from "./menuLayout";
+import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./menuLayout";
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
@@ -25,7 +25,6 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
-import { ChoiceMark } from "./choiceMark";
 import type { GuardedUndo } from "@/data/undo";
 import { SheetHead } from "./templates/screenHeader";
 
@@ -114,7 +113,7 @@ export function Menu<K extends string>({
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  // the circle's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
+  // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
   // none — its words stand on one line with its header (#3539 review)
   const checks = items.some((it) => it.selected !== undefined);
   // a row with a person (`lead`) is as high as a row of the sheet's list: 48 (`rowOption`), the avatar 32 (#3539 review)
@@ -170,8 +169,7 @@ export function Menu<K extends string>({
   // the edges: 16 from the window, and clear of the notch and the home indicator (docs/specs/32)
   const e = { l: Math.max(insets.left, space[4]), r: Math.max(insets.right, space[4]), t: Math.max(insets.top, space[4]), b: Math.max(insets.bottom, space[4]) + (wide ? 0 : size.tabbarH) };
   // ↑ the phone: a menu never stands over the tab bar — near the bottom it opens upward (#3539 review)
-  const people = items.some((it) => it.lead);
-  const w = Math.min(fit ? fitMenuMaxW({ fieldW: at.w, people }) : matchWidth ? Math.min(Math.max(component.menuW, at.w), component.modalW) : actionMenuWidth(items.map((it) => it.label)), winW - e.l - e.r);
+  const w = Math.min(fit ? component.select.menuMaxW : matchWidth ? Math.min(Math.max(component.menuW, at.w), component.modalW) : actionMenuWidth(items.map((it) => it.label)), winW - e.l - e.r);
   const left = Math.max(e.l, Math.min(at.x, winW - w - e.r));
   // a value menu: the right edge on the field's when the field is as wide as the menu can be; else from the field's left edge
   const fitPlace = fitMenuPlace({ x: at.x, w: at.w, winW, minW: Math.min(component.menuW, w), maxW: w, edgeL: e.l, edgeR: e.r });
@@ -248,10 +246,9 @@ export function Menu<K extends string>({
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
               style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
             >
-              {/* the one mark of a value in the app — the circle on the left (DS §9б.4, §9в.1; founder 02.12.2026, #2527) */}
-              {checks ? <ChoiceMark on={!!it.selected} testID={it.testID} /> : null}
+              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
               {it.lead ?? null}
-              <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? (people ? 2 : 1) : undefined}>
+              <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
                 {it.label}
               </T>
               {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}

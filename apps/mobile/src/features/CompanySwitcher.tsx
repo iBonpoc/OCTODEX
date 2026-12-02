@@ -26,7 +26,6 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Icon, Press, T } from "@/ui/primitives";
 import { Card, ListRow } from "@/ui/surfaces";
-import { ChoiceLead } from "@/ui/choiceMark";
 
 /* ---------- open from anywhere: a tiny store outside React (the host lives in Shell) ---------- */
 let sheetOpen = false;
@@ -154,14 +153,13 @@ export function CompanySheetHost() {
                     title={m.companyName}
                     subtitle={sending === m.companyId ? t("people.switch.sending") : t(roleKey(m))}
                     selected={here}
-                    // the current company — the circle on the left (DS §9в.1; founder 02.12.2026, #2527)
-                    left={<ChoiceLead on={here} testID={`company-row-${m.companyId}`} />}
                     chevron={false}
                     minHeight={component.rowOption}
                     onPress={sending ? undefined : () => void choose(m)}
                     right={
                       <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
                         {n > 0 ? <StatusChip status="warn" label={t("people.switch.unsent", { n })} /> : null}
+                        {here ? <Icon name="check" s={size.iconSm} /> : null}
                       </View>
                     }
                   />
