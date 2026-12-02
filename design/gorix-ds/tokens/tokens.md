@@ -439,7 +439,8 @@
 | `component.valueLabelMax` | 110 |
 | `component.listRow.h` | 56 |
 | `component.listRow.inset` | 64 |
-| `component.listRow.timeW` | 60 |
+| `component.listRow.timeW` | 52 |
+| `component.listRow.timeStackW` | 60 |
 | `component.statTile.h` | 112 |
 | `component.statTile.hSm` | 92 |
 | `component.statTile.icon` | 28 |

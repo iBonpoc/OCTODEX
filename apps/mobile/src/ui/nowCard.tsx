@@ -10,8 +10,7 @@ import { View } from "react-native";
 import { font, rhythm, size, space, spaceHalf, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, ProgressBar } from "./controls";
-import { NumberTrio, ProgressWords, TimeStack } from "./figures";
-import { rangeEnds } from "./timeStackRule";
+import { NumberTrio, ProgressWords } from "./figures";
 import { ButtonPair } from "./pairs";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { Card, RowView } from "./surfaces";
@@ -78,19 +77,9 @@ export function NowCard({ kicker, when, soon, window: span, big, mainIcon, statu
           {soon ? <StatusPill status="info" label={soon} /> : null}
           {soon || span ? <View style={{ flex: 1 }} /> : null}
           {span && !status ? (
-            // #3653/#3655: «8:30–12:30 PM» — each end a TimeStack, AM/PM two small letters in a column, as on the Plan's plate
-            <View testID={testID ? `${testID}-window` : undefined} accessible accessibilityRole="text" accessibilityLabel={span} style={{ flexDirection: "row", alignItems: "center" }}>
-              {rangeEnds(span).map((end, i) => (
-                <View key={i} style={{ flexDirection: "row", alignItems: "center" }}>
-                  {i ? (
-                    <T v="caption" tone="mut">
-                      –
-                    </T>
-                  ) : null}
-                  <TimeStack text={end} color={c.mut} regular />
-                </View>
-              ))}
-            </View>
+            <T v="caption" tone="mut" tabular numberOfLines={1}>
+              {span}
+            </T>
           ) : null}
           {status ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : when && !soon ? (
             <T v="micro" w="semibold" tone="mut" numberOfLines={1}>

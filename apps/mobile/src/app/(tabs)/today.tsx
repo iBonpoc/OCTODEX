@@ -11,6 +11,7 @@ import { awaitingCounts, funnelShare, periodNumbers, prevReceivedCents, received
 import { todayKey } from "@/features/calendar";
 import { formatDayKey, getZone, minuteIn } from "@/features/zone";
 import { plateHalves, problemSummary, quietStatuses } from "@/features/planSlots";
+import { timeLead } from "@/features/planFeed";
 import { Columns } from "@/ui/charts";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -223,7 +224,7 @@ export default function Today() {
         key={x.id}
         testID="crew-row"
         wrap
-        lead={x.allDay ? { icon: "calendar" } : { time: time(x.start) }}
+        lead={x.allDay ? { icon: "calendar" } : { time: timeLead(time(x.start)).top, sub: timeLead(time(x.start)).bottom || undefined }}
         title={name}
         // #2363 F24: «работа · мастер» — the tech never stands alone on the second line (no-break spaces around «·»)
         subtitle={[job?.title?.split(":")[0]?.trim() ?? t("st.inspection"), techs].filter(Boolean).join("\u00a0·\u00a0")}

@@ -1,5 +1,5 @@
 /**
- * The time of a visit as the app draws it (DS §12 «Время и интервал», #3653/#3655): the digits and «AM»/«PM» as two small letters in
+ * The time of a visit as the calendar draws it (DS §12 «Время и интервал», #3653/#3655): the digits and «AM»/«PM» as two small letters in
  * a COLUMN beside them. Pure (no react-native) so vitest reads it.
  * - `meridiemParts("8:30 AM")` → `{ digits: "8:30", letters: ["A", "M"], said: "8:30 AM" }`; the space before AM / PM may be a
  *   no-break or a narrow no-break one (U+00A0, U+202F — what Intl gives), «a.m.» is read too.
@@ -23,8 +23,3 @@ export function meridiemParts(text: string): MeridiemParts {
   return { digits: m[1]!, letters: [a, b], said: `${m[1]} ${a}${b}` };
 }
 
-/** «8:30–12:30 PM» / «10:00 AM–1:00 PM» → its two ends; one time or a word («Весь день») — one end */
-export function rangeEnds(text: string): string[] {
-  const parts = text.split(/\s*[–‑-]\s*/);
-  return parts.length === 2 && /\d/.test(parts[0]!) && /\d/.test(parts[1]!) ? parts : [text];
-}

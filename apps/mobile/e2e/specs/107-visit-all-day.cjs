@@ -52,13 +52,13 @@ exports.run = async (h) => {
   const now = p.getByTestId("job-now").locator("visible=true").first();
   await now.waitFor({ timeout: 8000 });
   const nextLine = (await now.innerText()).replace(/\s+/g, " ");
-  h.expect(/Ближайший выезд/i.test(nextLine) && /Весь день/i.test(nextLine) && !/12:00\s*A\s*M/.test(nextLine), `«Ближайший выезд» says «Весь день» (${nextLine})`);
+  h.expect(/Ближайший выезд/i.test(nextLine) && /Весь день/i.test(nextLine) && !/12:00 AM/.test(nextLine), `«Ближайший выезд» says «Весь день» (${nextLine})`);
 
   // «Сегодня» of the director (the crew cards: «Дальше: …»): no «12:00 AM»
   await h.go("/today");
   // the crew cards («Дальше: …») are what shows the all-day visit — not the notices of other demo visits
   const crew = (await p.getByTestId("crew-row").locator("visible=true").allInnerTexts()).join(" | ");
-  h.expect(crew.length > 0 && !/12:00\s*A\s*M/.test(crew), `«Сегодня»: no «12:00 AM» on the crew cards (${crew.slice(0, 160)})`);
+  h.expect(crew.length > 0 && !/12:00 AM/.test(crew), `«Сегодня»: no «12:00 AM» on the crew cards (${crew.slice(0, 160)})`);
 
   // the Plan: «Весь день», no hour, not «опаздывает», no «Накладка»
   await h.go("/plan");

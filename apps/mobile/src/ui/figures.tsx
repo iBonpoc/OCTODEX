@@ -194,21 +194,19 @@ export function TimerLine({ value, since, action, testID }: { value: string; sin
 }
 
 /**
- * TimeStack — the time of a visit everywhere it stands alone (DS §12 «Время и интервал»): «8:30 AM» → the digits and «AM» as two small
- * letters in a COLUMN beside them — «A» over «M» (founder 21.11, #2363 q73: «цифры горизонтально, буквы вертикально»), the column no
- * higher than a digit («вместе высотой как цифра»), its top and bottom on the digits' (#3234). Everywhere: the Plan's day and week,
- * «Сегодня у бригад», the next visit's hours (founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»).
- * `size` — `sm` the plate's 13/700 (`timeSlot.meridiem*`), `lg` a row's hour 17 (`timeSlot.meridiem*Lg`). A screen reader hears
- * «8:30 AM» whole: inside a row or a slot from the row's own label (the letters are hidden), standing alone (`said`) from its own;
+ * TimeStack — the time of a visit in the CALENDAR (DS §12 «Время и интервал»): «8:30 AM» → the digits and «AM» as two small letters
+ * in a COLUMN beside them — «A» over «M» (founder 21.11, #2363 q73: «цифры горизонтально, буквы вертикально»), the column no higher
+ * than a digit («вместе высотой как цифра»), its top and bottom on the digits' (#3234). Only the calendar: План «День» and «Неделя»
+ * (founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»; #3655) — elsewhere (Главная, «Мой день») the time is text.
+ * `size` — `sm` the plate's 13/700 (`timeSlot.meridiem*`), `lg` the calendar row's hour 17 (`timeSlot.meridiem*Lg`). A screen reader
+ * hears «8:30 AM» whole: inside a row or a slot from the row's own label (the letters are hidden), standing alone (`said`) from its own;
  * no AM / PM («14:00», «Весь день») — the text as it is.
  */
-export function TimeStack({ text, size: sz = "sm", color, regular, said, testID }: {
+export function TimeStack({ text, size: sz = "sm", color, said, testID }: {
   text: string;
   size?: "sm" | "lg";
   /** the digits' and letters' colour; none — `ink` */
   color?: string;
-  /** `sm` only: the digits 13 regular (a quiet line: the next visit's hours), the letters stay bold — at 6 a thin letter is lost */
-  regular?: boolean;
   /** standing alone (not inside a row / slot that says it): its own element for a screen reader, «8:30 AM» */
   said?: boolean;
   testID?: string;
@@ -221,7 +219,7 @@ export function TimeStack({ text, size: sz = "sm", color, regular, said, testID 
   const letter = lg ? { fontSize: k.meridiemLg, lineHeight: k.meridiemLineLg } : { fontSize: k.meridiem, lineHeight: k.meridiemLine };
   return (
     <View testID={testID} accessible={said || undefined} accessibilityRole={said ? "text" : undefined} accessibilityLabel={said ? p.said : undefined} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.hair }}>
-      <T v={lg ? "heading" : "caption"} w={lg ? undefined : regular ? "regular" : "bold"} tabular={lg} style={{ color: fg, flexShrink: 0 }} numberOfLines={1}>
+      <T v={lg ? "heading" : "caption"} w={lg ? undefined : "bold"} tabular={lg} style={{ color: fg, flexShrink: 0 }} numberOfLines={1}>
         {p.digits}
       </T>
       {p.letters ? (

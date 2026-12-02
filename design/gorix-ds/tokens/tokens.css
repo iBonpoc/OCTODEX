@@ -297,7 +297,8 @@
   --component-value-label-max: 110;
   --component-list-row-h: 56px;
   --component-list-row-inset: 64px;
-  --component-list-row-time-w: 60px;
+  --component-list-row-time-w: 52px;
+  --component-list-row-time-stack-w: 60;
   --component-stat-tile-h: 112px;
   --component-stat-tile-h-sm: 92;
   --component-stat-tile-icon: 28px;

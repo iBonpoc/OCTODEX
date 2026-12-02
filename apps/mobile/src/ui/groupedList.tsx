@@ -171,11 +171,13 @@ export function GroupHairline({ inset = space[4] }: { inset?: number }) {
 }
 
 /**
- * What leads a row: initials 36, a type icon 36, or the hour column (as in the Plan): `time` — the whole time «8:30 AM», drawn by
- * `TimeStack` `lg` (17/700 tabular, «AM» two small letters in a column beside the digits — #3653, DS §12) — and under it `sub` 12 `mut`
- * («2 ч»), `listRow.timeW` wide so the hours of a group stand in one column.
+ * What leads a row: initials 36, a type icon 36, or the hour column (as in the Plan): `time` 17 semibold tabular («8:30») and under
+ * it `sub` 12 `mut` («AM», «2 ч»), `listRow.timeW` wide so the hours of a group stand in one column. `stack` — the calendar's hour
+ * (План «День» / «Неделя», founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»; #3655): `time` is the whole time
+ * «8:30 AM», drawn by `TimeStack` `lg` (the digits, «AM» two small letters in a column beside them), `listRow.timeStackW` wide.
+ * The column is a MINIMUM width: with a larger system text (DS §4.3) it grows with the hour and pushes the name, never runs into it.
  */
-export type RowLead = { initials: string } | { icon: IconKey } | { time: string; sub?: string } | RowDone;
+export type RowLead = { initials: string } | { icon: IconKey } | { time: string; sub?: string; stack?: boolean } | RowDone;
 /**
  * A task's row: the DoneCircle 22 on the left (`done`, `onToggle`; `label` — what is read: «Сделано: Позвонить Смитам»). The circle is
  * the row's NEIGHBOUR, not inside its press (no button in a button); done — the title `mut` and struck through.
@@ -287,9 +289,17 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
       ) : "initials" in lead ? (
         <Avatar initials={lead.initials} s={component.avatar.md} />
       ) : "time" in lead ? (
-        <View style={{ width: component.listRow.timeW }}>
-          {/* #3653/#3655: «8:30» with «AM» as two small letters in a column beside it, as on the Day's plate */}
-          <TimeStack size="lg" text={lead.time} testID="row-time" />
+        // minWidth, not width: a larger system text grows the column (and pushes the name) instead of cutting «10:20» or running into
+        // the name (#3655, DS §4.3); the hours of a group still stand in one column at the usual size
+        <View style={{ minWidth: lead.stack ? component.listRow.timeStackW : component.listRow.timeW, flexShrink: 0 }}>
+          {lead.stack ? (
+            // #3653/#3655: the calendar — «8:30» with «AM» as two small letters in a column beside it
+            <TimeStack size="lg" text={lead.time} testID="row-time" />
+          ) : (
+            <T v="heading" tabular numberOfLines={1}>
+              {lead.time}
+            </T>
+          )}
           {lead.sub ? (
             <T v="micro" tone="mut" numberOfLines={1}>
               {lead.sub}
