@@ -18,7 +18,8 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { focusPlan, lateSelectOk } from "./fieldFocus";
-import { floatHeight, labelPose, labelUp, restTop, showExample, textTop } from "./floatLabelRule";
+import { framePath, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
+import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
 
 /**
@@ -670,7 +671,7 @@ export function TextField({
   // #3430: the floating label — only with a label, never on the one big value of a sheet
   const isFloat = !!float && !!label && !big;
   const [focused, setFocused] = useState(false);
-  const h = big ? component.button.hit : isFloat ? floatHeight(wide) : wide ? component.field.h : component.field.phone;
+  const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
   // one line empty: the text's own line height, the frame padded to the field's height (44 phone / 36 wide)
@@ -715,44 +716,70 @@ export function TextField({
   useEffect(() => {
     lift.value = reduce ? (up ? 1 : 0) : withTiming(up ? 1 : 0, { duration: motion.durFast, easing: Easing.bezier(...motion.easeOut) });
   }, [up, reduce, lift]);
-  const upPose = labelPose(true, rest);
+  // founder 02.12: «делаем 44», «смещение должно уходить за поле» — up, the label sits on the frame's top line, the frame cut under it
+  const iconShift = icon ? sizes.iconSm + space[2] : 0;
+  const upPose = labelPose(true, rest, line, iconShift);
   const labelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: upPose.y * lift.value }, { scale: 1 + (upPose.scale - 1) * lift.value }],
+    transform: [
+      { translateX: upPose.x * lift.value },
+      { translateY: upPose.y * lift.value },
+      { scale: 1 + (upPose.scale - 1) * lift.value },
+    ],
   }));
   const focusFrame = isFloat && focused && !shownError;
   const fw = focusFrame ? component.floatField.focusW : 1;
-  const textPad = isFloat ? textTop(line) - padTop : 0;
+  const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
+  const [labelW, setLabelW] = useState(0);
+  const frameColor = shownError ? c.status.bad.fill : focusFrame ? c.ink : c.bdField;
   return (
     <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1] }}>
     <View
       style={{
         minHeight: h,
         borderRadius: radius.field,
-        borderWidth: fw,
-        borderColor: shownError ? c.status.bad.fill : focusFrame ? c.ink : plate ? "transparent" : c.bdField,
-        borderTopColor: shownError ? c.status.bad.fill : focusFrame ? c.ink : plate ? c.hl : c.bdField,
+        borderWidth: 1,
+        // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
+        borderColor: isFloat ? "transparent" : shownError ? c.status.bad.fill : plate ? "transparent" : c.bdField,
+        borderTopColor: isFloat ? "transparent" : shownError ? c.status.bad.fill : plate ? c.hl : c.bdField,
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
-        // a thicker focus frame takes its extra width from the padding: the text does not move (#3430)
-        paddingHorizontal: space[3] - (fw - 1),
+        paddingHorizontal: space[3],
         // the same frame as a one-line field of this height (e2e 343 compares them)
-        paddingVertical: (one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0) - (multi || one ? fw - 1 : 0),
+        paddingVertical: one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0,
         gap: space[2],
       }}
+      onLayout={isFloat ? (e: LayoutChangeEvent) => setFrameBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
     >
+      {isFloat && frameBox.w > 0 ? (
+        <Svg
+          pointerEvents="none"
+          width={frameBox.w}
+          height={frameBox.h}
+          style={{ position: "absolute", left: -1, top: -1 }}
+          testID={tid ? `${tid}-frame` : undefined}
+        >
+          <SvgPath
+            d={framePath(frameBox.w, frameBox.h, radius.field, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
+            stroke={frameColor}
+            strokeWidth={fw}
+            fill="none"
+          />
+        </Svg>
+      ) : null}
       {isFloat ? (
         <Animated.Text
           testID={tid ? `${tid}-label` : undefined}
           aria-hidden
           numberOfLines={1}
           pointerEvents="none"
+          onLayout={(e: LayoutChangeEvent) => setLabelW(e.nativeEvent.layout.width)}
           style={[
             {
               position: "absolute",
-              left: space[3] - (fw - 1) + (icon ? sizes.iconSm + space[2] : 0),
-              right: space[3],
-              top: rest - (fw - 1),
+              left: space[3] + iconShift,
+              maxWidth: Math.max(0, frameBox.w - 2 * space[3] - iconShift),
+              top: rest - 1,
               color: c.mut,
               fontFamily: font.families.regular,
               fontSize: font.size.input,
@@ -766,12 +793,7 @@ export function TextField({
         </Animated.Text>
       ) : null}
       {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
-      {prefix ? (
-        // #3430: under a raised label the unit sits on the text's line, not in the middle of the frame
-        <View style={isFloat && !multi ? { transform: [{ translateY: textTop(line) + line / 2 - h / 2 }] } : undefined}>
-          <T v={big ? "title" : undefined} tone="mut">{prefix}</T>
-        </View>
-      ) : null}
+      {prefix ? <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
       <TextInput
         ref={(n) => {
           input.current = n;
@@ -837,10 +859,7 @@ export function TextField({
           // the browser's <input> keeps its own width (~20 characters) and pushed the unit out of a narrow frame (#1990);
           // a phone's TextInput already shrinks — 0 changes nothing there
           minWidth: 0,
-          minHeight: isFloat && !multi ? h - 2 * fw : minH,
-          // #3430: the text sits under the raised label
-          paddingTop: isFloat ? textPad - (multi ? 0 : fw) : undefined,
-          paddingBottom: isFloat && !multi ? Math.max(0, h - textTop(line) - line - fw) : undefined,
+          minHeight: minH,
           // the browser's textarea does not grow by itself; a phone's multi-line field does (minHeight is enough there)
           height: multi && Platform.OS === "web" ? Math.max(minH, textH) : undefined,
           color: c.ink,
@@ -852,11 +871,7 @@ export function TextField({
           outlineStyle: "none",
         } as object}
       />
-      {suffix ? (
-        <View style={isFloat && !multi ? { transform: [{ translateY: textTop(line) + line / 2 - h / 2 }] } : undefined}>
-          <T tone="mut">{suffix}</T>
-        </View>
-      ) : null}
+      {suffix ? <T tone="mut">{suffix}</T> : null}
       {(action ? (Array.isArray(action) ? action : [action]) : []).map((a, i, all) => (
         <Press
           key={a.testID ?? a.label}

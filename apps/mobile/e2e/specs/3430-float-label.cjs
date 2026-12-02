@@ -1,7 +1,7 @@
 /**
  * #3430 (founder 02.12, #3478: «подпись поля уезжает вверх делаем»): the floating label, in the showcase («Поля»), every view.
- * At rest the label is inside the field and the example is invisible; a focus raises the label (it goes up and gets smaller)
- * and shows the example; typed text keeps the label up after the field is left; an emptied required field shows its error
+ * Founder 02.12: «делаем 44», «смещение должно уходить за поле». At rest the label is inside the field and the example is
+ * invisible; a focus moves the label onto the frame's top line (smaller) and shows the example; the field stays 44 / 40; typed text keeps the label up after the field is left; an emptied required field shows its error
  * under the field; a «$» field has its label up from the start. The animation's math — test/floatLabelRule.test.ts.
  */
 exports.run = async (h) => {
@@ -15,16 +15,22 @@ exports.run = async (h) => {
   const box = async () => label.boundingBox();
   const field = await name.boundingBox();
   const rest = await box();
-  h.expect(rest && rest.y > field.y + 10, `at rest the label sits inside the field, not at its top (${rest && Math.round(rest.y - field.y)})`);
+  h.expect(rest && rest.y > field.y + 5, `at rest the label sits inside the field, not at its top (${rest && Math.round(rest.y - field.y)})`);
   const exColor = await input.evaluate((el) => getComputedStyle(el, "::placeholder").color);
   h.expect(/rgba\(0, 0, 0, 0\)|transparent/.test(exColor), `at rest the example is invisible (${exColor})`);
   await input.click();
   await p.waitForFunction((id) => {
     const l = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent);
     const f = l && l.parentElement.getBoundingClientRect();
-    return l && l.getBoundingClientRect().top - f.top < 10;
+    const r = l && l.getBoundingClientRect();
+    return r && Math.abs(r.top + r.height / 2 - f.top) < 4;
   }, "showcase-float-name-label", { timeout: 3000 });
   const upBox = await box();
+  const f2 = await name.locator("> div").first().boundingBox();
+  h.expect(Math.abs(upBox.y + upBox.height / 2 - f2.y) < 4, `in focus the label sits on the frame's top line (${Math.round(upBox.y + upBox.height / 2 - f2.y)})`);
+  // founder: «делаем 44» — the same height as a plain field of the same screen
+  const plain = await tid("showcase-phone").locator("> div").first().boundingBox();
+  h.expect(Math.abs(f2.height - plain.height) < 1, `the field keeps a plain field's height (${Math.round(f2.height)} vs ${Math.round(plain.height)})`);
   h.expect(upBox.height < rest.height, `in focus the label is smaller (${Math.round(upBox.height)} < ${Math.round(rest.height)})`);
   const exFocus = await input.evaluate((el) => getComputedStyle(el, "::placeholder").color);
   h.expect(!/rgba\(0, 0, 0, 0\)|transparent/.test(exFocus), `in focus the example shows (${exFocus})`);
@@ -38,6 +44,6 @@ exports.run = async (h) => {
   const price = tid("showcase-float-price");
   const pl = await tid("showcase-float-price-label").boundingBox();
   const pf = await price.boundingBox();
-  h.expect(pl.y - pf.y < 10, "a «$» field has its label up from the start");
+  h.expect(Math.abs(pl.y + pl.height / 2 - pf.y) < 4, "a «$» field has its label on the top line from the start");
   await h.shot("float");
 };

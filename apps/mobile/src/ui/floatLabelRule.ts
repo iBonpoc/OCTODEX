@@ -1,7 +1,8 @@
 /**
- * The floating label of a field (#3430; founder 02.12, #3478: «подпись поля уезжает вверх делаем»; sample
- * https://library.aimran.es/blocks/floating-label-input). Pure rules (DS §11 п.5): where the label stands and whether the example
- * (the placeholder) shows. Unit-tested in test/floatLabelRule.test.ts.
+ * The floating label of a field (#3430; founder 02.12, #3478: «подпись поля уезжает вверх делаем»; «делаем 44», «смещение должно
+ * уходить за поле»; sample https://library.aimran.es/blocks/floating-label-input). At rest the label is inside the field; on focus or
+ * with a value it goes onto the frame's top line, smaller, and the frame is cut under it (an «outlined» field). Pure rules (DS §11 п.5),
+ * unit-tested in test/floatLabelRule.test.ts.
  */
 import { component } from "@octo/design-tokens";
 
@@ -10,28 +11,52 @@ export type FloatState = { focused: boolean; hasValue: boolean; hasAffix?: boole
 /** the label is up when the field has the focus, holds a value (typed, pasted, autofilled) or shows a unit «$» / «%» */
 export const labelUp = (s: FloatState): boolean => s.focused || s.hasValue || !!s.hasAffix;
 
-/** the example shows only in a focused empty field, under the raised label — at rest it is not there, so it never reads as a value (#3429) */
+/** the example shows only in a focused empty field — at rest it is not there, so it never reads as a value (#3429) */
 export const showExample = (s: FloatState): boolean => s.focused && !s.hasValue;
-
-/** the field's height: 52 on a phone, 48 wide (a multi-line one grows with its text) */
-export const floatHeight = (wide: boolean): number => (wide ? component.floatField.h : component.floatField.phone);
-
-/**
- * Where the label stands, as a move from its place at rest: at rest it is centred on the first line (`restTop`); up it is
- * `labelTop` from the frame's top at `labelScale` (a transform, not a font change: no layout jump).
- */
-export function labelPose(up: boolean, restTop: number): { y: number; scale: number } {
-  const f = component.floatField;
-  return up ? { y: f.labelTop - restTop, scale: f.labelScale } : { y: 0, scale: 1 };
-}
 
 /** the label's top at rest: one line centred in a one-line field, the first line's place in a multi-line one */
 export function restTop(height: number, line: number, multi: boolean, padTop: number): number {
   return multi ? padTop : Math.round((height - line) / 2);
 }
 
-/** the text's own top padding: under the raised label (its top + its height at scale) and a hair of air */
-export function textTop(line: number): number {
+/**
+ * Up: the label (scaled from its left top corner) is centred on the frame's top line (y = 0) and starts at the frame's left padding
+ * (an icon at its left stays inside: `iconShift` is how far right of the padding the label rests).
+ */
+export function labelPose(up: boolean, rest: number, line: number, iconShift = 0): { x: number; y: number; scale: number } {
+  if (!up) return { x: 0, y: 0, scale: 1 };
+  const s = component.floatField.labelScale;
+  return { x: -iconShift, y: -rest - (line * s) / 2, scale: s };
+}
+
+/** the cut in the top line under a raised label: from `x` (the label's left) for its scaled width, `notchPad` of air each side */
+export function notch(x: number, labelW: number): { from: number; to: number } {
   const f = component.floatField;
-  return f.labelTop + Math.ceil(line * f.labelScale);
+  return { from: x - f.notchPad, to: x + labelW * f.labelScale + f.notchPad };
+}
+
+/**
+ * The frame as one path: a rounded rectangle `w × h` of corner `r` drawn with a stroke `sw` (inset by half of it), with the top line
+ * cut from `gap.from` to `gap.to` (no gap — a closed frame).
+ */
+export function framePath(w: number, h: number, r: number, sw: number, gap?: { from: number; to: number }): string {
+  const i = sw / 2;
+  const L = i, T = i, R = w - i, B = h - i;
+  const rr = Math.max(0, Math.min(r - i, (R - L) / 2, (B - T) / 2));
+  const f = (n: number) => Math.round(n * 100) / 100;
+  const g = gap && gap.to > gap.from ? { from: Math.max(L + rr, gap.from), to: Math.min(R - rr, gap.to) } : null;
+  const start = g ? g.to : L + rr;
+  const parts = [
+    `M${f(start)} ${f(T)}`,
+    `H${f(R - rr)}`,
+    `A${f(rr)} ${f(rr)} 0 0 1 ${f(R)} ${f(T + rr)}`,
+    `V${f(B - rr)}`,
+    `A${f(rr)} ${f(rr)} 0 0 1 ${f(R - rr)} ${f(B)}`,
+    `H${f(L + rr)}`,
+    `A${f(rr)} ${f(rr)} 0 0 1 ${f(L)} ${f(B - rr)}`,
+    `V${f(T + rr)}`,
+    `A${f(rr)} ${f(rr)} 0 0 1 ${f(L + rr)} ${f(T)}`,
+  ];
+  parts.push(g ? `H${f(g.from)}` : "Z");
+  return parts.join(" ");
 }

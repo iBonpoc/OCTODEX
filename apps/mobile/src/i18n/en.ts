@@ -724,7 +724,7 @@ export const en: Dict = {
   // #3430: the floating label (company form, showcase)
   "company.nameEx": "Smith Roofing LLC",
   "ds.fields.float": "Label inside the field",
-  "ds.fields.floatHint": "The label sits inside the field and moves up when you tap the field or it has a value. The example shows only in an empty focused field, so it never looks like a value. The focus frame is dark, 2.",
+  "ds.fields.floatHint": "The label sits inside the field and moves onto the frame when you tap the field or it has a value; the frame breaks under it. The example shows only in an empty focused field, so it never looks like a value. The field keeps its height; the focus frame is dark.",
   "ds.fields.floatName": "Client name",
   "ds.fields.floatEmail": "Email",
   "ds.fields.floatPhone": "Phone",

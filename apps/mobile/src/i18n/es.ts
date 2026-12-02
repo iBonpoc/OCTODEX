@@ -724,7 +724,7 @@ export const es: Dict = {
   // #3430: the floating label (company form, showcase)
   "company.nameEx": "Smith Roofing LLC",
   "ds.fields.float": "Etiqueta dentro del campo",
-  "ds.fields.floatHint": "La etiqueta está dentro del campo y sube al tocarlo o cuando tiene un valor. El ejemplo solo se ve en un campo vacío con foco, así nunca parece un valor. El marco con foco es oscuro, 2.",
+  "ds.fields.floatHint": "La etiqueta está dentro del campo y sube al marco al tocarlo o cuando tiene un valor; el marco se corta bajo ella. El ejemplo solo se ve en un campo vacío con foco, así nunca parece un valor. El campo mantiene su altura; el marco con foco es oscuro.",
   "ds.fields.floatName": "Nombre del cliente",
   "ds.fields.floatEmail": "Email",
   "ds.fields.floatPhone": "Teléfono",
