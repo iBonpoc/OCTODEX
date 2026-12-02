@@ -1,5 +1,5 @@
 /**
- * e2e 3186 — review K1 of #3186 (rule 5): a draft linked in the card → the estimate comes by itself (#3027) → ONE toast, ONE «Вернуть»
+ * e2e 3186 — С10: review K1 of #3186 (rule 5): a draft linked in the card → the estimate comes by itself (#3027) → ONE toast, ONE «Вернуть»
  * that takes back the estimate, the link and the new lead together — never an estimate left on a lead that is gone. Every view.
  * A) «Привязать» → a new lead by phone → the estimate made → «Вернуть»: no lead, no estimate, no client made from the lead, the draft
  *    is a draft without a lead again;

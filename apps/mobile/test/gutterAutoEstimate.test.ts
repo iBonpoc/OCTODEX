@@ -34,7 +34,7 @@ const est = (id: string, status: Estimate["status"], lines: unknown[], x: Partia
 const mine = () => linesFromParts(parts, list(), name, uid, "r1", "m1");
 
 describe("which estimate — one for the whole job (spec 70 §4.2)", () => {
-  it("its own first; else the lead's open draft; else its sent one; else a new one; a signed or a declined one never", () => {
+  it("С1–С3: its own first; else the lead's open draft; else its sent one; else a new one; a signed or a declined one never", () => {
     expect(estimateTarget({ estimates: [est("own", "sent", mine()), est("d", "draft", [outlet])] }, M)).toMatchObject({ kind: "own", estimate: { id: "own" } });
     expect(estimateTarget({ estimates: [est("s", "sent", [outlet], { number: "EST-0009" }), est("d", "draft", [outlet], { number: "EST-0006" })] }, M)).toMatchObject({ kind: "join", estimate: { id: "d" } });
     expect(estimateTarget({ estimates: [est("s", "sent", [outlet])] }, M)).toMatchObject({ kind: "join", estimate: { id: "s" } });
@@ -53,7 +53,7 @@ describe("when the step runs by itself (spec 70 §4.1 А)", () => {
     expect(autoEstimate({ estimates: [est("s", "sent", [outlet])] }, M, true)).toBe(true);
     expect(autoEstimate({ estimates: [est("own", "draft", mine())] }, M, true)).toBe(true);
   });
-  it("its own SENT or signed one — never by itself (the card asks: «Отправить изменения», «Доп. смета»); nothing drawn, no client, nothing changed — no", () => {
+  it("С4: its own SENT or signed one — never by itself (the card asks: «Отправить изменения», «Доп. смета»); nothing drawn, no client, nothing changed — no", () => {
     expect(autoEstimate({ estimates: [est("own", "sent", mine())] }, M, true)).toBe(false);
     expect(autoEstimate({ estimates: [est("own", "approved", mine())] }, M, true)).toBe(false);
     expect(autoEstimate({ estimates: [] }, M, false)).toBe(false);
@@ -94,7 +94,7 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
   };
   const base = () => on(withGutterData(makeSeed(), putMeasurement(M)));
 
-  it("the lead's sent estimate with «Ремонт розетки»: the measurement goes INTO it — one estimate, its section «Gutters» first, the outlet stays, its client and title stay", () => {
+  it("С2, С3: the lead's sent estimate with «Ремонт розетки»: the measurement goes INTO it — one estimate, its section «Gutters» first, the outlet stays, its client and title stay", () => {
     const h = harness({ ...base(), estimates: [...base().estimates, est("e6", "sent", [outlet], { number: "EST-0006", customerId: "c-lead", propertyId: "p-lead" })] });
     const r = ok(makeEstimate(h.s, input(M)));
     expect(r).toMatchObject({ estimateId: "e6", updated: false, joined: true });
@@ -109,7 +109,7 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     expect(o.lines.find((l) => l.id === "own-outlet")).toEqual(outlet); // a person's own line — as it was, no section put on it
     expect(h.s.db.estimates.filter((e) => e.leadId === "l1" || e.id === "e6")).toHaveLength(1);
   });
-  it("no estimate yet: a new one, its section «Gutters»", () => {
+  it("С1: no estimate yet: a new one, its section «Gutters»", () => {
     const h = harness(base());
     const r = ok(makeEstimate(h.s, input(M)));
     expect(r.joined).toBeUndefined();
@@ -118,7 +118,7 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     expect(o.sections?.map((x) => x.id)).toEqual([sectionIdOf("m1")]);
     expect(o.lines.every((l) => l.sectionId === sectionIdOf("m1"))).toBe(true);
   });
-  it("the drawing changed after a person added «Ремонт розетки»: only the measurement's lines change, the outlet and the section stay, no second section", () => {
+  it("С5: the drawing changed after a person added «Ремонт розетки»: only the measurement's lines change, the outlet and the section stay, no second section", () => {
     const h = harness(base());
     const first = ok(makeEstimate(h.s, input(M)));
     const e = h.s.db.estimates.find((x) => x.id === first.estimateId)!;
@@ -135,7 +135,7 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     expect(gutter?.quantity).toBe("10");
     expect(o.lines.filter((l) => ofMeasurement(l, "m1")).every((l) => l.sectionId === sectionIdOf("m1"))).toBe(true);
   });
-  it("a sent estimate saved as its new version (every section and line a new id, reIdDoc): the next update finds the measurement's section by its lines — no second section", () => {
+  it("С6: a sent estimate saved as its new version (every section and line a new id, reIdDoc): the next update finds the measurement's section by its lines — no second section", () => {
     const h = harness(base());
     const first = ok(makeEstimate(h.s, input(M)));
     const e = h.s.db.estimates.find((x) => x.id === first.estimateId)!;
@@ -148,13 +148,13 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     expect(o.sections?.map((x) => x.id)).toEqual(["s-new"]);
     expect(o.lines.filter((l) => ofMeasurement(l, "m1")).every((l) => l.sectionId === "s-new")).toBe(true);
   });
-  it("a second «Готово» changes nothing more: still one estimate (no second one for the job)", () => {
+  it("С7: a second «Готово» changes nothing more: still one estimate (no second one for the job)", () => {
     const h = harness(base());
     ok(makeEstimate(h.s, input(M)));
     ok(makeEstimate(h.s, input(M)));
     expect(new Set(h.saved.map((x) => x.id)).size).toBe(1);
   });
-  it("review K1 №2 (spec 70 §5): two phones press «Готово» offline on the same lead — the same estimate id, so the server keeps one estimate", () => {
+  it("С8 (review K1 №2, spec 70 §5): two phones press «Готово» offline on the same lead — the same estimate id, so the server keeps one estimate", () => {
     const a = harness(base());
     const b = harness(base());
     const ra = ok(makeEstimate(a.s, input(M)));
@@ -166,7 +166,7 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     const declined = { ...a.s.db, estimates: a.s.db.estimates.map((e) => (e.id === ra.estimateId ? { ...e, status: "declined" as const } : e)) };
     expect(newEstimateId(declined, "m1")).not.toBe(ra.estimateId);
   });
-  it("review K1 №1: a tech changes no estimate he may not (the office's draft, any sent one) — nothing written, not even «ready»", () => {
+  it("С9 (review K1 №1): a tech changes no estimate he may not (the office's draft, any sent one) — nothing written, not even «ready»", () => {
     for (const e of [est("d", "draft", [outlet], { createdBy: "office-1" }), est("s", "sent", [outlet], { createdBy: "tech-1" })]) {
       const h = harness({ ...base(), estimates: [...base().estimates, e] });
       const before = h.s.db;
