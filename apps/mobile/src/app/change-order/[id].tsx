@@ -1,25 +1,27 @@
 /**
- * «Доп. работы №N» — the card of one change order (#3131 В3б; spec 82 §7, spec 75 §5), the Object look of the receipt and the
- * invoice (DS §12.13): the sum large with its status (icon + word), how the client agreed, the lines read-only, the totals, the
- * job and the estimate it belongs to. The main step by the status: a draft — «Отправить» (В2 #3730); sent — «Подпись клиента»;
- * approved — the PDF to the client. «⋯»: PDF, «Удалить черновик» (red, asked first). The tech sees no sums (spec 82 §7).
+ * «Доп. работы №N» — the card of one change order (#3131 В3б; spec 82 §7, spec 75 §5), on the Object template (rule 29): the header
+ * with its status (icon + word), the sum and «Работа ›»; under the name how the client agreed; the lines read-only, the totals,
+ * «Связано». The main step by the status: a draft — «Отправить клиенту» (В2 #3730); sent — «Подпись клиента»; approved — «PDF
+ * клиенту». «⋯»: PDF, «Удалить черновик» (red; a toast «Вернуть», rule 5). The tech sees no sums (spec 82 §7).
+ * «Одна ДС» №4: макет В3б 02.12, поправки 1–3 (4 — #3754).
  */
 import { APP_NAME } from "@/config/product";
-import { useRef, useState, type ComponentRef } from "react";
-import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { dec, roundCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
+import { docLanguageFor } from "@/data/people";
+import { companyForPortal } from "@/cloud/portal";
 import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
 import { CHANGE_ORDER_VIEW, sheetShowsMoney } from "@/features/changeOrder/changeOrderSheetRule";
-import { MainStep } from "@/ui/mainStep";
-import { IconButton, StatusChip } from "@/ui/controls";
-import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { T } from "@/ui/primitives";
-import { Menu, useToast } from "@/ui/overlays";
-import { Card, Divider, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
+import { changeOrderHtml } from "@/features/docPdf";
+import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
-import { dec, roundCents } from "@octo/estimating-engine";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { useToast } from "@/ui/overlays";
+import { T } from "@/ui/primitives";
+import { Card, Divider, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
+import { ObjectScreen } from "@/ui/templates";
 
 export default function ChangeOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,8 +29,6 @@ export default function ChangeOrderScreen() {
   const { db } = store;
   const { t, money, day } = useI18n();
   const toast = useToast();
-  const moreRef = useRef<ComponentRef<typeof View>>(null);
-  const [moreAt, setMoreAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const co = (db.changeOrders ?? []).find((c) => c.id === id);
   const job = co ? db.jobs.find((j) => j.id === co.jobId) : undefined;
@@ -40,14 +40,16 @@ export default function ChangeOrderScreen() {
     );
   const showMoney = sheetShowsMoney(store.role);
   const v = CHANGE_ORDER_VIEW[co.status];
-  const n = co.seq ?? 1;
-  const title = t("chg.row", { n });
+  const title = t("chg.row", { n: co.seq ?? 1 });
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const cust = db.customers.find((c) => c.id === job.customerId);
   const signed = (cents: number) => `${cents < 0 ? "−" : "+"}${money(Math.abs(cents))}`;
   const how =
     co.status === "approved"
-      ? [co.approvalMethod === "on_site" ? t("chg.how.signed") : co.approvalMethod === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }), co.approvedAt ? day(co.approvedAt) : null]
+      ? [
+          co.approvalMethod === "on_site" ? t("chg.how.signed") : co.approvalMethod === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
+          co.approvedAt ? day(co.approvedAt) : null,
+        ]
           .filter(Boolean)
           .join(" · ")
       : co.status === "sent"
@@ -55,51 +57,56 @@ export default function ChangeOrderScreen() {
         : co.status === "declined"
           ? t("chg.how.declined")
           : t("chg.how.draft");
-  const pdf = () => toast.show(t("chg.pdfSoon"));
+  // the client's copy in THEIR language (rule 7)
+  const pdf = () =>
+    saveEstimatePdf(
+      changeOrderHtml(db, co, companyForPortal(db, store.companyName ?? APP_NAME), { lang: docLanguageFor(db, { customerId: job.customerId }) }),
+      `${title} ${co.number ?? ""}`.trim(),
+    ).catch(() => toast.show(t("err.pdfSave")));
   const remove = () => {
     toast.show(t("chg.removed"), store.deleteChangeOrder(co.id));
     back();
   };
   const main =
     co.status === "draft"
-      ? { key: "send", label: t("chg.send"), icon: "send" as const }
+      ? { key: "send", label: t("chg.send") }
       : co.status === "sent" && showMoney
-        ? { key: "sign", label: t("chg.way.onSite"), icon: "signature" as const }
+        ? { key: "sign", label: t("chg.way.onSite") }
         : co.status === "approved" && showMoney
-          ? { key: "pdf", label: t("chg.pdfToClient"), icon: "invoice" as const }
+          ? { key: "pdf", label: t("chg.pdfToClient") }
           : null;
-  const onMain = (k: string) => (k === "pdf" ? pdf() : toast.show(t("chg.afterV2")));
+  const onMain = (k: string) => (k === "pdf" ? void pdf() : toast.show(t("chg.afterV2")));
   const items = [
     ...(showMoney && main?.key !== "pdf" ? [{ key: "pdf", label: t("ue.pdf"), icon: "invoice" as const, testID: "co-act-pdf" }] : []),
     ...(co.status === "draft" ? [{ key: "delete", label: t("chg.delete"), icon: "trash" as const, destructive: true, testID: "co-act-delete" }] : []),
   ];
-  const more = items.length ? (
-    <View ref={moreRef} collapsable={false} testID="co-more">
-      <IconButton icon="more" label={`${t("lead.more")}: ${title}`} onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setMoreAt({ x, y, w, h }))} />
-    </View>
-  ) : undefined;
   const sub = co.amountCents - co.taxCents;
   return (
-    <Screen title={title} back={back} right={more}>
-      <Card status={v.s}>
-        <RowView style={{ justifyContent: "space-between", alignItems: "center" }}>
-          {showMoney ? (
-            <T v="display" tabular>
-              {signed(co.amountCents)}
-            </T>
-          ) : (
-            <T v="heading">{co.number ?? title}</T>
-          )}
-          <StatusChip status={v.s} label={t(v.l)} />
-        </RowView>
-        <View testID="co-how">
-          <T v="body" tone="mut">
-            {[showMoney ? co.number : null, how].filter(Boolean).join(" · ")}
-          </T>
-        </View>
-      </Card>
-      {/* the one step in the content, under the sum (the job keeps the tab bar: no pinned bar here — screens rule, HD:67) */}
-      {main ? <MainStep placement="top" fit main={{ label: main.label, onPress: () => onMain(main.key), testID: "co-main" }} /> : null}
+    <ObjectScreen
+      testID="co-screen"
+      back={back}
+      header={{
+        testID: "co-head",
+        title,
+        status: { name: v.s, label: t(v.l), draft: v.d },
+        amount: showMoney ? signed(co.amountCents) : undefined,
+        meta: co.number ? [{ id: "num", label: co.number }] : [],
+        link: { label: job.title, onPress: () => router.push(`/job/${job.id}`) },
+        labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
+      }}
+      statusLine
+      subtitle={[co.number, how].filter(Boolean).join(" · ")}
+      main={main ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main" } : undefined}
+      sections={[]}
+      section=""
+      onSection={() => {}}
+      sectionsLabel={t("chg.lines")}
+      more={items}
+      onMore={(k) => {
+        if (k === "pdf") void pdf();
+        else if (k === "delete") remove();
+      }}
+    >
       <SectionTitle title={t("chg.lines")} />
       <ListGroup testID="co-lines" inset={16}>
         {co.lines.map((l) => (
@@ -134,23 +141,11 @@ export default function ChangeOrderScreen() {
           </RowView>
         </Card>
       ) : null}
-      <SectionTitle title={t("chg.related")} />
+      {/* the job is the header's «Работа ›» link: «Связано» holds what it does not say — the main estimate */}
+      {est ? <SectionTitle title={t("chg.related")} /> : null}
       <ListGroup testID="co-related" inset={16}>
-        <GroupRow compact lead={{ icon: "jobs" }} title={job.title} subtitle={t("cc.kind.job")} onPress={() => router.push(`/job/${job.id}`)} />
         {est ? <GroupRow compact lead={{ icon: "invoice" }} title={est.number ?? est.title ?? t("cc.kind.estimate")} subtitle={t("chg.baseEstimate")} onPress={() => router.push(`/estimate/${est.id}`)} /> : null}
       </ListGroup>
-      <Menu
-        visible={!!moreAt}
-        anchor={moreAt}
-        title={title}
-        items={items}
-        onSelect={(k) => {
-          setMoreAt(null);
-          if (k === "pdf") pdf();
-          else if (k === "delete") remove();
-        }}
-        onClose={() => setMoreAt(null)}
-      />
-    </Screen>
+    </ObjectScreen>
   );
 }
