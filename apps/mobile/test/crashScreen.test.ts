@@ -26,6 +26,10 @@ describe("unit:crashScreen — the root's ErrorBoundary (#1555)", () => {
     expect(src).not.toMatch(/useI18n|useStore|useAuth/);
     expect(src).not.toMatch(/\{error\.message\}|\{String\(error\)\}/); // the error goes to the console, not to the screen
   });
+  it("С9 (spec 78): the crash is recorded as «render» — its name and frames only (errorReport.test), the reporter is mounted", () => {
+    expect(read("features/CrashScreen.tsx")).toMatch(/recordError\(error, "render"\)/);
+    expect(read("app/_layout.tsx")).toMatch(/<ErrorReporter \/>/);
+  });
   it("the words exist in all three languages", () => {
     for (const k of ["crash.title", "crash.body", "crash.retry", "crash.restart"] as const) {
       for (const d of [ru, en, es]) expect(String(d[k]).length, k).toBeGreaterThan(3);
