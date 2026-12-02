@@ -103,7 +103,7 @@ export function invert(h: H): H | null {
 /**
  * Standard sheets, width × height in inches (portrait); a landscape shot is the same sheet turned. Some share one proportion (A4 / A3 /
  * A1 — √2; ARCH C / ARCH E — 4:3): for the underlay that is the same thing — the size comes from the calibration, not from the paper —
- * so of those the first in this list is offered and the others are named in `alike`.
+ * so the nearest of them is offered and the others are named in `alike`. Coordinates are pixels of the photo (EPS is absolute).
  */
 export const PAPERS = {
   letter: [8.5, 11],

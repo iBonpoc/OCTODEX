@@ -162,7 +162,7 @@ describe("unit:gutterUnderlay — the camera's horizon", () => {
   });
   it("invert refuses a map whose inverse cannot end in 1, and a singular one", () => {
     expect(invert([1, 0, 0, 0, 1, 0, 0, 0, 0])).toBeNull();
-    // det ≠ 0 but the inverse's last element is 0
-    expect(invert([0, 1, 0, 1, 0, 0, 0, 0, 1].map((v, i) => (i === 2 ? 1 : i === 6 ? 1 : i === 8 ? 0 : v)) as H)).toBeNull();
+    // det = −1 (not singular), but the inverse's last element is 0 — refused by the m[8] guard, not by det (re-review #3637)
+    expect(invert([1, 0, 0, 0, 0, 1, 0, 1, 0])).toBeNull();
   });
 });
