@@ -78,18 +78,20 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
 }
 
 /**
- * The demo's page: the same rules as the server — a draft has no link, a cancelled or gone job ends it; only the lines'
- * printed fields (never a cost).
+ * The demo's page: the same rules as the server — a draft has no link, a cancelled, closed or gone job ends it; only the lines'
+ * printed fields (never a cost). Only the demo (`demo`): a company in the cloud answers by the server's link, never from the
+ * phone (security-check of В3б-2b S1 — an employee must not «answer as the client» by a demo link). The demo keeps
+ * `approvalMethod: "portal"` on the device only (it never syncs).
  */
-export function localChangeOrderPortal(db: DB, token: string, companyName: string): ChangeOrderPortalData | null {
-  if (!token.startsWith(DEMO_CO_PREFIX)) return null;
+export function localChangeOrderPortal(db: DB, token: string, companyName: string, demo: boolean): ChangeOrderPortalData | null {
+  if (!demo || !token.startsWith(DEMO_CO_PREFIX)) return null;
   const co: ChangeOrder | undefined = (db.changeOrders ?? []).find((c) => `${DEMO_CO_PREFIX}${c.id}` === token);
   if (!co) return null;
   const job = db.jobs.find((j) => j.id === co.jobId);
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const company = { name: db.company?.name || companyName, phone: db.company?.phone || undefined };
   const lang = docLanguageFor(db, { customerId: job?.customerId });
-  if (!job || job.cancelledAt || co.status === "draft") return { source: "local", id: co.id, status: "revoked", lines: [], amountCents: 0, taxCents: 0, lang, company };
+  if (!job || job.cancelledAt || co.status === "draft" || (job.status === "done" && co.status === "sent")) return { source: "local", id: co.id, status: "revoked", lines: [], amountCents: 0, taxCents: 0, lang, company };
   return {
     source: "local",
     id: co.id,

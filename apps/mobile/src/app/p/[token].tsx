@@ -1,5 +1,5 @@
 import { APP_NAME } from "@/config/product";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { invoiceOwes } from "@octo/estimating-engine";
@@ -10,7 +10,7 @@ import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
 import { acceptPortal, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
-import { ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
+import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
 import { SimulatedCheckout } from "@/features/SimulatedCheckout";
 import { StripeCheckout, type OnlineOutcome } from "@/features/StripeCheckout";
 import { EstimateView } from "@/features/EstimateView";
@@ -35,16 +35,29 @@ export default function ClientEstimatePage() {
   // the phone's own data: the demo works as the client's page; a cloud company's «open as client» only shows (preview)
   const local = localPortal(store.db, token ?? "", store.companyName ?? APP_NAME, store.mode === "demo");
   // #3131 В3б-2b: one link path for both — the token is an estimate's or a change order's (the server answers for its own)
-  const localCo = local ? null : localChangeOrderPortal(store.db, token ?? "", store.companyName ?? APP_NAME);
+  const localCo = local ? null : localChangeOrderPortal(store.db, token ?? "", store.companyName ?? APP_NAME, store.mode === "demo");
   const [remote, setRemote] = useState<PortalData | null | undefined>(undefined);
   const [remoteCo, setRemoteCo] = useState<ChangeOrderPortalData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // the answers of the link now open: a late answer for another link is dropped (security-check M1)
+  const asked = useRef<string | undefined>(undefined);
   const load = () => {
     if (!token) return;
-    void Promise.allSettled([fetchPortal(token), fetchChangeOrderPortal(token)]).then(([e, co]) => {
+    const of = token;
+    if (asked.current !== of) {
+      setRemote(undefined);
+      setRemoteCo(null);
+      setError(null);
+    }
+    asked.current = of;
+    void Promise.allSettled([fetchPortal(of), fetchChangeOrderPortal(of)]).then(([e, co]) => {
+      if (asked.current !== of) return;
       if (co.status === "fulfilled" && co.value) return setRemoteCo(co.value);
-      if (e.status === "fulfilled") return setRemote(e.value);
-      setError(String((e.reason as Error)?.message ?? e.reason));
+      if (e.status === "fulfilled" && e.value) return setRemote(e.value);
+      // «not valid» only when BOTH answered «no such link»; one of them failed — no connection, never a dead link (S2)
+      const failed = [e, co].find((x) => x.status === "rejected") as PromiseRejectedResult | undefined;
+      if (failed) return setError(String((failed.reason as Error)?.message ?? failed.reason));
+      setRemote(null);
     });
   };
   useEffect(() => {
@@ -61,7 +74,7 @@ export default function ClientEstimatePage() {
     return (
       <I18nOverride lang={co.lang}>
         {co.status === "revoked" || co.status === "closed" ? (
-          <NoPage loading={false} failed={false} back={back} />
+          <ChangeOrderGone data={co} back={back} />
         ) : (
           <ChangeOrderPortal data={co} token={token!} back={back} reload={localCo ? () => {} : load} />
         )}

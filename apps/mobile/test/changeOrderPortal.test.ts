@@ -22,16 +22,18 @@ const db = (over: { coStatus?: string; cancelled?: boolean; lang?: string } = {}
 
 describe("unit:changeOrderPortal", () => {
   it("демо: ссылка demo-<id> открывает доп. работы — строки, итог, смета, работа, язык клиента; себестоимости нет", () => {
-    const p = localChangeOrderPortal(db(), `${DEMO_CO_PREFIX}co1`, "X")!;
+    const p = localChangeOrderPortal(db(), `${DEMO_CO_PREFIX}co1`, "X", true)!;
     expect(p).toMatchObject({ source: "local", id: "co1", status: "sent", number: "CO-0002", seq: 2, reason: "Rotten fascia", amountCents: 13500, estimateNumber: "EST-0012", jobTitle: "Gutters, 12 Oak St", lang: "es", company: { name: "Acme Gutters" } });
     expect(p.lines).toEqual([{ id: "l", name: "Fascia board", quantity: "3", unitPriceCents: 4500 }]);
     expect(JSON.stringify(p)).not.toMatch(/Cost|2000/);
   });
-  it("демо: черновик (ссылки ещё нет) и отменённая работа — ссылка не действует; чужой токен — не доп. работы", () => {
-    expect(localChangeOrderPortal(db({ coStatus: "draft" }), `${DEMO_CO_PREFIX}co1`, "X")).toMatchObject({ status: "revoked", lines: [], amountCents: 0 });
-    expect(localChangeOrderPortal(db({ cancelled: true }), `${DEMO_CO_PREFIX}co1`, "X")).toMatchObject({ status: "revoked", lines: [] });
-    expect(localChangeOrderPortal(db(), `${DEMO_CO_PREFIX}nope`, "X")).toBeNull();
-    expect(localChangeOrderPortal(db(), "co1", "X")).toBeNull();
+  it("демо: черновик (ссылки ещё нет) и отменённая работа — ссылка не действует; чужой токен и облако — не страница телефона", () => {
+    expect(localChangeOrderPortal(db({ coStatus: "draft" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ status: "revoked", lines: [], amountCents: 0 });
+    expect(localChangeOrderPortal(db({ cancelled: true }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ status: "revoked", lines: [] });
+    expect(localChangeOrderPortal(db(), `${DEMO_CO_PREFIX}nope`, "X", true)).toBeNull();
+    expect(localChangeOrderPortal(db(), "co1", "X", true)).toBeNull();
+    // a company in the cloud: never the phone's page — the server answers by its own link (security-check S1)
+    expect(localChangeOrderPortal(db(), `${DEMO_CO_PREFIX}co1`, "X", false)).toBeNull();
   });
   it("ответ сервера → страница; неизвестный статус читается как недействующая ссылка; пустой ответ — не доп. работы", () => {
     const p = fromServer({

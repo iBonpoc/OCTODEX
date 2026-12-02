@@ -57,7 +57,7 @@ import type { ChangeOrderLine, DB } from "../src/data/types";
 type Value = {
   db: DB; mode: string; role: string;
   saveChangeOrder: (i: { id?: string; jobId: string; lines: ChangeOrderLine[]; reason?: string }) => { ok: boolean; id?: string; reason?: string; undo?: () => void };
-  approveChangeOrder: (id: string, method: "manual" | "on_site", svg?: string) => { ok: boolean; reason?: string; undo?: () => void };
+  approveChangeOrder: (id: string, method: "manual" | "on_site" | "portal", svg?: string) => { ok: boolean; reason?: string; undo?: () => void };
   deleteChangeOrder: (id: string) => () => void;
   sendChangeOrder: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
   revokeChangeOrderLink: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
@@ -135,6 +135,19 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.jobs).toEqual(before.jobs);
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
   });
+  it("С15. ДАНО отправленные доп. работы в демо. КОГДА клиент подписал на /p/ (method portal). ТОГДА одобрены «по ссылке»; без подписи — отказ", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).sendChangeOrder(id).ok).toBe(true);
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "portal")).toEqual({ ok: false, reason: "signature_required" });
+    expect(valueOf(r).approveChangeOrder(id, "portal", "M0 0 L10 10").ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "portal" });
+  });
+
   it("С14. ДАНО черновик. КОГДА удалить. ТОГДА его нет; одобренные не удаляются", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;

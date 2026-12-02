@@ -25,7 +25,9 @@ import { DeclineSheet } from "./DeclineSheet";
 export function changeOrderPortalFail(t: (k: DictKey) => string, e: unknown): string {
   const m = String((e as Error)?.message ?? e);
   if (/client signs on the link/i.test(m)) return t("portalPreview.sign");
-  if (/link is not valid/i.test(m)) return t("est.portal.invalid");
+  if (/link is not valid|job is closed|change order: it is/i.test(m)) return t("est.portal.invalid");
+  // the office changed it after the client opened the page: the page reloads and shows it as it is now (security-check S3)
+  if (/another amount|changed after the client saw it|changed meanwhile/i.test(m)) return t("chg.p.changed");
   return /fetch|network|timeout|abort/i.test(m) ? t("portal.offline") : t("portal.failed");
 }
 
@@ -49,6 +51,8 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       reload();
     } catch (e) {
       toast.show(changeOrderPortalFail(t, e));
+      // the refusal may mean the change order moved on (signed elsewhere, link ended, job closed): show it as it is now
+      reload();
     } finally {
       setBusy(false);
     }
@@ -166,6 +170,24 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         </T>
       ) : null}
       <DeclineSheet visible={declining} onClose={() => setDeclining(false)} onSave={decline} words={{ title: "chg.p.declineTitle", save: "chg.p.declineSave", why: "chg.p.declineWhy" }} />
+    </Screen>
+  );
+}
+
+/** an ended link (revoked, a draft again, the job gone) or a closed company: no document — only who to call (as the estimate's) */
+export function ChangeOrderGone({ data, back }: { data: ChangeOrderPortalData; back?: () => void }) {
+  const { t } = useI18n();
+  const company = data.company.name;
+  const closed = data.status === "closed";
+  return (
+    <Screen title={company || t("chg.p.title")} back={back}>
+      <View testID="cop-gone">
+        <Card status={closed ? "neutral" : "warn"}>
+          <StatusChip status={closed ? "neutral" : "warn"} label={closed ? t("fr8.portal.closedChip") : t("est.portal.invalid")} />
+          {closed ? <T v="body">{t("fr8.portal.closed", { company })}</T> : null}
+          {data.company.phone && !closed ? <T v="body">{t("chg.p.call", { company, phone: data.company.phone })}</T> : null}
+        </Card>
+      </View>
     </Screen>
   );
 }

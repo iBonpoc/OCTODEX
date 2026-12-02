@@ -6124,6 +6124,7 @@ export const en: Dict = {
   "chg.p.sent": "Your answer was sent",
   "chg.p.call": "Questions? Call {company}: {phone}",
   "chg.p.loading": "Loading the extra work…",
+  "chg.p.changed": "The extra work changed — the page now shows it as it is",
   "chg.sendMenu": "Send to client",
   "chg.sentDone": "Sent — the link is in «⋯ → Copy link»",
   "chg.copyLink": "Copy link",
