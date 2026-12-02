@@ -11,8 +11,11 @@ export type FloatState = { focused: boolean; hasValue: boolean; hasAffix?: boole
 /** the label is up when the field has the focus, holds a value (typed, pasted, autofilled) or shows a unit «$» / «%» */
 export const labelUp = (s: FloatState): boolean => s.focused || s.hasValue || !!s.hasAffix;
 
-/** the example shows only in a focused empty field — at rest it is not there, so it never reads as a value (#3429) */
-export const showExample = (s: FloatState): boolean => s.focused && !s.hasValue;
+/**
+ * The example (the placeholder) never shows in a field with a floating label: the label already says what to type, and a grey
+ * example read as a value typed in (#3429). Founder 02.12, asked «убрать пример совсем или „например: …“?» — «Email» (only the label).
+ */
+export const showExample = (_s: FloatState): boolean => false;
 
 /** the label's top at rest: one line centred in a one-line field, the first line's place in a multi-line one */
 export function restTop(height: number, line: number, multi: boolean, padTop: number): number {

@@ -1,7 +1,7 @@
 /**
  * #3430 (founder 02.12, #3478: «подпись поля уезжает вверх делаем»): the floating label, in the showcase («Поля»), every view.
  * Founder 02.12: «делаем 44», «смещение должно уходить за поле». At rest the label is inside the field and the example is
- * invisible; a focus moves the label onto the frame's top line (smaller) and shows the example; the field stays 44 / 40; typed text keeps the label up after the field is left; an emptied required field shows its error
+ * invisible; a focus moves the label onto the frame's top line (smaller) the example never shows (only the label); the field stays 44 / 40; typed text keeps the label up after the field is left; an emptied required field shows its error
  * under the field; a «$» field has its label up from the start. The animation's math — test/floatLabelRule.test.ts.
  */
 exports.run = async (h) => {
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   h.expect(Math.abs(f2.height - plain.height) < 1, `the field keeps a plain field's height (${Math.round(f2.height)} vs ${Math.round(plain.height)})`);
   h.expect(upBox.height < rest.height, `in focus the label is smaller (${Math.round(upBox.height)} < ${Math.round(rest.height)})`);
   const exFocus = await input.evaluate((el) => getComputedStyle(el, "::placeholder").color);
-  h.expect(!/rgba\(0, 0, 0, 0\)|transparent/.test(exFocus), `in focus the example shows (${exFocus})`);
+  h.expect(/rgba\(0, 0, 0, 0\)|transparent/.test(exFocus), `in focus the example stays hidden — only the label (founder: «Email») (${exFocus})`);
   await input.fill("Linda");
   await tid("showcase-float-email").locator("input").click();
   const kept = await box();
