@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../src/cloud/client", () => ({ supabase: { rpc: vi.fn() } }));
 import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal } from "../src/cloud/changeOrderPortal";
-import { changeOrderPortalFail } from "../src/features/changeOrder/ChangeOrderPortal";
+import { changeOrderPortalFail } from "../src/features/changeOrder/changeOrderPortalFail";
 import type { DB } from "../src/data/types";
 
 const db = (over: { coStatus?: string; cancelled?: boolean; lang?: string; how?: string } = {}) =>

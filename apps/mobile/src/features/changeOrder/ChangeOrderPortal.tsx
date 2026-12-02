@@ -9,7 +9,7 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
-import { useI18n, type DictKey } from "@/i18n";
+import { useI18n } from "@/i18n";
 import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { SignaturePad } from "@/features/SignaturePad";
 import { shownLineQty } from "@/features/jobLines";
@@ -20,16 +20,7 @@ import { T } from "@/ui/primitives";
 import { Card, Divider, RowView, Screen } from "@/ui/surfaces";
 import { ToggleRow } from "@/ui/toggleRow";
 import { DeclineSheet } from "./DeclineSheet";
-
-/** the server's refusals in the client's words: a member of the company signing by the client's link; no network; anything else */
-export function changeOrderPortalFail(t: (k: DictKey) => string, e: unknown): string {
-  const m = String((e as Error)?.message ?? e);
-  if (/client signs on the link/i.test(m)) return t("portalPreview.sign");
-  if (/link is not valid|job is closed|change order: it is/i.test(m)) return t("est.portal.invalid");
-  // the office changed it after the client opened the page: the page reloads and shows it as it is now (security-check S3)
-  if (/another amount|changed after the client saw it|changed meanwhile/i.test(m)) return t("chg.p.changed");
-  return /fetch|network|timeout|abort/i.test(m) ? t("portal.offline") : t("portal.failed");
-}
+import { changeOrderPortalFail } from "./changeOrderPortalFail";
 
 export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeOrderPortalData; token: string; back?: () => void; reload: () => void }) {
   const store = useStore();

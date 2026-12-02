@@ -6128,7 +6128,7 @@ export const es: Dict = {
   "chg.p.agreedOn": "Acordado el {date}",
   "chg.p.signAfter": "Usted aceptó este trabajo adicional — firme para confirmarlo.",
   "chg.linkNone": "No hay enlace — este trabajo adicional ya no espera al cliente",
-  "chg.copyFail": "No se pudo copiar el enlace",
+  "chg.copyFail": "El enlace no se copió — cópielo de nuevo",
   "chg.p.changed": "El trabajo adicional cambió — la página lo muestra como está ahora",
   "chg.sendMenu": "Enviar al cliente",
   "chg.sentDone": "Enviado — el enlace está en «⋯ → Copiar enlace»",
