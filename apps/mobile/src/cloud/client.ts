@@ -12,5 +12,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: Platform.OS === "web",
+    // #1822: «Продолжить с Google» comes back with a one-time code, exchanged by this app only (the verifier is in its
+    // storage) — never tokens in the address. Nothing else here goes through a link (sign-in is a code, spec 52)
+    flowType: "pkce",
   },
 });
