@@ -13,9 +13,9 @@ import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useDevice } from "@/theme/ThemeProvider";
-import { ChoiceChips, Segmented, TextField } from "../controls";
+import { Button, ChoiceChips, Segmented, TextField } from "../controls";
 import { GroupedList, GroupRow, ListGroup, type GroupRowProps } from "../groupedList";
-import { Screen } from "../surfaces";
+import { Empty, Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { shownGroups, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction } from "./types";
@@ -63,6 +63,11 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   const searchOpen = always || opened || p.search.value !== "";
   const groups = shownGroups(p.groups);
   const layout = templateLayout("list", { back: !!p.back, icons: !!p.headerIcons?.length, create: !!p.create, more: !!p.more?.length, chips: !!p.chips, filters: !!p.filters, searchOpen, empty: groups.length === 0 });
+  // a filter chip (not a view segment): its first item is «Все» — a search under another chip may miss what is in «Все»
+  const emptyKind = listEmptyKind(p.search.value, {
+    create: !!p.create,
+    filterChip: p.chips && p.chipsAs !== "segment" && p.chips.items.length ? { value: p.chips.value, first: p.chips.items[0].key } : undefined,
+  });
   const title = p.title;
   const searchIcon: IconAction = { icon: "search", a11y: t("tpl.searchIn", { x: p.title }), onPress: () => setOpened((o) => !o || p.search.value !== ""), testID: `${p.testID}-search` };
   const icons = always ? (p.headerIcons ?? []) : [searchIcon, ...(p.headerIcons ?? [])];
@@ -90,7 +95,20 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   );
   // the screen: the chips are the strip that sticks under the folded header (v2 «полоса разделов / сегмент прилипает»)
   const body = layout.body.includes("empty") ? (
-    <View testID={`${p.testID}-empty`}>{listEmptyKind(p.search.value) === "search" ? <EmptySearch q={p.search.value.trim()} testID={`${p.testID}-empty-search`} /> : p.empty}</View>
+    <View testID={`${p.testID}-empty`}>
+      {emptyKind === "search" ? (
+        <EmptySearch q={p.search.value.trim()} testID={`${p.testID}-empty-search`} />
+      ) : emptyKind === "searchInFilter" && p.chips ? (
+        <Empty
+          icon="search"
+          title={t("ui.emptySearch.inFilter", { q: p.search.value.trim() })}
+          testID={`${p.testID}-empty-search-filter`}
+          action={<Button testID={`${p.testID}-empty-search-all`} label={t("ui.emptySearch.showAll")} variant="secondary" onPress={() => p.chips?.onChange(p.chips.items[0].key)} />}
+        />
+      ) : (
+        p.empty
+      )}
+    </View>
   ) : (
     <GroupedList testID={`${p.testID}-groups`}>
       {groups.map((g) => (
