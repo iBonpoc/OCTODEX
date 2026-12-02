@@ -4367,6 +4367,7 @@ export const ru = {
   "mod.gutters.view.link": "Привязать к клиенту или лиду",
   "mod.gutters.view.empty": "Чертёж пуст — нарисуйте gutters",
   "mod.gutters.view.notFound": "Замер не найден",
+  "mod.gutters.view.lockedHint": "Подключите модуль, чтобы рисовать и сохранять замеры.",
   "mod.gutters.view.toList": "К списку замеров",
   "mod.gutters.view.help": "Чертёж замера, список деталей и смета из него. «Править чертёж» открывает холст, «Смета из замера» делает или обновляет смету.",
   "mod.gutters.view.u.ft": "фт",

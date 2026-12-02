@@ -4367,6 +4367,7 @@ export const en: Dict = {
   "mod.gutters.view.link": "Link to a client or lead",
   "mod.gutters.view.empty": "Nothing drawn yet — draw the gutters",
   "mod.gutters.view.notFound": "Measurement not found",
+  "mod.gutters.view.lockedHint": "Connect the module to draw and save measurements.",
   "mod.gutters.view.toList": "To measurements",
   "mod.gutters.view.help": "The measurement’s drawing, its parts and the estimate from it. «Edit the drawing» opens the canvas, «Estimate from measurement» makes or updates the estimate.",
   "mod.gutters.view.u.ft": "ft",

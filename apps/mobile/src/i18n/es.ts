@@ -4367,6 +4367,7 @@ export const es: Dict = {
   "mod.gutters.view.link": "Vincular a un cliente o prospecto",
   "mod.gutters.view.empty": "Aún no hay dibujo: dibuje las canaletas",
   "mod.gutters.view.notFound": "Medición no encontrada",
+  "mod.gutters.view.lockedHint": "Conecte el módulo para dibujar y guardar mediciones.",
   "mod.gutters.view.toList": "A las mediciones",
   "mod.gutters.view.help": "El dibujo de la medición, sus piezas y el estimado. «Editar el dibujo» abre el lienzo, «Estimado de la medición» crea o actualiza el estimado.",
   "mod.gutters.view.u.ft": "pies",

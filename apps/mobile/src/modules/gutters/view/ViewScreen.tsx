@@ -195,7 +195,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   if (!m) {
     const toList = () => (panel ? onGone() : router.replace(moduleHref("gutters", "list") as Href));
     return (
-      <View testID="view-not-found">
+      <View testID="view-not-found" style={{ gap: space[4] }}>
+        {/* #3583 (audit #3565, choice Б): the module is off (the demo site until «Подключить») — said first, with the way there; the
+            shared Banner (DS Б9), the «not found» stays under it */}
+        {moduleActive(store.db.company, KEY) ? null : (
+          <Banner tone="warn" testID="view-locked" title={t("mod.gutters.set.locked")} hint={t("mod.gutters.view.lockedHint")} action={{ label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") }} />
+        )}
         <NotFound title={t("mod.gutters.view.notFound")} listLabel={t("mod.gutters.view.toList")} onList={toList} />
       </View>
     );
