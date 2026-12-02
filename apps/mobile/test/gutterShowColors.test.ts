@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
-import { nextTab, notesLine, sameAs, withClientColors, withNotesLine } from "../src/modules/gutters/draw/showColors";
+import { nextTab, notesLine, sameAs, withClientColors, withNotesLine } from "../src/modules/gutters/draw/showColorsRule";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import type { Drawing } from "../src/modules/gutters/geometry";
 import { noteClientColors } from "../src/modules/gutters/estimateLink";

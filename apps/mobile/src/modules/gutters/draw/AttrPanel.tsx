@@ -7,7 +7,7 @@
  * an element's own value the company no longer offers stays as one more chip «нет в списке» (spec 33 П22.2 №7).
  */
 import { sizeText } from "../sizeText";
-import { Children, useEffect, useRef, useState } from "react";
+import { Children, useContext, useEffect, useRef, useState } from "react";
 import { Keyboard, ScrollView, useWindowDimensions, View } from "react-native";
 import { measureAfterKeyboard } from "./afterKeyboard";
 import { component, size as sizes, space } from "@octo/design-tokens";
@@ -18,6 +18,7 @@ import { Collapsible } from "@/ui/collapsible";
 import type { PickerItem } from "@/ui/pickerSheet";
 import { SelectField } from "@/ui/selectField";
 import { ColorField } from "@/ui/colorField";
+import { ShowColorsOpen } from "./ShowColors";
 import { ToggleRow } from "@/ui/toggleRow";
 import { OptionTiles } from "@/ui/optionTile";
 import { Icon, Press, T } from "@/ui/primitives";
@@ -426,11 +427,13 @@ function Tiles<K extends string>({ label, testID, items, value, onChange }: { la
 function ColorPick<A extends { material: string; finish?: "mill" | "painted"; color?: string }>({ a, set, ch, run }: { a: A; set: (p: Partial<A>) => void; ch: Choices; run?: { finish?: "mill" | "painted"; color?: string; material: string } }) {
   const { t } = useI18n();
   const colorLabel = useColorLabel();
+  // #3611 (founder 02.12: «показывает шоту клиент — подходит»): the showing to the client, first in the colour list
+  const showClient = useContext(ShowColorsOpen);
   if (MILL_ONLY.has(a.material)) return null;
   // one colour field for a gutter and a downspout (DS §9б.6, founder 23.11 05:25 «цвет — тот же селектор, что у gutter»)
   const { value, colors } = colorChoices(a, ch.palette, { asRun: (c) => t(k("colorAsRun"), { c }), mill: t(k("f.mill")), notOffered: t(k("notOffered")), color: colorLabel }, run);
   return (
-    <ColorField labelAbove label={t(k("color"))} testID="attr-color" colors={colors} value={value} onChange={(v) => {
+    <ColorField labelAbove label={t(k("color"))} testID="attr-color" colors={colors} value={value} topAction={showClient ? { label: t("mod.gutters.show.toClient"), onPress: showClient, testID: "attr-color-show" } : undefined} onChange={(v) => {
       if (v === "@run" && run) set(((run.finish ?? (run.color ? "painted" : "mill")) === "mill" ? { finish: "mill" } : { finish: "painted", color: run.color }) as Partial<A>);
       else if (v === "@mill") set({ finish: "mill" } as Partial<A>);
       else set({ finish: "painted", color: v } as Partial<A>);

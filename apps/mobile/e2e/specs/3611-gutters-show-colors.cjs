@@ -3,10 +3,11 @@
  * ДАНО a drawing with a gutter and a downspout. КОГДА «⋯ → Show colors to client» — ТОГДА the sheet in the CLIENT's language (a draft
  * without a client: the company's, English — rule 7, #3646) with «Gutters | Downspouts» and the arc. КОГДА the client chooses for Gutters —
  * ТОГДА it goes on to Downspouts and «Same as Gutters · <colour>» is there; pressed — both chosen. КОГДА «Done» — ТОГДА the gutter and the
- * downspout have the colour, a toast with «Вернуть»; «Вернуть» — the colours as before.
+ * downspout have the colour, a toast with «Вернуть»; «Вернуть» — the colours as before. The second way in: the gutter's window →
+ * «Цвет» → «Показать клиенту ›» first in the list — the same sheet.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, pressWhenStill, pressUndo, sheetGone } = require("../gutters.cjs");
+const { skipLength, pressWhenStill, pressUndo, sheetGone, openProps } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 // the downspout the canvas puts by itself (#1246) — the showing colours it too
 exports.autoDs = true;
@@ -77,4 +78,15 @@ exports.run = async (h) => {
   await tid("toast").filter({ hasText: /Цвета клиента записаны/ }).waitFor({ timeout: 5000 });
   await pressUndo(p);
   await waitFor(async () => (await elements()).find((e) => e.kind === "run").attrs.color === before, "«Вернуть»: the colour as before");
+
+  // the second way in: the gutter's window → «Цвет» → «Показать клиенту ›» (first in the list, ColorField topAction)
+  if (h.layout.width <= 390 && !(await tid("attr-panel").count())) await openProps(p);
+  await tid("attr-panel").waitFor({ timeout: 5000 });
+  await tid("attr-color").getByRole("button").first().click();
+  await tid("attr-color-show").waitFor({ timeout: 5000 });
+  h.expect(/Показать клиенту/.test(await tid("attr-color-show").innerText()), "«Показать клиенту ›» first in the colour list (the contractor's words)");
+  await h.shot("colour-list");
+  await tid("attr-color-show").click();
+  await tid("show-colors").waitFor({ timeout: 8000 });
+  h.expect((await tid("attr-color-picker").count()) === 0, "one sheet at a time: the list has gone");
 };

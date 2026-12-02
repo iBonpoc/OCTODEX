@@ -21,7 +21,7 @@ import { gutterData, K, KEY, ownFields, putMeasurement, removeMeasurement, undoA
 import { linesFromParts, resyncLines, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
-import { withNotesLine } from "./draw/showColors";
+import { withNotesLine } from "./draw/showColorsRule";
 import { readRules, toRulesOverride } from "./settings";
 import type { CatalogItem } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";

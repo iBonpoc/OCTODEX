@@ -6,7 +6,7 @@
  * is chosen and «Готово». Every word here is the CLIENT's language (rule 7, #3646): the phone is in the client's hands. The colour's
  * name — as the company has it; «Gutters» / «Downspouts» — English everywhere (#2979). Nothing is written until «Готово».
  */
-import { useState } from "react";
+import { createContext, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import type { DocLang } from "@/i18n";
@@ -19,7 +19,10 @@ import { T } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
 import { COLORS } from "../canvas/attrs";
 import { colorHex } from "../colorHex";
-import { nextTab, sameAs, type ClientColors, type PartKind } from "./showColors";
+import { nextTab, sameAs, type ClientColors, type PartKind } from "./showColorsRule";
+
+/** the drawing's way to open the showing — the colour field of a gutter / downspout puts «Показать клиенту ›» first in its list */
+export const ShowColorsOpen = createContext<(() => void) | null>(null);
 
 const PART: Record<PartKind, string> = { gutters: "Gutters", downspouts: "Downspouts" };
 

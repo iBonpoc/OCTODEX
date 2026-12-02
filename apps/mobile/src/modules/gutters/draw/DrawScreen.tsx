@@ -74,8 +74,8 @@ import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
 import { listPreview, partName } from "../prices";
 import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, makeEstimate, noteClientColors, removeMeasurementDetached } from "../estimateLink";
-import { ShowColors } from "./ShowColors";
-import { notesLine, withClientColors, type ClientColors } from "./showColors";
+import { ShowColors, ShowColorsOpen } from "./ShowColors";
+import { notesLine, withClientColors, type ClientColors } from "./showColorsRule";
 import { docDay } from "@/features/docPdf";
 import { COLORS } from "../canvas/attrs";
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
@@ -299,6 +299,9 @@ function DrawCanvas() {
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
   const [showOpen, setShowOpen] = useState(false);
+  // from the colour list of a gutter / downspout window (#3611): the window's edits are kept as its «Сохранить» keeps them, the window
+  // closes (one sheet at a time, DS Б1), the showing opens over the canvas
+  const openShow = () => { saveObj(); setSheet(false); setShowOpen(true); };
   /** the client's language for the showing and the notes line (rule 7, #3646): the measurement's client / lead, else the company's */
   const showLang = clientLangOf(store.db, { leadId: m?.leadId ?? null, propertyId: m?.propertyId ?? null });
   /**
@@ -1514,6 +1517,7 @@ function DrawCanvas() {
   const gB = ghost && view ? toScreen(view, ghost.b) : null;
 
   return (
+    <ShowColorsOpen.Provider value={canSave && drawing.runs.length > 0 ? openShow : null}>
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="draw-screen" onStartShouldSetResponderCapture={() => { touched.current = true; return false; }}>
       {/* no edge swipe back on the canvas (founder 09.11): drawing from the left edge left the screen */}
       <Stack.Screen options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
@@ -1859,5 +1863,6 @@ function DrawCanvas() {
       </Sheet>
       {winAsk}
     </View>
+    </ShowColorsOpen.Provider>
   );
 }
