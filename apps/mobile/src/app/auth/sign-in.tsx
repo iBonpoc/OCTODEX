@@ -306,6 +306,10 @@ export default function SignIn() {
               {typo ? (
                 <Button label={t("auth.typo", { email: typo })} variant="ghost" onPress={() => setEmail(typo)} testID="auth-typo" />
               ) : null}
+              {/* #3716: an error under the email field that says «напишите в поддержку» has its way there — the same button as a form error */}
+              {err?.place === "email" && err.support && canSupport ? (
+                <Button label={t("auth.support")} variant="ghost" icon="mail" onPress={support} testID="auth-email-support" />
+              ) : null}
             </View>
             <View style={{ gap: space[1] }}>
               <LegalAgree

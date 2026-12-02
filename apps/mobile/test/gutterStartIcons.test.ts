@@ -1,19 +1,22 @@
 /**
- * #3583 п.2 (audit #3565, rule 32 «у каждого пункта свой значок»): on «Начать замер» a place's card had the pin twice — its own
- * icon on the left and the pin of its address. The card's icon is another drawing than the address's.
+ * #3583 п.2 (audit #3565, rule 32 «у каждого пункта свой значок»): on «Начать замер» a place's row wore the address's pin — the
+ * icon every address fact has (FACT_ICON.addr). A place is a property: its row has the property's icon, another drawing than the pin.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { icons } from "@octo/design-tokens/src/icons";
+import { FACT_ICON } from "@/ui/listCardLayout";
 
 const src = readFileSync(join(__dirname, "../src/modules/gutters/list/StartScreen.tsx"), "utf8");
 
-describe("unit:gutterStartIcons — a place's card on «Начать замер»", () => {
-  it("its icon is not the address's pin, nor the same drawing", () => {
-    const lead = /start-place-[^\n]*lead=\{\{ kind: "icon", icon: "(\w+)" \}\}/.exec(src)?.[1];
-    expect(lead).toBeTruthy();
-    expect(lead).not.toBe("pin");
-    expect((icons as Record<string, string>)[lead!]).not.toBe((icons as Record<string, string>).pin);
+describe("unit:gutterStartIcons — a place's row on «Начать замер»", () => {
+  it("its icon is the property's, not the address's pin, nor the same drawing", () => {
+    const lead = /start-place-[^\n]*lead=\{\{\s*icon:\s*"(\w+)"\s*\}\}/.exec(src)?.[1];
+    expect(lead).toBe("property");
+    expect(lead).not.toBe(FACT_ICON.addr);
+    const draw = icons as Record<string, string>;
+    expect(draw[lead!]).toBeTruthy();
+    expect(draw[lead!]).not.toBe(draw[FACT_ICON.addr]);
   });
 });

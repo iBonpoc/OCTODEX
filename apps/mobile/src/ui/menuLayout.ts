@@ -29,6 +29,14 @@ export function fitMenuPlace(o: { x: number; w: number; winW: number; minW: numb
   return { left: Math.max(o.edgeL, Math.min(o.x, o.winW - o.edgeR - o.maxW)), minWidth: o.minW, maxWidth: o.maxW };
 }
 
+/**
+ * How wide a value menu at its field may grow (DS §9б.4): as its words, up to `select.menuMaxW` 280; a menu of PEOPLE (rows with an
+ * avatar — `PeopleField`) grows up to the field's own width, so a long name is not cut «…» (review #3710: 390 and 1280).
+ */
+export function fitMenuMaxW(o: { fieldW: number; people: boolean }): number {
+  return o.people ? Math.max(component.select.menuMaxW, o.fieldW) : component.select.menuMaxW;
+}
+
 /** more than `maxItems`, a picture or a line under the name make a list, not a menu (DS §9б.1 п.6); long names — the place that
  *  knows its words says `list` (a count of letters would flip with the language and the data) */
 export function opensList(items: { label?: string; leading?: unknown; subtitle?: string }[], maxItems: number): boolean {

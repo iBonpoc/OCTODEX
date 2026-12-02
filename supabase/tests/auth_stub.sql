@@ -23,10 +23,12 @@ create table if not exists auth.users (
   created_at          timestamptz not null default now()
 );
 
--- Как в Supabase: sub из JWT, который PostgREST кладёт в request.jwt.claim.sub.
+-- Как в Supabase: sub из JWT — старый PostgREST кладёт его в request.jwt.claim.sub, новый — только в request.jwt.claims
+-- (#3724: тесты должны видеть оба пути, иначе сброс одного из них не проверен).
 create or replace function auth.uid()
 returns uuid language sql stable as $$
-  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+  select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
+                  (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid;
 $$;
 
 grant usage on schema auth to anon, authenticated, service_role;

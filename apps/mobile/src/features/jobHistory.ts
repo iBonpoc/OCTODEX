@@ -80,3 +80,11 @@ export function enRouteSms(db: DB, customerId: string | undefined, at: string): 
   const c = db.customers.find((x) => x.id === customerId);
   return tc("job3.etaSms", { name: (c?.name ?? "").split(" ")[0] ?? "", company: db.company?.name ?? "", time: at });
 }
+
+/** «Мастер опаздывает» SMS to the client (#3519, review of #3566): the technician is a little late — no arrival time (none is known
+ *  yet); in the CLIENT's language (rule 7), as `enRouteSms` */
+export function lateSms(db: DB, customerId: string | undefined): string {
+  const tc = tFor(docLanguageFor(db, { customerId }));
+  const c = db.customers.find((x) => x.id === customerId);
+  return tc("rw3519.lateSms", { name: (c?.name ?? "").split(" ")[0] ?? "", company: db.company?.name ?? "" });
+}

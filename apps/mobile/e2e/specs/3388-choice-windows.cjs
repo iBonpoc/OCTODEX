@@ -9,6 +9,9 @@
  * С4 В шторке: под заголовком «Сейчас · Черновик»; «Клиент одобрил без подписи ›» открывает страницу той же шторки «Как клиент
  *    согласился», шторка одна; «Подпись клиента здесь» — с «›» (отдельный экран): нажатие закрывает шторку.
  * С5 ChoiceList в шторке: нажатие выбирает и закрывает шторку.
+ * С6 Кружок слева (слово основателя 02.12.2026, #2527): у каждой строки выбора кружок (`-mark`) слева от аватара и заголовка, справа
+ *    ничего; выбранный один — точка внутри (`-check`); несколько (`listbox`) — нажатие добавляет третьего и убирает, у выбранных
+ *    кружок с галочкой, подпись «Выбрано: N».
  */
 const { sheetGone } = require("../sheet.cjs");
 
@@ -90,4 +93,31 @@ exports.run = async (h) => {
   await tid("showcase-choice-sheet-carlos").click();
   await sheetGone(p);
   h.expect(/Carlos Ruiz/.test(await text("showcase-choice-list-picked")), `С5 ${L}: the sheet chose and closed`);
+
+  // С6: the circle on the left (founder 02.12.2026, #2527): before the avatar and the title, nothing after the title
+  const left = await p.evaluate((id) => {
+    const r = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getBoundingClientRect().height > 0);
+    const m = r?.querySelector(`[data-testid="${id}-mark"]`);
+    if (!r || !m) return null;
+    const rb = r.getBoundingClientRect();
+    const mb = m.getBoundingClientRect();
+    const words = [...r.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && /Carlos Ruiz/.test(d.textContent ?? ""))[0]?.getBoundingClientRect();
+    return { markLeft: mb.left - rb.left, markRight: mb.right, words: words ? words.left : null, rowRight: rb.right, w: mb.width };
+  }, row("carlos"));
+  h.expect(!!left && left.markLeft <= 20 && left.w >= 20 && left.w <= 24, `С6 ${L}: the circle stands at the left edge (${JSON.stringify(left)})`);
+  h.expect(!!left && left.words !== null && left.words > left.markRight, `С6 ${L}: the title stands after the circle (${JSON.stringify(left)})`);
+  h.expect(await has(`${row("carlos")}-check`), `С6 ${L}: the chosen one has the dot inside its circle`);
+  h.expect(await has(`${row("emily")}-mark`) && !(await has(`${row("emily")}-check`)), `С6 ${L}: a row not chosen — an empty circle`);
+  // several: 2–3 techs on one visit
+  const many = (k) => `showcase-choice-many-${k}`;
+  await tid("showcase-choice-many").scrollIntoViewIfNeeded();
+  h.expect((await p.locator('[data-testid="showcase-choice-many"][role="listbox"][aria-multiselectable="true"]').count()) >= 1, `С6 ${L}: several — a multiselectable listbox`);
+  h.expect(await has(`${many("ivan")}-check`) && await has(`${many("emily")}-check`), `С6 ${L}: two chosen at the start`);
+  await tid(many("carlos")).click();
+  await p.waitForFunction((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getAttribute("aria-selected") === "true"), many("carlos"), { timeout: 3000 });
+  h.expect(/Выбрано: 3/.test(await text("showcase-choice-many-picked")), `С6 ${L}: three techs chosen`);
+  await h.shot("choice-many");
+  await tid(many("ivan")).click();
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="showcase-choice-many-picked"]')].some((e) => /Выбрано: 2/.test(e.textContent ?? "")), null, { timeout: 3000 });
+  h.expect(!(await has(`${many("ivan")}-check`)), `С6 ${L}: a second tap takes the tech away`);
 };

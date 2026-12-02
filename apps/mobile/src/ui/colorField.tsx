@@ -13,6 +13,11 @@ export interface ColorChoice<K extends string> {
   top?: boolean;
 }
 
+/** the palette as list rows — a sample and a name in each (the list of `ColorField` and the «all colours» list of `ArcColorPicker`) */
+export function colorItems<K extends string>(colors: ColorChoice<K>[]): PickerItem<K>[] {
+  return colors.map((x) => ({ key: x.key, label: x.label, top: x.top, ...(x.hex ? { leading: { swatch: x.hex } } : x.none ? { leading: { none: true } } : {}) }));
+}
+
 /**
  * The one colour field (DS §9б.6, founder 23.11.2026: one colour field for every part of a module): the field shows the sample and the
  * name with «›»; the tap opens the list — the special ones first as their own group, then the palette, a sample and a name in each
@@ -38,6 +43,6 @@ export function ColorField<K extends string>({
   labelAbove?: boolean;
   testID?: string;
 }) {
-  const items: PickerItem<K>[] = colors.map((x) => ({ key: x.key, label: x.label, top: x.top, ...(x.hex ? { leading: { swatch: x.hex } } : x.none ? { leading: { none: true } } : {}) }));
+  const items = colorItems(colors);
   return <SelectField label={label} value={value} items={items} onChange={onChange} placeholder={placeholder} error={error} labelAbove={labelAbove} testID={testID} />;
 }

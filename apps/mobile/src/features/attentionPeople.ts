@@ -63,3 +63,14 @@ export function attentionPeople(db: DB, items: AttentionItem[]): AttentionPerson
   for (const p of by.values()) p.items.sort((a, b) => b.score - a.score);
   return [...by.values()].sort((a, b) => b.score - a.score);
 }
+
+/**
+ * The reason's words without the person's name, for a place where the name stands already (the top card of «Разбор», #3519 review of
+ * #3566: «в герое имя не дважды»): «Лид без ответа 22 мин · Angela Rossi» → «Лид без ответа 22 мин»; the separators left at the
+ * cut («·», «→», «:») go too. Without the name in it the words stay as they are.
+ */
+export function withoutName(label: string, name: string): string {
+  if (!name || !label.includes(name)) return label;
+  const rest = label.split(name).map((x) => x.trim()).filter(Boolean).join(" ");
+  return rest.replace(/^[\s·→:,]+|[\s·→:,]+$/g, "") || label;
+}

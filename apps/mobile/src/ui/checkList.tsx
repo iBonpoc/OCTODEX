@@ -1,36 +1,35 @@
 /**
- * CheckList (visual v2 «Чек-лист», образец №1 AGFlow): the items of a visit's or a job's list in a column joined by one line.
- * Each item is a `DoneCircle look="list"` (the one mark of a deed, a `checkbox` with `checked`): a row `checkList.row` 34, the circle
- * `checkList.dot` 20 — open a dashed ring, done a light circle with a dark check; the word 15/500, a done one `mut`. One line
- * `checkList.line` 1 `off` runs through the circles' centres from the first to the last. Inside `ReadOnly` the marks do not press. testIDs: `<testID>-<key>`.
+ * CheckList (DS §9 А4; sample S41 Task Progress Card, founder 02.12 #3480): an optional header with progress (`ChecklistProgress` —
+ * «Сделано 3 из 7» and the bar), then the items in a column. Each item is a `DoneCircle look="list"` (the one mark of a deed, a `checkbox`
+ * with `checked`): a row `checkList.row` 44 (a gloved finger), the circle `checkList.dot` 22 — open a `mut` ring, done `ink` with the check;
+ * the done words `mut` and struck through (#3562); the order stays (done items do not sink). No joining line (designer #3260).
+ * Inside `ReadOnly` the marks do not press. testIDs: `<testID>-<key>`, the header `<testID>-progress`.
  */
 import { View } from "react-native";
-import { component } from "@octo/design-tokens";
-import { useTheme } from "@/theme/ThemeProvider";
+import { space } from "@octo/design-tokens";
+import { ChecklistProgress } from "./checklistProgress";
 import { DoneCircle } from "./doneCircle";
 
 export type CheckItem = { key: string; label: string; done: boolean };
 
-export function CheckList({ items, onToggle, testID }: { items: CheckItem[]; onToggle: (key: string, done: boolean) => void; testID?: string }) {
-  const { c } = useTheme();
-  const k = component.checkList;
+export function CheckList({ items, onToggle, caption, testID }: { items: CheckItem[]; onToggle: (key: string, done: boolean) => void; /** the header with progress (`ChecklistProgress`): what the list is of */ caption?: string; testID?: string }) {
   if (!items.length) return null;
   return (
-    <View testID={testID}>
-      {items.length > 1 ? (
-        <View pointerEvents="none" style={{ position: "absolute", left: (k.dot - k.line) / 2, top: k.row / 2, bottom: k.row / 2, width: k.line, backgroundColor: c.off }} />
-      ) : null}
-      {items.map((it) => (
-        <DoneCircle
-          key={it.key}
-          look="list"
-          done={it.done}
-          label={it.label}
-          title={it.label}
-          onChange={(d) => onToggle(it.key, d)}
-          testID={testID ? `${testID}-${it.key}` : undefined}
-        />
-      ))}
+    <View testID={testID} style={{ gap: space[2] }}>
+      {caption ? <ChecklistProgress testID={testID ? `${testID}-progress` : undefined} caption={caption} done={items.filter((x) => x.done).length} total={items.length} /> : null}
+      <View>
+        {items.map((it) => (
+          <DoneCircle
+            key={it.key}
+            look="list"
+            done={it.done}
+            label={it.label}
+            title={it.label}
+            onChange={(d) => onToggle(it.key, d)}
+            testID={testID ? `${testID}-${it.key}` : undefined}
+          />
+        ))}
+      </View>
     </View>
   );
 }

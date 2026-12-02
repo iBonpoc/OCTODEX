@@ -51,11 +51,13 @@ import { invoiceTitle } from "@/features/invoiceTitle";
 import { signedText } from "@/i18n/translate";
 import { jobCancelRefusal } from "@/features/jobCancel";
 import { CancelJobSheet, CancelledJobBody } from "@/features/job/CancelJob";
-import { jobFigures } from "@/features/client/nextStep";
+import { jobFigures, wholeFigures } from "@/features/client/nextStep";
 import { jobHeadParts } from "@/features/job/headName";
 import { NowCard } from "@/ui/nowCard";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
+import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
+import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 
 /** the job's sections, in the strip under the header (BUILD-SPEC §2.5) */
 type Section = "overview" | "visits" | "estimates" | "invoices" | "expenses" | "orders" | "photos" | "notes";
@@ -80,10 +82,11 @@ const SECTION_LABEL: Record<Section, DictKey> = {
  * address in the card only. Rare and dangerous — «⋯», what is made from the job — «＋».
  */
 export default function JobScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `co=1` — «⋯ → Доп. работы» of the job's approved estimate: the job opens with the sheet
+  const { id, co } = useLocalSearchParams<{ id: string; co?: string }>();
   const store = useStore();
   const { db } = store;
-  const { t, money, moneyWhole, day, time, duration } = useI18n();
+  const { t, moneyWhole, day, time, duration } = useI18n();
   const toast = useToast();
   const [tab, setTab] = useState<Section>("overview");
   const [filter, setFilter] = useState<JobHistoryFilter>("all");
@@ -92,6 +95,8 @@ export default function JobScreen() {
   const [restSent, setRestSent] = useState(false);
   const [calling, setCalling] = useState<CallPreset | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  // #3131 В3а: «＋ → Доп. работы» opens the sheet of this job
+  const [changeOrderOpen, setChangeOrderOpen] = useState(co === "1");
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   // #3124 В1: the same look as the client card («⋯ → Вид»), one value on the device
   const [look, setLook] = useClientLook();
@@ -232,7 +237,7 @@ export default function JobScreen() {
           : next
             ? { main: { label: t("proto.job.openVisit"), onPress: () => openVisit(next.id), reason: t("proto.job.nextVisit", { when: nextWhen, who: nextWho }), testID: "job-next-open" } }
             : payTo
-              ? { main: { label: t("job3.main.pay"), onPress: () => router.push(payTo as never), reason: payCents > 0 ? `${t("job3.dueNow")} ${money(payCents)}` : undefined, testID: "job-next-pay" } }
+              ? { main: { label: t("job3.main.pay"), onPress: () => router.push(payTo as never), reason: payCents > 0 ? `${t("job3.dueNow")} ${moneyWhole(payCents)}` : undefined, testID: "job-next-pay" } }
               : canSchedule && !visits.length
                 ? { main: { label: t("proto.job.schedule"), onPress: schedule, reason: t("job3.noVisit"), testID: "job-next-schedule" } }
                 : office && j.status !== "done" && j.status !== "unscheduled"
@@ -240,12 +245,13 @@ export default function JobScreen() {
                   : null;
   const cancelBlocked = jobCancelRefusal(db, j.id, "x", store.role);
   const estimateHref = c ? `/estimate/new?customerId=${c.id}${p ? `&propertyId=${p.id}` : ""}` : null;
-  const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id }) : [];
+  const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id, changeOrder: canWriteChangeOrder(db, store.role, j.id) }) : [];
   // «Создать» (Jobber Create): what is made from the job, the job already filled in
   const create = makes.length ? { a11y: `${t("proto.job.create")}: ${j.title}`, items: makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })) } : undefined;
   const onCreate = (k: string) => {
     const m = makes.find((x) => x.id === k);
     if (m?.href) router.push(m.href as never);
+    else if (m?.act === "changeOrder") setChangeOrderOpen(true);
   };
   // «⋯»: rare and dangerous; the number of the job first (wireframe №6 «номер JOB — в ⋯»), «Отменить работу…» red and last
   const more: MoreAction = [
@@ -285,7 +291,9 @@ export default function JobScreen() {
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
   /* ---------- «Сейчас»: the next visit, the address small, the figures, the one step inside (v2 «Объект») ---------- */
-  const figs = showMoney ? jobFigures(j, invoices) : null;
+  const exact = showMoney ? jobFigures(j, invoices) : null;
+  // the trio in whole dollars adds up (#3631): «Остаток» is the difference of the shown sums
+  const figs = exact ? wholeFigures(exact) : null;
   const e0 = estimates[0];
   const nowCard = (
     <NowCard
@@ -304,9 +312,9 @@ export default function JobScreen() {
       trio={
         figs
           ? [
-              { value: money(figs.contract), label: t(e0 ? "proto.client.stEstimate" : "w2b.job.contract") },
-              { value: money(figs.paid), label: t("cl6.money.paid") },
-              { value: money(figs.remaining), label: t("w2b.client.left") },
+              { value: moneyWhole(figs.contract), label: t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e0 ? "proto.client.stEstimate" : "w2b.job.contract") },
+              { value: moneyWhole(figs.paid), label: t("cl6.money.paid") },
+              { value: moneyWhole(figs.remaining), label: t("w2b.client.left") },
             ]
           : undefined
       }
@@ -339,7 +347,7 @@ export default function JobScreen() {
             compact
             testID="job-profit"
             title={t("proto.job.profitNow")}
-            value={`${money(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`}
+            value={`${moneyWhole(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`}
             onPress={() => open("expenses")}
           />
         ) : null}
@@ -416,8 +424,28 @@ export default function JobScreen() {
     );
   };
   const newEstimate = office && estimateHref && !j.estimateId && makes.some((m) => m.id === "estimate") ? () => router.push(estimateHref as never) : undefined;
-  const estimatesSection = estimates.length ? (
-    <ListGroup separate testID="job-estimates">{estimates.map(estimateCard)}</ListGroup>
+  // #3131 В3а (spec 82 §7, spec 74 п.3): «Доп. работы №N · CO-0001 · статус · +$X» under the estimate
+  const changeOrders = changeOrdersOf(db, j.id);
+  const changeOrderCard = (co: (typeof changeOrders)[number], i: number) => {
+    const v = CHANGE_ORDER_VIEW[co.status];
+    return (
+      <GroupRow
+        key={co.id}
+        testID={`job-co-${co.id}`}
+        lead={{ icon: "hammer" }}
+        title={t("chg.row", { n: co.seq ?? i + 1 })}
+        titleNote={co.number}
+        figureRight
+        value={`${co.amountCents < 0 ? "−" : "+"}${moneyWhole(Math.abs(co.amountCents))}`}
+        status={{ status: v.s, label: t(v.l), draft: v.d }}
+      />
+    );
+  };
+  const estimatesSection = estimates.length || changeOrders.length ? (
+    <ListGroup separate testID="job-estimates">
+      {estimates.map(estimateCard)}
+      {changeOrders.map(changeOrderCard)}
+    </ListGroup>
   ) : (
     <View testID="job-money-no-estimate">
       <Empty
@@ -438,7 +466,7 @@ export default function JobScreen() {
   ) : (
     // the technician: only «К оплате» and the invoices of his job (13 §3.4 «Деньги», 15-flows §4 в. 3)
     <ListGroup testID="job-due" inset={space[4]}>
-      <GroupRow title={t("job3.dueNow")} value={money(payCents)} />
+      <GroupRow title={t("job3.dueNow")} value={moneyWhole(payCents)} />
       {invoices.map((i) => (
         <GroupRow
           key={i.id}
@@ -446,7 +474,7 @@ export default function JobScreen() {
           testID={`job-invoice-${i.id}`}
           title={(i.title && invoiceTitle(i, t)) || i.number || t("inv.title")}
           subtitle={i.title ? i.number : undefined}
-          value={money(invoiceOwes(i))}
+          value={moneyWhole(invoiceOwes(i))}
           onPress={() => router.push(`/invoice/${i.id}`)}
         />
       ))}
@@ -457,8 +485,8 @@ export default function JobScreen() {
     <>
       {/* the result first: spent and the profit, then the receipts */}
       <ListGroup testID="job-expense-sum" inset={space[4]}>
-        <GroupRow compact title={t("jobs.expenses")} value={money(pr.expenses)} />
-        <GroupRow compact title={t("jobs.profit")} value={`${money(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`} />
+        <GroupRow compact title={t("jobs.expenses")} value={moneyWhole(pr.expenses)} />
+        <GroupRow compact title={t("jobs.profit")} value={`${moneyWhole(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`} />
       </ListGroup>
       <SectionTitle
         title={t("jobs.costs")}
@@ -477,7 +505,7 @@ export default function JobScreen() {
               lead={{ icon: "wallet" }}
               title={expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))}
               subtitle={`${t(`exp.cat.${x.category}` as DictKey)} · ${day(x.at)}`}
-              value={money(x.amountCents)}
+              value={moneyWhole(x.amountCents)}
             />
           ))}
         </ListGroup>
@@ -524,7 +552,7 @@ export default function JobScreen() {
               lead={{ icon: e.icon }}
               title={t(e.title)}
               subtitle={[day(e.at), e.reason ? t(e.reason) : undefined, e.detail].filter(Boolean).join(" · ")}
-              value={e.cents !== undefined ? money(e.cents) : undefined}
+              value={e.cents !== undefined ? moneyWhole(e.cents) : undefined}
               onPress={e.href ? () => router.push(e.href as never) : undefined}
             />
           ))}
@@ -613,6 +641,7 @@ export default function JobScreen() {
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
+      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} />
     </>
   );
 }

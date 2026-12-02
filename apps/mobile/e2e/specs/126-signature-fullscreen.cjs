@@ -34,7 +34,9 @@ exports.run = async (h) => {
   for (let i = 1; i <= 25; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: Math.round(x0 + Math.sin(i / 3) * 30), y: Math.round(y0 + i * 18), id: 1 }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await p.waitForTimeout(300);
-  const d = await full.locator("path").first().getAttribute("d");
+  // the ink draws a stroke in a few paths (one per width step, #2215) — the whole stroke is all of them
+  const allD = (loc) => loc.locator("path").evaluateAll((els) => els.map((e) => e.getAttribute("d") ?? "").join(" "));
+  const d = await allD(canvas); // the canvas only: the buttons under it draw their icons with paths too
   const nums = (d ?? "").match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
   const xs = nums.filter((_, i) => i % 2 === 0);
   h.expect(xs.length > 10 && Math.max(...xs) - Math.min(...xs) > 300, `the stroke runs along the canvas (x span ${Math.round(Math.max(...xs) - Math.min(...xs))})`);
@@ -44,9 +46,15 @@ exports.run = async (h) => {
   h.expect((await full.count()) === 0 || !(await full.isVisible()), "«Готово» closes the full screen");
   const approve = p.getByRole("button", { name: /Одобрить и подписать|Approve and sign/ }).last();
   h.expect(await approve.isEnabled(), "the stroke is back in the field — «Одобрить и подписать» is on");
-  const fieldD = await p.getByLabel(/расписывается|signs here/i).last().locator("path").first().getAttribute("d");
+  const fieldD = await allD(p.getByLabel(/расписывается|signs here/i).last());
   const fx = (fieldD ?? "").match(/-?\d+(\.\d+)?/g)?.map(Number).filter((_, i) => i % 2 === 0) ?? [];
-  h.expect(fx.length === xs.length && Math.max(...fx) <= 400, `the same points, scaled to the field (${fx.length} vs ${xs.length})`);
+  // the same stroke, scaled evenly to the field: x and y shrink by one factor (the drawn ink splits a stroke into width
+  // steps, so the drawn numbers are compared by extent, not one by one)
+  const ys = nums.filter((_, i) => i % 2 === 1);
+  const fy = (fieldD ?? "").match(/-?\d+(\.\d+)?/g)?.map(Number).filter((_, i) => i % 2 === 1) ?? [];
+  const span = (a) => Math.max(...a) - Math.min(...a);
+  const kx = span(fx) / span(xs), ky = span(fy) / span(ys);
+  h.expect(fx.length > 10 && kx < 1 && Math.abs(kx - ky) < 0.03 * kx && Math.max(...fx) <= 400, `the same stroke, scaled evenly to the field (x × ${kx.toFixed(3)}, y × ${ky.toFixed(3)})`);
 
   // «Отмена» keeps the field as it was
   await expand.last().click();
@@ -54,7 +62,7 @@ exports.run = async (h) => {
   await full.getByRole("button", { name: /^(Очистить|Clear|Borrar)/ }).last().click();
   await full.getByRole("button", { name: /^(Отмена|Cancel|Cancelar)$/ }).last().click();
   await p.waitForTimeout(400);
-  const after = await p.getByLabel(/расписывается|signs here/i).last().locator("path").first().getAttribute("d");
+  const after = await allD(p.getByLabel(/расписывается|signs here/i).last());
   h.expect(after === fieldD, "«Отмена» keeps the signature in the field");
 
   // the phone turned to landscape while the full screen is open: the pad is upright. (Opened first, then turned: in an

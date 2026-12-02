@@ -2,19 +2,20 @@ import { useId } from "react";
 import { Platform, View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
-import { CheckMark } from "./checkMark";
+import { ChoiceMark } from "./choiceMark";
 import { Avatar } from "./controls";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
-import { choiceAccessory, choiceKeepsMarkPlace, choiceRole, choiceRowHeight, choiceSaid, choiceShowsValue, iconAsAvatar, type ChoiceRowKind } from "./choiceRowRule";
+import { choiceAccessory, choiceMarkKind, choiceRole, choiceRowHeight, choiceSaid, choiceShowsValue, iconAsAvatar, type ChoiceRowKind } from "./choiceRowRule";
 
 /** `large` — the icon at the avatar's size, in a list of people («Не назначать» `minusCircle`) */
 export type ChoiceRowLead = { icon: IconKey; large?: boolean } | { avatar: string };
 
 /**
  * One row of a choice window (DS §9в, #3388; founder «да» 02.12.2026 — #3429). 48 (`rowOption`; 44 on 820 / 1280), with a subtitle 56
- * (`choiceRow.sub`); on the left an icon 24 or an avatar 32; on the right ONE of: the thin check `ink` (a chosen value), «›» (the next
- * step), nothing. No fill and no `acc` on the chosen row. A dangerous action — red word with its red icon (`status.bad.text`, rule 2).
+ * (`choiceRow.sub`). A CHOICE row: first the circle `ChoiceMark` on the left (founder 02.12.2026, #2527: «Кружок слева» — one: a radio
+ * circle, several: a circle with a check), then an icon 24 or an avatar 32, the title; nothing on the right. An ACTION row: an icon or
+ * an avatar, the title, on the right «›» (the next step) or nothing. No fill and no `acc` on the chosen row. A dangerous action — red word with its red icon (`status.bad.text`, rule 2).
  * The row stands in a group card (`ChoiceList`, `ActionList`): the side field 16, the hairline from the text. The rules — `choiceRowRule.ts`.
  */
 export function ChoiceRow({
@@ -40,7 +41,7 @@ export function ChoiceRow({
   lead?: ChoiceRowLead;
   /** the group's lead place (the widest lead): a row without a lead keeps it empty, so the titles line up */
   leadSlot?: number;
-  /** a choice row: chosen — the check on the right */
+  /** a choice row: chosen — the circle on the left is filled */
   selected?: boolean;
   /** a choice of several: `option` + `aria-selected` instead of `radio` */
   multiple?: boolean;
@@ -65,6 +66,7 @@ export function ChoiceRow({
   const acc = choiceAccessory(shape);
   const minHeight = choiceRowHeight({ subtitle: !!subtitle, wide });
   const role = choiceRole(kind, multiple);
+  const mark = choiceMarkKind(kind, multiple);
   const web = Platform.OS === "web";
   // the web drops `accessibilityHint`: the hint is a hidden line the row points to (`aria-describedby`)
   const hintId = `choice-hint-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -97,6 +99,7 @@ export function ChoiceRow({
         opacity: dim || off ? component.dimOpacity : 1,
       }}
     >
+      {mark ? <ChoiceMark kind={mark} on={!!selected} testID={testID} /> : null}
       {lead && "icon" in lead ? (
         <View style={{ width: leadSlot || (lead.large ? component.choiceRow.avatar : size.iconMd), alignItems: "center" }}>
           {/* among avatars the round icon's circle is the avatar's size (it overflows only its box's empty corners) */}
@@ -126,16 +129,10 @@ export function ChoiceRow({
           </T>
         </View>
       ) : null}
-      {acc === "check" ? (
-        <View style={{ width: size.iconMd, alignItems: "center" }}>
-          <CheckMark testID={testID ? `${testID}-check` : undefined} />
-        </View>
-      ) : acc === "next" ? (
+      {acc === "next" ? (
         <View testID={testID ? `${testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
         </View>
-      ) : choiceKeepsMarkPlace(shape) ? (
-        <View style={{ width: size.iconMd }} />
       ) : null}
       {web && hint ? (
         <View nativeID={hintId} style={{ display: "none" }}>
