@@ -62,6 +62,14 @@ export const REJECT_REASONS = {
   price_group_full: "price.group.rejFull",
   // #3639 (migration 20261117820000): a tech's write on a property deleted meanwhile — said, never dropped silently (rule 6)
   property_deleted: "sync.rej.propertyDeleted",
+  // «Доп. работы» (spec 82, #3131; migrations 20261117840000, 20261117860000)
+  change_order_conflict: "co.rej.conflict",
+  change_order_total_mismatch: "co.rej.totalMismatch",
+  change_order_below_billed: "co.rej.belowBilled",
+  change_order_locked: "co.rej.locked",
+  change_order_job_closed: "co.rej.jobClosed",
+  change_order_signature_required: "co.rej.signatureRequired",
+  change_order_bad_doc: "co.rej.badDoc",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
@@ -132,6 +140,8 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #3639: a tech's late estimate or measurement on a property deleted meanwhile (22023 property_deleted): a card says why
   if ((op.k === "estimate.add" || op.k === "estimate.save") && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
   if (op.k === "module.op" && reason === "property_deleted") return { ...base, what: "module", href: `/module/${op.module}/draw`, labelKey: "sync.rej.propertyDeletedTitle", reason };
+  // «Доп. работы» are money: any refusal is a card on the job, never dropped silently (rule 6); a known reason says why
+  if (op.k === "co.save" || op.k === "co.approve" || op.k === "co.delete") return { ...base, what: "job", href: `/job/${op.jobId}`, labelKey: "co.rej.title", ...(reason ? { reason } : {}) };
   if (!isMoneyOp(item, MONEY_KINDS)) return null;
   switch (op.k) {
     case "estimate.deposit": return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents };

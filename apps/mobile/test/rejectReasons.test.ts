@@ -37,6 +37,14 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       client_owes: "clients.rej.owes",
       // #3639: a tech's write on a property deleted meanwhile (migration 20261117820000, db T493)
       property_deleted: "sync.rej.propertyDeleted",
+      // «Доп. работы» (spec 82, #3131; migrations 20261117840000, 20261117860000)
+      change_order_conflict: "co.rej.conflict",
+      change_order_total_mismatch: "co.rej.totalMismatch",
+      change_order_below_billed: "co.rej.belowBilled",
+      change_order_locked: "co.rej.locked",
+      change_order_job_closed: "co.rej.jobClosed",
+      change_order_signature_required: "co.rej.signatureRequired",
+      change_order_bad_doc: "co.rej.badDoc",
       // spec 37: purchase orders (migration 20261110090000, db T156, T157)
       po_receiving: "po.rej.receiving",
       po_cancelled: "po.rej.cancelled",
@@ -107,5 +115,14 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     expect(rejectedOf(mod, "property_deleted: the property was deleted", NOW, me, "property_deleted")).toMatchObject({ what: "module", href: "/module/gutters/draw", labelKey: "sync.rej.propertyDeletedTitle", reason: "property_deleted" });
     // without the hint a non-money op stays as before (no card)
     expect(rejectedOf(add, "x", NOW, me)).toBeNull();
+  });
+  it("#3131: a refused «Доп. работы» op is money — a card on its job, with the reason when known, never dropped", () => {
+    const save = { id: "q4", op: { k: "co.save", id: "co1", jobId: "j1", lines: [], expectedCents: 100 } as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me } as OwnedItem;
+    const approve = { id: "q5", op: { k: "co.approve", id: "co1", jobId: "j1", method: "manual", expectedCents: 100 } as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me } as OwnedItem;
+    expect(rejectedOf(approve, "x", NOW, me, "change_order_conflict")).toMatchObject({ what: "job", href: "/job/j1", labelKey: "co.rej.title", reason: "change_order_conflict" });
+    expect(rejectedOf(save, "x", NOW, me, "change_order_total_mismatch")).toMatchObject({ what: "job", href: "/job/j1", reason: "change_order_total_mismatch" });
+    // an unknown refusal: still a card (money), no reason
+    expect(rejectedOf(save, "x", NOW, me)).toMatchObject({ what: "job", href: "/job/j1", labelKey: "co.rej.title" });
+    expect(rejectedOf(save, "x", NOW, me)?.reason).toBeUndefined();
   });
 });

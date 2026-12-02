@@ -1,0 +1,167 @@
+/**
+ * unit:changeOrderStore — #3131 (spec 82 §4.4): «Доп. работы» в сторе — черновик со суммой как у сервера, одобрение растит работу и неоплаченный финал, удаление черновика, оплата на выезде в счёт доп. работ.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("react", () => import("./support/miniReact"));
+vi.mock("react/jsx-runtime", () => import("./support/miniReact"));
+vi.mock("react/jsx-dev-runtime", () => import("./support/miniReact"));
+vi.mock("expo-crypto", () => ({ randomUUID: () => globalThis.crypto.randomUUID() }));
+const storage = new Map<string, string>();
+vi.mock("@react-native-async-storage/async-storage", () => ({
+  default: {
+    getItem: async (k: string) => storage.get(k) ?? null,
+    setItem: async (k: string, v: string) => void storage.set(k, v),
+    getAllKeys: async () => [...storage.keys()],
+    multiRemove: async (ks: string[]) => ks.forEach((k) => storage.delete(k)),
+    removeItem: async (k: string) => void storage.delete(k),
+  },
+}));
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+const auth = { ready: true, session: null as object | null, company: null as object | null, userId: null as string | null };
+vi.mock("@/cloud/auth", () => ({ useAuth: () => auth }));
+type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void };
+const deferred = <T,>(): Deferred<T> => {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((a) => (resolve = a));
+  return { promise, resolve };
+};
+const server = { loads: [] as Deferred<unknown>[], sends: [] as { op: { k: string } & Record<string, unknown>; d: Deferred<void> }[] };
+vi.mock("@/cloud/repo", async (orig) => ({
+  ...(await orig<object>()),
+  loadCompanyDB: () => {
+    const d = deferred<unknown>();
+    server.loads.push(d);
+    return d.promise;
+  },
+}));
+vi.mock("@/cloud/ops", async (orig) => ({
+  ...(await orig<object>()),
+  applyOp: (op: { k: string }) => {
+    const d = deferred<void>();
+    server.sends.push({ op: op as { k: string } & Record<string, unknown>, d });
+    return d.promise;
+  },
+  renewSession: async () => {},
+  sendVisitPoint: () => new Promise(() => {}),
+}));
+vi.mock("@/cloud/outboxTiming", () => ({ SEND_AFTER_MS: 0, readyToSend: () => true }));
+vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: () => () => {} }));
+vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), backoffMs: () => 0 }));
+
+import { render, settle, type Root } from "./support/miniReact";
+import { StoreProvider } from "../src/data/store";
+import { makeSeed } from "../src/data/seed";
+import type { ChangeOrderLine, DB } from "../src/data/types";
+
+type Value = {
+  db: DB; mode: string; role: string;
+  saveChangeOrder: (i: { id?: string; jobId: string; lines: ChangeOrderLine[]; reason?: string }) => string;
+  approveChangeOrder: (id: string, method: "manual" | "on_site", svg?: string) => string | null;
+  deleteChangeOrder: (id: string) => void;
+  payVisit: (visitId: string, method: "cash") => unknown;
+};
+type P = { children: null };
+const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
+let root: Root<P> | null = null;
+
+beforeEach(() => {
+  storage.clear();
+  server.loads.length = 0;
+  Object.assign(auth, { session: null, userId: null, company: null });
+});
+afterEach(() => {
+  root?.unmount();
+  root = null;
+});
+
+const open = async (mutateDb?: (d: DB) => DB) => {
+  const seed = makeSeed();
+  storage.set("octo.db.v5", JSON.stringify({ day: "2026-11-01", db: mutateDb ? mutateDb(seed) : seed }));
+  const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+  for (let i = 0; i < 40 && !(r.out && valueOf(r).db.jobs.length); i++) {
+    await settle();
+    await new Promise((res) => setTimeout(res, 20));
+  }
+  return r;
+};
+
+const line = (q: string, cents: number): ChangeOrderLine => ({ id: `l${q}${cents}`, name: "Outlet install", quantity: q, unitPriceCents: cents });
+// a job of its own (no estimate, no tax), contract $1,200.00, a sent final $1,080.00 not paid
+const withJob = (d: DB): DB => {
+  const job = d.jobs[0]!;
+  return {
+    ...d,
+    jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, estimateId: undefined, taxEnabled: false, amountCents: 120000 } : j)),
+    invoices: d.invoices.filter((i) => i.jobId !== job.id).concat([{ id: "fin", customerId: d.customers[0]!.id, jobId: job.id, kind: "final", title: "Final", totalCents: 108000, subtotalCents: 108000, taxCents: 0, paidCents: 0, dueDate: "2026-12-01", sentAt: "2026-11-01" } as never]),
+    payments: (d.payments ?? []).filter((p) => !d.invoices.some((i) => i.id === p.invoiceId && i.jobId === job.id)),
+  };
+};
+
+describe("unit:changeOrderStore — #3131", () => {
+  it("С1. ДАНО работа $1,200.00 и неоплаченный финал $1,080.00. КОГДА черновик 5 × $90.00 и «Клиент согласился». ТОГДА доп. работы +$450.00 одобрены, работа $1,650.00, финал $1,530.00", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)], reason: "  more outlets " });
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ jobId: job.id, status: "draft", amountCents: 45000, taxCents: 0, reason: "more outlets" });
+    expect(valueOf(r).approveChangeOrder(id, "manual")).toBeNull();
+    await settle();
+    const d = valueOf(r).db;
+    expect(d.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "manual" });
+    expect(d.jobs.find((j) => j.id === job.id)!.amountCents).toBe(165000);
+    expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(153000);
+    // approved again: nothing more (a replay)
+    expect(valueOf(r).approveChangeOrder(id, "manual")).toBeNull();
+    await settle();
+    expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(165000);
+  });
+  it("С2. ДАНО финал оплачен на $1,000.00. КОГДА доп. работы −$300.00. ТОГДА отказ below_billed, ничего не изменилось", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      return { ...x, invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 100000 } : i)) };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("-1", 30000)] });
+    await settle();
+    const before = valueOf(r).db;
+    expect(valueOf(r).approveChangeOrder(id, "manual")).toBe("below_billed");
+    await settle();
+    expect(valueOf(r).db.jobs).toEqual(before.jobs);
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+  });
+  it("С14. ДАНО черновик. КОГДА удалить. ТОГДА его нет; одобренные не удаляются", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const a = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 100)] });
+    const b = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 200)] });
+    await settle();
+    valueOf(r).approveChangeOrder(b, "manual");
+    await settle();
+    valueOf(r).deleteChangeOrder(a);
+    valueOf(r).deleteChangeOrder(b);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.map((c) => c.id)).toEqual([b]);
+  });
+  it("S12d. ДАНО финал оплачен полностью и счёт одобренных доп. работ $450.00 не оплачен. КОГДА мастер принимает оплату на выезде. ТОГДА $450.00 идут в счёт доп. работ, новый финал не создан", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      const job = x.jobs[0]!;
+      return {
+        ...x,
+        jobs: x.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: 153000 } : j)),
+        invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 108000 } : i))
+          .concat([{ id: "coinv", customerId: x.customers[0]!.id, jobId: job.id, kind: "progress", title: "CO-0001", totalCents: 45000, subtotalCents: 45000, taxCents: 0, paidCents: 0, dueDate: "2026-12-01", sentAt: "2026-11-02" } as never]),
+        changeOrders: [{ id: "co1", jobId: job.id, number: "CO-0001", lines: [], amountCents: 45000, taxCents: 0, status: "approved", billedInvoiceId: "coinv" }],
+        visits: [...x.visits.filter((v) => v.jobId !== job.id), { id: "v-pay", jobId: job.id, propertyId: job.propertyId, step: "on_site", start: "2026-11-20T09:00:00Z", durationMin: 60 } as never],
+      };
+    });
+    const finals = () => valueOf(r).db.invoices.filter((i) => i.kind === "final").length;
+    const before = finals();
+    valueOf(r).payVisit("v-pay", "cash");
+    await settle();
+    const d = valueOf(r).db;
+    expect((d.payments ?? []).some((p) => p.invoiceId === "coinv" && p.amountCents === 45000)).toBe(true);
+    expect(finals()).toBe(before);
+  });
+});
