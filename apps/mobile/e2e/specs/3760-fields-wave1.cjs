@@ -47,7 +47,6 @@ exports.run = async (h) => {
   // a try with an empty form: the error frame reads (bad.text, not bad.fill)
   await vis("client-save").click();
   await vis("field-clientName-error").waitFor({ timeout: 3000 });
-  await p.waitForTimeout(300);
   const cr = await frameContrast("field-clientName");
   h.expect(cr >= 3, `the error frame is seen on the field (${cr.toFixed(2)}:1 ≥ 3)`);
 
@@ -62,7 +61,13 @@ exports.run = async (h) => {
   h.expect((await h.sheet().getByText("Кто", { exact: true }).locator("visible=true").count()) === 1, "«Кто» over the chips stays a caption");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click();
   await vis("ev-title-error").waitFor({ timeout: 3000 });
-  await p.waitForTimeout(300);
+  // the focus moved to the empty name: wait until its label has gone up onto the frame's top line
+  await p.waitForFunction(() => {
+    const l = [...document.querySelectorAll('[data-testid="ev-title-label"]')].find((e) => e.offsetParent);
+    const f = l && l.parentElement.getBoundingClientRect();
+    const r = l && l.getBoundingClientRect();
+    return r && Math.abs(r.top + r.height / 2 - f.top) < 4;
+  }, null, { timeout: 3000 });
   // the raised label is whole: its top is not above the sheet's scroll box (it was cut by it)
   const lb = await vis("ev-title-label").boundingBox();
   const fr = await vis("ev-title").locator("> div").first().boundingBox();
