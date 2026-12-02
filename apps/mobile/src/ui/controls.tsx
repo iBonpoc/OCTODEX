@@ -51,9 +51,12 @@ export function Button({
   testID,
   grow,
   mark,
+  oneLine,
 }: {
   /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
   mark?: "google";
+  /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
+  oneLine?: boolean;
   /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
   grow?: boolean;
   label: string;
@@ -122,7 +125,7 @@ export function Button({
       ) : mark ? (
         <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0 }} accessibilityIgnoresInvertColors />
       ) : null}
-      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar ? 2 : 1}>
+      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar && !oneLine ? 2 : 1}>
         {label}
       </T>
     </Press>

@@ -25,7 +25,7 @@ export function SocialButtons({ apple, google, busy, onPress }: {
   return (
     <View testID="auth-social" style={{ gap: space[3], marginBottom: space[3] }}>
       {apple ? <AppleButton dark={name === "dark"} height={h} busy={busy} onPress={() => onPress("apple")} /> : null}
-      {google ? <Button label={t("c1822.google")} variant="secondary" mark="google" size="bar" full onPress={() => onPress("google")} testID="auth-google" /> : null}
+      {google ? <Button label={t("c1822.google")} variant="secondary" mark="google" size="bar" oneLine disabled={busy} full onPress={() => onPress("google")} testID="auth-google" /> : null}
       <T v="caption" tone="mut" center>
         {t("c1822.or")}
       </T>
@@ -37,7 +37,7 @@ function AppleButton({ dark, height, busy, onPress }: { dark: boolean; height: n
   // the module is in the iPhone build only; this component is drawn only there (socialButtons: os ios + available)
   const Apple = require("expo-apple-authentication") as typeof import("expo-apple-authentication");
   return (
-    <View testID="auth-apple" pointerEvents={busy ? "none" : "auto"}>
+    <View testID="auth-apple" pointerEvents={busy ? "none" : "auto"} style={{ opacity: busy ? component.dimOpacity : 1 }}>
       <Apple.AppleAuthenticationButton
         buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
         buttonStyle={dark ? Apple.AppleAuthenticationButtonStyle.WHITE : Apple.AppleAuthenticationButtonStyle.BLACK}
