@@ -122,7 +122,9 @@ create trigger t80_status_event after insert or update of status on public.chang
 -- a tech on a visit of his on the job (spec 82 §2.2 п.8, review п.9: is_visit_assignee); the app never calls it
 create or replace function app.change_order_tech_job(p_job uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.visits v where v.job_id = p_job and v.deleted_at is null and app.is_visit_assignee(v.id));
+  -- a visit that still counts (not cancelled / no-show, within the tech's window: app.tech_visit_counts) — security-check п.2
+  select exists (select 1 from public.visits v where v.job_id = p_job and v.deleted_at is null and app.is_visit_assignee(v.id)
+                   and app.tech_visit_counts(v.id));
 $$;
 revoke all on function app.change_order_tech_job(uuid) from public, anon, authenticated;
 grant execute on function app.change_order_tech_job(uuid) to authenticated;   -- the policy runs as the reader

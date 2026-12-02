@@ -10,7 +10,7 @@
 --   who sees costs. The number CO-NNNN and seq are given on the first save only (a replay is an update, it burns
 --   nothing); seq under the job's lock. Not a draft — change_order_locked. Rights: office; sales on his deal; a tech
 --   on his visit of the job. A closed / cancelled / deleted job — change_order_job_closed.
--- * public.change_order_approve(p_id, p_method, p_signer_name, p_signature_svg, p_consent) — manual («Клиент согласился»)
+-- * public.change_order_approve(p_id, p_method, p_signature_svg, p_consent) — manual («Клиент согласился»)
 --   or on_site (signature + ESIGN consent: change_order_signature_required; the company's «only with a signature» refuses
 --   manual the same). One transaction, in this order (review п.1, 4, 5): the job locked → the change order re-read for
 --   update (already approved → the same answer, «replay») → the job's invoices locked (after the job, as
@@ -108,7 +108,10 @@ begin
                                    'unit_material_cost_cents', case when jsonb_typeof(l -> 'unitMaterialCostCents') = 'number' then round((l ->> 'unitMaterialCostCents')::numeric) end,
                                    'purchase_tax_bps', case when jsonb_typeof(l -> 'purchaseTaxBps') = 'number' then round((l ->> 'purchaseTaxBps')::numeric) end);
     end if;
-    lines := lines || jsonb_build_array(l - cost_keys);
+    -- no cost in the document the tech and sales read — any key about cost, not only the known ones (security-check п.3:
+    -- a new cost field of the engine never leaks silently)
+    lines := lines || jsonb_build_array((select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+                                           from jsonb_each(l) e where e.key !~* '(cost|markup|purchase)'));
   end loop;
   tax := case when p_tax_enabled then round(taxable::numeric * coalesce(p_ppm, 0) / 1000000)::bigint else 0 end;
   amount := sub + tax;
@@ -158,17 +161,26 @@ begin
   if j.deleted_at is not null or j.status in ('closed', 'cancelled') then
     raise exception 'change order: the job is closed' using errcode = '22023', hint = 'change_order_job_closed';
   end if;
-  select * into co from public.change_orders where id = p_id for update;
-  if co.id is not null and (co.company_id <> j.company_id or co.job_id <> j.id or co.deleted_at is not null) then
+  -- another company's row is never locked (security-check п.4): looked for in this company only; an id taken elsewhere —
+  -- the same «no such change order», no lock held on it
+  select * into co from public.change_orders where id = p_id and company_id = j.company_id for update;
+  if (co.id is not null and (co.job_id <> j.id or co.deleted_at is not null))
+     or (co.id is null and exists (select 1 from public.change_orders x where x.id = p_id)) then
     raise exception 'change order: no such change order' using errcode = '42501';
-  end if;
-  if co.id is not null and co.status <> 'draft' then
-    raise exception 'change order: only a draft changes' using errcode = '22023', hint = 'change_order_locked';
   end if;
   select * into t from app.change_order_tax(j.id);
   select * into r from app.change_order_count(p_doc, t.enabled, t.ppm);
   if r.amount <> p_expected_cents then
     raise exception 'change order: the amount differs from the server''s count' using errcode = '22023', hint = 'change_order_total_mismatch';
+  end if;
+  -- not a draft any more: the same save again (the queue resent it — its answer was lost) answers as it is, never a false
+  -- «Не отправлено» (security-check п.1, rule 6); a different one — locked
+  if co.id is not null and co.status <> 'draft' then
+    if (co.doc, co.reason, co.amount_cents) is not distinct from (r.doc, v_reason, r.amount) then
+      return jsonb_build_object('id', co.id, 'number', co.number, 'seq', co.seq, 'status', co.status, 'replay', true,
+                                'amount_cents', co.amount_cents, 'tax_cents', co.tax_cents, 'row_version', co.row_version);
+    end if;
+    raise exception 'change order: only a draft changes' using errcode = '22023', hint = 'change_order_locked';
   end if;
   if co.id is null then
     insert into public.change_orders (id, company_id, job_id, number, seq, reason, doc, amount_cents, tax_cents, status)
@@ -224,7 +236,7 @@ revoke all on function public.change_order_delete(uuid) from public, anon;
 grant execute on function public.change_order_delete(uuid) to authenticated;
 
 -- ---- approve (manual / on site) -------------------------------------------------------------------------------------
-create or replace function public.change_order_approve(p_id uuid, p_method text, p_signer_name text default null,
+create or replace function public.change_order_approve(p_id uuid, p_method text,
                                                        p_signature_svg text default null, p_consent boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -344,8 +356,9 @@ begin
   end if;
 
   -- 8) the change order, its approval, the job's journal
-  v_signer := left(coalesce(nullif(btrim(regexp_replace(p_signer_name, '[\r\n\t]+', ' ', 'g')), ''),
-                            (select c.display_name from public.customers c where c.id = j.customer_id)), 120);
+  -- who agreed: the client of the job, from the card — never a name sent by the phone (spec 82 §4.1, #3353: filled in,
+  -- not editable; security-check of PR-2a: a free name would forge the record of who agreed)
+  v_signer := left((select c.display_name from public.customers c where c.id = j.customer_id), 120);
   update public.change_orders
      set status = 'approved', approval_method = p_method, approved_at = now(), approved_by = v_uid, signer_name = v_signer,
          billed_invoice_id = v_invoice
@@ -375,8 +388,8 @@ begin
                             'invoice', v_kind, 'invoice_id', v_invoice);
 end;
 $$;
-revoke all on function public.change_order_approve(uuid, text, text, text, boolean) from public, anon;
-grant execute on function public.change_order_approve(uuid, text, text, text, boolean) to authenticated;
+revoke all on function public.change_order_approve(uuid, text, text, boolean) from public, anon;
+grant execute on function public.change_order_approve(uuid, text, text, boolean) to authenticated;
 
 -- ---- the job's money keeps the change orders (bodies of 20261112210000 / 20261106020000) ------------------------------
 create or replace function app.tg_job_money()

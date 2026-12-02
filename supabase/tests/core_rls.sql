@@ -4057,7 +4057,7 @@ begin
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid)',
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
-                        'change_order_approve(uuid,text,text,text,boolean)', 'change_order_delete(uuid)',
+                        'change_order_approve(uuid,text,text,boolean)', 'change_order_delete(uuid)',
                         'change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
                         'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)',
@@ -20525,6 +20525,10 @@ select tst.ok((select (doc #>> '{tax,ratePpm}', doc #>> '{tax,enabled}', doc -> 
               'T501 the tax snapshot (9.5 %, the signed version''s) kept; the cost is not in doc');
 select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('501', 'a1') and line_id = 'b' and unit_cost_cents = 70) = 1,
               'T501 the cost of the office''s line kept aside');
+select public.change_order_save(tst.co_id('501', 'a5'), tst.co_id('501', '31'),
+         tst.co_doc(tst.co_line('z', '1', 100) || '{"laborCostCents": 12, "markupBps": 500, "purchaseNote": "x"}'::jsonb), null, 100);
+select tst.ok((select not (doc::text ~* '(cost|markup|purchase)') from public.change_orders where id = tst.co_id('501', 'a5')),
+              'T501 no cost-like key stays in the document, a new one too (security-check п.3)');
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('501', 'a2'), tst.co_id('501', '31'),
                  tst.co_doc(tst.co_line('a', '1.00001', 100)))) = '22023 change_order_bad_doc', 'T501 five decimals of quantity: refused');
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('501', 'a2'), tst.co_id('501', '31'),
@@ -20722,17 +20726,24 @@ select tst.ok((select co_consent from public.companies where id = tst.co_id('510
 select public.change_order_save(tst.co_id('510', 'a1'), tst.co_id('510', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
 select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'manual')$q$, tst.co_id('510', 'a1'))) = '22023 change_order_signature_required',
               'T507 С8 «Клиент согласился» refused by the setting');
-select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', null, null, true)$q$, tst.co_id('510', 'a1'))) = '22023 change_order_signature_required',
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', null, true)$q$, tst.co_id('510', 'a1'))) = '22023 change_order_signature_required',
               'T507 on site with no signature: refused');
-select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', null, '<svg/>', false)$q$, tst.co_id('510', 'a1'))) = '22023 change_order_signature_required',
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg/>', false)$q$, tst.co_id('510', 'a1'))) = '22023 change_order_signature_required',
               'T507 on site with no ESIGN consent: refused');
 select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'portal')$q$, tst.co_id('510', 'a1'))) like '22023%',
               'T507 «portal» is not taken here');
-select tst.ok((public.change_order_approve(tst.co_id('510', 'a1'), 'on_site', 'Jane Client', '<svg>sig</svg>', true) ->> 'status') = 'approved',
+select tst.ok((public.change_order_approve(tst.co_id('510', 'a1'), 'on_site', '<svg>sig</svg>', true) ->> 'status') = 'approved',
               'T507 on site with a signature and the consent: approved');
-select tst.ok((select (channel, signature_svg, esign_consent, signer_name) = ('on_site', '<svg>sig</svg>', true, 'Jane Client')
+select tst.ok((select (channel, signature_svg, esign_consent) = ('on_site', '<svg>sig</svg>', true)
                  from public.change_order_approvals where change_order_id = tst.co_id('510', 'a1')), 'T507 the approval keeps the signature and the consent');
 select tst.fails_like($q$update public.change_order_approvals set signer_name = 'x'$q$, '%permission denied%', 'T507 the approval is never changed by the app');
+-- who agreed is the job's client from the card — the phone cannot send a name (security-check of PR-2a: no forged signer)
+select tst.ok((select a.signer_name = c.display_name from public.change_order_approvals a
+                 join public.change_orders o on o.id = a.change_order_id join public.jobs j on j.id = o.job_id
+                 join public.customers c on c.id = j.customer_id where a.change_order_id = tst.co_id('510', 'a1')),
+              'T507 the signer is the client of the job, from the card');
+select tst.fails_like(format($q$select public.change_order_approve(%L, 'on_site', 'Somebody Else', '<svg/>', true)$q$, tst.co_id('510', 'a1')),
+                      '%does not exist%', 'T507 there is no way to send a signer''s name');
 reset role;
 select tst.fails_like($q$update public.change_order_approvals set signer_name = 'x'$q$, '%append-only%', 'T507 …nor by anyone (append-only)');
 rollback;
@@ -20881,8 +20892,11 @@ select tst.fails_like(format($q$update public.change_orders set status = 'declin
 select tst.fails_like(format($q$insert into public.change_orders (company_id, job_id, number, seq, status, approval_method, approved_at) values (%L, %L, 'X-1', 99, 'approved', 'manual', null)$q$,
                              tst.co_id('517', '01'), tst.co_id('517', '31')), '%violates check constraint%', 'T511 approved needs its method and time');
 reset role; select tst.co_as('517', '12'); set role authenticated;
-select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 1000)$q$, tst.co_id('517', 'a3'), tst.co_id('517', '31'), tst.co_doc(tst.co_line('a', '1', 1000))))
-              = '22023 change_order_locked', 'T511 an approved one is not saved again: change_order_locked');
+-- the queue resends the same save after the approval (its answer was lost): answered as it is, no false refusal (rule 6)
+select tst.ok((public.change_order_save(tst.co_id('517', 'a3'), tst.co_id('517', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000) ->> 'replay')::boolean,
+              'T511 the same save again after the approval: a replay, not a refusal');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 2000)$q$, tst.co_id('517', 'a3'), tst.co_id('517', '31'), tst.co_doc(tst.co_line('a', '1', 2000))))
+              = '22023 change_order_locked', 'T511 a changed one after the approval: change_order_locked');
 select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'manual')$q$, tst.co_id('517', 'a2'))) = '22023 change_order_locked', 'T511 a declined one is not approved');
 select tst.ok(tst.co_err(format($q$select public.change_order_delete(%L)$q$, tst.co_id('517', 'a3'))) = '22023 change_order_locked', 'T511 an approved one is not deleted');
 select tst.ok((public.change_order_delete(tst.co_id('517', 'a4')) ->> 'status') = 'deleted', 'T511 a draft is deleted');
@@ -20913,7 +20927,7 @@ select tst.ok(has_table_privilege('authenticated', t, 'SELECT') and not has_tabl
   from unnest(array['public.change_orders', 'public.change_order_line_costs', 'public.change_order_approvals']) t;
 select tst.ok(has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE')
           and (select prosecdef from pg_proc where oid = f::regprocedure), format('T512 rule 18: %s for authenticated only, security definer', f))
-  from unnest(array['public.change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'public.change_order_approve(uuid,text,text,text,boolean)',
+  from unnest(array['public.change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'public.change_order_approve(uuid,text,text,boolean)',
                     'public.change_order_delete(uuid)']) f;
 select tst.ok(not has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), format('T512 rule 18: %s is nobody''s', f))
   from unnest(array['app.change_order_tax(uuid)', 'app.change_order_count(jsonb,boolean,integer)', 'app.change_order_can_write(uuid,uuid)',
