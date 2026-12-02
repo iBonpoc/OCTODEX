@@ -2,7 +2,8 @@
  * e2e 3197 — the card «Доп. работы №N» (#3131 В3б; spec 82 §7), every view, by testID:
  * - the row in the job's «Сметы» opens the card; the card says its status (icon + word), CO-number and how the client agreed,
  *   its lines and «Итого +$X»; «Связано» — the main estimate (none on a job without one);
- * - approved: the main step «PDF клиенту»; a draft: «Отправить клиенту», «⋯ → Удалить черновик» with «Вернуть» (rule 5);
+ * - approved: the main step «PDF клиенту»; a draft: «Отправить клиенту» → sent → «Подпись клиента» (the sheet with «Total +$X» in
+ *   the client's language, #3744) → approved; another draft: «⋯ → Удалить черновик» with «Вернуть» (rule 5);
  * - the tech: no sums — «Кол-во: N» on a line (#3754 brings the unit), no «Итого», no main step.
  */
 const { objSection, objMore } = require("../objectScreen.cjs");
@@ -41,8 +42,36 @@ exports.run = async (h) => {
   h.expect((await tid("co-main").innerText()).includes("Отправить клиенту"), "a draft: «Отправить клиенту»");
   h.expect((await tid("co-screen-subtitle").innerText()).includes("Клиенту ещё не показан"), "a draft says it is not shown yet");
   await h.shot("draft");
+  // «Отправить клиенту» (В2 #3730): sent; then «Подпись клиента» — the sheet with «Total +$X» in the client's language (#3744)
+  await tid("co-main").click();
+  h.expect(await waited(p.waitForFunction(([k]) => JSON.parse(localStorage.getItem(k)).db.changeOrders.find((c) => c.id === "co-e2e-draft")?.status === "sent", [KEY], { timeout: 4000 })), "«Отправить клиенту»: sent");
+  await tid("co-main").waitFor({ timeout: 4000 });
+  h.expect((await tid("co-main").innerText()).includes("Подпись клиента"), "sent: the main step «Подпись клиента»");
+  await tid("co-main").click();
+  await tid("co-sign").waitFor({ timeout: 4000 });
+  h.expect(/Total\s*\+\$90\.00/.test(await tid("co-sign").innerText()), "the signature: «Total +$90.00» — the client's language (#3744)");
+  await h.shot("sign");
+  const pad = p.getByLabel(/расписывается|signs here/i).last();
+  await pad.scrollIntoViewIfNeeded();
+  const bb = await pad.boundingBox();
+  await p.mouse.move(bb.x + 30, bb.y + 60);
+  await p.mouse.down();
+  for (let i = 0; i < 20; i++) await p.mouse.move(bb.x + 30 + i * 10, bb.y + 60 - Math.sin(i / 2) * 30);
+  await p.mouse.up();
+  await tid("signature-confirm").click();
+  h.expect(await waited(p.waitForFunction(([k]) => JSON.parse(localStorage.getItem(k)).db.changeOrders.find((c) => c.id === "co-e2e-draft")?.status === "approved", [KEY], { timeout: 4000 })), "signed on site: approved");
+  h.expect(await waited(tid("co-screen-subtitle").filter({ hasText: "Подпись клиента на месте" }).waitFor({ timeout: 4000 })), "the card says «Подпись клиента на месте»");
+
+  // another draft: «⋯ → Удалить черновик» — gone, «Вернуть» brings it back
+  {
+    const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    raw.db.changeOrders.push({ id: "co-e2e-draft2", jobId: "j4", seq: 3, number: "CO-0004", lines: [{ id: "l", name: "Caulk", quantity: "1", unitPriceCents: 1500 }], amountCents: 1500, taxCents: 0, status: "draft" });
+    await h.seed(KEY, raw);
+  }
+  await h.go("/change-order/co-e2e-draft2");
+  await tid("co-lines").waitFor({ timeout: 6000 });
   await objMore(p, "co-screen", "co-act-delete");
-  const gone = (has) => p.waitForFunction(([k, has]) => (JSON.parse(localStorage.getItem(k)).db.changeOrders ?? []).some((c) => c.id === "co-e2e-draft") === has, [KEY, has], { timeout: 4000 });
+  const gone = (has) => p.waitForFunction(([k, has]) => (JSON.parse(localStorage.getItem(k)).db.changeOrders ?? []).some((c) => c.id === "co-e2e-draft2") === has, [KEY, has], { timeout: 4000 });
   h.expect(await waited(gone(false)), "«Удалить черновик»: the draft is gone");
   await pressUndo(p, "Черновик удалён");
   h.expect(await waited(gone(true)), "«Вернуть»: the draft is back (rule 5)");

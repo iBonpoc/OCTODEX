@@ -8,6 +8,7 @@
 import { APP_NAME } from "@/config/product";
 import { router, useLocalSearchParams } from "expo-router";
 import { dec, roundCents } from "@octo/estimating-engine";
+import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { docLanguageFor } from "@/data/people";
 import { companyForPortal } from "@/cloud/portal";
@@ -18,10 +19,16 @@ import { changeOrderHtml } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { useToast } from "@/ui/overlays";
+import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { ObjectScreen } from "@/ui/templates";
+import { useState } from "react";
+import { View } from "react-native";
+import { SignaturePad } from "@/features/SignaturePad";
+import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
+import { tFor } from "@/i18n/translate";
+import { haptics } from "@/ui/haptics";
 
 export default function ChangeOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,6 +36,7 @@ export default function ChangeOrderScreen() {
   const { db } = store;
   const { t, money, day } = useI18n();
   const toast = useToast();
+  const [signing, setSigning] = useState(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const co = (db.changeOrders ?? []).find((c) => c.id === id);
   const job = co ? db.jobs.find((j) => j.id === co.jobId) : undefined;
@@ -70,14 +78,35 @@ export default function ChangeOrderScreen() {
   const main =
     co.status === "draft"
       ? { key: "send", label: t("chg.send") }
-      : co.status === "sent" && showMoney
+      : co.status === "sent"
         ? { key: "sign", label: t("chg.way.onSite") }
         : co.status === "approved" && showMoney
           ? { key: "pdf", label: t("chg.pdfToClient") }
           : null;
-  const onMain = (k: string) => (k === "pdf" ? void pdf() : toast.show(t("chg.afterV2")));
+  const said = (msg: string, undo: Parameters<typeof toast.show>[1]) => toast.show(store.online ? msg : t("offline.queued"), undo);
+  // В2 (#3730): «Отправить клиенту» — the link to /p/ goes to the client; «Отозвать ссылку» (office) — back to a draft
+  const send = () => {
+    const r = store.sendChangeOrder(co.id);
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    said(t("chg.sent"), r.undo);
+  };
+  const revoke = () => {
+    const r = store.revokeChangeOrderLink(co.id);
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    said(t("chg.revoked"), r.undo);
+  };
+  // «Подпись клиента» of a sent one: the client signs on this phone, over «Total +$X» in THEIR language (#3744, rule 7)
+  const sign = (svg: string) => {
+    const r = store.approveChangeOrder(co.id, "on_site", svg);
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    haptics.success();
+    setSigning(false);
+    said(t("chg.signed"), r.undo);
+  };
+  const onMain = (k: string) => (k === "pdf" ? void pdf() : k === "send" ? send() : setSigning(true));
   const items = [
     ...(showMoney && main?.key !== "pdf" ? [{ key: "pdf", label: t("ue.pdf"), icon: "invoice" as const, testID: "co-act-pdf" }] : []),
+    ...(co.status === "sent" && store.role !== "tech" && store.role !== "sales" ? [{ key: "revoke", label: t("chg.revoke"), icon: "link" as const, destructive: true, testID: "co-act-revoke" }] : []),
     ...(co.status === "draft" ? [{ key: "delete", label: t("chg.delete"), icon: "trash" as const, destructive: true, testID: "co-act-delete" }] : []),
   ];
   const sub = co.amountCents - co.taxCents;
@@ -105,6 +134,7 @@ export default function ChangeOrderScreen() {
       onMore={(k) => {
         if (k === "pdf") void pdf();
         else if (k === "delete") remove();
+        else if (k === "revoke") revoke();
       }}
     >
       <SectionTitle title={t("chg.lines")} />
@@ -147,6 +177,21 @@ export default function ChangeOrderScreen() {
       <ListGroup testID="co-related" inset={16}>
         {est ? <GroupRow compact lead={{ icon: "invoice" }} title={est.number ?? est.title ?? t("cc.kind.estimate")} subtitle={t("chg.baseEstimate")} onPress={() => router.push(`/estimate/${est.id}`)} /> : null}
       </ListGroup>
+      <Sheet visible={signing} onClose={() => setSigning(false)} title={t("chg.way.onSite")}>
+        <View testID="co-sign" style={{ gap: space[3] }}>
+          <StackBackGestureOff />
+          <RowView style={{ justifyContent: "space-between" }}>
+            <T v="heading">{tFor(docLanguageFor(db, { customerId: job.customerId }))("chg.total")}</T>
+            <T v="title" tabular>
+              {signed(co.amountCents)}
+            </T>
+          </RowView>
+          <T v="caption" tone="mut">
+            {tFor(docLanguageFor(db, { customerId: job.customerId }))("chg.signConsent")}
+          </T>
+          <SignaturePad consent={null} confirmLabel={t("chg.signAdd")} onConfirm={sign} />
+        </View>
+      </Sheet>
     </ObjectScreen>
   );
 }
