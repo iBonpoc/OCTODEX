@@ -106,7 +106,7 @@ export function PickerSheet<K extends string>({
       <View testID={testID} style={{ gap: space[2] }}>
         {topAction ? (
           <Card>
-            <ChoiceRow kind="action" next title={topAction.label} testID={topAction.testID ?? `${testID}-action`} onPress={() => { setQ(""); onClose(); topAction.onPress(); }} />
+            <ChoiceRow kind="action" next hint={t("ui.choice.hintNext")} title={topAction.label} testID={topAction.testID ?? `${testID}-action`} onPress={() => { setQ(""); onClose(); topAction.onPress(); }} />
           </Card>
         ) : null}
         {search ? (

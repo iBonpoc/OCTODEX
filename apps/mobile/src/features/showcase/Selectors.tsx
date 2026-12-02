@@ -86,6 +86,8 @@ export function SelectorsSection() {
           <SelectField testID="showcase-select-readonly" label={t("ds.select.readonly")} value="ft" items={items} onChange={() => {}} />
         </ReadOnly>
         <SelectField testID="showcase-select-long" label={t("ds.select.twelve")} value={long} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setLong} />
+        {/* DS §9б.6 / §9в.3 (#3611): one action first in a field's list — a row «›», not a value; the list closes, the next step opens */}
+        <SelectField testID="showcase-select-action" label={t("ds.select.action")} value={long} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setLong} topAction={{ label: t("ds.pick.topAction"), onPress: () => setTopActionUsed((n) => n + 1), testID: "showcase-select-action-row" }} />
         <SelectField testID="showcase-select-tenth" label={t("ds.select.tenth")} value={tenth} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setTenth} />
         <SelectField testID="showcase-select-search" label={t("ds.select.twenty")} value={twenty} items={TWENTY.map((m) => ({ key: m, label: m }))} onChange={setTwenty} />
       </Card>

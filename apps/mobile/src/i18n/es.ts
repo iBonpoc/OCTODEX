@@ -2849,6 +2849,7 @@ export const es: Dict = {
   "ds.select.tenth": "Doce, el décimo elegido: el menú se abre en él",
   "ds.select.twenty": "Más de doce (20): una hoja con búsqueda",
   "ds.select.twelve": "Doce elementos",
+  "ds.select.action": "Campo con una acción primero",
   "ds.scr.base": "Colores y fuentes",
   "ds.scr.baseHint": "Colores de ambos temas, estados, fuentes, impresión",
   "ds.scr.buttons": "Botones",
