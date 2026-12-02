@@ -3962,7 +3962,7 @@ export const ru = {
   "mod.gutters.set.g.none": "Нет",
   "mod.gutters.set.g.workNew": "Работа для новых gutter",
   "mod.gutters.set.w.new": "Новый",
-  "mod.gutters.set.w.replace": "Замена (снять старый)",
+  "mod.gutters.set.w.replace": "Замена",
   "mod.gutters.set.g.haul": "Вывоз мусора отдельной строкой",
   "mod.gutters.set.g.ask": "Спрашивать «Нужен демонтаж?» перед сметой",
   "mod.gutters.set.g.kindsHint": "Виды сетки: какие предлагать на gutter, кусок и винты на кусок.",

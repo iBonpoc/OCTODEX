@@ -3962,7 +3962,7 @@ export const es: Dict = {
   "mod.gutters.set.g.none": "Ninguno",
   "mod.gutters.set.g.workNew": "Trabajo para canaletas nuevas",
   "mod.gutters.set.w.new": "Nuevo",
-  "mod.gutters.set.w.replace": "Reemplazo (se retira lo viejo)",
+  "mod.gutters.set.w.replace": "Reemplazo",
   "mod.gutters.set.g.haul": "Retiro de escombros en línea aparte",
   "mod.gutters.set.g.ask": "Preguntar «¿Se necesita retiro?» antes del presupuesto",
   "mod.gutters.set.g.kindsHint": "Tipos de protector: cuáles ofrecer en una canaleta, pieza y tornillos por pieza.",

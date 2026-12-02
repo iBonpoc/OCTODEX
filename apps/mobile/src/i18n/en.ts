@@ -3962,7 +3962,7 @@ export const en: Dict = {
   "mod.gutters.set.g.none": "None",
   "mod.gutters.set.g.workNew": "Work for new gutters",
   "mod.gutters.set.w.new": "New",
-  "mod.gutters.set.w.replace": "Replacement (old comes off)",
+  "mod.gutters.set.w.replace": "Replacement",
   "mod.gutters.set.g.haul": "Debris haul-away as its own line",
   "mod.gutters.set.g.ask": "Ask «Tear-off needed?» before the estimate",
   "mod.gutters.set.g.kindsHint": "Guard kinds: which to offer on a gutter, piece and screws per piece.",
