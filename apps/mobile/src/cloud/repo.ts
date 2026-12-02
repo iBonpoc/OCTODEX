@@ -141,6 +141,7 @@ export function changeOrderFromRow(r: Row, costs: Row[] = []): ChangeOrder {
     ...(r.reason ? { reason: s(r.reason) } : {}),
     ...(method === "manual" || method === "on_site" || method === "portal" ? { approvalMethod: method } : {}),
     ...(r.approved_at ? { approvedAt: s(r.approved_at) } : {}), ...(r.billed_invoice_id ? { billedInvoiceId: s(r.billed_invoice_id) } : {}),
+    ...(r.declined_at ? { declinedAt: s(r.declined_at) } : {}), ...(r.declined_reason ? { declinedReason: s(r.declined_reason) } : {}),
     ...(typeof r.row_version === "number" ? { rowVersion: r.row_version } : {}),
   };
 }

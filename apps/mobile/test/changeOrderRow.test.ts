@@ -20,6 +20,11 @@ describe("unit:changeOrderRow", () => {
       ],
     });
   });
+  it("#3131 В2: a declined row — when and why", () => {
+    expect(changeOrderFromRow({ id: "c", job_id: "j", amount_cents: 100, tax_cents: 0, status: "declined", declined_at: "2026-12-02T11:00:00Z", declined_reason: "too much" }))
+      .toMatchObject({ status: "declined", declinedAt: "2026-12-02T11:00:00Z", declinedReason: "too much" });
+    expect(changeOrderFromRow({ id: "c", job_id: "j", amount_cents: 100, tax_cents: 0, status: "sent" })).not.toHaveProperty("declinedAt");
+  });
   it("a row without a document or with an unknown status: no lines, a draft", () => {
     expect(changeOrderFromRow({ id: "c", job_id: "j", amount_cents: 0, tax_cents: 0, status: "weird" })).toMatchObject({ lines: [], status: "draft" });
   });

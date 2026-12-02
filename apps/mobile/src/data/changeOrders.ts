@@ -131,6 +131,60 @@ export function changeOrderApproveOp(
   };
 }
 
+/* ---- the client's link (#3131 В2; server 20261117890000: send_change_order, revoke_change_order_link, decline_change_order) */
+export type CoSendOp = { k: "co.send"; id: string; jobId: string };
+export type CoDeclineOp = { k: "co.decline"; id: string; jobId: string; reason?: string };
+export type CoRevokeOp = { k: "co.revoke"; id: string; jobId: string };
+export type ChangeOrderSendRefusal = "not_found" | "locked" | "bad_doc";
+export type ChangeOrderDeclineRefusal = "not_found" | "locked";
+
+/** a move of status the server makes with `row_version + 1` (its t10): the phone keeps the version it will then hold */
+const bumped = (co: ChangeOrder): Pick<ChangeOrder, "rowVersion"> => (co.rowVersion !== undefined ? { rowVersion: co.rowVersion + 1 } : {});
+
+/**
+ * «Отправить клиенту»: draft → sent (the document is locked from then on — the server's change_order_save takes drafts only).
+ * Sent already — nothing to send (the link is the same live one: changeOrderLink). An empty or bad document is not sent.
+ */
+export function changeOrderSendOp(co: ChangeOrder | undefined): { ok: false; reason: ChangeOrderSendRefusal } | { ok: true; next: ChangeOrder; op: CoSendOp | null } {
+  if (!co) return { ok: false, reason: "not_found" };
+  if (co.status === "sent") return { ok: true, next: co, op: null };
+  if (co.status !== "draft") return { ok: false, reason: "locked" };
+  if (!co.lines.length || !changeOrderLinesOk(co.lines)) return { ok: false, reason: "bad_doc" };
+  return { ok: true, next: { ...co, status: "sent", ...bumped(co) }, op: { k: "co.send", id: co.id, jobId: co.jobId } };
+}
+
+/** the reason as the server keeps it: one line (no control, zero-width or direction characters), at most 1000 */
+export function declineReasonOf(text: string | undefined): string | undefined {
+  // eslint-disable-next-line no-control-regex
+  const one = (text ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]+/g, " ").trim();
+  return one ? Array.from(one).slice(0, 1000).join("") : undefined;
+}
+
+/** the client said no (by phone, the office writes it): sent → declined; declined already — nothing to send */
+export function changeOrderDeclineOp(co: ChangeOrder | undefined, text?: string): { ok: false; reason: ChangeOrderDeclineRefusal } | { ok: true; next: ChangeOrder; op: CoDeclineOp | null } {
+  if (!co) return { ok: false, reason: "not_found" };
+  if (co.status === "declined") return { ok: true, next: co, op: null };
+  if (co.status !== "sent") return { ok: false, reason: "locked" };
+  const reason = declineReasonOf(text);
+  const { declinedReason: _old, ...rest } = co;
+  const next: ChangeOrder = { ...rest, status: "declined", declinedAt: new Date().toISOString(), ...(reason ? { declinedReason: reason } : {}), ...bumped(co) };
+  return { ok: true, next, op: { k: "co.decline", id: co.id, jobId: co.jobId, ...(reason ? { reason } : {}) } };
+}
+
+const LINK_TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
+/** the token out of send_change_order's answer ({ token, status, row_version }) — only a sent one's; anything else — null */
+export function linkTokenOf(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const r = data as { token?: unknown; status?: unknown };
+  return r.status === "sent" && typeof r.token === "string" && LINK_TOKEN.test(r.token) ? r.token : null;
+}
+
+/** «Отозвать ссылку» (the office): the link ends; a sent one comes back to a draft (edit and send again — a new link) */
+export function changeOrderRevokeOp(co: ChangeOrder | undefined): { ok: true; next: ChangeOrder; op: CoRevokeOp } | null {
+  if (!co || co.status !== "sent") return null;
+  return { ok: true, next: { ...co, status: "draft", ...bumped(co) }, op: { k: "co.revoke", id: co.id, jobId: co.jobId } };
+}
+
 /** Σ of a job's approved change orders — the part of the job's sum its lines never wipe (server t18: lines + co_total_cents) */
 export const approvedChangeOrdersCents = (cos: readonly ChangeOrder[] | undefined, jobId: ID): number =>
   (cos ?? []).filter((c) => c.jobId === jobId && c.status === "approved").reduce((s, c) => s + c.amountCents, 0);

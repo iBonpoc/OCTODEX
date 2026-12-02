@@ -59,6 +59,10 @@ type Value = {
   saveChangeOrder: (i: { id?: string; jobId: string; lines: ChangeOrderLine[]; reason?: string }) => { ok: boolean; id?: string; reason?: string; undo?: () => void };
   approveChangeOrder: (id: string, method: "manual" | "on_site", svg?: string) => { ok: boolean; reason?: string; undo?: () => void };
   deleteChangeOrder: (id: string) => () => void;
+  sendChangeOrder: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
+  changeOrderLink: (id: string) => Promise<string | null>;
+  revokeChangeOrderLink: (id: string) => () => void;
+  declineChangeOrder: (id: string, reason?: string) => { ok: boolean; reason?: string; undo?: () => void };
   payVisit: (visitId: string, method: "cash") => unknown;
 };
 type P = { children: null };
@@ -207,5 +211,50 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(after.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "on_site" });
     expect(after.jobs.find((j) => j.id === job.id)!.amountCents).toBe(before.jobs.find((j) => j.id === job.id)!.amountCents);
     expect(after.invoices.find((i) => i.id === "fin")!.totalCents).toBe(153000);
+  });
+  it("#3131 В2. ДАНО черновик. КОГДА «Отправить клиенту». ТОГДА отправлено, документ заперт, есть ссылка; повтор ничего не шлёт", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("2", 5000)] }).id!;
+    await settle();
+    expect(await valueOf(r).changeOrderLink(id)).toBeNull(); // a draft has no link
+    expect(valueOf(r).sendChangeOrder(id).ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("sent");
+    expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("3", 5000)] })).toMatchObject({ ok: false, reason: "locked" });
+    expect(await valueOf(r).changeOrderLink(id)).toBe(`demo-${id}`);
+    expect(valueOf(r).sendChangeOrder(id)).toMatchObject({ ok: true });
+    expect(valueOf(r).sendChangeOrder("nope")).toMatchObject({ ok: false, reason: "not_found" });
+  });
+  it("#3131 В2. ДАНО отправленные доп. работы. КОГДА офис отзывает ссылку. ТОГДА снова черновик, правка возможна; черновик не отзывается", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    await settle();
+    valueOf(r).sendChangeOrder(id);
+    await settle();
+    valueOf(r).revokeChangeOrderLink(id);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+    expect(await valueOf(r).changeOrderLink(id)).toBeNull();
+    expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("2", 700)] }).ok).toBe(true);
+  });
+  it("#3131 В2. ДАНО отправленные доп. работы. КОГДА клиент отказал по телефону. ТОГДА «отклонено» с причиной в одну строку, сумма работы как была; черновик не отклоняется", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const before = valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 900)] }).id!;
+    const draft = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 300)] }).id!;
+    await settle();
+    expect(valueOf(r).declineChangeOrder(draft, "no")).toMatchObject({ ok: false, reason: "locked" });
+    valueOf(r).sendChangeOrder(id);
+    await settle();
+    expect(valueOf(r).declineChangeOrder(id, "  too\nmuch\u202e ").ok).toBe(true);
+    await settle();
+    const co = valueOf(r).db.changeOrders!.find((c) => c.id === id)!;
+    expect(co).toMatchObject({ status: "declined", declinedReason: "too much" });
+    expect(co.declinedAt).toBeTruthy();
+    expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(before);
+    expect(valueOf(r).approveChangeOrder(id, "manual")).toMatchObject({ ok: false, reason: "locked" });
   });
 });

@@ -1,6 +1,9 @@
 /** unit:changeOrders — «Доп. работы» on the phone (spec 82, #3131): the tax and amount the phone counts are the server's (db T501, T519). */
 import { describe, expect, it } from "vitest";
-import { approvedChangeOrdersCents, changeOrderApproveOp, changeOrderCount, changeOrderLinesOk, changeOrderSave, changeOrderTax, withChangeOrderMarks } from "../src/data/changeOrders";
+import {
+  approvedChangeOrdersCents, changeOrderApproveOp, changeOrderCount, changeOrderDeclineOp, changeOrderLinesOk, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp,
+  changeOrderTax, declineReasonOf, linkTokenOf, withChangeOrderMarks,
+} from "../src/data/changeOrders";
 import type { ChangeOrder, DB, Invoice } from "../src/data/types";
 
 const db = (over: Partial<Pick<DB, "jobs" | "estimates" | "customers">>) =>
@@ -100,5 +103,51 @@ describe("unit:changeOrders", () => {
   it("сумма одобренных доп. работ работы (их не стирает пересчёт строк)", () => {
     const cos = [{ id: "1", jobId: "j", status: "approved", amountCents: 100 }, { id: "2", jobId: "j", status: "draft", amountCents: 50 }, { id: "3", jobId: "k", status: "approved", amountCents: 7 }] as ChangeOrder[];
     expect(approvedChangeOrdersCents(cos, "j")).toBe(100);
+  });
+  describe("#3131 В2: the client's link — send, revoke, decline", () => {
+    const co = (over: Partial<ChangeOrder> = {}): ChangeOrder => ({
+      id: "c1", jobId: "j1", lines: [{ id: "a", name: "Downspout", quantity: "2", unitPriceCents: 5000 }], amountCents: 10000, taxCents: 0, status: "draft", rowVersion: 3, ...over,
+    });
+    it("send: draft → sent with the version the server then holds (+1); sent — nothing to send; approved / declined — locked; empty or bad — bad_doc", () => {
+      expect(changeOrderSendOp(co())).toEqual({ ok: true, next: { ...co(), status: "sent", rowVersion: 4 }, op: { k: "co.send", id: "c1", jobId: "j1" } });
+      expect(changeOrderSendOp(co({ rowVersion: undefined, local: true }))).toMatchObject({ ok: true, next: { status: "sent" }, op: { k: "co.send" } });
+      expect((changeOrderSendOp(co({ rowVersion: undefined })) as { next: ChangeOrder }).next.rowVersion).toBeUndefined();
+      expect(changeOrderSendOp(co({ status: "sent" }))).toMatchObject({ ok: true, op: null });
+      expect(changeOrderSendOp(co({ status: "approved" }))).toEqual({ ok: false, reason: "locked" });
+      expect(changeOrderSendOp(co({ status: "declined" }))).toEqual({ ok: false, reason: "locked" });
+      expect(changeOrderSendOp(co({ lines: [] }))).toEqual({ ok: false, reason: "bad_doc" });
+      expect(changeOrderSendOp(co({ lines: [{ id: "a", name: "x", quantity: "1,5", unitPriceCents: 1 }] }))).toEqual({ ok: false, reason: "bad_doc" });
+      expect(changeOrderSendOp(undefined)).toEqual({ ok: false, reason: "not_found" });
+    });
+    it("revoke: only a sent one, back to a draft (+1); anything else — null", () => {
+      expect(changeOrderRevokeOp(co({ status: "sent" }))).toEqual({ ok: true, next: { ...co(), status: "draft", rowVersion: 4 }, op: { k: "co.revoke", id: "c1", jobId: "j1" } });
+      for (const status of ["draft", "approved", "declined"] as const) expect(changeOrderRevokeOp(co({ status }))).toBeNull();
+      expect(changeOrderRevokeOp(undefined)).toBeNull();
+    });
+    it("decline: sent → declined with the reason as the server keeps it; declined — nothing; draft / approved — locked", () => {
+      const r = changeOrderDeclineOp(co({ status: "sent" }), " too\nmuch ");
+      expect(r).toMatchObject({ ok: true, next: { status: "declined", declinedReason: "too much", rowVersion: 4 }, op: { k: "co.decline", id: "c1", jobId: "j1", reason: "too much" } });
+      expect(changeOrderDeclineOp(co({ status: "sent" }))).toMatchObject({ ok: true, op: { k: "co.decline" } });
+      expect((changeOrderDeclineOp(co({ status: "sent" }), "   ") as { op: object }).op).not.toHaveProperty("reason");
+      expect(changeOrderDeclineOp(co({ status: "declined" }))).toMatchObject({ ok: true, op: null });
+      expect(changeOrderDeclineOp(co())).toEqual({ ok: false, reason: "locked" });
+      expect(changeOrderDeclineOp(co({ status: "approved" }))).toEqual({ ok: false, reason: "locked" });
+      expect(changeOrderDeclineOp(undefined)).toEqual({ ok: false, reason: "not_found" });
+    });
+    it("the reason: one line — control, zero-width, line separators and direction marks out (as the server, db T547); at most 1000 code points", () => {
+      expect(declineReasonOf("a\u202eb\u2028c\u2029d\u061ce\u200ef\u200bg\ufeffh\u0085i\tj\r\nk")).toBe("a b c d e f g h i j k");
+      expect(declineReasonOf("  ")).toBeUndefined();
+      expect(declineReasonOf(undefined)).toBeUndefined();
+      expect(declineReasonOf("😀".repeat(1200))).toBe("😀".repeat(1000));
+    });
+    it("the link: only a token of a sent change order out of the server's answer", () => {
+      const token = "a".repeat(48);
+      expect(linkTokenOf({ token, status: "sent", row_version: 4 })).toBe(token);
+      expect(linkTokenOf({ token, status: "draft" })).toBeNull();
+      expect(linkTokenOf({ token: "short", status: "sent" })).toBeNull();
+      expect(linkTokenOf({ token: "<script>".padEnd(40, "x"), status: "sent" })).toBeNull();
+      expect(linkTokenOf(token)).toBeNull();
+      expect(linkTokenOf(null)).toBeNull();
+    });
   });
 });
