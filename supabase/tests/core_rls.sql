@@ -20607,6 +20607,44 @@ select tst.ok(app.is_property_assignee('d4910000-0000-4000-8000-000000000001')
 reset role;
 rollback;
 \echo 'T491 a deleted property is not «his» for a tech (#3623)'
+-- T493 (#3639): a tech's write on a property deleted meanwhile is a plain refusal 22023 with hint property_deleted — never
+-- 42501 (the app reads 42501 as «no rights» and drops the op silently): a new draft estimate there; an edit of someone
+-- else's measurement there. His own measurement there goes as before (RLS: created_by). Own people (urok T474).
+\set as_tech493 'reset role; set request.jwt.claim.sub = ''a4930000-0000-4000-8000-000000000001''; set role authenticated;'
+begin;
+:as_super
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = now() + interval '7 days';
+insert into auth.users (id, email, raw_user_meta_data) values ('a4930000-0000-4000-8000-000000000001', 'tech493@a.test', '{"full_name":"Tod Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4930000-0000-4000-8000-000000000001', 'tech', 'active');
+insert into public.customers (id, company_id, display_name) values ('c4930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T493 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4930000-0000-4000-8000-000000000001', '93 Elm St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id) values
+  ('e4930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T493 job', 'c4930000-0000-4000-8000-000000000001', 'd4930000-0000-4000-8000-000000000001');
+insert into public.visits (id, company_id, job_id, property_id, starts_at, ends_at) values
+  ('f4930000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'e4930000-0000-4000-8000-000000000001',
+   'd4930000-0000-4000-8000-000000000001', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f4930000-0000-4000-8000-000000000011', 'a4930000-0000-4000-8000-000000000001');
+insert into public.gutter_measurements (id, company_id, label, property_id, created_by) values
+  ('9e493000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T493 office', 'd4930000-0000-4000-8000-000000000001', 'a0000000-0000-0000-0000-000000000001'),
+  ('9e493000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T493 his', 'd4930000-0000-4000-8000-000000000001', 'a4930000-0000-4000-8000-000000000001');
+update public.properties set deleted_at = now() where id = 'd4930000-0000-4000-8000-000000000001';
+:as_tech493
+select tst.fails_like($q$insert into public.estimates (company_id, customer_id, property_id, title) values ('ca000000-0000-0000-0000-000000000000', 'c4930000-0000-4000-8000-000000000001', 'd4930000-0000-4000-8000-000000000001', 'T493 late draft')$q$,
+                      '%property_deleted%', 'T493 a late draft on a deleted property — 22023 property_deleted, not 42501');
+select tst.fails_like($q$insert into public.gutter_measurements (id, company_id, label, property_id) values ('9e493000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T493 edit', 'd4930000-0000-4000-8000-000000000001')
+                        on conflict (id) do update set label = excluded.label$q$,
+                      '%property_deleted%', 'T493 an edit of the office''s measurement there — property_deleted, not 42501');
+insert into public.gutter_measurements (id, company_id, label, property_id) values ('9e493000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T493 his edited', 'd4930000-0000-4000-8000-000000000001')
+  on conflict (id) do update set label = excluded.label;
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e493000-0000-4000-8000-000000000002' and label = 'T493 his edited'$q$) = 1,
+              'T493 his own measurement there goes as before');
+reset role;
+rollback;
+\echo 'T493 a tech''s write on a deleted property: 22023 property_deleted, not 42501 (#3639)'
 
 -- T492 (#3557, spec 83 §5.2): the photo underlay of a Gutters drawing (gutter_measurements.underlay). The office sets it;
 -- an OLD phone's measurement.save (a full row without the field — PostgREST upsert updates the columns it sends) keeps it;

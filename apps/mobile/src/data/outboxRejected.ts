@@ -60,6 +60,8 @@ export const REJECT_REASONS = {
   job_done: "job.cancel.rej.done",
   // #1913 (migration 20261117210000): a price group has at most 200 items
   price_group_full: "price.group.rejFull",
+  // #3639 (migration 20261117820000): a tech's write on a property deleted meanwhile — said, never dropped silently (rule 6)
+  property_deleted: "sync.rej.propertyDeleted",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
@@ -127,6 +129,9 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
+  // #3639: a tech's late estimate or measurement on a property deleted meanwhile (22023 property_deleted): a card says why
+  if ((op.k === "estimate.add" || op.k === "estimate.save") && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
+  if (op.k === "module.op" && reason === "property_deleted") return { ...base, what: "module", href: `/module/${op.module}/draw`, labelKey: "sync.rej.propertyDeletedTitle", reason };
   if (!isMoneyOp(item, MONEY_KINDS)) return null;
   switch (op.k) {
     case "estimate.deposit": return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents };
