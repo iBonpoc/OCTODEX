@@ -22020,8 +22020,10 @@ select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, n
               and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
                 tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('name', E'Gutter\u200Bhidden')))) = '22023 change_order_bad_doc'
               and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
-                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('name', E'two\nlines')))) = '22023 change_order_bad_doc',
-              'T574 a name with a direction override, a zero-width space or a line break: change_order_bad_doc');
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('name', E'two\nlines')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('name', E'a\u0081b')))) = '22023 change_order_bad_doc',
+              'T574 a name with a direction override, a zero-width space, a line break or a C1 control (U+0081): change_order_bad_doc');
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
                 tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('description', E'ok\u2066hidden\u2069')))) = '22023 change_order_bad_doc'
               and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),

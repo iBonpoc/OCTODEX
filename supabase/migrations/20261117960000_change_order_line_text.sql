@@ -1,7 +1,8 @@
 -- #3764 (security-check of #3754, 02.12.2026; the decision of the leader, shift 21): a change order line's `name` and
 -- `description` are shown to the client on /p/ and in the PDF of a document the client signs. Characters that turn or hide
 -- text there are refused (change_order_bad_doc), as the unit (20261117950000) and the decline reason (20261117890000):
---   * name — control characters (U+0085 too), U+061C, U+200B, U+200E–200F, U+2028–202E, U+2060, U+2066–2069, U+FEFF;
+--   * name — control characters (C0 and C1: U+0001–001F, U+007F–009F — listed, not [[:cntrl:]], so the locale of the
+--     database never changes the rule and the phone's mirror is the same), U+061C, U+200B, U+200E–200F, U+2028–202E, U+2060, U+2066–2069, U+FEFF;
 --   * description — the same, but a line break, a carriage return and a tab stay (a description has lines);
 --   * U+200C / U+200D (zero-width non-joiner / joiner) stay in both: emoji sequences and some scripts need them.
 -- A description, when present, is text or null. Old builds sending such a character get the refusal card (rule 6), rare.
@@ -27,18 +28,19 @@ begin
        or coalesce(jsonb_typeof(l -> 'quantity'), '') not in ('number', 'string')
        or (l ? 'taxable' and jsonb_typeof(l -> 'taxable') not in ('boolean', 'null'))
        -- #3754: the unit — none, null, or a short text («ea», «sq ft», «lin ft»): no control, zero-width, line-separator or
-       -- direction characters (the same class as the decline reason, 20261117890000) — the client signs what the page shows
+       -- direction characters (the class of 20261117950000, C0 and C1 listed instead of [[:cntrl:]] — #3764) — the client
+       -- signs what the page shows
        or (l ? 'unit' and jsonb_typeof(l -> 'unit') <> 'null'
            and (jsonb_typeof(l -> 'unit') <> 'string' or char_length(l ->> 'unit') > 16
-                or (l ->> 'unit') ~ ('[[:cntrl:]' || chr(133) || chr(1564) || chr(8203) || '-' || chr(8207) || chr(8288) || chr(65279)
+                or (l ->> 'unit') ~ ('[' || chr(1) || '-' || chr(31) || chr(127) || '-' || chr(159) || chr(1564) || chr(8203) || '-' || chr(8207) || chr(8288) || chr(65279)
                                       || chr(8232) || '-' || chr(8238) || chr(8294) || '-' || chr(8297) || ']')))
        -- #3764: the name and the description the client reads — nothing that turns or hides text (the description keeps
        -- its line breaks and tabs); U+200C / U+200D stay (emoji, scripts)
-       or (l ->> 'name') ~ ('[[:cntrl:]' || chr(133) || chr(1564) || chr(8203) || chr(8206) || '-' || chr(8207)
+       or (l ->> 'name') ~ ('[' || chr(1) || '-' || chr(31) || chr(127) || '-' || chr(159) || chr(1564) || chr(8203) || chr(8206) || '-' || chr(8207)
                             || chr(8232) || '-' || chr(8238) || chr(8288) || chr(8294) || '-' || chr(8297) || chr(65279) || ']')
        or (l ? 'description' and jsonb_typeof(l -> 'description') not in ('string', 'null'))
        or coalesce(l ->> 'description', '') ~ ('[' || chr(1) || '-' || chr(8) || chr(11) || chr(12) || chr(14) || '-' || chr(31)
-                            || chr(127) || chr(133) || chr(1564) || chr(8203) || chr(8206) || '-' || chr(8207) || chr(8232) || '-' || chr(8238)
+                            || chr(127) || '-' || chr(159) || chr(1564) || chr(8203) || chr(8206) || '-' || chr(8207) || chr(8232) || '-' || chr(8238)
                             || chr(8288) || chr(8294) || '-' || chr(8297) || chr(65279) || ']') then
       raise exception 'change order: a bad line' using errcode = '22023', hint = 'change_order_bad_doc';
     end if;
