@@ -41,7 +41,8 @@ export default function CompanySetup() {
         <BrandMark size={component.brand.mark} screenHasPrimary />
       </View>
       <FieldGroup under testID="company-fields">
-        <TextField type="company" value={name} onChangeText={setName} placeholder={t("company.name")} icon="home2" />
+        {/* #3430: the label inside the field, up on focus; the example only in a focused empty field (#3429) */}
+        <TextField type="company" value={name} onChangeText={setName} label={t("company.name")} placeholder={t("company.nameEx")} icon="home2" float />
         <T v="caption" tone="mut">
           {t("company.hint")}
         </T>
