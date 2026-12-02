@@ -1,15 +1,18 @@
 /**
  * The rules of one row of a choice window (DS §9в, #3388, founder «да» 02.12.2026 — #3429). Pure: no react-native, so vitest reads them.
  * - A row is of a CHOICE (`ChoiceList`: a value in a sheet) or of an ACTION (`ActionList`: do it now, or open the next step).
- * - On the right one accessory: the thin check `ink` (a chosen value), «›» (the row opens the next step — a page of the same sheet)
- *   or nothing. An action row may show its value `mut` before «›» («Кто · Sarah Mitchell ›»).
- * - A check never stands on an action; «›» never stands on a choice, nor on an action that is done at once (it closes, then a toast
- *   «Вернуть» 5 s): «›» promises one more step, and there is none.
+ * - A CHOICE is marked by the circle on the LEFT (founder 02.12.2026, #2527: «Галочка справа или кружок слева. Кружок слева»;
+ *   replaces «the thin check on the right», #3429): one of many — an empty ring, the chosen one — the ring with a dot `ink`; several —
+ *   an empty ring, a chosen one — the circle filled `ink` with a check. The mark stands first, the avatar or icon after it.
+ * - On the right of an ACTION one accessory: «›» (the row opens the next step — a page of the same sheet) or nothing. An action row
+ *   may show its value `mut` before «›» («Кто · Sarah Mitchell ›»). A choice has nothing on the right.
+ * - «›» never stands on a choice, nor on an action that is done at once (it closes, then a toast «Вернуть» 5 s): «›» promises one
+ *   more step, and there is none. A mark never stands on an action.
  */
 import { component, size, space } from "@octo/design-tokens";
 
 export type ChoiceRowKind = "choice" | "action";
-export type ChoiceAccessory = "check" | "next" | "none";
+export type ChoiceAccessory = "next" | "none";
 /** `large` — an icon drawn at the avatar's size, among avatars («Не назначать» `minusCircle`, mockup G of #3388) */
 export type ChoiceLead = { icon: string; large?: boolean } | { avatar: string } | undefined;
 
@@ -23,20 +26,37 @@ export interface ChoiceRowShape {
   value?: string;
 }
 
-/** what stands on the right edge of the row */
+/** what stands on the right edge of the row: «›» only on an action that opens the next step; a choice is marked on the left */
 export function choiceAccessory(r: ChoiceRowShape): ChoiceAccessory {
-  if (r.kind === "choice") return r.selected ? "check" : "none";
+  if (r.kind === "choice") return "none";
   return r.next ? "next" : "none";
+}
+
+/** the mark on the left: a choice of one — `one` (the radio circle), of several — `several` (the circle with a check); an action — none */
+export type ChoiceMarkKind = "one" | "several";
+export function choiceMarkKind(kind: ChoiceRowKind, multiple?: boolean): ChoiceMarkKind | null {
+  if (kind === "action") return null;
+  return multiple ? "several" : "one";
+}
+
+/**
+ * How the mark looks (`component.choiceRow.mark` 22, ring `ring` 1.5): not chosen — the ring `mut`, empty; chosen of one — the ring
+ * `ink` with the dot `dot` 10 `ink`; chosen of several — the circle filled `ink` with the check `glyph` 14 `surf`. Never `acc`, never green
+ * (rule 2: the colour is for a status; a choice is not a status).
+ */
+export interface ChoiceMarkLook {
+  ring: "mut" | "ink";
+  fill: "none" | "ink";
+  inner: "none" | "dot" | "check";
+}
+export function choiceMarkLook(kind: ChoiceMarkKind, on: boolean): ChoiceMarkLook {
+  if (!on) return { ring: "mut", fill: "none", inner: "none" };
+  return kind === "one" ? { ring: "ink", fill: "none", inner: "dot" } : { ring: "ink", fill: "ink", inner: "check" };
 }
 
 /** the value `mut` is shown only on an action row (a choice row says its state with the check) */
 export function choiceShowsValue(r: ChoiceRowShape): boolean {
   return r.kind === "action" && !!r.value;
-}
-
-/** a choice row keeps the check's place empty while not chosen: the title does not move when it is chosen */
-export function choiceKeepsMarkPlace(r: ChoiceRowShape): boolean {
-  return r.kind === "choice";
 }
 
 /** the row's least height: 48 (`rowOption`) on a phone, 44 (`hitMin`) on 820 / 1280; with a subtitle 56 (`choiceRow.sub`) everywhere */
@@ -56,9 +76,9 @@ export function choiceLeadSlot(leads: ChoiceLead[]): number {
   return leads.reduce((w, l) => Math.max(w, choiceLeadWidth(l)), 0);
 }
 
-/** where a hairline between rows starts: from the text, not from the card's edge (the side field 16 + the lead + its gap 12) */
-export function choiceHairlineInset(leadSlot: number): number {
-  return space[4] + (leadSlot ? leadSlot + space[3] : 0);
+/** where a hairline between rows starts: from the text, not from the card's edge (the side field 16 + the mark + its gap 12 + the lead + its gap 12) */
+export function choiceHairlineInset(leadSlot: number, mark?: boolean): number {
+  return space[4] + (mark ? component.choiceRow.mark + space[3] : 0) + (leadSlot ? leadSlot + space[3] : 0);
 }
 
 export type ChoiceHint = "next" | "screen" | "danger";

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   approvedChangeOrdersCents, changeOrderApproveOp, changeOrderCount, changeOrderDeclineOp, changeOrderLinesOk, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp,
-  CHANGE_ORDER_MOVES, changeOrderTax, coJobCancelled, declineReasonOf, withChangeOrderMarks,
+  CHANGE_ORDER_MOVES, changeOrderTax, coJobCancelled, declineReasonOf, linkTokenOf, withChangeOrderMarks,
 } from "../src/data/changeOrders";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -150,6 +150,14 @@ describe("unit:changeOrders", () => {
       const phone = Object.entries(CHANGE_ORDER_MOVES).flatMap(([from, tos]) => tos.map((to) => `${from}>${to}`)).sort();
       expect(server.length).toBe(5);
       expect(phone).toEqual(server);
+    });
+    it("#3731: the link — only a well-formed token change_order_link answered; null, junk or a non-string — none", () => {
+      const token = "a".repeat(48);
+      expect(linkTokenOf(token)).toBe(token);
+      expect(linkTokenOf(null)).toBeNull();
+      expect(linkTokenOf("short")).toBeNull();
+      expect(linkTokenOf("<script>".padEnd(40, "x"))).toBeNull();
+      expect(linkTokenOf({ token })).toBeNull();
     });
     it("a cancelled job: the phone knows (cancelledJobs) — send and decline are refused before the queue", () => {
       expect(coJobCancelled({ cancelledJobs: [{ id: "j1" } as never] }, "j1")).toBe(true);

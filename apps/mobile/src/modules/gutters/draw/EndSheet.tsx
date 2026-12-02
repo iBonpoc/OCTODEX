@@ -7,13 +7,15 @@
  */
 import { View } from "react-native";
 import { useI18n } from "@/i18n";
-import { space } from "@octo/design-tokens";
+import { size as sizes, space } from "@octo/design-tokens";
 import { OptionTiles } from "@/ui/optionTile";
 import { Icon, T } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
+import { useTheme } from "@/theme/ThemeProvider";
 
 export function EndSheet({ capOff, side, onCap, onFlip }: { capOff: boolean; side: "L" | "R"; onCap: (off: boolean) => void; onFlip: () => void }) {
   const { t } = useI18n();
+  const { c } = useTheme();
   return (
     <View testID="end-sheet" style={{ gap: space[3] }}>
       <OptionTiles
@@ -28,7 +30,7 @@ export function EndSheet({ capOff, side, onCap, onFlip }: { capOff: boolean; sid
       />
       <T v="caption" tone="mut">{t("mod.gutters.end.note")}</T>
       {/* an action, not a way further: no chevron (design-review #3300); «the whole line» under it, not cut off at 390 */}
-      <View testID="end-flip"><ListRow title={t("mod.gutters.end.flip", { s: side === "L" ? "R" : "L" })} subtitle={t("mod.gutters.end.flipSub")} left={<Icon name="repeat" />} onPress={onFlip} /></View>
+      <View testID="end-flip"><ListRow title={t("mod.gutters.end.flip", { s: side === "L" ? "R" : "L" })} subtitle={t("mod.gutters.end.flipSub")} left={<Icon name="repeat" s={sizes.iconMd} color={c.ink} />} onPress={onFlip} /></View>
     </View>
   );
 }
