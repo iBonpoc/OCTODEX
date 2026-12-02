@@ -1044,6 +1044,9 @@ export interface ChangeOrderLine {
   quantity: string;
   /** whole cents, may be < 0 (a removed item) */
   unitPriceCents: number;
+  /** #3754: the unit as the client reads it («ea», «sq ft»); ≤ 16 characters, no control / zero-width / direction
+   *  characters (the server's change_order_bad_doc; coUnitOf cleans one taken from the catalog). Absent in old data. */
+  unit?: string;
   taxable?: boolean;
   isOptional?: boolean;
   selected?: boolean;
@@ -1066,6 +1069,9 @@ export interface ChangeOrder {
   status: ChangeOrderStatus;
   approvalMethod?: "manual" | "on_site" | "portal";
   approvedAt?: string;
+  /** declined (by the client on /p/ or by the office on the client's word; #3131 В2) — when and why, as the server keeps it */
+  declinedAt?: string;
+  declinedReason?: string;
   /** the invoice the change order made (a final paid in full) — the visit's payment goes into it */
   billedInvoiceId?: ID;
   /** the server's row_version, from its last answer: sent with save / approve (spec 82 §4.4) */

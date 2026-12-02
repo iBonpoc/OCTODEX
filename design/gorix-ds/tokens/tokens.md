@@ -306,6 +306,9 @@
 | `component.button.glyph` | 22 |
 | `component.field.h` | 40 |
 | `component.field.phone` | 44 |
+| `component.floatField.labelScale` | 0.75 |
+| `component.floatField.notchPad` | 4 |
+| `component.floatField.focusW` | 2 |
 | `component.chip.h` | 24 |
 | `component.chip.px` | 10 |
 | `component.segmented.h` | 36 |
@@ -437,6 +440,7 @@
 | `component.listRow.h` | 56 |
 | `component.listRow.inset` | 64 |
 | `component.listRow.timeW` | 52 |
+| `component.listRow.timeStackW` | 60 |
 | `component.statTile.h` | 112 |
 | `component.statTile.hSm` | 92 |
 | `component.statTile.icon` | 28 |
@@ -464,6 +468,9 @@
 | `component.timeSlot.meridiem` | 6 |
 | `component.timeSlot.meridiemLine` | 4.5 |
 | `component.timeSlot.meridiemShift` | 1 |
+| `component.timeSlot.meridiemLg` | 8 |
+| `component.timeSlot.meridiemLineLg` | 6 |
+| `component.timeSlot.meridiemShiftLg` | 1 |
 | `component.totalFold.down` | 24 |
 | `component.totalFold.up` | 8 |
 | `component.roundButton.header` | 40 |

@@ -1,0 +1,46 @@
+/**
+ * «Клиент отказался» (spec 82 §4.3): the office writes down the client's «no» said by phone — one line of why (optional,
+ * ≤ 1000 as the server keeps it). Shared parts only (rule 29): the sheet, the field, the main step pinned in the sheet's bar —
+ * outlined: it is not a step that sells (DS §8.9). The card holds the store call and its «Вернуть».
+ */
+import { useState } from "react";
+import { View } from "react-native";
+import { space } from "@octo/design-tokens";
+import { useI18n } from "@/i18n";
+import { TextField } from "@/ui/controls";
+import { MainStep } from "@/ui/mainStep";
+import { Sheet } from "@/ui/overlays";
+
+export function DeclineSheet({ visible, onClose, onSave }: { visible: boolean; onClose: () => void; onSave: (why: string | undefined) => void }) {
+  const { t } = useI18n();
+  const [why, setWhy] = useState("");
+  const close = () => {
+    setWhy("");
+    onClose();
+  };
+  return (
+    <Sheet
+      visible={visible}
+      onClose={close}
+      title={t("chg.declineMenu")}
+      footer={
+        <MainStep
+          placement="bar"
+          outline
+          main={{
+            label: t("chg.declineSave"),
+            onPress: () => {
+              onSave(why.trim().slice(0, 1000) || undefined);
+              setWhy("");
+            },
+            testID: "co-decline-save",
+          }}
+        />
+      }
+    >
+      <View testID="co-decline" style={{ gap: space[3] }}>
+        <TextField type="text" value={why} onChangeText={setWhy} placeholder={t("chg.declineWhy")} label={t("chg.declineWhy")} />
+      </View>
+    </Sheet>
+  );
+}

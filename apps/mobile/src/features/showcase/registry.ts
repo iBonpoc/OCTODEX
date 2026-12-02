@@ -62,7 +62,7 @@ export const SCREENS: ShowcaseScreen[] = [
 
 export const SECTIONS: ShowcaseSection[] = [
   { id: "windows", screen: "windows", ds: "§10", title: "ds.sec.windows", tokenGroups: [], components: ["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog"] },
-  { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
+  { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ScrollFadeRow", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
   { id: "checklist", screen: "choice", ds: "§9", title: "ds.chk.title", tokenGroups: [], components: ["ChecklistProgress", "CheckList"] },
   { id: "arc-picker", screen: "selectors", ds: "§9б.6а", title: "ds.arc.title", tokenGroups: [], components: ["ArcColorPicker", "FullscreenOverlay"] },
   { id: "choice", screen: "choice", ds: "§9", title: "ds.scr.choice", tokenGroups: [], components: ["OptionRow", "OptionRows", "OptionTiles", "CheckMark", "ToggleRow", "Toggle", "PctUsdField", "MultiValueField", "ActionRow", "MetaLine", "DoneCircle", "FracKeys"] },
@@ -81,7 +81,7 @@ export const SECTIONS: ShowcaseSection[] = [
   { id: "tokens-motion", screen: "motion", ds: "§14", title: "ds.sec.motion", tokenGroups: ["motion", "timing"], components: [] },
   { id: "proto-object", screen: "proto", ds: "§12.11", title: "ds.sec.protoObject", tokenGroups: [], components: ["ObjectHeader", "ObjectHeaderBar", "IconRow", "MainStep", "SummaryLine", "Collapsible", "AccessNote", "ViewSteps", "StepLine"] },
   // visual language v2 (docs/design/visual-v2.html, founder 21.11): the new parts and the v2 look of the old ones
-  { id: "proto-v2", screen: "proto", ds: "§12.12", title: "ds.sec.protoV2", tokenGroups: ["rhythm"], components: ["CheckList", "NumberTrio", "ProgressWords", "TonePill", "FigureRow", "CountPill", "TimerLine", "IntervalPlate", "TimeSlot", "HatchPlate", "ProgressBar", "Segmented"] },
+  { id: "proto-v2", screen: "proto", ds: "§12.12", title: "ds.sec.protoV2", tokenGroups: ["rhythm"], components: ["CheckList", "NumberTrio", "ProgressWords", "TonePill", "FigureRow", "CountPill", "TimerLine", "IntervalPlate", "TimeSlot", "TimeStack", "HatchPlate", "ProgressBar", "Segmented"] },
   { id: "proto-lists", screen: "proto", ds: "§12.11", title: "ds.sec.protoLists", tokenGroups: [], components: ["DayCell", "WeekStrip", "MonthHead", "MonthArrows", "MonthPick", "DayStrip", "GroupedList", "ListGroup", "GroupRow", "GroupHead", "GroupRowBody", "GroupHairline", "ButtonMenu", "StatTile", "StatGrid", "StatusPill", "NowCard", "ModeRow", "ModeToggle"] },
   // поток Г: the five screen templates (src/ui/templates/*) and their shared parts, in their showcase frame
   { id: "proto-templates", screen: "proto", ds: "§12.11", title: "ds.sec.protoTemplates", tokenGroups: [], components: ["OverviewScreen", "ListScreen", "ObjectScreen", "EditorScreen", "CalendarScreen", "CreateButton", "MoreButton", "ConfirmSheet", "HeaderIcons", "HeaderIcon", "HeaderButton", "HeaderBar", "HeaderBig", "HeaderAvatar", "HeaderBack", "HeaderClose", "HeaderPlate", "HeaderFade", "HeaderScroll", "HeaderStill", "FitTitle", "HeadStatus", "SheetHead", "DemoPlate", "DemoDot", "TemplateFrame"] },

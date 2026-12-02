@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/cloud/client", () => ({ supabase: {} }));
-import { changeOrderFromRow } from "../src/cloud/repo";
+import { CHANGE_ORDER_COLS, changeOrderFromRow } from "../src/cloud/repo";
 
 describe("unit:changeOrderRow", () => {
   it("the server's row: number, status, money, version, approval, the invoice it made; the costs of who sees them", () => {
@@ -19,6 +19,21 @@ describe("unit:changeOrderRow", () => {
         { id: "b", name: "Hidden", quantity: "1", unitPriceCents: 0, isOptional: true, selected: true, clientVisible: false },
       ],
     });
+  });
+  it("#3131 В2: every column it maps is read from the server (review of В2: declined_at / declined_reason were mapped, not read)", () => {
+    for (const col of ["declined_at", "declined_reason", "approved_at", "approval_method", "billed_invoice_id", "row_version", "reason", "doc"])
+      expect(CHANGE_ORDER_COLS.split(", "), col).toContain(col);
+  });
+  it("#3754: a line's unit comes back from the document; none when absent", () => {
+    const co = changeOrderFromRow({ id: "c", job_id: "j", amount_cents: 100, tax_cents: 0, status: "draft",
+      doc: { lines: [{ id: "a", name: "Gutter", quantity: "2", unitPriceCents: 50, unit: "lin ft" }, { id: "b", name: "Cap", quantity: 1, unitPriceCents: 0 }] } });
+    expect(co.lines[0]).toMatchObject({ unit: "lin ft" });
+    expect(co.lines[1]).not.toHaveProperty("unit");
+  });
+  it("#3131 В2: a declined row — when and why", () => {
+    expect(changeOrderFromRow({ id: "c", job_id: "j", amount_cents: 100, tax_cents: 0, status: "declined", declined_at: "2026-12-02T11:00:00Z", declined_reason: "too much" }))
+      .toMatchObject({ status: "declined", declinedAt: "2026-12-02T11:00:00Z", declinedReason: "too much" });
+    expect(changeOrderFromRow({ id: "c", job_id: "j", amount_cents: 100, tax_cents: 0, status: "sent" })).not.toHaveProperty("declinedAt");
   });
   it("a row without a document or with an unknown status: no lines, a draft", () => {
     expect(changeOrderFromRow({ id: "c", job_id: "j", amount_cents: 0, tax_cents: 0, status: "weird" })).toMatchObject({ lines: [], status: "draft" });

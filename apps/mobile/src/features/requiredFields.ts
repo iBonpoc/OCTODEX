@@ -74,10 +74,22 @@ export const REQUIRED_FORMS: RequiredForm[] = [
   { file: "company/[section].tsx", route: "/company/[section]", status: "todo", fields: [] },
   { file: "team.tsx", route: "/team", status: "todo", fields: [] },
   { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "todo", fields: [] },
-  { file: "f/[token].tsx", route: "/f/[token]", status: "todo", fields: [] },
+  // #3717: a phone or an email — the words go under the phone (the first of the two)
+  { file: "f/[token].tsx", route: "/f/[token]", status: "done", fields: [{ id: "phone", errorKey: "intake.needContact" }], e2e: "178-lead-intake-page.cjs" },
   { file: "estimate/templates.tsx", route: "/estimate/templates", status: "todo", fields: [] },
   { file: "auth/sign-in.tsx", route: "/auth/sign-in", status: "todo", fields: [] },
   { file: "job/[id].tsx", route: "/job/[id]", status: "exempt", fields: [], why: "the note composer: «Добавить» is off while the note is empty — one optional input, not a form" },
   // the estimate editor is the exception of DS §12.8: its own rules (РС-4)
   { file: "estimate/new.tsx", route: "/estimate/new", status: "exempt", fields: [], why: "the editor: an open row checks itself in place (useRequiredForm for its fields, DS §8.3); the page's main buttons follow in РС-7 (ActionBar)" },
 ];
+
+/**
+ * #3760 (DS §11 п.4): is a field of a converted form optional? A form in this registry with status `done` lists ALL its required
+ * fields, so any other field of it (`fieldId` not listed, or a field with no id) is optional. A form outside the registry or not
+ * converted yet — unknown: false (no «необязательно» is guessed).
+ */
+export function isOptionalField(file: string, fieldId?: string): boolean {
+  const form = REQUIRED_FORMS.find((f) => f.file === file && f.status === "done");
+  if (!form) return false;
+  return !fieldId || !form.fields.some((f) => f.id === fieldId);
+}

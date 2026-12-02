@@ -40,10 +40,15 @@ exports.run = async (h) => {
   const ok = cards.filter({ hasText: "Одобрена" }).first();
   await ok.scrollIntoViewIfNeeded();
   const okText = await ok.innerText();
-  for (const s of [name(est), "$5,180.00", est.number].filter(Boolean)) h.expect(okText.includes(s), `approved card shows «${s}»: ${okText.slice(0, 200)}`);
-  h.expect(okText.includes("Запланировать работу"), "«Запланировать работу» is inside the card");
-  const viewText = await cards.filter({ hasText: "Открыта" }).first().innerText();
-  h.expect(viewText.includes(name(other)) && !viewText.includes("Запланировать работу"), `opened card: client, no «Запланировать работу»: ${viewText.slice(0, 160)}`);
+  for (const s of [name(est), "$5,180", est.number].filter(Boolean)) h.expect(okText.includes(s), `approved card shows «${s}»: ${okText.slice(0, 200)}`);
+  // #3519 (rule 31): a sum on a list row is whole dollars
+  h.expect(!okText.includes("$5,180.00"), `the row's sum is whole dollars: ${okText.slice(0, 200)}`);
+  // #3519 (DS §5.5): the step that settles the notice is a WORD in its card (a button), the contact ways are icons
+  const plan = (card) => card.getByRole("button", { name: /^Запланировать работу/ });
+  h.expect((await plan(ok).count()) === 1 && okText.includes("Запланировать работу"), "«Запланировать работу» is a word inside the card");
+  const view = cards.filter({ hasText: "Открыта" }).first();
+  const viewText = await view.innerText();
+  h.expect(viewText.includes(name(other)) && (await plan(view).count()) === 0, `opened card: client, no «Запланировать работу»: ${viewText.slice(0, 160)}`);
   h.expect(!/…|\.\.\./.test(await p.locator("body").innerText()), "no «…» on the screen");
   await h.shot("notices");
 
@@ -66,10 +71,10 @@ exports.run = async (h) => {
   await h.go("/today");
   await p.waitForURL(/\/visits/, { timeout: 5000 });
   h.expect(new URL(p.url()).pathname === "/visits", `tech /today → /visits (got ${p.url()})`);
-  h.expect((await shownCount('[data-testid="notice-card"]')) === 0 && !(await shownText()).includes("$5,180.00"), "the technician sees no notices on his home");
+  h.expect((await shownCount('[data-testid="notice-card"]')) === 0 && !(await shownText()).includes("$5,180"), "the technician sees no notices on his home");
   await h.go("/notifications");
   await p.getByTestId("screen-title").locator("visible=true").first().waitFor({ timeout: 8000 });
-  h.expect((await shownCount('[data-testid="notice-card"]')) === 0 && !(await shownText()).includes("$5,180.00"), "the technician sees no client notices and no approved amount");
+  h.expect((await shownCount('[data-testid="notice-card"]')) === 0 && !(await shownText()).includes("$5,180"), "the technician sees no client notices and no approved amount");
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
 
   // «Отметить прочитанными» marks all read → they move under «Прочитанные», the bell's count drops

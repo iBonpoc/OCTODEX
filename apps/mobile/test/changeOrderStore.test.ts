@@ -59,6 +59,11 @@ type Value = {
   saveChangeOrder: (i: { id?: string; jobId: string; lines: ChangeOrderLine[]; reason?: string }) => { ok: boolean; id?: string; reason?: string; undo?: () => void };
   approveChangeOrder: (id: string, method: "manual" | "on_site", svg?: string) => { ok: boolean; reason?: string; undo?: () => void };
   deleteChangeOrder: (id: string) => () => void;
+  sendChangeOrder: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
+  revokeChangeOrderLink: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
+  changeOrderLink: (id: string) => Promise<string | null>;
+  setRole: (r: string) => void;
+  declineChangeOrder: (id: string, reason?: string) => { ok: boolean; reason?: string; undo?: () => void };
   payVisit: (visitId: string, method: "cash") => unknown;
 };
 type P = { children: null };
@@ -141,7 +146,8 @@ describe("unit:changeOrderStore — #3131", () => {
     valueOf(r).deleteChangeOrder(a);
     valueOf(r).deleteChangeOrder(b);
     await settle();
-    expect(valueOf(r).db.changeOrders!.map((c) => c.id)).toEqual([b]);
+    // this job's change orders (the demo has its own on another job, #3131 В3б: seed j4)
+    expect(valueOf(r).db.changeOrders!.filter((c) => c.jobId === job.id).map((c) => c.id)).toEqual([b]);
   });
   it("S12d. ДАНО финал оплачен полностью и счёт одобренных доп. работ $450.00 не оплачен. КОГДА мастер принимает оплату на выезде. ТОГДА $450.00 идут в счёт доп. работ, новый финал не создан", async () => {
     const r = await open((d) => {
@@ -207,5 +213,107 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(after.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "on_site" });
     expect(after.jobs.find((j) => j.id === job.id)!.amountCents).toBe(before.jobs.find((j) => j.id === job.id)!.amountCents);
     expect(after.invoices.find((i) => i.id === "fin")!.totalCents).toBe(153000);
+  });
+  it("#3131 В2. ДАНО черновик. КОГДА «Отправить клиенту». ТОГДА отправлено, документ заперт, есть ссылка; повтор ничего не шлёт", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("2", 5000)] }).id!;
+    await settle();
+    expect(await valueOf(r).changeOrderLink(id)).toBeNull(); // a draft has no link
+    expect(valueOf(r).sendChangeOrder(id).ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("sent");
+    expect(await valueOf(r).changeOrderLink(id)).toBe(`demo-${id}`);
+    expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("3", 5000)] })).toMatchObject({ ok: false, reason: "locked" });
+    expect(valueOf(r).sendChangeOrder(id)).toMatchObject({ ok: true });
+    expect(valueOf(r).sendChangeOrder("nope")).toMatchObject({ ok: false, reason: "not_found" });
+  });
+  it("#3131 В2. ДАНО отправленные доп. работы. КОГДА офис отзывает ссылку. ТОГДА снова черновик, правка возможна; черновик не отзывается", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    await settle();
+    valueOf(r).sendChangeOrder(id);
+    await settle();
+    expect(valueOf(r).revokeChangeOrderLink(id).ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+    expect(valueOf(r).revokeChangeOrderLink(id)).toMatchObject({ ok: false, reason: "locked" });
+    expect(await valueOf(r).changeOrderLink(id)).toBeNull(); // revoked: no link
+    expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("2", 700)] }).ok).toBe(true);
+  });
+  it("#3131 В2. ДАНО отправленные доп. работы. КОГДА клиент отказал по телефону. ТОГДА «отклонено» с причиной в одну строку, сумма работы как была; черновик не отклоняется", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const before = valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 900)] }).id!;
+    const draft = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 300)] }).id!;
+    await settle();
+    expect(valueOf(r).declineChangeOrder(draft, "no")).toMatchObject({ ok: false, reason: "locked" });
+    valueOf(r).sendChangeOrder(id);
+    await settle();
+    expect(valueOf(r).declineChangeOrder(id, "  too\nmuch\u202e ").ok).toBe(true);
+    await settle();
+    const co = valueOf(r).db.changeOrders!.find((c) => c.id === id)!;
+    expect(co).toMatchObject({ status: "declined", declinedReason: "too much" });
+    expect(co.declinedAt).toBeTruthy();
+    expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(before);
+    expect(valueOf(r).approveChangeOrder(id, "manual")).toMatchObject({ ok: false, reason: "locked" });
+  });
+  it("#3131 В2. ДАНО отправленные доп. работы. КОГДА ссылку отзывает не офис (мастер). ТОГДА not_allowed, ничего не изменилось (сервер — только owner/admin/office)", async () => {
+    const r = await open((d) => {
+      const w = withJob(d);
+      return { ...w, members: w.members.map((m) => (m.id === w.me ? { ...m, roles: ["tech"] } : m)) } as DB;
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    await settle();
+    valueOf(r).sendChangeOrder(id);
+    await settle();
+    expect(valueOf(r).revokeChangeOrderLink(id)).toEqual({ ok: false, reason: "not_allowed" });
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("sent");
+  });
+  it("#3131 В2. ДАНО работа отменена. КОГДА отправить или записать отказ. ТОГДА job_closed до очереди", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    const sent = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 800)] }).id!;
+    await settle();
+    valueOf(r).sendChangeOrder(sent);
+    await settle();
+    root!.unmount();
+    const d = valueOf(r).db;
+    const r2 = await open(() => ({ ...d, cancelledJobs: [...(d.cancelledJobs ?? []), d.jobs.find((j) => j.id === job.id)!] }));
+    expect(valueOf(r2).sendChangeOrder(id)).toEqual({ ok: false, reason: "job_closed" });
+    expect(valueOf(r2).declineChangeOrder(sent, "no")).toEqual({ ok: false, reason: "job_closed" });
+  });
+  it("#3131 В2. «Вернуть» у отправки и у отказа — статус как был", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    await settle();
+    const send = valueOf(r).sendChangeOrder(id);
+    await settle();
+    send.undo!();
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+    valueOf(r).sendChangeOrder(id);
+    await settle();
+    const dec = valueOf(r).declineChangeOrder(id, "no");
+    await settle();
+    dec.undo!();
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "sent" });
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).not.toHaveProperty("declinedReason");
+  });
+  it("#3754. ДАНО строка с единицей «sq ft». КОГДА сохранить. ТОГДА единица в доп. работах; единица, которую сервер не примет, — bad_doc до очереди", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const res = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("2", 500), unit: "sq ft" }] });
+    expect(res.ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === res.id)!.lines[0]!.unit).toBe("sq ft");
+    expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("1", 500), unit: "x".repeat(17) }] })).toMatchObject({ ok: false, reason: "bad_doc" });
   });
 });

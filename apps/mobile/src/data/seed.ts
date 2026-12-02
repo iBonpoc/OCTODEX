@@ -304,6 +304,11 @@ export function makeSeed(lang: Lang = "en"): DB {
     catalog: SEED_CATALOG,
     suppliers: SEED_SUPPLIERS,
     // spec 37: one sent order of the bathroom job (test: names and counts only, no prices)
+    // #3131 В3б: one approved «Доп. работы» on a done job no spec reads (j4), so the layouts run opens its card (08-layouts);
+    // j4's sum already holds it (the server's contract_total_cents): its main part is the rest
+    changeOrders: [
+      { id: "co-demo-1", jobId: "j4", seq: 1, number: "CO-0001", lines: [{ id: "co-demo-1-l1", name: "Ceiling paint, 1 room", quantity: "1", unitPriceCents: 18000, taxable: true }], amountCents: 18000, taxCents: 0, status: "approved", approvalMethod: "manual" },
+    ],
     purchaseOrders: [
       {
         id: "po-demo-1", number: "PO-0001", supplierId: "sup-hd", jobId: "j1", status: "sent", revision: 1, fulfillment: "pickup", printPrices: false,

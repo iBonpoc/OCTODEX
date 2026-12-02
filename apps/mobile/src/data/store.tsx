@@ -51,7 +51,11 @@ import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrder as approveChangeOrderMoney, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
-import { changeOrderApproveOp, changeOrderSave, changeOrderTax, withChangeOrderMarks, type ChangeOrderApproveRefusal, type ChangeOrderSaveRefusal } from "@/data/changeOrders";
+import {
+  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
+  type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
+} from "@/data/changeOrders";
+import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
 import { markNotDuplicateDb, mergeCustomersDb } from "@/features/clientDuplicates";
 import { canRetry, keepPhotoLocal, keepReceiptLocal, markPhoto, markReceipt } from "./photoUpload";
 import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePersistentState } from "./persist";
@@ -476,6 +480,18 @@ interface StoreCtx {
   approveChangeOrder: (id: ID, method: "manual" | "on_site", svg?: string) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
   /** a draft only (the server: change_order_delete); «Вернуть» — the undo */
   deleteChangeOrder: (id: ID) => GuardedUndo;
+  /** #3131 В2: «Отправить клиенту» — draft → sent, the document locked (send_change_order). Sent already — nothing sent.
+   *  An empty or bad document, a cancelled job — refused, nothing queued. (The link itself: a read-only server door, next wave.) */
+  sendChangeOrder: (id: ID) => { ok: false; reason: ChangeOrderSendRefusal } | { ok: true; undo: GuardedUndo };
+  /** director / office: the client's link ends, a sent change order comes back to a draft (revoke_change_order_link);
+   *  not_allowed for anyone else, locked when not sent — nothing queued */
+  revokeChangeOrderLink: (id: ID) => { ok: false; reason: ChangeOrderRevokeRefusal } | { ok: true; undo: GuardedUndo };
+  /** «Скопировать ссылку» (#3731): the client's link of a sent change order, read from the server (change_order_link — it
+   *  never sends). null: not sent, its own send / revoke / decline still waits in the queue, offline, no right. Demo: a link
+   *  of the demo. */
+  changeOrderLink: (id: ID) => Promise<string | null>;
+  /** the client said no by phone: sent → declined with the reason on one line (decline_change_order) */
+  declineChangeOrder: (id: ID, reason?: string) => { ok: false; reason: ChangeOrderDeclineRefusal } | { ok: true; undo: GuardedUndo };
   /** #1304 (docs/specs/40 §6): the Terms a new estimate starts with — the company's default in the client's language */
   estimateTerms: (at: TermsFor) => { text: string; lang: DocLang };
   /** #1304: the client of a draft changed — the untouched default follows the new client's language, an edited text stays */
@@ -2615,6 +2631,43 @@ export function StoreProvider({
         const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
         if (!co || co.status !== "draft") return NO_UNDO;
         return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
+      },
+      sendChangeOrder: (id) => {
+        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
+        if (co && !findJob(dbRef.current, co.jobId)) return { ok: false, reason: "not_found" };
+        // the server refuses a cancelled job (change_order_job_closed): never queue what it is sure to refuse
+        if (co && coJobCancelled(dbRef.current, co.jobId)) return { ok: false, reason: "job_closed" };
+        const r = changeOrderSendOp(co);
+        if (!r.ok) return r;
+        if (!r.op) return { ok: true, undo: NO_UNDO };
+        const next = r.next;
+        return { ok: true, undo: mutate("co.send", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
+      },
+      changeOrderLink: async (id) => {
+        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
+        if (!co || co.status !== "sent") return null;
+        if (modeRef.current !== "cloud") return `demo-${id}`;
+        // its own status move still waits: the server's link is not this one yet (a send — none; a revoke or decline — ended)
+        if (mineOf(outboxRef.current, whoRef.current).some((o) => (o.op.k === "co.send" || o.op.k === "co.revoke" || o.op.k === "co.decline") && o.op.id === id)) return null;
+        return fetchChangeOrderLink(id);
+      },
+      revokeChangeOrderLink: (id) => {
+        // the server lets the director and the office (revoke_change_order_link), as an estimate's link
+        if (!canManageLink(dbRef.current, dbRef.current.me)) return { ok: false, reason: "not_allowed" };
+        const r = changeOrderRevokeOp((dbRef.current.changeOrders ?? []).find((c) => c.id === id));
+        if (!r.ok) return r;
+        const next = r.next;
+        return { ok: true, undo: mutate("co.revoke", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
+      },
+      declineChangeOrder: (id, reason) => {
+        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
+        if (co && !findJob(dbRef.current, co.jobId)) return { ok: false, reason: "not_found" };
+        if (co && coJobCancelled(dbRef.current, co.jobId)) return { ok: false, reason: "job_closed" };
+        const r = changeOrderDeclineOp(co, reason);
+        if (!r.ok) return r;
+        if (!r.op) return { ok: true, undo: NO_UNDO };
+        const next = r.next;
+        return { ok: true, undo: mutate("co.decline", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
       },
       issueInvoice: (jobId, kind, amountCents, title) => {
         const d0 = dbRef.current;
