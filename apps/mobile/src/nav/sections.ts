@@ -246,7 +246,7 @@ const FAB_LOOK: Record<FabId, { label: DictKey; icon: IconKey; hint?: DictKey }>
   call: { label: "w6.call.title", icon: "phone" },
   message: { label: "w6.msg.new", icon: "sms" },
   // #3131: «Доп. работы» to this job — the sheet of the job's screen (spec 75 §5); its hint parts it from «Новая смета»
-  changeOrder: { label: "chg.fab", icon: "plusCircle", hint: "chg.fabHint" },
+  changeOrder: { label: "chg.fab", icon: "hammer", hint: "chg.fabHint" },
 };
 
 const lead: FabDef = { id: "lead", href: () => "/lead/new" };

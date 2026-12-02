@@ -73,7 +73,7 @@ describe("unit:fab — the sets (13 §2.4, only what works)", () => {
     const on = { ...FULL, changeOrder: true };
     expect(ids("job", "director", on)).toEqual(["visit", "estimate", "changeOrder"]);
     expect(ids("job", "tech", on)).toEqual(["changeOrder", "expense"]);
-    expect(fabItems("job", "director", on).find((i) => i.id === "changeOrder")).toMatchObject({ act: "changeOrder", icon: "plusCircle", label: "chg.fab" });
+    expect(fabItems("job", "director", on).find((i) => i.id === "changeOrder")).toMatchObject({ act: "changeOrder", icon: "hammer", label: "chg.fab" });
     // no job to tie them to — not offered
     expect(ids("job", "director", { ...on, jobId: undefined })).not.toContain("changeOrder");
   });
