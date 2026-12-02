@@ -6,6 +6,7 @@ export * from "./gutterKits.js";
 export * from "./gutterPreview.js";
 export * from "./custom.js";
 export * from "./contract.js";
+export * from "./changeOrder.js";
 export * from "./reports.js";
 export * from "./jobLines.js";
 export * from "./caContract.js";
