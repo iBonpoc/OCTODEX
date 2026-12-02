@@ -4,7 +4,7 @@
  * nothing covers the drawing, the blink is all. Reduce motion: no blink, the sheet at once. The blink is read from the drawing itself
  * (the downspout's mark flips its fill), the times on the page's own clock. Every view. Finds things by testID / stored elements.
  */
-const { skipLength, pastDoubleTap } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -21,7 +21,7 @@ exports.run = async (h) => {
   // the runner turns motion down for every spec (run.cjs); here motion is on, as on a phone by default — before the app loads
   await p.emulateMedia({ reducedMotion: "no-preference" });
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await open();
   const s = await p.getByTestId("draw-surface").boundingBox();

@@ -115,7 +115,7 @@ export interface AttentionLine {
  */
 export function useAttentionNow(items: AttentionItem[]) {
   const { db, role } = useStore();
-  const { t, money } = useI18n();
+  const { t, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   const lines: AttentionLine[] = attentionPeople(db, items).map((p) => {
@@ -131,7 +131,7 @@ export function useAttentionNow(items: AttentionItem[]) {
       reason: `${t(worst.chip, waitParams(worst.params, t))}${more}`,
       status: worst.status,
       chip: t(worst.chip, waitParams(worst.params, t)),
-      debt: office && p.debtCents > 0 ? money(p.debtCents) : undefined,
+      debt: office && p.debtCents > 0 ? moneyWhole(p.debtCents) : undefined,
       lead: !!l,
       verb: verb(worst),
       open: () => router.push(c ? `/client/${c.id}` : l ? `/lead/${l.id}` : attentionHref(worst)),
@@ -243,7 +243,7 @@ export function useGreeting() {
 /** «Triage»: the rest of the queue — one reason per card, every card opens its record (it did not before). */
 export function AttentionRows({ items }: { items: AttentionItem[] }) {
   const { db, role } = useStore();
-  const { t, money } = useI18n();
+  const { t, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   return (
@@ -261,7 +261,8 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
             when={name}
             lead={{ kind: "initials", text: initials(name), dashed: !!lead }}
             // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8)
-            value={(office || it.kind === "rejected") && it.amountCents ? money(it.amountCents) : undefined}
+            // #3574 (rule 31, DS §4.5): a row of the overview — whole dollars; a refused change says both exact sums in its words
+            value={(office || it.kind === "rejected") && it.amountCents ? moneyWhole(it.amountCents) : undefined}
             status={{ tone: it.status, label: t(it.chip, waitParams(it.params, t)) }}
             edge={it.status === "bad" || it.status === "warn" ? it.status : null}
             facts={{ phone: who?.phone ?? lead?.phone }}
