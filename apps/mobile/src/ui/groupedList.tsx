@@ -19,7 +19,7 @@ import { Menu } from "./overlays";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { Card, RowView } from "./surfaces";
 import { StatusPill } from "./statusPill";
-import { CountPill, type FigureCol } from "./figures";
+import { CountPill, TimeStack, type FigureCol } from "./figures";
 import { SwipeRow, type SwipeAction } from "./swipeRow";
 import type { IconAction } from "./templates/types";
 import { rowActions, rowSaid } from "./groupedListLogic";
@@ -171,8 +171,9 @@ export function GroupHairline({ inset = space[4] }: { inset?: number }) {
 }
 
 /**
- * What leads a row: initials 36, a type icon 36, or the hour column (as in the Plan): `time` 17 semibold tabular («8:30») and under
- * it `sub` 12 `mut` («AM», «2 ч»), `listRow.timeW` wide so the hours of a group stand in one column.
+ * What leads a row: initials 36, a type icon 36, or the hour column (as in the Plan): `time` — the whole time «8:30 AM», drawn by
+ * `TimeStack` `lg` (17/700 tabular, «AM» two small letters in a column beside the digits — #3653, DS §12) — and under it `sub` 12 `mut`
+ * («2 ч»), `listRow.timeW` wide so the hours of a group stand in one column.
  */
 export type RowLead = { initials: string } | { icon: IconKey } | { time: string; sub?: string } | RowDone;
 /**
@@ -287,9 +288,8 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
         <Avatar initials={lead.initials} s={component.avatar.md} />
       ) : "time" in lead ? (
         <View style={{ width: component.listRow.timeW }}>
-          <T v="heading" tabular numberOfLines={1}>
-            {lead.time}
-          </T>
+          {/* #3653/#3655: «8:30» with «AM» as two small letters in a column beside it, as on the Day's plate */}
+          <TimeStack size="lg" text={lead.time} testID="row-time" />
           {lead.sub ? (
             <T v="micro" tone="mut" numberOfLines={1}>
               {lead.sub}

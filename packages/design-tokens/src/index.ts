@@ -332,8 +332,9 @@ export const component = {
   valueLabelMax: 110,
   /* ---- prototype v2 (docs/design/BUILD-SPEC.md §1, BUILD-PLAN §1 поток А; approved by the lead №21, 21.11.2026) ---- */
   /** GroupedList / ListRow: a row from `h` 56 (initials 36 · title 15 · line 13); separators start `inset` 64 from the left (past the initials) */
-  /** `timeW` — the hour column of a row («8:30», as in the Plan; GroupRow `lead={{ time }}`) */
-  listRow: { h: 56, inset: 64, timeW: 52 },
+  /** `timeW` — the hour column of a row («8:30 AM» by TimeStack lg, as in the Plan; GroupRow `lead={{ time }}`): 60 holds «12:30» 17/700
+   *  tabular (48) + 2 + the AM/PM column (7) with a margin (#3655, measured at 390; was 52 when «AM» stood under the hour) */
+  listRow: { h: 56, inset: 64, timeW: 60 },
   /** StatTile (visual v2): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 15 in a circle `icon` 28
    *  top left, the word 12 over the figure, the unit 12 paler; one tile of a screen may be the yellow one */
   statTile: { h: 112, hSm: 92, icon: 28, glyph: 18 },
@@ -350,8 +351,10 @@ export const component = {
   /** `meridiem` — «AM»/«PM» in the interval plate: two letters in a column beside the hour, the column as high as a digit
    *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 4.5;
    *  `meridiemShift` 1 — the column moved down so its top and bottom meet the digits' top and bottom (founder 02.12, #3234: «криво стоит,
-   *  не в одной линии с цифрами… остаётся вертикально, но одного размера с цифрами»; measured on Manrope Bold 13: ±0.4 px) */
-  timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1 },
+   *  не в одной линии с цифрами… остаётся вертикально, но одного размера с цифрами»; measured on Manrope Bold 13: ±0.4 px);
+   *  `meridiemLg` 8 on `meridiemLineLg` 6, `meridiemShiftLg` 1 — the same column beside the big hour 17 of a row's time lead (the Plan's
+   *  week, «Сегодня у бригад»), in proportion 17 / 13 (founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»; #3655) */
+  timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1, meridiemLg: 8, meridiemLineLg: 6, meridiemShiftLg: 1 },
   /** #2363 q72 (founder 21.11: вариант А): the estimate's «Итого» folds into a capsule on the right after scrolling down `down`
    *  24 pt; it opens again after scrolling up `up` 8 pt, at the very top, or by a tap */
   totalFold: { down: 24, up: 8 },

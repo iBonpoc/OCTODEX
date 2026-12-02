@@ -70,9 +70,9 @@ export function PlanRow({ x, onEvent, onAssign, onMove }: { x: PlanItem } & RowH
   // (a phone row has ~200 pt for the line: «работа · мастер» first, as in the wireframe v2 №2)
   void until;
   const span = x.allDay || x.at === "" ? when : null;
-  // the hour on the left (GroupRow `lead.time`: «9:00» big, «AM» small); «весь день» / a carried-over span — a calendar icon
-  const hm = span ? null : timeLead(time(x.start));
-  const lead: RowLead = hm ? { time: hm.top, sub: hm.bottom || undefined } : { icon: "calendar" };
+  // the hour on the left (GroupRow `lead.time`: «9:00» big, «AM» two small letters in a column beside it, #3653); «весь день» / a
+  // carried-over span — a calendar icon
+  const lead: RowLead = span ? { icon: "calendar" } : { time: time(x.start) };
   let row;
   if (x.kind === "visit") {
     const v = x.visit;

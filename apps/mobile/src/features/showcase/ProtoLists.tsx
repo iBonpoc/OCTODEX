@@ -137,7 +137,7 @@ export function ProtoLists() {
         </ListGroup>
         {/* the hour column (as in the Plan) and a task's DoneCircle — the circle is the row's neighbour, not inside its press */}
         <ListGroup title={t("ds.proto.rowLeads")} inset={component.listRow.timeW + space[4] + space[3]}>
-          <GroupRow title={DEMO[0]!.name} subtitle={DEMO[0]!.line} lead={{ time: "8:30", sub: "AM" }} onPress={said(DEMO[0]!.name)} testID="showcase-row-time" />
+          <GroupRow title={DEMO[0]!.name} subtitle={DEMO[0]!.line} lead={{ time: "8:30 AM" }} onPress={said(DEMO[0]!.name)} testID="showcase-row-time" />
           <GroupRow title={t("ds.proto.taskCall")} subtitle={DEMO[1]!.name} lead={{ done: taskDone, onToggle: setTaskDone, label: t("ds.proto.taskCall"), testID: "showcase-row-done-circle" }} onPress={said(t("ds.proto.taskCall"))} testID="showcase-row-done" />
         </ListGroup>
         {/* DS §8.7а: a totals row in one line — the word · [% · Выкл. · $] · the value · the sum (the estimate's Скидка / Налог / Депозит) */}

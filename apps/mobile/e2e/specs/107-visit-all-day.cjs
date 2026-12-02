@@ -52,13 +52,13 @@ exports.run = async (h) => {
   const now = p.getByTestId("job-now").locator("visible=true").first();
   await now.waitFor({ timeout: 8000 });
   const nextLine = (await now.innerText()).replace(/\s+/g, " ");
-  h.expect(/Ближайший выезд/i.test(nextLine) && /Весь день/i.test(nextLine) && !/12:00 AM/.test(nextLine), `«Ближайший выезд» says «Весь день» (${nextLine})`);
+  h.expect(/Ближайший выезд/i.test(nextLine) && /Весь день/i.test(nextLine) && !/12:00\s*A\s*M/.test(nextLine), `«Ближайший выезд» says «Весь день» (${nextLine})`);
 
   // «Сегодня» of the director (the crew cards: «Дальше: …»): no «12:00 AM»
   await h.go("/today");
   // the crew cards («Дальше: …») are what shows the all-day visit — not the notices of other demo visits
   const crew = (await p.getByTestId("crew-row").locator("visible=true").allInnerTexts()).join(" | ");
-  h.expect(crew.length > 0 && !/12:00 AM/.test(crew), `«Сегодня»: no «12:00 AM» on the crew cards (${crew.slice(0, 160)})`);
+  h.expect(crew.length > 0 && !/12:00\s*A\s*M/.test(crew), `«Сегодня»: no «12:00 AM» on the crew cards (${crew.slice(0, 160)})`);
 
   // the Plan: «Весь день», no hour, not «опаздывает», no «Накладка»
   await h.go("/plan");
@@ -78,7 +78,7 @@ exports.run = async (h) => {
   await card.waitFor({ timeout: 5000 });
   const text = await card.innerText();
   h.expect(/Весь день/i.test(text), `the Plan row says «Весь день» (${text.replace(/\s+/g, " ").slice(0, 120)})`);
-  h.expect(!/12:00 AM/.test(text), "no «12:00 AM» on the Plan row");
+  h.expect(!/12:00\s*A\s*M/.test(text), "no «12:00 AM» on the Plan row");
   // «Весь день» once, whole — the hour column is empty, not the words cut in two
   h.expect((text.match(/Весь/gi) || []).length === 1, `«Весь день» once on the row (${text.replace(/\s+/g, " ").slice(0, 120)})`);
   h.expect(/Linda Alvarez/.test(text) && /Drywall/.test(text), `the row is Linda's job, the checks below are not blind (${text.replace(/\s+/g, " ").slice(0, 160)})`);

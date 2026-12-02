@@ -63,8 +63,13 @@ exports.run = async (h0, { browser, BASE, layout, installClock }) => {
     await tile.waitFor({ timeout: 8000 });
     const said = (await tile.getAttribute("aria-label")) || "";
     h0.expect(new RegExp(`Готово \\d+ из ${mine.length}`).test(said), `the tech's day counts today of the company: ${said}`);
-    await expectText(/8:30\s*AM/, "the visit on the company's clock");
-    h0.expect(!/11:30\s*AM/.test(await text()), "not on the phone's clock");
+    // #3655: the hour is «8:30» with «AM» in a column (TimeStack) — the page's text reads «8:30 A M»; the row says «8:30 AM, …»
+    // to a screen reader, so the rows are read by their names (testID `visits-row`), not by the text
+    const rowsSaid = async () => (await p.getByTestId("visits-row").locator("visible=true").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") || ""))).join(" | ");
+    let saidRows = await rowsSaid();
+    for (let i = 0; i < 15 && !/(^|\| )8:30 AM, /.test(saidRows); i++) { await p.waitForTimeout(200); saidRows = await rowsSaid(); }
+    h0.expect(/(^|\| )8:30 AM, /.test(saidRows), `the visit on the company's clock: ${saidRows.slice(0, 300)}`);
+    h0.expect(!/11:30 AM/.test(saidRows) && !/11:30\s*A\s*M/.test(await text()), "not on the phone's clock");
 
     // «План», day: «Сегодня» is the company's day with its visits
     await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));

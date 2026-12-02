@@ -288,7 +288,7 @@
   --component-value-label-max: 110;
   --component-list-row-h: 56px;
   --component-list-row-inset: 64px;
-  --component-list-row-time-w: 52px;
+  --component-list-row-time-w: 60px;
   --component-stat-tile-h: 112px;
   --component-stat-tile-h-sm: 92;
   --component-stat-tile-icon: 28px;
@@ -316,6 +316,9 @@
   --component-time-slot-meridiem: 6;
   --component-time-slot-meridiem-line: 4.5;
   --component-time-slot-meridiem-shift: 1;
+  --component-time-slot-meridiem-lg: 8;
+  --component-time-slot-meridiem-line-lg: 6;
+  --component-time-slot-meridiem-shift-lg: 1;
   --component-total-fold-down: 24;
   --component-total-fold-up: 8;
   --component-round-button-header: 40;

@@ -15,7 +15,7 @@ import { CheckList, type CheckItem } from "@/ui/checkList";
 import { IconButton, ProgressBar, Segmented } from "@/ui/controls";
 import { TextField } from "@/ui/controls";
 import { MonthArrows, MonthPick, useMonthHead } from "@/ui/dayStrip";
-import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimerLine, TonePill } from "@/ui/figures";
+import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimeStack, TimerLine, TonePill } from "@/ui/figures";
 import { GroupHairline, GroupHead, GroupRowBody, ListGroup, useGroupEdge } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
 import { FitTitle, HeadStatus } from "@/ui/templates/screenHeader";
@@ -169,10 +169,20 @@ export function ProtoV2() {
         <StatTile icon="invoice" label={t("ds.v2.owed")} value="$4,120" testID="showcase-v2-t4-d" />
       </StatGrid>
       <RowView gap={rhythm.cardGap}>
-        <IntervalPlate from="8:30" to="12:30" />
-        <IntervalPlate from="8:30" to="12:30" near />
+        <IntervalPlate from="8:30 AM" to="12:30 PM" />
+        <IntervalPlate from="8:30" to="12:30 PM" near />
         <IntervalPlate from={t("ds.v2.work")} to="" />
       </RowView>
+      {/* #3653/#3655: the time of a visit everywhere — AM/PM two small letters in a column beside the digits; `lg` — a row's hour
+          (the Plan's week, «Сегодня у бригад»), `sm` — the plate and the next visit's hours */}
+      <View testID="showcase-v2-time-stack">
+        <RowView gap={rhythm.cardGap}>
+          <TimeStack size="lg" text="8:30 AM" said testID="showcase-v2-time-lg" />
+          <TimeStack size="lg" text="12:30 PM" said />
+          <TimeStack text="8:30 AM" said testID="showcase-v2-time-sm" />
+          <TimeStack text="12:30 PM" said regular />
+        </RowView>
+      </View>
       <Card>
         <FitTitle text="Sarah Mitchell-Rodriguez Residence" />
         <HeadStatus status="info" label={t("st.sent")} onPress={said(t("st.sent"))} testID="showcase-v2-head-status" />

@@ -12,7 +12,6 @@ import type { Visit } from "@/data/types";
 import { useTick } from "@/features/sheets";
 import { isAssigned, visitWhen } from "@/features/schedule";
 import { quietStatuses } from "@/features/planSlots";
-import { timeLead } from "@/features/planFeed";
 import { isoDayKey, todayKey } from "@/features/calendar";
 import { startsIn, useEnRoute, useHomeHeader } from "@/features/AttentionCards";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -156,12 +155,11 @@ export default function Visits() {
           const { customer, job } = visitContext(db, v);
           const lead = v.leadId ? db.leads.find((l) => l.id === v.leadId) : undefined;
           const st = restSt[i];
-          const hm = timeLead(time(v.start));
           return (
             <GroupRow
               key={v.id}
               testID="visits-row"
-              lead={v.allDay ? { icon: "calendar" } : { time: hm.top, sub: hm.bottom || undefined }}
+              lead={v.allDay ? { icon: "calendar" } : { time: time(v.start) }}
               title={customer?.name ?? lead?.name ?? "—"}
               subtitle={[st && restShown[i] === "word" ? t(st.label) : null, job?.title ?? lead?.service].filter(Boolean).join(" · ")}
               status={st && restShown[i] === "pill" ? { status: st.status, label: t(st.label) } : undefined}

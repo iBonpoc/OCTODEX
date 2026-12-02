@@ -210,7 +210,7 @@ export function ProtoTemplates() {
         unassigned={{ label: t("ds.tpl.unassigned", { n: 1 }), onPress: said(t("ds.tpl.unassigned", { n: 1 })) }}
         items={
           day === todayKey()
-            ? DEMO.slice(0, 2).map((d) => <GroupRow key={d.id} title={d.name} subtitle={d.line} lead={{ time: "8:30", sub: "AM" }} onPress={said(d.name)} />)
+            ? DEMO.slice(0, 2).map((d) => <GroupRow key={d.id} title={d.name} subtitle={d.line} lead={{ time: "8:30 AM" }} onPress={said(d.name)} />)
             : []
         }
         empty={<Empty icon="calendar" title={t("ds.tpl.freeDay")} />}
