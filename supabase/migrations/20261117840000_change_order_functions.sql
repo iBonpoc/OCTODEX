@@ -10,8 +10,12 @@
 --   who sees costs. The number CO-NNNN and seq are given on the first save only (a replay is an update, it burns
 --   nothing); seq under the job's lock. Not a draft — change_order_locked. Rights: office; sales on his deal; a tech
 --   on his visit of the job. A closed / cancelled / deleted job — change_order_job_closed.
--- * public.change_order_approve(p_id, p_method, p_signature_svg, p_consent) — manual («Клиент согласился»)
---   or on_site (signature + ESIGN consent: change_order_signature_required; the company's «only with a signature» refuses
+-- * public.change_order_approve(p_id, p_method, p_signature_svg, p_consent, p_expected_cents, p_row_version) — manual
+--   («Клиент согласился») or on_site. Bound to the version the client saw (review of #3711 п.1, as accept_on_site(…, bigint)):
+--   the amount the phone showed is needed and must be the change order's; the row_version, when given, too; without it only
+--   the person who saved the draft last approves it (his own queued save, then his approve). Otherwise 22023
+--   change_order_conflict — a draft edited meanwhile is never approved with the client's signature. Then
+--   on_site (signature + ESIGN consent: change_order_signature_required; the company's «only with a signature» refuses
 --   manual the same). One transaction, in this order (review п.1, 4, 5): the job locked → the change order re-read for
 --   update (already approved → the same answer, «replay») → the job's invoices locked (after the job, as
 --   record_visit_payment) → the floor (own check, any job: the contract never below Σ of its other sent contract invoices
@@ -82,7 +86,7 @@ begin
     if jsonb_typeof(l) is distinct from 'object' or id is null or char_length(id) not between 1 and 64 or id = any (ids)
        or jsonb_typeof(l -> 'name') is distinct from 'string' or char_length(l ->> 'name') > 500
        or jsonb_typeof(l -> 'unitPriceCents') is distinct from 'number'
-       or jsonb_typeof(l -> 'quantity') not in ('number', 'string')
+       or coalesce(jsonb_typeof(l -> 'quantity'), '') not in ('number', 'string')
        or (l ? 'taxable' and jsonb_typeof(l -> 'taxable') not in ('boolean', 'null')) then
       raise exception 'change order: a bad line' using errcode = '22023', hint = 'change_order_bad_doc';
     end if;
@@ -94,7 +98,7 @@ begin
       raise exception 'change order: a bad quantity or price' using errcode = '22023', hint = 'change_order_bad_doc';
     end;
     -- the quantity: no more than 4 decimals; whole cents; numeric(14,4) / 1e15 cents at most (as app.doc_line_amount)
-    if q <> round(q, 4) or abs(q) >= 1e10 or p <> trunc(p) or abs(p) >= 1e15 then
+    if q is null or p is null or q <> round(q, 4) or abs(q) >= 1e10 or p <> trunc(p) or abs(p) >= 1e15 or abs(q * p) >= 1e15 then
       raise exception 'change order: a bad quantity or price' using errcode = '22023', hint = 'change_order_bad_doc';
     end if;
     amt := round(q * p)::bigint;                           -- half away from zero (the engine's lineTotal)
@@ -194,16 +198,28 @@ begin
     returning * into co;
     -- (a race with another company's insert of the same id ends as unique_violation: caught below as «no such change order»)
   elsif (co.doc, co.reason, co.amount_cents) is distinct from (r.doc, v_reason, r.amount) then
-    -- another phone saved it after the version this phone edited: never overwritten silently
-    if p_row_version is not null and p_row_version <> co.row_version then
+    -- another phone saved it after the version this phone edited: never overwritten silently. Without a row_version
+    -- (a save queued offline right after this phone's own first save: it could not know the number) only the person who
+    -- saved it last goes on — someone else's version in between is a conflict (review of #3711 п.3)
+    if (p_row_version is not null and p_row_version <> co.row_version)
+       or (p_row_version is null and co.updated_by is distinct from v_uid) then
       raise exception 'change order: changed meanwhile' using errcode = '22023', hint = 'change_order_conflict';
     end if;
     update public.change_orders set doc = r.doc, reason = v_reason, amount_cents = r.amount, tax_cents = r.tax
      where id = co.id returning * into co;
   end if;
-  -- the costs: only who sees costs writes them (anyone else's are dropped; the document itself is saved)
+  -- the costs: only who sees costs writes them (anyone else's are dropped; the document itself is saved). A line sent
+  -- without cost keys keeps its cost (as estimate_line_costs_kept): a save that carries no costs never wipes them; a
+  -- line gone from the document takes its cost with it (review of #3711 п.4)
+  -- (a line gone is dropped by anyone's save — a tech removing a line never leaves its cost to stick to a new line of the
+  -- same id; nothing is shown back, security-check of the review fixes п.1)
+  delete from public.change_order_line_costs lc
+   where lc.change_order_id = co.id
+     and lc.line_id not in (select x.value ->> 'id' from jsonb_array_elements(r.doc -> 'lines') x);
   if app.can_view_costs(j.company_id) then
-    delete from public.change_order_line_costs where change_order_id = co.id;
+    delete from public.change_order_line_costs lc
+     where lc.change_order_id = co.id
+       and lc.line_id in (select y.line_id from jsonb_to_recordset(r.costs) as y(line_id text));
     insert into public.change_order_line_costs (change_order_id, company_id, line_id, unit_cost_cents, unit_material_cost_cents, purchase_tax_bps)
     select co.id, co.company_id, x.line_id, coalesce(x.unit_cost_cents, 0), x.unit_material_cost_cents, x.purchase_tax_bps
       from jsonb_to_recordset(r.costs) as x(line_id text, unit_cost_cents bigint, unit_material_cost_cents bigint, purchase_tax_bps int);
@@ -243,8 +259,11 @@ revoke all on function public.change_order_delete(uuid) from public, anon;
 grant execute on function public.change_order_delete(uuid) to authenticated;
 
 -- ---- approve (manual / on site) -------------------------------------------------------------------------------------
+-- an earlier draft of this file (never in main) had a 4-argument approve without the version check: never left callable
+drop function if exists public.change_order_approve(uuid, text, text, boolean);
 create or replace function public.change_order_approve(p_id uuid, p_method text,
-                                                       p_signature_svg text default null, p_consent boolean default false)
+                                                       p_signature_svg text default null, p_consent boolean default false,
+                                                       p_expected_cents bigint default null, p_row_version bigint default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_uid uuid := auth.uid();
@@ -277,6 +296,11 @@ begin
   -- 1) the job locked, 2) the change order re-read under it: a replay (two phones, the queue twice) answers the same
   select * into j from public.jobs where id = co.job_id and company_id = co.company_id for update;
   select * into co from public.change_orders where id = p_id for update;
+  -- the version the client saw (review of #3711 п.1): the amount always; the row_version when the phone knows it, else
+  -- only the last one who saved it approves (his own queued save before his approve)
+  if p_expected_cents is null or p_expected_cents <> co.amount_cents then
+    raise exception 'change order: the client saw another amount' using errcode = '22023', hint = 'change_order_conflict';
+  end if;
   if co.status = 'approved' then
     return jsonb_build_object('status', 'replay', 'id', co.id, 'number', co.number, 'contract_total_cents', j.contract_total_cents,
                               'invoice_id', co.billed_invoice_id);
@@ -286,6 +310,10 @@ begin
   end if;
   if co.status not in ('draft', 'sent') then
     raise exception 'change order: it is %', co.status using errcode = '22023', hint = 'change_order_locked';
+  end if;
+  if (p_row_version is not null and p_row_version <> co.row_version)
+     or (p_row_version is null and co.updated_by is distinct from v_uid) then
+    raise exception 'change order: changed after the client saw it' using errcode = '22023', hint = 'change_order_conflict';
   end if;
   if j.deleted_at is not null or j.status in ('closed', 'cancelled') then
     raise exception 'change order: the job is closed' using errcode = '22023', hint = 'change_order_job_closed';
@@ -395,8 +423,8 @@ begin
                             'invoice', v_kind, 'invoice_id', v_invoice);
 end;
 $$;
-revoke all on function public.change_order_approve(uuid, text, text, boolean) from public, anon;
-grant execute on function public.change_order_approve(uuid, text, text, boolean) to authenticated;
+revoke all on function public.change_order_approve(uuid, text, text, boolean, bigint, bigint) from public, anon;
+grant execute on function public.change_order_approve(uuid, text, text, boolean, bigint, bigint) to authenticated;
 
 -- ---- the job's money keeps the change orders (bodies of 20261112210000 / 20261106020000) ------------------------------
 create or replace function app.tg_job_money()
