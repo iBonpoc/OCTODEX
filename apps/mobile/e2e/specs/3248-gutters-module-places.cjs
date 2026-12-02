@@ -5,13 +5,13 @@
  * С2 ДАНО работа без сметы и без замера; КОГДА нажать «Замер» в ряду значков работы; ТОГДА холст нового замера по её адресу;
  *    замер нарисован — тот же «Замер» открывает его с «Документами бригады» сразу.
  */
-const { skipLength } = require("../gutters.cjs");
+const { skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
 
   // С1: the list row says «Gutters»; the page has its two groups
