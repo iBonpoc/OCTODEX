@@ -246,6 +246,7 @@ export const en: Dict = {
   "signout.title": "Before you sign out",
   "signout.queue": "Not sent: {n} — goes out when the network is back.",
   "signout.drafts": "Drafts: {n} — only on this device, they are erased when you sign out.",
+  "signout.queuePhotos": "Not sent: {n}, photos among them: {k} — goes out when the network is back.",
   "signout.leave": "Sign out",
   "signout.wait": "Wait",
   "signout.wipe": "Sign out and erase",
@@ -5140,6 +5141,10 @@ export const en: Dict = {
   "photoUp.prep.again": "Prepare again",
   "photoUp.prep.toast": "Photo is getting ready — it will be sent on its own",
   "photoUp.prep.notAdded": "The photo wasn’t added — add it again",
+  // #786 Ф-1б: photos waiting in the queue on this phone
+  "photoQueue.strip": "Waiting to send: {n} — they go out on their own when the network is back",
+  "photoQueue.view": "This photo is on this phone. It goes out on its own when the network is back.",
+  "photoQueue.a11y": "on this phone — waiting to send",
   // people.switch.* — the company switcher (spec 42 S34, §14, #1673)
   "people.switch.title": "Companies",
   "people.switch.open": "Switch company: {name}",

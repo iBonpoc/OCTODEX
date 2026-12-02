@@ -246,6 +246,7 @@ export const es: Dict = {
   "signout.title": "Antes de salir",
   "signout.queue": "Sin enviar: {n} — se enviará cuando haya red.",
   "signout.drafts": "Borradores: {n} — solo en este dispositivo, se borran al salir.",
+  "signout.queuePhotos": "Sin enviar: {n}, de ellos fotos: {k} — se enviará cuando haya red.",
   "signout.leave": "Salir",
   "signout.wait": "Esperar",
   "signout.wipe": "Salir y borrar",
@@ -5140,6 +5141,10 @@ export const es: Dict = {
   "photoUp.prep.again": "Preparar de nuevo",
   "photoUp.prep.toast": "La foto se está preparando — se enviará sola",
   "photoUp.prep.notAdded": "La foto no se agregó — agréguela de nuevo",
+  // #786 Ф-1б: photos waiting in the queue on this phone
+  "photoQueue.strip": "Esperando envío: {n} — se enviarán solas cuando haya red",
+  "photoQueue.view": "Esta foto está en este teléfono. Se enviará sola cuando haya red.",
+  "photoQueue.a11y": "en este teléfono — esperando envío",
   // people.switch.* — the company switcher (spec 42 S34, §14, #1673)
   "people.switch.title": "Empresas",
   "people.switch.open": "Cambiar de empresa: {name}",

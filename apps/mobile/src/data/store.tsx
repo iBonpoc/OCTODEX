@@ -65,7 +65,8 @@ import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
 import { dropGroupPriceOps, dropModuleOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
-import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, type OwnedItem } from "./outboxOwner";
+import { photoIdOf, queuedPhotoIds } from "./photoQueue";
+import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
 import { removedUnsent, unsentIn as unsentInOf, withoutUnsentIn, type RemovedUnsent } from "@/features/closedCompany";
 export { mineOf, type OwnedItem } from "./outboxOwner";
 import { companyToday, setZone } from "@/features/zone";
@@ -259,6 +260,10 @@ interface StoreCtx {
   queue: QueuedAction[];
   /** the signed-in person's unsent ops in every company (the account deletion removes them all, review #240 №4) */
   unsentAll: number;
+  /** #786 Ф-1б: the photos whose file still waits in my queue here (data/photoQueue.ts) — «Ждут отправки: N» */
+  queuedPhotos: string[];
+  /** #786 Ф-1б: of `unsentAll`, the photos (each once) — the sign-out window's «из них фото: K» */
+  unsentPhotos: number;
   /** a write to the device was refused (full storage, A-02): «Не сохранено на устройстве» next to «Не отправлено: N» */
   notSavedOnDevice: boolean;
   syncError: string | null;
@@ -1378,7 +1383,8 @@ export function StoreProvider({
         setOutbox(outboxRef.current);
       } else if (!onlineRef.current) {
         qid = uid();
-        setQueue((q) => [...q, { id: qid!, label, at: new Date().toISOString() }]);
+        const photoId = photoIdOf(op);
+        setQueue((q) => [...q, { id: qid!, label, at: new Date().toISOString(), ...(photoId ? { photoId } : {}) }]);
       }
       let done = false;
       /** the op that carries this action now: its own, or a later one it was folded into (#1265) */
@@ -1552,6 +1558,7 @@ export function StoreProvider({
   // stay on the phone until «Убрать»); no confirmed answer yet — every one counts, as before
   const activeIds = auth.membershipsFor && auth.membershipsFor === auth.userId ? new Set(auth.memberships.map((m) => m.companyId)) : null;
   const unsentAll = mode === "cloud" ? unsentOf(outbox, who?.userId ?? null, activeIds ? (c) => activeIds.has(c) : undefined) : 0;
+  const unsentPhotos = mode === "cloud" ? unsentPhotosOf(outbox, who?.userId ?? null, activeIds ? (c) => activeIds.has(c) : undefined) : 0;
   // (the tests' auth stand-ins have no closedCompanies: an empty list then)
   const closedIds = new Set((auth.closedCompanies ?? []).map((c) => c.companyId));
   const unsentRemoved = mode === "cloud" ? removedUnsent(outbox, who?.userId ?? null, activeIds, closedIds) : [];
@@ -1625,6 +1632,10 @@ export function StoreProvider({
   };
   const pendingQueue: QueuedAction[] =
     mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at })) : queue;
+  const queuedPhotos = useMemo(
+    () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : [...new Set(queue.flatMap((q) => (q.photoId ? [q.photoId] : [])))]),
+    [mode, outbox, who, queue],
+  );
 
   /** wave 6-2: the change and the op are pure (features/comms/contactEvents.ts); a call always has its outcome */
   const touchLead = (id: ID, t: LeadTouch): Undo => {
@@ -1818,6 +1829,8 @@ export function StoreProvider({
       link: !online ? "offline" : mode === "cloud" ? link : "ok",
       queue: pendingQueue,
       unsentAll,
+      queuedPhotos,
+      unsentPhotos,
       notSavedOnDevice,
       syncError,
       stuckOps,
@@ -3376,7 +3389,7 @@ export function StoreProvider({
       resetDemo: () => (mode === "demo" ? mutate("demo.reset", () => makeSeed(appLangNow() ?? "en")) : NO_UNDO),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [db, mode, company, role, online, link, pendingQueue.length, unsentAll, removedKey, notSavedOnDevice, outbox, rejected, sendingId, syncError, loading, mutate, undoTogether, setRole, setQueue, refresh, flush, auth.userId],
+    [db, mode, company, role, online, link, pendingQueue.length, unsentAll, queuedPhotos, unsentPhotos, removedKey, notSavedOnDevice, outbox, rejected, sendingId, syncError, loading, mutate, undoTogether, setRole, setQueue, refresh, flush, auth.userId],
   );
 
   // nothing is written while a state is not loaded: the screen only reads again (A-01)
