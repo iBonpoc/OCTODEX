@@ -35,9 +35,9 @@ describe("menu or list (opensList)", () => {
   it("a picture or a sample — the list (colour, parts)", () => expect(opensList([{ label: "Black", leading: { icon: "image" } }], S.menuMaxItems)).toBe(true));
   it("a line under the name — the list", () => expect(opensList([{ label: "Royal", subtitle: "K 18" }], S.menuMaxItems)).toBe(true));
   it("13 short ones — the list", () => expect(opensList(Array.from({ length: 13 }, (_, i) => ({ label: `${i}` })), S.menuMaxItems)).toBe(true));
-  it("SelectField: a field with `onOpen` keeps its own sheet and ⌄; `list` forces the list", () => {
+  it("SelectField: a field with `onOpen` keeps its own sheet and ⌄; `list` and an action first (`topAction`, #3611) force the list", () => {
     const f = readFileSync(join(__dirname, "..", "src", "ui", "selectField.tsx"), "utf8");
-    expect(f).toMatch(/const long = !onOpen && \(!!list \|\| opensList\(items, MENU_MAX\)\)/);
+    expect(f).toMatch(/const long = !onOpen && \(!!list \|\| !!topAction \|\| opensList\(items, MENU_MAX\)\)/);
   });
 });
 

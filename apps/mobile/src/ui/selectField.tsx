@@ -39,6 +39,7 @@ export function SelectField<K extends string>({
   lead,
   opens,
   more,
+  topAction,
 }: {
   label: string;
   value: K | null | undefined;
@@ -76,6 +77,8 @@ export function SelectField<K extends string>({
   opens?: "menu" | "list";
   /** a word after the value that never gives way («+2» after the names of `PeopleField multiple`): the value is cut first */
   more?: string;
+  /** one action first in the field's list (`PickerSheet topAction`, #3611); the field then always opens the list «›» */
+  topAction?: { label: string; onPress: () => void; testID?: string };
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -89,8 +92,10 @@ export function SelectField<K extends string>({
   const ordered = [...items.filter((i) => i.top), ...items.filter((i) => !i.top)];
   const menu: MenuItem<K>[] = ordered.map((i, n) => ({ key: i.key, label: i.label, selected: i.key === value, group: n > 0 && !!ordered[n - 1]!.top && !i.top, testID: testID ? `${testID}-${i.key}` : undefined }));
   // more than 12 values, a picture or the place's `list` are not a menu: a list (DS §9б.1); the field's «›» says so before the tap
-  const long = !onOpen && (!!list || opensList(items, MENU_MAX));
+  const long = !onOpen && (!!list || !!topAction || opensList(items, MENU_MAX));
   const [picker, setPicker] = useState(false);
+  // the list's action opens its next step only once the list has gone (one sheet at a time, DS Б1)
+  const pendingAction = useRef<(() => void) | null>(null);
   // web: the focus goes back to the row when the sheet closes — Esc, a pick or the ✕ (DS А3), as the menu does
   const opener = useRef<Element | null>(null);
   const openPicker = () => {
@@ -170,7 +175,7 @@ export function SelectField<K extends string>({
         </View>
       ) : null}
       {long ? (
-        <PickerSheet visible={picker} title={label} items={items} search={items.length >= component.select.searchFrom} value={value} onSelect={(k) => { field?.clear(); onChange(k); }} onClose={closePicker} testID={testID ? `${testID}-picker` : undefined} />
+        <PickerSheet visible={picker} title={label} items={items} search={items.length >= component.select.searchFrom} value={value} onSelect={(k) => { field?.clear(); onChange(k); }} onClose={closePicker} onExited={() => { const go = pendingAction.current; pendingAction.current = null; go?.(); }} topAction={topAction ? { ...topAction, onPress: () => { pendingAction.current = topAction.onPress; } } : undefined} testID={testID ? `${testID}-picker` : undefined} />
       ) : (
         <Menu visible={!!anchor} anchor={anchor} items={menu} onSelect={(k) => { field?.clear(); onChange(k); }} onClose={() => setAnchor(null)} a11yLabel={label} fit />
       )}

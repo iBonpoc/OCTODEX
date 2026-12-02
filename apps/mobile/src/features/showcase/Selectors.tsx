@@ -53,6 +53,7 @@ export function SelectorsSection() {
   const [few, setFew] = useState<"a" | "b" | "c">("a");
   const [short, setShort] = useState<string | null>("ds.pick.s1");
   const [longPick, setLongPick] = useState<string | null>(null);
+  const [topActionUsed, setTopActionUsed] = useState(0);
   const [color, setColor] = useState<string | null>("white");
   const [vtab, setVtab] = useState<VTab>("overview");
   const [many, setMany] = useState<Unit>("ft");
@@ -94,7 +95,8 @@ export function SelectorsSection() {
         <T v="caption" tone="mut">{t("ds.pick.hint")}</T>
         <SelectField labelAbove testID="showcase-pick-short" label={t("ds.pick.short")} value={short} items={SHORT.map((k, n) => ({ key: k, label: t(k), top: n === 0 }))} onChange={setShort} />
         <SelectField labelAbove testID="showcase-pick-long" label={t("ds.pick.long")} value={longPick} items={LONGN.map((k) => ({ key: k, label: t(k), leading: { icon: "image" as const } }))} onChange={setLongPick} />
-        <ColorField labelAbove testID="showcase-pick-color" label={t("ds.pick.color")} value={color} onChange={setColor} colors={[{ key: "none", label: t("ds.pick.noPaint"), top: true, none: true }, ...PALETTE]} />
+        <ColorField labelAbove testID="showcase-pick-color" label={t("ds.pick.color")} value={color} onChange={setColor} colors={[{ key: "none", label: t("ds.pick.noPaint"), top: true, none: true }, ...PALETTE]} topAction={{ label: t("ds.pick.topAction"), onPress: () => setTopActionUsed((n) => n + 1), testID: "showcase-pick-color-action" }} />
+        {topActionUsed ? <View testID="showcase-pick-color-action-done"><T v="caption" tone="mut">{t("ds.pick.topActionDone", { n: topActionUsed })}</T></View> : null}
       </Card>
       <Card>
         <T v="heading">{t("ds.count.title")}</T>

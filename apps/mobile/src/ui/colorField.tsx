@@ -33,6 +33,7 @@ export function ColorField<K extends string>({
   error,
   labelAbove,
   testID,
+  topAction,
 }: {
   label: string;
   value: K | null | undefined;
@@ -42,7 +43,9 @@ export function ColorField<K extends string>({
   error?: string;
   labelAbove?: boolean;
   testID?: string;
+  /** one action first in the list — a row «›» (#3611: «Показать клиенту ›» opens the palette shown to the client) */
+  topAction?: { label: string; onPress: () => void; testID?: string };
 }) {
   const items = colorItems(colors);
-  return <SelectField label={label} value={value} items={items} onChange={onChange} placeholder={placeholder} error={error} labelAbove={labelAbove} testID={testID} />;
+  return <SelectField label={label} value={value} items={items} onChange={onChange} placeholder={placeholder} error={error} labelAbove={labelAbove} testID={testID} topAction={topAction} />;
 }

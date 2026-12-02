@@ -6,6 +6,7 @@ import { TextField } from "./controls";
 import { Sheet } from "./overlays";
 import { Icon, T, type IconKey } from "./primitives";
 import { Card, ListRow } from "./surfaces";
+import { ChoiceRow } from "./choiceRow";
 import { component, radius, size, space } from "@octo/design-tokens";
 
 /** an Esc this soon after the field emptied itself is the one that emptied it (the browser clears a search field on Esc) */
@@ -61,6 +62,7 @@ export function PickerSheet<K extends string>({
   onExited,
   testID = "picker-sheet",
   search = true,
+  topAction,
 }: {
   visible: boolean;
   title: string;
@@ -73,6 +75,11 @@ export function PickerSheet<K extends string>({
   testID?: string;
   /** people and objects always have the search (А3); a value list from a field — from `select.searchFrom` items (§9б.5) */
   search?: boolean;
+  /**
+   * one action of the list, its own card first — a row «›» (`ChoiceRow` action, DS §9в.3), not a value: it closes the list and
+   * the field opens the next step (#3611: «Показать клиенту ›» in the colour list). Not filtered by the search.
+   */
+  topAction?: { label: string; onPress: () => void; testID?: string };
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -97,6 +104,11 @@ export function PickerSheet<K extends string>({
     // Esc: the first press clears the search, the second closes (DS А3)
     <Sheet visible={visible} onClose={close} onExited={onExited} title={title} height="large" onEscape={() => (qNow.current ? (change(""), true) : Date.now() - clearedAt.current < ESC_AFTER_CLEAR_MS)}>
       <View testID={testID} style={{ gap: space[2] }}>
+        {topAction ? (
+          <Card>
+            <ChoiceRow kind="action" next title={topAction.label} testID={topAction.testID ?? `${testID}-action`} onPress={() => { setQ(""); onClose(); topAction.onPress(); }} />
+          </Card>
+        ) : null}
         {search ? (
           <View testID={`${testID}-search`} accessibilityRole="search">
             <TextField type="search" icon="search" value={q} onChangeText={change} placeholder={t("ui.picker.search")} label={t("ui.picker.search")} />
