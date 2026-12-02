@@ -5,7 +5,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, type SharedValue } from "react-native-reanimated";
 import { component, motion, radius, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { useI18n } from "@/i18n";
+import { tFor, useI18n, type DocLang } from "@/i18n";
 import { CheckMark } from "./checkMark";
 import { Button } from "./controls";
 import { colorItems, type ColorChoice } from "./colorField";
@@ -56,8 +56,12 @@ export function ArcColorPicker<K extends string>({
   onChange,
   title,
   group,
+  clientLang,
   testID = "arc-picker",
 }: {
+  /** the client's language (`docLanguageFor`; no client — the company's `docLanguage`): the full-screen sample is shown to the client,
+   *  so all its words and its screen reader speak it (rule 7, designer #3611); the colour's name stays as entered. None — the interface's */
+  clientLang?: DocLang;
   /** what the colour is for, on the full-screen sample: «Образец цвета · <the part>», the module names the part */
   group?: string;
   colors: ColorChoice<K>[];
@@ -226,6 +230,7 @@ export function ArcColorPicker<K extends string>({
         index={index}
         chosen={chosen}
         group={group}
+        lang={clientLang}
         onIndex={(i) => goTo(i)}
         onChoose={(k) => {
           haptics.success();
@@ -273,6 +278,7 @@ function ArcCard<K extends string>({ i, pos, geo, size, color, chosen, onPress, 
         onPressIn={onPressIn}
         accessible={false}
         importantForAccessibility="no-hide-descendants"
+        containerStyle={{ flex: 1 }}
         style={{
           flex: 1,
           overflow: "hidden",
@@ -313,11 +319,13 @@ function ColorSample<K extends string>({
   index,
   chosen,
   group,
+  lang,
   onIndex,
   onChoose,
   onClose,
   testID,
 }: {
+  lang?: DocLang;
   visible: boolean;
   colors: ColorChoice<K>[];
   index: number;
@@ -329,7 +337,9 @@ function ColorSample<K extends string>({
   testID: string;
 }) {
   const { c } = useTheme();
-  const { t } = useI18n();
+  const { t: tUi } = useI18n();
+  // the client's screen: its words in the client's language (rule 7, #3611)
+  const t = lang ? tFor(lang) : tUi;
   const insets = useSafeAreaInsets();
   const [strip, setStrip] = useState(true);
   const cur = colors[index];
