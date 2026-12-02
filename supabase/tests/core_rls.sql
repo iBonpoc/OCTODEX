@@ -4058,7 +4058,7 @@ begin
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid)',
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
-                        'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)',
+                        'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)', 'change_order_link(uuid)',
                         'change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'decline_change_order(uuid,text)', 'portal_accept_change_order(text,text,boolean,bigint)', 'portal_change_order(text)',
                         'portal_decline_change_order(text,text)', 'revoke_change_order_link(uuid)', 'send_change_order(uuid)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
@@ -21847,4 +21847,47 @@ select tst.ok(not has_function_privilege('anon', 'public.send_change_order(uuid)
               'T549 rule 18: the office doors for staff, the portal ones by a link, app.* and the links table for nobody');
 rollback;
 \echo 'T528–T549 a change order by a link: send, revoke, decline, the client signs or declines on /p/ (#3131 В1) ok'
+-- T560–T563 (#3731): the link of a sent change order, read only (change_order_link). Who writes the change order gets the
+-- live link, the same as send_change_order gave; a draft (the link revoked), an approved one — null; a tech not on the job,
+-- another company — 42501; anon cannot call it; it writes nothing (row_version, journal as they were).
+begin;
+select tst.co_fix('560', true, 120000);
+select tst.co_fix('561', true, 120000);
+reset role; select tst.co_as('560', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('560', 'a1'), tst.co_id('560', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
+select public.send_change_order(tst.co_id('560', 'a1')) ->> 'token' as t560_tok \gset
+reset role;
+select row_version as t560_ver, (select count(*) from public.activities where subject_id = tst.co_id('560', '31')) as t560_acts
+  from public.change_orders where id = tst.co_id('560', 'a1') \gset
+reset role; select tst.co_as('560', '13'); set role authenticated;
+select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) = :'t560_tok', 'T560 the tech on the job: the live link, the same as the send gave');
+reset role; select tst.co_as('560', '12'); set role authenticated;
+select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) = :'t560_tok', 'T560 the office: the same link');
+reset role;
+select tst.ok((select row_version from public.change_orders where id = tst.co_id('560', 'a1')) = :t560_ver
+              and (select count(*) from public.activities where subject_id = tst.co_id('560', '31')) = :t560_acts,
+              'T561 reading the link writes nothing (row_version, journal as they were)');
+reset role; select tst.co_as('560', '14'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_link(%L)$q$, tst.co_id('560', 'a1'))) = '42501 ', 'T562 a tech not on the job: 42501');
+reset role; select tst.co_as('561', '11'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_link(%L)$q$, tst.co_id('560', 'a1'))) = '42501 '
+              and tst.co_err(format($q$select public.change_order_link(%L)$q$, gen_random_uuid())) = '42501 ',
+              'T562 another company and no such change order: the same 42501');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'public.change_order_link(uuid)', 'execute')
+              and has_function_privilege('authenticated', 'public.change_order_link(uuid)', 'execute'), 'T562 anon cannot call it (rule 18)');
+-- a draft (the office revoked the link): null, and it stays a draft — never sent by a read (the review of #3730)
+reset role; select tst.co_as('560', '12'); set role authenticated;
+select public.revoke_change_order_link(tst.co_id('560', 'a1'));
+select tst.ok(public.change_order_link(tst.co_id('560', 'a1')) is null, 'T563 a draft: no link');
+reset role;
+select tst.ok((select status from public.change_orders where id = tst.co_id('560', 'a1')) = 'draft'
+              and not exists (select 1 from app.change_order_tokens where change_order_id = tst.co_id('560', 'a1') and revoked_at is null),
+              'T563 the read sent nothing: still a draft, no live link');
+reset role; select tst.co_as('560', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('560', 'a2'), tst.co_id('560', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
+select public.change_order_approve(tst.co_id('560', 'a2'), 'manual', null, false, 700);
+select tst.ok(public.change_order_link(tst.co_id('560', 'a2')) is null, 'T563 an approved one: no link');
+rollback;
+\echo 'T560–T563 the link of a change order, read only (#3731) ok'
 \echo 'ALL TESTS PASSED'
