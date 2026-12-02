@@ -419,14 +419,15 @@ export default function VisitScreen() {
       {step ? (
         <View style={{ gap: space[1] }}>
           {v.step === "working" && !signing ? (
-            // v2 макет 4: «✓ Завершить» (the one yellow) 1.15 · «Фото» dark 1 · the note square 40 — one row (the short words of this step)
+            // DS §7.3 «Порядок в паре» (HIG, #3609; was v2 макет 4 — the yellow on the left): «Фото» dark, its own width, on the LEFT ·
+            // «✓ Завершить» (the one yellow) takes the rest, on the RIGHT · the note square 40 at the row's end, as in every other step
             <RowView gap={space[2]}>
+              <View style={{ flexShrink: 0 }}>
+                <Button label={t("px2.cv.photo")} icon="camera" variant="secondary" onPress={() => setCamera(true)} testID="visit-camera" />
+              </View>
               {/* #2363 F01: the main step takes the room, «Фото» only its own width — «Завершить» is never cut */}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Button label={step.label} icon="check" variant={step.outline ? "secondary" : "primary"} onPress={step.onPress} disabled={step.disabled} testID={step.testID} full />
-              </View>
-              <View style={{ flexShrink: 0 }}>
-                <Button label={t("px2.cv.photo")} icon="camera" variant="secondary" onPress={() => setCamera(true)} testID="visit-camera" />
               </View>
               {noteSquare ? <IconButton icon={noteSquare.icon} label={noteSquare.a11y} onPress={noteSquare.onPress} testID={noteSquare.testID} /> : null}
             </RowView>

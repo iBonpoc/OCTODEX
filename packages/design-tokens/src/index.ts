@@ -191,7 +191,7 @@ export const gesture = {
 
 /* ---------- components.css ---------- */
 export const component = {
-  /** visual v2: the phone's capsule 40, the icon in it `glyph` 18 */
+  /** visual v2: the phone's capsule 40, the icon in it `glyph` 22 */
   button: { sm: 32, md: 36, phone: 40, hit: 44, glyph: 22 },
   field: { h: 40, phone: 44 },
   chip: { h: 24, px: 10 },
@@ -334,7 +334,7 @@ export const component = {
   /** GroupedList / ListRow: a row from `h` 56 (initials 36 · title 15 · line 13); separators start `inset` 64 from the left (past the initials) */
   /** `timeW` — the hour column of a row («8:30», as in the Plan; GroupRow `lead={{ time }}`) */
   listRow: { h: 56, inset: 64, timeW: 52 },
-  /** StatTile (visual v2): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 15 in a circle `icon` 28
+  /** StatTile (visual v2): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 18 in a circle `icon` 28
    *  top left, the word 12 over the figure, the unit 12 paler; one tile of a screen may be the yellow one */
   statTile: { h: 112, hSm: 92, icon: 28, glyph: 18 },
   /** DayStrip (visual v2): pills 46 × 64 (radius 23), 7 fill the 358 row with `gap` 6; the day 12/600 over the number 17/700, the «есть выезды» dot `dot` 4 */
@@ -370,8 +370,6 @@ export const component = {
   mainStep: { reasonGap: 4 },
   /** ObjectHeader: the folded header is not taller than `maxH` 104 (no status bar); after `collapseAt` 24 pt of scroll it shrinks to one line 44 */
   objectHeader: { maxH: 104, collapseAt: 24 },
-  /** HeaderActions (search, «＋», bell, «⋯»): a circle 36 without a fill, the zone 44 (BUILD-SPEC §1 HeaderActions) */
-  headerIcon: 36,
   /** the main button pinned at the bottom of an object / editor (MainStepBar, ActionBar): 44 full width (founder 21.11, #2350) */
   mainBar: 44,
   /**

@@ -476,7 +476,6 @@
 | `component.mainStep.reasonGap` | 4 |
 | `component.objectHeader.maxH` | 104 |
 | `component.objectHeader.collapseAt` | 24 |
-| `component.headerIcon` | 36 |
 | `component.mainBar` | 44 |
 | `component.header.row` | 48 |
 | `component.header.big` | 64 |

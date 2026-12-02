@@ -79,6 +79,12 @@ exports.run = async (h) => {
   // the tick and the photo item are done: 2 of 4
   await p.waitForFunction((el) => /2 из 4/.test(el.innerText), await left.elementHandle(), { timeout: 3000 });
   await h.shot("work");
+  // #3609, DS §7.3 «Порядок в паре» (HIG): at work «Фото» stands on the left, the main «Завершить» on the right
+  {
+    const cam = await p.getByTestId("visit-camera").locator("visible=true").first().boundingBox();
+    const fin = await p.getByTestId("visit-main-finish").locator("visible=true").first().boundingBox();
+    h.expect(cam && fin && cam.x + cam.width <= fin.x + 1, `«Фото» left of «Завершить»: ${JSON.stringify({ cam, fin })}`);
+  }
 
   // the signature: «Walk through» open and one photo after short → «Не заполнено: 2»
   const draw = async () => {
