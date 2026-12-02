@@ -3730,6 +3730,7 @@ export const ru = {
   "mod.gutters.draw.notSaved": "Рисунок не сохраняется",
   "mod.gutters.draw.expired": "Пробный период закончился — рисунок не сохранится",
   "mod.gutters.draw.off": "Модуль не подключён — рисунок не сохранится",
+  "mod.gutters.draw.notSavedHint": "Рисунок не сохранится",
   "mod.gutters.draw.connect": "Подключить",
   "mod.gutters.measure": "Замер gutter",
   "mod.gutters.measureOpen": "Открыть замер",

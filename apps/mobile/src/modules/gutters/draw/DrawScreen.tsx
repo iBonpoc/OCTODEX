@@ -1626,11 +1626,14 @@ function DrawCanvas() {
           // #3583 (audit #3565, the leader's choice Б): the shared Banner (DS Б9), not a box of its own (rule 29) — on the demo site the
           // module is off until «Подключить», and the canvas says so with the way there
           <View testID="draw-not-saved" style={{ gap: space[2] }}>
+            {/* design-review #3633: the same title as the review's («Модуль не подключён» / «Пробный период закончился»), the hint says
+                what it means here; «Подключить» only to whom it is for — the director (as PricesScreen), the others read */}
             <Banner
               tone="warn"
-              title={t("mod.gutters.draw.notSaved")}
-              hint={t(access === "expired" ? "mod.gutters.draw.expired" : "mod.gutters.draw.off")}
-              action={{ label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") }}
+              testID="draw-not-saved-banner"
+              title={t(access === "expired" ? "mod.st.expired" : "mod.gutters.set.locked")}
+              hint={t("mod.gutters.draw.notSavedHint")}
+              action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
             />
             {/* past the trial a draft opens for reading — its photos too (founder О2) */}
             {mPhotos && !wide ? (

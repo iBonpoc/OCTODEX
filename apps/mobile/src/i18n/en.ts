@@ -3730,6 +3730,7 @@ export const en: Dict = {
   "mod.gutters.draw.notSaved": "The drawing is not saved",
   "mod.gutters.draw.expired": "The trial is over — the drawing will not be saved",
   "mod.gutters.draw.off": "The module is off — the drawing will not be saved",
+  "mod.gutters.draw.notSavedHint": "The drawing won't be saved",
   "mod.gutters.draw.connect": "Turn on",
   "mod.gutters.measure": "Gutter measure",
   "mod.gutters.measureOpen": "Open measurement",
