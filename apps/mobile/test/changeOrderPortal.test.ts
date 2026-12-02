@@ -53,6 +53,8 @@ describe("unit:changeOrderPortal", () => {
     expect(localChangeOrderPortal(db({ coStatus: "approved", how: "on_site" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ approvalMethod: "on_site", signed: true });
     expect(localChangeOrderPortal(db({ coStatus: "approved", how: "portal" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ approvalMethod: "portal", signed: true });
     expect(fromServer({ status: "approved", approval_method: "verbal", signed: false })).toMatchObject({ approvalMethod: "verbal", signed: false });
+    // the server's own word (#3802): «manual»
+    expect(fromServer({ status: "approved", approval_method: "manual", signed: false })).toMatchObject({ approvalMethod: "verbal", signed: false });
     // an older server (no keys): neither said — the page says a neutral «agreed», never «signed»
     expect(fromServer({ status: "approved" })).toMatchObject({ approvalMethod: undefined, signed: undefined });
     expect(fromServer({ status: "approved", approval_method: "bogus", signed: "yes" })).toMatchObject({ approvalMethod: undefined, signed: undefined });

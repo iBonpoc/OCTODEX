@@ -76,7 +76,8 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
     jobTitle: str(r.job_title),
     lang: langOf(r.doc_language),
     approvedAt: str(r.approved_at),
-    approvalMethod: r.approval_method === "verbal" || r.approval_method === "on_site" || r.approval_method === "portal" ? r.approval_method : undefined,
+    // the server says «manual» for the office's «yes» by the client's word (#3802); «verbal» is the page's own word for it
+    approvalMethod: r.approval_method === "manual" || r.approval_method === "verbal" ? "verbal" : r.approval_method === "on_site" || r.approval_method === "portal" ? r.approval_method : undefined,
     signed: typeof r.signed === "boolean" ? r.signed : undefined,
     declinedAt: str(r.declined_at),
     company: { name: str(company.name) ?? "", phone: str(company.phone) },
