@@ -21646,8 +21646,16 @@ select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, 
                 = '22023 change_order_link', 'T538 a link that never was: change_order_link');
 select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'manual', null, false, 12000)$q$, tst.co_id('545', 'a1'))) like '42501%',
               'T538 anon: the app''s approve is closed');
+-- #2020 (security-check п.1): an employee of the company never signs or declines by the client's link
+reset role; select tst.co_as('545', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, '<svg>s</svg>', true, 12000)$q$, :'t528_tok')) = '42501 member_portal_sign'
+              and tst.co_err(format($q$select public.portal_decline_change_order(%L, 'no')$q$, :'t528_tok')) = '42501 member_portal_sign',
+              'T538 an employee by the client''s link: 42501 member_portal_sign, sign and decline');
+-- the client signs while logged in to another company's account (security-check п.2): no account id in the record
+reset role; select tst.co_as('546', '11'); set role authenticated;
 select tst.ok((public.portal_accept_change_order(:'t528_tok', '<svg>sig</svg>', true, 12000) ->> 'status') = 'approved',
               'T539 the client signs on /p/: approved');
+reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((public.portal_accept_change_order(:'t528_tok', '<svg>sig</svg>', true, 12000) ->> 'status') = 'replay',
               'T539 a second tap: replay');
 select tst.ok((public.portal_change_order(:'t528_tok') ->> 'status') = 'approved', 'T539 the page then shows approved');
@@ -21656,10 +21664,19 @@ select tst.ok((select (status, approval_method) = ('approved', 'portal') from pu
               and (select contract_total_cents from public.jobs where id = tst.co_id('545', '31')) = 132000
               and (select count(*) from public.change_order_approvals
                     where change_order_id = tst.co_id('545', 'a1') and channel = 'portal' and esign_consent and signature_svg is not null
-                      and created_by is null) = 1,
-              'T540 portal: the job''s sum + $120.00, one approval row (portal, the signature, the consent, no account)');
+                      and created_by is null) = 1
+              and (select approved_by from public.change_orders where id = tst.co_id('545', 'a1')) is null,
+              'T540 portal: the job''s sum + $120.00, one approval row (portal, the signature, the consent, no account id)');
 select tst.ok(tst.co_err(format($q$select public.portal_decline_change_order(%L, 'no')$q$, :'t528_tok')) = '22023 change_order_locked',
               'T540 an approved one cannot be declined on /p/');
+set session_replication_role = replica;
+update public.jobs set status = 'cancelled' where id = tst.co_id('545', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r ->> 'status' = 'revoked' and r -> 'lines' is null and r ->> 'doc_language' = 'es'
+                 from (select public.portal_change_order(:'t528_tok') r) x),
+              'T540 a cancelled job: the page says «revoked», nothing of the document');
+reset role;
 rollback;
 begin;
 select tst.co_fix('547', true, 120000);
@@ -21699,21 +21716,23 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((public.portal_change_order(:'t541_tok2') ->> 'status') = 'declined', 'T546 the client''s page shows «declined» (the link stays)');
 select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, '<svg>s</svg>', true, 700)$q$, :'t541_tok2')) = '22023 change_order_locked',
               'T546 a declined one cannot be signed');
-select tst.ok((public.portal_decline_change_order(:'t541_tok3', repeat('x', 1500)) ->> 'status') = 'declined', 'T547 the client declines on /p/');
+reset role; select tst.co_as('545', '11'); set role authenticated;
+select tst.ok((public.portal_decline_change_order(:'t541_tok3', E'a\u202Eb' || repeat('x', 1500)) ->> 'status') = 'declined', 'T547 the client declines on /p/');
 reset role;
-select tst.ok((select char_length(declined_reason) from public.change_orders where id = tst.co_id('547', 'a3')) = 1000
+select tst.ok((select char_length(declined_reason) = 1000 and declined_reason like 'a b%' from public.change_orders where id = tst.co_id('547', 'a3'))
+              and (select created_by from public.change_order_approvals where change_order_id = tst.co_id('547', 'a3')) is null
               and (select contract_total_cents from public.jobs where id = tst.co_id('547', '31')) = 120000
               and exists (select 1 from public.change_order_approvals where change_order_id = tst.co_id('547', 'a3') and decision = 'declined' and channel = 'portal')
               and exists (select 1 from public.activities where subject_id = tst.co_id('547', '31') and body = 'change_order_declined' and meta ->> 'by' = 'client'),
-              'T547 the reason cut to 1000, the job''s sum as it was, a «declined» row (portal), the journal says «client»');
+              'T547 the reason on one line (no bidi override), cut to 1000, no account id, the job''s sum as it was, a «declined» row (portal), the journal says «client»');
 -- the company closed: only its name, no sign, no decline
 set session_replication_role = replica;
 update public.change_orders set status = 'sent', declined_at = null, declined_reason = null where id = tst.co_id('547', 'a3');
 update public.companies set closed_at = now() where id = tst.co_id('547', '01');
 set session_replication_role = origin;
 reset role; reset request.jwt.claim.sub; set role anon;
-select tst.ok((select r = jsonb_build_object('status', 'closed', 'company', jsonb_build_object('name', 'T547 co'))
-                 from (select public.portal_change_order(:'t541_tok3') r) x), 'T548 a closed company: only its name');
+select tst.ok((select r = jsonb_build_object('status', 'closed', 'doc_language', 'en', 'company', jsonb_build_object('name', 'T547 co'))
+                 from (select public.portal_change_order(:'t541_tok3') r) x), 'T548 a closed company: only its name (and the client''s language)');
 select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, '<svg>s</svg>', true, 900)$q$, :'t541_tok3')) = '22023 change_order_link'
               and tst.co_err(format($q$select public.portal_decline_change_order(%L, 'no')$q$, :'t541_tok3')) = '22023 change_order_link',
               'T548 a closed company: no sign, no decline');
@@ -21726,9 +21745,9 @@ select tst.ok(not has_function_privilege('anon', 'public.send_change_order(uuid)
               and has_function_privilege('anon', 'public.portal_change_order(text)', 'execute')
               and has_function_privilege('anon', 'public.portal_accept_change_order(text, text, boolean, bigint)', 'execute')
               and has_function_privilege('anon', 'public.portal_decline_change_order(text, text)', 'execute')
-              and not has_function_privilege('authenticated', 'app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, boolean)', 'execute')
-              and not has_function_privilege('anon', 'app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, boolean)', 'execute')
-              and not has_function_privilege('authenticated', 'app.change_order_decline_as(uuid, text, boolean)', 'execute')
+              and not has_function_privilege('authenticated', 'app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, text)', 'execute')
+              and not has_function_privilege('anon', 'app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, text)', 'execute')
+              and not has_function_privilege('authenticated', 'app.change_order_decline_as(uuid, text, text)', 'execute')
               and not has_table_privilege('authenticated', 'app.change_order_tokens', 'select'),
               'T549 rule 18: the office doors for staff, the portal ones by a link, app.* and the links table for nobody');
 rollback;

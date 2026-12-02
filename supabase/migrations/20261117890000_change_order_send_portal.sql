@@ -15,7 +15,7 @@
 --   consent, a signature, the amount the page showed — another amount: change_order_conflict); the same one transaction as
 --   an approval in the app (app.change_order_approve_as, channel portal). A replay — «replay».
 -- * public.portal_decline_change_order(p_token, p_reason) — anon: sent → declined.
--- public.change_order_approve keeps its signature (rule 16): its body moves to app.change_order_approve_as (p_portal false).
+-- public.change_order_approve keeps its signature (rule 16): its body moves to app.change_order_approve_as (p_token null).
 -- Rule 18: every new function revoke from public, anon (authenticated too for the app.* ones); the portal ones are granted to
 -- anon and authenticated (a link is the only key), the office ones to authenticated. Tests: core_rls.sql T528–T549.
 -- (Spec 82 §4.3 words: a second signature that loses the race waits for the job's lock and answers «replay» +
@@ -37,12 +37,14 @@ alter table app.change_order_tokens force row level security;
 revoke all on app.change_order_tokens from public, anon, authenticated;
 create trigger t11_company_id_immutable before update on app.change_order_tokens for each row execute function app.tg_company_id_immutable();
 
--- ---- 2. The approval for both the app and /p/ (the body of 20261117860000, the rights by p_portal) ------------------
+-- ---- 2. The approval for both the app and /p/ (the body of 20261117860000, the rights by p_token) ------------------
 create or replace function app.change_order_approve_as(p_id uuid, p_method text, p_signature_svg text, p_consent boolean,
-                                                       p_expected_cents bigint, p_row_version bigint, p_portal boolean)
+                                                       p_expected_cents bigint, p_row_version bigint, p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v_uid uuid := auth.uid();
+  -- the client on /p/ (p_token: only public.portal_accept_change_order passes the link) — never an account's id in the record
+  p_portal boolean := p_token is not null;
+  v_uid uuid := case when p_token is null then auth.uid() end;
   co public.change_orders;
   j public.jobs;
   fin public.invoices;
@@ -70,9 +72,17 @@ begin
   if co.id is null or co.deleted_at is not null or (not p_portal and not app.change_order_can_write(co.company_id, co.job_id)) then
     raise exception 'change order: no such change order' using errcode = '42501';
   end if;
+  -- another amount is refused before any lock (security-check п.7: a link's holder does not hold the job's row by retries)
+  if p_expected_cents is null or p_expected_cents <> co.amount_cents then
+    raise exception 'change order: the client saw another amount' using errcode = '22023', hint = 'change_order_conflict';
+  end if;
   -- 1) the job locked, 2) the change order re-read under it: a replay (two phones, the queue twice) answers the same
   select * into j from public.jobs where id = co.job_id and company_id = co.company_id for update;
   select * into co from public.change_orders where id = p_id for update;
+  -- the link checked again under the same lock as the action (security-check п.3): revoked meanwhile — not signed
+  if p_portal and not exists (select 1 from app.change_order_tokens k where k.token = p_token and k.change_order_id = co.id and k.revoked_at is null) then
+    raise exception 'change order: the link is not valid' using errcode = '22023', hint = 'change_order_link';
+  end if;
   -- the version the client saw (review of #3711 п.1): the amount always; the row_version when the phone knows it, else
   -- only the last one who saved it approves (his own queued save before his approve)
   if p_expected_cents is null or p_expected_cents <> co.amount_cents then
@@ -234,14 +244,14 @@ begin
                             'invoice', v_kind, 'invoice_id', v_invoice);
 end;
 $$;
-revoke all on function app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, boolean) from public, anon, authenticated;
+revoke all on function app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, text) from public, anon, authenticated;
 
 create or replace function public.change_order_approve(p_id uuid, p_method text,
                                                        p_signature_svg text default null, p_consent boolean default false,
                                                        p_expected_cents bigint default null, p_row_version bigint default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  return app.change_order_approve_as(p_id, p_method, p_signature_svg, p_consent, p_expected_cents, p_row_version, false);
+  return app.change_order_approve_as(p_id, p_method, p_signature_svg, p_consent, p_expected_cents, p_row_version, null);
 end;
 $$;
 revoke all on function public.change_order_approve(uuid, text, text, boolean, bigint, bigint) from public, anon;
@@ -313,9 +323,12 @@ grant execute on function public.revoke_change_order_link(uuid) to authenticated
 
 -- the decline (the office by the client's word, or the client on /p/): sent → declined, the reason ≤ 1000 on one line; the
 -- link stays — the client's page shows «declined», not «link not valid»
-create or replace function app.change_order_decline_as(p_id uuid, p_reason text, p_portal boolean)
+create or replace function app.change_order_decline_as(p_id uuid, p_reason text, p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare co public.change_orders; v_reason text := nullif(btrim(regexp_replace(coalesce(p_reason, ''), '[\r\n\t]+', ' ', 'g')), '');
+declare co public.change_orders; p_portal boolean := p_token is not null;
+  -- one line: control characters and the bidi overrides (U+202A–202E, U+2066–2069) out (security-check п.9)
+  v_reason text := nullif(btrim(regexp_replace(coalesce(p_reason, ''),
+                     '[[:cntrl:]' || chr(8234) || '-' || chr(8238) || chr(8294) || '-' || chr(8297) || ']+', ' ', 'g')), '');
 begin
   if not p_portal and auth.uid() is null then raise exception 'change order: sign in' using errcode = '42501'; end if;
   select * into co from public.change_orders where id = p_id;
@@ -324,6 +337,9 @@ begin
   end if;
   perform 1 from public.jobs where id = co.job_id and company_id = co.company_id for update;
   select * into co from public.change_orders where id = p_id for update;
+  if p_portal and not exists (select 1 from app.change_order_tokens k where k.token = p_token and k.change_order_id = co.id and k.revoked_at is null) then
+    raise exception 'change order: the link is not valid' using errcode = '22023', hint = 'change_order_link';
+  end if;
   if co.status = 'declined' then
     return jsonb_build_object('status', 'replay', 'id', co.id);
   end if;
@@ -335,19 +351,19 @@ begin
   insert into public.change_order_approvals (company_id, change_order_id, decision, channel, signer_name, amount_cents, created_by)
   values (co.company_id, co.id, 'declined', case when p_portal then 'portal' else 'manual' end,
           left((select c.display_name from public.jobs j join public.customers c on c.id = j.customer_id where j.id = co.job_id), 120),
-          co.amount_cents, auth.uid());
+          co.amount_cents, case when p_token is null then auth.uid() end);
   insert into public.activities (company_id, subject_type, subject_id, kind, body, meta)
   values (co.company_id, 'job', co.job_id, 'edited', 'change_order_declined',
           jsonb_build_object('change_order_id', co.id, 'number', co.number, 'by', case when p_portal then 'client' else 'office' end));
   return jsonb_build_object('status', 'declined', 'id', co.id);
 end;
 $$;
-revoke all on function app.change_order_decline_as(uuid, text, boolean) from public, anon, authenticated;
+revoke all on function app.change_order_decline_as(uuid, text, text) from public, anon, authenticated;
 
 create or replace function public.decline_change_order(p_id uuid, p_reason text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  return app.change_order_decline_as(p_id, p_reason, false);
+  return app.change_order_decline_as(p_id, p_reason, null);
 end;
 $$;
 revoke all on function public.decline_change_order(uuid, text) from public, anon;
@@ -370,17 +386,18 @@ begin
   if t.co_id is null then return null; end if;
   select * into co from public.change_orders where id = t.co_id;
   select * into c from public.companies where id = co.company_id;
-  if c.closed_at is not null then
-    return jsonb_build_object('status', 'closed', 'company', jsonb_build_object('name', coalesce(nullif(c.dba, ''), c.name)));
-  end if;
-  if t.revoked or co.deleted_at is not null then
-    return jsonb_build_object('status', 'revoked', 'company', jsonb_build_object('name', coalesce(nullif(c.dba, ''), c.name), 'phone', c.phone));
-  end if;
   select * into j from public.jobs where id = co.job_id;
-  select e.number into v_est from public.estimates e where e.id = j.estimate_id;
   -- the client's language (rule 7): the job's client's primary person → the company's → en
   v_lang := coalesce((select p.preferred_language from public.customers cu join public.contacts p on p.id = cu.primary_contact_id
                        where cu.id = j.customer_id and p.deleted_at is null), c.doc_language, 'en');
+  if c.closed_at is not null then
+    return jsonb_build_object('status', 'closed', 'doc_language', v_lang, 'company', jsonb_build_object('name', coalesce(nullif(c.dba, ''), c.name)));
+  end if;
+  -- an ended link, a deleted change order, a cancelled or deleted job: nothing of the document (security-check п.4)
+  if t.revoked or co.deleted_at is not null or j.deleted_at is not null or j.status = 'cancelled' then
+    return jsonb_build_object('status', 'revoked', 'doc_language', v_lang, 'company', jsonb_build_object('name', coalesce(nullif(c.dba, ''), c.name), 'phone', c.phone));
+  end if;
+  select e.number into v_est from public.estimates e where e.id = j.estimate_id;
   return jsonb_build_object(
     'status', co.status, 'number', co.number, 'reason', co.reason,
     -- only what the page prints, by a list (never a cost, a markup or a note of the office, whatever the phone wrote)
@@ -412,7 +429,11 @@ begin
   if app.company_closed((select co.company_id from public.change_orders co where co.id = t.co_id)) then
     raise exception 'change order: the link is not valid' using errcode = '22023', hint = 'change_order_link';
   end if;
-  return app.change_order_approve_as(t.co_id, 'portal', p_svg, p_consent, p_expected_cents, null, true);
+  -- an employee of the company never signs or declines for the client by the client's link (#2020, security-check п.1)
+  if app.is_member((select co.company_id from public.change_orders co where co.id = t.co_id)) then
+    raise exception 'change order: the client signs on the link' using errcode = '42501', hint = 'member_portal_sign';
+  end if;
+  return app.change_order_approve_as(t.co_id, 'portal', p_svg, p_consent, p_expected_cents, null, p_token);
 end;
 $$;
 revoke all on function public.portal_accept_change_order(text, text, boolean, bigint) from public, anon, authenticated;
@@ -432,7 +453,11 @@ begin
   if app.company_closed((select co.company_id from public.change_orders co where co.id = t.co_id)) then
     raise exception 'change order: the link is not valid' using errcode = '22023', hint = 'change_order_link';
   end if;
-  return app.change_order_decline_as(t.co_id, p_reason, true);
+  -- an employee of the company never signs or declines for the client by the client's link (#2020, security-check п.1)
+  if app.is_member((select co.company_id from public.change_orders co where co.id = t.co_id)) then
+    raise exception 'change order: the client signs on the link' using errcode = '42501', hint = 'member_portal_sign';
+  end if;
+  return app.change_order_decline_as(t.co_id, p_reason, p_token);
 end;
 $$;
 revoke all on function public.portal_decline_change_order(text, text) from public, anon, authenticated;
