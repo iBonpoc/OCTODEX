@@ -5944,7 +5944,7 @@ export const en: Dict = {
   "c3360.captcha": "Spam protection",
   "c3360.captchaHint": "Usually nothing to tap. A request without the check waits for your decision.",
   // #3388: «Окна выбора» in the showcase — ChoiceList, ActionList (DS §9в)
-  "ds.cw.title": "Choice windows: a value and actions (§9в)",
+  "ds.cw.title": "Choice windows: a value and actions",
   "ds.cw.listTitle": "ChoiceList — a value",
   "ds.cw.listHint": "A tap chooses. The chosen one has a thin check on the right — no fill, no yellow. In a sheet a tap chooses and closes.",
   "ds.cw.whoLabel": "Assign to",

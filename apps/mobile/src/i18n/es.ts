@@ -5944,7 +5944,7 @@ export const es: Dict = {
   "c3360.captcha": "Protección antispam",
   "c3360.captchaHint": "Normalmente no hay que pulsar nada. Una solicitud sin la verificación espera su decisión.",
   // #3388: «Окна выбора» in the showcase — ChoiceList, ActionList (DS §9в)
-  "ds.cw.title": "Ventanas de elección: valor y acciones (§9в)",
+  "ds.cw.title": "Ventanas de elección: valor y acciones",
   "ds.cw.listTitle": "ChoiceList — un valor",
   "ds.cw.listHint": "Un toque elige. Lo elegido lleva una marca fina a la derecha, sin relleno ni amarillo. En una hoja, el toque elige y cierra.",
   "ds.cw.whoLabel": "Asignar a",
