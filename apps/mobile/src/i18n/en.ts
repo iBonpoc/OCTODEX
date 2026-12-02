@@ -5921,4 +5921,6 @@ export const en: Dict = {
   "c3074.previewNote": "Preview: this is how clients see the form. Nothing is sent from here.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "No technician — it goes to “Needs attention”",
+  // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
+  "c3313.wait": "Finishing the spam check — if a box shows above, tick it.",
 };

@@ -33,6 +33,7 @@ exports.run = async (h) => {
   });
   // #3313: Cloudflare's script, put in by the browser (no network): a widget that answers after a moment, or fails
   let widgetFails = false;
+  let answerMs = 600;
   await p.addInitScript(() => { if (location.search.includes("e2eTurnstile")) window.__e2eTurnstile = true; });
   await p.route("**/turnstile/v0/api.js*", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: `
     window.turnstile = { n: 0, w: null,
@@ -43,10 +44,10 @@ exports.run = async (h) => {
         d.textContent = "Success";
         el.appendChild(d);
         this.w = { d, o };
-        setTimeout(() => ${widgetFails ? '{ d.dataset.state = "error"; o["error-callback"](); }' : 'o.callback("e2e-token-" + (++this.n))'}, 600);
+        setTimeout(() => ${widgetFails ? '{ d.dataset.state = "error"; o["error-callback"](); }' : 'o.callback("e2e-token-" + (++this.n))'}, ${answerMs});
         return "w1";
       },
-      reset() { const o = this.w.o; setTimeout(() => o.callback("e2e-token-" + (++this.n)), 100); },
+      reset() { if (!this.w) return; const o = this.w.o; setTimeout(() => o.callback("e2e-token-" + (++this.n)), 100); },
       remove() { if (this.w) this.w.d.remove(); },
     };` }));
   const input = (id) => p.locator(`[data-testid="${id}"] input, [data-testid="${id}"] textarea`).first();
@@ -127,6 +128,7 @@ exports.run = async (h) => {
   // С1 #3313: the widget on a captcha form — in a card right above «Send», the form's language and theme, action «lead»;
   // «Send» tapped while it is still solving waits for its answer, and the answer goes with the request
   posts.length = 0;
+  answerMs = 2500; // the widget answers late: «Send» is tapped before it does
   await h.go(`/f/${TOKEN}?e2eTurnstile=1&lang=es`);
   await p.getByTestId("fake-turnstile").waitFor({ timeout: 6000 });
   const w = p.getByTestId("fake-turnstile");
@@ -140,8 +142,13 @@ exports.run = async (h) => {
   });
   h.expect(above, "the widget stands above «Send»");
   await input("intake-email").fill("widget@example.com");
-  await send().click(); // the fake answers 600 ms after it appears: a quick tap waits for it
+  await send().click();
+  await p.getByTestId("intake-captcha-wait").waitFor({ timeout: 2000 }); // the page says why «Send» waits, in the form's language
+  await h.expectText(/Terminando la verificación antispam/, "the wait line in Spanish");
+  h.expect(posts.length === 0, "nothing sent before the widget answers");
+  await p.getByTestId("intake-sent").waitFor({ timeout: 6000 });
   await h.expectText(/Solicitud enviada/, "sent with the widget");
+  answerMs = 600;
   h.expect(posts.length === 1 && /^e2e-token-\d+$/.test(posts[0].captcha || ""), `the widget's answer goes with the request: ${posts[0] && posts[0].captcha}`);
   await h.shot("captcha-sent-es");
 

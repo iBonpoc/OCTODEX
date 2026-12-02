@@ -5922,6 +5922,8 @@ export const ru = {
   "c3074.previewNote": "Предпросмотр: так форму видит клиент. Отсюда заявка не уйдёт.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "Без мастера — попадёт в «Требует внимания»",
+  // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
+  "c3313.wait": "Заканчиваем проверку от спама — если выше появилось поле, отметьте его.",
 } as const;
 
 export type DictKey = keyof typeof ru;

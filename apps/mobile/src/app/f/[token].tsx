@@ -206,6 +206,8 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
             <View ref={captchaSlot} testID="intake-captcha" />
           </Card>
         ) : null}
+        {/* «Send» waits for the check (Managed may ask for a tick): the page says so instead of a silent «Sending…» */}
+        {siteKey && captcha.waiting ? <View testID="intake-captcha-wait"><T v="caption" tone="mut">{t("c3313.wait")}</T></View> : null}
         <FormMain testID="intake-send">
           <Button label={busy ? t("intake.sending") : t("intake.send")} onPress={send} disabled={!ready || busy} full />
         </FormMain>

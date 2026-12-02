@@ -18,6 +18,9 @@
  *  released when the Hosting subdomain changed and anyone may take it now */
 export const SITE_ORIGIN = /^https:\/\/gorix(--[a-z0-9]+(-[a-z0-9]+)*)?\.expo\.app$/;
 
+/** siteverify codes that are about the visitor's answer (bad, old, used twice) — only these refuse; the rest is ours */
+export const VISITOR_CAPTCHA_ERRORS: readonly string[] = ["invalid-input-response", "timeout-or-duplicate"];
+
 export interface Req {
   method: string;
   url: string;
@@ -289,11 +292,14 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
   if (ct && d.verifyCaptcha) {
     try {
       const v = await d.verifyCaptcha(ct, ip);
-      // Cloudflare's own failure is not the visitor's: «none» — held for a person with its fields (#2080, spec 34 §3д)
-      if (!v.success && (v["error-codes"] ?? []).includes("internal-error")) {
+      if (v.success) captcha = !!v.hostname && d.allowedOrigin(`https://${v.hostname}`) && v.action === "lead" ? "ok" : "fail";
+      else if ((v["error-codes"] ?? []).some((c) => VISITOR_CAPTCHA_ERRORS.includes(c))) captcha = "fail"; // the visitor's answer
+      else {
+        // our side or Cloudflare's (a wrong secret, internal-error, a 5xx body): not the visitor's — «none», held with its
+        // fields for a person (#2080, spec 34 §3д); the log shows it (codes only, no field)
         captcha = "none";
-        d.log?.("intake: captcha verify unavailable (internal-error)"); // an outage shows in the logs, not only as «no captcha»
-      } else captcha = v.success && !!v.hostname && d.allowedOrigin(`https://${v.hostname}`) && v.action === "lead" ? "ok" : "fail";
+        d.log?.(`intake: captcha verify unavailable (${(v["error-codes"] ?? []).join(",").slice(0, 80) || "no code"})`);
+      }
     } catch {
       // Cloudflare did not answer (timeout, network, not JSON): never «fail» — a fail is refused without its fields (#2080)
       captcha = "none";

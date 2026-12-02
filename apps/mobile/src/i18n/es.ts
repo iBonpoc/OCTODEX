@@ -5921,4 +5921,6 @@ export const es: Dict = {
   "c3074.previewNote": "Vista previa: así ven el formulario sus clientes. Desde aquí no se envía nada.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "Sin técnico: irá a «Requiere atención»",
+  // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
+  "c3313.wait": "Terminando la verificación antispam: si arriba aparece una casilla, márquela.",
 };

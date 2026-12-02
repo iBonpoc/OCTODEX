@@ -127,7 +127,8 @@ describe("lead-intake: the page's request", () => {
   it("the captcha: verified on the server (success, our hostname, our action); none without a token", async () => {
     const cases: [IntakeDeps["verifyCaptcha"] extends unknown ? Parameters<typeof deps>[0] : never, Record<string, unknown>, string][] = [
       [{}, { captcha: "tok" }, "ok"],
-      [{ captcha: { success: false } }, { captcha: "tok" }, "fail"],
+      [{ captcha: { success: false, "error-codes": ["invalid-input-response"] } }, { captcha: "tok" }, "fail"],
+      [{ captcha: { success: false } }, { captcha: "tok" }, "none"], // no code: not shown to be the visitor's
       [{ captcha: { success: true, hostname: "evil.example" } }, { captcha: "tok" }, "fail"],
       [{ captcha: { success: true, hostname: "gorix.expo.app", action: "other" } }, { captcha: "tok" }, "fail"],
       [{ captcha: { success: true } }, { captcha: "tok" }, "fail"], // no hostname / action — not ours
@@ -138,6 +139,8 @@ describe("lead-intake: the page's request", () => {
       [{ captcha: "throw" }, { captcha: "tok" }, "none"],
       [{ captcha: { success: false, "error-codes": ["internal-error"] } }, { captcha: "tok" }, "none"],
       [{ captcha: { success: false, "error-codes": ["timeout-or-duplicate"] } }, { captcha: "tok" }, "fail"],
+      [{ captcha: { success: false, "error-codes": ["invalid-input-secret"] } }, { captcha: "tok" }, "none"], // our wrong secret
+      [{ captcha: { success: false, "error-codes": ["missing-input-secret"] } }, { captcha: "tok" }, "none"],
       [{}, {}, "none"],
     ];
     for (const [o, extra, want] of cases) {
