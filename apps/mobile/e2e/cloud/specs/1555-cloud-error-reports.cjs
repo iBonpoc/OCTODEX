@@ -19,7 +19,6 @@ exports.run = async (h, { seed, ctx }) => {
   const p = h.page;
   await signIn(h, seed.users.a1);
   await h.go("/today");
-  await p.waitForTimeout(500);
 
   // no network: an uncaught error (dispatched as the browser hands it to the window — a real throw fails the runner)
   await ctx.setOffline(true);
