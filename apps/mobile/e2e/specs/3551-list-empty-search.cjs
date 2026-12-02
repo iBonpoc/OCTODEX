@@ -29,7 +29,7 @@ exports.run = async (h) => {
   await search("clients");
   await tid("clients-empty-search-filter").waitFor({ timeout: 5000 });
   await h.shot("clients-empty-search-filter");
-  await tid("clients-empty-search-all").click();
+  await tid("clients-empty-search-filter-all").click();
   await tid("clients-empty-search").waitFor({ timeout: 5000 });
   h.expect((await chips.nth(0).getAttribute("aria-checked")) === "true", "«Искать во всех» switched the chip to «Все»");
 

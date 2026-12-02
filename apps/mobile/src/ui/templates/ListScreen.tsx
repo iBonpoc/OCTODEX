@@ -13,9 +13,9 @@ import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useDevice } from "@/theme/ThemeProvider";
-import { Button, ChoiceChips, Segmented, TextField } from "../controls";
+import { ChoiceChips, Segmented, TextField } from "../controls";
 import { GroupedList, GroupRow, ListGroup, type GroupRowProps } from "../groupedList";
-import { Empty, Screen } from "../surfaces";
+import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { shownGroups, templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction } from "./types";
@@ -99,12 +99,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
       {emptyKind === "search" ? (
         <EmptySearch q={p.search.value.trim()} testID={`${p.testID}-empty-search`} />
       ) : emptyKind === "searchInFilter" && p.chips ? (
-        <Empty
-          icon="search"
-          title={t("ui.emptySearch.inFilter", { q: p.search.value.trim() })}
-          testID={`${p.testID}-empty-search-filter`}
-          action={<Button testID={`${p.testID}-empty-search-all`} label={t("ui.emptySearch.showAll")} variant="secondary" onPress={() => p.chips?.onChange(p.chips.items[0].key)} />}
-        />
+        <EmptySearch q={p.search.value.trim()} inFilter={{ onShowAll: () => p.chips?.onChange(p.chips.items[0].key) }} testID={`${p.testID}-empty-search-filter`} />
       ) : (
         p.empty
       )}
