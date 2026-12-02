@@ -76,6 +76,12 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
 
   return (
     <Screen title={data.company.name || t("chg.p.title")} back={back} subtitle={[t("chg.p.title"), data.number].filter(Boolean).join(" · ")}>
+      {/* the office opening the demo's link on its own phone: the same note as the estimate's page («так видит клиент») */}
+      {data.source === "local" && back ? (
+        <T v="caption" tone="mut">
+          {t("portal.preview")}
+        </T>
+      ) : null}
       <View testID="cop-head">
         <Card>
           <T v="heading">{title}</T>

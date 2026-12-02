@@ -95,9 +95,9 @@ describe("unit:changeOrderSheet", () => {
     expect(cardSteps({ status: "draft", role: "sales", canWrite: false, showMoney: true })).toEqual({ main: null, more: ["pdf"] });
     expect(cardSteps({ status: "sent", role: "director", canWrite: false, showMoney: true })).toEqual({ main: null, more: ["pdf"] });
   });
-  it("отправленные: офису — «Клиент согласился» (по телефону), в «⋯» «Скопировать ссылку», подпись, отказ, отзыв; мастеру — подпись, в «⋯» ссылка и «Клиент согласился»", () => {
+  it("отправленные: офису — «Клиент согласился» (по телефону), в «⋯» «Скопировать ссылку», подпись, отказ, отзыв; мастеру — подпись и «Клиент согласился» в «⋯», без ссылки (на ней суммы)", () => {
     expect(cardSteps({ status: "sent", role: "dispatcher", canWrite: true, showMoney: true })).toEqual({ main: "agree", more: ["pdf", "link", "sign", "decline", "revoke"] });
-    expect(cardSteps({ status: "sent", role: "tech", canWrite: true, showMoney: false })).toEqual({ main: "sign", more: ["link", "agree"] });
+    expect(cardSteps({ status: "sent", role: "tech", canWrite: true, showMoney: false })).toEqual({ main: "sign", more: ["agree"] });
     expect(cardSteps({ status: "sent", role: "sales", canWrite: true, showMoney: true })).toEqual({ main: "sign", more: ["pdf", "link", "agree"] });
   });
   it("одобренные: «PDF клиенту»; после устного «да» подпись можно добавить — даже без права писать (сервер берёт её и на закрытой работе)", () => {

@@ -4,9 +4,10 @@
  * - /p/<link>: in the CLIENT's language (rule 7; the client speaks es) — the lines, «+$X» total, the E-SIGN consent and the pad;
  *   signed → approved «by the link» (approvalMethod portal), the page says it is signed;
  * - another one: «Rechazar» with a line of why → declined with that reason, the page says so;
- * - a draft's link (not sent) leads nowhere: «no longer valid» in the client's language.
+ * - a draft's link (not sent) leads nowhere: «no longer valid» in the client's language;
+ * - the tech (sees no sums) has no «Скопировать ссылку»: the page shows the sums (#3793 M6).
  */
-const { objMore } = require("../objectScreen.cjs");
+const { objMore, objMoreHas } = require("../objectScreen.cjs");
 const { waited } = require("../sheet.cjs");
 
 exports.run = async (h) => {
@@ -28,7 +29,7 @@ exports.run = async (h) => {
     people[0] = { ...people[0], language: "es" };
     c1.people = people;
     const mk = (id, seq, name, cents, status) => ({ id, jobId: "j1", seq, number: `CO-00${seq}0`, lines: [{ id: `l-${id}`, name, quantity: "2", unitPriceCents: cents / 2 }], amountCents: cents, taxCents: 0, status });
-    raw.db.changeOrders = [...(raw.db.changeOrders ?? []), mk("cop-a", 7, "Fascia board", 9000, "draft"), mk("cop-b", 8, "Drip edge", 6000, "sent"), mk("cop-c", 9, "Splash block", 3000, "draft")];
+    raw.db.changeOrders = [...(raw.db.changeOrders ?? []), mk("cop-a", 7, "Fascia board", 9000, "draft"), mk("cop-b", 8, "Drip edge", 6000, "sent"), mk("cop-c", 9, "Splash block", 3000, "draft"), mk("cop-d", 6, "Gutter guard", 4000, "sent")];
     await h.seed(KEY, raw);
   }
 
@@ -76,4 +77,13 @@ exports.run = async (h) => {
   await h.go("/p/demo-cop-c");
   h.expect(await waited(p.getByText(/ya no es válido|no longer valid|больше не действует/i).locator("visible=true").first().waitFor({ timeout: 6000 })), "a draft's link: no longer valid");
   h.expect((await p.getByTestId("cop-lines").locator("visible=true").count()) === 0, "a draft's link shows no lines");
+
+  // the tech (on a visit of j1, sees no sums): a sent one has no «Скопировать ссылку» — the client's page shows the sums
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/change-order/cop-d");
+  await tid("co-lines").waitFor({ timeout: 6000 });
+  // the menu is there (not a vacuous «no»): «Клиент согласился» is in it
+  h.expect(await objMoreHas(p, "co-screen", "co-act-agree"), "the tech: «⋯» has «Клиент согласился»");
+  h.expect(!(await objMoreHas(p, "co-screen", "co-act-link")), "the tech: no «Скопировать ссылку»");
+  await h.seed("octo.role.v1", "director");
 };

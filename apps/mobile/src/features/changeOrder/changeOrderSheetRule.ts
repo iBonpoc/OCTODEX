@@ -81,8 +81,8 @@ export type CardStep = "sign" | "agree" | "pdf" | "send" | "link" | "decline" | 
  * the one exception: the client's signature after a spoken «yes» — the server takes it on a closed job too (signature_added).
  * «Клиент согласился» — everyone who may write (spec 82 §2.2 п.8: the tech on their visit too); it is the office's main step on a
  * sent one (the client said «yes» by phone), the client's signature is the main step of those on site. «Отправить клиенту» (a
- * draft) and «Скопировать ссылку» (a sent one) — whoever writes (the server's change_order_can_write), with the client's page on
- * /p/ (В3б-2b, #3768). «Отозвать ссылку» and «Клиент отказался» — the office only.
+ * draft) and «Скопировать ссылку» (a sent one; not the tech — the page shows the sums) — whoever writes (the server's
+ * change_order_can_write), with the client's page on /p/ (В3б-2b, #3768). «Отозвать ссылку» and «Клиент отказался» — the office only.
  */
 export function cardSteps(a: {
   status: ChangeOrder["status"];
@@ -107,7 +107,8 @@ export function cardSteps(a: {
   const more: CardStep[] = [];
   if (a.showMoney && main !== "pdf") more.push("pdf");
   if (a.canWrite && a.status === "draft") more.push("send");
-  if (a.canWrite && a.status === "sent") more.push("link");
+  // the link shows the sums: not for who sees none (the tech, spec 82 §7; the lead's word on #3793 M6)
+  if (a.canWrite && a.showMoney && a.status === "sent") more.push("link");
   if (open && a.canWrite && main !== "agree") more.push("agree");
   if (main !== "sign" && ((open && a.canWrite) || signLater)) more.push("sign");
   if (office && a.canWrite && a.status === "sent") more.push("decline", "revoke");
