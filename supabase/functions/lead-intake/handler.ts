@@ -290,11 +290,14 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
     try {
       const v = await d.verifyCaptcha(ct, ip);
       // Cloudflare's own failure is not the visitor's: «none» — held for a person with its fields (#2080, spec 34 §3д)
-      if (!v.success && (v["error-codes"] ?? []).includes("internal-error")) captcha = "none";
-      else captcha = v.success && !!v.hostname && d.allowedOrigin(`https://${v.hostname}`) && v.action === "lead" ? "ok" : "fail";
+      if (!v.success && (v["error-codes"] ?? []).includes("internal-error")) {
+        captcha = "none";
+        d.log?.("intake: captcha verify unavailable (internal-error)"); // an outage shows in the logs, not only as «no captcha»
+      } else captcha = v.success && !!v.hostname && d.allowedOrigin(`https://${v.hostname}`) && v.action === "lead" ? "ok" : "fail";
     } catch {
       // Cloudflare did not answer (timeout, network, not JSON): never «fail» — a fail is refused without its fields (#2080)
       captcha = "none";
+      d.log?.("intake: captcha verify unavailable");
     }
   }
   const consent = body.consent === true;

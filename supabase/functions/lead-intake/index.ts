@@ -51,7 +51,7 @@ async function serve(req: Request): Promise<Response> {
             body: JSON.stringify({ secret: TURNSTILE, response: token, ...(ip ? { remoteip: ip } : {}) }),
             signal: AbortSignal.timeout(5000),
           });
-          return (await r.json()) as { success: boolean; hostname?: string; action?: string };
+          return (await r.json()) as { success: boolean; hostname?: string; action?: string; "error-codes"?: string[] };
         }
         : null,
       sha256: async (s) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s))),
