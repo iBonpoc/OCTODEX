@@ -51,7 +51,7 @@ export function JobTypeTags({ job, canEdit }: { job: Job; canEdit: boolean }) {
       {row(t("job3.type"), jobTypeName(db, job.jobTypeId, t) ?? t("job3.noType"), canEdit ? () => setSheet("type") : undefined)}
       {row(t("job5.tags"), tagNames.join(", ") || t("job5.tags.none"), canEdit ? () => { setSel(job.tagIds ?? []); setSheet("tags"); } : undefined)}
       <Sheet visible={sheet === "type"} onClose={() => setSheet(null)} title={t("job5.type.pick")}>
-        {/* the sheet's one question — rows, a tap picks and closes, the circle on the left (`ChoiceMark`, DS §9в.1, #2527) */}
+        {/* the sheet's one question — rows, a tap picks and closes, `CheckMark` at the chosen (spec 56 §3 row 5) */}
         <OptionRows<string>
           testID="job-type-options"
           label={t("job5.type.pick")}
@@ -62,7 +62,7 @@ export function JobTypeTags({ job, canEdit }: { job: Job; canEdit: boolean }) {
       </Sheet>
       <Sheet visible={sheet === "tags"} onClose={() => setSheet(null)} title={t("job5.tags")} dirty={sel.slice().sort().join() !== (job.tagIds ?? []).slice().sort().join()} onSave={saveTags}>
         <View style={{ gap: space[3] }}>
-          {/* several marks — rows with the circle-with-a-check on the left (DS §9в.1, #2527), not chips */}
+          {/* several marks — rows with a check (spec 56 §3 row 7), not chips */}
           <OptionRows<string> multiple testID="job-tags-options" label={t("job5.tags")} items={tags.map((x) => ({ key: x.id, title: tagLabel(x, t) }))} value={sel} onChange={setSel} />
           <RowView>
             <Button label={t("ue.save")} icon="check" full onPress={saveTags} />
