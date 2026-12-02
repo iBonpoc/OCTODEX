@@ -2897,6 +2897,9 @@ export const es: Dict = {
   "empty.filter": "Nada en este filtro",
   "empty.filterReset": "Restablecer filtro",
   "empty.search": "No se encontró nada para «{q}»",
+  // «Встраивание компонентов»: поиск в отборе (#3388)
+  "ui.emptySearch.inFilter": "No hay nada en este filtro para «{q}»",
+  "ui.emptySearch.showAll": "Buscar en todos",
   "empty.searchAll": "Encontrado en «Todos» · {n} → Mostrar",
   "empty.notFoundHint": "Puede que lo hayan eliminado o que el enlace sea antiguo.",
   "est.notFound": "Presupuesto no encontrado",

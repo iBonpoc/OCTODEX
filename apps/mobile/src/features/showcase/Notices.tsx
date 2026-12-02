@@ -50,6 +50,7 @@ export function NoticesSection() {
         />
         <EmptyFilter testID="showcase-state-filter" onReset={() => setPressed(t("empty.filterReset"))} />
         <EmptySearch testID="showcase-state-search" q="Roof" inAll={{ n: 3, onShow: () => setPressed(t("empty.searchAll", { n: 3 })) }} />
+        <EmptySearch testID="showcase-state-search-filter" q="Roof" inFilter={{ onShowAll: () => setPressed(t("ui.emptySearch.showAll")) }} />
         <NotFound testID="showcase-state-notfound" title={t("ds.state.notFoundTitle")} listLabel={t("ds.state.notFoundBtn")} onList={() => setPressed(t("ds.state.notFoundBtn"))} />
         <PageNotFound testID="showcase-state-page" />
         <View testID="showcase-state-pressed">
