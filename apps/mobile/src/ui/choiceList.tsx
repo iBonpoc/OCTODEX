@@ -56,7 +56,7 @@ export function ChoiceList<K extends string>(
     /** what the group is a choice of — read with it («Кому назначить») */
     label: string;
     items: ChoiceItem<K>[];
-    /** the group's testID; a row — `<testID>-<key>`, its circle — `<testID>-<key>-mark`, the chosen sign in it — `<testID>-<key>-check` */
+    /** the group's testID; a row — `<testID>-<key>`, its circle — `mark-<testID>-<key>`, the chosen sign in it — `<testID>-<key>-check` */
     testID?: string;
     disabled?: boolean;
     /** one: the tap also closes the sheet the list is in (the sheet's only question). Not in a page of a sheet that returns to its form */

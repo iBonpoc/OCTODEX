@@ -81,7 +81,7 @@ type Group<K extends string> = {
   /** what the group is a choice of — read with it («Кому назначить») */
   label: string;
   items: OptionItem<K>[];
-  /** the group's testID; each row — `<testID>-<key>`, its circle — `<testID>-<key>-mark`, the chosen sign in it — `<testID>-<key>-check` */
+  /** the group's testID; each row — `<testID>-<key>`, its circle — `mark-<testID>-<key>`, the chosen sign in it — `<testID>-<key>-check` */
   testID?: string;
   disabled?: boolean;
 };

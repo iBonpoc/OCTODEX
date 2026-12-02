@@ -9,7 +9,7 @@
  * С4 В шторке: под заголовком «Сейчас · Черновик»; «Клиент одобрил без подписи ›» открывает страницу той же шторки «Как клиент
  *    согласился», шторка одна; «Подпись клиента здесь» — с «›» (отдельный экран): нажатие закрывает шторку.
  * С5 ChoiceList в шторке: нажатие выбирает и закрывает шторку.
- * С6 Кружок слева (слово основателя 02.12.2026, #2527): у каждой строки выбора кружок (`-mark`) слева от аватара и заголовка, справа
+ * С6 Кружок слева (слово основателя 02.12.2026, #2527): у каждой строки выбора кружок (`mark-<id>`) слева от аватара и заголовка, справа
  *    ничего; выбранный один — точка внутри (`-check`); несколько (`listbox`) — нажатие добавляет третьего и убирает, у выбранных
  *    кружок с галочкой, подпись «Выбрано: N».
  */
@@ -97,7 +97,7 @@ exports.run = async (h) => {
   // С6: the circle on the left (founder 02.12.2026, #2527): before the avatar and the title, nothing after the title
   const left = await p.evaluate((id) => {
     const r = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getBoundingClientRect().height > 0);
-    const m = r?.querySelector(`[data-testid="${id}-mark"]`);
+    const m = r?.querySelector(`[data-testid="mark-${id}"]`);
     if (!r || !m) return null;
     const rb = r.getBoundingClientRect();
     const mb = m.getBoundingClientRect();
@@ -107,7 +107,7 @@ exports.run = async (h) => {
   h.expect(!!left && left.markLeft <= 20 && left.w >= 20 && left.w <= 24, `С6 ${L}: the circle stands at the left edge (${JSON.stringify(left)})`);
   h.expect(!!left && left.words !== null && left.words > left.markRight, `С6 ${L}: the title stands after the circle (${JSON.stringify(left)})`);
   h.expect(await has(`${row("carlos")}-check`), `С6 ${L}: the chosen one has the dot inside its circle`);
-  h.expect(await has(`${row("emily")}-mark`) && !(await has(`${row("emily")}-check`)), `С6 ${L}: a row not chosen — an empty circle`);
+  h.expect(await has(`mark-${row("emily")}`) && !(await has(`${row("emily")}-check`)), `С6 ${L}: a row not chosen — an empty circle`);
   // several: 2–3 techs on one visit
   const many = (k) => `showcase-choice-many-${k}`;
   await tid("showcase-choice-many").scrollIntoViewIfNeeded();

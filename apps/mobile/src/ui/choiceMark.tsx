@@ -11,7 +11,7 @@ import { Icon } from "./primitives";
  * one — the ring `ink` with the dot `dot` 10. Several (`several`) — an empty ring; a chosen one — the circle filled `ink` with the check
  * `glyph` 14 `surf` (as iOS Mail / Reminders when editing). Never `acc`, never green (rule 2). A picture: the state is read from the row
  * (`radio` / `option`). The `ChoiceRow`, `OptionRow`, `PickerSheet` rows and the value menu (`Menu`, §9б.4) draw it.
- * testID: the circle — `<testID>-mark`; the chosen sign inside (dot or check) — `<testID>-check`.
+ * testID: the circle — `mark-<testID>` (never a prefix match of its row); the chosen sign inside (dot or check) — `<testID>-check`.
  */
 /**
  * The left slot of a choice row built on `ListRow` (an own sheet not yet on `ChoiceList`): the circle first, then the row's own
@@ -32,7 +32,9 @@ export function ChoiceMark({ kind = "one", on, testID }: { kind?: ChoiceMarkKind
   const look = choiceMarkLook(kind, on);
   return (
     <View
-      testID={testID ? `${testID}-mark` : undefined}
+      // `mark-<testID>`, not `<testID>-mark`: a test that lists a group's rows by their prefix (`[data-testid^="<group>-"]`) must not
+      // count the circle as one more row (#3710 turned the night matrix red that way)
+      testID={testID ? `mark-${testID}` : undefined}
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
