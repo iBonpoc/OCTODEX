@@ -5237,6 +5237,9 @@ export const en: Dict = {
   // #1913: one price for a price group
   "price.group.rejRights": "The group price was not saved: the app counts it from the cost. Someone who sees the cost can change it",
   "price.group.rejFull": "The item was not saved: its price group already has 200 items. Take some out of the group and save again",
+  // #3639 «Надёжность»: a write on a property deleted meanwhile
+  "sync.rej.propertyDeletedTitle": "Not saved: the property was deleted",
+  "sync.rej.propertyDeleted": "The property was deleted while this change waited for the network, so the server did not keep it. Ask the office whether the property is still needed, then try again",
   "price.group.rejConflict": "The group price was not saved: it was changed on another phone. Open the item and set the price again",
   "sup.rej.taxStale": "The supplier's tax was not saved: someone changed it first. Open the supplier and try again",
   "price.cost.rejConflict": "Cost not saved: it was changed on another phone or by a price list upload. Open the item and check it",
