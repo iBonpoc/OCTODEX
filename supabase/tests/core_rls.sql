@@ -22006,4 +22006,33 @@ select tst.ok((public.portal_change_order(:'t564_tok3') ->> 'status') = 'decline
 reset role;
 rollback;
 \echo 'T564–T567 a change order on a closed job (#3736) ok'
+-- T573–T576 (#3764): a change order line's name and description — nothing that turns or hides text (change_order_bad_doc);
+-- ordinary text, emoji with joiners and a description with line breaks are taken
+begin;
+select tst.co_fix('573', true, 120000);
+reset role; select tst.co_as('573', '12'); set role authenticated;
+select tst.ok((public.change_order_save(tst.co_id('573', 'a1'), tst.co_id('573', '31'),
+                 tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('name', E'Водосток 👨\u200D👩\u200D👧 «Ø» café', 'description', E'line one\nline two\tend')), null, 500)
+               ->> 'amount_cents')::bigint = 500,
+              'T573 ordinary text, emoji with joiners, a description with a line break and a tab: taken');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('name', E'Gutter \u202Eevif')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('name', E'Gutter\u200Bhidden')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('name', E'two\nlines')))) = '22023 change_order_bad_doc',
+              'T574 a name with a direction override, a zero-width space or a line break: change_order_bad_doc');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('description', E'ok\u2066hidden\u2069')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('description', E'bell\u0007')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('573', 'a2'), tst.co_id('573', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || '{"description": 5}'))) = '22023 change_order_bad_doc',
+              'T575 a description with an isolate, a control character, or not a text: change_order_bad_doc');
+reset role;
+select tst.ok(not exists (select 1 from public.change_orders where id = tst.co_id('573', 'a2'))
+              and (select doc -> 'lines' -> 0 ->> 'description' from public.change_orders where id = tst.co_id('573', 'a1')) = E'line one\nline two\tend',
+              'T576 the refusals wrote nothing; the description keeps its line break and tab');
+rollback;
+\echo 'T573–T576 a change order line''s name and description (#3764) ok'
 \echo 'ALL TESTS PASSED'
