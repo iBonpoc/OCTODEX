@@ -29,6 +29,8 @@ import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
+import { MainStep } from "@/ui/mainStep";
+import { TextField } from "@/ui/controls";
 
 export default function ChangeOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,6 +39,8 @@ export default function ChangeOrderScreen() {
   const { t, money, day } = useI18n();
   const toast = useToast();
   const [signing, setSigning] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [why, setWhy] = useState("");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const co = (db.changeOrders ?? []).find((c) => c.id === id);
   const job = co ? db.jobs.find((j) => j.id === co.jobId) : undefined;
@@ -95,6 +99,14 @@ export default function ChangeOrderScreen() {
     if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
     said(t("chg.revoked"), r.undo);
   };
+  // spec 82 §4.3: the office writes down the client's «no» said by phone (one line of why); «Вернуть» takes it back (rule 5)
+  const decline = () => {
+    const r = store.declineChangeOrder(co.id, why.trim().slice(0, 1000) || undefined);
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    setDeclining(false);
+    setWhy("");
+    said(t("chg.declined"), r.undo);
+  };
   // «Подпись клиента» of a sent one: the client signs on this phone, over «Total +$X» in THEIR language (#3744, rule 7)
   const sign = (svg: string) => {
     const r = store.approveChangeOrder(co.id, "on_site", svg);
@@ -106,6 +118,7 @@ export default function ChangeOrderScreen() {
   const onMain = (k: string) => (k === "pdf" ? void pdf() : k === "send" ? send() : setSigning(true));
   const items = [
     ...(showMoney && main?.key !== "pdf" ? [{ key: "pdf", label: t("ue.pdf"), icon: "invoice" as const, testID: "co-act-pdf" }] : []),
+    ...(co.status === "sent" && store.role !== "tech" && store.role !== "sales" ? [{ key: "decline", label: t("chg.declineMenu"), icon: "close" as const, testID: "co-act-decline" }] : []),
     ...(co.status === "sent" && store.role !== "tech" && store.role !== "sales" ? [{ key: "revoke", label: t("chg.revoke"), icon: "link" as const, destructive: true, testID: "co-act-revoke" }] : []),
     ...(co.status === "draft" ? [{ key: "delete", label: t("chg.delete"), icon: "trash" as const, destructive: true, testID: "co-act-delete" }] : []),
   ];
@@ -135,6 +148,7 @@ export default function ChangeOrderScreen() {
         if (k === "pdf") void pdf();
         else if (k === "delete") remove();
         else if (k === "revoke") revoke();
+        else if (k === "decline") setDeclining(true);
       }}
     >
       <SectionTitle title={t("chg.lines")} />
@@ -190,6 +204,16 @@ export default function ChangeOrderScreen() {
             {tFor(docLanguageFor(db, { customerId: job.customerId }))("chg.signConsent")}
           </T>
           <SignaturePad consent={null} confirmLabel={t("chg.signAdd")} onConfirm={sign} />
+        </View>
+      </Sheet>
+      <Sheet
+        visible={declining}
+        onClose={() => setDeclining(false)}
+        title={t("chg.declineMenu")}
+        footer={<MainStep placement="bar" main={{ label: t("chg.declineSave"), onPress: decline, testID: "co-decline-save" }} />}
+      >
+        <View testID="co-decline" style={{ gap: space[3] }}>
+          <TextField type="text" value={why} onChangeText={setWhy} placeholder={t("chg.declineWhy")} label={t("chg.declineWhy")} />
         </View>
       </Sheet>
     </ObjectScreen>

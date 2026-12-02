@@ -4,6 +4,7 @@
  *   its lines and «Итого +$X»; «Связано» — the main estimate (none on a job without one);
  * - approved: the main step «PDF клиенту»; a draft: «Отправить клиенту» → sent → «Подпись клиента» (the sheet with «Total +$X» in
  *   the client's language, #3744) → approved; another draft: «⋯ → Удалить черновик» with «Вернуть» (rule 5);
+ * - spec 82 §4.3: a sent one, «⋯ → Клиент отказался» (the office) with one line of why → declined; «Вернуть» → sent again;
  * - the tech: no sums — «Кол-во: N» on a line (#3754 brings the unit), no «Итого», no main step.
  */
 const { objSection, objMore } = require("../objectScreen.cjs");
@@ -75,6 +76,24 @@ exports.run = async (h) => {
   h.expect(await waited(gone(false)), "«Удалить черновик»: the draft is gone");
   await pressUndo(p, "Черновик удалён");
   h.expect(await waited(gone(true)), "«Вернуть»: the draft is back (rule 5)");
+
+  // spec 82 §4.3: «⋯ → Клиент отказался» (the office) on a sent one — one line of why; «Вернуть» brings it back as sent (rule 5)
+  {
+    const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    raw.db.changeOrders.push({ id: "co-e2e-sent", jobId: "j4", seq: 4, number: "CO-0005", lines: [{ id: "l", name: "Door trim", quantity: "1", unitPriceCents: 6000 }], amountCents: 6000, taxCents: 0, status: "sent" });
+    await h.seed(KEY, raw);
+  }
+  await h.go("/change-order/co-e2e-sent");
+  await tid("co-lines").waitFor({ timeout: 6000 });
+  await objMore(p, "co-screen", "co-act-decline", { confirm: false });
+  await tid("co-decline").waitFor({ timeout: 4000 });
+  await tid("co-decline").getByRole("textbox").fill("Too expensive");
+  await h.shot("decline");
+  await tid("co-decline-save").click();
+  const st = (want) => p.waitForFunction(([k, want]) => JSON.parse(localStorage.getItem(k)).db.changeOrders.find((c) => c.id === "co-e2e-sent")?.status === want, [KEY, want], { timeout: 4000 });
+  h.expect(await waited(st("declined")), "«Клиент отказался»: declined");
+  await pressUndo(p, "Отказ клиента записан");
+  h.expect(await waited(st("sent")), "«Вернуть»: sent again (rule 5)");
 
   // the tech (on a visit of j1, not j4: the card of j4 is not theirs) — sees j1's after the office adds one
   await h.seed("octo.role.v1", "tech");
