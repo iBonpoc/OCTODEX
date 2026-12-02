@@ -5,10 +5,10 @@ import { GROUPS, cssName, cssUnit, flatten, renderCss, renderTable } from "../sr
 import { themes } from "../src/index";
 
 /**
- * Дизайн-система GoRix (#2893): design/gorix/tokens.css и tokens.md строятся из index.ts, а не пишутся руками.
+ * Дизайн-система GoRix (#2893): design/gorix-ds/tokens/tokens.css и tokens.md строятся из index.ts, а не пишутся руками.
  * Красный тест = файл разошёлся с index.ts → `npm run gen -w @octo/design-tokens` и закоммитить результат.
  */
-const OUT = join(__dirname, "../../../design/gorix");
+const OUT = join(__dirname, "../../../design/gorix-ds/tokens");
 const FILES: [string, () => string][] = [["tokens.css", renderCss], ["tokens.md", renderTable]];
 
 describe("GoRix tokens: the generated files equal index.ts", () => {

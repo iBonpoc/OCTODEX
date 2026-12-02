@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { component, drawing, drawingPrint, extraIcons, font, graphite, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
 
 /**
- * The founder's design system (design/naryad-ds/tokens/*.css, icons.json) is the source of truth.
+ * The founder's design system (design/gorix-ds/tokens/*.css, icons.json) is the source of truth.
  * This test fails as soon as a value in the app tokens differs from it — e.g. after a new DS export is dropped in.
  */
-const DS = join(__dirname, "../../../design/naryad-ds/tokens");
+const DS = join(__dirname, "../../../design/gorix-ds/tokens");
 const css = ["foundation.css", "components.css", "theme.css", "status.css", "print.css"].map((f) => readFileSync(join(DS, f), "utf8")).join("\n");
 
 /** var value in a block: ":root" or [data-theme="dark|light"] (theme blocks fall back to :root) */

@@ -1,4 +1,4 @@
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { StatusPill } from "@/ui/statusPill";
 import { visitDueCents } from "@/features/visitDue";
 import { View } from "react-native";
@@ -31,7 +31,7 @@ export function VisitCard({ v, showTech }: { v: Visit; showTech?: boolean }) {
   const { t, time, money } = useI18n();
   const { c } = useTheme();
   const { job, property, customer, tech } = visitContext(db, v);
-  const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v));
+  const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company));
   const people = assigneesOf(v).map((id) => db.members.find((m) => m.id === id)).filter((m): m is NonNullable<typeof m> => !!m);
   return (
     <Card

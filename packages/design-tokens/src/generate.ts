@@ -1,6 +1,6 @@
 /**
  * Дизайн-система GoRix (#2893, этап 2 плана): `index.ts` — единственный источник значений. Отсюда строятся
- * `design/gorix/tokens.css` (сайт, PDF, веб-страницы «как будет») и `design/gorix/tokens.md` (таблицы для документа —
+ * `design/gorix-ds/tokens/tokens.css` (сайт, PDF, веб-страницы «как будет») и `design/gorix-ds/tokens/tokens.md` (таблицы для документа —
  * в самом документе чисел нет, только имена токенов). Руками эти два файла не правят: `test/generated.test.ts`
  * краснеет, если они разошлись с `index.ts`; перестроить — `npm run gen -w @octo/design-tokens`.
  */
