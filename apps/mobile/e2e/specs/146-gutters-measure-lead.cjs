@@ -9,6 +9,9 @@
 const { skipLength, pressWhenStill, savedOnce, editDrawing, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
+// #3615: this spec starts with the module NOT switched on (it checks what is not there yet), then switches it on
+exports.moduleDemo = "off";
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");

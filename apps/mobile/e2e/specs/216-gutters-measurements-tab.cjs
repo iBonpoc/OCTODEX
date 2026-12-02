@@ -6,6 +6,9 @@
  * Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
+// #3615: this spec starts with the module NOT switched on (it checks what is not there yet), then switches it on
+exports.moduleDemo = "off";
+
 exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;
