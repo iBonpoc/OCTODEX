@@ -108,6 +108,11 @@ describe.each(names)("%s input frame (DS §8.1, #1594: ≥ 3:1 to the screen, WC
     expect(ratio(over(c.bdField, c.bg), parse(c.bg))).toBeGreaterThanOrEqual(3);
     expect(ratio(over(c.bdField, c.bg), over(c.in, c.bg))).toBeGreaterThanOrEqual(2.5);
   });
+  it("#3760: the error frame `status.bad.text` is seen ≥ 3:1 on the field's fill `in` and on the screen `bg` (`bad.fill` was ~1.3:1)", () => {
+    const field = over(c.in, c.bg);
+    expect(ratio(over(c.status.bad.text, c.bg), field)).toBeGreaterThanOrEqual(3);
+    expect(ratio(over(c.status.bad.text, c.bg), parse(c.bg))).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe.each(names)("%s outline button edge (#2935 п.3: «Готово» on the estimate bar, WCAG 1.4.11)", (name) => {

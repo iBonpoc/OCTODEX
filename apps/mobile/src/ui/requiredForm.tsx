@@ -179,13 +179,14 @@ export function FieldAnchor({ field, children, style, testID }: { field: FieldBi
 }
 
 /** a required field that brings its own control: the place for the scroll, the error under it */
-export function Anchored({ field, children }: { field: FieldBinding; children: ReactNode }) {
+export function Anchored({ field, children, frame = true }: { field: FieldBinding; children: ReactNode; /** #3760: false — the control paints the
+ *  wrong frame on its own field (`TextField invalid`), not around the whole group (a row of phones: picker + field + «＋») */ frame?: boolean }) {
   const { c } = useTheme();
   useFieldScroll(field);
   return (
     <View ref={field.anchorRef} collapsable={false} testID={field.testID} style={{ gap: space[1] }}>
-      {/* the frame of a wrong field is `status.bad` (Р10 п.2), as on a text field */}
-      <View style={{ borderRadius: radius.field, borderWidth: field.error ? 1 : 0, borderColor: c.status.bad.fill }}>{children}</View>
+      {/* the frame of a wrong field is `status.bad.text` (Р10 п.2; ≥ 3:1, #3760), as on a text field */}
+      <View style={{ borderRadius: radius.field, borderWidth: field.error && frame ? 1 : 0, borderColor: c.status.bad.text }}>{children}</View>
       <FieldError text={field.error} testID={`${field.testID}-error`} />
     </View>
   );

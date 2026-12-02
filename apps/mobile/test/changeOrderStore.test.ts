@@ -61,6 +61,7 @@ type Value = {
   deleteChangeOrder: (id: string) => () => void;
   sendChangeOrder: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
   revokeChangeOrderLink: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
+  changeOrderLink: (id: string) => Promise<string | null>;
   setRole: (r: string) => void;
   declineChangeOrder: (id: string, reason?: string) => { ok: boolean; reason?: string; undo?: () => void };
   payVisit: (visitId: string, method: "cash") => unknown;
@@ -145,7 +146,8 @@ describe("unit:changeOrderStore — #3131", () => {
     valueOf(r).deleteChangeOrder(a);
     valueOf(r).deleteChangeOrder(b);
     await settle();
-    expect(valueOf(r).db.changeOrders!.map((c) => c.id)).toEqual([b]);
+    // this job's change orders (the demo has its own on another job, #3131 В3б: seed j4)
+    expect(valueOf(r).db.changeOrders!.filter((c) => c.jobId === job.id).map((c) => c.id)).toEqual([b]);
   });
   it("S12d. ДАНО финал оплачен полностью и счёт одобренных доп. работ $450.00 не оплачен. КОГДА мастер принимает оплату на выезде. ТОГДА $450.00 идут в счёт доп. работ, новый финал не создан", async () => {
     const r = await open((d) => {
@@ -217,9 +219,11 @@ describe("unit:changeOrderStore — #3131", () => {
     const job = valueOf(r).db.jobs[0]!;
     const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("2", 5000)] }).id!;
     await settle();
+    expect(await valueOf(r).changeOrderLink(id)).toBeNull(); // a draft has no link
     expect(valueOf(r).sendChangeOrder(id).ok).toBe(true);
     await settle();
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("sent");
+    expect(await valueOf(r).changeOrderLink(id)).toBe(`demo-${id}`);
     expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("3", 5000)] })).toMatchObject({ ok: false, reason: "locked" });
     expect(valueOf(r).sendChangeOrder(id)).toMatchObject({ ok: true });
     expect(valueOf(r).sendChangeOrder("nope")).toMatchObject({ ok: false, reason: "not_found" });
@@ -235,6 +239,7 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
     expect(valueOf(r).revokeChangeOrderLink(id)).toMatchObject({ ok: false, reason: "locked" });
+    expect(await valueOf(r).changeOrderLink(id)).toBeNull(); // revoked: no link
     expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("2", 700)] }).ok).toBe(true);
   });
   it("#3131 В2. ДАНО отправленные доп. работы. КОГДА клиент отказал по телефону. ТОГДА «отклонено» с причиной в одну строку, сумма работы как была; черновик не отклоняется", async () => {
@@ -301,5 +306,14 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "sent" });
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).not.toHaveProperty("declinedReason");
+  });
+  it("#3754. ДАНО строка с единицей «sq ft». КОГДА сохранить. ТОГДА единица в доп. работах; единица, которую сервер не примет, — bad_doc до очереди", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const res = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("2", 500), unit: "sq ft" }] });
+    expect(res.ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === res.id)!.lines[0]!.unit).toBe("sq ft");
+    expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("1", 500), unit: "x".repeat(17) }] })).toMatchObject({ ok: false, reason: "bad_doc" });
   });
 });

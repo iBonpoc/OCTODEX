@@ -4,8 +4,9 @@ import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { CallInput, CallOutcome } from "@/data/types";
+import { withOptional } from "@/ui/floatLabelRule";
 import { useI18n } from "@/i18n";
-import { Button, ChoiceChips, IconButton, Stepper, TextField } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, Stepper, labelInside, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { Divider, ListRow } from "@/ui/surfaces";
@@ -22,7 +23,12 @@ export type CallPreset = Partial<Pick<CallInput, "subjectType" | "subjectId" | "
   customerId?: string;
 };
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
+  const { t } = useI18n();
+  const label = withOptional(word, optional, t("w3760.optional"));
+  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
+  const inside = labelInside(label, children);
+  if (inside) return inside;
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut">
@@ -112,7 +118,7 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
           {!outcome ? <T v="caption" tone="mut">{t("w6.call.outcomeHint")}</T> : null}
         </Field>
         <Stepper label={t("w6.call.minutes")} unit={t("sch.min")} value={minutes} step={1} min={0} max={240} onChange={setMinutes} />
-        <Field label={t("w6.call.note")}>
+        <Field label={t("w6.call.note")} optional>
           <TextField type="note" value={note} onChangeText={setNote} placeholder={t("w6.call.notePh")} />
         </Field>
         <Button label={t("w6.call.save")} icon="check" variant="primary" full disabled={!ok} onPress={save} />

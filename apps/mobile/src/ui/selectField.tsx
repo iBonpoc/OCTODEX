@@ -136,7 +136,7 @@ export function SelectField<K extends string>({
             paddingHorizontal: space[3],
             borderRadius: radius.field,
             borderWidth: component.hairline,
-            borderColor: shownError ? c.status.bad.fill : c.bdField,
+            borderColor: shownError ? c.status.bad.text : c.bdField,
             backgroundColor: c.in,
           }}
         >
