@@ -47,6 +47,15 @@ export function changeOrderCount(lines: readonly ChangeOrderLine[], tax: TaxCont
 }
 
 const QTY = /^-?\d{1,10}(\.\d{1,4})?$/;
+/** #3764: what the server refuses in a line's name (migration 20261117960000) — control (C0 and C1), U+061C, U+200B, U+200E–200F,
+ *  U+2028–202E, U+2060, U+2066–2069, U+FEFF; U+200C / U+200D stay (emoji, scripts) */
+// eslint-disable-next-line no-control-regex
+const NAME_BAD = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/;
+/** the same in a description, which keeps its line breaks, carriage returns and tabs */
+// eslint-disable-next-line no-control-regex
+const DESC_BAD = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/;
+/** a name for a change order line from anywhere (a catalog item, a pasted text): what the server refuses becomes a space */
+export const coNameOf = (raw: string): string => raw.replace(new RegExp(NAME_BAD.source, "g"), " ").replace(/ {2,}/g, " ").trim();
 /** the characters the server refuses in a line's unit (migration 20261117950000; the class of the decline reason) */
 // eslint-disable-next-line no-control-regex
 const UNIT_BAD = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/;
@@ -63,7 +72,7 @@ export function coUnitOf(raw: string | undefined | null): string | undefined {
 }
 /** the server's document check (app.change_order_count → change_order_bad_doc): 1–200 lines, ids unique, a name ≤ 500,
  *  a quantity of ≤ 4 decimals below 1e10, a whole price below 1e15, quantity × price below 1e15, no price on a hidden line,
- *  a unit as coUnitOk (#3754) */
+ *  a unit as coUnitOk (#3754), a name and a description without characters that turn or hide text (#3764) */
 export function changeOrderLinesOk(lines: readonly ChangeOrderLine[]): boolean {
   if (lines.length < 1 || lines.length > 200) return false;
   const ids = new Set<string>();
@@ -77,6 +86,9 @@ export function changeOrderLinesOk(lines: readonly ChangeOrderLine[]): boolean {
     if (Math.abs(Number(q) * l.unitPriceCents) >= 1e15) return false;
     if (l.clientVisible === false && l.unitPriceCents !== 0) return false;
     if (!coUnitOk(l.unit)) return false;
+    if (NAME_BAD.test(l.name)) return false;
+    const d = (l as { description?: unknown }).description;
+    if (d !== undefined && d !== null && (typeof d !== "string" || DESC_BAD.test(d))) return false;
   }
   return true;
 }
