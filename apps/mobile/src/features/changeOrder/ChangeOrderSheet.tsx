@@ -304,12 +304,9 @@ export function ChangeOrderSheet({
               </T>
               <SignaturePad
                 consent={null}
-                confirmLabel={addLabel(
-                  t("chg.signAdd"),
-                  amountCents,
-                  showMoney,
-                  money,
-                )}
+                // the client signs: the pad's words in THEIR language (rule 7, #3646; crm review В3б п.1)
+                label={tFor(docLanguageFor(db, { customerId }))("visit.signHere")}
+                confirmLabel={tFor(docLanguageFor(db, { customerId }))("chg.signBtn")}
                 onConfirm={(svg) => form.submit(problems, () => add(svg))}
               />
             </View>

@@ -2,8 +2,9 @@
  * e2e 3197 — the card «Доп. работы №N» (#3131 В3б; spec 82 §7), every view, by testID:
  * - the row in the job's «Сметы» opens the card; the card says its status (icon + word), CO-number and how the client agreed,
  *   its lines and «Итого +$X»; «Связано» — the main estimate (none on a job without one);
- * - approved: the main step «PDF клиенту»; a draft: «Отправить клиенту» → sent → «Подпись клиента» (the sheet with «Total +$X» in
- *   the client's language, #3744) → approved; another draft: «⋯ → Удалить черновик» with «Вернуть» (rule 5);
+ * - approved: the main step «PDF клиенту»; a draft: «Подпись клиента» (the whole sheet in the client's language: what, the lines,
+ *   «Total +$X», #3744) → approved; another draft: «⋯ → Удалить черновик» with «Вернуть» (rule 5);
+ * - sent, the office: «Клиент согласился» (by phone) → approved, «Вернуть»; «⋯ → Клиент отказался» with one line of why;
  * - spec 82 §4.3: a sent one, «⋯ → Клиент отказался» (the office) with one line of why → declined; «Вернуть» → sent again;
  * - the tech: no sums — «Кол-во: N» on a line (#3754 brings the unit), no «Итого», no main step.
  */
@@ -31,7 +32,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("co-related").locator("visible=true").count()) === 0, "no estimate — no «Связано»");
   await h.shot("approved");
 
-  // a draft: «Отправить клиенту»; «⋯ → Удалить черновик» — gone, «Вернуть» brings it back
+  // a draft: the main step «Подпись клиента» (no «Отправить» until a link can be handed over, #3765); signed — approved
   // the store's state with one more change order — written from a page without the app (h.seed, CHECKS §9 №12)
   {
     const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
@@ -40,17 +41,15 @@ exports.run = async (h) => {
   }
   await h.go("/change-order/co-e2e-draft");
   await tid("co-lines").waitFor({ timeout: 6000 });
-  h.expect((await tid("co-main").innerText()).includes("Отправить клиенту"), "a draft: «Отправить клиенту»");
+  h.expect((await tid("co-main").innerText()).includes("Подпись клиента"), "a draft: the main step «Подпись клиента»");
   h.expect((await tid("co-screen-subtitle").innerText()).includes("Клиенту ещё не показан"), "a draft says it is not shown yet");
   await h.shot("draft");
-  // «Отправить клиенту» (В2 #3730): sent; then «Подпись клиента» — the sheet with «Total +$X» in the client's language (#3744)
-  await tid("co-main").click();
-  h.expect(await waited(p.waitForFunction(([k]) => JSON.parse(localStorage.getItem(k)).db.changeOrders.find((c) => c.id === "co-e2e-draft")?.status === "sent", [KEY], { timeout: 4000 })), "«Отправить клиенту»: sent");
-  await tid("co-main").waitFor({ timeout: 4000 });
-  h.expect((await tid("co-main").innerText()).includes("Подпись клиента"), "sent: the main step «Подпись клиента»");
+  // «Подпись клиента»: the whole sheet in the client's language (en) — the lines and «Total +$X» (#3744, rule 7)
   await tid("co-main").click();
   await tid("co-sign").waitFor({ timeout: 4000 });
-  h.expect(/Total\s*\+\$90\.00/.test(await tid("co-sign").innerText()), "the signature: «Total +$90.00» — the client's language (#3744)");
+  const signText = await tid("co-sign").innerText();
+  h.expect(signText.includes("Extra work #2") && signText.includes("Trim touch-up") && /Total\s*\+\$90\.00/.test(signText), `the signature sheet: what, the lines, «Total +$90.00» in the client's language (${signText})`);
+  h.expect(!/Подписать|Клиент расписывается/.test(signText), "nothing of the app's language on the client's sheet (rule 7)");
   await h.shot("sign");
   const pad = p.getByLabel(/расписывается|signs here/i).last();
   await pad.scrollIntoViewIfNeeded();
@@ -85,7 +84,8 @@ exports.run = async (h) => {
   }
   await h.go("/change-order/co-e2e-sent");
   await tid("co-lines").waitFor({ timeout: 6000 });
-  await objMore(p, "co-screen", "co-act-decline", { confirm: false });
+  h.expect((await tid("co-main").innerText()).includes("Клиент согласился"), "sent, the office: the main step «Клиент согласился» (by phone)");
+  await objMore(p, "co-screen", "co-act-decline");
   await tid("co-decline").waitFor({ timeout: 4000 });
   await tid("co-decline").getByRole("textbox").fill("Too expensive");
   await h.shot("decline");
@@ -93,6 +93,13 @@ exports.run = async (h) => {
   const st = (want) => p.waitForFunction(([k, want]) => JSON.parse(localStorage.getItem(k)).db.changeOrders.find((c) => c.id === "co-e2e-sent")?.status === want, [KEY, want], { timeout: 4000 });
   h.expect(await waited(st("declined")), "«Клиент отказался»: declined");
   await pressUndo(p, "Отказ клиента записан");
+  h.expect(await waited(st("sent")), "«Вернуть»: sent again (rule 5)");
+  // the client said «yes» by phone: «Клиент согласился» — approved, «Вернуть» — sent again
+  await h.go("/change-order/co-e2e-sent");
+  await tid("co-main").waitFor({ timeout: 6000 });
+  await tid("co-main").click();
+  h.expect(await waited(st("approved")), "«Клиент согласился»: approved");
+  await pressUndo(p, "Согласие клиента записано");
   h.expect(await waited(st("sent")), "«Вернуть»: sent again (rule 5)");
 
   // the tech (on a visit of j1, not j4: the card of j4 is not theirs) — sees j1's after the office adds one
@@ -107,7 +114,8 @@ exports.run = async (h) => {
   await tid("co-lines").waitFor({ timeout: 6000 });
   const lines = await tid("co-lines").innerText();
   h.expect(lines.includes("Кол-во: 3") && !lines.includes("$"), `the tech: «Кол-во: 3», no price (${lines})`);
-  h.expect((await p.getByTestId("co-main").locator("visible=true").count()) === 0, "the tech: no main step");
+  h.expect((await tid("co-main").innerText()).includes("Подпись клиента"), "the tech, a spoken «yes»: the client's signature can still be added (spec 82 §4.3)");
+  h.expect((await p.getByTestId("co-related").locator("visible=true").count()) === 0, "the tech: no «Связано» to the estimate (the office's)");
   h.expect(!(await p.locator("body").innerText()).includes("+$270"), "the tech: no total");
   await h.shot("tech");
   await h.seed("octo.role.v1", "director");

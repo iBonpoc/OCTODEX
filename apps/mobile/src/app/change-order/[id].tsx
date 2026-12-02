@@ -67,7 +67,7 @@ export default function ChangeOrderScreen() {
       : co.status === "sent"
         ? t("chg.how.waiting")
         : co.status === "declined"
-          ? t("chg.how.declined")
+          ? [t("chg.how.declined"), co.declinedAt ? day(co.declinedAt) : null, co.declinedReason?.trim() || null].filter(Boolean).join(" · ")
           : t("chg.how.draft");
   // the client's copy in THEIR language (rule 7)
   const pdf = () =>
@@ -79,21 +79,25 @@ export default function ChangeOrderScreen() {
     toast.show(t("chg.removed"), store.deleteChangeOrder(co.id));
     back();
   };
+  // who may write the client's «yes» or «no» by their word: the office (director, dispatcher); the client signs on any phone
+  const office = store.role === "director" || store.role === "dispatcher";
+  // a «yes» said aloud, not signed yet: the client's signature can still be added (spec 82 §4.3, signature_added)
+  const signLater = co.status === "approved" && co.approvalMethod === "manual";
+  // the main step by the status and by who holds the phone (crm review): the office's next step on a sent one is the client's
+  // «yes» by phone; on site (the tech, sales) — the client's signature. «Отправить клиенту» comes with the link to copy (#3765):
+  // a link no one can hand the client is a dead end, so a draft is signed on site or agreed by word until then
   const main =
-    co.status === "draft"
-      ? { key: "send", label: t("chg.send") }
+    co.status === "draft" || (co.status === "sent" && !office)
+      ? { key: "sign", label: t("chg.way.onSite") }
       : co.status === "sent"
-        ? { key: "sign", label: t("chg.way.onSite") }
-        : co.status === "approved" && showMoney
-          ? { key: "pdf", label: t("chg.pdfToClient") }
-          : null;
+        ? { key: "agree", label: t("chg.way.manual") }
+        : signLater && !showMoney
+          ? { key: "sign", label: t("chg.way.onSite") }
+          : co.status === "approved" && showMoney
+            ? { key: "pdf", label: t("chg.pdfToClient") }
+            : null;
   const said = (msg: string, undo: Parameters<typeof toast.show>[1]) => toast.show(store.online ? msg : t("offline.queued"), undo);
-  // В2 (#3730): «Отправить клиенту» — the link to /p/ goes to the client; «Отозвать ссылку» (office) — back to a draft
-  const send = () => {
-    const r = store.sendChangeOrder(co.id);
-    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
-    said(t("chg.sent"), r.undo);
-  };
+  // В2 (#3730): «Отозвать ссылку» (office) — the link stops, a draft again
   const revoke = () => {
     const r = store.revokeChangeOrderLink(co.id);
     if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
@@ -115,13 +119,25 @@ export default function ChangeOrderScreen() {
     setSigning(false);
     said(t("chg.signed"), r.undo);
   };
-  const onMain = (k: string) => (k === "pdf" ? void pdf() : k === "send" ? send() : setSigning(true));
+  // the client's «yes» by their word (by phone, or here): as the sheet's «Клиент согласился»; «Вернуть» takes it back (rule 5)
+  const agree = () => {
+    const r = store.approveChangeOrder(co.id, "manual");
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    haptics.success();
+    said(t("chg.agreed"), r.undo);
+  };
+  const onMain = (k: string) => (k === "pdf" ? void pdf() : k === "agree" ? agree() : setSigning(true));
   const items = [
     ...(showMoney && main?.key !== "pdf" ? [{ key: "pdf", label: t("ue.pdf"), icon: "invoice" as const, testID: "co-act-pdf" }] : []),
-    ...(co.status === "sent" && store.role !== "tech" && store.role !== "sales" ? [{ key: "decline", label: t("chg.declineMenu"), icon: "close" as const, testID: "co-act-decline" }] : []),
-    ...(co.status === "sent" && store.role !== "tech" && store.role !== "sales" ? [{ key: "revoke", label: t("chg.revoke"), icon: "link" as const, destructive: true, testID: "co-act-revoke" }] : []),
+    ...(office && main?.key !== "agree" && (co.status === "draft" || co.status === "sent") ? [{ key: "agree", label: t("chg.way.manual"), icon: "userCheck" as const, testID: "co-act-agree" }] : []),
+    ...(main?.key !== "sign" && (co.status === "sent" || signLater) ? [{ key: "sign", label: t("chg.way.onSite"), icon: "signature" as const, testID: "co-act-sign" }] : []),
+    ...(office && co.status === "sent" ? [{ key: "decline", label: t("chg.declineMenu"), icon: "close" as const, destructive: true, testID: "co-act-decline" }] : []),
+    ...(office && co.status === "sent" ? [{ key: "revoke", label: t("chg.revoke"), icon: "link" as const, destructive: true, testID: "co-act-revoke" }] : []),
     ...(co.status === "draft" ? [{ key: "delete", label: t("chg.delete"), icon: "trash" as const, destructive: true, testID: "co-act-delete" }] : []),
   ];
+  // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
+  const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
+  const lang = tFor(docLanguageFor(db, { customerId: job.customerId }));
   const sub = co.amountCents - co.taxCents;
   return (
     <ObjectScreen
@@ -149,11 +165,19 @@ export default function ChangeOrderScreen() {
         else if (k === "delete") remove();
         else if (k === "revoke") revoke();
         else if (k === "decline") setDeclining(true);
+        else if (k === "agree") agree();
+        else if (k === "sign") setSigning(true);
       }}
     >
+      {/* what the extra work is for (design review п.3): the reason as written, under the step */}
+      {co.reason?.trim() ? (
+        <View testID="co-reason">
+          <T v="body">{co.reason.trim()}</T>
+        </View>
+      ) : null}
       <SectionTitle title={t("chg.lines")} />
       <ListGroup testID="co-lines" inset={16}>
-        {co.lines.map((l) => (
+        {shown.map((l) => (
           <GroupRow
             key={l.id}
             compact
@@ -187,30 +211,40 @@ export default function ChangeOrderScreen() {
         </Card>
       ) : null}
       {/* the job is the header's «Работа ›» link: «Связано» holds what it does not say — the main estimate */}
-      {est ? <SectionTitle title={t("chg.related")} /> : null}
+      {/* not the tech's: the estimate's screen is the office's (crm review п.10) */}
+      {est && showMoney ? <SectionTitle title={t("chg.related")} /> : null}
       <ListGroup testID="co-related" inset={16}>
-        {est ? <GroupRow compact lead={{ icon: "invoice" }} title={est.number ?? est.title ?? t("cc.kind.estimate")} subtitle={t("chg.baseEstimate")} onPress={() => router.push(`/estimate/${est.id}`)} /> : null}
+        {est && showMoney ? <GroupRow compact lead={{ icon: "invoice" }} title={est.number ?? est.title ?? t("cc.kind.estimate")} subtitle={t("chg.baseEstimate")} onPress={() => router.push(`/estimate/${est.id}`)} /> : null}
       </ListGroup>
-      <Sheet visible={signing} onClose={() => setSigning(false)} title={t("chg.way.onSite")}>
+      {/* the client holds the phone: the whole sheet in THEIR language (rule 7, #3646) — what, which lines, the total (#3744) */}
+      <Sheet visible={signing} onClose={() => setSigning(false)} title={lang("chg.signTitle")}>
         <View testID="co-sign" style={{ gap: space[3] }}>
           <StackBackGestureOff />
+          <T v="heading">{[lang("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · ")}</T>
+          {co.reason?.trim() ? <T v="body">{co.reason.trim()}</T> : null}
+          {shown.map((l) => (
+            <RowView key={l.id} style={{ justifyContent: "space-between" }}>
+              <T v="body" style={{ flex: 1 }}>{`${l.name} × ${shownLineQty(l.quantity)}`}</T>
+            </RowView>
+          ))}
+          <Divider />
           <RowView style={{ justifyContent: "space-between" }}>
-            <T v="heading">{tFor(docLanguageFor(db, { customerId: job.customerId }))("chg.total")}</T>
+            <T v="heading">{lang("chg.total")}</T>
             <T v="title" tabular>
               {signed(co.amountCents)}
             </T>
           </RowView>
           <T v="caption" tone="mut">
-            {tFor(docLanguageFor(db, { customerId: job.customerId }))("chg.signConsent")}
+            {lang("chg.signConsent")}
           </T>
-          <SignaturePad consent={null} confirmLabel={t("chg.signAdd")} onConfirm={sign} />
+          <SignaturePad consent={null} label={lang("visit.signHere")} confirmLabel={lang("chg.signBtn")} onConfirm={sign} />
         </View>
       </Sheet>
       <Sheet
         visible={declining}
         onClose={() => setDeclining(false)}
         title={t("chg.declineMenu")}
-        footer={<MainStep placement="bar" main={{ label: t("chg.declineSave"), onPress: decline, testID: "co-decline-save" }} />}
+        footer={<MainStep placement="bar" outline main={{ label: t("chg.declineSave"), onPress: decline, testID: "co-decline-save" }} />}
       >
         <View testID="co-decline" style={{ gap: space[3] }}>
           <TextField type="text" value={why} onChangeText={setWhy} placeholder={t("chg.declineWhy")} label={t("chg.declineWhy")} />
