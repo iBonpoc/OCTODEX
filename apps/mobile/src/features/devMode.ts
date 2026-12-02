@@ -5,7 +5,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { DEV_MODE_KEY, devModeDefault, parseDevMode } from "./devModeCore";
+import { DEV_MODE_KEY, devModeAvailable, devModeDefault, resolveDevMode } from "./devModeCore";
 
 function executionEnvironment(): string | undefined {
   try {
@@ -15,6 +15,9 @@ function executionEnvironment(): string | undefined {
     return undefined;
   }
 }
+
+/** the App Store build has no developer mode (#2546 (a)); read once, here only */
+export const DEV_MODE_AVAILABLE = devModeAvailable(process.env.EXPO_PUBLIC_APP_ENV);
 
 const fallback = devModeDefault({
   dev: typeof __DEV__ !== "undefined" && __DEV__ === true,
@@ -31,7 +34,7 @@ function readWebNow(): string | null {
   }
 }
 
-let on = parseDevMode(readWebNow(), fallback);
+let on = resolveDevMode(DEV_MODE_AVAILABLE, readWebNow(), fallback);
 /** the stored value is known (the web: at once; the phone: after AsyncStorage answered) */
 let ready = Platform.OS === "web";
 let changed = false;
@@ -41,7 +44,7 @@ const emit = () => listeners.forEach((l) => l());
 if (!ready)
   AsyncStorage.getItem(DEV_MODE_KEY)
     .then((raw) => {
-      if (!changed) on = parseDevMode(raw, fallback);
+      if (!changed) on = resolveDevMode(DEV_MODE_AVAILABLE, raw, fallback);
     })
     .catch(() => {})
     .finally(() => {
@@ -50,6 +53,7 @@ if (!ready)
     });
 
 export function setDevMode(v: boolean) {
+  if (!DEV_MODE_AVAILABLE) return;
   changed = true;
   ready = true;
   on = v;
@@ -61,7 +65,7 @@ export function setDevMode(v: boolean) {
 const snap = () => (ready ? (on ? 2 : 1) : 0);
 
 /** { on, ready, set } — the Settings row, the showcase's routes and the build number in «О приложении» */
-export function useDevMode(): { on: boolean; ready: boolean; set: (v: boolean) => void } {
+export function useDevMode(): { on: boolean; ready: boolean; available: boolean; set: (v: boolean) => void } {
   const s = useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -70,5 +74,5 @@ export function useDevMode(): { on: boolean; ready: boolean; set: (v: boolean) =
     snap,
     snap,
   );
-  return { on: s === 2, ready: s !== 0, set: useCallback((v: boolean) => setDevMode(v), []) };
+  return { on: s === 2, ready: s !== 0, available: DEV_MODE_AVAILABLE, set: useCallback((v: boolean) => setDevMode(v), []) };
 }

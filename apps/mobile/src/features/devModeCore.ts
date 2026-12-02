@@ -16,6 +16,16 @@ export const DEV_TAPS = 7;
 /** a longer pause between two taps starts the count again */
 export const DEV_TAP_GAP_MS = 2000;
 
+/** the developer mode exists in this build: everywhere but the App Store (`EXPO_PUBLIC_APP_ENV=production`) */
+export function devModeAvailable(appEnv: string | undefined): boolean {
+  return appEnv !== "production";
+}
+
+/** the mode of this device: off where it does not exist (whatever is stored), otherwise the stored value or the default */
+export function resolveDevMode(available: boolean, raw: string | null | undefined, fallback: boolean): boolean {
+  return available && parseDevMode(raw, fallback);
+}
+
 /** on by default only where a developer works (see above) */
 export function devModeDefault(o: { dev: boolean; executionEnvironment?: string; flag?: string }): boolean {
   return o.dev || o.executionEnvironment === "storeClient" || o.flag === "1";
@@ -32,7 +42,15 @@ export type TapCount = { n: number; at: number };
 export const NO_TAPS: TapCount = { n: 0, at: 0 };
 
 /** one tap on the build number: the new count and whether this tap is the 7th in a row (then the count starts again) */
-export function tapBuild(prev: TapCount, now: number, taps = DEV_TAPS, gapMs = DEV_TAP_GAP_MS): { count: TapCount; fire: boolean } {
+export function tapBuild(
+  prev: TapCount,
+  now: number,
+  available = true,
+  taps = DEV_TAPS,
+  gapMs = DEV_TAP_GAP_MS,
+): { count: TapCount; fire: boolean } {
+  // the App Store build: no counting, no switch — the build number is just text
+  if (!available) return { count: NO_TAPS, fire: false };
   const n = prev.n > 0 && Math.abs(now - prev.at) <= gapMs ? prev.n + 1 : 1;
   if (n >= taps) return { count: NO_TAPS, fire: true };
   return { count: { n, at: now }, fire: false };

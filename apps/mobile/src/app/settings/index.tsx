@@ -43,7 +43,7 @@ export default function Settings() {
   const dev = useDevMode();
   const taps = useRef(NO_TAPS);
   const tapBuildNumber = () => {
-    const r = tapBuild(taps.current, Date.now());
+    const r = tapBuild(taps.current, Date.now(), dev.available);
     taps.current = r.count;
     if (!r.fire) return;
     const was = dev.on;
@@ -116,8 +116,9 @@ export default function Settings() {
           {/* GoRix «О приложении» (DS §18.2): the logo, the version and the build — still, no move */}
           <View testID="about-brand" style={{ alignItems: "center", gap: space[2], paddingVertical: space[4] }}>
             <BrandLogo width={component.brand.about} />
-            {/* 7 taps — «Режим разработчика» (#3379); the line stays text-looking: no button look of its own (rule 29) */}
-            <Press testID="about-build" onPress={tapBuildNumber} visibleHeight={component.button.sm} accessibilityHint={t("devmode.a11y")}>
+            {/* 7 taps — «Режим разработчика» (#3379; not in the App Store build); the line stays text-looking and reads as itself
+                (no hint that tells the secret); the touch zone is the 44 of rule 3 (component.button.hit) */}
+            <Press testID="about-build" onPress={tapBuildNumber} style={{ minHeight: component.button.hit, justifyContent: "center" }}>
               <T v="caption" tone="mut" tabular>
                 {t("brand.about.version", { v: Constants.expoConfig?.version ?? "1.0.0", b: BUILD || "dev" })}
               </T>
