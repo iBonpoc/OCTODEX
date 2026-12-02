@@ -827,6 +827,7 @@ export const en: Dict = {
   "ue.sendWays.lang.en": "the client gets it in English",
   "ue.sendWays.lang.es": "the client gets it in Spanish",
   "ue.sendWays.lang.ru": "the client gets it in Russian",
+  "ue.sendWays.linkLater": "[the link comes with the send]",
   "ue.viewed": "Client opened {date}",
   "ue.chooseOption": "Client's option",
   "ue.signerName": "Client name",

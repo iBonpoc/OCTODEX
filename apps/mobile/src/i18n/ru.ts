@@ -826,6 +826,7 @@ export const ru = {
   "ue.sendWays.lang.en": "клиент получит на английском",
   "ue.sendWays.lang.es": "клиент получит на испанском",
   "ue.sendWays.lang.ru": "клиент получит на русском",
+  "ue.sendWays.linkLater": "[ссылка появится при отправке]",
   "ue.viewed": "Клиент открыл {date}",
   "ue.chooseOption": "Вариант клиента",
   "ue.signerName": "Имя клиента",

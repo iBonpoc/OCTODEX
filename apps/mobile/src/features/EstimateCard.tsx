@@ -683,7 +683,8 @@ function useSendGo(e: Estimate, force: boolean) {
     const q = queue();
     if (!q) return false;
     if (!(await deliver(how, q.url))) return false;
-    toast.show(how === "copy" ? t("ue.linkCopied") : t("est.sentToast", { name: customer?.name ?? "" }), e.status === "draft" ? q.undo : undefined);
+    // rule 6: without the network the send waits in the queue — the toast says so, not «Отправлено» (crm-reviewer, #3388)
+    toast.show(how === "copy" ? t("ue.linkCopied") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
     return true;
   };
   return { customer, notes, issues, go, queue, deliver };
@@ -709,12 +710,12 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     void send(how);
   };
   const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
-  /** what the client gets (rule 7: the client's language), shown before the press — the link is the real one once the estimate has a token */
-  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: clientLink(e.token ?? "…") }).text;
+  /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
+  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: e.token ? clientLink(e.token) : t("ue.sendWays.linkLater") }).text;
   const ways: ActionItem[] = [
     ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "message" as const, onPress: () => go("sms") }] : []),
     ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, onPress: () => go("email") }] : []),
-    { key: "copy", title: t("ue.copyLink"), icon: "link", onPress: () => go("copy") },
+    { key: "copy", title: t("est.menu.copyLink"), icon: "link", onPress: () => go("copy") }, // one word with the «⋯» menu (design-reviewer, #3388)
   ];
   /** «Как увидит клиент ›» — the client's page, a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10) */
   const look: ActionItem[] = e.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${e.token}`) }] : [];
@@ -745,7 +746,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
           <>
             <View testID="send-preview">
               <Card>
-                <T v="body">{preview}</T>
+                <T v="body" numberOfLines={3}>{preview}</T>
               </Card>
             </View>
             {look.length ? <ActionList label={t("ue.sendWays.preview")} items={look} testID="send-look" /> : null}
