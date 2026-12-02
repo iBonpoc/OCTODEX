@@ -31,6 +31,8 @@ export interface DrawnRun {
     dsAuto?: true;
     /** how many downspouts the program had put on this gutter the user took off by hand (#1246): the chain wants that many less (a count, not a ban: one removal never removes the rest) */
     dsAutoOff?: number;
+    /** «Так задумано» on the drawing's checks (spec 79 §5.2, #3449): the keys of the hints the user kept — not shown again */
+    checkOk?: string[];
   };
   /** the user removed the end cap at this end (start, end) */
   noCap?: [boolean, boolean];
@@ -44,6 +46,8 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId"> {
   atIn: number;
   /** put by the program (spec 33-gutters-ds-auto, #1246), not by hand: it is recounted when the chain changes; moved or edited by hand — it is yours */
   auto?: true;
+  /** «Так задумано» on the drawing's checks (spec 79 §5.2) for a downspout off every gutter */
+  checkOk?: string[];
 }
 
 export interface CornerChoice {
@@ -455,7 +459,7 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   const ends = runEnds(d, found);
   const runs: MeasuredRun[] = d.runs.map((r) => {
     // the corner methods are the drawing's, not the engine's run input
-    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, ...attrs } = r.attrs;
+    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, checkOk: _ok, ...attrs } = r.attrs;
     return { ...attrs, id: r.id, lengthIn: runLengthIn(r), houseSide: side(r), ends: ends[r.id]! };
   });
   const byId = new Map(d.runs.map((r) => [r.id, r]));
@@ -468,7 +472,7 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
     const splashGuard = choice.splashGuard ?? (f.kind === "in" && !splashOff(d, f) ? true : undefined);
     return { id: f.id, kind: f.kind, method: choice.method, ...(splashGuard !== undefined ? { splashGuard } : {}), profile, size, material, gauge, finish, color, story };
   });
-  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map(({ atIn: _at, auto: _auto, ...x }) => x);
+  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map(({ atIn: _at, auto: _auto, checkOk: _ok, ...x }) => x);
   return { runs, corners, downspouts };
 }
 
