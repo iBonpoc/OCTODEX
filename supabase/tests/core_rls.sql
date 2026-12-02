@@ -20526,9 +20526,10 @@ select tst.ok((select (doc #>> '{tax,ratePpm}', doc #>> '{tax,enabled}', doc -> 
 select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('501', 'a1') and line_id = 'b' and unit_cost_cents = 70) = 1,
               'T501 the cost of the office''s line kept aside');
 select public.change_order_save(tst.co_id('501', 'a5'), tst.co_id('501', '31'),
-         tst.co_doc(tst.co_line('z', '1', 100) || '{"laborCostCents": 12, "markupBps": 500, "purchaseNote": "x"}'::jsonb), null, 100);
-select tst.ok((select not (doc::text ~* '(cost|markup|purchase)') from public.change_orders where id = tst.co_id('501', 'a5')),
-              'T501 no cost-like key stays in the document, a new one too (security-check п.3)');
+         tst.co_doc(tst.co_line('z', '1', 100) || '{"laborCostCents": 12, "markupBps": 500, "purchaseTaxBps": 950, "purchaseUnit": "box", "priceFromCost": true}'::jsonb), null, 100);
+select tst.ok((select (l ? 'laborCostCents', l ? 'markupBps', l ? 'purchaseTaxBps', l ->> 'purchaseUnit', l ? 'priceFromCost') = (false, false, false, 'box', true)
+                 from public.change_orders o, lateral (select o.doc -> 'lines' -> 0 as l) x where o.id = tst.co_id('501', 'a5')),
+              'T501 a cost-shaped key never stays in the document, a new one too (security-check п.3); purchaseUnit / priceFromCost stay');
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('501', 'a2'), tst.co_id('501', '31'),
                  tst.co_doc(tst.co_line('a', '1.00001', 100)))) = '22023 change_order_bad_doc', 'T501 five decimals of quantity: refused');
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('501', 'a2'), tst.co_id('501', '31'),
@@ -20691,7 +20692,20 @@ select tst.ok((public.change_order_approve(tst.co_id('509', 'a1'), 'manual') ->>
 select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 1, 'T506 С5 the tech reads the change order of his job');
 select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0 and tst.cnt($q$select 1 from public.change_order_line_costs$q$) = 0,
               'T506 the tech reads no approval and no cost');
-reset role; select tst.co_as('509', '14'); set role authenticated;
+-- his visit cancelled: not «on his visit» any more (security-check of PR-2a п.2, app.tech_visit_counts) — refused, reads nothing
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'cancelled' where job_id = tst.co_id('509', '31');
+set session_replication_role = origin;
+select tst.co_as('509', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a5'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
+              = '42501 ', 'T506 a tech whose visit was cancelled: refused');
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T506 …and he reads nothing of the job');
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'scheduled' where job_id = tst.co_id('509', '31');
+set session_replication_role = origin;
+select tst.co_as('509', '14'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a2'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
               = '42501 ', 'T506 С5 a tech with no visit on the job: refused');
 select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'manual')$q$, tst.co_id('509', 'a1'))) = '42501 ', 'T506 …approve refused the same');

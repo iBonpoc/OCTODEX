@@ -108,10 +108,10 @@ begin
                                    'unit_material_cost_cents', case when jsonb_typeof(l -> 'unitMaterialCostCents') = 'number' then round((l ->> 'unitMaterialCostCents')::numeric) end,
                                    'purchase_tax_bps', case when jsonb_typeof(l -> 'purchaseTaxBps') = 'number' then round((l ->> 'purchaseTaxBps')::numeric) end);
     end if;
-    -- no cost in the document the tech and sales read — any key about cost, not only the known ones (security-check п.3:
-    -- a new cost field of the engine never leaks silently)
+    -- no cost in the document the tech and sales read — any key shaped as a cost (…CostCents, …CostMillicents, cost…, markup…,
+    -- purchaseTax…, lineCost…), not only the known ones (security-check п.3); purchaseUnit / priceFromCost stay (re-check)
     lines := lines || jsonb_build_array((select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
-                                           from jsonb_each(l) e where e.key !~* '(cost|markup|purchase)'));
+                                           from jsonb_each(l) e where e.key !~ '(^cost|Cost(Cents|Millicents)$|^markup|^purchaseTax|^lineCost)'));
   end loop;
   tax := case when p_tax_enabled then round(taxable::numeric * coalesce(p_ppm, 0) / 1000000)::bigint else 0 end;
   amount := sub + tax;
@@ -188,6 +188,7 @@ begin
             coalesce((select max(x.seq) from public.change_orders x where x.job_id = j.id), 0) + 1,
             v_reason, r.doc, r.amount, r.tax, 'draft')
     returning * into co;
+    -- (a race with another company's insert of the same id ends as unique_violation: caught below as «no such change order»)
   elsif (co.doc, co.reason, co.amount_cents) is distinct from (r.doc, v_reason, r.amount) then
     -- another phone saved it after the version this phone edited: never overwritten silently
     if p_row_version is not null and p_row_version <> co.row_version then
@@ -205,6 +206,8 @@ begin
   end if;
   return jsonb_build_object('id', co.id, 'number', co.number, 'seq', co.seq, 'status', co.status,
                             'amount_cents', co.amount_cents, 'tax_cents', co.tax_cents, 'row_version', co.row_version);
+exception when unique_violation then
+  raise exception 'change order: no such change order' using errcode = '42501';
 end;
 $$;
 revoke all on function public.change_order_save(uuid, uuid, jsonb, text, bigint, bigint) from public, anon;
