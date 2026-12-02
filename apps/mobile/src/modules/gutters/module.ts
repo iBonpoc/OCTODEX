@@ -140,7 +140,7 @@ const gutters: ModuleDef = {
       key: "replace",
       nameKey: "mod.gutters.est.tpl.replace",
       options: [{ key: "main", nameKey: "mod.gutters.est.tpl.replace.opt", recommended: true, lines: [
-        { key: "tearoff", nameKey: "mod.gutters.est.tpl.replace.l1", group: "labor", quantity: "100", unit: "ft", match: { work: "tearoff" } },
+        { key: "tearoff", nameKey: "mod.gutters.est.tpl.replace.l1", group: "labor", quantity: "100", unit: "ft", match: { work: "tearoff", story: "1" } },
         { key: "gutter", nameKey: "mod.gutters.est.tpl.replace.l2", group: "material", quantity: "100", unit: "ft", match: { part: "gutter" } },
         { key: "caps", nameKey: "mod.gutters.est.tpl.replace.l3", group: "material", quantity: "4", unit: "ea", match: { part: "end_cap" } },
         { key: "ds", nameKey: "mod.gutters.est.tpl.replace.l4", group: "material", quantity: "20", unit: "ft", match: { part: "downspout" } },

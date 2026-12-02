@@ -63,6 +63,13 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
   // М8 («Расход v2» PR-2): a copper or zinc job's screw, anchor or strap strip carries its metal; a company that priced the same fastener
   // without a metal keeps that price until it prices the metal's own (no mark — the director's decision on §5а №2, as #2000). Only an
   // item WITHOUT a metal: a stainless screw never prices a copper one
+  // С5 (spec 33-consumption §2.4, spec 73): before v8 the tear-off had no storey — a company's «Tear-off» item without a storey prices
+  // every storey until the company prices one of its own (the storey's own item wins above); nothing is moved
+  if (want.work === "tearoff" && want.story) {
+    const { story: _s, ...plain } = want;
+    const it = catalogMatch(pool.filter((x) => !x.attributes?.story), plain)[0];
+    if (it) return it;
+  }
   if (want.metal && METAL_FALLBACK_PARTS.has(want.part ?? "")) {
     const { metal: _m, ...plain } = want;
     const it = catalogMatch(pool.filter((x) => !x.attributes?.metal), plain)[0];
@@ -186,7 +193,7 @@ export const PART_WORDS = new Set([
   // a downspout's wall fasteners: the kit is named by its part (#1805: they were shown as codes)
   "sickle_hook", "u_bracket", "conductor_bracket", "brick_hook", "brick_hook_hd", "conductor_band", "hinged_hook", "pipe_cleat",
 ]);
-export const WORK_WORDS = new Set(["install", "downspout", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install"]);
+export const WORK_WORDS = new Set(["install", "downspout", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "haul"]);
 
 /* ---------- the parts the company prices ---------- */
 
@@ -203,7 +210,11 @@ export const LABOR_PARTS: readonly PartQty[] = [
   labor("labor.bend", "ea", { work: "bend" }),
   // «Пайка швов» (М7, «Расход v2» PR-2): a copper or zinc job's solder points, each
   labor("labor.solder", "ea", { work: "solder" }),
-  labor("labor.tearoff", "ft", { work: "tearoff" }),
+  // demolition by storey (spec 73 PR-A, С1–С4): the old gutter and downspout, ft; the old guards, ft; the haul, one a job
+  ...LABOR_STORIES.map((s) => labor(`labor.tearoff.story${s}`, "ft", { work: "tearoff", story: s })),
+  ...LABOR_STORIES.map((s) => labor(`labor.tearoff_ds.story${s}`, "ft", { work: "tearoff_ds", story: s })),
+  labor("labor.guard_remove", "ft", { work: "guard_remove" }),
+  labor("labor.haul", "ea", { work: "haul" }),
   labor("labor.tile", "ft", { work: "tile" }),
   // the starter estimates (#1323): a cleaning, a downspout flush and a guard installation are priced like the rest of the labor
   labor("labor.cleaning", "ft", { work: "cleaning" }),
