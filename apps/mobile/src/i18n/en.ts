@@ -5929,4 +5929,7 @@ export const en: Dict = {
   "v3245.noTech": "No technician — it goes to “Needs attention”",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Finishing the spam check — if a box shows above, tick it.",
+  // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
+  "c3360.captcha": "Spam protection",
+  "c3360.captchaHint": "Usually nothing to tap. A request without the check waits for your decision.",
 };
