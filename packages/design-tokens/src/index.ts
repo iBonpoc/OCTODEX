@@ -322,6 +322,9 @@ export const component = {
   select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 12, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
+  /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 24
+   *  or an avatar `avatar` 32 */
+  choiceRow: { sub: 56, avatar: 32 },
   tileMin: 78,
   /** choice controls (DS §9, spec 56 wave 1а): a tile of `OptionTile` (≈ 100 × 76, not wider than 120 — the row stays left on 1280, А2б); the «⊖» of a repeated value — visible 22,
    *  the zone 44 (А14а); its label button — not wider than 110 (the row on 390: ⊖ 36 + label 110 + 8 + field 204) */
@@ -509,7 +512,7 @@ export interface ThemeColors {
   tape: { markFill: string; markText: string; needle: string };
 }
 
-/** redesign #2348 (docs/design/2026-11-20-direction/06-decision.md): calm opaque surfaces, one cobalt accent,
+/** redesign #2348 (docs/archive/design-2026-11-21/2026-11-20-direction/06-decision.md): calm opaque surfaces, one cobalt accent,
  *  tonal status plates (fill = the plate, text = word and icon, on = text on the plate); the screen ground is a warm gradient (`ground`, founder 21.11) */
 export type AccentName = "yellow";
 /** founder 21.11.2026 (#2350, palette A, docs/design/palette.html): one muted yellow, the same in both themes */
@@ -704,14 +707,18 @@ export const print = {
 
 /** Status glyph (DS: always icon + word): its own glyph in a circle (ok ✓, info i, warn △, bad ×, neutral — an empty circle; #2350). */
 /** sizes on the drawing canvas (design/gorix-ds/tokens/foundation.css --draw-*): line widths, a downspout, a node,
- *  the gap between a length label and its line; colours are themes[t].drawing */
-export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5 } as const;
+ *  the gap between a length label and its line; colours are themes[t].drawing;
+ *  a run's guard (a module's drawing, #3352): cross ticks of the line's own colour every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
+ *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick — no new colour (rule 2);
+ *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`) */
+export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;
  *  `panelMin`: a contour drawn smaller than this on the shared scale gets its own panel and scale (#1091), `panelGap`: between panels; `insetFrac`: a section drawn shorter than this part of the panel's width gets an enlarged inset (#1190), `insetW` × `insetH`: its frame, `insetSheetFrac`: at most this part of a narrow sheet's width (wider only for long words) */
 export const drawingPrint = {
   sheetW: 800, pageW: 420, margin: 24, runW: 2.5, thinW: 1, dimOff: 30, dimStep: 18, extGap: 4, tick: 5, numR: 10, dsR: 6, font: 13, fontSm: 11, stampH: 76, scalePx: 120, panelMin: 120, panelGap: 28, insetFrac: 0.1, insetW: 190, insetH: 96, insetSheetFrac: 0.5,
+  guardTickStep: 4, guardTickW: 0.75, guardTickLen: 6, removeDash: 4, removeGap: 3, endCapLen: 9, endCapW: 1.5,
 } as const;
 
 /**

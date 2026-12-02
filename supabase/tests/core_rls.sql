@@ -9497,7 +9497,7 @@ select tst.ok((select token ~ '^f[0-9a-f]{32}$' from tst.intake_tok where k = 'f
 select tst.ok((select public_token is not null from public.intake_endpoints where id = (select id from tst.intake_tok where k = 'form'))
           and (select public_token is null from public.intake_endpoints where id = (select id from tst.intake_tok where k = 'hook')),
   'T112 the owner reads the form link again; the webhook key is not kept');
-select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_daily_limit => 1000);
+select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_daily_limit => 1000, p_captcha_required => false); -- #3360: a new form asks for a captcha (T477); these tests switch it on themselves (T116, T411–T413)
 select public.intake_endpoint_set((select id from tst.intake_tok where k = 'hook'), p_daily_limit => 1000);
 do $$ begin
   perform tst.fails($q$select token_hash from public.intake_endpoints$q$, 'T112 nobody in the app reads the token hash');
@@ -19892,5 +19892,98 @@ select tst.ok(not app.customer_owes('ca000000-0000-0000-0000-000000000000', 'c47
 :as_super
 rollback;
 \echo 'T475 a client who owes is not made inactive by hand — the server ok'
+
+-- T476 (#866, X-06): the time of «work started» and of the signature is the phone's moment of the action, checked by the
+-- server as en_route_at (T36): kept inside the window; later than now() + 5 min, before the visit was created, older than
+-- 3 days or a signature before the work → now() (not a refusal: the offline queue would jam); a time once set still does not
+-- change (tg_visit_steps); the server's own writes (no user) are free. Red before 20261117720000.
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name) values ('c4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T476 Client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values ('d4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4760000-0000-4000-8000-000000000001', '476 Clock St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('e4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T476 job', 'c4760000-0000-4000-8000-000000000001', 'd4760000-0000-4000-8000-000000000001', 'in_progress');
+insert into public.visits (id, company_id, job_id, starts_at, status, created_at) values
+  ('f4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '5 days', 'on_site', now() - interval '5 days'),
+  ('f4760000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours');
+:as_owner_a
+-- done offline an hour ago, sent now: the phone time stays
+update public.visits set work_started_at = now() - interval '1 hour' where id = 'f4760000-0000-4000-8000-000000000001';
+update public.visits set signed_at = now() - interval '30 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000001';
+select tst.ok((select work_started_at = now() - interval '1 hour' and signed_at = now() - interval '30 minutes' from public.visits where id = 'f4760000-0000-4000-8000-000000000001'),
+              'T476 the phone times of «work started» and of the signature are kept');
+-- a replay of the op (the queue) with the same or another time keeps the first, no error; a wipe is still refused
+update public.visits set signed_at = now() - interval '30 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000001';
+update public.visits set signed_at = now() - interval '20 minutes', work_started_at = now() - interval '50 minutes' where id = 'f4760000-0000-4000-8000-000000000001';
+select tst.ok((select work_started_at = now() - interval '1 hour' and signed_at = now() - interval '30 minutes' from public.visits where id = 'f4760000-0000-4000-8000-000000000001'),
+              'T476 a replay with another time keeps the first times');
+select tst.fails($q$update public.visits set signed_at = null where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a signature time is not wiped');
+select tst.fails($q$update public.visits set work_started_at = null where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a «work started» time is not wiped');
+-- times the server cannot believe → now()
+update public.visits set work_started_at = now() + interval '10 minutes' where id = 'f4760000-0000-4000-8000-000000000002';
+update public.visits set work_started_at = now() - interval '3 hours' where id = 'f4760000-0000-4000-8000-000000000003';
+update public.visits set work_started_at = now() - interval '4 days' where id = 'f4760000-0000-4000-8000-000000000004';
+select tst.ok((select bool_and(work_started_at = now()) from public.visits where id in ('f4760000-0000-4000-8000-000000000002', 'f4760000-0000-4000-8000-000000000003', 'f4760000-0000-4000-8000-000000000004')),
+              'T476 a time in the future, before the visit was created or older than 3 days becomes now()');
+update public.visits set signed_at = now() + interval '1 day', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000002';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000002'), 'T476 a signature in the future becomes now()');
+-- the server put now() in place of the phone time, the answer was lost: the queue repeats the op with the phone time — no error
+update public.visits set signed_at = now() + interval '1 day', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000002';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000002'), 'T476 a replay after now() was put in keeps now()');
+-- a signature older than the window becomes now()
+update public.visits set signed_at = now() - interval '4 days', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000004';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000004'), 'T476 a signature older than 3 days becomes now()');
+-- the signature never before the work
+update public.visits set work_started_at = now() - interval '1 hour' where id = 'f4760000-0000-4000-8000-000000000005';
+update public.visits set signed_at = now() - interval '90 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000005';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000005'), 'T476 a signature before the work started becomes now()');
+-- the server's own writes (no user) are not checked
+:as_super
+update public.visits set work_started_at = now() - interval '10 days' where id = 'f4760000-0000-4000-8000-000000000006';
+select tst.ok((select work_started_at = now() - interval '10 days' from public.visits where id = 'f4760000-0000-4000-8000-000000000006'), 'T476 the server''s own write is free');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_visit_action_at()', 'execute') and not has_function_privilege('anon', 'app.tg_visit_action_at()', 'execute'),
+              'T476 rule 18: the trigger function for nobody');
+rollback;
+\echo 'T476 the time of «work started» and of the signature — the phone''s, checked ok'
+
+-- T477 (#3360): spam protection on by default — a new form asks for a captcha, a webhook does not; a request without an
+-- answer (a PR preview with no widget, a blocked widget, Cloudflare down) is held with its fields, never lost; «ok» passes;
+-- the company switches it off; the trigger function is for nobody (rule 18)
+begin;
+insert into public.companies (id, name) values ('c4770000-0000-4000-8000-000000000001', 'T477 co');
+insert into public.lead_sources (id, company_id, name, kind) values
+  ('c4770000-0000-4000-8000-0000000000a1', 'c4770000-0000-4000-8000-000000000001', 'Website (T477)', 'own');
+insert into public.intake_endpoints (id, company_id, kind, token_hash, public_token, token_hint, source_id, daily_limit) values
+  ('c4770000-0000-4000-8000-0000000000f1', 'c4770000-0000-4000-8000-000000000001', 'form', repeat('7', 64), 'f' || repeat('7', 32), '7777', 'c4770000-0000-4000-8000-0000000000a1', 1000),
+  ('c4770000-0000-4000-8000-0000000000f2', 'c4770000-0000-4000-8000-000000000001', 'webhook', repeat('8', 64), null, '8888', 'c4770000-0000-4000-8000-0000000000a1', 1000);
+select tst.ok((select captcha_required from public.intake_endpoints where id = 'c4770000-0000-4000-8000-0000000000f1'),
+              'T477 a new form asks for a captcha (spam protection on by default)');
+select tst.ok((select not captcha_required from public.intake_endpoints where id = 'c4770000-0000-4000-8000-0000000000f2'),
+              'T477 a webhook (Zapier) does not — it has no widget, its leads are not held');
+select tst.ok((app.intake_lead('form', repeat('7', 64), 'k477a', repeat('a', 64), repeat('1', 64), '{"phone":"(213) 555-0477"}', '{}') ->> 'status') = 'held',
+              'T477 no captcha answer (a PR preview, a blocked widget): held for a person');
+select tst.ok((select reason = 'no_captcha' and payload ->> 'phone' = '(213) 555-0477' and lead_id is null from public.intake_events where event_key = 'k477a'),
+              'T477 … with its fields, as «no captcha», no lead until a person accepts');
+select tst.ok((app.intake_lead('form', repeat('7', 64), 'k477b', repeat('b', 64), repeat('2', 64), '{"phone":"(213) 555-0478"}', '{"captcha":"ok"}') ->> 'status') = 'accepted',
+              'T477 a solved captcha passes');
+select tst.ok((app.intake_lead('webhook', repeat('8', 64), 'e:k477c', repeat('c', 64), null, '{"phone":"(213) 555-0479"}', '{}') ->> 'status') = 'accepted',
+              'T477 a webhook lead without a captcha is accepted');
+update public.intake_endpoints set captcha_required = false where id = 'c4770000-0000-4000-8000-0000000000f1';
+select tst.ok((app.intake_lead('form', repeat('7', 64), 'k477d', repeat('d', 64), repeat('3', 64), '{"phone":"(213) 555-0480"}', '{}') ->> 'status') = 'accepted',
+              'T477 switched off by the company: no captcha needed');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_intake_form_captcha()', 'execute')
+              and not has_function_privilege('anon', 'app.tg_intake_form_captcha()', 'execute'),
+              'T477 rule 18: the trigger function for nobody');
+:as_sales_a
+do $$ begin
+  perform tst.fails($q$select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_captcha_required => false)$q$,
+                    'T477 a sales member cannot switch off the spam protection (owner / admin only)');
+end $$;
+:as_super
+rollback;
+\echo 'T477 spam protection on by default for forms, never a lost request ok'
 
 \echo 'ALL TESTS PASSED'

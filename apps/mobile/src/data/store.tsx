@@ -1696,7 +1696,7 @@ export function StoreProvider({
     return mutate(
       "photo.add",
       (d) => patchVisit(d, visitId, (x) => ({ ...x, photos: [...x.photos, kept] })),
-      v ? { k: "photo.add", id, visitId, jobId: v.jobId, stage: kind, uri } : undefined,
+      v ? { k: "photo.add", id, visitId, jobId: v.jobId, stage: kind, uri, at } : undefined,
     );
   };
   /**
@@ -1857,7 +1857,10 @@ export function StoreProvider({
         const v = dbRef.current.visits.find((x) => x.id === id);
         // an inspection ends with "done" after "on site" (S10, docs/specs/03 §4.1); a job visit walks VISIT_STEPS
         // «on the way»: the phone time goes with the step, so the offline queue does not move it (docs/specs/03 П3c)
-        const { step, at } = stepChange(v, new Date().toISOString());
+        const now = new Date().toISOString();
+        const { step, at } = stepChange(v, now);
+        // #866: «work started» carries the phone time too (visits.work_started_at), not the moment the queue sends it
+        const opAt = at ?? (step === "working" ? now : undefined);
         return mutate(
           "visit.step",
           (d) => {
@@ -1865,19 +1868,19 @@ export function StoreProvider({
             // S10: the first visit «На месте» starts the job (the server: the visit trigger, migration 20261106045000)
             return v?.jobId ? { ...next, jobs: next.jobs.map((j) => (j.id === v.jobId ? { ...j, status: jobStatusAfterStep(j.status, step) } : j)) } : next;
           },
-          { k: "visit.step", visitId: id, to: step, ...(at ? { at } : {}) },
+          { k: "visit.step", visitId: id, to: step, ...(opAt ? { at: opAt } : {}) },
         );
       },
       addPhoto: addPhotoFn,
       addClientFile: (customerId, uri) => {
         const id = uid();
         const file: FileItem = { id, kind: "photo", customerId, at: new Date().toISOString(), uri };
-        return mutate("file.add", (d) => ({ ...d, files: [...(d.files ?? []), file] }), { k: "file.add", id, customerId, uri });
+        return mutate("file.add", (d) => ({ ...d, files: [...(d.files ?? []), file] }), { k: "file.add", id, customerId, uri, at: file.at });
       },
       retryClientFile: (id) => {
         const f = (dbRef.current.files ?? []).find((x) => x.id === id);
         if (!f || !f.customerId || f.visitId || f.upload?.failed !== "refused" || !f.uri) return noop;
-        return mutate("file.add", (d) => markPhoto(d, id, null, new Date().toISOString()), { k: "file.add", id, customerId: f.customerId, uri: f.uri });
+        return mutate("file.add", (d) => markPhoto(d, id, null, new Date().toISOString()), { k: "file.add", id, customerId: f.customerId, uri: f.uri, at: f.at });
       },
       removeClientFile: (id) =>
         (dbRef.current.files ?? []).some((x) => x.id === id && !!x.customerId && !x.visitId)
@@ -2039,7 +2042,7 @@ export function StoreProvider({
       },
       addCheckItem: (visitId, label) => addVisitItemFn(visitId, label, false),
       signVisit: (visitId, path) =>
-        mutate("visit.sign", (d) => patchVisit(d, visitId, (v) => ({ ...v, signature: path, step: "signed" })), { k: "visit.sign", visitId, svg: path }),
+        mutate("visit.sign", (d) => patchVisit(d, visitId, (v) => ({ ...v, signature: path, step: "signed" })), { k: "visit.sign", visitId, svg: path, at: new Date().toISOString() }), // #866: the moment of the signature
       payVisit: (visitId, method) => {
         const d0 = dbRef.current;
         const v = d0.visits.find((x) => x.id === visitId);
@@ -2462,7 +2465,7 @@ export function StoreProvider({
         return mutate(
           "expense.add",
           (d) => ({ ...d, expenses: [{ ...x, ...receipt, ...local, id, at, memberId: d.me }, ...(d.expenses ?? [])] }),
-          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt },
+          { k: "expense.add", id, jobId: x.jobId, vendor: x.vendor, category: x.category, amountCents: x.amountCents, ...receipt, at },
         );
       },
       payInvoice: (id, method) => {

@@ -14,7 +14,7 @@ export interface IntakeForm {
   company: string;
   language: DocLang;
   smsConsent: boolean;
-  /** the form asks for a captcha — the page has no widget yet (В3): its requests wait in the journal (held / no_captcha, #2012) */
+  /** the form asks for a captcha: a request without a good Turnstile answer waits in the journal (held / no_captcha, #2012, #3313) */
   captcha: boolean;
   categories: { id: string; key?: string; name?: string }[];
 }
@@ -83,11 +83,14 @@ export async function fetchIntakeStatus(): Promise<{ ipSecret: boolean; captchaS
 }
 
 /** a request; the same nonce for a retry of the same send (the server then knows it is one request) */
-export async function submitIntake(token: string, f: IntakeFields, o: { filledMs: number; nonce: string; utm: Record<string, string> }): Promise<void> {
+export async function submitIntake(
+  token: string, f: IntakeFields,
+  o: { filledMs: number; nonce: string; utm: Record<string, string>; /** the Turnstile answer, when the page shows the widget (#3313) */ captcha?: string },
+): Promise<void> {
   const body = {
     t: token, name: f.name, phone: f.phone, email: f.email, address: f.address, city: f.city, state: f.state, zip: f.zip,
     category_id: f.categoryId, message: f.message, language: f.language, consent: f.consent, website: f.website,
-    filled_ms: o.filledMs, nonce: o.nonce, utm: o.utm,
+    filled_ms: o.filledMs, nonce: o.nonce, utm: o.utm, ...(o.captcha ? { captcha: o.captcha } : {}),
   };
   const r = await fetch(INTAKE_URL, { method: "POST", headers, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);

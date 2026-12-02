@@ -201,7 +201,7 @@ export default function CatalogItemScreen() {
               </View>
             </Labeled>
             <Labeled label={t("cat.vendorTax")}>
-              <PctField bps={it.vendorTaxBps ?? 0} onChange={(b) => set({ vendorTaxBps: Math.min(b, 10000) })} />
+              <PctField bps={it.vendorTaxBps ?? 0} maxBps={10000} onChange={(b) => set({ vendorTaxBps: b })} />
             </Labeled>
             <Labeled label={t("cat.markup")}>
               <PctField bps={it.markupBps ?? 0} onChange={(b) => set({ markupBps: b })} />

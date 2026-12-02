@@ -59,6 +59,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(size.hitMin).toBe(px("hit-min"));
     expect(size.hitMinAndroid).toBe(px("hit-min-android"));
     expect([component.rowOption, component.tileMin]).toEqual([px("row-option"), px("tile-min")]);
+    expect(component.choiceRow).toEqual({ sub: px("choice-row-sub"), avatar: px("choice-row-avatar") });
     expect(component.button).toEqual({ sm: px("btn-sm"), md: px("btn-md"), phone: px("btn-phone-visible"), hit: px("hit-min"), glyph: px("btn-glyph") });
     expect(component.field).toEqual({ h: px("field-h"), phone: px("field-phone") });
     expect(component.chip).toEqual({ h: px("chip-h"), px: px("chip-px") });
@@ -86,6 +87,7 @@ describe("app tokens mirror the founder's DS css", () => {
       dimOff: px("draw-print-dim-off"), dimStep: px("draw-print-dim-step"), extGap: px("draw-print-ext-gap"), tick: px("draw-print-tick"),
       numR: px("draw-print-num-r"), dsR: px("draw-print-ds-r"), font: px("draw-print-font"), fontSm: px("draw-print-font-sm"),
       stampH: px("draw-print-stamp-h"), scalePx: px("draw-print-scale-px"), panelMin: px("draw-print-panel-min"), panelGap: px("draw-print-panel-gap"), insetFrac: px("draw-print-inset-frac"), insetW: px("draw-print-inset-w"), insetH: px("draw-print-inset-h"), insetSheetFrac: px("draw-print-inset-sheet-frac"),
+      guardTickStep: px("draw-print-guard-tick-step"), guardTickW: px("draw-print-guard-tick-w"), guardTickLen: px("draw-print-guard-tick-len"), removeDash: px("draw-print-remove-dash"), removeGap: px("draw-print-remove-gap"), endCapLen: px("draw-print-end-cap-len"), endCapW: px("draw-print-end-cap-w"),
     });
   });
   it("the shop drawings' sheet (#1349)", () => {
@@ -101,7 +103,8 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(shopSheet.minPt * Math.min(shopSheet.letterWIn / shopSheet.wIn, shopSheet.letterHIn / shopSheet.hIn)).toBeGreaterThanOrEqual(shopSheet.letterMinPt);
   });
   it("drawing canvas sizes", () => {
-    expect(drawing).toEqual({ runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")) });
+    expect(drawing).toEqual({ runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
+      guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), removeW: px("draw-remove-w"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w") });
   });
   it("dialog, sheet and popover sizes, the brand splash", () => {
     expect([component.alertMaxW, component.sheetMediumRatio, component.popoverW]).toEqual([px("alert-max-w"), parseFloat(v("sheet-medium-ratio")), px("popover-w")]);
