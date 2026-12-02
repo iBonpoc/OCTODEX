@@ -60,6 +60,7 @@ setKeepFs({
 const { prepareForCloud } = await import("../src/data/photoShrink");
 const { uploadPhoto } = await import("../src/cloud/ops");
 const { liveUri } = await import("../src/features/photoUri");
+const { liveUri: gutterLiveUri } = await import("../src/modules/gutters/photoUri");
 
 /** iOS empties the app's cache (low storage, a long time offline) */
 const emptyCache = () => [...disk.keys()].filter((k) => k.startsWith(CACHE)).forEach((k) => disk.delete(k));
@@ -129,6 +130,8 @@ describe("ТМ1: the cache emptied before the send — the photo still goes", ()
     box.doc = NEW;
     expect(photoFileUri(queued)).toBe(`${NEW}${KEEP_DIR}/${queued.slice(queued.lastIndexOf("/") + 1)}`);
     expect(liveUri(queued)).toBe(photoFileUri(queued));
+    // a Gutters measurement's photo is shown by its own copy of the rule — the same address
+    expect(gutterLiveUri(queued)).toBe(photoFileUri(queued));
     expect(await uploadPhoto("c1", "f2", queued)).toBeNull();
     expect(uploads).toEqual(["c1/f2.jpg"]);
   });
