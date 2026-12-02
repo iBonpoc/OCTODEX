@@ -17,7 +17,7 @@ import { makeSeed } from "../src/data/seed";
 import { draftsForJob } from "../src/features/purchaseOrders";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { materialRows, missingItems } from "../src/modules/gutters/prices";
-import { groupItems, groupOf, groupSupplier, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
+import { groupItems, groupOf, groupSupplier, itemGroup, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
 
 const C = "11111111-1111-4111-8111-111111111111";
 const name = (p: PartQty) => p.key;
@@ -27,7 +27,10 @@ const GS = sup("gs"), COIL = sup("coil", 825), FAST = sup("fast"), LOCAL = sup("
 /** the company's price list as «Создать позиции сразу» makes it for the module's default job */
 const rows = materialRows(undefined);
 const made = missingItems(C, rows, [], name);
-const group = (g: (typeof SUPPLIER_GROUPS)[number], cat: readonly CatalogItem[] = made) => groupItems(cat, rows).get(g)!;
+const group = (g: (typeof SUPPLIER_GROUPS)[number], cat: readonly CatalogItem[] = made) => groupItems(cat).get(g)!;
+/** the screen's path: the group's supplier as the row shows it is what a new choice replaces */
+const choose = (g: (typeof SUPPLIER_GROUPS)[number], cat: readonly CatalogItem[], s: Supplier | null, chosen?: string, all?: boolean) =>
+  supplierWrites(group(g, cat), s, { was: groupSupplier(group(g, cat), chosen), all });
 const put = (cat: readonly CatalogItem[], w: readonly CatalogItem[]) => cat.map((it) => w.find((x) => x.id === it.id) ?? it);
 
 describe("unit:gutterSupplierGroups — the groups", () => {
@@ -35,6 +38,19 @@ describe("unit:gutterSupplierGroups — the groups", () => {
     expect(groupOf("ds_bottom")).toBe("adapters");
     expect(groupOf("labor")).toBeNull();
     for (const g of SUPPLIER_GROUPS) expect(groupOf(g)).toBe(g);
+  });
+  it("every material item «Создать позиции сразу» makes has its group (the part table knows every part of the default job)", () => {
+    const lost = made.filter((it) => it.kind !== "labor" && !itemGroup(it)).map((it) => it.attributes);
+    expect(lost).toEqual([]);
+  });
+  it("an item of the module outside the sample job is in its group too (a 6″ half-round gutter; code review №2)", () => {
+    const six = { ...group("gutter")[0]!, id: "six", attributes: { part: "gutter", profile: "half_round", size: "6", material: "copper" } };
+    expect(group("gutter", [...made, six]).map((x) => x.id)).toContain("six");
+    // labor, a kit, a merged item, a core item without a part — none
+    expect(itemGroup({ ...six, kind: "labor" })).toBeNull();
+    expect(itemGroup({ ...six, kind: "kit" })).toBeNull();
+    expect(itemGroup({ ...six, attributes: { ...six.attributes, mergedInto: "one" } })).toBeNull();
+    expect(itemGroup({ ...six, attributes: {} })).toBeNull();
   });
   it("the default job's items fall into the groups, each item once", () => {
     const all = SUPPLIER_GROUPS.flatMap((g) => group(g));
@@ -57,9 +73,9 @@ describe("unit:gutterSupplierGroups — С1: a group's supplier goes into its it
     const { write, own } = supplierWrites(group("gutter"), COIL);
     expect(own).toEqual([]);
     expect(write.length).toBe(group("gutter").length);
-    for (const it of write) expect([it.supplierId, it.vendor, it.vendorTaxBps]).toEqual(["coil", "COIL", 825]);
-    // the cost is kept as typed (no question in a group's write)
-    expect(write.map((x) => x.costCents)).toEqual(group("gutter").map((x) => x.costCents));
+    for (const it of write) expect([it.supplierId, it.vendor]).toEqual(["coil", "COIL"]);
+    // the client's price never moves silently (code review №6): the item's purchase tax and cost stay as they were
+    expect(write.map((x) => [x.vendorTaxBps, x.costCents, x.priceCents])).toEqual(group("gutter").map((x) => [x.vendorTaxBps, x.costCents, x.priceCents]));
   });
   it("only the group's items are touched", () => {
     const { write } = supplierWrites(group("guards"), GS);
@@ -83,32 +99,47 @@ describe("unit:gutterSupplierGroups — С1: a group's supplier goes into its it
   });
 });
 
-describe("unit:gutterSupplierGroups — С3: an item with its own supplier is not moved silently", () => {
+describe("unit:gutterSupplierGroups — С3: an item with its own supplier is not moved silently (the screen's path)", () => {
   const [first, ...rest] = group("fasteners");
+  // «Hidden hanger» is at «Local Depot», the rest of the group has none, nothing chosen for the group
   const cat = put(made, [{ ...first!, supplierId: "local" }]);
-  it("it stays at its supplier and is counted as «со своим поставщиком»", () => {
-    const { write, own } = supplierWrites(group("fasteners", cat), FAST);
+  it("the group shows no supplier (not «the most items' one»): one item's own supplier is not the group's (code review №1)", () => {
+    expect(groupSupplier(group("fasteners", cat), undefined)).toBeUndefined();
+  });
+  it("choosing «Fastener Inc»: the item stays at Local Depot, the rest take it; the sheet lists it as «со своим поставщиком»", () => {
+    const { write, own } = choose("fasteners", cat, FAST);
     expect(own.map((x) => x.id)).toEqual([first!.id]);
     expect(write.map((x) => x.id)).toEqual(rest.map((x) => x.id));
     const after = put(cat, write);
-    expect(groupSupplier(group("fasteners", after), "fast")).toBe("fast");
+    expect(after.find((x) => x.id === first!.id)!.supplierId).toBe("local");
     expect(ownSupplier(group("fasteners", after), "fast").map((x) => x.id)).toEqual([first!.id]);
   });
+  it("a 2:1 split is not «the group's» either: the minority and the majority both stay", () => {
+    const [a, b, c] = group("fasteners");
+    if (!c) return;
+    const two = put(made, [{ ...a!, supplierId: "local" }, { ...b!, supplierId: "local" }, { ...c, supplierId: "gs" }]);
+    const { write, own } = choose("fasteners", two, FAST);
+    expect(own.map((x) => x.id).sort()).toEqual([a!.id, b!.id, c.id].sort());
+    expect(write.every((x) => ![a!.id, b!.id, c.id].includes(x.id))).toBe(true);
+  });
   it("«Поставить и им» moves it too", () => {
-    const { write, own } = supplierWrites(group("fasteners", cat), FAST, { all: true });
+    const after = put(cat, choose("fasteners", cat, FAST, "fast").write);
+    const { write, own } = choose("fasteners", after, FAST, "fast", true);
     expect(own).toEqual([]);
-    expect(write.map((x) => x.id)).toContain(first!.id);
+    expect(write.map((x) => x.id)).toEqual([first!.id]);
   });
-  it("«Не задан» never takes off an item's own supplier", () => {
-    const after = put(cat, supplierWrites(group("fasteners", cat), FAST).write);
-    const off = supplierWrites(group("fasteners", after), null, { was: "fast" });
-    expect(off.write.map((x) => x.id)).not.toContain(first!.id);
+  it("«Без поставщика» takes the group's off, never an item's own", () => {
+    const after = put(cat, choose("fasteners", cat, FAST, "fast").write);
+    const off = choose("fasteners", after, null, "fast");
+    expect(off.write.map((x) => x.id).sort()).toEqual(rest.map((x) => x.id).sort());
+    expect(off.write.every((x) => x.supplierId === "")).toBe(true);
   });
-  it("the group shows the supplier most of its items have; none set — the module's choice", () => {
-    const after = put(cat, supplierWrites(group("fasteners", cat), FAST).write);
-    expect(groupSupplier(group("fasteners", after), undefined)).toBe("fast");
-    expect(groupSupplier(group("guards"), "gs")).toBe("gs");
-    expect(groupSupplier(group("guards"), undefined)).toBeUndefined();
+  it("a group set by hand before (every item at one supplier) shows it, and a new choice moves them all", () => {
+    const all = put(made, group("fasteners").map((x) => ({ ...x, supplierId: "local" })));
+    expect(groupSupplier(group("fasteners", all), undefined)).toBe("local");
+    const { write, own } = choose("fasteners", all, FAST);
+    expect(own).toEqual([]);
+    expect(write.length).toBe(group("fasteners").length);
   });
 });
 

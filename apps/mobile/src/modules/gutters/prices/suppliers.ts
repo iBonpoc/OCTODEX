@@ -4,13 +4,12 @@
  * The founder 01.12.2026: «фильтры в одном месте, койлы в другом, крепежи в третьем». The core already makes one purchase
  * order per supplier (features/purchaseOrders.ts `draftsForJob`: the item's variant supplier, else the item's). What the module
  * adds: one choice per GROUP of parts, written into `supplierId` of the company's items of that group — the item stays the one
- * truth for the order (§14.2 №3). The module's settings keep the choice only so the items made later get it (§14.3, С4); the
- * owner and the admin write those settings (server: module_save_settings), the office writes the items only.
+ * truth for the order (§14.2 №3). The module's settings keep the choice so the items made later get it (С4); those settings
+ * are the owner's and the admin's (server: module_save_settings), so the block is theirs to change.
  */
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, ID, Supplier } from "@/data/types";
-import { pickSupplier } from "@/features/suppliers";
-import { findPriced, priceFromOtherDegree, type PriceRow } from "../prices";
+import { mergedInto } from "@/features/catalogMatch";
 
 /** the groups in the order the estimate shows its sections; labor has no supplier (§14.3) */
 export const SUPPLIER_GROUPS = ["gutter", "downspouts", "corners_caps", "fasteners", "guards", "consumables", "adapters"] as const;
@@ -20,6 +19,41 @@ export type SupplierGroup = (typeof SUPPLIER_GROUPS)[number];
 export function groupOf(section: PartQty["section"] | string): SupplierGroup | null {
   if (section === "ds_bottom") return "adapters";
   return (SUPPLIER_GROUPS as readonly string[]).includes(section) ? (section as SupplierGroup) : null;
+}
+
+/**
+ * The group of a module item by what it is (`attributes.part`, the engine's part words — gutterParts.ts / gutterKits.ts): every
+ * item of the company's price list, not only the parts of one sample job (code review №2 of 51-4а: a 6″ or half-round gutter is
+ * a gutter too). A part the table does not know (a newer engine) — no group: it keeps its supplier as set in the catalog.
+ */
+export const PART_GROUP: Record<string, SupplierGroup> = {
+  gutter: "gutter", section: "gutter",
+  downspout: "downspouts", elbow: "downspouts", offset: "downspouts", rain_chain: "downspouts", dsstick: "downspouts",
+  end_cap: "corners_caps", miter: "corners_caps", strip_miter: "corners_caps", slip_joint: "corners_caps", expansion_joint: "corners_caps",
+  hanger: "fasteners", wedge: "fasteners", shank: "fasteners", circle: "fasteners", bolt: "fasteners", spike: "fasteners", ferrule: "fasteners", flat_coil: "fasteners", ds_strap: "fasteners",
+  guard: "guards", guard_run: "guards", outlet_screen: "guards",
+  screw: "consumables", anchor: "consumables", rivet: "consumables", sealant: "consumables", soldering_kit: "consumables", touch_up_paint: "consumables",
+  outlet: "adapters", end_outlet: "adapters", reducer: "adapters", funnel: "adapters", conductor_head: "adapters", y_funnel: "adapters", leader_head: "adapters",
+  diverter: "adapters", eave_box: "adapters", wye: "adapters", splash_guard: "adapters", drain_adapter: "adapters", rain_chain_adapter: "adapters",
+  splash_pan: "adapters", splash_block: "adapters", extension: "adapters", flex: "adapters",
+};
+export function itemGroup(it: CatalogItem): SupplierGroup | null {
+  if (it.kind === "kit" || it.kind === "labor" || mergedInto(it)) return null;
+  const a = it.attributes ?? {};
+  if (a.work) return null;
+  // a guard's estimate line carries `guard` and no `part` (the engine's guard.<type>)
+  const part = a.part ?? (a.guard ? "guard" : undefined);
+  return part ? PART_GROUP[part] ?? null : null;
+}
+
+/** the company's items of each group (every item of the module's kinds — the order reads them all) */
+export function groupItems(catalog: readonly CatalogItem[]): Map<SupplierGroup, CatalogItem[]> {
+  const out = new Map<SupplierGroup, CatalogItem[]>(SUPPLIER_GROUPS.map((g) => [g, []]));
+  for (const it of catalog) {
+    const g = itemGroup(it);
+    if (g) out.get(g)!.push(it);
+  }
+  return out;
 }
 
 /** the module settings' choice: { group: supplierId }; anything else read as nothing (old or broken settings) */
@@ -42,40 +76,31 @@ export function withSupplier(raw: unknown, group: SupplierGroup, id: ID | null):
   return { ...base, suppliers: cur };
 }
 
-/** the company's items of each group: an item priced for a part of that group (one item once, the first group that takes it) */
-export function groupItems(catalog: readonly CatalogItem[], rows: readonly PriceRow[]): Map<SupplierGroup, CatalogItem[]> {
-  const out = new Map<SupplierGroup, CatalogItem[]>(SUPPLIER_GROUPS.map((g) => [g, []]));
-  const seen = new Set<string>();
-  for (const { part } of rows) {
-    const g = groupOf(part.section);
-    if (!g) continue;
-    // a part priced by another degree's item borrows it: that item is the other part's, not this group's to move
-    if (priceFromOtherDegree(catalog, part)) continue;
-    const it = findPriced(catalog, part).it;
-    if (!it || it.kind === "kit" || seen.has(it.id)) continue;
-    seen.add(it.id);
-    out.get(g)!.push(it);
-  }
-  return out;
-}
-
 /**
- * What the group's field shows: the one supplier all its items have; none of them set — the settings' choice; items with
- * different suppliers — the supplier most of them have (the rest are «со своим поставщиком»).
+ * The group's supplier: the one chosen for it (the module's settings); none chosen — the one supplier EVERY item of the group
+ * has (set by hand in the catalog before); else none. Never «the most items' one» (code review №1 of 51-4а: that moved an
+ * item with its own supplier silently).
  */
 export function groupSupplier(items: readonly CatalogItem[], chosen: ID | undefined): ID | undefined {
-  const count = new Map<ID, number>();
-  for (const it of items) if (it.supplierId) count.set(it.supplierId, (count.get(it.supplierId) ?? 0) + 1);
-  if (!count.size) return chosen;
-  if (chosen && count.has(chosen)) return chosen;
-  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
+  if (chosen) return chosen;
+  const ids = new Set(items.map((it) => it.supplierId || ""));
+  return items.length && ids.size === 1 && !ids.has("") ? [...ids][0] : undefined;
 }
 
 /**
- * The group's items when the supplier `s` is chosen (С1, С3), each as the core's own pick makes it (`pickSupplier`: the link,
- * the name into `vendor`, the supplier's tax): those without a supplier take it; an item with ANOTHER supplier is never moved
- * silently — it is in `own` (С3), and only `all` («Поставить и им») moves it. `s` null takes the supplier off the items that had
- * the group's one (`was`), never off an item with its own.
+ * An item with the supplier `s` set: the link and its name into `vendor` (old phones read it), as the core's pick; the item's
+ * purchase tax is NOT changed here (code review №6: a group's write never raises the client's price silently — the supplier's
+ * card offers its tax to its items, `applySupplierTax`). null — the link goes, `vendor` stays as typed.
+ */
+export function withItemSupplier(it: CatalogItem, s: Supplier | null): CatalogItem {
+  if (!s) return it.supplierId ? { ...it, supplierId: "" } : it;
+  return { ...it, supplierId: s.id, vendor: s.name };
+}
+
+/**
+ * The group's items when the supplier `s` is chosen (С1, С3): those without a supplier and those with the group's one (`was`)
+ * take it; an item with ANOTHER supplier is never moved silently — it is in `own` (С3), and only `all` («Поставить и им») moves
+ * it. `s` null takes the supplier off the items that had the group's one, never off an item with its own.
  */
 export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null, opts: { was?: ID; all?: boolean } = {}): { write: CatalogItem[]; own: CatalogItem[] } {
   const write: CatalogItem[] = [];
@@ -84,15 +109,15 @@ export function supplierWrites(items: readonly CatalogItem[], s: Supplier | null
     const cur = it.supplierId || undefined;
     if (cur === s?.id) continue;
     if (!s) {
-      if (cur && cur === opts.was) write.push(pickSupplier(it, null));
+      if (cur && cur === opts.was) write.push(withItemSupplier(it, null));
       continue;
     }
-    if (!cur || cur === opts.was || opts.all) write.push(pickSupplier(it, s));
+    if (!cur || cur === opts.was || opts.all) write.push(withItemSupplier(it, s));
     else own.push(it);
   }
   return { write, own };
 }
 
-/** the items of a group whose supplier is not the group's (the line under the field, С3) */
+/** the items of a group whose supplier is another one than the group's (the group's sheet lists them, С3) */
 export const ownSupplier = (items: readonly CatalogItem[], id: ID | undefined): CatalogItem[] =>
-  id ? items.filter((it) => !!it.supplierId && it.supplierId !== id) : [];
+  items.filter((it) => !!it.supplierId && it.supplierId !== id);

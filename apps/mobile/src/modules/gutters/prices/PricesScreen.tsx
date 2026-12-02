@@ -35,8 +35,8 @@ import { seeCosts } from "@/features/access";
 import { groupPriceOf, transitionGroups, transitionWrites } from "./groups";
 import { TransitionSheet } from "./TransitionSheet";
 import { SupplierGroups } from "./SupplierGroups";
-import { groupItems, groupOf, groupSupplier, readSuppliers } from "./suppliers";
-import { canSeeSuppliers, pickSupplier, supplierOf } from "@/features/suppliers";
+import { groupItems, groupOf, groupSupplier, readSuppliers, withItemSupplier } from "./suppliers";
+import { canSeeSuppliers, supplierOf } from "@/features/suppliers";
 
 const k = (s: string) => `mod.gutters.pr.${s}` as DictKey;
 export default function GutterPricesScreen() {
@@ -68,23 +68,28 @@ export default function GutterPricesScreen() {
 
   /** the item's name in the app's language at the moment it is made: company data from then on (the owner renames it) */
   const nameOf = (p: PartQty): string => partName(t, p);
-  // spec 51 §14 С4 (#3321): a new item takes the supplier its group has (the group's items, else the module's choice)
+  // spec 51 §14 С4 (#3321): a new item takes the supplier its group has (the module's choice, else the one all its items have)
   const supplierFor = useMemo(() => {
     const chosen = readSuppliers(raw);
-    const items = groupItems(catalog, parts);
+    const items = groupItems(catalog);
     return (p: PartQty) => {
       const g = groupOf(p.section);
       return g ? groupSupplier(items.get(g) ?? [], chosen[g]) : undefined;
     };
-  }, [raw, catalog, parts]);
+  }, [raw, catalog]);
   const missing = useMemo(() => missingItems(companyId, [...labor, ...parts], catalog, nameOf, supplierFor), [companyId, labor, parts, catalog, t, supplierFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** ids made from this page and not taken back: a second press before the page redraws makes nothing and never puts
    *  an empty «Отменить» in place of the first one's (review M7d №2, rule 5) */
   const made = useRef(new Set<string>());
   const make = (items: CatalogItem[]) => {
-    // the supplier's name and tax as the core's own pick gives them (С4); a supplier gone meanwhile — none
-    const fresh = items.filter((it) => !made.current.has(it.id)).map((it) => (it.supplierId ? pickSupplier({ ...it, supplierId: undefined }, supplierOf(store.db, it.supplierId) ?? null) : it));
+    // С4: the supplier's link and name (its tax is not copied: the item's price as made); an archived or gone supplier — none
+    const fresh = items.filter((it) => !made.current.has(it.id)).map((it) => {
+      if (!it.supplierId) return it;
+      const s = supplierOf(store.db, it.supplierId);
+      const { supplierId: _gone, ...plain } = it;
+      return s?.active ? withItemSupplier(plain, s) : plain;
+    });
     if (!fresh.length) return;
     fresh.forEach((it) => made.current.add(it.id));
     const undo = store.saveCatalogItems(fresh, { onlyNew: true });
@@ -206,6 +211,9 @@ export default function GutterPricesScreen() {
           <Banner tone="ok" testID="gpr-all-found" title={t(k("allFound"))} />
         )}
 
+        {/* spec 51 §14 (#3321): who supplies which group — above the prices: chosen before «Создать позиции сразу», the new items
+            get it (С4; design and CRM review of 51-4а); seen by who sees suppliers (owner, admin, office), changed by the owner and admin */}
+        {active && canSeeSuppliers(store.role) ? <SupplierGroups raw={raw} /> : null}
         <View style={{ gap: space[2] }} testID="gpr-labor">
           <T v="heading">{t(k("labor"))}</T>
           <T v="caption" tone="mut">{t(k("laborHint"))}</T>
@@ -216,8 +224,7 @@ export default function GutterPricesScreen() {
           <T v="caption" tone="mut">{t(k("partsHint"))}</T>
           {list(parts)}
         </View>
-        {/* spec 51 §14 (#3321): who supplies which group — who sees suppliers (owner, admin, office) */}
-        {active && canSeeSuppliers(store.role) ? <SupplierGroups rows={parts} raw={raw} /> : null}
+
       </View>
 
       <TransitionSheet visible={pgOpen && canGroup && groups.length > 0} groups={groups} onClose={() => setPgOpen(false)} onDone={doGroups} />
