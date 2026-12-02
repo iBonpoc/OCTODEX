@@ -3113,6 +3113,8 @@ export const ru = {
   "ds.proto.compactHide": "Вернуть",
   "ds.proto.top": "Главный шаг в содержимом",
   "ds.proto.pair": "«Вторая + главная»",
+  "ds.proto.barHint": "«Главная с подсказкой над ней» (во всю ширину)",
+  "ds.proto.barPlain": "«Главная без подсказки» (во всю ширину)",
   "ds.proto.totalBar": "«Итог + кнопка»",
   "ds.proto.issue": "Выставить счёт",
   "ds.proto.issueReason": "Работа закончена — счёт ещё не выставлен",
