@@ -10,7 +10,7 @@ import { invoicesOwe, sumCents } from "@octo/estimating-engine";
 import type { DB, ID, Invoice, Job } from "@/data/types";
 import { findJob } from "@/data/jobs";
 
-export type JobLineKind = "estimate" | "deposit" | "progress" | "final" | "invoice" | "payment" | "refund" | "visit" | "expense" | "order";
+export type JobLineKind = "estimate" | "deposit" | "progress" | "final" | "invoice" | "payment" | "refund" | "visit" | "expense" | "order" | "changeOrder";
 export type JobLineState = "done" | "current" | "todo";
 
 export interface JobLineStep {
@@ -34,7 +34,7 @@ export interface JobLine {
   money?: { totalCents: number; paidCents: number; dueCents: number };
 }
 
-type D = Pick<DB, "jobs" | "cancelledJobs" | "estimates" | "invoices" | "payments" | "visits" | "expenses" | "purchaseOrders">;
+type D = Pick<DB, "jobs" | "cancelledJobs" | "estimates" | "invoices" | "payments" | "visits" | "expenses" | "purchaseOrders"> & Partial<Pick<DB, "changeOrders">>;
 
 const invoiceKind = (i: Invoice): JobLineKind =>
   i.kind === "deposit" ? "deposit" : i.kind === "progress" ? "progress" : i.kind === "final" || i.kind === undefined ? "final" : "invoice";
@@ -58,6 +58,11 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
       { id: `estimate:${est.id}`, kind: "estimate", at: est.approvedAt ?? est.sentAt ?? est.savedAt ?? "", cents: est.totalCents, href: `/estimate/${est.id}` },
       est.status === "approved",
     );
+  }
+
+  // #3131 В3а: «Доп. работы №N» — a step of the work's path after the estimate; closed once the client said yes or no
+  for (const co of (d.changeOrders ?? []).filter((c) => c.jobId === jobId)) {
+    step({ id: `changeOrder:${co.id}`, kind: "changeOrder", at: co.approvedAt ?? "", cents: co.amountCents, href: `/change-order/${co.id}` }, co.status === "approved" || co.status === "declined");
   }
 
   const invoices = d.invoices.filter((i) => i.jobId === jobId && i.status !== "void");

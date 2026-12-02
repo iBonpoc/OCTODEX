@@ -17,6 +17,7 @@ import { IconButton } from "./controls";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { StatusPill } from "./statusPill";
 import { pastelOf } from "./pastelOf";
+import { meridiemParts } from "./timeStackRule";
 import type { IconAction } from "./templates/types";
 
 /** «4 ч на месте · 12 мин в дороге · Alex мастер» */
@@ -192,22 +193,40 @@ export function TimerLine({ value, since, action, testID }: { value: string; sin
   );
 }
 
-/** «8:30 AM» → the hour and «AM» as two small letters in a COLUMN beside it — «A» over «M» (founder 21.11, #2363 q73: «цифры
- *  горизонтально, буквы вертикально»), the column no higher than a digit («вместе высотой как цифра»); a screen reader hears the
- *  time whole from the slot's label */
-function PlateTime({ text, color }: { text: string; color: string }) {
-  const m = /^(.*?)[\s\u00a0\u202f]*([AaPp])\.?([Mm])\.?$/.exec(text.trim());
+/**
+ * TimeStack — the time of a visit in the CALENDAR (DS §12 «Время и интервал»): «8:30 AM» → the digits and «AM» as two small letters
+ * in a COLUMN beside them — «A» over «M» (founder 21.11, #2363 q73: «цифры горизонтально, буквы вертикально»), the column no higher
+ * than a digit («вместе высотой как цифра»), its top and bottom on the digits' (#3234). Only the calendar: План «День» and «Неделя»
+ * (founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»; #3655) — elsewhere (Главная, «Мой день») the time is text.
+ * `size` — `sm` the plate's 13/700 (`timeSlot.meridiem*`), `lg` the calendar row's hour 17 (`timeSlot.meridiem*Lg`). A screen reader
+ * hears «8:30 AM» whole: inside a row or a slot from the row's own label (the letters are hidden), standing alone (`said`) from its own;
+ * no AM / PM («14:00», «Весь день») — the text as it is.
+ */
+export function TimeStack({ text, size: sz = "sm", color, said, testID }: {
+  text: string;
+  size?: "sm" | "lg";
+  /** the digits' and letters' colour; none — `ink` */
+  color?: string;
+  /** standing alone (not inside a row / slot that says it): its own element for a screen reader, «8:30 AM» */
+  said?: boolean;
+  testID?: string;
+}) {
+  const { c } = useTheme();
   const k = component.timeSlot;
+  const p = meridiemParts(text);
+  const fg = color ?? c.ink;
+  const lg = sz === "lg";
+  const letter = lg ? { fontSize: k.meridiemLg, lineHeight: k.meridiemLineLg } : { fontSize: k.meridiem, lineHeight: k.meridiemLine };
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.hair }}>
-      <T v="caption" w="bold" style={{ color }} numberOfLines={1}>
-        {m ? m[1] : text}
+    <View testID={testID} accessible={said || undefined} accessibilityRole={said ? "text" : undefined} accessibilityLabel={said ? p.said : undefined} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.hair }}>
+      <T v={lg ? "heading" : "caption"} w={lg ? undefined : "bold"} tabular={lg} style={{ color: fg, flexShrink: 0 }} numberOfLines={1}>
+        {p.digits}
       </T>
-      {m ? (
-        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ alignItems: "center", marginTop: k.meridiemShift }}>
-          {[m[2]!, m[3]!].map((ch, i) => (
-            <T key={i} v="micro" w="bold" capped style={{ color, fontSize: k.meridiem, lineHeight: k.meridiemLine }}>
-              {ch.toUpperCase()}
+      {p.letters ? (
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ alignItems: "center", marginTop: lg ? k.meridiemShiftLg : k.meridiemShift }}>
+          {p.letters.map((ch, i) => (
+            <T key={i} v="micro" w="bold" capped style={{ color: fg, ...letter }}>
+              {ch}
             </T>
           ))}
         </View>
@@ -224,7 +243,7 @@ export function IntervalPlate({ from, to, near }: { from: string; to: string; ne
   return (
     <View style={{ flexDirection: "row", height: k.interval, borderRadius: radius.pill, overflow: "hidden", backgroundColor: near ? c.tint : c.surf2, alignSelf: "flex-start" }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: space[2] + spaceHalf.hair, paddingRight: to ? 0 : space[2] + spaceHalf.hair, backgroundColor: near ? c.tint2 : c.surf3 }}>
-        <PlateTime text={from} color={fg} />
+        <TimeStack text={from} color={fg} />
         {to ? (
           <View style={{ width: k.notch, alignItems: "center" }}>
             <Icon name="chevronRight" s={size.iconXs} color={fg} />
@@ -233,7 +252,7 @@ export function IntervalPlate({ from, to, near }: { from: string; to: string; ne
       </View>
       {to ? (
         <View style={{ justifyContent: "center", paddingHorizontal: space[2] + spaceHalf.hair }}>
-          <PlateTime text={to} color={fg} />
+          <TimeStack text={to} color={fg} />
         </View>
       ) : null}
     </View>

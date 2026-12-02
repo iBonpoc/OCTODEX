@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   approvedChangeOrdersCents, changeOrderApproveOp, changeOrderCount, changeOrderDeclineOp, changeOrderLinesOk, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp,
-  CHANGE_ORDER_MOVES, changeOrderTax, coJobCancelled, declineReasonOf, withChangeOrderMarks,
+  CHANGE_ORDER_MOVES, changeOrderTax, coUnitOf, coUnitOk, coJobCancelled, declineReasonOf, linkTokenOf, withChangeOrderMarks,
 } from "../src/data/changeOrders";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -151,9 +151,37 @@ describe("unit:changeOrders", () => {
       expect(server.length).toBe(5);
       expect(phone).toEqual(server);
     });
+    it("#3731: the link — only a well-formed token change_order_link answered; null, junk or a non-string — none", () => {
+      const token = "a".repeat(48);
+      expect(linkTokenOf(token)).toBe(token);
+      expect(linkTokenOf(null)).toBeNull();
+      expect(linkTokenOf("short")).toBeNull();
+      expect(linkTokenOf("<script>".padEnd(40, "x"))).toBeNull();
+      expect(linkTokenOf({ token })).toBeNull();
+    });
     it("a cancelled job: the phone knows (cancelledJobs) — send and decline are refused before the queue", () => {
       expect(coJobCancelled({ cancelledJobs: [{ id: "j1" } as never] }, "j1")).toBe(true);
       expect(coJobCancelled({}, "j1")).toBe(false);
+    });
+  });
+  describe("#3754: a line's unit", () => {
+    const line = (unit?: unknown) => ({ id: "a", name: "Downspout", quantity: "2", unitPriceCents: 5000, ...(unit === undefined ? {} : { unit }) }) as never;
+    it("the server's check (migration 20261117950000): none, null or ≤ 16 code points without control / zero-width / direction characters", () => {
+      for (const u of [undefined, null, "ea", "sq ft", "lin ft", "м²", "x".repeat(16)]) expect(coUnitOk(u), String(u)).toBe(true);
+      for (const u of ["x".repeat(17), 5, "ea\n", "\u202eae", "e\u200ba", "a\u2028b", "\ufeffea", "e\u0081a", "\u009b"]) expect(coUnitOk(u), JSON.stringify(u)).toBe(false);
+      expect(changeOrderLinesOk([line("sq ft")])).toBe(true);
+      expect(changeOrderLinesOk([line("\u202eae")])).toBe(false);
+      expect(changeOrderLinesOk([line()])).toBe(true);
+    });
+    it("a unit from the catalog (no limit there) is cleaned to one the server takes; nothing left — none", () => {
+      expect(coUnitOf(" sq ft ")).toBe("sq ft");
+      expect(coUnitOf("\u202eea\u200b")).toBe("ea");
+      expect(coUnitOf("e\u0081a")).toBe("e a");
+      expect(coUnitOf("linear feet of gutter")).toBe("linear feet of g");
+      expect(coUnitOk(coUnitOf("linear feet of gutter"))).toBe(true);
+      expect(coUnitOf("\u200b \n")).toBeUndefined();
+      expect(coUnitOf(undefined)).toBeUndefined();
+      expect(coUnitOf(null)).toBeUndefined();
     });
   });
 });
