@@ -7,7 +7,7 @@
  *    the drawing's lines; the draft has no lead.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, pressUndo, sheetGone, pressWhenStill } = require("../gutters.cjs");
+const { skipLength, openView, pressUndo, sheetGone, pressWhenStill, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -42,7 +42,7 @@ exports.run = async (h) => {
 
   await h.go("/today");
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
   const d0 = await db();
 

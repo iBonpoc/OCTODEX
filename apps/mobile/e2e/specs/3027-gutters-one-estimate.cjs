@@ -7,7 +7,7 @@
  *    the lead's one (its new version), its own lines stay; the card says «Изменена после отправки» and the editor «Отправить изменения» (#3058).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, backToCanvas, savedOnce, freeLead } = require("../gutters.cjs");
+const { skipLength, openView, backToCanvas, savedOnce, freeLead, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -44,7 +44,7 @@ exports.run = async (h) => {
 
   await h.go("/today");
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
   const d0 = await db();
 
