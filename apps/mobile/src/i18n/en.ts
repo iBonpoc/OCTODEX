@@ -3025,7 +3025,6 @@ export const en: Dict = {
   "ds.fields.float": "Label inside the field · §11 п.5",
   "ds.fields.floatHint": "An empty field shows its label where the value goes. Tap it: the label moves up, the frame lights up, the example is pale. With a value the label stays on top.",
   "ds.fields.fEmpty": "Name",
-  "ds.fields.fValue": "Email",
   "ds.fields.fExample": "Phone (example in focus)",
   "ds.fields.fError": "City",
   "ds.fields.fErrorText": "Enter the city",

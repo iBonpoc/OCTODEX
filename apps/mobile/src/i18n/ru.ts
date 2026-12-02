@@ -3024,7 +3024,6 @@ export const ru = {
   "ds.fields.float": "Подпись внутри поля · §11 п.5",
   "ds.fields.floatHint": "Пустое поле — подпись на месте значения. Нажмите — подпись уезжает вверх, рамка в фокусе подсвечивается, пример бледный. Со значением подпись остаётся наверху.",
   "ds.fields.fEmpty": "Имя",
-  "ds.fields.fValue": "Email",
   "ds.fields.fExample": "Телефон (пример в фокусе)",
   "ds.fields.fError": "Город",
   "ds.fields.fErrorText": "Укажите город",

@@ -16,6 +16,9 @@ describe("floatState — where the label stands", () => {
     expect(floatState({ label: true, focused: false, value: true })).toEqual({ up: true, example: false, affixes: true });
     expect(floatState({ label: true, focused: true, value: true })).toEqual({ up: true, example: false, affixes: true });
   });
+  it("a placeholder that only repeats the label is not shown in the focus (the same words twice)", () => {
+    expect(floatState({ label: true, focused: true, value: false, exampleIsLabel: true })).toEqual({ up: true, example: false, affixes: true });
+  });
   it("the browser's autofill before any event: the label up", () => {
     expect(floatState({ label: true, focused: false, value: false, autofilled: true }).up).toBe(true);
   });
@@ -30,13 +33,13 @@ describe("floatState — where the label stands", () => {
 });
 
 describe("floatGeometry — the frame of a field with a label", () => {
-  it("52 on a phone, 48 wide; without a label the field keeps 44 / 40", () => {
+  it("52 on every width (review of #3589: 48 wide was cramped); without a label the field keeps 44 / 40", () => {
     expect(labelledHeight(false)).toBe(52);
-    expect(labelledHeight(true)).toBe(48);
+    expect(labelledHeight(true)).toBe(52);
     expect(component.field.phone).toBe(44);
     expect(component.field.h).toBe(40);
   });
-  for (const h of [52, 48]) {
+  for (const h of [52]) {
     it(`${h}: the label's line and the value's line fit and stand in the middle`, () => {
       const g = floatGeometry({ h });
       expect(g.pad).toBeGreaterThanOrEqual(0);

@@ -185,7 +185,7 @@ export function Anchored({ field, children }: { field: FieldBinding; children: R
   return (
     <View ref={field.anchorRef} collapsable={false} testID={field.testID} style={{ gap: space[1] }}>
       {/* the frame of a wrong field is `status.bad` (Р10 п.2), as on a text field */}
-      <View style={{ borderRadius: radius.field, borderWidth: field.error ? 1 : 0, borderColor: c.status.bad.fill }}>{children}</View>
+      <View style={{ borderRadius: radius.field, borderWidth: field.error ? 1 : 0, borderColor: c.status.bad.text }}>{children}</View>
       <FieldError text={field.error} testID={`${field.testID}-error`} />
     </View>
   );

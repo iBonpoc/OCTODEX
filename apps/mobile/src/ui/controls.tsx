@@ -700,7 +700,7 @@ export function TextField({
   const [focused, setFocused] = useState(false);
   // the browser filled the field before any event reached the app (Chrome's autofill on load): the label goes up all the same
   const [autofilled, setAutofilled] = useState(false);
-  const fl = floatState({ label: !!seen, focused, value: value.length > 0, autofilled, readOnly: ro });
+  const fl = floatState({ label: !!seen, focused, value: value.length > 0, autofilled, readOnly: ro, exampleIsLabel: !!placeholder && placeholder === seen });
   const h = seen ? labelledHeight(wide) : big ? component.button.hit : wide ? component.field.h : component.field.phone;
   const geo = floatGeometry({ h, big, multi });
   // the frame in the focus is `focusW` thick: what is inside keeps its place (the padding gives back the extra width)
@@ -766,7 +766,9 @@ export function TextField({
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const ring = shownError ? c.status.bad.fill : focused && !ro ? c.focusRing : null;
+  // the error frame is `status.bad.text` (≥ 3:1 to the field, DS §11 п.2 — `status.bad.fill` was 1.3:1, review of #3589), in the focus too,
+  // `focusW` thick; the focus alone — `focusRing` (`ink`, neutral: rule 2)
+  const ring = shownError ? c.status.bad.text : focused && !ro ? c.focusRing : null;
   return (
     <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1] }}>
     <View
@@ -776,9 +778,10 @@ export function TextField({
         // in the focus the frame is `focusW` in `focusRing` (DS §11 п.2, Н-60; the accent is the frame's, never the label's — rule 2);
         // an error keeps its `status.bad` frame
         borderWidth: bw,
-        borderColor: ring ?? (plate ? "transparent" : c.bdField),
-        borderTopColor: ring ?? (plate ? c.hl : c.bdField),
-        backgroundColor: plate ? c.surf : c.in,
+        // read only (DS §11 п.14, review of #3589): a line of a value as in iOS — the quiet `bd` frame, no `in` fill
+        borderColor: ring ?? (plate ? "transparent" : ro ? c.bd : c.bdField),
+        borderTopColor: ring ?? (plate ? c.hl : ro ? c.bd : c.bdField),
+        backgroundColor: plate ? c.surf : ro ? "transparent" : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
         paddingHorizontal: space[3] - shift,

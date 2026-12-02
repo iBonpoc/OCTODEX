@@ -112,13 +112,18 @@ describe.each(names)("%s input frame (DS §8.1, #1594: ≥ 3:1 to the screen, WC
 
 describe.each(names)("%s field focus and example (DS §11 п.5, #3478)", (name) => {
   const c = themes[name];
-  it("the focus frame stands out ≥ 3:1 from the screen and the field (WCAG 1.4.11)", () => {
+  it("the error frame (`status.bad.text`, DS §11 п.2; review of #3589: `status.bad.fill` was 1.3:1 / 1.0:1) stands out ≥ 3:1 from the field and the screen", () => {
+    expect(ratio(parse(c.status.bad.text), over(c.in, c.bg))).toBeGreaterThanOrEqual(3);
+    expect(ratio(parse(c.status.bad.text), parse(c.bg))).toBeGreaterThanOrEqual(3);
+  });
+  it("the focus frame is neutral (`ink`, rule 2 — not the accent) and stands out ≥ 3:1 from the screen and the field (WCAG 1.4.11)", () => {
+    expect(c.focusRing).toBe(c.ink);
     expect(ratio(parse(c.focusRing), parse(c.bg))).toBeGreaterThanOrEqual(3);
     expect(ratio(parse(c.focusRing), over(c.in, c.bg))).toBeGreaterThanOrEqual(3);
   });
-  it("the example is readable (≥ 3:1 on the field and on a plate) and paler than `mut` — never like a typed value", () => {
-    expect(ratio(parse(c.placeholder), over(c.in, c.bg))).toBeGreaterThanOrEqual(3);
-    expect(ratio(parse(c.placeholder), over(c.surf, c.bg))).toBeGreaterThanOrEqual(3);
+  it("the example is readable (≥ 4.5:1 on the field and on a plate, WCAG 1.4.3) and paler than `mut` — never like a typed value", () => {
+    expect(ratio(parse(c.placeholder), over(c.in, c.bg))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(parse(c.placeholder), over(c.surf, c.bg))).toBeGreaterThanOrEqual(4.5);
     expect(ratio(parse(c.placeholder), over(c.in, c.bg))).toBeLessThan(ratio(parse(c.mut), over(c.in, c.bg)));
   });
 });

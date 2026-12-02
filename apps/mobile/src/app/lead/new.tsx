@@ -12,7 +12,6 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { useToast } from "@/ui/overlays";
 import { FieldGroup } from "@/ui/surfaces";
-import { FieldRow } from "@/ui/pairs";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { EditorScreen } from "@/ui/templates";
 import { moduleDef } from "@/modules/registry";
@@ -99,14 +98,13 @@ export default function NewLead() {
         <Labeled label={t("lead.name")}>
           <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" field={form.field("name")} />
         </Labeled>
-        <FieldRow>
-          <Labeled label={t("co.street")}>
-            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
-          </Labeled>
-          <Labeled label={t("co.city")}>
-            <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
-          </Labeled>
-        </FieldRow>
+        {/* the address over the whole width, the city on a line of its own — as «Новый клиент» (the label inside is not cut; review of #3589) */}
+        <Labeled label={t("co.street")}>
+          <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
+        </Labeled>
+        <Labeled label={t("co.city")}>
+          <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
+        </Labeled>
       </FieldGroup>
 
       {dup.customers.length || dup.leads.length ? (

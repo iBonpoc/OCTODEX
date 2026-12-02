@@ -15,6 +15,8 @@ export type FloatIn = {
   autofilled?: boolean;
   /** the field does not take text (`ReadOnly`) — it never gets the focus, so its label rests when it is empty */
   readOnly?: boolean;
+  /** the placeholder only repeats the label («Улица, дом, офис» over «Улица, дом, офис»): no example to show — it would say the same twice */
+  exampleIsLabel?: boolean;
 };
 export type FloatState = {
   /** the label is up (small, over the value) — else it rests on the value's place, in the value's size */
@@ -29,14 +31,14 @@ export function floatState(s: FloatIn): FloatState {
   const filled = s.value || !!s.autofilled;
   if (!s.label) return { up: false, example: !filled, affixes: true };
   const up = filled || (s.focused && !s.readOnly);
-  return { up, example: up && !filled, affixes: up };
+  return { up, example: up && !filled && !s.exampleIsLabel, affixes: up };
 }
 
 /** one line of text, px: the label up (`micro` 12, tight) and the value (`input` 16 or the sum's `title` 22, body) */
 export const labelLine = Math.round(font.size.micro * font.lineHeight.tight);
 export const valueLine = (big?: boolean) => Math.round((big ? font.size.title : font.size.input) * font.lineHeight.body);
 
-/** the height of a field with a label: 52 on a phone, 48 wide (`component.field.labelPhone` / `labelH`), the sum the same */
+/** the height of a field with a label: 52 on every width (`component.field.labelPhone` = `labelH`, review of #3589), the sum the same */
 export function labelledHeight(wide: boolean): number {
   return wide ? component.field.labelH : component.field.labelPhone;
 }

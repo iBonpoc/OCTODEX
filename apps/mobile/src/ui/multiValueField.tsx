@@ -115,6 +115,7 @@ export function MultiValueField<L extends string>({
   valueType = "text",
   icon,
   placeholder,
+  fieldLabel,
   noteFor,
   testID,
 }: {
@@ -138,6 +139,9 @@ export function MultiValueField<L extends string>({
   /** the type's icon; by default from `valueType` (`phone` → phone, `email` → mail) */
   icon?: IconKey;
   placeholder?: string;
+  /** the label inside each value's field («Телефон», «Email»; DS §11 п.5, #3478): the placeholder is then only an example, pale, in the
+   *  focus — without it the placeholder stands for the label, as before */
+  fieldLabel?: string;
   /** a quiet line under a row (`caption mut`): «основной» under the first number when there are several */
   noteFor?: (row: MultiValue<L>, index: number) => string | undefined;
   /** the group; a row — `<testID>-row-<i>`, its parts `-remove` / `-label` / `-value`; the «＋» — `<testID>-add` */
@@ -159,7 +163,7 @@ export function MultiValueField<L extends string>({
                 {renderValue ? (
                   renderValue(r, i)
                 ) : (
-                  <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={typeName} testID={id ? `${id}-value` : undefined} />
+                  <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={typeName} floatLabel={fieldLabel} testID={id ? `${id}-value` : undefined} />
                 )}
               </View>
               {/* #2954 (founder 26.11: «почему это всё в отдельной строке?»): «＋» stands in the last row, after «🗑» and a gap — no line

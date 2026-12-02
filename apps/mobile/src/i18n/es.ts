@@ -3025,7 +3025,6 @@ export const es: Dict = {
   "ds.fields.float": "Etiqueta dentro del campo · §11 п.5",
   "ds.fields.floatHint": "Un campo vacío muestra su etiqueta donde va el valor. Tóquelo: la etiqueta sube, el borde se ilumina, el ejemplo es tenue. Con un valor la etiqueta queda arriba.",
   "ds.fields.fEmpty": "Nombre",
-  "ds.fields.fValue": "Email",
   "ds.fields.fExample": "Teléfono (ejemplo con foco)",
   "ds.fields.fError": "Ciudad",
   "ds.fields.fErrorText": "Indique la ciudad",

@@ -1,4 +1,4 @@
-import { space } from "@octo/design-tokens";
+import { layout, space } from "@octo/design-tokens";
 import { useState } from "react";
 import { FieldRow } from "@/ui/pairs";
 import { View } from "react-native";
@@ -77,10 +77,12 @@ export function FieldsSection() {
       </FieldGroup>
       <FieldGroup title={t("ds.fields.float")} testID="showcase-float">
         <T v="caption" tone="mut">{t("ds.fields.floatHint")}</T>
+        {/* a form's column (`layout.formMax` 560) on a wide screen, as on a real form (review of #3589) */}
+        <View style={{ gap: space[3], width: "100%", maxWidth: layout.formMax }}>
         <Labeled label={t("ds.fields.fEmpty")}>
           <TextField type="name" value={fEmpty} onChangeText={setFEmpty} testID="showcase-float-empty" />
         </Labeled>
-        <Labeled label={t("ds.fields.fValue")}>
+        <Labeled label={t("co.email")}>
           <TextField type="email" value={fValue} onChangeText={setFValue} testID="showcase-float-value" />
         </Labeled>
         <Labeled label={t("ds.fields.fExample")}>
@@ -100,6 +102,7 @@ export function FieldsSection() {
         <Labeled label={t("ds.fields.fSum")}>
           <MoneyField unit cents={fSum} onChange={setFSum} testID="showcase-float-sum" />
         </Labeled>
+        </View>
       </FieldGroup>
       <FieldGroup title={t("ds.fields.title")}>
         <T v="caption" tone="mut">{t("ds.fields.hint")}</T>
