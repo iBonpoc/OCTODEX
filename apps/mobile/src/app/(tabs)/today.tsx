@@ -215,7 +215,7 @@ export default function Today() {
     const name = customer?.name ?? db.leads.find((l) => l.id === x.leadId)?.name ?? "—";
     const techs = (x.assigneeIds ?? (x.techId ? [x.techId] : [])).map((id) => db.members.find((m) => m.id === id)?.name?.split(/\s+/)[0]).filter(Boolean).join(", ");
     const s = crewSt[i];
-    // #2363 F20/F24: a row of ONE group (rule 12); the line is «работа · мастер» only, the state is a one-word pill on every
+    // #3573 (rule 12, #3017; DS §5.5): a visit is a record — each its own frame (`separate`), as on the Plan; the line is «работа · мастер» only, the state is a one-word pill on every
     // row whose state says more than its hour — never glued into the line
     // the office's overview: every state beyond «Запланирован» is a pill («Идёт работа» says which crew works)
     const odd = !!s;
@@ -272,7 +272,7 @@ export default function Today() {
           <StatTile testID="tile-received" icon="trend" dense label={t("proto.home.tile.received")} value={moneyWhole(got.cents)} unit={got.count ? tn("px1.payN", got.count) : undefined} onPress={() => router.push("/figures/received?period=today")} />
         </StatGrid>
       </ListGroup>
-      <ListGroup title={t("proto.home.crews")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "crew-plan" }} testID="today-crews">
+      <ListGroup title={t("proto.home.crews")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "crew-plan" }} separate testID="today-crews">
         {crewRows}
       </ListGroup>
       {/* the chart and the funnel are details (П9): folded by default, the choice is kept */}

@@ -34,6 +34,8 @@ import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { canCountersign, canManageLink, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
+import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
+import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
 import { GroupHead } from "@/ui/groupedList";
 import type { IconRowItem } from "@/ui/iconRow";
@@ -711,6 +713,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     void send(how);
   };
   const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
   const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: e.token ? clientLink(e.token) : t("ue.sendWays.linkLater") }).text;
   const ways: ActionItem[] = [
@@ -726,6 +729,13 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
         <T v="caption" tone="mut">
           {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
         </T>
+        {/* #1832 (founder 02.12: «запрещать не надо, но нужно предупреждать»): the estimate in the red — a `warn` line here, never a second
+            window at the send (DS Б3); only for who sees costs */}
+        {loss ? (
+          <View testID="send-loss">
+            <StatusNote tone="warn">{t("est.loss.note", { what: lossWords(loss, t, docMoney) })}</StatusNote>
+          </View>
+        ) : null}
         {issues ? (
           <SendCheck
             id="send-check"

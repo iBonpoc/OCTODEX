@@ -22,6 +22,8 @@ import { SourceSheet, sourceKindLabel } from "./SourcePicker";
 import { InterestPicker, MissingBlock } from "./LeadSheets";
 import { SelectField } from "@/ui/selectField";
 import { Avatar, Button, ChoiceChips, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
+import { ChoiceList } from "@/ui/choiceList";
+import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, Empty, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
@@ -391,12 +393,18 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
   const store = useStore();
   const { t } = useI18n();
   const saved = useSaved();
+  const form = useRequiredForm();
   const [close, setClose] = useState<"lost" | "declined">("lost");
-  const [reason, setReason] = useState<LostReason>("no_response");
+  // #3603 (DS §9в, А1в; «Одна ДС» №4 02.12): the reason is chosen in a ChoiceList, none chosen at first; the red button stays
+  // pressable and says what is missing under the group (§11 п.3); «своими словами» stands under the list only for «Другое» (§11 п.19)
+  const [reason, setReason] = useState<LostReason | null>(null);
   const [text, setText] = useState("");
   const list = reasonsFor(close);
-  const r = list.includes(reason) ? reason : list[0]!;
-  const ok = r !== "other" || text.trim().length > 2;
+  const r = reason && list.includes(reason) ? reason : null;
+  const missing = [
+    ...(r ? [] : [{ id: "closeReason", text: t("form.req.reason") }]),
+    ...(r === "other" && text.trim().length <= 2 ? [{ id: "closeReasonText", text: t("form.req.reasonText") }] : []),
+  ];
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.closeTitle")}>
       <Segmented
@@ -409,18 +417,32 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
         ]}
       />
       <T v="caption" tone="mut">{close === "lost" ? t("lead.lostHint") : t("lead.declinedHint")}</T>
-      <ChoiceChips<LostReason> value={r} onChange={setReason} items={list.map((x) => ({ key: x, label: t(`lead.reason.${x}` as DictKey) }))} />
-      {r === "other" ? <TextField type="note" value={text} onChangeText={setText} placeholder={t("lead.reasonText")} /> : null}
+      <Anchored field={form.field("closeReason")}>
+        <ChoiceList<LostReason>
+          testID="lead-close-reason"
+          label={t("lead.closeReason")}
+          value={r}
+          onChange={(k) => {
+            setReason(k);
+            form.field("closeReason").clear();
+          }}
+          items={list.map((x) => ({ key: x, title: t(`lead.reason.${x}` as DictKey) }))}
+        />
+      </Anchored>
+      {r === "other" ? <TextField type="note" value={text} onChangeText={setText} placeholder={t("lead.reasonText")} field={form.field("closeReasonText")} /> : null}
       <Button
         label={close === "lost" ? t("lead.markLost") : t("lead.markDeclined")}
         icon="close"
         variant="danger"
         full
-        disabled={!ok}
-        onPress={() => {
-          saved(store.closeLead(l.id, close, r, r === "other" ? text.trim() : undefined), t(close === "lost" ? "lead.lostToast" : "lead.declinedToast", { name: l.name }));
-          onClose();
-        }}
+        testID="lead-close-confirm"
+        onPress={() =>
+          form.submit(missing, () => {
+            if (!r) return;
+            saved(store.closeLead(l.id, close, r, r === "other" ? text.trim() : undefined), t(close === "lost" ? "lead.lostToast" : "lead.declinedToast", { name: l.name }));
+            onClose();
+          })
+        }
       />
     </Sheet>
   );

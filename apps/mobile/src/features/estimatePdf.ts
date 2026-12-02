@@ -12,6 +12,7 @@ import * as Sharing from "expo-sharing";
 import { activeLines, ppmToPctText, taxRatePpm } from "@octo/estimating-engine";
 import { print as P } from "@octo/design-tokens";
 import { SIG_BOX, fitSignature } from "./signaturePath";
+import { signatureSvg } from "./signatureInk";
 import type { DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
 import type { PortalData } from "@/cloud/portal";
@@ -81,8 +82,9 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
     })
     .join("");
   const a = p.approval;
-  const sigSvg = (path: string) =>
-    `<svg viewBox="0 0 ${SIG_BOX.w} ${SIG_BOX.h}" width="200" height="80"><path d="${esc(fitSignature(path))}" stroke="${P.ink}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  // #2215 (founder 02.12: «подпись в пдф должна выглядеть так же, рисуется рукой»): the same ink as the field — smoothed, its width
+  // from the pen's speed — not one even line
+  const sigSvg = (path: string) => signatureSvg(fitSignature(path), P.ink, SIG_BOX, { w: 200, h: 80 });
   const company = p.company.name || APP_NAME;
   // E2b-2: the employee signs in their own name «for the company», with the title and the HIS number when given
   const cs = p.countersign;

@@ -4,7 +4,7 @@
  * mark goes, the others keep theirs. The phone's data holds a lead's measurement with three refused photos — refused with the file
  * here, too big with the file here, refused on another phone (no file here). Every view. Waits on what it checks; ids by testID.
  */
-const { showSection } = require("../gutters.cjs");
+const { showSection, enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 
 const KEY = "octo.db.v5";
@@ -26,7 +26,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules");
-  await vis("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
 
   // a lead's measurement with one run and three refused photos (seeded from a page without the app, CHECKS §9 №12)

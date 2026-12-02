@@ -113,7 +113,7 @@ export interface AttentionLine {
  */
 export function useAttentionNow(items: AttentionItem[]) {
   const { db, role } = useStore();
-  const { t, money } = useI18n();
+  const { t, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   const lines: AttentionLine[] = attentionPeople(db, items).map((p) => {
@@ -129,7 +129,7 @@ export function useAttentionNow(items: AttentionItem[]) {
       reason: `${t(worst.chip, waitParams(worst.params, t))}${more}`,
       status: worst.status,
       chip: t(worst.chip, waitParams(worst.params, t)),
-      debt: office && p.debtCents > 0 ? money(p.debtCents) : undefined,
+      debt: office && p.debtCents > 0 ? moneyWhole(p.debtCents) : undefined,
       lead: !!l,
       verb: verb(worst),
       open: () => router.push(c ? `/client/${c.id}` : l ? `/lead/${l.id}` : attentionHref(worst)),
