@@ -326,10 +326,10 @@ grant execute on function public.revoke_change_order_link(uuid) to authenticated
 create or replace function app.change_order_decline_as(p_id uuid, p_reason text, p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare co public.change_orders; p_portal boolean := p_token is not null;
-  -- one line: control characters, line / paragraph separators (U+2028–2029) and the direction marks and overrides (U+061C,
-  -- U+200E–200F, U+202A–202E, U+2066–2069) out (security-check п.9)
+  -- one line: control characters (U+0085 too), line / paragraph separators (U+2028–2029), zero-width ones (U+200B–200D,
+  -- U+2060, U+FEFF) and the direction marks and overrides (U+061C, U+200E–200F, U+202A–202E, U+2066–2069) out (security-check)
   v_reason text := nullif(btrim(regexp_replace(coalesce(p_reason, ''),
-                     '[[:cntrl:]' || chr(1564) || chr(8206) || '-' || chr(8207) || chr(8232) || '-' || chr(8238) || chr(8294) || '-' || chr(8297) || ']+', ' ', 'g')), '');
+                     '[[:cntrl:]' || chr(133) || chr(1564) || chr(8203) || '-' || chr(8207) || chr(8288) || chr(65279) || chr(8232) || '-' || chr(8238) || chr(8294) || '-' || chr(8297) || ']+', ' ', 'g')), '');
 begin
   if not p_portal and auth.uid() is null then raise exception 'change order: sign in' using errcode = '42501'; end if;
   select * into co from public.change_orders where id = p_id;
@@ -425,7 +425,7 @@ grant execute on function public.portal_change_order(text) to anon, authenticate
 
 create or replace function public.portal_accept_change_order(p_token text, p_svg text, p_consent boolean, p_expected_cents bigint)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare t record;
+declare t record; r jsonb;
 begin
   if p_token is null or char_length(p_token) not between 20 and 128 then
     raise exception 'change order: the link is not valid' using errcode = '22023', hint = 'change_order_link';
@@ -444,7 +444,9 @@ begin
   -- the client acts with no account (security-check re-check п.1): someone logged in to another company on the same site
   -- leaves no id in this company's records — activities.actor_id, updated_by, status_events, audit_log read auth.uid()
   perform set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
-  return app.change_order_approve_as(t.co_id, 'portal', p_svg, p_consent, p_expected_cents, null, p_token);
+  -- the page gets only what it shows (security-check, third pass п.2): no id, no job money
+  r := app.change_order_approve_as(t.co_id, 'portal', p_svg, p_consent, p_expected_cents, null, p_token);
+  return jsonb_strip_nulls(jsonb_build_object('status', r ->> 'status', 'signature_added', r -> 'signature_added', 'already_signed', r -> 'already_signed'));
 end;
 $$;
 revoke all on function public.portal_accept_change_order(text, text, boolean, bigint) from public, anon, authenticated;
@@ -471,7 +473,7 @@ begin
   -- the client acts with no account (security-check re-check п.1): someone logged in to another company on the same site
   -- leaves no id in this company's records — activities.actor_id, updated_by, status_events, audit_log read auth.uid()
   perform set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
-  return app.change_order_decline_as(t.co_id, p_reason, p_token);
+  return jsonb_build_object('status', app.change_order_decline_as(t.co_id, p_reason, p_token) ->> 'status');
 end;
 $$;
 revoke all on function public.portal_decline_change_order(text, text) from public, anon, authenticated;

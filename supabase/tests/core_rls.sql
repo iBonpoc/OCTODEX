@@ -21653,8 +21653,13 @@ select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, 
               'T538 an employee by the client''s link: 42501 member_portal_sign, sign and decline');
 -- the client signs while logged in to another company's account (security-check п.2): no account id in the record
 reset role; select tst.co_as('546', '11'); set role authenticated;
-select tst.ok((public.portal_accept_change_order(:'t528_tok', '<svg>sig</svg>', true, 12000) ->> 'status') = 'approved',
-              'T539 the client signs on /p/: approved');
+-- the real auth.uid() reads request.jwt.claims too (newer PostgREST fills only it): both are cleared for the call
+select set_config('request.jwt.claims', jsonb_build_object('sub', tst.co_id('546', '11'))::text, false);
+select tst.ok((select r = '{"status": "approved"}'::jsonb from (select public.portal_accept_change_order(:'t528_tok', '<svg>sig</svg>', true, 12000) r) x),
+              'T539 the client signs on /p/: approved — the page gets only the status (no id, no job money)');
+select tst.ok(coalesce(current_setting('request.jwt.claims', true), '') = '' and coalesce(current_setting('request.jwt.claim.sub', true), '') = '',
+              'T539 the call ran with no account: request.jwt.claims and claim.sub cleared');
+select set_config('request.jwt.claims', '', false);
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((public.portal_accept_change_order(:'t528_tok', '<svg>sig</svg>', true, 12000) ->> 'status') = 'replay',
               'T539 a second tap: replay');
@@ -21732,7 +21737,7 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, '<svg>s</svg>', true, 700)$q$, :'t541_tok2')) = '22023 change_order_locked',
               'T546 a declined one cannot be signed');
 reset role; select tst.co_as('545', '11'); set role authenticated;
-select tst.ok((public.portal_decline_change_order(:'t541_tok3', E'a\u202Eb\u2028' || repeat('x', 1500)) ->> 'status') = 'declined', 'T547 the client declines on /p/');
+select tst.ok((public.portal_decline_change_order(:'t541_tok3', E'a\u202Eb\u2028\u2029\u061C\u200E\u200F\u200B\uFEFF\u0085' || repeat('x', 1500)) ->> 'status') = 'declined', 'T547 the client declines on /p/');
 reset role;
 select tst.ok((select char_length(declined_reason) = 1000 and declined_reason like 'a b%' from public.change_orders where id = tst.co_id('547', 'a3'))
               and (select created_by from public.change_order_approvals where change_order_id = tst.co_id('547', 'a3')) is null
