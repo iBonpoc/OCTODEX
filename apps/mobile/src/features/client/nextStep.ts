@@ -6,7 +6,7 @@
  * the job's contract statement, the invoice's «Принять оплату»); no business rule is changed here.
  * Tested in test/clientNextStep.test.ts.
  */
-import { contractStatement } from "@octo/estimating-engine";
+import { contractStatement, D, dec } from "@octo/estimating-engine";
 import type { Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { contractInvoices, contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
@@ -151,6 +151,19 @@ export function jobFigures(job: Job, invoices: Invoice[]): { contract: number; p
   if (job.amountCents <= 0) return null;
   const st = jobStatement(job, invoices);
   return { contract: st.contract, paid: st.paid, remaining: st.remaining };
+}
+
+/**
+ * The trio as an overview shows it — whole dollars (#3029), adding up (#3631): «Смета» and «Оплачено» rounded half up by the engine
+ * (rule 8), «Остаток» the difference of the two shown sums, so «$201 · $101 · $100», never «$201 · $101 · $101». Less than a dollar
+ * left keeps its own cents (never «$0» while something is owed). Only the showing: the statement itself stays in exact cents.
+ */
+export function wholeFigures(f: { contract: number; paid: number; remaining: number }): { contract: number; paid: number; remaining: number } {
+  const whole = (c: number) => (Math.abs(c) < 100 ? c : dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber());
+  const contract = whole(f.contract);
+  const paid = whole(f.paid);
+  const remaining = f.remaining < 100 ? f.remaining : Math.max(0, contract - paid);
+  return { contract, paid, remaining };
 }
 
 /**
