@@ -21,6 +21,15 @@ exports.run = async (h) => {
   h.expect((await tid("est-list-empty").innerText()).includes(Q), "estimates: «Ничего не нашлось» names the search");
   await h.shot("estimates-empty-search");
 
+  // leads and tasks (#3622): the template says it too — their own «Ничего не нашлось» / «Задач не найдено» were dead and are gone
+  for (const [route, list] of [["/leads", "leads"], ["/tasks", "tasks"]]) {
+    await h.go(route);
+    await tid(`${list}-search`).waitFor({ timeout: 10000 });
+    await search(list);
+    await tid(`${list}-empty-search`).waitFor({ timeout: 5000 });
+    h.expect((await tid(`${list}-empty`).innerText()).includes(Q), `${list}: «Ничего не нашлось» of the template names the search`);
+  }
+
   // clients: under «Должны» — «в этом отборе» + «Искать во всех» → «Все», then the plain «Ничего не нашлось»
   await h.go("/clients");
   await tid("clients-chips").waitFor({ timeout: 10000 });
