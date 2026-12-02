@@ -264,7 +264,7 @@
 | Слова 07.11 (пуш с Android, микрофон позже, «везде одинаково», «идти строго по плану») | только `LOG.md` | 5 |
 | Слова 08–18.11 («Cloudflare не трогать без программистов», «не как в Apple, чуть меньше», «недоволен видом целиком») | только `BOARD.md` и `BOARD-archive.md` | 5 |
 | Семь цитат о том, какой должна быть команда («как часики», «профессионал, а не я») | только `CHARTER.md` §1 | 7 |
-| Правила общения (время Лос-Анджелеса, «Есть N вопросов», хвосты) | только `docs/notes/memory/**` | 5 |
+| Правила общения (время Лос-Анджелеса, «Есть N вопросов», хвосты) | только `docs/notes/archive/memory/**` | 5 |
 | 23 дословных пункта по окнам Gutters | `q10-gutters-menu/v3/FOUNDER-r2-feedback.md` | 23 |
 | «Строки не должны быть полупустыми» (20.11) | только `2026-11-20-owner-layout-feedback.md` | 1 |
 
@@ -826,7 +826,7 @@
 
 ## П2. Памятки руководителей
 
-Проверено: все 8 файлов прочитаны целиком; «только здесь» сверено grep-ом по `CLAUDE.md`, `docs/**`, `design/**`, `.claude/**` (без самих памяток). Состояние задач и PR на GitHub **не проверено** (только чтение репозитория) — номера взяты из текста памяток. Копии памяток в `docs/notes/memory/**` (project-handover-*, feedback-*) считаю «тоже памятка, не постоянное место»: если пункт есть только там и в памятке — пишу «только здесь (+ копия в памяти)».
+Проверено: все 8 файлов прочитаны целиком; «только здесь» сверено grep-ом по `CLAUDE.md`, `docs/**`, `design/**`, `.claude/**` (без самих памяток). Состояние задач и PR на GitHub **не проверено** (только чтение репозитория) — номера взяты из текста памяток. Копии памяток в `docs/notes/archive/memory/**` (project-handover-*, feedback-*) считаю «тоже памятка, не постоянное место»: если пункт есть только там и в памятке — пишу «только здесь (+ копия в памяти)».
 
 Цепочка: №21 (21.11) → №22 (22.11) → №23 (23.11) → №24 (черновик 23.11 → итог 24.11) → №26 (24.11, для №27). Самая поздняя — `HANDOVER-2026-11-24-leader26.md`, раздел «ОБНОВЛЕНИЕ 18:15 PT» + §G, §H.
 
@@ -1052,7 +1052,7 @@
 | `docs/notes/HANDOVER-2026-11-24-leader24-FINAL.md` ↔ `docs/ai/HANDOVER-2026-11-24-leader24.md` | Одна строка (§8, имя пользователя Mac в пути заменено на `*`). Полный дубль. |
 | `docs/notes/HANDOVER-2026-11-23-leader24.md` ↔ итог №24 | Разные документы: первый — хроника по часам (§0–§13), второй — сжатый итог + дополнения после двух проверок (§9–§10: решения по смете C5/C11, Gutters 23.11, #2388 отвергнут, наследие #2255–#2364). В хронике, но не в итоге: 4 пункта (прайс был в чате аудита 16.11; sub_issues 422; отклонения от n12; красный Pipeline pause у #2468). В итоге, но не в хронике: все решения §9–§10, вопросы §5, выбор ДС §4 п.6. |
 | `docs/ai/HANDOVER-2026-11-22-design-v2.md` ↔ `docs/notes/review-v2/HANDOVER-design-v2.md` (не в моём списке) | Второй — более полная поздняя версия (42 КБ, +§13 и далее). Первый — устаревший снимок. |
-| Все памятки ↔ `docs/notes/memory/gorix*/project-handover-leader21/22/23.md`, `project-leader24/26.md`, `feedback-*.md` | Копии памяти чатов Mac: краткие выжимки тех же правил. Отдельный источник тех же слов основателя («Вливай всё что можно», «хвосты», «не просить разрешения») — не проверял построчно. |
+| Все памятки ↔ `docs/notes/archive/memory/gorix*/project-handover-leader21/22/23.md`, `project-leader24/26.md`, `feedback-*.md` | Копии памяти чатов Mac: краткие выжимки тех же правил. Отдельный источник тех же слов основателя («Вливай всё что можно», «хвосты», «не просить разрешения») — не проверял построчно. |
 
 ### Что из ранних памяток всё ещё не закрыто по словам самой поздней (№26, разделы E–H) и итога №24
 
@@ -1143,7 +1143,7 @@
 
 ---
 
-### 2. `docs/notes/memory/**` — память чатов Mac (41 файл: README + 20 + 20)
+### 2. `docs/notes/archive/memory/**` — память чатов Mac (41 файл: README + 20 + 20)
 
 **Сравнение папок (`diff -rq`):** одинаковые в обеих — 8 файлов: `feedback-founder-time-la`, `feedback-logs-and-chat-hygiene`, `feedback-no-passive-waiting`, `feedback-one-answer-place`, `feedback-questions-notify`, `feedback-single-decision-log`, `feedback-squash-followup-branches`, `project-handover-leader22`, `project-handover-leader23`, `project-leader22-maestro` (10 с project-*). Разные: `MEMORY.md` (оглавления), `feedback-shared-screenshots` (в `gorix` на одну строку больше — про `npm run shot`). Только в `gorix`: `feedback-always-remind-tails`, `feedback-dont-ask-permission`, `feedback-everything-in-repo-cloud-first`, `feedback-verify-not-already-done`, `project-audit-chat-is-lead`, `project-handover-leader21`, `project-leader26`, `project-maestro-role`. Только в `gorix-octodex`: `feedback-check-old-answers-first`, `feedback-context-threshold-50`, `feedback-leader-no-design-decisions`, `feedback-report-failures-early`, `feedback-talk-to-leader-directly`, `project-ds-showcase-deferred`, `project-leader22`, `project-leader24`.
 
@@ -2016,7 +2016,7 @@ Gutters и порядок:
 - Действующие: `docs/ai/WORKER.md` (стр. 95), `docs/notes/README.md` (стр. 8), `.claude/agents/crm-reviewer.md` (стр. 10).
 - Памятки: `docs/ai/HANDOVER-2026-11-22-design-v2.md`, `docs/ai/HANDOVER-2026-11-22-leader22.md`, `docs/ai/HANDOVER-2026-11-24-leader24.md`, `docs/notes/HANDOVER-2026-11-23-leader24.md`, `docs/notes/HANDOVER-2026-11-24-leader24-FINAL.md`, `docs/notes/review-v2/HANDOVER-design-v2.md`, `HANDOVER-estimate-round3.md`, `HANDOVER-estimate-wave1.md`, `q10-gutters-menu/v3/HANDOVER.md`.
 - Рабочие заметки: `docs/notes/review-v2/k1-2381-stage0.md`, `ds-showcase/recheck-2.md`, `q10-gutters-menu/v3/council-crm.md`.
-- Память чатов: `docs/notes/memory/gorix/MEMORY.md`, `.../gorix/feedback-single-decision-log.md`, `.../gorix/feedback-everything-in-repo-cloud-first.md`, `.../gorix-octodex/feedback-single-decision-log.md`, `.../gorix-octodex/feedback-check-old-answers-first.md`.
+- Память чатов: `docs/notes/archive/memory/gorix/MEMORY.md`, `.../gorix/feedback-single-decision-log.md`, `.../gorix/feedback-everything-in-repo-cloud-first.md`, `.../gorix/feedback-single-decision-log.md`, `.../gorix-octodex/feedback-check-old-answers-first.md`.
 - В `.ts`, `.cjs`, `.yml` ссылок нет. `DESIGN-SYSTEM.md` ссылается словом «журнал, 21.11» без пути.
 - Большинство ссылок — на старый путь Mac `~/GoRix/notes/review-v2/founder-answers-1.md`; при переезде в `docs/decisions/` править три действующих файла (WORKER.md, notes/README.md, crm-reviewer.md), остальные уйдут в архив.
 
@@ -2049,7 +2049,7 @@ Gutters и порядок:
 
 **4. Спорные пункты.** Все 10 спорных (C1, C4, C5, C7, C11, C13, E1, E3, E19, W2) закрыты: 8 — исполнителем и слепой проверкой, C5 и C11 — основателем 23.11; потом основатель трижды смотрел картинки и принял весь набор. **Без ответа основателя остались:** (а) депозит наличными — лимиты по штатам («не ответил», founder-answers стр. 412); (б) «Right to cancel» на документах — право; (в) #2456 ВОПРОС: ставка налога сразу при «%»; (г) плитки счетов на списке смет — MAP §2 «[?] вид правки не сведён» (возможно снято задачей «Деньги» #2435 — не проверено).
 
-**5. Кто ссылается извне** (10 файлов): `docs/ai/HANDOVER-2026-11-24-leader24.md` (стр. 28, 63, 69), `docs/notes/HANDOVER-2026-11-24-leader24-FINAL.md`, `docs/notes/HANDOVER-2026-11-23-leader24.md`, `docs/notes/review-v2/HANDOVER-estimate-wave1.md`, `docs/notes/review-v2/founder-answers-1.md` (стр. 364, 374), `docs/notes/review-v2/money-audit/council-brief.md` (стр. 7), `docs/notes/review-v2/money-audit/now/src/render.mjs` (стр. 15–16, пишет картинки в `estimate-audit/now/`), `docs/notes/README.md` (стр. 11), `docs/notes/MAC-ARCHIVE.md` (стр. 77), `docs/notes/memory/gorix-octodex/project-leader24.md`. Плюс без слова «estimate-audit»: `CLAUDE.md` правило 2 и `DESIGN-SYSTEM.md` §8.7а («аудит сметы MAP §12 п.8»). Код (`*.ts`, `*.tsx`, `*.cjs`, `*.yml`) не ссылается.
+**5. Кто ссылается извне** (10 файлов): `docs/ai/HANDOVER-2026-11-24-leader24.md` (стр. 28, 63, 69), `docs/notes/HANDOVER-2026-11-24-leader24-FINAL.md`, `docs/notes/HANDOVER-2026-11-23-leader24.md`, `docs/notes/review-v2/HANDOVER-estimate-wave1.md`, `docs/notes/review-v2/founder-answers-1.md` (стр. 364, 374), `docs/notes/review-v2/money-audit/council-brief.md` (стр. 7), `docs/notes/review-v2/money-audit/now/src/render.mjs` (стр. 15–16, пишет картинки в `estimate-audit/now/`), `docs/notes/README.md` (стр. 11), `docs/notes/MAC-ARCHIVE.md` (стр. 77), `docs/notes/archive/memory/gorix-octodex/project-leader24.md`. Плюс без слова «estimate-audit»: `CLAUDE.md` правило 2 и `DESIGN-SYSTEM.md` §8.7а («аудит сметы MAP §12 п.8»). Код (`*.ts`, `*.tsx`, `*.cjs`, `*.yml`) не ссылается.
 
 **Картинки:** 14 штук, все в `now/` (`n01…n15-*-dark.jpg`, сжатые, только тёмная тема; n05 нет). Это макеты «станет»; описаны в `now/index.json` (там 15 записей и имена `.png` + «было» `w*.png` — этих файлов в репозитории нет, остались на Mac). В `shots/` картинок нет — только `index.md` (111 снимков «было» остались на Mac, см. `docs/notes/MAC-ARCHIVE.md` стр. 77). На картинки `now/n10`, `n12` ссылается `DESIGN-SYSTEM.md` (§8.3, §8.7а) как на «принятую картинку».
 
@@ -2603,7 +2603,7 @@ Gutters и порядок:
 - `docs/ai/HANDOVER-2026-11-24-leader24.md`, `-leader26.md`, `docs/notes/HANDOVER-2026-11-23-leader24.md`, `HANDOVER-2026-11-24-leader24-FINAL.md` — «PR4 по `PR2-PLAN-handover.md` §9», «задачи по `graphite-carryover.md`», «архив blue-depth».
 - `docs/ai/HANDOVER-2026-11-22-design-v2.md:101`, `docs/notes/review-v2/HANDOVER-design-v2.md:162` — упоминание `design-doc-2/`.
 - `docs/notes/README.md:9,13,14`, `docs/notes/MAC-ARCHIVE.md:73–76` — описи.
-- `docs/notes/memory/gorix-octodex/project-ds-showcase-deferred.md`, `MEMORY.md:19`, `project-leader24.md` — память чатов: «Графит не удалять, всё в ds-showcase».
+- `docs/notes/archive/memory/gorix-octodex/project-ds-showcase-deferred.md`, `MEMORY.md:19`, `project-leader24.md` — память чатов: «Графит не удалять, всё в ds-showcase».
 - Код (`*.ts`, `*.tsx`, `*.cjs`, `*.yml`) на эти папки не ссылается.
 
 ---
