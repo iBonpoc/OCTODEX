@@ -21,6 +21,7 @@ import { gutterData, K, KEY, ownFields, putMeasurement, removeMeasurement, undoA
 import { linesFromParts, resyncLines, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
+import { withNotesLine } from "./draw/showColors";
 import { readRules, toRulesOverride } from "./settings";
 import type { CatalogItem } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";
@@ -363,4 +364,24 @@ export function removeMeasurementDetached(store: ModuleEstimateStore & { role?: 
     store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: detachDoc(e.doc!, measurementId), ...(e.leadId ? { leadId: e.leadId } : {}) }),
   );
   return undoAll(store, [del, ...saves]);
+}
+
+/**
+ * #3611 / #3555 («цвет… и строкой в заметки сметы»): the client's colours as a line in the notes of the measurement's estimate. Its line of an
+ * earlier showing is replaced; a person's own words stay. No estimate yet, a signed one, or one this person may not change (a tech: only his
+ * own draft, the server's app.can_edit_estimate) — nothing written, null (the drawing still takes the colours).
+ */
+export function noteClientColors(
+  store: ModuleEstimateStore,
+  m: Pick<MeasurementRow, "id">,
+  line: string,
+  head: string,
+  who?: { role: import("@/data/types").Role; me?: string },
+): import("@/data/undo").GuardedUndo | null {
+  const e = estimateOfMeasurement(store.db, m.id);
+  if (!e?.doc || SIGNED.has(e.status)) return null;
+  if (who?.role === "tech" && !(e.status === "draft" && !!e.createdBy && e.createdBy === who.me)) return null;
+  const note = withNotesLine(e.doc.note, line, head);
+  if (note === e.doc.note) return null;
+  return store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: { ...e.doc, note }, ...(e.leadId ? { leadId: e.leadId } : {}) });
 }

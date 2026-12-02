@@ -73,7 +73,11 @@ import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
 import { listPreview, partName } from "../prices";
-import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, makeEstimate, removeMeasurementDetached } from "../estimateLink";
+import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, makeEstimate, noteClientColors, removeMeasurementDetached } from "../estimateLink";
+import { ShowColors } from "./ShowColors";
+import { notesLine, withClientColors, type ClientColors } from "./showColors";
+import { docDay } from "@/features/docPdf";
+import { COLORS } from "../canvas/attrs";
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
@@ -294,6 +298,30 @@ function DrawCanvas() {
   const [cornerSheet, setCornerSheet] = useState<string | null>(null);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
+  const [showOpen, setShowOpen] = useState(false);
+  /** the client's language for the showing and the notes line (rule 7, #3646): the measurement's client / lead, else the company's */
+  const showLang = clientLangOf(store.db, { leadId: m?.leadId ?? null, propertyId: m?.propertyId ?? null });
+  /**
+   * #3611 «Готово»: the colours into the drawing (one step of «Назад») and a line into the estimate's notes (#3555), in the client's words;
+   * the toast in the contractor's words with «Вернуть» — both go back together (rule 5).
+   */
+  const onShowDone = (c: ClientColors) => {
+    setShowOpen(false);
+    const prev = cur.current.drawing;
+    const next = withClientColors(prev, c);
+    if (next !== prev) commit(next, prev);
+    const tc = tFor(showLang);
+    const head = tc("mod.gutters.show.notesHead");
+    const name = (x: string) => ((COLORS as readonly string[]).includes(x) ? tc(`mod.gutters.attr.c.${x}` as never) : x);
+    const line = notesLine(c, { head, date: docDay(new Date().toISOString(), store.db.company?.timezone), name });
+    const mm = cur.current.m;
+    const estUndo = mm && line ? noteClientColors(store, mm, line, head, who) : null;
+    if (next === prev && !estUndo) return;
+    toast.show(t("mod.gutters.show.saved"), localUndo(() => {
+      estUndo?.();
+      if (next !== prev) commit(prev, cur.current.drawing);
+    }));
+  };
   // the last tap on the canvas: a second one on the same object inside `motion.doubleTapMs` is a double tap (spec 33 §3); a single tap never waits for it
   const lastTap = useRef<LastTap | null>(null);
   // the window a double tap is about to open (`afterTap`): gone with the screen and with the tool
@@ -1285,7 +1313,7 @@ function DrawCanvas() {
   // «⋯» (founder 09.11, #692 #690; spec 33 П24 Б5, Б6): link to another, unlink back to the drafts, delete the measurement
   const whoRef = useRef<React.ComponentRef<typeof View>>(null);
   const [whoAt, setWhoAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  type WhoKey = "fit" | "newdef" | "props" | "end0" | "end1" | "acc" | "layers" | "autods" | "relink" | "unlink" | "delete";
+  type WhoKey = "fit" | "newdef" | "props" | "end0" | "end1" | "acc" | "layers" | "show" | "autods" | "relink" | "unlink" | "delete";
   const linked = !!leadId || !!placeId;
   // the free ends of the picked gutter (a corner and a butted end have no cap to talk about; «без заглушки» stays one)
   const endRun0 = canSave ? drawing.runs.find((r) => r.id === selected) : undefined;
@@ -1305,6 +1333,8 @@ function DrawCanvas() {
     ...(canSave ? [{ key: "newdef" as const, label: t("mod.gutters.draw.newDefaults.item"), testID: "draw-who-newdef" }] : []),
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
     { key: "layers", label: t("mod.gutters.draw.layersItem") },
+    // #3611 (founder 02.12: «из меню троеточие на чертеже — подходит»): the company's palette shown to the client, two colours in one showing
+    ...(canSave && drawing.runs.length > 0 ? [{ key: "show" as const, label: t("mod.gutters.show.item"), testID: "draw-who-show" }] : []),
     // a measurement from before the automatic downspouts gets them only when asked (#1246): not silently, the estimate would change
     ...(canSave && autoDs && drawing.runs.length > 0 && !autoManaged(drawing) ? [{ key: "autods" as const, label: t("mod.gutters.draw.autoDsItem") }] : []),
     ...(linked ? [{ key: "relink" as const, label: t("mod.gutters.link.relink") }, { key: "unlink" as const, label: t("mod.gutters.link.unlink") }] : []),
@@ -1316,6 +1346,7 @@ function DrawCanvas() {
     if (k === "newdef") return openNew(cur.current.tool);
     if (k === "end0" || k === "end1") return setEndSheet(endRun0 ? { id: endRun0.id, end: k === "end1" ? 1 : 0 } : null);
     if (k === "layers") return setMoreSheet(k);
+    if (k === "show") return setShowOpen(true);
     if (k === "autods") return placeAutoDs();
     if (!m) return;
     flush();
@@ -1768,6 +1799,7 @@ function DrawCanvas() {
         <AttrBody inSheet>{newBody()}</AttrBody>
       </Sheet>
       {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} /> : null}
+      <ShowColors visible={showOpen} onClose={() => setShowOpen(false)} onDone={onShowDone} palette={ch.palette} lang={showLang} />
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={deleteNow} onClose={() => setAskDelete(null)} />
       <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} />
       <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false}>
