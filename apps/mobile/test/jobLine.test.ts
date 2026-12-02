@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { jobLineOf, unsignedWithoutJob } from "@/features/job/jobLine";
 import type { DB } from "@/data/types";
 
-// #3124 В1 (spec 71 §16): the line of one job from today's data — order, the current step, money for the office only
+// #3124 В1 (spec 74 §16): the line of one job from today's data — order, the current step, money for the office only
 const base = (over: Partial<DB> = {}) =>
   ({
     jobs: [{ id: "j1", propertyId: "p1", title: "Bathroom", status: "in_progress", amountCents: 342_000, estimateId: "e1", customerId: "c1" }],

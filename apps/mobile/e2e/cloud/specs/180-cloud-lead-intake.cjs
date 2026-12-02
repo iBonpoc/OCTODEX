@@ -3,7 +3,8 @@
  * - makes the request form → the link /f/f<32 hex> is on the screen and a row is in intake_endpoints (form, enabled);
  * - switches it off → enabled = false; changes the link → the old token no longer works (another public_token);
  * - makes a Zapier key → it is shown once (gxk_ + 64 hex) and only its hash is kept (public_token null, the hint = its end);
- * - the top line never says «Принимает заявки» while the function does not answer (no secret / no function locally).
+ * - the top line never says «Принимает заявки» while the function does not answer (no secret / no function locally);
+ * - #3360: a new form has spam protection on (captcha_required), its switch turns it off in the database.
  * The edge function itself is not served by the local stack: its answer is put in by the browser (page.route).
  */
 const { signIn, waitRows } = require("../signIn.cjs");
@@ -31,6 +32,15 @@ exports.run = async (h, { seed, admin }) => {
   const [ep] = await waitRows(admin, `intake_endpoints?company_id=eq.${a1.companyId}&kind=eq.form&select=id,enabled,public_token`, (r) => r.length === 1, "the form row");
   h.expect(ep.public_token === token && ep.enabled === true, "the link on the screen is the form's, switched on");
   h.expect(!/Принимает заявки/.test(await h.text()), "never «taking requests» without the secret");
+
+  // #3360: spam protection is on for a new form; the switch turns it off and on in the database
+  await waitRows(admin, `intake_endpoints?id=eq.${ep.id}&select=captcha_required`, (r) => r[0]?.captcha_required === true, "a new form asks for a captcha");
+  const spam = p.getByTestId("intake-captcha-toggle").locator("visible=true").first();
+  h.expect(await spam.getAttribute("aria-checked") === "true", "the switch shows it on");
+  await spam.click();
+  await waitRows(admin, `intake_endpoints?id=eq.${ep.id}&select=captcha_required`, (r) => r[0]?.captcha_required === false, "switched off");
+  await spam.click();
+  await waitRows(admin, `intake_endpoints?id=eq.${ep.id}&select=captcha_required`, (r) => r[0]?.captcha_required === true, "on again");
 
   await p.getByRole("switch", { name: "Принимать заявки" }).first().click();
   await waitRows(admin, `intake_endpoints?id=eq.${ep.id}&select=enabled`, (r) => r[0]?.enabled === false, "switched off");

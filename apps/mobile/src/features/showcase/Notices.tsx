@@ -50,6 +50,7 @@ export function NoticesSection() {
         />
         <EmptyFilter testID="showcase-state-filter" onReset={() => setPressed(t("empty.filterReset"))} />
         <EmptySearch testID="showcase-state-search" q="Roof" inAll={{ n: 3, onShow: () => setPressed(t("empty.searchAll", { n: 3 })) }} />
+        <EmptySearch testID="showcase-state-search-filter" q="Roof" inFilter={{ onShowAll: () => setPressed(t("ui.emptySearch.showAll")) }} />
         <NotFound testID="showcase-state-notfound" title={t("ds.state.notFoundTitle")} listLabel={t("ds.state.notFoundBtn")} onList={() => setPressed(t("ds.state.notFoundBtn"))} />
         <PageNotFound testID="showcase-state-page" />
         <View testID="showcase-state-pressed">
@@ -70,7 +71,7 @@ export function NoticesSection() {
           <T v="heading">{t("ds.banner.title")}</T>
           <T v="caption" tone="mut">{t("ds.banner.hint")}</T>
           <Banner tone="warn" testID="showcase-banner-warn" title={t("ds.banner.warnTitle")} hint={t("ds.banner.warnHint")} action={{ label: t("ds.banner.warnBtn"), onPress: () => setPressed(t("ds.banner.warnBtn")) }} />
-          {/* #1912 (DS §15.3а): the strip a ready over-the-air update shows under every header */}
+          {/* #1912 (DS §15.3а): the strip a ready over-the-air update (the web: another build of the site, #3227) shows under every header */}
           <Banner tone="info" testID="showcase-update-bar" title={t("upd.ready.title")} hint={t("upd.ready.hint")} action={{ label: t("upd.apply"), onPress: () => setPressed(t("upd.apply")) }} onClose={() => setPressed("✕")} />
           <Banner tone="info" testID="showcase-update-applying" title={t("upd.applying")} />
           <Banner tone="warn" testID="showcase-update-needs-build" title={t("upd.needsBuild.title")} hint={t("upd.needsBuild.hint")} />

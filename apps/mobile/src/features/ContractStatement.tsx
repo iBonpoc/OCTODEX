@@ -53,6 +53,8 @@ export function ContractStatement({
   const [mode, setMode] = useState<"pct" | "fixed">("pct");
   const [bps, setBps] = useState(5000);
   const [cents, setCents] = useState(0);
+  // #869: the amount field says its text is not a sum or a percent — nothing is billed on the value that stood before
+  const [badAmount, setBadAmount] = useState(false);
   const [title, setTitle] = useState("");
   const [balanceSent, setBalanceSent] = useState(false);
   const job = db.jobs.find((j) => j.id === jobId);
@@ -156,12 +158,13 @@ export function ContractStatement({
             full
             value={mode}
             onChange={setMode}
+            testID="statement-progress-mode"
             items={[
               { key: "pct", label: t("ue.depositPct") },
               { key: "fixed", label: t("ue.depositUsd") },
             ]}
           />
-          {mode === "pct" ? <PctField bps={bps} onChange={(b) => setBps(Math.min(b, 10000))} /> : <MoneyField cents={cents} onChange={setCents} />}
+          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={setBadAmount} testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={setBadAmount} testID="statement-progress-usd" />}</View>
           <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("inv.progressTitle")} />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">
@@ -176,7 +179,7 @@ export function ContractStatement({
             testID="statement-progress-issue"
             icon="check"
             full
-            disabled={progress <= 0}
+            disabled={progress <= 0 || badAmount}
             onPress={() => {
               issue("progress", progress, title.trim() ? `Progress: ${title.trim()}` : "Progress payment");
               setSheet(false);

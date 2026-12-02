@@ -4,7 +4,7 @@
  * requests come first, the rows of the journal keep only what the screen shows.
  */
 import { describe, expect, it } from "vitest";
-import { endpointFromRow, eventFromRow, formLink, heldFirst, heldReasonKey, readiness, READINESS_TONE, siteSnippet, type IntakeEndpoint } from "../src/features/intakeSettings";
+import { endpointFromRow, eventFromRow, formLink, formPreview, heldFirst, heldReasonKey, readiness, READINESS_TONE, siteSnippet, type IntakeEndpoint } from "../src/features/intakeSettings";
 
 const form = (enabled: boolean): IntakeEndpoint => ({ id: "e1", kind: "form", publicToken: "f".padEnd(33, "a"), tokenHint: "aaaa", sourceId: "s1", enabled, smsConsent: false, captcha: false, dailyLimit: 100 });
 
@@ -31,6 +31,13 @@ describe("intake settings", () => {
     expect(readiness({ ipSecret: true }, { ...cap, enabled: false })).toBe("off"); // switched off says so first
     expect(readiness({ ipSecret: false }, cap)).toBe("noSecret"); // no secret still beats everything
   });
+  // #3313: ДАНО капча включена и у сервера есть TURNSTILE_SECRET (страница показывает Turnstile); ТОГДА «Принимает заявки»
+  it("С4а #3313: with the captcha secret the page shows the widget — a captcha form takes requests («on»)", () => {
+    const cap = { ...form(true), captcha: true };
+    expect(readiness({ ipSecret: true, captchaSecret: true }, cap)).toBe("on");
+    expect(readiness({ ipSecret: true, captchaSecret: false }, cap)).toBe("held");
+    expect(readiness({ ipSecret: true, captchaSecret: true }, form(true))).toBe("on");
+  });
   it("a held request's reason: known ones have words, an unknown one (a newer server) says «отложена», never its key", () => {
     expect(heldReasonKey("no_captcha")).toBe("intake.set.reason.no_captcha");
     expect(heldReasonKey("ip_limit")).toBe("intake.set.reason.ip_limit");
@@ -54,5 +61,19 @@ describe("intake settings", () => {
     expect(eventFromRow({ id: 2, endpoint_id: "e", received_at: "t", status: "accepted", name: null }).name).toBeUndefined();
     expect(endpointFromRow({ id: "x", kind: "webhook", token_hint: "beef", source_id: "s", enabled: true, sms_consent_enabled: false, captcha_required: false, daily_limit: 50 }))
       .toEqual({ id: "x", kind: "webhook", publicToken: undefined, tokenHint: "beef", sourceId: "s", enabled: true, smsConsent: false, captcha: false, dailyLimit: 50, rotatedAt: undefined });
+  });
+});
+
+describe("#3074 formPreview — «Открыть форму ›» and «Поделиться» by the form's state", () => {
+  const token = "f0123456789abcdef0123456789abcdef";
+  it("on: opens the page here in preview (nothing sent from it), sharing allowed", () => {
+    expect(formPreview({ enabled: true, publicToken: token })).toEqual({ href: `/f/${token}?preview=1`, off: false });
+  });
+  it("off: said, nothing opens, sharing warns (no dead link handed out)", () => {
+    expect(formPreview({ enabled: false, publicToken: token })).toEqual({ href: null, off: true });
+  });
+  it("no form or no link yet: nothing to open, nothing to warn about", () => {
+    expect(formPreview(undefined)).toEqual({ href: null, off: false });
+    expect(formPreview({ enabled: true, publicToken: null })).toEqual({ href: null, off: false });
   });
 });

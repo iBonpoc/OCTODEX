@@ -4,7 +4,7 @@
 Доска с концепциями и анимацией: https://claude.ai/artifact/1FQ4yyNoLA3N36HXxFxJkZ (видна основателю).
 
 ## 1. Что нужно
-Иконка на экране «Домой» (iPhone, Android, PWA), фавикон, заставка при запуске и знак внутри приложения. Сейчас везде стоит заглушка Expo — синяя «A» (`apps/mobile/assets/icon.png`, `public/icon-*.png`). Своего логотипа в репозитории и в `design/naryad-ds` нет.
+Иконка на экране «Домой» (iPhone, Android, PWA), фавикон, заставка при запуске и знак внутри приложения. Сейчас везде стоит заглушка Expo — синяя «A» (`apps/mobile/assets/icon.png`, `public/icon-*.png`). Своего логотипа в репозитории и в `design/gorix-ds` нет.
 
 ## 2. Исследование (06.11.2026)
 - **Имя.** `octodex.github.com` — официальная галерея Octocat от GitHub. Octocat — зарегистрированный товарный знак GitHub, использовать его как логотип нельзя ([FAQ](https://octodex.github.com/faq)). Регистрацию слова «Octodex» поиск не нашёл, но у разработчиков имя прочно связано с GitHub. Отсюда: **без осьминога и кота**; до публичного запуска нужна проверка юриста (USPTO, классы 9 и 42) и запасное имя. **Вопрос основателю.**
@@ -44,13 +44,13 @@
 **Слово (wordmark):** OCTODEX прописными, Onest 700. Обе «O» — восьмигранники в пропорциях знака: на тёмном фоне первая жёлтая, на светлом обе тёмные. X не стилизуем. Мельче 16 px — обычный Onest.
 
 ## 5. Правила (условия руководителя 06.11)
-- Цвета — только токены «Наряда»: `acc` `#FBFF00` (только сам знак), `on-acc` = `#0B0C0F` (фон иконки; токен уже есть: `--on-acc` в `design/naryad-ds/tokens/theme.css`, `onAcc` в `packages/design-tokens`), `bg`, `ink`. Если понадобится новый цвет бренда, сначала он добавляется в `design/naryad-ds` и `packages/design-tokens`, `mirror.test` должен быть зелёным.
+- Цвета — только токены «Наряда»: `acc` `#FBFF00` (только сам знак), `on-acc` = `#0B0C0F` (фон иконки; токен уже есть: `--on-acc` в `design/gorix-ds/tokens/theme.css`, `onAcc` в `packages/design-tokens`), `bg`, `ink`. Если понадобится новый цвет бренда, сначала он добавляется в `design/gorix-ds` и `packages/design-tokens`, `mirror.test` должен быть зелёным.
 - Внутри приложения знак цвета `ink`. Жёлтый остаётся главному действию. Статусные цвета — только для итога, не для процесса.
 - Длительности анимации — из токенов движения. При «Уменьшить движение» (reduce motion) показывается конечный кадр. В e2e анимация выключена.
 - В `app.json` меняются только `icon` и `splash`.
 
 ## 6. План PR после выбора
-1. Мастер SVG знака и слова кладём в `design/naryad-ds/brand/`. Если нужен токен — обновляем `packages/design-tokens`.
+1. Мастер SVG знака и слова кладём в `design/gorix-ds/brand/`. Если нужен токен — обновляем `packages/design-tokens`.
 2. Иконки:
    - `apps/mobile/assets/icon.png` (1024), `android-icon-foreground/background/monochrome.png`, `splash-icon.png`, `favicon.png`;
    - `apps/mobile/public/apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`;
@@ -68,4 +68,4 @@
 3. Знак внутри приложения (шапка, заставка, индикатор синхронизации) — делать сразу или пока только иконки?
 
 ## 8. Стыки
-Новых сущностей, статусов и стыков в `docs/15-story-map.md` нет. Общие файлы: `packages/design-tokens` и `design/naryad-ds` — только если понадобится новый токен.
+Новых сущностей, статусов и стыков в `docs/15-story-map.md` нет. Общие файлы: `packages/design-tokens` и `design/gorix-ds` — только если понадобится новый токен.

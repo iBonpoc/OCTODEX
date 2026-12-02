@@ -41,7 +41,7 @@ describe("какие свойства важны по виду детали", ()
   it("образец работы: только то, за что платит клиент (без рулона, палок, заклёпок), без работы", () => {
     expect(rows.every((r) => r.part.use !== "purchase" && r.part.kind === "material")).toBe(true);
     expect(rows.map((r) => matchAttrs(r.part).part)).toEqual(expect.arrayContaining(["gutter", "end_cap", "hanger", "downspout", "elbow", "outlet", "extension"]));
-    expect(laborRows().map((r) => r.part.attrs.work)).toEqual(["install", "install", "install", "install", "downspout", "downspout", "downspout", "downspout", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install"]);
+    expect(laborRows().map((r) => r.part.attrs.work)).toEqual(["install", "install", "install", "install", "downspout", "downspout", "downspout", "downspout", "corner_cut", "bend", "solder", "tearoff", "tearoff", "tearoff", "tearoff", "tearoff_ds", "tearoff_ds", "tearoff_ds", "tearoff_ds", "guard_remove", "haul", "tile", "cleaning", "flush", "guard_install"]);
   });
   it("образец — по умолчаниям компании: K6 медь → строки K6 медь; метод угла strip → угол strip", () => {
     const raw = { run: { profile: "k", size: "6", material: "copper" }, rules: { corner: "strip" } };
@@ -60,6 +60,17 @@ describe("поиск позиции", () => {
     expect(findItem([item({ id: "c", unit: "ea", attributes: { work: "install", story: "1" } })], p)).toBeUndefined();
     expect(findItem([item({ id: "d", unit: " FT ", attributes: { work: "Install", story: "1" } })], p)?.id).toBe("d");
     expect(findItem([item({ id: "e", attributes: { work: "install", story: "2" } })], p)).toBeUndefined();
+  });
+  it("С5 (спека 73): демонтаж этажа берёт старую позицию «Демонтаж» без этажа, пока у компании нет своей позиции этажа", () => {
+    const t2 = LABOR_PARTS.find((x) => x.key === "labor.tearoff.story2")!;
+    const plain = item({ id: "plain", kind: "labor", attributes: { work: "tearoff" } });
+    const own = item({ id: "own", kind: "labor", attributes: { work: "tearoff", story: "2" } });
+    expect(findItem([plain], t2)?.id).toBe("plain");
+    expect(findItem([plain, own], t2)?.id).toBe("own");
+    // only the tear-off borrows: an install of storey 2 never takes the storeyless install item
+    expect(findItem([item({ id: "i", kind: "labor", attributes: { work: "install" } })], LABOR_PARTS.find((x) => x.key === "labor.install.story2")!)).toBeUndefined();
+    // a storey-3 item is not storey 2's
+    expect(findItem([item({ id: "s3", kind: "labor", attributes: { work: "tearoff", story: "3" } })], t2)).toBeUndefined();
   });
   it("набор (kit) не цена детали", () => {
     expect(findItem([item({ kind: "kit", attributes: { work: "install", story: "1" } })], p)).toBeUndefined();
@@ -129,24 +140,32 @@ describe("создать позиции сразу — тестовые цены
 
 describe("$ под рисунком из прайса компании", () => {
   const parts = computeGutterParts(sampleJob({})).parts;
-  it("без прайса — как раньше (тестовые ставки), «тестовые цены» видно", () => {
+  it("без прайса — ставки-образец; признака «тестовая» нет (#3344, правило 9)", () => {
     const r = listPreview(parts, []);
     expect(r.listed).toBe(0);
-    expect(r.test).toBe(true);
+    expect("test" in r).toBe(false);
   });
-  it("все детали в прайсе настоящими ценами — сумма из прайса, без «тестовые»", () => {
+  it("все детали в прайсе настоящими ценами — сумма из прайса", () => {
     const rows = [...materialRows({}), ...laborRows()];
     const real = missingItems(C, rows, [], name).map((it) => ({ ...it, placeholder: false, priceCents: 1234, ...(it.kind === "material" ? { costCents: 1234 } : {}) }));
     const r = listPreview(parts, real);
     const client = parts.filter((p) => p.use !== "purchase");
     expect(r.listed).toBe(client.length);
-    expect(r.test).toBe(false);
     // Σ qty × 1234, decimal, half up
     expect(r.totalCents).toBe(Math.round(client.reduce((s, p) => s + Number(p.qty) * 1234, 0)));
   });
-  it("в прайсе тестовая позиция — «тестовые цены» остаются", () => {
+  it("позиции-образцы в прайсе: сумма из них, без признака «тестовая» (#3344)", () => {
     const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
-    expect(listPreview(parts, made).test).toBe(true);
+    const r = listPreview(parts, made);
+    expect(r.listed).toBeGreaterThan(0);
+    expect("test" in r).toBe(false);
+  });
+  it("#3344 (правило 9): ни одна надпись модуля Gutters ни на одном языке не говорит «тестовая цена»", async () => {
+    for (const lang of ["ru", "en", "es"] as const) {
+      const dict = (await import(`../src/i18n/${lang}.ts`))[lang] as Record<string, string>;
+      const bad = Object.entries(dict).filter(([k, v]) => k.startsWith("mod.gutters.") && /тестов|\btest\b|de prueba/i.test(v)).map(([k]) => k);
+      expect(bad, lang).toEqual([]);
+    }
   });
 });
 

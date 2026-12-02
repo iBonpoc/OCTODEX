@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { liveUri } from "./photoUri";
+import { onWebPhotos, webPhotosReady } from "@/data/webPhotos";
 import { gridTile } from "./photoGrid";
 import { needsPut, offsetOf, pageOf, stepPage } from "./photoPager";
 import type { PickedPhoto } from "@/data/photoShrink";
 import { usePhotoPick } from "./usePhotoPick";
 import { canRetry, isPrepFail } from "@/data/photoUpload";
+import { waitingPhotos } from "@/data/photoQueue";
 import { useStore } from "@/data/store";
 import { StatusNote } from "@/ui/statusNote";
 import { component, radius, size, space } from "@octo/design-tokens";
@@ -26,6 +28,13 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
   const store = useStore();
   const prepareAgain = onPrepare ?? ((id: string) => store.preparePhotoAgain({ photoId: id }));
   const [opened, setOpen] = useState<Photo | null>(null);
+  // #1523: on the web, the photos of an earlier page are shown once their files kept in IndexedDB are revived
+  const [, revived] = useState(0);
+  useEffect(() => {
+    const off = onWebPhotos(() => revived((n) => n + 1));
+    void webPhotosReady();
+    return off;
+  }, []);
   // #3076: in the grid the thumbnails fill the width — 4 in a row on a phone, more where `photoThumb` fits more (no new size: the
   // width is the container's, the least size is `photoThumb`)
   const [gridW, setGridW] = useState(0);
@@ -45,6 +54,10 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
   const failedList = shown.filter((p) => p.upload && p.upload.failed !== "preparing");
   const preparing = shown.filter((p) => p.upload?.failed === "preparing").length;
   const failed = failedList.length;
+  // #786 Ф-1б: photos whose file still waits in the queue on this phone (not refused — those have their own note). Said only
+  // while nothing goes out: with the network they leave in seconds and a note would flash
+  const waitingIds = new Set(waitingPhotos(photos, store.queuedPhotos ?? []).map((p) => p.id));
+  const waiting = store.online ? 0 : waitingIds.size;
   const openFailed = open ? photos.find((p) => p.id === open.id)?.upload : undefined;
   // without a mark on the thumbnail the note is the way in: it opens the first refused photo, and the viewer pages through
   // the refused ones only (director 14.11, #1431 вариант А)
@@ -89,7 +102,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
           key={p.id}
           onPress={() => setOpen(p)}
           accessibilityRole="button"
-          accessibilityLabel={`${title ?? (p.kind === "after" ? t("visit.photosAfter") : t("visit.photosBefore"))}, ${t("photo.nOf", { n: i + 1, total: shown.length })}${p.upload ? `, ${t(p.upload.failed === "preparing" ? "photoUp.prep.chip" : "photoUp.a11y")}` : ""}`}
+          accessibilityLabel={`${title ?? (p.kind === "after" ? t("visit.photosAfter") : t("visit.photosBefore"))}, ${t("photo.nOf", { n: i + 1, total: shown.length })}${p.upload ? `, ${t(p.upload.failed === "preparing" ? "photoUp.prep.chip" : "photoUp.a11y")}` : waitingIds.has(p.id) ? `, ${t("photoQueue.a11y")}` : ""}`}
           testID={`photo-thumb-${p.id}`}
           style={{ width: tile, height: tile, borderRadius: radius.inner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
         >
@@ -125,6 +138,10 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
         ) : open && openFailed?.failed === "unreadable" ? (
           <StatusNote tone="warn" v="body" testID="photo-prep-unreadable">
             {t("photoUp.prep.unreadable")}
+          </StatusNote>
+        ) : open && !openFailed && waitingIds.has(open.id) ? (
+          <StatusNote tone="info" v="body" testID="photo-queue-reason">
+            {t("photoQueue.view")}
           </StatusNote>
         ) : open && openFailed && !isPrepFail(openFailed.failed) ? (
           <StatusNote tone="bad" v="body" testID="photo-upload-reason">
@@ -167,6 +184,11 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
         ) : null}
       </Sheet>
     </Strip>
+    {waiting ? (
+      <StatusNote tone="info" testID="photo-queue-strip">
+        {t("photoQueue.strip", { n: waiting })}
+      </StatusNote>
+    ) : null}
     {preparing ? (
       <StatusNote tone="info" testID="photo-prep-strip">
         {t("photoUp.prep.strip", { n: preparing })}
