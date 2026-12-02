@@ -16,6 +16,8 @@ import { docLanguageFor } from "@/data/people";
 import { companyForPortal } from "@/cloud/portal";
 import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
+import * as Clipboard from "expo-clipboard";
+import { clientLink } from "@/features/sendEstimate";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
@@ -85,6 +87,8 @@ export default function ChangeOrderScreen() {
     sign: { label: t("chg.way.onSite"), icon: "signature" },
     agree: { label: t("chg.way.manual"), icon: "userCheck" },
     pdf: { label: co.status === "approved" ? t("chg.pdfToClient") : t("ue.pdf"), icon: "invoice" },
+    send: { label: t("chg.sendMenu"), icon: "send" },
+    link: { label: t("chg.copyLink"), icon: "copy" },
     decline: { label: t("chg.declineMenu"), icon: "close", destructive: true },
     revoke: { label: t("chg.revoke"), icon: "link", destructive: true },
     delete: { label: t("chg.delete"), icon: "trash", destructive: true },
@@ -92,6 +96,19 @@ export default function ChangeOrderScreen() {
   const main = steps.main ? { key: steps.main, label: STEP[steps.main].label } : null;
   // a replay (a second tap: nothing sent, NO_UNDO) says nothing — no toast without «Вернуть» over the real one (code review К1 п.2)
   const said = (msg: string, undo: GuardedUndo) => (undo === NO_UNDO ? undefined : toast.show(store.online ? msg : t("offline.queued"), undo));
+  // В3б-2b (#3768): «Отправить клиенту» — the draft is sent (its link is the server's); «Вернуть» takes it back (rule 5)
+  const send = () => {
+    const r = store.sendChangeOrder(co.id);
+    if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
+    said(t("chg.sentDone"), r.undo);
+  };
+  // «Скопировать ссылку» of a sent one: the live link from the server (it only reads); none offline — say so, never a dead one
+  const copyLink = async () => {
+    const tok = await store.changeOrderLink(co.id);
+    if (!tok) return toast.show(t("chg.linkWait"));
+    await Clipboard.setStringAsync(clientLink(tok)).catch(() => {});
+    toast.show(t("ue.linkCopied"));
+  };
   // В2 (#3730): «Отозвать ссылку» (office) — the link stops, a draft again
   const revoke = () => {
     const r = store.revokeChangeOrderLink(co.id);
@@ -152,6 +169,8 @@ export default function ChangeOrderScreen() {
         if (k === "pdf") void pdf();
         else if (k === "delete") remove();
         else if (k === "revoke") revoke();
+        else if (k === "send") send();
+        else if (k === "link") void copyLink();
         else if (k === "decline") setDeclining(true);
         else if (k === "agree") agree();
         else if (k === "sign") setSigning(true);

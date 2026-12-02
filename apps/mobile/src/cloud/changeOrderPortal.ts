@@ -1,0 +1,127 @@
+/**
+ * The client's page of a change order (/p/<token>; #3131 В3б-2b, spec 82 §4.3). Cloud: public.portal_change_order /
+ * portal_accept_change_order / portal_decline_change_order (migration 20261117890000; security definer, anon) — the server
+ * gives only what the page prints, never a cost. Demo: the same shape from this device's data, by the link the store hands out
+ * there (`demo-<id>`, store.changeOrderLink).
+ */
+import type { ChangeOrder, DB } from "@/data/types";
+import { docLanguageFor } from "@/data/people";
+import type { DocLang } from "@/i18n/translate";
+import { supabase } from "./client";
+
+export interface ChangeOrderPortalLine {
+  id: string;
+  name: string;
+  description?: string;
+  quantity: string;
+  unit?: string;
+  unitPriceCents: number;
+}
+
+export interface ChangeOrderPortalData {
+  source: "local" | "cloud";
+  /** local only: the change order on this device (the demo signs it through the store) */
+  id?: string;
+  /** «revoked»: the link ended, the change order or its job is gone; «closed»: the company closed (only its name) */
+  status: "sent" | "approved" | "declined" | "revoked" | "closed";
+  number?: string;
+  seq?: number;
+  reason?: string;
+  lines: ChangeOrderPortalLine[];
+  /** with tax; < 0 for a credit */
+  amountCents: number;
+  taxCents: number;
+  estimateNumber?: string;
+  jobTitle?: string;
+  lang: DocLang;
+  approvedAt?: string;
+  declinedAt?: string;
+  company: { name: string; phone?: string };
+}
+
+/** the demo's link of a change order (store.changeOrderLink outside the cloud) */
+export const DEMO_CO_PREFIX = "demo-";
+
+const langOf = (x: unknown): DocLang => (x === "es" || x === "ru" ? x : "en");
+const num = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+const str = (x: unknown): string | undefined => (typeof x === "string" && x.trim() ? x : undefined);
+
+/** the server's answer → the page (an unknown status reads as an ended link: the page never shows what it does not know) */
+export function fromServer(r: Record<string, unknown> | null | undefined): ChangeOrderPortalData | null {
+  if (!r || typeof r !== "object") return null;
+  const company = (r.company ?? {}) as Record<string, unknown>;
+  const s = r.status;
+  const status: ChangeOrderPortalData["status"] = s === "sent" || s === "approved" || s === "declined" || s === "closed" ? s : "revoked";
+  const lines = Array.isArray(r.lines) ? (r.lines as Record<string, unknown>[]) : [];
+  return {
+    source: "cloud",
+    status,
+    number: str(r.number),
+    reason: str(r.reason),
+    lines: lines.map((l, i) => ({
+      id: str(l.id) ?? String(i),
+      name: str(l.name) ?? "",
+      description: str(l.description),
+      quantity: String(l.quantity ?? "1"),
+      unit: str(l.unit),
+      unitPriceCents: num(l.unitPriceCents),
+    })),
+    amountCents: num(r.amount_cents),
+    taxCents: num(r.tax_cents),
+    estimateNumber: str(r.estimate_number),
+    jobTitle: str(r.job_title),
+    lang: langOf(r.doc_language),
+    approvedAt: str(r.approved_at),
+    declinedAt: str(r.declined_at),
+    company: { name: str(company.name) ?? "", phone: str(company.phone) },
+  };
+}
+
+/**
+ * The demo's page: the same rules as the server — a draft has no link, a cancelled or gone job ends it; only the lines'
+ * printed fields (never a cost).
+ */
+export function localChangeOrderPortal(db: DB, token: string, companyName: string): ChangeOrderPortalData | null {
+  if (!token.startsWith(DEMO_CO_PREFIX)) return null;
+  const co: ChangeOrder | undefined = (db.changeOrders ?? []).find((c) => `${DEMO_CO_PREFIX}${c.id}` === token);
+  if (!co) return null;
+  const job = db.jobs.find((j) => j.id === co.jobId);
+  const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
+  const company = { name: db.company?.name || companyName, phone: db.company?.phone || undefined };
+  const lang = docLanguageFor(db, { customerId: job?.customerId });
+  if (!job || job.cancelledAt || co.status === "draft") return { source: "local", id: co.id, status: "revoked", lines: [], amountCents: 0, taxCents: 0, lang, company };
+  return {
+    source: "local",
+    id: co.id,
+    status: co.status,
+    number: co.number,
+    seq: co.seq,
+    reason: co.reason,
+    lines: co.lines.map((l) => ({ id: l.id, name: l.name, quantity: l.quantity, unitPriceCents: l.unitPriceCents })),
+    amountCents: co.amountCents,
+    taxCents: co.taxCents,
+    estimateNumber: est?.number,
+    jobTitle: job.title,
+    lang,
+    approvedAt: co.approvedAt,
+    declinedAt: co.declinedAt,
+    company,
+  };
+}
+
+export async function fetchChangeOrderPortal(token: string): Promise<ChangeOrderPortalData | null> {
+  const { data, error } = await supabase.rpc("portal_change_order", { p_token: token });
+  if (error) throw new Error(error.message);
+  return fromServer(data as Record<string, unknown> | null);
+}
+
+/** the client signs: the server checks the sum it saw (`expectedCents`) — a change made meanwhile is refused, not signed */
+export async function acceptChangeOrderPortal(token: string, svg: string, expectedCents: number): Promise<void> {
+  const { error } = await supabase.rpc("portal_accept_change_order", { p_token: token, p_svg: svg, p_consent: true, p_expected_cents: expectedCents });
+  if (error) throw new Error(error.message);
+}
+
+export async function declineChangeOrderPortal(token: string, reason?: string): Promise<void> {
+  const { error } = await supabase.rpc("portal_decline_change_order", { p_token: token, p_reason: reason?.trim() || null });
+  if (error) throw new Error(error.message);
+}

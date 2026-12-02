@@ -9,6 +9,8 @@ import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
 import { acceptPortal, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
+import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
+import { ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
 import { SimulatedCheckout } from "@/features/SimulatedCheckout";
 import { StripeCheckout, type OnlineOutcome } from "@/features/StripeCheckout";
 import { EstimateView } from "@/features/EstimateView";
@@ -32,17 +34,40 @@ export default function ClientEstimatePage() {
   const { t } = useI18n();
   // the phone's own data: the demo works as the client's page; a cloud company's «open as client» only shows (preview)
   const local = localPortal(store.db, token ?? "", store.companyName ?? APP_NAME, store.mode === "demo");
+  // #3131 В3б-2b: one link path for both — the token is an estimate's or a change order's (the server answers for its own)
+  const localCo = local ? null : localChangeOrderPortal(store.db, token ?? "", store.companyName ?? APP_NAME);
   const [remote, setRemote] = useState<PortalData | null | undefined>(undefined);
+  const [remoteCo, setRemoteCo] = useState<ChangeOrderPortalData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const load = () => {
+    if (!token) return;
+    void Promise.allSettled([fetchPortal(token), fetchChangeOrderPortal(token)]).then(([e, co]) => {
+      if (co.status === "fulfilled" && co.value) return setRemoteCo(co.value);
+      if (e.status === "fulfilled") return setRemote(e.value);
+      setError(String((e.reason as Error)?.message ?? e.reason));
+    });
+  };
   useEffect(() => {
-    if (local || !token) return;
-    fetchPortal(token)
-      .then(setRemote)
-      .catch((e) => setError(String(e?.message ?? e)));
+    if (local || localCo || !token) return;
+    load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, !!local]);
+  }, [token, !!local, !!localCo]);
   const data = local ?? remote;
   const back = router.canGoBack() ? () => router.back() : undefined;
+
+  // a change order's link: its own page, in the client's language (rule 7); an ended one — only who to call
+  const co = localCo ?? remoteCo;
+  if (co) {
+    return (
+      <I18nOverride lang={co.lang}>
+        {co.status === "revoked" || co.status === "closed" ? (
+          <NoPage loading={false} failed={false} back={back} />
+        ) : (
+          <ChangeOrderPortal data={co} token={token!} back={back} reload={localCo ? () => {} : load} />
+        )}
+      </I18nOverride>
+    );
+  }
 
   // E2b: past "valid until" the server answers only who to call — in the client's language
   // …and after the company declined: only who declined and who to call (the server sends nothing else)

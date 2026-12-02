@@ -1,0 +1,171 @@
+/**
+ * The client's page of a change order (/p/<token>; #3131 В3б-2b, spec 82 §4.3): what the extra work is, its lines and total, and
+ * the client's answer — sign (E-SIGN consent, the shared pad) or decline (one line of why). The page is in the CLIENT's language
+ * (rule 7: the caller wraps it in I18nOverride). Shared parts only (rule 29). The demo signs through the store; the cloud — by
+ * the link on the server (it checks the sum the client saw). Never a cost: the data carries none.
+ */
+import { useState } from "react";
+import { View } from "react-native";
+import { space } from "@octo/design-tokens";
+import { sumCents } from "@octo/estimating-engine";
+import { useStore } from "@/data/store";
+import { useI18n, type DictKey } from "@/i18n";
+import { acceptChangeOrderPortal, declineChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
+import { SignaturePad } from "@/features/SignaturePad";
+import { shownLineQty } from "@/features/jobLines";
+import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
+import { Button, StatusChip } from "@/ui/controls";
+import { useToast } from "@/ui/overlays";
+import { T } from "@/ui/primitives";
+import { Card, Divider, RowView, Screen } from "@/ui/surfaces";
+import { ToggleRow } from "@/ui/toggleRow";
+import { DeclineSheet } from "./DeclineSheet";
+
+/** the server's refusals in the client's words: a member of the company signing by the client's link; no network; anything else */
+export function changeOrderPortalFail(t: (k: DictKey) => string, e: unknown): string {
+  const m = String((e as Error)?.message ?? e);
+  if (/client signs on the link/i.test(m)) return t("portalPreview.sign");
+  if (/link is not valid/i.test(m)) return t("est.portal.invalid");
+  return /fetch|network|timeout|abort/i.test(m) ? t("portal.offline") : t("portal.failed");
+}
+
+export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeOrderPortalData; token: string; back?: () => void; reload: () => void }) {
+  const store = useStore();
+  const { t, money, day } = useI18n();
+  const toast = useToast();
+  const [consent, setConsent] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const title = data.number ?? (data.seq ? t("chg.row", { n: data.seq }) : t("chg.p.title"));
+  const signed = (c: number) => `${c < 0 ? "−" : "+"}${money(Math.abs(c))}`;
+  const subtotal = sumCents([data.amountCents, -data.taxCents]);
+
+  const answer = async (act: () => Promise<void> | void) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await act();
+      toast.show(t("chg.p.sent"));
+      reload();
+    } catch (e) {
+      toast.show(changeOrderPortalFail(t, e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const sign = (svg: string) =>
+    void answer(async () => {
+      if (data.source === "local" && data.id) {
+        const r = store.approveChangeOrder(data.id, "portal", svg);
+        if (!r.ok) throw new Error(r.reason);
+      } else await acceptChangeOrderPortal(token, svg, data.amountCents);
+    });
+  const decline = (why: string | undefined) => {
+    setDeclining(false);
+    void answer(async () => {
+      if (data.source === "local" && data.id) {
+        const r = store.declineChangeOrder(data.id, why);
+        if (!r.ok) throw new Error(r.reason);
+      } else await declineChangeOrderPortal(token, why);
+    });
+  };
+
+  return (
+    <Screen title={data.company.name || t("chg.p.title")} back={back} subtitle={[t("chg.p.title"), data.number].filter(Boolean).join(" · ")}>
+      <View testID="cop-head">
+        <Card>
+          <T v="heading">{title}</T>
+          {data.estimateNumber ? (
+            <T v="body" tone="mut">
+              {t("chg.p.forEstimate", { n: data.estimateNumber })}
+            </T>
+          ) : null}
+          {data.jobTitle ? <T v="body">{data.jobTitle}</T> : null}
+          {data.reason ? <T v="body">{data.reason}</T> : null}
+        </Card>
+      </View>
+      <View testID="cop-lines">
+        <Card>
+          {data.lines.map((l, i) => (
+            <View key={l.id} style={{ gap: space[1] }}>
+              {i > 0 ? <Divider /> : null}
+              <T v="body" w="semibold">
+                {l.name}
+              </T>
+              {l.description ? (
+                <T v="caption" tone="mut">
+                  {l.description}
+                </T>
+              ) : null}
+              <T v="caption" tone="mut" tabular>
+                {`${shownLineQty(l.quantity)}${l.unit ? ` ${l.unit}` : ""} × ${money(l.unitPriceCents)}`}
+              </T>
+            </View>
+          ))}
+          <Divider />
+          {data.taxCents ? (
+            <>
+              <RowView style={{ justifyContent: "space-between" }}>
+                <T v="body">{t("ue.subtotal")}</T>
+                <T v="body" tabular>
+                  {money(subtotal)}
+                </T>
+              </RowView>
+              <RowView style={{ justifyContent: "space-between" }}>
+                <T v="body">{t("chg.tax")}</T>
+                <T v="body" tabular>
+                  {money(data.taxCents)}
+                </T>
+              </RowView>
+            </>
+          ) : null}
+          <View testID="cop-total">
+            <RowView style={{ justifyContent: "space-between" }}>
+              <T v="heading">{t("chg.total")}</T>
+              <T v="title" tabular>
+                {signed(data.amountCents)}
+              </T>
+            </RowView>
+          </View>
+        </Card>
+      </View>
+
+      {data.status === "approved" ? (
+        <View testID="cop-signed">
+          <Card status="ok">
+            <StatusChip status="ok" label={t("chg.p.signedTitle")} />
+            {data.approvedAt ? <T v="body">{t("chg.p.signedOn", { date: day(data.approvedAt) })}</T> : null}
+          </Card>
+        </View>
+      ) : data.status === "declined" ? (
+        <View testID="cop-declined">
+          <Card status="neutral">
+            <StatusChip status="neutral" label={t("chg.p.declinedTitle")} />
+            {data.declinedAt ? <T v="body">{t("chg.p.declinedOn", { date: day(data.declinedAt) })}</T> : null}
+          </Card>
+        </View>
+      ) : (
+        <View testID="cop-sign" style={{ gap: space[3] }}>
+          <T v="body">{t("chg.p.ask")}</T>
+          {/* E-SIGN consent: off by default, the full text as its label (as the estimate's page, spec 56 §3 row 1) */}
+          <ToggleRow testID="cop-consent" label={t("portal.consent")} value={consent} onChange={setConsent} />
+          <T v="caption" tone="mut">
+            {t("chg.signConsent")}
+          </T>
+          {/* #2329: a finger drawing near the left edge must not swipe the page back */}
+          <StackBackGestureOff />
+          <SignaturePad consent={null} label={t("visit.signHere")} confirmLabel={t("chg.signBtn")} disabled={!consent || busy} onConfirm={sign} />
+          <View testID="cop-decline">
+            <Button label={t("chg.p.decline")} variant="ghost" onPress={() => setDeclining(true)} />
+          </View>
+        </View>
+      )}
+      {data.company.phone ? (
+        <T v="caption" tone="mut">
+          {t("chg.p.call", { company: data.company.name, phone: data.company.phone })}
+        </T>
+      ) : null}
+      <DeclineSheet visible={declining} onClose={() => setDeclining(false)} onSave={decline} words={{ title: "chg.p.declineTitle", save: "chg.p.declineSave", why: "chg.p.declineWhy" }} />
+    </Screen>
+  );
+}

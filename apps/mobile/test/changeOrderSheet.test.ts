@@ -86,19 +86,19 @@ describe("unit:changeOrderSheet", () => {
     expect(hasApprovedChangeOrder({ changeOrders: cos }, "k")).toBe(true);
     expect(hasApprovedChangeOrder({}, "j")).toBe(false);
   });
-  it("карточка: черновик — «Подпись клиента»; офису в «⋯» «Клиент согласился» и «Удалить»; без права писать — ни одного шага записи", () => {
+  it("карточка: черновик — «Подпись клиента»; в «⋯» «Отправить клиенту», «Клиент согласился» и «Удалить»; без права писать — ни одного шага записи", () => {
     const dir = cardSteps({ status: "draft", role: "director", canWrite: true, showMoney: true });
-    expect(dir).toEqual({ main: "sign", more: ["pdf", "agree", "delete"] });
+    expect(dir).toEqual({ main: "sign", more: ["pdf", "send", "agree", "delete"] });
     const tech = cardSteps({ status: "draft", role: "tech", canWrite: true, showMoney: false });
-    expect(tech).toEqual({ main: "sign", more: ["agree", "delete"] });
+    expect(tech).toEqual({ main: "sign", more: ["send", "agree", "delete"] });
     // the server would refuse (not their deal / no visit that counts / the job closed): nothing that writes, only the PDF
     expect(cardSteps({ status: "draft", role: "sales", canWrite: false, showMoney: true })).toEqual({ main: null, more: ["pdf"] });
     expect(cardSteps({ status: "sent", role: "director", canWrite: false, showMoney: true })).toEqual({ main: null, more: ["pdf"] });
   });
-  it("отправленные: офису — «Клиент согласился» (по телефону), в «⋯» подпись, отказ, отзыв; мастеру — подпись, «Клиент согласился» в «⋯»", () => {
-    expect(cardSteps({ status: "sent", role: "dispatcher", canWrite: true, showMoney: true })).toEqual({ main: "agree", more: ["pdf", "sign", "decline", "revoke"] });
-    expect(cardSteps({ status: "sent", role: "tech", canWrite: true, showMoney: false })).toEqual({ main: "sign", more: ["agree"] });
-    expect(cardSteps({ status: "sent", role: "sales", canWrite: true, showMoney: true })).toEqual({ main: "sign", more: ["pdf", "agree"] });
+  it("отправленные: офису — «Клиент согласился» (по телефону), в «⋯» «Скопировать ссылку», подпись, отказ, отзыв; мастеру — подпись, в «⋯» ссылка и «Клиент согласился»", () => {
+    expect(cardSteps({ status: "sent", role: "dispatcher", canWrite: true, showMoney: true })).toEqual({ main: "agree", more: ["pdf", "link", "sign", "decline", "revoke"] });
+    expect(cardSteps({ status: "sent", role: "tech", canWrite: true, showMoney: false })).toEqual({ main: "sign", more: ["link", "agree"] });
+    expect(cardSteps({ status: "sent", role: "sales", canWrite: true, showMoney: true })).toEqual({ main: "sign", more: ["pdf", "link", "agree"] });
   });
   it("одобренные: «PDF клиенту»; после устного «да» подпись можно добавить — даже без права писать (сервер берёт её и на закрытой работе)", () => {
     expect(cardSteps({ status: "approved", approvalMethod: "on_site", role: "director", canWrite: true, showMoney: true })).toEqual({ main: "pdf", more: [] });
