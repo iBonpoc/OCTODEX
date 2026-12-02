@@ -20005,6 +20005,9 @@ insert into public.memberships (company_id, user_id, role, status) values
   ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', 'office', 'active'),
   ('cb000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', 'office', 'disabled'),
   ('cb000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000002', 'office', 'active');
+insert into public.companies (id, name) values ('c4780000-0000-4000-8000-000000000001', 'T478 left');
+insert into public.memberships (company_id, user_id, role, status, deleted_at) values
+  ('c4780000-0000-4000-8000-000000000001', 'e4780000-0000-4000-8000-000000000001', 'office', 'active', now());
 :as_err1
 select tst.ok(public.report_client_errors('[{"kind":"render","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000",
   "app_version":"1.0.0","build":18,"platform":"ios","os":"18.1","route":"/visit/[id]",
@@ -20029,13 +20032,14 @@ select tst.ok((select count(*) = 1 and sum(count) = 2 from platform.client_error
 -- С2: a company I am not in; С16: a company where I am disabled — no company
 select tst.ok(public.report_client_errors('[{"kind":"js","message":"RangeError","company_id":"cb000000-0000-0000-0000-000000000000"},
   {"kind":"js","message":"SyntaxError","company_id":"c4770000-0000-4000-8000-000000000001"},
-  {"kind":"js","message":"EvalError","company_id":"not-a-uuid"}]') = 3, 'T478 С2 taken with a foreign hint');
+  {"kind":"js","message":"EvalError","company_id":"not-a-uuid"},
+  {"kind":"js","message":"URIError","company_id":"c4780000-0000-4000-8000-000000000001"}]') = 4, 'T478 С2 taken with a foreign hint');
 :as_super
-select tst.ok((select count(*) = 3 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000001' and kind = 'js' and company_id is null),
-              'T478 С2 / С16 a company I am not an active member of (disabled, foreign, not a uuid) — null');
+select tst.ok((select count(*) = 4 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000001' and kind = 'js' and company_id is null),
+              'T478 С2 / С16 a company I am not an active member of (disabled, foreign, left, not a uuid) — null');
 :as_err1
 -- С11: a kind out of the list drops alone; С14: not an object — skipped
-select tst.ok(public.report_client_errors('[{"kind":"evil","message":"X"}, 42, "str", null, {"kind":"sync","message":"ServerError: 500"}]') = 1,
+select tst.ok(public.report_client_errors('[{"kind":"evil","message":"X"}, 42, "str", null, {"kind":"sync","message":"ServerError: 500","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
               'T478 С11 / С14 a bad kind and non-objects dropped, the rest taken');
 -- С14: not an array, too big, nothing — 0, no exception
 select tst.ok(public.report_client_errors('{"kind":"js"}') = 0 and public.report_client_errors('"x"') = 0
@@ -20044,10 +20048,16 @@ select tst.ok(public.report_client_errors('{"kind":"js"}') = 0 and public.report
 select tst.ok(public.report_client_errors(jsonb_build_array(jsonb_build_object('kind', 'js', 'stack', repeat('a', 70000)))) = 0,
               'T478 С14 a body over 64 KB — 0');
 -- the batch: only the first 20 count
-select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'outbox', 'message', 'Outbox: op' || g)) from generate_series(1, 25) g)) = 20,
-              'T478 a batch over 20 — the first 20');
+select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'outbox', 'message', 'Outbox: photo.add · 42501',
+                'company_id', 'ca000000-0000-0000-0000-000000000000')) from generate_series(1, 25) g)) = 20,
+              'T478 a batch over 20 — the first 20 (one new fingerprint counted once in the batch)');
+-- an anonymous Supabase sign-in reports nothing (С3)
+set request.jwt.claims = '{"is_anonymous": true}';
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0,
+              'T478 С3 an anonymous sign-in — 0');
+reset request.jwt.claims;
 -- white list of the small fields: anything else is «other» / null
-select tst.ok(public.report_client_errors('[{"kind":"js","message":"WeirdError","app_version":"1.0.0; drop","platform":"windows","os":"Mac OS X 10","build":"12x"}]') = 1,
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"WeirdError","app_version":"1.0.0; drop","platform":"windows","os":"Mac OS X 10","build":"12x","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
               'T478 odd small fields taken');
 :as_super
 select tst.ok((select app_version = 'other' and platform = 'other' and os = 'other' and build is null
@@ -20091,6 +20101,18 @@ begin
   perform tst.ok((select message = 'ServerError: 23505' and route = '/estimate/[id]/edit' from platform.client_errors where kind = 'outbox'),
                  'T479 a white-listed message stays; the query of the route is cut');
 end $$;
+-- the message white list: a name after the colon never passes, codes do
+select tst.ok(app.client_error_message_ok('TypeError') and app.client_error_message_ok('ServerError: 23505')
+          and app.client_error_message_ok('Outbox: photo.add · 42501') and app.client_error_message_ok('ServerError: PGRST116')
+          and not app.client_error_message_ok('TypeError: Maria') and not app.client_error_message_ok('TypeError: Maria Lopez 555 1234')
+          and not app.client_error_message_ok('ServerError 23505') and not app.client_error_message_ok('TypeError: x @y')
+          and not app.client_error_message_ok('Ошибка'),
+              'T479 Б2 message: «Name» or «Name: code · code», a code has a digit, a dot or an underscore');
+select tst.ok(app.client_error_route('/customer/john-smith') = '/customer/[id]'
+          and app.client_error_route('/customer/abcdefab-cdef-4abc-8def-abcdefabcdef/edit') = '/customer/[id]/edit'
+          and app.client_error_route('/(tabs)/leads/[id]') = '/(tabs)/leads/[id]'
+          and app.client_error_route('https://x.y/leads') is null,
+              'T479 Б2 route: only the app''s own words, [param] and (group); a slug or an id → [id]');
 -- the cleaning alone (the second line)
 select tst.ok(app.scrub_error_text('mail ann@client.com, phone (555) 123-4567, id 0e1a0000-0000-4000-8000-000000000001, /p/AbC_d-9 "Ann" ''Bob'' «Иван» n 1234567 at x?a=1#b=2' || E'\n' || 'next')
               = 'mail <email>, phone <n>, id <id>, /p/<t> <s> <s> <s> n <n> at x next',
@@ -20127,11 +20149,11 @@ begin
    where p.oid in ('app.scrub_error_text(text,int)'::regprocedure, 'app.client_error_route(text)'::regprocedure,
                    'app.client_error_stack(text)'::regprocedure, 'app.client_error_fingerprint(text,text,text[])'::regprocedure,
                    'app.client_errors_retention_days()'::regprocedure, 'app.client_errors_max_rows(boolean)'::regprocedure,
-                   'app.purge_client_errors()'::regprocedure, 'app.tg_client_errors_size()'::regprocedure,
+                   'app.purge_client_errors()'::regprocedure, 'app.client_error_route_words()'::regprocedure,
+                   'app.client_error_message_ok(text)'::regprocedure,
                    'app.tg_client_errors_erase_user()'::regprocedure, 'app.tg_client_errors_erase_company()'::regprocedure)
      and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'));
   perform tst.ok(bad is null, 'T480 Ж5 rule 18: the helpers for nobody: ' || coalesce(bad, ''));
-  perform tst.ok(not has_table_privilege('authenticated', 'app.client_errors_size', 'SELECT'), 'T480 the size counter is nobody''s');
 end $$;
 :as_owner_a
 do $$ begin
@@ -20147,68 +20169,88 @@ end $$;
 :as_super
 \echo 'T480 error reports: rights — authenticated reports, nobody reads ok'
 
--- T481 (С7, С15, Б4): the limits — 60 an hour per person, a person without a company 5, all of them 200; the table's ceilings
+-- T481 (С7, С15, Б4): the limits — 60 an hour per person, 300 per company; a record without a company 5 per person and
+-- 200 for all (whoever sends it); new fingerprints 20 per person; the table's ceilings
+\set as_err8 'reset role; set request.jwt.claim.sub = ''e4780000-0000-4000-8000-000000000008''; set role authenticated;'
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('e4780000-0000-4000-8000-000000000003', 'err3@x.test', '{"full_name":"Err Three"}'),
   ('e4780000-0000-4000-8000-000000000004', 'err4@x.test', '{"full_name":"Err Four"}'),
-  ('e4780000-0000-4000-8000-000000000005', 'err5@a.test', '{"full_name":"Err Five"}');
+  ('e4780000-0000-4000-8000-000000000005', 'err5@a.test', '{"full_name":"Err Five"}'),
+  ('e4780000-0000-4000-8000-000000000008', 'err8@a.test', '{"full_name":"Err Eight"}');
 insert into public.memberships (company_id, user_id, role, status) values
-  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000005', 'office', 'active');
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000005', 'office', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000008', 'office', 'active');
 :as_err5
 -- 3 batches of 20 = 60 taken, the 61st not (С7); no exception
 select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError',
                 'company_id', 'ca000000-0000-0000-0000-000000000000')) from generate_series(1, 20))) = 20
-          and public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError')) from generate_series(1, 20))) = 20
-          and public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'RangeError')) from generate_series(1, 20))) = 20,
+          and public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError',
+                'company_id', 'ca000000-0000-0000-0000-000000000000')) from generate_series(1, 20))) = 20
+          and public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'RangeError',
+                'company_id', 'ca000000-0000-0000-0000-000000000000')) from generate_series(1, 20))) = 20,
               'T481 60 records an hour taken (a repeat counts too)');
-select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError"}]') = 0, 'T481 С7 the 61st in the hour — 0, no exception');
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0,
+              'T481 С7 the 61st in the hour — 0, no exception');
 :as_err3
 -- С15: no company — 5 an hour
 select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError')) from generate_series(1, 8))) = 5,
               'T481 С15 a person without a company — 5 an hour');
+:as_err8
+-- a member leaving the company out pays the same 5 (not a way around the newcomers'' limits)
+select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError')) from generate_series(1, 8))) = 5,
+              'T481 Б4 a member''s record without a company — 5 an hour too');
 :as_super
--- С15: the common key of people without a company is spent — another newcomer writes nothing, a member still does
+-- С15: the common key of records without a company is spent — another newcomer writes nothing, a company's record still does
 insert into app.rate_hits (key) select 'client_err_nocompany:all' from generate_series(1, 200);
 :as_err4
-select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError"}]') = 0, 'T481 С15 the common key of people without a company spent — 0');
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError"}]') = 0, 'T481 С15 the common key spent — 0');
+:as_err8
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T481 С15 … a company''s record is still written');
 :as_super
-select tst.ok((select count(*) = 0 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000004'), 'T481 С15 … nothing written');
+select tst.ok((select count(*) = 0 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000004'), 'T481 С15 … nothing written for the newcomer');
 select tst.ok((select sum(count) = 60 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000005')
           and (select sum(count) = 5 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000003'),
               'T481 the counters hold what was taken');
--- the ceiling of the table: rows without a company at 10 000 — a new one is not written, a company's still is
-update app.client_errors_size set n = 10000 where not with_company;
+-- the company: 300 an hour
+insert into app.rate_hits (key) select 'client_err_company:ca000000-0000-0000-0000-000000000000' from generate_series(1, 300);
+:as_err8
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0,
+              'T481 Б4 the company''s 300 an hour spent — 0');
+:as_super
+delete from app.rate_hits where key like 'client_err_company:%';
+-- new fingerprints: 20 an hour per person; a known one still counts
+insert into app.rate_hits (key) select 'client_err_new_fingerprint_user:e4780000-0000-4000-8000-000000000008' from generate_series(1, 20);
+:as_err8
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"NeverSeenError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0
+          and public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T481 Б4 new fingerprints: 20 an hour per person spent — a new one 0, a known one taken');
+:as_super
+-- the ceilings: rows without a company at 10 000 — a new one is not written; a company's still is
 delete from app.rate_hits where key like 'client_err_%';
+insert into platform.client_errors (user_id, app_version, platform, os, kind, fingerprint)
+  select 'e4780000-0000-4000-8000-000000000005', 'other', 'ios', 'other', 'js', encode(sha256(convert_to('t481-' || g, 'UTF8')), 'hex')
+    from generate_series(1, 10000) g;
 :as_err5
 select tst.ok(public.report_client_errors('[{"kind":"js","message":"BrandNewError"}]') = 0, 'T481 С7 the table at its ceiling (no company) — a new row not written');
-select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError"}]') = 1, 'T481 … a repeat of a known row still counts');
 select tst.ok(public.report_client_errors('[{"kind":"js","message":"BrandNewError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
               'T481 … a company''s new row still written (two ceilings)');
 :as_super
-update app.client_errors_size set n = 100000 where with_company;
+-- the companies' ceiling: by the planner's estimate of the table
+update pg_class set reltuples = 200000 where oid = 'platform.client_errors'::regclass;
 :as_err5
 select tst.ok(public.report_client_errors('[{"kind":"js","message":"OtherNewError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0,
-              'T481 С7 the companies'' ceiling reached — 0');
+              'T481 С7 the companies'' ceiling reached — a new row 0');
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"BrandNewError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T481 … a repeat of a known row still counts');
 :as_super
-rollback;
--- the size counter follows inserts, deletes and a company set to null
-begin;
-insert into auth.users (id, email, raw_user_meta_data) values ('e4780000-0000-4000-8000-000000000005', 'err5@a.test', '{"full_name":"Err Five"}');
-select n as size0_t, (select n from app.client_errors_size where with_company) as size0_c from app.client_errors_size where not with_company \gset
-insert into platform.client_errors (company_id, user_id, app_version, platform, os, kind, fingerprint) values
-  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000005', 'other', 'ios', 'other', 'js', repeat('a', 64)),
-  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000005', 'other', 'ios', 'other', 'js', repeat('b', 64)),
-  (null, 'e4780000-0000-4000-8000-000000000005', 'other', 'ios', 'other', 'js', repeat('c', 64));
-update platform.client_errors set count = count + 1 where fingerprint = repeat('a', 64);
-delete from platform.client_errors where fingerprint = repeat('c', 64);
-select tst.ok((select n = :size0_t from app.client_errors_size where not with_company)
-          and (select n = :size0_c + 2 from app.client_errors_size where with_company), 'T481 the size counter follows insert / update / delete');
 do $$ begin
-  perform tst.fails($q$update platform.client_errors set company_id = null where fingerprint = repeat('a', 64)$q$, 'T481 T59 a row never moves to another company');
+  perform tst.fails($q$update platform.client_errors set company_id = null where user_id = 'e4780000-0000-4000-8000-000000000005' and company_id is not null$q$,
+                    'T481 T59 a row never moves to another company');
 end $$;
 rollback;
-\echo 'T481 error reports: limits per person, per company, for newcomers, table ceilings ok'
+\echo 'T481 error reports: limits per person, per company, without a company, new fingerprints, table ceilings ok'
 
 -- T482 (С8, С12, Б1): 30 days; the account erased — its rows gone; a company closed — its rows gone
 begin;
@@ -20229,8 +20271,8 @@ select app.purge_client_errors();
 select tst.ok((select array_agg(left(fingerprint, 1) order by fingerprint) = array['2', '3', '4', '5'] from platform.client_errors
                 where user_id in ('e4780000-0000-4000-8000-000000000006', 'e4780000-0000-4000-8000-000000000007')),
               'T482 С8 a row older than 30 days purged, a younger one kept');
--- С12: the account erased (the profile marked deleted, as app.erase_account does) — every row of the person gone
-update public.users set deleted_at = now() where id = 'e4780000-0000-4000-8000-000000000006';
+-- С12: the account erased by the real path (app.erase_account) — every row of the person gone
+select app.erase_account('e4780000-0000-4000-8000-000000000006');
 select tst.ok((select count(*) = 0 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000006'), 'T482 С12 the account erased — its rows gone');
 -- С12: the company closed with its last owner — its rows gone, the person's rows without a company stay until his own erasure
 set local app.accepting_invite = 'on';  -- as app.erase_account does
