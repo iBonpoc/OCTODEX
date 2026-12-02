@@ -11,7 +11,7 @@ describe("design system: ConfirmDialog (DS Б3, #2381)", () => {
     expect(read("src", "ui", "confirmDialog.tsx")).toMatch(/export function ConfirmDialog/);
     expect(read("src", "features", "showcase", "registry.ts")).toMatch(/components: \["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog"\]/);
     expect(read("src", "features", "showcase", "Windows.tsx")).toMatch(/useConfirm\(\)/);
-    expect(read("..", "..", "design", "naryad-ds", "DESIGN-SYSTEM.md")).toMatch(/\| `ConfirmDialog` \+ `useConfirm` \| диалог подтверждения \| да \| ✅/);
+    expect(read("..", "..", "design", "gorix-ds", "GORIX-DS.md")).toMatch(/\| `ConfirmDialog` \+ `useConfirm` \| диалог подтверждения \| да \| ✅/);
   });
   it("the scrim does not close it; Esc / «Назад» is the way back", () => {
     const src = read("src", "ui", "confirmDialog.tsx");
