@@ -1,6 +1,6 @@
 /**
  * Choice controls of wave 1а (DS §9, spec 56; showcase «Выбор»: Настройки → Дизайн-система → «Выбор»), every view:
- * - OptionRow: a tap chooses one (radio, aria-checked, the mark on the right); ↓ and Space on the web; several — option + aria-selected;
+ * - OptionRow: a tap chooses one (radio, aria-checked, the circle on the left — founder 02.12.2026, #2527); ↓ and Space on the web; several — option + aria-selected;
  * - OptionTile: a tile chooses (the mark in the corner); the action tile is a button with no mark, 12 from the choice, all tiles one width;
  * - ToggleRow: a tap on the label (the whole row) flips the switch, the field it turns on shows under it; disabled does not flip;
  * - PctUsdField: «% | $» changes the unit, the switch is 44 high and each item ≥ 44 wide, in dollars the field ends with «/ hr»;
@@ -41,6 +41,8 @@ exports.run = async (h) => {
   await attr(row("crew"), "aria-checked", "false");
   h.expect(/Мне/.test(await vis("showcase-option-row-picked").innerText()), "OptionRow: the tap reports the chosen row");
   h.expect((await p.getByTestId(row("crew-check")).count()) === 0, "OptionRow: the mark left the row that is no longer chosen");
+  const markBox = await box(row("me-mark"));
+  h.expect(markBox.x - (await box(row("me"))).x <= 4, `OptionRow: the circle stands at the left of the row (${markBox.x})`);
   const meBox = await box(row("me"));
   const crewBox = await box(row("crew"));
   h.expect(meBox.height >= 44 && crewBox.height >= 44, `OptionRow: rows ≥ 44 (${meBox.height}, ${crewBox.height})`);

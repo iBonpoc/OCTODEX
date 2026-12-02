@@ -25,6 +25,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
+import { ChoiceMark } from "./choiceMark";
 import type { GuardedUndo } from "@/data/undo";
 import { SheetHead } from "./templates/screenHeader";
 
@@ -113,7 +114,7 @@ export function Menu<K extends string>({
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
+  // the circle's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
   // none — its words stand on one line with its header (#3539 review)
   const checks = items.some((it) => it.selected !== undefined);
   // a row with a person (`lead`) is as high as a row of the sheet's list: 48 (`rowOption`), the avatar 32 (#3539 review)
@@ -246,7 +247,8 @@ export function Menu<K extends string>({
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
               style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
             >
-              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
+              {/* the one mark of a value in the app — the circle on the left (DS §9б.4, §9в.1; founder 02.12.2026, #2527) */}
+              {checks ? <ChoiceMark on={!!it.selected} testID={it.testID} /> : null}
               {it.lead ?? null}
               <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
                 {it.label}

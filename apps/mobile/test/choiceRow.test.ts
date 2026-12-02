@@ -6,27 +6,44 @@ import {
   choiceAccessory,
   choiceHairlineInset,
   choiceHints,
-  choiceKeepsMarkPlace,
   choiceLeadSlot,
   choiceLeadWidth,
   choiceRole,
   choiceRowHeight,
   choiceSaid,
   choiceShowsValue,
+  choiceMarkKind,
+  choiceMarkLook,
 } from "../src/ui/choiceRowRule";
 
 const src = (f: string) => readFileSync(join(__dirname, "..", "src", "ui", f), "utf8");
 
 /** DS §9в (#3388, founder «да» 02.12.2026 — #3429): one row of a choice window */
-describe("ChoiceRow: what stands on the right", () => {
-  it("a chosen value — the check; not chosen — nothing, but the place is kept", () => {
-    expect(choiceAccessory({ kind: "choice", selected: true })).toBe("check");
+describe("ChoiceRow: the circle on the left (founder 02.12.2026, #2527: «Кружок слева»)", () => {
+  it("a choice has nothing on the right, chosen or not, even if «›» is asked", () => {
+    expect(choiceAccessory({ kind: "choice", selected: true })).toBe("none");
     expect(choiceAccessory({ kind: "choice", selected: false })).toBe("none");
-    expect(choiceKeepsMarkPlace({ kind: "choice" })).toBe(true);
-  });
-  it("a choice never has «›», even if asked", () => {
     expect(choiceAccessory({ kind: "choice", next: true })).toBe("none");
-    expect(choiceAccessory({ kind: "choice", selected: true, next: true })).toBe("check");
+    expect(choiceAccessory({ kind: "choice", selected: true, next: true })).toBe("none");
+  });
+  it("one of many — the radio circle; several — the circle with a check; an action — no mark", () => {
+    expect(choiceMarkKind("choice")).toBe("one");
+    expect(choiceMarkKind("choice", false)).toBe("one");
+    expect(choiceMarkKind("choice", true)).toBe("several");
+    expect(choiceMarkKind("action")).toBeNull();
+    expect(choiceMarkKind("action", true)).toBeNull();
+  });
+  it("not chosen — an empty ring `mut`, the same for one and several (the row does not jump when chosen)", () => {
+    expect(choiceMarkLook("one", false)).toEqual({ ring: "mut", fill: "none", inner: "none" });
+    expect(choiceMarkLook("several", false)).toEqual({ ring: "mut", fill: "none", inner: "none" });
+  });
+  it("chosen of one — the ring `ink` with a dot; chosen of several — filled `ink` with a check", () => {
+    expect(choiceMarkLook("one", true)).toEqual({ ring: "ink", fill: "none", inner: "dot" });
+    expect(choiceMarkLook("several", true)).toEqual({ ring: "ink", fill: "ink", inner: "check" });
+  });
+  it("the mark's sizes are tokens: 22, ring 1.5, dot 10, check 14", () => {
+    expect(component.choiceRow).toMatchObject({ mark: 22, ring: 1.5, dot: 10, glyph: 14 });
+    expect(component.choiceRow.dot).toBeLessThan(component.choiceRow.mark - 2 * component.choiceRow.ring);
   });
   it("an action done at once has NO «›» (it closes and gives a toast «Вернуть»)", () => {
     expect(choiceAccessory({ kind: "action" })).toBe("none");
@@ -38,7 +55,6 @@ describe("ChoiceRow: what stands on the right", () => {
   });
   it("an action never carries the check, even when called selected", () => {
     expect(choiceAccessory({ kind: "action", selected: true })).toBe("none");
-    expect(choiceKeepsMarkPlace({ kind: "action" })).toBe(false);
   });
   it("the value `mut` is shown on an action row only", () => {
     expect(choiceShowsValue({ kind: "action", value: "Sarah Mitchell", next: true })).toBe(true);
@@ -65,6 +81,9 @@ describe("ChoiceRow: sizes by tokens", () => {
   it("the hairline starts from the text, not from the card's edge", () => {
     expect(choiceHairlineInset(0)).toBe(space[4]);
     expect(choiceHairlineInset(32)).toBe(space[4] + 32 + space[3]);
+    // a choice: the circle stands first, the line starts after the circle and the avatar
+    expect(choiceHairlineInset(32, true)).toBe(space[4] + component.choiceRow.mark + space[3] + 32 + space[3]);
+    expect(choiceHairlineInset(0, true)).toBe(space[4] + component.choiceRow.mark + space[3]);
   });
 });
 
@@ -100,13 +119,25 @@ describe("ChoiceRow: the screen reader's hint (DS §9в.1, review of PR #3492)",
 });
 
 describe("ChoiceRow: the look is only tokens and the shared mark (rule 1, 29)", () => {
-  it("no fill and no `acc` on a chosen row; the mark is the shared CheckMark `ink`", () => {
-    for (const f of ["choiceRow.tsx", "choiceList.tsx", "actionList.tsx"]) {
+  it("no fill and no `acc` on a chosen row; the mark is the shared ChoiceMark on the left, no check on the right", () => {
+    for (const f of ["choiceRow.tsx", "choiceList.tsx", "actionList.tsx", "choiceMark.tsx"]) {
       const s = src(f);
       expect(s, f).not.toMatch(/\bc\.acc\b|accFill|fillStyle\(/);
       expect(s, f).not.toMatch(/["'`]#[0-9a-fA-F]{3,8}\b/);
       expect(s, f).not.toMatch(/SelectedCheck/);
     }
-    expect(src("choiceRow.tsx")).toMatch(/<CheckMark/);
+    const row = src("choiceRow.tsx");
+    expect(row).toMatch(/<ChoiceMark/);
+    expect(row).not.toMatch(/<CheckMark/);
+    // the circle comes before the lead (avatar / icon) in the row
+    expect(row.indexOf("<ChoiceMark")).toBeLessThan(row.indexOf("<Avatar"));
+  });
+  it("one look of the mark in the app: OptionRow, PickerSheet and the value menu draw the same ChoiceMark", () => {
+    for (const f of ["optionRow.tsx", "pickerSheet.tsx", "overlays.tsx"]) {
+      const s = src(f);
+      expect(s, f).toMatch(/<ChoiceMark/);
+      expect(s, f).not.toMatch(/<CheckMark/);
+      expect(s, f).not.toMatch(/name="check"/);
+    }
   });
 });

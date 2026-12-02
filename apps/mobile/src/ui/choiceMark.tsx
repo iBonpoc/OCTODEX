@@ -1,0 +1,46 @@
+import { View } from "react-native";
+import { component, radius } from "@octo/design-tokens";
+import { useTheme } from "@/theme/ThemeProvider";
+import { choiceMarkLook, type ChoiceMarkKind } from "./choiceRowRule";
+import { Icon } from "./primitives";
+
+/**
+ * The ONE mark of a chosen value in the app (DS §9в.1; founder 02.12.2026, #2527: «Галочка справа или кружок слева. Кружок слева»):
+ * a circle `choiceRow.mark` 22 at the LEFT of a row, before its avatar or icon. One of many (`one`) — an empty ring `mut`; the chosen
+ * one — the ring `ink` with the dot `dot` 10. Several (`several`) — an empty ring; a chosen one — the circle filled `ink` with the check
+ * `glyph` 14 `surf` (as iOS Mail / Reminders when editing). Never `acc`, never green (rule 2). A picture: the state is read from the row
+ * (`radio` / `option`). The `ChoiceRow`, `OptionRow`, `PickerSheet` rows and the value menu (`Menu`, §9б.4) draw it.
+ * testID: the circle — `<testID>-mark`; the chosen sign inside (dot or check) — `<testID>-check`.
+ */
+export function ChoiceMark({ kind = "one", on, testID }: { kind?: ChoiceMarkKind; on: boolean; testID?: string }) {
+  const { c } = useTheme();
+  const k = component.choiceRow;
+  const look = choiceMarkLook(kind, on);
+  return (
+    <View
+      testID={testID ? `${testID}-mark` : undefined}
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={{
+        width: k.mark,
+        height: k.mark,
+        flexShrink: 0,
+        borderRadius: radius.pill,
+        borderWidth: k.ring,
+        borderColor: look.ring === "ink" ? c.ink : c.mut,
+        backgroundColor: look.fill === "ink" ? c.ink : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {look.inner === "dot" ? (
+        <View testID={testID ? `${testID}-check` : undefined} style={{ width: k.dot, height: k.dot, borderRadius: radius.pill, backgroundColor: c.ink }} />
+      ) : look.inner === "check" ? (
+        <View testID={testID ? `${testID}-check` : undefined}>
+          <Icon name="check" s={k.glyph} color={c.surf} />
+        </View>
+      ) : null}
+    </View>
+  );
+}

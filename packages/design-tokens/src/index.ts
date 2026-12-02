@@ -327,8 +327,9 @@ export const component = {
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
   /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 24
-   *  or an avatar `avatar` 32 */
-  choiceRow: { sub: 56, avatar: 32 },
+   *  or an avatar `avatar` 32. The mark of a choice — the circle on the LEFT (founder 02.12.2026, #2527: «Кружок слева»): `mark` 22, the ring
+   *  `ring` 1.5 (`mut`; chosen — `ink`); one of many — the dot `dot` 10 `ink` inside; several — the circle filled `ink` with the check `glyph` 14 */
+  choiceRow: { sub: 56, avatar: 32, mark: 22, ring: 1.5, dot: 10, glyph: 14 },
   tileMin: 78,
   /** choice controls (DS §9, spec 56 wave 1а): a tile of `OptionTile` (≈ 100 × 76, not wider than 120 — the row stays left on 1280, А2б); the «⊖» of a repeated value — visible 22,
    *  the zone 44 (А14а); its label button — not wider than 110 (the row on 390: ⊖ 36 + label 110 + 8 + field 204) */

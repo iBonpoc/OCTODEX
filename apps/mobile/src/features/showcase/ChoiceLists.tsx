@@ -28,7 +28,8 @@ type LeadSt = "new" | "replied";
 
 /**
  * «Окна выбора» (DS §9в, #3388; founder «да» 02.12.2026 — #3429): ChoiceRow, ChoiceList and ActionList live — on the card and in a
- * sheet. ChoiceList: the thin check `ink` on the right, no fill. ActionList: an action done at once has no «›» (closes, toast
+ * sheet. ChoiceList: the circle on the left (founder 02.12.2026, #2527: «Кружок слева») — one: a radio circle; several: a circle with a
+ * check (2–3 techs on a visit); no fill. ActionList: an action done at once has no «›» (closes, toast
  * «Вернуть»); «›» only on a row that opens the next step (a page of the same sheet, or a separate screen); the dangerous one is last,
  * its own group, red; a pale row shows its reason up front.
  */
@@ -36,6 +37,7 @@ export function ChoiceListsSection() {
   const { t } = useI18n();
   const s = SECTIONS.find((x) => x.id === "choice-windows")!;
   const [who, setWho] = useState<Who>("ivan");
+  const [many, setMany] = useState<Who[]>(["ivan", "emily"]);
   const [sent, setSent] = useState(false);
   const [step, setStep] = useState<string | null>(null);
   const [whoOpen, setWhoOpen] = useState(false);
@@ -128,6 +130,14 @@ export function ChoiceListsSection() {
           <T v="caption">{t("ds.cw.picked", { name: people.find((p) => p.key === who)?.title ?? "—" })}</T>
         </View>
         <Button testID="showcase-choice-list-open" variant="secondary" label={t("ds.cw.openSheet")} onPress={() => setWhoOpen(true)} />
+      </Card>
+      <Card>
+        <T v="heading">{t("ds.cw.manyTitle")}</T>
+        <T v="caption" tone="mut">{t("ds.cw.manyHint")}</T>
+        <ChoiceList multiple testID="showcase-choice-many" label={t("ds.cw.crew")} items={people.filter((p) => p.key !== "nobody")} value={many} onChange={setMany} />
+        <View testID="showcase-choice-many-picked">
+          <T v="caption">{t("ds.cw.pickedMany", { n: many.length })}</T>
+        </View>
       </Card>
       <Card>
         <T v="heading">{t("ds.cw.actTitle")}</T>
