@@ -69,8 +69,12 @@ exports.run = async (h) => {
   await h.expectText(/Gutters/, "a preset kind of work in the client's language");
   // the kinds of work are a «Type of work ⌄» row now (spec 56 §3 row 4): the company's own kind is in its menu (picked below)
   h.expect(await p.getByTestId("intake-category-button").locator("visible=true").count() === 1, "«Type of work» is a row with a menu");
-  h.expect(await send().getAttribute("aria-disabled") === "true", "no phone and no email: «Send request» is off");
-  await h.expectText(/Leave a phone or an email/, "the page says what is missing");
+  // #3717 (DS §11 п.3): the button is never off — a tap with no phone and no email says so under the phone field, nothing goes
+  h.expect(await send().getAttribute("aria-disabled") !== "true", "no phone and no email: «Send request» is still on");
+  const before = posts.length;
+  await send().click();
+  await p.getByTestId("intake-phone").locator("visible=true").first().getByText(/Leave a phone or an email/).waitFor({ timeout: 4000 });
+  h.expect(posts.length === before, "nothing sent without a contact");
   await h.shot("form-en");
 
   // Spanish from the «Language ⌄» row's menu (spec 56 §3 row 4): the whole page follows

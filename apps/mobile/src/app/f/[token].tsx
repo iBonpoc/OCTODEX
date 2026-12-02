@@ -94,6 +94,7 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
   const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   const opened = useRef(clock());
   const sending = useRef(false);
+  const [noContact, setNoContact] = useState(false);
   const nonce = useRef(newNonce());
   const [f, setF] = useState(EMPTY);
   const [categoryId, setCategoryId] = useState<string>("");
@@ -126,10 +127,14 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
   }
 
   const ready = canSend(f);
+  /** #3717: «Send request» was pressed with no way to answer — the words under the phone field until a contact is typed */
+  const contactError = noContact && !ready ? t("intake.needContact") : undefined;
   const send = async () => {
     // a preview never sends: the button looks as the homeowner's (#3074 design-reviewer), a tap says why nothing goes
     if (preview) return void toast.show(appNote);
-    if (!ready || sending.current) return; // a double tap sends once
+    // #3717 (DS §11 п.3): the button is never off — a tap with no phone and no email says so under the phone field, nothing goes
+    if (!ready) return void setNoContact(true);
+    if (sending.current) return; // a double tap sends once
     sending.current = true;
     setBusy(true);
     setError(null);
@@ -164,7 +169,7 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
         </Card>
         <FieldGroup testID="intake-fields">
           <View testID="intake-name"><TextField type="name" value={f.name} onChangeText={set("name")} placeholder={t("intake.name")} label={t("intake.name")} /></View>
-          <View testID="intake-phone"><TextField type="phone" value={f.phone} onChangeText={set("phone")} placeholder={t("intake.phone")} label={t("intake.phone")} /></View>
+          <View testID="intake-phone"><TextField type="phone" value={f.phone} onChangeText={set("phone")} placeholder={t("intake.phone")} label={t("intake.phone")} error={contactError} /></View>
           <View testID="intake-email"><TextField type="email" value={f.email} onChangeText={set("email")} placeholder={t("intake.email")} label={t("intake.email")} /></View>
           <View testID="intake-address"><TextField type="street" value={f.address} onChangeText={set("address")} placeholder={t("intake.address")} label={t("intake.address")} /></View>
           <RowView>
@@ -197,7 +202,6 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
             <ListRow title={t("legal.privacy.title")} onPress={() => router.push(legalHref("privacy"))} />
           </View>
         </Card>
-        {!ready ? <T v="caption" tone="mut">{t("intake.needContact")}</T> : null}
         {error ? (
           <View testID="intake-error" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
             <Icon name="alert" color={c.status.bad.text} />
@@ -213,7 +217,7 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
         {/* «Send» waits for the check (Managed may ask for a tick): the page says so instead of a silent «Sending…» */}
         {siteKey && captcha.waiting ? <View testID="intake-captcha-wait"><T v="caption" tone="mut">{t("c3313.wait")}</T></View> : null}
         <FormMain testID="intake-send">
-          <Button label={busy ? t("intake.sending") : t("intake.send")} onPress={send} disabled={!ready || busy} full />
+          <Button label={busy ? t("intake.sending") : t("intake.send")} onPress={send} disabled={busy} full />
         </FormMain>
         <T v="caption" tone="mut">{t("intake.privacy", { company: form.company })}</T>
       </CardList>
