@@ -78,7 +78,7 @@ exports.run = async (h) => {
   await card.waitFor({ timeout: 5000 });
   const text = await card.innerText();
   h.expect(/Весь день/i.test(text), `the Plan row says «Весь день» (${text.replace(/\s+/g, " ").slice(0, 120)})`);
-  h.expect(!/12:00 AM/.test(text), "no «12:00 AM» on the Plan row");
+  h.expect(!/12:00\s*A\s*M/.test(text), "no «12:00 AM» on the Plan row");
   // «Весь день» once, whole — the hour column is empty, not the words cut in two
   h.expect((text.match(/Весь/gi) || []).length === 1, `«Весь день» once on the row (${text.replace(/\s+/g, " ").slice(0, 120)})`);
   h.expect(/Linda Alvarez/.test(text) && /Drywall/.test(text), `the row is Linda's job, the checks below are not blind (${text.replace(/\s+/g, " ").slice(0, 160)})`);

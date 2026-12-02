@@ -32,6 +32,11 @@ export function labelPose(up: boolean, rest: number, line: number, iconShift = 0
   return { x: -iconShift, y: -rest - (line * s) / 2, scale: s };
 }
 
+/** #3760: how far a raised label stands above the frame (half its scaled line) — the room a float field keeps above itself */
+export function labelOverhang(line: number): number {
+  return Math.ceil((line * component.floatField.labelScale) / 2);
+}
+
 /** the cut in the top line under a raised label: from `x` (the label's left) for its scaled width, `notchPad` of air each side */
 export function notch(x: number, labelW: number): { from: number; to: number } {
   const f = component.floatField;
@@ -62,4 +67,26 @@ export function framePath(w: number, h: number, r: number, sw: number, gap?: { f
   ];
   parts.push(g ? `H${f(g.from)}` : "Z");
   return parts.join(" ");
+}
+
+/**
+ * #3760 wave 1 (DS §11 п.5): does a caption over a field go INSIDE it? Yes when the caption holds one element, and that element is a
+ * text field that can float (`TextField`, or a field built on it — `MoneyField`, `PctField`, registered by `registerFloatField`), and
+ * it is not the one big value of a sheet (`big`) nor a plate (`plate`, the estimate's title). Anything else — chips, a select, a date,
+ * a stepper, a row, a field wrapped in a `View`, several children — keeps the caption above it.
+ */
+export function floatsInside(children: unknown, floatTypes: ReadonlySet<unknown>): boolean {
+  if (children === null || typeof children !== "object" || Array.isArray(children)) return false;
+  const el = children as { type?: unknown; props?: Record<string, unknown> };
+  if (!floatTypes.has(el.type)) return false;
+  const p = el.props ?? {};
+  return !p.big && !p.plate;
+}
+
+/**
+ * #3760 (DS §11 п.4: «необязательно» в подписи у необязательных): with the examples gone, an optional field must say so in its own
+ * label — «Фамилия · необязательно», inside the field and on the frame alike. A required one keeps its plain label.
+ */
+export function withOptional(label: string, optional: boolean | undefined, word: string): string {
+  return optional ? `${label} · ${word}` : label;
 }
