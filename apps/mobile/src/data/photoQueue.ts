@@ -41,3 +41,13 @@ export function waitingPhotos<P extends { id: string; upload?: unknown }>(photos
   const q = queued instanceof Set ? queued : new Set(queued as readonly string[]);
   return photos.filter((p) => q.has(p.id) && !p.upload);
 }
+
+/** the demo's queue (no ops, only `QueuedAction`): the photos it names, each once. An older save has no `photoId` — none */
+export function demoQueuePhotoIds(queue: readonly { photoId?: unknown }[]): string[] {
+  const out = new Set<string>();
+  for (const q of queue) {
+    const id = q && str(q.photoId);
+    if (id) out.add(id);
+  }
+  return [...out];
+}

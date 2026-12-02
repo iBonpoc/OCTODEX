@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Op } from "@/cloud/ops";
-import { photoIdOf, queuedPhotoIds, waitingPhotos } from "@/data/photoQueue";
+import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds, waitingPhotos } from "@/data/photoQueue";
 
 const visitAdd = (id: string): Op => ({ k: "photo.add", id, visitId: "v1", stage: "before", uri: `file:///photos/${id}.jpg` });
 const visitRetry = (id: string): Op => ({ k: "photo.retry", id, visitId: "v1", uri: `file:///photos/${id}.jpg` });
@@ -55,5 +55,13 @@ describe("#786 Ф-1б: «из них фото: K» counts only my unsent ops her
     expect(unsentOf(items, "u1", (c) => c === "c1")).toBe(4);
     expect(unsentPhotosOf(items, "u1", (c) => c === "c1")).toBe(2);
     expect(unsentPhotosOf(items, null)).toBe(0);
+  });
+});
+
+describe("#786 Ф-1б: the demo's queue (rule 16)", () => {
+  it("an older save without photoId reads as before: no photos, nothing thrown; new entries name theirs once", () => {
+    const old = JSON.parse('[{"id":"q1","label":"photo.add","at":"2026-11-30T10:00:00Z"},{"id":"q2","label":"visit.step","at":"2026-11-30T10:01:00Z"}]');
+    expect(demoQueuePhotoIds(old)).toEqual([]);
+    expect(demoQueuePhotoIds([...old, { id: "q3", label: "photo.add", at: "x", photoId: "p1" }, { id: "q4", label: "photo.retry", at: "x", photoId: "p1" }, { photoId: 5 }, null as unknown as { photoId?: unknown }])).toEqual(["p1"]);
   });
 });

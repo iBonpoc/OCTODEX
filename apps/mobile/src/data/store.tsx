@@ -65,7 +65,7 @@ import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
 import { dropGroupPriceOps, dropModuleOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
-import { photoIdOf, queuedPhotoIds } from "./photoQueue";
+import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
 import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
 import { removedUnsent, unsentIn as unsentInOf, withoutUnsentIn, type RemovedUnsent } from "@/features/closedCompany";
 export { mineOf, type OwnedItem } from "./outboxOwner";
@@ -1633,7 +1633,7 @@ export function StoreProvider({
   const pendingQueue: QueuedAction[] =
     mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at })) : queue;
   const queuedPhotos = useMemo(
-    () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : [...new Set(queue.flatMap((q) => (q.photoId ? [q.photoId] : [])))]),
+    () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : demoQueuePhotoIds(queue)),
     [mode, outbox, who, queue],
   );
 
