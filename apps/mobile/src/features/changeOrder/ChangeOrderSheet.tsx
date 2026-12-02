@@ -12,6 +12,8 @@ import type { CustomLine } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import type { ID } from "@/data/types";
 import { useI18n } from "@/i18n";
+import { tFor } from "@/i18n/translate";
+import { docLanguageFor } from "@/data/people";
 import { usableItems } from "@/features/catalogMatch";
 import { linesFromCatalog, newLine } from "@/features/estimateDoc";
 import { itemPrice, kindLabel } from "@/features/estimatePickers";
@@ -21,7 +23,7 @@ import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { changeOrderCount, changeOrderTax } from "@/data/changeOrders";
 import { ChoiceList } from "@/ui/choiceList";
-import { TextField } from "@/ui/controls";
+import { IconButton, TextField } from "@/ui/controls";
 import { haptics } from "@/ui/haptics";
 import { MainStep } from "@/ui/mainStep";
 import { NumberField } from "@/ui/numberField";
@@ -29,7 +31,7 @@ import { ActionRow } from "@/ui/multiValueField";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Anchored, useRequiredForm } from "@/ui/requiredForm";
-import { Card, Divider, ListRow, SectionTitle } from "@/ui/surfaces";
+import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import {
   addLabel,
   sheetReady,
@@ -42,6 +44,7 @@ export function ChangeOrderSheet({
   visible,
   onClose,
   clientName,
+  customerId,
   showMoney,
 }: {
   jobId: ID;
@@ -49,6 +52,8 @@ export function ChangeOrderSheet({
   onClose: () => void;
   /** «Клиент согласился» names who said yes: the job's client (only text, no field — «Одна ДС» №4) */
   clientName: string;
+  /** the job's client: the text under the signature is in their language (rule 7) */
+  customerId?: ID;
   /** who sees the sums: the tech does not (spec 82 §7) */
   showMoney: boolean;
 }) {
@@ -114,9 +119,18 @@ export function ChangeOrderSheet({
     const saved = store.saveChangeOrder({ jobId, lines: coLines });
     if (!saved.ok) return toast.show(t(`chg.err.${saved.reason}`));
     const ok = store.approveChangeOrder(saved.id, way, svg);
-    if (!ok.ok) return toast.show(t(`chg.err.${ok.reason}`));
+    if (!ok.ok) {
+      // the client's yes cannot be kept (below what is billed, the job closed): the draft just saved goes too — no draft
+      // left behind with no way to it, and the next «Добавить» makes no second one (crm review п.1)
+      store.deleteChangeOrder(saved.id);
+      return toast.show(t(`chg.err.${ok.reason}`));
+    }
     haptics.success();
-    toast.show(store.online ? t("chg.added") : t("offline.queued"), ok.undo);
+    // «Вернуть» takes back the whole of it: the approval and the change order itself (rule 5)
+    toast.show(
+      store.online ? t("chg.added") : t("offline.queued"),
+      store.undoTogether([saved.undo, ok.undo]),
+    );
     close();
   };
 
@@ -203,9 +217,18 @@ export function ChangeOrderSheet({
                   // the tech (spec 82 §7: no sums): the line's name and its quantity only — no price, no sum
                   <Card key={l.id}>
                     <View testID={`chg-line-${l.id}`} style={{ gap: space[2] }}>
-                      <T v="body" w="semibold">
-                        {l.name}
-                      </T>
+                      <RowView style={{ justifyContent: "space-between" }}>
+                        <T v="body" w="semibold" style={{ flex: 1 }}>
+                          {l.name}
+                        </T>
+                        {/* a wrong pick goes as on the office's LineRow: the trash of the line (design review) */}
+                        <IconButton
+                          icon="trash"
+                          label={t("job5.lines.remove")}
+                          onPress={() => api.action(l.id, "delete")}
+                          testID={`chg-line-del-${l.id}`}
+                        />
+                      </RowView>
                       <NumberField
                         kind="qty"
                         label={t("chg.qty")}
@@ -218,11 +241,7 @@ export function ChangeOrderSheet({
                 ),
               )}
             </View>
-          ) : (
-            <T v="body" tone="mut">
-              {t("chg.empty")}
-            </T>
-          )}
+          ) : null}
           <Anchored field={linesField}>
             <Card>
               <ActionRow
@@ -269,8 +288,12 @@ export function ChangeOrderSheet({
             <View testID="chg-sign">
               {/* #2329: a finger drawing near the left edge must not swipe the screen back */}
               <StackBackGestureOff />
+              {/* the client reads what they sign: in THEIR language (rule 7, #3646), not the app's */}
+              <T v="caption" tone="mut">
+                {tFor(docLanguageFor(db, { customerId }))("chg.signConsent")}
+              </T>
               <SignaturePad
-                consent="chg.signConsent"
+                consent={null}
                 confirmLabel={addLabel(
                   t("chg.signAdd"),
                   amountCents,

@@ -57,7 +57,7 @@ import { NowCard } from "@/ui/nowCard";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
-import { canWriteChangeOrder, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
+import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 
 /** the job's sections, in the strip under the header (BUILD-SPEC §2.5) */
 type Section = "overview" | "visits" | "estimates" | "invoices" | "expenses" | "orders" | "photos" | "notes";
@@ -427,7 +427,7 @@ export default function JobScreen() {
   // #3131 В3а (spec 82 §7, spec 74 п.3): «Доп. работы №N · CO-0001 · статус · +$X» under the estimate
   const changeOrders = changeOrdersOf(db, j.id);
   const changeOrderCard = (co: (typeof changeOrders)[number], i: number) => {
-    const v = estView[co.status];
+    const v = CHANGE_ORDER_VIEW[co.status];
     return (
       <GroupRow
         key={co.id}
@@ -641,7 +641,7 @@ export default function JobScreen() {
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
-      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} showMoney={showMoney} />
+      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} />
     </>
   );
 }

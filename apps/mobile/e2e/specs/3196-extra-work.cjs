@@ -9,6 +9,7 @@
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 const { objSection, objMore } = require("../objectScreen.cjs");
+const { pressUndo } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -66,7 +67,24 @@ exports.run = async (h) => {
   const row = tid(`job-co-${co.id}`);
   h.expect(await waited(row.waitFor({ timeout: 3000 })), "the row of the change order is in «Сметы»");
   h.expect(/Доп\. работы №\d/.test(await row.innerText()) && (await row.innerText()).includes("+$"), "the row reads «Доп. работы №N … +$X»");
+  h.expect((await row.innerText()).includes("Одобрены"), "the status in the plural: «Одобрены» (design review)");
   await h.shot("row");
+
+  // rule 5: «Вернуть» takes back the whole of it — the approval and the change order (no draft left behind)
+  await h.go("/job/j1");
+  await tid("job-screen-create").waitFor({ timeout: 8000 });
+  const sum1 = (await h.db()).jobs.find((j) => j.id === "j1").amountCents;
+  const n1 = ((await h.db()).changeOrders ?? []).length;
+  await openPlus();
+  await tid("job-create-changeOrder").click();
+  await tid("chg-from-catalog").click();
+  await p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first().click();
+  await tid("chg-add").click();
+  await sheetGone(p);
+  await pressUndo(p, "Доп. работы добавлены");
+  const back = () => p.waitForFunction(([n]) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).length === n, [n1], { timeout: 4000 });
+  h.expect(await waited(back()), "«Вернуть»: no change order is left, not even a draft");
+  h.expect((await h.db()).jobs.find((j) => j.id === "j1").amountCents === sum1, "«Вернуть»: the job's sum is back");
 
   // the approved estimate's «⋯ → Доп. работы» opens its job with the sheet
   const db1 = await h.db();
@@ -89,6 +107,10 @@ exports.run = async (h) => {
   h.expect(!(await tid("chg-add").innerText()).includes("$"), "the tech: no sum on the step");
   h.expect(!(await tid("chg-lines").innerText()).includes("$"), "the tech: no price or sum on the lines");
   h.expect((await p.getByTestId("chg-new-line").locator("visible=true").count()) === 0, "the tech: no «Новая позиция» (it needs a price)");
+  const del = p.locator('[data-testid^="chg-line-del-"]').locator("visible=true").first();
+  h.expect(await del.isVisible(), "the tech: a wrong line goes by its trash");
   await h.shot("tech");
+  await del.click();
+  h.expect(await waited(p.getByTestId("chg-lines").locator("visible=true").first().waitFor({ state: "detached", timeout: 3000 })), "the tech: the line is gone");
   await h.seed("octo.role.v1", "director");
 };

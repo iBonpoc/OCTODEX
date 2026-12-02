@@ -3,21 +3,34 @@
  * starts with from a catalog item, what the main step reads and when it is ready. Pure: test/changeOrderSheet.test.ts.
  */
 import type { CustomLine } from "@octo/estimating-engine";
-import type { ChangeOrder, ChangeOrderLine, DB, ID, Role } from "@/data/types";
-import { isAssigned } from "@/features/schedule";
+import type { ChangeOrder, ChangeOrderLine, ChangeOrderStatus, DB, ID, Role } from "@/data/types";
+import type { DictKey } from "@/i18n";
+import type { StatusName } from "@octo/design-tokens";
+import { techVisitCounts } from "@/features/comms/comms";
 
 export type ChangeOrderWay = "manual" | "on_site";
 
 /**
- * who writes a job's change order (spec 82 §7): the director and the office — always; sales — as estimates (they write them);
- * the tech — only on a visit of this job assigned to them (and never sees the sums). A done or cancelled job takes none (the server's change_order_save refuses a closed job).
+ * who writes a job's change order — the server's own rule (change_order_save; app.change_order_sales_job,
+ * app.change_order_tech_job): the director and the office — always; sales — a job of their deal (its estimate is theirs, or
+ * the lead of it is assigned to them: app.sales_deal_estimate); the tech — on a visit of this job of theirs that still counts
+ * (not cancelled or a no-show, within their 14 days: techVisitCounts). A done or cancelled job takes none (job_closed).
+ * The phone never lets through what the server will refuse (an offline yes would grow the job's sum, then bounce).
  */
-export function canWriteChangeOrder(d: Pick<DB, "jobs" | "visits" | "me">, role: Role, jobId: ID): boolean {
+export function canWriteChangeOrder(d: Pick<DB, "jobs" | "visits" | "me" | "estimates" | "leads">, role: Role, jobId: ID, now = Date.now()): boolean {
   const job = d.jobs.find((j) => j.id === jobId);
   if (!job || job.status === "done" || job.cancelledAt) return false;
-  if (role === "director" || role === "dispatcher" || role === "sales") return true;
-  return d.visits.some((v) => v.jobId === jobId && isAssigned(v, d.me));
+  if (role === "director" || role === "dispatcher") return true;
+  if (role === "sales") {
+    const e = job.estimateId ? d.estimates.find((x) => x.id === job.estimateId) : undefined;
+    if (!e) return false;
+    return e.createdBy === d.me || (!!e.leadId && d.leads.some((l) => l.id === e.leadId && l.assigneeId === d.me));
+  }
+  return d.visits.some((v) => v.jobId === jobId && techVisitCounts(d, v, now));
 }
+
+/** who sees the sums in the sheet: the office and sales (they price what they sell — spec 82 §7 «по праву на сметы»); not the tech */
+export const sheetShowsMoney = (role: Role): boolean => role !== "tech";
 
 /** an estimate line of the sheet → the change order's line as the server keeps it (the unit and the group stay on the phone) */
 export const toChangeOrderLine = (l: CustomLine, costsVisible: boolean): ChangeOrderLine => ({
@@ -50,3 +63,11 @@ export function changeOrdersOf(d: Pick<DB, "changeOrders">, jobId: ID): ChangeOr
 
 /** «Смета + доп. работы» instead of «Смета» (spec 82 §7): once at least one change order of the job is approved */
 export const hasApprovedChangeOrder = (d: Pick<DB, "changeOrders">, jobId: ID): boolean => (d.changeOrders ?? []).some((c) => c.jobId === jobId && c.status === "approved");
+
+/** the status of a change order — icon and word (rule 2); its own words: «Доп. работы» is plural («Одобрены», design review) */
+export const CHANGE_ORDER_VIEW: Record<ChangeOrderStatus, { s: StatusName; l: DictKey; d?: true }> = {
+  draft: { s: "neutral", l: "chg.st.draft", d: true },
+  sent: { s: "info", l: "chg.st.sent" },
+  approved: { s: "ok", l: "chg.st.approved" },
+  declined: { s: "bad", l: "chg.st.declined" },
+};

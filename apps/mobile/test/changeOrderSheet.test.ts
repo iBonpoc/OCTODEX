@@ -1,31 +1,58 @@
 /** unit:changeOrderSheet — the rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7): who writes, the lines, the step. */
 import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
-import { addLabel, canWriteChangeOrder, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
+import { addLabel, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
 import type { DB } from "../src/data/types";
 
-const d = (over: { status?: string; cancelledAt?: string; tech?: string | null } = {}) =>
+const NOW = Date.parse("2026-12-02T20:00:00Z");
+const d = (over: { status?: string; cancelledAt?: string; tech?: string | null; closed?: boolean; start?: string; est?: { createdBy?: string; leadId?: string }; leadTo?: string } = {}) =>
   ({
     me: "m1",
-    jobs: [{ id: "j", status: over.status ?? "scheduled", ...(over.cancelledAt ? { cancelledAt: over.cancelledAt } : {}) }],
-    visits: [{ id: "v", jobId: "j", techId: over.tech === undefined ? "m1" : over.tech, assigneeIds: over.tech === undefined ? ["m1"] : over.tech ? [over.tech] : [] }],
-  }) as unknown as Pick<DB, "jobs" | "visits" | "me">;
+    jobs: [{ id: "j", status: over.status ?? "scheduled", estimateId: over.est ? "e" : undefined, ...(over.cancelledAt ? { cancelledAt: over.cancelledAt } : {}) }],
+    visits: [
+      {
+        id: "v",
+        jobId: "j",
+        start: over.start ?? "2026-12-02T17:00:00Z",
+        ...(over.closed ? { closed: true, step: "cancelled" } : {}),
+        techId: over.tech === undefined ? "m1" : over.tech,
+        assigneeIds: over.tech === undefined ? ["m1"] : over.tech ? [over.tech] : [],
+      },
+    ],
+    estimates: over.est ? [{ id: "e", ...over.est }] : [],
+    leads: over.leadTo ? [{ id: "l1", assigneeId: over.leadTo }] : [],
+  }) as unknown as Pick<DB, "jobs" | "visits" | "me" | "estimates" | "leads">;
 const line = (over: Partial<CustomLine> = {}): CustomLine => ({ id: "l", name: "Outlet install", group: "labor", quantity: "5", unit: "ea", unitPriceCents: 9000, ...over });
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 describe("unit:changeOrderSheet", () => {
-  it("ДАНО открытая работа. ТОГДА директор, офис и продажи пишут доп. работы; мастер — только на своём выезде этой работы", () => {
-    expect(canWriteChangeOrder(d(), "director", "j")).toBe(true);
-    expect(canWriteChangeOrder(d(), "dispatcher", "j")).toBe(true);
-    expect(canWriteChangeOrder(d(), "sales", "j")).toBe(true);
-    expect(canWriteChangeOrder(d(), "tech", "j")).toBe(true);
-    expect(canWriteChangeOrder(d({ tech: "m2" }), "tech", "j")).toBe(false);
-    expect(canWriteChangeOrder(d({ tech: null }), "tech", "j")).toBe(false);
+  it("ДАНО открытая работа. ТОГДА директор и офис пишут доп. работы всегда (как сервер)", () => {
+    expect(canWriteChangeOrder(d(), "director", "j", NOW)).toBe(true);
+    expect(canWriteChangeOrder(d(), "dispatcher", "j", NOW)).toBe(true);
+  });
+  it("мастер — только на своём засчитанном выезде этой работы: не чужом, не отменённом, не старше 14 дней (app.tech_visit_counts)", () => {
+    expect(canWriteChangeOrder(d(), "tech", "j", NOW)).toBe(true);
+    expect(canWriteChangeOrder(d({ tech: "m2" }), "tech", "j", NOW)).toBe(false);
+    expect(canWriteChangeOrder(d({ tech: null }), "tech", "j", NOW)).toBe(false);
+    expect(canWriteChangeOrder(d({ closed: true }), "tech", "j", NOW)).toBe(false);
+    expect(canWriteChangeOrder(d({ start: "2026-11-01T17:00:00Z" }), "tech", "j", NOW)).toBe(false);
+  });
+  it("продажи — только работа своей сделки: смета его или её лид на нём (app.sales_deal_estimate); работа без сметы — нет", () => {
+    expect(canWriteChangeOrder(d({ est: { createdBy: "m1" } }), "sales", "j", NOW)).toBe(true);
+    expect(canWriteChangeOrder(d({ est: { createdBy: "m2", leadId: "l1" }, leadTo: "m1" }), "sales", "j", NOW)).toBe(true);
+    expect(canWriteChangeOrder(d({ est: { createdBy: "m2", leadId: "l1" }, leadTo: "m2" }), "sales", "j", NOW)).toBe(false);
+    expect(canWriteChangeOrder(d(), "sales", "j", NOW)).toBe(false);
+  });
+  it("суммы в шторке видят офис и продажи (они продают), мастер — нет", () => {
+    expect(sheetShowsMoney("director")).toBe(true);
+    expect(sheetShowsMoney("dispatcher")).toBe(true);
+    expect(sheetShowsMoney("sales")).toBe(true);
+    expect(sheetShowsMoney("tech")).toBe(false);
   });
   it("ДАНО работа завершена, отменена или её нет. ТОГДА доп. работы не пишет никто (сервер откажет job_closed)", () => {
-    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j")).toBe(false);
-    expect(canWriteChangeOrder(d({ cancelledAt: "2026-12-01T00:00:00Z" }), "director", "j")).toBe(false);
-    expect(canWriteChangeOrder(d(), "director", "none")).toBe(false);
+    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(false);
+    expect(canWriteChangeOrder(d({ cancelledAt: "2026-12-01T00:00:00Z" }), "director", "j", NOW)).toBe(false);
+    expect(canWriteChangeOrder(d(), "director", "none", NOW)).toBe(false);
   });
   it("строка сметы → строка доп. работ: имя и кол-во без пробелов, цена, облагаемая; себестоимость — только кто её видит", () => {
     const l = line({ name: " Outlet install ", quantity: " 5 ", unitCostCents: 3000 });
