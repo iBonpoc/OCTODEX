@@ -3093,6 +3093,8 @@ export const es: Dict = {
   "ds.proto.compactHide": "Volver",
   "ds.proto.top": "Paso principal en el contenido",
   "ds.proto.pair": "«Segundo + principal»",
+  "ds.proto.barHint": "«Principal con la pista encima» (ancho completo)",
+  "ds.proto.barPlain": "«Principal sin pista» (ancho completo)",
   "ds.proto.totalBar": "«Total + botón»",
   "ds.proto.issue": "Enviar factura",
   "ds.proto.issueReason": "Trabajo terminado — aún sin factura",
