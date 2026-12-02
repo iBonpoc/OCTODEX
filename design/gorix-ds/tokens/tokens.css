@@ -313,7 +313,8 @@
   --component-time-slot-interval: 26;
   --component-time-slot-notch: 8;
   --component-time-slot-meridiem: 6;
-  --component-time-slot-meridiem-line: 5;
+  --component-time-slot-meridiem-line: 4.5;
+  --component-time-slot-meridiem-shift: 1;
   --component-total-fold-down: 24;
   --component-total-fold-up: 8;
   --component-round-button-header: 40;
