@@ -320,6 +320,11 @@ export const component = {
    *  big system text (`fontScale` ≥ 1,35), or for a label longer than `menuMaxChars`, or when a row has a picture;
    *  search from `searchFrom`; the picture of a part `thumb`; a colour's sample — `swatchField` in the field, `swatchRow` in the list */
   select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 6, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
+  /** arc colour picker (DS §9б.6а, sample S20, #3218; founder 02.12 #3555 «образцы большие… чтоб их сильнее было видно»; designer brainstorm
+   *  #3611): a card like a paper paint chip — the colour fills it, the name on a `strip.h` band at its foot; on a phone the card is `phoneShare`
+   *  of the width (not wider than `card.w`), `card.h` / `card.w` tall; the cards ride an arc `stepDeg` apart whose step is the card's width (`arcFor`), the side ones
+   *  shrink to `minScale` (on a phone they peek ≈ 30 at the edges: the arc length of a step ≈ the card). A tap on the centre card opens the full-screen sample. Snap — `motion.spring` */
+  arcPicker: { card: { w: 300, h: 375 }, phoneShare: 0.72, strip: { h: 64 }, stepDeg: 7, minScale: 0.85 },
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
   /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 24
