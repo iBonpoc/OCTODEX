@@ -23,7 +23,7 @@ export function MessagesScreen() {
       {threads.length === 0 ? (
         <Empty icon="sms" title={t("nav.messages.empty")} hint={t("nav.messages.emptyHint")} action={<Button testID="messages-empty-new" label={t("w6.msg.new")} icon="sms" variant="secondary" onPress={write} />} />
       ) : (
-        // rule 12 (#3519 В1): each conversation its own frame — who · when on the right; the last text (two lines); whose · how · how many
+        // rule 12 (#3519 В1): each conversation its own frame — who, the day and the time quiet on the right; the last text (two lines); whose · how · how many
         <ListGroup separate testID="messages-threads">
           {threads.map((th) => {
             const last = th.items[0]!;
@@ -34,7 +34,8 @@ export function MessagesScreen() {
                 testID={`thread-${th.key}`}
                 title={th.title || t("nav.comms.unknown")}
                 value={`${day(last.at)} · ${time(last.at)}`}
-                valueTop
+                // the day and the time are a quiet mark (13 `mut`), not a figure (review of #3566)
+                valueMark
                 subtitle={last.note || undefined}
                 extra={[
                   ...(whose && whose !== th.title ? [whose] : []),
@@ -43,6 +44,8 @@ export function MessagesScreen() {
                 ].join(" · ")}
                 lead={{ icon: last.kind === "email" ? "mail" : "sms" }}
                 wrap
+                // DS §5.5: a row that only opens its screen shows «›»
+                chevron
                 onPress={() => router.push(`/messages/${th.key}` as never)}
               />
             );

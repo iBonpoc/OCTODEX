@@ -12,8 +12,8 @@ import { SelectedCheck } from "./selectedCheck";
 import { Children, useState, type ReactNode } from "react";
 import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent } from "react-native";
 import { component, radius, rhythm, size, space, spaceHalf, statusIcon, type StatusName } from "@octo/design-tokens";
-import { useTheme } from "@/theme/ThemeProvider";
-import { Avatar, IconButton } from "./controls";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
+import { Avatar, Button, IconButton } from "./controls";
 import { DoneCircle } from "./doneCircle";
 import { Menu } from "./overlays";
 import { Icon, Press, T, type IconKey } from "./primitives";
@@ -228,14 +228,29 @@ export interface GroupRowProps {
   valueTestID?: string;
   /** the right side is a quiet mark (a document's language «EN»), not a figure: 13 `mut` */
   valueMark?: boolean;
+  /** #3519 В1 (design + crm review of #3566): the sum and the StatusPill (its icon beside its word) in the row's last line, whatever
+   *  the title has beside it — the right side keeps only the actions; one look for every row of a list with a verb */
+  statusBelow?: boolean;
+  /** #3519 В1: more quiet lines under the subtitle, each one line, in this order (a notice: the phone, the estimate, the address);
+   *  `address` — «street, town, ST zip»: the street (before the first comma) gives way, the town and the state are never cut */
+  lines?: RowLine[];
+  /** #3519 В1 (DS §5.5 «глагол решения — словом»): the ONE step that settles the row («Ответить», «Назначить», «Просмотрено») — a
+   *  `secondary` Button with its word (40, the zone 44), never an icon; the contact ways (call, SMS) stay icons (`actions`). From 820
+   *  it stands at the right end of the row; on a phone under the row's text, so the word and the phone both stay whole */
+  verb?: RowVerb;
   testID?: string;
 }
+
+/** one more quiet line of a row (`GroupRowProps.lines`) */
+export type RowLine = { text: string; address?: boolean; testID?: string };
+/** the word step of a row (`GroupRowProps.verb`); `a11y` — what is read when the word alone does not name the record */
+export type RowVerb = { label: string; onPress: () => void; testID?: string; a11y?: string };
 
 /**
  * The inside of a GroupRow — the lead, the title 15/600 over its line 13 `mut`, the figure or columns, a StatusPill and «›» — for a
  * row whose press is its owner's (an estimate's line: it opens in place, it is held to be carried). One look for every row (#2387).
  */
-export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, selected, chevron, quiet, valueMark, padRight = space[4], below, ids }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "selected" | "chevron" | "valueMark"> & {
+export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, compact, wrap, selected, chevron, quiet, valueMark, statusBelow, lines, padRight = space[4], below, ids }: Pick<GroupRowProps, "title" | "titleNote" | "extra" | "figureRight" | "valueTop" | "refNo" | "addressLine" | "subtitle" | "lead" | "value" | "cols" | "status" | "compact" | "wrap" | "selected" | "chevron" | "valueMark" | "statusBelow" | "lines"> & {
   /** a row that counts for nothing now (a hidden line, a line on the client's choice): the title and the figure `mut` */
   quiet?: boolean;
   padRight?: number;
@@ -246,7 +261,9 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
 }) {
   const { c } = useTheme();
   const check = lead && "done" in lead ? lead : null;
-  const top = !!value && !titleNote && (!!status?.iconOnly || !!valueTop);
+  /** the sum and the status go to the last line: beside a phone in the title's line (#3017), or asked (`statusBelow`, #3519) */
+  const low = !!titleNote || !!statusBelow;
+  const top = !!value && !low && (!!status?.iconOnly || !!valueTop);
   /** #3035: where the sum stands in the right column, the number goes under it there; else at the end of line 2 */
   // #3046 (founder 27.11: «номер — под значком слева»): with an avatar or an icon on the left the number stands under it, centred,
   // `micro`; the line under the lead is as wide as the lead and the gap after it, so the text column does not move
@@ -355,21 +372,45 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
             ) : null}
           </View>
         ) : null}
+        {lines?.map((x, i) => (
+          <View key={i} testID={x.testID} style={x.address ? { flexDirection: "row", minWidth: 0 } : undefined}>
+            {x.address && x.text.indexOf(", ") > 0 ? (
+              <>
+                <T v="caption" tone="mut" tabular numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {x.text.slice(0, x.text.indexOf(", "))}
+                </T>
+                <T v="caption" tone="mut" tabular numberOfLines={1} style={{ flexShrink: 0 }}>
+                  {x.text.slice(x.text.indexOf(", "))}
+                </T>
+              </>
+            ) : (
+              <T v="caption" tone="mut" tabular numberOfLines={1}>
+                {x.text}
+              </T>
+            )}
+          </View>
+        ))}
+        {/* #3519: asked for the last line, a third line keeps its own line over it (the sum and the status are never cut for it) */}
+        {statusBelow && !titleNote && extra ? (
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {extra}
+          </T>
+        ) : null}
         {/* #3017: with the phone in the name's line the right side keeps only the call — the status and the sum go to line 3
             («⊗ Просрочен 9 дн  $1,840.00 · Сегодня 1:30 PM · …»): the name, the phone and the address keep the whole width */}
         {/* #3026 (founder 27.11: «не помещается сумма… не помещается уведомление»; design/crm review — B): a card with a mark keeps
             3 lines — line 3 is the sum and the mark, whole; the deeds then live in the object (Jobber, HCP: one mark in a list row) */}
-        {(titleNote && !figureRight && status ? false : !!extra) || (titleNote && (status || (value && !figureRight))) ? (
+        {(low && !figureRight && (status || statusBelow) ? false : !!extra) || (low && (status || (value && !figureRight))) ? (
           // the deeds keep at least 40 % of the line; less left after the sum and the status — they take their own line (never «С…»);
           // the sum first and never cut (#2672, design-review 27.11)
           <RowView gap={space[2]} style={{ flexWrap: "wrap", rowGap: 0 }}>
-            {titleNote && value && !figureRight ? (
+            {low && value && !figureRight ? (
               <T v="caption" w="semibold" tabular numberOfLines={1} style={{ flexShrink: 0 }}>
                 {value}
               </T>
             ) : null}
-            {titleNote && status ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
-            {extra && !(titleNote && !figureRight && status) ? (
+            {low && status ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
+            {extra && !(low && !figureRight && (status || statusBelow)) ? (
               <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 1, flexGrow: 1, flexBasis: 0, minWidth: "40%" }}>
                 {extra}
               </T>
@@ -378,14 +419,14 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
         ) : null}
         {below}
       </View>
-      {titleNote && figureRight && value ? (
+      {low && figureRight && value ? (
         <View testID={ids?.value} style={{ flexShrink: 0, alignItems: "flex-end" }}>
           <T v="body" w="bold" tabular tone={quiet ? "mut" : "ink"} numberOfLines={1}>
             {value}
           </T>
           {refUnder}
         </View>
-      ) : titleNote ? null : cols?.length
+      ) : low ? null : cols?.length
         ? cols.map((x, i, all) => (
             <View key={x.label} style={{ alignItems: "flex-end", flexShrink: 0, minWidth: i < all.length - 1 ? component.figureRow.colW : undefined }}>
               <T v="micro" tone="mut" numberOfLines={1}>
@@ -426,27 +467,32 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
               {refUnder}
             </View>
           ) : null}
-      {status?.iconOnly && !value && !titleNote ? (
+      {status?.iconOnly && !value && !low ? (
         <View accessible accessibilityLabel={status.label} testID="row-status-icon">
           <Icon name={statusIcon[status.status]} s={size.iconSm} color={c.status[status.status].text} />
         </View>
       ) : null}
-      {status && !status.iconOnly && !(value && !cols?.length) && !titleNote ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
+      {status && !status.iconOnly && !(value && !cols?.length) && !low ? <StatusPill status={status.status} label={status.label} draft={status.draft} /> : null}
       {chevron ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
     </RowView>
   );
 }
 
-export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, selected, chevron, valueTestID, valueMark, testID }: GroupRowProps) {
+export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo, addressLine, subtitle, lead, value, cols, status, actions = [], swipe, onPress, compact, wrap, selected, chevron, valueTestID, valueMark, statusBelow, lines, verb, testID }: GroupRowProps) {
   const { c } = useTheme();
+  const { wide } = useDevice();
+  /** the word step on a phone: under the text (#3519), from 820 at the right end */
+  const verbUnder = !!verb && !wide;
+  const verbButton = verb ? <Button label={verb.label} variant="secondary" onPress={verb.onPress} testID={verb.testID} accessibilityLabel={verb.a11y} /> : null;
+  const right = actions.length || (verb && !verbUnder);
   const [down, setDown] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const more = rowActions(swipe);
-  const said = rowSaid({ title: titleNote ? `${title}, ${titleNote}` : title, subtitle: extra ? [subtitle, extra].filter(Boolean).join(", ") : subtitle, value: cols?.length ? cols.map((x) => `${x.label} ${x.value}`).join(", ") : value, status, when: lead && "time" in lead ? [lead.time, lead.sub].filter(Boolean).join(" ") : undefined });
+  const said = rowSaid({ title: titleNote ? `${title}, ${titleNote}` : title, subtitle: [subtitle, ...(lines ?? []).map((x) => x.text), extra].filter(Boolean).join(", ") || undefined, value: cols?.length ? cols.map((x) => `${x.label} ${x.value}`).join(", ") : value, status, when: lead && "time" in lead ? [lead.time, lead.sub].filter(Boolean).join(" ") : undefined });
   const onLong = more.length ? (e: GestureResponderEvent) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, w: 0, h: 0 }) : undefined;
   const onAction = (e: AccessibilityActionEvent) => more.find((a) => a.key === e.nativeEvent.actionName)?.onPress();
   const check = lead && "done" in lead ? lead : null;
-  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} selected={selected} chevron={chevron} padRight={actions.length ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} />;
+  const main = <GroupRowBody title={title} titleNote={titleNote} extra={extra} figureRight={figureRight} valueTop={valueTop} refNo={refNo} addressLine={addressLine} subtitle={subtitle} lead={lead} value={value} cols={cols} status={status} compact={compact} wrap={wrap} selected={selected} chevron={chevron} padRight={right ? 0 : space[4]} ids={valueTestID ? { value: valueTestID } : undefined} valueMark={valueMark} statusBelow={statusBelow} lines={lines} />;
   const tap = onPress || onLong ? (
     <Press
       onPress={onPress}
@@ -470,22 +516,35 @@ export function GroupRow({ title, titleNote, extra, figureRight, valueTop, refNo
   );
   // the quick actions are the row's NEIGHBOURS, not its children: a button inside the row's button is not a thing on the web
   // («<button> cannot contain a nested <button>») nor to a screen reader — the row reads as one, each action as its own
-  const row = (
+  // #3519 (review of #3566): the circle's zone 44 stands centred over the avatar's column, so a task's words start where every row's
+  // do (`listRow.inset` 64) — the lead is as wide as the circle's column, not wider
+  const circlePad = (size.hitMin - component.avatar.md) / 2;
+  const line = (
     <RowView gap={0} style={{ backgroundColor: down || selected ? c.surf2 : c.surf }}>
       {check ? (
-        <View style={{ paddingLeft: space[4], paddingRight: space[3] }}>
+        <View style={{ paddingLeft: space[4] - circlePad, paddingRight: space[3] - circlePad }}>
           <DoneCircle done={check.done} onChange={check.onToggle} label={check.label} testID={check.testID} />
         </View>
       ) : null}
       {tap}
-      {actions.length ? (
+      {right ? (
         <RowView gap={space[1]} style={{ paddingLeft: space[3], paddingRight: space[4] }}>
           {actions.map((a) => (
             <IconButton key={a.testID} icon={a.icon} label={a.a11y} onPress={a.onPress} testID={a.testID} />
           ))}
+          {verbUnder ? null : verbButton}
         </RowView>
       ) : null}
     </RowView>
+  );
+  const row = verbUnder ? (
+    <View style={{ backgroundColor: c.surf }}>
+      {line}
+      {/* under the words, where they start; the row's neighbour, not its child (no button in a button) */}
+      <View style={{ paddingLeft: lead ? component.listRow.inset : space[4], paddingRight: space[4], paddingBottom: space[3] }}>{verbButton}</View>
+    </View>
+  ) : (
+    line
   );
   return (
     <>

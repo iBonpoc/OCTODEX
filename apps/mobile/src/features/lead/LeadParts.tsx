@@ -447,25 +447,31 @@ export function TasksBlock({ subjectType, subjectId }: { subjectType: Task["subj
         lead={{ done: !!x.doneAt, onToggle: () => toggle(x), label: `${x.doneAt ? t("task.undo") : t("task.done")}: ${x.title}`, testID: `${subjectType}-task-check-${x.id}` }}
         title={x.title}
         subtitle={[x.dueAt ? `${day(x.dueAt)} ${time(x.dueAt)}` : t("task.noDate"), memberLabel(who, t)].filter(Boolean).join(" · ")}
+        // «Просрочено» in the line under the date, not alone at the top right (review of #3566)
         status={isOverdueTask(x) ? { status: "bad", label: t("task.overdue") } : undefined}
+        statusBelow
         swipe={{ left: [{ key: "done", label: t(x.doneAt ? "swipe.reopen" : "swipe.done"), icon: x.doneAt ? "undo" : "check", tone: x.doneAt ? undefined : "ok", full: true, onPress: () => toggle(x), testID: `${subjectType}-task-done-${x.id}` }] }}
         wrap
         onPress={() => setEdit(x)}
       />
     );
   };
+  const onNew = () => setEdit({ subjectType, subjectId, title: "", assigneeId: db.me, dueAt: at(1, 9) });
+  // the screen is «Задачи» already: no second «Задачи» over the list — «Новая задача» stands at the group's right (as the lead's tasks)
   return (
-    <View style={{ gap: space[2] }}>
-      <SectionTitle
-        title={t("task.title")}
-        right={<Button label={t("task.new")} icon="plus" size="sm" variant="ghost" onPress={() => setEdit({ subjectType, subjectId, title: "", assigneeId: db.me, dueAt: at(1, 9) })} />}
-      />
+    <>
       <GroupedList>
-        {open.length ? <ListGroup separate testID={`${subjectType}-tasks-open`}>{open.map(row)}</ListGroup> : <T v="caption" tone="mut">{t("task.none")}</T>}
+        {open.length ? (
+          <ListGroup separate all={{ label: t("task.new"), onPress: onNew, testID: `${subjectType}-task-new` }} testID={`${subjectType}-tasks-open`}>
+            {open.map(row)}
+          </ListGroup>
+        ) : (
+          <Empty icon="check" title={t("task.none")} action={<Button testID={`${subjectType}-task-new`} label={t("task.new")} icon="plus" variant="secondary" onPress={onNew} />} />
+        )}
         <ListGroup separate title={t("task.doneList")} testID={`${subjectType}-tasks-done`}>{done.slice(0, 5).map(row)}</ListGroup>
       </GroupedList>
       <TaskSheet value={edit} onClose={() => setEdit(null)} />
-    </View>
+    </>
   );
 }
 /** today of the company + n days at h:00 of its clock (П4b) */

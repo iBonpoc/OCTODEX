@@ -15,7 +15,7 @@ import { attentionHref, type AttentionItem } from "./attention";
 import { attentionPeople, subjectOf } from "./attentionPeople";
 import { AssignSheet, ReplySheet } from "./sheets";
 import { cleanPhone, telHref } from "./contactLinks";
-import { enRouteSms } from "./jobHistory";
+import { enRouteSms, lateSms } from "./jobHistory";
 import { useConsentQuestion } from "./LocationParts";
 import { smsWithBody } from "./sms";
 import { formatDayKey, minuteIn } from "./zone";
@@ -83,8 +83,8 @@ export function useAttentionVerbs() {
 
 /** the icon of a reason's verb on a 56 row (П6: an icon with its words for VoiceOver, the words also in the row's line) */
 const VERB_ICON: Partial<Record<AttentionItem["kind"], IconKey>> = {
-  lead: "message",
-  unassigned: "user",
+  lead: "reply",
+  unassigned: "userCheck",
   schedule: "calendar",
   visitNoShow: "calendar",
   late: "phone",
@@ -240,13 +240,15 @@ export function useGreeting() {
 
 /**
  * «Triage»: the rest of the queue — one reason per row, each its own frame (rule 12, #3519 В1; DS §5.5), every row opens its record.
- * The reason is the title (two lines) with the phone beside it, the person the line under it, the amount and the reason's StatusPill
- * line 3; the verb and the call are icons named for VoiceOver (as «Требует действия» of «Главная»). The wrapper keeps
- * `list-card` round the row AND its icons (the icons are the row's neighbours, not its children).
+ * The reason is the title (two lines) with the phone beside it, the person under it (when the reason does not name them already),
+ * the sum and the reason's StatusPill the last line of every row (`statusBelow`: one look for all). The step that settles the reason
+ * is a WORD (`verb`: «Ответить», «Назначить мастера», «Просмотрено»…; DS §5.5 «глагол решения — словом»), the contact ways are
+ * icons: «Позвонить», and for «Мастер опаздывает» also an SMS to the client in the client's language. The wrapper keeps `list-card`
+ * round the row AND its buttons (they are the row's neighbours, not its children).
  */
 export function AttentionRows({ items }: { items: AttentionItem[] }) {
   const { db, role } = useStore();
-  const { t, money } = useI18n();
+  const { t, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   return (
@@ -258,29 +260,35 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
           const lead = s.leadId ? db.leads.find((x) => x.id === s.leadId) : undefined;
           // a reason with no client or lead (a refused money change): its status word, not empty initials
           const name = who?.name ?? lead?.name ?? (it.name || t(it.chip, waitParams(it.params, t)));
-          const phone = who?.phone ?? lead?.phone;
-          const v = verb(it);
           const label = t(it.label, waitParams(it.params, t));
-          const icon = VERB_ICON[it.kind];
-          // «Мастер опаздывает»: its verb already is the call
-          const tel = it.kind === "late" ? null : telHref(phone);
+          // «Мастер опаздывает»: its «verb» is a call — a contact way, so an icon with the visit's client, and an SMS beside it
+          const visit = it.kind === "late" ? db.visits.find((x) => x.id === it.refId) : undefined;
+          const client = visit ? visitContext(db, visit).customer : undefined;
+          const phone = visit ? client?.phone : (who?.phone ?? lead?.phone);
+          const tel = telHref(phone);
+          const sms = visit && cleanPhone(phone) ? smsWithBody(cleanPhone(phone)!, lateSms(db, client?.id)) : "";
+          const v = it.kind === "late" ? undefined : verb(it);
+          const actions: IconAction[] = [
+            ...(tel ? [{ icon: "phone" as IconKey, a11y: `${t("visit.call")} ${client?.name ?? name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `triage-call-${it.id}` }] : []),
+            ...(sms ? [{ icon: "sms" as IconKey, a11y: `${t("contact.sms")} ${client?.name ?? name}`, onPress: () => void Linking.openURL(sms).catch(() => undefined), testID: `triage-sms-${it.id}` }] : []),
+          ];
           return (
             <View key={it.id} testID="list-card">
               <GroupRow
-                // #3017 (as clients and leads): the phone beside the reason (under it when they do not fit), the person in line 2, the
-                // amount and the StatusPill in line 3 — the right side keeps only the icons, the reason keeps the width
                 title={label}
                 titleNote={phone}
                 // the reason mostly names the person already («Просрочен счёт · David Kim») — then the name is not said twice
                 subtitle={label.includes(name) ? undefined : name}
                 lead={{ initials: initials(name) }}
-                // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8)
-                value={(office || it.kind === "rejected") && it.amountCents ? money(it.amountCents) : undefined}
+                // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8);
+                // an overview's sum — whole dollars (rule 31)
+                value={(office || it.kind === "rejected") && it.amountCents ? moneyWhole(it.amountCents) : undefined}
                 status={{ status: it.status, label: t(it.chip, waitParams(it.params, t)) }}
-                actions={[
-                  ...(v && icon ? [{ icon, a11y: `${v.label} ${name}`, onPress: v.onPress, testID: `triage-verb-${it.id}` }] : []),
-                  ...(tel ? [{ icon: "phone" as IconKey, a11y: `${t("visit.call")} ${name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `triage-call-${it.id}` }] : []),
-                ]}
+                statusBelow
+                actions={actions}
+                verb={v ? { label: v.label, onPress: v.onPress, a11y: `${v.label} ${name}`, testID: `triage-verb-${it.id}` } : undefined}
+                // DS §5.5: a row that only opens its screen shows «›»
+                chevron={!v && !actions.length}
                 wrap
                 onPress={() => router.push(attentionHref(it))}
               />
@@ -292,4 +300,3 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
     </>
   );
 }
-

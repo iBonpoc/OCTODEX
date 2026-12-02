@@ -5945,4 +5945,18 @@ export const en: Dict = {
   "ds.cw.mainStep": "The main step is the button at the bottom: “Book an estimate”",
   "ds.cw.wonHint": "“Client” — no manual transitions: the badge has no “⌄” and does not press",
   "ds.cw.offlineHint": "Offline: a transition that needs the server is pale; a tap says “Needs a connection”",
+  // #3519 В1 — list rows (each record its own frame): notices, «Needs attention», showcase
+  "rw3519.more": "{n} more",
+  "rw3519.approved": "Estimate approved · {name}",
+  "rw3519.viewed": "Estimate opened · {name}",
+  "rw3519.clientSigned": "Estimate signed by the client · {name}",
+  "rw3519.deposit": "Deposit paid · {name}",
+  "rw3519.invoicePaid": "Invoice paid · {name}",
+  "rw3519.lateWho": "{tech} → {client}",
+  "rw3519.late": "Running late",
+  "rw3519.notLeft": "not left yet · start {time}",
+  "rw3519.enRoute": "on the way since {time}",
+  "rw3519.enRouteNoTime": "on the way",
+  "rw3519.lateSms": "Hi {name}! {company}: your technician is running a little late. We'll text you as soon as they're on the way.",
+  "ds.proto.verbRow": "A row with a decision: the word on the right, contact as icons",
 };

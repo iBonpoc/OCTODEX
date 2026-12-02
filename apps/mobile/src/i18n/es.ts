@@ -5945,4 +5945,18 @@ export const es: Dict = {
   "ds.cw.mainStep": "El paso principal es el botón de abajo: «Agendar evaluación»",
   "ds.cw.wonHint": "«Cliente» — sin cambios manuales: la insignia no tiene «⌄» y no se pulsa",
   "ds.cw.offlineHint": "Sin conexión: el cambio que necesita el servidor está atenuado; al tocarlo dice «Se necesita conexión»",
+  // #3519 В1 — filas de listas (cada registro en su marco): avisos, «Requiere atención», muestrario
+  "rw3519.more": "{n} más",
+  "rw3519.approved": "Presupuesto aprobado · {name}",
+  "rw3519.viewed": "Presupuesto abierto · {name}",
+  "rw3519.clientSigned": "Presupuesto firmado por el cliente · {name}",
+  "rw3519.deposit": "Depósito pagado · {name}",
+  "rw3519.invoicePaid": "Factura pagada · {name}",
+  "rw3519.lateWho": "{tech} → {client}",
+  "rw3519.late": "Con retraso",
+  "rw3519.notLeft": "no ha salido · inicio {time}",
+  "rw3519.enRoute": "en camino desde las {time}",
+  "rw3519.enRouteNoTime": "en camino",
+  "rw3519.lateSms": "¡Hola, {name}! {company}: su técnico se retrasa un poco. Le escribiremos en cuanto esté en camino.",
+  "ds.proto.verbRow": "Fila con una decisión: la palabra a la derecha, el contacto con iconos",
 };

@@ -45,24 +45,36 @@ export function NoticeWatcher() {
 
 /**
  * One notice as a row of its own frame (rule 12, #3519 В1; DS §5.5) — «Сегодня» and the bell's screen (/notifications) draw the
- * same row; the caller puts the rows in a `ListGroup separate`. The wrapper keeps `notice-card` round the row AND its quick
- * actions (they are the row's neighbours, not its children): «Запланировать работу» and «Позвонить» are icons named for VoiceOver.
+ * same row; the caller puts the rows in a `ListGroup separate`. As a reason of «Требует внимания» (review of #3566): the title says
+ * what happened and to whom («Смета одобрена · James O'Connor»), then each fact its own line — the phone, the estimate and the day,
+ * the address (the town never cut) — and the last line the sum (whole dollars, rule 31) and the StatusPill (its icon beside its word).
+ * «Запланировать работу» settles it — a word (`verb`); «Позвонить» is a contact way — an icon. A late visit: «Alex Petrov → Sarah
+ * Mitchell», «не выехал · начало 8:30 AM», «Опаздывает». The wrapper keeps `notice-card` round the row AND its buttons.
  */
 export function useNoticeCard() {
   const { db } = useStore();
-  const { t, day, money } = useI18n();
-  const text = useNoticeText();
+  const { t, day, moneyWhole, time } = useI18n();
+  const tz = companyTz(db.company);
   const go = (n: Notice) => {
     const href = noticeHref(n);
     return href ? () => router.push(href as Href) : undefined;
   };
   const lateCard = (n: Notice) => {
-    const word = t(n.late === "en_route" ? "late.enRoute" : "late.notLeft");
+    const at = n.lateAt ? noticeTime(n, n.lateAt, tz, time) : "";
+    const how = n.late === "not_left" ? t("rw3519.notLeft", { time: at }) : at ? t("rw3519.enRoute", { time: at }) : t("rw3519.enRouteNoTime");
     return (
       <View key={n.id} testID="notice-card">
-        {/* the status word is the title, its icon on the right (rule 2: icon + word); the sentence — the tech, the client, the
-            start — two lines under it */}
-        <GroupRow title={word} subtitle={text(n)} lead={{ icon: NOTICE_ICON[n.kind] }} status={{ status: "warn", label: word, iconOnly: true }} wrap onPress={go(n)} />
+        <GroupRow
+          title={t("rw3519.lateWho", { tech: n.tech ?? "", client: n.customer })}
+          subtitle={how}
+          lead={{ icon: NOTICE_ICON[n.kind] }}
+          status={{ status: "warn", label: t("rw3519.late") }}
+          statusBelow
+          wrap
+          // DS §5.5: a row that only opens its screen shows «›»
+          chevron={!!noticeHref(n)}
+          onPress={go(n)}
+        />
       </View>
     );
   };
@@ -79,24 +91,25 @@ export function useNoticeCard() {
     const needsDate = n.kind === "estimate.approved" && !!n.jobId && !db.visits.some((v) => v.jobId === n.jobId);
     const name = n.customer || c?.name || "—";
     const tel = telHref(c?.phone);
-    const what = cents && n.kind === "deposit.paid" ? t("card.val.deposit") : undefined;
+    const head = { "estimate.approved": "rw3519.approved", "estimate.viewed": "rw3519.viewed", "estimate.client_signed": "rw3519.clientSigned", "deposit.paid": "rw3519.deposit", "invoice.paid": "rw3519.invoicePaid" } as const;
     return (
       <View key={n.id} testID="notice-card">
         <GroupRow
-          // #3017 (as clients and leads): the phone beside the name; line 2 (two lines) — which estimate, when, where; line 3 — the
-          // sum and the StatusPill; the right side keeps only the icons
-          title={name}
-          titleNote={c?.phone}
-          subtitle={[est?.number, est?.title, what, day(n.at), addr].filter(Boolean).join(" · ")}
+          title={t(head[n.kind], { name })}
           wrap
+          lines={[
+            ...(c?.phone ? [{ text: c.phone }] : []),
+            ...([est?.number, est?.title, day(n.at)].some(Boolean) ? [{ text: [est?.number, est?.title, day(n.at)].filter(Boolean).join(" · ") }] : []),
+            ...(addr ? [{ text: addr, address: true }] : []),
+          ]}
           lead={{ icon: NOTICE_ICON[n.kind] }}
-          value={cents ? money(cents) : undefined}
+          value={cents ? moneyWhole(cents) : undefined}
           // read only: the notice tells what the client did, nothing to move by hand
           status={clientSigned ? { status: "warn", label: t("est.awaitingCountersign") } : { status: viewed ? "info" : "ok", label: viewed ? t("notice.viewedChip") : paid ? t("money.paid") : t("st.approved") }}
-          actions={[
-            ...(needsDate ? [{ icon: "calendar" as const, a11y: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${n.jobId}`), testID: `notice-schedule-${n.id}` }] : []),
-            ...(tel ? [{ icon: "phone" as const, a11y: `${t("visit.call")} ${name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `notice-call-${n.id}` }] : []),
-          ]}
+          statusBelow
+          actions={tel ? [{ icon: "phone", a11y: `${t("visit.call")} ${name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `notice-call-${n.id}` }] : []}
+          verb={needsDate ? { label: t("sch.title"), a11y: `${t("sch.title")} ${name}`, onPress: () => router.push(`/job/schedule?jobId=${n.jobId}`), testID: `notice-schedule-${n.id}` } : undefined}
+          chevron={!tel && !needsDate && !!noticeHref(n)}
           onPress={go(n)}
         />
       </View>
@@ -104,7 +117,7 @@ export function useNoticeCard() {
   };
 }
 
-/** Unread notices on the office «Today» (spec 06, PR9): one row per event, each its own frame; «Pick a date» an icon of the row. */
+/** Unread notices on the office «Today» (spec 06, PR9): one row per event, each its own frame; «Pick a date» the word of the row. */
 export function NoticesCard() {
   const { db, readNotices, role } = useStore();
   const { t } = useI18n();
