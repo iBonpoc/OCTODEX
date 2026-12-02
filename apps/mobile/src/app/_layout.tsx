@@ -30,6 +30,7 @@ import { NameAsk } from "@/nav/NameAsk";
 import { RemovedCompanyNotice } from "@/nav/RemovedCompanyNotice";
 import { CompanySheetHost, CompanySwitchNotice } from "@/features/CompanySwitcher";
 import { BootRoot, useBootDone } from "@/features/boot";
+import { ErrorReporter } from "@/features/ErrorReporter";
 
 function Shell() {
   const { c, name } = useTheme();
@@ -41,6 +42,8 @@ function Shell() {
       <ToastProvider>
         <NavMenuProvider>
           <NoticeWatcher />
+          {/* #1555: the app's own error reports (spec 78) — nothing on screen */}
+          <ErrorReporter />
           <SlashToSearch />
           {/* 820/1280: the side menu next to every screen (docs/specs/13 §2.5); the phone: nothing here */}
           <View style={{ flex: 1, flexDirection: "row" }}>
