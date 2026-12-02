@@ -2,8 +2,8 @@
  * «Компания → Модули → Gutters → Цены и прайс» (docs/specs/33-gutters-settings.md П22.10, M7d).
  * Labor prices (founder О4: labor on its own lines — install by storey, a downspout by storey, a cut corner, tear-off,
  * tile) and the parts of a job of the company's defaults, each found in the company's price list by its properties
- * (catalogMatch) — or «not in the price list» with «Создать» (a TEST price, rule 9) and «Привязать» (an item of the list
- * without properties). «Создать позиции сразу» makes all the missing ones: test prices, never twice (catalog.save
+ * (catalogMatch) — or «not in the price list» with «Создать» (a sample price, rule 9) and «Привязать» (an item of the list
+ * without properties). «Создать позиции сразу» makes all the missing ones: sample prices, never twice (catalog.save
  * onlyNew, fixed ids). A price is changed in a sheet (spec 53 §6.3: the card, then «Сохранить» — QuickPriceSheet of the core,
  * cost and markup as in the core's item editor); the full editor (/catalog/<id>) is one tap further.
  * The director and the office (catalog rights, staff) change them; only while the module is active (founder О2).
@@ -144,7 +144,7 @@ export default function GutterPricesScreen() {
         density={desktop ? "row" : "rich"}
         // «нет в прайсе» is said once, by the banner above with its number (#1426: 24 same chips were a wall); the card shows «—»
         edge={null}
-        // no «Создать с тестовой ценой» on every row (#1426, the director's look at the shots: the banner's «Создать позиции сразу»
+        // no «Создать» with a sample price on every row (#1426, the director's look at the shots: the banner's «Создать позиции сразу»
         // is the same action 24 times over); one row is made from its card: a tap opens the sheet with that action (DS Б9)
         onPress={ro ? undefined : () => setBindFor(row)}
       />
@@ -169,7 +169,7 @@ export default function GutterPricesScreen() {
       <View style={{ gap: space[4] }} testID="gpr-screen">
         <T v="body" tone="mut">{t(k("intro"))}</T>
         {/* the screen's state — ONE banner, the most urgent (DS Б9, §15.3; #1426): off → read only; not staff → ask; missing → the
-            number and «Создать позиции сразу»; all there → said once, with the test prices still to set */}
+            number and «Создать позиции сразу»; all there → said once, with the sample prices still to set */}
         {!active ? (
           <Banner
             tone="warn"

@@ -129,24 +129,32 @@ describe("создать позиции сразу — тестовые цены
 
 describe("$ под рисунком из прайса компании", () => {
   const parts = computeGutterParts(sampleJob({})).parts;
-  it("без прайса — как раньше (тестовые ставки), «тестовые цены» видно", () => {
+  it("без прайса — ставки-образец; признака «тестовая» нет (#3344, правило 9)", () => {
     const r = listPreview(parts, []);
     expect(r.listed).toBe(0);
-    expect(r.test).toBe(true);
+    expect("test" in r).toBe(false);
   });
-  it("все детали в прайсе настоящими ценами — сумма из прайса, без «тестовые»", () => {
+  it("все детали в прайсе настоящими ценами — сумма из прайса", () => {
     const rows = [...materialRows({}), ...laborRows()];
     const real = missingItems(C, rows, [], name).map((it) => ({ ...it, placeholder: false, priceCents: 1234, ...(it.kind === "material" ? { costCents: 1234 } : {}) }));
     const r = listPreview(parts, real);
     const client = parts.filter((p) => p.use !== "purchase");
     expect(r.listed).toBe(client.length);
-    expect(r.test).toBe(false);
     // Σ qty × 1234, decimal, half up
     expect(r.totalCents).toBe(Math.round(client.reduce((s, p) => s + Number(p.qty) * 1234, 0)));
   });
-  it("в прайсе тестовая позиция — «тестовые цены» остаются", () => {
+  it("позиции-образцы в прайсе: сумма из них, без признака «тестовая» (#3344)", () => {
     const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
-    expect(listPreview(parts, made).test).toBe(true);
+    const r = listPreview(parts, made);
+    expect(r.listed).toBeGreaterThan(0);
+    expect("test" in r).toBe(false);
+  });
+  it("#3344 (правило 9): ни одна надпись модуля Gutters ни на одном языке не говорит «тестовая цена»", async () => {
+    for (const lang of ["ru", "en", "es"] as const) {
+      const dict = (await import(`../src/i18n/${lang}.ts`))[lang] as Record<string, string>;
+      const bad = Object.entries(dict).filter(([k, v]) => k.startsWith("mod.gutters.") && /тестов|\btest\b|de prueba/i.test(v)).map(([k]) => k);
+      expect(bad, lang).toEqual([]);
+    }
   });
 });
 
