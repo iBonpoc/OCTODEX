@@ -186,9 +186,10 @@ function LeadsList() {
         empty={
           <Empty
             icon="leads"
-            title={q.trim() ? t("proto.leads.emptySearch") : visible.length ? t("proto.leads.emptyChip") : t("inbox.empty")}
+            // a search that found nothing is the template's own «Ничего не нашлось по „…“» (#3561, listEmpty.ts): here — no search
+            title={visible.length ? t("proto.leads.emptyChip") : t("inbox.empty")}
             // the tech sees only his own (13 §2.3): say which, not «from Thumbtack and the website»
-            hint={q.trim() ? undefined : t(office ? "inbox.emptyHint" : "leads.empty.tech")}
+            hint={t(office ? "inbox.emptyHint" : "leads.empty.tech")}
             action={<Button testID="leads-empty-new" label={t("quick.lead")} icon="plus" variant="secondary" onPress={newLead} />}
           />
         }

@@ -44,7 +44,8 @@ exports.run = async (h) => {
   await h.go(`/job/${part.jobId}`);
   await money_tab();
   const cardA = p.getByTestId(`job-invoice-${part.id}`).locator("visible=true");
-  h.expect((await cardA.innerText()).includes(money(24200)), `job: the partly paid invoice owes ${money(24200)}`);
+  // #3574 (rule 31): the job's invoice row is an overview — whole dollars ($242); the open invoice keeps the cents
+  h.expect((await cardA.innerText()).includes("$242") && !(await cardA.innerText()).includes("$242.00"), "job: the partly paid invoice owes $242 (whole dollars)");
   await h.go(`/job/${over.jobId}`);
   await money_tab();
   const cardB = p.getByTestId(`job-invoice-${over.id}`).locator("visible=true");
