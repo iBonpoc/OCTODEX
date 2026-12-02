@@ -6,8 +6,8 @@
  * C3): the properties that matter for the kind of part (`matchAttrs`) and the same unit. Labor is an item too
  * (kind = labor, properties work / story — founder О4: labor on its own lines).
  *
- * «Создать позиции сразу» makes the missing items with TEST prices only (rule 9: `placeholder`, the core shows
- * «тестовая цена»). Each made item's id is fixed by the company and the part (`stableItemId`) and goes to the server as
+ * «Создать позиции сразу» makes the missing items with sample prices only (rule 9: `placeholder` — the company changes them;
+ * no «test» mark anywhere, only one reminder before the first sending). Each made item's id is fixed by the company and the part (`stableItemId`) and goes to the server as
  * «insert, or nothing if it is there» (catalog.save onlyNew): a second press, a second phone, the queue sending twice —
  * one item, and a price someone already set is never overwritten by the test one.
  */
@@ -58,6 +58,13 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
   // («колено A round»). The 45° elbow takes that price until the company prices its own — nothing to move, no $0 line
   for (const alt of ROUND_ELBOW_FALLBACK(want)) {
     const it = catalogMatch(pool, alt)[0];
+    if (it) return it;
+  }
+  // С5 (spec 33-consumption §2.4, spec 73): before v8 the tear-off had no storey — a company's «Tear-off» item without a storey prices
+  // every storey until the company prices one of its own (the storey's own item wins above); nothing is moved
+  if (want.work === "tearoff" && want.story) {
+    const { story: _s, ...plain } = want;
+    const it = catalogMatch(pool.filter((x) => !x.attributes?.story), plain)[0];
     if (it) return it;
   }
   // М8 («Расход v2» PR-2): a copper or zinc job's screw, anchor or strap strip carries its metal; a company that priced the same fastener
@@ -173,6 +180,9 @@ export function priceFromOtherDegree(catalog: readonly CatalogItem[], p: Pick<Pa
   // М8 (review PR-2): a copper fastener priced by the same fastener without a metal borrows its price too — its own name in the line, and
   // the price list still shows its own item missing («Создать позиции сразу» makes it; its price is then its own)
   if (p.attrs.metal && METAL_FALLBACK_PARTS.has(p.attrs.part ?? "") && it.attributes?.metal !== p.attrs.metal) return true;
+  // С5 (spec 73): a storey's tear-off priced by the old item without a storey borrows it — the line keeps its own name, the price list
+  // shows the storey's own item missing (its price may differ: §2.15 п.8)
+  if (p.attrs.work === "tearoff" && p.attrs.story && !it.attributes?.story) return true;
   // the #871 «A» name of the 45° elbow is the same elbow under its old name — not another degree
   return p.attrs.part === "elbow" && p.attrs.shape === "round" && ROUND_DEFAULT_STYLES.has(p.attrs.style ?? "") && it.attributes?.style !== p.attrs.style;
 }
@@ -186,7 +196,7 @@ export const PART_WORDS = new Set([
   // a downspout's wall fasteners: the kit is named by its part (#1805: they were shown as codes)
   "sickle_hook", "u_bracket", "conductor_bracket", "brick_hook", "brick_hook_hd", "conductor_band", "hinged_hook", "pipe_cleat",
 ]);
-export const WORK_WORDS = new Set(["install", "downspout", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install"]);
+export const WORK_WORDS = new Set(["install", "downspout", "corner_cut", "bend", "solder", "tearoff", "tile", "cleaning", "flush", "guard_install", "tearoff_ds", "guard_remove", "haul"]);
 
 /* ---------- the parts the company prices ---------- */
 
@@ -203,7 +213,11 @@ export const LABOR_PARTS: readonly PartQty[] = [
   labor("labor.bend", "ea", { work: "bend" }),
   // «Пайка швов» (М7, «Расход v2» PR-2): a copper or zinc job's solder points, each
   labor("labor.solder", "ea", { work: "solder" }),
-  labor("labor.tearoff", "ft", { work: "tearoff" }),
+  // demolition by storey (spec 73 PR-A, С1–С4): the old gutter and downspout, ft; the old guards, ft; the haul, one a job
+  ...LABOR_STORIES.map((s) => labor(`labor.tearoff.story${s}`, "ft", { work: "tearoff", story: s })),
+  ...LABOR_STORIES.map((s) => labor(`labor.tearoff_ds.story${s}`, "ft", { work: "tearoff_ds", story: s })),
+  labor("labor.guard_remove", "ft", { work: "guard_remove" }),
+  labor("labor.haul", "ea", { work: "haul" }),
   labor("labor.tile", "ft", { work: "tile" }),
   // the starter estimates (#1323): a cleaning, a downspout flush and a guard installation are priced like the rest of the labor
   labor("labor.cleaning", "ft", { work: "cleaning" }),
@@ -249,7 +263,9 @@ export function sampleJob(raw: unknown): MeasurementInput {
  * the same item. A line with no part (labor: work, storey) or a part the sample job has no row for stays as it is.
  */
 export function starterWant(settings: unknown, match: Record<string, string>): Record<string, string> {
-  if (!match.part) return match;
+  // a labor by storey a starter names without one (the tear-off of «Замена», spec 73): the 1st storey's item first; a company's old item
+  // without a storey still serves (the line's wider match), never one of another storey
+  if (!match.part) return match.work && !match.story && LABOR_PARTS.some((x) => x.attrs.work === match.work && x.attrs.story) ? { ...match, story: "1" } : match;
   const row = materialRows(settings).find((r) => matchAttrs(r.part).part === match.part);
   return row ? { ...matchAttrs(row.part), ...match } : match;
 }
@@ -281,7 +297,7 @@ export function stableItemId(companyId: string, key: string): string {
   return uuid ? uuidV5(companyId, `gutters:${key}`) : uuidV5(MODULE_NS, `${companyId}:gutters:${key}`);
 }
 
-/** the TEST price of a part (rule 9): the $ under the drawing's rate of its section and unit; none → $0 */
+/** the sample price of a part (rule 9): the $ under the drawing's rate of its section and unit; none → $0 */
 export const testPriceCents = (p: Pick<PartQty, "section" | "unit">, rates: PreviewRates = TEST_RATES) => rates[`${p.section}.${p.unit}`] ?? 0;
 
 /**
@@ -289,7 +305,7 @@ export const testPriceCents = (p: Pick<PartQty, "section" | "unit">, rates: Prev
  * price marked `placeholder`. A row whose fixed id is already on the phone is skipped (made before, maybe renamed or
  * re-bound since); two rows of one item make it once.
  */
-export function missingItems(companyId: string, rows: readonly PriceRow[], catalog: readonly CatalogItem[], name: (p: PartQty) => string): CatalogItem[] {
+export function missingItems(companyId: string, rows: readonly PriceRow[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, supplierOf?: (p: PartQty) => string | undefined): CatalogItem[] {
   const ids = new Set(catalog.map((it) => it.id));
   const out = new Map<string, CatalogItem>();
   for (const { key, part } of rows) {
@@ -317,7 +333,10 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
     // #2227: the one item for every colour takes the price of a colour already in that group, the same way
     const g = made.attributes?.priceGroup;
     const peer = g ? catalog.find((c) => c.attributes?.priceGroup === g) : undefined;
-    out.set(id, peer ? { ...made, priceCents: peer.priceCents, placeholder: peer.placeholder, costCents: peer.costCents, vendorTaxBps: peer.vendorTaxBps, markupBps: peer.markupBps } : made);
+    // spec 51 §14 С4 (#3321): a new item gets the supplier of its part's group
+    const sup = part.kind === "labor" ? undefined : supplierOf?.(part);
+    const priced = peer ? { ...made, priceCents: peer.priceCents, placeholder: peer.placeholder, costCents: peer.costCents, vendorTaxBps: peer.vendorTaxBps, markupBps: peer.markupBps } : made;
+    out.set(id, sup ? { ...priced, supplierId: sup } : priced);
   }
   return [...out.values()];
 }
@@ -339,21 +358,18 @@ export const bindItem = (it: CatalogItem, p: Pick<PartQty, "key" | "kind" | "att
 /* ---------- the $ under the drawing ---------- */
 
 /**
- * The $ under the drawing from the company's list (M7d): a part with an item takes its price, the rest the TEST rate.
- * `test` — some of the sum is a test price (a rate, or an item still marked «тестовая цена»): the chip stays.
+ * The $ under the drawing from the company's list (M7d): a part with an item takes its price, the rest the sample rate.
+ * No «test» flag (#3344, rule 9: founder 16.11 «Нигде нет её. Надписи этой») — nothing on a screen may say a price is a test one.
  */
 export function listPreview(parts: readonly PartQty[], catalog: readonly CatalogItem[], rates: PreviewRates = TEST_RATES) {
-  let test = false;
   const priced = catalog.filter(live);
   const r = gutterPreview(parts, rates, (p) => {
     const it = findPriced(priced, p).it;
     if (!it) return undefined;
-    if (it.placeholder) test = true;
     // the core's price of an item (a material: cost × supplier tax × markup, as the estimate's line from the list)
     return catalogUnitPrice(it);
   });
-  const client = parts.filter((p) => p.use !== "purchase").length;
-  return { ...r, test: test || r.listed < client };
+  return r;
 }
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;

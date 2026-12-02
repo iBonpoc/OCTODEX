@@ -32,7 +32,7 @@ describe("значки статуса: черновик ≠ нет / отмен�
   it("черновик заказа поставщику — draft, отменён — нет", () => {
     expect(PO_DRAFT).toEqual({ draft: true, cancelled: false, sent: false, partially_received: false, received: false });
   });
-  it("слово плашки статуса — `caption` 13/600 как в «Графите», не `micro` 12", () => {
+  it("слово плашки статуса — `caption` 13/600, не `micro` 12", () => {
     const src = readFileSync(join(__dirname, "../src/ui/statusPill.tsx"), "utf8");
     expect(src).toMatch(/<T v="caption" w="semibold" capped/);
     expect(src).not.toMatch(/v="micro"/);

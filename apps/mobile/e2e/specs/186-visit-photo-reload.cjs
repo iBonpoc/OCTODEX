@@ -1,8 +1,9 @@
 const { visitStep, visitCameraAdd } = require("../visitScreen.cjs");
 /**
  * e2e 186 — фото выезда на вебе после перезагрузки («Лиды и клиенты» №13, долг 4; как в модуле, e2e 149 / #384).
- * The web file picker gives a `blob:` of the open page; after a reload it is dead. The photo stays in the data, the tile
- * shows the picture sign, the page never asks for the dead address (no empty preview, no ERR_FILE_NOT_FOUND).
+ * The web file picker gives a `blob:` of the open page; after a reload it is dead. #1523 (G-photo-path Ф-4, Э5): its file is
+ * kept in IndexedDB, so after a reload the photo is shown again — at a new address of this page, never the dead one (no
+ * empty preview, no ERR_FILE_NOT_FOUND); the data still holds the old address (the ops' format does not change).
  * Every view. Waits on what it checks.
  */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -47,16 +48,21 @@ exports.run = async (h) => {
   await p.reload();
   const tile = p.locator('[data-testid^="photo-thumb-"]').locator("visible=true").first();
   await tile.waitFor({ timeout: 8000 });
-  h.expect(!!(await photo()), "after a reload: the photo is still in the data");
-  await p.waitForTimeout(500);
-  h.expect((await p.evaluate(() => (window.__imgSrc || []).filter((u) => u.startsWith("blob:")).length)) === 0, "after a reload: the dead blob: is never loaded");
-  h.expect((await tile.locator("img").count()) === 0, "after a reload: the tile shows the picture sign");
+  const kept = await photo();
+  h.expect(!!kept && kept.uri.startsWith("blob:"), "after a reload: the photo is still in the data, at its old address");
+  // #1523: the tile shows the picture again, read from IndexedDB at a new address of this page, and it really loads
+  await waitFor(async () => (await tile.locator("img").count()) > 0, "after a reload: the tile shows the photo (#1523)");
+  await waitFor(
+    async () => tile.locator("img").first().evaluate((i) => i.complete && i.naturalWidth > 0),
+    "after a reload: the photo is loaded, not an empty preview",
+  );
+  const src = await tile.locator("img").first().getAttribute("src");
+  h.expect(!!src && src.startsWith("blob:") && src !== kept.uri, `after a reload: a new address of this page (${src})`);
+  h.expect((await p.evaluate((dead) => (window.__imgSrc || []).filter((u) => u === dead).length, kept.uri)) === 0, "after a reload: the dead blob: is never loaded");
   await h.shot("after-reload");
-  // the viewer too: the sign, not an empty picture; deleting still works
+  // the viewer too: the picture; deleting still works
   await tile.click();
-  await p.waitForTimeout(400);
-  h.expect((await h.sheet().locator("img").count()) === 0, "the viewer shows the sign");
-  h.expect((await p.evaluate(() => (window.__imgSrc || []).filter((u) => u.startsWith("blob:")).length)) === 0, "the viewer does not load it either");
+  await waitFor(async () => (await h.sheet().locator('img[src^="blob:"]').count()) > 0, "the viewer shows the photo");
   await h.sheet().getByRole("button", { name: "Удалить фото" }).click();
-  await waitFor(async () => ((await h.db()).visits.find((v) => v.id === v0.id)?.photos?.length ?? 0) === 1, "a dead photo can still be deleted");
+  await waitFor(async () => ((await h.db()).visits.find((v) => v.id === v0.id)?.photos?.length ?? 0) === 1, "a revived photo can still be deleted");
 };

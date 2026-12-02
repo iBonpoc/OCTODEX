@@ -2,7 +2,7 @@
   "name": "@octo/design-tokens",
   "version": "0.1.0",
   "private": true,
-  "description": "GoRix design tokens as TypeScript — the single source (RN, web, PDF); design/gorix/tokens.css and tokens.md are generated from it (npm run gen).",
+  "description": "GoRix design tokens as TypeScript — the single source (RN, web, PDF); design/gorix-ds/tokens/tokens.css and tokens.md are generated from it (npm run gen).",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {

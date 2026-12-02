@@ -1015,7 +1015,7 @@ interface ToastItem {
   undo?: GuardedUndo;
 }
 /**
- * A stack of up to `motion.toastStack` toasts, the newest on top (moved from the «Графит» pilot): a second action no longer takes
+ * A stack of up to `motion.toastStack` toasts, the newest on top: a second action no longer takes
  * away the «Вернуть» of the first. Each toast has its own clock (≥ 5 s; it stands while a finger is on the toast; with VoiceOver a
  * toast with «Вернуть» has none — `stackLife`). `grow` — the id of the toast on top, which then stays and takes the new text and
  * «Вернуть» with 5 fresh seconds (a series of deletions is one toast «Удалено позиций: N»). `show` returns the toast's id;
