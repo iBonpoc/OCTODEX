@@ -34,3 +34,5 @@ exports.run = async (h) => {
   h.expect(/Написать в поддержку/.test(await tid("auth-email-support").innerText()), "the button says where it goes");
   await h.shot("email-support");
 };
+// the refusal is a 400 from Auth (put in by the spec): its console line is expected
+exports.allowConsole = [/status of 400 /];
