@@ -134,6 +134,7 @@ export function changeOrderFromRow(r: Row, costs: Row[] = []): ChangeOrder {
   return {
     id: s(r.id), jobId: s(r.job_id), lines: lines.map((l) => ({
       id: s(l.id), name: s(l.name), quantity: String(l.quantity ?? "0"), unitPriceCents: n(l.unitPriceCents),
+      ...(typeof l.unit === "string" && l.unit ? { unit: l.unit } : {}),
       ...(l.taxable === true ? { taxable: true } : {}), ...(l.isOptional === true ? { isOptional: true, selected: l.selected === true } : {}),
       ...(l.clientVisible === false ? { clientVisible: false } : {}),
       ...(costOf.has(s(l.id)) ? { unitCostCents: costOf.get(s(l.id))! } : {}),
