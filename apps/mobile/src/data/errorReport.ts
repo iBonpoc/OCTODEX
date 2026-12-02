@@ -49,8 +49,12 @@ export function messageOf(e: unknown, name?: string, codes: unknown[] = []): str
   const n = NAME_OK.test(raw) ? raw : "Error";
   const parts = [...codes, field(e, "code"), field(e, "status")].map(codeOf).filter((x): x is string => !!x);
   const uniq = [...new Set(parts)].slice(0, 3);
-  const m = uniq.length ? `${n}: ${uniq.join(" · ")}` : n;
-  return MESSAGE_OK.test(m) ? m : n;
+  // the server takes up to 120 characters (app.client_error_message_ok): fewer codes rather than none
+  for (let k = uniq.length; k > 0; k--) {
+    const m = `${n}: ${uniq.slice(0, k).join(" · ")}`;
+    if (m.length <= 120 && MESSAGE_OK.test(m)) return m;
+  }
+  return n;
 }
 
 /* ---------- stack frames ---------- */
@@ -62,7 +66,14 @@ const PATH_OK = /^[A-Za-z0-9_./[\]()-]{1,160}$/;
 function placeOf(where: string): { path: string; line: string; col?: string } | null {
   const m = /^(.*?):(\d{1,7})(?::(\d{1,7}))?$/.exec(where.trim());
   if (!m) return null;
-  let p = m[1].replace(/^address at\s+/i, "").replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "").replace(/[?#].*$/, "").replace(/^\/+/, "");
+  const at = m[1].replace(/^address at\s+/i, "");
+  // a file on the device (`/private/var/containers/Bundle/Application/<id>/GoRix.app/main.jsbundle`, `/Users/<name>/…`,
+  // `file:///data/…`): only its name — the folders hold the install's id or the person's name (review of PR-2 №7)
+  const local = /^(file:\/\/)?\//i.test(at) || /^[A-Za-z]:\\/.test(at);
+  let p = local
+    ? (at.split(/[\\/]/).pop() ?? "")
+    : at.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "").replace(/^\/+/, "");
+  p = p.replace(/[?#].*$/, "");
   if (!p) p = "index";
   if (p.length > 160) p = p.slice(-160);
   // a place with anything but a file path's letters (a quote, an @, a space, letters of a name) is not sent at all

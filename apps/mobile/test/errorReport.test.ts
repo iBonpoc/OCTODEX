@@ -16,7 +16,7 @@ import {
   stackOf,
   type ErrorItem,
 } from "../src/data/errorReport";
-import { createBuffer, ERRORS_KEY, SEND_EVERY_MS } from "../src/data/errorBuffer";
+import { createBuffer, ERRORS_KEY, FATAL_WAIT_MS, globalHandlerOf, mayFlush, outboxRecordsOf, parseStored, SEND_EVERY_MS } from "../src/data/errorBuffer";
 
 const A = "a0000000-0000-4000-8000-000000000001";
 const B = "b0000000-0000-4000-8000-000000000002";
@@ -115,12 +115,12 @@ describe("С6 / С7 sending", () => {
   it("С6 no network: the batch waits on the phone; with the network it leaves and the buffer is empty", async () => {
     const { m, store } = mem();
     const buf = createBuffer(store);
-    buf.record(item({ uid: null }));
+    await buf.record(item({ uid: null }));
     const offline = vi.fn(async () => ({ error: { message: "TypeError: Failed to fetch", code: "" } }));
     expect(await buf.flush({ uid: A, device: DEV, send: offline, now: 0 })).toBe(0);
     expect(buf.items()).toHaveLength(1);
     await buf.settled();
-    expect(JSON.parse(m.get(ERRORS_KEY)!)).toHaveLength(1);
+    expect(parseStored(m.get(ERRORS_KEY)!).items).toHaveLength(1);
     // not again within the minute
     const ok = vi.fn(async () => ({ error: null }));
     expect(await buf.flush({ uid: A, device: DEV, send: ok, now: 1000 })).toBe(0);
@@ -128,33 +128,33 @@ describe("С6 / С7 sending", () => {
     expect(await buf.flush({ uid: A, device: DEV, send: ok, now: SEND_EVERY_MS + 1 })).toBe(1);
     expect(buf.items()).toHaveLength(0);
     await buf.settled();
-    expect(JSON.parse(m.get(ERRORS_KEY)!)).toEqual([]);
+    expect(parseStored(m.get(ERRORS_KEY)!).items).toEqual([]);
   });
   it("С7 the server refused (a limit, a bad body): the batch leaves anyway — never sent forever", async () => {
     const { store } = mem();
     const buf = createBuffer(store);
-    buf.record(item());
+    await buf.record(item());
     expect(await buf.flush({ uid: A, device: DEV, send: async () => ({ error: { code: "42501", message: "permission denied" } }), now: 0 })).toBe(1);
     expect(buf.items()).toHaveLength(0);
   });
   it("С17 under B: A's records stay, unsent; an account deleted drops its own records", async () => {
     const { store } = mem();
     const buf = createBuffer(store);
-    buf.record(item({ message: "AError" }));
+    await buf.record(item({ message: "AError" }));
     const send = vi.fn(async () => ({ error: null }));
     expect(await buf.flush({ uid: B, device: DEV, send, now: 0 })).toBe(0);
     expect(send).not.toHaveBeenCalled();
-    buf.record(item({ uid: B, message: "BError" }));
+    await buf.record(item({ uid: B, message: "BError" }));
     buf.forget(A);
     expect(buf.items().map((x) => x.message)).toEqual(["BError"]);
   });
   it("records survive a restart (read back from the key)", async () => {
     const { store } = mem();
     const one = createBuffer(store);
-    one.record(item({ message: "Saved" }));
+    await one.record(item({ message: "Saved" }));
     await one.settled();
     const two = createBuffer(store);
-    two.record(item({ message: "New" }));
+    await two.record(item({ message: "New" }));
     await two.settled();
     expect(two.items().map((x) => x.message)).toEqual(["Saved", "New"]);
   });
@@ -183,5 +183,81 @@ describe("the server's route words = the app's static route segments (app.client
     };
     walk(path.join(root, "src/app"));
     expect([...segs].filter((s) => !words.has(s)).sort(), "add them to app.client_error_route_words (a new migration)").toEqual([]);
+  });
+});
+
+describe("review of PR-2", () => {
+  const mem = () => {
+    const m = new Map<string, string>();
+    return { m, store: { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => void m.set(k, v) } };
+  };
+  it("№1 a refusal kept on the phone is recorded once, not on every start", async () => {
+    const { store } = mem();
+    const recs = outboxRecordsOf([{ id: "op1", kind: "payment.record", reason: "client_owes" }], [{ id: "op2", kind: "visit.save" }]);
+    expect(recs.map((r) => r.ref)).toEqual(["rejected:op1", "stuck:op2"]);
+    for (let start = 0; start < 3; start++) {
+      const buf = createBuffer(store); // a new start of the app reads the same key
+      for (const r of recs) await buf.record(reportOf(null, "outbox", { uid: A, companyId: B, route: null, ...r }), r.ref);
+      await buf.settled();
+    }
+    const last = createBuffer(store);
+    await last.record(item({ message: "Other" }));
+    expect(last.items().filter((x) => x.kind === "outbox").map((x) => [x.message, x.count])).toEqual([
+      ["OutboxRejected: payment.record · client_owes", 1],
+      ["OutboxStuck: visit.save", 1],
+    ]);
+  });
+  it("№2 a fatal error: the previous handler (the crash) only after the record is written", async () => {
+    const order: string[] = [];
+    let done!: () => void;
+    const written = new Promise<void>((r) => (done = r));
+    const h = globalHandlerOf((_e, fatal) => order.push(`prev:${fatal}`), () => written, () => new Promise(() => {}));
+    h(new Error("x"), true);
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    done();
+    await written;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(order).toEqual(["prev:true"]);
+    // not fatal: right away
+    h(new Error("y"), false);
+    expect(order).toEqual(["prev:true", "prev:false"]);
+    // a write that hangs: the crash still comes, after FATAL_WAIT_MS
+    const late: string[] = [];
+    const h2 = globalHandlerOf(() => late.push("prev"), () => new Promise(() => {}), (ms) => (expect(ms).toBe(FATAL_WAIT_MS), Promise.resolve()));
+    h2(new Error("z"), true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(late).toEqual(["prev"]);
+  });
+  it("sending only in a cloud company, online, signed in", () => {
+    expect(mayFlush("cloud", true, A)).toBe(true);
+    expect(mayFlush("demo", true, A)).toBe(false);
+    expect(mayFlush("cloud", false, A)).toBe(false);
+    expect(mayFlush("cloud", true, null)).toBe(false);
+  });
+  it("№4 a wipe while reading: the record of before the wipe never reaches the disk", async () => {
+    const { m, store } = mem();
+    let gen = 0;
+    let release!: () => void;
+    const slow = { getItem: async (k: string) => { await new Promise<void>((r) => (release = r)); return m.get(k) ?? null; }, setItem: store.setItem };
+    const buf = createBuffer(slow, () => gen);
+    const p = buf.record(item({ uid: A, message: "Late" }));
+    await new Promise((r) => setTimeout(r, 0));
+    gen += 1; // the account is deleted now
+    buf.forget(A);
+    release();
+    await p;
+    expect(m.has(ERRORS_KEY)).toBe(false);
+    expect(buf.items()).toEqual([]);
+  });
+  it("№7 a frame of a file on the device: its name only", () => {
+    expect(frameOf("    at foo (address at /private/var/containers/Bundle/Application/0E1A0000-0000-4000-8000-000000000001/GoRix.app/main.jsbundle:1:234)"))
+      .toBe("foo @ main.jsbundle:1:234");
+    expect(frameOf("bar@/Users/ann/Library/Developer/CoreSimulator/x/main.jsbundle:5:6")).toBe("bar @ main.jsbundle:5:6");
+  });
+  it("№8 never longer than the server takes", () => {
+    const m = messageOf({ name: "A".repeat(41), code: "C".repeat(23) + "1" }, undefined, ["D".repeat(23) + "2", "E".repeat(23) + "3"]);
+    expect(m.length).toBeLessThanOrEqual(120);
+    expect(m.startsWith("A".repeat(41) + ": ")).toBe(true);
   });
 });

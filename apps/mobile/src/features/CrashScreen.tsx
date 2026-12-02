@@ -50,7 +50,7 @@ export function CrashScreen({ error, retry }: { error: Error; retry: () => void 
     releaseSplash();
     console.error("[crash]", error?.message ?? error);
     // #1555: the crash is recorded for us (its name and stack frames only, never the message — spec 78 §4)
-    recordError(error, "render");
+    void recordError(error, "render");
   }, [error]);
   return (
     <StaticThemeProvider name={scheme === "light" ? "light" : "dark"}>
