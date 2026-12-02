@@ -272,9 +272,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   /** «Открыть» — look first (#2157), «Отправить» — the file to send at once (a phone) */
   const pdf = (kind: "client" | "crew", how: "open" | "send" = "open") => {
     const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
-    // the client's — the client's language, the crew's — the company's (#2158, rule 7: never the app's own)
-    // the crew's cut — in the language of this app (#3524); the client's drawing — the client's
-    const docLang = gutterDocLang(store.db, m, kind, lang);
+    // the client's drawing — the client's language; the crew's cut OPENED here — this app's language (#3524), SENT — the company's
+    // document language: who reads it is not known (rule 7; review #3599)
+    const docLang = gutterDocLang(store.db, m, kind, lang, how);
     const tt = tFor(docLang);
     // whose and where — or «Черновик · без адреса» (#2159), in the document's language
     const dw = docWho(store.db, m, tt("mod.gutters.pdf.draft"));
