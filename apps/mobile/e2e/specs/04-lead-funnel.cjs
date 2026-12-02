@@ -18,7 +18,7 @@ exports.run = async (h) => {
   await h.click("Смета");
   await require("../estimateLine.cjs").addCustom(h, "Replace water heater", "1850");
   await require("../estimateLine.cjs").saveSend(h); await h.page.waitForTimeout(700);
-  await h.page.getByTestId("send-copy").getByRole("button").first().click(); await h.page.waitForTimeout(400);
+  await h.page.getByTestId("send-copy").click(); await h.page.waitForTimeout(400);
   let db = await h.db();
   const kevin = db.leads.find((l) => l.name === "Kevin Brooks");
   h.expect(kevin.status === "estimate_sent", "lead → estimate sent");

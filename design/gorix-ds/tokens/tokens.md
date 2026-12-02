@@ -160,7 +160,6 @@
 | `radius.chip` | 999 |
 | `radius.card` | 22 |
 | `radius.inner` | 14 |
-| `radius.sheet` | 28 |
 | `radius.tip` | 8 |
 
 ## Размеры (`size`)
@@ -422,6 +421,8 @@
 | `component.select.swatchField` | 18 |
 | `component.select.swatchRow` | 24 |
 | `component.rowOption` | 48 |
+| `component.choiceRow.sub` | 56 |
+| `component.choiceRow.avatar` | 32 |
 | `component.tileMin` | 78 |
 | `component.optionTile.h` | 76 |
 | `component.optionTile.maxW` | 120 |
@@ -441,6 +442,7 @@
 | `component.statusPill.icon` | 16 |
 | `component.statusPill.padL` | 7 |
 | `component.statusPill.padR` | 9 |
+| `component.statusPill.hMenu` | 32 |
 | `component.checkList.dot` | 20 |
 | `component.checkList.row` | 34 |
 | `component.checkList.line` | 1 |
@@ -454,7 +456,8 @@
 | `component.timeSlot.interval` | 26 |
 | `component.timeSlot.notch` | 8 |
 | `component.timeSlot.meridiem` | 6 |
-| `component.timeSlot.meridiemLine` | 5 |
+| `component.timeSlot.meridiemLine` | 4.5 |
+| `component.timeSlot.meridiemShift` | 1 |
 | `component.totalFold.down` | 24 |
 | `component.totalFold.up` | 8 |
 | `component.roundButton.header` | 40 |

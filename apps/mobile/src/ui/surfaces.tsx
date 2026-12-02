@@ -26,7 +26,7 @@ import { breadcrumbs, collapseCrumbs, navContext, type Crumb, type Label } from 
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import { avoidBehavior, useKeyboardHeight } from "./keyboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { component, layout, motion, radius, rhythm, size, space, spaceHalf, z, type StatusName } from "@octo/design-tokens";
 import Animated, { Easing, FadeIn, FadeOut, cancelAnimation, runOnJS, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderParent, HeaderPlate, HeaderScroll, type HeadSpec } from "./templates/screenHeader";
@@ -40,7 +40,7 @@ import type { IconAction } from "./templates/types";
 import { backLabel, type BackKind } from "./templates/templateRules";
 import { useHints } from "./hints";
 
-/* ---------- Background: --bg, or the ground gradient (--ground), + soft glows (--glow) ---------- */
+/* ---------- Background: --bg, or the ground gradient (--ground) ---------- */
 export function Background() {
   const { c, name } = useTheme();
   // #2363 (founder: «в открытой карточке клиента градиента нет»): every screen's own gradient id — on the web the screen under it
@@ -59,17 +59,8 @@ export function Background() {
               ))}
             </LinearGradient>
           ) : null}
-          {c.glow.map((g, i) => (
-            <RadialGradient key={i} id={`${gid}g${i}`} cx="50%" cy="50%" rx="50%" ry="50%">
-              <Stop offset="0" stopColor={g.color} stopOpacity={g.opacity} />
-              <Stop offset="0.6" stopColor={g.color} stopOpacity={0} />
-            </RadialGradient>
-          ))}
         </Defs>
         <Rect width={width} height={height} fill={c.ground ? `url(#${gid})` : c.bg} />
-        {c.glow.map((g, i) => (
-          <Ellipse key={i} cx={g.cx * width} cy={g.cy * height} rx={g.rx} ry={g.ry} fill={`url(#${gid}g${i})`} />
-        ))}
       </Svg>
     </View>
   );
