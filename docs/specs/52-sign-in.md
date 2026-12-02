@@ -298,3 +298,73 @@ minimum interval per user — **60 с** (= `RESEND_S`), sign-ups and sign-ins �
   анонимный вход выкл.; ночная сверка облака; честная Р5.
 - **map-keeper:** раздел стыков (S0, S21, S22, S28, S31, S42); состояния User; Estixa; «banned» и «письма не уходят» в
   таблице отказов; тесты приглашения и удаления; что в каком PR; список устаревших документов; деньги (Pro) — вопрос.
+
+## 15. Вход через Apple и Google (#1822; этап 0, К1, 02.12.2026)
+
+Слово основателя: 16.11 «зайти с Apple, зайти с Google — тоже должно быть всё»; 01.12 (#3311) «Вход через Apple и Google. Да». Кабинеты настроены основателем 01–02.12 (комментарии #3311): Apple — App ID `com.gorix.app`, Services ID `com.gorix.app.signin`, ключ создан, в Supabase Apple включён с Client IDs `com.gorix.app,com.gorix.app.signin` **без секрета для веба**; Google — проект GoRix, клиенты Web и iOS, в Supabase Google включён (Client IDs веб и iOS, секрет веб-клиента), Auth Platform в режиме **Testing** (входит только тестовый пользователь — основатель).
+
+### 15.1. Оспаривание
+
+| Утверждение | Где | Итог | Доказательство |
+|---|---|---|---|
+| Р8 «Apple и Google — после 1.0, оба вместе» | §4 Р8 | **опровергнуто по сроку, подтверждено по «вместе»** | 15.11 граница 1.0 снята (правило 22); 01.12 основатель — «Да». «Вместе» остаётся: App Store 4.8 требует Apple, если есть Google |
+| «Google Sign-In — новая нативная зависимость» | #1822 | **оспорено** | Google можно делать через `signInWithOAuth` в системном окне браузера (`expo-web-browser`, PKCE) — один путь для iOS, Android и сайта, без проблемы nonce: GoogleSignIn iOS SDK кладёт nonce в id_token, Supabase тогда требует выключить проверку nonce (слабее). См. 15.2 |
+| «Apple на всех платформах» | #1822 | **оспорено** | на сайте и Android Apple идёт через веб-OAuth и нужен секрет (JWT из .p8, менять раз в 6 мес.) — его нет. До секрета Apple только на iPhone/iPad (натив); на сайте и Android кнопки нет (не «не работает») |
+| «Одна почта → один аккаунт» | #1822 | **подтверждено с оговоркой** | Supabase связывает identities с одинаковой подтверждённой почтой. Apple «Скрыть e-mail» даёт адрес-прокладку → это новый аккаунт |
+| «Приглашение принимать по ссылке и коду, не по почте» | #1822 | **опровергнуто кодом** | `accept_invitation` сверяет почту входа с почтой приглашения. Человек со скрытой почтой Apple принять приглашение на настоящую почту не сможет — экран приглашения говорит «войдите кодом на {почта}». Задача отдельно (15.7) |
+| «Имя от Apple — только при первом входе» | #1822 | **подтверждено** | Apple отдаёт `fullName` один раз; сохраняем сразу в `user_metadata.full_name` |
+| «При удалении — отзыв токена Apple» | спека 50, 5.1.1(v) | **подтверждено, вне этого PR** | нужен сервер с ключом .p8 (`/auth/revoke`); до отправки в App Store — задача (15.7) |
+| «Письма на скрытую почту Apple доходят» | — | **оспорено** | Private Relay пропускает письма только с доменов, зарегистрированных в Apple Developer (Sign in with Apple for Email Communication). Код удаления аккаунта и письма компании на прокладку иначе не дойдут — шаг основателю (15.7) |
+
+### 15.2. Варианты и решение
+
+| | Apple | Google |
+|---|---|---|
+| **А. Всё нативно** | `expo-apple-authentication` → `signInWithIdToken` | `@react-native-google-signin/google-signin` → `signInWithIdToken`; на iOS — выключить проверку nonce в Supabase; на Android — ещё Android Client ID (его нет) |
+| **Б. Apple нативно, Google — системное окно** ✅ | так же | `supabase.auth.signInWithOAuth({provider:"google", skipBrowserRedirect})` → `WebBrowser.openAuthSessionAsync(url, "gorix://auth/callback")` → `exchangeCodeForSession(code)`; на сайте — обычный редирект (`detectSessionInUrl` уже есть) |
+| **В. Всё через окно** | веб-OAuth Apple — нужен секрет из .p8; Apple HIG просит нативную кнопку и лист на iOS | как Б |
+
+**Решение — Б.** Apple на iPhone — нативный лист с Face ID (как требует HIG и как у всех лучших). Google — один код на трёх платформах, без ослабления nonce и без новой нативной Google-библиотеки; окно — системное (`ASWebAuthenticationSession` / Custom Tabs), с сохранённым входом Google в Safari — одно касание «Продолжить». Цена: на iPhone вверху системный вопрос «GoRix хочет войти через supabase.co» — у Slack и Linear так же.
+
+### 15.3. Чем лучше образца (п.4а) и «современно»
+
+- Housecall Pro: Apple, Google, почта + пароль; Jobber: почта + пароль, Google. У нас — Apple и Google одним касанием **и** код из письма вместо пароля: пароля нет совсем (Р5).
+- Шаги: Apple на iPhone — 2 касания (кнопка → Face ID), Google — 2–3 (кнопка → «Продолжить» → аккаунт, если их несколько). Против кода из письма: 4+ действия и переход в почту.
+- Галочка согласия с условиями (Р… §6) **остаётся обязательной** и для Apple/Google: без неё кнопка говорит «Отметьте согласие» у галочки (как кнопка «Получить код»).
+
+### 15.4. Экран (`auth/sign-in.tsx`, шаг 1)
+
+Сверху вниз: логотип → **«Продолжить с Apple»** (только iOS, когда `AppleAuthentication.isAvailableAsync()`) → **«Продолжить с Google»** → разделитель «или» → почта и «Получить код» → галочка согласия. Кнопки одной высоты и ширины. Apple — `AppleAuthenticationButton` (вид рисует Apple: чёрная в светлой теме, белая в тёмной — требование Apple, исключение правила 29 записью в DS); Google — наш `Button` вторичный со значком «G» (значок — через `icons.json`, DS, витрину, правило 29/32; вид согласует «Одна дизайн-система»). Где кнопки нет (Expo Go, сайт для Apple) — её нет совсем.
+
+Отмена в листе Apple / окне Google — тишина (не ошибка). Ошибка — строка у кнопок словами `signInError`. Google в режиме Testing для не-тестового пользователя: Google сам показывает «Доступ заблокирован» — возврат без ошибки у нас; до публикации Google (Branding, #836, #3223) кнопку видят все — это допустимо до запуска.
+
+### 15.5. Данные и права
+
+- Новых таблиц и миграций нет: identities — в `auth.identities` Supabase. Согласие с условиями — тот же `auth.agree()` после входа.
+- Имя Apple (первый вход): `supabase.auth.updateUser({ data: { full_name } })` до перехода на `/auth/company`; экран компании берёт имя оттуда.
+- Nonce Apple: случайные 32 байта (`expo-crypto`), Apple получает sha256, Supabase — исходный.
+- Redirect `gorix://auth/callback` и `https://gorix.expo.app/auth/callback` — в Supabase → Auth → URL Configuration → Redirect URLs (шаг основателю, 15.7). Предпросмотры PR (`gorix--*.expo.app`) — Google на них не входит (нет в списке), кнопка остаётся, ошибка Supabase «redirect not allowed» показывается как «Вход через Google здесь недоступен» — или кнопку прячем на хостах не из списка (решается в PR, тестом).
+
+### 15.6. Тесты (С — сценарии)
+
+- С1 (unit): видимость кнопок по платформе и доступности (iOS + Apple доступен → обе; сайт → только Google; Expo Go → только Google; Android → только Google).
+- С2 (unit): nonce — sha256 исходного равен отправленному в Apple; исходный уходит в `signInWithIdToken`.
+- С3 (unit): разбор ответа окна Google: `code` → `exchangeCodeForSession`; отмена/закрытие → тишина; `error=` → ошибка словами.
+- С4 (unit): имя Apple сохраняется только когда пришло (второй вход без имени не стирает).
+- С5 (e2e веб, 6 видов): «Продолжить с Google» без галочки — подсказка у галочки, запроса нет; с галочкой — уход на `/auth/v1/authorize?provider=google` (перехват `page.route`), возврат с `?code=` → вход; кнопки Apple на сайте нет.
+- С6 (облачная e2e): нет — настоящий Google/Apple в CI не войти; проверка на TestFlight (правило 27).
+- Натив: на iPhone (TestFlight-пачка) — Apple: Face ID → вход, второй вход, «Скрыть e-mail» → новый аккаунт; Google: окно → «Продолжить» → вход; отмена в обоих → тишина. Строка «Натив:» в PR, «нужна сборка» (новые нативные модули `expo-apple-authentication`, `expo-web-browser`).
+
+### 15.7. Вне PR — задачи и шаги основателю
+
+1. Supabase → Redirect URLs: `gorix://auth/callback`, `https://gorix.expo.app/auth/callback`.
+2. Apple Developer → Sign in with Apple for Email Communication: домен/адрес отправителя писем (Supabase SMTP / Resend) — иначе письма на скрытую почту не дойдут.
+3. Задача: отзыв токена Apple при удалении аккаунта (сервер с .p8; до App Store — обязательно, 5.1.1(v)).
+4. Задача: секрет Apple для веба (JWT из .p8, напоминание раз в 6 мес.) → кнопка Apple на сайте и Android.
+5. Задача: приглашение для входа со скрытой почтой Apple (принять по коду приглашения при входе Apple).
+6. Google → Publish (Branding: сайт, privacy, terms — #836, #3223) — перед запуском.
+
+### 15.8. План PR
+
+- **PR-A (К1, этот):** зависимости `expo-apple-authentication`, `expo-web-browser` (правило 17, `npx expo install`), `app.json` (`ios.usesAppleSignIn`, plugin), `src/cloud/socialAuth.ts` (Apple nonce, Google окно, имя), `src/cloud/auth.tsx` (две функции в контексте), `auth/sign-in.tsx` (кнопки), маршрут `auth/callback` (сайт и натив), i18n блок `c1822.*`, DS (исключение Apple-кнопки, значок G), тесты С1–С5. Нужна сборка.
+- Ревью: code-reviewer + security-check; вид — «Одна дизайн-система»; design-reviewer и crm-reviewer — экран.
