@@ -6,7 +6,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "./controls";
 import { Icon, Press, T } from "./primitives";
 import { foldMotion, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed, type FoldFrom } from "./mainStepRules";
-import { fitScale } from "./templates/headerMath";
+import { fitKey, fitScale, natFor, type FitMeasure } from "./templates/headerMath";
 import { useFontScale } from "./fontScale";
 import type { MainAction } from "./templates/types";
 
@@ -226,10 +226,12 @@ function TotalPart({ total, onNeed }: { total: MainStepTotal; onNeed?: (need: nu
  * once (`onNat`), then it is drawn scaled from its left into the room it has, down to `floor` (the sum: 22 → 18; the caption: 1).
  */
 function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "caption"; tone?: "mut"; text: string; floor: number; testID?: string; onNat?: (w: number) => void }) {
-  const [nat, setNat] = useState(0);
+  const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
   const [room, setRoom] = useState(0);
   const fontScale = useFontScale();
-  useEffect(() => setNat(0), [text, fontScale]);
+  // #3697: measured for these words at this text size, else measured again in this very drawing (the layer below is keyed)
+  const key = fitKey(text, fontScale);
+  const nat = natFor(measured, key);
   const s = fitScale(nat, room, floor);
   const measuring = nat <= 0;
   return (
@@ -244,7 +246,8 @@ function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "captio
         style={{ position: "absolute", top: 0, left: 0, alignItems: "flex-start", width: measuring ? 10000 : s < 1 ? room / s : 10000, transform: [{ scale: s }], transformOrigin: "left center" }}
       >
         <View
-          onLayout={measuring ? (e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setNat(w); onNat?.(w); } : undefined}
+          key={key}
+          onLayout={measuring ? (e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setMeasured({ key, w }); onNat?.(w); } : undefined}
           style={{ maxWidth: "100%" }}
         >
           <T v={v} tone={tone} numberOfLines={1} tabular>

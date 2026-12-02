@@ -44,6 +44,18 @@ export function fitScale(nat: number, room: number, min: number = font.fitMinSca
   return Math.max(min, room / nat);
 }
 
+/**
+ * #3697: a one-line fit's natural width belongs to the text (and the system text size) it was measured for. Read for another text it
+ * is 0 — «measure again» in the SAME drawing that shows the new words (the measuring layer is keyed by `fitKey` and remounts, so its
+ * layout comes again). A reset by an effect after the drawing missed it: the layer had already laid out the new words with no
+ * `onLayout` on it, nothing changed after the reset, and the text stayed in its measuring box («Итого $1,(» on 390).
+ */
+export type FitMeasure = { key: string; w: number };
+export const fitKey = (text: string, fontScale: number): string => `${fontScale}|${text}`;
+export function natFor(m: FitMeasure, key: string): number {
+  return m.key === key ? m.w : 0;
+}
+
 /** where the header is folded (pt of scroll); an editor never folds */
 export function foldEnd(kind: HeaderKind): number {
   "worklet";
