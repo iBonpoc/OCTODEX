@@ -4392,6 +4392,8 @@ export const es: Dict = {
   "mod.gutters.est.joined": "Medición añadida al estimado {n}",
   "mod.gutters.est.madeAuto": "Estimado de la medición listo — borrador",
   "mod.gutters.est.addTo": "Añadir a {n}",
+  "mod.gutters.est.joinedNoNum": "Medición añadida al estimado",
+  "mod.gutters.est.addToNoNum": "Añadir al estimado",
   "mod.gutters.est.made": "Estimado hecho con la medición",
   "mod.gutters.est.updated": "Estimado actualizado: sus cambios a mano se quedaron",
   "mod.gutters.est.fromLead": "Estimado de la medición",
