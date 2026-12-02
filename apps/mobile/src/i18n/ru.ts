@@ -5956,8 +5956,6 @@ export const ru = {
   "ds.cw.actTitle": "ActionList — сделать сейчас",
   "ds.cw.actHint": "Действие без «›» делается сразу: шторка закрывается, тост «Вернуть». «›» — только у строки со следующим шагом. Опасное — последним, своей группой, красным. Бледное — нажатие говорит причину.",
   "ds.cw.actLabel": "Статус сметы",
-  "ds.cw.nowDraft": "Сейчас: черновик",
-  "ds.cw.nowSent": "Сейчас: отправлена",
   "ds.cw.markSent": "Отметить отправленной",
   "ds.cw.markedSent": "Смета отмечена отправленной",
   "ds.cw.approved": "Клиент одобрил без подписи",
@@ -5973,6 +5971,18 @@ export const ru = {
   "ds.cw.whyPrice": "Дорого",
   "ds.cw.whyOther": "Выбрал другого подрядчика",
   "ds.cw.whyLater": "Передумал или отложил",
+  // #3388 PR-A review: choice-row hints (ui.choice) and the showcase demo (ds.cw)
+  "ui.choice.hintNext": "Открывает следующий шаг",
+  "ui.choice.hintScreen": "Открывает отдельный экран",
+  "ui.choice.hintDanger": "Опасное действие",
+  "ds.cw.markSentSub": "Ушла не через приложение: PDF, бумага",
+  "ds.cw.now": "Сейчас ·",
+  "ds.cw.stDraft": "Черновик",
+  "ds.cw.stSent": "Отправлена",
+  "ds.cw.verbalDone": "Смета одобрена устно",
+  "ds.cw.linkDone": "Ссылка на согласование скопирована",
+  "ds.cw.declinedRisk": "Опасное действие: смета уйдёт в отказ, ссылка клиента перестанет работать",
+  "ds.cw.signature": "Экран подписи клиента",
 } as const;
 
 export type DictKey = keyof typeof ru;

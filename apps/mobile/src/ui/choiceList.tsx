@@ -37,6 +37,8 @@ export interface ChoiceItem<K extends string> {
   title: string;
   subtitle?: string;
   icon?: IconKey;
+  /** the icon at the avatar's size — a row among people («Не назначать» `minusCircle`) */
+  iconLarge?: boolean;
   /** a person: the initials in an avatar 32 instead of an icon */
   avatar?: string;
 }
@@ -71,7 +73,7 @@ export function ChoiceList<K extends string>(
       if (closeOnPick) close?.();
     }
   };
-  const leads = items.map((i) => (i.avatar ? { avatar: i.avatar } : i.icon ? { icon: i.icon } : undefined));
+  const leads = items.map((i) => (i.avatar ? { avatar: i.avatar } : i.icon ? { icon: i.icon, large: i.iconLarge } : undefined));
   const slot = choiceLeadSlot(leads);
   const group = props.multiple ? ({ role: "listbox", "aria-multiselectable": true } as object) : ({ accessibilityRole: "radiogroup" } as object);
   const web = Platform.OS === "web";

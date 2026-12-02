@@ -5,6 +5,7 @@ import { component, size, space } from "@octo/design-tokens";
 import {
   choiceAccessory,
   choiceHairlineInset,
+  choiceHints,
   choiceKeepsMarkPlace,
   choiceLeadSlot,
   choiceLeadWidth,
@@ -77,6 +78,24 @@ describe("ChoiceRow: roles and what the screen reader hears", () => {
   it("the title, the subtitle and the value, in that order", () => {
     expect(choiceSaid("Кто", undefined, "Sarah Mitchell")).toBe("Кто, Sarah Mitchell");
     expect(choiceSaid("Ivan", "Выездов: 2")).toBe("Ivan, Выездов: 2");
+  });
+});
+
+describe("ChoiceRow: the screen reader's hint (DS §9в.1, review of PR #3492)", () => {
+  it("a step says it opens the next step; a separate screen says so", () => {
+    expect(choiceHints({ kind: "action", next: true })).toEqual(["next"]);
+    expect(choiceHints({ kind: "action", next: true, screen: true })).toEqual(["screen"]);
+  });
+  it("a dangerous row says it is dangerous, after the step", () => {
+    expect(choiceHints({ kind: "action", danger: true })).toEqual(["danger"]);
+    expect(choiceHints({ kind: "action", danger: true, next: true })).toEqual(["next", "danger"]);
+  });
+  it("an action done at once and a choice have no hint", () => {
+    expect(choiceHints({ kind: "action" })).toEqual([]);
+    expect(choiceHints({ kind: "choice", next: true, danger: true })).toEqual([]);
+  });
+  it("an icon at the avatar's size takes the avatar's place («Не назначать»)", () => {
+    expect(choiceLeadWidth({ icon: "minusCircle", large: true })).toBe(component.choiceRow.avatar);
   });
 });
 

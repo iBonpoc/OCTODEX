@@ -10,7 +10,8 @@ import { component, size, space } from "@octo/design-tokens";
 
 export type ChoiceRowKind = "choice" | "action";
 export type ChoiceAccessory = "check" | "next" | "none";
-export type ChoiceLead = { icon: string } | { avatar: string } | undefined;
+/** `large` — an icon drawn at the avatar's size, among avatars («Не назначать» `minusCircle`, mockup G of #3388) */
+export type ChoiceLead = { icon: string; large?: boolean } | { avatar: string } | undefined;
 
 export interface ChoiceRowShape {
   kind: ChoiceRowKind;
@@ -47,7 +48,7 @@ export function choiceRowHeight({ subtitle, wide }: { subtitle?: boolean; wide?:
 /** the width of what stands on the left: an icon 24 (`iconMd`), an avatar 32 (`choiceRow.avatar`), nothing — 0 */
 export function choiceLeadWidth(lead: ChoiceLead): number {
   if (!lead) return 0;
-  return "avatar" in lead ? component.choiceRow.avatar : size.iconMd;
+  return "avatar" in lead || lead.large ? component.choiceRow.avatar : size.iconMd;
 }
 
 /** one place for the leads of a group: the widest of them, so all the titles stand on one line */
@@ -58,6 +59,20 @@ export function choiceLeadSlot(leads: ChoiceLead[]): number {
 /** where a hairline between rows starts: from the text, not from the card's edge (the side field 16 + the lead + its gap 12) */
 export function choiceHairlineInset(leadSlot: number): number {
   return space[4] + (leadSlot ? leadSlot + space[3] : 0);
+}
+
+export type ChoiceHint = "next" | "screen" | "danger";
+
+/**
+ * What the screen reader adds after the label (DS §9в.1): a row with «›» — that it opens the next step (a page of the sheet or a
+ * screen); a dangerous row — that it is dangerous (with its own risk words when the row gives them). A choice row has no hint.
+ */
+export function choiceHints(r: { kind: ChoiceRowKind; next?: boolean; screen?: boolean; danger?: boolean }): ChoiceHint[] {
+  if (r.kind !== "action") return [];
+  const out: ChoiceHint[] = [];
+  if (r.next) out.push(r.screen ? "screen" : "next");
+  if (r.danger) out.push("danger");
+  return out;
 }
 
 /** the row's role: one of many — `radio`; several — `option` (`aria-selected`); an action — `button` */

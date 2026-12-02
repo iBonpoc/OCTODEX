@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Platform, View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -7,7 +8,8 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
 import { choiceAccessory, choiceKeepsMarkPlace, choiceRole, choiceRowHeight, choiceSaid, choiceShowsValue, type ChoiceRowKind } from "./choiceRowRule";
 
-export type ChoiceRowLead = { icon: IconKey } | { avatar: string };
+/** `large` — the icon at the avatar's size, in a list of people («Не назначать» `minusCircle`) */
+export type ChoiceRowLead = { icon: IconKey; large?: boolean } | { avatar: string };
 
 /**
  * One row of a choice window (DS §9в, #3388; founder «да» 02.12.2026 — #3429). 48 (`rowOption`; 44 on 820 / 1280), with a subtitle 56
@@ -28,6 +30,7 @@ export function ChoiceRow({
   danger,
   dim,
   disabled,
+  hint,
   onPress,
   testID,
 }: {
@@ -50,6 +53,8 @@ export function ChoiceRow({
   /** pale (`dimOpacity`) but pressable: the press says why it cannot be done */
   dim?: boolean;
   disabled?: boolean;
+  /** what the screen reader adds after the label: the next step, the risk (DS §9в.1; `ActionList` builds it by `choiceHints`) */
+  hint?: string;
   onPress: () => void;
   testID?: string;
 }) {
@@ -61,6 +66,8 @@ export function ChoiceRow({
   const minHeight = choiceRowHeight({ subtitle: !!subtitle, wide });
   const role = choiceRole(kind, multiple);
   const web = Platform.OS === "web";
+  // the web drops `accessibilityHint`: the hint is a hidden line the row points to (`aria-describedby`)
+  const hintId = `choice-hint-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const off = !!(disabled || ro);
   const a11y =
     role === "radio"
@@ -78,6 +85,8 @@ export function ChoiceRow({
       {...a11y}
       accessibilityState={kind === "choice" ? { selected: !!selected, disabled: off } : { disabled: off }}
       accessibilityLabel={choiceSaid(title, subtitle, choiceShowsValue(shape) ? value : undefined)}
+      accessibilityHint={hint}
+      {...(web && hint ? ({ "aria-describedby": hintId } as object) : null)}
       style={{
         minHeight,
         flexDirection: "row",
@@ -89,8 +98,8 @@ export function ChoiceRow({
       }}
     >
       {lead && "icon" in lead ? (
-        <View style={{ width: leadSlot || size.iconMd, alignItems: "center" }}>
-          <Icon name={lead.icon} s={size.iconMd} color={ink} />
+        <View style={{ width: leadSlot || (lead.large ? component.choiceRow.avatar : size.iconMd), alignItems: "center" }}>
+          <Icon name={lead.icon} s={lead.large ? component.choiceRow.avatar : size.iconMd} color={lead.large ? c.mut : ink} />
         </View>
       ) : lead && "avatar" in lead ? (
         <View style={{ width: leadSlot || component.choiceRow.avatar, alignItems: "center" }}>
@@ -126,6 +135,11 @@ export function ChoiceRow({
         </View>
       ) : choiceKeepsMarkPlace(shape) ? (
         <View style={{ width: size.iconMd }} />
+      ) : null}
+      {web && hint ? (
+        <View nativeID={hintId} style={{ display: "none" }}>
+          <T v="caption">{hint}</T>
+        </View>
       ) : null}
     </Press>
   );

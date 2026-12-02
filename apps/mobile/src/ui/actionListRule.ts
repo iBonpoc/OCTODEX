@@ -4,7 +4,7 @@
  *   whatever group they were given in.
  * - A press of an action that is done at once does it, closes the sheet and shows the toast «… · Вернуть» 5 s (rule 5);
  *   a press of a `next` row opens the next step (a page of the same sheet): no close, no toast.
- * - A pale row (`dim`) does nothing but say why (offline, no rights): DS §10 table, row 29.
+ * - A pale row (`dim`) does nothing but say why (offline, no rights): DS §10 table, row 29. The reason is also its subtitle, up front.
  */
 export interface ActionShape {
   key: string;
@@ -12,6 +12,8 @@ export interface ActionShape {
   danger?: boolean;
   /** opens the next step: «›» on the right */
   next?: boolean;
+  /** with `next`: the step is a separate screen — the sheet closes first, then the screen opens (Б1) */
+  screen?: boolean;
   /** the group it belongs to (default 0); groups stand in the order of their first row */
   group?: number;
   /** pale: the press says this reason and does nothing */
@@ -49,6 +51,11 @@ export type ActionPlan = { run: boolean; close: boolean; toast: boolean; why?: s
 /** what a press does: a pale row only says why; a step opens its page; an action runs, closes the sheet and gives «Вернуть» */
 export function actionPress(it: ActionShape): ActionPlan {
   if (it.dim) return { run: false, close: false, toast: true, why: it.dim };
-  if (it.next) return { run: true, close: false, toast: false };
+  if (it.next) return { run: true, close: !!it.screen, toast: false };
   return { run: true, close: true, toast: true };
+}
+
+/** the line under the title: a pale row shows its reason there up front («Скопировать ссылку · Нужна сеть», mockup A of #3388) */
+export function actionSubtitle(it: { subtitle?: string; dim?: string }): string | undefined {
+  return it.dim ?? it.subtitle;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionGroups, actionOrder, actionPress } from "../src/ui/actionListRule";
+import { actionGroups, actionOrder, actionPress, actionSubtitle } from "../src/ui/actionListRule";
 import { choiceAccessory } from "../src/ui/choiceRowRule";
 
 /** DS §9в, §10 Б1 «Шторка действий» (#3388, #3402, founder «да» 02.12.2026 — #3429) */
@@ -26,6 +26,18 @@ describe("ActionList: groups and the dangerous ones", () => {
   });
   it("groups stand in the order of their first row", () => {
     expect(actionGroups([{ key: "x", group: 3 }, { key: "y" }, { key: "z", group: 3 }]).map((g) => g.map((i) => i.key))).toEqual([["x", "z"], ["y"]]);
+  });
+});
+
+describe("ActionList: review of PR #3492", () => {
+  it("a step to a separate screen closes the sheet first, no toast", () => {
+    expect(actionPress({ key: "sign", next: true, screen: true })).toEqual({ run: true, close: true, toast: false });
+  });
+  it("a pale row shows its reason as the subtitle, up front", () => {
+    expect(actionSubtitle({ dim: "Нужна сеть" })).toBe("Нужна сеть");
+    expect(actionSubtitle({ dim: "Нужна сеть", subtitle: "Ссылка клиента" })).toBe("Нужна сеть");
+    expect(actionSubtitle({ subtitle: "Ушла не через приложение" })).toBe("Ушла не через приложение");
+    expect(actionSubtitle({})).toBeUndefined();
   });
 });
 
