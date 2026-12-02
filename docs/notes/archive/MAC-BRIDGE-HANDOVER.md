@@ -15,7 +15,7 @@
 ## Что сделано мостом 2
 - Убрано 49 рабочих копий влитых и закрытых PR. Остались: OCTODEX (основная, main), wt-old-1682, wt-old-1691, wt-est-w2 (открытые PR #1682, #1691, #2473), wt-design-notes (#2503), wt-mac-2358 (#2506), design-2344, tester, GoRix-nightly, две agent-* — эти пять НЕ удалять: защита приложения остановила удаление, руководитель сказал оставить.
 - PR #2495 (влит): 221 картинка, опись MAC-ARCHIVE.md, память чатов.
-- PR-черновик #2503 (ветка docs/mac-design-notes, папка docs/notes/mac-2026-11-25/): ~300 картинок по дизайну; answers/ — 132 ответа основателя из 18 локальных чатов, MISSING.md (111 нет в журнале), MISSING-CHECK.md, MISSING-2.md, MISSING-all.md (9 строк нет нигде); INVENTORY.md (опись ~/GoRix, оба архива); flows/, STAND.md, текстовые отчёты shots.
+- PR-черновик #2503 (ветка docs/mac-design-notes, папка docs/notes/archive/mac-2026-11-25/): ~300 картинок по дизайну; answers/ — 132 ответа основателя из 18 локальных чатов, MISSING.md (111 нет в журнале), MISSING-CHECK.md, MISSING-2.md, MISSING-all.md (9 строк нет нигде); INVENTORY.md (опись ~/GoRix, оба архива); flows/, STAND.md, текстовые отчёты shots.
 - PR #2506 (ветка docs/mac-dev-build-2358): рецепт сборки для симулятора в docs/ai/MAC.md, 5 снимков.
 - Архивы: ~/GoRix/archive/notes-images-2026-11-24.zip (289 МБ), shots-2026-11-20.zip (689 МБ). Копии вне Mac нет.
 - Симулятор «iPhone 17» (iOS 27.2) запущен, приложение com.gorix.app собрано из main 0a6110a9c; Metro на порту 8081 (журнал ~/GoRix/tools/build-2358.log). После перезагрузки Mac: рецепт в docs/ai/MAC.md (#2506) и ~/GoRix/STAND.md.
@@ -31,7 +31,7 @@
 Репозиторий открытый: личное (почты, телефоны, пути домашней папки, личные реплики) не класть; текст на картинках проверять (распознавание Vision: скрипт был в $TMPDIR/ocr.swift, при нужде написать заново); чужие картинки и адреса не-example.com не класть. С основателем: по-русски, коротко, простыми словами, время по Лос-Анджелесу. Память: `~/.claude/projects/-Users-*-GoRix/memory/` (первой читать project-mac-bridge-2.md).
 
 ## Справка
-- Рецепты сборки и симулятора: `docs/ai/MAC.md` (раздел «Сборка для симулятора iPhone», PR #2506), `docs/notes/mac-2026-11-25/STAND.md`.
-- Что лежит где: `docs/notes/mac-2026-11-25/INVENTORY.md`, `docs/notes/MAC-ARCHIVE.md`.
+- Рецепты сборки и симулятора: `docs/ai/MAC.md` (раздел «Сборка для симулятора iPhone», PR #2506), `docs/notes/archive/mac-2026-11-25/STAND.md`.
+- Что лежит где: `docs/notes/archive/mac-2026-11-25/INVENTORY.md`, `docs/notes/MAC-ARCHIVE.md`.
 - Архивы: `notes-images-2026-11-24.zip` sha256 `2f472e8e380e6f8df67563ce7b08c01ac568f2c34c95e74cc2477244a7657295`; `shots-2026-11-20.zip` sha256 `38f41268ab3e84f44fe05553714b87d439306fe13de84361ec606314f819a954`.
 - Руководитель сказал 25.11: демо-сметы руками проверять не нужно (п.2 раздела «Что ждёт» снят).
