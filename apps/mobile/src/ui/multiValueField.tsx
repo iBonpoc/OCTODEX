@@ -116,6 +116,7 @@ export function MultiValueField<L extends string>({
   icon,
   placeholder,
   fieldLabel,
+  invalid,
   noteFor,
   testID,
 }: {
@@ -142,6 +143,9 @@ export function MultiValueField<L extends string>({
   /** #3760 wave 1: the label inside each value's field («Телефон», «Email»; the floating label, DS §11 п.5) — the example
    *  (`placeholder`) is then not shown; the screen reader still hears the row's type («Мобильный») */
   fieldLabel?: string;
+  /** #3760: the group is wrong (a required «phone or email»): the first value's own field gets the wrong frame (`TextField invalid`);
+   *  the words stay under the group (`Anchored frame={false}`) */
+  invalid?: boolean;
   /** a quiet line under a row (`caption mut`): «основной» under the first number when there are several */
   noteFor?: (row: MultiValue<L>, index: number) => string | undefined;
   /** the group; a row — `<testID>-row-<i>`, its parts `-remove` / `-label` / `-value`; the «＋» — `<testID>-add` */
@@ -163,7 +167,7 @@ export function MultiValueField<L extends string>({
                 {renderValue ? (
                   renderValue(r, i)
                 ) : (
-                  <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={fieldLabel ?? typeName} float={!!fieldLabel} a11yLabel={fieldLabel ? typeName : undefined} testID={id ? `${id}-value` : undefined} />
+                  <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={fieldLabel ?? typeName} float={!!fieldLabel} invalid={invalid && i === 0} a11yLabel={fieldLabel ? typeName : undefined} testID={id ? `${id}-value` : undefined} />
                 )}
               </View>
               {/* #2954 (founder 26.11: «почему это всё в отдельной строке?»): «＋» stands in the last row, after «🗑» and a gap — no line

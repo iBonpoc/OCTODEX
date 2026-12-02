@@ -3,7 +3,8 @@
  * floating label), anything else keeps it above; the error frame is `status.bad.text` and is seen (≥ 3:1 to the field).
  * «Новый клиент»: «Имя» inside the first-name field, «Телефон» / «Email» inside the phone and email fields, no caption «Имя» above;
  * «Источник» etc. untouched. «Новое событие»: «Название» inside its field, «Кто» (chips) still above; a try without a name shows the
- * error with a frame that reads; the raised label is not cut by the sheet's top. The choice rule — test/labelInside.test.ts.
+ * error with a frame that reads; the raised label is not cut by the sheet's top. Optional fields say « · необязательно» (DS §11 п.4);
+ * the phones' wrong frame is on the first phone field, not around its row. The choice rule — test/labelInside.test.ts.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -44,11 +45,22 @@ exports.run = async (h) => {
   // the caption above is gone: no visible «Имя» outside the field
   const above = await p.locator("text=/^Имя$/").locator("visible=true").count();
   h.expect(above === 1, `one «Имя» on the screen — the field's own label (${above})`);
+  // DS §11 п.4: an optional field says so in its label (no examples now), a required one does not
+  h.expect((await p.getByText("Фамилия · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Фамилия · необязательно»");
+  h.expect((await p.getByText("Компания · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Компания · необязательно»");
+  h.expect((await p.getByText("Город · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Город · необязательно»");
+  h.expect((await vis("field-clientName-label").innerText()).trim() === "Имя", "the required «Имя» has no «необязательно»");
   // a try with an empty form: the error frame reads (bad.text, not bad.fill)
   await vis("client-save").click();
   await vis("field-clientName-error").waitFor({ timeout: 3000 });
   const cr = await frameContrast("field-clientName");
   h.expect(cr >= 3, `the error frame is seen on the field (${cr.toFixed(2)}:1 ≥ 3)`);
+  // «Нужен телефон или email»: the frame is on the first phone's own field, not around the row (picker + field + «＋»)
+  await vis("field-reach-error").waitFor({ timeout: 3000 });
+  const pcr = await frameContrast("client-phones-row-0-value");
+  h.expect(pcr >= 3, `the phone field's own frame is red and seen (${pcr.toFixed(2)}:1 ≥ 3)`);
+  const rowFrame = await vis("field-reach").evaluate((el) => getComputedStyle(el.firstElementChild).borderTopWidth);
+  h.expect(rowFrame === "0px", `no red frame around the whole phone row (${rowFrame})`);
 
   // «Новое событие»
   await h.go("/plan");
@@ -58,6 +70,7 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().waitFor({ timeout: 5000 });
   await vis("ev-title-label").waitFor({ timeout: 3000 });
   h.expect(await insideFrame("ev-title"), "«Название» inside the event's name field");
+  h.expect((await vis("ev-description-label").innerText()).trim() === "Описание · необязательно", "the event's description says it is optional");
   h.expect((await h.sheet().getByText("Кто", { exact: true }).locator("visible=true").count()) === 1, "«Кто» over the chips stays a caption");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click();
   await vis("ev-title-error").waitFor({ timeout: 3000 });

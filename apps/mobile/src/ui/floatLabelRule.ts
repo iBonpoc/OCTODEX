@@ -82,3 +82,11 @@ export function floatsInside(children: unknown, floatTypes: ReadonlySet<unknown>
   const p = el.props ?? {};
   return !p.big && !p.plate;
 }
+
+/**
+ * #3760 (DS §11 п.4: «необязательно» в подписи у необязательных): with the examples gone, an optional field must say so in its own
+ * label — «Фамилия · необязательно», inside the field and on the frame alike. A required one keeps its plain label.
+ */
+export function withOptional(label: string, optional: boolean | undefined, word: string): string {
+  return optional ? `${label} · ${word}` : label;
+}

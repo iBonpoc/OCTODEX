@@ -5,6 +5,7 @@ import { router, usePathname } from "expo-router";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ID, Task } from "@/data/types";
+import { withOptional } from "@/ui/floatLabelRule";
 import { useI18n, type DictKey } from "@/i18n";
 import { todayKey, isoDayKey, type DayKey } from "@/features/calendar";
 import { uid } from "@/features/estimateDoc";
@@ -44,7 +45,9 @@ const WHEN = [
 ] as const;
 type PlanMode = "none" | "allDay" | "time";
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
+  const { t } = useI18n();
+  const label = withOptional(word, optional, t("w3760.optional"));
   // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
   const inside = labelInside(label, children);
   if (inside) return inside;
@@ -220,7 +223,7 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
             ) : null}
           </>
         ) : null}
-        <Field label={t("plan5.ev.description")}>
+        <Field label={t("plan5.ev.description")} optional>
           <TextField type="note" value={description} onChangeText={setDescription} placeholder={t("w6.task.descriptionPh")} />
         </Field>
           {/* a person — a row (spec 56 §3 row 3): a menu for a team this size, the list with search from 13 people (SelectField) */}

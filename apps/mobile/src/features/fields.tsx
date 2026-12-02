@@ -7,12 +7,15 @@ import { needsResync, parseBps, parseBpsUpTo, parseCents, showSavedOnLeave, type
 import { useI18n } from "@/i18n";
 import { labelInside, registerFloatField, TextField } from "@/ui/controls";
 import { NumberBar } from "@/ui/numberField";
+import { withOptional } from "@/ui/floatLabelRule";
 import { T } from "@/ui/primitives";
 import { useFieldColumn } from "@/ui/surfaces";
 
-export function Labeled({ label, children, flex = 1 }: { label: string; children: ReactNode; flex?: number }) {
+export function Labeled({ label: word, children, flex = 1, optional }: { label: string; children: ReactNode; flex?: number; /** #3760 (DS §11 п.4): « · необязательно» after the label (`isOptionalField`) */ optional?: boolean }) {
   // in a column of fields (`FieldGroup`) the field takes its own height; in a row it shares the width (#1411)
   const column = useFieldColumn();
+  const { t } = useI18n();
+  const label = withOptional(word, optional, t("w3760.optional"));
   // #3760 wave 1 (DS §11 п.5): one text field — its label goes inside it and moves up (the floating label); no caption over it
   const inside = labelInside(label, children);
   if (inside) return <View style={{ flex: column ? undefined : flex }}>{inside}</View>;

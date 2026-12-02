@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { CalendarEvent, CalendarEventKind, ID } from "@/data/types";
+import { withOptional } from "@/ui/floatLabelRule";
 import { useI18n, type DictKey } from "@/i18n";
 import { addDays, todayKey, type DayKey } from "@/features/calendar";
 import { uid } from "@/features/estimateDoc";
@@ -32,7 +33,9 @@ export type EventSheetState = { kind: CalendarEventKind; event?: CalendarEvent; 
 const STEP = 30;          // the start moves by half an hour
 const DAY_MIN = 24 * 60;
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
+  const { t } = useI18n();
+  const label = withOptional(word, optional, t("w3760.optional"));
   // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
   const inside = labelInside(label, children);
   if (inside) return inside;
@@ -170,7 +173,7 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
         <FieldAnchor field={form.field("time")} testID="ev-time">
           <FieldError text={errorOf("time")} testID="ev-time-error" />
         </FieldAnchor>
-        <Field label={t("plan5.ev.description")}>
+        <Field label={t("plan5.ev.description")} optional>
           <TextField type="note" value={description} onChangeText={setDescription} placeholder={t("plan5.ev.descriptionPh")} field={form.field("description")} testID="ev-description" />
         </Field>
         {/* always live: the errors come only when the person tries to save (#2220) */}

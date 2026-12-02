@@ -23,6 +23,7 @@ import {
 } from "@/features/clientForm";
 import { TextField } from "@/ui/controls";
 import { MultiValueField } from "@/ui/multiValueField";
+import { isOptionalField } from "@/features/requiredFields";
 import { SelectField } from "@/ui/selectField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
@@ -43,6 +44,9 @@ import { EditorScreen } from "@/ui/templates";
  * «Без налога» and «Счета на другой адрес» — switches with their fields right under them (DS §11 п.19).
  * Without `id` — a new client entered by hand (repeat customer, neighbor, phone call); it is active at once.
  */
+/** #3760 (DS §11 п.4): a field of this form that is not in the registry of its required fields is optional — its label says so */
+const opt = (id?: string) => isOptionalField("client/edit.tsx", id);
+
 export default function EditClient() {
   // `for` (#2887): opened from an estimate's client sheet — once made, the client goes back to that estimate
   // `name`: what was typed in that sheet's search — a name goes to the name, digits to the phone (#2887, crm-reviewer №2)
@@ -156,11 +160,11 @@ export default function EditClient() {
           <Labeled label={t("client.f.first")}>
             <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" field={form.field("clientName")} />
           </Labeled>
-          <Labeled label={t("client.f.last")}>
+          <Labeled label={t("client.f.last")} optional={opt()}>
             <TextField type="name" value={name.last} onChangeText={(v) => { setPart("last")(v); form.field("clientName").clear(); }} placeholder={t("client.f.last")} />
           </Labeled>
         </FieldRow>
-        <Labeled label={t("client.f.company")}>
+        <Labeled label={t("client.f.company")} optional={opt()}>
           <TextField type="text" value={name.company} onChangeText={(v) => { setPart("company")(v); form.field("clientName").clear(); }} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
         </Labeled>
       </FieldGroup>
@@ -168,9 +172,11 @@ export default function EditClient() {
       <FieldGroup title={t("proto.client.form.reachTitle")}>
         {/* as iPhone «Контакты» (spec 56 §3а.5, DS §9 А14а): ⊖ removes (the form is saved or left as a whole — no toast here),
             the label is a menu, «Сделать основным» moves a number up; the first one is the primary */}
-        <Anchored field={reach}>
+        {/* #3760: the wrong frame is on the first phone's own field (as «Имя», «Улица»), not around the row; the words under the group */}
+        <Anchored field={reach} frame={false}>
         <MultiValueField<PhoneLabel>
           testID="client-phones"
+          invalid={!!reach.error}
           rows={phones.map((x) => ({ id: x.k, label: x.label, value: x.number }))}
           labels={(["mobile", "home", "work", "other"] as const).map((l) => ({ key: l, label: t(`phone.${l}`) }))}
           valueType="phone"
@@ -209,7 +215,7 @@ export default function EditClient() {
           <Labeled label={t("co.street")}>
             <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" field={creating ? form.field("address") : undefined} />
           </Labeled>
-          <Labeled label={t("co.city")}>
+          <Labeled label={t("co.city")} optional={opt()}>
             <TextField type="city" value={city} onChangeText={(v) => { setCity(v); form.field("address").clear(); }} placeholder="Pasadena, CA 91103" />
           </Labeled>
         </FieldGroup>
@@ -232,7 +238,7 @@ export default function EditClient() {
       {!creating ? (
         <FieldGroup>
           <ToggleRow testID="client-tax-exempt" label={t("client.f.taxExempt")} caption={t("client.f.taxExemptHint")} value={taxExempt} onChange={setTaxExempt}>
-            <Labeled label={t("client.f.taxExemptNote")}>
+            <Labeled label={t("client.f.taxExemptNote")} optional={opt()}>
               <TextField type="text" value={taxNote} onChangeText={setTaxNote} placeholder={t("client.f.taxExemptNoteHint")} label={t("client.f.taxExemptNote")} />
             </Labeled>
           </ToggleRow>
@@ -247,17 +253,17 @@ export default function EditClient() {
                 <Labeled label={t("prop.street")}>
                   <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} field={form.field("billing")} />
                 </Labeled>
-                <Labeled label={t("prop.unit")}>
+                <Labeled label={t("prop.unit")} optional={opt()}>
                   <TextField type="unit" value={billing.unit ?? ""} onChangeText={setB("unit")} placeholder={t("prop.unit")} />
                 </Labeled>
-                <Labeled label={t("co.city")}>
+                <Labeled label={t("co.city")} optional={opt("billing")}>
                   <TextField type="city" value={billing.city} onChangeText={(v) => { setB("city")(v); form.field("billing").clear(); }} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} />
                 </Labeled>
                 <FieldRow>
-                  <Labeled label={t("co.state")}>
+                  <Labeled label={t("co.state")} optional={opt()}>
                     <TextField type="state" value={billing.state ?? ""} onChangeText={setB("state")} placeholder={companyState(store.db.company) || t("co.state")} label={t("co.state")} />
                   </Labeled>
-                  <Labeled label={t("lead.missing.zip")}>
+                  <Labeled label={t("lead.missing.zip")} optional={opt()}>
                     <TextField type="zip" value={billing.zip ?? ""} onChangeText={setB("zip")} placeholder="91103" label={t("lead.missing.zip")} />
                   </Labeled>
                 </FieldRow>

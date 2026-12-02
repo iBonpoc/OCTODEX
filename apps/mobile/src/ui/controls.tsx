@@ -610,6 +610,7 @@ export function TextField({
   big,
   plate,
   float,
+  invalid,
 }: {
   value: string;
   onChangeText: (s: string) => void;
@@ -662,6 +663,9 @@ export function TextField({
   /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
    *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 44 phone / 40 wide */
   float?: boolean;
+  /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
+   *  телефон или email» under the phones); the frame is on the field itself, not around its row */
+  invalid?: boolean;
 }) {
   const ro = useReadOnly();
   const { c } = useTheme();
@@ -692,6 +696,7 @@ export function TextField({
     (input.current as unknown as { select?: () => void } | null)?.select?.();
   };
   const shownError = error ?? field?.error;
+  const badFrame = !!shownError || !!invalid;
   const tid = testID ?? field?.testID;
   useEffect(() => {
     if (!focusNow) return;
@@ -726,11 +731,11 @@ export function TextField({
       { scale: 1 + (upPose.scale - 1) * lift.value },
     ],
   }));
-  const focusFrame = isFloat && focused && !shownError;
+  const focusFrame = isFloat && focused && !badFrame;
   const fw = focusFrame ? component.floatField.focusW : 1;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
   const [labelW, setLabelW] = useState(0);
-  const frameColor = shownError ? c.status.bad.text : focusFrame ? c.ink : c.bdField;
+  const frameColor = badFrame ? c.status.bad.text : focusFrame ? c.ink : c.bdField;
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
@@ -741,8 +746,8 @@ export function TextField({
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : shownError ? c.status.bad.text : plate ? "transparent" : c.bdField,
-        borderTopColor: isFloat ? "transparent" : shownError ? c.status.bad.text : plate ? c.hl : c.bdField,
+        borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
+        borderTopColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? c.hl : c.bdField,
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -855,7 +860,7 @@ export function TextField({
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
         submitBehavior={multi ? "newline" : chain ? "submit" : "blurAndSubmit"}
         accessibilityLabel={a11yLabel ?? label ?? placeholder}
-        aria-invalid={shownError ? true : undefined}
+        aria-invalid={badFrame ? true : undefined}
         style={{
           flex: 1,
           // the browser's <input> keeps its own width (~20 characters) and pushed the unit out of a narrow frame (#1990);

@@ -6036,4 +6036,6 @@ export const es: Dict = {
   // #3131 «Доп. работы» — screens (chg.*; co.* is the company settings' block)
   "chg.fab": "Trabajo adicional",
   "chg.fabHint": "Añadir a este trabajo: líneas y el visto bueno del cliente",
+  // #3760 wave 1 — the word after the label of an optional field (DS §11 п.4)
+  "w3760.optional": "opcional",
 };
