@@ -33,7 +33,8 @@ exports.run = async (h) => {
   };
   const pick = async (field, key) => {
     await tid(`${field}-button`).click();
-    await tid(`${field}-${key}`).click();
+    // a menu (`<field>-<key>`) up to 6 values, the list (`<field>-picker-<key>`) past 6 — «Нет» + 7 guards (DS Б0, #3635)
+    await p.locator(`[data-testid="${field}-${key}"], [data-testid="${field}-picker-${key}"]`).locator("visible=true").first().click();
   };
 
   await h.go("/today");

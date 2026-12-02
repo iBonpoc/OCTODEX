@@ -414,7 +414,7 @@
 | `component.menuMaxRows` | 6.5 |
 | `component.select.menuMaxW` | 280 |
 | `component.select.menuGap` | 6 |
-| `component.select.menuMaxItems` | 12 |
+| `component.select.menuMaxItems` | 6 |
 | `component.select.menuMaxChars` | 22 |
 | `component.select.searchFrom` | 13 |
 | `component.select.thumb` | 40 |

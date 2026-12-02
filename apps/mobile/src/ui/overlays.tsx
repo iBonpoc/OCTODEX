@@ -285,6 +285,15 @@ export const useSheetHold = () => useContext(SheetHold);
 const SheetCloseCtx = createContext<(() => void) | null>(null);
 export const useSheetClose = () => useContext(SheetCloseCtx);
 
+/** the sheet's body scroll, for its content: a value list opens at the chosen row (DS А2, #3635). Outside a sheet — null */
+export interface SheetBody {
+  /** the body's visible height and its content's height, as last laid out */
+  size: () => { viewH: number; contentH: number };
+  scrollTo: (y: number) => void;
+}
+const SheetBodyCtx = createContext<SheetBody | null>(null);
+export const useSheetBody = () => useContext(SheetBodyCtx);
+
 const SheetEscapeCtx = createContext<{ add: (f: () => boolean) => () => void } | null>(null);
 /**
  * Inside a `Sheet`: `onEscape` runs first on Esc / Android «Назад»; it returns true when it closed something of its own (an open
@@ -710,6 +719,15 @@ export function Sheet({
     [drag, requestClose, sheetH, winH],
   );
   const scrollTop = useRef(0);
+  // the body's own size, for a list that opens at its chosen row (`useSheetBody`, #3635)
+  const bodySize = useRef({ viewH: 0, contentH: 0 });
+  const bodyApi = useMemo<SheetBody>(
+    () => ({
+      size: () => bodySize.current,
+      scrollTo: (y: number) => bodyRef.current?.scrollTo({ y, animated: false }),
+    }),
+    [],
+  );
   const held = useRef(false);
   // the body (#505, #714): a native gesture together with the list's own scroll — on iPhone the list's scroll takes the
   // finger from a JS responder, so the swipe is a Gesture Handler pan that runs alongside it: down only (activeOffsetY),
@@ -888,8 +906,12 @@ export function Sheet({
                   keyboardShouldPersistTaps="handled"
                   bounces={false}
                   scrollEventThrottle={16}
-                  onLayout={edgeFade.onLayout}
+                  onLayout={(e) => {
+                    bodySize.current.viewH = e.nativeEvent.layout.height;
+                    edgeFade.onLayout(e);
+                  }}
                   onContentSizeChange={(w, h) => {
+                    bodySize.current.contentH = h;
                     edgeFade.onContentSizeChange(w, h);
                     pageSized(h);
                   }}
@@ -901,7 +923,7 @@ export function Sheet({
                 >
                   {/* the content stays mounted under the help page (its fields, its choices are kept) */}
                   <Animated.View style={[{ gap: space[3], display: helpPage.on ? "none" : "flex" }, pageSlide]} testID="sheet-content">
-                    <SheetHold.Provider value={held}><SheetCloseCtx.Provider value={closeByOwnButton}>{children}</SheetCloseCtx.Provider></SheetHold.Provider>
+                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}>{children}</SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
                   </Animated.View>
                   {helpPage.on && help ? (
                     <Animated.View testID="sheet-help-page" style={[{ gap: space[3] }, pageSlide]}>
