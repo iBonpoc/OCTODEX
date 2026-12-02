@@ -20405,7 +20405,12 @@ insert into public.visit_assignees (company_id, visit_id, user_id) values
 :as_office_a
 insert into public.estimates (id, company_id, customer_id, property_id, title) values
   ('54910000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4910000-0000-4000-8000-000000000001', 'd4910000-0000-4000-8000-000000000001', 'T491 office estimate');
+:as_super
+insert into public.gutter_measurements (id, company_id, label, property_id, created_by) values
+  ('9e491000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T491 office measurement', 'd4910000-0000-4000-8000-000000000001',
+   'a0000000-0000-0000-0000-000000000001');
 :as_tech491
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e491000-0000-4000-8000-000000000001'$q$) = 1, 'T491 before: he sees the office''s measurement there');
 select tst.ok(app.is_property_assignee('d4910000-0000-4000-8000-000000000001'), 'T491 before: the property of his visit is his');
 select tst.ok(tst.cnt($q$select 1 from public.estimates where id = '54910000-0000-4000-8000-000000000001'$q$) = 1, 'T491 before: he sees the office''s estimate there');
 insert into public.estimates (id, company_id, customer_id, property_id, title) values
@@ -20417,6 +20422,7 @@ update public.properties set deleted_at = now() where id = 'd4910000-0000-4000-8
 select tst.ok(not app.is_property_assignee('d4910000-0000-4000-8000-000000000001'), 'T491 a deleted property is not his any more');
 select tst.ok(tst.cnt($q$select 1 from public.estimates where id = '54910000-0000-4000-8000-000000000001'$q$) = 0, 'T491 nor the office''s estimate on it');
 select tst.ok(tst.cnt($q$select 1 from public.estimates where id = '54910000-0000-4000-8000-000000000002'$q$) = 1, 'T491 his own draft stays seen (created_by)');
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e491000-0000-4000-8000-000000000001'$q$) = 0, 'T491 nor the office''s measurement on it');
 select tst.fails($q$insert into public.estimates (company_id, customer_id, property_id, title) values ('ca000000-0000-0000-0000-000000000000', 'c4910000-0000-4000-8000-000000000001', 'd4910000-0000-4000-8000-000000000001', 'T491 x')$q$,
                  'T491 nor a new draft on it');
 -- restored — his again; a deleted client with a live property stays his (#597, T175 №3: the house is alive, a late task
@@ -20425,7 +20431,9 @@ select tst.fails($q$insert into public.estimates (company_id, customer_id, prope
 update public.properties set deleted_at = null where id = 'd4910000-0000-4000-8000-000000000001';
 update public.customers set deleted_at = now() where id = 'c4910000-0000-4000-8000-000000000001';
 :as_tech491
-select tst.ok(app.is_property_assignee('d4910000-0000-4000-8000-000000000001'), 'T491 restored — his again (a client taken away, the house alive: #597)');
+select tst.ok(app.is_property_assignee('d4910000-0000-4000-8000-000000000001')
+              and tst.cnt($q$select 1 from public.estimates where id = '54910000-0000-4000-8000-000000000001'$q$) = 1,
+              'T491 restored — his again, the office''s estimate seen (a client taken away, the house alive: #597)');
 reset role;
 rollback;
 \echo 'T491 a deleted property is not «his» for a tech (#3623)'
