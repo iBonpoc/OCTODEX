@@ -12,6 +12,7 @@ import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { OptionTiles } from "@/ui/optionTile";
 import { ToggleRow } from "@/ui/toggleRow";
+import { Collapsible } from "@/ui/collapsible";
 import { T } from "@/ui/primitives";
 import { Card, RowView } from "@/ui/surfaces";
 import { fmtLen, type LenFormat } from "../canvas/format";
@@ -19,7 +20,9 @@ import { fmtDeg } from "../canvas/cornerPlan";
 import { cutAngleDeg, type CornerCutRun, type Drawing, type FoundCorner } from "../geometry";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 
-export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, onSplit, onAngle }: {
+export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, onSplit, onAngle, method }: {
+  /** the way it is made (spec 72 §4: from the gutter's «Ещё» to here) — the owner's field */
+  method?: React.ReactNode;
   d: Drawing;
   f: FoundCorner;
   cut: { angleDeg: number; runs: CornerCutRun[] } | null;
@@ -38,7 +41,6 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
   const kind = f.kind === "in" ? "in" : "out";
   return (
     <View testID="corner-sheet" style={{ gap: space[3] }}>
-      <T v="heading" w="semibold">{t("mod.gutters.draw.cornerTitle")}</T>
       {f.kind === "bay" ? <T tone="mut">{t("mod.gutters.attr.ck.bay")}</T> : null}
       {/* the kind and «Разъединить» (DS §9 А2б — the corner is the tiles' first place; founder 16.11 «Наружный, внутренний и разъединить…
           3 кнопки»; #3066 — it was an own pair of pills on Press, rule 29): two tiles to choose, the action apart; the names are the supplier's
@@ -57,17 +59,24 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
       <T v="caption" tone="mut">{t("mod.gutters.draw.cornerNote")}</T>
       {/* the splash guard of an inside corner, right under its kind (reviews #3066: it goes into the estimate — not below the fold): a ToggleRow (DS А5) */}
       {f.kind === "in" ? <ToggleRow testID="corner-splash" label={t("mod.gutters.draw.splash")} value={splashOn} onChange={onSplash} /> : null}
+      {method}
+      {/* spec 72 §4.5 (#3300, founder 01.12: «чертежи, которые раскрываются… однотипные»): the sketch, «Раскрой» and «Угол по замеру» —
+          sections of one make (Collapsible, DS §19а): «Раскрой» open, the sketch and the triangle folded */}
       {cut ? (
-        <View testID="corner-cut" style={{ gap: space[2] }}>
-          <View onLayout={(e) => setSketchW(e.nativeEvent.layout.width)}>
-            {sketchW > 0 ? <CornerSketch d={d} f={f} cut={cut.runs} w={sketchW} angleDeg={cut.angleDeg} fmt={fmt} /> : null}
+        <Collapsible title={t("mod.gutters.win.sketch")} testID="corner-sketch-sec">
+          <View style={{ gap: space[2] }}>
+            <View onLayout={(e) => setSketchW(e.nativeEvent.layout.width)}>
+              {sketchW > 0 ? <CornerSketch d={d} f={f} cut={cut.runs} w={sketchW} angleDeg={cut.angleDeg} fmt={fmt} /> : null}
+            </View>
+            {/* the key of the drawing (#3078): its numbers are the gutters of «Раскрой» below, where the lengths are */}
+            <View testID="corner-sketch-key"><T v="caption" tone="mut">{t("mod.gutters.draw.sketchKey")}</T></View>
           </View>
-          {/* the key of the drawing (#3078): its numbers are the gutters of «Раскрой» below, where the lengths are */}
-          <View testID="corner-sketch-key"><T v="caption" tone="mut">{t("mod.gutters.draw.sketchKey")}</T></View>
-          <RowView style={{ justifyContent: "space-between" }}>
-            <T v="body" w="semibold">{t("mod.gutters.draw.cutTitle")}</T>
-            <View testID="corner-cut-angle"><T v="caption" tone="mut">{t("mod.gutters.draw.cutAngle", { deg: cut.angleDeg })}</T></View>
-          </RowView>
+        </Collapsible>
+      ) : null}
+      {cut ? (
+        <Collapsible title={t("mod.gutters.draw.cutTitle")} defaultOpen testID="corner-cut-sec">
+        <View testID="corner-cut" style={{ gap: space[2] }}>
+          <View testID="corner-cut-angle"><T v="caption" tone="mut">{t("mod.gutters.draw.cutAngle", { deg: cut.angleDeg })}</T></View>
           {/* a card for each piece: along the wall · along the face · the cut */}
           {cut.runs.map((r) => (
             <View key={r.id} testID={`corner-cut-${r.id}`}><Card inner style={{ gap: space[2] }}>
@@ -90,8 +99,11 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
           ))}
           {/* the measure is rough: ONE line, at the bottom of the cut */}
         </View>
+        </Collapsible>
       ) : null}
-      <CornerTriangle key={f.id} d={d} f={f} onAngle={onAngle} />
+      <Collapsible title={t("mod.gutters.draw.triTitle")} testID="corner-tri-sec">
+        <CornerTriangle key={f.id} d={d} f={f} onAngle={onAngle} bare />
+      </Collapsible>
     </View>
   );
 }

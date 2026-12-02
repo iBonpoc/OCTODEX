@@ -54,7 +54,8 @@ import { ghostChipAt } from "./ghostChip";
 import { haptics } from "@/ui/haptics";
 import { SAVE_ICON, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
-import { AttrBody, DsAttrsView, QuickLength, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
+import { partTitleText, partWindowFor } from "./partWindow";
+import { AttrBody, CornerMethodPick, DsAttrsView, QuickLength, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { MeasurePhotos } from "./Photos";
@@ -245,6 +246,11 @@ function DrawCanvas() {
   const [tool, setTool] = useState<Tool>("line");
   const [story, setStoryN] = useState<Story>(1);
   const [selected, setSelected] = useState<string | null>(null);
+  /** spec 72 §4 (#3300): a downspout just set down — its window shows the height only until «Ещё свойства ›» */
+  const [dsBrief, setDsBrief] = useState<string | null>(null);
+  useEffect(() => {
+    if (dsBrief && selected !== dsBrief) setDsBrief(null);
+  }, [selected, dsBrief]);
   /** a cap picked on its own (#1855): the gutter is `selected`, this end its picked cap; gone when another thing is picked */
   const [pickedEnd, setPickedEnd] = useState<PickedEnd>(null);
   useEffect(() => { if (pickedEnd && pickedEnd.id !== selected) setPickedEnd(null); }, [selected, pickedEnd]);
@@ -774,6 +780,7 @@ function DrawCanvas() {
           haptics.medium(); // set down on the gutter (DS §15.6)
           setSelected(id);
           setFresh(id);
+          setDsBrief(id);
           // its menu (founder 09.11): fittings, size, colour — on the phone a sheet, wider the side panel is open. Kept (founder 15.11,
           // README §12 п.20: «ставится одним нажатием на жёлоб, как сейчас — оставить»); after its blink, so the blink is seen (#1763)
           const at = blinkPlan(reduceRef.current).sheetAtMs;
@@ -835,7 +842,7 @@ function DrawCanvas() {
         // what was picked meanwhile or another tool: the tap that asked is no longer the person's wish
         if (cur.current.selected !== pickedId || cur.current.tool !== tl) return;
         if (freeEnd && h.kind === "end") setEndSheet({ id: h.id, end: h.end }); // (a corner opens above: #3066)
-        else setSheet(true); // the run's (or a downspout's) properties: a sheet on the phone, wider the panel is already open
+        else { setDsBrief(null); setSheet(true); } // the run's (or a downspout's) properties — all of them (spec 72 §4): a sheet on the phone, wider the panel is already open
       });
     },
   }, [canvas.pinch, canvas.pan]));
@@ -946,15 +953,11 @@ function DrawCanvas() {
     if (id) winCommit(setDsAttrs(cur.current.drawing, id, p, cur.current.ch));
   };
   // the corners of the picked run (M7c): stored on its runs, else the company's method
-  const runCorners: RunCorner[] =
-    sel && "a" in sel
-      ? findCorners(drawing)
-          .filter((f) => f.runs.some((x) => x.id === sel.id))
-          .map((f) => {
-            const own = cornerChoiceOf(drawing, f);
-            return { found: f, method: own?.method ?? rules.corner, own: !!own, def: rules.corner };
-          })
-      : [];
+  /** spec 72 §4 (#3300): the way the corner is made lives in the corner's window (it was in the gutter's «Ещё») */
+  const cornerMethodOf = (f: FoundCorner): RunCorner => {
+    const own = cornerChoiceOf(drawing, f);
+    return { found: f, method: own?.method ?? rules.corner, own: !!own, def: rules.corner };
+  };
   const onCorner = (f: FoundCorner, method: CornerChoice["method"] | null) => winCommit(setCornerMethod(cur.current.drawing, f, method));
   const onLength = (lengthIn: number | null) => {
     const id = cur.current.selected;
@@ -1008,7 +1011,10 @@ function DrawCanvas() {
   };
   const tape = m?.accuracy === "tape";
   const endRun = endSheet ? drawing.runs.find((r) => r.id === endSheet.id) : undefined;
-  const corner = cornerSheet ? findCorners(drawing).find((f) => f.id === cornerSheet) : undefined;
+  const endTitle = endRun && endSheet ? partTitleText(t, partWindowFor("end", "part", { side: capSide(endSheet.end, houseSides(drawing)(endRun)) })!) : undefined;
+  const cornersNow = cornerSheet ? findCorners(drawing) : [];
+  const corner = cornerSheet ? cornersNow.find((f) => f.id === cornerSheet) : undefined;
+  const cornerTitle = corner ? partTitleText(t, partWindowFor("corner", "part", { n: cornersNow.indexOf(corner) + 1 })!) : undefined;
   const cut = corner ? cornerCut(drawing, corner) : null;
   const cornerKind = (kind: "in" | "out") => {
     // the sheet stays open (founder 09.11: a tap closed it) — the kind switches, the cut below follows
@@ -1034,9 +1040,14 @@ function DrawCanvas() {
     ) : null;
   const photoN = m ? photosOf(store.db, m.id).length : 0;
   const mPhotos = m && mStored && (canSave || has()) ? <MeasurePhotos measurementId={m.id} testID="draw-photos" onRemoved={() => setPhotoSheet(false)} readOnly={!canSave} /> : null;
+  // spec 72 (#3300): one window per kind of part — its title in the sheet's head on the phone, on top of the side column wider
+  const selWin = !sel ? null : "a" in sel
+    ? partWindowFor("run", "part", { n: drawing.runs.findIndex((r) => r.id === sel.id) + 1 })
+    : partWindowFor("ds", "part", { n: drawing.downspouts.findIndex((d) => d.id === sel.id) + 1 });
+  const selTitle = selWin ? partTitleText(t, selWin) : undefined;
   const attrs = !sel ? null : (
     <>
-      {"a" in sel ? <RunAttrsView key={sel.id} no={drawing.runs.findIndex((r) => r.id === sel.id) + 1} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} corners={runCorners} onCorner={onCorner} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} no={drawing.downspouts.findIndex((d) => d.id === sel.id) + 1} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
+      {"a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
       {canSave ? (
         <ToggleRow
           testID="attr-also-new"
@@ -1050,7 +1061,7 @@ function DrawCanvas() {
     </>
   );
   // «Новые желоба» / «Новые водостоки» (#1563 PR B): the rows of a gutter's / downspout's properties, for the new ones of this drawing
-  const newTitle = newSheet === "line" ? t("mod.gutters.draw.newDefaults.runs") : t("mod.gutters.draw.newDefaults.ds");
+  const newTitle = partTitleText(t, partWindowFor(newSheet === "line" ? "run" : "ds", "tool")!);
   /** what the window shows: its draft (opened with what the drawing uses now) */
   const nd = newDraft ?? newDef;
   const newOwn = newSheet === "line" ? nd.run : nd.ds;
@@ -1093,7 +1104,7 @@ function DrawCanvas() {
   const newBody = () => !newSheet ? null : (
     <View testID="draw-new-defaults" style={{ gap: space[4] }}>
       <View style={{ gap: space[1] }}>
-        <T v="heading" w="semibold">{newTitle}</T>
+        {wide ? <View testID="draw-new-title"><T v="heading" w="semibold">{newTitle}</T></View> : null}
         <T v="caption" tone="mut">{t("mod.gutters.draw.newDefaults.hint")}</T>
       </View>
       {newSheet === "line" ? (
@@ -1764,6 +1775,7 @@ function DrawCanvas() {
         </View>
       ) : null}
       <Sheet
+        title={selTitle}
         visible={!wide && sheet && !!attrs && !newSheet}
         onClose={() => { discardWin(); setSheet(false); }}
         dirty={winEdited}
@@ -1773,6 +1785,7 @@ function DrawCanvas() {
         <AttrBody inSheet>{attrs}</AttrBody>
       </Sheet>
       <Sheet
+        title={newTitle}
         visible={!wide && !!newSheet}
         onClose={closeNew}
         dirty={newEdited}
@@ -1788,21 +1801,30 @@ function DrawCanvas() {
         {editRun ? <QuickLength key={editRun.id} fmt={ch.lenFormat} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
       </InputWindow>
       <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false}>
-        {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} /> : null}
+        {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onMore={() => { setQuickRun(null); setSelected(quick.id); setSheet(true); }} /> : null}
       </InputWindow>
       {/* «Конец желоба» (a double tap on a free end, #1273): the cap is there / none, the line's face L ↔ R */}
-      <Sheet visible={canSave && !!endRun} onClose={() => setEndSheet(null)}>
+      {/* spec 72 §4.4 (#3300): the end cap's window is a part's window — its title in the head, a draft, «Закрыть | Сохранить» (DS §7.3) */}
+      <Sheet
+        title={endTitle}
+        visible={canSave && !!endRun}
+        onClose={() => { discardWin(); setEndSheet(null); }}
+        dirty={winEdited}
+        onSave={() => { saveWin(); setEndSheet(null); }}
+        footer={<WinButtons onClose={() => { discardWin(); setEndSheet(null); }} onSave={() => { saveWin(); setEndSheet(null); }} />}
+      >
         {endRun && endSheet ? (
           <EndSheet
             capOff={!!endRun.noCap?.[endSheet.end]}
             side={houseSides(drawing)(endRun)}
-            onCap={(off) => commit(setCapOff(cur.current.drawing, endSheet.id, endSheet.end, off))}
-            onFlip={() => commit(flipFace(cur.current.drawing, endSheet.id))}
+            onCap={(off) => winCommit(setCapOff(cur.current.drawing, endSheet.id, endSheet.end, off))}
+            onFlip={() => winCommit(flipFace(cur.current.drawing, endSheet.id))}
           />
         ) : null}
       </Sheet>
       {/* half the screen on the phone (#3071, design review №8): the corner on the canvas stays in view while its kind changes; pulled up — all of it */}
       <Sheet
+        title={cornerTitle}
         visible={canSave && !!corner}
         onClose={() => { discardWin(); setCornerSheet(null); }}
         height="medium"
@@ -1822,6 +1844,7 @@ function DrawCanvas() {
             onSplash={(on) => winCommit(setCornerSplash(cur.current.drawing, corner, on))}
             onSplit={() => splitAt(corner.id)}
             onAngle={(deg) => winCommit(setCornerAngle(cur.current.drawing, corner, deg))}
+            method={<CornerMethodPick c={cornerMethodOf(corner)} onCorner={onCorner} />}
           />
         ) : null}
       </Sheet>

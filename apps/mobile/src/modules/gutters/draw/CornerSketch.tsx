@@ -135,7 +135,7 @@ function Len({ label, value, onChange, testID }: { label: string; value: TriLen;
 }
 
 /** the triangle: along gutter 1 and gutter 2 from the corner (the whole gutters by default), and between the marks */
-export function CornerTriangle({ d, f, onAngle }: { d: Drawing; f: FoundCorner; onAngle: (deg: number) => void }) {
+export function CornerTriangle({ d, f, onAngle, bare }: { d: Drawing; f: FoundCorner; onAngle: (deg: number) => void; /** spec 72 §4.5: inside its section — the section's title says it */ bare?: boolean }) {
   const { t } = useI18n();
   const [r1, r2] = f.runs.map(({ id }) => d.runs.find((x) => x.id === id)!);
   const [a, setA] = useState<TriLen>(lenFields(runLengthIn(r1!)));
@@ -163,7 +163,7 @@ export function CornerTriangle({ d, f, onAngle }: { d: Drawing; f: FoundCorner; 
   }, []);
   return (
     <View testID="corner-triangle" style={{ gap: space[2] }}>
-      <T v="body" w="semibold">{t("mod.gutters.draw.triTitle")}</T>
+      {bare ? null : <T v="body" w="semibold">{t("mod.gutters.draw.triTitle")}</T>}
       <T v="caption" tone="mut">{t("mod.gutters.draw.triHint")}</T>
       <Len label={t("mod.gutters.draw.triA")} value={a} onChange={setA} testID="tri-a" />
       <Len label={t("mod.gutters.draw.triB")} value={b} onChange={setB} testID="tri-b" />
