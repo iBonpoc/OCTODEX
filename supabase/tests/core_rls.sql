@@ -19915,10 +19915,13 @@ update public.visits set work_started_at = now() - interval '1 hour' where id = 
 update public.visits set signed_at = now() - interval '30 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000001';
 select tst.ok((select work_started_at = now() - interval '1 hour' and signed_at = now() - interval '30 minutes' from public.visits where id = 'f4760000-0000-4000-8000-000000000001'),
               'T476 the phone times of «work started» and of the signature are kept');
--- a replay of the same op (the queue) is not an error; another time or a wipe is still refused
+-- a replay of the op (the queue) with the same or another time keeps the first, no error; a wipe is still refused
 update public.visits set signed_at = now() - interval '30 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000001';
-select tst.fails($q$update public.visits set signed_at = now() where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a signature time once set does not change');
-select tst.fails($q$update public.visits set work_started_at = now() where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a «work started» time once set does not change');
+update public.visits set signed_at = now() - interval '20 minutes', work_started_at = now() - interval '50 minutes' where id = 'f4760000-0000-4000-8000-000000000001';
+select tst.ok((select work_started_at = now() - interval '1 hour' and signed_at = now() - interval '30 minutes' from public.visits where id = 'f4760000-0000-4000-8000-000000000001'),
+              'T476 a replay with another time keeps the first times');
+select tst.fails($q$update public.visits set signed_at = null where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a signature time is not wiped');
+select tst.fails($q$update public.visits set work_started_at = null where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a «work started» time is not wiped');
 -- times the server cannot believe → now()
 update public.visits set work_started_at = now() + interval '10 minutes' where id = 'f4760000-0000-4000-8000-000000000002';
 update public.visits set work_started_at = now() - interval '3 hours' where id = 'f4760000-0000-4000-8000-000000000003';
@@ -19927,6 +19930,12 @@ select tst.ok((select bool_and(work_started_at = now()) from public.visits where
               'T476 a time in the future, before the visit was created or older than 3 days becomes now()');
 update public.visits set signed_at = now() + interval '1 day', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000002';
 select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000002'), 'T476 a signature in the future becomes now()');
+-- the server put now() in place of the phone time, the answer was lost: the queue repeats the op with the phone time — no error
+update public.visits set signed_at = now() + interval '1 day', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000002';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000002'), 'T476 a replay after now() was put in keeps now()');
+-- a signature older than the window becomes now()
+update public.visits set signed_at = now() - interval '4 days', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000004';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000004'), 'T476 a signature older than 3 days becomes now()');
 -- the signature never before the work
 update public.visits set work_started_at = now() - interval '1 hour' where id = 'f4760000-0000-4000-8000-000000000005';
 update public.visits set signed_at = now() - interval '90 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000005';
