@@ -8,7 +8,7 @@
  * - spec 82 §4.3: a sent one, «⋯ → Клиент отказался» (the office) with one line of why → declined; «Вернуть» → sent again;
  * - the tech: no sums — «Кол-во: N» on a line (#3754 brings the unit), no «Итого», no main step.
  */
-const { objSection, objMore } = require("../objectScreen.cjs");
+const { objSection, objMore, objMoreHas } = require("../objectScreen.cjs");
 const { pressUndo } = require("../gutters.cjs");
 const { waited } = require("../sheet.cjs");
 
@@ -36,7 +36,7 @@ exports.run = async (h) => {
   // the store's state with one more change order — written from a page without the app (h.seed, CHECKS §9 №12)
   {
     const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-    raw.db.changeOrders.push({ id: "co-e2e-draft", jobId: "j4", seq: 2, number: "CO-0002", lines: [{ id: "l", name: "Trim touch-up", quantity: "2", unitPriceCents: 4500 }], amountCents: 9000, taxCents: 0, status: "draft" });
+    raw.db.changeOrders.push({ id: "co-e2e-draft", jobId: "j1", seq: 2, number: "CO-0002", lines: [{ id: "l", name: "Trim touch-up", quantity: "2", unitPriceCents: 4500 }], amountCents: 9000, taxCents: 0, status: "draft" });
     await h.seed(KEY, raw);
   }
   await h.go("/change-order/co-e2e-draft");
@@ -65,7 +65,7 @@ exports.run = async (h) => {
   // another draft: «⋯ → Удалить черновик» — gone, «Вернуть» brings it back
   {
     const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-    raw.db.changeOrders.push({ id: "co-e2e-draft2", jobId: "j4", seq: 3, number: "CO-0004", lines: [{ id: "l", name: "Caulk", quantity: "1", unitPriceCents: 1500 }], amountCents: 1500, taxCents: 0, status: "draft" });
+    raw.db.changeOrders.push({ id: "co-e2e-draft2", jobId: "j1", seq: 3, number: "CO-0004", lines: [{ id: "l", name: "Caulk", quantity: "1", unitPriceCents: 1500 }], amountCents: 1500, taxCents: 0, status: "draft" });
     await h.seed(KEY, raw);
   }
   await h.go("/change-order/co-e2e-draft2");
@@ -79,7 +79,7 @@ exports.run = async (h) => {
   // spec 82 §4.3: «⋯ → Клиент отказался» (the office) on a sent one — one line of why; «Вернуть» brings it back as sent (rule 5)
   {
     const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-    raw.db.changeOrders.push({ id: "co-e2e-sent", jobId: "j4", seq: 4, number: "CO-0005", lines: [{ id: "l", name: "Door trim", quantity: "1", unitPriceCents: 6000 }], amountCents: 6000, taxCents: 0, status: "sent" });
+    raw.db.changeOrders.push({ id: "co-e2e-sent", jobId: "j1", seq: 4, number: "CO-0005", lines: [{ id: "l", name: "Door trim", quantity: "1", unitPriceCents: 6000 }], amountCents: 6000, taxCents: 0, status: "sent" });
     await h.seed(KEY, raw);
   }
   await h.go("/change-order/co-e2e-sent");
@@ -101,6 +101,17 @@ exports.run = async (h) => {
   h.expect(await waited(st("approved")), "«Клиент согласился»: approved");
   await pressUndo(p, "Согласие клиента записано");
   h.expect(await waited(st("sent")), "«Вернуть»: sent again (rule 5)");
+
+  // a closed job (j4 is done): the server refuses writing (job_closed) — no step that writes, only the PDF (code review К1 п.1)
+  {
+    const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    raw.db.changeOrders.push({ id: "co-e2e-closed", jobId: "j4", seq: 5, number: "CO-0006", lines: [{ id: "l", name: "Shelf", quantity: "1", unitPriceCents: 3000 }], amountCents: 3000, taxCents: 0, status: "draft" });
+    await h.seed(KEY, raw);
+  }
+  await h.go("/change-order/co-e2e-closed");
+  await tid("co-lines").waitFor({ timeout: 6000 });
+  h.expect((await p.getByTestId("co-main").locator("visible=true").count()) === 0, "a closed job: no main step");
+  h.expect(!(await objMoreHas(p, "co-screen", "co-act-delete")) && !(await objMoreHas(p, "co-screen", "co-act-agree")), "a closed job: no «Клиент согласился», no «Удалить»");
 
   // the tech (on a visit of j1, not j4: the card of j4 is not theirs) — sees j1's after the office adds one
   await h.seed("octo.role.v1", "tech");

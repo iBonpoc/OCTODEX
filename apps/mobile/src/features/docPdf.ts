@@ -11,7 +11,7 @@ import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
 import { contractInvoices, isContractKind } from "@/features/contractKind";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
-import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents } from "@octo/estimating-engine";
+import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import { licenseLine, type PortalData } from "@/cloud/portal";
 import type { ChangeOrder, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
@@ -201,7 +201,7 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
 ${lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="r">${esc(l.quantity.trim())}</td><td class="r">${signed(l.unitPriceCents)}</td><td class="r">${signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))}</td></tr>`).join("")}
 </table>
 <table class="sums">
-${co.taxCents ? `<tr><td>${esc(t("job5.lines.subtotal"))}</td><td class="r">${signed(co.amountCents - co.taxCents)}</td></tr><tr><td>${esc(t("chg.tax"))}</td><td class="r">${signed(co.taxCents)}</td></tr>` : ""}
+${co.taxCents ? `<tr><td>${esc(t("job5.lines.subtotal"))}</td><td class="r">${signed(sumCents([co.amountCents, -co.taxCents]))}</td></tr><tr><td>${esc(t("chg.tax"))}</td><td class="r">${signed(co.taxCents)}</td></tr>` : ""}
 <tr class="tot"><td>${esc(t("chg.total"))}</td><td class="r">${signed(co.amountCents)}</td></tr>
 </table>
 ${how ? `<p class="ok">✓ ${esc(how)}</p>` : ""}`;

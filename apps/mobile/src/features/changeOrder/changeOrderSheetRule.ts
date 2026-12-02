@@ -71,3 +71,43 @@ export const CHANGE_ORDER_VIEW: Record<ChangeOrderStatus, { s: StatusName; l: Di
   approved: { s: "ok", l: "chg.st.approved" },
   declined: { s: "bad", l: "chg.st.declined" },
 };
+
+export type CardStep = "sign" | "agree" | "pdf" | "decline" | "revoke" | "delete";
+
+/**
+ * The card's steps by the status and by who holds the phone (#3131 В3б-1; crm review, code review К1): `main` — the one step under
+ * the header, `more` — «⋯» in this order. Writing steps (sign, agree, decline, delete) only for who may write this job's change
+ * orders (`canWrite` = canWriteChangeOrder: the server's own rule — an offline «yes» must not grow the job's sum and bounce);
+ * the one exception: the client's signature after a spoken «yes» — the server takes it on a closed job too (signature_added).
+ * «Клиент согласился» — everyone who may write (spec 82 §2.2 п.8: the tech on their visit too); it is the office's main step on a
+ * sent one (the client said «yes» by phone), the client's signature is the main step of those on site. «Отправить клиенту» comes
+ * with the client's page and its link (В3б-2b, #3768). «Отозвать ссылку» and «Клиент отказался» — the office only.
+ */
+export function cardSteps(a: {
+  status: ChangeOrder["status"];
+  approvalMethod?: ChangeOrder["approvalMethod"];
+  role: Role;
+  canWrite: boolean;
+  showMoney: boolean;
+}): { main: CardStep | null; more: CardStep[] } {
+  const office = a.role === "director" || a.role === "dispatcher";
+  const open = a.status === "draft" || a.status === "sent";
+  const signLater = a.status === "approved" && a.approvalMethod === "manual";
+  const main: CardStep | null =
+    open && a.canWrite
+      ? a.status === "sent" && office
+        ? "agree"
+        : "sign"
+      : signLater && !a.showMoney
+        ? "sign"
+        : a.status === "approved" && a.showMoney
+          ? "pdf"
+          : null;
+  const more: CardStep[] = [];
+  if (a.showMoney && main !== "pdf") more.push("pdf");
+  if (open && a.canWrite && main !== "agree") more.push("agree");
+  if (main !== "sign" && ((open && a.canWrite) || signLater)) more.push("sign");
+  if (office && a.canWrite && a.status === "sent") more.push("decline", "revoke");
+  if (a.canWrite && a.status === "draft") more.push("delete");
+  return { main, more };
+}

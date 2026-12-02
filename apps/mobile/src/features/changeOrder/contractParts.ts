@@ -18,7 +18,7 @@ export function contractParts(d: Pick<DB, "jobs" | "estimates" | "changeOrders">
     .filter((c) => c.jobId === jobId && c.status === "approved")
     .sort((a, b) => (a.seq ?? Infinity) - (b.seq ?? Infinity) || (a.approvedAt ?? "").localeCompare(b.approvedAt ?? "") || a.id.localeCompare(b.id));
   const est = job.estimateId ? d.estimates.find((e) => e.id === job.estimateId) : undefined;
-  const base: ContractPart = { kind: "base", ...(est?.number ? { estimateNumber: est.number } : {}), cents: job.amountCents - sumCents(cos.map((c) => c.amountCents)) };
+  const base: ContractPart = { kind: "base", ...(est?.number ? { estimateNumber: est.number } : {}), cents: sumCents([job.amountCents, -sumCents(cos.map((c) => c.amountCents))]) };
   return [base, ...cos.map((c): ContractPart => ({ kind: "co", id: c.id, seq: c.seq, number: c.number, method: c.approvalMethod, approvedAt: c.approvedAt, cents: c.amountCents }))];
 }
 

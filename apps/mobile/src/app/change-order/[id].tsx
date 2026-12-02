@@ -7,14 +7,16 @@
  */
 import { APP_NAME } from "@/config/product";
 import { router, useLocalSearchParams } from "expo-router";
-import { dec, roundCents } from "@octo/estimating-engine";
+import { dec, roundCents, sumCents } from "@octo/estimating-engine";
+import { NO_UNDO, type GuardedUndo } from "@/data/undo";
+import type { IconKey } from "@/ui/primitives";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { docLanguageFor } from "@/data/people";
 import { companyForPortal } from "@/cloud/portal";
 import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
-import { CHANGE_ORDER_VIEW, sheetShowsMoney } from "@/features/changeOrder/changeOrderSheetRule";
+import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
@@ -74,27 +76,22 @@ export default function ChangeOrderScreen() {
       `${title} ${co.number ?? ""}`.trim(),
     ).catch(() => toast.show(t("err.pdfSave")));
   const remove = () => {
-    toast.show(t("chg.removed"), store.deleteChangeOrder(co.id));
+    said(t("chg.removed"), store.deleteChangeOrder(co.id));
     back();
   };
-  // who may write the client's «yes» or «no» by their word: the office (director, dispatcher); the client signs on any phone
-  const office = store.role === "director" || store.role === "dispatcher";
-  // a «yes» said aloud, not signed yet: the client's signature can still be added (spec 82 §4.3, signature_added)
-  const signLater = co.status === "approved" && co.approvalMethod === "manual";
-  // the main step by the status and by who holds the phone (crm review): the office's next step on a sent one is the client's
-  // «yes» by phone; on site (the tech, sales) — the client's signature. «Отправить клиенту» comes with the link to copy (#3765):
-  // a link no one can hand the client is a dead end, so a draft is signed on site or agreed by word until then
-  const main =
-    co.status === "draft" || (co.status === "sent" && !office)
-      ? { key: "sign", label: t("chg.way.onSite") }
-      : co.status === "sent"
-        ? { key: "agree", label: t("chg.way.manual") }
-        : signLater && !showMoney
-          ? { key: "sign", label: t("chg.way.onSite") }
-          : co.status === "approved" && showMoney
-            ? { key: "pdf", label: t("chg.pdfToClient") }
-            : null;
-  const said = (msg: string, undo: Parameters<typeof toast.show>[1]) => toast.show(store.online ? msg : t("offline.queued"), undo);
+  // the steps by the status and the role — the rule is cardSteps (test/changeOrderSheet.test.ts)
+  const steps = cardSteps({ status: co.status, approvalMethod: co.approvalMethod, role: store.role, canWrite: canWriteChangeOrder(db, store.role, job.id), showMoney });
+  const STEP: Record<CardStep, { label: string; icon: IconKey; destructive?: true }> = {
+    sign: { label: t("chg.way.onSite"), icon: "signature" },
+    agree: { label: t("chg.way.manual"), icon: "userCheck" },
+    pdf: { label: co.status === "approved" ? t("chg.pdfToClient") : t("ue.pdf"), icon: "invoice" },
+    decline: { label: t("chg.declineMenu"), icon: "close", destructive: true },
+    revoke: { label: t("chg.revoke"), icon: "link", destructive: true },
+    delete: { label: t("chg.delete"), icon: "trash", destructive: true },
+  };
+  const main = steps.main ? { key: steps.main, label: STEP[steps.main].label } : null;
+  // a replay (a second tap: nothing sent, NO_UNDO) says nothing — no toast without «Вернуть» over the real one (code review К1 п.2)
+  const said = (msg: string, undo: GuardedUndo) => (undo === NO_UNDO ? undefined : toast.show(store.online ? msg : t("offline.queued"), undo));
   // В2 (#3730): «Отозвать ссылку» (office) — the link stops, a draft again
   const revoke = () => {
     const r = store.revokeChangeOrderLink(co.id);
@@ -124,18 +121,11 @@ export default function ChangeOrderScreen() {
     said(t("chg.agreed"), r.undo);
   };
   const onMain = (k: string) => (k === "pdf" ? void pdf() : k === "agree" ? agree() : setSigning(true));
-  const items = [
-    ...(showMoney && main?.key !== "pdf" ? [{ key: "pdf", label: t("ue.pdf"), icon: "invoice" as const, testID: "co-act-pdf" }] : []),
-    ...(office && main?.key !== "agree" && (co.status === "draft" || co.status === "sent") ? [{ key: "agree", label: t("chg.way.manual"), icon: "userCheck" as const, testID: "co-act-agree" }] : []),
-    ...(main?.key !== "sign" && (co.status === "sent" || signLater) ? [{ key: "sign", label: t("chg.way.onSite"), icon: "signature" as const, testID: "co-act-sign" }] : []),
-    ...(office && co.status === "sent" ? [{ key: "decline", label: t("chg.declineMenu"), icon: "close" as const, destructive: true, testID: "co-act-decline" }] : []),
-    ...(office && co.status === "sent" ? [{ key: "revoke", label: t("chg.revoke"), icon: "link" as const, destructive: true, testID: "co-act-revoke" }] : []),
-    ...(co.status === "draft" ? [{ key: "delete", label: t("chg.delete"), icon: "trash" as const, destructive: true, testID: "co-act-delete" }] : []),
-  ];
+  const items = steps.more.map((k) => ({ key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, icon: STEP[k].icon, ...(STEP[k].destructive ? { destructive: true } : null), testID: `co-act-${k}` }));
   // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const lang = tFor(docLanguageFor(db, { customerId: job.customerId }));
-  const sub = co.amountCents - co.taxCents;
+  const sub = sumCents([co.amountCents, -co.taxCents]);
   return (
     <ObjectScreen
       testID="co-screen"
