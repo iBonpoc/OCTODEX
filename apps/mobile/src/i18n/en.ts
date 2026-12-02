@@ -5711,6 +5711,7 @@ export const en: Dict = {
   "ql.none": "The queue is empty.",
   "ql.toStuck": "Open what was not sent",
   "sig.undoStroke": "Undo stroke",
+  "sig.need": "The client needs to sign",
   "ds.note.stack": "Toast stack",
   "ds.note.stackHint": "Three actions in a row — three toasts, each with its own «Undo» and its own {s} s. A finger on a toast holds it; with VoiceOver a toast with «Undo» does not leave by itself. A fourth pushes out the oldest.",
   "ds.note.stackShow": "Three actions in a row",
