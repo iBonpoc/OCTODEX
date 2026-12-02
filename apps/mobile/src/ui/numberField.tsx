@@ -109,10 +109,13 @@ export function NumberField(props: NumberFieldProps) {
   const unit = props.unit ?? sign.after;
   return (
     <View style={{ gap: space[1] }}>
-      {/* the label inside the frame, moving up (DS §11 п.5, #3478); one line (#2426) — a long word is cut, the screen reader
-          reads the whole label from the field */}
+      {/* one line (#2426): a label in two lines would push its frame below the row's other frames — a long word is cut, the
+          screen reader reads the whole label from the field. The label stays OVER the field (DS §11 п.5, А6, #3478): a number stands
+          in rows with `SelectField` / `DateField labelAbove` (the estimate line «Кол-во · Ед. · Цена») — their frames must keep one line */}
+      <T v="caption" tone="mut" numberOfLines={1}>
+        {props.label}
+      </T>
       <TextField
-        floatLabel={props.label}
         type={props.kind === "money" ? "money" : props.kind === "percent" ? "percent" : props.kind === "integer" ? "integer" : "number"}
         value={text}
         onChangeText={(s) => {

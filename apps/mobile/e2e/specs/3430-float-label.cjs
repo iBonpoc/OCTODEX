@@ -59,7 +59,7 @@ exports.run = async (h) => {
   // a value, then the blur: the label stays up, the example gone
   await input.fill("5551234567");
   await input.blur();
-  await p.waitForTimeout(100);
+  await p.waitForFunction((e) => getComputedStyle(e).borderTopWidth === "1px", await frame.elementHandle(), { timeout: 3000 });
   h.expect((await look(label)).size === 12, "with a value the label stays up");
   const fl2 = await frame.evaluate((e) => getComputedStyle(e).borderTopWidth);
   h.expect(fl2 === "1px", "the frame is quiet again after the blur");

@@ -1,4 +1,4 @@
-import { createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFieldScroll, type FieldBinding } from "./requiredForm";
 import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
@@ -27,7 +27,7 @@ import { offsetToShow } from "./segmentedScroll";
  * Off by default — every existing screen behaves as before. Buttons that save are hidden by the screen itself.
  */
 export { ReadOnly, useReadOnly } from "./readOnly";
-import { useReadOnly } from "./readOnly";
+import { ReadOnly as ReadOnlyBox, useReadOnly } from "./readOnly";
 export { fieldSpec, type FieldType } from "./fieldTypes";
 
 /** brand marks (#1822, DS §8.0): the brand's own colours, in files — never recoloured, never a set icon */
@@ -593,9 +593,15 @@ const FLOAT_FIELDS = new Set<unknown>();
 export function registerFloatField(...types: unknown[]) {
   for (const t of types) FLOAT_FIELDS.add(t);
 }
-/** the caption's child is one field that draws its label inside — the caption is not drawn over it */
+/** wrappers that hold one field and add nothing seen: a `View` with a `testID`, `ReadOnly` */
+const FLOAT_THROUGH = new Set<unknown>([View, ReadOnlyBox]);
+/** the caption's child is one field that draws its label inside (maybe in a `View` / `ReadOnly` of its own) — the caption is not drawn over it */
 export function floatsLabel(children: ReactNode): boolean {
-  return isValidElement(children) && FLOAT_FIELDS.has(children.type);
+  if (!isValidElement(children)) return false;
+  if (FLOAT_FIELDS.has(children.type)) return true;
+  if (!FLOAT_THROUGH.has(children.type)) return false;
+  const inner = Children.toArray((children.props as { children?: ReactNode }).children);
+  return inner.length === 1 && floatsLabel(inner[0]);
 }
 /** hands `label` to the one field inside as its own label (see `floatsLabel`) */
 export function FloatLabel({ label, children }: { label: string; children: ReactNode }) {
@@ -781,8 +787,10 @@ export function TextField({
         gap: space[2],
       }}
     >
-      {icon ? <View style={seen && multi ? { marginTop: geo.padTop - shift } : undefined}><Icon name={icon} s={sizes.iconSm} color={c.mut} /></View> : null}
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: seen || multi ? "flex-start" : "center", gap: space[2], alignSelf: seen ? "stretch" : undefined }}>
+      {icon ? seen && multi ? <View style={{ marginTop: geo.padTop - shift }}><Icon name={icon} s={sizes.iconSm} color={c.mut} /></View> : <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
+      {/* a field with a label: the label, the unit and the text in a column of their own (the label stands over them); without one —
+          straight in the frame, as before (e2e measure the frame as the text's parent) */}
+      <InnerRow on={!!seen}>
       {seen ? (
         <Animated.Text
           numberOfLines={1}
@@ -795,7 +803,7 @@ export function TextField({
           {seen}
         </Animated.Text>
       ) : null}
-      {prefix ? <View style={{ opacity: fl.affixes ? 1 : 0, marginTop: seen ? geo.padTop - shift : 0 }}><T v={big ? "title" : undefined} tone="mut">{prefix}</T></View> : null}
+      {prefix ? seen ? <View style={{ opacity: fl.affixes ? 1 : 0, marginTop: geo.padTop - shift }}><T v={big ? "title" : undefined} tone="mut">{prefix}</T></View> : <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
       <TextInput
         ref={(n) => {
           input.current = n;
@@ -882,8 +890,8 @@ export function TextField({
           outlineStyle: "none",
         } as object}
       />
-      {suffix ? <View style={{ opacity: fl.affixes ? 1 : 0, marginTop: seen ? geo.padTop - shift : 0 }}><T tone="mut">{suffix}</T></View> : null}
-      </View>
+      {suffix ? seen ? <View style={{ opacity: fl.affixes ? 1 : 0, marginTop: geo.padTop - shift }}><T tone="mut">{suffix}</T></View> : <T tone="mut">{suffix}</T> : null}
+      </InnerRow>
       {(action ? (Array.isArray(action) ? action : [action]) : []).map((a, i, all) => (
         <Press
           key={a.testID ?? a.label}
@@ -922,6 +930,12 @@ export function TextField({
 }
 
 registerFloatField(TextField);
+
+/** the column of a field with a label (the label over the unit and the text); without a label nothing — the parts stand in the frame */
+function InnerRow({ on, children }: { on: boolean; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  return <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: space[2], alignSelf: "stretch" }}>{children}</View>;
+}
 
 /* ---------- Stepper: − value + (buttons 36, hit 44) ---------- */
 export function Stepper({
