@@ -36,6 +36,9 @@ export function SelectField<K extends string>({
   controls,
   rowRef,
   list,
+  lead,
+  opens,
+  more,
 }: {
   label: string;
   value: K | null | undefined;
@@ -67,6 +70,12 @@ export function SelectField<K extends string>({
   list?: boolean;
   /** the row itself — the owner gives the focus back to it (DateField after a pick) */
   rowRef?: (n: React.ComponentRef<typeof View> | null) => void;
+  /** what stands before the value: the chosen person's avatar (`PeopleField`, DS §9 А3) */
+  lead?: React.ReactNode;
+  /** with `onOpen`: what the owner opens — a menu at the field («⌄», `aria-haspopup` menu) or a list («›», a dialog) (DS §9б.2) */
+  opens?: "menu" | "list";
+  /** a word after the value that never gives way («+2» after the names of `PeopleField multiple`): the value is cut first */
+  more?: string;
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -113,12 +122,12 @@ export function SelectField<K extends string>({
           visibleHeight={size.fieldPhone}
           accessibilityRole="button"
           // the web reads the label instead of the button's text and ignores the value: the chosen one goes into the label
-          accessibilityLabel={Platform.OS === "web" ? `${label}, ${shown}` : label}
-          accessibilityValue={{ text: shown }}
+          accessibilityLabel={Platform.OS === "web" ? `${label}, ${shown}${more ? ` ${more}` : ""}` : label}
+          accessibilityValue={{ text: more ? `${shown} ${more}` : shown }}
           accessibilityState={{ expanded: !!anchor || picker || !!expanded, disabled: !!(disabled || ro) }}
           // the web reads `aria-expanded` only when it is set on the element (as est-bar-total does)
           {...({ "aria-expanded": !!anchor || picker || !!expanded } as object)}
-          {...(expanded !== undefined && onOpen ? ({ "aria-controls": controls } as object) : ({ "aria-haspopup": long || onOpen ? "dialog" : "menu" } as object))}
+          {...(expanded !== undefined && onOpen && controls ? ({ "aria-controls": controls } as object) : ({ "aria-haspopup": opens === "menu" ? "menu" : long || onOpen ? "dialog" : "menu" } as object))}
           style={{
             minHeight: size.fieldPhone,
             flexDirection: "row",
@@ -132,15 +141,24 @@ export function SelectField<K extends string>({
           }}
         >
           {labelAbove || bare ? null : (
-            <T v="body" style={{ flex: 1 }} numberOfLines={1}>
+            // a field with a person («Кто», «Бригада»): the label is short and always whole — the names give way (#3539 review)
+            <T v="body" style={lead || more ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 }} numberOfLines={1}>
               {label}
             </T>
           )}
           {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
-          <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1} style={labelAbove || bare ? { flex: 1 } : { flexShrink: 1 }}>
+          {lead ?? null}
+          <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1} style={(labelAbove || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
             {shown}
           </T>
-          <Icon name={long ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
+          {more ? (
+            <View style={(labelAbove || bare) ? { flex: 1, flexShrink: 0 } : { flexShrink: 0 }}>
+              <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1}>
+                {more}
+              </T>
+            </View>
+          ) : null}
+          <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
       </View>
       {shownError ? (
