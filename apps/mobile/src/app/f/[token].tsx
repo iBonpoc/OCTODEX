@@ -16,7 +16,8 @@ import { Banner } from "@/ui/banner";
 import { useToast } from "@/ui/overlays";
 import { Icon, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Card, CardList, Empty, FieldGroup, FormMain, RowView, Screen } from "@/ui/surfaces";
+import { Card, CardList, Empty, FieldGroup, FormMain, ListRow, RowView, Screen } from "@/ui/surfaces";
+import { legalHref } from "@/features/legal";
 
 /**
  * The request page of a company (step 16, docs/specs/34-lead-intake.md §3): opened from the contractor's site, Google
@@ -132,7 +133,7 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
     sending.current = true;
     setBusy(true);
     setError(null);
-    const fields: IntakeFields = { ...f, categoryId: categoryId || undefined, language: lang, consent: form.smsConsent && consent };
+    const fields: IntakeFields = { ...f, categoryId: categoryId || undefined, language: lang, consent };
     const referrer = typeof document !== "undefined" ? document.referrer : undefined;
     try {
       // a widget still solving gets a few seconds; without an answer the request still goes and waits for a person
@@ -187,12 +188,15 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
             <View testID="intake-website"><TextField type="text" value={f.website} onChangeText={set("website")} label={t("intake.hp")} /></View>
           </View>
         </FieldGroup>
-        {form.smsConsent ? (
-          <Card>
-            {/* the consent text is on the screen as the label of its switch, off by default (TCPA: clear and separate; spec 56 §3 row 1) */}
-            <ToggleRow testID="intake-consent" label={t("intake.consent", { company: form.company })} value={consent} onChange={setConsent} />
-          </Card>
-        ) : null}
+        {/* #3691 (decision 11.11: «галочку ставим, это требование правил SMS (CTIA)»): the box is ALWAYS on the form — never a company
+            setting — and never ticked beforehand (TCPA: express, clear and separate; spec 56 §3 row 1). Its words carry what CTIA asks
+            (frequency, rates, STOP, HELP); the privacy policy is one tap away right under it */}
+        <Card>
+          <ToggleRow testID="intake-consent" label={t("intake.consent", { company: form.company })} value={consent} onChange={setConsent} />
+          <View testID="intake-consent-privacy">
+            <ListRow title={t("legal.privacy.title")} onPress={() => router.push(legalHref("privacy"))} />
+          </View>
+        </Card>
         {!ready ? <T v="caption" tone="mut">{t("intake.needContact")}</T> : null}
         {error ? (
           <View testID="intake-error" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>

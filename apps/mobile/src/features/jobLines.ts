@@ -8,6 +8,7 @@ import { bpsFromPpm, caWrittenContractRequired, dec, jobLineQty, jobLinesBelowIn
 import type { DB, ID, Job, JobLineItem } from "@/data/types";
 import { findJob } from "@/data/jobs";
 import { contractInvoices } from "@/features/contractKind";
+import { approvedChangeOrdersCents } from "@/data/changeOrders";
 
 type D = Pick<DB, "jobs" | "jobLines" | "invoices" | "customers" | "properties">;
 
@@ -49,7 +50,8 @@ function recount(d: D, jobId: ID): D {
   return {
     ...d,
     jobLines: (d.jobLines ?? []).map((l) => (totals.has(l.id) ? { ...l, totalCents: totals.get(l.id)! } : l)),
-    jobs: d.jobs.map((x) => (x.id === jobId ? { ...x, amountCents: t.total } : x)),
+    // #3131 (spec 82 §4.3, С13): the approved change orders stay in the job's sum whatever its lines do (server t18)
+    jobs: d.jobs.map((x) => (x.id === jobId ? { ...x, amountCents: t.total + approvedChangeOrdersCents((d as Partial<DB>).changeOrders, jobId) } : x)),
   };
 }
 

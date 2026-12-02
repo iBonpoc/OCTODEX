@@ -76,7 +76,7 @@ describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
     "app/company/[section].tsx": 5,
     "app/company/checklist/[id].tsx": 5,
     "app/company/checklists.tsx": 2,
-    "app/company/intake.tsx": 3,
+    "app/company/intake.tsx": 2, // 3 → 2: #3691 the SMS consent switch left (the box is always on the form)
     "app/company/schedule.tsx": 1,
     "app/purchase-order/[id].tsx": 1,
     "app/settings/delete-account.tsx": 1,
