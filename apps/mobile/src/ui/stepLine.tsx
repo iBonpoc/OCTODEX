@@ -1,5 +1,5 @@
 /**
- * «Линия шагов» (DS §8.15; #3124 В1, spec 71 §16): the steps of one piece of work top to bottom on a thin rail — passed ones with
+ * «Линия шагов» (DS §8.15; #3124 В1, spec 74 §16): the steps of one piece of work top to bottom on a thin rail — passed ones with
  * a full status dot and «✓», the current one opened in its own card (the title, the big figure, its line and its StatusPill), the
  * next ones as a hollow ring. A row with somewhere to go presses («›»); `add` closes the line with «＋ Шаг» — a Menu at the row of
  * what can be added (the screen gives the items). Not tied to any object: a job's line today, anything with steps later.

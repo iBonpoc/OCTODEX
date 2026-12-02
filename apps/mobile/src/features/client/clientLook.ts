@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
- * #3124 В1 (spec 71 §16, the founder 27.11 ~18:40 LA: «переключатель какой-то сделаем… потестирую… и скажу, отключить или
+ * #3124 В1 (spec 74 §16, the founder 27.11 ~18:40 LA: «переключатель какой-то сделаем… потестирую… и скажу, отключить или
  * не отключить»): how the client card and the job screen look on this device — «Обычный» (the card as it is) or «Линия
  * работы». One value for every client and job on the device, «Обычный» until changed; the «⋯» of the client and of the
  * job switch it. The device remembers it (AsyncStorage, as features/estimate/swipeHint.ts): not company data, never in

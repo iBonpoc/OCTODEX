@@ -33,7 +33,9 @@ export async function listEvents(companyId: string): Promise<IntakeEvent[]> {
 export const createEndpoint = (companyId: string, kind: "form" | "webhook", sourceId: string) =>
   call<{ id: string; token: string }>("intake_endpoint_create", { p_company_id: companyId, p_kind: kind, p_source_id: sourceId });
 export const rotateEndpoint = (id: string) => call<{ id: string; token: string }>("intake_endpoint_rotate", { p_endpoint_id: id });
-export const setEndpoint = (id: string, o: { enabled?: boolean; smsConsent?: boolean }) =>
-  call<void>("intake_endpoint_set", { p_endpoint_id: id, p_enabled: o.enabled ?? null, p_sms_consent_enabled: o.smsConsent ?? null });
+export const setEndpoint = (id: string, o: { enabled?: boolean; smsConsent?: boolean; /** spam protection (Turnstile), #3360 */ captcha?: boolean }) =>
+  call<void>("intake_endpoint_set", {
+    p_endpoint_id: id, p_enabled: o.enabled ?? null, p_sms_consent_enabled: o.smsConsent ?? null, p_captcha_required: o.captcha ?? null,
+  });
 export const decideEvent = (id: string, accept: boolean) =>
   call<{ status: string; lead_id?: string }>("intake_event_decide", { p_event_id: id, p_accept: accept });
