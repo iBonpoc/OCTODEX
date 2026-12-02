@@ -1,5 +1,7 @@
+import { socialButtons } from "@/cloud/socialAuth";
+import { SocialButtons } from "@/features/SocialButtons";
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { component, motion, size, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { Fab } from "@/nav/Fab";
@@ -151,6 +153,8 @@ export function ButtonsSection() {
           </View>
         </RowView>
         {sample("fab", t("ds.btn.fabNote", { fab: component.fab }), <Fab placement="header" set="home" />)}
+        {/* #1822 (DS §8.0): the sign-in screen's buttons, live — Apple's own button only where Apple draws it (iPhone / iPad) */}
+        {sample("social", t("c1822.dsNote"), <SocialButtons apple={socialButtons({ os: Platform.OS, appleAvailable: Platform.OS === "ios" }).apple} google busy={false} onPress={press} />)}
       </Card>
     </View>
   );
