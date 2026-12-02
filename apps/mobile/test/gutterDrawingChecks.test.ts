@@ -1,0 +1,129 @@
+/**
+ * Spec 78 (#3449): the drawing's checks — no downspout, the water's path to a downspout (the «slope»), a corner almost closed,
+ * a downspout off its gutter; «Так задумано» keeps a hint away; every limit on both sides.
+ */
+import { describe, expect, it } from "vitest";
+import { chains, drawingChecks, dropOver, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
+import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
+
+const run = (id: string, a: P, b: P, attrs: Partial<DrawnRun["attrs"]> = {}, extra: Partial<DrawnRun> = {}): DrawnRun =>
+  ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum", story: 1, ...attrs }, ...extra }) as DrawnRun;
+const ds = (id: string, runId: string, atIn: number, extra: Partial<DrawnDownspout> = {}): DrawnDownspout =>
+  ({ id, runId, atIn, shape: "rect", size: "2x3", story: 1, ...extra }) as unknown as DrawnDownspout;
+const d = (runs: DrawnRun[], downspouts: DrawnDownspout[] = []): Drawing => ({ runs, downspouts });
+const codes = (x: Drawing, ft?: number) => drawingChecks(x, ft).map((h) => h.code).sort();
+
+describe("unit:gutterDrawingChecks — no_ds (С1, С6)", () => {
+  it("a gutter of 30 ft with no downspout: «без downspout», its length", () => {
+    const h = drawingChecks(d([run("r1", [0, 0], [360, 0])]));
+    expect(h).toEqual([expect.objectContaining({ code: "no_ds", runIds: ["r1"], lengthIn: 360 })]);
+  });
+  it("a downspout put on it: the hint is gone by itself", () => {
+    expect(drawingChecks(d([run("r1", [0, 0], [360, 0])], [ds("d1", "r1", 0)]))).toEqual([]);
+  });
+  it("a chain through a corner with a downspout on one gutter: the other is not «без downspout»", () => {
+    expect(codes(d([run("r1", [0, 0], [240, 0]), run("r2", [240, 0], [240, 240])], [ds("d1", "r2", 240)]))).toEqual([]);
+  });
+  it("a gutter split from its neighbour on purpose («Разъединить угол») is a chain of its own", () => {
+    const x = d([run("r1", [0, 0], [240, 0], { openEnds: { b: true } }), run("r2", [240, 0], [240, 240], { openEnds: { a: true } })], [ds("d1", "r2", 240)]);
+    expect(drawingChecks(x).map((h) => [h.code, h.runIds])).toEqual([["no_ds", ["r1"]]]);
+  });
+  it("another storey is another chain; a gutter that only comes off (spec 73) needs no downspout", () => {
+    const x = d([run("r1", [0, 0], [240, 0]), run("r2", [240, 0], [240, 240], { story: 2 }), run("old", [0, 100], [240, 100], { install: false })], [ds("d1", "r1", 0)]);
+    expect(drawingChecks(x).map((h) => [h.code, h.runIds])).toEqual([["no_ds", ["r2"]]]);
+    expect(chains(x.runs).map((c) => c.map((r) => r.id))).toEqual([["r1"], ["r2"]]);
+  });
+  it("the typed length wins over the drawn one", () => {
+    expect(drawingChecks(d([run("r1", [0, 0], [100, 0], {}, { lengthIn: 365 })]))[0]!.lengthIn).toBe(365);
+  });
+});
+
+describe("unit:gutterDrawingChecks — far_ds: the water's path (С2, С3)", () => {
+  it("two gutters of 30 ft through a corner, the downspout at the far end: the path 60 ft, the drop 1½″", () => {
+    const x = d([run("r1", [0, 0], [360, 0]), run("r2", [360, 0], [360, 360])], [ds("d1", "r2", 360)]);
+    const [h] = drawingChecks(x);
+    expect(h).toEqual(expect.objectContaining({ code: "far_ds", lengthIn: 720, dropIn: 1.5 }));
+    // the canvas goes to the gutter the farthest water starts on
+    expect(h!.runIds[0]).toBe("r1");
+  });
+  it("a gutter of 60 ft with the downspout in the middle: the path 30 ft — no hint", () => {
+    expect(drawingChecks(d([run("r1", [0, 0], [720, 0])], [ds("d1", "r1", 360)]))).toEqual([]);
+    expect(waterPath([run("r1", [0, 0], [720, 0])], [ds("d1", "r1", 360)])).toEqual({ pathIn: 360, runId: "r1" });
+  });
+  it("the limit: 40 ft is fine, 40 ft 1″ is a hint; the company's 50 ft moves it", () => {
+    const one = (L: number) => d([run("r1", [0, 0], [L, 0])], [ds("d1", "r1", 0)]);
+    expect(codes(one(479))).toEqual([]);
+    expect(codes(one(480))).toEqual([]);
+    expect(codes(one(481))).toEqual(["far_ds"]);
+    expect(codes(one(481), 50)).toEqual([]);
+    expect(codes(one(601), 50)).toEqual(["far_ds"]);
+  });
+  it("two downspouts at both ends of 80 ft: the water meets in the middle — 40 ft, no hint", () => {
+    expect(waterPath([run("r1", [0, 0], [960, 0])], [ds("a", "r1", 0), ds("b", "r1", 960)])!.pathIn).toBe(480);
+  });
+  it("a T: three gutters meeting at one point, the downspout at that point — the longest arm counts", () => {
+    const x = [run("r1", [0, 0], [300, 0]), run("r2", [300, 0], [600, 0]), run("r3", [300, 0], [300, 500])];
+    expect(waterPath(x, [ds("d1", "r1", 300)])).toEqual({ pathIn: 500, runId: "r3" });
+  });
+  it("the drop: 1/4″ per 10 ft, to 1/8″", () => {
+    expect([dropOver(120), dropOver(480), dropOver(720), dropOver(500)]).toEqual([0.25, 1, 1.5, 1]);
+  });
+});
+
+describe("unit:gutterDrawingChecks — near_corner (С4)", () => {
+  // two short gutters of 24″: the limit is 12″ (the least); free ends `gap` apart
+  const pair = (gap: number) => d([run("r1", [0, 0], [24, 0]), run("r2", [24 + gap, 0], [24 + gap, 24])], [ds("d1", "r1", 0), ds("d2", "r2", 24)]);
+  it("11″ and 12″ apart: «почти сходятся», with the ends; 13″ — no", () => {
+    expect(drawingChecks(pair(11))).toEqual([expect.objectContaining({ code: "near_corner", runIds: ["r1", "r2"], ends: [1, 0], gapIn: 11 })]);
+    expect(codes(pair(12))).toEqual(["near_corner"]);
+    expect(codes(pair(13))).toEqual([]);
+  });
+  it("joined ends (a corner) are no hint", () => {
+    expect(codes(pair(0))).toEqual([]);
+  });
+  it("long gutters: the limit is a quarter of the shorter one", () => {
+    const x = (gap: number) => d([run("r1", [0, 0], [400, 0]), run("r2", [400 + gap, 0], [400 + gap, 400])], [ds("d1", "r1", 0), ds("d2", "r2", 400)]);
+    expect(codes(x(100))).toEqual(["near_corner"]);
+    expect(codes(x(101))).toEqual([]);
+  });
+  it("ends split on purpose, another storey, or an end already joined to a third gutter — no hint", () => {
+    const split = d([run("r1", [0, 0], [24, 0], { openEnds: { b: true } }), run("r2", [30, 0], [30, 24])], [ds("d1", "r1", 0), ds("d2", "r2", 24)]);
+    expect(codes(split)).toEqual([]);
+    const storey = d([run("r1", [0, 0], [24, 0]), run("r2", [30, 0], [30, 24], { story: 2 })], [ds("d1", "r1", 0), ds("d2", "r2", 24)]);
+    expect(codes(storey)).toEqual([]);
+    const third = d([run("r1", [0, 0], [24, 0]), run("r3", [24, 0], [24, -24]), run("r2", [30, 0], [30, 24])], [ds("d1", "r1", 0), ds("d2", "r2", 24)]);
+    expect(codes(third)).toEqual([]);
+  });
+});
+
+describe("unit:gutterDrawingChecks — ds_off_run", () => {
+  it("a downspout whose gutter is gone", () => {
+    expect(drawingChecks(d([run("r1", [0, 0], [120, 0])], [ds("d1", "r1", 0), ds("d2", "gone", 0)])).map((h) => [h.code, h.downspoutId])).toEqual([["ds_off_run", "d2"]]);
+  });
+});
+
+describe("unit:gutterDrawingChecks — «Так задумано» (С5)", () => {
+  const far = d([run("r1", [0, 0], [360, 0]), run("r2", [360, 0], [360, 360])], [ds("d1", "r2", 360)]);
+  it("a kept hint is not shown again; the others still are", () => {
+    const x = { ...far, downspouts: [...far.downspouts, ds("d2", "gone", 0)] };
+    const [first] = drawingChecks(x);
+    const after = markOk(x, first!);
+    expect(drawingChecks(after).map((h) => h.code)).toEqual(drawingChecks(x).filter((h) => h.key !== first!.key).map((h) => h.code));
+    // twice — one key, not two
+    const twice = markOk(after, first!);
+    expect([...twice.runs.flatMap((r) => r.attrs.checkOk ?? []), ...twice.downspouts.flatMap((x) => x.checkOk ?? [])]).toEqual([first!.key]);
+  });
+  it("it lives in the drawing (survives saving it) and never goes to the engine", () => {
+    const [h] = drawingChecks(far);
+    const kept = JSON.parse(JSON.stringify(markOk(far, h!))) as Drawing;
+    expect(drawingChecks(kept)).toEqual([]);
+    const m = toMeasurement(kept);
+    expect(m.runs.some((r) => "checkOk" in r)).toBe(false);
+    const off = markOk(d([run("r1", [0, 0], [120, 0])], [ds("d1", "r1", 0), ds("d2", "gone", 0)]), drawingChecks(d([run("r1", [0, 0], [120, 0])], [ds("d1", "r1", 0), ds("d2", "gone", 0)]))[0]!);
+    expect(drawingChecks(off)).toEqual([]);
+    expect(toMeasurement(off).downspouts.some((x) => "checkOk" in x)).toBe(false);
+  });
+  it("an old drawing without the field: as before", () => {
+    expect(drawingChecks(d([run("r1", [0, 0], [360, 0])], [ds("d1", "r1", 0)]))).toEqual([]);
+  });
+});

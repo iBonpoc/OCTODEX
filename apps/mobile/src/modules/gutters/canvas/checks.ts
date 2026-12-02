@@ -1,0 +1,210 @@
+/**
+ * The drawing's checks (docs/specs/78-gutters-drawing-checks.md §5.1, #3449). Pure: the drawing in, the hints out — never
+ * blocking, never a popup (§5.2, #1856: the canvas shows a quiet «Проверить: N»; the list says where).
+ *  - `no_ds`       a chain of gutters (runs joined end to end, one storey) with no downspout: the water has nowhere to go;
+ *  - `far_ds`      the water's path from the chain's farthest point to its nearest downspout is longer than the company's
+ *                  `runPerDsFt` (40 ft): the «slope» check — at 1/4″ per 10 ft the gutter drops `dropIn` over that path;
+ *  - `near_corner` two free ends of different gutters almost meet (closer than max(12″, ¼ of the shorter one)) and are not
+ *                  joined: a corner the contractor forgot to close;
+ *  - `ds_off_run`  a downspout on no gutter (its gutter deleted).
+ * A hint the contractor marked «Так задумано» (its `key` in `checkOk` of the run or the downspout it names) is not returned.
+ * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
+ * gutter for the water.
+ */
+import { isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+
+export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run";
+export interface DrawingHint {
+  code: CheckCode;
+  /** stable for the place it names: «Так задумано» keeps this key */
+  key: string;
+  /** the gutters it is about (the first one is where the canvas goes) */
+  runIds: string[];
+  downspoutId?: string;
+  /** no_ds: the chain's length; far_ds: the water's path — inches */
+  lengthIn?: number;
+  /** far_ds: the drop over the path at 1/4″ per 10 ft, to 1/8″ */
+  dropIn?: number;
+  /** near_corner: which ends (0 = start, 1 = end) of runIds[0] and runIds[1] */
+  ends?: [0 | 1, 0 | 1];
+  /** near_corner: the gap, inches */
+  gapIn?: number;
+}
+
+/** the drop a gutter is hung with, inches per 10 ft (the trade's usual 1/4″) */
+export const FALL_IN_PER_10FT = 0.25;
+/** the least gap that is «almost a corner»; a longer pair of gutters gets ¼ of the shorter one */
+export const NEAR_CORNER_MIN_IN = 12;
+/** ends this close are one point (the drawing's joins — geometry's `tolIn`) */
+const JOIN_IN = 1;
+
+const dist = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+const eighth = (n: number) => Math.round(n * 8) / 8;
+/** the drop over a path, to 1/8″ */
+export const dropOver = (pathIn: number) => eighth((pathIn / 120) * FALL_IN_PER_10FT);
+
+const water = (r: DrawnRun) => r.attrs.install !== false;
+const okOf = (d: Pick<Drawing, "runs" | "downspouts">): Set<string> => {
+  const s = new Set<string>();
+  for (const r of d.runs) for (const k of r.attrs.checkOk ?? []) s.add(k);
+  for (const x of d.downspouts) for (const k of x.checkOk ?? []) s.add(k);
+  return s;
+};
+
+/** two ends join (water passes): one storey, within JOIN_IN, neither split by the user («Разъединить угол») */
+function joined(a: DrawnRun, ea: 0 | 1, b: DrawnRun, eb: 0 | 1): boolean {
+  if (!sameStory(a, b)) return false;
+  if (isOpenEnd(a, ea) || isOpenEnd(b, eb)) return false;
+  return dist(ea ? a.b : a.a, eb ? b.b : b.a) <= JOIN_IN;
+}
+
+/** the chains: gutters joined end to end, each a list of runs (the drawing's order) */
+export function chains(runs: readonly DrawnRun[]): DrawnRun[][] {
+  const live = runs.filter(water);
+  const seen = new Set<string>();
+  const out: DrawnRun[][] = [];
+  for (const r of live) {
+    if (seen.has(r.id)) continue;
+    const chain: DrawnRun[] = [];
+    const todo = [r];
+    seen.add(r.id);
+    while (todo.length) {
+      const x = todo.pop()!;
+      chain.push(x);
+      for (const o of live) {
+        if (seen.has(o.id)) continue;
+        if (([0, 1] as const).some((ex) => ([0, 1] as const).some((eo) => joined(x, ex, o, eo)))) {
+          seen.add(o.id);
+          todo.push(o);
+        }
+      }
+    }
+    out.push(live.filter((x) => chain.includes(x)));
+  }
+  return out;
+}
+
+/**
+ * The water's longest path in a chain to its nearest downspout, inches, and the gutter it starts on. A graph: the runs' ends
+ * (joined ends are one node) and the downspouts on the runs; shortest distance from any downspout to every node (Dijkstra); on a
+ * stretch between two nodes the farthest point is (du + dv + L) / 2. No downspout — null.
+ */
+export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<DrawnDownspout, "runId" | "atIn">[]): { pathIn: number; runId: string } | null {
+  const ids = new Set(chain.map((r) => r.id));
+  const ds = downspouts.filter((x) => ids.has(x.runId));
+  if (!ds.length) return null;
+  // nodes: one per end point (joined ends merged)
+  const node = new Map<string, number>();
+  const pts: { p: P; story: number }[] = [];
+  const nodeOf = (r: DrawnRun, e: 0 | 1): number => {
+    const k = `${r.id}:${e}`;
+    const have = node.get(k);
+    if (have !== undefined) return have;
+    for (const o of chain) {
+      if (o.id === r.id) continue;
+      for (const eo of [0, 1] as const) {
+        const ko = `${o.id}:${eo}`;
+        if (node.has(ko) && joined(r, e, o, eo)) {
+          node.set(k, node.get(ko)!);
+          return node.get(k)!;
+        }
+      }
+    }
+    pts.push({ p: e ? r.b : r.a, story: Number(r.attrs.story) || 1 });
+    node.set(k, pts.length - 1);
+    return pts.length - 1;
+  };
+  // stretches: each run cut by its downspouts; a downspout is a node of its own with distance 0
+  type Edge = { u: number; v: number; len: number; runId: string };
+  const edges: Edge[] = [];
+  const source = new Set<number>();
+  for (const r of chain) {
+    const L = runLengthIn(r);
+    const a = nodeOf(r, 0), b = nodeOf(r, 1);
+    const at = ds.filter((x) => x.runId === r.id).map((x) => Math.min(Math.max(x.atIn, 0), L)).sort((x, y) => x - y);
+    let prev = a, prevAt = 0;
+    for (const t of at) {
+      const n = t === 0 ? a : t === L ? b : (pts.push({ p: r.a, story: 0 }), pts.length - 1);
+      source.add(n);
+      if (n !== prev) edges.push({ u: prev, v: n, len: t - prevAt, runId: r.id });
+      prev = n;
+      prevAt = t;
+    }
+    if (prev !== b) edges.push({ u: prev, v: b, len: L - prevAt, runId: r.id });
+  }
+  const far = new Array<number>(pts.length).fill(Infinity);
+  for (const s of source) far[s] = 0;
+  const done = new Set<number>();
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < far.length; i++) if (!done.has(i) && far[i]! < Infinity && (u < 0 || far[i]! < far[u]!)) u = i;
+    if (u < 0) break;
+    done.add(u);
+    for (const e of edges) {
+      const w = e.u === u ? e.v : e.v === u ? e.u : -1;
+      if (w >= 0 && far[u]! + e.len < far[w]!) far[w] = far[u]! + e.len;
+    }
+  }
+  let best = { pathIn: 0, runId: chain[0]!.id };
+  for (const e of edges) {
+    const du = far[e.u]!, dv = far[e.v]!;
+    const m = Math.abs(du - dv) >= e.len ? Math.max(du, dv) : (du + dv + e.len) / 2;
+    if (m > best.pathIn) best = { pathIn: m, runId: e.runId };
+  }
+  return { pathIn: Math.round(best.pathIn), runId: best.runId };
+}
+
+/** every hint of the drawing, «Так задумано» ones left out; `runPerDsFt` — the company's setting (40 by default) */
+export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40): DrawingHint[] {
+  const ok = okOf(d);
+  const out: DrawingHint[] = [];
+  const runIds = new Set(d.runs.map((r) => r.id));
+  for (const x of d.downspouts) if (!runIds.has(x.runId)) out.push({ code: "ds_off_run", key: `ds_off_run:${x.id}`, runIds: [], downspoutId: x.id });
+  for (const chain of chains(d.runs)) {
+    const ids = chain.map((r) => r.id);
+    const head = [...ids].sort()[0]!;
+    const path = waterPath(chain, d.downspouts);
+    if (!path) {
+      out.push({ code: "no_ds", key: `no_ds:${head}`, runIds: ids, lengthIn: chain.reduce((s, r) => s + runLengthIn(r), 0) });
+    } else if (path.pathIn > runPerDsFt * 12) {
+      out.push({ code: "far_ds", key: `far_ds:${head}`, runIds: [path.runId, ...ids.filter((i) => i !== path.runId)], lengthIn: path.pathIn, dropIn: dropOver(path.pathIn) });
+    }
+  }
+  // free ends that almost meet: not joined to anything, not split on purpose
+  const live = d.runs.filter(water);
+  const free = (r: DrawnRun, e: 0 | 1) => !isOpenEnd(r, e) && !live.some((o) => o.id !== r.id && ([0, 1] as const).some((eo) => joined(r, e, o, eo)));
+  for (let i = 0; i < live.length; i++) {
+    for (let j = i + 1; j < live.length; j++) {
+      const A = live[i]!, B = live[j]!;
+      if (!sameStory(A, B)) continue;
+      const lim = Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(runLengthIn(A), runLengthIn(B)));
+      let pick: { ea: 0 | 1; eb: 0 | 1; gap: number } | null = null;
+      for (const ea of [0, 1] as const) {
+        for (const eb of [0, 1] as const) {
+          if (!free(A, ea) || !free(B, eb)) continue;
+          const gap = dist(ea ? A.b : A.a, eb ? B.b : B.a);
+          if (gap > JOIN_IN && gap <= lim && (!pick || gap < pick.gap)) pick = { ea, eb, gap };
+        }
+      }
+      if (pick) {
+        const [x, y] = [A.id, B.id].sort();
+        out.push({ code: "near_corner", key: `near_corner:${x}:${y}`, runIds: [A.id, B.id], ends: [pick.ea, pick.eb], gapIn: Math.round(pick.gap) });
+      }
+    }
+  }
+  return out.filter((h) => !ok.has(h.key));
+}
+
+/**
+ * «Так задумано»: the hint's key kept on the gutter (or the downspout) it names — the drawing carries it (rule 16: a new optional
+ * field; an old phone copies the run whole and keeps it). Its first gutter; a downspout off every gutter keeps it itself.
+ */
+export function markOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: DrawingHint): D {
+  const add = (list: readonly string[] | undefined) => (list?.includes(h.key) ? [...list] : [...(list ?? []), h.key]);
+  if (h.runIds.length) {
+    const id = h.runIds[0]!;
+    return { ...d, runs: d.runs.map((r) => (r.id === id ? { ...r, attrs: { ...r.attrs, checkOk: add(r.attrs.checkOk) } } : r)) };
+  }
+  if (h.downspoutId) return { ...d, downspouts: d.downspouts.map((x) => (x.id === h.downspoutId ? { ...x, checkOk: add(x.checkOk) } : x)) };
+  return d;
+}
