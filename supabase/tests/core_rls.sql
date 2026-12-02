@@ -20381,4 +20381,44 @@ reset role;
 rollback;
 \echo 'T486 Apple token exchange: once a minute ok'
 
+-- T490 (#3169): a client's file (files.customer_id) is never tied to a visit or a job of another client of the same company
+-- (the foreign keys check the company only). A file of the visit alone, or of the client alone, goes as before; the
+-- client's own visit and job — yes; another client's — refused (file_customer_mismatch), on insert and on update.
+-- Its own clients (urok T474).
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name) values
+  ('c4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T490 client A'),
+  ('c4900000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T490 client B');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4900000-0000-4000-8000-000000000001', '90 Pine St', 'Pasadena'),
+  ('d4900000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4900000-0000-4000-8000-000000000002', '91 Pine St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id) values
+  ('e4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T490 job of A', 'c4900000-0000-4000-8000-000000000001', 'd4900000-0000-4000-8000-000000000001'),
+  ('e4900000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T490 job of B', 'c4900000-0000-4000-8000-000000000002', 'd4900000-0000-4000-8000-000000000002');
+insert into public.visits (id, company_id, job_id, starts_at, ends_at) values
+  ('f4900000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'e4900000-0000-4000-8000-000000000001', now(), now() + interval '1 hour'),
+  ('f4900000-0000-4000-8000-000000000012', 'ca000000-0000-0000-0000-000000000000', 'e4900000-0000-4000-8000-000000000002', now(), now() + interval '1 hour');
+:as_office_a
+insert into public.files (id, company_id, kind, customer_id, visit_id, job_id) values
+  ('f4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001',
+   'f4900000-0000-4000-8000-000000000011', 'e4900000-0000-4000-8000-000000000001');
+insert into public.files (id, company_id, kind, visit_id) values
+  ('f4900000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'photo', 'f4900000-0000-4000-8000-000000000012');
+insert into public.files (id, company_id, kind, customer_id) values
+  ('f4900000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id in ('f4900000-0000-4000-8000-000000000001', 'f4900000-0000-4000-8000-000000000002', 'f4900000-0000-4000-8000-000000000003')$q$) = 3,
+              'T490 the client''s file on his own visit and job, a visit''s file, a client''s file — all go');
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id, visit_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001', 'f4900000-0000-4000-8000-000000000012')$q$,
+                      '%file_customer_mismatch%', 'T490 a file of client A is not tied to a visit of client B');
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id, job_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001', 'e4900000-0000-4000-8000-000000000002')$q$,
+                      '%file_customer_mismatch%', 'T490 nor to a job of client B');
+select tst.fails_like($q$update public.files set customer_id = 'c4900000-0000-4000-8000-000000000001' where id = 'f4900000-0000-4000-8000-000000000002'$q$,
+                      '%file_customer_mismatch%', 'T490 nor by an update: a visit''s file of B does not become A''s');
+select tst.fails_like($q$update public.files set visit_id = 'f4900000-0000-4000-8000-000000000012' where id = 'f4900000-0000-4000-8000-000000000003'$q$,
+                      '%file_customer_mismatch%', 'T490 nor a client''s file moved onto another client''s visit');
+reset role;
+rollback;
+\echo 'T490 a client''s file is never tied to another client''s visit or job (#3169)'
+
 \echo 'ALL TESTS PASSED'
