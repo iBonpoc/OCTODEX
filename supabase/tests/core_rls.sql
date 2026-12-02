@@ -20381,4 +20381,68 @@ reset role;
 rollback;
 \echo 'T486 Apple token exchange: once a minute ok'
 
+-- T487–T489 (#3170): a client deleted (customers.deleted_at) is not «his» for a tech any more — app.is_customer_assignee,
+-- the client's contacts and notes are closed, a photo to him is refused — even while his visit on the client's job still counts. The trash
+-- itself does not let such a client go (app.tg_trash_guard: live jobs), but server paths set deleted_at past the guard
+-- (merge, undoing an import) — the rule holds by itself. Restored — his again. Another client of his is not touched.
+-- Its own people and clients (urok T474).
+\set as_tech487 'reset role; set request.jwt.claim.sub = ''a4870000-0000-4000-8000-000000000001''; set role authenticated;'
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4870000-0000-4000-8000-000000000001', 'tech487@a.test', '{"full_name":"Tess Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4870000-0000-4000-8000-000000000001', 'tech', 'active');
+insert into public.customers (id, company_id, display_name) values
+  ('c4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T487 client to delete'),
+  ('c4870000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T487 client that stays');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4870000-0000-4000-8000-000000000001', '87 Oak St', 'Pasadena'),
+  ('d4870000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4870000-0000-4000-8000-000000000002', '88 Oak St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id) values
+  ('e4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T487 job 1', 'c4870000-0000-4000-8000-000000000001', 'd4870000-0000-4000-8000-000000000001'),
+  ('e4870000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T487 job 2', 'c4870000-0000-4000-8000-000000000002', 'd4870000-0000-4000-8000-000000000002');
+insert into public.visits (id, company_id, job_id, starts_at, ends_at) values
+  ('f4870000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'e4870000-0000-4000-8000-000000000001', now(), now() + interval '2 hours'),
+  ('f4870000-0000-4000-8000-000000000012', 'ca000000-0000-0000-0000-000000000000', 'e4870000-0000-4000-8000-000000000002', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f4870000-0000-4000-8000-000000000011', 'a4870000-0000-4000-8000-000000000001'),
+  ('ca000000-0000-0000-0000-000000000000', 'f4870000-0000-4000-8000-000000000012', 'a4870000-0000-4000-8000-000000000001');
+insert into public.contacts (id, company_id, customer_id, name, is_primary) values
+  ('b4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4870000-0000-4000-8000-000000000001', 'Dee T487', true),
+  ('b4870000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4870000-0000-4000-8000-000000000002', 'Stay T487', true);
+insert into public.notes (id, company_id, subject_type, subject_id, body, visibility) values
+  ('94870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c4870000-0000-4000-8000-000000000001', 'T487 gate code 1234', 'team');
+:as_tech487
+select tst.ok(app.is_customer_assignee('c4870000-0000-4000-8000-000000000001'), 'T487 before: the client of his visit is his');
+select tst.ok(tst.cnt($q$select 1 from public.contacts where id = 'b4870000-0000-4000-8000-000000000001'$q$) = 1, 'T487 before: his contact seen');
+select tst.ok(tst.cnt($q$select 1 from public.notes where id = '94870000-0000-4000-8000-000000000001'$q$) = 1, 'T487 before: his note seen');
+insert into public.files (id, company_id, kind, customer_id) values
+  ('f4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4870000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f4870000-0000-4000-8000-000000000001'$q$) = 1, 'T487 before: he adds a photo to the client');
+-- a server path deletes the client past the trash guard (as merge / undoing an import do); his visit still counts
+:as_super
+update public.customers set deleted_at = now() where id = 'c4870000-0000-4000-8000-000000000001';
+:as_tech487
+select tst.ok(not app.is_customer_assignee('c4870000-0000-4000-8000-000000000001'), 'T487 a deleted client is not his any more');
+select tst.ok(tst.cnt($q$select 1 from public.contacts where customer_id = 'c4870000-0000-4000-8000-000000000001'$q$) = 0,
+              'T488 nor the client''s contacts');
+select tst.ok(tst.cnt($q$select 1 from public.notes where id = '94870000-0000-4000-8000-000000000001'$q$) = 0,
+              'T488 nor the notes on the client');
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4870000-0000-4000-8000-000000000001')$q$, '%row-level security%',
+                      'T488 nor a new photo to the client');
+select tst.ok(app.is_customer_assignee('c4870000-0000-4000-8000-000000000002')
+              and tst.cnt($q$select 1 from public.contacts where id = 'b4870000-0000-4000-8000-000000000002'$q$) = 1,
+              'T489 another client of his is not touched');
+-- restored: his again
+:as_super
+update public.customers set deleted_at = null where id = 'c4870000-0000-4000-8000-000000000001';
+:as_tech487
+select tst.ok(app.is_customer_assignee('c4870000-0000-4000-8000-000000000001')
+              and tst.cnt($q$select 1 from public.notes where id = '94870000-0000-4000-8000-000000000001'$q$) = 1,
+              'T489 restored — his again');
+reset role;
+rollback;
+\echo 'T487–T489 a deleted client is not «his» for a tech (#3170)'
+
 \echo 'ALL TESTS PASSED'
