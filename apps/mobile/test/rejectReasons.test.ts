@@ -129,4 +129,14 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     expect(rejectedOf(save, "x", NOW, me)).toMatchObject({ what: "job", href: "/job/j1", labelKey: "co.rej.title" });
     expect(rejectedOf(save, "x", NOW, me)?.reason).toBeUndefined();
   });
+  it("#3131 В2: a refused send, revoke or decline of «Доп. работы» — a card on the job that says which, with the reason", () => {
+    const item = (op: object) => ({ id: "q7", op: op as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me }) as OwnedItem;
+    expect(rejectedOf(item({ k: "co.send", id: "co1", jobId: "j1" }), "x", NOW, me, "change_order_job_closed"))
+      .toMatchObject({ what: "job", href: "/job/j1", labelKey: "co.rej.sendTitle", reason: "change_order_job_closed" });
+    expect(rejectedOf(item({ k: "co.revoke", id: "co1", jobId: "j1" }), "x", NOW, me)).toMatchObject({ what: "job", href: "/job/j1", labelKey: "co.rej.revokeTitle" });
+    expect(rejectedOf(item({ k: "co.decline", id: "co1", jobId: "j1", reason: "no" }), "x", NOW, me, "change_order_locked"))
+      .toMatchObject({ labelKey: "co.rej.declineTitle", reason: "change_order_locked" });
+    for (const key of ["co.rej.sendTitle", "co.rej.revokeTitle", "co.rej.declineTitle"])
+      for (const dict of [ru, en, es] as Record<string, string>[]) expect(dict[key], key).toMatch(/\S/);
+  });
 });
