@@ -15,8 +15,7 @@ import type { CancelReason, ID, Visit } from "@/data/types";
 import { CANCEL_REASONS } from "@/data/types";
 import { tFor } from "@/i18n/translate";
 import { useI18n, type DictKey } from "@/i18n";
-import { assigneesOf, atMinute, canPlan, visitWhen, wholeDay, canReschedule, dayVisits, formHours, formWarnings, freeSlots, jobRollsBack, leadRollsBack, SCHEDULE_DEFAULTS } from "@/features/schedule";
-import { nearestWindows } from "@/features/visitWindows";
+import { assigneesOf, atMinute, canPlan, visitWhen, wholeDay, canReschedule, dayVisits, formHours, formWarnings, freeSlots, jobRollsBack, leadRollsBack } from "@/features/schedule";
 import { arrivalWindow, businessHoursOf, clientDate, companyTime, companyTz, scheduleSettingsOf } from "@/features/scheduleSettings";
 import { AssignSheet } from "@/features/sheets";
 import { dayOffsetOf } from "@/features/DatePick";
@@ -25,7 +24,9 @@ import { SelectField } from "@/ui/selectField";
 import { addDays, isoDayKey, todayKey, type DayKey } from "@/features/calendar";
 import { formDayOffset } from "@/features/planFeed";
 import { minuteIn } from "@/features/zone";
-import { Button, ChoiceChips, IconButton, Stepper, TextField } from "@/ui/controls";
+import { Button, IconButton, TextField } from "@/ui/controls";
+import { PeopleField } from "@/ui/peopleField";
+
 import { OptionRows } from "@/ui/optionRow";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Icon, T } from "@/ui/primitives";
@@ -42,6 +43,15 @@ export type VisitFormValue = { start: string; durationMin: number; techId: ID | 
 /** «Начало ⌄»: the first 12 free slots as before (a menu, not a sheet: MENU_MAX), the chosen minute always among them */
 export const startMinutes = (slots: number[], chosen: number): number[] =>
   (slots.slice(0, 12).includes(chosen) ? slots.slice(0, 12) : [...slots.slice(0, 11), chosen]).sort((x, y) => x - y);
+
+/** the usual lengths of a visit (DS А8 «Длительность»), the chosen one always among them */
+export const durationChoices = (chosen: number): number[] => [...new Set([60, 90, 120, 180, 240, 480, chosen])].sort((x, y) => x - y);
+/** every start of the working day by its step (a day with no free slot still offers a time) */
+const dayGrid = (h: { dayStartMin: number; dayEndMin: number; stepMin: number }): number[] => {
+  const out: number[] = [];
+  for (let m = h.dayStartMin; m < h.dayEndMin; m += h.stepMin) out.push(m);
+  return out;
+};
 
 /** a day of the company, `offset` days after its today (the form works on the company's calendar, П4b) */
 const dayAt = (offset: number) => addDays(todayKey(), offset);
@@ -98,7 +108,7 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
   const warnings = formWarnings(db, { techId: techIds, start, durationMin: len, exceptId: init.exceptId, allDay }, { hours });
   const value: VisitFormValue = { start, durationMin: len, techId, assigneeIds: techIds, note, allDay: allDay || undefined };
   return {
-    value, day, hours, dayOffset, setDayOffset, duration, setDuration, techId, techIds, setTechId, toggleTech, note, setNote, slots, startMin,
+    value, day, hours, dayOffset, setDayOffset, duration, setDuration, techId, techIds, setTechIds: (ids: ID[]) => { setTechIds(ids); setTouched(true); }, setTechId, toggleTech, note, setNote, slots, startMin,
     setMinute, warnings, past: warnings.some((w) => w.key === "past"), exceptId: init.exceptId,
     allDay, setAllDay, allowAllDay: !!init.allowAllDay,
     dirty: dayOffset !== initDay || duration !== initDur || techIds.join() !== initTechs.join() || note.trim().length > 0 || (minute !== null && !initStart) || allDay !== (!!init.allDay && !!init.allowAllDay),
@@ -109,7 +119,7 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
 export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof useVisitForm>; noteLabel?: boolean }) {
   const { db, role } = useStore();
   const planner = canPlan([role]);
-  const { t, tn, day, time } = useI18n();
+  const { t, tn, day, time, duration } = useI18n();
   const techs = db.members.filter((m) => m.roles.includes("tech") && !m.pending);
   const range = (v: Visit) => visitWhen(v, time, t("plan5.allDay"));
   const load = (id: ID) => {
@@ -118,70 +128,59 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
   };
   return (
     <View style={{ gap: space[3] }}>
-      {/* the day — one row, the calendar opens under it (DS А7, spec 56 §3: «день в форме — DateField»); the company's days */}
+      {/* #3594 (proposal): «кто → когда». The people first — one PeopleField multiple (DS А3 «Выбор людей», А4: no OptionRows
+          multiple in a form body); the day's load under each name in its sheet; nobody — «Назначит диспетчер». The free starts
+          depend on the people, so the time under them never jumps after a pick. */}
+      {planner ? (
+        <PeopleField<string>
+          multiple
+          labelAbove
+          testID="vf-tech"
+          label={t("sch.tech")}
+          placeholder={t("vf.dispatcherAssigns")}
+          people={techs.map((m) => ({ key: m.id, name: m.name, initials: m.initials, subtitle: load(m.id) }))}
+          value={f.techIds}
+          onChange={(ids) => { f.setTechIds(ids); f.setMinute(null); }}
+        />
+      ) : (
+        <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>
+      )}
+      {planner && f.techIds.length === 0 ? <View testID="vf-tech-none"><T v="caption" tone="mut">{t("v3245.noTech")}</T></View> : null}
+      {f.allowAllDay ? (
+        // «Весь день» over the fields it switches (as All-day in iOS Calendar): on — the time and the length go away
+        <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} />
+      ) : null}
+      {/* #3594 (proposal): «Дата | Начало» in one row (DS §9 «пара полей — в ряд», DateField beside, А9 DateTimeField); the
+          calendar opens under the whole row; no chips of free windows (А1в), no «− 8:00 AM +» (З19) */}
       <DateField
         testID="vf-date"
         label={t("sch.date")}
         value={f.day}
-        // the quick choices are the free windows below (#2208) — one row of quick choices, not two
-        quick={false}
         // the same day again keeps the chosen time; another day takes its own first free one
         onChange={(k) => { if (k && k !== f.day) { f.setDayOffset(dayOffsetOf(k)); f.setMinute(null); } }}
-      />
-      {/* #2208 «ближайшие свободные окна»: the chosen people's nearest free windows (freeSlots — the one busy rule), one row of chips
-          that scrolls sideways; a tap takes the window's day and its first start. «Перенести» had quick dates here — one row, not two */}
-      {f.allDay ? null : <FreeWindows f={f} />}
-      <Field label={t("sch.tech")}>
-        {/* sales books, the office assigns (the server refuses sales: public.assign_visit) */}
-        {!planner ? <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T> : <T v="caption" tone="mut">{t("vf.techsHint")}</T>}
-        {/* several people — rows with a check, the day's load under each (spec 56 §3 row 7); none chosen — the dispatcher assigns */}
-        {planner ? (
-          <OptionRows<string>
-            multiple
-            testID="vf-tech"
-            label={t("sch.tech")}
-            items={techs.map((m) => ({ key: m.id, title: m.name, subtitle: load(m.id) }))}
-            value={f.techIds}
-            onChange={(ids) => {
-              const added = ids.find((id) => !f.techIds.includes(id));
-              const removed = f.techIds.find((id) => !ids.includes(id));
-              const id = added ?? removed;
-              if (id) f.toggleTech(id);
-              f.setMinute(null);
-            }}
-          />
-        ) : null}
-        {/* #3245 (founder 01.12 «можно сохранить без мастера… обдумай»): saving with nobody is allowed (Jobber, Housecall Pro: «Unassigned»),
-            but the form says where the visit goes — the card «Без мастера» of «Требует внимания» */}
-        {planner && f.techIds.length === 0 ? <View testID="vf-tech-none"><T v="caption" tone="mut">{t("v3245.noTech")}</T></View> : null}
-      </Field>
-      {f.allowAllDay ? (
-        // on / off — a row with a switch (spec 56 §3 row 2: «Весь день»)
-        <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} />
-      ) : null}
-      {f.allDay ? null : (<>
-      {/* «Начало» once: the row says it (the old caption over the chips is gone, review of 5б) */}
-      <View style={{ gap: space[1] }}>
-        {/* «Начало ⌄» — the free slots of the day (display only: the busy rule is formWarnings/freeSlots, unchanged); ± below */}
-        {f.slots.length ? (
+        beside={f.allDay ? undefined : (
+          // TimeField (DS А8): the free starts of the day; «Другое время…» — the wheel (stand-in: SelectField)
           <SelectField<string>
             testID="vf-start"
+            labelAbove
             label={t("sch.start")}
             value={String(f.startMin)}
-            items={startMinutes(f.slots, f.startMin).map((m) => ({ key: String(m), label: time(atMinute(f.day, m)) }))}
+            items={startMinutes(f.slots.length ? f.slots : dayGrid(f.hours), f.startMin).map((m) => ({ key: String(m), label: time(atMinute(f.day, m)) }))}
             onChange={(k) => f.setMinute(Number(k))}
           />
-        ) : (
-          <T v="caption" tone="mut">{t("vf.noSlots")}</T>
         )}
-        <RowView style={{ justifyContent: "space-between" }}>
-          <IconButton icon="minus" label={`${t("vf.otherTime")} −${f.hours.stepMin}`} onPress={() => f.setMinute(Math.max(SCHEDULE_DEFAULTS.earliestMin, f.startMin - f.hours.stepMin))} />
-          <T v="title" tabular>{time(f.value.start)}</T>
-          <IconButton icon="plus" label={`${t("vf.otherTime")} +${f.hours.stepMin}`} onPress={() => f.setMinute(Math.min(SCHEDULE_DEFAULTS.latestMin, f.startMin + f.hours.stepMin))} />
-        </RowView>
-      </View>
-      <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />
-      </>)}
+      />
+      {f.allDay ? null : (
+        // DurationField (DS А8): the usual lengths in a menu at the field (stand-in: SelectField); no «− 120 мин +»
+        <SelectField<string>
+          testID="vf-duration"
+          labelAbove
+          label={t("sch.duration")}
+          value={String(f.duration)}
+          items={durationChoices(f.duration).map((m) => ({ key: String(m), label: duration(m) }))}
+          onChange={(k) => f.setDuration(Number(k))}
+        />
+      )}
       {noteLabel ? (
         <Field label={t("lead.book.note")}>
           <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
@@ -204,36 +203,6 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
       {/* what the client is told (§7.1 п. 8): the window from the start, company time zone (П4a) */}
       <T v="caption" tone="mut">{f.allDay ? t("job5.clientDay") : clientSees(f.value.start, db, t)}</T>
     </View>
-  );
-}
-
-/** #2208: the nearest free windows from the form's day on (test/visitWindows.test.ts) — chips «Сегодня · 10:00 AM–1:00 PM» */
-function FreeWindows({ f }: { f: ReturnType<typeof useVisitForm> }) {
-  const { db } = useStore();
-  const { t, time, dayOf } = useI18n();
-  const sch = scheduleSettingsOf(db.company);
-  const bh = businessHoursOf(db.company);
-  const from = f.dayOffset > 0 ? f.day : todayKey();
-  const list = nearestWindows(db, f.techIds, from, f.duration, { hoursOf: (d) => formHours(bh, sch.stepMin, d), exceptId: f.exceptId, max: 6 });
-  if (!list.length) return null;
-  const today = todayKey();
-  const label = (d: DayKey) => (d === today ? t("plan5.today") : d === addDays(today, 1) ? t("plan5.tomorrow") : dayOf(d));
-  const key = (d: DayKey, m: number) => `${d}|${m}`;
-  return (
-    <Field label={t("w2a.windows")}>
-      <ChoiceChips<string>
-        layout="strip"
-        testID="vf-windows"
-        items={list.map((w) => ({ key: key(w.day, w.from), label: `${label(w.day)} · ${time(atMinute(w.day, w.from))}–${time(atMinute(w.day, w.to))}` }))}
-        value={key(f.day, f.startMin)}
-        onChange={(k) => {
-          const w = list.find((x) => key(x.day, x.from) === k);
-          if (!w) return;
-          f.setDayOffset(dayOffsetOf(w.day));
-          f.setMinute(w.from);
-        }}
-      />
-    </Field>
   );
 }
 
