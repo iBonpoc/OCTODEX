@@ -21591,4 +21591,70 @@ select tst.intake('webhook', 'hook', 'c527c', '{"phone":"(213) 555-0530"}', null
 select tst.ok((select sms_consent from public.intake_events where event_key = 'c527b') and (select not sms_consent from public.intake_events where event_key = 'c527c'),
   'T527 a webhook with the company''s setting on: its «consent» counts, and only when it says true');
 \echo 'T525–T527 the form''s SMS consent box counts the person''s own tick (#3691) ok'
+-- ---------------------------------------------------------------- T550–T555 (#3724): the client signs an estimate with no account
+-- Someone logged in to company B (only a client of company A here, T379) signs A's estimate by its link: his id is in none
+-- of A's records (the journal, updated_by, the status history, the audit). Both ways PostgREST passes the identity are
+-- checked: request.jwt.claim.sub (older) and request.jwt.claims (newer; the test stub of auth.uid() reads both now). A member
+-- of A is still refused by the link (#2020), keeping his identity; the anonymous client signs as before.
+\echo 'T550 the client by the link has no account'
+begin;
+:as_owner_a
+do $t$
+declare i int;
+begin
+  for i in 1..3 loop
+    insert into public.estimates (id, company_id, number, customer_id, property_id, title) values
+      (('55000000-0000-4000-8000-00000000000' || i)::uuid, 'ca000000-0000-0000-0000-000000000000', '', 'c1a00000-0000-0000-0000-000000000001',
+       'd1a00000-0000-0000-0000-000000000001', 'T550 ' || i);
+    perform tst.set_token(('55000000-0000-4000-8000-00000000000' || i)::uuid, 'tok_t550_' || i || '_0123456789abcdef');
+    insert into public.estimate_versions (id, company_id, estimate_id, version_no) values
+      (('55010000-0000-4000-8000-00000000000' || i)::uuid, 'ca000000-0000-0000-0000-000000000000', ('55000000-0000-4000-8000-00000000000' || i)::uuid, 1);
+    update public.estimates set current_version_id = ('55010000-0000-4000-8000-00000000000' || i)::uuid where id = ('55000000-0000-4000-8000-00000000000' || i)::uuid;
+    insert into public.estimate_options (id, company_id, version_id, name) values
+      (('55020000-0000-4000-8000-00000000000' || i)::uuid, 'ca000000-0000-0000-0000-000000000000', ('55010000-0000-4000-8000-00000000000' || i)::uuid, 'Standard');
+    insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents, taxable) values
+      ('ca000000-0000-0000-0000-000000000000', ('55020000-0000-4000-8000-00000000000' || i)::uuid, 'labor', 'Porch', 1, 100000, false);
+    perform tst.server(format($q$update public.estimate_versions set locked_at = now(), sent_at = now() where id = %L$q$, '55010000-0000-4000-8000-00000000000' || i));
+    perform tst.server(format($q$update public.estimates set status = 'sent', sent_version_id = %L where id = %L$q$,
+                              '55010000-0000-4000-8000-00000000000' || i, '55000000-0000-4000-8000-00000000000' || i));
+  end loop;
+end $t$;
+-- the stub reads the newer way too
+reset role; reset request.jwt.claim.sub; select set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001"}', false);
+select tst.ok(auth.uid() = 'b0000000-0000-0000-0000-000000000001', 'T550 auth.uid() reads request.jwt.claims as Supabase does');
+select set_config('request.jwt.claims', '', false);
+-- B's owner by claim.sub (older PostgREST)
+:as_owner_b
+select tst.ok(public.portal_accept('tok_t550_1_0123456789abcdef', '55020000-0000-4000-8000-000000000001', null, 'T550 One', 'M0 0 L5 5', true) ->> 'status'
+              = 'awaiting_countersign', 'T551 another company''s person signs by the link (claim.sub): signed');
+select tst.ok(coalesce(current_setting('request.jwt.claim.sub', true), '') = '' and auth.uid() is null,
+              'T551 the call ran with no account');
+-- B's owner by request.jwt.claims only (newer PostgREST)
+reset role; reset request.jwt.claim.sub; select set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001","role":"authenticated"}', false);
+set role authenticated;
+select tst.ok(public.portal_accept('tok_t550_2_0123456789abcdef', '55020000-0000-4000-8000-000000000002', null, 'T550 Two', 'M0 0 L5 5', true) ->> 'status'
+              = 'awaiting_countersign', 'T552 the same by request.jwt.claims: signed');
+select tst.ok(coalesce(current_setting('request.jwt.claims', true), '') = '' and auth.uid() is null,
+              'T552 the call ran with no account (claims cleared)');
+:as_super
+select set_config('request.jwt.claims', '', false);
+select tst.ok(not exists (select 1 from public.activities where actor_id = 'b0000000-0000-0000-0000-000000000001'
+                            and company_id = 'ca000000-0000-0000-0000-000000000000')
+          and not exists (select 1 from public.estimates where id in ('55000000-0000-4000-8000-000000000001', '55000000-0000-4000-8000-000000000002')
+                            and updated_by = 'b0000000-0000-0000-0000-000000000001')
+          and not exists (select 1 from public.status_events where actor_id = 'b0000000-0000-0000-0000-000000000001'
+                            and company_id = 'ca000000-0000-0000-0000-000000000000')
+          and not exists (select 1 from public.audit_log where actor_id = 'b0000000-0000-0000-0000-000000000001'
+                            and company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T553 no id of the other company''s person in A''s journal, updated_by, status history or audit');
+-- a member of A by the link: still refused, with his identity (#2020)
+:as_office_a
+select tst.fails_like($q$select public.portal_accept('tok_t550_3_0123456789abcdef', '55020000-0000-4000-8000-000000000003', null, 'Office', 'M0 0 L5 5', true, 'portal')$q$,
+  '%not by the client''s link%', 'T554 a member of the company by the link: refused as before (#2020)');
+-- the anonymous client: as before
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_accept('tok_t550_3_0123456789abcdef', '55020000-0000-4000-8000-000000000003', null, 'T550 Client', 'M0 0 L5 5', true) ->> 'status'
+              = 'awaiting_countersign', 'T555 the anonymous client signs as before');
+rollback;
+\echo 'T550–T555 the client by the link has no account (#3724) ok'
 \echo 'ALL TESTS PASSED'
