@@ -35,6 +35,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       merge_already_merged: "clientDup.rej.merged",
       customer_merged: "clientDup.rej.cardMerged",
       client_owes: "clients.rej.owes",
+      // #3639: a tech's write on a property deleted meanwhile (migration 20261117820000, db T493)
+      property_deleted: "sync.rej.propertyDeleted",
       // spec 37: purchase orders (migration 20261110090000, db T156, T157)
       po_receiving: "po.rej.receiving",
       po_cancelled: "po.rej.cancelled",
@@ -97,5 +99,13 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
   it("a refused send without a known code: as before, not kept (not money)", () => {
     expect(rejectedOf(send, SERVER_TEXT, NOW, me)).toBeNull();
     expect(rejectedOf(send, SERVER_TEXT, NOW, me, "something_else")).toBeNull();
+  });
+  it("#3639: a tech's late estimate or measurement on a property deleted meanwhile — a card, never dropped silently", () => {
+    const add = { id: "q2", op: { k: "estimate.add", id: "e2" } as unknown as Op, at: "2026-11-08T10:00:00.000Z", tries: 4, owner: me } as OwnedItem;
+    const mod = { id: "q3", op: { k: "module.op", module: "gutters", kind: "measurement.save", payload: {} } as Op, at: "2026-11-08T10:00:00.000Z", tries: 4, owner: me } as OwnedItem;
+    expect(rejectedOf(add, "property_deleted: the property was deleted", NOW, me, "property_deleted")).toMatchObject({ what: "estimate", href: "/estimate/e2", labelKey: "sync.rej.propertyDeletedTitle", reason: "property_deleted" });
+    expect(rejectedOf(mod, "property_deleted: the property was deleted", NOW, me, "property_deleted")).toMatchObject({ what: "module", href: "/module/gutters/draw", labelKey: "sync.rej.propertyDeletedTitle", reason: "property_deleted" });
+    // without the hint a non-money op stays as before (no card)
+    expect(rejectedOf(add, "x", NOW, me)).toBeNull();
   });
 });

@@ -4056,7 +4056,9 @@ begin
                         'accept_invitation(text)', 'accept_legal(jsonb,text,text)',
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid)',
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
-                        'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
+                        'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
+                        'change_order_approve(uuid,text,text,boolean,bigint,bigint)', 'change_order_delete(uuid)',
+                        'change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'cancel_visit(uuid,text,text)', 'company_location_sharing(uuid)', 'complete_job(uuid)',
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
                         'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)',
                         'forget_push_device(text)', 'import_customers(uuid,jsonb)', 'import_customers_finish(uuid)',
@@ -5244,7 +5246,7 @@ where c not in ('created_by', 'updated_by')   -- history of who wrote a row: kep
     -- kept (business and legal records; the person reads as «Удалённый пользователь»)
     'activities.actor_id', 'audit_log.actor_id', 'audit_log.on_behalf_of_user_id', 'calendar_events.user_id',
     'email_outbox.requested_by', 'email_outbox.to_email_set_by', 'estimate_approvals.signer_user_id', 'estimates.owner_user_id',
-    'invitations.invited_by', 'invitations.accepted_by', 'invoices.voided_by', 'leads.assigned_to', 'member_signatures.user_id',
+    'invitations.invited_by', 'invitations.accepted_by', 'invoices.voided_by', 'change_orders.approved_by', 'leads.assigned_to', 'member_signatures.user_id',
     'memberships.user_id', 'memberships.invited_by', 'payments.received_by', 'payments.voided_by', 'status_events.actor_id',
     'tasks.assignee_id', 'tasks.done_by', 'visit_assignees.user_id', 'visits.cancelled_by',
     'visit_checklist_items.done_by', 'visit_checklist_items.na_by', 'visits.checklist_reviewed_by', 'legal_acceptance.user_id', 'users.id', 'intake_events.decided_by', 'import_jobs.undone_by', 'trash_entries.deleted_by', 'trash_entries.restored_by',
@@ -5258,7 +5260,7 @@ select tst.ok(:'t50_unclassified' = '', format('every person column is classifie
 select coalesce(string_agg(e, ', '), '') as t50_stale from unnest(array[
     'activities.actor_id', 'audit_log.actor_id', 'audit_log.on_behalf_of_user_id', 'calendar_events.user_id',
     'email_outbox.requested_by', 'email_outbox.to_email_set_by', 'estimate_approvals.signer_user_id', 'estimates.owner_user_id',
-    'invitations.invited_by', 'invitations.accepted_by', 'invoices.voided_by', 'leads.assigned_to', 'member_signatures.user_id',
+    'invitations.invited_by', 'invitations.accepted_by', 'invoices.voided_by', 'change_orders.approved_by', 'leads.assigned_to', 'member_signatures.user_id',
     'memberships.user_id', 'memberships.invited_by', 'payments.received_by', 'payments.voided_by', 'status_events.actor_id',
     'tasks.assignee_id', 'tasks.done_by', 'visit_assignees.user_id', 'visits.cancelled_by',
     'visit_checklist_items.done_by', 'visit_checklist_items.na_by', 'visits.checklist_reviewed_by', 'legal_acceptance.user_id', 'users.id', 'intake_events.decided_by', 'import_jobs.undone_by', 'trash_entries.deleted_by', 'trash_entries.restored_by',
@@ -20607,6 +20609,44 @@ select tst.ok(app.is_property_assignee('d4910000-0000-4000-8000-000000000001')
 reset role;
 rollback;
 \echo 'T491 a deleted property is not «his» for a tech (#3623)'
+-- T493 (#3639): a tech's write on a property deleted meanwhile is a plain refusal 22023 with hint property_deleted — never
+-- 42501 (the app reads 42501 as «no rights» and drops the op silently): a new draft estimate there; an edit of someone
+-- else's measurement there. His own measurement there goes as before (RLS: created_by). Own people (urok T474).
+\set as_tech493 'reset role; set request.jwt.claim.sub = ''a4930000-0000-4000-8000-000000000001''; set role authenticated;'
+begin;
+:as_super
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = now() + interval '7 days';
+insert into auth.users (id, email, raw_user_meta_data) values ('a4930000-0000-4000-8000-000000000001', 'tech493@a.test', '{"full_name":"Tod Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4930000-0000-4000-8000-000000000001', 'tech', 'active');
+insert into public.customers (id, company_id, display_name) values ('c4930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T493 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4930000-0000-4000-8000-000000000001', '93 Elm St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id) values
+  ('e4930000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T493 job', 'c4930000-0000-4000-8000-000000000001', 'd4930000-0000-4000-8000-000000000001');
+insert into public.visits (id, company_id, job_id, property_id, starts_at, ends_at) values
+  ('f4930000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'e4930000-0000-4000-8000-000000000001',
+   'd4930000-0000-4000-8000-000000000001', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f4930000-0000-4000-8000-000000000011', 'a4930000-0000-4000-8000-000000000001');
+insert into public.gutter_measurements (id, company_id, label, property_id, created_by) values
+  ('9e493000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T493 office', 'd4930000-0000-4000-8000-000000000001', 'a0000000-0000-0000-0000-000000000001'),
+  ('9e493000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T493 his', 'd4930000-0000-4000-8000-000000000001', 'a4930000-0000-4000-8000-000000000001');
+update public.properties set deleted_at = now() where id = 'd4930000-0000-4000-8000-000000000001';
+:as_tech493
+select tst.fails_like($q$insert into public.estimates (company_id, customer_id, property_id, title) values ('ca000000-0000-0000-0000-000000000000', 'c4930000-0000-4000-8000-000000000001', 'd4930000-0000-4000-8000-000000000001', 'T493 late draft')$q$,
+                      '%property_deleted%', 'T493 a late draft on a deleted property — 22023 property_deleted, not 42501');
+select tst.fails_like($q$insert into public.gutter_measurements (id, company_id, label, property_id) values ('9e493000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T493 edit', 'd4930000-0000-4000-8000-000000000001')
+                        on conflict (id) do update set label = excluded.label$q$,
+                      '%property_deleted%', 'T493 an edit of the office''s measurement there — property_deleted, not 42501');
+insert into public.gutter_measurements (id, company_id, label, property_id) values ('9e493000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T493 his edited', 'd4930000-0000-4000-8000-000000000001')
+  on conflict (id) do update set label = excluded.label;
+select tst.ok(tst.cnt($q$select 1 from public.gutter_measurements where id = '9e493000-0000-4000-8000-000000000002' and label = 'T493 his edited'$q$) = 1,
+              'T493 his own measurement there goes as before');
+reset role;
+rollback;
+\echo 'T493 a tech''s write on a deleted property: 22023 property_deleted, not 42501 (#3639)'
 
 -- T492 (#3557, spec 83 §5.2): the photo underlay of a Gutters drawing (gutter_measurements.underlay). The office sets it;
 -- an OLD phone's measurement.save (a full row without the field — PostgREST upsert updates the columns it sends) keeps it;
@@ -20651,4 +20691,873 @@ reset role;
 rollback;
 \echo 'T492 the underlay of a Gutters measurement: set, kept by an old phone, checked (#3557)'
 
+-- ================================================================ T500–T514 (#3131 PR-2a, spec 82 §9): «Доп. работы» (change orders)
+-- Every test has its own company, people, client and job (tst.co_fix; lesson of T474 — no shared fixtures other tests
+-- change). Test prices. Ids: 31<NNN>000-0000-4000-8000-0000000000<xx> — tst.co_id(NNN, xx):
+--   01 company · 11 owner · 12 office · 13 tech (on the visit) · 14 tech (no visit) · 15 sales (the deal is his) · 16 sales
+--   (not his) · 21 client · 22 address · 31 job · 41 visit · 51 estimate · 52 version · 53 option.
+create function tst.co_id(p_n text, p_x text) returns uuid language sql immutable as $$
+  select ('31' || p_n || '000-0000-4000-8000-0000000000' || p_x)::uuid
+$$;
+-- act as one of the test's people (as PostgREST: the JWT's sub; the role is set by the caller: set role authenticated)
+create function tst.co_as(p_n text, p_x text) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', tst.co_id(p_n, p_x)::text, false)
+$$;
+-- the company, its people, a client, a job and a tech's visit on it. p_estimate: a job of a signed estimate (contract
+-- p_contract with p_tax of tax, rate p_ppm) — else a job of its own lines (none yet; contract p_contract as written).
+create function tst.co_fix(p_n text, p_estimate boolean, p_contract bigint, p_tax bigint default 0, p_ppm int default 0)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r record;
+begin
+  insert into public.companies (id, name) values (tst.co_id(p_n, '01'), 'T' || p_n || ' co');
+  for r in select * from (values ('11', 'owner'), ('12', 'office'), ('13', 'tech'), ('14', 'tech'), ('15', 'sales'), ('16', 'sales')) v(x, role) loop
+    insert into auth.users (id, email, raw_user_meta_data)
+    values (tst.co_id(p_n, r.x), 'co' || p_n || r.x || '@t.test', jsonb_build_object('full_name', 'T' || p_n || ' ' || r.role || ' ' || r.x));
+    insert into public.memberships (company_id, user_id, role, status) values (tst.co_id(p_n, '01'), tst.co_id(p_n, r.x), r.role, 'active');
+  end loop;
+  insert into public.customers (id, company_id, display_name) values (tst.co_id(p_n, '21'), tst.co_id(p_n, '01'), 'T' || p_n || ' Client');
+  insert into public.properties (id, company_id, customer_id, address_line1, address_city)
+  values (tst.co_id(p_n, '22'), tst.co_id(p_n, '01'), tst.co_id(p_n, '21'), p_n || ' Main St', 'Pasadena');
+  if p_estimate then
+    insert into public.estimates (id, company_id, customer_id, property_id, title, created_by)
+    values (tst.co_id(p_n, '51'), tst.co_id(p_n, '01'), tst.co_id(p_n, '21'), tst.co_id(p_n, '22'), 'T' || p_n || ' estimate', tst.co_id(p_n, '15'));
+    insert into public.estimate_versions (id, company_id, estimate_id, version_no, tax_enabled, tax_rate_bps, tax_rate_ppm)
+    values (tst.co_id(p_n, '52'), tst.co_id(p_n, '01'), tst.co_id(p_n, '51'), 1, p_ppm > 0, round(p_ppm / 100.0)::int, nullif(p_ppm, 0));
+    insert into public.estimate_options (id, company_id, version_id, name, is_recommended)
+    values (tst.co_id(p_n, '53'), tst.co_id(p_n, '01'), tst.co_id(p_n, '52'), 'Option', true);
+    insert into public.estimate_approvals (company_id, estimate_id, version_id, option_id, decision, signer_name, channel, selection)
+    values (tst.co_id(p_n, '01'), tst.co_id(p_n, '51'), tst.co_id(p_n, '52'), tst.co_id(p_n, '53'), 'approved', 'T' || p_n || ' Client', 'on_site',
+            jsonb_build_object('tax', p_tax));
+    insert into public.jobs (id, company_id, title, customer_id, property_id, status, estimate_id, approved_version_id, option_id, contract_total_cents)
+    values (tst.co_id(p_n, '31'), tst.co_id(p_n, '01'), 'T' || p_n || ' job', tst.co_id(p_n, '21'), tst.co_id(p_n, '22'), 'scheduled',
+            tst.co_id(p_n, '51'), tst.co_id(p_n, '52'), tst.co_id(p_n, '53'), p_contract);
+  else
+    insert into public.jobs (id, company_id, title, customer_id, property_id, status, contract_total_cents, tax_enabled, tax_rate_ppm)
+    values (tst.co_id(p_n, '31'), tst.co_id(p_n, '01'), 'T' || p_n || ' job', tst.co_id(p_n, '21'), tst.co_id(p_n, '22'), 'scheduled',
+            p_contract, p_ppm > 0, nullif(p_ppm, 0));
+  end if;
+  insert into public.visits (id, company_id, job_id, starts_at, ends_at, status)
+  values (tst.co_id(p_n, '41'), tst.co_id(p_n, '01'), tst.co_id(p_n, '31'), now(), now() + interval '2 hours', 'on_site');
+  insert into public.visit_assignees (company_id, visit_id, user_id) values (tst.co_id(p_n, '01'), tst.co_id(p_n, '41'), tst.co_id(p_n, '13'));
+end;
+$$;
+-- an invoice of the job as the server writes it (kind, total, paid by a succeeded payment); returns its id
+create function tst.co_inv(p_n text, p_kind text, p_total bigint, p_paid bigint default 0, p_status text default 'sent')
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  insert into public.invoices (company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at)
+  values (tst.co_id(p_n, '01'), tst.co_id(p_n, '21'), tst.co_id(p_n, '31'), p_kind, p_status, p_total, p_total,
+          case when p_status = 'sent' then now() end)
+  returning id into v;
+  if p_paid > 0 then
+    insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+    values (tst.co_id(p_n, '01'), v, tst.co_id(p_n, '21'), 'cash', p_paid, 'succeeded', gen_random_uuid()::text);
+  end if;
+  return v;
+end;
+$$;
+-- one line of a change order's document (quantity as the phone sends it: a number or a string)
+create function tst.co_line(p_id text, p_qty jsonb, p_price bigint, p_taxable boolean default false, p_cost bigint default null)
+returns jsonb language sql immutable as $$
+  select jsonb_build_object('id', p_id, 'name', 'Item ' || p_id, 'quantity', p_qty, 'unitPriceCents', p_price, 'taxable', p_taxable)
+         || case when p_cost is null then '{}'::jsonb else jsonb_build_object('unitCostCents', p_cost) end
+$$;
+-- a change order's document of these lines
+create function tst.co_doc(variadic p_lines jsonb[]) returns jsonb language sql immutable as $$
+  select jsonb_build_object('lines', to_jsonb(p_lines))
+$$;
+-- the error's code and hint of a statement ('ok' when it passes) — a refusal is read by its hint, not by a bare code
+-- the amount and row_version a phone holds for a change order (what it shows the client) — review of #3711 п.1
+create function tst.co_amt(p_id uuid) returns bigint language sql stable security definer set search_path = '' as $$
+  select amount_cents from public.change_orders where id = p_id;
+$$;
+create function tst.co_ver(p_id uuid) returns bigint language sql stable security definer set search_path = '' as $$
+  select row_version from public.change_orders where id = p_id;
+$$;
+create function tst.co_err(p_sql text) returns text language plpgsql as $$
+declare v_hint text; v_state text;
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  get stacked diagnostics v_hint = pg_exception_hint, v_state = returned_sqlstate;
+  return v_state || ' ' || coalesce(v_hint, '');
+end;
+$$;
+grant execute on all functions in schema tst to authenticated, anon;
+
+-- T500 (spec 82 С1): on the job of a signed estimate ($1,200.00, a $120.00 deposit paid) the office adds a change order
+-- «Outlet install × 5» = +$450.00, «Клиент согласился» (manual): CO-0001 №1 approved, the contract $1,650.00, the deposit
+-- as it was, «к оплате» $1,530.00; the approval row, the status events, the job's journal; a replay answers the same.
+begin;
+select tst.co_fix('500', true, 120000);
+select tst.co_inv('500', 'deposit', 12000, 12000) as t500_dep \gset
+reset role; select tst.co_as('500', '12'); set role authenticated;
+select tst.ok((public.change_order_save(tst.co_id('500', 'a1'), tst.co_id('500', '31'), tst.co_doc(tst.co_line('outlet', '5', 9000)), 'Client asked for 5 more outlets', 45000)
+               ->> 'number') = 'CO-0001', 'T500 С1 saved: CO-0001 (the server''s number)');
+select tst.ok((public.change_order_approve(tst.co_id('500', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('500', 'a1')), tst.co_ver(tst.co_id('500', 'a1'))) ->> 'status') = 'approved', 'T500 С1 «Клиент согласился»: approved');
+select tst.ok((select (status, approval_method, seq, amount_cents, signer_name) = ('approved', 'manual', 1, 45000::bigint, 'T500 Client')
+                 from public.change_orders where id = tst.co_id('500', 'a1')),
+              'T500 С1 approved, manual, №1, +$450.00, the client''s name from the card');
+select tst.ok((select (contract_total_cents, co_total_cents, co_tax_cents) = (165000::bigint, 45000::bigint, 0::bigint) from public.jobs where id = tst.co_id('500', '31')),
+              'T500 С1 the contract $1,650.00 = the estimate $1,200.00 + the change order');
+select tst.ok((select (total_cents, paid_cents, revision) = (12000::bigint, 12000::bigint, 1) from public.invoices where id = :'t500_dep'),
+              'T500 С1 the deposit $120.00 is not recounted');
+select tst.ok((select j.contract_total_cents - sum(i.paid_cents) from public.jobs j join public.invoices i on i.job_id = j.id
+                where j.id = tst.co_id('500', '31') group by j.contract_total_cents) = 153000, 'T500 С1 «к оплате» $1,530.00');
+-- a replay (the queue sent it twice): the same answer, nothing written twice
+select tst.ok((public.change_order_approve(tst.co_id('500', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('500', 'a1')), tst.co_ver(tst.co_id('500', 'a1'))) ->> 'status') = 'replay', 'T500 a replay answers «replay»');
+reset role;
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('500', '31')) = 165000
+          and (select count(*) from public.change_order_approvals where change_order_id = tst.co_id('500', 'a1')) = 1
+          and (select count(*) from public.activities where subject_id = tst.co_id('500', '31') and body = 'change_order_approved') = 1,
+              'T500 the replay changes nothing: one approval, one journal line, the contract once');
+select tst.ok((select (channel, signature_svg is null, esign_consent, amount_cents, length(document_hash)) = ('manual', true, false, 45000::bigint, 64)
+                 from public.change_order_approvals where change_order_id = tst.co_id('500', 'a1')),
+              'T500 the approval: manual, no signature, the document''s hash');
+select tst.ok((select array_agg(coalesce(from_status, '-') || '>' || to_status order by at, from_status nulls first) from public.status_events
+                where entity_type = 'change_order' and entity_id = tst.co_id('500', 'a1')) = array['->draft', 'draft>approved'],
+              'T500 the status events: draft, then approved');
+rollback;
+\echo 'T500 С1 a change order on site: approved, the contract grows, the deposit stays ok'
+
+-- T501 (spec 82 §4.3, Р2): the server counts the amount from doc.lines and refuses another number. Half away from zero
+-- (SQL round(), the engine's roundCents) — 1.5 × −$3.33 = −$5.00 (floor(x + 0.5) would say −$4.99); a −$1.00 taxable line
+-- at 9.5 % takes −$0.10 (−9.5 cents → −10). The rate is the signed version's; an exempt client — no tax. At most 4
+-- decimals of quantity, whole cents. The cost never stays in doc: change_order_line_costs, only for who sees costs.
+begin;
+select tst.co_fix('501', true, 100000, 0, 95000);
+reset role; select tst.co_as('501', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 1)$q$, tst.co_id('501', 'a1'), tst.co_id('501', '31'),
+                 tst.co_doc(tst.co_line('a', '1.5', -333), tst.co_line('b', '1', -100, true, 70)))) = '22023 change_order_total_mismatch',
+              'T501 another number than the server''s: 22023 change_order_total_mismatch');
+select tst.ok((public.change_order_save(tst.co_id('501', 'a1'), tst.co_id('501', '31'),
+                 tst.co_doc(tst.co_line('a', '1.5', -333), tst.co_line('b', '1', -100, true, 70)), null, -610) ->> 'tax_cents')::bigint = -10,
+              'T501 −$5.00 − $1.00 − $0.10 tax = −$6.10: half away from zero, a negative change order');
+select tst.ok((select (doc #>> '{tax,ratePpm}', doc #>> '{tax,enabled}', doc -> 'lines' -> 1 ? 'unitCostCents') = ('95000', 'true', false)
+                 from public.change_orders where id = tst.co_id('501', 'a1')),
+              'T501 the tax snapshot (9.5 %, the signed version''s) kept; the cost is not in doc');
+select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('501', 'a1') and line_id = 'b' and unit_cost_cents = 70) = 1,
+              'T501 the cost of the office''s line kept aside');
+select public.change_order_save(tst.co_id('501', 'a5'), tst.co_id('501', '31'),
+         tst.co_doc(tst.co_line('z', '1', 100) || '{"laborCostCents": 12, "markupBps": 500, "purchaseTaxBps": 950, "purchaseUnit": "box", "priceFromCost": true}'::jsonb), null, 100);
+select tst.ok((select (l ? 'laborCostCents', l ? 'markupBps', l ? 'purchaseTaxBps', l ->> 'purchaseUnit', l ? 'priceFromCost') = (false, false, false, 'box', true)
+                 from public.change_orders o, lateral (select o.doc -> 'lines' -> 0 as l) x where o.id = tst.co_id('501', 'a5')),
+              'T501 a cost-shaped key never stays in the document, a new one too (security-check п.3); purchaseUnit / priceFromCost stay');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('501', 'a2'), tst.co_id('501', '31'),
+                 tst.co_doc(tst.co_line('a', '1.00001', 100)))) = '22023 change_order_bad_doc', 'T501 five decimals of quantity: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('501', 'a2'), tst.co_id('501', '31'),
+                 '{"lines":[{"id":"a","name":"x","quantity":1,"unitPriceCents":10.5}]}')) = '22023 change_order_bad_doc', 'T501 a fraction of a cent: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('501', 'a2'), tst.co_id('501', '31'),
+                 '{"lines":[]}')) = '22023 change_order_bad_doc', 'T501 no lines: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, null)$q$, tst.co_id('501', 'a2'), tst.co_id('501', '31'),
+                 tst.co_doc(tst.co_line('a', '1', 100)))) = '22023 change_order_total_mismatch', 'T501 no amount from the phone: refused');
+-- the quantity as a number or as a string: the same count
+select tst.ok((public.change_order_save(tst.co_id('501', 'a3'), tst.co_id('501', '31'), tst.co_doc(tst.co_line('a', '2.25', 1001, true)), null, 2466) ->> 'amount_cents')::bigint = 2466,
+              'T501 2.25 × $10.01 = $22.52 (2252.25 → 2252) + 9.5 % tax $2.14 (213.94 → 214) = $24.66');
+-- an exempt client: no tax
+reset role;
+update public.customers set tax_exempt = true where id = tst.co_id('501', '21');
+reset role; select tst.co_as('501', '12'); set role authenticated;
+select tst.ok((public.change_order_save(tst.co_id('501', 'a4'), tst.co_id('501', '31'), tst.co_doc(tst.co_line('a', '1', 10000, true)), null, 10000) ->> 'tax_cents')::bigint = 0,
+              'T501 an exempt client: no tax on a taxable line');
+rollback;
+\echo 'T501 the server counts the change order: half away from zero, the rate, the exemption, no cost in doc ok'
+
+-- T502 (spec 82 С2 + the floor of review п.14): sent contract invoices $1,500.00 on a contract of $1,650.00 — a change
+-- order of −$200.00 is refused (change_order_below_billed), the contract stays. A job with no invoice: the floor is 0 —
+-- a change order below 0 is refused with the same hint (never a bare 23514 of jobs_contract_total_cents_check). Exactly
+-- the floor passes. A standalone invoice does not hold the floor.
+begin;
+select tst.co_fix('502', true, 165000);
+select tst.co_inv('502', 'deposit', 12000, 12000);
+select tst.co_inv('502', 'progress', 138000);
+select tst.co_inv('502', 'standalone', 9000);
+reset role; select tst.co_as('502', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('502', 'a1'), tst.co_id('502', '31'), tst.co_doc(tst.co_line('a', '1', -20000)), 'Took off a line', -20000);
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('502', 'a1'))) = '22023 change_order_below_billed',
+              'T502 С2 −$200.00 under $1,500.00 billed: 22023 change_order_below_billed');
+select public.change_order_save(tst.co_id('502', 'a2'), tst.co_id('502', '31'), tst.co_doc(tst.co_line('a', '1', -15000)), null, -15000);
+select tst.ok((public.change_order_approve(tst.co_id('502', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('502', 'a2')), tst.co_ver(tst.co_id('502', 'a2'))) ->> 'contract_total_cents')::bigint = 150000,
+              'T502 down to exactly what is billed ($1,500.00): passes (the standalone $90.00 is outside the contract)');
+reset role;
+select tst.ok((select status from public.change_orders where id = tst.co_id('502', 'a1')) = 'draft', 'T502 the refused one stays a draft');
+rollback;
+begin;
+select tst.co_fix('503', false, 10000);
+reset role; select tst.co_as('503', '11'); set role authenticated;
+select public.change_order_save(tst.co_id('503', 'a1'), tst.co_id('503', '31'), tst.co_doc(tst.co_line('a', '1', -20000)), null, -20000);
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('503', 'a1'))) = '22023 change_order_below_billed',
+              'T502 floor 0: below zero is change_order_below_billed, not a bare 23514');
+reset role;
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('503', '31')) = 10000, 'T502 the contract stays $100.00');
+rollback;
+\echo 'T502 С2 the floor: never below what the contract billed ok'
+
+-- T503 (spec 82 С2а, review п.2, п.3; on a job WITH an estimate — t19 is silent there, the floor is approve's own): the
+-- contract $1,650.00, the deposit $120.00 paid, the final $1,530.00 sent and not paid. −$200.00: the contract $1,450.00, the
+-- final $1,330.00 (the same invoice, revision 2); −$1,600.00 more: refused. A final partly paid shrinks never below what
+-- is paid on it — and the floor counts that payment.
+begin;
+select tst.co_fix('504', true, 165000);
+select tst.co_inv('504', 'deposit', 12000, 12000);
+select tst.co_inv('504', 'final', 153000) as t503_fin \gset
+reset role; select tst.co_as('504', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('504', 'a1'), tst.co_id('504', '31'), tst.co_doc(tst.co_line('a', '1', -20000)), null, -20000);
+select tst.ok((public.change_order_approve(tst.co_id('504', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('504', 'a1')), tst.co_ver(tst.co_id('504', 'a1'))) ->> 'invoice') = 'final', 'T503 С2а the unpaid final takes the change order');
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('504', '31')) = 145000, 'T503 С2а the contract $1,450.00');
+select tst.ok((select (total_cents, revision, status) = (133000::bigint, 2, 'sent') from public.invoices where id = :'t503_fin'),
+              'T503 С2а the final $1,330.00, the same invoice, revision 2');
+select tst.ok((select billed_invoice_id from public.change_orders where id = tst.co_id('504', 'a1')) = :'t503_fin', 'T503 the change order names the invoice it changed');
+select public.change_order_save(tst.co_id('504', 'a2'), tst.co_id('504', '31'), tst.co_doc(tst.co_line('a', '1', -160000)), null, -160000);
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('504', 'a2'))) = '22023 change_order_below_billed',
+              'T503 С2а −$1,600.00: change_order_below_billed');
+rollback;
+begin;
+select tst.co_fix('505', true, 165000);
+select tst.co_inv('505', 'deposit', 12000, 12000);
+select tst.co_inv('505', 'final', 153000, 140000) as t503_part \gset
+reset role; select tst.co_as('505', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('505', 'a1'), tst.co_id('505', '31'), tst.co_doc(tst.co_line('a', '1', -20000)), null, -20000);
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('505', 'a1'))) = '22023 change_order_below_billed',
+              'T503 a final paid $1,400.00: −$200.00 would take it below its payment — refused');
+select public.change_order_save(tst.co_id('505', 'a2'), tst.co_id('505', '31'), tst.co_doc(tst.co_line('a', '1', -5000)), null, -5000);
+select public.change_order_approve(tst.co_id('505', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('505', 'a2')), tst.co_ver(tst.co_id('505', 'a2')));
+reset role;
+select tst.ok((select (total_cents, paid_cents, payment_status) = (148000::bigint, 140000::bigint, 'partially_paid') from public.invoices where id = :'t503_part'),
+              'T503 −$50.00 on the partly paid final: $1,480.00, its payment and status as they are');
+rollback;
+\echo 'T503 С2а a negative change order: the final first, never below its payment ok'
+
+-- T504 (spec 82 С7, S11c; review п.7, п.12): the final $1,080.00 sent and not paid — +$450.00: the same number, $1,530.00,
+-- revision 2, the journal names the revision; a paid deposit never changes. A draft final (review п.7) takes the change
+-- order too — no revision (the client has not seen it). A direct update of the sent final's total is still refused.
+begin;
+select tst.co_fix('506', true, 120000);
+select tst.co_inv('506', 'deposit', 12000, 12000) as t504_dep \gset
+select tst.co_inv('506', 'final', 108000) as t504_fin \gset
+select number as t504_no from public.invoices where id = :'t504_fin' \gset
+reset role; select tst.co_as('506', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('506', 'a1'), tst.co_id('506', '31'), tst.co_doc(tst.co_line('outlet', '5', 9000)), null, 45000);
+select public.change_order_approve(tst.co_id('506', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('506', 'a1')), tst.co_ver(tst.co_id('506', 'a1')));
+select tst.ok((select (number, total_cents, revision, payment_status) = (:'t504_no', 153000::bigint, 2, 'unpaid') from public.invoices where id = :'t504_fin'),
+              'T504 С7 the same final, $1,530.00, revision 2');
+select tst.ok((select (total_cents, revision) = (12000::bigint, 1) from public.invoices where id = :'t504_dep'), 'T504 С7 the paid deposit is not changed');
+select tst.fails_like(format($q$update public.invoices set total_cents = 1 where id = %L$q$, :'t504_fin'), '%is sent: its amounts do not change%',
+              'T504 a direct change of the sent final is still refused (the guard)');
+reset role;
+select tst.ok((select (meta ->> 'invoice', (meta ->> 'invoice_revision')::int) = ('final', 2) from public.activities
+                where subject_id = tst.co_id('506', '31') and body = 'change_order_approved'), 'T504 С7 the journal: the final changed, revision 2');
+rollback;
+begin;
+select tst.co_fix('507', true, 120000);
+select tst.co_inv('507', 'final', 50000, 0, 'draft') as t504_draft \gset
+reset role; select tst.co_as('507', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('507', 'a1'), tst.co_id('507', '31'), tst.co_doc(tst.co_line('a', '1', 10000)), null, 10000);
+select public.change_order_approve(tst.co_id('507', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('507', 'a1')), tst.co_ver(tst.co_id('507', 'a1')));
+select tst.ok((select (total_cents, revision, status) = (60000::bigint, 1, 'draft') from public.invoices where id = :'t504_draft'),
+              'T504 a draft final takes +$100.00 too (no revision: the client has not seen it)');
+rollback;
+\echo 'T504 С7 the unpaid final is recounted «изменён» ok'
+
+-- T505 (spec 82 С7а, review п.6): the final $1,080.00 paid in full. +$450.00: a new progress invoice of $450.00 (the change
+-- order's billed_invoice_id), the paid final untouched; +$100.00 later: another one. The tech on his visit takes $450.00 —
+-- record_visit_payment pays the oldest unpaid change order invoice, then the next; nothing left — refused. The engine's
+-- visitPayment the same numbers (packages/estimating-engine/test/contract.test.ts «a paid final and the change orders»).
+begin;
+select tst.co_fix('508', true, 108000);
+select tst.co_inv('508', 'final', 108000, 108000) as t505_fin \gset
+reset role; select tst.co_as('508', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('508', 'a1'), tst.co_id('508', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select tst.ok((public.change_order_approve(tst.co_id('508', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('508', 'a1')), tst.co_ver(tst.co_id('508', 'a1'))) ->> 'invoice') = 'new', 'T505 С7а a paid final: a new invoice');
+select public.change_order_save(tst.co_id('508', 'a2'), tst.co_id('508', '31'), tst.co_doc(tst.co_line('a', '1', 10000)), null, 10000);
+select public.change_order_approve(tst.co_id('508', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('508', 'a2')), tst.co_ver(tst.co_id('508', 'a2')));
+reset role;
+select billed_invoice_id as t505_co1 from public.change_orders where id = tst.co_id('508', 'a1') \gset
+select billed_invoice_id as t505_co2 from public.change_orders where id = tst.co_id('508', 'a2') \gset
+select tst.ok((select (kind, status, total_cents, title) = ('progress', 'sent', 45000::bigint, 'CO-0001') from public.invoices where id = :'t505_co1'),
+              'T505 С7а the change order''s own invoice: progress, sent, $450.00');
+select tst.ok((select (total_cents, revision, payment_status) = (108000::bigint, 1, 'paid') from public.invoices where id = :'t505_fin'),
+              'T505 С7а the paid final is not changed');
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('508', '31')) = 163000, 'T505 the contract $1,630.00');
+reset role; select tst.co_as('508', '13'); set role authenticated;
+select tst.ok((public.record_visit_payment(tst.co_id('508', '41'), tst.co_id('508', 'b1'), tst.co_id('508', 'e1'), 'cash', null, 45000) ->> 'invoice_id')::uuid = :'t505_co1',
+              'T505 С7а the tech''s $450.00 goes into the change order''s invoice');
+select tst.ok(tst.co_err(format($q$select public.record_visit_payment(%L, %L, %L, 'cash', null, 20000)$q$, tst.co_id('508', '41'), tst.co_id('508', 'b2'), tst.co_id('508', 'e2'))) like '22023%',
+              'T505 more in hand than the next one owes ($100.00): refused');
+select tst.ok((public.record_visit_payment(tst.co_id('508', '41'), tst.co_id('508', 'b3'), tst.co_id('508', 'e3'), 'cash', null, 10000) ->> 'invoice_id')::uuid = :'t505_co2',
+              'T505 the next one: the second change order''s invoice');
+select tst.ok(tst.co_err(format($q$select public.record_visit_payment(%L, %L, %L, 'cash', null, 100)$q$, tst.co_id('508', '41'), tst.co_id('508', 'b4'), tst.co_id('508', 'e4'))) like '22023%',
+              'T505 all paid: refused');
+reset role;
+select tst.ok((select array_agg(payment_status order by created_at) from public.invoices where job_id = tst.co_id('508', '31')) = array['paid', 'paid', 'paid'],
+              'T505 every invoice paid, no new final made');
+rollback;
+\echo 'T505 С7а a paid final: a new invoice of the change order, the visit pays it ok'
+
+-- T506 (spec 82 С5, С11; review п.9): the tech on a visit of the job creates and approves a change order (the server counts
+-- the amount); a tech with no visit there — refused, reads nothing. Sales: on his deal — yes; not his — no. The approvals
+-- (signature, ip, user agent) — only the office reads them; costs — only who sees costs (a tech's are never kept).
+begin;
+select tst.co_fix('509', true, 120000);
+reset role; select tst.co_as('509', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('509', 'a1'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '2', 5000, false, 3000)), null, 10000);
+select tst.ok((public.change_order_approve(tst.co_id('509', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('509', 'a1')), tst.co_ver(tst.co_id('509', 'a1'))) ->> 'status') = 'approved', 'T506 С5 the tech on his visit: created and approved');
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 1, 'T506 С5 the tech reads the change order of his job');
+select tst.ok(tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0 and tst.cnt($q$select 1 from public.change_order_line_costs$q$) = 0,
+              'T506 the tech reads no approval and no cost');
+-- his visit cancelled: not «on his visit» any more (security-check of PR-2a п.2, app.tech_visit_counts) — refused, reads nothing
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'cancelled' where job_id = tst.co_id('509', '31');
+set session_replication_role = origin;
+select tst.co_as('509', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a5'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
+              = '42501 ', 'T506 a tech whose visit was cancelled: refused');
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T506 …and he reads nothing of the job');
+reset role;
+set session_replication_role = replica;
+update public.visits set status = 'scheduled' where job_id = tst.co_id('509', '31');
+set session_replication_role = origin;
+select tst.co_as('509', '14'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a2'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
+              = '42501 ', 'T506 С5 a tech with no visit on the job: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('509', 'a1'))) = '42501 ', 'T506 …approve refused the same');
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T506 …and he reads nothing');
+reset role; select tst.co_as('509', '15'); set role authenticated;
+select public.change_order_save(tst.co_id('509', 'a3'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 2000, false, 900)), null, 2000);
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 2, 'T506 sales on his deal: saves and reads');
+select tst.ok(tst.cnt($q$select 1 from public.change_order_line_costs$q$) = 0 and tst.cnt($q$select 1 from public.change_order_approvals$q$) = 0,
+              'T506 С11 sales without «view costs»: no cost, no approval');
+reset role; select tst.co_as('509', '16'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 100)$q$, tst.co_id('509', 'a4'), tst.co_id('509', '31'), tst.co_doc(tst.co_line('a', '1', 100))))
+              = '42501 ', 'T506 sales, not his deal: refused');
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T506 …reads nothing');
+reset role; select tst.co_as('509', '12'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 2 and tst.cnt($q$select 1 from public.change_order_approvals$q$) = 1,
+              'T506 the office reads both and the approval');
+select tst.ok(tst.cnt($q$select 1 from public.change_order_line_costs$q$) = 0,
+              'T506 the costs the tech and sales sent were dropped (not theirs to write)');
+rollback;
+\echo 'T506 С5 С11 the tech on his visit, sales on his deal; approvals and costs — office ok'
+
+-- T507 (spec 82 С8, §6): the company's «only with a signature» — «Клиент согласился» refused (change_order_signature_
+-- required); on site with no signature or no consent — refused; with both — approved, the approval keeps the signature
+-- and the consent. Only the owner / admin sets the setting.
+begin;
+select tst.co_fix('510', true, 120000);
+reset role; select tst.co_as('510', '12'); set role authenticated;
+select tst.blocked(format($q$update public.companies set co_consent = 'signature' where id = %L$q$, tst.co_id('510', '01')), 'T507 the office does not set it');
+reset role; select tst.co_as('510', '11'); set role authenticated;
+update public.companies set co_consent = 'signature' where id = tst.co_id('510', '01');
+select tst.ok((select co_consent from public.companies where id = tst.co_id('510', '01')) = 'signature', 'T507 the owner sets «only with a signature»');
+select public.change_order_save(tst.co_id('510', 'a1'), tst.co_id('510', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('510', 'a1'))) = '22023 change_order_signature_required',
+              'T507 С8 «Клиент согласился» refused by the setting');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'on_site', null, true, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('510', 'a1'))) = '22023 change_order_signature_required',
+              'T507 on site with no signature: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'on_site', '<svg/>', false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('510', 'a1'))) = '22023 change_order_signature_required',
+              'T507 on site with no ESIGN consent: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'portal', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('510', 'a1'))) like '22023%',
+              'T507 «portal» is not taken here');
+select tst.ok((public.change_order_approve(tst.co_id('510', 'a1'), 'on_site', '<svg>sig</svg>', true, tst.co_amt(tst.co_id('510', 'a1')), tst.co_ver(tst.co_id('510', 'a1'))) ->> 'status') = 'approved',
+              'T507 on site with a signature and the consent: approved');
+select tst.ok((select (channel, signature_svg, esign_consent) = ('on_site', '<svg>sig</svg>', true)
+                 from public.change_order_approvals where change_order_id = tst.co_id('510', 'a1')), 'T507 the approval keeps the signature and the consent');
+select tst.fails_like($q$update public.change_order_approvals set signer_name = 'x'$q$, '%permission denied%', 'T507 the approval is never changed by the app');
+-- who agreed is the job's client from the card — the phone cannot send a name (security-check of PR-2a: no forged signer)
+select tst.ok((select a.signer_name = c.display_name from public.change_order_approvals a
+                 join public.change_orders o on o.id = a.change_order_id join public.jobs j on j.id = o.job_id
+                 join public.customers c on c.id = j.customer_id where a.change_order_id = tst.co_id('510', 'a1')),
+              'T507 the signer is the client of the job, from the card');
+select tst.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                          where n.nspname = 'public' and p.proname = 'change_order_approve'
+                            and exists (select 1 from unnest(coalesce(p.proargnames, '{}')) a where a like '%signer%')),
+              'T507 there is no way to send a signer''s name');
+select tst.ok((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'public' and p.proname = 'change_order_approve') = 1,
+              'T507 one approve only: the one bound to the amount and version (review of #3711 п.1)');
+reset role;
+select tst.fails_like($q$update public.change_order_approvals set signer_name = 'x'$q$, '%append-only%', 'T507 …nor by anyone (append-only)');
+rollback;
+\echo 'T507 С8 «only with a signature»; the signature and the consent on site ok'
+
+-- T508 (spec 82 С9): two companies — the owner of A reads no change order of B, approves none, saves none on B's job; the
+-- app writes the tables only through the functions (a direct insert / update / delete — no right).
+begin;
+select tst.co_fix('511', true, 120000);
+select tst.co_fix('512', true, 120000);
+reset role; select tst.co_as('512', '11'); set role authenticated;
+select public.change_order_save(tst.co_id('512', 'a1'), tst.co_id('512', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000);
+reset role; select tst.co_as('511', '11'); set role authenticated;
+select tst.ok(tst.cnt($q$select 1 from public.change_orders$q$) = 0, 'T508 С9 A reads no change order of B');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('512', 'a1'))) = '42501 ', 'T508 С9 A approves none of B''s');
+select tst.ok(tst.co_err(format($q$select public.change_order_delete(%L)$q$, tst.co_id('512', 'a1'))) = '42501 ', 'T508 С9 A deletes none of B''s');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 1000)$q$, tst.co_id('512', 'a1'), tst.co_id('511', '31'), tst.co_doc(tst.co_line('a', '1', 1000))))
+              = '42501 ', 'T508 С9 B''s change order id on A''s job: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 1000)$q$, tst.co_id('511', 'a9'), tst.co_id('512', '31'), tst.co_doc(tst.co_line('a', '1', 1000))))
+              = '42501 ', 'T508 С9 a save on B''s job: refused');
+select tst.fails_like(format($q$insert into public.change_orders (company_id, job_id, number, seq) values (%L, %L, 'X', 9)$q$, tst.co_id('511', '01'), tst.co_id('511', '31')),
+              '%permission denied%', 'T508 no direct insert, even into the own company');
+select tst.fails_like($q$update public.change_orders set amount_cents = 1$q$, '%permission denied%', 'T508 no direct update');
+select tst.fails_like($q$delete from public.change_orders$q$, '%permission denied%', 'T508 no direct delete');
+select tst.fails_like($q$insert into public.change_order_line_costs (change_order_id, company_id, line_id) values (gen_random_uuid(), gen_random_uuid(), 'a')$q$,
+              '%permission denied%', 'T508 no direct write of costs');
+rollback;
+\echo 'T508 С9 another company reads and changes nothing ok'
+
+-- T509 (spec 82 С10; review п.1): the tax. A job of its own lines: $400.00 + $100.00 taxable at 9.5 % → $509.50 with
+-- $9.50 tax, billed whole by a sent final. A change order with a taxable line: the contract's tax = the base's + the change
+-- order's (app.job_contract_tax). A negative one, half a cent away from zero (−$1.00 taxable → −$0.095 × 100 = −9.5 → −10):
+-- the final is recounted and its tax split again from the contract's NEW tax — Σ tax of the invoices = the contract's.
+begin;
+select tst.co_fix('513', false, null, 0, 95000);
+insert into public.job_line_items (company_id, job_id, position, name, quantity, unit_price_cents, taxable) values
+  (tst.co_id('513', '01'), tst.co_id('513', '31'), 0, 'T509 labor', 1, 40000, false),
+  (tst.co_id('513', '01'), tst.co_id('513', '31'), 1, 'T509 part', 1, 10000, true);
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('513', '31')) = 50950 and app.job_contract_tax(tst.co_id('513', '31')) = 950,
+              'T509 (fixture: $509.50 with $9.50 tax)');
+select tst.co_inv('513', 'final', 50950) as t509_fin \gset
+select tst.ok((select tax_cents from public.invoices where id = :'t509_fin') = 950, 'T509 (fixture: the final takes the whole tax)');
+reset role; select tst.co_as('513', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('513', 'a1'), tst.co_id('513', '31'), tst.co_doc(tst.co_line('a', '1', 10000, true)), null, 10950);
+select public.change_order_approve(tst.co_id('513', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('513', 'a1')), tst.co_ver(tst.co_id('513', 'a1')));
+reset role;
+select tst.ok(app.job_contract_tax(tst.co_id('513', '31')) = 1900 and (select co_tax_cents from public.jobs where id = tst.co_id('513', '31')) = 950,
+              'T509 С10 the contract''s tax $19.00 = $9.50 + the change order''s $9.50');
+select tst.ok((select (total_cents, tax_cents, subtotal_cents) = (61900::bigint, 1900::bigint, 60000::bigint) from public.invoices where id = :'t509_fin'),
+              'T509 С10 the final $619.00 holds the whole tax $19.00');
+reset role; select tst.co_as('513', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('513', 'a2'), tst.co_id('513', '31'), tst.co_doc(tst.co_line('a', '1', -100, true)), null, -110);
+select public.change_order_approve(tst.co_id('513', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('513', 'a2')), tst.co_ver(tst.co_id('513', 'a2')));
+reset role;
+select tst.ok((select tax_cents from public.change_orders where id = tst.co_id('513', 'a2')) = -10, 'T509 С10 −9.5 cents → −10 (half away from zero, as the engine)');
+select tst.ok((select (contract_total_cents, co_tax_cents) = (61790::bigint, 940::bigint) from public.jobs where id = tst.co_id('513', '31'))
+          and app.job_contract_tax(tst.co_id('513', '31')) = 1890, 'T509 С10 the contract $617.90, its tax $18.90');
+select tst.ok((select sum(tax_cents) = app.job_contract_tax(tst.co_id('513', '31')) and sum(total_cents) = 61790 from public.invoices
+                where job_id = tst.co_id('513', '31') and kind in ('deposit', 'progress', 'final') and status = 'sent'),
+              'T509 С10 after a negative change order Σ tax of the invoices = the contract''s tax');
+rollback;
+-- the next invoice splits the grown contract's tax: a job of an estimate, $1,000.00 with $80.00 tax; +$100.00 + 9.5 % tax
+begin;
+select tst.co_fix('514', true, 100000, 8000, 80000);
+reset role; select tst.co_as('514', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('514', 'a1'), tst.co_id('514', '31'), tst.co_doc(tst.co_line('a', '1', 10000, true)), null, 10800);
+select public.change_order_approve(tst.co_id('514', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('514', 'a1')), tst.co_ver(tst.co_id('514', 'a1')));
+insert into public.invoices (company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, sent_at)
+values (tst.co_id('514', '01'), '', tst.co_id('514', '21'), tst.co_id('514', '31'), 'final', 'sent', 'Final', 110800, 110800, now());
+reset role;
+select tst.ok((select tax_cents from public.invoices where job_id = tst.co_id('514', '31') and kind = 'final') = 8800,
+              'T509 С10 the next invoice of the whole contract takes $88.00 = $80.00 + the change order''s $8.00 (invoice_tax_split)');
+rollback;
+\echo 'T509 С10 the tax of the contract grows with the change order; Σ tax of the invoices = the contract''s ok'
+
+-- T510 (spec 82 С13): a job without an estimate (its own lines) and a change order +$100.00. A line changed by the app (a
+-- new phone, an old phone, a queued edit — all write job_line_items; t90 / t18 recount): the contract = lines + $100.00.
+-- An old phone's direct write of the contract or of co_* never wipes it; the last line deleted leaves the change order;
+-- t19 still holds the floor. A job without an estimate and without lines (contract unset): base 0.
+begin;
+select tst.co_fix('515', false, null);
+insert into public.job_line_items (id, company_id, job_id, position, name, quantity, unit_price_cents) values
+  (tst.co_id('515', 'c1'), tst.co_id('515', '01'), tst.co_id('515', '31'), 0, 'T510 labor', 1, 30000);
+reset role; select tst.co_as('515', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('515', 'a1'), tst.co_id('515', '31'), tst.co_doc(tst.co_line('a', '1', 10000)), null, 10000);
+select public.change_order_approve(tst.co_id('515', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('515', 'a1')), tst.co_ver(tst.co_id('515', 'a1')));
+update public.job_line_items set quantity = 2 where id = tst.co_id('515', 'c1');
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('515', '31')) = 70000, 'T510 С13 a line changed: $600.00 + the change order $100.00');
+insert into public.job_line_items (company_id, job_id, position, name, quantity, unit_price_cents) values
+  (tst.co_id('515', '01'), tst.co_id('515', '31'), 1, 'T510 part', 1, 5000);
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('515', '31')) = 75000, 'T510 С13 a line added: the change order stays');
+-- an old phone writes the job's own fields (t18 recounts the total from the lines on every write): the change order stays
+update public.jobs set title = 'T510 old phone', description = 'edited' where id = tst.co_id('515', '31');
+select tst.ok((select (contract_total_cents, co_total_cents, title) = (75000::bigint, 10000::bigint, 'T510 old phone') from public.jobs where id = tst.co_id('515', '31')),
+              'T510 С13 an old phone''s write of the job: the total recounted with the change order in it');
+select tst.fails_like(format($q$update public.jobs set contract_total_cents = 1 where id = %L$q$, tst.co_id('515', '31')), '%permission denied%',
+              'T510 the app does not write the total (as before)');
+select tst.fails_like(format($q$update public.jobs set co_total_cents = 0 where id = %L$q$, tst.co_id('515', '31')), '%permission denied%',
+              'T510 the app does not write co_total_cents');
+-- the floor of t19: a sent invoice of $700.00; a line taken off below it — refused as before
+insert into public.invoices (company_id, number, customer_id, job_id, kind, status, title, subtotal_cents, total_cents, sent_at)
+values (tst.co_id('515', '01'), '', tst.co_id('515', '21'), tst.co_id('515', '31'), 'progress', 'sent', 'Progress', 70000, 70000, now());
+select tst.fails_like(format($q$update public.job_line_items set quantity = 1 where id = %L$q$, tst.co_id('515', 'c1')), '%below what is invoiced%',
+              'T510 С13 t19 counts the change order: $300 + $50 + $100 < $700 billed — refused');
+update public.job_line_items set deleted_at = now() where job_id = tst.co_id('515', '31') and name = 'T510 part';
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('515', '31')) = 70000, 'T510 down to $700.00 exactly: passes');
+rollback;
+begin;
+select tst.co_fix('516', false, null);
+reset role; select tst.co_as('516', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('516', 'a1'), tst.co_id('516', '31'), tst.co_doc(tst.co_line('a', '1', 5000)), null, 5000);
+select public.change_order_approve(tst.co_id('516', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('516', 'a1')), tst.co_ver(tst.co_id('516', 'a1')));
+reset role;
+select tst.ok((select (contract_total_cents, co_total_cents) = (5000::bigint, 5000::bigint) from public.jobs where id = tst.co_id('516', '31')),
+              'T510 a job with no estimate and no lines: base 0, the contract $50.00');
+insert into public.job_line_items (id, company_id, job_id, position, name, quantity, unit_price_cents) values
+  (tst.co_id('516', 'c1'), tst.co_id('516', '01'), tst.co_id('516', '31'), 0, 'T510 first line', 1, 20000);
+delete from public.job_line_items where id = tst.co_id('516', 'c1');
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('516', '31')) = 5000, 'T510 a line added and deleted: back to the change order alone');
+rollback;
+\echo 'T510 С13 a job of its own lines keeps its change orders whatever the lines do ok'
+
+-- T511 (spec 82 С14, §4.2): the moves of app.status_transitions — draft → sent → approved / declined, sent → draft,
+-- draft → approved; nothing else (approved → draft, declined → approved, draft → declined, approved → declined…). A
+-- change order not a draft is never saved or deleted (change_order_locked); a deleted draft is not approved.
+begin;
+select tst.co_fix('517', true, 120000);
+reset role; select tst.co_as('517', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('517', x), tst.co_id('517', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000)
+  from unnest(array['a1', 'a2', 'a3', 'a4']) x;
+reset role;
+select tst.ok((select array_agg(from_status || '>' || to_status order by from_status || '>' || to_status) from app.status_transitions where entity_type = 'change_order')
+              = array['draft>approved', 'draft>sent', 'sent>approved', 'sent>declined', 'sent>draft'], 'T511 С14 the five moves');
+update public.change_orders set status = 'sent' where id = tst.co_id('517', 'a1');
+update public.change_orders set status = 'draft' where id = tst.co_id('517', 'a1');
+update public.change_orders set status = 'sent' where id = tst.co_id('517', 'a2');
+update public.change_orders set status = 'declined', declined_at = now() where id = tst.co_id('517', 'a2');
+select tst.fails_like(format($q$update public.change_orders set status = 'declined' where id = %L$q$, tst.co_id('517', 'a3')), '%invalid status transition%', 'T511 С14 draft → declined: refused');
+select tst.fails_like(format($q$update public.change_orders set status = 'approved', approval_method = 'manual', approved_at = now() where id = %L$q$, tst.co_id('517', 'a2')),
+              '%invalid status transition%', 'T511 С14 declined → approved: refused');
+reset role; select tst.co_as('517', '12'); set role authenticated;
+select public.change_order_approve(tst.co_id('517', 'a3'), 'manual', null, false, tst.co_amt(tst.co_id('517', 'a3')), tst.co_ver(tst.co_id('517', 'a3')));
+reset role;
+select tst.fails_like(format($q$update public.change_orders set status = 'draft' where id = %L$q$, tst.co_id('517', 'a3')), '%invalid status transition%', 'T511 С14 approved → draft: refused');
+select tst.fails_like(format($q$update public.change_orders set status = 'declined' where id = %L$q$, tst.co_id('517', 'a3')), '%invalid status transition%', 'T511 С14 approved → declined: refused');
+select tst.fails_like(format($q$insert into public.change_orders (company_id, job_id, number, seq, status, approval_method, approved_at) values (%L, %L, 'X-1', 99, 'approved', 'manual', null)$q$,
+                             tst.co_id('517', '01'), tst.co_id('517', '31')), '%violates check constraint%', 'T511 approved needs its method and time');
+reset role; select tst.co_as('517', '12'); set role authenticated;
+-- the queue resends the same save after the approval (its answer was lost): answered as it is, no false refusal (rule 6)
+select tst.ok((public.change_order_save(tst.co_id('517', 'a3'), tst.co_id('517', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000) ->> 'replay')::boolean,
+              'T511 the same save again after the approval: a replay, not a refusal');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 2000)$q$, tst.co_id('517', 'a3'), tst.co_id('517', '31'), tst.co_doc(tst.co_line('a', '1', 2000))))
+              = '22023 change_order_locked', 'T511 a changed one after the approval: change_order_locked');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('517', 'a2'))) = '22023 change_order_locked', 'T511 a declined one is not approved');
+select tst.ok(tst.co_err(format($q$select public.change_order_delete(%L)$q$, tst.co_id('517', 'a3'))) = '22023 change_order_locked', 'T511 an approved one is not deleted');
+select tst.ok((public.change_order_delete(tst.co_id('517', 'a4')) ->> 'status') = 'deleted', 'T511 a draft is deleted');
+select tst.ok((public.change_order_delete(tst.co_id('517', 'a4')) ->> 'status') = 'replay', 'T511 …a replay of the delete is fine');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('517', 'a4'))) = '42501 ', 'T511 a deleted draft is not approved');
+rollback;
+\echo 'T511 С14 the status moves of a change order ok'
+
+-- T512 (spec 82 С12, rule 16, rule 18): only additions — an existing job reads co_* as 0, an old app reads jobs as before
+-- (its columns are all there) and the grown contract; a job is never born with change orders (the app or the server);
+-- the rights: anon nothing; authenticated selects the three tables and runs only the three RPCs; the helpers are nobody's.
+begin;
+select tst.co_fix('518', false, 30000);
+select tst.ok((select (co_total_cents, co_tax_cents) = (0::bigint, 0::bigint) from public.jobs where id = tst.co_id('518', '31')), 'T512 С12 a job reads co_* = 0');
+reset role; select tst.co_as('518', '12'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select id, number, contract_total_cents, tax_enabled, tax_rate_bps, status from public.jobs where id = %L$q$, tst.co_id('518', '31'))) = 1,
+              'T512 С12 an old app''s read of the job works');
+select tst.fails_like(format($q$insert into public.jobs (id, company_id, title, customer_id, property_id, status, co_total_cents) values (gen_random_uuid(), %L, 'x', %L, %L, 'draft', 100)$q$,
+                             tst.co_id('518', '01'), tst.co_id('518', '21'), tst.co_id('518', '22')), '%no change orders%', 'T512 t14: the app''s insert with co_* refused');
+reset role;
+select tst.fails_like(format($q$insert into public.jobs (id, company_id, title, customer_id, property_id, status, co_total_cents) values (gen_random_uuid(), %L, 'x', %L, %L, 'draft', 100)$q$,
+                             tst.co_id('518', '01'), tst.co_id('518', '21'), tst.co_id('518', '22')), '%no change orders%', 'T512 t14: a job is never born with change orders, whoever writes it');
+select tst.ok(not has_table_privilege('anon', t, p), format('T512 anon: no %s on %s', p, t))
+  from unnest(array['public.change_orders', 'public.change_order_line_costs', 'public.change_order_approvals']) t, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p;
+select tst.ok(has_table_privilege('authenticated', t, 'SELECT') and not has_table_privilege('authenticated', t, 'INSERT')
+          and not has_table_privilege('authenticated', t, 'UPDATE') and not has_table_privilege('authenticated', t, 'DELETE'),
+              format('T512 authenticated: select only on %s', t))
+  from unnest(array['public.change_orders', 'public.change_order_line_costs', 'public.change_order_approvals']) t;
+select tst.ok(has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE')
+          and (select prosecdef from pg_proc where oid = f::regprocedure), format('T512 rule 18: %s for authenticated only, security definer', f))
+  from unnest(array['public.change_order_save(uuid,uuid,jsonb,text,bigint,bigint)', 'public.change_order_approve(uuid,text,text,boolean,bigint,bigint)',
+                    'public.change_order_delete(uuid)']) f;
+select tst.ok(not has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), format('T512 rule 18: %s is nobody''s', f))
+  from unnest(array['app.change_order_tax(uuid)', 'app.change_order_count(jsonb,boolean,integer)', 'app.change_order_can_write(uuid,uuid)',
+                    'app.tg_job_money()', 'app.tg_job_line_total()', 'app.job_contract_tax(uuid)', 'app.tg_job_write_guard()']) f;
+select tst.ok(not has_function_privilege('anon', f, 'EXECUTE'), format('T512 rule 18: %s — not anon (the policies call it as the reader)', f))
+  from unnest(array['app.change_order_tech_job(uuid)', 'app.change_order_sales_job(uuid)']) f;
+rollback;
+\echo 'T512 С12 only additions; the rights of the new tables and functions ok'
+
+-- T513 (the leader's decision 02.12, #3131 question 3; review п.13): a closed, a cancelled, a deleted job takes no change
+-- order — save and approve refused (change_order_job_closed).
+begin;
+select tst.co_fix('519', true, 120000);
+reset role; select tst.co_as('519', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('519', x), tst.co_id('519', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), null, 1000) from unnest(array['a1', 'a2', 'a3']) x;
+reset role;
+set local session_replication_role = replica;   -- the job's state as a fixture, past its own triggers
+update public.jobs set status = 'closed', completed_at = now(), closed_at = now() where id = tst.co_id('519', '31');
+set local session_replication_role = origin;
+reset role; select tst.co_as('519', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 1000)$q$, tst.co_id('519', 'b1'), tst.co_id('519', '31'), tst.co_doc(tst.co_line('a', '1', 1000))))
+              = '22023 change_order_job_closed', 'T513 a closed job: no new change order');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('519', 'a1'))) = '22023 change_order_job_closed', 'T513 a closed job: its draft is not approved');
+reset role;
+set local session_replication_role = replica;
+update public.jobs set status = 'cancelled', cancelled_at = now() where id = tst.co_id('519', '31');
+set local session_replication_role = origin;
+reset role; select tst.co_as('519', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 1000)$q$, tst.co_id('519', 'b1'), tst.co_id('519', '31'), tst.co_doc(tst.co_line('a', '1', 1000))))
+              = '22023 change_order_job_closed', 'T513 a cancelled job: no new change order');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('519', 'a2'))) = '22023 change_order_job_closed', 'T513 a cancelled job: its draft is not approved');
+reset role;
+set local session_replication_role = replica;
+update public.jobs set status = 'scheduled', deleted_at = now() where id = tst.co_id('519', '31');
+set local session_replication_role = origin;
+reset role; select tst.co_as('519', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 1000)$q$, tst.co_id('519', 'b1'), tst.co_id('519', '31'), tst.co_doc(tst.co_line('a', '1', 1000))))
+              = '22023 change_order_job_closed', 'T513 a deleted job: no new change order');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%1$L, 'manual', null, false, tst.co_amt(%1$L), tst.co_ver(%1$L))$q$, tst.co_id('519', 'a3'))) = '22023 change_order_job_closed', 'T513 a deleted job: its draft is not approved');
+reset role;
+select tst.ok((select count(*) from public.change_orders where job_id = tst.co_id('519', '31') and status = 'approved') = 0
+          and (select co_total_cents from public.jobs where id = tst.co_id('519', '31')) = 0, 'T513 nothing approved, the job''s sums untouched');
+rollback;
+\echo 'T513 a closed, cancelled or deleted job takes no change order ok'
+
+-- T514 (spec 82 §4.1 seq; review п.11, п.15): two phones offline each make «Доп. работы №1» — the server gives №1 and №2,
+-- CO-0001 and CO-0002 (unique (job_id, seq)); a replay of a save is an update — it burns no number; a refused save (a
+-- wrong amount) burns none either; an edit of the draft keeps its number; another job of the company counts its own №.
+begin;
+select tst.co_fix('520', true, 120000);
+reset role; select tst.co_as('520', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('520', 'a1'), tst.co_id('520', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), 'phone one', 1000);
+reset role; select tst.co_as('520', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('520', 'a2'), tst.co_id('520', '31'), tst.co_doc(tst.co_line('b', '1', 2000)), 'phone two', 2000);
+-- the queue sends phone one's save again, and a wrong amount once
+reset role; select tst.co_as('520', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('520', 'a1'), tst.co_id('520', '31'), tst.co_doc(tst.co_line('a', '1', 1000)), 'phone one', 1000);
+select tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 5)$q$, tst.co_id('520', 'a3'), tst.co_id('520', '31'), tst.co_doc(tst.co_line('a', '1', 1000))));
+-- an edit of the draft: the same number, the new amount
+select tst.ok((public.change_order_save(tst.co_id('520', 'a1'), tst.co_id('520', '31'), tst.co_doc(tst.co_line('a', '3', 1000)), 'phone one', 3000, 1) ->> 'number') = 'CO-0001',
+              'T514 the draft edited: the same number');
+-- a save made from an older version than the server's: refused, never overwritten silently
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, 'phone one', 4000, 1)$q$, tst.co_id('520', 'a1'), tst.co_id('520', '31'), tst.co_doc(tst.co_line('a', '4', 1000))))
+              = '22023 change_order_conflict', 'T514 an edit from a stale version: change_order_conflict');
+reset role;
+select tst.ok((select array_agg(seq || ':' || number || ':' || amount_cents order by seq) from public.change_orders where job_id = tst.co_id('520', '31'))
+              = array['1:CO-0001:3000', '2:CO-0002:2000'], 'T514 two phones: №1 and №2, CO-0001 and CO-0002 — the replay and the refused save burned nothing');
+select tst.ok((select last_value from app.company_numbering where company_id = tst.co_id('520', '01') and doc_type = 'change_order') = 2,
+              'T514 the company''s counter is at 2');
+select tst.ok(exists (select 1 from pg_indexes where tablename = 'change_orders' and indexdef like '%UNIQUE%(job_id, seq)%'), 'T514 unique (job_id, seq)');
+rollback;
+\echo 'T514 seq and number from the server: two phones, a replay, a refusal ok'
+
+-- T515 (review of #3711 п.1, п.3): an approval is bound to the version the client saw. The tech shows $450.00 and the
+-- client agrees; meanwhile the office makes the draft $900.00. The tech's queued approval ($450.00) is refused
+-- change_order_conflict — never approved for $900.00 with the client's signature; with $900.00 but an old row_version, or
+-- without one (the office saved it last) — refused the same; the right amount and version — approved; a replay answers
+-- «replay», another amount on a replay — conflict. A save without row_version: the one who saved it last goes on (his own
+-- queued saves), someone else in between — conflict; with the current row_version — saved.
+begin;
+select tst.co_fix('530', true, 120000);
+reset role; select tst.co_as('530', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('530', 'a1'), tst.co_id('530', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select tst.co_ver(tst.co_id('530', 'a1')) as t515_v1 \gset
+reset role; select tst.co_as('530', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('530', 'a1'), tst.co_id('530', '31'), tst.co_doc(tst.co_line('a', '10', 9000)), null, 90000, :t515_v1);
+reset role; select tst.co_as('530', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true, 45000, %s)$q$, tst.co_id('530', 'a1'), :t515_v1))
+                = '22023 change_order_conflict', 'T515 the client saw $450.00, the draft is $900.00 now: refused change_order_conflict');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true, 90000, %s)$q$, tst.co_id('530', 'a1'), :t515_v1))
+                = '22023 change_order_conflict', 'T515 the right amount but an old row_version: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true, 90000)$q$, tst.co_id('530', 'a1')))
+                = '22023 change_order_conflict', 'T515 no row_version and the office saved it last: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true)$q$, tst.co_id('530', 'a1')))
+                = '22023 change_order_conflict', 'T515 no amount at all: refused');
+reset role;
+select tst.ok((select (status, amount_cents) = ('draft', 90000::bigint) from public.change_orders where id = tst.co_id('530', 'a1')),
+              'T515 nothing approved by the refusals');
+reset role; select tst.co_as('530', '13'); set role authenticated;
+select tst.ok((public.change_order_approve(tst.co_id('530', 'a1'), 'on_site', '<svg>s</svg>', true, 90000, tst.co_ver(tst.co_id('530', 'a1'))) ->> 'status') = 'approved',
+              'T515 the version the client saw: approved');
+select tst.ok((public.change_order_approve(tst.co_id('530', 'a1'), 'on_site', '<svg>s</svg>', true, 90000, 1) ->> 'status') = 'replay',
+              'T515 a replay of the same approval: «replay»');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true, 45000, 1)$q$, tst.co_id('530', 'a1')))
+                = '22023 change_order_conflict', 'T515 a replay with another amount: conflict');
+rollback;
+begin;
+select tst.co_fix('531', true, 120000);
+reset role; select tst.co_as('531', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('531', 'a1'), tst.co_id('531', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select tst.ok((public.change_order_save(tst.co_id('531', 'a1'), tst.co_id('531', '31'), tst.co_doc(tst.co_line('a', '6', 9000)), null, 54000) ->> 'amount_cents')::bigint = 54000,
+              'T515 the tech''s own second save without row_version (queued offline): saved');
+reset role; select tst.co_as('531', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 63000)$q$, tst.co_id('531', 'a1'), tst.co_id('531', '31'),
+                 tst.co_doc(tst.co_line('a', '7', 9000)))) = '22023 change_order_conflict',
+              'T515 the office without row_version over the tech''s version: change_order_conflict, never a silent overwrite');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 63000, 1)$q$, tst.co_id('531', 'a1'), tst.co_id('531', '31'),
+                 tst.co_doc(tst.co_line('a', '7', 9000)))) = '22023 change_order_conflict', 'T515 …with an old row_version: the same');
+select tst.ok((public.change_order_save(tst.co_id('531', 'a1'), tst.co_id('531', '31'), tst.co_doc(tst.co_line('a', '7', 9000)), null, 63000,
+                 tst.co_ver(tst.co_id('531', 'a1'))) ->> 'amount_cents')::bigint = 63000, 'T515 …with the current row_version: saved');
+select tst.ok((public.change_order_approve(tst.co_id('531', 'a1'), 'manual', null, false, 63000) ->> 'status') = 'approved',
+              'T515 the office saved it last: its approval without row_version goes');
+rollback;
+\echo 'T515 an approval is bound to the version the client saw; a save never overwrites silently ok'
+
+-- T516 (review of #3711 п.4): the costs of a change order survive a save without them (as estimate_line_costs_kept):
+-- the office saves the line with its cost $0.70, then saves again with no cost keys — the cost stays; a line gone from
+-- the document takes its cost with it; a cost sent again replaces the old one.
+begin;
+select tst.co_fix('532', true, 120000);
+reset role; select tst.co_as('532', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('b', '1', 100, false, 70)), null, 100);
+select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('b', '2', 100)), null, 200,
+         tst.co_ver(tst.co_id('532', 'a1')));
+select tst.ok((select array_agg(unit_cost_cents) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = array[70::bigint],
+              'T516 a save without costs keeps the line''s cost');
+select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('b', '2', 100, false, 80)), null, 200,
+         tst.co_ver(tst.co_id('532', 'a1')));
+select tst.ok((select array_agg(unit_cost_cents) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = array[80::bigint],
+              'T516 a cost sent again replaces it');
+select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('c', '1', 300)), null, 300,
+         tst.co_ver(tst.co_id('532', 'a1')));
+select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = 0,
+              'T516 a line gone from the document takes its cost with it');
+-- a tech (no costs) removes a line: its cost goes too, never sticks to a later line of the same id; his cost keys are dropped
+select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('d', '1', 300, false, 50)), null, 300,
+         tst.co_ver(tst.co_id('532', 'a1')));
+reset role; select tst.co_as('532', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('d', '1', 300, false, 999)), null, 300,
+         tst.co_ver(tst.co_id('532', 'a1')));
+reset role;
+select tst.ok((select array_agg(unit_cost_cents) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = array[50::bigint],
+              'T516 a tech''s cost keys change nothing');
+reset role; select tst.co_as('532', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('532', 'a1'), tst.co_id('532', '31'), tst.co_doc(tst.co_line('e', '1', 300)), null, 300,
+         tst.co_ver(tst.co_id('532', 'a1')));
+reset role;
+select tst.ok((select count(*) from public.change_order_line_costs where change_order_id = tst.co_id('532', 'a1')) = 0,
+              'T516 a tech removing a line: its cost goes with it');
+rollback;
+\echo 'T516 a change order''s costs survive a save without them ok'
+
+-- T517 (review of #3711 п.6): the tech approves on a final paid in full — the new invoice is written under his role (t41
+-- splits its tax); the visit's payment with an unpaid final and a change order invoice goes into the final first; a tech
+-- not on the job and sales not on the deal delete nothing; a signature over 64 KB is refused.
+begin;
+select tst.co_fix('533', true, 120000);
+select tst.co_inv('533', 'final', 120000, 120000) as t517_fin \gset
+reset role; select tst.co_as('533', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('533', 'a1'), tst.co_id('533', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select tst.ok((public.change_order_approve(tst.co_id('533', 'a1'), 'manual', null, false, 45000) ->> 'invoice') = 'new',
+              'T517 the tech on his visit approves on a paid final: a new invoice');
+reset role;
+select tst.ok((select (i.kind, i.status, i.total_cents) = ('progress', 'sent', 45000::bigint)
+                 from public.change_orders c join public.invoices i on i.id = c.billed_invoice_id where c.id = tst.co_id('533', 'a1')),
+              'T517 …progress, sent, $450.00');
+rollback;
+begin;
+select tst.co_fix('534', true, 165000);
+select tst.co_inv('534', 'final', 108000) as t517_fin \gset
+select tst.co_inv('534', 'progress', 45000) as t517_co \gset
+set session_replication_role = replica;
+insert into public.change_orders (id, company_id, job_id, number, seq, doc, amount_cents, status, approval_method, approved_at, billed_invoice_id)
+values (tst.co_id('534', 'a1'), tst.co_id('534', '01'), tst.co_id('534', '31'), 'CO-0001', 1, '{"lines":[]}', 45000, 'approved', 'manual', now(), :'t517_co');
+set session_replication_role = origin;
+reset role; select tst.co_as('534', '13'); set role authenticated;
+select tst.ok((public.record_visit_payment(tst.co_id('534', '41'), tst.co_id('534', 'b1'), tst.co_id('534', 'e1'), 'cash', null, 10000) ->> 'invoice_id')::uuid = :'t517_fin',
+              'T517 an unpaid final and a change order invoice: the visit''s payment goes into the final');
+rollback;
+begin;
+select tst.co_fix('535', true, 120000);
+reset role; select tst.co_as('535', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('535', 'a1'), tst.co_id('535', '31'), tst.co_doc(tst.co_line('a', '1', 100)), null, 100);
+reset role; select tst.co_as('535', '14'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_delete(%L)$q$, tst.co_id('535', 'a1'))) = '42501 ', 'T517 a tech not on the job deletes nothing');
+reset role; select tst.co_as('535', '16'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_delete(%L)$q$, tst.co_id('535', 'a1'))) = '42501 ', 'T517 sales not on the deal deletes nothing');
+reset role; select tst.co_as('535', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', %L, true, 100)$q$, tst.co_id('535', 'a1'), '<svg>' || repeat('x', 66000) || '</svg>'))
+                = '22023 change_order_signature_required', 'T517 a signature over 64 KB: refused');
+reset role;
+select tst.ok((select (status, deleted_at is null) = ('draft', true) from public.change_orders where id = tst.co_id('535', 'a1')), 'T517 the draft is as it was');
+rollback;
+\echo 'T517 the tech on a paid final, the visit''s payment, deletes and the signature''s size ok'
+
+-- T518 (review of #3711 п.8): a line without quantity, or quantity × price beyond the money's range — 22023
+-- change_order_bad_doc, never a bare 23502 / 22003.
+begin;
+select tst.co_fix('536', true, 120000);
+reset role; select tst.co_as('536', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('536', 'a1'), tst.co_id('536', '31'),
+                 '{"lines":[{"id":"a","name":"x","unitPriceCents":100}]}')) = '22023 change_order_bad_doc', 'T518 no quantity: change_order_bad_doc');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 0)$q$, tst.co_id('536', 'a1'), tst.co_id('536', '31'),
+                 '{"lines":[{"id":"a","name":"x","quantity":"9999999999","unitPriceCents":999999999999999}]}')) = '22023 change_order_bad_doc',
+              'T518 quantity × price beyond the range: change_order_bad_doc');
+rollback;
+\echo 'T518 a bad change order line: change_order_bad_doc ok'
+
+-- T519 (review of #3711, second pass п.2): the office approves by word («Клиент согласился»), then the client signs on the
+-- tech's phone — the same change order, on_site: a second approval row with the signature and the consent; the change order,
+-- the job's sum and the invoices as they were; the answer «replay», signature_added. Signing again writes nothing twice; a
+-- signature without the consent is refused; a manual call again — «replay», nothing written. And the rate of 8.875 %
+-- (ratePpm 88750): $100.00 taxable → $8.88 (887.5 → 888), −$100.00 → −$8.88 — the engine's mirror in
+-- packages/estimating-engine/test/changeOrder.test.ts.
+begin;
+select tst.co_fix('537', true, 120000, 0, 88750);
+select tst.co_fix('538', true, 120000);
+reset role; select tst.co_as('537', '12'); set role authenticated;
+select tst.ok((public.change_order_save(tst.co_id('537', 'a1'), tst.co_id('537', '31'), tst.co_doc(tst.co_line('a', '1', 10000, true)), null, 10888) ->> 'tax_cents')::bigint = 888,
+              'T519 8.875 %: $100.00 taxable → $8.88 of tax');
+select tst.ok((public.change_order_save(tst.co_id('537', 'a9'), tst.co_id('537', '31'), tst.co_doc(tst.co_line('a', '-1', 10000, true)), null, -10888) ->> 'tax_cents')::bigint = -888,
+              'T519 8.875 %: −$100.00 → −$8.88, half away from zero');
+select public.change_order_approve(tst.co_id('537', 'a1'), 'manual', null, false, 10888);
+reset role;
+select contract_total_cents as t519_contract from public.jobs where id = tst.co_id('537', '31') \gset
+reset role; select tst.co_as('537', '13'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', false, 10888)$q$, tst.co_id('537', 'a1')))
+                = '22023 change_order_signature_required', 'T519 a signature without the consent: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '   ', true, 10888)$q$, tst.co_id('537', 'a1')))
+                = '22023 change_order_signature_required', 'T519 an empty signature: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', %L, true, 10888)$q$, tst.co_id('537', 'a1'), repeat('x', 66000)))
+                = '22023 change_order_signature_required', 'T519 a signature over 64 KB: refused');
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true, 999)$q$, tst.co_id('537', 'a1')))
+                = '22023 change_order_conflict', 'T519 another amount than the approved one: change_order_conflict');
+reset role; select tst.co_as('537', '14'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true, 10888)$q$, tst.co_id('537', 'a1'))) = '42501 ',
+              'T519 a tech not on the job: 42501');
+reset role; select tst.co_as('538', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true, 10888)$q$, tst.co_id('537', 'a1'))) = '42501 ',
+              'T519 another company: 42501, the same as no such change order');
+reset role;
+select tst.ok((select count(*) from public.change_order_approvals where change_order_id = tst.co_id('537', 'a1')) = 1,
+              'T519 the refusals wrote nothing');
+reset role; select tst.co_as('537', '13'); set role authenticated;
+select tst.ok((select (r ->> 'status', (r ->> 'signature_added')::boolean) = ('replay', true)
+                 from (select public.change_order_approve(tst.co_id('537', 'a1'), 'on_site', '<svg>sig</svg>', true, 10888) r) x),
+              'T519 the client signs after the office''s «yes»: replay, signature_added');
+select tst.ok((select (r ->> 'signature_added' is null, (r ->> 'already_signed')::boolean) = (true, true)
+                 from (select public.change_order_approve(tst.co_id('537', 'a1'), 'on_site', '<svg>sig2</svg>', true, 10888) r) x),
+              'T519 signing again: replay, already_signed, nothing added');
+select tst.ok((public.change_order_approve(tst.co_id('537', 'a1'), 'manual', null, false, 10888) ->> 'status') = 'replay', 'T519 manual again: replay');
+reset role;
+select tst.ok((select array_agg(channel || ':' || (signature_svg is not null)::text || ':' || esign_consent::text order by channel)
+                 from public.change_order_approvals where change_order_id = tst.co_id('537', 'a1')) = array['manual:false:false', 'on_site:true:true'],
+              'T519 two approval rows: the word, then the signature with the consent');
+select tst.ok((select (status, approval_method) = ('approved', 'manual') from public.change_orders where id = tst.co_id('537', 'a1'))
+                and (select contract_total_cents from public.jobs where id = tst.co_id('537', '31')) = :t519_contract,
+              'T519 the change order and the job''s sum as they were');
+select tst.ok(exists (select 1 from public.activities where subject_id = tst.co_id('537', '31') and body = 'change_order_signed'),
+              'T519 the job''s journal notes the signature');
+rollback;
+begin;
+select tst.co_fix('539', true, 120000);
+reset role; select tst.co_as('539', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('539', 'a1'), tst.co_id('539', '31'), tst.co_doc(tst.co_line('a', '1', 100)), null, 100);
+select public.change_order_approve(tst.co_id('539', 'a1'), 'manual', null, false, 100);
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'closed' where id = tst.co_id('539', '31');
+set session_replication_role = origin;
+reset role; select tst.co_as('539', '12'); set role authenticated;
+select tst.ok((public.change_order_approve(tst.co_id('539', 'a1'), 'on_site', '<svg>s</svg>', true, 100) ->> 'signature_added')::boolean,
+              'T519 a closed job: the late signature is kept (evidence of money already approved)');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'cancelled' where id = tst.co_id('539', '31');
+delete from public.change_order_approvals where change_order_id = tst.co_id('539', 'a1') and channel = 'on_site';
+set session_replication_role = origin;
+reset role; select tst.co_as('539', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_approve(%L, 'on_site', '<svg>s</svg>', true, 100)$q$, tst.co_id('539', 'a1')))
+                = '22023 change_order_job_closed', 'T519 a cancelled job: no late signature');
+reset role;
+select tst.fails_like(format($q$insert into public.change_order_approvals (company_id, change_order_id, decision, channel, signature_svg, esign_consent, amount_cents)
+                              values (%L, %L, 'approved', 'on_site', '<svg/>', true, 100), (%L, %L, 'approved', 'on_site', '<svg/>', true, 100)$q$,
+                              tst.co_id('539', '01'), tst.co_id('539', 'a1'), tst.co_id('539', '01'), tst.co_id('539', 'a1')),
+                      '%change_order_approvals_one_signature%', 'T519 one signature per change order, whoever writes it');
+rollback;
+\echo 'T519 a signature after the office''s «yes» is kept; 8.875 % ok'
 \echo 'ALL TESTS PASSED'
