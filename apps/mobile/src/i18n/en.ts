@@ -5948,4 +5948,17 @@ export const en: Dict = {
   "ds.cw.mainStep": "The main step is the button at the bottom: “Book an estimate”",
   "ds.cw.wonHint": "“Client” — no manual transitions: the badge has no “⌄” and does not press",
   "ds.cw.offlineHint": "Offline: a transition that needs the server is pale; a tap says “Needs a connection”",
+  // #3594 proposal (draft, ds/3594-schedule-proposal)
+  "p3594.noTech": "No technician",
+  "p3594.many": "Choose several",
+  "p3594.assign": "Assign · {n}",
+  "p3594.overlap": "busy {ranges} · overlap",
+  "p3594.free": "Free",
+  "p3594.busy": "Busy",
+  "p3594.busyAt": "busy · {ranges}",
+  "p3594.otherTime": "Other time…",
+  "p3594.otherDur": "Other…",
+  "p3594.until": "Until {time}",
+  "p3594.nearest": "Next free for {who} — {next}",
+  "p3594.noneOn": "No free time on {day}",
 };

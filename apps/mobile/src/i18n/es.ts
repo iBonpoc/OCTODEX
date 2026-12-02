@@ -5948,4 +5948,17 @@ export const es: Dict = {
   "ds.cw.mainStep": "El paso principal es el botón de abajo: «Agendar evaluación»",
   "ds.cw.wonHint": "«Cliente» — sin cambios manuales: la insignia no tiene «⌄» y no se pulsa",
   "ds.cw.offlineHint": "Sin conexión: el cambio que necesita el servidor está atenuado; al tocarlo dice «Se necesita conexión»",
+  // #3594 proposal (draft, ds/3594-schedule-proposal)
+  "p3594.noTech": "Sin técnico",
+  "p3594.many": "Elegir varios",
+  "p3594.assign": "Asignar · {n}",
+  "p3594.overlap": "ocupado {ranges} · se cruza",
+  "p3594.free": "Libre",
+  "p3594.busy": "Ocupado",
+  "p3594.busyAt": "ocupado · {ranges}",
+  "p3594.otherTime": "Otra hora…",
+  "p3594.otherDur": "Otra…",
+  "p3594.until": "Hasta {time}",
+  "p3594.nearest": "Próximo hueco de {who}: {next}",
+  "p3594.noneOn": "Sin hueco libre el {day}",
 };

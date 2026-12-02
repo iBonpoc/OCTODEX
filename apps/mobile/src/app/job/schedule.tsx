@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { NotifySheet, useVisitForm, VisitFormFields } from "@/features/VisitForm";
 import { Button } from "@/ui/controls";
+import { ActionBar } from "@/ui/actionBar";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, Empty, Screen } from "@/ui/surfaces";
@@ -26,7 +27,14 @@ export default function ScheduleJob() {
   const { t, money, day, time } = useI18n();
   const toast = useToast();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
-  const f = useVisitForm({ durationMin: scheduleSettingsOf(db.company).jobMin, allowAllDay: true, day: onDay && /^\d{4}-\d{2}-\d{2}$/.test(onDay) ? onDay : undefined });
+  // #3594 review п.6: the person is preselected — the last one who went to this job, else to this client (a preselection, one tap replaces it)
+  const lastTech = (() => {
+    const j = db.jobs.find((x) => x.id === jobId);
+    const pid = j?.propertyId;
+    const past = db.visits.filter((v) => v.techId && (v.jobId === jobId || (pid && db.jobs.find((x) => x.id === v.jobId)?.propertyId === pid))).sort((a, b) => b.start.localeCompare(a.start));
+    return past[0]?.techId ?? null;
+  })();
+  const f = useVisitForm({ durationMin: scheduleSettingsOf(db.company).jobMin, techId: lastTech, allowAllDay: true, day: onDay && /^\d{4}-\d{2}-\d{2}$/.test(onDay) ? onDay : undefined });
   const [notifyId, setNotifyId] = useState<string | null>(null);
 
   const job = db.jobs.find((j) => j.id === jobId);
@@ -67,7 +75,14 @@ export default function ScheduleJob() {
   };
 
   return (
-    <Screen form title={t("sch.title")} back={back} subtitle={[customer?.name, property?.address].filter(Boolean).join(" · ")}>
+    <Screen
+      form
+      title={t("sch.title")}
+      back={back}
+      subtitle={[customer?.name, property?.address].filter(Boolean).join(" · ")}
+      // #3594 review п.8: «Запланировать» — the pinned ActionBar (DS §8.9, visible 44)
+      footer={<ActionBar testID="sch-actionbar" main={<View testID="sch-save"><Button size="bar" label={t("sch.save")} icon="calendar" variant="primary" full disabled={f.past} onPress={save} /></View>} />}
+    >
       <Card>
         <T v="heading">{job.title}</T>
         <T v="title" tabular>
@@ -80,9 +95,6 @@ export default function ScheduleJob() {
         ) : null}
       </Card>
       <VisitFormFields f={f} />
-      <View testID="sch-save">
-        <Button label={t("sch.save")} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />
-      </View>
       <NotifySheet visitId={notifyId} onClose={() => { setNotifyId(null); back(); }} />
     </Screen>
   );

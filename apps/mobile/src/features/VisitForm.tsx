@@ -7,7 +7,7 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { space } from "@octo/design-tokens";
+import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { docLanguageFor } from "@/data/people";
 import { visitContext, visitPropertyId } from "@/data/selectors";
@@ -15,7 +15,7 @@ import type { CancelReason, ID, Visit } from "@/data/types";
 import { CANCEL_REASONS } from "@/data/types";
 import { tFor } from "@/i18n/translate";
 import { useI18n, type DictKey } from "@/i18n";
-import { assigneesOf, atMinute, canPlan, visitWhen, wholeDay, canReschedule, dayVisits, formHours, formWarnings, freeSlots, jobRollsBack, leadRollsBack } from "@/features/schedule";
+import { overlaps, assigneesOf, atMinute, canPlan, visitWhen, wholeDay, canReschedule, dayVisits, formHours, formWarnings, freeSlots, jobRollsBack, leadRollsBack } from "@/features/schedule";
 import { arrivalWindow, businessHoursOf, clientDate, companyTime, companyTz, scheduleSettingsOf } from "@/features/scheduleSettings";
 import { AssignSheet } from "@/features/sheets";
 import { dayOffsetOf } from "@/features/DatePick";
@@ -24,8 +24,10 @@ import { SelectField } from "@/ui/selectField";
 import { addDays, isoDayKey, todayKey, type DayKey } from "@/features/calendar";
 import { formDayOffset } from "@/features/planFeed";
 import { minuteIn } from "@/features/zone";
-import { Button, IconButton, TextField } from "@/ui/controls";
-import { PeopleField } from "@/ui/peopleField";
+import { Avatar, Button, IconButton, TextField } from "@/ui/controls";
+import { ChoiceList } from "@/ui/choiceList";
+import { initialsOf, peopleSummary } from "@/ui/peopleFieldRule";
+import { nearestWindows } from "@/features/visitWindows";
 
 import { OptionRows } from "@/ui/optionRow";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -45,7 +47,7 @@ export const startMinutes = (slots: number[], chosen: number): number[] =>
   (slots.slice(0, 12).includes(chosen) ? slots.slice(0, 12) : [...slots.slice(0, 11), chosen]).sort((x, y) => x - y);
 
 /** the usual lengths of a visit (DS А8 «Длительность»), the chosen one always among them */
-export const durationChoices = (chosen: number): number[] => [...new Set([60, 90, 120, 180, 240, 480, chosen])].sort((x, y) => x - y);
+export const durationChoices = (chosen: number): number[] => [...new Set([30, 60, 90, 120, 180, 240, chosen])].sort((x, y) => x - y);
 /** every start of the working day by its step (a day with no free slot still offers a time) */
 const dayGrid = (h: { dayStartMin: number; dayEndMin: number; stepMin: number }): number[] => {
   const out: number[] = [];
@@ -115,93 +117,208 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
   };
 }
 
-/** the fields, top to bottom as in §7.1: date → person (with the day's load) → time (free slots) → length → note → warnings → summary */
+/** #3594 (proposal, draft): a field of the form that opens its own list sheet — the place of the future `TimeField`, `DurationField`
+ *  and the visit's people in `PeopleField` (DS А2: more than 6 → a sheet-list, the check on the right) */
+function ListSheetField({ label, testID, shown, placeholder, lead, more, title, children, footer, height = "large" }: {
+  label: string; testID: string; shown: string | null; placeholder?: string; lead?: ReactNode; more?: string; title: string;
+  children: (close: () => void) => ReactNode; footer?: ReactNode; height?: "fit" | "large";
+}) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <SelectField<string>
+        testID={testID}
+        labelAbove
+        label={label}
+        value={shown === null ? null : "v"}
+        items={shown === null ? [] : [{ key: "v", label: shown }]}
+        placeholder={placeholder}
+        onChange={() => {}}
+        onOpen={() => setOpen(true)}
+        opens="list"
+        expanded={open}
+        lead={lead}
+        more={more}
+      />
+      <Sheet visible={open} onClose={close} title={title} height={height} footer={footer}>
+        {children(close)}
+      </Sheet>
+    </>
+  );
+}
+
+/** the people of the visit (#3594 review п.1, п.6): one tap chooses one and closes; «Без мастера» first; «Выбрать нескольких» at the
+ *  bottom — ticks and «Назначить · N»; under each name — the load at the CHOSEN day and time */
+function VisitPeopleField({ f, techs, sub }: { f: ReturnType<typeof useVisitForm>; techs: { id: ID; name: string; initials?: string }[]; sub: (id: ID) => string }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [many, setMany] = useState(false);
+  const [draft, setDraft] = useState<ID[]>([]);
+  const chosen = f.techIds.map((id) => techs.find((m) => m.id === id)).filter((m): m is { id: ID; name: string; initials?: string } => !!m);
+  const sum = peopleSummary(chosen.map((m) => m.name));
+  const first = chosen[0];
+  const NONE = "~nobody";
+  const items = techs.map((m) => ({ key: m.id, title: m.name, subtitle: sub(m.id), avatar: m.initials ?? initialsOf(m.name) }));
+  const close = () => { setOpen(false); setMany(false); };
+  return (
+    <View style={{ gap: space[1] }}>
+      <SelectField<string>
+        testID="vf-tech"
+        labelAbove
+        label={t("sch.tech")}
+        value={first ? "v" : null}
+        items={first ? [{ key: "v", label: sum.names }] : []}
+        placeholder={t("p3594.noTech")}
+        onChange={() => {}}
+        onOpen={() => { setDraft(f.techIds); setOpen(true); }}
+        opens="list"
+        expanded={open}
+        lead={first ? <Avatar initials={first.initials ?? initialsOf(first.name)} s={component.avatar.sm} /> : undefined}
+        more={sum.more ? t("ui.people.more", { n: sum.more }) : undefined}
+      />
+      {f.techIds.length === 0 ? <View testID="vf-tech-none"><T v="caption" tone="mut">{t("v3245.noTech")}</T></View> : null}
+      <Sheet
+        visible={open}
+        onClose={close}
+        title={t("sch.tech")}
+        height={many ? "large" : "fit"}
+        footer={many ? <Button testID="vf-tech-assign" variant="secondary" full label={t("p3594.assign", { n: draft.length })} onPress={() => { f.setTechIds(draft); close(); }} /> : undefined}
+      >
+        {many ? (
+          <ChoiceList<string> multiple testID="vf-tech-many" label={t("sch.tech")} items={items} value={draft} onChange={setDraft} />
+        ) : (
+          <View style={{ gap: space[4] }}>
+            <ChoiceList<string>
+              testID="vf-tech-list"
+              label={t("sch.tech")}
+              items={[{ key: NONE, title: t("p3594.noTech"), icon: "minusCircle", iconLarge: true }, ...items]}
+              value={f.techIds.length === 1 ? f.techIds[0] : f.techIds.length === 0 ? NONE : null}
+              onChange={(k) => { f.setTechIds(k === NONE ? [] : [k]); close(); }}
+            />
+            <View testID="vf-tech-several"><Card>
+              <ListRow title={t("p3594.many")} left={<Icon name="users" />} onPress={() => setMany(true)} />
+            </Card></View>
+          </View>
+        )}
+      </Sheet>
+    </View>
+  );
+}
+
+/** the fields, top to bottom («когда → кто», #3594 review п.1): all day → date | start → length → people → note → warnings → summary */
 export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof useVisitForm>; noteLabel?: boolean }) {
   const { db, role } = useStore();
   const planner = canPlan([role]);
-  const { t, tn, day, time, duration } = useI18n();
+  const { t, tn, day, time, duration, dayOf } = useI18n();
   const techs = db.members.filter((m) => m.roles.includes("tech") && !m.pending);
   const range = (v: Visit) => visitWhen(v, time, t("plan5.allDay"));
-  const load = (id: ID) => {
+  // the load at the chosen day AND time: an overlap says so (it warns, it does not forbid — spec 03 §7.1 п.7)
+  const sub = (id: ID) => {
+    const clash = f.allDay ? [] : overlaps(db, id, f.value.start, f.duration, f.exceptId);
+    if (clash.length) return t("p3594.overlap", { ranges: clash.map(range).join(", ") });
     const vs = dayVisits(db, id, f.day, f.exceptId);
     return vs.length ? tn("vf.load", vs.length, { ranges: vs.map(range).join(", ") }) : t("vf.free");
   };
+  // «Начало»: every start of the working day by the company's step; the free ones first, the busy ones below with «занят»
+  const grid = dayGrid(f.hours);
+  const all = grid.includes(f.startMin) ? grid : [...grid, f.startMin].sort((x, y) => x - y);
+  const free = all.filter((m) => f.slots.includes(m));
+  const busy = all.filter((m) => !f.slots.includes(m));
+  const busyAt = (m: number) => {
+    const clash = overlaps(db, f.techIds, atMinute(f.day, m), f.duration, f.exceptId);
+    return clash.length ? t("p3594.busyAt", { ranges: clash.map(range).join(", ") }) : t("vf.warn.outOfHours");
+  };
+  const end = new Date(new Date(f.value.start).getTime() + f.duration * 60_000).toISOString();
+  const tz = companyTz(db.company);
+  // no free time this day for the chosen people: one hint row with the nearest free start (#3594 review п.7), a tap takes it
+  const sch = scheduleSettingsOf(db.company);
+  const bh = businessHoursOf(db.company);
+  const nearest = !f.allDay && f.techIds.length && !f.slots.length
+    ? nearestWindows(db, f.techIds, addDays(f.day, 1), f.duration, { hoursOf: (d) => formHours(bh, sch.stepMin, d), exceptId: f.exceptId, max: 1 })[0]
+    : undefined;
+  const whoNames = f.techIds.map((id) => techs.find((m) => m.id === id)?.name.split(" ")[0] ?? "").filter(Boolean).join(", ");
+  const window = arrivalWindow(f.value.start, sch);
+  const windowDiffers = !!window && window.to !== end;
   return (
     <View style={{ gap: space[3] }}>
-      {/* #3594 (proposal): «кто → когда». The people first — one PeopleField multiple (DS А3 «Выбор людей», А4: no OptionRows
-          multiple in a form body); the day's load under each name in its sheet; nobody — «Назначит диспетчер». The free starts
-          depend on the people, so the time under them never jumps after a pick. */}
-      {planner ? (
-        <PeopleField<string>
-          multiple
-          labelAbove
-          testID="vf-tech"
-          label={t("sch.tech")}
-          placeholder={t("vf.dispatcherAssigns")}
-          people={techs.map((m) => ({ key: m.id, name: m.name, initials: m.initials, subtitle: load(m.id) }))}
-          value={f.techIds}
-          onChange={(ids) => { f.setTechIds(ids); f.setMinute(null); }}
-        />
-      ) : (
-        <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>
-      )}
-      {planner && f.techIds.length === 0 ? <View testID="vf-tech-none"><T v="caption" tone="mut">{t("v3245.noTech")}</T></View> : null}
       {f.allowAllDay ? (
-        // «Весь день» over the fields it switches (as All-day in iOS Calendar): on — the time and the length go away
+        // «Весь день» over the fields it switches (as All-day in iOS Calendar)
         <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} />
       ) : null}
-      {/* #3594 (proposal): «Дата | Начало» in one row (DS §9 «пара полей — в ряд», DateField beside, А9 DateTimeField); the
-          calendar opens under the whole row; no chips of free windows (А1в), no «− 8:00 AM +» (З19) */}
+      {/* «Дата | Начало» (DS А9, §9 «пара полей — в ряд»); the day says «Завтра, 3 дек.» (А7, §4.5) */}
       <DateField
         testID="vf-date"
         label={t("sch.date")}
         value={f.day}
-        // the same day again keeps the chosen time; another day takes its own first free one
-        onChange={(k) => { if (k && k !== f.day) { f.setDayOffset(dayOffsetOf(k)); f.setMinute(null); } }}
+        // the chosen hour stays on another day (#3594 review п.4): only an untouched time of a new visit follows the free one
+        onChange={(k) => { if (k && k !== f.day) f.setDayOffset(dayOffsetOf(k)); }}
         beside={f.allDay ? undefined : (
-          // TimeField (DS А8): the free starts of the day; «Другое время…» — the wheel (stand-in: SelectField)
-          <SelectField<string>
-            testID="vf-start"
-            labelAbove
-            label={t("sch.start")}
-            value={String(f.startMin)}
-            items={startMinutes(f.slots.length ? f.slots : dayGrid(f.hours), f.startMin).map((m) => ({ key: String(m), label: time(atMinute(f.day, m)) }))}
-            onChange={(k) => f.setMinute(Number(k))}
-          />
+          <ListSheetField label={t("sch.start")} testID="vf-start" shown={time(f.value.start)} title={t("sch.start")}>
+            {(close) => (
+              <View style={{ gap: space[4] }}>
+                {free.length ? (
+                  <View style={{ gap: space[2] }}>
+                    <T v="caption" tone="mut">{t("p3594.free")}</T>
+                    <ChoiceList<string> testID="vf-start-free" label={t("p3594.free")} items={free.map((m) => ({ key: String(m), title: time(atMinute(f.day, m)) }))} value={String(f.startMin)} onChange={(k) => { f.setMinute(Number(k)); close(); }} />
+                  </View>
+                ) : null}
+                {busy.length ? (
+                  <View style={{ gap: space[2] }}>
+                    <T v="caption" tone="mut">{t("p3594.busy")}</T>
+                    <ChoiceList<string> testID="vf-start-busy" label={t("p3594.busy")} items={busy.map((m) => ({ key: String(m), title: time(atMinute(f.day, m)), subtitle: busyAt(m) }))} value={String(f.startMin)} onChange={(k) => { f.setMinute(Number(k)); close(); }} />
+                  </View>
+                ) : null}
+                <View testID="vf-start-other"><Card>
+                  <ListRow title={t("p3594.otherTime")} left={<Icon name="clock" />} onPress={() => {}} />
+                </Card></View>
+              </View>
+            )}
+          </ListSheetField>
         )}
       />
-      {f.allDay ? null : (
-        // DurationField (DS А8): the usual lengths in a menu at the field (stand-in: SelectField); no «− 120 мин +»
-        <SelectField<string>
-          testID="vf-duration"
-          labelAbove
-          label={t("sch.duration")}
-          value={String(f.duration)}
-          items={durationChoices(f.duration).map((m) => ({ key: String(m), label: duration(m) }))}
-          onChange={(k) => f.setDuration(Number(k))}
-        />
-      )}
-      {noteLabel ? (
-        <Field label={t("lead.book.note")}>
-          <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
-        </Field>
+      {nearest ? (
+        <View testID="vf-nearest"><Card>
+          <ListRow
+            title={t("p3594.nearest", { who: whoNames, next: `${dayOf(nearest.day)}, ${time(atMinute(nearest.day, nearest.from))}` })}
+            subtitle={t("p3594.noneOn", { day: dayOf(f.day) })}
+            lines={2}
+            left={<Icon name="calendar" />}
+            chevron={false}
+            onPress={() => { f.setDayOffset(dayOffsetOf(nearest.day)); f.setMinute(nearest.from); }}
+          />
+        </Card></View>
       ) : null}
+      {/* the overlap warns under the row it is about (#3594 review п.4) — it does not forbid */}
       {f.warnings.map((w) => (
         <StatusNote key={w.key} tone="warn">
           {w.key === "busy" ? t("vf.warn.busy", { ranges: w.visits.map(range).join(", ") }) : t(`vf.warn.${w.key}` as DictKey)}
         </StatusNote>
       ))}
-      <T v="body" tone="mut">
-        {f.allDay ? t("job5.allDaySummary", { date: day(f.value.start), who: f.techIds.length ? f.techIds.map((id) => techs.find((m) => m.id === id)?.name ?? "").filter(Boolean).join(", ") : t("vf.dispatcherAssigns") }) : t("vf.summary", {
-          date: day(f.value.start),
-          // the company's clock, as the client's line below (П4a)
-          from: companyTime(f.value.start, companyTz(db.company)),
-          to: companyTime(new Date(new Date(f.value.start).getTime() + f.duration * 60_000).toISOString(), companyTz(db.company)),
-          who: f.techIds.length ? f.techIds.map((id) => techs.find((m) => m.id === id)?.name ?? "").filter(Boolean).join(", ") : t("vf.dispatcherAssigns"),
-        })}
-      </T>
-      {/* what the client is told (§7.1 п. 8): the window from the start, company time zone (П4a) */}
-      <T v="caption" tone="mut">{f.allDay ? t("job5.clientDay") : clientSees(f.value.start, db, t)}</T>
+      {f.allDay ? null : (
+        <View style={{ gap: space[1] }}>
+          <ListSheetField label={t("sch.duration")} testID="vf-duration" shown={duration(f.duration)} title={t("sch.duration")} height="fit">
+            {(close) => (
+              <View style={{ gap: space[4] }}>
+                <ChoiceList<string> testID="vf-duration-list" label={t("sch.duration")} items={durationChoices(f.duration).map((m) => ({ key: String(m), title: duration(m) }))} value={String(f.duration)} onChange={(k) => { f.setDuration(Number(k)); close(); }} />
+                <View testID="vf-duration-other"><Card>
+                  <ListRow title={t("p3594.otherDur")} left={<Icon name="timer" />} onPress={() => {}} />
+                </Card></View>
+              </View>
+            )}
+          </ListSheetField>
+          {/* the one summary line (#3594 review п.9): the end of the visit */}
+          <T v="caption" tone="mut" tabular>{t("p3594.until", { time: companyTime(end, tz) })}</T>
+        </View>
+      )}
+      {planner ? <VisitPeopleField f={f} techs={techs} sub={sub} /> : <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>}
+      {noteLabel ? (
+        <Field label={t("lead.book.note")}>
+          <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
+        </Field>
+      ) : null}
+      {/* what the client is told — only when it differs from the visit's own time (#3594 review п.9) */}
+      {f.allDay ? <T v="caption" tone="mut">{t("job5.clientDay")}</T> : windowDiffers ? <T v="caption" tone="mut">{clientSees(f.value.start, db, t)}</T> : null}
     </View>
   );
 }

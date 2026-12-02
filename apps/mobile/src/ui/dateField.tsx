@@ -62,7 +62,7 @@ export function DateField({
   const first = min ?? today;
   const word = value === today ? t("common.today") : value === tomorrow ? t("common.tomorrow") : null;
   // in a row with `beside` the half is narrow: the day alone («пт, 20 нояб.»), the calendar still marks today
-  const shown = value ? (word && !beside ? `${word}, ${dayOf(value)}` : dayOf(value)) : null;
+  const shown = value ? (word ? (beside ? `${word}, ${dayOf(value).replace(/^[^,]+,\s*/, "")}` : `${word}, ${dayOf(value)}`) : dayOf(value)) : null;
   // the focus goes back to the row (as SelectField does when its picker closes, DS А3)
   const back = () => {
     if (Platform.OS === "web") {
