@@ -166,4 +166,9 @@ describe("mirror of the database tests (supabase/tests/core_rls.sql): the same n
     expect(approveChangeOrder(120000, [{ kind: "final", totalCents: 50000, paidCents: 0, draft: true }], 10000))
       .toEqual({ ok: true, contractCents: 130000, bill: { kind: "final", totalCents: 60000 } });
   });
+  it("T519: 8.875 % (ratePpm 88750) — $100.00 taxable → $8.88 (887.5 → 888); −$100.00 → −$8.88", () => {
+    const t8875 = { mode: "added_on_top" as const, enabled: true, rateBps: 888, ratePpm: 88750 };
+    expect(changeOrderTotals([{ name: "a", quantity: 1, unitPriceCents: 10000, taxable: true }], t8875)).toMatchObject({ tax: 888, total: 10888 });
+    expect(changeOrderTotals([{ name: "a", quantity: -1, unitPriceCents: 10000, taxable: true }], t8875)).toMatchObject({ tax: -888, total: -10888 });
+  });
 });
