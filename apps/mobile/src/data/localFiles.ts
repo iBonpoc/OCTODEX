@@ -11,9 +11,10 @@
  *   store whose write to the device failed, and nothing goes (a photo «Повторить» needs is never lost — rule 6).
  * - A sent photo is shown from this phone only (no download from the cloud), so its file stays while a cache names it:
  *   the sign-out (signOutWipe.ts) and the account deletion take the cache, the next sweep the file.
- * The web keeps `blob:` addresses of the page: nothing to sweep. Pure parts: test/localFiles.test.ts.
+ * The web keeps `blob:` addresses of the page: no folder to sweep; their files in IndexedDB — data/webPhotos.ts (#1523). Pure parts: test/localFiles.test.ts.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { keepDirOf } from "./photoPath";
 
 /** the app's own cache folders the picker and the image manipulator write to (iOS and Android: their sources) */
 export const APP_PHOTO_DIRS = ["ImagePicker", "ImageManipulator"] as const;
@@ -72,7 +73,8 @@ function namesOf(v: unknown): Set<string> {
   const walk = (x: unknown, depth: number): void => {
     if (depth > 64) return;
     if (typeof x === "string") {
-      if (x.startsWith("file:") || x.includes("/ImagePicker/") || x.includes("/ImageManipulator/")) {
+      // #1523: a web photo's `blob:` is named by its last part too (its file kept in IndexedDB, data/webPhotos.ts)
+      if (x.startsWith("file:") || x.startsWith("blob:") || x.includes("/ImagePicker/") || x.includes("/ImageManipulator/")) {
         const n = fileName(x);
         if (n) out.add(n);
       }
@@ -157,47 +159,58 @@ export function setMemoryRecords(f: () => string[] | null): () => void {
   };
 }
 
+/**
+ * every file name the records on this device name (the store's memory, every stored key, the files made in this run);
+ * null — a record is not readable or the store could not write to the device: whose files is not known. Shared by the sweep
+ * and the web's IndexedDB photos (data/webPhotos.ts, #1523). May throw (a read refused) — the caller keeps everything.
+ */
+export async function namedInRecords(d: Pick<SweepDeps, "keys" | "read" | "log">): Promise<Set<string> | null> {
+  const named = new Set<string>();
+  // two passes, the store's memory before and after: a record that moves from one key to another while the keys are read
+  // one by one (a key's new version at the start, a draft saved as an estimate) is named in one of them (review 24.11)
+  for (let pass = 0; pass < 2; pass++) {
+    const inMemory = memory();
+    if (inMemory === null) {
+      d.log?.("photo files: not swept (the store is not saved on the device)");
+      return null;
+    }
+    for (const raw of inMemory) {
+      const names = namesIn(raw);
+      if (!names) return null;
+      names.forEach((n) => named.add(n));
+    }
+    for (const k of await d.keys()) {
+      const raw = await d.read(k);
+      if (raw == null) continue;
+      const names = namesIn(raw, holdsPhotos(k));
+      // a record that is not JSON (a broken one kept for a copy): whose files it names is not known — called off
+      if (!names) {
+        d.log?.(`photo files: not swept (${k} is not readable)`);
+        return null;
+      }
+      names.forEach((n) => named.add(n));
+    }
+  }
+  const last = memory();
+  if (last === null) return null;
+  for (const raw of last) {
+    const names = namesIn(raw);
+    if (!names) return null;
+    names.forEach((n) => named.add(n));
+  }
+  // made in this run: a photo whose «Отменить» is still up, a receipt picked in a form not saved yet — kept till the next run
+  madeThisRun.forEach((n) => named.add(n));
+  return named;
+}
+
 /** one sweep; returns how many files went (0 when it was called off). Never throws */
 export async function sweepLocalFiles(deps?: SweepDeps, now = Date.now()): Promise<number> {
   try {
     const d = deps ?? deviceDeps();
     const dirs = d.dirs();
     if (!dirs) return 0;
-    const named = new Set<string>();
-    // two passes, the store's memory before and after: a record that moves from one key to another while the keys are read
-    // one by one (a key's new version at the start, a draft saved as an estimate) is named in one of them (review 24.11)
-    for (let pass = 0; pass < 2; pass++) {
-      const inMemory = memory();
-      if (inMemory === null) {
-        d.log?.("photo files: not swept (the store is not saved on the device)");
-        return 0;
-      }
-      for (const raw of inMemory) {
-        const names = namesIn(raw);
-        if (!names) return 0;
-        names.forEach((n) => named.add(n));
-      }
-      for (const k of await d.keys()) {
-        const raw = await d.read(k);
-        if (raw == null) continue;
-        const names = namesIn(raw, holdsPhotos(k));
-        // a record that is not JSON (a broken one kept for a copy): whose files it names is not known — called off
-        if (!names) {
-          d.log?.(`photo files: not swept (${k} is not readable)`);
-          return 0;
-        }
-        names.forEach((n) => named.add(n));
-      }
-    }
-    const last = memory();
-    if (last === null) return 0;
-    for (const raw of last) {
-      const names = namesIn(raw);
-      if (!names) return 0;
-      names.forEach((n) => named.add(n));
-    }
-    // made in this run: a photo whose «Отменить» is still up, a receipt picked in a form not saved yet — kept till the next run
-    madeThisRun.forEach((n) => named.add(n));
+    const named = await namedInRecords(d);
+    if (!named) return 0;
     const files = dirs.flatMap((dir) => d.list(dir));
     let gone = 0;
     for (const uri of toSweep(files, named, dirs, now)) {
@@ -251,7 +264,8 @@ function deviceDeps(): SweepDeps {
       if (os === "web") return null;
       try {
         const { Directory, Paths } = fs();
-        return APP_PHOTO_DIRS.map((n) => new Directory(Paths.cache, n).uri);
+        // #786 Ф-1а: the kept photos' permanent folder is swept by the same rule (a file no record names, old enough)
+        return [...APP_PHOTO_DIRS.map((n) => new Directory(Paths.cache, n).uri), keepDirOf(Paths.document.uri)];
       } catch {
         return null;
       }

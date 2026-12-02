@@ -1,6 +1,6 @@
 # ДС v2 — полнота, оверлеи, утечки (аудит 21.11.2026)
 
-> **Материал, не правило** (решение основателя 26.11.2026, #2878; разбор #2847). Правила вида и поведения — только `design/naryad-ds/DESIGN-SYSTEM.md` и `CLAUDE.md`; где этот файл расходится с ними — прав DS. Правило, которое есть только здесь, сначала переносится в DS (§2.3).
+> **Материал, не правило** (решение основателя 26.11.2026, #2878; разбор #2847). Правила вида и поведения — только `design/gorix-ds/GORIX-DS.md` и `CLAUDE.md`; где этот файл расходится с ними — прав DS. Правило, которое есть только здесь, сначала переносится в DS (§2.3).
 
 Задача основателя 21.11 (по сути): «дизайн-систему v2 нужно обновить в начале… все токены, все сущности, все селекторы, все окна, кнопки… проверить, чтобы токены были новые и никуда не просочились… если чего-то нет — реструктуризация, рефакторинг, перевёрстка… определиться, где селекторы, где выезжающие листы, где дропдауны, где выпадающие меню… есть места, где вместо открывающегося окошка (окно-уведомление) выезжает снизу лист — продумать, исправить».
 
@@ -235,12 +235,12 @@
 | Где | Что | Действие |
 |---|---|---|
 | `packages/design-tokens/src/graphite.ts` + экспорт `index.ts:8` | токены пилота «Графит» (#2254) | после утверждения v2 — удалить (по слову аудита: пилот не правило, правило 3 держит его «до этапа II») |
-| `design/naryad-ds/tokens/graphite.css` | 203 переменные `--gr-*`, акцент `#FBFF00` (`:116, 126, 173`) | удалить вместе с пилотом |
+| `design/gorix-ds/tokens/graphite.css` | 203 переменные `--gr-*`, акцент `#FBFF00` (`:116, 126, 173`) | удалить вместе с пилотом |
 | `apps/mobile/src/features/showcase/graphite/**` | 15 файлов, 580 КБ, свой `Modal`, `Pressable`, `ActivityIndicator`, шрифт Jost | удалить; `ds.gr.*` ключи i18n; `useGraphiteFlag` в `app/settings/design-system/index.tsx:20`, `[section].tsx:31` |
-| `design/naryad-ds/graphite/OFL-Jost.txt`, загрузка Jost (7 мест в пилоте) | шрифт пилота | удалить |
+| `design/gorix-ds/graphite/OFL-Jost.txt`, загрузка Jost (7 мест в пилоте) | шрифт пилота | удалить |
 | `app/_layout.tsx:9, 79` | **грузится старый шрифт Onest** (4 начертания), хотя шрифт v2 — Manrope (`index.ts:14`) | убрать Onest из `useFonts` (быстрее старт) |
-| `design/naryad-ds/tokens/foundation.css:3` | `--font:'Onest'` | Manrope (зеркало, `mirror.test.ts`) |
-| `design/naryad-ds/CLAUDE.md` п.2, п.6 | «акцент #FBFF00», «шрифт Onest», «кнопки ≤ 36» | переписать на v2 или пометить «устарело» |
+| `design/gorix-ds/tokens/foundation.css:3` | `--font:'Onest'` | Manrope (зеркало, `mirror.test.ts`) |
+| `design/archive/naryad-2026-11/CLAUDE.md` п.2, п.6 | «акцент #FBFF00», «шрифт Onest», «кнопки ≤ 36» | переписать на v2 или пометить «устарело» |
 | `pastels.*.bar` (`index.ts:491`) | цвет полосы прогресса — в v2 полос нет | убрать `bar` |
 
 ### 3.3. Неиспользуемые токены (скрипт по именам ключей; 19)
@@ -273,7 +273,7 @@
 
 ## 4. Полнота ДС v2 — каждая сущность (проверено по `src/ui`, DS, `features/showcase/registry.ts`)
 
-Колонки: **Код** — компонент в `src/ui`; **DS** — описан в `DESIGN-SYSTEM.md`; **Витр.** — в витрине (раздел или `UI_PENDING`); **Сост.** — нажата / недоступна / загрузка / пусто / ошибка (по §12.15); **v2** — числа совпадают с §12.12 / `visual-v2.html`.
+Колонки: **Код** — компонент в `src/ui`; **DS** — описан в `GORIX-DS.md`; **Витр.** — в витрине (раздел или `UI_PENDING`); **Сост.** — нажата / недоступна / загрузка / пусто / ошибка (по §12.15); **v2** — числа совпадают с §12.12 / `visual-v2.html`.
 
 | Сущность | Код | DS | Витр. | Сост. | v2 | Чего нет |
 |---|---|---|---|---|---|---|
@@ -346,7 +346,7 @@
 
 | Шаг | Что | Файлы | Сторож (чтобы не вернулось) | Часы |
 |---|---|---|---|---|
-| **0. Документ** | Записать §1 этого файла в DS §10 как «Правило оверлеев» (таблица ситуация → вид), исправить §7.1 (40), §9 А1 (36/3), Б1 (28, ручка 5); `design/naryad-ds/CLAUDE.md` — пометка «устарело, правила — DESIGN-SYSTEM.md» | `DESIGN-SYSTEM.md`, `design/naryad-ds/CLAUDE.md` | раздел существует (`designSystem.test.ts` «section points to heading») | 3 |
+| **0. Документ** | Записать §1 этого файла в DS §10 как «Правило оверлеев» (таблица ситуация → вид), исправить §7.1 (40), §9 А1 (36/3), Б1 (28, ручка 5); `design/archive/naryad-2026-11/CLAUDE.md` — пометка «устарело, правила — GORIX-DS.md» | `GORIX-DS.md`, `design/archive/naryad-2026-11/CLAUDE.md` | раздел существует (`designSystem.test.ts` «section points to heading») | 3 |
 | **1. Окно-подтверждение** | `ui/confirmDialog.tsx`: `ConfirmDialog` + `useConfirm()` (Promise: `"yes" / "no" / "third"`), ряд / столбик, `danger`, фон не закрывает, Esc = отмена, `alertMaxW`, `alertScale`, `accessibilityRole="alert"`; витрина «Окна → Подтверждение» (удалить, выйти, 3 исхода) | `src/ui/confirmDialog.tsx`, `ui/overlays.tsx` (вопрос `dirty` → `useConfirm`), `features/showcase/Windows.tsx`, `registry.ts`, i18n `common.keep/discard/ok` | **«оверлей по правилу»**: `variant="danger"` внутри `<Sheet>` без `footer`-формы с полем — красный; список старых мест только сокращается | 8 |
 | **2. Перевод 21 подтверждения** | `ConfirmSheet` → `useConfirm`; все места §2.1 | `ui/templates/parts.tsx`, `EditorScreen.tsx`, `nav/TabBar.tsx`, `SignOutAsk.tsx`, `delete-account.tsx`, `purchase-order/[id].tsx`, `estimate/new.tsx`, `client/imports.tsx`, `company/intake.tsx`, `suppliers/[id].tsx`, `SupplierTaxAsk.tsx`, `VisitChecklist.tsx`, `LeadSheets.tsx`, `ClosedCompanyNotice.tsx`, `RemovedCompanyNotice.tsx`, `LocationParts.tsx`, `ClientDuplicates.tsx` + e2e по `testID` | `ConfirmSheet` нет в `src` (как `ItemCard`); e2e `confirm-dialog` у каждого действия Б3 | 10 |
 | **3. Окно ввода** | `ui/inputDialog.tsx` (закреплено у верха, без `KeyboardAvoidingView`, ≤ 2 полей); перевод §2.3; `InputWindow` Gutters — в волну G | `src/ui/inputDialog.tsx`, 5 файлов ядра, витрина | в `InputDialog` нет `KeyboardAvoidingView`; `<Sheet>` с одним `TextField` и без других детей — предупреждение-список | 6 |
@@ -356,7 +356,7 @@
 | **7. Редакторы модально** | `presentation: "fullScreenModal"` для 6 маршрутов-редакторов (iOS), проверка «Назад» Android и веб | `app/_layout.tsx` (`Stack.Screen`), e2e навигации | сторож: экран с шапкой `editor` объявлен модальным | 3 + натив (правило 27) |
 | **8. Загрузка и ошибка** | `Spinner` (после `spinnerDelayMs` 300), `Button loading` (22 места `disabled={busy}`), `Skeleton` списка (`skeletonCycle`), `ErrorState` «Повторить» | `src/ui/loading.tsx`, `controls.tsx`, `ListScreen.tsx`, витрина | `ActivityIndicator` только в `src/ui`; `disabled={busy}` без `loading` — предупреждение-список | 8 |
 | **9. Подсказка и поповер (820+)** | `Tooltip` (веб, iPad), `Popover` для `SelectField` с поиском, `DateField`, `StatusPicker`, `HelpButton` | `src/ui/popover.tsx`, `tooltip.tsx` | у `IconButton` есть `accessibilityLabel` (уже) → `Tooltip` из него, без нового текста | 8 |
-| **10. Чистка токенов и пилота** | удалить 7 мёртвых токенов (§3.3), `pastels.bar`, Onest из `_layout.tsx` и `foundation.css`; литералы §3.1 → токены; `DEBT` zIndex; пересмотр 5 `ds-allow`; пилот «Графит» целиком (по слову аудита) | `packages/design-tokens/src/index.ts`, `graphite.ts`, `design/naryad-ds/tokens/*.css`, `features/showcase/graphite/**`, i18n `ds.gr.*`, `app/settings/design-system/*` | **«нет мёртвых токенов»**: каждый лист `tokens` прочитан в `src` или в списке «ждёт компонента»; **«нет старых токенов»**: в `src`, `packages/design-tokens`, `tokens/*.css` нет `graphite`, `--gr-`, `FBFF00`, `Onest`, `Jost`, `stepBar`, `toastRing`; **«нет литералов-констант»**: `const [A-Z_]+ = число` в `src/app|features|nav` — только счётчики (список) | 6 |
+| **10. Чистка токенов и пилота** | удалить 7 мёртвых токенов (§3.3), `pastels.bar`, Onest из `_layout.tsx` и `foundation.css`; литералы §3.1 → токены; `DEBT` zIndex; пересмотр 5 `ds-allow`; пилот «Графит» целиком (по слову аудита) | `packages/design-tokens/src/index.ts`, `graphite.ts`, `design/gorix-ds/tokens/*.css`, `features/showcase/graphite/**`, i18n `ds.gr.*`, `app/settings/design-system/*` | **«нет мёртвых токенов»**: каждый лист `tokens` прочитан в `src` или в списке «ждёт компонента»; **«нет старых токенов»**: в `src`, `packages/design-tokens`, `tokens/*.css` нет `graphite`, `--gr-`, `FBFF00`, `Onest`, `Jost`, `stepBar`, `toastRing`; **«нет литералов-констант»**: `const [A-Z_]+ = число` в `src/app|features|nav` — только счётчики (список) | 6 |
 | **11. Свой вид и витрина** | 18 своих `Press` (ядро 12: `Fab`, `NavMenu`, `SideNav`, `SearchEntry`, `PhotoStrip`, `SwipeRow`, `LegalAgree`, `Rows`); `SignatureFullscreen`, `NavMenu` → `FullscreenOverlay` / `Sheet`; 31 компонент из `UI_PENDING` в витрину (или удалить устаревшие `StatusChip`, `ListRow`, `ListCard`) | `nav/*`, `features/*`, `features/showcase/*` | существующие `RULE29_*` (только сокращаются) → цель 0; `UI_PENDING` — цель 0 | 10 |
 | **12. Gutters (волна G, зона «в»)** | `DeleteMeasurementSheet` → окно; `DrawScreen` «⋯» → `Menu`; `InputWindow` → `InputDialog`; 24 `ChoiceChips` + 9 `MultiChips` в `SettingsScreen`, `AttrPanel`, `FracPicker`; 6 своих `Press`; 15 арифметик | `src/modules/gutters/**` | те же сторожа без исключения для модуля | 14 |
 | | **Итого** | | | **≈ 104 ч** (ядро ≈ 90, Gutters ≈ 14) |

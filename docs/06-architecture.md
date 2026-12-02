@@ -12,7 +12,7 @@
 | Приложение | `apps/mobile` | одно приложение Expo Router (Expo SDK 58, React Native 0.88): iOS, Android, планшет и веб — один код. Экраны — `src/app/`, всё остальное — вне `src/app/` (`data`, `cloud`, `features`, `ui`, `modules`, `i18n`, `nav`, `theme`, `config`) |
 | База и сервер | `supabase/` | Supabase: Postgres с RLS, вход, хранилище файлов. Схема — миграции `supabase/migrations/` (первая `20261104000000_core.sql`), тесты базы и прав — `supabase/tests/` (`core_rls.sql`, `run.sh`). Порядок миграций — правила 16 и 18 |
 | Серверные функции | `supabase/functions/` | `delete-account`, `erase-storage`, `lead-intake`, `send-push`, `stripe-connect`, `stripe-pay`, `stripe-refund`, `stripe-webhook`. В каждой логика — `handler.ts`, вход Deno — `index.ts`; выкладывает `release.yml` после миграций |
-| Дизайн-токены | `packages/design-tokens` | токены «Наряда» в TS — зеркало `design/naryad-ds/tokens/*.css` (сторож `mirror.test.ts`, правило 1) |
+| Дизайн-токены | `packages/design-tokens` | токены «Наряда» в TS — зеркало `design/gorix-ds/tokens/*.css` (сторож `mirror.test.ts`, правило 1) |
 | Движок смет и денег | `packages/estimating-engine` | расчёт смет и денег: целые центы, decimal (правило 8, ADR-005) |
 
 Next.js, отдельный портал, свой серверный монолит и PowerSync не заведены (ADR-001, ADR-002 — «с поправкой»; ADR-003 — в архиве).

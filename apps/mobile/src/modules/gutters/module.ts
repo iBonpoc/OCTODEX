@@ -116,7 +116,7 @@ const gutters: ModuleDef = {
   ],
   // starter ESTIMATE templates (docs/specs/07 §12, #1323): «загрузил и меняю количество» — the office adds them on «Сметы → Шаблоны»; every line names
   // the company's price-list item by its properties and unit (the same as a drawing's estimate line), the price is the item's today
-  // (a test one is marked «тестовая цена» in the list, rule 9); a line without an item is $0 with «проверьте цену». The quantities
+  // (a sample one carries no mark, rule 9); a line without an item is $0 with «проверьте цену». The quantities
   // are only a start. They never touch a measurement's lines — the main way is «Смета из замера»
   starterWant,
   // #2227 (spec 33-price-key §11.3.3): the core names an item's variant property by the module's word — the supplier order says

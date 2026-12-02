@@ -47,7 +47,7 @@ describe("the lines are the company's price-list items, priced by test items", (
   it("with the test items made: every line finds its item (by properties and unit), marked as a test price (placeholder)", () => {
     const catalog = made();
     for (const l of lines) {
-      const it = starterItem(catalog, l.match, l.unit);
+      const it = starterItem(catalog, l.match, l.unit, l.match ? gutters.starterWant!({}, l.match) : undefined); // as the app asks: the module's wish first (spec 73: the tear-off of storey 1)
       expect(it, `${l.s}/${l.key}`).toBeDefined();
       expect(it!.placeholder).toBe(true);
     }
@@ -155,6 +155,9 @@ describe("#1336 — a starter with no line priced is not added (starterAllUnpric
     for (const s of starters) expect(starterAllUnpriced(s, { catalog: made(), want })).toBeNull();
     const onlyLabor = made().filter((it) => it.attributes?.work === "tearoff");
     expect(starterAllUnpriced(replace, { catalog: onlyLabor, want })).toBeNull();
+    // spec 73 (review PR-A №2): a company's old «Tear-off» item without a storey (before v8) still prices «Замена»
+    const oldTearoff = { ...onlyLabor[0]!, id: "old-tearoff", attributes: { work: "tearoff" } };
+    expect(starterAllUnpriced(replace, { catalog: [oldTearoff], want })).toBeNull();
   });
   it("several equally fitting items and no other line found: «several» (a different text: sort the price list out), not «none»", () => {
     const a = made().find((it) => it.attributes?.part === "gutter" && it.unit === "ft")!;

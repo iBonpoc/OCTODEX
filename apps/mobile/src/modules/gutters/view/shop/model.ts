@@ -6,6 +6,7 @@
  */
 import { bendOf, defaultElbowsFor, defaultOffsetsFor, fieldBendOf, resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
 import { capSide, cornerChoiceOf, findCorners, houseSides, runEnds, runLengthIn, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../../geometry";
+import { deg1 } from "../../canvas/cornerAngle";
 
 export interface ShopEnd {
   kind: "cap" | "corner" | "join";
@@ -121,7 +122,7 @@ export function shopModel(d0: Drawing, storyFt?: number, corner: CornerChoice["m
       const end = (e: 0 | 1): ShopEnd => {
         const x = ends[run.id]![forward ? e : ((1 - e) as 0 | 1)];
         if (x.kind === "cap") return { kind: "cap", hand: capSide(forward ? e : ((1 - e) as 0 | 1), s) };
-        if (x.kind === "corner") { const c = corners.find((k) => k.id === x.cornerId)!; return { kind: "corner", cornerKind: c.kind, angleDeg: 180 - c.turnDeg, outward: !!c.outward, cornerId: c.id, method: d.corners?.[c.id]?.method ?? cornerChoiceOf(d, c)?.method ?? corner }; }
+        if (x.kind === "corner") { const c = corners.find((k) => k.id === x.cornerId)!; return { kind: "corner", cornerKind: c.kind, angleDeg: deg1(180 - c.turnDeg), outward: !!c.outward, cornerId: c.id, method: d.corners?.[c.id]?.method ?? cornerChoiceOf(d, c)?.method ?? corner }; }
         return { kind: "join" };
       };
       const w = parseFloat(String(run.attrs.size));

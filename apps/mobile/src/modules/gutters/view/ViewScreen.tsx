@@ -1,6 +1,6 @@
 /**
  * «Просмотр замера» (founder 09.11, #698 #699 #700 #707; spec 33 П20.25): after «Готово» on the canvas — the drawing whole
- * (only to look at), what it is made of (gutters, corners, downspouts, parts), the total with «тестовые цены», the
+ * (only to look at), what it is made of (gutters, corners, downspouts, parts), the total (sample prices carry no mark, rule 9), the
  * «примерно — промерьте» note (only here and in the PDF), the estimates of this measurement and one main action by its
  * state: link it → make the estimate → open it / move the drawing's changes into it. «Править чертёж» goes back to the
  * canvas. Reads the store only (offline: the same). A technician sees the drawing and the list, never money (the
