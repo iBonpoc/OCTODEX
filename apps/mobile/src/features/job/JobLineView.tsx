@@ -31,6 +31,7 @@ export const LINE_KIND: Record<JobLineKind, DictKey> = {
   visit: "line.kind.visit",
   expense: "line.kind.expense",
   order: "line.kind.order",
+  changeOrder: "line.kind.changeOrder",
 };
 
 /** one step of the line as the StepLine shows it */
