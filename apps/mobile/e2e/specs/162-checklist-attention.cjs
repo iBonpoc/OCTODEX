@@ -22,7 +22,8 @@ exports.run = async (h) => {
     return v.id;
   });
   await h.go("/triage");
-  const reviewed = p.getByRole("button", { name: "Просмотрено", exact: true }).last();
+  // #3519 В1: in the rest of the queue the verb is an icon named with its person («Просмотрено Sarah Mitchell»)
+  const reviewed = p.getByRole("button", { name: /^Просмотрено( |$)/ }).last();
   await reviewed.waitFor();
   await h.expectText(/выезд [A-Z][a-z]{2} \d{1,2}: не сделано 1/, "the card says what is undone");
   await h.expectText(/Не сделано/, "the warn chip with its word");
@@ -33,7 +34,7 @@ exports.run = async (h) => {
   for (let i = 0; i < 20 && !(await h.db()).visits.find((x) => x.id === id).checklistReviewedAt; i++) await p.waitForTimeout(150);
   let v = (await h.db()).visits.find((x) => x.id === id);
   h.expect(!!v.checklistReviewedAt && !v.checklist.find((x) => x.id === "e162-r").done, "reviewed; the item is still not done");
-  await p.getByRole("button", { name: "Просмотрено", exact: true }).waitFor({ state: "detached" });
+  await p.getByRole("button", { name: /^Просмотрено( |$)/ }).waitFor({ state: "detached" });
   await p.getByTestId("toast-undo").last().click();
   for (let i = 0; i < 20 && (await h.db()).visits.find((x) => x.id === id).checklistReviewedAt; i++) await p.waitForTimeout(150);
   h.expect(!(await h.db()).visits.find((x) => x.id === id).checklistReviewedAt, "«Отменить»: not reviewed again");
@@ -50,5 +51,5 @@ exports.run = async (h) => {
   }, id);
   await h.go("/triage");
   h.expect(!/не сделано 1/.test(await h.text()), "done: no card");
-  h.expect((await p.getByRole("button", { name: "Просмотрено", exact: true }).count()) === 0, "no «Просмотрено» either");
+  h.expect((await p.getByRole("button", { name: /^Просмотрено( |$)/ }).count()) === 0, "no «Просмотрено» either");
 };

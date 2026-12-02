@@ -1,14 +1,14 @@
 import { Platform, View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
-import { CheckMark } from "./checkMark";
+import { ChoiceMark } from "./choiceMark";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
 import { rovingKeyDown } from "./rovingKeys";
 
 /**
- * A row of a choice (DS §9 А2а, А4; spec 56 §6): an icon on the left (optional), the title, a `mut` subtitle (optional), and the
- * `CheckMark` on the right at the chosen one — no «Заливка», no «›». Row `rowOption` 48 on a phone, 44 on 820 and 1280.
+ * A row of a choice (DS §9 А2а, А4, §9в.1; spec 56 §6): the circle `ChoiceMark` on the left (founder 02.12.2026, #2527: «Кружок слева»;
+ * one — a radio circle, several — a circle with a check), an icon (optional), the title, a `mut` subtitle (optional) — no «Заливка», no «›». Row `rowOption` 48 on a phone, 44 on 820 and 1280.
  * One of many — `radio` (web `aria-checked`, iOS «selected»); several — `option` + `aria-selected`. `accessibilityState.checked`
  * belongs to `DoneCircle` and `Toggle` only. Usually drawn by `OptionRows`, which gives the group its role and keys.
  */
@@ -54,6 +54,7 @@ export function OptionRow({
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       style={{ minHeight, flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[2] }}
     >
+      <ChoiceMark kind={multiple ? "several" : "one"} on={selected} testID={testID} />
       {icon ? <Icon name={icon} color={c.ink} /> : iconSlot ? <View style={{ width: size.iconMd }} /> : null}
       <View style={{ flex: 1 }}>
         <T v="body" numberOfLines={2}>
@@ -65,8 +66,6 @@ export function OptionRow({
           </T>
         ) : null}
       </View>
-      {/* the mark's place is kept: a row does not jump when it is chosen */}
-      <View style={{ width: size.iconMd, alignItems: "center" }}>{selected ? <CheckMark testID={testID ? `${testID}-check` : undefined} /> : null}</View>
     </Press>
   );
 }
@@ -82,7 +81,7 @@ type Group<K extends string> = {
   /** what the group is a choice of — read with it («Кому назначить») */
   label: string;
   items: OptionItem<K>[];
-  /** the group's testID; each row — `<testID>-<key>`, its mark — `<testID>-<key>-check` */
+  /** the group's testID; each row — `<testID>-<key>`, its circle — `<testID>-<key>-mark`, the chosen sign in it — `<testID>-<key>-check` */
   testID?: string;
   disabled?: boolean;
 };

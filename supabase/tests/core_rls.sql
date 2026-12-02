@@ -22006,4 +22006,43 @@ select tst.ok((public.portal_change_order(:'t564_tok3') ->> 'status') = 'decline
 reset role;
 rollback;
 \echo 'T564–T567 a change order on a closed job (#3736) ok'
+-- T568 (#3131 В3б): the route of the new screen /change-order/[id] keeps its word in a client error report, the id never
+reset role; reset request.jwt.claim.sub;
+select tst.ok(app.client_error_route('/change-order/3f2a1b4c-0000-4000-8000-000000000001') = '/change-order/[id]'
+              and app.client_error_route('/job/123/change-order/abc') = '/job/[id]/change-order/[id]',
+              'T568 /change-order/<id> is kept as /change-order/[id] in an error report');
+\echo 'T568 the change order screen in error reports ok'
+-- T569–T572 (#3754): a change order's line keeps its unit («1 ea», «2 sq ft»); none or null — as before (old builds); a unit
+-- that is not a short text — change_order_bad_doc; the client's page shows it
+begin;
+select tst.co_fix('569', true, 120000);
+reset role; select tst.co_as('569', '12'); set role authenticated;
+select tst.ok((public.change_order_save(tst.co_id('569', 'a1'), tst.co_id('569', '31'),
+                 tst.co_doc(tst.co_line('a', '2', 500) || '{"unit":"sq ft"}', tst.co_line('b', '1', 300) || '{"unit":"ea"}'), null, 1300) ->> 'amount_cents')::bigint = 1300,
+              'T569 lines with a unit are taken');
+reset role;
+select tst.ok((select doc -> 'lines' -> 0 ->> 'unit' = 'sq ft' and doc -> 'lines' -> 1 ->> 'unit' = 'ea' from public.change_orders where id = tst.co_id('569', 'a1')),
+              'T569 the document keeps the units');
+reset role; select tst.co_as('569', '12'); set role authenticated;
+select tst.ok((public.change_order_save(tst.co_id('569', 'a2'), tst.co_id('569', '31'),
+                 tst.co_doc(tst.co_line('a', '1', 500), tst.co_line('b', '1', 300) || '{"unit":null}'), null, 800) ->> 'amount_cents')::bigint = 800,
+              'T570 no unit or a null one (an old build): taken as before');
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('unit', repeat('x', 17))))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || '{"unit":5}'))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('unit', E'ea\n')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('unit', E'\u202Eae')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('unit', E'e\u200Ba')))) = '22023 change_order_bad_doc',
+              'T571 a unit longer than 16, not a text, with a control, direction or zero-width character: change_order_bad_doc');
+select public.send_change_order(tst.co_id('569', 'a1')) ->> 'token' as t572_tok \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r -> 'lines' -> 0 ->> 'unit' = 'sq ft' from (select public.portal_change_order(:'t572_tok') r) x),
+              'T572 the client''s page shows the unit');
+reset role;
+rollback;
+\echo 'T569–T572 a change order line keeps its unit (#3754) ok'
 \echo 'ALL TESTS PASSED'

@@ -1,6 +1,6 @@
 /**
  * «Замер желобов» from a client's card (spec 33 П24 А3, #697): a measurement is always an address's. One address →
- * straight to its measurement (the newest one's card, else a new one on the canvas); several → pick the address (a card each, rule 12); none →
+ * straight to its measurement (the newest one's card, else a new one on the canvas); several → pick the address (a row each, its own frame — rule 12, #3519 В1); none →
  * the client's card is where an address is added.
  */
 import { useEffect } from "react";
@@ -11,7 +11,7 @@ import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { moduleHref } from "@/modules/registry";
 import { Button } from "@/ui/controls";
-import { CardGrid, ListCard } from "@/ui/listCard";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { T } from "@/ui/primitives";
 import { Card, Screen } from "@/ui/surfaces";
 import { clientStart } from "../data";
@@ -33,11 +33,11 @@ export default function StartScreen() {
       {to.kind === "pick" ? (
         <>
           <T v="body" tone="mut">{t("mod.gutters.start.pick")}</T>
-          <CardGrid>
+          <ListGroup separate testID="start-places">
             {to.places.map((p) => (
-              <ListCard key={p.id} testID={`start-place-${p.id}`} title={p.address} facts={{ addr: p.city }} lead={{ kind: "icon", icon: "pin" }} edge={null} onPress={() => router.replace(p.href as Href)} />
+              <GroupRow key={p.id} testID={`start-place-${p.id}`} title={p.address} subtitle={p.city} lead={{ icon: "pin" }} chevron onPress={() => router.replace(p.href as Href)} />
             ))}
-          </CardGrid>
+          </ListGroup>
         </>
       ) : to.kind === "none" ? (
         <Card style={{ gap: space[3] }}>

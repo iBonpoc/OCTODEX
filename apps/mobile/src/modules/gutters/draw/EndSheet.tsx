@@ -1,24 +1,23 @@
 /**
  * «Конец желоба» — the sheet a double tap on a free end opens (spec 33 §3, #1273). A tap on the end only picks the gutter now; what
- * used to happen at once (a flip of the cap's side) is a row here. The choices are rows with a check (DS «Заливка»):
+ * used to happen at once (a flip of the cap's side) is a row here. The choices are rows with the circle on the left (DS §9в.1, #2527):
  * the cap is there / no cap (`noCap` — the crew butts the gutter to a wall or a post; the cap is neither drawn nor counted),
  * and «L ↔ R» for the whole line's face. «С выпуском» (an overhang) waits for the object of it (#1247): it is not shown, not broken.
  */
 import { View } from "react-native";
 import { useI18n } from "@/i18n";
 import { component, radius, size as sizes, space } from "@octo/design-tokens";
-import { fillStyle } from "@/ui/fill";
 import { Icon, T } from "@/ui/primitives";
-import { SelectedCheck } from "@/ui/selectedCheck";
+import { ChoiceLead } from "@/ui/choiceMark";
 import { ListRow } from "@/ui/surfaces";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export function EndSheet({ capOff, side, onCap, onFlip }: { capOff: boolean; side: "L" | "R"; onCap: (off: boolean) => void; onFlip: () => void }) {
   const { t } = useI18n();
   const { c } = useTheme();
-  // a chosen row: «Заливка» + the check (DS «Выделение выбранного», #1306)
+  // a chosen row: the circle on the left, no fill (DS §9в.1; founder 02.12.2026, #2527: «Кружок слева»)
   const choice = (on: boolean, title: string, id: string, press: () => void) => (
-    <View testID={id} style={on ? { borderRadius: radius.inner, paddingHorizontal: space[2], ...fillStyle(c) } : { paddingHorizontal: space[2] }}><ListRow title={title} selected={on} chevron={false} minHeight={component.rowOption} right={on ? <SelectedCheck /> : null} onPress={press} /></View>
+    <View testID={id} style={{ paddingHorizontal: space[2] }}><ListRow title={title} selected={on} chevron={false} minHeight={component.rowOption} left={<ChoiceLead on={on} testID={id} />} onPress={press} /></View>
   );
   return (
     <View testID="end-sheet" style={{ gap: space[2] }}>
