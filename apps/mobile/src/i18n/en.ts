@@ -2905,6 +2905,9 @@ export const en: Dict = {
   "empty.filter": "Nothing in this filter",
   "empty.filterReset": "Reset filter",
   "empty.search": "Nothing found for “{q}”",
+  // «Встраивание компонентов»: поиск в отборе (#3388)
+  "ui.emptySearch.inFilter": "Nothing in this filter for “{q}”",
+  "ui.emptySearch.showAll": "Search all",
   "empty.searchAll": "Found in “All” · {n} → Show",
   "empty.notFoundHint": "It may have been deleted, or the link is old.",
   "est.notFound": "Estimate not found",

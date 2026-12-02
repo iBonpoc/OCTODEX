@@ -2904,6 +2904,9 @@ export const ru = {
   "empty.filter": "В этом отборе пусто",
   "empty.filterReset": "Сбросить фильтр",
   "empty.search": "Ничего не нашлось по «{q}»",
+  // «Встраивание компонентов»: поиск в отборе (#3388)
+  "ui.emptySearch.inFilter": "В этом отборе ничего не нашлось по «{q}»",
+  "ui.emptySearch.showAll": "Искать во всех",
   "empty.searchAll": "Найдено во «Все» · {n} → Показать",
   "empty.notFoundHint": "Возможно, это удалили или ссылка устарела.",
   "est.notFound": "Смета не найдена",
