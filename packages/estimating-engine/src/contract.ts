@@ -81,19 +81,32 @@ export function clientMoney(
  * `expectedCents` — the money in the tech's hand (what the phone showed): less than due → a partial payment of it; more
  * than due (or nothing due) → `overCents` > 0: the server refuses (never another amount silently, review #857 О1) and the
  * tech is told to hand the payment to the office.
+ * #3131 (spec 82 §5, S12d): the final paid in full — the oldest unpaid invoice of the job's approved change orders
+ * (`changeOrder: true`; `invoices` in the order they were made) takes the payment: `into = "co"`, `index` — its place in
+ * `invoices`. The server the same (record_visit_payment, migration 20261117840000, db test T505).
  */
 export function visitPayment(
   contractCents: number,
-  invoices: (InvoiceLike & { kind?: string })[],
+  invoices: (InvoiceLike & { kind?: string; changeOrder?: boolean })[],
   expectedCents?: number,
-): { amountCents: number; into: "final" | "new" | "none"; overCents: number } {
+): { amountCents: number; into: "final" | "new" | "co" | "none"; overCents: number; index?: number } {
   const live = invoices.filter((i) => !i.void);
   const fin = live.find((i) => i.kind === "final");
-  const due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live).toInvoice;
-  const into = due > 0 ? (fin ? "final" : "new") : "none";
-  if (expectedCents == null || expectedCents <= 0) return { amountCents: due, into, overCents: 0 };
-  if (expectedCents <= due) return { amountCents: expectedCents, into, overCents: 0 };
-  return { amountCents: 0, into, overCents: expectedCents - due };
+  let due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live).toInvoice;
+  let into: "final" | "new" | "co" | "none" = due > 0 ? (fin ? "final" : "new") : "none";
+  let index: number | undefined;
+  if (fin && due === 0) {
+    const at = invoices.findIndex((i) => i !== fin && !i.void && i.changeOrder === true && i.totalCents - i.paidCents > 0);
+    if (at >= 0) {
+      index = at;
+      due = invoices[at]!.totalCents - invoices[at]!.paidCents;
+      into = "co";
+    }
+  }
+  const at = index == null ? {} : { index };
+  if (expectedCents == null || expectedCents <= 0) return { amountCents: due, into, overCents: 0, ...at };
+  if (expectedCents <= due) return { amountCents: expectedCents, into, overCents: 0, ...at };
+  return { amountCents: 0, into, overCents: expectedCents - due, ...at };
 }
 
 /**

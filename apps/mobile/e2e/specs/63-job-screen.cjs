@@ -59,7 +59,8 @@ exports.run = async (h) => {
   h.expect(!/Прибыль/.test(await h.text()), "tech: no profit");
   // B4: each invoice of his job is a compact card with what is left to collect — not the invoice total
   // #2888: the app shows money always with cents (founder #2672)
-  const usd = (c) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // #3574 (rule 31, DS §4.5): a row of the job's list is an overview — whole dollars (half up), cents under a dollar
+  const usd = (c) => (Math.abs(c) < 100 ? `$${(Math.abs(c) / 100).toFixed(2)}` : `$${Math.floor((Math.abs(Math.round(c)) + 50) / 100).toLocaleString("en-US")}`);
   h.expect(db.invoices.some((i) => i.jobId === job.id), "the job has an invoice (the check below is not blind)");
   for (const inv of db.invoices.filter((i) => i.jobId === job.id)) {
     const card = p.getByTestId(`job-invoice-${inv.id}`).locator("visible=true");
@@ -67,7 +68,7 @@ exports.run = async (h) => {
     const txt = await card.first().innerText();
     const due = Math.max(0, inv.totalCents - inv.paidCents);
     h.expect(txt.includes(usd(due)), `tech: the invoice card shows what is left (${usd(due)}): ${txt.replace(/\n/g, " | ")}`);
-    if (due !== inv.totalCents) h.expect(!txt.includes(usd(inv.totalCents)), `tech: no invoice total (${usd(inv.totalCents)})`);
+    if (usd(due) !== usd(inv.totalCents)) h.expect(!txt.includes(usd(inv.totalCents)), `tech: no invoice total (${usd(inv.totalCents)})`);
   }
   await p.getByTestId("job-screen-sections-overview").locator("visible=true").click();
   await p.getByTestId("job-next-start").locator("visible=true").first().click();

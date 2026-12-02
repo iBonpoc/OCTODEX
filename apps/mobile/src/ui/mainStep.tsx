@@ -6,7 +6,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "./controls";
 import { Icon, Press, T } from "./primitives";
 import { foldMotion, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed, type FoldFrom } from "./mainStepRules";
-import { fitScale } from "./templates/headerMath";
+import { fitBoxWidth, fitKey, fitScale, natFor, roomFor, type FitMeasure, type FitRoom } from "./templates/headerMath";
 import { useFontScale } from "./fontScale";
 import type { MainAction } from "./templates/types";
 
@@ -23,11 +23,12 @@ export interface MainStepTotal {
 
 /**
  * The main step of an object or an editor (BUILD-SPEC §1 MainStepBar; BUILD-PLAN §1 поток Б; LAYOUT-RULES П3 as of 21.11, #2350).
- * `placement="bar"` — the pinned bottom of an EDITOR only (the screen's `footer`): ONE compact row, at most 56 with its padding —
- * on the left «Итого ˅» 13 and the sum 22 (`total`), else the reason 13 `mut` (why the step is held), else the second step
- * (outlined, by its words); on the right the main button 40 by its words (`acc`/`onAcc`), never across the width. A second step that
- * does not stand there (with a total or a reason, or a label longer than `pair.labelMax`) is not drawn — the screen puts it into «⋯»
- * (`mainStepLayout().secondInMore`). `outline` (or `main.outline`) — the main one outlined when the step is not about selling.
+ * `placement="bar"` — the pinned bottom of an EDITOR only (the screen's `footer`; DS §8.9, #3348 — founder 02.12 «давай на всю длину и
+ * подсказку над ней», 25.11 #2526 «на всю ширину»): the hint 13 `mut` (why the step is early / what will happen, up to 2 lines) OVER the
+ * button, the main button 44 (`size="bar"`) across the whole bar; with a second step — one row 2 : 3, the second (outlined) on the left,
+ * the hint over the row. The estimate's bar with its `total` keeps «Итого ˅» 13 and the sum 22 on the left and the buttons by their
+ * words on the right. A second step that does not stand there (with a total, or a label longer than `pair.labelMax`) is not drawn —
+ * the screen puts it into «⋯» (`mainStepLayout().secondInMore`). `outline` (or `main.outline`) — the main one outlined when the step is not about selling.
  * `placement="top"` — in the content (an object: right under its header and quick actions): the button 40, the reason under it;
  * `fit` — the button by its words on the left line (an object), else across the column.
  * Loading (`loading`): nothing for `spinnerDelayMs`, then a spinner by the reason, after `actionTimeoutMs` the reason reads `failedLabel`.
@@ -89,13 +90,16 @@ export function MainStep({
     firstDraw.current = false;
   }, []);
   const fold = placement === "bar" && total && onUnfold && !firstDraw.current ? foldMotion(!!reduce) : null;
+  // #3348 (founder 02.12: «давай на всю длину и подсказку над ней»; 25.11, #2526): the bar's main button is 44 across the whole bar,
+  // the hint over it; only the estimate's bar with its total keeps the buttons by their words on the right of «Итого»
+  const wholeBar = placement === "bar" && layout !== "total";
   const reasonText = phase === "failed" ? failedLabel : main.reason;
   const reason =
     reasonText || phase === "spinner" ? (
-      <View testID={`${base}-reason`} style={{ flexDirection: "row", alignItems: "center", gap: space[2], marginTop: placement === "top" ? component.mainStep.reasonGap : 0 }}>
+      <View testID={`${base}-reason`} style={{ flexDirection: "row", alignItems: "center", justifyContent: wholeBar ? "center" : undefined, gap: space[2], marginTop: placement === "top" ? component.mainStep.reasonGap : 0 }}>
         {phase === "spinner" ? <ActivityIndicator color={c.mut} /> : null}
         {reasonText ? (
-          <T v="caption" tone="mut" numberOfLines={placement === "bar" ? 2 : 1} style={{ flexShrink: 1 }}>
+          <T v="caption" tone="mut" numberOfLines={placement === "bar" ? 2 : 1} style={{ flexShrink: 1, textAlign: wholeBar ? "center" : undefined }}>
             {reasonText}
           </T>
         ) : null}
@@ -105,7 +109,7 @@ export function MainStep({
   const stuck = useRef(false);
   const stacked = placement === "bar" && layout === "total" && stackedBar(room, stuck.current);
   if (stacked) stuck.current = true;
-  const byWords = placement === "bar" || fit;
+  const byWords = (placement === "bar" && !wholeBar) || fit;
   // М1 (round 2): in the two-line bar the main one takes the row's remaining width, «Готово» keeps its words' width
   const stackedMain = stacked;
   const button = (
@@ -115,7 +119,8 @@ export function MainStep({
       accessibilityLabel={main.a11y}
       onPress={main.onPress}
       disabled={main.disabled || phase === "spinner" || phase === "wait"}
-      variant={outline || main.outline ? "secondary" : "primary"}
+      variant={outline || main.outline ? (wholeBar ? "outline" : "secondary") : "primary"}
+      size={wholeBar ? "bar" : undefined}
       full={!byWords}
       grow={stackedMain}
     />
@@ -138,6 +143,38 @@ export function MainStep({
         <Button testID={`${base}-capsule`} label={total.value} icon="chevronUp" variant="secondary" onPress={onUnfold} accessibilityLabel={`${total.label} ${total.value}`} />
       </Animated.View>
     );
+  const card = {
+    borderRadius: radius.card,
+    backgroundColor: c.surf2,
+    borderTopWidth: component.hairline,
+    borderTopColor: c.hl,
+    shadowColor: c.shadow.color,
+    shadowOpacity: c.shadow.opacity,
+    shadowRadius: c.shadow.radius,
+    shadowOffset: { width: 0, height: c.shadow.offsetY },
+    elevation: component.shadowSm.elevation,
+  };
+  if (wholeBar) {
+    // #3348: the hint (why it is early / what will happen) — a caption line OVER the button; the main one 44 across the bar; a second
+    // one (or the editor's `aside`) stands on its left in one row, 2 : 3 (DS §8.9 «вторая слева, главная справа»), the hint over the row
+    const other = layout === "pair" && second ? second : aside;
+    return (
+      <Animated.View entering={fold ? enter(fold.card.from, fold.card.ms) : undefined} exiting={fold ? FadeOut.duration(fold.outMs) : undefined} style={{ paddingBottom: rhythm.cardGap }}>
+        <View testID={`${base}-bar`} style={{ ...card, minHeight: component.figureRow.h, paddingHorizontal: space[3], paddingVertical: space[2], justifyContent: "center", gap: component.mainStep.reasonGap }}>
+          {reason}
+          <View style={{ flexDirection: "row", alignItems: "stretch", gap: space[2] }}>
+            {other ? (
+              <View style={{ flex: 2, minWidth: 0 }}>
+                {/* on the bar's own `surf2` a `secondary` would vanish: the second one is outlined; a quiet way back («Отменить») stays `ghost` */}
+                <Button testID={other.testID} label={other.label} onPress={other.onPress} disabled={other.disabled} size="bar" full variant={other === aside && !aside.outline ? "ghost" : "outline"} />
+              </View>
+            ) : null}
+            <View style={{ flex: 3, minWidth: 0 }}>{button}</View>
+          </View>
+        </View>
+      </Animated.View>
+    );
+  }
   let left: ReactNode = reason;
   if (layout === "pair" && second) left = <Button testID={second.testID} label={second.label} onPress={second.onPress} disabled={second.disabled} variant="secondary" />;
   if (layout === "total" && total) left = <TotalPart total={total} onNeed={(need) => setRoom((f) => (f.need === need ? f : { ...f, need }))} />;
@@ -149,21 +186,7 @@ export function MainStep({
     <Animated.View entering={fold ? enter(fold.card.from, fold.card.ms) : undefined} exiting={fold ? FadeOut.duration(fold.outMs) : undefined} style={{ paddingBottom: rhythm.cardGap }}>
       <View
         testID={`${base}-bar`}
-        style={{
-          minHeight: component.figureRow.h,
-          borderRadius: radius.card,
-          backgroundColor: c.surf2,
-          borderTopWidth: component.hairline,
-          borderTopColor: c.hl,
-          paddingLeft: space[4],
-          paddingRight: space[3],
-          justifyContent: "center",
-          shadowColor: c.shadow.color,
-          shadowOpacity: c.shadow.opacity,
-          shadowRadius: c.shadow.radius,
-          shadowOffset: { width: 0, height: c.shadow.offsetY },
-          elevation: component.shadowSm.elevation,
-        }}
+        style={{ ...card, minHeight: component.figureRow.h, paddingLeft: space[4], paddingRight: space[3], justifyContent: "center" }}
       >
         <View
           onLayout={(e) => { const row = Math.round(e.nativeEvent.layout.width); setRoom((f) => (f.row === row ? f : { ...f, row })); }}
@@ -226,15 +249,20 @@ function TotalPart({ total, onNeed }: { total: MainStepTotal; onNeed?: (need: nu
  * once (`onNat`), then it is drawn scaled from its left into the room it has, down to `floor` (the sum: 22 → 18; the caption: 1).
  */
 function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "caption"; tone?: "mut"; text: string; floor: number; testID?: string; onNat?: (w: number) => void }) {
-  const [nat, setNat] = useState(0);
-  const [room, setRoom] = useState(0);
+  const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
+  const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   const fontScale = useFontScale();
-  useEffect(() => setNat(0), [text, fontScale]);
+  // #3697: measured for these words at this text size, else measured again in this very drawing (the layer below is keyed); the
+  // box keeps its last width meanwhile, and its room counts only for the width it was laid out at
+  const key = fitKey(text, fontScale);
+  const nat = natFor(measured, key);
+  const boxW = fitBoxWidth(measured, nat);
+  const room = roomFor(fit, boxW);
   const s = fitScale(nat, room, floor);
   const measuring = nat <= 0;
   return (
     // #3004: the measuring layer (ten thousand wide) is clipped here, or the page scrolls sideways (the editor's «Итого · налог» on 390)
-    <View testID={testID} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flexShrink: 1, minWidth: 0, width: measuring ? undefined : nat, maxWidth: "100%", overflow: "hidden" }}>
+    <View testID={testID} onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })} style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%", overflow: "hidden" }}>
       {/* the line's height (a space: no second copy of the words for the tests and the screen reader) */}
       <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
         <T v={v}> </T>
@@ -244,7 +272,8 @@ function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "captio
         style={{ position: "absolute", top: 0, left: 0, alignItems: "flex-start", width: measuring ? 10000 : s < 1 ? room / s : 10000, transform: [{ scale: s }], transformOrigin: "left center" }}
       >
         <View
-          onLayout={measuring ? (e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setNat(w); onNat?.(w); } : undefined}
+          key={key}
+          onLayout={measuring ? (e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setMeasured({ key, w }); onNat?.(w); } : undefined}
           style={{ maxWidth: "100%" }}
         >
           <T v={v} tone={tone} numberOfLines={1} tabular>

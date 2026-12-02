@@ -60,8 +60,9 @@ describe("SignaturePad wires it (#3156)", () => {
   it("the gesture goes through padScrollLock and the pad lets the lock go on unmount", () => {
     expect(src).toMatch(/padScrollLock\(/);
     expect(src).toMatch(/onPanResponderGrant:[\s\S]*?\.grant\(\)/);
-    expect(src).toMatch(/onPanResponderRelease: \(\) => \w+\.release\(\)/);
-    expect(src).toMatch(/onPanResponderTerminate: \(\) => \w+\.terminate\(\)/);
+    // S15: the pen ends its stroke first (`pen.up()`), then the lock lets go
+    expect(src).toMatch(/onPanResponderRelease: \(\) => \{?[^}]*?\w+\.release\(\)/);
+    expect(src).toMatch(/onPanResponderTerminate: \(\) => \{?[^}]*?\w+\.terminate\(\)/);
     expect(src).toMatch(/useEffect\(\(\) => \(\) => (\w+)\.unmount\(\), \[\1\]\)/);
   });
 });

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { PanResponder, Platform, View, type LayoutChangeEvent } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import Svg from "react-native-svg";
 import { SignatureInk } from "./SignatureInkView";
-import { undoStroke } from "./signatureInk";
+import { strokeController, undoStroke } from "./signaturePen";
 import { radius, space, component } from "@octo/design-tokens";
 import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -14,6 +14,9 @@ import { RowView, useScrollLock } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
 import { SIG_BOX, fitSignature, normalizeSignature } from "./signaturePath";
 import { padScrollLock } from "./signatureLock";
+import { signPress } from "./signatureGate";
+import { FieldError } from "@/ui/requiredForm";
+import { haptics } from "@/ui/haptics";
 
 /** Finger signature. Output is SVG path data (stored with the visit; PDF in wave 3). */
 export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent = "visit.signConsent" }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null }) {
@@ -23,6 +26,11 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   // takes no stroke, no full screen and no confirm — the gestures themselves are not changed
   const ro = useReadOnly();
   const [d, setD] = useState("");
+  // #3131: «Подтвердить» без росчерка — ошибка под полем (DS §11 п.3), а не бледная кнопка
+  const [need, setNeed] = useState(false);
+  useEffect(() => {
+    if (d) setNeed(false);
+  }, [d]);
   // rule А (docs/specs/28; the director's decision on #274): no bottom bar while a signature is being drawn here —
   // from the first stroke until it is confirmed, cleared or the screen is left; before that the bar stays
   useHideTabBar(!!d);
@@ -40,6 +48,18 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   // made once (a lazy state init: `useRef(padScrollLock(...))` would build a new one on every render and throw it away)
   const [padLock] = useState(() => padScrollLock(() => lockRef.current));
   useEffect(() => () => padLock.unmount(), [padLock]);
+  // S15 (#2215): the spring pen — the finger sets a target, the pen follows it; its points are what is stored and drawn
+  const [pen] = useState(() =>
+    strokeController(
+      () => dRef.current,
+      (v) => {
+        dRef.current = v;
+        setD(v);
+      },
+    ),
+  );
+  const at = (e: { nativeEvent: { locationX: number; locationY: number } }) => ({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
+  const ts = (e: { nativeEvent: { timestamp?: number } }) => e.nativeEvent.timestamp ?? Date.now();
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -47,17 +67,17 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         padLock.grant();
-        const { locationX: x, locationY: y } = e.nativeEvent;
-        dRef.current += `M${x.toFixed(1)} ${y.toFixed(1)} `;
-        setD(dRef.current);
+        pen.down(at(e), ts(e));
       },
-      onPanResponderMove: (e) => {
-        const { locationX: x, locationY: y } = e.nativeEvent;
-        dRef.current += `L${x.toFixed(1)} ${y.toFixed(1)} `;
-        setD(dRef.current);
+      onPanResponderMove: (e) => pen.move(at(e), ts(e)),
+      onPanResponderRelease: () => {
+        pen.up();
+        padLock.release();
       },
-      onPanResponderRelease: () => padLock.release(),
-      onPanResponderTerminate: () => padLock.terminate(),
+      onPanResponderTerminate: () => {
+        pen.up();
+        padLock.terminate();
+      },
     }),
   ).current;
   const clear = () => {
@@ -69,7 +89,16 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
     dRef.current = undoStroke(dRef.current);
     setD(dRef.current);
   };
-  const confirm = <Button label={confirmLabel ?? t("visit.confirmSign")} icon="check" full={device === "phone"} onPress={() => onConfirm(normalizeSignature(d, w, h))} disabled={ro || disabled || d.length < 20} />;
+  const press = () => {
+    const way = signPress(d, { readOnly: ro, disabled });
+    if (way === "confirm") onConfirm(normalizeSignature(d, w, h));
+    else if (way === "need") {
+      setNeed(true);
+      haptics.warning();
+    }
+  };
+  // always on (DS §11 п.3): no stroke — the error under the pad; only the read-only preview and a form that is not ready keep it off
+  const confirm = <Button label={confirmLabel ?? t("visit.confirmSign")} icon="check" full={device === "phone"} onPress={press} disabled={ro || disabled} testID="signature-confirm" />;
   return (
     <View style={{ gap: space[2] }}>
       <View
@@ -81,8 +110,9 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
           height: component.mediaH,
           borderRadius: radius.inner,
           borderWidth: component.hairline,
-          borderStyle: "dashed",
-          borderColor: c.bd,
+          // the error (DS §11 п.2): a solid frame in `status.bad.text` (≥ 3:1), the words under the pad
+          borderStyle: need ? "solid" : "dashed",
+          borderColor: need ? c.status.bad.text : c.bd,
           backgroundColor: c.in,
           overflow: "hidden",
           // web: the browser does not scroll or zoom the page under a finger on the field
@@ -104,6 +134,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
           <SignatureInk d={d} color={c.ink} />
         </Svg>
       </View>
+      <FieldError text={need ? t("sig.need") : undefined} testID="signature-need" />
       {consent ? (
         <T v="caption" tone="mut">
           {t(consent)}
@@ -113,9 +144,12 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
         {device === "phone" && !ro ? <IconButton icon="expand" label={t("fix.sign.expand")} onPress={() => setFull(true)} /> : null}
         {/* shown once there is a stroke to take back */}
         {ro || !d ? null : <IconButton icon="undo" label={t("sig.undoStroke")} onPress={undo} testID="signature-undo" />}
-        <View testID="signature-clear">
-          <Button label={t("visit.clear")} variant="secondary" onPress={clear} disabled={!d} />
-        </View>
+        {/* #3131: like «Отменить штрих» — only once there is something to clear; never a pale button */}
+        {ro || !d ? null : (
+          <View testID="signature-clear">
+            <Button label={t("visit.clear")} variant="secondary" onPress={clear} />
+          </View>
+        )}
         {/* a wide window: the confirm in the same row; a phone: its own full row — «Подтвердить подпись» never runs past the card */}
         {device === "phone" ? null : confirm}
       </RowView>
@@ -147,8 +181,9 @@ export function SignaturePreview({ svg, label }: { svg: string; label: string })
     >
       {/* the saved path lives in the 400 × 160 box (signaturePath.ts): drawn in that box, left-aligned, never cut */}
       <Svg width="100%" height="100%" viewBox={`0 0 ${SIG_BOX.w} ${SIG_BOX.h}`} preserveAspectRatio="xMinYMid meet" pointerEvents="none">
-        {/* drawn exactly as saved, like the PDF (a client's signature is legally meaningful): the smooth pen is only the pad's picture (#2215) */}
-        <Path d={fitSignature(svg)} stroke={c.ink} strokeWidth={component.signStroke} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        {/* #2215 (founder 02.12): the saved signature looks as it was drawn — the same ink as the field and the PDF (the points are
+            the stored ones; only the picture is smoothed) */}
+        <SignatureInk d={fitSignature(svg)} color={c.ink} />
       </Svg>
     </View>
   );
