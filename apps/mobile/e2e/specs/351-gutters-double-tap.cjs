@@ -5,7 +5,7 @@
  * sheet; two taps on the empty place — the whole drawing; with «Водосток» two quick taps on a gutter put ONE downspout. «Вписать» left
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone } = require("../gutters.cjs");
+const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -29,7 +29,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

@@ -4,6 +4,7 @@
  * price of the price list's item (placeholder) — not a number from the code; the starter is not offered again. Every view.
  * Finds things by testID and the saved data; waits on what it checks (no pauses).
  */
+const { enableGutters } = require("../gutters.cjs");
 const tidOf = (p) => (id) => p.getByTestId(id).locator("visible=true");
 
 exports.run = async (h) => {
@@ -14,7 +15,7 @@ exports.run = async (h) => {
   const db = () => h.db();
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitDb((d) => !!d.company?.modules?.gutters?.enabled, "Gutters on");
 
   // #1336: an EMPTY price list — the starter is not added (every line would be $0 and unlinked, and it would never be offered again): the way is said

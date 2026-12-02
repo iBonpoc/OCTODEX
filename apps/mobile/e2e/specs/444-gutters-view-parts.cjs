@@ -9,14 +9,14 @@
  * - on 820 and 1280 the list is no wider than layout.formMax (560).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, pressWhenStill, canvasAt, pastDoubleTap } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, pressWhenStill, canvasAt, pastDoubleTap, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

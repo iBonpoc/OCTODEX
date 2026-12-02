@@ -9,6 +9,7 @@
  * - one word for the messages: «Ещё» and the side menu both say «Сообщения» (no «Чаты» anywhere);
  * - the demo mark says «на этом устройстве» (v2: the plate «Демо» in the header, the whole words are its VoiceOver label).
  */
+const { enableGutters } = require("../gutters.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;
@@ -35,7 +36,7 @@ exports.run = async (h) => {
   }
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/today");
   if (wide) {

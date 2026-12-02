@@ -5,7 +5,7 @@
  * default (#1776, founder 16.11: «у прямого водостока стандартно колен 0, у ребристого 3 штуки A»).
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { stands, docsFor } = require("../gutters.cjs");
+const { stands, docsFor, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -13,7 +13,7 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const place = st.db.properties[0];

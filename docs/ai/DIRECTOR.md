@@ -212,7 +212,7 @@ _Уроки памяток (02.12, #2716; выписка `docs/notes/2026-12-02-
 - У локальной сессии два id: в приложении `local_…` и id файла ленты — записывать оба (H22:48).
 
 ## Выпуск (перенесено из памятки 05.11)
-- В Expo Go (канал `preview`) публикует только `release.yml` из `main`; предпросмотр PR — только сайт (`octodex--pr-N.expo.app`). Сайт — https://octodex.expo.app, Expo `octodex-team/octodex`, Supabase `kgiaxygsjkyiquhjbxdg`.
+- В Expo Go (канал `preview`) публикует только `release.yml` из `main`; предпросмотр PR — только сайт (своя ссылка выкладки `gorix--<id>.expo.app`, без алиасов). Сайт — https://gorix.expo.app (старые адреса octodex.* закрываются — слово основателя 02.12.2026, `.github/workflows/eas-hosting.yml`), Expo `octodex-team/octodex`, Supabase `kgiaxygsjkyiquhjbxdg`.
 - Вышла ли сборка — тег `released` и `createdAt` обновления: `curl -s https://u.expo.dev/49d009d4-a05b-4911-b7da-1e47c4e10fba -H 'expo-platform: ios' -H 'expo-runtime-version: exposdk:58.0.0' -H 'expo-channel-name: preview' -H 'accept: multipart/mixed' | grep -o '"createdAt":"[^"]*"'`. Публикация — 2–12 минут после слияния; основателю время по Лос-Анджелесу.
 - Миграции — job «Database migrations» в `release.yml` (`supabase db push --linked --yes`, CLI закреплён). Секреты — только имена: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `EXPO_TOKEN`.
 - Если в `preview` опубликовал чужой источник и Expo Go сломался — перевыпустить из `main` (`workflow_dispatch` у `release.yml`).

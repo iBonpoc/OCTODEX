@@ -4,6 +4,7 @@
  * puts what changes often first (prices as a row, what we install, colours) and what is set once last (the length format, the house);
  * a tech has no «⋯». Every view. By testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -17,7 +18,7 @@ exports.run = async (h) => {
   const pick = async (re) => p.getByRole("menu").locator("visible=true").first().getByRole("menuitem").filter({ hasText: re }).first().click();
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
 
   // the tab: «＋» then «⋯» on the right, «⋯» last

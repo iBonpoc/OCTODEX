@@ -3,7 +3,7 @@
  * (the material was counted twice): the drawing keeps ONE gutter, a toast says why (the whole-gutter case is e2e 299). Every view. Finds things by
  * testID and stored elements; waits on what it checks.
  */
-const { skipLength } = require("../gutters.cjs");
+const { skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -21,7 +21,7 @@ exports.run = async (h) => {
   const center = (sel) => svg().locator(sel).evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

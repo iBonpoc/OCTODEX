@@ -10,7 +10,7 @@
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -59,7 +59,7 @@ exports.run = async (h) => {
 
   // the trial on, a run and a downspout on it
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

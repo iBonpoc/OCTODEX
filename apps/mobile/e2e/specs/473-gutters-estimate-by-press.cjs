@@ -3,7 +3,7 @@
  * A link to «Просмотр замера» with estimate=1 (the lead's «Смета из замера», an estimate's «Обновить из замера») opens the review and
  * ASKS: no estimate is made or changed by opening it; «Сделать смету» in the question makes it. Finds things by testID and the store.
  */
-const { skipLength, savedOnce } = require("../gutters.cjs");
+const { skipLength, savedOnce, enableGutters } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const DB_KEY = "octo.db.v5";
 
@@ -17,7 +17,7 @@ exports.run = async (h) => {
   await h.go("/today");
   const lead = (await db()).leads.find((l) => l.propertyId) || (await db()).leads[0];
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, DB_KEY, { timeout: 8000 });
 
   // a lead's measurement with one run

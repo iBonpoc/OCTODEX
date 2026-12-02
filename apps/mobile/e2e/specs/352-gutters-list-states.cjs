@@ -7,6 +7,7 @@
  * - «Просмотр замера» of a measurement that is not there is the `NotFound` state with «К списку замеров», which goes to the list.
  * Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const ACC = "rgb(251, 255, 0)"; // design-tokens: acc #FBFF00 (both themes), as e2e/accent.cjs
 
 exports.run = async (h) => {
@@ -24,7 +25,7 @@ exports.run = async (h) => {
     );
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 
   // an empty list: the Empty state with its own main button

@@ -306,6 +306,9 @@
 | `component.button.glyph` | 22 |
 | `component.field.h` | 40 |
 | `component.field.phone` | 44 |
+| `component.floatField.labelScale` | 0.75 |
+| `component.floatField.notchPad` | 4 |
+| `component.floatField.focusW` | 2 |
 | `component.chip.h` | 24 |
 | `component.chip.px` | 10 |
 | `component.segmented.h` | 36 |
@@ -449,11 +452,11 @@
 | `component.statusPill.padL` | 7 |
 | `component.statusPill.padR` | 9 |
 | `component.statusPill.hMenu` | 32 |
-| `component.checkList.dot` | 20 |
-| `component.checkList.row` | 34 |
-| `component.checkList.line` | 1 |
+| `component.checkList.dot` | 22 |
+| `component.checkList.row` | 44 |
 | `component.checkList.dash` | 1.5 |
-| `component.checkList.glyph` | 13 |
+| `component.checkList.glyph` | 14 |
+| `component.checkList.bar` | 4 |
 | `component.figureRow.h` | 64 |
 | `component.figureRow.icon` | 40 |
 | `component.figureRow.iconRadius` | 13 |

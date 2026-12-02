@@ -4,7 +4,7 @@
  * follows the finger, the other end stays; near a right angle it is held there and the chip says «90°»; «Назад» puts it back.
  * Finds things by testID / id; waits on what it checks (no pauses).
  */
-const { skipLength, pressWhenStill } = require("../gutters.cjs");
+const { skipLength, pressWhenStill, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -18,7 +18,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules/gutters");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

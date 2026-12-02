@@ -209,6 +209,13 @@ export interface ModuleDef {
    */
   fullScreen?: readonly string[];
   /**
+   * #3615: the demo company (no server) starts with this module switched on — no term, as the demo's «Подключить» does — and
+   * with the module's own example in its data (`example`: the module's DB.moduleData[key], e.g. one measurement of a demo
+   * client). The core never knows what is in it. The e2e runner can ask for the demo without the examples (a spec that counts
+   * its own records) or without the modules at all: `MODULE_DEMO_KEY`.
+   */
+  demo?: { example?: (db: import("@/data/types").DB) => unknown };
+  /**
    * reads the module's own tables into DB.moduleData[key] (spec 33 П21.2 №4). Called when the company has the module's
    * row (switched on once — after the trial drafts still open, founder О2). A failed read keeps what the phone had.
    */
@@ -436,6 +443,45 @@ export const moduleScreen = (key: string | undefined, screen: string | undefined
   // #2043: only its own screens — «constructor», «toString», «__proto__» are not screens (they came from Object.prototype)
   key && screen && defs.get(key)?.screens && Object.hasOwn(defs.get(key)!.screens!, screen) ? defs.get(key)!.screens![screen] : undefined;
 export const moduleHref = (key: string, screen: string) => `/module/${key}/${screen}`;
+
+/**
+ * The e2e runner's mark (e2e/run.cjs, #3615): `"example-off"` — the demo's modules on, without their examples (a module spec
+ * counts the drawings it makes); `"off"` — no module switched on (a spec written before the demo had them: the nav, the
+ * modules page as a new company sees it); `"on"` — as the site shows it. No mark — the demo as the founder and the site see it
+ * (in the unit tests no mark is "off").
+ */
+export const MODULE_DEMO_KEY = "octo.e2e.moduleDemo.v1";
+const demoMark = (): string | null => {
+  try {
+    const m = typeof localStorage !== "undefined" ? localStorage.getItem(MODULE_DEMO_KEY) : null;
+    if (m) return m;
+  } catch {
+    /* no storage: as no mark */
+  }
+  // the unit tests (vitest) build the demo as the tests written before it had modules did; a test of the demo itself says "on"
+  return typeof process !== "undefined" && process.env?.VITEST ? "off" : null;
+};
+
+/**
+ * #3615: the demo as a module wants it (ModuleDef.demo): every such module switched on without a term (as the demo's own
+ * «Подключить», store.enableModule) and its example put in its data. A company that already has the module's record keeps it.
+ * `mark` — the e2e runner's (`MODULE_DEMO_KEY`).
+ */
+export function withModuleDemos(db: import("@/data/types").DB, mark: string | null = demoMark()): import("@/data/types").DB {
+  if (!db.company || mark === "off") return db;
+  const examples = mark !== "example-off";
+  let out = db;
+  for (const def of allModules()) {
+    if (!def.demo) continue;
+    const c = out.company!;
+    const cur = c.modules?.[def.key];
+    const on = cur ?? { ...enabledLocally(undefined, def, Date.now(), { unlimited: true }), rowVersion: 1 };
+    out = { ...out, company: { ...c, modules: { ...c.modules, [def.key]: on } } };
+    if (examples && def.demo.example && !(out.moduleData && def.key in out.moduleData))
+      out = { ...out, moduleData: { ...out.moduleData, [def.key]: def.demo.example(out) } };
+  }
+  return out;
+}
 
 type Ctx = { keys(): string[]; (id: string): { default?: ModuleDef } };
 /** registers every `<key>/module.ts` a context gives (Metro: require.context below; tests: a stand-in) */
