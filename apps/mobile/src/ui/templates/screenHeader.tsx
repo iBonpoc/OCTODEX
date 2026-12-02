@@ -26,7 +26,7 @@ import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitScale, foldStage, headerFrame, reducedFrame, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitScale, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -401,17 +401,22 @@ export function HeaderPlate({ top, testID = "screen-head-plate" }: { top: number
  * scaled width, so the «⌄» and the «?» stand right after it.
  */
 export function FitTitle({ text, track }: { text: string; track?: number }) {
-  const [nat, setNat] = useState(0);
-  const [room, setRoom] = useState(0);
+  const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
+  const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   // measured again when the system text size changes while the screen is open (#2761: the old width put the name over the status)
+  // and when the words change — in the same drawing (#3697: the measuring layer is keyed, so its layout comes again); the box keeps
+  // its last width meanwhile, and its room counts only for the width it was laid out at
   const fontScale = useFontScale();
-  useEffect(() => setNat(0), [text, fontScale]);
+  const key = fitKey(text, fontScale);
+  const nat = natFor(measured, key);
+  const boxW = fitBoxWidth(measured, nat);
+  const room = roomFor(fit, boxW);
   const s = fitScale(nat, room);
   const measuring = nat <= 0;
   return (
     <View
-      onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
-      style={{ flexShrink: 1, minWidth: 0, width: measuring ? undefined : nat, maxWidth: "100%" }}
+      onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })}
+      style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%" }}
     >
       {/* the line's height (a space: no second copy of the name for the tests and the screen reader) */}
       <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
@@ -431,7 +436,7 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
           transformOrigin: "left center",
         }}
       >
-        <View onLayout={measuring ? (e) => setNat(Math.ceil(e.nativeEvent.layout.width) + 1) : undefined} style={{ maxWidth: "100%" }}>
+        <View key={key} onLayout={measuring ? (e) => setMeasured({ key, w: Math.ceil(e.nativeEvent.layout.width) + 1 }) : undefined} style={{ maxWidth: "100%" }}>
           <T v="display" w="semibold" numberOfLines={1} style={{ letterSpacing: track }}>
             {text}
           </T>

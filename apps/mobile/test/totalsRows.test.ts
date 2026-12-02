@@ -1,7 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAX, computeAllOptional, computeCustomOption, type CustomLine, type CustomSettings } from "@octo/estimating-engine";
-import { allOptionalFor, totalsRows } from "@/features/estimate/totalsRows";
+import { allOptionalFor, profitText, totalsRows } from "@/features/estimate/totalsRows";
 import { exemptDoc } from "@/features/estimateDoc";
+import { signedText } from "@/i18n/translate";
+
+describe("the profit row's figure (#3698, «Одна ДС» №4: вариант Б)", () => {
+  const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+  it("a loss: the sum without a sign (the word «в минус» carries it), the percent with its minus U+2212", () => {
+    expect(profitText(-20000, "-20.0", true, money)).toBe("$200.00 · −20.0%");
+    expect(profitText(-20000, "-20.0", true, money)).not.toMatch(/-/);
+  });
+  it("zero and a profit: no sign, no «+»", () => {
+    expect(profitText(0, "0.0", false, money)).toBe("$0.00 · 0.0%");
+    expect(profitText(20000, "20.0", false, money)).toBe("$200.00 · 20.0%");
+  });
+  it("no percent: the sum alone", () => {
+    expect(profitText(-500, null, true, money)).toBe("$5.00");
+  });
+  it("signedText keeps a formatted percent's decimals, and a number as before", () => {
+    expect(signedText("-20.0")).toBe("−20.0");
+    expect(signedText(-218.2)).toBe("−218.2");
+    expect(signedText(5)).toBe("5");
+    expect(signedText(-0)).toBe("0");
+  });
+});
 
 // «Итого ˅» (DS §8.9, #1362): the rows, from the engine's totals only
 const L = (id: string, cents: number, over: Partial<CustomLine> = {}): CustomLine => ({ id, name: id, group: "service", quantity: "1", unit: "ea", unitPriceCents: cents, ...over });
