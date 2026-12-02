@@ -11,7 +11,7 @@
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
  */
-import { isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
 export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run";
 export interface DrawingHint {
@@ -20,6 +20,8 @@ export interface DrawingHint {
   key: string;
   /** the gutters it is about (the first one is where the canvas goes) */
   runIds: string[];
+  /** the gutter that keeps «Так задумано» (the chain's head — the least id), none for a downspout off every gutter */
+  holder?: string;
   downspoutId?: string;
   /** no_ds: the chain's length; far_ds: the water's path — inches */
   lengthIn?: number;
@@ -51,15 +53,16 @@ const okOf = (d: Pick<Drawing, "runs" | "downspouts">): Set<string> => {
   return s;
 };
 
-/** two ends join (water passes): one storey, within JOIN_IN, neither split by the user («Разъединить угол») */
+/** two ends join (water passes): one storey, within JOIN_IN, not split by the user — split only when BOTH ends carry
+ *  «Разъединить угол», as findCorners and autoDs.chains read it (code review 78-1 №1: one end moved away and back keeps the other's mark) */
 function joined(a: DrawnRun, ea: 0 | 1, b: DrawnRun, eb: 0 | 1): boolean {
   if (!sameStory(a, b)) return false;
-  if (isOpenEnd(a, ea) || isOpenEnd(b, eb)) return false;
+  if (isOpenEnd(a, ea) && isOpenEnd(b, eb)) return false;
   return dist(ea ? a.b : a.a, eb ? b.b : b.a) <= JOIN_IN;
 }
 
 /** the chains: gutters joined end to end, each a list of runs (the drawing's order) */
-export function chains(runs: readonly DrawnRun[]): DrawnRun[][] {
+export function waterChains(runs: readonly DrawnRun[]): DrawnRun[][] {
   const live = runs.filter(water);
   const seen = new Set<string>();
   const out: DrawnRun[][] = [];
@@ -93,26 +96,24 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
   const ids = new Set(chain.map((r) => r.id));
   const ds = downspouts.filter((x) => ids.has(x.runId));
   if (!ds.length) return null;
-  // nodes: one per end point (joined ends merged)
-  const node = new Map<string, number>();
-  const pts: { p: P; story: number }[] = [];
+  // nodes: the runs' ends, joined ends one node — union-find, so ends joined through a third one are one node too (review 78-1 №2)
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    let x = k;
+    while (parent.get(x) !== x) x = parent.get(x)!;
+    parent.set(k, x);
+    return x;
+  };
+  for (const r of chain) for (const e of [0, 1]) parent.set(`${r.id}:${e}`, `${r.id}:${e}`);
+  for (const r of chain) for (const o of chain) for (const e of [0, 1] as const) for (const eo of [0, 1] as const) {
+    if (r.id !== o.id && joined(r, e, o, eo)) parent.set(find(`${r.id}:${e}`), find(`${o.id}:${eo}`));
+  }
+  const index = new Map<string, number>();
+  let count = 0;
   const nodeOf = (r: DrawnRun, e: 0 | 1): number => {
-    const k = `${r.id}:${e}`;
-    const have = node.get(k);
-    if (have !== undefined) return have;
-    for (const o of chain) {
-      if (o.id === r.id) continue;
-      for (const eo of [0, 1] as const) {
-        const ko = `${o.id}:${eo}`;
-        if (node.has(ko) && joined(r, e, o, eo)) {
-          node.set(k, node.get(ko)!);
-          return node.get(k)!;
-        }
-      }
-    }
-    pts.push({ p: e ? r.b : r.a, story: Number(r.attrs.story) || 1 });
-    node.set(k, pts.length - 1);
-    return pts.length - 1;
+    const root = find(`${r.id}:${e}`);
+    if (!index.has(root)) index.set(root, count++);
+    return index.get(root)!;
   };
   // stretches: each run cut by its downspouts; a downspout is a node of its own with distance 0
   type Edge = { u: number; v: number; len: number; runId: string };
@@ -124,7 +125,7 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
     const at = ds.filter((x) => x.runId === r.id).map((x) => Math.min(Math.max(x.atIn, 0), L)).sort((x, y) => x - y);
     let prev = a, prevAt = 0;
     for (const t of at) {
-      const n = t === 0 ? a : t === L ? b : (pts.push({ p: r.a, story: 0 }), pts.length - 1);
+      const n = t === 0 ? a : t === L ? b : count++;
       source.add(n);
       if (n !== prev) edges.push({ u: prev, v: n, len: t - prevAt, runId: r.id });
       prev = n;
@@ -132,7 +133,7 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
     }
     if (prev !== b) edges.push({ u: prev, v: b, len: L - prevAt, runId: r.id });
   }
-  const far = new Array<number>(pts.length).fill(Infinity);
+  const far = new Array<number>(count).fill(Infinity);
   for (const s of source) far[s] = 0;
   const done = new Set<number>();
   for (;;) {
@@ -148,6 +149,8 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
   let best = { pathIn: 0, runId: chain[0]!.id };
   for (const e of edges) {
     const du = far[e.u]!, dv = far[e.v]!;
+    // a stretch no downspout reaches (cannot be in one chain, kept safe): never an endless «path»
+    if (!Number.isFinite(du) && !Number.isFinite(dv)) continue;
     const m = Math.abs(du - dv) >= e.len ? Math.max(du, dv) : (du + dv + e.len) / 2;
     if (m > best.pathIn) best = { pathIn: m, runId: e.runId };
   }
@@ -160,24 +163,29 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   const out: DrawingHint[] = [];
   const runIds = new Set(d.runs.map((r) => r.id));
   for (const x of d.downspouts) if (!runIds.has(x.runId)) out.push({ code: "ds_off_run", key: `ds_off_run:${x.id}`, runIds: [], downspoutId: x.id });
-  for (const chain of chains(d.runs)) {
+  for (const chain of waterChains(d.runs)) {
     const ids = chain.map((r) => r.id);
     const head = [...ids].sort()[0]!;
     const path = waterPath(chain, d.downspouts);
     if (!path) {
-      out.push({ code: "no_ds", key: `no_ds:${head}`, runIds: ids, lengthIn: chain.reduce((s, r) => s + runLengthIn(r), 0) });
+      out.push({ code: "no_ds", key: `no_ds:${head}`, holder: head, runIds: ids, lengthIn: chain.reduce((s, r) => s + runLengthIn(r), 0) });
     } else if (path.pathIn > runPerDsFt * 12) {
-      out.push({ code: "far_ds", key: `far_ds:${head}`, runIds: [path.runId, ...ids.filter((i) => i !== path.runId)], lengthIn: path.pathIn, dropIn: dropOver(path.pathIn) });
+      // the path in 10-ft steps is part of the place: a path that grew is a new place, its hint comes back (review 78-1 №3)
+      out.push({ code: "far_ds", key: `far_ds:${head}:${Math.floor(path.pathIn / 120)}`, holder: head, runIds: [path.runId, ...ids.filter((i) => i !== path.runId)], lengthIn: path.pathIn, dropIn: dropOver(path.pathIn) });
     }
   }
   // free ends that almost meet: not joined to anything, not split on purpose
   const live = d.runs.filter(water);
+  const chainOfRun = new Map<string, number>();
+  waterChains(d.runs).forEach((c, i) => c.forEach((r) => chainOfRun.set(r.id, i)));
   const free = (r: DrawnRun, e: 0 | 1) => !isOpenEnd(r, e) && !live.some((o) => o.id !== r.id && ([0, 1] as const).some((eo) => joined(r, e, o, eo)));
   for (let i = 0; i < live.length; i++) {
     for (let j = i + 1; j < live.length; j++) {
       const A = live[i]!, B = live[j]!;
-      if (!sameStory(A, B)) continue;
-      const lim = Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(runLengthIn(A), runLengthIn(B)));
+      // one chain already (joined at the other end): not a forgotten corner (review 78-1 №7)
+      if (!sameStory(A, B) || chainOfRun.get(A.id) === chainOfRun.get(B.id)) continue;
+      // the gap is the drawing's, so is its limit: a quarter of the shorter DRAWN gutter (spec 78 §5.1)
+      const lim = Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(drawnLengthIn(A), drawnLengthIn(B)));
       let pick: { ea: 0 | 1; eb: 0 | 1; gap: number } | null = null;
       for (const ea of [0, 1] as const) {
         for (const eb of [0, 1] as const) {
@@ -188,7 +196,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
       }
       if (pick) {
         const [x, y] = [A.id, B.id].sort();
-        out.push({ code: "near_corner", key: `near_corner:${x}:${y}`, runIds: [A.id, B.id], ends: [pick.ea, pick.eb], gapIn: Math.round(pick.gap) });
+        out.push({ code: "near_corner", key: `near_corner:${x}:${y}`, holder: x, runIds: [A.id, B.id], ends: [pick.ea, pick.eb], gapIn: Math.round(pick.gap) });
       }
     }
   }
@@ -197,12 +205,13 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
 
 /**
  * «Так задумано»: the hint's key kept on the gutter (or the downspout) it names — the drawing carries it (rule 16: a new optional
- * field; an old phone copies the run whole and keeps it). Its first gutter; a downspout off every gutter keeps it itself.
+ * field; an old phone copies the run whole and keeps it). On the hint's `holder` (the chain's head); a downspout off every gutter
+ * keeps it itself.
  */
 export function markOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: DrawingHint): D {
   const add = (list: readonly string[] | undefined) => (list?.includes(h.key) ? [...list] : [...(list ?? []), h.key]);
-  if (h.runIds.length) {
-    const id = h.runIds[0]!;
+  if (h.holder) {
+    const id = h.holder;
     return { ...d, runs: d.runs.map((r) => (r.id === id ? { ...r, attrs: { ...r.attrs, checkOk: add(r.attrs.checkOk) } } : r)) };
   }
   if (h.downspoutId) return { ...d, downspouts: d.downspouts.map((x) => (x.id === h.downspoutId ? { ...x, checkOk: add(x.checkOk) } : x)) };

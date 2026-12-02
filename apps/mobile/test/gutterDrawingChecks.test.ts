@@ -3,8 +3,8 @@
  * a downspout off its gutter; «Так задумано» keeps a hint away; every limit on both sides.
  */
 import { describe, expect, it } from "vitest";
-import { chains, drawingChecks, dropOver, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
-import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
+import { drawingChecks, waterChains, dropOver, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
+import { findCorners, toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 
 const run = (id: string, a: P, b: P, attrs: Partial<DrawnRun["attrs"]> = {}, extra: Partial<DrawnRun> = {}): DrawnRun =>
   ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum", story: 1, ...attrs }, ...extra }) as DrawnRun;
@@ -28,10 +28,16 @@ describe("unit:gutterDrawingChecks — no_ds (С1, С6)", () => {
     const x = d([run("r1", [0, 0], [240, 0], { openEnds: { b: true } }), run("r2", [240, 0], [240, 240], { openEnds: { a: true } })], [ds("d1", "r2", 240)]);
     expect(drawingChecks(x).map((h) => [h.code, h.runIds])).toEqual([["no_ds", ["r1"]]]);
   });
+  it("only ONE end split (the other moved away and back) is still a corner — as the drawing and the estimate see it (review №1)", () => {
+    const x = d([run("r1", [0, 0], [240, 0]), run("r2", [240, 0], [240, 240], { openEnds: { a: true } })], [ds("d1", "r2", 240)]);
+    expect(findCorners(x)).toHaveLength(1);
+    expect(waterChains(x.runs).map((c) => c.map((r) => r.id))).toEqual([["r1", "r2"]]);
+    expect(codes(x)).toEqual([]);
+  });
   it("another storey is another chain; a gutter that only comes off (spec 73) needs no downspout", () => {
     const x = d([run("r1", [0, 0], [240, 0]), run("r2", [240, 0], [240, 240], { story: 2 }), run("old", [0, 100], [240, 100], { install: false })], [ds("d1", "r1", 0)]);
     expect(drawingChecks(x).map((h) => [h.code, h.runIds])).toEqual([["no_ds", ["r2"]]]);
-    expect(chains(x.runs).map((c) => c.map((r) => r.id))).toEqual([["r1"], ["r2"]]);
+    expect(waterChains(x.runs).map((c) => c.map((r) => r.id))).toEqual([["r1"], ["r2"]]);
   });
   it("the typed length wins over the drawn one", () => {
     expect(drawingChecks(d([run("r1", [0, 0], [100, 0], {}, { lengthIn: 365 })]))[0]!.lengthIn).toBe(365);
@@ -65,6 +71,16 @@ describe("unit:gutterDrawingChecks — far_ds: the water's path (С2, С3)", () 
     const x = [run("r1", [0, 0], [300, 0]), run("r2", [300, 0], [600, 0]), run("r3", [300, 0], [300, 500])];
     expect(waterPath(x, [ds("d1", "r1", 300)])).toEqual({ pathIn: 500, runId: "r3" });
   });
+  it("the path is by the typed length: drawn 300″, typed 600″, the downspout at the start — 50 ft, a hint (review №4)", () => {
+    const x = d([run("r1", [0, 0], [300, 0], {}, { lengthIn: 600 })], [ds("d1", "r1", 0)]);
+    expect(drawingChecks(x)).toEqual([expect.objectContaining({ code: "far_ds", lengthIn: 600 })]);
+  });
+  it("ends joined through a third one (A–B and B–C within 1″, A–C not): one node, never an endless path (review №2)", () => {
+    const x = [run("A", [-100, 0], [0, 0]), run("C", [1.8, 0], [1.8, 100]), run("B", [0.9, 0], [0.9, -100])];
+    const w = waterPath(x, [ds("d1", "A", 0)])!;
+    expect(Number.isFinite(w.pathIn)).toBe(true);
+    expect(w.pathIn).toBe(200);
+  });
   it("the drop: 1/4″ per 10 ft, to 1/8″", () => {
     expect([dropOver(120), dropOver(480), dropOver(720), dropOver(500)]).toEqual([0.25, 1, 1.5, 1]);
   });
@@ -85,6 +101,9 @@ describe("unit:gutterDrawingChecks — near_corner (С4)", () => {
     const x = (gap: number) => d([run("r1", [0, 0], [400, 0]), run("r2", [400 + gap, 0], [400 + gap, 400])], [ds("d1", "r1", 0), ds("d2", "r2", 400)]);
     expect(codes(x(100))).toEqual(["near_corner"]);
     expect(codes(x(101))).toEqual([]);
+  });
+  it("two gutters already joined at their other ends (a sharp angle) are no forgotten corner (review №7)", () => {
+    expect(codes(d([run("r1", [0, 0], [100, 0]), run("r2", [0, 0], [100, 20])], [ds("d1", "r1", 0)]))).toEqual([]);
   });
   it("ends split on purpose, another storey, or an end already joined to a third gutter — no hint", () => {
     const split = d([run("r1", [0, 0], [24, 0], { openEnds: { b: true } }), run("r2", [30, 0], [30, 24])], [ds("d1", "r1", 0), ds("d2", "r2", 24)]);
@@ -119,9 +138,23 @@ describe("unit:gutterDrawingChecks — «Так задумано» (С5)", () =>
     expect(drawingChecks(kept)).toEqual([]);
     const m = toMeasurement(kept);
     expect(m.runs.some((r) => "checkOk" in r)).toBe(false);
-    const off = markOk(d([run("r1", [0, 0], [120, 0])], [ds("d1", "r1", 0), ds("d2", "gone", 0)]), drawingChecks(d([run("r1", [0, 0], [120, 0])], [ds("d1", "r1", 0), ds("d2", "gone", 0)]))[0]!);
-    expect(drawingChecks(off)).toEqual([]);
-    expect(toMeasurement(off).downspouts.some((x) => "checkOk" in x)).toBe(false);
+    // a downspout ON a gutter carrying the field: it never reaches the engine (review №5: one off every gutter is dropped anyway)
+    const live = d([run("r1", [0, 0], [120, 0])], [ds("d1", "r1", 0, { checkOk: ["x"] })]);
+    expect(toMeasurement(live).downspouts).toHaveLength(1);
+    expect(toMeasurement(live).downspouts.some((x) => "checkOk" in x)).toBe(false);
+  });
+  it("the mark stays when a gutter other than the chain's head is deleted (review №3а)", () => {
+    const [h] = drawingChecks(far);
+    expect(h!.holder).toBe("r1");
+    const kept = markOk(far, h!);
+    // r2 (where the farthest water was not) taken off and drawn anew with the downspout at the same place
+    const again = { ...kept, runs: [kept.runs[0]!, run("r9", [360, 0], [360, 360])], downspouts: [ds("d1", "r9", 360)] };
+    expect(drawingChecks(again)).toEqual([]);
+  });
+  it("a path that grew by 10 ft or more is a new place: the kept hint comes back (review №3в)", () => {
+    const kept = markOk(far, drawingChecks(far)[0]!);
+    const longer = { ...kept, runs: [kept.runs[0]!, run("r2", [360, 0], [360, 600])], downspouts: [ds("d1", "r2", 600)] };
+    expect(drawingChecks(longer).map((h) => [h.code, h.lengthIn])).toEqual([["far_ds", 960]]);
   });
   it("an old drawing without the field: as before", () => {
     expect(drawingChecks(d([run("r1", [0, 0], [360, 0])], [ds("d1", "r1", 0)]))).toEqual([]);
