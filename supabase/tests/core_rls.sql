@@ -21847,4 +21847,56 @@ select tst.ok(not has_function_privilege('anon', 'public.send_change_order(uuid)
               'T549 rule 18: the office doors for staff, the portal ones by a link, app.* and the links table for nobody');
 rollback;
 \echo 'T528–T549 a change order by a link: send, revoke, decline, the client signs or declines on /p/ (#3131 В1) ok'
+-- ---------------------------------------------------------------- T556–T559 (#3727): the client pays by the link with no account
+-- Someone logged in to company B (only a client of A here, T380) pays A's deposit invoice by its link: his id is in none of
+-- A's records (the payment, the journal, the status history, the audit). The newer PostgREST's request.jwt.claims too.
+\echo 'T556 the client pays by the link with no account'
+begin;
+:as_super
+insert into app.company_flags (company_id, simulated_payments) values ('ca000000-0000-0000-0000-000000000000', true)
+  on conflict (company_id) do update set simulated_payments = true;
+:as_owner_a
+do $t$
+begin
+  insert into public.customers (id, company_id, display_name) values ('55600000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 'T556 Client');
+  insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+    ('55600000-0000-4000-8000-0000000000d1', 'ca000000-0000-0000-0000-000000000000', '55600000-0000-4000-8000-0000000000c1', '556 Pay St', 'Pasadena');
+  insert into public.estimates (id, company_id, number, customer_id, property_id, title) values
+    ('55600000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '', '55600000-0000-4000-8000-0000000000c1', '55600000-0000-4000-8000-0000000000d1', 'T556');
+  perform tst.set_token('55600000-0000-4000-8000-000000000001', 'tok_t556_0123456789abcdef');
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values
+    ('55610000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '55600000-0000-4000-8000-000000000001', 1, '{"kind":"pct","bps":1000}');
+  update public.estimates set current_version_id = '55610000-0000-4000-8000-000000000001' where id = '55600000-0000-4000-8000-000000000001';
+  insert into public.estimate_options (id, company_id, version_id, name) values
+    ('55620000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '55610000-0000-4000-8000-000000000001', 'Standard');
+  insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents, taxable) values
+    ('ca000000-0000-0000-0000-000000000000', '55620000-0000-4000-8000-000000000001', 'labor', 'Porch', 1, 100000, false);
+  perform tst.server($q$update public.estimate_versions set locked_at = now(), sent_at = now() where id = '55610000-0000-4000-8000-000000000001'$q$);
+  perform tst.server($q$update public.estimates set status = 'sent', sent_version_id = '55610000-0000-4000-8000-000000000001' where id = '55600000-0000-4000-8000-000000000001'$q$);
+end $t$;
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_accept('tok_t556_0123456789abcdef', '55620000-0000-4000-8000-000000000001', null, 'T556 Client', 'M0 0 L5 5', true) is not null as t556_signed;
+:as_owner_a
+select public.countersign_estimate('55600000-0000-4000-8000-000000000001', 'M0 0 L3 3') = 'approved' as t556_countersigned;
+:as_super
+select set_config('tst.t556_inv', coalesce((select i.id::text from public.invoices i join public.jobs j on j.id = i.job_id
+                                    where j.estimate_id = '55600000-0000-4000-8000-000000000001' and i.status = 'sent' limit 1), ''), false) is not null as t556_inv_set;
+select tst.ok(current_setting('tst.t556_inv') <> '', 'T556 fixture: the deposit invoice is issued');
+reset role; reset request.jwt.claim.sub; select set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001","role":"authenticated"}', false);
+set role authenticated;
+select tst.ok(auth.uid() = 'b0000000-0000-0000-0000-000000000001', 'T556 B''s owner is signed in (request.jwt.claims)');
+select public.portal_pay_simulated('tok_t556_0123456789abcdef', current_setting('tst.t556_inv')::uuid) is not null as t556_paid;
+select tst.ok(coalesce(current_setting('request.jwt.claims', true), '') = '' and auth.uid() is null, 'T557 the payment ran with no account');
+:as_super
+select set_config('request.jwt.claims', '', false);
+select tst.ok((select count(*) from public.payments where invoice_id = current_setting('tst.t556_inv')::uuid and status = 'succeeded') = 1,
+  'T558 the client''s payment is there (one)');
+select tst.ok(not exists (select 1 from public.payments where company_id = 'ca000000-0000-0000-0000-000000000000'
+                            and 'b0000000-0000-0000-0000-000000000001' in (created_by, updated_by))
+          and not exists (select 1 from public.activities where actor_id = 'b0000000-0000-0000-0000-000000000001' and company_id = 'ca000000-0000-0000-0000-000000000000')
+          and not exists (select 1 from public.status_events where actor_id = 'b0000000-0000-0000-0000-000000000001' and company_id = 'ca000000-0000-0000-0000-000000000000')
+          and not exists (select 1 from public.audit_log where actor_id = 'b0000000-0000-0000-0000-000000000001' and company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T559 no id of the other company''s person in A''s payment, journal, status history or audit');
+rollback;
+\echo 'T556–T559 the client pays by the link with no account (#3727) ok'
 \echo 'ALL TESTS PASSED'
