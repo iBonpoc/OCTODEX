@@ -1,0 +1,33 @@
+// #3402 «как будет»: бейдж статуса и меню у бейджа, 390 @2x, обе темы.
+// Запуск из корня репозитория: node docs/audit/img/3402/next/make.cjs.txt
+// Собирает next/mock.html (значки — из design/naryad-ds/tokens/icons.json, цвета/размеры — tokens/*.css)
+// и снимает next-<окно>-<тема>.jpg в docs/audit/img/3402/.
+const fs = require("fs");
+const path = require("path");
+const ROOT = path.resolve(__dirname, "../../../../..");
+const DIR = __dirname;
+const OUT = path.resolve(DIR, "..");
+const icons = JSON.parse(fs.readFileSync(path.join(ROOT, "design/naryad-ds/tokens/icons.json"), "utf8"));
+const NEED = ["chevronLeft", "chevronDown", "plus", "more", "phone", "sms", "mail", "navigate", "doc", "calendar", "estimate", "send", "bell", "userCheck", "clock", "close", "signature"];
+const ICONS = Object.fromEntries(NEED.map((k) => { if (!icons.icons[k]) throw new Error("нет значка " + k); return [k, icons.icons[k]]; }));
+const tpl = fs.readFileSync(path.join(DIR, "mock.src.html"), "utf8").replace("/*ICONS*/{}", JSON.stringify(ICONS)).replace("/*STROKE*/1.3", String(icons.stroke));
+fs.writeFileSync(path.join(DIR, "mock.html"), tpl);
+const SHOTS = [["badge", "next-lead-badge"], ["leadmenu", "next-lead-menu"], ["estmenu", "next-estimate-menu"]];
+(async () => {
+  const { chromium } = require("playwright");
+  const browser = await chromium.launch();
+  for (const [w, name] of SHOTS) {
+    for (const theme of ["dark", "light"]) {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+      const p = await ctx.newPage();
+      await p.goto("file://" + path.join(DIR, "mock.html") + `?w=${w}&t=${theme}`);
+      await p.evaluate(() => document.fonts.ready);
+      await p.waitForTimeout(300);
+      const file = path.join(OUT, `${name}-${theme}.jpg`);
+      await p.screenshot({ path: file, type: "jpeg", quality: 80 });
+      console.log(path.relative(ROOT, file));
+      await ctx.close();
+    }
+  }
+  await browser.close();
+})();

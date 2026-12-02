@@ -1,0 +1,114 @@
+<!doctype html>
+<html data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>#3402 — как будет</title>
+<!-- Только токены «Дизайн-системы GoRix» (стили — как docs/audit/img/3388/next/mock.src.html): foundation → theme → components → status -->
+<link rel="stylesheet" href="../../../../../design/naryad-ds/tokens/foundation.css">
+<link rel="stylesheet" href="../../../../../design/naryad-ds/tokens/theme.css">
+<link rel="stylesheet" href="../../../../../design/naryad-ds/tokens/components.css">
+<link rel="stylesheet" href="../../../../../design/naryad-ds/tokens/status.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden}
+body{font-family:var(--font);background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased;font-size:var(--fs-body)}
+svg.i{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;stroke:currentColor;stroke-linecap:butt;stroke-linejoin:miter}
+svg.i.sm{width:var(--icon-sm);height:var(--icon-sm)}
+.screen{position:relative;width:390px;height:844px;background:var(--ground);overflow:hidden}
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:var(--z-scrim)}
+.bg{position:absolute;inset:0;padding:0 var(--rhythm-screen)}
+.top{display:flex;align-items:center;gap:var(--space-3);height:52px;margin-top:var(--space-1)}
+.circ{width:var(--control-lg);height:var(--control-lg);border-radius:var(--radius-pill);background:var(--surf);display:grid;place-items:center;color:var(--ink);flex:none}
+.circ.acc{background:var(--acc);color:var(--on-acc)}
+.crumb{font-weight:var(--fw-semibold);color:var(--mut)}
+.demo{display:inline-flex;align-items:center;gap:var(--space-1);background:var(--st-warn);color:var(--st-warn-text);border-radius:var(--radius-pill);padding:var(--space-hair) var(--space-2);font-size:var(--fs-caption);font-weight:var(--fw-semibold)}
+.demo::before{content:"";width:6px;height:6px;border-radius:var(--radius-pill);background:currentColor}
+.sp{flex:1}
+.h1{font-size:var(--fs-display);font-weight:var(--fw-bold);letter-spacing:var(--tracking-display);line-height:var(--lh-tight);margin-top:var(--space-2)}
+.mut{color:var(--mut)}
+.qa{display:flex;justify-content:space-around;margin-top:var(--space-4)}
+.qa div{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);font-size:var(--fs-micro);color:var(--mut);width:72px}
+.card{background:var(--surf);border-radius:var(--r);padding:var(--rhythm-card-pad);margin-top:var(--space-4)}
+.cap{font-size:var(--fs-micro);font-weight:var(--fw-semibold);color:var(--mut);letter-spacing:.04em}
+.big{font-size:var(--fs-heading);font-weight:var(--fw-semibold);margin-top:var(--space-2);line-height:var(--lh-snug)}
+.chip{display:inline-flex;align-items:center;height:var(--btn-md);padding:0 var(--space-3);border-radius:var(--radius-pill);font-size:var(--fs-body);font-weight:var(--fw-semibold);color:var(--mut)}
+.chip.on{background:var(--surf2);color:var(--ink)}
+.tabs{display:flex;gap:var(--space-1);margin-top:var(--space-4)}
+/* бейдж статуса: значок + слово в тоне статуса, «⌄» — можно сменить; видимый 32, зона нажатия 44 (обводка пунктиром не рисуется) */
+.badgezone{display:inline-flex;align-items:center;min-height:var(--hit-min);margin-top:var(--space-1)}
+.badge{display:inline-flex;align-items:center;gap:var(--space-1);height:var(--control-md);padding:0 var(--space-3);border-radius:var(--radius-pill);font-size:var(--fs-caption);font-weight:var(--fw-semibold)}
+.badge.info{background:var(--st-info);color:var(--st-info-text)}
+.badge.ok{background:var(--st-ok);color:var(--st-ok-text)}
+.badge .chev{margin-left:var(--space-hair)}
+.meta{font-size:var(--fs-caption);color:var(--mut);margin-left:var(--space-2)}
+/* ActionBar: закреплённая панель главного шага, кнопка 44 */
+.bar{position:absolute;left:0;right:0;bottom:0;padding:var(--space-2) var(--space-4) calc(var(--space-6) + var(--space-2));background:var(--ov);backdrop-filter:blur(var(--blurov));-webkit-backdrop-filter:blur(var(--blurov));box-shadow:inset 0 1px 0 var(--bd);z-index:var(--z-nav)}
+.bar .btn{height:var(--hit-min);border-radius:var(--radius-pill);background:var(--acc);color:var(--on-acc);display:flex;align-items:center;justify-content:center;gap:var(--space-2);font-weight:var(--fw-bold);font-size:var(--fs-btn)}
+.bar .why{font-size:var(--fs-caption);color:var(--mut);text-align:center;margin-bottom:var(--space-2)}
+/* меню у бейджа (Menu): стекло, ширина menuW, строки 44; заголовок — текущий статус; без галочек */
+.menu{position:absolute;width:max-content;max-width:var(--panel-w);background:var(--ov);backdrop-filter:blur(var(--blurov));-webkit-backdrop-filter:blur(var(--blurov));border-radius:var(--ri);box-shadow:var(--shadow-pop);overflow:hidden;z-index:var(--z-modal)}
+.menu .mh{display:flex;align-items:center;gap:var(--space-2);height:var(--hit-min);padding:0 var(--space-4);font-size:var(--fs-caption);font-weight:var(--fw-semibold)}
+.menu .mh.info{color:var(--st-info-text)}
+.menu .mh .when{color:var(--mut);font-weight:var(--fw-medium)}
+.menu .mi{display:flex;align-items:center;gap:var(--space-3);height:var(--hit-min);padding:0 var(--space-4);box-shadow:inset 0 1px 0 var(--bd)}
+.menu .mi .l{flex:1;white-space:nowrap}
+.menu .mi svg{color:var(--mut)}
+.menu .sep{height:var(--space-2);background:var(--bd)}
+.menu .mi.bad .l,.menu .mi.bad svg{color:var(--st-bad-text)}
+.dimtop{position:absolute;inset:0;z-index:var(--z-scrim);background:transparent}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const ICONS = /*ICONS*/{};
+const STROKE = /*STROKE*/1.3;
+const q = new URLSearchParams(location.search);
+document.documentElement.dataset.theme = q.get("t") || "dark";
+const I = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" stroke-width="${STROKE * (cls === "sm" ? 24 / 18 : 1)}"><path d="${ICONS[n]}"/></svg>`;
+
+const badge = (tone, icon, word, meta = "") => `<div class="badgezone"><span class="badge ${tone}">${I(icon, "sm")}${word}<span class="chev">${I("chevronDown", "sm")}</span></span>${meta ? `<span class="meta">${meta}</span>` : ""}</div>`;
+const bar = (label, icon, why = "") => `<div class="bar">${why ? `<div class="why">${why}</div>` : ""}<div class="btn">${I(icon)}${label}</div></div>`;
+const menu = (top, left, headHtml, groups) => `<div class="menu" style="top:${top}px;left:${left}px">${headHtml}${groups.map((g, gi) => (gi ? `<div class="sep"></div>` : "") + g.map((it) => `<div class="mi ${it.bad ? "bad" : ""}"><span class="l">${it.t}</span>${I(it.i)}</div>`).join("")).join("")}</div>`;
+
+const leadBg = () => `<div class="bg">
+  <div class="top"><span class="circ">${I("chevronLeft")}</span><span class="crumb">Лиды</span><span class="demo">Демо</span><span class="sp"></span><span class="circ">${I("plus")}</span><span class="circ">${I("more")}</span></div>
+  <div class="h1">Kevin Brooks</div>
+  ${badge("info", "calendar", "Записан на оценку", "с 1 дек.")}
+  <div class="qa"><div><span class="circ">${I("phone")}</span>Позвонить</div><div><span class="circ">${I("sms")}</span>SMS</div><div><span class="circ">${I("mail")}</span>Почта</div><div><span class="circ">${I("navigate")}</span>Маршрут</div></div>
+  <div class="card"><div class="cap">СЕЙЧАС</div><div class="big">Оценка завтра, ср 3 дек. · 9:00 AM</div><div class="mut" style="font-size:var(--fs-caption);margin-top:var(--space-1)">Алекс Петров · 412 Oak St, Pasadena</div></div>
+  <div class="tabs"><span class="chip on">Обзор</span><span class="chip">Переписка</span><span class="chip">Задачи</span><span class="chip">Сметы</span></div>
+  <div class="card" style="height:220px"><div class="cap">ИСТОРИЯ</div>
+    <div style="margin-top:var(--space-3);display:flex;flex-direction:column;gap:var(--space-3);font-size:var(--fs-caption)">
+      <div><b>1 дек.</b> <span class="mut">· Записан на оценку — Алекс Петров, ср 9:00</span></div>
+      <div><b>30 нояб.</b> <span class="mut">· На связи — звонок 4 мин</span></div>
+      <div><b>30 нояб.</b> <span class="mut">· Новый — заявка с сайта</span></div></div></div>
+  </div>${bar("Сделать смету", "estimate")}`;
+
+const estBg = () => `<div class="bg">
+  <div class="top"><span class="circ">${I("chevronLeft")}</span><span class="crumb">Sarah Mitchell</span><span class="demo">Демо</span><span class="sp"></span><span class="circ">${I("more")}</span></div>
+  <div class="h1">Смета EST-0099</div>
+  ${badge("info", "send", "Отправлена", "2 дня назад · открыта вчера")}
+  <div class="qa"><div><span class="circ">${I("phone")}</span>Позвонить</div><div><span class="circ">${I("sms")}</span>SMS</div><div><span class="circ">${I("mail")}</span>Почта</div><div><span class="circ">${I("doc")}</span>PDF</div></div>
+  <div class="card"><div class="cap">ИТОГО</div><div class="big" style="font-size:var(--fs-figure);font-weight:var(--fw-bold)">$772.36</div><div class="mut" style="font-size:var(--fs-caption);margin-top:var(--space-1)">Депозит $200.00 · 3 позиции</div></div>
+  <div class="tabs"><span class="chip on">Документ</span><span class="chip">История</span><span class="chip">Файлы</span></div>
+  <div class="card" style="height:200px"></div>
+  </div>${bar("Напомнить клиенту", "bell", "Клиент открыл вчера в 6:40 PM, не ответил")}`;
+
+const W = {
+  badge: () => leadBg(),
+  leadmenu: () => leadBg() + `<div class="scrim" style="background:transparent"></div>` + menu(150, 16,
+    `<div class="mh info">${I("calendar", "sm")}Записан на оценку<span class="sp"></span><span class="when">с 1 дек.</span></div>`,
+    [[{ t: "Отметить: на связи", i: "phone" }, { t: "Сделать клиентом…", i: "userCheck" }, { t: "Отложить до…", i: "clock" }],
+     [{ t: "Закрыть лид…", i: "close", bad: true }]]),
+  estmenu: () => estBg() + `<div class="scrim" style="background:transparent"></div>` + menu(150, 16,
+    `<div class="mh info">${I("send", "sm")}Отправлена<span class="sp"></span><span class="when">с 30 нояб.</span></div>`,
+    [[{ t: "Отметить подписанной…", i: "signature" }],
+     [{ t: "Клиент отказался…", i: "close", bad: true }]]),
+};
+document.getElementById("app").innerHTML = `<div class="screen">${(W[q.get("w")] || W.badge)()}</div>`;
+</script>
+</body>
+</html>
