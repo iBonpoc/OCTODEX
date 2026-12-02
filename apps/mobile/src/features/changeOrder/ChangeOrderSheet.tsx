@@ -281,15 +281,23 @@ export function ChangeOrderSheet({
                 subtitle: clientName || undefined,
                 icon: "userCheck",
               },
-              // #3744 (leader's default Б until the founder answers): the client signs a sum they see — the tech, who sees
-              // none, only takes the spoken yes; the signature is for those who see the sum (the office, sales)
-              ...(showMoney ? [{ key: "on_site" as const, title: t("chg.way.onSite"), icon: "signature" as const }] : []),
+              { key: "on_site", title: t("chg.way.onSite"), icon: "signature" },
             ]}
           />
           {way === "on_site" ? (
             <View testID="chg-sign">
               {/* #2329: a finger drawing near the left edge must not swipe the screen back */}
               <StackBackGestureOff />
+              {/* #3744 (founder: «Да показывать сумму»): the client signs a sum they see — «Итого +$X» over the pad, in THEIR
+                  language; the tech sees it here only, at the client's signature (nowhere else in the sheet) */}
+              <View testID="chg-sign-total">
+                <RowView style={{ justifyContent: "space-between" }}>
+                  <T v="heading">{tFor(docLanguageFor(db, { customerId }))("chg.total")}</T>
+                  <T v="title" tabular>
+                    {`${amountCents < 0 ? "−" : "+"}${money(Math.abs(amountCents))}`}
+                  </T>
+                </RowView>
+              </View>
               {/* the client reads what they sign: in THEIR language (rule 7, #3646), not the app's */}
               <T v="caption" tone="mut">
                 {tFor(docLanguageFor(db, { customerId }))("chg.signConsent")}

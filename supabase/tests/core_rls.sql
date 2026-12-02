@@ -21966,4 +21966,44 @@ reset role; select tst.co_as('560', '12'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_link(%L)$q$, tst.co_id('560', 'a3'))) = '42501 ', 'T563 a deleted change order: 42501');
 rollback;
 \echo 'T560–T563 the link of a change order, read only (#3731) ok'
+-- T564–T567 (#3736): a change order on a CLOSED job — the decline refuses it (by the office and on /p/), the page shows a
+-- sent one as «link no longer valid»; an approved one stays readable (the client's record)
+begin;
+select tst.co_fix('564', true, 120000);
+reset role; select tst.co_as('564', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('564', 'a1'), tst.co_id('564', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
+select public.change_order_save(tst.co_id('564', 'a2'), tst.co_id('564', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
+select public.send_change_order(tst.co_id('564', 'a1')) ->> 'token' as t564_tok \gset
+select public.send_change_order(tst.co_id('564', 'a2')) ->> 'token' as t564_tok2 \gset
+select public.change_order_approve(tst.co_id('564', 'a2'), 'manual', null, false, 700) is not null as t564_approved;
+select public.change_order_save(tst.co_id('564', 'a3'), tst.co_id('564', '31'), tst.co_doc(tst.co_line('a', '1', 900)), null, 900);
+select public.send_change_order(tst.co_id('564', 'a3')) ->> 'token' as t564_tok3 \gset
+select public.decline_change_order(tst.co_id('564', 'a3'), 'no') is not null as t564_declined;
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'closed' where id = tst.co_id('564', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r ->> 'status' = 'revoked' and r -> 'lines' is null from (select public.portal_change_order(:'t564_tok') r) x),
+              'T564 a closed job: the page shows a sent change order as «link no longer valid», nothing of the document');
+select tst.ok(tst.co_err(format($q$select public.portal_decline_change_order(%L, 'no')$q$, :'t564_tok')) = '22023 change_order_job_closed',
+              'T565 a closed job: the client cannot decline on /p/');
+select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, '<svg>s</svg>', true, 500)$q$, :'t564_tok')) = '22023 change_order_job_closed',
+              'T565 a closed job: the client cannot sign either (as before)');
+reset role; select tst.co_as('564', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.decline_change_order(%L, 'no')$q$, tst.co_id('564', 'a1'))) = '22023 change_order_job_closed',
+              'T566 a closed job: the office cannot write a decline');
+reset role;
+select tst.ok((select status from public.change_orders where id = tst.co_id('564', 'a1')) = 'sent'
+              and not exists (select 1 from public.change_order_approvals where change_order_id = tst.co_id('564', 'a1')),
+              'T566 the refusals wrote nothing');
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r ->> 'status' = 'approved' and jsonb_array_length(r -> 'lines') = 1 from (select public.portal_change_order(:'t564_tok2') r) x),
+              'T567 an approved change order of a closed job stays readable on the page');
+select tst.ok((public.portal_change_order(:'t564_tok3') ->> 'status') = 'declined'
+              and (public.portal_decline_change_order(:'t564_tok3', 'again') ->> 'status') = 'replay',
+              'T567 a declined one stays readable; declining again is a replay, not a refusal');
+reset role;
+rollback;
+\echo 'T564–T567 a change order on a closed job (#3736) ok'
 \echo 'ALL TESTS PASSED'

@@ -85,7 +85,7 @@ const CREATES: Creates = {
   "lead.visit": (o) => [o.jobId, o.visitId], "lead.add": (o) => [o.id], "visit.assign": none,
   "estimate.add": (o) => [o.id, o.versionId, o.optionId], "estimate.send": none, "estimate.save": (o) => [o.id, o.versionId],
   // «Доп. работы» (spec 82 §4.4): the save makes the change order (an upsert — UNSURE_KINDS); approve / delete wait for it
-  "co.save": (o) => [o.id], "co.approve": none, "co.delete": none,
+  "co.save": (o) => [o.id], "co.approve": none, "co.delete": none, "co.send": none, "co.revoke": none, "co.decline": none,
   "estimate.approve": (o) => [o.jobId, o.invoiceId], "payment.record": (o) => [o.id], "invoice.issue": (o) => [o.id], "invoice.void": none, "job.cancel": none,
   "job.schedule": (o) => [o.visitId], "company.save": none, "license.save": (o) => [o.license.id], "license.remove": none,
   "contact.save": (o) => [o.contact.id], "contact.remove": none,
