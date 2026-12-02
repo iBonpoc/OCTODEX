@@ -34,6 +34,7 @@ import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { canCountersign, canManageLink, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
+import { ActionList, type ActionItem } from "@/ui/actionList";
 import type { IconRowItem } from "@/ui/iconRow";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { estimateRemind } from "@/features/estimateRemind";
@@ -689,9 +690,10 @@ function useSendGo(e: Estimate, force: boolean) {
 }
 
 /**
- * «Отправить клиенту» (#2218, visual v2 «Шторка»): who and where; the check (C5) when something holds it; ONE main button — by SMS
- * when there is a phone, else by mail — that, pressed, sends at once (MAP §13 п.1: no countdown, the press is the confirmation; rule 5:
- * the toast's «Вернуть» takes a draft's send back); under it two in a row: the other way and «Ссылка».
+ * «Отправить клиенту» (#2218, #3388; DS §9в.3 `ActionList`): who; the check (C5) when something holds it — then no ways to send until
+ * it is fixed or «Всё равно»; else the ways as rows of one list: «SMS · phone», «Email · address», «Копировать ссылку». A press sends at
+ * once (MAP §13 п.1: no countdown, the press is the confirmation) and the sheet goes; the send's own toast carries «Вернуть» for a
+ * draft (rule 5), so the rows carry no `done` of their own.
  */
 function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
   const store = useStore();
@@ -702,18 +704,19 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     setForce(false);
     onClose();
   };
-  /** MAP §13 п.1: no countdown — the press IS the confirmation; the send is in the queue at once (rule 6), the toast's «Вернуть» takes a draft's send back (rule 5) */
-  const go = async (how: "sms" | "email" | "copy") => {
-    if (await send(how)) close(); // sent: the sheet goes (a second press would send again), the toast says it and offers «Вернуть»
+  /** the row closes the sheet itself (ActionList); the send goes into the queue at once (rule 6) and its toast says what happened */
+  const go = (how: "sms" | "email" | "copy") => {
+    void send(how);
   };
-  const mainHow: "sms" | "email" | null = customer?.phone ? "sms" : customer?.email ? "email" : null;
+  const ways: ActionItem[] = [
+    ...(customer?.phone ? [{ key: "sms", title: t("ue.sendSms"), subtitle: customer.phone, icon: "message" as const, onPress: () => go("sms") }] : []),
+    ...(customer?.email ? [{ key: "email", title: t("ue.sendEmail"), subtitle: customer.email, icon: "send" as const, onPress: () => go("email") }] : []),
+    { key: "copy", title: t("ue.copyLink"), icon: "link", group: 1, onPress: () => go("copy") },
+  ];
   return (
     <Sheet visible={visible} onClose={close} title={t("ue.send")}>
       <View style={{ gap: space[3] }}>
         <T v="body">{customer?.name}</T>
-        <T v="caption" tone="mut">
-          {[customer?.phone, customer?.email].filter(Boolean).join(" · ")}
-        </T>
         {issues ? (
           <SendCheck
             id="send-check"
@@ -731,34 +734,9 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
             }
             onForce={() => setForce(true)}
           />
-        ) : null}
-        <View testID="send-buttons" style={{ gap: space[2] }}>
-          {mainHow ? (
-            <View testID={mainHow === "sms" ? "send-sms" : "send-email"}>
-              <Button
-                label={t("ue.send")}
-                accessibilityLabel={`${t("ue.send")}: ${t(mainHow === "sms" ? "ue.sendSms" : "ue.sendEmail")}`}
-                icon={mainHow === "sms" ? "message" : "send"}
-                size="bar"
-                full
-                onPress={() => go(mainHow)}
-                disabled={!!issues}
-              />
-            </View>
-          ) : null}
-          {/* the other way and «Ссылка» — two in a row (compact, visual v2) */}
-          <RowView gap={space[2]}>
-            {mainHow === "sms" && customer?.email ? (
-              <View testID="send-email" style={{ flex: 1, minWidth: 0 }}>
-                <Button label={t("ue.sendEmail")} icon="send" variant="secondary" full onPress={() => go("email")} disabled={!!issues} />
-              </View>
-            ) : null}
-            <View testID="send-copy" style={{ flex: 1, minWidth: 0 }}>
-              <Button label={t("proto.money.act.link")} accessibilityLabel={t("ue.copyLink")} icon="link" variant="secondary" full onPress={() => go("copy")} disabled={!!issues} />
-            </View>
-          </RowView>
-        </View>
-        <Divider />
+        ) : (
+          <ActionList label={t("ue.send")} items={ways} testID="send" />
+        )}
         <T v="caption" tone="mut">
           {t("ue.sendNote")}
         </T>

@@ -27,7 +27,7 @@ exports.run = async (h) => {
   await tid("est-send").first().click();
   await tid("send-sms").waitFor({ timeout: 8000 });
   h.expect((await est())?.status === "draft", "a draft before the press");
-  await tid("send-sms").getByRole("button").click();
+  await tid("send-sms").click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k) ?? "{}")?.db?.estimates?.find((e) => e.id === id)?.status === "sent", [DB_KEY, EID], { timeout: 5000 });
   h.expect((await est())?.status === "sent", "the press sends at once — no countdown to wait out");
   h.expect((await tid("send-undo").count()) === 0, "no countdown button (send-undo)");
