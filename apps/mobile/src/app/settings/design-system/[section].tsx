@@ -11,6 +11,7 @@ import { TokenSections } from "@/features/showcase/Tokens";
 import { ShowcaseThemeButton } from "@/features/showcase/ThemeSwitch";
 import { WindowsSection } from "@/features/showcase/Windows";
 import { SelectorsSection } from "@/features/showcase/Selectors";
+import { ArcPickerSection } from "@/features/showcase/ArcPicker";
 import { ButtonsSection } from "@/features/showcase/Buttons";
 import { NoticesSection } from "@/features/showcase/Notices";
 import { HapticsSection } from "@/features/showcase/Haptics";
@@ -18,6 +19,7 @@ import { RowsSection } from "@/features/showcase/Rows";
 import { BrandSection } from "@/features/showcase/Brand";
 import { IconsSection } from "@/features/showcase/Icons";
 import { ChoiceSection } from "@/features/showcase/Choice";
+import { ChecklistSection } from "@/features/showcase/Checklist";
 import { ChoiceListsSection } from "@/features/showcase/ChoiceLists";
 import { ProtoObject } from "@/features/showcase/ProtoObject";
 import { ProtoLists } from "@/features/showcase/ProtoLists";
@@ -43,12 +45,14 @@ export default function DesignSystemSection() {
       {s.id === "motion" ? <TokenSections screen="motion" /> : null}
       {s.id === "buttons" ? <ButtonsSection /> : null}
       {s.id === "selectors" ? <SelectorsSection /> : null}
+      {s.id === "selectors" ? <ArcPickerSection /> : null}
       {s.id === "windows" ? <WindowsSection /> : null}
       {s.id === "notices" ? <NoticesSection /> : null}
       {s.id === "haptics" ? <HapticsSection /> : null}
       {s.id === "rows" ? <RowsSection /> : null}
       {s.id === "fields" ? <FieldsSection /> : null}
       {s.id === "choice" ? <ChoiceSection /> : null}
+      {s.id === "choice" ? <ChecklistSection /> : null}
       {s.id === "choice" ? <ChoiceListsSection /> : null}
       {s.id === "brand" ? <BrandSection /> : null}
       {s.id === "icons" ? <IconsSection /> : null}

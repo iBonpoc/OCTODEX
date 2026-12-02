@@ -137,4 +137,9 @@ describe("shownLineQty (Сметы №2: JobLinesBlock showed the raw quantity)"
     expect(shownLineQty("3")).toBe("3");
     expect(shownLineQty("abc")).toBe("abc");
   });
+  it("#3131 С13: an approved change order stays in the job's sum when its lines change (server t18: lines + co_total_cents)", () => {
+    let d: DB = { ...makeSeed(), changeOrders: [{ id: "co1", jobId: "j3", lines: [], amountCents: 10_000, taxCents: 0, status: "approved" }, { id: "co2", jobId: "j3", lines: [], amountCents: 99, taxCents: 0, status: "draft" }] };
+    d = withJobLine(d, line({ id: "l1", jobId: "j3", quantity: "1", unitPriceCents: 100_000 }));
+    expect(d.jobs.find((j) => j.id === "j3")!.amountCents).toBe(110_000);
+  });
 });

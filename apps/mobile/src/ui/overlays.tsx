@@ -17,6 +17,7 @@ import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage 
 import { useScrollFade } from "./scrollFade";
 import { noteQuestionCancelled, registerDirtySheet } from "./dirtySheets";
 import { BlurView } from "expo-blur";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
@@ -343,6 +344,7 @@ export function Sheet({
   onEscape,
   canClose,
   footer: footerNow,
+  sticky,
   height: heightNow = "fit",
   onBack: onBackNow,
   help: helpNow,
@@ -353,6 +355,8 @@ export function Sheet({
   children: ReactNode;
   /** the pinned bottom bar (DS Б1): the main action, always in view above the keyboard; the body scrolls above it */
   footer?: ReactNode;
+  /** #3247 (DS А3): what stays pinned under the header while the body scrolls — the search of a long list */
+  sticky?: ReactNode;
   /** `fit` — by the content (default), at most `sheetHeightRatio`; `medium` — half the screen, can be pulled to `large`;
    *  `large` — nearly the full screen. Centred windows from 820 are always by the content. */
   height?: "fit" | "medium" | "large";
@@ -835,6 +839,7 @@ export function Sheet({
                 <View style={{ height: space[2] }} />
               )}
             </View>
+            {sticky && !ask ? <View testID="sheet-sticky" style={{ paddingBottom: space[2] }}>{sticky}</View> : null}
             {ask ? (
               <View style={{ gap: space[3] }} accessibilityLiveRegion="polite">
                 <T v="heading">{t("sheet.unsavedTitle")}</T>
@@ -1292,4 +1297,20 @@ export function useToast() {
   const v = useContext(ToastCtx);
   if (!v) throw new Error("useToast outside ToastProvider");
   return v;
+}
+
+/**
+ * A full-screen mode (DS Б11: the signature, the canvas, a photo, a colour sample): the whole screen, no tabs, closed only by its own
+ * button or Android «Назад» / Esc (`onClose`) — no swipe down, so it does not close by accident. `statusBar` — the icons' tone over the
+ * content (a light sample — "dark"). Fades in and out; every orientation. The one place a full-screen `Modal` is drawn (rule 29).
+ */
+export function FullscreenOverlay({ visible, onClose, statusBar, testID, children }: { visible: boolean; onClose: () => void; statusBar?: "light" | "dark"; testID?: string; children: ReactNode }) {
+  return (
+    <Modal visible={visible} animationType="fade" onRequestClose={onClose} supportedOrientations={ALL_ORIENTATIONS} statusBarTranslucent>
+      {statusBar ? <StatusBar style={statusBar} /> : null}
+      <View testID={testID} style={{ flex: 1 }}>
+        {children}
+      </View>
+    </Modal>
+  );
 }

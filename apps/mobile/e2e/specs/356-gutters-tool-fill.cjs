@@ -6,6 +6,7 @@
  *   actions (↶ ↷ 🗑) and the storey have none; picking the other moves the fill.
  * Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const ACC = "rgb(251, 255, 0)"; // design-tokens: acc #FBFF00 (both themes), as e2e/accent.cjs
 
 exports.run = async (h) => {
@@ -37,7 +38,7 @@ exports.run = async (h) => {
     );
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

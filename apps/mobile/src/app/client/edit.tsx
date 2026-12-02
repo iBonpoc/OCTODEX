@@ -28,12 +28,14 @@ import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
 import { FieldRow } from "@/ui/pairs";
+import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { EditorScreen } from "@/ui/templates";
 
 /**
  * Новый / правка клиента — шаблон «Редактор» (prototype v2, wireframes-v2 «Новый клиент», LAYOUT-RULES §3): fields in groups with
  * their titles, labels over the fields, the name as a pair «Имя · Фамилия» in a row, the street and the city in a row; ONE step
- * «Создать клиента» / «Сохранить» pinned at the bottom (EditorScreen), held back with its reason until the form is enough;
+ * «Создать клиента» / «Сохранить» pinned at the bottom (EditorScreen), always active (DS §11 п.3, #3348): the hint over it says the
+ * first thing missing; a press with a missing field puts the error under every one and scrolls to the first (`useRequiredForm`);
  * «назад» with unsaved changes asks «Выйти без сохранения?» (rule 5). The rules of the form (features/clientForm) are only called.
  *
  * The client form (docs/specs/13-app-structure.md §3.3 «Изменить», wave 4; spec 56 §3а.5): first name, last name, company; the
@@ -72,6 +74,7 @@ export default function EditClient() {
   const snap = JSON.stringify([name, phones.map((x) => [x.number, x.label]), emails.map((e) => e.address), address, city, sourceId, billingOwn, billing, taxExempt, taxNote]);
   const [first] = useState(snap);
   const dirty = snap !== first;
+  const form = useRequiredForm();
   // the form is the office's: the tech has no «Изменить» and the server refuses his customers update (customers_update)
   if (store.role === "tech" || (!creating && !c)) {
     return (
@@ -86,12 +89,18 @@ export default function EditClient() {
   const filled = phones.map((x) => x.number.trim()).filter(Boolean);
   const email = emails.map((e) => e.address.trim()).find(Boolean) ?? "";
   // a new client: a name and one way to reach them (13 §3.3) plus the address of the first property (addCustomer makes it);
-  // an existing one may have neither phone nor email (a business client)
-  const ok =
-    nameOk(name) &&
-    filled.every(phoneOk) &&
-    (!billingOwn || billingOk(billing)) &&
-    (!creating || ((filled.length > 0 || email.trim().includes("@")) && !!(address.trim() || city.trim())));
+  // an existing one may have neither phone nor email (a business client). Each problem stands under its field (DS §11 п.3, #3348)
+  const missing = [
+    ...(nameOk(name) ? [] : [{ id: "clientName", text: t("client.f.nameNeeded") }]),
+    ...(!filled.every(phoneOk)
+      ? [{ id: "reach", text: t("proto.client.form.phoneBad") }]
+      : creating && !(filled.length > 0 || email.trim().includes("@"))
+        ? [{ id: "reach", text: t("proto.client.form.reach") }]
+        : []),
+    ...(creating && !(address.trim() || city.trim()) ? [{ id: "address", text: t("proto.client.form.address") }] : []),
+    ...(!creating && billingOwn && !billingOk(billing) ? [{ id: "billing", text: t("proto.client.form.billing") }] : []),
+  ];
+  const reach = form.field("reach");
 
   const save = () => {
     const parts = { firstName: name.first, lastName: name.last, companyName: name.company };
@@ -133,43 +142,33 @@ export default function EditClient() {
     back();
   };
 
-  // why the step is held back: the first thing missing (the button never just goes grey without a word)
-  const why = !nameOk(name)
-    ? t("client.f.nameNeeded")
-    : !filled.every(phoneOk)
-      ? t("proto.client.form.phoneBad")
-      : creating && !(filled.length > 0 || email.trim().includes("@"))
-        ? t("proto.client.form.reach")
-        : creating && !(address.trim() || city.trim())
-          ? t("proto.client.form.address")
-          : billingOwn && !billingOk(billing)
-            ? t("proto.client.form.billing")
-            : undefined;
   return (
     <EditorScreen
       testID="client-form"
       title={creating ? t("clients.new") : t("client.editTitle")}
       back={back}
       dirty={dirty}
-      save={{ testID: "client-save", label: creating ? t("clients.create") : t("ue.save"), disabled: !ok, reason: ok ? undefined : why, onPress: save }}
+      // the step stays pressable (DS §11 п.3): the first thing missing is said over it once something is typed; a press shows them all
+      save={{ testID: "client-save", label: creating ? t("clients.create") : t("ue.save"), reason: dirty ? missing[0]?.text : undefined, onPress: () => form.submit(missing, save) }}
     >
       <FieldGroup title={t("proto.client.form.who")}>
         <FieldRow>
           <Labeled label={t("client.f.first")}>
-            <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" />
+            <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" field={form.field("clientName")} />
           </Labeled>
           <Labeled label={t("client.f.last")}>
-            <TextField type="name" value={name.last} onChangeText={setPart("last")} placeholder={t("client.f.last")} />
+            <TextField type="name" value={name.last} onChangeText={(v) => { setPart("last")(v); form.field("clientName").clear(); }} placeholder={t("client.f.last")} />
           </Labeled>
         </FieldRow>
         <Labeled label={t("client.f.company")}>
-          <TextField type="text" value={name.company} onChangeText={setPart("company")} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
+          <TextField type="text" value={name.company} onChangeText={(v) => { setPart("company")(v); form.field("clientName").clear(); }} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
         </Labeled>
       </FieldGroup>
 
       <FieldGroup title={t("proto.client.form.reachTitle")}>
         {/* as iPhone «Контакты» (spec 56 §3а.5, DS §9 А14а): ⊖ removes (the form is saved or left as a whole — no toast here),
             the label is a menu, «Сделать основным» moves a number up; the first one is the primary */}
+        <Anchored field={reach}>
         <MultiValueField<PhoneLabel>
           testID="client-phones"
           rows={phones.map((x) => ({ id: x.k, label: x.label, value: x.number }))}
@@ -181,11 +180,12 @@ export default function EditClient() {
           addLabel={t("cw4.addPhone")}
           removeLabel={t("cw4.removePhone")}
           menuTitle={t("cw4.menu")}
-          onChange={(id, patch) => setPhones((xs) => xs.map((x) => (x.k === id ? { ...x, ...(patch.label ? { label: patch.label } : null), ...(patch.value !== undefined ? { number: patch.value } : null) } : x)))}
+          onChange={(id, patch) => { reach.clear(); setPhones((xs) => xs.map((x) => (x.k === id ? { ...x, ...(patch.label ? { label: patch.label } : null), ...(patch.value !== undefined ? { number: patch.value } : null) } : x))); }}
           onRemove={(id) => setPhones((xs) => xs.filter((x) => x.k !== id))}
           onAdd={() => setPhones((xs) => [...xs, line({ number: "", label: "mobile" }, nextKey("p"))])}
           actionsFor={(r, i) => (i > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => setPhones((xs) => [...xs.filter((x) => x.k === r.id), ...xs.filter((x) => x.k !== r.id)]) }] : [])}
         />
+        </Anchored>
         <MultiValueField<string>
           testID="client-emails"
           rows={emails.map((x) => ({ id: x.k, label: "", value: x.address }))}
@@ -197,7 +197,7 @@ export default function EditClient() {
           addLabel={t("cw4.addEmail")}
           removeLabel={t("cw4.removeEmail")}
           menuTitle={t("co.email")}
-          onChange={(id, patch) => setEmails((xs) => xs.map((x) => (x.k === id && patch.value !== undefined ? { ...x, address: patch.value } : x)))}
+          onChange={(id, patch) => { reach.clear(); setEmails((xs) => xs.map((x) => (x.k === id && patch.value !== undefined ? { ...x, address: patch.value } : x))); }}
           onRemove={(id) => setEmails((xs) => xs.filter((x) => x.k !== id))}
           onAdd={() => setEmails((xs) => [...xs, { k: nextKey("e"), address: "" }])}
           actionsFor={(r, i) => (i > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => setEmails((xs) => [...xs.filter((x) => x.k === r.id), ...xs.filter((x) => x.k !== r.id)]) }] : [])}
@@ -207,10 +207,10 @@ export default function EditClient() {
       {p || creating ? (
         <FieldGroup title={t("proto.client.form.addressTitle")}>
           <Labeled label={t("co.street")}>
-            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
+            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" field={creating ? form.field("address") : undefined} />
           </Labeled>
           <Labeled label={t("co.city")}>
-            <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena, CA 91103" />
+            <TextField type="city" value={city} onChangeText={(v) => { setCity(v); form.field("address").clear(); }} placeholder="Pasadena, CA 91103" />
           </Labeled>
         </FieldGroup>
       ) : null}
@@ -245,13 +245,13 @@ export default function EditClient() {
             <ToggleRow testID="client-billing-own" label={t("cw4.billingOther")} caption={billingOwn ? t("client.f.billingHint") : t("cw4.billingOff")} value={billingOwn} onChange={setBillingOwn}>
               <FieldGroup under>
                 <Labeled label={t("prop.street")}>
-                  <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} />
+                  <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} field={form.field("billing")} />
                 </Labeled>
                 <Labeled label={t("prop.unit")}>
                   <TextField type="unit" value={billing.unit ?? ""} onChangeText={setB("unit")} placeholder={t("prop.unit")} />
                 </Labeled>
                 <Labeled label={t("co.city")}>
-                  <TextField type="city" value={billing.city} onChangeText={setB("city")} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} />
+                  <TextField type="city" value={billing.city} onChangeText={(v) => { setB("city")(v); form.field("billing").clear(); }} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} />
                 </Labeled>
                 <FieldRow>
                   <Labeled label={t("co.state")}>

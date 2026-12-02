@@ -322,6 +322,11 @@ export const component = {
    *  the field; a list (not a menu) opens past `menuMaxItems` items or a label longer than `menuMaxChars`, or when a row has a picture;
    *  search from `searchFrom`; the picture of a part `thumb`; a colour's sample — `swatchField` in the field, `swatchRow` in the list */
   select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 12, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
+  /** arc colour picker (DS §9б.6а, sample S20, #3218; founder 02.12 #3555 «образцы большие… чтоб их сильнее было видно»; designer brainstorm
+   *  #3611): a card like a paper paint chip — the colour fills it, the name on a `strip.h` band at its foot; on a phone the card is `phoneShare`
+   *  of the width (not wider than `card.w`), `card.h` / `card.w` tall; the cards ride an arc `stepDeg` apart whose step is the card's width (`arcFor`), the side ones
+   *  shrink to `minScale` (on a phone they peek ≈ 30 at the edges: the arc length of a step ≈ the card). A tap on the centre card opens the full-screen sample. Snap — `motion.spring` */
+  arcPicker: { card: { w: 300, h: 375 }, phoneShare: 0.72, strip: { h: 64 }, stepDeg: 7, minScale: 0.85 },
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
   /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 24
@@ -345,8 +350,10 @@ export const component = {
   /** StatusPill: 24 high (`chip.h`), radius 12, the icon `icon` 16 and the word 13/600, padding `padL` 7 · `padR` 9; the badge that opens the
    *  status menu (`StatusMenu`, DS А10) — `hMenu` 32 high with a field's frame, so it reads as a thing to press */
   statusPill: { icon: 16, padL: 7, padR: 9, hMenu: 32 },
-  /** CheckList (visual v2): the circle `dot` 20 (empty — a dashed `dash` 1.5 ring), a row `row` 34, one line `line` 1 on the left through the circles */
-  checkList: { dot: 20, row: 34, line: 1, dash: 1.5, glyph: 13 },
+  /** checklist with progress (DS §9 А4, sample S41 Task Progress Card, founder 02.12 #3480 «Сделано 3 из 7. Полоса прогресса.»; designer
+   *  #3260): the circle `dot` 22 (empty — a `mut` ring `dash` 1.5, done — `ink` with the check `glyph` 14), the row `row` 44 (a gloved
+   *  finger, rule 3); the progress bar `bar` 4 under «Сделано N из M» */
+  checkList: { dot: 22, row: 44, dash: 1.5, glyph: 14, bar: 4 },
   /** FigureRow «цифры справа» (visual v2): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 13, a value column `colW` 64 */
   figureRow: { h: 64, icon: 40, iconRadius: 13, colW: 64 },
   /** TimeSlot (visual v2): the hour column `timeW` 44 (hour 15/700, duration 12), the interval plate `interval` 26 of two halves, the notch `notch` 8 */
