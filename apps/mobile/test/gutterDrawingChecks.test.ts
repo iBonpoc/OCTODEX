@@ -1,5 +1,5 @@
 /**
- * Spec 78 (#3449): the drawing's checks — no downspout, the water's path to a downspout (the «slope»), a corner almost closed,
+ * Spec 79 (#3449): the drawing's checks — no downspout, the water's path to a downspout (the «slope»), a corner almost closed,
  * a downspout off its gutter; «Так задумано» keeps a hint away; every limit on both sides.
  */
 import { describe, expect, it } from "vitest";

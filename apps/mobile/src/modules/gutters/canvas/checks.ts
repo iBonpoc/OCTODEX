@@ -1,5 +1,5 @@
 /**
- * The drawing's checks (docs/specs/78-gutters-drawing-checks.md §5.1, #3449). Pure: the drawing in, the hints out — never
+ * The drawing's checks (docs/specs/79-gutters-drawing-checks.md §5.1, #3449). Pure: the drawing in, the hints out — never
  * blocking, never a popup (§5.2, #1856: the canvas shows a quiet «Проверить: N»; the list says where).
  *  - `no_ds`       a chain of gutters (runs joined end to end, one storey) with no downspout: the water has nowhere to go;
  *  - `far_ds`      the water's path from the chain's farthest point to its nearest downspout is longer than the company's
@@ -54,7 +54,7 @@ const okOf = (d: Pick<Drawing, "runs" | "downspouts">): Set<string> => {
 };
 
 /** two ends join (water passes): one storey, within JOIN_IN, not split by the user — split only when BOTH ends carry
- *  «Разъединить угол», as findCorners and autoDs.chains read it (code review 78-1 №1: one end moved away and back keeps the other's mark) */
+ *  «Разъединить угол», as findCorners and autoDs.chains read it (code review 79-1 №1: one end moved away and back keeps the other's mark) */
 function joined(a: DrawnRun, ea: 0 | 1, b: DrawnRun, eb: 0 | 1): boolean {
   if (!sameStory(a, b)) return false;
   if (isOpenEnd(a, ea) && isOpenEnd(b, eb)) return false;
@@ -96,7 +96,7 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
   const ids = new Set(chain.map((r) => r.id));
   const ds = downspouts.filter((x) => ids.has(x.runId));
   if (!ds.length) return null;
-  // nodes: the runs' ends, joined ends one node — union-find, so ends joined through a third one are one node too (review 78-1 №2)
+  // nodes: the runs' ends, joined ends one node — union-find, so ends joined through a third one are one node too (review 79-1 №2)
   const parent = new Map<string, string>();
   const find = (k: string): string => {
     let x = k;
@@ -170,7 +170,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
     if (!path) {
       out.push({ code: "no_ds", key: `no_ds:${head}`, holder: head, runIds: ids, lengthIn: chain.reduce((s, r) => s + runLengthIn(r), 0) });
     } else if (path.pathIn > runPerDsFt * 12) {
-      // the path in 10-ft steps is part of the place: a path that grew is a new place, its hint comes back (review 78-1 №3)
+      // the path in 10-ft steps is part of the place: a path that grew is a new place, its hint comes back (review 79-1 №3)
       out.push({ code: "far_ds", key: `far_ds:${head}:${Math.floor(path.pathIn / 120)}`, holder: head, runIds: [path.runId, ...ids.filter((i) => i !== path.runId)], lengthIn: path.pathIn, dropIn: dropOver(path.pathIn) });
     }
   }
@@ -182,9 +182,9 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   for (let i = 0; i < live.length; i++) {
     for (let j = i + 1; j < live.length; j++) {
       const A = live[i]!, B = live[j]!;
-      // one chain already (joined at the other end): not a forgotten corner (review 78-1 №7)
+      // one chain already (joined at the other end): not a forgotten corner (review 79-1 №7)
       if (!sameStory(A, B) || chainOfRun.get(A.id) === chainOfRun.get(B.id)) continue;
-      // the gap is the drawing's, so is its limit: a quarter of the shorter DRAWN gutter (spec 78 §5.1)
+      // the gap is the drawing's, so is its limit: a quarter of the shorter DRAWN gutter (spec 79 §5.1)
       const lim = Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(drawnLengthIn(A), drawnLengthIn(B)));
       let pick: { ea: 0 | 1; eb: 0 | 1; gap: number } | null = null;
       for (const ea of [0, 1] as const) {

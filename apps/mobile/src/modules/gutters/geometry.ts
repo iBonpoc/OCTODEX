@@ -31,7 +31,7 @@ export interface DrawnRun {
     dsAuto?: true;
     /** how many downspouts the program had put on this gutter the user took off by hand (#1246): the chain wants that many less (a count, not a ban: one removal never removes the rest) */
     dsAutoOff?: number;
-    /** «Так задумано» on the drawing's checks (spec 78 §5.2, #3449): the keys of the hints the user kept — not shown again */
+    /** «Так задумано» on the drawing's checks (spec 79 §5.2, #3449): the keys of the hints the user kept — not shown again */
     checkOk?: string[];
   };
   /** the user removed the end cap at this end (start, end) */
@@ -46,7 +46,7 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId"> {
   atIn: number;
   /** put by the program (spec 33-gutters-ds-auto, #1246), not by hand: it is recounted when the chain changes; moved or edited by hand — it is yours */
   auto?: true;
-  /** «Так задумано» on the drawing's checks (spec 78 §5.2) for a downspout off every gutter */
+  /** «Так задумано» on the drawing's checks (spec 79 §5.2) for a downspout off every gutter */
   checkOk?: string[];
 }
 
