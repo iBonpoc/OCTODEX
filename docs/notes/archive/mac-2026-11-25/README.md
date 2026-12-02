@@ -1,5 +1,7 @@
 # Материалы по дизайну с Mac, которых не было в репозитории (25.11.2026)
 
+Статус: архив с 02.12.2026 (#3382) · не правится · чем заменено — журнал `../../review-v2/founder-answers-1.md` (раздел «Восстановлено 25.11.2026»), `docs/ai/MAC.md`. Две точные копии из `side-session-notes/` удалены после сверки: `HANDOVER-2412-design.md` → `docs/notes/review-v2/q10-gutters-menu/v3/HANDOVER.md`, `HANDOVER-estimate-round3.md` → `docs/notes/review-v2/HANDOVER-estimate-round3.md`.
+
 Собрал чат-мост на Mac по просьбе чата «Дизайн-система: перенос выбора основателя» (слово основателя 25.11). Только копии: на Mac ничего не удалено. Картинки — JPEG, длинная сторона ≤ 1280; исходники — в `~/GoRix/notes` и архиве `~/GoRix/archive/notes-images-2026-11-24.zip` (опись `docs/notes/MAC-ARCHIVE.md`). Пути внутри этой папки повторяют пути в `~/GoRix/notes` (кроме `side-session-notes/`).
 
 ## Документы папки
@@ -15,7 +17,7 @@
 
 ## Чего на Mac не нашёл
 - Дословной записи «плиток 3, а не 5» (ни в `~/GoRix/notes`, ни в заметках побочных чатов, ни поиском по этой фразе в лентах локальных чатов GoRix). Ближайшее — документы «Денег» выше.
-- Файла `HANDOVER-ds-showcase.md` нет нигде в `~/GoRix`. По витрине есть только `docs/notes/memory/gorix-octodex/project-ds-showcase-deferred.md` и тексты `ds-showcase/`.
+- Файла `HANDOVER-ds-showcase.md` нет нигде в `~/GoRix`. По витрине есть только `docs/notes/archive/memory/gorix-octodex/project-ds-showcase-deferred.md` и тексты `ds-showcase/`.
 - В `~/Desktop` и `~/Downloads` файлов с именами GoRix / OCTODEX / «Наряд» нет (смотрел только имена, содержимое личных папок не читал).
 
 ## Не положено сюда
