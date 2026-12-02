@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   approvedChangeOrdersCents, changeOrderApproveOp, changeOrderCount, changeOrderDeclineOp, changeOrderLinesOk, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp,
-  CHANGE_ORDER_MOVES, changeOrderTax, coUnitOf, coUnitOk, coJobCancelled, declineReasonOf, linkTokenOf, withChangeOrderMarks,
+  CHANGE_ORDER_MOVES, changeOrderTax, coNameOf, coUnitOf, coUnitOk, coJobCancelled, declineReasonOf, linkTokenOf, withChangeOrderMarks,
 } from "../src/data/changeOrders";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -182,6 +182,23 @@ describe("unit:changeOrders", () => {
       expect(coUnitOf("\u200b \n")).toBeUndefined();
       expect(coUnitOf(undefined)).toBeUndefined();
       expect(coUnitOf(null)).toBeUndefined();
+    });
+  });
+  describe("#3764: a line's name and description — the server's check (migration 20261117960000)", () => {
+    const line = (over: object) => ({ id: "a", name: "Gutter", quantity: "1", unitPriceCents: 500, ...over }) as never;
+    it("ordinary text, emoji with joiners, a description with line breaks and tabs — taken", () => {
+      expect(changeOrderLinesOk([line({ name: "Водосток 👨\u200d👩\u200d👧 «Ø» café", description: "line one\nline two\tend\r\n" })])).toBe(true);
+      expect(changeOrderLinesOk([line({ description: null })])).toBe(true);
+    });
+    it("a direction override, a zero-width space, a line break in a name; an isolate, a control character, not a text in a description — refused", () => {
+      for (const name of ["Gutter \u202eevif", "Gutter\u200bhidden", "two\nlines", "\ufeffcap", "a\u2066b", "a\u0081b", "\u009b"]) expect(changeOrderLinesOk([line({ name })]), JSON.stringify(name)).toBe(false);
+      for (const description of ["ok\u2066hidden\u2069", "bell\u0007", "c1\u0081", "nul\u0000", 5]) expect(changeOrderLinesOk([line({ description })]), JSON.stringify(description)).toBe(false);
+    });
+    it("a name from anywhere is cleaned to one the server takes", () => {
+      expect(coNameOf("Gutter \u202eevif\u200b  cap\n")).toBe("Gutter evif cap");
+      expect(coNameOf("a\u0081b")).toBe("a b");
+      expect(changeOrderLinesOk([line({ name: coNameOf("A\u2066B\u2069") })])).toBe(true);
+      expect(coNameOf("👨\u200d👩")).toBe("👨\u200d👩");
     });
   });
 });
