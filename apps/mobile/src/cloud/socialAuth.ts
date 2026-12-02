@@ -88,11 +88,13 @@ const isCancel = (e: unknown) => {
 export interface AppleDeps {
   nonce: () => Promise<{ raw: string; hashed: string }>;
   /** Apple's sheet: the hashed nonce in, the token and (first time only) the name out */
-  sheet: (hashedNonce: string) => Promise<{ identityToken: string | null; fullName?: { givenName?: string | null; familyName?: string | null } | null }>;
+  sheet: (hashedNonce: string) => Promise<{ identityToken: string | null; authorizationCode?: string | null; fullName?: { givenName?: string | null; familyName?: string | null } | null }>;
   /** Supabase: the token with the RAW nonce → a session; the user's id and kept name */
   signIn: (token: string, rawNonce: string) => Promise<{ error: string | null; userId?: string; keptName?: string | null; email?: string | null }>;
   /** the name to the profile (public.users) — only when the profile has none of its own */
   saveName: (userId: string, name: string, email: string | null) => Promise<void>;
+  /** #3395 (spec 52 §15.9 п.1): the one-time code to the server, which keeps Apple's refresh token for the revoke on deletion */
+  sendCode: (code: string) => Promise<unknown>;
 }
 
 const realApple = (): AppleDeps => {
@@ -114,6 +116,7 @@ const realApple = (): AppleDeps => {
       await supabase.from("users").update({ full_name: name }).eq("id", userId);
       await supabase.auth.updateUser({ data: { full_name: name } });
     },
+    sendCode: (code) => supabase.functions.invoke("apple-token", { body: { code } }),
   };
 };
 
@@ -129,6 +132,8 @@ export async function signInApple(d: AppleDeps = realApple()): Promise<SocialRes
   if (!cred.identityToken) return "apple: no token";
   const r = await d.signIn(cred.identityToken, raw);
   if (r.error) return r.error;
+  // fire and forget: a failure never breaks the sign-in (the next Apple sign-in brings a new code — С1)
+  if (cred.authorizationCode) void Promise.resolve().then(() => d.sendCode(cred.authorizationCode!)).catch(() => {});
   const name = appleName(cred.fullName);
   // the first sign-in only, never over a name the account has (a failure here does not undo the sign-in)
   if (name && r.userId && !r.keptName) await d.saveName(r.userId, name, r.email ?? null).catch(() => {});

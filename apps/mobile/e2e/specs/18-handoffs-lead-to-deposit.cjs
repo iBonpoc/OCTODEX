@@ -30,7 +30,7 @@ exports.run = async (h) => {
 
   // S6: sent (the link goes to the client when it is copied / shared)
   await require("../estimateLine.cjs").saveSend(h); await h.page.waitForTimeout(700);
-  await h.page.getByTestId("send-copy").getByRole("button").first().click(); await h.page.waitForTimeout(400);
+  await h.page.getByTestId("send-copy").click(); await h.page.waitForTimeout(400);
   db = await h.db();
   const lead = db.leads.find((l) => l.id === lead0.id);
   const cust = db.customers.find((c) => c.id === lead.customerId);
