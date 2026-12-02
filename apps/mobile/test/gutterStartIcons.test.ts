@@ -1,6 +1,7 @@
 /**
- * #3583 п.2 (audit #3565, rule 32 «у каждого пункта свой значок»): on «Начать замер» a place's row wore the address's pin — the
- * icon every address fact has (FACT_ICON.addr). A place is a property: its row has the property's icon, another drawing than the pin.
+ * #3583 п.2 (audit #3565): a client's place picked for a measurement wore the address's pin (FACT_ICON.addr). DS «Смыслы не делят
+ * значок»: a client's property — `property`, an address — `pin` (only a mark on a map). Both places the module picks a property —
+ * «Начать замер» and the drawing's link sheet — show `property`.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,6 +10,7 @@ import { icons } from "@octo/design-tokens/src/icons";
 import { FACT_ICON } from "@/ui/listCardLayout";
 
 const src = readFileSync(join(__dirname, "../src/modules/gutters/list/StartScreen.tsx"), "utf8");
+const link = readFileSync(join(__dirname, "../src/modules/gutters/draw/LinkSheet.tsx"), "utf8");
 
 describe("unit:gutterStartIcons — a place's row on «Начать замер»", () => {
   it("its icon is the property's, not the address's pin, nor the same drawing", () => {
@@ -18,5 +20,9 @@ describe("unit:gutterStartIcons — a place's row on «Начать замер»
     const draw = icons as Record<string, string>;
     expect(draw[lead!]).toBeTruthy();
     expect(draw[lead!]).not.toBe(draw[FACT_ICON.addr]);
+  });
+  it("the drawing's link sheet picks a place with the same icon", () => {
+    const icon = /link-place-[\s\S]*?<Icon name="(\w+)"/.exec(link)?.[1];
+    expect(icon).toBe("property");
   });
 });
