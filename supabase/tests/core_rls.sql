@@ -22118,7 +22118,7 @@ select tst.ok((select jsonb_array_length(r -> 'change_orders') = 0 and (r ->> 'c
                  from (select public.portal_estimate('T578tokenOther0123456789abcdefghijk') r) x),
               'T579 another estimate''s token: its own contract, none of the other job''s change orders');
 select tst.ok(public.portal_estimate('T579tokenUnknown123456789abcdefghijk') is null,
-              'T580 an unknown token: nothing');
+              'T580a an unknown token: nothing');
 reset role;
 set session_replication_role = replica;
 update public.change_orders set deleted_at = now() where id = tst.co_id('577', 'a2');
@@ -22126,7 +22126,7 @@ set session_replication_role = origin;
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((select jsonb_array_length(r -> 'change_orders') = 1 and r -> 'change_orders' -> 0 ->> 'number' = 'CO-0001'
                  from (select public.portal_estimate('T577tokenParts0123456789abcdefghijk') r) x),
-              'T580 a deleted change order (even approved) is not on the page');
+              'T580b a deleted change order (even approved) is not on the page');
 reset role;
 set session_replication_role = replica;
 update public.jobs set deleted_at = now() where id = tst.co_id('577', '31');
@@ -22134,7 +22134,48 @@ set session_replication_role = origin;
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((select r ? 'contract_total' and r ->> 'contract_total' is null and r -> 'change_orders' = '[]'::jsonb
                  from (select public.portal_estimate('T577tokenParts0123456789abcdefghijk') r) x),
-              'T580 a deleted job: no contract, no change orders');
+              'T580c a deleted job: no contract, no change orders');
+reset role;
+rollback;
+-- review of #3795 (leader 22): the leader's case — a job of $1,200.00; +$450.00 agreed by word, then the client signs it at
+-- the job; −$200.00 agreed — the page: two change orders (the signature adds no third), the contract $1,450.00; a cancelled
+-- job — no contract, no change orders (as a deleted one; the change order's own page then says the link is no longer valid).
+begin;
+reset role; reset request.jwt.claim.sub;
+select tst.co_fix('579', true, 120000);
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('579', '51');
+set session_replication_role = origin;
+select tst.set_token(tst.co_id('579', '51'), 'T579tokenSigned0123456789abcdefghij');
+reset role; select tst.co_as('579', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('579', 'a1'), tst.co_id('579', '31'), tst.co_doc(tst.co_line('more', '1', 45000)), null, 45000) is not null as t579_s1;
+select public.change_order_approve(tst.co_id('579', 'a1'), 'manual', null, false, 45000) is not null as t579_a1;
+select public.change_order_save(tst.co_id('579', 'a2'), tst.co_id('579', '31'), tst.co_doc(tst.co_line('less', '-1', 20000)), null, -20000) is not null as t579_s2;
+select public.change_order_approve(tst.co_id('579', 'a2'), 'manual', null, false, -20000) is not null as t579_a2;
+reset role; select tst.co_as('579', '13'); set role authenticated;
+select (public.change_order_approve(tst.co_id('579', 'a1'), 'on_site', '<svg>s</svg>', true, 45000) ->> 'signature_added') as t579_signed;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select jsonb_array_length(r -> 'change_orders') = 2 and (r ->> 'contract_total')::bigint = 145000
+                      and r -> 'change_orders' -> 0 ->> 'method' = 'manual' and (r -> 'change_orders' -> 0 ->> 'cents')::bigint = 45000
+                      and (r -> 'change_orders' -> 1 ->> 'cents')::bigint = -20000
+                 from (select public.portal_estimate('T579tokenSigned0123456789abcdefghij') r) x),
+              'T577b +$450 by word then signed, −$200: two change orders, the contract $1,450.00 — the signature counts nothing twice');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'closed' where id = tst.co_id('579', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select jsonb_array_length(r -> 'change_orders') = 2 and (r ->> 'contract_total')::bigint = 145000
+                 from (select public.portal_estimate('T579tokenSigned0123456789abcdefghij') r) x),
+              'T580d a closed job: the contract and its change orders stay on the page');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'cancelled' where id = tst.co_id('579', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r ? 'contract_total' and r ->> 'contract_total' is null and r -> 'change_orders' = '[]'::jsonb
+                 from (select public.portal_estimate('T579tokenSigned0123456789abcdefghij') r) x),
+              'T580d a cancelled job: no contract, no change orders');
 reset role;
 rollback;
 \echo 'T577–T580 the estimate page: the contract in parts (#3131 В3б-2c) ok'

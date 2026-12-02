@@ -1,7 +1,7 @@
 -- #3131 В3б-2c: the client's page of an estimate shows the contract in parts — the estimate and each approved change order
 -- of its job (spec 82 §5, §7: «один документ — две части»; «Экраны» №5 in #3131, 7354379297).
 -- public.portal_estimate = 20261113020000 + two keys at the end:
---   * contract_total — the job's contract (null before the job exists);
+--   * contract_total — the job's contract (null before the job exists, and for a deleted or cancelled job);
 --   * change_orders — [{seq, number, method, approved_at, cents}] of the job's approved, not deleted change orders, by seq.
 -- Only approved ones (what the client agreed to); never costs (change_order_line_costs), the signer, the reason or the
 -- document — the change order's own page (/p/ of its token) shows that. A closed company returns before (as before).
@@ -50,13 +50,15 @@ begin
                                   group by p.invoice_id) x), '{}'::jsonb),
     -- #3131 В3б-2c: the contract in parts — the approved change orders of the estimate's job, oldest first, and the job's
     -- contract (the estimate's part = contract − their sum, as the phone's contractParts). Only what the client agreed to
-    -- and may see: number, №, when and how it was agreed, its amount — no costs, no signer, no draft / sent / declined ones
-    'contract_total', (select j.contract_total_cents from public.jobs j where j.estimate_id = v_id and j.deleted_at is null),
+    -- and may see: number, №, when and how it was agreed, its amount — no costs, no signer, no draft / sent / declined ones.
+    -- A deleted or cancelled job shows neither (the change order's own page says «link no longer valid» then, 930000).
+    'contract_total', (select j.contract_total_cents from public.jobs j
+                        where j.estimate_id = v_id and j.deleted_at is null and j.status <> 'cancelled'),
     'change_orders', coalesce((select jsonb_agg(jsonb_build_object('seq', c.seq, 'number', c.number, 'method', c.approval_method,
                                                                     'approved_at', c.approved_at, 'cents', c.amount_cents)
                                                  order by c.seq)
                                  from public.change_orders c join public.jobs j on j.id = c.job_id
-                                where j.estimate_id = v_id and j.deleted_at is null
+                                where j.estimate_id = v_id and j.deleted_at is null and j.status <> 'cancelled'
                                   and c.status = 'approved' and c.deleted_at is null), '[]'::jsonb));
 end;
 $$;
