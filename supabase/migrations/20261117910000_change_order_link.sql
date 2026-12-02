@@ -1,7 +1,7 @@
 -- #3731 (review of #3131 В2, PR #3730): the phone's «Скопировать ссылку» of a sent change order. send_change_order is no way
 -- to read the link: for a draft it SENDS it (draft → sent, a new link, a journal line) — a phone whose status is stale (the
 -- office revoked the link meanwhile) would send the document past the queue. This door only reads: the live link of a sent
--- change order, or null (a draft, approved / declined, no live link). It writes nothing.
+-- change order, or null (a draft, approved / declined, no live link, the job closed / cancelled / deleted). It writes nothing.
 -- Who: whoever writes the change order (app.change_order_can_write — the same as send_change_order); anyone else and a
 -- change order that is not there — the same 42501 (no telling one from the other). Rule 18: revoke from public, anon,
 -- grant to authenticated. Test: core_rls.sql T560–T563.
@@ -15,6 +15,10 @@ begin
     raise exception 'change order: no such change order' using errcode = '42501';
   end if;
   if co.status <> 'sent' then return null; end if;
+  -- a job closed, cancelled or deleted: no link to hand out (the page would not take a signature — security-check of #3731)
+  if exists (select 1 from public.jobs j where j.id = co.job_id and (j.deleted_at is not null or j.status in ('closed', 'cancelled'))) then
+    return null;
+  end if;
   return app.change_order_live_token(co.id);
 end;
 $$;

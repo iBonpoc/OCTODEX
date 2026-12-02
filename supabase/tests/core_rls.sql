@@ -21873,6 +21873,8 @@ reset role; select tst.co_as('561', '11'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.change_order_link(%L)$q$, tst.co_id('560', 'a1'))) = '42501 '
               and tst.co_err(format($q$select public.change_order_link(%L)$q$, gen_random_uuid())) = '42501 ',
               'T562 another company and no such change order: the same 42501');
+reset role; select tst.co_as('560', '16'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_link(%L)$q$, tst.co_id('560', 'a1'))) = '42501 ', 'T562 sales not on the deal: 42501');
 reset role;
 select tst.ok(not has_function_privilege('anon', 'public.change_order_link(uuid)', 'execute')
               and has_function_privilege('authenticated', 'public.change_order_link(uuid)', 'execute'), 'T562 anon cannot call it (rule 18)');
@@ -21888,6 +21890,22 @@ reset role; select tst.co_as('560', '12'); set role authenticated;
 select public.change_order_save(tst.co_id('560', 'a2'), tst.co_id('560', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
 select public.change_order_approve(tst.co_id('560', 'a2'), 'manual', null, false, 700);
 select tst.ok(public.change_order_link(tst.co_id('560', 'a2')) is null, 'T563 an approved one: no link');
+-- a sent one on a cancelled job: no link; a deleted change order: 42501
+select public.change_order_save(tst.co_id('560', 'a3'), tst.co_id('560', '31'), tst.co_doc(tst.co_line('a', '1', 900)), null, 900);
+select public.send_change_order(tst.co_id('560', 'a3')) is not null as t563_sent;
+select tst.ok(public.change_order_link(tst.co_id('560', 'a3')) is not null, 'T563 sent: a link');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'cancelled' where id = tst.co_id('560', '31');
+set session_replication_role = origin;
+reset role; select tst.co_as('560', '12'); set role authenticated;
+select tst.ok(public.change_order_link(tst.co_id('560', 'a3')) is null, 'T563 a cancelled job: no link');
+reset role;
+set session_replication_role = replica;
+update public.change_orders set deleted_at = now() where id = tst.co_id('560', 'a3');
+set session_replication_role = origin;
+reset role; select tst.co_as('560', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_link(%L)$q$, tst.co_id('560', 'a3'))) = '42501 ', 'T563 a deleted change order: 42501');
 rollback;
 \echo 'T560–T563 the link of a change order, read only (#3731) ok'
 \echo 'ALL TESTS PASSED'
