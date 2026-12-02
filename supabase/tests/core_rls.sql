@@ -20295,4 +20295,37 @@ select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError"}]
 rollback;
 \echo 'T482 error reports: 30 days, erased with the account and the company ok'
 
+-- T483 (#1555, spec 78 PR-3, Б3/Ж7): reading — the summary with texts for Studio, the counts without texts for CI; nobody
+-- through the API; people counted only on rows with a company
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e4780000-0000-4000-8000-000000000001', 'err1@a.test', '{"full_name":"Err One"}'),
+  ('e4780000-0000-4000-8000-000000000002', 'err2@b.test', '{"full_name":"Err Two"}'),
+  ('e4780000-0000-4000-8000-000000000003', 'err3@x.test', '{"full_name":"Err Three"}');
+insert into platform.client_errors (company_id, user_id, app_version, build, platform, os, route, kind, message, stack, fingerprint, count, last_at) values
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', '1.0.0', 17, 'ios', '18.1', '/visit/[id]', 'render', 'TypeError', E'a @ x.tsx:1:1\nb @ y.tsx:2:2\nc @ z.tsx:3:3\nd @ w.tsx:4:4', repeat('a', 64), 3, now() - interval '1 day'),
+  ('cb000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000002', '1.0.1', 18, 'android', '14', '/visit/[id]', 'render', 'TypeError', 'a @ x.tsx:1:1', repeat('a', 64), 2, now()),
+  (null, 'e4780000-0000-4000-8000-000000000003', '1.0.1', 18, 'web', 'other', '/leads', 'render', 'TypeError', null, repeat('a', 64), 4, now()),
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', '1.0.1', 18, 'ios', '18.1', null, 'sync', 'SyncError', null, repeat('b', 64), 1, now() - interval '10 days');
+select tst.ok((select records = 9 and companies = 2 and people = 2 and app_version = '1.0.1' and build = 18 and message = 'TypeError'
+                 from platform.errors_summary(7) where fingerprint = repeat('a', 64)),
+              'T483 the summary: records summed, companies and people (people only with a company), the newest version');
+select tst.ok((select count(*) = 0 from platform.errors_summary(7) where fingerprint = repeat('b', 64))
+          and (select count(*) = 1 from platform.errors_summary(30) where fingerprint = repeat('b', 64)),
+              'T483 the window of days');
+select tst.ok((select string_agg(x, ',' order by o) from unnest(
+                 (select proargnames from pg_proc where oid = 'platform.errors_counts(int)'::regprocedure)) with ordinality as u(x, o))
+              = 'p_days,fingerprint,kind,app_version,build,records,companies,people,first_at,last_at',
+              'T483 Б3 the counts for CI: no message, route, stack, company or person — numbers only');
+do $$ begin
+  perform tst.ok(not has_function_privilege('anon', 'platform.errors_summary(int)', 'execute')
+             and not has_function_privilege('authenticated', 'platform.errors_summary(int)', 'execute')
+             and not has_function_privilege('service_role', 'platform.errors_summary(int)', 'execute')
+             and not has_function_privilege('authenticated', 'platform.errors_counts(int)', 'execute')
+             and not has_function_privilege('anon', 'platform.errors_counts(int)', 'execute'),
+                 'T483 Ж7 rule 18: nobody through the API reads the summaries');
+end $$;
+rollback;
+\echo 'T483 error reports: summary for Studio, counts only for CI ok'
+
 \echo 'ALL TESTS PASSED'
