@@ -6,14 +6,14 @@
  * - the parts are words: no row is a code (`snake_case`, `coil.…`, `dsstick.…`), none is «0».
  * Finds things by testID; waits on what it checks.
  */
-const { pickDsKind, skipLength, closeDsMenu, openView, pressWhenStill, canvasAt } = require("../gutters.cjs");
+const { pickDsKind, skipLength, closeDsMenu, openView, pressWhenStill, canvasAt, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

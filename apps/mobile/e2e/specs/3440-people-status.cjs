@@ -49,7 +49,7 @@ exports.run = async (h) => {
   h.expect(/Ivan Sokolov/.test((await small.textContent()) ?? ""), `П1 ${L}: «я» is the default`);
   await small.click();
   await tid("showcase-people-small-emily-park").waitFor({ timeout: 5000 });
-  const order = (await rowsOf("showcase-people-small-")).filter((x) => !/-button$/.test(x));
+  const order = (await rowsOf("showcase-people-small-")).filter((x) => !/-button$|-mark$|-check$/.test(x));
   h.expect(order[0] === "showcase-people-small-~nobody" && order[1] === "showcase-people-small-ivan-sokolov", `П1 ${L}: «Не назначать» first, «я» second (${order.join(",")})`);
   await h.shot("people-menu");
   await tid("showcase-people-small-emily-park").click();
@@ -72,7 +72,7 @@ exports.run = async (h) => {
   await big.click();
   await tid("showcase-people-big-picker-search").waitFor({ timeout: 5000 });
   const search = tid("showcase-people-big-picker-search").locator("input");
-  const listed = async () => (await rowsOf("showcase-people-big-picker-list-")).filter((x) => !/-check$/.test(x));
+  const listed = async () => (await rowsOf("showcase-people-big-picker-list-")).filter((x) => !/-check$|-mark$/.test(x));
   h.expect((await listed()).length === 21, `П2 ${L}: 20 people and «Не назначать» (${(await listed()).length})`);
   await h.shot("people-search");
   await search.fill("park");
@@ -96,7 +96,11 @@ exports.run = async (h) => {
   await tid("showcase-people-crew-button").click();
   await tid("showcase-people-crew-picker-list-emily-park").waitFor({ timeout: 5000 });
   h.expect(await has("showcase-people-crew-picker-list-ivan-sokolov-check"), `П3 ${L}: the crew has «я»`);
+  // several — said from the first frame: «Можно несколько» and «Готово · 1» seen at once, pale until a change (review #3710)
+  h.expect(/Можно несколько/.test(await text("showcase-people-crew-picker-many")), `П3 ${L}: «Можно несколько» on top`);
+  h.expect((await tid("showcase-people-crew-done").getAttribute("aria-disabled")) === "true", `П3 ${L}: «Готово · N» is pale before a change`);
   await tid("showcase-people-crew-picker-list-emily-park").click();
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="showcase-people-crew-done"]')].some((e) => e.getAttribute("aria-disabled") !== "true"), null, { timeout: 3000 });
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="showcase-people-crew-done"]')].some((e) => /2/.test(e.textContent ?? "")), null, { timeout: 3000 });
   await tid("showcase-people-crew-done").click();
   await sheetGone(p);

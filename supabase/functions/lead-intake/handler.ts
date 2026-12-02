@@ -95,7 +95,7 @@ export const MIN_FILL_MS = 3000;
 /** a page open longer than a day is not a person filling a form now */
 export const MAX_FILL_MS = 24 * 60 * 60 * 1000;
 /** the version of the SMS consent text on the page (kept with the consent record; change it with the text) */
-export const CONSENT_VERSION = "sms-v1";
+export const CONSENT_VERSION = "sms-v2"; // #3691: the text gained frequency, HELP and «not a condition of purchase» (CTIA); sms-v1 records stay
 
 export const FORM_TOKEN = /^f[0-9a-f]{32}$/;
 export const HOOK_KEY = /^gxk_[0-9a-f]{64}$/;

@@ -26,8 +26,8 @@ export function DoneCircle({
   /** the words beside the circle: struck through when done */
   title?: string;
   disabled?: boolean;
-  /** visual v2 «Чек-лист» (`CheckList`): the circle `checkList.dot` 20 — open a dashed ring `dash` on the cell, done a light circle
-   *  with a dark check; a row `checkList.row` 34; the done words `mut`, not struck through */
+  /** a checklist item (`CheckList`, DS §9 А4, S41): the circle `checkList.dot` 22 — open a `mut` ring `dash` 1.5, done `ink` with the
+   *  check; a row `checkList.row` 44; the done words `mut` and struck through (#3562) */
   look?: "list";
   testID?: string;
 }) {
@@ -61,9 +61,9 @@ export function DoneCircle({
           height: s,
           borderRadius: radius.pill,
           borderWidth: done ? 0 : list ? k.dash : component.checkbox.border,
-          borderStyle: list && !done ? "dashed" : "solid",
-          borderColor: list ? c.dash : c.mut,
-          backgroundColor: list ? (done ? c.ink : c.surf2) : done ? st.fill : "transparent",
+          borderStyle: "solid",
+          borderColor: c.mut,
+          backgroundColor: list ? (done ? c.ink : "transparent") : done ? st.fill : "transparent",
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -71,7 +71,7 @@ export function DoneCircle({
         {done ? <Icon name="check" s={list ? k.glyph : size.iconSm} color={list ? c.surf : st.on} /> : null}
       </View>
       {title ? (
-        <T v="body" tone={done ? "mut" : "ink"} numberOfLines={list ? 2 : undefined} style={{ flex: 1, textDecorationLine: done && !list ? "line-through" : "none" }}>
+        <T v="body" tone={done ? "mut" : "ink"} numberOfLines={list ? 3 : undefined} style={{ flex: 1, textDecorationLine: done ? "line-through" : "none" }}>
           {title}
         </T>
       ) : null}

@@ -37,6 +37,8 @@ import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { fillStyle } from "@/ui/fill";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
+import { labelTurnDeg, toInner, toOuter, turned, turnPad } from "../canvas/outerTurn";
+import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
 import { deleteTarget, hasCap, type PickedEnd } from "../canvas/endPick";
@@ -161,9 +163,9 @@ const dsSizeText = sizeText; // one format everywhere (#1916)
 const NO_VIEW: PlanView = { k: 1, ox: 0, oy: 0 };
 
 /** the chip with the angle beside a swung end: the same look and place as the live length of a new gutter */
-function SwingChip({ swing, view, box, gap }: { swing: { a: P; b: P; deg: number }; view: PlanView; box: { w: number; h: number; top: number }; gap: number }) {
+function SwingChip({ swing, view, box, gap, out = (q) => q }: { swing: { a: P; b: P; deg: number }; view: PlanView; box: { w: number; h: number; top: number }; gap: number; /** a point of the (maybe turned) canvas on the screen (#2988) */ out?: (q: [number, number]) => [number, number] }) {
   const [chip, setChip] = useState({ w: 0, h: 0 });
-  const a = toScreen(view, swing.a), b = toScreen(view, swing.b);
+  const a = out(toScreen(view, swing.a)), b = out(toScreen(view, swing.b));
   return (
     <View
       pointerEvents="none"
@@ -342,11 +344,33 @@ function DrawCanvas() {
     setView(v);
   }, []);
   // a pinch or a pan commits through `onTouchView`: the view is the person's even if the touch never reached the JS responder (#1667 review)
-  const canvas = useCanvasGestures(viewNow, onTouchView, live, 2, { lim: zoomLim, viewport: size.w > 0 ? size : { w: 390, h: 844 }, onEdge: () => haptics.selection() });
+  /** the turn of the canvas by two fingers (#2988, radians; 0 — north up): kept when the fingers lift — the labels turn back by it, «север вверх» shows */
+  const [turnRad, setTurnRad] = useState(0);
+  const canvas = useCanvasGestures(viewNow, onTouchView, live, 2, { lim: zoomLim, viewport: size.w > 0 ? size : { w: 390, h: 844 }, onEdge: () => haptics.selection() }, { onTurn: setTurnRad, onSnap: () => haptics.selection() });
+  /** where the canvas stands in the window: a finger's point on a turned canvas is read from its absolute place (#2988) */
+  const canvasBox = useRef<React.ComponentRef<typeof View>>(null);
+  const canvasAt = useRef<[number, number]>([0, 0]);
+  /**
+   * The finger's point on the drawing's surface (its own px, as `e.x, e.y` were): not turned — the event's own point, as ever; turned (#2988)
+   * — the absolute point → the canvas → the unturned frame (`toInner`) → less the live scale and shift. The same on an iPhone and the web
+   * (inside a turned view their local points differ)
+   */
+  const pt = (e: { x: number; y: number; absoluteX?: number; absoluteY?: number }): [number, number] => {
+    const th = live.r.value;
+    if (!th || e.absoluteX === undefined || e.absoluteY === undefined) return [e.x, e.y];
+    const q = toInner(th, live.cx.value, live.cy.value, e.absoluteX - canvasAt.current[0], e.absoluteY - canvasAt.current[1]);
+    const k = live.s.value || 1;
+    return [(q.x - live.tx.value) / k, (q.y - live.ty.value) / k];
+  };
+  /** «Север вверх» (spec 33 П39): back to 0° about the canvas's centre — the point at the centre stays (no shift is needed) */
+  const northUp = () => {
+    live.r.value = withTiming(0, { duration: reduce ? 0 : motion.durBase });
+    setTurnRad(0);
+  };
 
   // the latest values for gesture callbacks and the delayed save
-  const cur = useRef({ drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef });
-  cur.current = { drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef };
+  const cur = useRef({ drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide });
+  cur.current = { drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide };
   // the store of this render for the save that runs later (module.op through the core's queue)
   const storeRef = useRef(store);
   storeRef.current = store;
@@ -532,10 +556,10 @@ function DrawCanvas() {
   const pan = usePanGesture(useJsGestureConfig<NonNullable<Parameters<typeof usePanGesture>[0]>>({
     runOnJS: true,
     maxPointers: 1,
-    simultaneousWith: [canvas.pinch, canvas.pan],
+    simultaneousWith: [canvas.pinch, canvas.pan, canvas.rot],
     onBegin: (e) => {
       setTouching(true);
-      downAt.current = [e.x, e.y];
+      downAt.current = pt(e);
       downTime.current = Date.now();
       threeShown.current = false;
       // held on an end, a corner or a downspout for longPressMs without moving: picked up AT ONCE, before the finger goes (#1272, founder
@@ -609,7 +633,7 @@ function DrawCanvas() {
     onUpdate: (e) => {
       const g = dragRef.current;
       if (!g) return;
-      const p = plan(e.x, e.y);
+      const p = plan(...pt(e));
       const d = cur.current.drawing;
       if (g.kind === "line" && g.pullable) {
         const run = g.pullable.before.runs.find((x) => x.id === g.pullable!.id);
@@ -683,7 +707,7 @@ function DrawCanvas() {
       // the final point is the lift itself; a cancelled stroke (a second finger came) keeps nothing
       const d = cur.current.drawing;
       const id = Crypto.randomUUID();
-      const next = finishStroke(g, d, plan(e.x, e.y), tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) });
+      const next = finishStroke(g, d, plan(...pt(e)), tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) });
       if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner") {
         if (e.canceled) setDrawing(g.before);
         else {
@@ -700,7 +724,7 @@ function DrawCanvas() {
       }
       // a line drawn over a gutter from one end to the other makes no second gutter on it (#1256): say so
       if (next === d && g.kind === "line") {
-        const b = endAt(d, g.a, plan(e.x, e.y), tolIn());
+        const b = endAt(d, g.a, plan(...pt(e)), tolIn());
         const why = e.canceled ? null : lineRefused(d, g.a, b, Number(cur.current.story) || 1, tolIn());
         if (why) {
           haptics.warning();
@@ -717,11 +741,11 @@ function DrawCanvas() {
         quickGrew.current = !!grown && got === grown;
       }
     },
-  }, [canvas.pinch, canvas.pan]));
+  }, [canvas.pinch, canvas.pan, canvas.rot]));
   // a tap: the downspout tool puts one on the nearest run; otherwise pick what is under the finger
   const tap = useTapGesture(useJsGestureConfig<NonNullable<Parameters<typeof useTapGesture>[0]>>({
     runOnJS: true,
-    simultaneousWith: [canvas.pinch, canvas.pan],
+    simultaneousWith: [canvas.pinch, canvas.pan, canvas.rot],
     onBegin: () => {
       liftTap.current = false;
     },
@@ -730,15 +754,18 @@ function DrawCanvas() {
       if (Date.now() - canvas.multiAt.current < MULTI_TAP_MS) { lastTap.current = null; return; } // the fingers of a pinch / two-finger pan lifting are not a tap (a pinch that ended over a length label opened its sheet)
       if (!holdIsTap(hold.current)) return; // a touch that picked something up (a hold) is not a tap: the release does not flip a cap or open a menu (#1272)
       const { drawing: d, tool: tl } = cur.current;
-      const p = plan(e.x, e.y);
+      const p = plan(...pt(e));
       // a tap on a label opens what it says (founder 09.11): a length → its length, a corner → the corner, the
       // fittings word over a downspout → its menu
-      const lab = cur.current.canSave ? sceneRef.current?.labels.find((l) => Math.abs(e.x - l.x) <= l.w / 2 && Math.abs(e.y - l.y) <= l.h / 2) : undefined;
+      const [ex, ey] = pt(e);
+      const lab = cur.current.canSave ? sceneRef.current?.labels.find((l) => Math.abs(ex - l.x) <= l.w / 2 && Math.abs(ey - l.y) <= l.h / 2) : undefined;
       // (the lift of a drag is a tap on the spot on the web: it opens no label it ended over — a downspout dragged under its own word, spec 170)
       if ((lab?.id.startsWith("len:") || lab?.id.startsWith("ds:")) && liftTap.current) return;
       if (lab?.id.startsWith("len:")) {
         setSelected(lab.id.slice(4));
-        setLenEdit(lab.id.slice(4));
+        // 820/1280: the column on the right already holds this gutter's length (its tape) — no window over it, one place to edit
+        // (design-review #3066 №13); 390: the length window
+        if (!cur.current.wide) setLenEdit(lab.id.slice(4));
         return;
       }
       // (the lift of a drag of an end or a corner is a tap on the spot on the web: not a tap on its label, #818 review)
@@ -836,7 +863,7 @@ function DrawCanvas() {
         else setSheet(true); // the run's (or a downspout's) properties: a sheet on the phone, wider the panel is already open
       });
     },
-  }, [canvas.pinch, canvas.pan]));
+  }, [canvas.pinch, canvas.pan, canvas.rot]));
   const fingers = useSimultaneousGestures(pan, tap);
 
   const scene = useMemo(
@@ -1010,7 +1037,16 @@ function DrawCanvas() {
   const cut = corner ? cornerCut(drawing, corner) : null;
   const cornerKind = (kind: "in" | "out") => {
     // the sheet stays open (founder 09.11: a tap closed it) — the kind switches, the cut below follows
-    if (corner && corner.kind !== kind && corner.kind !== "bay") commit(flipFace(cur.current.drawing, corner.runs[0].id));
+    if (!corner || corner.kind === kind || corner.kind === "bay") return;
+    const before = cur.current.drawing;
+    const next = flipFace(before, corner.runs[0].id);
+    winCommit(next); // a draft of the corner's window: «Сохранить» keeps it, «Не сохранять» takes it back (DS §7.3, #3071)
+    // the whole line's side changed: its other corners changed too, under the window — say so (#3071, crm review №4); the window's
+    // «Закрыть → Не сохранять» takes it all back
+    const kinds = (x: Drawing) => new Map(findCorners(x).map((k) => [k.id, k.kind]));
+    const was = kinds(before), now = kinds(next);
+    const others = [...now].filter(([id, k]) => id !== corner.id && was.get(id) !== undefined && was.get(id) !== k).length;
+    if (others > 0) toast.show(t("mod.gutters.draw.sideFlipped", { n: others }));
   };
   // photos (П21.10): only of what the server has (a files row points at the measurement and its element — FK). The
   // module does not save (off, past the trial — founder О2): the photos it has are shown, nothing is added (M5e)
@@ -1127,6 +1163,7 @@ function DrawCanvas() {
   };
   /** «Разъединить угол» (#933): two gutters with their own end caps; the toast brings it back — from the corner's window and from 🗑 with the corner picked (#3066) */
   const splitAt = (cornerId: string) => {
+    if (winRef.current) saveWin(); // «Разъединить» is an action: what the window changed before it stays (DS §7.3, #3071)
     const before = cur.current.drawing;
     const f = findCorners(before).find((x) => x.id === cornerId);
     setCornerSheet(null);
@@ -1481,14 +1518,25 @@ function DrawCanvas() {
   const ghostLen = ghost ? Math.round(Math.hypot(ghost.b[0] - ghost.a[0], ghost.b[1] - ghost.a[1])) : 0;
   const gA = ghost && view ? toScreen(view, ghost.a) : null;
   const gB = ghost && view ? toScreen(view, ghost.b) : null;
+  /** a point of the canvas on the screen: the chips over the canvas stand where the turned drawing shows it (#2988) */
+  const outerPt = (q: [number, number]): [number, number] => {
+    if (!turned(turnRad)) return q;
+    const o = toOuter(turnRad, size.w / 2, size.h / 2, q[0], q[1]);
+    return [o.x, o.y];
+  };
+  const gAo = gA ? outerPt(gA) : null;
+  const gBo = gB ? outerPt(gB) : null;
+  /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
+  const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="draw-screen" onStartShouldSetResponderCapture={() => { touched.current = true; return false; }}>
       {/* no edge swipe back on the canvas (founder 09.11): drawing from the left edge left the screen */}
       <Stack.Screen options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
       {/* the drawing under everything */}
-      <View style={{ position: "absolute", left: 0, right: panelSide, top: 0, bottom: 0 }}>
+      <View ref={canvasBox} collapsable={false} onLayout={() => canvasBox.current?.measureInWindow((x: number, y: number) => { canvasAt.current = [x, y]; })} style={{ position: "absolute", left: 0, right: panelSide, top: 0, bottom: 0 }}>
         <CanvasView
+          turnable
           view={viewNow}
           onView={onTouchView}
           live={live}
@@ -1497,11 +1545,11 @@ function DrawCanvas() {
           gestures={canvas}
           testID="draw-canvas"
           // the grid (#1434): a screen-sized layer under the drawing, following the live view on the UI thread — not clipped on an iPhone
-          under={layers.grid && view && size.w > 0 ? <GridLayer live={live} size={size} minPx={space[6]} testID="draw-grid" /> : null}
+          under={layers.grid && view && size.w > 0 ? <GridLayer live={live} size={size} minPx={space[6]} pad={pad} testID="draw-grid" /> : null}
         >
           <GestureDetector gesture={fingers}>
             <View style={{ width: size.w, height: size.h }} testID="draw-surface">
-              {scene ? <SvgPainter scene={scene} w={size.w} h={size.h} testID="draw-svg" /> : null}
+              {scene ? <SvgPainter scene={scene} w={size.w} h={size.h} pad={pad} turnDeg={-labelTurnDeg(turnRad)} testID="draw-svg" /> : null}
               {gA && gB ? (
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
                   <Svg width={size.w} height={size.h}>
@@ -1625,14 +1673,14 @@ function DrawCanvas() {
             const { width, height } = e.nativeEvent.layout;
             if (width !== ghostChip.w || height !== ghostChip.h) setGhostChip({ w: width, h: height });
           }}
-          style={{ position: "absolute", opacity: ghostChip.w ? 1 : 0, ...ghostChipAt(gA, gB, ghostChip, { w: size.w, h: size.h, top: ins.top + space[8] + space[6] }, dt.labelGap + dt.runWSel) }}
+          style={{ position: "absolute", opacity: ghostChip.w ? 1 : 0, ...ghostChipAt(gAo!, gBo!, ghostChip, { w: size.w, h: size.h, top: ins.top + space[8] + space[6] }, dt.labelGap + dt.runWSel) }}
         >
           <StatusChip status="neutral" label={fmtLen(ghostLen, ch.lenFormat)} />
         </View>
       ) : null}
 
       {/* the angle beside a free end being swung (#818): «90°» when it is held at a step */}
-      {swing && view ? <SwingChip swing={swing} view={view} box={{ w: size.w, h: size.h, top: ins.top + space[8] + space[6] }} gap={dt.labelGap + dt.runWSel} /> : null}
+      {swing && view ? <SwingChip swing={swing} view={view} box={{ w: size.w, h: size.h, top: ins.top + space[8] + space[6] }} gap={dt.labelGap + dt.runWSel} out={outerPt} /> : null}
 
       {/* bottom: the toolbar (bottom / right hand / left hand) and the $ — always at the bottom */}
       {/* where the toolbar sticks if let go now (founder 09.11): that edge outlined */}
@@ -1726,9 +1774,18 @@ function DrawCanvas() {
         {row || at === "top" ? null : <View pointerEvents="box-none" style={{ alignItems: grow ? "stretch" : "center" }}>{tools}</View>}
       </View>
 
+      {/* «Север вверх» (#2988, spec 33 П39): only while the view is turned — one press brings it back to 0°. On the canvas, in the top right
+          corner under the header, as the compass in Maps: in the header it took the room of «Привязать» («При…» at 390, review of #3014) */}
+      {turned(turnRad) ? (
+        <View pointerEvents="box-none" style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
+          <View testID="draw-north"><IconButton icon="navigate" label={t("mod.gutters.draw.northUp")} onPress={northUp} /></View>
+        </View>
+      ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
       {wide ? (
-        <View testID="draw-panel" style={{ position: "absolute", right: ins.right + space[3], top: ins.top + space[2], bottom: ins.bottom + space[3], width: component.panelW, padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, gap: space[2] }}>
+        // the length window of a new gutter (it goes away on «Отменить») stands over the column: the column dims and takes no
+        // touch until it closes — one place to edit the length (design-review #3066 №13)
+        <View testID="draw-panel" pointerEvents={quick ? "none" : "auto"} accessibilityElementsHidden={!!quick} importantForAccessibility={quick ? "no-hide-descendants" : "auto"} style={{ opacity: quick ? component.dimOpacity : 1, position: "absolute", right: ins.right + space[3], top: ins.top + space[2], bottom: ins.bottom + space[3], width: component.panelW, padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, gap: space[2] }}>
           {newSheet ? (
             <>
               <AttrBody>{newBody()}</AttrBody>
@@ -1787,7 +1844,15 @@ function DrawCanvas() {
           />
         ) : null}
       </Sheet>
-      <Sheet visible={canSave && !!corner} onClose={() => setCornerSheet(null)}>
+      {/* half the screen on the phone (#3071, design review №8): the corner on the canvas stays in view while its kind changes; pulled up — all of it */}
+      <Sheet
+        visible={canSave && !!corner}
+        onClose={() => { discardWin(); setCornerSheet(null); }}
+        height="medium"
+        dirty={winEdited}
+        onSave={() => { saveWin(); setCornerSheet(null); }}
+        footer={<WinButtons onClose={() => { discardWin(); setCornerSheet(null); }} onSave={() => { saveWin(); setCornerSheet(null); }} />}
+      >
         {corner ? (
           <CornerSheet
             d={drawing}
@@ -1797,9 +1862,9 @@ function DrawCanvas() {
             tape={tape}
             splashOn={!splashOff(drawing, corner)}
             onKind={cornerKind}
-            onSplash={(on) => commit(setCornerSplash(cur.current.drawing, corner, on))}
+            onSplash={(on) => winCommit(setCornerSplash(cur.current.drawing, corner, on))}
             onSplit={() => splitAt(corner.id)}
-            onAngle={(deg) => commit(setCornerAngle(cur.current.drawing, corner, deg))}
+            onAngle={(deg) => winCommit(setCornerAngle(cur.current.drawing, corner, deg))}
           />
         ) : null}
       </Sheet>

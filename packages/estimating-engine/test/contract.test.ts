@@ -78,6 +78,30 @@ describe("visitPayment (#757: B-02, B-05, A-17)", () => {
   });
 });
 
+// #3131 (spec 82 §5, С7а): the same numbers as supabase/tests/core_rls.sql T505 (test prices) — the final $1,080 paid in
+// full, change orders +$450 and +$100 billed by their own progress invoices (change_order_approve)
+describe("visitPayment: a paid final and the change orders' invoices (#3131)", () => {
+  const fin = { kind: "final", totalCents: 108000, paidCents: 108000 };
+  const co1 = { kind: "progress", totalCents: 45000, paidCents: 0, changeOrder: true };
+  const co2 = { kind: "progress", totalCents: 10000, paidCents: 0, changeOrder: true };
+  it("the oldest unpaid change order invoice takes the payment", () => {
+    expect(visitPayment(163000, [fin, co1, co2])).toEqual({ amountCents: 45000, into: "co", overCents: 0, index: 1 });
+  });
+  it("the first one paid: the next one", () => {
+    expect(visitPayment(163000, [fin, { ...co1, paidCents: 45000 }, co2], 10000)).toEqual({ amountCents: 10000, into: "co", overCents: 0, index: 2 });
+  });
+  it("more in hand than the change order owes: refused, as a final", () => {
+    expect(visitPayment(163000, [fin, co1, co2], 50000)).toEqual({ amountCents: 0, into: "co", overCents: 5000, index: 1 });
+  });
+  it("an unpaid final still comes first; a progress invoice not of a change order is never taken", () => {
+    expect(visitPayment(163000, [{ ...fin, paidCents: 100000 }, co1])).toEqual({ amountCents: 8000, into: "final", overCents: 0 });
+    expect(visitPayment(163000, [fin, { ...co1, changeOrder: false }])).toEqual({ amountCents: 0, into: "none", overCents: 0 });
+  });
+  it("all paid: nothing; a void change order invoice does not count", () => {
+    expect(visitPayment(163000, [fin, { ...co1, paidCents: 45000 }, { ...co2, void: true }])).toEqual({ amountCents: 0, into: "none", overCents: 0 });
+  });
+});
+
 describe("#865: invoices of a contract — never more than the contract, the tax split inside", () => {
   it("Σ invoices never more than the contract ($10,000: $14,001 refused); void ones do not count", () => {
     const inv = [{ totalCents: 100000, paidCents: 100000 }, { totalCents: 400000, paidCents: 0 }];

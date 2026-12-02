@@ -66,7 +66,7 @@ exports.run = async (h) => {
   // С3: a search that finds nobody → «Новый клиент»: the typed name is in the form; filled → «Создать»: back in the estimate
   await tid("est-client-card").click();
   await tid("est-client-new").waitFor({ timeout: 8000 });
-  await p.getByPlaceholder("Клиенты", { exact: true }).locator("visible=true").first().fill("Nora Park");
+  await p.getByTestId("est-client-pick-search").locator("visible=true").first().locator("input").fill("Nora Park");
   await tid("est-client-new").click();
   await tid("client-form").waitFor({ timeout: 8000 });
   h.expect((await field("Имя").inputValue()) === "Nora" && (await field("Фамилия").inputValue()) === "Park", "С3: the search's name is in the form (first and last)");

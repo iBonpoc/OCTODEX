@@ -99,7 +99,7 @@ exports.run = async (h) => {
   await tid("auth-no-mail-sheet").waitFor({ timeout: 4000 });
   const sheet = await tid("auth-no-mail-sheet").innerText();
   h.expect(/Спам/.test(sheet) && /GoRix/.test(sheet) && /new\.person@gmail\.com/.test(sheet), `the sheet says where to look (${sheet.slice(0, 120)})`);
-  h.expect(await none("auth-no-mail-support"), "no support button before two resends (and none while the address is a placeholder)");
+  h.expect(await none("auth-no-mail-support"), "no support button before two resends");
   await h.shot("no-mail");
   await pressEscUntilClosed(p);
 
@@ -124,8 +124,8 @@ exports.run = async (h) => {
   await p.getByTestId("auth-countdown").locator("visible=true").first().waitFor({ state: "detached", timeout: 6000 });
   otp = { status: 400, body: { code: 400, error_code: "email_address_not_authorized", msg: 'Email address "new.person@gmail.com" cannot be used as it is not authorized' } };
   await tid("auth-send-code").click();
-  // the address is what to change: under the email field; no support address yet → «попробуйте другой адрес»
-  await tid("auth-email").getByText(/письма пока не уходят — попробуйте другой адрес/).waitFor({ timeout: 6000 });
+  // the address is what to change: under the email field; the support address is real (#3692) → «напишите в поддержку»
+  await tid("auth-email").getByText(/письма пока не уходят — напишите в поддержку/).waitFor({ timeout: 6000 });
   h.expect(!/not authorized/i.test(await tid("auth-email").innerText()), "plain words, not the server's English");
   await h.shot("not-allowed");
 
