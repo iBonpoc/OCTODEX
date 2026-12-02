@@ -1,8 +1,8 @@
 const { visitStep } = require("../visitScreen.cjs");
 /**
  * П3c (docs/specs/03 «П3c — этап 0»; story map S15, §5 «вычисляемые»): one rule «Опаздывает», start + 15 min.
- * Office side: «Требует внимания» and the notice «{tech} опаздывает на {client}, не выехал · начало …»;
- * the tech taps «Я в пути» → still late: «Опаздывает · в пути», «в пути с h:mm AM» (on the way does NOT clear it);
+ * Office side: «Требует внимания» and the notice «{tech} → {client}» · «не выехал · начало …» · «Опаздывает» (#3519);
+ * the tech taps «Я в пути» → still late: «Опаздывает», «в пути с h:mm AM» (on the way does NOT clear it);
  * «На месте» → the item and the notice are gone. A visit tomorrow without people → «Завтра выезд без мастера»
  * (tomorrow of the company, П4a: noon of the next Los Angeles day, not the browser's calendar).
  * The tech sees neither the office notice nor the office items. No fixed demo time: the spec plants its own visits.
@@ -40,9 +40,13 @@ exports.run = async (h) => {
 
   // the office: not left yet — v2: the notice is a card of the bell's «Уведомления» (Главная holds no notices block)
   await h.go("/notifications");
-  const notLeft = new RegExp(`${me.name} опаздывает на ${client.name}, не выехал · начало \\d{1,2}:\\d{2}[\\s\\u202f]?[AP]M`);
-  await h.expectText(notLeft, "the office notice: not left, with the start in en-US");
-  await h.expectText(/Опаздывает · не выехал/, "the sign: not left");
+  // #3519 (review of #3566): the notice's row — «tech → client», «не выехал · начало 8:30 AM», the status «Опаздывает»
+  const who = `${me.name} → ${client.name}`;
+  const lateRow = () => p.locator('[data-testid="notice-card"]').locator("visible=true").filter({ hasText: who }).first();
+  await lateRow().waitFor({ timeout: 8000 });
+  const notLeft = /не выехал · начало \d{1,2}:\d{2}[\s ]?[AP]M/;
+  h.expect(notLeft.test(await lateRow().innerText()), `the office notice: not left, with the start in en-US (${await lateRow().innerText()})`);
+  h.expect(/Опаздывает/.test(await lateRow().innerText()), "the sign: late");
   await h.shot("office-not-left");
   // the whole list (Today shows the first people only): «Не назначено» tomorrow
   await h.go("/triage");
@@ -54,10 +58,10 @@ exports.run = async (h) => {
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go("/today");
   let body = await h.text();
-  h.expect(!/опаздывает на/.test(body), "the tech sees no office notice");
+  h.expect(!body.includes(who), "the tech sees no office notice");
   await h.go("/notifications");
   body = await h.text();
-  h.expect(!/опаздывает на/.test(body), "the tech's bell has no office notice");
+  h.expect(!body.includes(who) && (await p.locator('[data-testid="notice-card"]').locator("visible=true").count()) === 0, "the tech's bell has no office notice");
   await h.go("/triage");
   body = await h.text();
   h.expect(!/Завтра выезд без мастера/.test(body), "the tech sees no «Не назначено» of the office");
@@ -70,8 +74,9 @@ exports.run = async (h) => {
   h.expect(v.step === "en_route" && !!v.enRouteAt, `on the way with the time (${v.step}, ${v.enRouteAt})`);
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
   await h.go("/notifications");
-  await h.expectText(new RegExp(`${me.name} опаздывает на ${client.name}, в пути с \\d{1,2}:\\d{2}[\\s\\u202f]?[AP]M`), "on the way does not clear it: «в пути с …»");
-  await h.expectText(/Опаздывает · в пути/, "the sign: on the way");
+  await lateRow().waitFor({ timeout: 8000 });
+  h.expect(/в пути с \d{1,2}:\d{2}[\s ]?[AP]M/.test(await lateRow().innerText()), `on the way does not clear it: «в пути с …» (${await lateRow().innerText()})`);
+  h.expect(/Опаздывает/.test(await lateRow().innerText()), "the sign: still late");
   await h.shot("office-on-the-way");
 
   // on site: gone
@@ -83,7 +88,7 @@ exports.run = async (h) => {
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
   await h.go("/notifications");
   body = await h.text();
-  h.expect(!new RegExp(`${me.name} опаздывает на ${client.name}`).test(body), "on site: the notice is gone");
+  h.expect(!body.includes(who), "on site: the notice is gone");
   await h.go("/triage");
   body = await h.text();
   h.expect(!item.test(body), "on site: the item is gone too");

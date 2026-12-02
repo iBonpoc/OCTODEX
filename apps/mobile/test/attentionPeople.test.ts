@@ -1,7 +1,7 @@
 /** «Требует внимания» as people: grouping by client, a lead without a client is its own card, any reason kind. */
 import { describe, expect, it } from "vitest";
 import { buildAttention, type AttentionItem } from "../src/features/attention";
-import { attentionPeople, subjectOf } from "../src/features/attentionPeople";
+import { attentionPeople, subjectOf, withoutName } from "../src/features/attentionPeople";
 import { makeSeed } from "../src/data/seed";
 
 const db = makeSeed();
@@ -44,5 +44,15 @@ describe("attention by people", () => {
     const ps = attentionPeople(db, [odd, known]);
     expect(ps[0]!.key).toBe("item:x-1");
     expect(ps.find((p) => p.items.includes(known))!.customerId).toBe(est.customerId);
+  });
+});
+
+describe("withoutName: the top card of «Разбор» does not say the name twice (#3519)", () => {
+  it("cuts the name and the separator left at the cut; keeps words without the name", () => {
+    expect(withoutName("Лид без ответа 22 мин · Angela Rossi", "Angela Rossi")).toBe("Лид без ответа 22 мин");
+    expect(withoutName("Sarah Mitchell · Gutter clean 479: работа выполнена, счёт не выставлен", "Sarah Mitchell")).toBe("Gutter clean 479: работа выполнена, счёт не выставлен");
+    expect(withoutName("Мастер опаздывает · Alex Petrov → Sarah Mitchell", "Sarah Mitchell")).toBe("Мастер опаздывает · Alex Petrov");
+    expect(withoutName("Просрочен счёт", "David Kim")).toBe("Просрочен счёт");
+    expect(withoutName("David Kim", "David Kim")).toBe("David Kim");
   });
 });

@@ -432,6 +432,10 @@
 | `component.rowOption` | 48 |
 | `component.choiceRow.sub` | 56 |
 | `component.choiceRow.avatar` | 32 |
+| `component.choiceRow.mark` | 22 |
+| `component.choiceRow.ring` | 1.5 |
+| `component.choiceRow.dot` | 10 |
+| `component.choiceRow.glyph` | 14 |
 | `component.tileMin` | 78 |
 | `component.optionTile.h` | 76 |
 | `component.optionTile.maxW` | 120 |
