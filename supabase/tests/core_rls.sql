@@ -21665,7 +21665,10 @@ select tst.ok((select (status, approval_method) = ('approved', 'portal') from pu
               and (select count(*) from public.change_order_approvals
                     where change_order_id = tst.co_id('545', 'a1') and channel = 'portal' and esign_consent and signature_svg is not null
                       and created_by is null) = 1
-              and (select approved_by from public.change_orders where id = tst.co_id('545', 'a1')) is null,
+              and (select approved_by from public.change_orders where id = tst.co_id('545', 'a1')) is null
+              and not exists (select 1 from public.activities where subject_id = tst.co_id('545', '31') and actor_id = tst.co_id('546', '11'))
+              and (select updated_by from public.change_orders where id = tst.co_id('545', 'a1')) = tst.co_id('545', '12')
+              and (select updated_by from public.jobs where id = tst.co_id('545', '31')) is distinct from tst.co_id('546', '11'),
               'T540 portal: the job''s sum + $120.00, one approval row (portal, the signature, the consent, no account id)');
 select tst.ok(tst.co_err(format($q$select public.portal_decline_change_order(%L, 'no')$q$, :'t528_tok')) = '22023 change_order_locked',
               'T540 an approved one cannot be declined on /p/');
@@ -21714,10 +21717,22 @@ select tst.ok((select (status, declined_reason) = ('declined', 'too much') and d
               'T545 the reason on one line, one «declined» row (manual)');
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((public.portal_change_order(:'t541_tok2') ->> 'status') = 'declined', 'T546 the client''s page shows «declined» (the link stays)');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'cancelled' where id = tst.co_id('547', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.co_err(format($q$select public.portal_decline_change_order(%L, 'no')$q$, :'t541_tok3')) = '22023 change_order_job_closed',
+              'T546 a cancelled job: no decline on /p/ either');
+reset role;
+set session_replication_role = replica;
+update public.jobs set status = 'scheduled' where id = tst.co_id('547', '31');
+set session_replication_role = origin;
+reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok(tst.co_err(format($q$select public.portal_accept_change_order(%L, '<svg>s</svg>', true, 700)$q$, :'t541_tok2')) = '22023 change_order_locked',
               'T546 a declined one cannot be signed');
 reset role; select tst.co_as('545', '11'); set role authenticated;
-select tst.ok((public.portal_decline_change_order(:'t541_tok3', E'a\u202Eb' || repeat('x', 1500)) ->> 'status') = 'declined', 'T547 the client declines on /p/');
+select tst.ok((public.portal_decline_change_order(:'t541_tok3', E'a\u202Eb\u2028' || repeat('x', 1500)) ->> 'status') = 'declined', 'T547 the client declines on /p/');
 reset role;
 select tst.ok((select char_length(declined_reason) = 1000 and declined_reason like 'a b%' from public.change_orders where id = tst.co_id('547', 'a3'))
               and (select created_by from public.change_order_approvals where change_order_id = tst.co_id('547', 'a3')) is null

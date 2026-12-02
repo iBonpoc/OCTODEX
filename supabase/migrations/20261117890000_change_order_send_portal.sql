@@ -326,9 +326,10 @@ grant execute on function public.revoke_change_order_link(uuid) to authenticated
 create or replace function app.change_order_decline_as(p_id uuid, p_reason text, p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare co public.change_orders; p_portal boolean := p_token is not null;
-  -- one line: control characters and the bidi overrides (U+202A–202E, U+2066–2069) out (security-check п.9)
+  -- one line: control characters, line / paragraph separators (U+2028–2029) and the direction marks and overrides (U+061C,
+  -- U+200E–200F, U+202A–202E, U+2066–2069) out (security-check п.9)
   v_reason text := nullif(btrim(regexp_replace(coalesce(p_reason, ''),
-                     '[[:cntrl:]' || chr(8234) || '-' || chr(8238) || chr(8294) || '-' || chr(8297) || ']+', ' ', 'g')), '');
+                     '[[:cntrl:]' || chr(1564) || chr(8206) || '-' || chr(8207) || chr(8232) || '-' || chr(8238) || chr(8294) || '-' || chr(8297) || ']+', ' ', 'g')), '');
 begin
   if not p_portal and auth.uid() is null then raise exception 'change order: sign in' using errcode = '42501'; end if;
   select * into co from public.change_orders where id = p_id;
@@ -342,6 +343,13 @@ begin
   end if;
   if co.status = 'declined' then
     return jsonb_build_object('status', 'replay', 'id', co.id);
+  end if;
+  -- the same as the approval (security-check re-check п.2): a deleted change order, a cancelled or deleted job — no decline
+  if co.deleted_at is not null then
+    raise exception 'change order: no such change order' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.jobs j where j.id = co.job_id and (j.deleted_at is not null or j.status = 'cancelled')) then
+    raise exception 'change order: the job is closed' using errcode = '22023', hint = 'change_order_job_closed';
   end if;
   if co.status <> 'sent' then
     raise exception 'change order: it is %', co.status using errcode = '22023', hint = 'change_order_locked';
@@ -370,7 +378,7 @@ revoke all on function public.decline_change_order(uuid, text) from public, anon
 grant execute on function public.decline_change_order(uuid, text) to authenticated;
 
 -- ---- 4. The client's page (/p/): only by a link ------------------------------------------------------------------
--- the change order of a link: live → its id; ended → null with p_revoked true; never was → null
+-- the change order of a link: its id and whether it is revoked; a link that never was → no row (both null)
 create or replace function app.change_order_of_token(p_token text, out co_id uuid, out revoked boolean)
 language sql stable security definer set search_path = '' as $$
   select k.change_order_id, k.revoked_at is not null from app.change_order_tokens k where k.token = p_token;
@@ -433,6 +441,9 @@ begin
   if app.is_member((select co.company_id from public.change_orders co where co.id = t.co_id)) then
     raise exception 'change order: the client signs on the link' using errcode = '42501', hint = 'member_portal_sign';
   end if;
+  -- the client acts with no account (security-check re-check п.1): someone logged in to another company on the same site
+  -- leaves no id in this company's records — activities.actor_id, updated_by, status_events, audit_log read auth.uid()
+  perform set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
   return app.change_order_approve_as(t.co_id, 'portal', p_svg, p_consent, p_expected_cents, null, p_token);
 end;
 $$;
@@ -457,6 +468,9 @@ begin
   if app.is_member((select co.company_id from public.change_orders co where co.id = t.co_id)) then
     raise exception 'change order: the client signs on the link' using errcode = '42501', hint = 'member_portal_sign';
   end if;
+  -- the client acts with no account (security-check re-check п.1): someone logged in to another company on the same site
+  -- leaves no id in this company's records — activities.actor_id, updated_by, status_events, audit_log read auth.uid()
+  perform set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
   return app.change_order_decline_as(t.co_id, p_reason, p_token);
 end;
 $$;
