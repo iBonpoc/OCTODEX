@@ -24,7 +24,7 @@ import { waitParams } from "@/features/shortTime";
 /** Dispatcher home: one item at a time, most urgent first; resolve with one tap or snooze. */
 export default function Triage() {
   useTick();
-  const { t, money, dayOf, day } = useI18n();
+  const { t, moneyWhole, dayOf, day } = useI18n();
   const { db, role, rejectedOps, dismissRejected, online, reviewVisitMissed, mode, snoozeAttention } = useStore();
   const toast = useToast();
   const rejChoice = useRejectedEstimateChoice();
@@ -143,7 +143,8 @@ export default function Triage() {
           ) : null}
           {cur.amountCents ? (
             <T v="heading" tabular>
-              {money(cur.amountCents)}
+              {/* #3574 (rule 31, DS §4.5): whole dollars on the overview; a refused change says both exact sums in its words */}
+              {moneyWhole(cur.amountCents)}
             </T>
           ) : null}
           {/* #3064/#3065 (DS §7.5): a refused change opens its record by a row «›», the buttons keep one main + «Сбросить» */}
