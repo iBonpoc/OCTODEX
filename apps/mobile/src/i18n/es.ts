@@ -1561,6 +1561,10 @@ export const es: Dict = {
   "lead.way.sms": "SMS",
   "lead.way.email": "email",
   "lead.reasonText": "Motivo con sus palabras",
+  // #3603 (screens): the close-lead reasons as a ChoiceList — its name for the screen reader, the errors under it
+  "lead.closeReason": "Motivo",
+  "form.req.reason": "Elija un motivo",
+  "form.req.reasonText": "Escriba el motivo — al menos 3 letras",
   "lead.remind": "Recordar el presupuesto",
   "lead.remindText": "Hola {name}, le recordamos el presupuesto “{title}”. ¿Preguntas? Responda a este mensaje.",
   "lead.reopen": "Volver a trabajar",

@@ -1561,6 +1561,10 @@ export const en: Dict = {
   "lead.way.sms": "text",
   "lead.way.email": "email",
   "lead.reasonText": "Reason in your words",
+  // #3603 (screens): the close-lead reasons as a ChoiceList — its name for the screen reader, the errors under it
+  "lead.closeReason": "Reason",
+  "form.req.reason": "Choose a reason",
+  "form.req.reasonText": "Write the reason — at least 3 letters",
   "lead.remind": "Remind about the estimate",
   "lead.remindText": "Hi {name}, just checking on the estimate “{title}”. Any questions? Reply to this message.",
   "lead.reopen": "Back to work",
