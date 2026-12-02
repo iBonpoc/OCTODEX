@@ -40,7 +40,11 @@ export interface Catalog {
 }
 
 /** functions anon may run on purpose: the client page /p/ (supabase/README «Универсальная смета») and the id default */
-export const ANON_OK = new Set(["portal_estimate", "portal_accept", "portal_pay_simulated", "uuid_generate_v7"]);
+export const ANON_OK = new Set([
+  "portal_estimate", "portal_accept", "portal_pay_simulated", "uuid_generate_v7",
+  // #3131 В1 (migration 20261117890000): the change order's client page — only by a live link (db T528–T549)
+  "portal_change_order", "portal_accept_change_order", "portal_decline_change_order",
+]);
 
 /** a call fits an overload: every key is a parameter, every parameter without a default is given */
 function fits(c: AppCall, f: CatFn): boolean {

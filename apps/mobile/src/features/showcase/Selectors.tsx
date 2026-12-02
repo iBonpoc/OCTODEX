@@ -5,6 +5,7 @@ import { Button, ChoiceChips, IconButton, ReadOnly, Stepper, TextField } from "@
 import { component, space } from "@octo/design-tokens";
 import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
+import { PickerSheet } from "@/ui/pickerSheet";
 import { ColorField } from "@/ui/colorField";
 import { T } from "@/ui/primitives";
 import { Card, FieldGroup, SectionTitle } from "@/ui/surfaces";
@@ -68,6 +69,8 @@ export function SelectorsSection() {
   const [reqKind, setReqKind] = useState<"a" | "b" | null>(null);
   const [reqDone, setReqDone] = useState(false);
   const { c } = useTheme();
+  const [pickOpen, setPickOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   return (
     <View testID="showcase-selectors" style={{ gap: space[3] }}>
       <SectionTitle title={`${t(s.title)} · ${s.ds}`} />
@@ -90,6 +93,35 @@ export function SelectorsSection() {
             {FADE_KEYS.map((k, i) => <IconButton key={k} icon={k} label={t("ds.sfade.key", { n: i + 1 })} onPress={() => {}} />)}
           </View>
         </ScrollFadeRow>
+      </Card>
+      {/* DS А3 «Выбор клиента» (#3247): the search pinned under the header, the actions over the list, «Недавние / Все», «недавний» */}
+      <Card>
+        <T v="heading">{t("ds.clientPick.title")}</T>
+        <T v="caption" tone="mut">{t("ds.clientPick.hint")}</T>
+        <View testID="showcase-client-pick-open" style={{ alignSelf: "flex-start" }}>
+          <Button label={t("ds.clientPick.open")} variant="secondary" icon="users" onPress={() => setPickOpen(true)} />
+        </View>
+        {picked ? <T v="caption">{t("ds.vtabs.picked", { name: picked })}</T> : null}
+        <PickerSheet<string>
+          visible={pickOpen}
+          title={t("ds.clientPick.sheet")}
+          testID="showcase-client-pick"
+          value={null}
+          actions={[
+            { key: "new", label: t("clients.new"), queryLabel: (q) => t("pick.newClientQ", { q }), icon: "users" },
+            { key: "lead", label: t("pick.newLead"), icon: "user" },
+            { key: "draft", label: t("pick.draft"), icon: "draft" },
+          ]}
+          onAction={(k, q) => setPicked(k === "new" && q ? t("pick.newClientQ", { q }) : k)}
+          items={[
+            { key: "dk", label: "David Kim", subtitle: `${t("pick.client")} · ${t("pick.recent")} · 4512 Ventura Canyon Ave`, recent: true, match: "(818) 555-0142" },
+            { key: "la", label: "Linda Alvarez", subtitle: `${t("pick.lead")} · ${t("pick.recent")} · 2207 Ocean Park Blvd`, recent: true, match: "(310) 555-0110" },
+            { key: "rc", label: "Robert Chen", subtitle: `${t("pick.client")} · 77 Elm Ave`, match: "Chen Roofing LLC (213) 555-0199" },
+            { key: "sm", label: "Sarah Mitchell", subtitle: `${t("pick.client")} · 118 Pine St`, match: "(818) 555-0177" },
+          ]}
+          onSelect={(k) => setPicked(k)}
+          onClose={() => setPickOpen(false)}
+        />
       </Card>
       <Card>
         <T v="heading">{t("ds.select.title")}</T>
