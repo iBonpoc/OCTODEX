@@ -141,7 +141,8 @@ describe("unit:changeOrderStore — #3131", () => {
     valueOf(r).deleteChangeOrder(a);
     valueOf(r).deleteChangeOrder(b);
     await settle();
-    expect(valueOf(r).db.changeOrders!.map((c) => c.id)).toEqual([b]);
+    // this job's change orders (the demo has its own on another job, #3131 В3б: seed j4)
+    expect(valueOf(r).db.changeOrders!.filter((c) => c.jobId === job.id).map((c) => c.id)).toEqual([b]);
   });
   it("S12d. ДАНО финал оплачен полностью и счёт одобренных доп. работ $450.00 не оплачен. КОГДА мастер принимает оплату на выезде. ТОГДА $450.00 идут в счёт доп. работ, новый финал не создан", async () => {
     const r = await open((d) => {

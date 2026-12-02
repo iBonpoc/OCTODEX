@@ -30,11 +30,12 @@ exports.run = async (h) => {
   await h.shot("approved");
 
   // a draft: «Отправить клиенту»; «⋯ → Удалить черновик» — gone, «Вернуть» brings it back
-  await p.evaluate((k) => {
-    const raw = JSON.parse(localStorage.getItem(k));
+  // the store's state with one more change order — written from a page without the app (h.seed, CHECKS §9 №12)
+  {
+    const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
     raw.db.changeOrders.push({ id: "co-e2e-draft", jobId: "j4", seq: 2, number: "CO-0002", lines: [{ id: "l", name: "Trim touch-up", quantity: "2", unitPriceCents: 4500 }], amountCents: 9000, taxCents: 0, status: "draft" });
-    localStorage.setItem(k, JSON.stringify(raw));
-  }, KEY);
+    await h.seed(KEY, raw);
+  }
   await h.go("/change-order/co-e2e-draft");
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect((await tid("co-main").innerText()).includes("Отправить клиенту"), "a draft: «Отправить клиенту»");
@@ -48,11 +49,12 @@ exports.run = async (h) => {
 
   // the tech (on a visit of j1, not j4: the card of j4 is not theirs) — sees j1's after the office adds one
   await h.seed("octo.role.v1", "tech");
-  await p.evaluate((k) => {
-    const raw = JSON.parse(localStorage.getItem(k));
+  // the store's state with one more change order — written from a page without the app (h.seed, CHECKS §9 №12)
+  {
+    const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
     raw.db.changeOrders.push({ id: "co-e2e-tech", jobId: "j1", seq: 1, number: "CO-0003", lines: [{ id: "l", name: "Outlet install", quantity: "3", unitPriceCents: 9000 }], amountCents: 27000, taxCents: 0, status: "approved", approvalMethod: "manual" });
-    localStorage.setItem(k, JSON.stringify(raw));
-  }, KEY);
+    await h.seed(KEY, raw);
+  }
   await h.go("/change-order/co-e2e-tech");
   await tid("co-lines").waitFor({ timeout: 6000 });
   const lines = await tid("co-lines").innerText();
