@@ -31,7 +31,8 @@ import { gutterDocLang } from "../docLang";
 import { docWho } from "../docWho";
 import { fmtLen } from "../canvas/format";
 import { fromElements } from "../canvas/model";
-import { gutterData, KEY, measurementOf } from "../data";
+import { gutterData, KEY, measurementOf, undoAll } from "../data";
+import type { GuardedUndo } from "@/data/undo";
 import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, makeEstimate, ofMeasurement, otherEstimates, pageIdOf } from "../estimateLink";
 import { estimateView } from "@/features/estimateStatus";
 import { CardHead } from "./CardHead";
@@ -81,6 +82,9 @@ export default function ViewScreen() {
  */
 /** the sections of the measurement's own screen (spec 67 §8.9 п.3) */
 export type MSection = "overview" | "photos" | "estimates" | "history";
+
+/** a link made in the sheet, said by the card (review K1 #3186 №3) */
+type LinkDone = { undo: GuardedUndo | null; who: string };
 
 export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, panel, route }: { mid: string; estimate?: boolean; from?: string; /** the measurement was deleted from its card */ onGone: () => void; /** in the 1280 panel beside «Замеры»: one column */ panel?: boolean; /** its own screen (#2995): the object frame — the name, the row of actions, the one step, «⋯» */ route?: { back: () => void } }) {
   const store = useStore();
@@ -137,7 +141,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   };
   /** `silent` (#3027, spec 70 §4.1 А): the step that runs by itself — after «Готово» or a link the person stays on the card, a toast says
    *  what was done with «Вернуть»; where the person may not make an estimate (a tech, «notHere») — nothing, no false toast */
-  const doEstimate = (silent = false) => {
+  const doEstimate = (silent = false, link?: LinkDone) => {
     if (!m || busy.current) return;
     if (action.kind === "open") return silent ? undefined : router.push(`/estimate/${action.estimateId}` as Href);
     busy.current = true;
@@ -158,12 +162,16 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}) });
     if (!r.ok) {
       busy.current = false;
+      if (link) return sayLinked(link);
       if (silent) return;
       toast.show(t(r.reason === "noClient" ? "mod.gutters.est.noClient" : r.reason === "signed" ? "mod.gutters.est.signed" : r.reason === "notHere" ? "est.tech.notHere" : "mod.gutters.est.off"));
       return;
     }
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
-    toast.show(r.joined ? t("mod.gutters.est.joined", { n: n ?? "" }) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made"), r.undo);
+    const said = r.joined ? t("mod.gutters.est.joined", { n: n ?? "" }) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made");
+    // review K1 #3186 №3: right after a link — one toast, one «Вернуть»: the estimate first, then the link and the new lead
+    if (link) toast.show(`${t("mod.gutters.link.done", { who: link.who })} · ${said}`, undoAll(store, [...(link.undo ? [link.undo] : []), r.undo]));
+    else toast.show(said, r.undo);
     if (silent) {
       busy.current = false;
       return;
@@ -175,16 +183,22 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   // #3027 (founder 26.11, #3047 А, #3048 А): the estimate comes BY ITSELF — after «Готово» on the canvas (from=draw) and when a draft gets its
   // lead or client here (a link): a new one, into the job's open one (a sent one too: «Изменена после отправки»), or its own draft
   // brought up to the drawing. Its own sent or signed one is never changed by itself (the step asks). Once per arrival / per link.
+  // the link just made in the sheet (review K1 #3186 №3): said here, with the estimate if one comes by itself
+  const linkDone = useRef<LinkDone | null>(null);
+  const sayLinked = (l: LinkDone) => toast.show(t("mod.gutters.link.done", { who: l.who }), l.undo ?? undefined);
   const who = m ? m.leadId ?? m.propertyId ?? null : null;
   const autoAt = useRef<{ who: string | null; done: boolean }>({ who, done: from !== "draw" });
   useEffect(() => {
+    const link = linkDone.current;
+    linkDone.current = null;
     // review K1 #3186 №1: by itself only for who may see and make the estimate (a tech: nothing, no toast)
-    if (!m || panel || !money$) return;
+    if (!m || panel || !money$) return void (link && sayLinked(link));
     const linked = !autoAt.current.who && !!who;
     autoAt.current.who = who;
-    if (autoAt.current.done && !linked) return;
+    if (autoAt.current.done && !linked) return void (link && sayLinked(link));
     autoAt.current.done = true;
-    if (autoEstimateNow(store.db, m, drawing.runs.length > 0)) doEstimate(true);
+    if (autoEstimateNow(store.db, m, drawing.runs.length > 0)) doEstimate(true, link ?? undefined);
+    else if (link) sayLinked(link);
   });
   const auto = useRef(!!autoEstimate);
   const [ask, setAsk] = useState(false);
@@ -521,7 +535,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
         </View>
         </View>
       </View>
-      <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} />
+      <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} onLinked={(undo, w) => { linkDone.current = { undo, who: w }; }} />
       {/* «Документы бригады» (#2989): the cut, off the card — kept until the job's card has it (#2729); the shop drawings G-1/G-2 are gone (#3526) */}
       <Sheet visible={crewDocs} onClose={() => setCrewDocs(false)} title={t("mod.gutters.card.crewDocs")}>
         <View testID="view-crew-docs" style={{ gap: space[1] }}>
