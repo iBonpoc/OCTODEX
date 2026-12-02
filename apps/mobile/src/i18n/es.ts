@@ -2833,7 +2833,7 @@ export const es: Dict = {
   "ds.scr.spacingHint": "Aire entre piezas, esquinas redondeadas, alturas, qué va encima de qué",
   "ds.scr.selectorsHint": "Campo de menú, filas con marca, pestañas",
   "ds.scr.windowsHint": "Hojas de todas las alturas",
-  "ds.rule": "Regla: DESIGN-SYSTEM.md {ds}",
+  "ds.rule": "Regla: GORIX-DS.md {ds}",
   "ds.where.base": "Se ve en todas las pantallas: fondo, texto, estados",
   "ds.where.buttons": "Todas las pantallas: «Crear presupuesto», «Guardar», «Enviar»",
   "ds.where.selectors": "Formularios: «Nuevo trabajo», «Nuevo gasto», «Proveedor»",
@@ -5945,6 +5945,14 @@ export const es: Dict = {
   "v3245.noTech": "Sin técnico: irá a «Requiere atención»",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Terminando la verificación antispam: si arriba aparece una casilla, márquela.",
+  // #1822: «Продолжить с Apple / Google» on the sign-in screen and the page Google comes back to
+  "c1822.google": "Continuar con Google",
+  "c1822.or": "o con un código por correo",
+  "c1822.signingIn": "Iniciando sesión…",
+  "c1822.back": "Volver al inicio de sesión",
+  "c1822.err.off": "Este acceso aún no está disponible aquí: use el código por correo.",
+  "c1822.err.failed": "Aún no ha iniciado sesión. Inténtelo de nuevo o use el código por correo.",
+  "c1822.dsNote": "44 — solo la pantalla de inicio de sesión: el botón de Apple es el del sistema (lo dibuja Apple, solo iPhone/iPad); la marca de Google, con sus colores.",
   // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
   "c3360.captcha": "Protección antispam",
   "c3360.captchaHint": "Normalmente no hay que pulsar nada. Una solicitud sin la verificación espera su decisión.",

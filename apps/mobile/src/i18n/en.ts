@@ -2833,7 +2833,7 @@ export const en: Dict = {
   "ds.scr.spacingHint": "Air between parts, rounded corners, heights, what lies over what",
   "ds.scr.selectorsHint": "Menu field, rows with a check, tabs",
   "ds.scr.windowsHint": "Sheets of every height",
-  "ds.rule": "Rule: DESIGN-SYSTEM.md {ds}",
+  "ds.rule": "Rule: GORIX-DS.md {ds}",
   "ds.where.base": "Seen on every screen: background, text, statuses",
   "ds.where.buttons": "Every screen: «Create estimate», «Save», «Send»",
   "ds.where.selectors": "Forms: «New job», «New expense», «Supplier»",
@@ -5945,6 +5945,14 @@ export const en: Dict = {
   "v3245.noTech": "No technician — it goes to “Needs attention”",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Finishing the spam check — if a box shows above, tick it.",
+  // #1822: «Продолжить с Apple / Google» on the sign-in screen and the page Google comes back to
+  "c1822.google": "Continue with Google",
+  "c1822.or": "or with a code by email",
+  "c1822.signingIn": "Signing in…",
+  "c1822.back": "Back to sign-in",
+  "c1822.err.off": "This sign-in is not available here yet — use the code by email.",
+  "c1822.err.failed": "You are not signed in yet. Try again or use the code by email.",
+  "c1822.dsNote": "44 — sign-in screen only: the Apple button is the system one (drawn by Apple, iPhone/iPad only), the Google mark is the brand’s own colours.",
   // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
   "c3360.captcha": "Spam protection",
   "c3360.captchaHint": "Usually nothing to tap. A request without the check waits for your decision.",
