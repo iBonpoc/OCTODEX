@@ -101,9 +101,10 @@ export default function Tasks() {
         empty={
           <Empty
             icon="check"
-            title={t(q.trim() ? "w6.task.emptySearch" : "task.none")}
-            hint={q.trim() ? undefined : t("w6.task.emptyHint")}
-            action={q.trim() ? undefined : <Button testID="tasks-empty-new" label={t("task.new")} icon="plus" variant="secondary" onPress={newTask} />}
+            // a search that found nothing is the template's own «Ничего не нашлось по „…“» (#3561, listEmpty.ts): here — no search
+            title={t("task.none")}
+            hint={t("w6.task.emptyHint")}
+            action={<Button testID="tasks-empty-new" label={t("task.new")} icon="plus" variant="secondary" onPress={newTask} />}
           />
         }
       />
