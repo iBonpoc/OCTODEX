@@ -4701,7 +4701,7 @@ export const es: Dict = {
   "intake.set.ready.none": "Sin formulario",
   "intake.set.ready.off": "Apagado",
   "intake.set.ready.held": "Las solicitudes esperan revisión",
-  "intake.set.readyHint.held": "El formulario pide un captcha que la página aún no muestra: cada solicitud llega aquí como «En espera»; acéptela o recházela.",
+  "intake.set.readyHint.held": "El formulario pide un captcha que el servidor aún no puede verificar: cada solicitud llega aquí como «En espera»; acéptela o recházela.",
   "intake.set.ready.on": "Recibe solicitudes",
   "intake.set.readyHint.unknown": "Lo comprobaremos cuando el servidor responda. Revise la conexión.",
   "intake.set.readyHint.noSecret": "La recepción de solicitudes aún no está activada: el formulario no recibe solicitudes por ahora. Escriba a soporte y la activamos.",
@@ -4749,7 +4749,7 @@ export const es: Dict = {
   "intake.set.reason.no_ip": "El servidor no vio la dirección del remitente; los límites no pudieron contarla. Revise y decida.",
   "intake.set.reason.old_link": "La solicitud llegó por el enlace anterior (se cambió). Actualice el enlace en su sitio.",
   "intake.set.reason.net_limit": "Muchas solicitudes desde una red en una hora: parece spam.",
-  "intake.set.reason.no_captcha": "El formulario pide un captcha, pero la página aún no lo muestra. Revise y decida.",
+  "intake.set.reason.no_captcha": "El formulario pide un captcha, pero esta solicitud llegó sin él (la verificación no cargó). Revise y decida.",
   "intake.set.reason.other": "La solicitud está en espera.",
   "intake.set.accept": "Aceptar — crear cliente potencial",
   "intake.set.reject": "Rechazar",
@@ -5923,6 +5923,12 @@ export const es: Dict = {
   "line.paidAll": "Pagado {paid}",
   "line.owes": "debe {due}",
   "line.noDebt": "sin deuda",
+  // #2799 (founder #2768 В5 (б)): a late visit the day of its window, «Не состоялся» from the next day
+  "v2799.lateFor": "Con retraso · {d}",
+  "v2799.notLeft": "No ha salido",
+  "v2799.enRoute": "En camino",
+  "v2799.enRouteSince": "En camino desde las {time}",
+  "v2799.moveWhy": "La hora de la visita ya pasó: elija otra",
   // #3061 resumen del cliente
   "ov3061.important": "Para tener en cuenta",
   "ov3061.ahead": "Próximo",
@@ -5950,4 +5956,9 @@ export const es: Dict = {
   "c3074.previewNote": "Vista previa: así ven el formulario sus clientes. Desde aquí no se envía nada.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "Sin técnico: irá a «Requiere atención»",
+  // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
+  "c3313.wait": "Terminando la verificación antispam: si arriba aparece una casilla, márquela.",
+  // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
+  "c3360.captcha": "Protección antispam",
+  "c3360.captchaHint": "Normalmente no hay que pulsar nada. Una solicitud sin la verificación espera su decisión.",
 };

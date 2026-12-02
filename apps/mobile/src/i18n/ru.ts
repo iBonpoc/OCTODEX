@@ -210,7 +210,7 @@ export const ru = {
   "st.inspection": "Осмотр",
   "st.unassigned": "Не назначен",
   "st.late": "Опаздывает",
-  "st.missed": "Пропущен",
+  "st.missed": "Не состоялся",
 
   "visits.title": "Мои выезды",
   "visits.empty": "На сегодня выездов нет",
@@ -4701,7 +4701,7 @@ export const ru = {
   "intake.set.ready.none": "Формы нет",
   "intake.set.ready.off": "Выключено",
   "intake.set.ready.held": "Заявки ждут проверки",
-  "intake.set.readyHint.held": "У формы включена капча, а на странице её пока нет: каждая заявка приходит сюда «Ждёт решения» — примите или отклоните.",
+  "intake.set.readyHint.held": "У формы включена капча, а сервер пока не может её проверить: каждая заявка приходит сюда «Ждёт решения» — примите или отклоните.",
   "intake.set.ready.on": "Принимает заявки",
   "intake.set.readyHint.unknown": "Проверим готовность, когда сервер ответит. Проверьте сеть.",
   "intake.set.readyHint.noSecret": "Приём заявок ещё не включён: форма пока не принимает заявки. Напишите в поддержку — мы включим.",
@@ -4749,7 +4749,7 @@ export const ru = {
   "intake.set.reason.no_ip": "Сервер не узнал адрес отправителя — лимиты не сработали. Проверьте и решите.",
   "intake.set.reason.old_link": "Заявка пришла по старой ссылке (её сменили). Обновите ссылку на сайте.",
   "intake.set.reason.net_limit": "Много заявок из одной сети за час — похоже на спам.",
-  "intake.set.reason.no_captcha": "Капча у формы включена, но на странице её пока нет. Проверьте и решите.",
+  "intake.set.reason.no_captcha": "Капча у формы включена, но заявка пришла без неё (проверка не загрузилась). Проверьте и решите.",
   "intake.set.reason.other": "Заявка отложена.",
   "intake.set.accept": "Принять — сделать лидом",
   "intake.set.reject": "Отклонить",
@@ -5714,10 +5714,10 @@ export const ru = {
   "w2a.lateN.few": "{n} опаздывают",
   "w2a.lateN.many": "{n} опаздывают",
   "w2a.lateN.other": "{n} опаздывают",
-  "w2a.missedN.one": "{n} пропущен",
-  "w2a.missedN.few": "{n} пропущено",
-  "w2a.missedN.many": "{n} пропущено",
-  "w2a.missedN.other": "{n} пропущено",
+  "w2a.missedN.one": "{n} не состоялся",
+  "w2a.missedN.few": "{n} не состоялись",
+  "w2a.missedN.many": "{n} не состоялись",
+  "w2a.missedN.other": "{n} не состоялись",
   "w2a.onSite": "на месте",
   "w2a.checklist": "чек-лист",
   "w2a.tech": "мастер",
@@ -5924,6 +5924,12 @@ export const ru = {
   "line.paidAll": "Оплачено {paid}",
   "line.owes": "должен {due}",
   "line.noDebt": "долга нет",
+  // #2799 (founder #2768 В5 (б)): a late visit the day of its window, «Не состоялся» from the next day
+  "v2799.lateFor": "Опаздывает · {d}",
+  "v2799.notLeft": "Не выехал",
+  "v2799.enRoute": "В пути",
+  "v2799.enRouteSince": "В пути с {time}",
+  "v2799.moveWhy": "Время выезда прошло — выберите новое",
   // #3061 «Обзор» клиента: группы с заголовками, закреплённая заметка — кто, когда, кто видит, «Открепить»
   "ov3061.important": "Важно знать",
   "ov3061.ahead": "Впереди",
@@ -5951,6 +5957,11 @@ export const ru = {
   "c3074.previewNote": "Предпросмотр: так форму видит клиент. Отсюда заявка не уйдёт.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "Без мастера — попадёт в «Требует внимания»",
+  // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
+  "c3313.wait": "Заканчиваем проверку от спама — если выше появилось поле, отметьте его.",
+  // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
+  "c3360.captcha": "Защита от спама",
+  "c3360.captchaHint": "Обычно нажимать ничего не нужно. Заявка без проверки ждёт вашего решения.",
 } as const;
 
 export type DictKey = keyof typeof ru;

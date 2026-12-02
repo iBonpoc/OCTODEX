@@ -211,7 +211,7 @@ export const en: Dict = {
   "st.inspection": "Estimate visit",
   "st.unassigned": "Unassigned",
   "st.late": "Running late",
-  "st.missed": "Missed",
+  "st.missed": "Didn't happen",
 
   "visits.title": "My visits",
   "visits.empty": "No visits today",
@@ -4701,7 +4701,7 @@ export const en: Dict = {
   "intake.set.ready.none": "No form",
   "intake.set.ready.off": "Off",
   "intake.set.ready.held": "Requests wait for review",
-  "intake.set.readyHint.held": "The form asks for a captcha the page does not show yet: every request comes here as «Waiting» — accept or refuse it.",
+  "intake.set.readyHint.held": "The form asks for a captcha the server cannot check yet: every request comes here as «Waiting» — accept or refuse it.",
   "intake.set.ready.on": "Taking requests",
   "intake.set.readyHint.unknown": "We will check readiness when the server answers. Check the connection.",
   "intake.set.readyHint.noSecret": "Taking requests is not switched on yet: the form does not accept requests for now. Contact support and we will turn it on.",
@@ -4749,7 +4749,7 @@ export const en: Dict = {
   "intake.set.reason.no_ip": "The server saw no sender address, so the limits cannot count it. Check and decide.",
   "intake.set.reason.old_link": "The request came by the old link (it was changed). Update the link on your site.",
   "intake.set.reason.net_limit": "Many requests from one network in an hour — looks like spam.",
-  "intake.set.reason.no_captcha": "The form asks for a captcha, but the page does not show one yet. Check and decide.",
+  "intake.set.reason.no_captcha": "The form asks for a captcha, but none came with this request (the check did not load). Check and decide.",
   "intake.set.reason.other": "The request is held.",
   "intake.set.accept": "Accept — make a lead",
   "intake.set.reject": "Refuse",
@@ -5714,10 +5714,10 @@ export const en: Dict = {
   "w2a.lateN.few": "{n} running late",
   "w2a.lateN.many": "{n} running late",
   "w2a.lateN.other": "{n} running late",
-  "w2a.missedN.one": "{n} missed",
-  "w2a.missedN.few": "{n} missed",
-  "w2a.missedN.many": "{n} missed",
-  "w2a.missedN.other": "{n} missed",
+  "w2a.missedN.one": "{n} didn't happen",
+  "w2a.missedN.few": "{n} didn't happen",
+  "w2a.missedN.many": "{n} didn't happen",
+  "w2a.missedN.other": "{n} didn't happen",
   "w2a.onSite": "on site",
   "w2a.checklist": "checklist",
   "w2a.tech": "tech",
@@ -5923,6 +5923,12 @@ export const en: Dict = {
   "line.paidAll": "Paid {paid}",
   "line.owes": "owes {due}",
   "line.noDebt": "no balance",
+  // #2799 (founder #2768 В5 (б)): a late visit the day of its window, «Не состоялся» from the next day
+  "v2799.lateFor": "Running late · {d}",
+  "v2799.notLeft": "Not left yet",
+  "v2799.enRoute": "On the way",
+  "v2799.enRouteSince": "On the way since {time}",
+  "v2799.moveWhy": "The visit's time has passed — pick a new one",
   // #3061 the client's overview
   "ov3061.important": "Good to know",
   "ov3061.ahead": "Coming up",
@@ -5950,4 +5956,9 @@ export const en: Dict = {
   "c3074.previewNote": "Preview: this is how clients see the form. Nothing is sent from here.",
   // #3245: the visit form with nobody chosen says where the visit goes
   "v3245.noTech": "No technician — it goes to “Needs attention”",
+  // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
+  "c3313.wait": "Finishing the spam check — if a box shows above, tick it.",
+  // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
+  "c3360.captcha": "Spam protection",
+  "c3360.captchaHint": "Usually nothing to tap. A request without the check waits for your decision.",
 };
