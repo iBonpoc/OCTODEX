@@ -19893,4 +19893,60 @@ select tst.ok(not app.customer_owes('ca000000-0000-0000-0000-000000000000', 'c47
 rollback;
 \echo 'T475 a client who owes is not made inactive by hand — the server ok'
 
+-- T476 (#866, X-06): the time of «work started» and of the signature is the phone's moment of the action, checked by the
+-- server as en_route_at (T36): kept inside the window; later than now() + 5 min, before the visit was created, older than
+-- 3 days or a signature before the work → now() (not a refusal: the offline queue would jam); a time once set still does not
+-- change (tg_visit_steps); the server's own writes (no user) are free. Red before 20261117720000.
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name) values ('c4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T476 Client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values ('d4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4760000-0000-4000-8000-000000000001', '476 Clock St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('e4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T476 job', 'c4760000-0000-4000-8000-000000000001', 'd4760000-0000-4000-8000-000000000001', 'in_progress');
+insert into public.visits (id, company_id, job_id, starts_at, status, created_at) values
+  ('f4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '5 days', 'on_site', now() - interval '5 days'),
+  ('f4760000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours');
+:as_owner_a
+-- done offline an hour ago, sent now: the phone time stays
+update public.visits set work_started_at = now() - interval '1 hour' where id = 'f4760000-0000-4000-8000-000000000001';
+update public.visits set signed_at = now() - interval '30 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000001';
+select tst.ok((select work_started_at = now() - interval '1 hour' and signed_at = now() - interval '30 minutes' from public.visits where id = 'f4760000-0000-4000-8000-000000000001'),
+              'T476 the phone times of «work started» and of the signature are kept');
+-- a replay of the op (the queue) with the same or another time keeps the first, no error; a wipe is still refused
+update public.visits set signed_at = now() - interval '30 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000001';
+update public.visits set signed_at = now() - interval '20 minutes', work_started_at = now() - interval '50 minutes' where id = 'f4760000-0000-4000-8000-000000000001';
+select tst.ok((select work_started_at = now() - interval '1 hour' and signed_at = now() - interval '30 minutes' from public.visits where id = 'f4760000-0000-4000-8000-000000000001'),
+              'T476 a replay with another time keeps the first times');
+select tst.fails($q$update public.visits set signed_at = null where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a signature time is not wiped');
+select tst.fails($q$update public.visits set work_started_at = null where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a «work started» time is not wiped');
+-- times the server cannot believe → now()
+update public.visits set work_started_at = now() + interval '10 minutes' where id = 'f4760000-0000-4000-8000-000000000002';
+update public.visits set work_started_at = now() - interval '3 hours' where id = 'f4760000-0000-4000-8000-000000000003';
+update public.visits set work_started_at = now() - interval '4 days' where id = 'f4760000-0000-4000-8000-000000000004';
+select tst.ok((select bool_and(work_started_at = now()) from public.visits where id in ('f4760000-0000-4000-8000-000000000002', 'f4760000-0000-4000-8000-000000000003', 'f4760000-0000-4000-8000-000000000004')),
+              'T476 a time in the future, before the visit was created or older than 3 days becomes now()');
+update public.visits set signed_at = now() + interval '1 day', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000002';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000002'), 'T476 a signature in the future becomes now()');
+-- the server put now() in place of the phone time, the answer was lost: the queue repeats the op with the phone time — no error
+update public.visits set signed_at = now() + interval '1 day', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000002';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000002'), 'T476 a replay after now() was put in keeps now()');
+-- a signature older than the window becomes now()
+update public.visits set signed_at = now() - interval '4 days', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000004';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000004'), 'T476 a signature older than 3 days becomes now()');
+-- the signature never before the work
+update public.visits set work_started_at = now() - interval '1 hour' where id = 'f4760000-0000-4000-8000-000000000005';
+update public.visits set signed_at = now() - interval '90 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000005';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000005'), 'T476 a signature before the work started becomes now()');
+-- the server's own writes (no user) are not checked
+:as_super
+update public.visits set work_started_at = now() - interval '10 days' where id = 'f4760000-0000-4000-8000-000000000006';
+select tst.ok((select work_started_at = now() - interval '10 days' from public.visits where id = 'f4760000-0000-4000-8000-000000000006'), 'T476 the server''s own write is free');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_visit_action_at()', 'execute') and not has_function_privilege('anon', 'app.tg_visit_action_at()', 'execute'),
+              'T476 rule 18: the trigger function for nobody');
+rollback;
+\echo 'T476 the time of «work started» and of the signature — the phone''s, checked ok'
+
 \echo 'ALL TESTS PASSED'

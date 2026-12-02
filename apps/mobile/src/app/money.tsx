@@ -8,7 +8,8 @@ import { hasReceipt } from "@/data/photoUpload";
 import type { Expense, Invoice, PaymentMethod } from "@/data/types";
 import { sumCents } from "@octo/estimating-engine";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
-import { useI18n, type Lang } from "@/i18n";
+import { useI18n, type DictKey, type Lang } from "@/i18n";
+import { expenseTitle, spentLabel } from "@/features/expenseAmount";
 import { Button, Segmented, StatusChip } from "@/ui/controls";
 import { FilterBar } from "@/ui/filterBar";
 import { T } from "@/ui/primitives";
@@ -56,7 +57,7 @@ export default function Money() {
       <GroupRow
         key={x.id}
         testID={`expense-row-${x.id}`}
-        title={x.vendor}
+        title={expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))}
         // #3018 (founder #3017): 1 — the vendor · the kind; 2 — the work · the client; 3 — «Без чека» · who · the day; the sum on the right
         // #3038: 1 — the vendor + the sum; 2 — the kind · the work · the client; 3 — who; «Без чека» — the icon by the sum
         subtitle={[t(`exp.cat.${x.category}`), job ? [job.title, client?.name].filter(Boolean).join(" · ") : undefined].filter(Boolean).join(" · ")}
@@ -88,9 +89,9 @@ export default function Money() {
           {/* the month's total once, as a line; the days are the groups with their sums (P23: one total, not «Расходы · $X» over «Ноябрь · $X») */}
           <GroupedList testID="expenses-list">
             {months.map(([m, xs]) => [
-              <SectionTitle key={`t-${m}`} title={`${monthOf(m, lang).replace(/\s*г\.$/, "")} · ${moneyWhole(sumCents(xs.map((x) => x.amountCents)))}`} />,
+              <SectionTitle key={`t-${m}`} title={`${monthOf(m, lang).replace(/\s*г\.$/, "")} · ${spentLabel(sumCents(xs.map((x) => x.amountCents)), moneyWhole)}`} />,
               ...[...xs.reduce((d, x) => d.set(dayKeyIn(x.at), [...(d.get(dayKeyIn(x.at)) ?? []), x]), new Map<string, Expense[]>())].map(([k, ds]) => (
-                <ListGroup key={k} separate title={`${cap(day(ds[0]!.at))} · −${moneyWhole(sumCents(ds.map((x) => x.amountCents)))}`} testID={`expenses-day-${k}`}>
+                <ListGroup key={k} separate title={`${cap(day(ds[0]!.at))} · ${spentLabel(sumCents(ds.map((x) => x.amountCents)), moneyWhole)}`} testID={`expenses-day-${k}`}>
                   {ds.map(expenseRow)}
                 </ListGroup>
               )),

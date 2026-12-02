@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { buildFromMessage, pickBuild, writeBuild } = require("../scripts/setBuild.cjs") as {
-  writeBuild: (n: number, file?: string, at?: string) => void;
+  writeBuild: (n: number, file?: string, at?: string, webFile?: string) => void;
   buildFromMessage: (s: string) => number | null;
   pickBuild: (given: string | undefined, subject: string | null) => number | null;
 };
@@ -44,14 +44,19 @@ describe("the build number (#733)", () => {
     const src = readFileSync(join(app, "src/config/version.ts"), "utf8");
     expect(src.match(/^export const BUILT_AT = "([^"]*)";$/m)?.[1], "set BUILT_AT back to \"\": the build writes it").toBe("");
   });
-  it("the script writes the number and the moment of the build, and nothing else changes", () => {
+  it("public/version.json keeps build 0 and no moment — the site's file is the build's too (#3227)", () => {
+    expect(JSON.parse(readFileSync(join(app, "public/version.json"), "utf8")), "set public/version.json back: setBuild.cjs writes it").toEqual({ build: 0, builtAt: "" });
+  });
+  it("the script writes the number and the moment of the build into version.ts and the site's version.json, and nothing else changes", () => {
     const dir = mkdtempSync(join(tmpdir(), "setbuild-"));
     const f = join(dir, "version.ts");
+    const web = join(dir, "version.json");
     writeFileSync(f, readFileSync(join(app, "src/config/version.ts"), "utf8"));
-    writeBuild(1448, f, "2026-11-15T07:20:00.000Z");
+    writeBuild(1448, f, "2026-11-15T07:20:00.000Z", web);
     const out = readFileSync(f, "utf8");
     expect(out).toMatch(/^export const BUILD = 1448;$/m);
     expect(out).toMatch(/^export const BUILT_AT = "2026-11-15T07:20:00.000Z";$/m);
+    expect(JSON.parse(readFileSync(web, "utf8"))).toEqual({ build: 1448, builtAt: "2026-11-15T07:20:00.000Z" });
   });
 
   it.each(["release.yml", "preview.yml", "eas-build.yml"])("%s writes the number before it builds", (f) => {
