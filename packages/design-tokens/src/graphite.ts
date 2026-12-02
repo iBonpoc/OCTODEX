@@ -2,7 +2,7 @@
  * «Графит» — ПИЛОТ, НЕ ПРАВИЛО (#2254, выбор основателя 19.11.2026; пакет чата дизайна, handoff §2).
  * A separate token set next to «Наряд»: only the showcase section «Графит (пилот)» reads it
  * (apps/mobile/src/features/showcase/graphite/**). Nothing else in the app may import it — the guard in
- * apps/mobile/test/designSystem.test.ts checks that. Mirror: design/naryad-ds/tokens/graphite.css (mirror.test.ts).
+ * apps/mobile/test/designSystem.test.ts checks that. Mirror: design/gorix-ds/tokens/graphite.css (mirror.test.ts).
  * Founder's choice: Jost 300/400/500, background «Светлее» in both themes, glass «Матовое», nav «Прожектор».
  * Roll-back = delete this file, graphite.css and the showcase folder.
  */
@@ -197,7 +197,7 @@ export const graphiteThemes: Record<ThemeName, GraphiteColors> = {
 /** numbers; css: `--gr-<group>-<key>` in `[data-skin="graphite"]` */
 export const graphite = {
   themes: graphiteThemes,
-  /** Jost (SIL OFL, design/naryad-ds/graphite/OFL-Jost.txt): 300, 400; 500 only the main button and the selected item */
+  /** Jost (SIL OFL, design/gorix-ds/graphite/OFL-Jost.txt): 300, 400; 500 only the main button and the selected item */
   font: {
     family: { light: "Jost_300Light", regular: "Jost_400Regular", medium: "Jost_500Medium" },
     size: { display: 34, title: 22, body: 17, sub: 15, caption: 13, micro: 12 },
