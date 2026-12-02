@@ -5996,4 +5996,11 @@ export const en: Dict = {
   "ds.cw.mainStep": "The main step is the button at the bottom: “Book an estimate”",
   "ds.cw.wonHint": "“Client” — no manual transitions: the badge has no “⌄” and does not press",
   "ds.cw.offlineHint": "Offline: a transition that needs the server is pale; a tap says “Needs a connection”",
+  // #1832 (Screens №3): the window at the save of an estimate at a loss — a warning, not a ban (the founder 02.12)
+  "est.loss.saveQ": "Save this estimate at a loss?",
+  "est.loss.profit": "Profit −{sum}.",
+  "est.loss.optProfit": "Option “{name}”: profit −{sum}.",
+  "est.loss.lines": "Lines below cost: {n}.",
+  "est.loss.save": "Save",
+  "est.loss.note": "This estimate is at a loss. {what}",
 };
