@@ -78,8 +78,12 @@ exports.run = async (h) => {
   h.expect(/Leave a phone or an email/.test(await phoneErr.innerText()), "the words under the phone field");
   // scrolled below the header, the phone field in view and focused (DS §11 п.3)
   await p.waitForFunction(() => { const i = document.querySelector('[data-testid="intake-phone"] input'); return i && document.activeElement === i; }, null, { timeout: 4000 });
-  const box = await p.getByTestId("intake-phone").locator("visible=true").first().boundingBox();
-  h.expect(box && box.y > 40, `the phone field is below the header, not under it (y ${box && Math.round(box.y)})`);
+  // the focus comes `durBase` after the smooth scroll starts (requiredForm) — the page may still be on its way up from «Send»
+  // at the bottom: wait for the scroll to land (CHECKS §9 №3), then check where the field stands
+  const phoneY = () => { const e = [...document.querySelectorAll('[data-testid="intake-phone"]')].find((x) => x.offsetParent !== null); return e ? e.getBoundingClientRect().y : null; };
+  await p.waitForFunction(`(${phoneY.toString()})() > 40`, null, { timeout: 3000 }).catch(() => {});
+  const y = await p.evaluate(`(${phoneY.toString()})()`);
+  h.expect(y !== null && y > 40, `the phone field is below the header, not under it (y ${y === null ? "none" : Math.round(y)})`);
   h.expect(posts.length === before, "nothing sent without a contact");
   await h.shot("form-en");
 
