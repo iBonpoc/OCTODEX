@@ -114,17 +114,20 @@ export default function ChangeOrderScreen() {
       </ListGroup>
       {showMoney ? (
         <Card>
-          <RowView style={{ justifyContent: "space-between" }}>
-            <T v="body" tone="mut">{t("job5.lines.subtotal")}</T>
-            <T v="body" tabular>{money(sub)}</T>
-          </RowView>
+          {/* «Подытог» only with a tax: else it is the total twice (Одна ДС №4, as the estimate) */}
           {co.taxCents ? (
-            <RowView style={{ justifyContent: "space-between" }}>
-              <T v="body" tone="mut">{t("chg.tax")}</T>
-              <T v="body" tabular>{money(co.taxCents)}</T>
-            </RowView>
+            <>
+              <RowView style={{ justifyContent: "space-between" }}>
+                <T v="body" tone="mut">{t("job5.lines.subtotal")}</T>
+                <T v="body" tabular>{money(sub)}</T>
+              </RowView>
+              <RowView style={{ justifyContent: "space-between" }}>
+                <T v="body" tone="mut">{t("chg.tax")}</T>
+                <T v="body" tabular>{money(co.taxCents)}</T>
+              </RowView>
+              <Divider />
+            </>
           ) : null}
-          <Divider />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="heading">{t("chg.total")}</T>
             <T v="title" tabular>{signed(co.amountCents)}</T>
