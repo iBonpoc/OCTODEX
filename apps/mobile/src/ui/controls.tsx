@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFieldScroll, type FieldBinding } from "./requiredForm";
 import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
@@ -18,6 +18,7 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { focusPlan, lateSelectOk } from "./fieldFocus";
+import { floatDuration, floatGeometry, floatState, labelLine, labelSize, labelledHeight } from "./floatLabel";
 import { offsetToShow } from "./segmentedScroll";
 
 /**
@@ -581,6 +582,26 @@ export interface FieldAction {
   menu?: boolean;
 }
 
+/**
+ * The label inside a field (DS §11 п.5; founder 02.12.2026, #3478): a caption over a lone field — `Labeled` and the forms' own
+ * `Field` — is handed to the field through this context and drawn INSIDE its frame (it moves up on focus / value) instead of over it.
+ * Only a field that draws it takes it: `TextField` and the fields made of one (`registerFloatField`: `MoneyField`, `PctField`).
+ */
+const FloatLabelCtx = createContext<string | undefined>(undefined);
+const FLOAT_FIELDS = new Set<unknown>();
+/** a component that is one `TextField` inside (it passes the caption on through the context) */
+export function registerFloatField(...types: unknown[]) {
+  for (const t of types) FLOAT_FIELDS.add(t);
+}
+/** the caption's child is one field that draws its label inside — the caption is not drawn over it */
+export function floatsLabel(children: ReactNode): boolean {
+  return isValidElement(children) && FLOAT_FIELDS.has(children.type);
+}
+/** hands `label` to the one field inside as its own label (see `floatsLabel`) */
+export function FloatLabel({ label, children }: { label: string; children: ReactNode }) {
+  return <FloatLabelCtx.Provider value={label}>{children}</FloatLabelCtx.Provider>;
+}
+
 export function TextField({
   value,
   onChangeText,
@@ -607,14 +628,18 @@ export function TextField({
   action,
   big,
   plate,
+  floatLabel,
 }: {
   value: string;
   onChangeText: (s: string) => void;
   /** what the field holds: keyboard, autofill and formatting follow from it */
   type: FieldType;
   placeholder?: string;
-  /** screen-reader name when the placeholder is an example ("(555) 555-0100") */
+  /** screen-reader name when the placeholder is an example ("(555) 555-0100"); the label SEEN is `floatLabel` (or `Labeled`'s caption) */
   label?: string;
+  /** the field's own label, drawn inside the frame: on the value's place while empty, small and up in the focus or with a value
+   *  (DS §11 п.5, #3478; a caption of `Labeled` comes here by itself). The placeholder is then only an example, pale, in the focus */
+  floatLabel?: string;
   icon?: IconKey;
   multiline?: boolean;
   /** a multi-line field: how many lines it shows empty (2 by default); it grows with the text either way */
@@ -660,9 +685,34 @@ export function TextField({
   const ro = useReadOnly();
   const { c } = useTheme();
   const { wide } = useDevice();
+  const reduce = useReducedMotion();
   const f = FIELD[type];
   const multi = multiline ?? f.multiline ?? false;
-  const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
+  // the label seen inside the frame (DS §11 п.5, #3478): the field's own, or the caption of `Labeled` / a form's `Field` over it
+  const ctxLabel = useContext(FloatLabelCtx);
+  const seen = floatLabel ?? ctxLabel;
+  const [focused, setFocused] = useState(false);
+  // the browser filled the field before any event reached the app (Chrome's autofill on load): the label goes up all the same
+  const [autofilled, setAutofilled] = useState(false);
+  const fl = floatState({ label: !!seen, focused, value: value.length > 0, autofilled, readOnly: ro });
+  const h = seen ? labelledHeight(wide) : big ? component.button.hit : wide ? component.field.h : component.field.phone;
+  const geo = floatGeometry({ h, big, multi });
+  // the frame in the focus is `focusW` thick: what is inside keeps its place (the padding gives back the extra width)
+  const bw = focused && !ro ? component.field.focusW : 1;
+  const shift = bw - 1;
+  const up = useSharedValue(fl.up ? 1 : 0);
+  useEffect(() => {
+    const d = floatDuration(reduce);
+    up.value = d ? withTiming(fl.up ? 1 : 0, { duration: d, easing: Easing.bezier(...motion.easeOut) }) : fl.up ? 1 : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fl.up, reduce]);
+  const restSize = labelSize(false, big);
+  const upSize = labelSize(true, big);
+  const labelStyle = useAnimatedStyle(() => ({
+    top: geo.restTop + (geo.upTop - geo.restTop) * up.value - shift,
+    fontSize: restSize + (upSize - restSize) * up.value,
+    lineHeight: geo.valueLine + (labelLine - geo.valueLine) * up.value,
+  }));
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
   // one line empty: the text's own line height, the frame padded to the field's height (44 phone / 36 wide)
@@ -697,26 +747,55 @@ export function TextField({
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
   useFieldScroll(field);
+  useEffect(() => {
+    if (Platform.OS !== "web" || !seen) return;
+    const id = setTimeout(() => {
+      try {
+        const n = input.current as unknown as { matches?: (q: string) => boolean } | null;
+        if (n?.matches?.(":-webkit-autofill")) setAutofilled(true);
+      } catch {
+        // a browser without the pseudo-class: its autofill sends the input event, the value moves the label
+      }
+    }, motion.durSlow);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const ring = shownError ? c.status.bad.fill : focused && !ro ? c.focusRing : null;
   return (
     <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1] }}>
     <View
       style={{
         minHeight: h,
         borderRadius: radius.field,
-        borderWidth: 1,
-        borderColor: shownError ? c.status.bad.fill : plate ? "transparent" : c.bdField,
-        borderTopColor: shownError ? c.status.bad.fill : plate ? c.hl : c.bdField,
+        // in the focus the frame is `focusW` in `focusRing` (DS §11 п.2, Н-60; the accent is the frame's, never the label's — rule 2);
+        // an error keeps its `status.bad` frame
+        borderWidth: bw,
+        borderColor: ring ?? (plate ? "transparent" : c.bdField),
+        borderTopColor: ring ?? (plate ? c.hl : c.bdField),
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
-        paddingHorizontal: space[3],
-        // the same frame as a one-line field of this height (e2e 343 compares them)
-        paddingVertical: one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0,
+        paddingHorizontal: space[3] - shift,
+        // the same frame as a one-line field of this height (e2e 343 compares them); a field with a label — the text carries its padding
+        paddingVertical: seen ? 0 : one ? Math.max(0, (h - line) / 2) - shift : multi ? space[2] - shift : 0,
         gap: space[2],
       }}
     >
-      {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
-      {prefix ? <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
+      {icon ? <View style={seen && multi ? { marginTop: geo.padTop - shift } : undefined}><Icon name={icon} s={sizes.iconSm} color={c.mut} /></View> : null}
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: seen || multi ? "flex-start" : "center", gap: space[2], alignSelf: seen ? "stretch" : undefined }}>
+      {seen ? (
+        <Animated.Text
+          numberOfLines={1}
+          aria-hidden
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID={tid ? `${tid}-label` : undefined}
+          style={[{ position: "absolute", left: 0, right: 0, color: c.mut, fontFamily: font.families.regular, pointerEvents: "none" }, labelStyle]}
+        >
+          {seen}
+        </Animated.Text>
+      ) : null}
+      {prefix ? <View style={{ opacity: fl.affixes ? 1 : 0, marginTop: seen ? geo.padTop - shift : 0 }}><T v={big ? "title" : undefined} tone="mut">{prefix}</T></View> : null}
       <TextInput
         ref={(n) => {
           input.current = n;
@@ -724,7 +803,8 @@ export function TextField({
         }}
         value={value}
         editable={!ro}
-        onFocus={selectOnFocus || onFocus ? () => {
+        onFocus={() => {
+          setFocused(true);
           onFocus?.();
           if (!selectOnFocus || ro) return;
           // all selected AT the focus (a digit typed at once replaces it), again a moment later (Safari's click, iOS) — but only while
@@ -736,8 +816,12 @@ export function TextField({
           setTimeout(() => {
             if (lateSelectOk(typed.current, isFocused())) selectNow();
           }, 0);
-        } : undefined}
-        onBlur={field || onBlurText ? () => { field?.blur(value); onBlurText?.(); } : undefined}
+        }}
+        onBlur={() => {
+          setFocused(false);
+          field?.blur(value);
+          onBlurText?.();
+        }}
         inputAccessoryViewID={accessoryID}
         aria-disabled={ro || undefined}
         // a key counts as typed even when it leaves the same text («1» over «1»: React sends no change then — code review of #2469)
@@ -746,6 +830,7 @@ export function TextField({
         }}
         onChangeText={(v) => {
           typed.current = true;
+          if (autofilled) setAutofilled(false);
           const nv = f.fmt ? f.fmt(v) : v;
           // text taken away: measure again from the smallest height (a textarea's scrollHeight never drops below its height)
           if (multi && nv.length < len.current) setTextH(0);
@@ -753,7 +838,9 @@ export function TextField({
           onChangeText(nv);
         }}
         placeholder={placeholder}
-        placeholderTextColor={c.mut}
+        // with a label the placeholder is only an example: pale (`placeholder`) and only in the focus of an empty field, so it never
+        // reads as a typed value (#3429, #3478); the text stays in the field for the browser and the tests, just unseen
+        placeholderTextColor={!seen ? c.mut : fl.example ? c.placeholder : "transparent"}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}
@@ -772,16 +859,20 @@ export function TextField({
         // digit already typed (#2469)
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
         submitBehavior={multi ? "newline" : chain ? "submit" : "blurAndSubmit"}
-        accessibilityLabel={a11yLabel ?? label ?? placeholder}
+        accessibilityLabel={a11yLabel ?? label ?? seen ?? placeholder}
         aria-invalid={shownError ? true : undefined}
         style={{
           flex: 1,
           // the browser's <input> keeps its own width (~20 characters) and pushed the unit out of a narrow frame (#1990);
           // a phone's TextInput already shrinks — 0 changes nothing there
           minWidth: 0,
-          minHeight: minH,
+          // a thicker frame in the focus takes its width from inside: the field does not grow on a tap
+          minHeight: seen ? (multi ? Math.max(minH, h) : h) - 2 * bw : minH - (multi ? 0 : 2 * shift),
+          // the label's line over the text: the text carries the frame's padding, so a tap anywhere in the frame is in the text
+          paddingTop: seen ? geo.padTop - shift : undefined,
+          paddingBottom: seen ? geo.padBottom - shift : undefined,
           // the browser's textarea does not grow by itself; a phone's multi-line field does (minHeight is enough there)
-          height: multi && Platform.OS === "web" ? Math.max(minH, textH) : undefined,
+          height: multi && Platform.OS === "web" ? Math.max(seen ? Math.max(minH, h) - 2 * bw : minH, textH) : undefined,
           color: c.ink,
           fontFamily: big ? font.families.bold : plate ? font.families.semibold : font.families.regular,
           fontSize: big ? font.size.title : font.size.input,
@@ -791,7 +882,8 @@ export function TextField({
           outlineStyle: "none",
         } as object}
       />
-      {suffix ? <T tone="mut">{suffix}</T> : null}
+      {suffix ? <View style={{ opacity: fl.affixes ? 1 : 0, marginTop: seen ? geo.padTop - shift : 0 }}><T tone="mut">{suffix}</T></View> : null}
+      </View>
       {(action ? (Array.isArray(action) ? action : [action]) : []).map((a, i, all) => (
         <Press
           key={a.testID ?? a.label}
@@ -828,6 +920,8 @@ export function TextField({
     </View>
   );
 }
+
+registerFloatField(TextField);
 
 /* ---------- Stepper: − value + (buttons 36, hit 44) ---------- */
 export function Stepper({

@@ -193,7 +193,9 @@ export const gesture = {
 export const component = {
   /** visual v2: the phone's capsule 40, the icon in it `glyph` 18 */
   button: { sm: 32, md: 36, phone: 40, hit: 44, glyph: 22 },
-  field: { h: 40, phone: 44 },
+  /** a field 40 wide / 44 on a phone; with its label inside (DS §11 п.5, founder 02.12.2026, #3478) `labelH` 48 wide / `labelPhone` 52 —
+   *  the small label's line over the value's line; the frame in the focus `focusW` 2 in `focusRing` */
+  field: { h: 40, phone: 44, labelH: 48, labelPhone: 52, focusW: 2 },
   chip: { h: 24, px: 10 },
   /** visual v2: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
   segmented: { h: 36, pad: 3 },
@@ -452,6 +454,10 @@ export interface ThemeColors {
   bd: string;
   /** the frame of an input field (DS §8.1, #1594): ≥ 3:1 to the screen `bg` (WCAG 1.4.11); `bd` stays for cards and quiet lines */
   bdField: string;
+  /** DS §11 п.2/п.5 (#3478, Н-60): the frame of a field in the focus — the accent in the dark theme, its dark edge in the light one (≥ 3:1 to `bg` and `in`) */
+  focusRing: string;
+  /** DS §11 п.5 (#3478): the example in a field («(555) 555-0100») — paler than `mut`, so it never reads as a typed value (≥ 3:1 to `in`) */
+  placeholder: string;
   track: string;
   ov: string;
   /** `ov` without the transparency: the glass of a floating layer where the glass must not show the content (the tab bar's fallback panel, DS §6.4; «Reduce transparency», #1467) */
@@ -540,6 +546,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     in: "#3A3C42",
     bd: "rgba(255,255,255,0.07)",
     bdField: "#80838C",
+    focusRing: "#E2C15E",
+    placeholder: "#8E9199",
     track: "rgba(255,255,255,0.10)",
     ov: "rgba(44,46,51,0.86)",
     ovSolid: "#2C2E33",
@@ -588,6 +596,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
     in: "#DBDCD6",
     bd: "rgba(20,21,24,0.08)",
     bdField: "#6F7279",
+    focusRing: "#7A6418",
+    placeholder: "#6C6F76",
     track: "rgba(20,21,24,0.09)",
     ov: "rgba(222,223,217,0.88)",
     ovSolid: "#DEDFD9",

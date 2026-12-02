@@ -17,6 +17,8 @@
 | `c.in` | `#DBDCD6` | `#3A3C42` |
 | `c.bd` | `rgba(20,21,24,0.08)` | `rgba(255,255,255,0.07)` |
 | `c.bdField` | `#6F7279` | `#80838C` |
+| `c.focusRing` | `#7A6418` | `#E2C15E` |
+| `c.placeholder` | `#6C6F76` | `#8E9199` |
 | `c.track` | `rgba(20,21,24,0.09)` | `rgba(255,255,255,0.10)` |
 | `c.ov` | `rgba(222,223,217,0.88)` | `rgba(44,46,51,0.86)` |
 | `c.ovSolid` | `#DEDFD9` | `#2C2E33` |
@@ -306,6 +308,9 @@
 | `component.button.glyph` | 22 |
 | `component.field.h` | 40 |
 | `component.field.phone` | 44 |
+| `component.field.labelH` | 48 |
+| `component.field.labelPhone` | 52 |
+| `component.field.focusW` | 2 |
 | `component.chip.h` | 24 |
 | `component.chip.px` | 10 |
 | `component.segmented.h` | 36 |

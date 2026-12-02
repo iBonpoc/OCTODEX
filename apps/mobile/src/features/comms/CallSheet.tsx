@@ -5,7 +5,7 @@ import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { CallInput, CallOutcome } from "@/data/types";
 import { useI18n } from "@/i18n";
-import { Button, ChoiceChips, IconButton, Stepper, TextField } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, Stepper, TextField, FloatLabel, floatsLabel } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { Divider, ListRow } from "@/ui/surfaces";
@@ -23,6 +23,8 @@ export type CallPreset = Partial<Pick<CallInput, "subjectType" | "subjectId" | "
 };
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  // one text field: the label inside its frame (DS §11 п.5, #3478)
+  if (floatsLabel(children)) return <FloatLabel label={label}>{children}</FloatLabel>;
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut">

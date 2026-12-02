@@ -5,7 +5,7 @@ import { View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useI18n } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
-import { Button, TextField } from "@/ui/controls";
+import { Button, ReadOnly, TextField } from "@/ui/controls";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { NumberField } from "@/ui/numberField";
 import { DateField } from "@/ui/dateField";
@@ -32,6 +32,13 @@ export function FieldsSection() {
   const [ft, setFt] = useState("12");
   const [inch, setInch] = useState("7 1/2");
   const [days, setDays] = useState(12);
+  // §11 п.5 (#3478): the label inside the field — one field per state
+  const [fEmpty, setFEmpty] = useState("");
+  const [fValue, setFValue] = useState("anna@example.com");
+  const [fExample, setFExample] = useState("");
+  const [fError, setFError] = useState("");
+  const [fNote, setFNote] = useState("");
+  const [fSum, setFSum] = useState(250000);
   const paste = async () => {
     const v = await Clipboard.getStringAsync().catch(() => "");
     if (v) setPhone(formatPhoneUS(v));
@@ -67,6 +74,32 @@ export function FieldsSection() {
         <FormMain testID="showcase-form-main">
           <Button label={t("ds.fields.formMainBtn")} full onPress={() => {}} />
         </FormMain>
+      </FieldGroup>
+      <FieldGroup title={t("ds.fields.float")} testID="showcase-float">
+        <T v="caption" tone="mut">{t("ds.fields.floatHint")}</T>
+        <Labeled label={t("ds.fields.fEmpty")}>
+          <TextField type="name" value={fEmpty} onChangeText={setFEmpty} testID="showcase-float-empty" />
+        </Labeled>
+        <Labeled label={t("ds.fields.fValue")}>
+          <TextField type="email" value={fValue} onChangeText={setFValue} testID="showcase-float-value" />
+        </Labeled>
+        <Labeled label={t("ds.fields.fExample")}>
+          <TextField type="phone" value={fExample} onChangeText={setFExample} placeholder="(555) 555-0100" icon="phone" testID="showcase-float-example" />
+        </Labeled>
+        <Labeled label={t("ds.fields.fError")}>
+          <TextField type="city" value={fError} onChangeText={setFError} error={fError ? undefined : t("ds.fields.fErrorText")} testID="showcase-float-error" />
+        </Labeled>
+        <ReadOnly value>
+          <Labeled label={t("ds.fields.fRo")}>
+            <TextField type="name" value="Mitchell Roofing" onChangeText={() => {}} testID="showcase-float-ro" />
+          </Labeled>
+        </ReadOnly>
+        <Labeled label={t("ds.fields.fNote")}>
+          <TextField type="note" value={fNote} onChangeText={setFNote} placeholder={t("lead.messagePh")} testID="showcase-float-note" />
+        </Labeled>
+        <Labeled label={t("ds.fields.fSum")}>
+          <MoneyField unit cents={fSum} onChange={setFSum} testID="showcase-float-sum" />
+        </Labeled>
       </FieldGroup>
       <FieldGroup title={t("ds.fields.title")}>
         <T v="caption" tone="mut">{t("ds.fields.hint")}</T>

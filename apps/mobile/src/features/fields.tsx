@@ -5,7 +5,7 @@ import { space } from "@octo/design-tokens";
 import { parsePctToPpm, parseQty, ppmToPctText } from "@octo/estimating-engine";
 import { needsResync, parseBps, parseBpsUpTo, parseCents, showSavedOnLeave, typedValue, type Parsed } from "@/ui/numberInput";
 import { useI18n } from "@/i18n";
-import { TextField } from "@/ui/controls";
+import { FloatLabel, floatsLabel, registerFloatField, TextField } from "@/ui/controls";
 import { NumberBar } from "@/ui/numberField";
 import { T } from "@/ui/primitives";
 import { useFieldColumn } from "@/ui/surfaces";
@@ -13,6 +13,8 @@ import { useFieldColumn } from "@/ui/surfaces";
 export function Labeled({ label, children, flex = 1 }: { label: string; children: ReactNode; flex?: number }) {
   // in a column of fields (`FieldGroup`) the field takes its own height; in a row it shares the width (#1411)
   const column = useFieldColumn();
+  // one text field: its label is inside its frame and moves up (DS §11 п.5, founder 02.12.2026, #3478) — no caption over it
+  if (floatsLabel(children)) return <View style={{ flex: column ? undefined : flex }}><FloatLabel label={label}>{children}</FloatLabel></View>;
   return (
     <View style={{ flex: column ? undefined : flex, gap: space[1] }}>
       <T v="caption" tone="mut">
@@ -145,3 +147,6 @@ export function QtyField({ qty, onChange }: { qty: string; onChange: (q: string)
   const f = useSynced(qty, (q) => q, (s) => parseQty(s), onChange);
   return <TextField type="number" value={f.text} onChangeText={f.set} placeholder="1" />;
 }
+
+// a sum and a percent are one TextField inside: a caption over them goes inside the field (DS §11 п.5, #3478)
+registerFloatField(MoneyField, PctField);

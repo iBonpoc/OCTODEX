@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n";
 import { DOC_LANG_LABEL } from "@/i18n/translate";
 import { mailtoHref } from "@/features/contactLinks";
 import { smsWithBody } from "@/features/sms";
-import { Button, ChoiceChips, IconButton, TextField } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, TextField, FloatLabel, floatsLabel } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { Divider, ListRow } from "@/ui/surfaces";
@@ -27,6 +27,8 @@ import { StatusNote } from "@/ui/statusNote";
 export type MessagePreset = { owner?: Owner; person?: Person };
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  // one text field: the label inside its frame (DS §11 п.5, #3478)
+  if (floatsLabel(children)) return <FloatLabel label={label}>{children}</FloatLabel>;
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut">

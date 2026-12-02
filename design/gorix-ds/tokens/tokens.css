@@ -164,6 +164,9 @@
   --component-button-glyph: 22px;
   --component-field-h: 40px;
   --component-field-phone: 44;
+  --component-field-label-h: 48;
+  --component-field-label-phone: 52;
+  --component-field-focus-w: 2;
   --component-chip-h: 24px;
   --component-chip-px: 10px;
   --component-segmented-h: 36px;
@@ -393,6 +396,8 @@
   --c-in: #DBDCD6;
   --c-bd: rgba(20,21,24,0.08);
   --c-bd-field: #6F7279;
+  --c-focus-ring: #7A6418;
+  --c-placeholder: #6C6F76;
   --c-track: rgba(20,21,24,0.09);
   --c-ov: rgba(222,223,217,0.88);
   --c-ov-solid: #DEDFD9;
@@ -468,6 +473,8 @@
     --c-in: #3A3C42;
     --c-bd: rgba(255,255,255,0.07);
     --c-bd-field: #80838C;
+    --c-focus-ring: #E2C15E;
+    --c-placeholder: #8E9199;
     --c-track: rgba(255,255,255,0.10);
     --c-ov: rgba(44,46,51,0.86);
     --c-ov-solid: #2C2E33;
@@ -543,6 +550,8 @@
   --c-in: #3A3C42;
   --c-bd: rgba(255,255,255,0.07);
   --c-bd-field: #80838C;
+  --c-focus-ring: #E2C15E;
+  --c-placeholder: #8E9199;
   --c-track: rgba(255,255,255,0.10);
   --c-ov: rgba(44,46,51,0.86);
   --c-ov-solid: #2C2E33;

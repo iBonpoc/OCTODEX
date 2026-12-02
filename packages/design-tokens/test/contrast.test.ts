@@ -110,6 +110,19 @@ describe.each(names)("%s input frame (DS §8.1, #1594: ≥ 3:1 to the screen, WC
   });
 });
 
+describe.each(names)("%s field focus and example (DS §11 п.5, #3478)", (name) => {
+  const c = themes[name];
+  it("the focus frame stands out ≥ 3:1 from the screen and the field (WCAG 1.4.11)", () => {
+    expect(ratio(parse(c.focusRing), parse(c.bg))).toBeGreaterThanOrEqual(3);
+    expect(ratio(parse(c.focusRing), over(c.in, c.bg))).toBeGreaterThanOrEqual(3);
+  });
+  it("the example is readable (≥ 3:1 on the field and on a plate) and paler than `mut` — never like a typed value", () => {
+    expect(ratio(parse(c.placeholder), over(c.in, c.bg))).toBeGreaterThanOrEqual(3);
+    expect(ratio(parse(c.placeholder), over(c.surf, c.bg))).toBeGreaterThanOrEqual(3);
+    expect(ratio(parse(c.placeholder), over(c.in, c.bg))).toBeLessThan(ratio(parse(c.mut), over(c.in, c.bg)));
+  });
+});
+
 describe.each(names)("%s outline button edge (#2935 п.3: «Готово» on the estimate bar, WCAG 1.4.11)", (name) => {
   const c = themes[name];
   it("`dash` stands out ≥ 3:1 from the bar's cell `surf2` and from the screen", () => {

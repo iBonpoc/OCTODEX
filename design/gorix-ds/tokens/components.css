@@ -4,6 +4,8 @@
  --btn-sm:32px;--btn-md:36px;--btn-phone-visible:var(--control-lg);--btn-glyph:22px;
  --btn-icon:var(--control-md);--btn-icon-phone:var(--control-lg);--btn-icon-glyph:22px;
  --field-h:40px;
+ /* поле с подписью внутри (DS §11 п.5, #3478): 48 широкий / 52 телефон; рамка в фокусе 2 */
+ --field-label-h:48px;--field-label-phone:52px;--field-focus-w:2px;
  --chip-h:24px;--chip-px:10px;
  --seg-h:36px;--seg-pad:3px;--tab-h:30px;--tab-fade-w:var(--space-8);
  --switch-w:42px;--switch-h:24px;--switch-knob:18px;

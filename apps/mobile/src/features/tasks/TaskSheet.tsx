@@ -13,7 +13,7 @@ import { eventRange } from "@/features/planFeed";
 import { dayAtHour } from "@/features/lead/bookRules";
 import { atMinute, SCHEDULE_DEFAULTS } from "@/features/schedule";
 import { minuteIn, getZone } from "@/features/zone";
-import { Button, IconButton, Stepper, TextField } from "@/ui/controls";
+import { Button, IconButton, Stepper, TextField, FloatLabel, floatsLabel } from "@/ui/controls";
 import { SelectField } from "@/ui/selectField";
 import { FieldAnchor, FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { T } from "@/ui/primitives";
@@ -45,6 +45,8 @@ const WHEN = [
 type PlanMode = "none" | "allDay" | "time";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  // one text field: the label inside its frame (DS §11 п.5, #3478)
+  if (floatsLabel(children)) return <FloatLabel label={label}>{children}</FloatLabel>;
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut">

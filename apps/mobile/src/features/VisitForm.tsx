@@ -25,7 +25,7 @@ import { SelectField } from "@/ui/selectField";
 import { addDays, isoDayKey, todayKey, type DayKey } from "@/features/calendar";
 import { formDayOffset } from "@/features/planFeed";
 import { minuteIn } from "@/features/zone";
-import { Button, ChoiceChips, IconButton, Stepper, TextField } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, Stepper, TextField, FloatLabel, floatsLabel } from "@/ui/controls";
 import { OptionRows } from "@/ui/optionRow";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Icon, T } from "@/ui/primitives";
@@ -48,6 +48,8 @@ const dayAt = (offset: number) => addDays(todayKey(), offset);
 
 /** a labelled block that keeps its own height (Labeled grows with flex: 1 and collapses inside a wide screen) */
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  // one text field: the label inside its frame (DS §11 п.5, #3478)
+  if (floatsLabel(children)) return <FloatLabel label={label}>{children}</FloatLabel>;
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut">

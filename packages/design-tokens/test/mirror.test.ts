@@ -60,7 +60,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect([component.rowOption, component.tileMin]).toEqual([px("row-option"), px("tile-min")]);
     expect(component.choiceRow).toEqual({ sub: px("choice-row-sub"), avatar: px("choice-row-avatar") });
     expect(component.button).toEqual({ sm: px("btn-sm"), md: px("btn-md"), phone: px("btn-phone-visible"), hit: px("hit-min"), glyph: px("btn-glyph") });
-    expect(component.field).toEqual({ h: px("field-h"), phone: px("field-phone") });
+    expect(component.field).toEqual({ h: px("field-h"), phone: px("field-phone"), labelH: px("field-label-h"), labelPhone: px("field-label-phone"), focusW: px("field-focus-w") });
     expect(component.chip).toEqual({ h: px("chip-h"), px: px("chip-px") });
     expect(component.segmented).toEqual({ h: px("seg-h"), pad: px("seg-pad") });
     expect(component.tab).toEqual({ h: px("tab-h"), fadeW: px("tab-fade-w") });
@@ -153,6 +153,8 @@ describe("app tokens mirror the founder's DS css", () => {
     it("surfaces, ink, accent", () => {
       for (const k of ["page", "bg", "ink", "mut", "surf", "surf2", "in", "bd", "track", "ov"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
       expect(norm(c.bdField)).toBe(norm(v("bd-field", t)));
+      expect(norm(c.focusRing)).toBe(norm(v("focus-ring", t)));
+      expect(norm(c.placeholder)).toBe(norm(v("placeholder", t)));
       expect(norm(c.ovSolid)).toBe(norm(v("ov-solid", t)));
       expect(norm(c.acc)).toBe(norm(v("acc", t)));
       expect(norm(c.onAcc)).toBe(norm(v("on-acc", t)));
