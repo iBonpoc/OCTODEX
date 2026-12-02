@@ -3033,13 +3033,13 @@ export const es: Dict = {
   "ds.scr.rowsHint": "Arrastrar — sentirlo; la pieza «Foto», impuesto, una fila del presupuesto, el deslizamiento.",
   "ds.where.rows": "Ajustes → Sistema de diseño → Filas y listas del presupuesto",
   // prototype v2 showcase (BUILD-PLAN §1 поток А)
-  "ds.scr.proto": "Prototipo v2",
+  "ds.scr.proto": "Partes de pantalla",
   "ds.scr.protoHint": "Encabezado del objeto, acciones rápidas, paso principal, resumen y despliegue; filas, semana, mosaicos",
-  "ds.where.proto": "Ajustes → Sistema de diseño → Prototipo v2",
+  "ds.where.proto": "Ajustes → Sistema de diseño → Partes de pantalla",
   "ds.sec.protoObject": "Objeto: encabezado y acciones",
   "ds.sec.protoLists": "Lista y calendario",
   // visual language v2 showcase (docs/design/visual-v2.html, 21.11)
-  "ds.sec.protoV2": "Lenguaje visual v2",
+  "ds.sec.protoV2": "Lenguaje visual",
   "ds.v2.enRoute": "En camino",
   "ds.v2.finish": "Terminar",
   "ds.v2.work": "Trabajo",

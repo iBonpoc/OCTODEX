@@ -3032,13 +3032,13 @@ export const ru = {
   "ds.scr.rowsHint": "Перетаскивание — почувствовать; плитка «Фото», налог, строка сметы, смахивание.",
   "ds.where.rows": "Настройки → Дизайн-система → Строки и списки сметы",
   // prototype v2 showcase (BUILD-PLAN §1 поток А)
-  "ds.scr.proto": "Прототип v2",
+  "ds.scr.proto": "Детали экранов",
   "ds.scr.protoHint": "Шапка объекта, быстрые действия, главный шаг, сводка и раскрытие; строки списка, неделя, плитки",
-  "ds.where.proto": "Настройки → Дизайн-система → Прототип v2",
+  "ds.where.proto": "Настройки → Дизайн-система → Детали экранов",
   "ds.sec.protoObject": "Объект: шапка и действия",
   "ds.sec.protoLists": "Список и календарь",
   // visual language v2 showcase (docs/design/visual-v2.html, 21.11)
-  "ds.sec.protoV2": "Визуальный язык v2",
+  "ds.sec.protoV2": "Визуальный язык",
   "ds.v2.enRoute": "В пути",
   "ds.v2.finish": "Завершить",
   "ds.v2.work": "Работа",
