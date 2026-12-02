@@ -8,6 +8,7 @@
  * holds the request for a person (#2012); with the widget (Cloudflare's script put in by the browser, ?e2eTurnstile) the
  * answer goes with the request, «Send» waits for a widget still solving, a widget that fails never blocks the send.
  */
+const { waited } = require("../sheet.cjs");
 const TOKEN = "f0123456789abcdef0123456789abcdef";
 exports.run = async (h) => {
   const p = h.page;
@@ -81,9 +82,9 @@ exports.run = async (h) => {
   // the focus comes `durBase` after the smooth scroll starts (requiredForm) — the page may still be on its way up from «Send»
   // at the bottom: wait for the scroll to land (CHECKS §9 №3), then check where the field stands
   const phoneY = () => { const e = [...document.querySelectorAll('[data-testid="intake-phone"]')].find((x) => x.offsetParent !== null); return e ? e.getBoundingClientRect().y : null; };
-  await p.waitForFunction(`(${phoneY.toString()})() > 40`, null, { timeout: 3000 }).catch(() => {});
+  const landed = await waited(p.waitForFunction(`(${phoneY.toString()})() > 40`, null, { timeout: 3000 }));
   const y = await p.evaluate(`(${phoneY.toString()})()`);
-  h.expect(y !== null && y > 40, `the phone field is below the header, not under it (y ${y === null ? "none" : Math.round(y)})`);
+  h.expect(landed && y !== null && y > 40, `the phone field is below the header, not under it (y ${y === null ? "none" : Math.round(y)})`);
   h.expect(posts.length === before, "nothing sent without a contact");
   await h.shot("form-en");
 
