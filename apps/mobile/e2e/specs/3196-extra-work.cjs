@@ -3,6 +3,7 @@
  * - С1: the director on a job: «＋ → Доп. работы» opens the sheet; «Из каталога» is a page of the sheet; a catalog row adds its
  *   line; the main step reads «Добавить · +$X»; «Клиент согласился» is chosen by default and names the client (text, no field);
  *   «Добавить» approves it — the job's sum grows by the change order's amount, a toast with «Вернуть»;
+ * - DS §11 п.3: «Добавить» is never pale — pressed with no line, the error under «Из каталога» (useRequiredForm);
  * - С6: «Подпись клиента» shows the shared signature pad inside the sheet, the footer's button gives way to the pad's own;
  * - С5: the tech on a visit of the job: the sheet without a sum (no «+$» on the step, no prices in the catalog).
  */
@@ -28,6 +29,11 @@ exports.run = async (h) => {
   await tid("chg-sheet").waitFor({ timeout: 4000 });
   h.expect(await tid("chg-way-manual-check").isVisible(), "«Клиент согласился» is the default");
   await h.shot("sheet-empty");
+  // DS §11 п.3: «Добавить» is always on — with no line it says so under «Из каталога», nothing is added
+  await tid("chg-add").click();
+  h.expect(await waited(tid("field-chg-lines-error").waitFor({ timeout: 3000 })), "no line: the error under «Из каталога»");
+  h.expect(((await h.db()).changeOrders ?? []).length === 0, "nothing is added without a line");
+  await h.shot("sheet-need-line");
   await tid("chg-from-catalog").click();
   await tid("chg-catalog").waitFor({ timeout: 4000 });
   await h.shot("catalog");

@@ -18,6 +18,7 @@ import { itemPrice, kindLabel } from "@/features/estimatePickers";
 import { rowFigures } from "@/features/estimateRows";
 import { LineRow, type RowApi } from "@/features/estimate/LineRow";
 import { SignaturePad } from "@/features/SignaturePad";
+import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { changeOrderCount, changeOrderTax } from "@/data/changeOrders";
 import { ChoiceList } from "@/ui/choiceList";
 import { TextField } from "@/ui/controls";
@@ -27,7 +28,7 @@ import { NumberField } from "@/ui/numberField";
 import { ActionRow } from "@/ui/multiValueField";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { useRequiredForm } from "@/ui/requiredForm";
+import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { Card, Divider, ListRow, SectionTitle } from "@/ui/surfaces";
 import {
   addLabel,
@@ -58,6 +59,8 @@ export function ChangeOrderSheet({
   const form = useRequiredForm();
   const [lines, setLines] = useState<CustomLine[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  // a new item opens on its name (as the estimate); a catalog line comes folded (Одна ДС №4, 02.12)
+  const [fresh, setFresh] = useState<string | null>(null);
   const [page, setPage] = useState<"form" | "catalog">("form");
   const [way, setWay] = useState<ChangeOrderWay>("manual");
   const [q, setQ] = useState("");
@@ -66,6 +69,9 @@ export function ChangeOrderSheet({
   const coLines = lines.map((l) => toChangeOrderLine(l, showMoney));
   const { amountCents } = changeOrderCount(coLines, tax);
   const ready = sheetReady(lines);
+  // DS §11 п.3: the main button is always on — pressed with no line it says so under «Из каталога», scrolls there, vibrates
+  const linesField = form.field("chg-lines");
+  const problems = ready ? [] : [{ id: "chg-lines", text: t("chg.needLine") }];
 
   const catalog = useMemo(
     () =>
@@ -120,8 +126,7 @@ export function ChangeOrderSheet({
         placement="bar"
         main={{
           label: addLabel(t("chg.add"), amountCents, showMoney, money),
-          onPress: () => add(),
-          disabled: !ready,
+          onPress: () => form.submit(problems, () => add()),
           reason: ready ? undefined : t("chg.needLine"),
           testID: "chg-add",
         }}
@@ -157,6 +162,7 @@ export function ChangeOrderSheet({
                 <View key={it.id} testID={`chg-cat-${it.id}`}>
                   {i > 0 ? <Divider /> : null}
                   <ListRow
+                    chevron={false}
                     title={it.name}
                     subtitle={
                       showMoney
@@ -166,7 +172,8 @@ export function ChangeOrderSheet({
                     onPress={() => {
                       const got = linesFromCatalog(it, db.catalog);
                       setLines((ls) => [...ls, ...got]);
-                      setOpen(got[0]?.id ?? null);
+                      setOpen(null);
+                      linesField.clear();
                       setQ("");
                       setPage("form");
                     }}
@@ -190,7 +197,7 @@ export function ChangeOrderSheet({
                     costsVisible={false}
                     form={form}
                     api={api}
-                    autoFocus="qty"
+                    autoFocus={fresh === l.id ? "name" : "qty"}
                   />
                 ) : (
                   // the tech (spec 82 §7: no sums): the line's name and its quantity only — no price, no sum
@@ -216,28 +223,32 @@ export function ChangeOrderSheet({
               {t("chg.empty")}
             </T>
           )}
-          <Card>
-            <ActionRow
-              testID="chg-from-catalog"
-              icon="catalog"
-              label={t("ue.fromCatalog")}
-              onPress={() => setPage("catalog")}
-            />
-            {showMoney ? <Divider /> : null}
-            {/* a new item needs a price: the tech, who sees no sums, takes lines from the catalog only */}
-            {showMoney ? (
+          <Anchored field={linesField}>
+            <Card>
               <ActionRow
-                testID="chg-new-line"
-                icon="plusCircle"
-                label={t("chg.newLine")}
-                onPress={() => {
-                  const l = newLine("service", { name: "", quantity: "1" });
-                  setLines((ls) => [...ls, l]);
-                  setOpen(l.id);
-                }}
+                testID="chg-from-catalog"
+                icon="catalog"
+                label={t("ue.fromCatalog")}
+                onPress={() => setPage("catalog")}
               />
-            ) : null}
-          </Card>
+              {showMoney ? <Divider /> : null}
+              {/* a new item needs a price: the tech, who sees no sums, takes lines from the catalog only */}
+              {showMoney ? (
+                <ActionRow
+                  testID="chg-new-line"
+                  icon="plusCircle"
+                  label={t("chg.newLine")}
+                  onPress={() => {
+                    const l = newLine("service", { name: "", quantity: "1" });
+                    setLines((ls) => [...ls, l]);
+                    setFresh(l.id);
+                    setOpen(l.id);
+                    linesField.clear();
+                  }}
+                />
+              ) : null}
+            </Card>
+          </Anchored>
           <SectionTitle title={t("chg.how")} />
           <ChoiceList<ChangeOrderWay>
             testID="chg-way"
@@ -256,6 +267,8 @@ export function ChangeOrderSheet({
           />
           {way === "on_site" ? (
             <View testID="chg-sign">
+              {/* #2329: a finger drawing near the left edge must not swipe the screen back */}
+              <StackBackGestureOff />
               <SignaturePad
                 consent="chg.signConsent"
                 confirmLabel={addLabel(
@@ -264,8 +277,7 @@ export function ChangeOrderSheet({
                   showMoney,
                   money,
                 )}
-                disabled={!ready}
-                onConfirm={(svg) => add(svg)}
+                onConfirm={(svg) => form.submit(problems, () => add(svg))}
               />
             </View>
           ) : null}
