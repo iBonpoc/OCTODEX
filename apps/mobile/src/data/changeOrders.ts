@@ -188,6 +188,12 @@ export function changeOrderDeclineOp(co: ChangeOrder | undefined, text?: string)
   return { ok: true, next, op: { k: "co.decline", id: co.id, jobId: co.jobId, ...(reason ? { reason } : {}) } };
 }
 
+const LINK_TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
+/** the token change_order_link answered (#3731: the live link of a sent change order, or null) — only a well-formed one */
+export function linkTokenOf(data: unknown): string | null {
+  return typeof data === "string" && LINK_TOKEN.test(data) ? data : null;
+}
+
 /** «Отозвать ссылку» (the office): the link ends; a sent one comes back to a draft (edit and send again — a new link) */
 export function changeOrderRevokeOp(co: ChangeOrder | undefined): { ok: false; reason: "not_found" | "locked" } | { ok: true; next: ChangeOrder; op: CoRevokeOp } {
   if (!co) return { ok: false, reason: "not_found" };
