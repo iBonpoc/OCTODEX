@@ -20417,6 +20417,39 @@ select tst.fails_like($q$update public.files set customer_id = 'c4900000-0000-40
                       '%file_customer_mismatch%', 'T490 nor by an update: a visit''s file of B does not become A''s');
 select tst.fails_like($q$update public.files set visit_id = 'f4900000-0000-4000-8000-000000000012' where id = 'f4900000-0000-4000-8000-000000000003'$q$,
                       '%file_customer_mismatch%', 'T490 nor a client''s file moved onto another client''s visit');
+-- a visit on a lead of client B (the coalesce's lead branch); a tech on his own visit of A — not refused falsely
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a4909000-0000-4000-8000-000000000001', 'tech490@a.test', '{"full_name":"Ty Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4909000-0000-4000-8000-000000000001', 'tech', 'active');
+insert into public.leads (id, company_id, source_id, contact_name, phone, customer_id, property_id) values
+  ('b4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T490 Lead of B', '(818) 555-4900',
+   'c4900000-0000-4000-8000-000000000002', 'd4900000-0000-4000-8000-000000000002');
+insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values
+  ('f4900000-0000-4000-8000-000000000013', 'ca000000-0000-0000-0000-000000000000', 'b4900000-0000-4000-8000-000000000001', 'd4900000-0000-4000-8000-000000000002', 'inspection', now());
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f4900000-0000-4000-8000-000000000011', 'a4909000-0000-4000-8000-000000000001');
+:as_office_a
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id, visit_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001', 'f4900000-0000-4000-8000-000000000013')$q$,
+                      '%file_customer_mismatch%', 'T490 nor to a visit on a lead of client B');
+reset role; set request.jwt.claim.sub = 'a4909000-0000-4000-8000-000000000001'; set role authenticated;
+insert into public.files (id, company_id, kind, customer_id) values
+  ('f4900000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f4900000-0000-4000-8000-000000000004'$q$) = 1,
+              'T490 a tech adds a photo to the client of his visit — the check does not refuse him');
+-- a row that was crooked before the rule (written past it): an update that keeps the pair passes (as merge does)
+:as_super
+alter table public.files disable trigger t13_customer_match;
+insert into public.files (id, company_id, kind, customer_id, visit_id) values
+  ('f4900000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001', 'f4900000-0000-4000-8000-000000000012');
+alter table public.files enable trigger t13_customer_match;
+insert into public.customers (id, company_id, display_name) values
+  ('c4900000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T490 client C (merged into)');
+update public.files set customer_id = 'c4900000-0000-4000-8000-000000000003' where id = 'f4900000-0000-4000-8000-000000000005';
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f4900000-0000-4000-8000-000000000005' and customer_id = 'c4900000-0000-4000-8000-000000000003'$q$) = 1,
+              'T490 an old crooked row is not refused on a change of its client only (merge A→C, t01 keep working)');
+select tst.fails_like($q$update public.files set visit_id = 'f4900000-0000-4000-8000-000000000013' where id = 'f4900000-0000-4000-8000-000000000005'$q$,
+                      '%file_customer_mismatch%', 'T490 but moving it onto another visit of another client is refused');
 reset role;
 rollback;
 \echo 'T490 a client''s file is never tied to another client''s visit or job (#3169)'
