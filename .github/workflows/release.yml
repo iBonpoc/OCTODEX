@@ -147,6 +147,7 @@ jobs:
       - name: Deploy edge functions
         run: |
           supabase functions deploy delete-account --project-ref "$PROJECT_REF" --yes
+          supabase functions deploy apple-token --project-ref "$PROJECT_REF" --yes
           supabase functions deploy erase-storage --project-ref "$PROJECT_REF" --yes
           supabase functions deploy send-push --project-ref "$PROJECT_REF" --yes
           supabase functions deploy lead-intake --project-ref "$PROJECT_REF" --yes

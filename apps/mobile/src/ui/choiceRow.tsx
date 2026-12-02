@@ -6,7 +6,7 @@ import { CheckMark } from "./checkMark";
 import { Avatar } from "./controls";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
-import { choiceAccessory, choiceKeepsMarkPlace, choiceRole, choiceRowHeight, choiceSaid, choiceShowsValue, type ChoiceRowKind } from "./choiceRowRule";
+import { choiceAccessory, choiceKeepsMarkPlace, choiceRole, choiceRowHeight, choiceSaid, choiceShowsValue, iconAsAvatar, type ChoiceRowKind } from "./choiceRowRule";
 
 /** `large` — the icon at the avatar's size, in a list of people («Не назначать» `minusCircle`) */
 export type ChoiceRowLead = { icon: IconKey; large?: boolean } | { avatar: string };
@@ -99,7 +99,8 @@ export function ChoiceRow({
     >
       {lead && "icon" in lead ? (
         <View style={{ width: leadSlot || (lead.large ? component.choiceRow.avatar : size.iconMd), alignItems: "center" }}>
-          <Icon name={lead.icon} s={lead.large ? component.choiceRow.avatar : size.iconMd} color={lead.large ? c.mut : ink} />
+          {/* among avatars the round icon's circle is the avatar's size (it overflows only its box's empty corners) */}
+          <Icon name={lead.icon} s={lead.large ? iconAsAvatar(component.choiceRow.avatar) : size.iconMd} color={lead.large ? c.mut : ink} />
         </View>
       ) : lead && "avatar" in lead ? (
         <View style={{ width: leadSlot || component.choiceRow.avatar, alignItems: "center" }}>
