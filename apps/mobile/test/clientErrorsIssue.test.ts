@@ -45,6 +45,10 @@ describe("С18 the CI task: numbers only", () => {
     const all = lib.spreadTitle(g[0]) + lib.spreadBody(g[0], "x");
     for (const bad of ["@evil", "evil.example", "ann@", "/customer", "ca000000"]) expect(all).not.toContain(bad);
   });
+  it("small numbers of companies and people are «<3» (one company is not pointed at)", () => {
+    const text = lib.bodyOf([{ ...POISON, companies: 1, people: 2 }], "x");
+    expect(text).toMatch(/aaaaaaaaaaaa .* <3 +<3/);
+  });
   it("a row that is not a group (no 64-hex fingerprint) is dropped", () => {
     expect(lib.safeRow({ fingerprint: "@x" })).toBeNull();
     expect(lib.safeRow(null)).toBeNull();
@@ -57,5 +61,6 @@ describe("С18 the CI task: numbers only", () => {
     expect(wf).toContain("node scripts/clientErrorsIssue.cjs");
     expect(wf).toMatch(/workflow_dispatch/);
     expect(wf).toMatch(/schedule/);
+    expect(wf).toContain("if: github.ref == 'refs/heads/main'");
   });
 });

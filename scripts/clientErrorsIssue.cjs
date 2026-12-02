@@ -12,6 +12,8 @@ const LABEL = "ошибка";
 const KINDS = new Set(["js", "render", "outbox", "sync"]);
 const SPREAD = 3;
 
+/** small numbers are shown as «<3»: «1 company, 1 person» in a public task would point at one company (security-check №5) */
+const shown = (n) => (n < 3 ? "<3" : String(n));
 const int = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0);
 /** one group, with only the fields that may be shown: anything else of the row is dropped here */
 function safeRow(r) {
@@ -31,7 +33,7 @@ function safeRow(r) {
 /** the task's text: a table of numbers inside a code block; the rows the app's data could not shape */
 function bodyOf(rows, runUrl) {
   const safe = (rows || []).map(safeRow).filter(Boolean).slice(0, 10);
-  const lines = safe.map((g) => `${g.fp}  ${g.kind.padEnd(6)} ${g.version.padEnd(8)} ${g.build.padStart(6)} ${String(g.records).padStart(7)} ${String(g.companies).padStart(9)} ${String(g.people).padStart(6)}`);
+  const lines = safe.map((g) => `${g.fp}  ${g.kind.padEnd(6)} ${g.version.padEnd(8)} ${g.build.padStart(6)} ${String(g.records).padStart(7)} ${shown(g.companies).padStart(9)} ${shown(g.people).padStart(6)}`);
   return [
     "Сводка за 7 дней (#1555, спека 78 §5). Только числа: репозиторий публичный — тексты ошибок, маршруты и компании здесь не показываются.",
     "Тексты группы — в Studio: `select * from platform.errors_summary(7) where fingerprint like '<отпечаток>%'`.",
@@ -52,12 +54,12 @@ function spreadOf(rows, knownFps) {
 const spreadTitle = (g) => `Ошибка приложения ${g.fp} (${g.kind}) — у ${g.companies} компаний`;
 const spreadBody = (g, runUrl) =>
   [
-    `Группа ошибок с отпечатком \`${g.fp}\` (вид ${g.kind}, версия ${g.version}, сборка ${g.build}) встретилась у ${g.companies} компаний, ${g.people} человек, записей ${g.records} (#1555).`,
+    `Группа ошибок с отпечатком \`${g.fp}\` (вид ${g.kind}, версия ${g.version}, сборка ${g.build}) встретилась у ${g.companies} компаний, ${shown(g.people)} человек, записей ${g.records} (#1555).`,
     "Текст — только в Studio: `select * from platform.errors_summary(7) where fingerprint like '" + g.fp + "%'`.",
     `Прогон: ${String(runUrl || "").replace(/[^A-Za-z0-9:/._-]/g, "")}`,
   ].join("\n");
 
-module.exports = { TITLE, LABEL, SPREAD, safeRow, bodyOf, spreadOf, spreadTitle, spreadBody };
+module.exports = { TITLE, LABEL, SPREAD, shown, safeRow, bodyOf, spreadOf, spreadTitle, spreadBody };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");

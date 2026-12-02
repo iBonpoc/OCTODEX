@@ -20322,7 +20322,8 @@ do $$ begin
              and not has_function_privilege('authenticated', 'platform.errors_summary(int)', 'execute')
              and not has_function_privilege('service_role', 'platform.errors_summary(int)', 'execute')
              and not has_function_privilege('authenticated', 'platform.errors_counts(int)', 'execute')
-             and not has_function_privilege('anon', 'platform.errors_counts(int)', 'execute'),
+             and not has_function_privilege('anon', 'platform.errors_counts(int)', 'execute')
+             and not has_function_privilege('service_role', 'platform.errors_counts(int)', 'execute'),
                  'T483 Ж7 rule 18: nobody through the API reads the summaries');
 end $$;
 rollback;

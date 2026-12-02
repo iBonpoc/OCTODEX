@@ -15,6 +15,8 @@ concurrency:
 jobs:
   summary:
     name: Error reports summary
+    # main only, in code as well as in the environment's rule: a branch could change the query (security-check of PR-3 №1)
+    if: github.ref == 'refs/heads/main'
     # the key lives in the environment `release` (only branch main may use it)
     environment: release
     runs-on: ubuntu-24.04
