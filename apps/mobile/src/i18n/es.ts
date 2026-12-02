@@ -5215,6 +5215,9 @@ export const es: Dict = {
   // #1913: one price for a price group
   "price.group.rejRights": "El precio del grupo no se guardó: la app lo calcula según el costo. Lo puede cambiar quien ve el costo",
   "price.group.rejFull": "El artículo no se guardó: su grupo de precio ya tiene 200 artículos. Quite algunos del grupo y guarde otra vez",
+  // #3639 «Надёжность»: a write on a property deleted meanwhile
+  "sync.rej.propertyDeletedTitle": "No guardado: la propiedad fue eliminada",
+  "sync.rej.propertyDeleted": "La propiedad se eliminó mientras este cambio esperaba la red, así que el servidor no lo guardó. Pregunte a la oficina si la propiedad todavía se necesita y vuelva a intentarlo",
   "price.group.rejConflict": "El precio del grupo no se guardó: lo cambiaron en otro teléfono. Abra el artículo y ponga el precio otra vez",
   "sup.rej.taxStale": "El impuesto del proveedor no se guardó: alguien lo cambió antes. Abra al proveedor y repita",
   "price.cost.rejConflict": "Costo no guardado: se cambió en otro teléfono o al cargar una lista de precios. Abra el artículo y revíselo",
