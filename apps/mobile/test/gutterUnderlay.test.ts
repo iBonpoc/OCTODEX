@@ -1,11 +1,14 @@
 /**
  * Spec 83 (#3557, 83-1): the underlay's math — the sheet straightened (homography), the paper's proportion, the scale from two points.
- * С1 a sheet shot at an angle straightens; С2 a 40′ dimension calibrated → another wall of the same size reads 40′ (±1″).
+ * С1 a sheet shot at an angle straightens; С2 a 40′ dimension calibrated → another wall of the same size reads 40′ (±1″);
+ * С7 the person turns the sheet (portrait ↔ landscape), not the guess; С8 corners crossed or mirrored — no sheet, no wrong number.
  */
 import { describe, expect, it } from "vitest";
-import { apply, calibrate, homography, invert, nearestPaper, photoToCanvas, straighten, type Pt } from "../src/modules/gutters/canvas/underlay";
+import { apply as apply0, calibrate, homography, invert, nearestPaper, photoToCanvas, quadTurn, straighten, weightAt, type H, type Pt } from "../src/modules/gutters/canvas/underlay";
 
 const close = (p: Pt, q: Pt, tol = 1e-6) => expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeLessThan(tol);
+/** a point known to be on the sheet's side */
+const apply = (h: H, p: Pt): Pt => apply0(h, p)!;
 
 /** a Tabloid sheet (11×17) shot at an angle: a made-up camera — a projective squeeze of the true sheet */
 const TRUE: [Pt, Pt, Pt, Pt] = [[0, 0], [11, 0], [11, 17], [0, 17]];
@@ -33,7 +36,7 @@ describe("unit:gutterUnderlay — the homography", () => {
 describe("unit:gutterUnderlay — the paper's proportion (§3 №6)", () => {
   it("a Tabloid shot nearly straight is found Tabloid, portrait", () => {
     const mild = homography(TRUE, [[100, 100], [650, 104], [652, 951], [98, 949]])!;
-    expect(nearestPaper(TRUE.map((p) => apply(mild, p)) as [Pt, Pt, Pt, Pt])).toEqual({ paper: "tabloid", landscape: false });
+    expect(nearestPaper(TRUE.map((p) => apply(mild, p)) as [Pt, Pt, Pt, Pt])).toMatchObject({ paper: "tabloid", landscape: false });
   });
   it("shot at a steep angle the proportion lies (here: A4 for a Tabloid) — so the paper is only offered, the person picks (§3 №6)", () => {
     expect(nearestPaper(shot).paper).not.toBe("tabloid");
@@ -42,8 +45,8 @@ describe("unit:gutterUnderlay — the paper's proportion (§3 №6)", () => {
     close(apply(s.h, apply(camera, [5.5, 8.5])), [5.5, 8.5]);
   });
   it("a Letter turned on its side is Letter, landscape; an ARCH D is ARCH D", () => {
-    expect(nearestPaper([[0, 0], [1100, 0], [1100, 850], [0, 850]])).toEqual({ paper: "letter", landscape: true });
-    expect(nearestPaper([[0, 0], [240, 0], [240, 360], [0, 360]])).toEqual({ paper: "archD", landscape: false });
+    expect(nearestPaper([[0, 0], [1100, 0], [1100, 850], [0, 850]])).toMatchObject({ paper: "letter", landscape: true });
+    expect(nearestPaper([[0, 0], [240, 0], [240, 360], [0, 360]])).toMatchObject({ paper: "archD", landscape: false });
   });
   it("straighten: the corners go to the paper's rectangle in inches of paper", () => {
     const s = straighten(shot, "tabloid", false)!;
@@ -63,8 +66,8 @@ describe("unit:gutterUnderlay — the scale (С2)", () => {
     const scale = calibrate(a, b, 480)!;
     expect(scale).toBeCloseTo(192, 6);
     // another wall of the same 40′, upright on paper from (8, 4) to (8, 6.5): through the photo and back — 480″ ±1″
-    const p = photoToCanvas(s.h, scale, apply(camera, [8, 4]));
-    const q = photoToCanvas(s.h, scale, apply(camera, [8, 6.5]));
+    const p = photoToCanvas(s, scale, apply(camera, [8, 4]))!;
+    const q = photoToCanvas(s, scale, apply(camera, [8, 6.5]))!;
     expect(Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - 480)).toBeLessThan(1);
   });
   it("two points in one place, too close, or a length of 0 / not a number — no scale (the window asks again)", () => {
@@ -73,5 +76,93 @@ describe("unit:gutterUnderlay — the scale (С2)", () => {
     expect(calibrate([1, 1], [3, 1], 0)).toBeNull();
     expect(calibrate([1, 1], [3, 1], Number.NaN)).toBeNull();
     expect(calibrate([1, 1], [1.25, 1], 12)).toBe(48);
+    expect(calibrate([1, Number.NaN], [3, 1], 480)).toBeNull();
+    expect(calibrate([1, 1], [Number.POSITIVE_INFINITY, 1], 480)).toBeNull();
+    expect(calibrate([1, 1], [3, 1], Number.POSITIVE_INFINITY)).toBeNull();
+  });
+  it("A4 / A3 / A1 share one proportion: whichever is picked, the calibrated canvas is the same (the size is the calibration's; ±1″ as С2)", () => {
+    const sheet: [Pt, Pt, Pt, Pt] = [[0, 0], [827, 0], [827, 1169], [0, 1169]];
+    const off = nearestPaper(sheet);
+    expect(off.paper).toBe("a4");
+    expect(off.alike.sort()).toEqual(["a1", "a3"]);
+    const wall = (paper: "a4" | "a1") => {
+      const s = straighten(sheet, paper, false)!;
+      const k = calibrate(apply(s.h, [100, 100]), apply(s.h, [400, 100]), 480)!;
+      const p = photoToCanvas(s, k, [200, 600])!, q = photoToCanvas(s, k, [200, 900])!;
+      return Math.hypot(p[0] - q[0], p[1] - q[1]);
+    };
+    expect(Math.abs(wall("a4") - wall("a1"))).toBeLessThan(1); // С2: ±1″
+    expect(nearestPaper([[0, 0], [180, 0], [180, 240], [0, 240]]).alike).toEqual(["archE"]);
+    expect(nearestPaper([[0, 0], [110, 0], [110, 170], [0, 170]]).alike).toEqual([]);
+  });
+  it("a scale not a number above 0 — no canvas point", () => {
+    const s = straighten(shot, "tabloid", false)!;
+    expect(photoToCanvas(s, 0, shot[0])).toBeNull();
+    expect(photoToCanvas(s, Number.NaN, shot[0])).toBeNull();
+  });
+});
+
+describe("unit:gutterUnderlay — С7: the person turns the sheet, the guess does not decide", () => {
+  it("a portrait Letter shot so steep it looks landscape: offered landscape; «Книжный» straightens it right all the same", () => {
+    const TRUE_L: [Pt, Pt, Pt, Pt] = [[0, 0], [8.5, 0], [8.5, 11], [0, 11]];
+    // a steep camera squeezes the long side: 8.5 wide → ~700 px, 11 tall → ~430 px
+    const steep = homography(TRUE_L, [[100, 300], [800, 300], [760, 730], [140, 730]])!;
+    const looks = TRUE_L.map((p) => apply(steep, p)) as [Pt, Pt, Pt, Pt];
+    expect(nearestPaper(looks).landscape).toBe(true);
+    const s = straighten(looks, "letter", false)!;
+    expect(s.size).toEqual([8.5, 11]);
+    close(apply(s.h, apply(steep, [4.25, 5.5])), [4.25, 5.5]);
+    close(apply(s.h, apply(steep, [1, 10])), [1, 10]);
+    // the guess (landscape) would have stretched it: the same point lands elsewhere
+    const g = straighten(looks, "letter", true)!;
+    expect(Math.hypot(...(apply(g.h, apply(steep, [1, 10])).map((v, i) => v - [1, 10][i]!) as Pt))).toBeGreaterThan(1);
+  });
+});
+
+describe("unit:gutterUnderlay — С8: corners out of order — no sheet", () => {
+  const ok: [Pt, Pt, Pt, Pt] = [[100, 100], [700, 120], [720, 900], [90, 880]];
+  it("the corners in order go round one way (y down: clockwise on screen)", () => {
+    expect(quadTurn(ok)).toBe(1);
+    expect(straighten(ok, "letter", false)).not.toBeNull();
+  });
+  it("crossed into a «figure eight» (two corners swapped) — null", () => {
+    const eight: [Pt, Pt, Pt, Pt] = [ok[0], ok[1], ok[3], ok[2]];
+    expect(quadTurn(eight)).toBe(0);
+    expect(straighten(eight, "letter", false)).toBeNull();
+  });
+  it("one corner pushed inside (not convex) — null", () => {
+    expect(quadTurn([ok[0], ok[1], [400, 400], ok[3]])).toBe(0);
+    expect(straighten([ok[0], ok[1], [400, 400], ok[3]], "letter", false)).toBeNull();
+  });
+  it("mirrored (the corners the other way round) — null: the sheet would come out turned over", () => {
+    const mirror: [Pt, Pt, Pt, Pt] = [ok[0], ok[3], ok[2], ok[1]];
+    expect(quadTurn(mirror)).toBe(-1);
+    expect(straighten(mirror, "letter", false)).toBeNull();
+  });
+  it("a corner not a number — null", () => {
+    expect(quadTurn([ok[0], ok[1], [Number.NaN, 5], ok[3]])).toBe(0);
+  });
+});
+
+describe("unit:gutterUnderlay — the camera's horizon", () => {
+  it("a point on the horizon — apply gives null, not Infinity", () => {
+    const h = straighten(shot, "tabloid", false)!.h;
+    // a point where the weight is 0: on the line g·x + h·y + 1 = 0
+    const x = 0, y = -h[8] / h[7];
+    expect(Math.abs(weightAt(h, [x, y]))).toBeLessThan(1e-9);
+    expect(apply0(h, [x, y])).toBeNull();
+  });
+  it("a point beyond the horizon (the other side from the sheet) — not on the canvas", () => {
+    const s = straighten(shot, "tabloid", false)!;
+    const y = -s.h[8] / s.h[7];
+    const beyond: Pt = [0, y + Math.sign(y - shot[0][1]) * 50];
+    expect(Math.sign(weightAt(s.h, beyond))).not.toBe(s.front);
+    expect(photoToCanvas(s, 192, beyond)).toBeNull();
+    expect(photoToCanvas(s, 192, shot[0])).not.toBeNull();
+  });
+  it("invert refuses a map whose inverse cannot end in 1, and a singular one", () => {
+    expect(invert([1, 0, 0, 0, 1, 0, 0, 0, 0])).toBeNull();
+    // det ≠ 0 but the inverse's last element is 0
+    expect(invert([0, 1, 0, 1, 0, 0, 0, 0, 1].map((v, i) => (i === 2 ? 1 : i === 6 ? 1 : i === 8 ? 0 : v)) as H)).toBeNull();
   });
 });
