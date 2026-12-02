@@ -1,30 +1,91 @@
+/** Spec 77 PR-1 (#3429): the corner's angle measured on site — the formulas, and the measure kept as it was taken (not rounded by the drawing). */
 import { describe, expect, it } from "vitest";
-import { buildScene } from "../src/modules/gutters/canvas/scene";
-import { DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
-import type { Drawing, DrawnRun, P } from "../src/modules/gutters/geometry";
+import { setCornerAngle } from "../src/modules/gutters/canvas/edit";
+import { DEFAULT_RUN_ATTRS, fromElements, toElements } from "../src/modules/gutters/canvas/model";
+import { angleFromMarks, cutDeg, CORNER_DEG_TOL } from "../src/modules/gutters/canvas/cornerAngle";
+import { angleFromTriangle, cornerCut, findCorners, toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 
-/** #933: a corner's chip on the canvas says the angle between the walls, not only the word. */
-const run = (id: string, a: P, b: P): DrawnRun => ({ id, a, b, attrs: { ...DEFAULT_RUN_ATTRS } });
-const scene = (d: Drawing) =>
-  buildScene(d, { view: { k: 1, ox: 100, oy: 1000 }, viewport: { w: 2000, h: 2000 }, fontSize: 11, padX: 4, gap: 4, dsText: (n) => `D${n}`, storyText: (n) => `эт ${n}`, cornerText: (k, _s, a) => `${k} ${a}°`, faceOff: 8 });
-const chip = (d: Drawing) => scene(d).labels.filter((l) => l.kind === "corner").map((l) => l.text);
+const corner = (len: number): Drawing => ({
+  runs: [
+    { id: "a", a: [0, 0], b: [240, 0], attrs: { ...DEFAULT_RUN_ATTRS } },
+    { id: "b", a: [240, 0], b: [240, len], attrs: { ...DEFAULT_RUN_ATTRS } },
+  ],
+  downspouts: [],
+});
 
-describe("the corner's chip says the angle", () => {
-  it("a right angle: 90°", () => {
-    const d: Drawing = { runs: [run("a", [0, 0], [240, 0]), run("b", [240, 0], [240, 180])], downspouts: [] };
-    expect(scene(d).corners[0]!.angleDeg).toBe(90);
-    expect(chip(d)).toHaveLength(1);
-    expect(chip(d)[0]).toMatch(/ 90°$/);
+describe("формулы замера на объекте (§4.1–4.2)", () => {
+  it("отметки на стенах: L = 36″, между отметками c → угол 2·arcsin(c/2L), до 0,1°", () => {
+    expect(angleFromMarks(36, 50.912)).toBe(90);
+    expect(angleFromMarks(36, 49.6875)).toBe(87.3);
+    expect(angleFromMarks(36, 66.519)).toBe(135);
   });
-  it("a skew corner: not 90 — the angle between the walls (a 45° turn is 135°)", () => {
-    const d: Drawing = { runs: [run("a", [0, 0], [240, 0]), run("b", [240, 0], [410, 170])], downspouts: [] };
-    const a = scene(d).corners[0]!.angleDeg;
-    expect(a).toBe(135);
-    expect(chip(d)[0]).toMatch(/ 135°$/);
+  it("наружный угол: отметки от продолжения стены — это поворот, угол = 180° − поворот", () => {
+    expect(angleFromMarks(36, 50.912, true)).toBe(90);
+    expect(angleFromMarks(36, 27.551, true)).toBe(135); // поворот 45°
   });
-  it("no chip function (the speed bench) → no corner chips, as before", () => {
-    const d: Drawing = { runs: [run("a", [0, 0], [240, 0]), run("b", [240, 0], [240, 180])], downspouts: [] };
-    const s = buildScene(d, { view: { k: 1, ox: 100, oy: 1000 }, viewport: { w: 2000, h: 2000 }, fontSize: 11, padX: 4, gap: 4, dsText: (n) => `D${n}`, storyText: (n) => `эт ${n}` });
-    expect(s.labels.filter((l) => l.kind === "corner")).toHaveLength(0);
+  it("С5: треугольник не сходится — null, угол не меняется", () => {
+    expect(angleFromMarks(36, 80)).toBeNull();
+    expect(angleFromMarks(0, 10)).toBeNull();
+    expect(angleFromMarks(36, 0)).toBeNull();
+    expect(angleFromTriangle(36, 36, 80)).toBeNull();
+  });
+  it("рез каждой детали — половина поворота, до 0,1°: 90° → 45°, 87,3° → 46,4°, 135° → 22,5°", () => {
+    expect(cutDeg(90)).toBe(45);
+    expect(cutDeg(87.3)).toBe(46.4);
+    expect(cutDeg(135)).toBe(22.5);
+    expect(cutDeg(120.4)).toBe(29.8);
+  });
+});
+
+describe("замер не теряется рисунком (§4.3, С3)", () => {
+  for (const len of [24, 48, 120, 360]) {
+    for (const want of [87.3, 92.6, 120.4]) {
+      it(`второй желоб ${len}″, замер ${want}° → угол ${want}°, поворот ${(180 - want).toFixed(1)}°`, () => {
+        const d = corner(len);
+        const d2 = setCornerAngle(d, findCorners(d)[0]!, want);
+        const f = findCorners(d2)[0]!;
+        expect(cornerCut(d2, f).angleDeg).toBeCloseTo(want, 5);
+        expect(f.turnDeg).toBeCloseTo(180 - want, 5);
+      });
+    }
+  }
+  it("замер записан на обоих желобах у их концов угла и не уходит в движок", () => {
+    const d = corner(120);
+    const d2 = setCornerAngle(d, findCorners(d)[0]!, 87.3);
+    expect(d2.runs.find((r) => r.id === "a")!.attrs.cornerDeg).toEqual({ b: 87.3 });
+    expect(d2.runs.find((r) => r.id === "b")!.attrs.cornerDeg).toEqual({ a: 87.3 });
+    for (const r of toMeasurement(d2).runs) expect(r).not.toHaveProperty("cornerDeg");
+  });
+  it("ровно 90° по замеру (рисунок уже 90°) — тоже записан", () => {
+    const d = corner(120);
+    const d2 = setCornerAngle(d, findCorners(d)[0]!, 90);
+    expect(d2.runs.find((r) => r.id === "a")!.attrs.cornerDeg).toEqual({ b: 90 });
+  });
+  it(`рисунок угла потом изменили руками больше чем на ${CORNER_DEG_TOL}° — замер устарел, верен рисунок`, () => {
+    const d = corner(120);
+    const d2 = setCornerAngle(d, findCorners(d)[0]!, 87.3);
+    const moved: Drawing = { ...d2, runs: d2.runs.map((r) => (r.id === "b" ? { ...r, b: [300, 100] } : r)) };
+    const f = findCorners(moved)[0]!;
+    expect(f.turnDeg).toBe(Math.round(f.turnDeg)); // from the drawing, whole degrees as before
+    expect(Math.abs(180 - f.turnDeg - 87.3)).toBeGreaterThan(CORNER_DEG_TOL);
+  });
+});
+
+describe("сохранение рисунка (правило 16)", () => {
+  it("замер угла переживает запись и чтение рисунка, угол тот же", () => {
+    const d = corner(24);
+    const d2 = setCornerAngle(d, findCorners(d)[0]!, 87.3);
+    const back = fromElements(JSON.parse(JSON.stringify(toElements(d2, "m"))));
+    expect(back.runs.find((r) => r.id === "a")!.attrs.cornerDeg).toEqual({ b: 87.3 });
+    expect(180 - findCorners(back)[0]!.turnDeg).toBeCloseTo(87.3, 5);
+  });
+});
+
+describe("С4: старый рисунок без замера — как раньше (правило 16)", () => {
+  it("угол и поворот из рисунка, целые градусы", () => {
+    const d = corner(120);
+    const f = findCorners(d)[0]!;
+    expect(f.turnDeg).toBe(90);
+    expect(cornerCut(d, f).angleDeg).toBe(90);
   });
 });

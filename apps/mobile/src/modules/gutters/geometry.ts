@@ -1,4 +1,5 @@
 import type { MeasurementInput, MeasuredCorner, MeasuredDownspout, MeasuredRun, RunEnd } from "@octo/estimating-engine";
+import { CORNER_DEG_TOL, deg1 } from "./canvas/cornerAngle";
 
 /**
  * Geometry of the gutter drawing (docs/specs/33-gutters-module.md §3, П14.2 «модель замера»).
@@ -19,6 +20,9 @@ export interface DrawnRun {
   attrs: Omit<MeasuredRun, "id" | "lengthIn" | "ends" | "houseSide"> & {
     /** how the corner at this run's start (a) / end (b) is made (M7c, spec 33 П22.2 №15); none — the company's default */
     cornerMethod?: { a?: CornerChoice["method"]; b?: CornerChoice["method"] };
+    /** the angle between the walls at the corner at its start (a) / end (b) as measured on site, to 0.1° (spec 77 §4.3, #3429): the cut
+     *  is counted from it, not from the drawing (whose points are rounded to whole inches); both runs carry it. None — the drawing's angle */
+    cornerDeg?: { a?: number; b?: number };
     /** the splash guard of the inside corner at its start (a) / end (b) taken off (founder 09.11: «не всегда нужен») */
     noSplash?: { a?: true; b?: true };
     /** the join at its start (a) / end (b) was split by the user («Разъединить угол», #933): two end caps, no corner — both runs carry it; the lengths are not touched */
@@ -303,6 +307,11 @@ export function withoutDuplicates<D extends Pick<Drawing, "runs"> & { downspouts
  * outside corner, away from the house an inside corner; a turn below 70° (between 20° and 70°) is a bay corner.
  * Turns under 20° are a straight join (no corner).
  */
+/** the angle measured at a run's end, when it is a sane one */
+const measuredDeg = (r: Pick<DrawnRun, "attrs">, e: 0 | 1): number | undefined => {
+  const v = r.attrs.cornerDeg?.[e ? "b" : "a"];
+  return typeof v === "number" && v >= 20 && v <= 180 ? v : undefined;
+};
 export function findCorners(d: Pick<Drawing, "runs">, tolIn = 1): FoundCorner[] {
   const side = houseSides(d);
   const out: FoundCorner[] = [];
@@ -329,7 +338,10 @@ export function findCorners(d: Pick<Drawing, "runs">, tolIn = 1): FoundCorner[] 
           const walkSide = ea ? sideA : (sideA === "L" ? "R" : "L");
           const towardHouse = (turn > 0 && walkSide === "L") || (turn < 0 && walkSide === "R");
           const kind = t < 70 ? "bay" : towardHouse ? "out" : "in";
-          out.push({ id: `c:${A.id}:${B.id}`, runs: [{ id: A.id, end: ea }, { id: B.id, end: eb }], at: pa, kind, turnDeg: Math.round(t), outward: towardHouse });
+          // the angle measured on site wins while the drawing is near it (spec 77 §4.3): the drawing only pictures it
+          const m = measuredDeg(A, ea) ?? measuredDeg(B, eb);
+          const turnDeg = m !== undefined && Math.abs(180 - t - m) <= CORNER_DEG_TOL ? deg1(180 - m) : Math.round(t);
+          out.push({ id: `c:${A.id}:${B.id}`, runs: [{ id: A.id, end: ea }, { id: B.id, end: eb }], at: pa, kind, turnDeg, outward: towardHouse });
         }
       }
     }
@@ -439,7 +451,7 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   const ends = runEnds(d, found);
   const runs: MeasuredRun[] = d.runs.map((r) => {
     // the corner methods are the drawing's, not the engine's run input
-    const { cornerMethod: _cm, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, ...attrs } = r.attrs;
+    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, ...attrs } = r.attrs;
     return { ...attrs, id: r.id, lengthIn: runLengthIn(r), houseSide: side(r), ends: ends[r.id]! };
   });
   const byId = new Map(d.runs.map((r) => [r.id, r]));
