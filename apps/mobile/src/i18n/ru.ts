@@ -1560,6 +1560,10 @@ export const ru = {
   "lead.way.sms": "SMS",
   "lead.way.email": "email",
   "lead.reasonText": "Причина своими словами",
+  // #3603 (screens): the close-lead reasons as a ChoiceList — its name for the screen reader, the errors under it
+  "lead.closeReason": "Причина",
+  "form.req.reason": "Выберите причину",
+  "form.req.reasonText": "Напишите причину — хотя бы 3 буквы",
   "lead.remind": "Напомнить про смету",
   "lead.remindText": "Здравствуйте, {name}! Напоминаем про смету «{title}». Есть вопросы? Ответьте на это сообщение.",
   "lead.reopen": "Вернуть в работу",
