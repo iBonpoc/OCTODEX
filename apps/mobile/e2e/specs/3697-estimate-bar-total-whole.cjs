@@ -7,6 +7,8 @@
  * - С2 ДАНО that estimate КОГДА the price becomes $123,456 ТОГДА the new sum is measured again and is whole as well;
  * - С3 ДАНО 820 / 1280 (no pinned bar: the step stands in the column) ТОГДА there is no bar «Итого» to cut.
  */
+const { waited } = require("../sheet.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const line = require("../estimateLine.cjs");
@@ -29,9 +31,9 @@ exports.run = async (h) => {
       const t = words.getBoundingClientRect();
       return { ok: t.width > 0 && t.right <= b.right + 1, why: `words ${Math.round(t.width)} → ${Math.round(t.right)}, box ${Math.round(b.width)} → ${Math.round(b.right)}` };
     };
-    await p.waitForFunction(`(${fits.toString()})().ok`, null, { timeout: 3000 }).catch(() => {});
+    const landed = await waited(p.waitForFunction(`(${fits.toString()})().ok`, null, { timeout: 3000 }));
     const r = await p.evaluate(`(${fits.toString()})()`);
-    h.expect(r.ok, `${what}: ${want} is whole (${r.why})`);
+    h.expect(landed && r.ok, `${what}: ${want} is whole (${r.why})`);
     const [sum, done] = [await tid("est-bar-total-sum").boundingBox(), await tid("ue-save").boundingBox()];
     h.expect(sum.x + sum.width <= done.x + 1 || sum.y + sum.height <= done.y + 1, `${what}: the sum stands clear of «Готово»`);
   };
