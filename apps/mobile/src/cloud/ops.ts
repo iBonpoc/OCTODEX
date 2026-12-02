@@ -317,6 +317,11 @@ export type Op =
   | { k: "co.save"; id: string; jobId: string; lines: ChangeOrderLine[]; reason?: string; expectedCents: number; rowVersion?: number }
   | { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; expectedCents: number; rowVersion?: number }
   | { k: "co.delete"; id: string; jobId: string }
+  /* #3131 В2 (server 20261117890000): the client's link — draft → sent (send_change_order, the token comes from the server),
+   * the office ends it (sent → draft), the client's «no» by phone (sent → declined, the reason on one line ≤ 1000) */
+  | { k: "co.send"; id: string; jobId: string }
+  | { k: "co.revoke"; id: string; jobId: string }
+  | { k: "co.decline"; id: string; jobId: string; reason?: string }
   /* ---- wave E2b-1 ---- */
   | { k: "estimate.decline"; id: string; text: string }
   | { k: "estimate.reopen"; id: string; reason: string; /** #2478: the option the phone saw the client sign; absent in older builds */ signedOptionId?: string }
@@ -1001,6 +1006,12 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       }));
     case "co.delete":
       return run(supabase.rpc("change_order_delete", { p_id: op.id }));
+    case "co.send":
+      return run(supabase.rpc("send_change_order", { p_id: op.id }));
+    case "co.revoke":
+      return run(supabase.rpc("revoke_change_order_link", { p_id: op.id }));
+    case "co.decline":
+      return run(supabase.rpc("decline_change_order", { p_id: op.id, p_reason: op.reason ?? null }));
     case "job.complete":
       return run(supabase.rpc("complete_job", { p_job_id: op.id }));
     case "job.create":

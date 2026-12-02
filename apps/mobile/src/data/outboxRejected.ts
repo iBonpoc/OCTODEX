@@ -103,6 +103,12 @@ export interface RejectedOp {
   estimateEdit?: RejectedEstimateEdit;
 }
 
+/** «Доп. работы»: what the card says was not done, by the kind of the refused op (#3131) */
+const CO_REJ_TITLE = {
+  "co.save": "co.rej.title", "co.approve": "co.rej.approveTitle", "co.delete": "co.rej.deleteTitle",
+  "co.send": "co.rej.sendTitle", "co.revoke": "co.rej.revokeTitle", "co.decline": "co.rej.declineTitle",
+} as const;
+
 /**
  * a refused op → what to keep about it; null when it is not money. Whose: the op's owner, else the person signed in
  * when it was refused (an op of an older version has none — never «everybody's», review #263 №6)
@@ -143,8 +149,8 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // «Доп. работы» are money: any refusal is a card on the job, never dropped silently (rule 6); a known reason says why
   // (a delete of a change order the server never had — 42501 «no such change order» — is gone already: no card)
   if (op.k === "co.delete" && !reason) return null;
-  if (op.k === "co.save" || op.k === "co.approve" || op.k === "co.delete") {
-    const labelKey = op.k === "co.approve" ? "co.rej.approveTitle" : op.k === "co.delete" ? "co.rej.deleteTitle" : "co.rej.title";
+  if (op.k === "co.save" || op.k === "co.approve" || op.k === "co.delete" || op.k === "co.send" || op.k === "co.revoke" || op.k === "co.decline") {
+    const labelKey = CO_REJ_TITLE[op.k];
     return { ...base, what: "job", href: `/job/${op.jobId}`, labelKey, ...(reason ? { reason } : {}) };
   }
   if (!isMoneyOp(item, MONEY_KINDS)) return null;
