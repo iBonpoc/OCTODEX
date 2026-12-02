@@ -22099,12 +22099,27 @@ select tst.ok((select (r ->> 'status', r ->> 'approval_method', (r ->> 'signed')
                  from (select public.portal_change_order(:'t581_tok1') r) x),
               'T582 the office agreed by word: manual, not signed');
 reset role; select tst.co_as('581', '13'); set role authenticated;
+set request.headers = '{"cf-connecting-ip": "198.51.100.58"}';
 select public.change_order_approve(tst.co_id('581', 'a1'), 'on_site', '<svg>t581-sig</svg>', true, 10000);
-reset role; reset request.jwt.claim.sub; set role anon;
+reset request.headers;
+reset role;
+select tst.ok(exists (select 1 from public.change_order_approvals where change_order_id = tst.co_id('581', 'a1') and ip = '198.51.100.58'::inet),
+              'T583 the signature row keeps the signer''s IP (the setup of the check below)');
+reset request.jwt.claim.sub; set role anon;
 select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('manual', true)
                       and r::text not like '%t581-sig%' and r::text not like '%svg%' and r::text not like '%T581 Client%'
+                      and r::text not like '%198.51.100.58%'
                  from (select public.portal_change_order(:'t581_tok1') r) x),
-              'T583 the client signed after the office''s «yes»: still manual, signed — no signature, no name in the answer');
+              'T583 the client signed after the office''s «yes»: still manual, signed — no signature, no name, no IP in the answer');
+reset role; select tst.co_as('581', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('581', 'a4'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('d', '1', 4000)), 'At the job', 4000);
+select public.send_change_order(tst.co_id('581', 'a4')) ->> 'token' as t581_tok4 \gset
+reset role; select tst.co_as('581', '13'); set role authenticated;
+select public.change_order_approve(tst.co_id('581', 'a4'), 'on_site', '<svg>t581-o</svg>', true, 4000, tst.co_ver(tst.co_id('581', 'a4')));
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('on_site', true) and r::text not like '%t581-o%'
+                 from (select public.portal_change_order(:'t581_tok4') r) x),
+              'T584 signed at the job right away: on_site, signed');
 select public.portal_accept_change_order(:'t581_tok2', '<svg>t581-p</svg>', true, 2000);
 select public.portal_decline_change_order(:'t581_tok3', 'no');
 select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('portal', true) and r::text not like '%t581-p%'
