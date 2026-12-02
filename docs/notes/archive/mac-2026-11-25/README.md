@@ -17,7 +17,7 @@
 
 ## Чего на Mac не нашёл
 - Дословной записи «плиток 3, а не 5» (ни в `~/GoRix/notes`, ни в заметках побочных чатов, ни поиском по этой фразе в лентах локальных чатов GoRix). Ближайшее — документы «Денег» выше.
-- Файла `HANDOVER-ds-showcase.md` нет нигде в `~/GoRix`. По витрине есть только `docs/notes/memory/gorix-octodex/project-ds-showcase-deferred.md` и тексты `ds-showcase/`.
+- Файла `HANDOVER-ds-showcase.md` нет нигде в `~/GoRix`. По витрине есть только `docs/notes/archive/memory/gorix-octodex/project-ds-showcase-deferred.md` и тексты `ds-showcase/`.
 - В `~/Desktop` и `~/Downloads` файлов с именами GoRix / OCTODEX / «Наряд» нет (смотрел только имена, содержимое личных папок не читал).
 
 ## Не положено сюда
