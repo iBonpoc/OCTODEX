@@ -47,8 +47,23 @@ export function changeOrderCount(lines: readonly ChangeOrderLine[], tax: TaxCont
 }
 
 const QTY = /^-?\d{1,10}(\.\d{1,4})?$/;
+/** the characters the server refuses in a line's unit (migration 20261117950000; the class of the decline reason) */
+// eslint-disable-next-line no-control-regex
+const UNIT_BAD = /[\u0000-\u001f\u007f\u0085\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/;
+// eslint-disable-next-line no-control-regex
+const UNIT_BAD_ALL = /[\u0000-\u001f\u007f\u0085\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]+/g;
+/** a unit the server takes: absent, or a text of at most 16 code points without UNIT_BAD */
+export const coUnitOk = (u: unknown): boolean =>
+  u === undefined || u === null || (typeof u === "string" && Array.from(u).length <= 16 && !UNIT_BAD.test(u));
+/** a unit for a change order line from anywhere (a catalog item's unit has no limit): the bad characters out, trimmed,
+ *  at most 16 code points; nothing left — none (#3754: never a save the server refuses, rule 6) */
+export function coUnitOf(raw: string | undefined | null): string | undefined {
+  const u = Array.from((raw ?? "").replace(UNIT_BAD_ALL, " ").trim()).slice(0, 16).join("").trim();
+  return u || undefined;
+}
 /** the server's document check (app.change_order_count → change_order_bad_doc): 1–200 lines, ids unique, a name ≤ 500,
- *  a quantity of ≤ 4 decimals below 1e10, a whole price below 1e15, quantity × price below 1e15, no price on a hidden line */
+ *  a quantity of ≤ 4 decimals below 1e10, a whole price below 1e15, quantity × price below 1e15, no price on a hidden line,
+ *  a unit as coUnitOk (#3754) */
 export function changeOrderLinesOk(lines: readonly ChangeOrderLine[]): boolean {
   if (lines.length < 1 || lines.length > 200) return false;
   const ids = new Set<string>();
@@ -61,6 +76,7 @@ export function changeOrderLinesOk(lines: readonly ChangeOrderLine[]): boolean {
     if (!Number.isInteger(l.unitPriceCents) || Math.abs(l.unitPriceCents) >= 1e15) return false;
     if (Math.abs(Number(q) * l.unitPriceCents) >= 1e15) return false;
     if (l.clientVisible === false && l.unitPriceCents !== 0) return false;
+    if (!coUnitOk(l.unit)) return false;
   }
   return true;
 }
