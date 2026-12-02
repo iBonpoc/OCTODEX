@@ -5,6 +5,12 @@
  */
 exports.run = async (h) => {
   const p = h.page;
+  // the save writes the store's state a moment later (CHECKS §9 №3/№15, #3779): wait for what is checked, never for seconds; the
+  // checks below then say what is wrong if it never comes
+  const savedC2 = (ok) => p.waitForFunction((src) => {
+    const c = JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.customers?.find((x) => x.id === "c2");
+    return !!c && new Function("c", `return (${src})(c)`)(c);
+  }, ok.toString(), { timeout: 8000 }).catch(() => {});
   const field = (ph) => p.getByPlaceholder(ph, { exact: true }).last();
   await h.go("/clients");
   const db0 = await h.db();
@@ -54,7 +60,7 @@ exports.run = async (h) => {
   await field("91103").fill("91413");
   await h.shot("form");
   await save.click();
-  await p.waitForTimeout(600);
+  await savedC2((c) => c.firstName === "David" && c.billing?.city === "Sherman Oaks");
 
   const db = await h.db();
   const c = db.customers.find((x) => x.id === "c2");
@@ -77,7 +83,7 @@ exports.run = async (h) => {
   await p.getByRole("switch", { name: "Без налога" }).click();
   await field("Например, № сертификата перепродажи").fill("RC-4512");
   await p.getByRole("button", { name: "Сохранить", exact: true }).last().click();
-  await p.waitForTimeout(600);
+  await savedC2((c) => c.taxExempt === true && c.taxExemptNote === "RC-4512");
   const ce = (await h.db()).customers.find((x) => x.id === "c2");
   h.expect(ce.taxExempt === true && ce.taxExemptNote === "RC-4512", `tax exempt saved: ${JSON.stringify([ce.taxExempt, ce.taxExemptNote])}`);
   await h.go("/client/c2");
@@ -88,7 +94,7 @@ exports.run = async (h) => {
   await h.go("/client/edit?id=c2");
   await p.getByRole("switch", { name: /^Счета на другой адрес/ }).click();
   await p.getByRole("button", { name: "Сохранить", exact: true }).last().click();
-  await p.waitForTimeout(600);
+  await savedC2((c) => !c.billing);
   h.expect(!(await h.db()).customers.find((x) => x.id === "c2").billing, "billing cleared = the property address");
 
   // the form is the office's: the tech does not open it by address (the server refuses his update)
