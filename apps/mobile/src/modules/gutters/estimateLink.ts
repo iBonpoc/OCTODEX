@@ -23,6 +23,7 @@ import { linesFromParts, resyncLines, type LineSource, type ModuleLine } from ".
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
+import { uuidV5 } from "./uuid5";
 import type { CatalogItem } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";
 
@@ -274,12 +275,28 @@ export interface MakeInput {
   /** the drawing as the client sees it (the sheet, #739) — in the CLIENT's language, no prices; none — the estimate's
    *  page of this measurement is left as it is */
   page?: DocAttachPage;
+  /** who presses (review K1 #3186 №1): a tech changes only his own draft (the server's app.can_edit_estimate); none — the office */
+  who?: { role: import("@/data/types").Role; me?: string };
 }
 
 export type MakeResult =
   | { ok: true; estimateId: string; undo: GuardedUndo; updated: boolean; /** #3027: put into the lead's / the address's open estimate */ joined?: true }
   /** off: the module is not active (О2); signed: never changed; noClient: no lead or property this person can make an estimate for */
   | { ok: false; reason: "off" | "signed" | "noClient" | "notHere" };
+
+/** the namespace of the estimate ids made from a measurement (spec 70 §5, §8) — fixed, never change it */
+const ESTIMATE_NS = "3b8e6f2a-9c41-5d07-8e3a-2f6b0c9d4a17";
+
+/**
+ * The id of a NEW estimate made from this measurement (spec 70 §5 «Две сметы — два телефона, двойное „Готово“»): not random —
+ * from the company, the measurement and how many estimates already carry its lines (a declined one makes the next a new id).
+ * Two phones that both press «Готово» offline make the same id: the server keeps one estimate (its insert leaves an existing
+ * row as it is, cloud/ops saveEstimate), the second save is a new version of it — never a second estimate for the job.
+ */
+export function newEstimateId(db: Pick<DB, "company" | "estimates">, measurementId: string): string {
+  const made = db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)))).length;
+  return uuidV5(ESTIMATE_NS, `${db.company?.id ?? ""}:gutters:estimate:${measurementId}:${made}`);
+}
 
 /**
  * «Смета» / «Обновить смету»: a revision of the measurement (the server numbers it, T98), the measurement is ready, and
@@ -294,6 +311,10 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const to = estimateTarget(db, x.m);
   const e = to.kind === "new" ? undefined : to.estimate;
   if (e && SIGNED.has(e.status)) return { ok: false, reason: "signed" };
+  // review K1 #3186 №1: an estimate that is already there is changed only by who may change it — the server's
+  // app.can_edit_estimate: the office, or a tech on his own draft. Anything else is refused before a thing is written
+  // (no revision, no «ready», no toast) — the server would refuse it and the phone would keep what the base does not.
+  if (e && x.who?.role === "tech" && !(e.status === "draft" && !!e.createdBy && e.createdBy === x.who.me)) return { ok: false, reason: "notHere" };
   // #1138 (review of #1169 Б1): a NEW estimate only where the person may make one (a tech: a property he works at, the
   // server's estimates_insert) — asked before anything is written: no revision, no «ready», no client from the lead, no
   // false «Смета составлена». The property it would be at: the lead's (or its client's), else the measurement's own.
@@ -336,7 +357,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const withLines = docWithLines(e?.doc, lines, x.m.id, () => newDoc(db.company?.estimate?.depositBps), x.catalog, x.section);
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const doc = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
-  const estimateId = e?.id ?? uid();
+  const estimateId = e?.id ?? newEstimateId(db, x.m.id);
   const t = target;
   const undoSave = store.saveEstimate({
     id: estimateId,

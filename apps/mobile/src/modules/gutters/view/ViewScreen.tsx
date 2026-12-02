@@ -155,7 +155,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
       : undefined;
     // #3027 (spec 70 §4.3): the measurement's own section in the estimate, in the client's language — «Gutters · по замеру 11/26»
     const section = tc("mod.gutters.est.section", { d: docDay(new Date().toISOString(), companyTz) });
-    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, ...(page ? { page } : {}) });
+    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}) });
     if (!r.ok) {
       busy.current = false;
       if (silent) return;
@@ -178,7 +178,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   const who = m ? m.leadId ?? m.propertyId ?? null : null;
   const autoAt = useRef<{ who: string | null; done: boolean }>({ who, done: from !== "draw" });
   useEffect(() => {
-    if (!m || panel) return;
+    // review K1 #3186 №1: by itself only for who may see and make the estimate (a tech: nothing, no toast)
+    if (!m || panel || !money$) return;
     const linked = !autoAt.current.who && !!who;
     autoAt.current.who = who;
     if (autoAt.current.done && !linked) return;

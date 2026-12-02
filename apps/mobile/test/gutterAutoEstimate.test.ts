@@ -11,7 +11,7 @@ import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, Estimate, EstimateDoc } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
 import { putMeasurement, withGutterData } from "../src/modules/gutters/data";
-import { autoEstimate, estimateTarget, makeEstimate, ofMeasurement, sectionIdOf, type MakeResult } from "../src/modules/gutters/estimateLink";
+import { autoEstimate, estimateTarget, makeEstimate, newEstimateId, ofMeasurement, sectionIdOf, type MakeResult } from "../src/modules/gutters/estimateLink";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { laborRows, materialRows, missingItems, sampleJob } from "../src/modules/gutters/prices";
 import type { MeasurementRow } from "../src/modules/gutters/canvas/model";
@@ -153,6 +153,34 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     ok(makeEstimate(h.s, input(M)));
     ok(makeEstimate(h.s, input(M)));
     expect(new Set(h.saved.map((x) => x.id)).size).toBe(1);
+  });
+  it("review K1 №2 (spec 70 §5): two phones press «Готово» offline on the same lead — the same estimate id, so the server keeps one estimate", () => {
+    const a = harness(base());
+    const b = harness(base());
+    const ra = ok(makeEstimate(a.s, input(M)));
+    const rb = ok(makeEstimate(b.s, input(M)));
+    expect(ra.estimateId).toBe(rb.estimateId);
+    expect(ra.estimateId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    // another measurement — another estimate; this one declined → the next new one is another id (not the declined one again)
+    expect(newEstimateId(base(), "m2")).not.toBe(ra.estimateId);
+    const declined = { ...a.s.db, estimates: a.s.db.estimates.map((e) => (e.id === ra.estimateId ? { ...e, status: "declined" as const } : e)) };
+    expect(newEstimateId(declined, "m1")).not.toBe(ra.estimateId);
+  });
+  it("review K1 №1: a tech changes no estimate he may not (the office's draft, any sent one) — nothing written, not even «ready»", () => {
+    for (const e of [est("d", "draft", [outlet], { createdBy: "office-1" }), est("s", "sent", [outlet], { createdBy: "tech-1" })]) {
+      const h = harness({ ...base(), estimates: [...base().estimates, e] });
+      const before = h.s.db;
+      const r = makeEstimate(h.s, { ...input(M), who: { role: "tech", me: "tech-1" } });
+      expect(r).toEqual({ ok: false, reason: "notHere" });
+      expect(h.saved).toEqual([]);
+      expect(h.s.db).toBe(before);
+    }
+    // his own draft — yes, as the server allows (app.can_edit_estimate)
+    const h = harness({ ...base(), estimates: [...base().estimates, est("d", "draft", [outlet], { createdBy: "tech-1" })] });
+    expect(ok(makeEstimate(h.s, { ...input(M), who: { role: "tech", me: "tech-1" } })).estimateId).toBe("d");
+    // the office — any open one
+    const o = harness({ ...base(), estimates: [...base().estimates, est("s", "sent", [outlet], { createdBy: "tech-1" })] });
+    expect(ok(makeEstimate(o.s, { ...input(M), who: { role: "dispatcher", me: "office-1" } })).estimateId).toBe("s");
   });
   it("without a section title (the old call): no section, as before", () => {
     const h = harness(base());
