@@ -1,13 +1,17 @@
+import { useRef } from "react";
 import { Platform, View } from "react-native";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import { languages, useI18n, type Lang } from "@/i18n";
 import { useTheme, type ThemePref } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, Segmented, Toggle } from "@/ui/controls";
-import { T } from "@/ui/primitives";
+import { Press, T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { useHints } from "@/ui/hints";
 import { canSeeShowcase } from "@/features/showcase/access";
+import { useDevMode } from "@/features/devMode";
+import { NO_TAPS, tapBuild } from "@/features/devModeCore";
+import { localUndo } from "@/data/undo";
 import { useHapticsEnabled } from "@/ui/haptics";
 import { usePlanShowDone } from "@/features/prefs";
 import { LocationSetting } from "@/features/LocationParts";
@@ -28,12 +32,23 @@ import { BrandLogo } from "@/ui/brand";
  */
 export default function Settings() {
   const { t, lang, setLang } = useI18n();
-  const { online, setOnline, resetDemo, mode, role } = useStore();
+  const { online, setOnline, resetDemo, mode } = useStore();
   const { pref, setPref } = useTheme();
   const toast = useToast();
   const hints = useHints();
   const [showDone, setShowDone] = usePlanShowDone();
   const [hapticsOn, setHapticsOn] = useHapticsEnabled();
+  // «Режим разработчика» (#3379): 7 taps on the build number in «О приложении» switch it, as on iOS / Android; it opens the showcase
+  const dev = useDevMode();
+  const taps = useRef(NO_TAPS);
+  const tapBuildNumber = () => {
+    const r = tapBuild(taps.current, Date.now());
+    taps.current = r.count;
+    if (!r.fire) return;
+    const was = dev.on;
+    dev.set(!was);
+    toast.show(t(was ? "devmode.off" : "devmode.on"), localUndo(() => dev.set(was)));
+  };
   // «Для проверки» (offline, reset) — demo only (docs/specs/13 §2.3)
   return (
     <Screen title={t("nav.mySettings")}>
@@ -55,8 +70,8 @@ export default function Settings() {
         <T v="heading">{t("more.language")}</T>
         <Segmented<Lang> full value={lang} onChange={setLang} items={languages.map((l) => ({ key: l.id, label: l.label }))} />
       </Card>
-      {/* «Дизайн-система» (#1093): the showcase — the owner's (and the demo's) view of every token and component */}
-      {canSeeShowcase(mode, role) ? (
+      {/* «Дизайн-система» (#1093): the showcase of every token and component — only for developers (founder 02.12, #3379) */}
+      {canSeeShowcase(dev.on) ? (
         <Card>
           <View testID="settings-design-system">
             <ListRow title={t("ds.title")} subtitle={t("ds.rowHint")} lines={0} onPress={() => router.push("/settings/design-system")} />
@@ -108,9 +123,12 @@ export default function Settings() {
           {/* GoRix «О приложении» (DS §18.2): the logo, the version and the build — still, no move */}
           <View testID="about-brand" style={{ alignItems: "center", gap: space[2], paddingVertical: space[4] }}>
             <BrandLogo width={component.brand.about} />
-            <T v="caption" tone="mut" tabular>
-              {t("brand.about.version", { v: Constants.expoConfig?.version ?? "1.0.0", b: BUILD || "dev" })}
-            </T>
+            {/* 7 taps — «Режим разработчика» (#3379); the line stays text-looking: no button look of its own (rule 29) */}
+            <Press testID="about-build" onPress={tapBuildNumber} visibleHeight={component.button.sm} accessibilityHint={t("devmode.a11y")}>
+              <T v="caption" tone="mut" tabular>
+                {t("brand.about.version", { v: Constants.expoConfig?.version ?? "1.0.0", b: BUILD || "dev" })}
+              </T>
+            </Press>
             {/* the full version line (with the moment it was published) — it left the headers (visual-v2, rule 11) */}
             <VersionLine testID="about-version" />
           </View>

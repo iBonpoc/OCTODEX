@@ -39,6 +39,7 @@ exports.run = async (h, { browser, BASE, layouts, installClock }) => {
       await ctx.addInitScript((th) => {
         localStorage.setItem("octo.lang.v1", JSON.stringify("ru")); localStorage.setItem("octo.role.v1", JSON.stringify("director"));
         localStorage.setItem("octo.theme.v1", JSON.stringify(th)); localStorage.setItem("octo.hints.v1", JSON.stringify(["today", "company", "clients", "estimate-builder", "inbox", "money", "jobs", "team", "catalog", "plan"]));
+        localStorage.setItem("octo.devMode.v1", "true"); // the showcase is in SCREENS: developer mode on, as in run.cjs (#3379)
       }, theme);
       const p = await ctx.newPage();
       const errs = [];

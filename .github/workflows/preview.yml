@@ -40,6 +40,9 @@ jobs:
         run: node scripts/setBuild.cjs "$PR"
       - name: Build the web app
         working-directory: apps/mobile
+        # the PR preview site is for developers and checks: the developer mode (the design showcase) is on there (#3379)
+        env:
+          EXPO_PUBLIC_DEV_MODE: "1"
         run: npx expo export --platform web
       - name: Keep the built files for the deploy workflow
         uses: actions/upload-artifact@v4
