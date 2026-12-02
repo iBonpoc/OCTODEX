@@ -7,11 +7,23 @@ import { ActionList, type ActionItem } from "@/ui/actionList";
 import { Button, StatusChip } from "@/ui/controls";
 import { ChoiceList } from "@/ui/choiceList";
 import { Sheet } from "@/ui/overlays";
+import { PeopleField, type PersonItem } from "@/ui/peopleField";
+import { StatusMenu, type StatusMenuItem } from "@/ui/statusMenu";
 import { T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 
 type Who = "nobody" | "ivan" | "emily" | "carlos";
+
+/** a team of 20 for the search demo (#3440): first names and last names to find by a part, the initials, the words' starts */
+const BIG_TEAM = [
+  "Ivan Sokolov", "Emily Park", "Carlos Ruiz", "José Álvarez", "Ana Torres", "Mike Chen", "Sarah Mitchell", "David Kim", "Laura Gómez", "Tom Baker",
+  "Nina Petrova", "Alex Romero", "Grace Lee", "Omar Haddad", "Kate Wilson", "Luis Ortega", "Ben Carter", "Mia Russo", "Sam Patel", "Olga Ivanova",
+];
+const slug = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+
+/** the lead's status in the demo (#3441): what the badge shows and what its menu offers (DS А10 table, «Лид new / replied») */
+type LeadSt = "new" | "replied";
 
 /**
  * «Окна выбора» (DS §9в, #3388; founder «да» 02.12.2026 — #3429): ChoiceRow, ChoiceList and ActionList live — on the card and in a
@@ -29,6 +41,34 @@ export function ChoiceListsSection() {
   const [actOpen, setActOpen] = useState(false);
   const [page, setPage] = useState<null | "approved" | "declined">(null);
   const [why, setWhy] = useState<"price" | "other" | "later" | null>(null);
+  const [small, setSmall] = useState<string | null>("ivan-sokolov");
+  const [big, setBig] = useState<string | null>(null);
+  const [crew, setCrew] = useState<string[]>(["ivan-sokolov"]);
+  const [lead, setLead] = useState<LeadSt>("new");
+  const [leadStep, setLeadStep] = useState<string | null>(null);
+  const team = (names: string[]): PersonItem<string>[] => names.map((name, i) => ({ key: slug(name), name, subtitle: t("ds.cw.visits", { n: i % 3 }) }));
+  const smallTeam = team(BIG_TEAM.slice(0, 4));
+  const bigTeam = team(BIG_TEAM);
+  /** the lead's transitions (DS А10): «на связи» only from «Новый»; the main step «Записать на оценку» is the ActionBar's, not here */
+  const leadItems: StatusMenuItem[] = [
+    ...(lead === "new"
+      ? [
+          {
+            key: "replied",
+            title: t("ds.cw.markReplied"),
+            icon: "chat" as const,
+            done: t("ds.cw.statusDone", { name: t("ds.cw.ldReplied") }),
+            onPress: () => {
+              setLead("replied");
+              return localUndo(() => setLead("new"));
+            },
+          },
+        ]
+      : []),
+    { key: "client", title: t("ds.cw.makeClient"), icon: "userCheck", next: true, onPress: () => setLeadStep(t("ds.cw.makeClient")) },
+    { key: "snooze", title: t("ds.cw.snooze"), icon: "clock", next: true, onPress: () => setLeadStep(t("ds.cw.snooze")) },
+    { key: "close", title: t("ds.cw.closeLead"), icon: "bad", next: true, danger: true, risk: t("ds.cw.closeRisk"), onPress: () => setLeadStep(t("ds.cw.closeLead")) },
+  ];
   const people = [
     // mockup G of #3388: «Не назначать» first, its icon at the avatar's size
     { key: "nobody" as const, title: t("ds.cw.nobody"), icon: "minusCircle" as const, iconLarge: true },
@@ -96,6 +136,34 @@ export function ChoiceListsSection() {
           <T v="caption">{t("ds.cw.step", { name: stepName(step) })}</T>
         </View>
         <Button testID="showcase-action-list-open" variant="secondary" label={t("ds.cw.openSheet")} onPress={() => setActOpen(true)} />
+      </Card>
+      <Card>
+        <T v="heading">{t("ds.cw.peopleTitle")}</T>
+        <T v="caption" tone="mut">{t("ds.cw.peopleHint")}</T>
+        <T v="caption" tone="mut">{t("ds.cw.crewSmall")}</T>
+        <PeopleField testID="showcase-people-small" label={t("ds.cw.who")} people={smallTeam} none={t("ds.cw.nobody")} me="ivan-sokolov" value={small} onChange={setSmall} />
+        <T v="caption" tone="mut">{t("ds.cw.crewBig")}</T>
+        <PeopleField testID="showcase-people-big" label={t("ds.cw.whoLabel")} people={bigTeam} none={t("ds.cw.nobody")} me="ivan-sokolov" value={big} onChange={setBig} />
+        <T v="caption" tone="mut">{t("ds.cw.crewMany")}</T>
+        <PeopleField multiple testID="showcase-people-crew" label={t("ds.cw.crew")} people={bigTeam} me="ivan-sokolov" value={crew} onChange={setCrew} />
+      </Card>
+      <Card>
+        <T v="heading">{t("ds.cw.statusTitle")}</T>
+        <T v="caption" tone="mut">{t("ds.cw.statusHint")}</T>
+        <StatusMenu
+          testID="showcase-status-menu"
+          title={t("ds.cw.leadStatus")}
+          status={lead === "new" ? "info" : "neutral"}
+          label={lead === "new" ? t("ds.cw.ldNew") : t("ds.cw.ldReplied")}
+          since={t("ds.cw.since", { date: "Nov 28" })}
+          items={leadItems}
+        />
+        <View testID="showcase-status-step">
+          <T v="caption">{t("ds.cw.step", { name: leadStep ?? "—" })}</T>
+        </View>
+        <T v="caption" tone="mut">{t("ds.cw.mainStep")}</T>
+        <StatusMenu testID="showcase-status-won" title={t("ds.cw.leadStatus")} status="ok" label={t("ds.cw.ldWon")} items={[]} />
+        <T v="caption" tone="mut">{t("ds.cw.wonHint")}</T>
       </Card>
       <Sheet visible={whoOpen} onClose={() => setWhoOpen(false)} title={t("ds.cw.whoLabel")}>
         <ChoiceList testID="showcase-choice-sheet" label={t("ds.cw.whoLabel")} items={people} value={who} onChange={setWho} closeOnPick />

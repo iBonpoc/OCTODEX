@@ -8,7 +8,7 @@ import { component, radius, space, spaceHalf, statusGlyph, type StatusName } fro
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T } from "./primitives";
 
-export function StatusPill({ status, label, draft, onPress, a11y, testID }: {
+export function StatusPill({ status, label, draft, onPress, a11y, testID, menu, expanded }: {
   status: StatusName;
   label: string;
   /** grey «draft» (not finished) — the dashed ring; without it the grey one is «none / cancelled» (DS §3.3) */
@@ -18,6 +18,10 @@ export function StatusPill({ status, label, draft, onPress, a11y, testID }: {
   /** what a screen reader hears on a pressable pill («Статус: Отправлена, изменить») — default the word */
   a11y?: string;
   testID?: string;
+  /** the press opens the status menu (DS А10, `StatusMenu`): «⌄» after the word, in the status tone; read as a button with a menu */
+  menu?: boolean;
+  /** with `menu`: the menu is open now */
+  expanded?: boolean;
 }) {
   const { c } = useTheme();
   const st = c.status[status];
@@ -47,11 +51,20 @@ export function StatusPill({ status, label, draft, onPress, a11y, testID }: {
       <T v="caption" w="semibold" capped style={{ color: st.text, flexShrink: 1 }}>
         {label}
       </T>
+      {menu && onPress ? <Icon name="chevronDown" s={component.statusPill.icon} color={st.text} /> : null}
     </View>
   );
   if (!onPress) return pill;
   return (
-    <Press onPress={onPress} visibleHeight={component.chip.h} accessibilityRole="button" accessibilityLabel={a11y ?? label} testID={testID} containerStyle={{ alignSelf: "flex-start" }}>
+    <Press
+      onPress={onPress}
+      visibleHeight={component.chip.h}
+      accessibilityRole="button"
+      accessibilityLabel={a11y ?? label}
+      testID={testID}
+      containerStyle={{ alignSelf: "flex-start" }}
+      {...(menu ? ({ accessibilityState: { expanded: !!expanded }, "aria-haspopup": "menu", "aria-expanded": !!expanded } as object) : null)}
+    >
       {pill}
     </Press>
   );

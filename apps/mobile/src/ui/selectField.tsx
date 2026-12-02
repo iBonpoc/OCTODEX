@@ -36,6 +36,8 @@ export function SelectField<K extends string>({
   controls,
   rowRef,
   list,
+  lead,
+  opens,
 }: {
   label: string;
   value: K | null | undefined;
@@ -67,6 +69,10 @@ export function SelectField<K extends string>({
   list?: boolean;
   /** the row itself — the owner gives the focus back to it (DateField after a pick) */
   rowRef?: (n: React.ComponentRef<typeof View> | null) => void;
+  /** what stands before the value: the chosen person's avatar (`PeopleField`, DS §9 А3) */
+  lead?: React.ReactNode;
+  /** with `onOpen`: what the owner opens — a menu at the field («⌄», `aria-haspopup` menu) or a list («›», a dialog) (DS §9б.2) */
+  opens?: "menu" | "list";
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -118,7 +124,7 @@ export function SelectField<K extends string>({
           accessibilityState={{ expanded: !!anchor || picker || !!expanded, disabled: !!(disabled || ro) }}
           // the web reads `aria-expanded` only when it is set on the element (as est-bar-total does)
           {...({ "aria-expanded": !!anchor || picker || !!expanded } as object)}
-          {...(expanded !== undefined && onOpen ? ({ "aria-controls": controls } as object) : ({ "aria-haspopup": long || onOpen ? "dialog" : "menu" } as object))}
+          {...(expanded !== undefined && onOpen && controls ? ({ "aria-controls": controls } as object) : ({ "aria-haspopup": opens === "menu" ? "menu" : long || onOpen ? "dialog" : "menu" } as object))}
           style={{
             minHeight: size.fieldPhone,
             flexDirection: "row",
@@ -137,10 +143,11 @@ export function SelectField<K extends string>({
             </T>
           )}
           {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
+          {lead ?? null}
           <T v="body" tone={labelAbove || bare ? "ink" : "mut"} numberOfLines={1} style={labelAbove || bare ? { flex: 1 } : { flexShrink: 1 }}>
             {shown}
           </T>
-          <Icon name={long ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
+          <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
       </View>
       {shownError ? (
