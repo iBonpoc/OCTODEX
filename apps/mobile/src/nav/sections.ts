@@ -195,8 +195,10 @@ export interface FabCtx {
   leadId?: string;
   /** the visit is an inspection (estimate from the visit) */
   inspection?: boolean;
+  /** #3131 (spec 82 §7): the screen can open «Доп. работы» for its job and this person may write them (the screen decides) */
+  changeOrder?: boolean;
 }
-export type FabId = "lead" | "client" | "job" | "estimate" | "expense" | "visit" | "planAdd" | "planEvent" | "planTimeOff" | "photo" | "task" | "call" | "message";
+export type FabId = "lead" | "client" | "job" | "estimate" | "expense" | "visit" | "planAdd" | "planEvent" | "planTimeOff" | "photo" | "task" | "call" | "message" | "changeOrder";
 export interface FabItem {
   /** `module.<key>.<id>` — an item an add-on module adds to «＋» (modules/registry.ts, place "home") */
   id: FabId | `module.${string}`;
@@ -206,7 +208,7 @@ export interface FabItem {
   hint?: DictKey;
   /** a screen to open; undefined = an action the screen or the «＋» itself does (`act`) */
   href?: string;
-  act?: "planAdd" | "planEvent" | "planTimeOff" | "photo" | "task" | "call" | "message";
+  act?: "planAdd" | "planEvent" | "planTimeOff" | "photo" | "task" | "call" | "message" | "changeOrder";
 }
 
 const TECH: readonly Role[] = ["tech"];
@@ -243,6 +245,8 @@ const FAB_LOOK: Record<FabId, { label: DictKey; icon: IconKey; hint?: DictKey }>
   task: { label: "task.new", icon: "check" },
   call: { label: "w6.call.title", icon: "phone" },
   message: { label: "w6.msg.new", icon: "sms" },
+  // #3131: «Доп. работы» to this job — the sheet of the job's screen (spec 75 §5); its hint parts it from «Новая смета»
+  changeOrder: { label: "chg.fab", icon: "plusCircle", hint: "chg.fabHint" },
 };
 
 const lead: FabDef = { id: "lead", href: () => "/lead/new" };
@@ -285,6 +289,8 @@ export const FAB_SETS: Record<FabSet, readonly FabDef[]> = {
   job: [
     { id: "visit", roles: PLANNERS, needs: (c) => !!c.jobId, href: (c) => `/job/schedule${q({ jobId: c.jobId })}` },
     estimate(OFFICE, (c) => !!c.customerId),
+    // #3131 (spec 82 §7, spec 74 п.5): «＋ → Доп. работы»; who may write them — the job's screen says (`changeOrder`), never loose
+    { id: "changeOrder", act: "changeOrder", needs: (c) => !!c.jobId && !!c.changeOrder },
     expense(TECH),
   ],
   visit: [

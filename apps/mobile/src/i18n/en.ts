@@ -6018,4 +6018,7 @@ export const en: Dict = {
   "est.loss.lines": "Lines below cost: {n}.",
   "est.loss.save": "Save",
   "est.loss.note": "This estimate is at a loss. {what}",
+  // #3131 «Доп. работы» — screens (chg.*; co.* is the company settings' block)
+  "chg.fab": "Extra work",
+  "chg.fabHint": "Add to this job: lines and the client's OK",
 };
