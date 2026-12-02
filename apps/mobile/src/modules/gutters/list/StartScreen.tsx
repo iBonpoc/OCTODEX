@@ -35,7 +35,7 @@ export default function StartScreen() {
           <T v="body" tone="mut">{t("mod.gutters.start.pick")}</T>
           <CardGrid>
             {to.places.map((p) => (
-              <ListCard key={p.id} testID={`start-place-${p.id}`} title={p.address} facts={{ addr: p.city }} lead={{ kind: "icon", icon: "pin" }} edge={null} onPress={() => router.replace(p.href as Href)} />
+              <ListCard key={p.id} testID={`start-place-${p.id}`} title={p.address} facts={{ addr: p.city }} lead={{ kind: "icon", icon: "property" }} edge={null} onPress={() => router.replace(p.href as Href)} />
             ))}
           </CardGrid>
         </>
