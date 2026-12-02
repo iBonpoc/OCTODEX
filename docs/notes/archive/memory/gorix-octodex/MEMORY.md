@@ -16,4 +16,4 @@
 - [Порог контекста 50 %](feedback-context-threshold-50.md) — сдача дел на 50 %, не 35 %
 - [Сначала старые ответы](feedback-check-old-answers-first.md) — спеки 33-*, Issues до ресёрча и вопросов
 - [Время основателю — LA](feedback-founder-time-la.md) — PT или «через сколько», не UTC
-- [Витрина ДС отложена](project-ds-showcase-deferred.md) — 23.11 аудит витрины/Графита на потом; Графит не удалять, всё в notes/review-v2/ds-showcase
+- [Витрина ДС отложена](project-ds-showcase-deferred.md) — 23.11 аудит витрины/Графита на потом; Графит не удалять, всё в notes/archive/review-v2/ds-showcase

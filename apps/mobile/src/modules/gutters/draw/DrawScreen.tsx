@@ -4,7 +4,7 @@
  * 45° steps — from an end it continues the gutter), puts a downspout on a run, or («Выбрать») picks and drags an end;
  * two fingers move and zoom. The toolbar (36 visible,
  * 44 to touch — rule 3) sits at the bottom, under the right hand or under the left; the $ is always at the bottom —
- * a preview from the engine: the company's price list where it has the part (M7d), else TEST rates (rule 9); the estimate is M8. Storeys by colour + «эт N» (founder О3).
+ * a preview from the engine: the company's price list where it has the part (M7d), else sample rates (rule 9); the estimate is M8. Storeys by colour + «эт N» (founder О3).
  * Saved 1 s after a gesture ends through the core's queue (module.op, spec 33 П21 M5a; tables П19), offline too;
  * `?m=<id>` opens a measurement, none — a new one; a module that is off or past its
  * trial draws but saves nothing, and says so before the work starts (§6, founder О2). Delete → «Отменить» 5 s (rule 5).
