@@ -125,7 +125,7 @@ export function ChoiceSection() {
           value={dsKind}
           onChange={setDsKind}
         />
-        {/* the end cap's window (#3300, spec 72 §4.4): two tiles with a picture instead of rows; kept by the window's «Сохранить» */}
+        {/* a module part's window (#3300): two tiles with a picture instead of rows; kept by the window's «Сохранить» */}
         <T v="caption" tone="mut">{t("ds.ch.tile.capHint")}</T>
         <OptionTiles
           testID="showcase-option-tile-cap"

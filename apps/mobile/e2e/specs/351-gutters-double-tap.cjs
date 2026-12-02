@@ -113,7 +113,7 @@ exports.run = async (h) => {
     await p.getByTestId("draw-who").locator("visible=true").getByRole("button").click();
     await p.getByText(re).last().click();
   };
-  await menuRow(/^Конец gutter · [LR]$/);
+  await menuRow(/^End Cap · [LR]$/);
   await tid("end-sheet").waitFor({ timeout: 5000 });
   await closeSheet();
   if (!wide) {

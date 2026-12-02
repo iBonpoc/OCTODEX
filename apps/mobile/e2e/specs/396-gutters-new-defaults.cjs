@@ -144,7 +144,7 @@ exports.run = async (h) => {
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await openNew("line");
-  h.expect((await chosen("attr-color")) === "Brown", `after a reload: «Новые gutter» still brown (${await chosen("attr-color")})`);
+  h.expect((await chosen("attr-color")) === "Brown", `after a reload: «Для новых gutter» still brown (${await chosen("attr-color")})`);
   // «Как в настройках компании»: white again (as in the company's settings), kept by «Сохранить»
   await tid("draw-new-defaults-reset").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-new-defaults-reset"]'), null, { timeout: 5000 });
@@ -158,7 +158,7 @@ exports.run = async (h) => {
   h.expect(newest.attrs.color === "white", `after «Сбросить»: a new gutter is white again (${newest.attrs.color})`);
   // «Для новых водостоков» after the reload: still 3×4; «Сбросить» — the company's size
   await openNew("ds");
-  h.expect(/3×4/.test(await chosen("attr-ds-size")), `after a reload: «Новые downspout» still 3×4 (${await chosen("attr-ds-size")})`);
+  h.expect(/3×4/.test(await chosen("attr-ds-size")), `after a reload: «Для новых downspout» still 3×4 (${await chosen("attr-ds-size")})`);
   await tid("draw-new-defaults-reset").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-new-defaults-reset"]'), null, { timeout: 5000 });
   h.expect(!/3×4/.test(await chosen("attr-ds-size")), "«Сбросить»: the company's size again");

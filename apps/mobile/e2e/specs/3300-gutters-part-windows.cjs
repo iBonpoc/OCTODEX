@@ -54,6 +54,7 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   await stroke([x1, y0], [x1, y1]);
   const apply = tid("quick-length-apply");
+  // optional: a turn drawn from an end may take its length from the drawing without the window — the corner is what is checked
   if (await apply.count()) { await apply.first().getByRole("button").click(); await sheetGone(p); }
   await waitFor(async () => (await svg().locator('[id^="c:"]').count()) === 1, "a corner");
 

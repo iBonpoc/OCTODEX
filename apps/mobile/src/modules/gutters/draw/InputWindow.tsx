@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Keyboard, Modal, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Keyboard, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,8 +14,11 @@ import { ALL_ORIENTATIONS, Glass, Scrim, Sheet } from "@/ui/overlays";
  * is the ordinary centred sheet window (Б1). A tap outside = «Отменить» (`onClose`).
  * `scroll={false}`: the body scrolls itself and keeps its buttons out of the scroll (QuickLength) — with a keyboard on a short
  * phone (375×667) the window's room is smaller than its body, and the buttons must stay in view, not scroll away under it.
+ * `onExited` — once the window has gone (iOS: the Modal's onDismiss, a net after the fade if it is lost; elsewhere after the fade): the
+ * next sheet opens THEN, never while this one leaves (#743: on iPhone a sheet opened under a leaving Modal never shows, its invisible
+ * layer takes every touch).
  */
-export function InputWindow({ visible, onClose, children, scroll = true, testID = "input-window" }: { visible: boolean; onClose: () => void; children: ReactNode; scroll?: boolean; testID?: string }) {
+export function InputWindow({ visible, onClose, onExited, children, scroll = true, testID = "input-window" }: { visible: boolean; onClose: () => void; onExited?: () => void; children: ReactNode; scroll?: boolean; testID?: string }) {
   const { wide } = useDevice();
   const reduce = useReducedMotion();
   const { width: winW, height: winH } = useWindowDimensions();
@@ -30,10 +33,29 @@ export function InputWindow({ visible, onClose, children, scroll = true, testID 
       hide.remove();
     };
   }, []);
-  if (wide) return <Sheet visible={visible} onClose={onClose}>{children}</Sheet>;
+  // «gone» once per close: the first of onDismiss and the net
+  const exited = useRef(onExited);
+  exited.current = onExited;
+  const was = useRef(visible);
+  const pending = useRef(false);
+  const gone = () => {
+    if (!pending.current) return;
+    pending.current = false;
+    exited.current?.();
+  };
+  useEffect(() => {
+    const closing = was.current && !visible;
+    was.current = visible;
+    if (!closing || wide) return;
+    pending.current = true;
+    const id = setTimeout(gone, Platform.OS === "ios" ? motion.durSlow + motion.durFast : motion.durFast);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, wide]);
+  if (wide) return <Sheet visible={visible} onClose={onClose} onExited={onExited}>{children}</Sheet>;
   const side = Math.max(insets.left, insets.right, space[4]);
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} onDismiss={gone} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-start", paddingTop: insets.top + space[6] }}>
           <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durBase)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={StyleSheet.absoluteFill}>

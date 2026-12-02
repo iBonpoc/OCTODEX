@@ -250,6 +250,8 @@ function DrawCanvas() {
   const [selected, setSelected] = useState<string | null>(null);
   /** spec 72 §4 (#3300): a downspout just set down — its window shows the height only until «Ещё свойства ›» */
   const [dsBrief, setDsBrief] = useState<string | null>(null);
+  /** the gutter whose whole window «Ещё свойства ›» asked for: opened once the length window has gone (#743) */
+  const moreAfter = useRef<string | null>(null);
   useEffect(() => {
     if (dsBrief && selected !== dsBrief) setDsBrief(null);
   }, [selected, dsBrief]);
@@ -784,6 +786,7 @@ function DrawCanvas() {
       }
       if (lab?.id.startsWith("ds:")) {
         setSelected(lab.id.slice(3));
+        setDsBrief(null); // a drawn downspout's own window — all of it (spec 72 С1; code-review #3300)
         setSheet(true);
         return;
       }
@@ -1355,7 +1358,7 @@ function DrawCanvas() {
     // what a double tap opens, as rows too (a screen reader has no double tap, a phone on its side has no panel): the properties of the picked
     // gutter / downspout, and «Конец желоба» of each of its free ends (named by the letter the cap carries on the canvas)
     ...(canSave && sel && !wide ? [{ key: "props" as const, label: t("mod.gutters.attr.props") }] : []),
-    ...endRows.map((r) => ({ key: `end${r.end}` as const, label: `${t("mod.gutters.end.title")} · ${r.side}` })),
+    ...endRows.map((r) => ({ key: `end${r.end}` as const, label: t("mod.gutters.win.end", { s: r.side }) })),
     // «Как рисовать новые» (#2987): what two taps on «Желоб» / «Водосток» in the toolbar open, as a row — no need to know the double tap
     ...(canSave ? [{ key: "newdef" as const, label: t("mod.gutters.draw.newDefaults.item"), testID: "draw-who-newdef" }] : []),
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
@@ -1367,7 +1370,7 @@ function DrawCanvas() {
   ];
   const onWho = (k: WhoKey) => {
     if (k === "fit") { if (size.w) setView(fit(drawing, size)); return; }
-    if (k === "props") return setSheet(true);
+    if (k === "props") { setDsBrief(null); return setSheet(true); } // the whole window (spec 72 С1)
     if (k === "newdef") return openNew(cur.current.tool);
     if (k === "end0" || k === "end1") return setEndSheet(endRun0 ? { id: endRun0.id, end: k === "end1" ? 1 : 0 } : null);
     if (k === "layers") return setMoreSheet(k);
@@ -1850,8 +1853,9 @@ function DrawCanvas() {
       <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false}>
         {editRun ? <QuickLength key={editRun.id} fmt={ch.lenFormat} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
       </InputWindow>
-      <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false}>
-        {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onMore={() => { setQuickRun(null); setSelected(quick.id); setSheet(true); }} /> : null}
+      {/* «Ещё свойства ›» (spec 72 С3): the gutter's whole window opens once the length window has gone — never two at once (#743) */}
+      <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { setSelected(id); setSheet(true); } }}>
+        {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
       </InputWindow>
       {/* «Конец желоба» (a double tap on a free end, #1273): the cap is there / none, the line's face L ↔ R */}
       {/* spec 72 §4.4 (#3300): the end cap's window is a part's window — its title in the head, a draft, «Закрыть | Сохранить» (DS §7.3) */}

@@ -76,6 +76,12 @@ describe("titles — the part's name English on every language (#2979), the rest
     expect(partTitleText(ru, partWindowFor("run", "tool")!)).toBe("Для новых gutter");
     expect(partTitleText(ru, partWindowFor("ds", "tool")!)).toBe("Для новых downspout");
   });
+  it("EN, and the side a corner's or an end cap's «drawn» entry is given", () => {
+    const en = tFor("en");
+    expect(partTitleText(en, partWindowFor("run", "part", { n: 4 })!)).toBe("Gutter 4");
+    expect(partTitleText(en, partWindowFor("end", "drawn", { n: 3, side: "R" })!)).toBe("End Cap · R");
+    expect(partTitleText(en, partWindowFor("corner", "drawn", { n: 3, side: "R" })!)).toBe("Corner 3");
+  });
   it("ES keeps the part's English name", () => {
     expect(partTitleText(es, partWindowFor("run", "part", { n: 1 })!)).toBe("Gutter 1");
     expect(partTitleText(es, partWindowFor("run", "tool")!)).toMatch(/gutter$/);

@@ -181,8 +181,10 @@ describe("ChoiceRow: the look is only tokens and the shared mark (rule 1, 29)", 
     expect(fitMenuMaxW({ fieldW: 358, people: true })).toBe(358);
     expect(fitMenuMaxW({ fieldW: 200, people: true })).toBe(component.select.menuMaxW);
   });
-  it("own choice sheets moved to the circle: Source, lead assignee, default owner, advance, company, Gutters end, status picker", () => {
-    for (const f of ["features/lead/SourcePicker.tsx", "features/lead/LeadParts.tsx", "app/company/leads.tsx", "features/payments/AdvanceSheet.tsx", "features/CompanySwitcher.tsx", "modules/gutters/draw/EndSheet.tsx"]) {
+  // Gutters end (EndSheet) left this list: the founder chose two tiles with a picture for it (01.12, #3300, spec 72 §4.4) — OptionTiles
+  // (choiceControls.test.ts places), not rows with the circle
+  it("own choice sheets moved to the circle: Source, lead assignee, default owner, advance, company, status picker", () => {
+    for (const f of ["features/lead/SourcePicker.tsx", "features/lead/LeadParts.tsx", "app/company/leads.tsx", "features/payments/AdvanceSheet.tsx", "features/CompanySwitcher.tsx"]) {
       const s = readFileSync(join(__dirname, "..", "src", f), "utf8");
       expect(s, f).toMatch(/<ChoiceLead/);
       expect(s, f).not.toMatch(/<CheckMark|SelectedCheck/);
