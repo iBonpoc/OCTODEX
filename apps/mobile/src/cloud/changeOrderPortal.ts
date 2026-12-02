@@ -35,6 +35,10 @@ export interface ChangeOrderPortalData {
   jobTitle?: string;
   lang: DocLang;
   approvedAt?: string;
+  /** how it was approved, and whether the client's signature is on it (#3797): «verbal» without a signature — the client may
+   *  still sign it (the server adds the signature, signature_added). Unknown (an older server): neither said */
+  approvalMethod?: "verbal" | "on_site" | "portal";
+  signed?: boolean;
   declinedAt?: string;
   company: { name: string; phone?: string };
 }
@@ -72,6 +76,8 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
     jobTitle: str(r.job_title),
     lang: langOf(r.doc_language),
     approvedAt: str(r.approved_at),
+    approvalMethod: r.approval_method === "verbal" || r.approval_method === "on_site" || r.approval_method === "portal" ? r.approval_method : undefined,
+    signed: typeof r.signed === "boolean" ? r.signed : undefined,
     declinedAt: str(r.declined_at),
     company: { name: str(company.name) ?? "", phone: str(company.phone) },
   };
@@ -106,6 +112,9 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
     jobTitle: job.title,
     lang,
     approvedAt: co.approvedAt,
+    ...(co.status === "approved"
+      ? { approvalMethod: co.approvalMethod === "manual" || !co.approvalMethod ? ("verbal" as const) : co.approvalMethod, signed: co.approvalMethod === "on_site" || co.approvalMethod === "portal" }
+      : {}),
     declinedAt: co.declinedAt,
     company,
   };

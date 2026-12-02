@@ -4,7 +4,7 @@
  * (rule 7: the caller wraps it in I18nOverride). Shared parts only (rule 29). The demo signs through the store; the cloud — by
  * the link on the server (it checks the sum the client saw). Never a cost: the data carries none.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { sumCents } from "@octo/estimating-engine";
@@ -38,12 +38,23 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
   const [consent, setConsent] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [busy, setBusy] = useState(false);
+  // a second press while the first one answers does nothing (a ref: the state of the press's own render may be stale)
+  const busyRef = useRef(false);
+  // a refused signature starts over: the consent off, the pad clean (the sum may have changed — review К1 п.1)
+  const [round, setRound] = useState(0);
   const title = data.number ?? (data.seq ? t("chg.row", { n: data.seq }) : t("chg.p.title"));
+  // one minus sign for every sum on the page (U+2212), as the card
+  const amt = (c: number) => `${c < 0 ? "−" : ""}${money(Math.abs(c))}`;
   const signed = (c: number) => `${c < 0 ? "−" : "+"}${money(Math.abs(c))}`;
   const subtotal = sumCents([data.amountCents, -data.taxCents]);
+  // the office agreed it by the client's word: the client may still sign it (spec 82 §4.3, signature_added); known only when the
+  // server says how it was approved (#3797) — until then a neutral «agreed», never «signed»
+  const approved = data.status === "approved";
+  const canSignAfter = approved && data.approvalMethod === "verbal" && data.signed === false;
 
   const answer = async (act: () => Promise<void> | void) => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await act();
@@ -51,17 +62,22 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
       reload();
     } catch (e) {
       toast.show(changeOrderPortalFail(t, e));
+      setConsent(false);
+      setRound((n) => n + 1);
       // the refusal may mean the change order moved on (signed elsewhere, link ended, job closed): show it as it is now
       reload();
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
+  // the demo's store refusals in the client's words, as the server's (no «Try again.» for an ended link)
+  const localFail = (reason: string) => new Error(reason === "below_billed" ? reason : "change order: the link is not valid");
   const sign = (svg: string) =>
     void answer(async () => {
       if (data.source === "local" && data.id) {
         const r = store.approveChangeOrder(data.id, "portal", svg);
-        if (!r.ok) throw new Error(r.reason);
+        if (!r.ok) throw localFail(r.reason);
       } else await acceptChangeOrderPortal(token, svg, data.amountCents);
     });
   const decline = (why: string | undefined) => {
@@ -69,13 +85,13 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
     void answer(async () => {
       if (data.source === "local" && data.id) {
         const r = store.declineChangeOrder(data.id, why);
-        if (!r.ok) throw new Error(r.reason);
+        if (!r.ok) throw localFail(r.reason);
       } else await declineChangeOrderPortal(token, why);
     });
   };
 
   return (
-    <Screen title={data.company.name || t("chg.p.title")} back={back} subtitle={[t("chg.p.title"), data.number].filter(Boolean).join(" · ")}>
+    <Screen title={data.company.name || t("chg.p.title")} back={back} subtitle={t("chg.p.title")}>
       {/* the office opening the demo's link on its own phone: the same note as the estimate's page («так видит клиент») */}
       {data.source === "local" && back ? (
         <T v="caption" tone="mut">
@@ -118,13 +134,13 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
               <RowView style={{ justifyContent: "space-between" }}>
                 <T v="body">{t("ue.subtotal")}</T>
                 <T v="body" tabular>
-                  {money(subtotal)}
+                  {amt(subtotal)}
                 </T>
               </RowView>
               <RowView style={{ justifyContent: "space-between" }}>
                 <T v="body">{t("chg.tax")}</T>
                 <T v="body" tabular>
-                  {money(data.taxCents)}
+                  {amt(data.taxCents)}
                 </T>
               </RowView>
             </>
@@ -140,11 +156,18 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
         </Card>
       </View>
 
-      {data.status === "approved" ? (
+      {approved && data.signed ? (
         <View testID="cop-signed">
           <Card status="ok">
             <StatusChip status="ok" label={t("chg.p.signedTitle")} />
             {data.approvedAt ? <T v="body">{t("chg.p.signedOn", { date: day(data.approvedAt) })}</T> : null}
+          </Card>
+        </View>
+      ) : approved ? (
+        <View testID="cop-agreed">
+          <Card status="ok">
+            <StatusChip status="ok" label={t("chg.p.agreedTitle", { company: data.company.name })} />
+            {data.approvedAt ? <T v="body">{t("chg.p.agreedOn", { date: day(data.approvedAt) })}</T> : null}
           </Card>
         </View>
       ) : data.status === "declined" ? (
@@ -154,9 +177,10 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
             {data.declinedAt ? <T v="body">{t("chg.p.declinedOn", { date: day(data.declinedAt) })}</T> : null}
           </Card>
         </View>
-      ) : (
-        <View testID="cop-sign" style={{ gap: space[3] }}>
-          <T v="body">{t("chg.p.ask")}</T>
+      ) : null}
+      {data.status === "sent" || canSignAfter ? (
+        <View key={round} testID="cop-sign" style={{ gap: space[3] }}>
+          <T v="body">{canSignAfter ? t("chg.p.signAfter") : t("chg.p.ask")}</T>
           {/* E-SIGN consent: off by default, the full text as its label (as the estimate's page, spec 56 §3 row 1) */}
           <ToggleRow testID="cop-consent" label={t("portal.consent")} value={consent} onChange={setConsent} />
           <T v="caption" tone="mut">
@@ -165,11 +189,13 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
           {/* #2329: a finger drawing near the left edge must not swipe the page back */}
           <StackBackGestureOff />
           <SignaturePad consent={null} label={t("visit.signHere")} confirmLabel={t("chg.signBtn")} disabled={!consent || busy} onConfirm={sign} />
-          <View testID="cop-decline">
-            <Button label={t("chg.p.decline")} variant="ghost" onPress={() => setDeclining(true)} />
-          </View>
+          {data.status === "sent" ? (
+            <View testID="cop-decline">
+              <Button label={t("chg.p.decline")} variant="ghost" onPress={() => setDeclining(true)} />
+            </View>
+          ) : null}
         </View>
-      )}
+      ) : null}
       {data.company.phone ? (
         <T v="caption" tone="mut">
           {t("chg.p.call", { company: data.company.name, phone: data.company.phone })}

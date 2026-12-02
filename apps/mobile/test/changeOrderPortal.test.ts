@@ -2,9 +2,10 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../src/cloud/client", () => ({ supabase: { rpc: vi.fn() } }));
 import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal } from "../src/cloud/changeOrderPortal";
+import { changeOrderPortalFail } from "../src/features/changeOrder/ChangeOrderPortal";
 import type { DB } from "../src/data/types";
 
-const db = (over: { coStatus?: string; cancelled?: boolean; lang?: string } = {}) =>
+const db = (over: { coStatus?: string; cancelled?: boolean; lang?: string; how?: string } = {}) =>
   ({
     company: { name: "Acme Gutters", phone: "(555) 010-0000" },
     jobs: [{ id: "j", title: "Gutters, 12 Oak St", customerId: "c", estimateId: "e", status: "scheduled", ...(over.cancelled ? { cancelledAt: "2026-12-01T00:00:00Z" } : {}) }],
@@ -15,7 +16,7 @@ const db = (over: { coStatus?: string; cancelled?: boolean; lang?: string } = {}
       {
         id: "co1", jobId: "j", seq: 2, number: "CO-0002", reason: "Rotten fascia",
         lines: [{ id: "l", name: "Fascia board", quantity: "3", unitPriceCents: 4500, unitCostCents: 2000, taxable: true }],
-        amountCents: 13500, taxCents: 0, status: over.coStatus ?? "sent",
+        amountCents: 13500, taxCents: 0, status: over.coStatus ?? "sent", ...(over.how ? { approvalMethod: over.how } : {}),
       },
     ],
   }) as unknown as DB;
@@ -46,5 +47,25 @@ describe("unit:changeOrderPortal", () => {
     expect(fromServer({ status: "whatever" })!.status).toBe("revoked");
     expect(fromServer({ status: "closed", doc_language: "xx" })).toMatchObject({ status: "closed", lang: "en", lines: [] });
     expect(fromServer(null)).toBeNull();
+  });
+  it("одобрено: устно — «согласовано», подписи нет (клиент может подписать); на месте или по ссылке — подписано (#3797)", () => {
+    expect(localChangeOrderPortal(db({ coStatus: "approved", how: "manual" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ status: "approved", approvalMethod: "verbal", signed: false });
+    expect(localChangeOrderPortal(db({ coStatus: "approved", how: "on_site" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ approvalMethod: "on_site", signed: true });
+    expect(localChangeOrderPortal(db({ coStatus: "approved", how: "portal" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ approvalMethod: "portal", signed: true });
+    expect(fromServer({ status: "approved", approval_method: "verbal", signed: false })).toMatchObject({ approvalMethod: "verbal", signed: false });
+    // an older server (no keys): neither said — the page says a neutral «agreed», never «signed»
+    expect(fromServer({ status: "approved" })).toMatchObject({ approvalMethod: undefined, signed: undefined });
+    expect(fromServer({ status: "approved", approval_method: "bogus", signed: "yes" })).toMatchObject({ approvalMethod: undefined, signed: undefined });
+  });
+  it("отказы сервера — словами клиента: сотрудник по ссылке, ссылка/работа закрыта, сумма изменилась, нет сети, прочее", () => {
+    const t = (k: string) => k;
+    expect(changeOrderPortalFail(t as never, new Error("change order: the client signs on the link"))).toBe("portalPreview.sign");
+    expect(changeOrderPortalFail(t as never, new Error("change order: the link is not valid"))).toBe("est.portal.invalid");
+    expect(changeOrderPortalFail(t as never, new Error("change order: the job is closed"))).toBe("est.portal.invalid");
+    expect(changeOrderPortalFail(t as never, new Error("change order: it is approved"))).toBe("est.portal.invalid");
+    expect(changeOrderPortalFail(t as never, new Error("change order: the client saw another amount"))).toBe("chg.p.changed");
+    expect(changeOrderPortalFail(t as never, new Error("change order: changed meanwhile"))).toBe("chg.p.changed");
+    expect(changeOrderPortalFail(t as never, new TypeError("Failed to fetch"))).toBe("portal.offline");
+    expect(changeOrderPortalFail(t as never, new Error("boom"))).toBe("portal.failed");
   });
 });

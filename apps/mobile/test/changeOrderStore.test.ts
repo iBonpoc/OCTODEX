@@ -148,6 +148,24 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "portal" });
   });
 
+  it("С16. ДАНО компания в облаке и отправленные доп. работы. КОГДА телефон зовёт подпись «portal». ТОГДА отказ locked: доп. работы и работа как были, на сервер ничего не ушло (подписывает только клиент по ссылке)", async () => {
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    const seed = makeSeed();
+    const job = seed.jobs[0]!;
+    const sent = { id: "co-cloud", jobId: job.id, seq: 1, number: "CO-0001", lines: [line("1", 9000)], amountCents: 9000, taxCents: 0, status: "sent" as const, rowVersion: 1 };
+    server.loads.splice(0).forEach((d) => d.resolve({ ...seed, me: "u1", changeOrders: [sent] }));
+    await settle();
+    expect(valueOf(r).mode).toBe("cloud");
+    const before = JSON.stringify({ co: valueOf(r).db.changeOrders, job: valueOf(r).db.jobs.find((j) => j.id === job.id) });
+    expect(valueOf(r).approveChangeOrder("co-cloud", "portal", "M0 0 L10 10")).toEqual({ ok: false, reason: "locked" });
+    await settle();
+    await new Promise((res) => setTimeout(res, 50));
+    expect(JSON.stringify({ co: valueOf(r).db.changeOrders, job: valueOf(r).db.jobs.find((j) => j.id === job.id) })).toBe(before);
+    expect(server.sends.filter((x) => x.op.k === "co.approve")).toEqual([]);
+  });
+
   it("С14. ДАНО черновик. КОГДА удалить. ТОГДА его нет; одобренные не удаляются", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;

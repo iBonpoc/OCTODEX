@@ -105,9 +105,13 @@ export default function ChangeOrderScreen() {
   // «Скопировать ссылку» of a sent one: the live link from the server (it only reads); none offline — say so, never a dead one
   const copyLink = async () => {
     const tok = await store.changeOrderLink(co.id);
-    if (!tok) return toast.show(t("chg.linkWait"));
-    await Clipboard.setStringAsync(clientLink(tok)).catch(() => {});
-    toast.show(t("ue.linkCopied"));
+    // none: offline — say so; online — the server has no live link for it (answered, closed meanwhile): not «no connection»
+    if (!tok) return toast.show(store.online ? t("chg.linkNone") : t("chg.linkWait"));
+    const copied = await Clipboard.setStringAsync(clientLink(tok)).then(
+      () => true,
+      () => false,
+    );
+    toast.show(copied ? t("ue.linkCopied") : t("chg.copyFail"));
   };
   // В2 (#3730): «Отозвать ссылку» (office) — the link stops, a draft again
   const revoke = () => {
