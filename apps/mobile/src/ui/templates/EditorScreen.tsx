@@ -3,8 +3,9 @@
  * Guarantees: «‹ назад» at the top left — with unsaved changes (`dirty`) it asks «Выйти без сохранения?» first (rule 5);
  * so does every other «back» (the iOS swipe, the Android system «Назад», the browser's back — #2853, ./leaveGuard.ts);
  * «⋯» the last on the right; the fields (`children`: FieldGroup / FieldRow) in the form column; ONE main step — `save` is a single
- * slot, pinned at the bottom in ONE compact row (MainStep "bar": the total or the reason on the left, the button 40 by its words on the
- * right, ≤ 56 — LAYOUT-RULES П3, 21.11 #2350); where the screen has no pinned bar (820/1280) the same row stands after the fields.
+ * slot, pinned at the bottom (MainStep "bar", DS §8.9, #3348: the hint over the button, the button 44 across the bar); where the screen
+ * has no pinned bar (820/1280) the same bar stands after the fields. `save` has no `disabled`: the main button of a form is always
+ * active (DS §11 п.3) — a press with a missing required field is the form's `useRequiredForm().submit`.
  * `preview` — the showcase frame instead of the Screen.
  */
 import { useMemo, useState, type ReactNode } from "react";
@@ -24,7 +25,7 @@ export interface EditorScreenProps {
   /** the state line under the title in the header's one row («Черновик · сохранено 8:19»; «Демо» joins it as a word) */
   state?: string;
   /** THE main step: «Сохранить», «Отправить» */
-  save: MainAction;
+  save: Omit<MainAction, "disabled">;
   second?: MainAction;
   total?: MainStepTotal;
   /** what stands after the fields: totals of an estimate, a note */
