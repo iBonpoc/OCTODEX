@@ -509,7 +509,7 @@ export interface ThemeColors {
   tape: { markFill: string; markText: string; needle: string };
 }
 
-/** redesign #2348 (docs/design/2026-11-20-direction/06-decision.md): calm opaque surfaces, one cobalt accent,
+/** redesign #2348 (docs/archive/design-2026-11-21/2026-11-20-direction/06-decision.md): calm opaque surfaces, one cobalt accent,
  *  tonal status plates (fill = the plate, text = word and icon, on = text on the plate); the screen ground is a warm gradient (`ground`, founder 21.11) */
 export type AccentName = "yellow";
 /** founder 21.11.2026 (#2350, palette A, docs/design/palette.html): one muted yellow, the same in both themes */
