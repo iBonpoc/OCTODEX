@@ -14,6 +14,7 @@ import { visitContext, visitPropertyId } from "@/data/selectors";
 import type { CancelReason, ID, Visit } from "@/data/types";
 import { CANCEL_REASONS } from "@/data/types";
 import { tFor } from "@/i18n/translate";
+import { withOptional } from "@/ui/floatLabelRule";
 import { useI18n, type DictKey } from "@/i18n";
 import { assigneesOf, atMinute, canPlan, visitWhen, wholeDay, canReschedule, dayVisits, formHours, formWarnings, freeSlots, jobRollsBack, leadRollsBack, SCHEDULE_DEFAULTS } from "@/features/schedule";
 import { nearestWindows } from "@/features/visitWindows";
@@ -25,7 +26,7 @@ import { SelectField } from "@/ui/selectField";
 import { addDays, isoDayKey, todayKey, type DayKey } from "@/features/calendar";
 import { formDayOffset } from "@/features/planFeed";
 import { minuteIn } from "@/features/zone";
-import { Button, ChoiceChips, IconButton, Stepper, TextField } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, Stepper, labelInside, TextField } from "@/ui/controls";
 import { OptionRows } from "@/ui/optionRow";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Icon, T } from "@/ui/primitives";
@@ -47,7 +48,12 @@ export const startMinutes = (slots: number[], chosen: number): number[] =>
 const dayAt = (offset: number) => addDays(todayKey(), offset);
 
 /** a labelled block that keeps its own height (Labeled grows with flex: 1 and collapses inside a wide screen) */
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
+  const { t } = useI18n();
+  const label = withOptional(word, optional, t("w3760.optional"));
+  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
+  const inside = labelInside(label, children);
+  if (inside) return inside;
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut">
@@ -183,7 +189,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
       <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />
       </>)}
       {noteLabel ? (
-        <Field label={t("lead.book.note")}>
+        <Field label={t("lead.book.note")} optional>
           <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
         </Field>
       ) : null}

@@ -1,0 +1,125 @@
+/**
+ * e2e 3196 — «Доп. работы» of a job (#3131 В3а; spec 82 §7, spec 75 §5), every view, by testID:
+ * - С1: the director on a job: «＋ → Доп. работы» opens the sheet; «Из каталога» is a page of the sheet; a catalog row adds its
+ *   line; the main step reads «Добавить · +$X»; «Клиент согласился» is chosen by default and names the client (text, no field);
+ *   «Добавить» approves it — the job's sum grows by the change order's amount, a toast with «Вернуть»;
+ * - DS §11 п.3: «Добавить» is never pale — pressed with no line, the error under «Из каталога» (useRequiredForm);
+ * - С6: «Подпись клиента» shows the shared signature pad inside the sheet, the footer's button gives way to the pad's own;
+ * - С5: the tech on a visit of the job: the sheet without a sum (no «+$» on the step, no prices in the catalog), a trash on a line;
+ *   at «Подпись клиента» the client's «Итого +$X» over the pad, in the client's language (#3744, founder: «Да показывать сумму»);
+ * - rule 5: «Вернуть» takes back the approval and the change order together.
+ */
+const { sheetGone, waited } = require("../sheet.cjs");
+const { objSection, objMore } = require("../objectScreen.cjs");
+const { pressUndo } = require("../gutters.cjs");
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const openPlus = async () => {
+    await tid("job-screen-create").getByRole("button").first().click();
+    await tid("menu-items").waitFor({ timeout: 3000 });
+  };
+
+  // С1 — the director
+  await h.go("/job/j1");
+  await tid("job-screen-create").waitFor({ timeout: 8000 });
+  const before = (await h.db()).jobs.find((j) => j.id === "j1").amountCents;
+  await openPlus();
+  h.expect((await p.getByTestId("job-create-changeOrder").locator("visible=true").count()) === 1, "«＋» → «Доп. работы»");
+  await h.shot("plus");
+  await tid("job-create-changeOrder").click();
+  await tid("chg-sheet").waitFor({ timeout: 4000 });
+  h.expect(await tid("chg-way-manual-check").isVisible(), "«Клиент согласился» is the default");
+  await h.shot("sheet-empty");
+  // DS §11 п.3: «Добавить» is always on — with no line it says so under «Из каталога», nothing is added
+  await tid("chg-add").click();
+  h.expect(await waited(tid("field-chg-lines-error").waitFor({ timeout: 3000 })), "no line: the error under «Из каталога»");
+  h.expect(!((await h.db()).changeOrders ?? []).some((c) => c.jobId === "j1"), "nothing is added without a line");
+  await h.shot("sheet-need-line");
+  await tid("chg-from-catalog").click();
+  await tid("chg-catalog").waitFor({ timeout: 4000 });
+  await h.shot("catalog");
+  const first = p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first();
+  await first.click();
+  await tid("chg-lines").waitFor({ timeout: 4000 });
+  const label = await tid("chg-add").innerText();
+  h.expect(/Добавить · \+\$/.test(label), `the step reads «Добавить · +$X» (${label})`);
+  await h.shot("sheet-line");
+
+  // С6 — «Подпись клиента»: the pad in the sheet
+  await tid("chg-way-on_site").click();
+  await tid("chg-sign").waitFor({ timeout: 3000 });
+  h.expect((await p.getByTestId("chg-add").locator("visible=true").count()) === 0, "with the signature the pad's own button is the step");
+  h.expect(/^Total\s*\+\$/.test(await tid("chg-sign-total").innerText()), "the signature: «Total +$X» over the pad — the CLIENT's language (en), not the app's (#3744, rule 7)");
+  await tid("chg-sign").scrollIntoViewIfNeeded();
+  await h.shot("sheet-sign");
+  await tid("chg-way-manual").click();
+  await tid("chg-add").click();
+  await sheetGone(p);
+  // the store writes to the device a moment later: wait for the change order itself
+  const kept = () => p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => c.jobId === "j1" && c.status === "approved"), null, { timeout: 4000 });
+  h.expect(await waited(kept()), "the change order is kept on the device, approved");
+  const after = (await h.db()).jobs.find((j) => j.id === "j1").amountCents;
+  const co = ((await h.db()).changeOrders ?? []).find((c) => c.jobId === "j1");
+  h.expect(co && co.status === "approved" && co.approvalMethod === "manual", "the change order is approved, «Клиент согласился»");
+  h.expect(after === before + co.amountCents, `the job's sum grew by the change order (${before} → ${after})`);
+  // «Сейчас»: «Смета + доп. работы»; «Сметы»: the row «Доп. работы №1 · +$X · Одобрена» under the estimate
+  h.expect(await waited(p.getByTestId("job-now").locator("visible=true").first().getByText("Смета + доп.", { exact: true }).first().waitFor({ timeout: 3000 })), "«Сейчас» says «Смета + доп.» (the trio's short «Смета + доп. работы»)");
+  await objSection(p, "job-screen", "estimates");
+  const row = tid(`job-co-${co.id}`);
+  h.expect(await waited(row.waitFor({ timeout: 3000 })), "the row of the change order is in «Сметы»");
+  h.expect(/Доп\. работы №\d/.test(await row.innerText()) && (await row.innerText()).includes("+$"), "the row reads «Доп. работы №N … +$X»");
+  h.expect((await row.innerText()).includes("Одобрены"), "the status in the plural: «Одобрены» (design review)");
+  await h.shot("row");
+
+  // rule 5: «Вернуть» takes back the whole of it — the approval and the change order (no draft left behind)
+  await h.go("/job/j1");
+  await tid("job-screen-create").waitFor({ timeout: 8000 });
+  const sum1 = (await h.db()).jobs.find((j) => j.id === "j1").amountCents;
+  const n1 = ((await h.db()).changeOrders ?? []).length;
+  await openPlus();
+  await tid("job-create-changeOrder").click();
+  await tid("chg-from-catalog").click();
+  await p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first().click();
+  await tid("chg-add").click();
+  await sheetGone(p);
+  await pressUndo(p, "Доп. работы добавлены");
+  const back = () => p.waitForFunction(([n]) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).length === n, [n1], { timeout: 4000 });
+  h.expect(await waited(back()), "«Вернуть»: no change order is left, not even a draft");
+  h.expect((await h.db()).jobs.find((j) => j.id === "j1").amountCents === sum1, "«Вернуть»: the job's sum is back");
+
+  // the approved estimate's «⋯ → Доп. работы» opens its job with the sheet
+  const db1 = await h.db();
+  const withEst = db1.jobs.find((j) => j.estimateId && db1.estimates.find((e) => e.id === j.estimateId)?.status === "approved" && j.status !== "done" && !j.cancelledAt);
+  h.expect(withEst, "demo has an open job of an approved estimate");
+  await h.go(`/estimate/${withEst.estimateId}`);
+  await objMore(p, "estimate-screen", "est-act-change-order", { confirm: false });
+  h.expect(await waited(tid("chg-sheet").waitFor({ timeout: 6000 })), "«⋯ → Доп. работы» of the estimate opens the sheet");
+  h.expect(p.url().includes(`/job/${withEst.id}`), "on the estimate's job");
+
+  // С5 — the tech: no sums
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/job/j1");
+  await tid("job-screen-create").waitFor({ timeout: 8000 });
+  await openPlus();
+  await tid("job-create-changeOrder").click();
+  await tid("chg-from-catalog").click();
+  await p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first().click();
+  await tid("chg-lines").waitFor({ timeout: 4000 });
+  h.expect(!(await tid("chg-add").innerText()).includes("$"), "the tech: no sum on the step");
+  h.expect(!(await tid("chg-lines").innerText()).includes("$"), "the tech: no price or sum on the lines");
+  h.expect((await p.getByTestId("chg-new-line").locator("visible=true").count()) === 0, "the tech: no «Новая позиция» (it needs a price)");
+  // #3744 (founder: «Да показывать сумму»): the tech sees the sum ONLY at the client's signature — «Итого +$X» over the pad
+  h.expect(!(await tid("chg-sheet").innerText()).includes("$"), "the tech: no sum in the sheet before the signature");
+  await tid("chg-way-on_site").click();
+  await tid("chg-sign-total").waitFor({ timeout: 3000 });
+  h.expect(/^Total\s*\+\$/.test(await tid("chg-sign-total").innerText()), "the tech: at the signature the client sees «Total +$X» (the client's language)");
+  await tid("chg-way-manual").click();
+  const del = p.locator('[data-testid^="chg-line-del-"]').locator("visible=true").first();
+  h.expect(await del.isVisible(), "the tech: a wrong line goes by its trash");
+  await h.shot("tech");
+  await del.click();
+  h.expect(await waited(p.getByTestId("chg-lines").locator("visible=true").first().waitFor({ state: "detached", timeout: 3000 })), "the tech: the line is gone");
+  await h.seed("octo.role.v1", "director");
+};
