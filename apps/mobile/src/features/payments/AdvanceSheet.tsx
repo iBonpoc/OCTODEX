@@ -14,6 +14,7 @@ import { Button, StatusChip } from "@/ui/controls";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { ListRow } from "@/ui/surfaces";
+import { ChoiceLead } from "@/ui/choiceMark";
 
 export function AdvanceSheet({
   visible,
@@ -75,7 +76,9 @@ export function AdvanceSheet({
             <ListRow
               title={name(i)}
               subtitle={t("mny.adv.room", { number: i.number ?? "", amount: money(invoiceRoom(db, i)) })}
-              right={i.id === pick ? <Icon name="check" /> : undefined}
+              // the circle on the left (DS §9в.1; founder 02.12.2026, #2527)
+              left={<ChoiceLead on={i.id === pick} testID={`advance-inv-${i.id}`} />}
+              selected={i.id === pick}
               onPress={() => setPick(i.id)}
             />
           </View>
