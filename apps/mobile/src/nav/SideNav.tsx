@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Platform, View, ScrollView, type ViewStyle } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, View, ScrollView, type ScrollViewInstance, type ViewStyle } from "react-native";
 import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, radius, size, space } from "@octo/design-tokens";
@@ -13,6 +13,7 @@ import { BrandMark } from "@/ui/brand";
 import { router } from "expo-router";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { useFontScale } from "@/ui/fontScale";
+import { useScrollFade } from "@/ui/scrollFade";
 import { meIsSub, menuGroups, sectionHref, type SectionId } from "./sections";
 import { moduleTabs } from "@/modules/registry";
 import { GROUP_TITLE, useMenuCurrent, useNavMenu } from "./NavMenu";
@@ -42,6 +43,9 @@ export function SideNav() {
   const canSwitch = useCanSwitch();
   // a screen that needs the whole screen (useHideTabBar: the signature pad, a module's full-screen screens — a drawing canvas, #1426)
   const hidden = useTabBarHidden();
+  // the rail scrolls when the window is short: the edge with more past it fades (DS §5.3 п.7 «видно, что листается», the rule of Б1; #3578)
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const fade = useScrollFade(scrollRef, c.page);
   if (!wide || hidden || !isAppPath(path)) return null;
   const open = device === "desktop" && menu.sideOpen;
   const me = db.members.find((m) => m.id === db.me);
@@ -58,7 +62,15 @@ export function SideNav() {
       // the notch in landscape (docs/specs/32): the menu runs to the edge, its places keep clear of it
       style={{ width: sideNavWidth(device, menu.sideOpen, insets.left), borderRightWidth: component.hairline, borderRightColor: c.bd, backgroundColor: c.page, paddingTop: insets.top + space[3], paddingBottom: insets.bottom + space[3], paddingLeft: insets.left }}
     >
-      <ScrollView testID="side-scroll" contentContainerStyle={{ paddingHorizontal: space[2], gap: space[1], alignItems: open ? "stretch" : "center" }}>
+      <View style={{ flex: 1, position: "relative" }}>
+      <ScrollView
+        ref={scrollRef}
+        testID="side-scroll"
+        onLayout={fade.onLayout}
+        onContentSizeChange={fade.onContentSizeChange}
+        onScroll={fade.onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingHorizontal: space[2], gap: space[1], alignItems: open ? "stretch" : "center" }}>
         {/* GoRix on top (DS §18.2): the mark, no word; it opens «О приложении». The menu's «＋» is yellow — the dot is ink */}
         <Press onPress={() => router.push("/settings")} visibleHeight={size.iconLg} accessibilityRole="button" accessibilityLabel={t("brand.side.about")} testID="side-brand">
           <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[2] }}>
@@ -95,6 +107,8 @@ export function SideNav() {
           </View>
         ))}
       </ScrollView>
+      {fade.overlay}
+      </View>
       {/* spec 42 S34: two or more companies — «Компании» over the profile */}
       {canSwitch ? (
         <View style={{ paddingHorizontal: space[2], alignItems: open ? "stretch" : "center" }}>

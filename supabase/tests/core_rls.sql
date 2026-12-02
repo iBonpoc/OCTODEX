@@ -20300,6 +20300,40 @@ select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError"}]
 rollback;
 \echo 'T482 error reports: 30 days, erased with the account and the company ok'
 
+-- T483 (#1555, spec 78 PR-3, Б3/Ж7): reading — the summary with texts for Studio, the counts without texts for CI; nobody
+-- through the API; people counted only on rows with a company
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e4780000-0000-4000-8000-000000000001', 'err1@a.test', '{"full_name":"Err One"}'),
+  ('e4780000-0000-4000-8000-000000000002', 'err2@b.test', '{"full_name":"Err Two"}'),
+  ('e4780000-0000-4000-8000-000000000003', 'err3@x.test', '{"full_name":"Err Three"}');
+insert into platform.client_errors (company_id, user_id, app_version, build, platform, os, route, kind, message, stack, fingerprint, count, last_at) values
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', '1.0.0', 17, 'ios', '18.1', '/visit/[id]', 'render', 'TypeError', E'a @ x.tsx:1:1\nb @ y.tsx:2:2\nc @ z.tsx:3:3\nd @ w.tsx:4:4', repeat('a', 64), 3, now() - interval '1 day'),
+  ('cb000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000002', '1.0.1', 18, 'android', '14', '/visit/[id]', 'render', 'TypeError', 'a @ x.tsx:1:1', repeat('a', 64), 2, now()),
+  (null, 'e4780000-0000-4000-8000-000000000003', '1.0.1', 18, 'web', 'other', '/leads', 'render', 'TypeError', null, repeat('a', 64), 4, now()),
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', '1.0.1', 18, 'ios', '18.1', null, 'sync', 'SyncError', null, repeat('b', 64), 1, now() - interval '10 days');
+select tst.ok((select records = 9 and companies = 2 and people = 2 and app_version = '1.0.1' and build = 18 and message = 'TypeError'
+                 from platform.errors_summary(7) where fingerprint = repeat('a', 64)),
+              'T483 the summary: records summed, companies and people (people only with a company), the newest version');
+select tst.ok((select count(*) = 0 from platform.errors_summary(7) where fingerprint = repeat('b', 64))
+          and (select count(*) = 1 from platform.errors_summary(30) where fingerprint = repeat('b', 64)),
+              'T483 the window of days');
+select tst.ok((select string_agg(x, ',' order by o) from unnest(
+                 (select proargnames from pg_proc where oid = 'platform.errors_counts(int)'::regprocedure)) with ordinality as u(x, o))
+              = 'p_days,fingerprint,kind,app_version,build,records,companies,people,first_at,last_at',
+              'T483 Б3 the counts for CI: no message, route, stack, company or person — numbers only');
+do $$ begin
+  perform tst.ok(not has_function_privilege('anon', 'platform.errors_summary(int)', 'execute')
+             and not has_function_privilege('authenticated', 'platform.errors_summary(int)', 'execute')
+             and not has_function_privilege('service_role', 'platform.errors_summary(int)', 'execute')
+             and not has_function_privilege('authenticated', 'platform.errors_counts(int)', 'execute')
+             and not has_function_privilege('anon', 'platform.errors_counts(int)', 'execute')
+             and not has_function_privilege('service_role', 'platform.errors_counts(int)', 'execute'),
+                 'T483 Ж7 rule 18: nobody through the API reads the summaries');
+end $$;
+rollback;
+\echo 'T483 error reports: summary for Studio, counts only for CI ok'
+
 -- ======================================================================= #3395, spec 52 §15.9: Apple's refresh token for the revoke
 -- T484 (С6): rights — anon / authenticated read nothing and call nothing; only service_role calls the four functions
 :as_super
@@ -20380,5 +20414,69 @@ select tst.ok(public.apple_token_try('e4860000-0000-4000-8000-000000000001'), 'T
 reset role;
 rollback;
 \echo 'T486 Apple token exchange: once a minute ok'
+
+-- T487–T489 (#3170): a client deleted (customers.deleted_at) is not «his» for a tech any more — app.is_customer_assignee,
+-- the client's contacts and notes are closed, a photo to him is refused — even while his visit on the client's job still counts. The trash
+-- itself does not let such a client go (app.tg_trash_guard: live jobs), but server paths set deleted_at past the guard
+-- (merge, undoing an import) — the rule holds by itself. Restored — his again. Another client of his is not touched.
+-- Its own people and clients (urok T474).
+\set as_tech487 'reset role; set request.jwt.claim.sub = ''a4870000-0000-4000-8000-000000000001''; set role authenticated;'
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4870000-0000-4000-8000-000000000001', 'tech487@a.test', '{"full_name":"Tess Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4870000-0000-4000-8000-000000000001', 'tech', 'active');
+insert into public.customers (id, company_id, display_name) values
+  ('c4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T487 client to delete'),
+  ('c4870000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T487 client that stays');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4870000-0000-4000-8000-000000000001', '87 Oak St', 'Pasadena'),
+  ('d4870000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4870000-0000-4000-8000-000000000002', '88 Oak St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id) values
+  ('e4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T487 job 1', 'c4870000-0000-4000-8000-000000000001', 'd4870000-0000-4000-8000-000000000001'),
+  ('e4870000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T487 job 2', 'c4870000-0000-4000-8000-000000000002', 'd4870000-0000-4000-8000-000000000002');
+insert into public.visits (id, company_id, job_id, starts_at, ends_at) values
+  ('f4870000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'e4870000-0000-4000-8000-000000000001', now(), now() + interval '2 hours'),
+  ('f4870000-0000-4000-8000-000000000012', 'ca000000-0000-0000-0000-000000000000', 'e4870000-0000-4000-8000-000000000002', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f4870000-0000-4000-8000-000000000011', 'a4870000-0000-4000-8000-000000000001'),
+  ('ca000000-0000-0000-0000-000000000000', 'f4870000-0000-4000-8000-000000000012', 'a4870000-0000-4000-8000-000000000001');
+insert into public.contacts (id, company_id, customer_id, name, is_primary) values
+  ('b4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4870000-0000-4000-8000-000000000001', 'Dee T487', true),
+  ('b4870000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4870000-0000-4000-8000-000000000002', 'Stay T487', true);
+insert into public.notes (id, company_id, subject_type, subject_id, body, visibility) values
+  ('94870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c4870000-0000-4000-8000-000000000001', 'T487 gate code 1234', 'team');
+:as_tech487
+select tst.ok(app.is_customer_assignee('c4870000-0000-4000-8000-000000000001'), 'T487 before: the client of his visit is his');
+select tst.ok(tst.cnt($q$select 1 from public.contacts where id = 'b4870000-0000-4000-8000-000000000001'$q$) = 1, 'T487 before: his contact seen');
+select tst.ok(tst.cnt($q$select 1 from public.notes where id = '94870000-0000-4000-8000-000000000001'$q$) = 1, 'T487 before: his note seen');
+insert into public.files (id, company_id, kind, customer_id) values
+  ('f4870000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4870000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f4870000-0000-4000-8000-000000000001'$q$) = 1, 'T487 before: he adds a photo to the client');
+-- a server path deletes the client past the trash guard (as merge / undoing an import do); his visit still counts
+:as_super
+update public.customers set deleted_at = now() where id = 'c4870000-0000-4000-8000-000000000001';
+:as_tech487
+select tst.ok(not app.is_customer_assignee('c4870000-0000-4000-8000-000000000001'), 'T487 a deleted client is not his any more');
+select tst.ok(tst.cnt($q$select 1 from public.contacts where customer_id = 'c4870000-0000-4000-8000-000000000001'$q$) = 0,
+              'T488 nor the client''s contacts');
+select tst.ok(tst.cnt($q$select 1 from public.notes where id = '94870000-0000-4000-8000-000000000001'$q$) = 0,
+              'T488 nor the notes on the client');
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4870000-0000-4000-8000-000000000001')$q$, '%row-level security%',
+                      'T488 nor a new photo to the client');
+select tst.ok(app.is_customer_assignee('c4870000-0000-4000-8000-000000000002')
+              and tst.cnt($q$select 1 from public.contacts where id = 'b4870000-0000-4000-8000-000000000002'$q$) = 1,
+              'T489 another client of his is not touched');
+-- restored: his again
+:as_super
+update public.customers set deleted_at = null where id = 'c4870000-0000-4000-8000-000000000001';
+:as_tech487
+select tst.ok(app.is_customer_assignee('c4870000-0000-4000-8000-000000000001')
+              and tst.cnt($q$select 1 from public.notes where id = '94870000-0000-4000-8000-000000000001'$q$) = 1,
+              'T489 restored — his again');
+reset role;
+rollback;
+\echo 'T487–T489 a deleted client is not «his» for a tech (#3170)'
 
 \echo 'ALL TESTS PASSED'

@@ -11,6 +11,7 @@ import { TokenSections } from "@/features/showcase/Tokens";
 import { ShowcaseThemeButton } from "@/features/showcase/ThemeSwitch";
 import { WindowsSection } from "@/features/showcase/Windows";
 import { SelectorsSection } from "@/features/showcase/Selectors";
+import { ArcPickerSection } from "@/features/showcase/ArcPicker";
 import { ButtonsSection } from "@/features/showcase/Buttons";
 import { NoticesSection } from "@/features/showcase/Notices";
 import { HapticsSection } from "@/features/showcase/Haptics";
@@ -44,6 +45,7 @@ export default function DesignSystemSection() {
       {s.id === "motion" ? <TokenSections screen="motion" /> : null}
       {s.id === "buttons" ? <ButtonsSection /> : null}
       {s.id === "selectors" ? <SelectorsSection /> : null}
+      {s.id === "selectors" ? <ArcPickerSection /> : null}
       {s.id === "windows" ? <WindowsSection /> : null}
       {s.id === "notices" ? <NoticesSection /> : null}
       {s.id === "haptics" ? <HapticsSection /> : null}
