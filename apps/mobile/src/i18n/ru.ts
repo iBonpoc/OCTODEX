@@ -4033,8 +4033,9 @@ export const ru = {
   "mod.gutters.check.row": "Проверить: {n}",
   "mod.gutters.check.title": "Проверка чертежа",
   "mod.gutters.check.hint": "Подсказки не мешают работе. Смахните строку влево — «Так задумано».",
+  "mod.gutters.check.hintWeb": "Подсказки не мешают работе. «Так задумано» убирает подсказку в «Отмечено».",
   "mod.gutters.check.none": "Всё в порядке",
-  "mod.gutters.check.no_ds": "Gutter {len} без downspout — воде некуда уйти",
+  "mod.gutters.check.no_ds": "Нет downspout — воде некуда уйти",
   "mod.gutters.check.far_ds": "Вода идёт {len} до downspout — перепад {drop}. Добавить downspout?",
   "mod.gutters.check.near_corner": "Концы почти сходятся ({gap}) — соединить углом?",
   "mod.gutters.check.ds_off_run": "Downspout не стоит на gutter",
@@ -4045,6 +4046,7 @@ export const ru = {
   "mod.gutters.check.kept": "Отмечено так задуманным",
   "mod.gutters.check.okDone": "Отмечено: так задумано",
   "mod.gutters.check.viewRow": "Проверка чертежа: {n}",
+  "mod.gutters.check.show": "Показать",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Поставщики по группам",
   "mod.gutters.sup.hint": "У каждой группы деталей — свой поставщик: «Заказ поставщику» из работы делит материалы по ним. Новые позиции группы получают его сразу.",

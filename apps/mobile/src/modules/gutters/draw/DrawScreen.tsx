@@ -79,7 +79,7 @@ import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
 import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type FoundCorner, type P } from "../geometry";
 import { localUndo, type GuardedUndo } from "@/data/undo";
-import { drawingChecks, markOk, unmarkOk, type DrawingHint } from "../canvas/checks";
+import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
 
 type Tool = "line" | "ds";
@@ -186,7 +186,8 @@ const SUMMARY_CHIP = (c: { ov: string; bd: string }) => ({ height: component.but
 /** spec 79 §5.3 («Дизайн-система» №4): with the drawing's checks the chip is ONE plate of two rows — the summary and «Проверить: N» — not a
  *  second plate; the rows lose the chip's own frame, the plate keeps it */
 const SUMMARY_ROW = { height: component.button.phone, flexDirection: "row" as const, alignItems: "center" as const, gap: space[2], paddingHorizontal: space[3] };
-const SUMMARY_BOX = (c: { ov: string; bd: string }) => ({ borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, overflow: "hidden" as const });
+// no `overflow: hidden`: it would cut the rows' 44 touch zone at the plate's edge (code review 79-2 №5) — the rows have no fill to clip
+const SUMMARY_BOX = (c: { ov: string; bd: string }) => ({ borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd });
 
 /** «86′ · Дальше: водостоки» — the hint with its action */
 function NextDsLine({ gutterFt, icon, text }: { gutterFt: number; icon: IconKey; text: string }) {
@@ -298,7 +299,7 @@ function DrawCanvas() {
   const sceneRef = useRef<Scene | null>(null);
   /** the corner tapped: inside / outside (founder 08.11) */
   const [cornerSheet, setCornerSheet] = useState<string | null>(null);
-  /** «Проверка чертежа» (spec 79 §5.2) */
+  /** «Проверка чертежа» (spec 79 §5.2); `?checks=1` (the review's «Показать») opens it with the canvas */
   const [checksOpen, setChecksOpen] = useState(false);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
@@ -499,6 +500,19 @@ function DrawCanvas() {
 
   // one finger: draw a run, or drag an end of the picked run
   const dragRef = useRef<Stroke | null>(null);
+  /** the drawing when no finger is on the canvas (spec 79 С7): the checks are counted from it */
+  const [settled, setSettled] = useState<Drawing>(EMPTY);
+  useEffect(() => {
+    if (!dragRef.current && !ghost) setSettled(drawing);
+  }, [drawing, ghost]);
+  /** «Показать» on the review (spec 79 §5.2): the canvas opens with «Проверка чертежа» — once, when the drawing is there */
+  const checksParam = useLocalSearchParams<{ checks?: string }>().checks;
+  const askChecks = useRef(checksParam === "1");
+  useEffect(() => {
+    if (!askChecks.current || !settled.runs.length) return;
+    askChecks.current = false;
+    setChecksOpen(true);
+  }, [settled]);
   /** a stroke just ended and no finger has touched down since: on the web the lift of a drag is also a tap on the spot — not a tap on an end cap (it turned the new line's face, #854) */
   const liftTap = useRef(false);
   /** what the line being drawn is held by (`drawSnap`): a tick on entering a snap, none while it stays */
@@ -1464,11 +1478,13 @@ function DrawCanvas() {
   const summary0 = summaryOf(drawing, parts, selText ? { text: selText, dsIcon: selDsIcon } : null, (tool === "ds" && !toolFresh) || !!ghost);
   // a module that is off still says what is picked (as the old row did); the hint and the totals are for a drawing that is saved
   const summary = canSave || summary0?.kind === "selected" ? summary0 : null;
-  // spec 79 (#3449): the drawing's checks from the drawing as it is when the finger rests (С7) — never a popup (§5.2, #1856)
+  // spec 79 (#3449): the drawing's checks from the drawing as it was when the finger last left the canvas (С7: a drag or a line being
+  // drawn changes nothing — code review 79-2 №1: a deferred value is recounted DURING a gesture) — never a popup (§5.2, #1856).
+  // While nothing at all drains (no downspout yet) «Дальше: downspout» already says it: «Нет downspout» is not said twice (review №2/№6)
   const runPerDsFt = useMemo(() => readRules(settings).runPerDsFt, [settings]);
-  const hints = useMemo(() => drawingChecks(calmDrawing, runPerDsFt), [calmDrawing, runPerDsFt]);
-  const keptHints = useMemo(() => drawingChecks(calmDrawing, runPerDsFt, true), [calmDrawing, runPerDsFt]);
-  const showChecks = canSave && !gripping && hints.length > 0;
+  const hints = useMemo(() => shownHints(settled, runPerDsFt), [settled, runPerDsFt]);
+  const keptHints = useMemo(() => drawingChecks(settled, runPerDsFt, true), [settled, runPerDsFt]);
+  const showChecks = canSave && !gripping && !ghost && hints.length > 0;
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
   // an end and a corner are taken, with any tool (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
@@ -1728,7 +1744,7 @@ function DrawCanvas() {
             ) : null}
             {/* spec 79 §5.2–5.3 (#3449): «Проверить: N» — the warn icon and the word (rule 2), the whole row a press; N = 0 — no row */}
             {showChecks ? (
-              <Press testID="draw-checks" onPress={() => setChecksOpen(true)} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.row", { n: hints.length })} style={SUMMARY_ROW}>
+              <Press testID="draw-checks" onPress={() => setChecksOpen(true)} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.row", { n: hints.length })} style={summary && (!flat || summary.kind === "selected") ? { ...SUMMARY_ROW, borderTopWidth: component.hairline, borderTopColor: c.bd } : SUMMARY_ROW}>
                 <Icon name="warn" s={sizes.iconSm} color={c.status.warn.text} />
                 <T v="caption" w="semibold" tone="warn">{t("mod.gutters.check.row", { n: hints.length })}</T>
               </Press>
@@ -1807,7 +1823,10 @@ function DrawCanvas() {
         }}
         // «Так задумано»: kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
         onKeep={(h: DrawingHint) => {
-          commit(markOk(cur.current.drawing, h));
+          const before = cur.current.drawing;
+          const kept = markOk(before, h);
+          if (kept === before) return;
+          commit(kept);
           toast.show(t("mod.gutters.check.okDone"), localUndo(() => { const now = cur.current.drawing; commit(unmarkOk(now, h), now, true); }));
         }}
         onBack={(h: DrawingHint) => commit(unmarkOk(cur.current.drawing, h))}

@@ -4033,8 +4033,9 @@ export const en: Dict = {
   "mod.gutters.check.row": "Check: {n}",
   "mod.gutters.check.title": "Drawing check",
   "mod.gutters.check.hint": "Hints never block you. Swipe a row left — «As intended».",
+  "mod.gutters.check.hintWeb": "Hints never block you. «As intended» moves a hint to «Marked».",
   "mod.gutters.check.none": "All good",
-  "mod.gutters.check.no_ds": "Gutter {len} has no downspout — the water has nowhere to go",
+  "mod.gutters.check.no_ds": "No downspout — the water has nowhere to go",
   "mod.gutters.check.far_ds": "Water runs {len} to a downspout — a {drop} drop. Add a downspout?",
   "mod.gutters.check.near_corner": "The ends almost meet ({gap}) — join them with a corner?",
   "mod.gutters.check.ds_off_run": "The downspout is not on a gutter",
@@ -4045,6 +4046,7 @@ export const en: Dict = {
   "mod.gutters.check.kept": "Marked as intended",
   "mod.gutters.check.okDone": "Marked as intended",
   "mod.gutters.check.viewRow": "Drawing check: {n}",
+  "mod.gutters.check.show": "Show",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Suppliers by group",
   "mod.gutters.sup.hint": "Each group of parts has its own supplier: «Order materials» on a job splits the materials by them. New items of the group get it at once.",

@@ -21,7 +21,8 @@ import { EstimateListCard } from "@/features/listCards";
 import { moduleActive, moduleHref } from "@/modules/registry";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { Banner } from "@/ui/banner";
-import { drawingChecks } from "../canvas/checks";
+import { shownHints } from "../canvas/checks";
+import { hintText } from "../draw/ChecksSheet";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { HelpButton, Sheet, useToast } from "@/ui/overlays";
 import { Card, CardList, Divider, ListRow, RowView, Screen } from "@/ui/surfaces";
@@ -104,7 +105,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
   const rules = useMemo(() => ({ over: toRulesOverride(settings), corner: readRules(settings).corner }), [settings]);
   // spec 79 (#3449): the drawing's checks, as the canvas counts them
-  const hints = useMemo(() => drawingChecks(drawing, readRules(settings).runPerDsFt), [drawing, settings]);
+  const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt), [drawing, settings]);
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
   const parts = useMemo<PartQty[]>(() => (measured ? computeGutterParts(measured, rules.over).parts : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
@@ -123,6 +124,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   const [section, setSection] = useState<MSection>("overview");
 
   // «Править чертёж»: back to the canvas it came from; from a lead or an estimate — the canvas opens
+  /** spec 79 §5.2: the canvas with its checks open (from the canvas itself — back to it: its plate says «Проверить») */
+  const showChecks = () => {
+    if (!m) return;
+    if (from === "draw" && router.canGoBack()) router.back();
+    else router.push(`${moduleHref("gutters", "draw")}?m=${encodeURIComponent(m.id)}&checks=1` as Href);
+  };
   const edit = () => {
     if (!m) return;
     if (from === "draw" && router.canGoBack()) router.back();
@@ -284,7 +291,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
         ) : null}
         {/* spec 79 §5.2 (#3449): the drawing's checks before the estimate — one line, never holding it; one banner at a time (DS Б9) */}
         {!(ask && (action.kind === "make" || action.kind === "update")) && hints.length ? (
-          <Banner tone="warn" testID="view-checks" title={t("mod.gutters.check.viewRow", { n: hints.length })} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.view.edit"), onPress: edit } : undefined} />
+          // «Показать» (design review 79-2 №4): the canvas with «Проверка чертежа» open, not a bare canvas; one finding — said here already
+          <Banner tone="warn" testID="view-checks" title={t("mod.gutters.check.viewRow", { n: hints.length })} hint={hints.length === 1 ? hintText(t, hints[0]!, drawing, fmt).title : undefined} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.check.show"), onPress: showChecks } : undefined} />
         ) : null}
         {/* the drawing whole — to look at only: no gestures, nothing to tap */}
         <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
