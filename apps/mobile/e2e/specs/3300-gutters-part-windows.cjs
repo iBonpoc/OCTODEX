@@ -79,16 +79,24 @@ exports.run = async (h) => {
 
   if (wide) {
     // the column on the right: the first gutter's profile changed, not saved — then an end cap's window opens over it and «Закрыть»
+    await pastDoubleTap(p);
     await canvasAt(p, (x0 + x1) / 2, y0);
+    await p.mouse.click((x0 + x1) / 2, y0);
     await tid("attr-profile").first().waitFor({ timeout: 5000 });
     await pickAttr(p, "attr-profile", "half_round");
+    await sheetGone(p);
     await pastDoubleTap(p);
     const at0 = await centre(svg().locator('[id^="cap:"]').first());
     await canvasAt(p, at0[0], at0[1]);
     await doubleTap(p, at0[0], at0[1]);
     await tid("end-sheet").waitFor({ timeout: 5000 });
     await winClose(p);
+    // nothing changed in the end cap's window: «Закрыть» closes it without asking (the column's edit is not that window's)
+    const asks = () => p.getByText("Сохранить изменения?").locator("visible=true").count();
+    await waitFor(async () => (await tid("end-sheet").count()) === 0 || (await asks()) > 0, "the end cap's window closes or asks");
+    h.expect((await asks()) === 0, "820/1280: the end cap's «Закрыть» does not ask about the column's edit");
     await waitFor(async () => (await tid("end-sheet").count()) === 0, "the end cap's window closed");
+    await sheetGone(p);
     await waitFor(async () => (await runs()).some((r) => r.attrs && r.attrs.profile === "half_round"), "820/1280: the column's edit stays after the end cap's «Закрыть»");
   }
 
