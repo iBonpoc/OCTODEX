@@ -6,7 +6,7 @@
  *   panel when nothing is picked) — with the measurement, without an element;
  * - removing a photo → «Отменить» brings it back; a reload keeps both;
  * - past the trial (founder О2: a draft opens for reading): both photos are shown, no «Добавить фото», no «Удалить».
- * - web: a photo picked before a reload (a dead blob:) is never loaded — the tile shows the picture sign (CI 08.11).
+ * - web: a photo picked before a reload (a dead blob:) is never loaded (CI 08.11); #1523: it is shown again from IndexedDB at a new address.
  * Finds things by testID; waits on what it checks.
  */
 const { openProps, skipLength, winSave } = require("../gutters.cjs");
@@ -105,7 +105,10 @@ exports.run = async (h) => {
   if (!wide) await tid("draw-photos-open").getByRole("button").click();
   await waitFor(async () => (await tid("draw-photos").count()) === 1 && /Фото замера · 1/.test(await tid("draw-photos").innerText()), "after a reload: the measurement shows its photo");
   await p.waitForTimeout(500);
-  h.expect((await p.evaluate(() => (window.__imgSrc || []).filter((u) => u.startsWith("blob:")).length)) === 0, "after a reload: no dead blob: of the last page is loaded");
+  const deadUris = (await photos()).map((f) => f.uri).filter((u) => u && u.startsWith("blob:"));
+  h.expect((await p.evaluate((dead) => (window.__imgSrc || []).filter((u) => dead.includes(u)).length, deadUris)) === 0, "after a reload: no dead blob: of the last page is loaded");
+  // #1523: the measurement's photo is shown again — read from IndexedDB at a new address of this page
+  await waitFor(async () => (await tid("draw-photos").locator('img[src^="blob:"]').count()) > 0, "after a reload: the photo is shown again (#1523)");
 
   // past the trial: the photos are shown, read only (M5e)
   await p.waitForTimeout(600); // the phone's copy is written with a pause: let it land before editing it
