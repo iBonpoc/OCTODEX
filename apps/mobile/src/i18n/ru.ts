@@ -2709,7 +2709,6 @@ export const ru = {
   "w6.task.f.open": "Открытые",
   "w6.task.f.overdue": "Просроченные",
   "w6.task.f.done": "Выполненные",
-  "w6.task.emptySearch": "Задач не найдено",
   "w6.task.emptyDone": "Выполненных задач пока нет",
   "w6.task.emptyHint": "Задача привязана к клиенту, лиду, работе или объекту. С временем она видна в Плане.",
   // wave 7б-1 «Работы и выезды»: personal settings
@@ -5531,7 +5530,6 @@ export const ru = {
   "proto.leads.dupSign": "Дубль?",
   "proto.leads.dups": "Уже есть",
   "proto.leads.emptyChip": "Здесь лидов нет",
-  "proto.leads.emptySearch": "Ничего не нашлось",
   "proto.leads.f.archive": "Архив",
   "proto.leads.f.booked": "Записаны",
   "proto.leads.f.estimate": "Смета",
