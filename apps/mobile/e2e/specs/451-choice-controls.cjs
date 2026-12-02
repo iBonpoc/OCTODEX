@@ -41,7 +41,7 @@ exports.run = async (h) => {
   await attr(row("crew"), "aria-checked", "false");
   h.expect(/Мне/.test(await vis("showcase-option-row-picked").innerText()), "OptionRow: the tap reports the chosen row");
   h.expect((await p.getByTestId(row("crew-check")).count()) === 0, "OptionRow: the mark left the row that is no longer chosen");
-  const markBox = await box(row("me-mark"));
+  const markBox = await box(`mark-${row("me")}`); // the circle is `mark-<row>` (#3784)
   h.expect(markBox.x - (await box(row("me"))).x <= 4, `OptionRow: the circle stands at the left of the row (${markBox.x})`);
   const meBox = await box(row("me"));
   const crewBox = await box(row("crew"));
