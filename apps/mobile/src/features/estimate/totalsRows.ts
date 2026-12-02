@@ -4,6 +4,7 @@
  */
 import { computeAllOptional, type CustomOption, type CustomTotals } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
+import { signedText } from "@/i18n/translate";
 
 export type TotalsRow =
   | { key: "subtotal" | "discount" | "tax" | "total" | "deposit" | "ifAll"; cents: number }
@@ -46,4 +47,14 @@ export function totalsRows(x: TotalsFor): { client: TotalsRow[]; own: TotalsRow[
  */
 export function allOptionalFor(counted: Pick<EstimateDoc, "settings">, option: CustomOption, signed: boolean): CustomTotals | null {
   return signed ? null : computeAllOptional(option, counted.settings);
+}
+
+/**
+ * The profit row's figure: «$200.00 · 20.0%»; a loss «$200.00 · −20.0%» — the word «в минус» before it carries the loss (rule 2:
+ * the icon and the word), the sum has no sign, the percent has its minus (U+2212, DS §4.5) so it never reads as +20 % (#3698,
+ * «Одна ДС» №4: вариант Б). `money` — the sum's format (with cents).
+ */
+export function profitText(cents: number, pct: string | null, loss: boolean, money: (c: number) => string): string {
+  const sum = money(loss ? Math.abs(cents) : cents);
+  return pct === null ? sum : `${sum} · ${signedText(pct)}%`;
 }

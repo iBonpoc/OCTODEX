@@ -8,6 +8,7 @@
  * holds the request for a person (#2012); with the widget (Cloudflare's script put in by the browser, ?e2eTurnstile) the
  * answer goes with the request, «Send» waits for a widget still solving, a widget that fails never blocks the send.
  */
+const { waited } = require("../sheet.cjs");
 const TOKEN = "f0123456789abcdef0123456789abcdef";
 exports.run = async (h) => {
   const p = h.page;
@@ -69,8 +70,22 @@ exports.run = async (h) => {
   await h.expectText(/Gutters/, "a preset kind of work in the client's language");
   // the kinds of work are a «Type of work ⌄» row now (spec 56 §3 row 4): the company's own kind is in its menu (picked below)
   h.expect(await p.getByTestId("intake-category-button").locator("visible=true").count() === 1, "«Type of work» is a row with a menu");
-  h.expect(await send().getAttribute("aria-disabled") === "true", "no phone and no email: «Send request» is off");
-  await h.expectText(/Leave a phone or an email/, "the page says what is missing");
+  // #3717 (DS §11 п.3): the button is never off — a tap with no phone and no email says so under the phone field, nothing goes
+  h.expect(await send().getAttribute("aria-disabled") !== "true", "no phone and no email: «Send request» is still on");
+  const before = posts.length;
+  await send().click();
+  const phoneErr = p.getByTestId("field-phone-error").locator("visible=true").first();
+  await phoneErr.waitFor({ timeout: 4000 });
+  h.expect(/Leave a phone or an email/.test(await phoneErr.innerText()), "the words under the phone field");
+  // scrolled below the header, the phone field in view and focused (DS §11 п.3)
+  await p.waitForFunction(() => { const i = document.querySelector('[data-testid="intake-phone"] input'); return i && document.activeElement === i; }, null, { timeout: 4000 });
+  // the focus comes `durBase` after the smooth scroll starts (requiredForm) — the page may still be on its way up from «Send»
+  // at the bottom: wait for the scroll to land (CHECKS §9 №3), then check where the field stands
+  const phoneY = () => { const e = [...document.querySelectorAll('[data-testid="intake-phone"]')].find((x) => x.offsetParent !== null); return e ? e.getBoundingClientRect().y : null; };
+  const landed = await waited(p.waitForFunction(`(${phoneY.toString()})() > 40`, null, { timeout: 3000 }));
+  const y = await p.evaluate(`(${phoneY.toString()})()`);
+  h.expect(landed && y !== null && y > 40, `the phone field is below the header, not under it (y ${y === null ? "none" : Math.round(y)})`);
+  h.expect(posts.length === before, "nothing sent without a contact");
   await h.shot("form-en");
 
   // Spanish from the «Language ⌄» row's menu (spec 56 §3 row 4): the whole page follows
