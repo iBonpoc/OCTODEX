@@ -14,7 +14,6 @@
 | `LAYOUT-RULES.md` | Правила вёрстки GoRix |
 | `README.md` | Материалы дизайна (`docs/design/`) — оглавление раздела |
 | `SCREEN-SPECS.md` | Спецификация экранов v2 — что именно стоит на каждом экране |
-| `SCREENS.md` | Экраны GoRix — работа, иерархия, «было → стало» |
 | `palette-contrast.md` | Палитра GoRix — проверка контраста (WCAG 2.x) |
 | `2026-11-20-direction/01-research.md` | GoRix: исследование для выбора дизайн-направления (2026-11-20) |
 | `2026-11-20-direction/02-inventory.md` | 02. Опись «что есть сейчас» (вход для выбора направления дизайна, #2344) |
@@ -40,5 +39,7 @@
 | `review-2026-11-21/10-hig-check.md` | 10 · Каркасы v2 против Apple HIG (iOS 26, Liquid Glass) |
 | `review-2026-11-21/11-anti-slop-skills.md` | 11. «5 skills that kill AI slop» — что брать в GoRix |
 | `review-2026-11-21/12-prototype-audit.md` | 12 · Ревизия прототипа: шапки и остальные нарушения |
+
+Старые каркасы и макеты 20–21.11 (`SCREENS.md`, `wireframes.html`, `wireframes-v2.html`, `visual-v1.html`, `accent-options.html`, `accent-picker.html`) — в архиве `../archive/design-2026-11-21/` с 02.12.2026 (#3382); заменены `GORIX-DS.md` и `visual-v2.html`.
 
 Страницы `*.html` (`accent-options`, `accent-picker`, `client-card`, `object-cards`, `palette`, `visual-v1`, `visual-v2`, `wireframes`, `wireframes-v2`) — пробные макеты для выбора вида; открываются в браузере.

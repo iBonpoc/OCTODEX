@@ -12,5 +12,6 @@
 | `09-design-system.md` | бриф первого направления «Copper Glass» (ноябрь) — заменён документом «Дизайн-система GoRix» `../design/gorix-ds/GORIX-DS.md` (одна система, #3241) |
 | `design-DESIGN-yaml-2026-11-21.md` | бывший `docs/design/DESIGN.md` — список цветов и шрифта в YAML (второй источник чисел) — заменён токенами `packages/design-tokens/src/index.ts` (#3241) |
 | `63-graphite-inventory.md` | бывшая спека 63 «Опись → чем станет в „Графите“» — закрыта решением #3241 (одна дизайн-система, «Графит» удаляется; принятое уже в `src/ui`) |
+| `design-2026-11-21/` — каркасы и макеты: `SCREENS.md`, `wireframes.html`, `wireframes-v2.html` (каркасы v1/v2), `visual-v1.html`, `accent-options.html`, `accent-picker.html` | вид — `../design/gorix-ds/GORIX-DS.md` и `../design/visual-v2.html`, акцент — решение основателя 21.11 (#2350, палитра A); в архиве с 02.12.2026 (#3382). Оставлены в `docs/design/` (на них ссылается код или DS): `BUILD-PLAN.md`, `object-cards.html`, `client-card.html`, `palette.html` |
 
 Архивы внутри разделов: `adr/archive/` (ADR-003, ADR-008).
