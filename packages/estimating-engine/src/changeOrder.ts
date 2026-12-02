@@ -76,18 +76,21 @@ export type ChangeOrderApproval =
  *    paid on it), the rest from what is not billed yet;
  *  - a final paid in full is never changed: a positive change order is billed by a new invoice of its amount; a negative
  *    one takes from what is not billed yet;
+ *  - a draft final (not sent yet, the client has not seen it) takes the change order the same way — never «paid in full»,
+ *    never a new invoice (the server's change_order_approve does the same; review of PR-2a п.2);
  *  - no final: nothing changes (the next invoice bills the new contract).
- * Below the floor (changeOrderFloorCents) — refused. A draft invoice is not billed yet: the office edits it.
+ * Below the floor (changeOrderFloorCents) — refused; a draft invoice holds no floor (it is not billed yet).
  */
 export function approveChangeOrder(contractCents: number, invoices: readonly JobInvoiceLike[], amountCents: number): ChangeOrderApproval {
   if (!Number.isInteger(contractCents) || !Number.isInteger(amountCents)) throw new RangeError("change order: whole cents only");
   const next = contractCents + amountCents;
   const floorCents = changeOrderFloorCents(invoices);
   if (next < floorCents) return { ok: false, reason: "change_order_below_billed", floorCents };
-  const fin = billing(invoices).find((i) => i.kind === "final");
+  // the final the change order goes into: a live one, sent or draft (a draft is not billed, but it is the bill to be sent)
+  const fin = invoices.find((i) => !i.void && i.kind === "final");
   if (!fin || amountCents === 0) return { ok: true, contractCents: next, bill: { kind: "none" } };
   const paid = Math.min(fin.paidCents, fin.totalCents);
-  if (paid >= fin.totalCents) {
+  if (!fin.draft && paid >= fin.totalCents) {
     return { ok: true, contractCents: next, bill: amountCents > 0 ? { kind: "new", totalCents: amountCents } : { kind: "none" } };
   }
   const finTotal = amountCents > 0 ? fin.totalCents + amountCents : Math.max(paid, fin.totalCents + amountCents);

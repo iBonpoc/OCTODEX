@@ -131,8 +131,10 @@ describe("review of PR-1: the final changes by the change order, not by the unbi
     const fin = { kind: "final", totalCents: 100000, paidCents: 100000 };
     expect(approveChangeOrder(165000, [deposit, fin], -20000)).toEqual({ ok: true, contractCents: 145000, bill: { kind: "none" } });
   });
-  it("a draft final is not touched (the office edits it); a zero change order changes nothing", () => {
-    expect(approveChangeOrder(120000, [deposit, { kind: "final", totalCents: 108000, paidCents: 0, draft: true }], 45000)).toMatchObject({ bill: { kind: "none" } });
+  it("a draft final takes the change order too, as the server (review of PR-2a п.2); a zero change order changes nothing", () => {
+    expect(approveChangeOrder(120000, [deposit, { kind: "final", totalCents: 108000, paidCents: 0, draft: true }], 45000)).toMatchObject({ bill: { kind: "final", totalCents: 153000 } });
+    // a draft final of $0 is not «paid in full»: no new invoice, the draft grows
+    expect(approveChangeOrder(120000, [deposit, { kind: "final", totalCents: 0, paidCents: 0, draft: true }], 45000)).toMatchObject({ bill: { kind: "final", totalCents: 45000 } });
     expect(approveChangeOrder(120000, [deposit, { kind: "final", totalCents: 108000, paidCents: 0 }], 0)).toMatchObject({ bill: { kind: "none" } });
   });
   it("whole cents only", () => {
@@ -143,4 +145,25 @@ describe("review of PR-1: the final changes by the change order, not by the unbi
     expect(t.tax).toBe(-960);
   });
 });
+});
+
+describe("mirror of the database tests (supabase/tests/core_rls.sql): the same numbers on both sides", () => {
+  it("T501: 1.5 × −$3.33 + taxable −$1.00 at 9.5 % = −$6.10, tax −$0.10 (half away from zero)", () => {
+    const t = changeOrderTotals([{ name: "a", quantity: 1.5, unitPriceCents: -333 }, { name: "b", quantity: 1, unitPriceCents: -100, taxable: true }], tax95);
+    expect(t.tax).toBe(-10);
+    expect(t.total).toBe(-610);
+  });
+  it("T501: 2.25 × $10.01 taxable at 9.5 % = $22.52 + $2.14 = $24.66", () => {
+    const t = changeOrderTotals([{ name: "a", quantity: 2.25, unitPriceCents: 1001, taxable: true }], tax95);
+    expect(t.tax).toBe(214);
+    expect(t.total).toBe(2466);
+  });
+  it("T504: the final $1,080.00 sent, deposit $120.00 paid, contract $1,200.00, +$450.00 → final $1,530.00", () => {
+    const inv = [{ kind: "deposit", totalCents: 12000, paidCents: 12000 }, { kind: "final", totalCents: 108000, paidCents: 0 }];
+    expect(approveChangeOrder(120000, inv, 45000)).toEqual({ ok: true, contractCents: 165000, bill: { kind: "final", totalCents: 153000 } });
+  });
+  it("T504: a draft final $500.00 + $100.00 → $600.00", () => {
+    expect(approveChangeOrder(120000, [{ kind: "final", totalCents: 50000, paidCents: 0, draft: true }], 10000))
+      .toEqual({ ok: true, contractCents: 130000, bill: { kind: "final", totalCents: 60000 } });
+  });
 });
