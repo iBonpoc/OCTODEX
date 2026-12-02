@@ -383,13 +383,18 @@ async function pressUndo(p, text) {
  * The gutter / downspout window's own buttons (DS §7.3, #2412 PR3): «Сохранить» keeps its edits (as one step of «Назад»),
  * «Закрыть» closes it (with edits it asks «Сохранить изменения?» first). Waits until the window — and on 390 its sheet — has left.
  */
+// «Закрыть | Сохранить» of the part's window (#3300). On 820/1280 the column on the right keeps the selected gutter's window while a
+// corner's or an end cap's window opens over it: the window opened last is the one to press.
 async function winSave(p) {
-  await p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button").click();
-  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 5000 });
+  const btn = p.getByTestId("attr-win-save").locator("visible=true").last().getByRole("button");
+  const el = await btn.elementHandle({ timeout: 30000 });
+  await btn.click();
+  // the pressed window is gone
+  await p.waitForFunction((e) => !e.isConnected || e.getClientRects().length === 0, el, { timeout: 5000 });
   await sheetGone(p);
 }
 async function winClose(p) {
-  await p.getByTestId("attr-win-close").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("attr-win-close").locator("visible=true").last().getByRole("button").click();
 }
 
 // «Документы бригады» (#2989): the cut and the shop drawings left the card's «Документы» — they are in «⋯ → Документы бригады». `docsFor` makes

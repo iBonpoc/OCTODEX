@@ -40,7 +40,8 @@ exports.run = async (h) => {
   // С3: the first gutter — its length only, then «Ещё свойства ›»
   await stroke([x0, y0], [x1, y0]);
   await tid("quick-length").waitFor({ timeout: 5000 });
-  h.expect((await tid("attr-profile").count()) === 0, "С3: right after drawing — no properties yet");
+  // the length window holds the length only (on 820/1280 the column on the right keeps the selected gutter's whole window beside it)
+  h.expect((await p.getByTestId("quick-length").locator('[data-testid="attr-profile"]').count()) === 0, "С3: right after drawing — the length only, no properties");
   await tid("quick-length-more").getByRole("button").click();
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
   await waitFor(async () => /^Gutter 1$/.test(await titleOf(true)), `С3: «Ещё свойства» opens the whole window «Gutter 1» («${await titleOf(true)}»)`);
