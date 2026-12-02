@@ -1,5 +1,5 @@
 /**
- * #3124 В1 (spec 71 §16): the job in the look «Линия работы» — instead of the sections strip, one line of its steps (StepLine,
+ * #3124 В1 (spec 74 §16): the job in the look «Линия работы» — instead of the sections strip, one line of its steps (StepLine,
  * DS §8.15) built from what the app already has (features/job/jobLine.ts): the estimate, the invoices, the payments and refunds,
  * the visits, the expenses, the orders. Over it the money in one line (the office: «Оплачено $X из $Y · ждём $Z»); under it
  * «＋ Шаг» — what the job's «＋» already makes. The job's ONE main step (the screen's own rule, unchanged) stands over the line
