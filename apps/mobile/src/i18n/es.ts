@@ -4443,6 +4443,7 @@ export const es: Dict = {
   "mod.gutters.draw.alsoNewRun": "Al «Guardar» las siguientes gutters toman estas propiedades",
   "mod.gutters.draw.alsoNewDs": "Al «Guardar» las siguientes bajantes toman estas propiedades",
   "mod.gutters.draw.newDefaults.reset": "Como en la configuración de la empresa",
+  "mod.gutters.draw.northUp": "Norte arriba",
   "mod.gutters.draw.dsShort.title": "Falta una bajante",
   "mod.gutters.draw.dsShort.titleMany": "Faltan bajantes en {n} líneas",
   "mod.gutters.draw.dsShort.hint": "{run}: bajantes {have} de {need}",

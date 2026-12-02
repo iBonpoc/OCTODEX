@@ -4443,6 +4443,7 @@ export const en: Dict = {
   "mod.gutters.draw.alsoNewRun": "On «Save» the next gutters take these properties",
   "mod.gutters.draw.alsoNewDs": "On «Save» the next downspouts take these properties",
   "mod.gutters.draw.newDefaults.reset": "As in company settings",
+  "mod.gutters.draw.northUp": "North up",
   "mod.gutters.draw.dsShort.title": "A downspout is missing",
   "mod.gutters.draw.dsShort.titleMany": "Downspouts missing on {n} lines",
   "mod.gutters.draw.dsShort.hint": "{run}: downspouts {have} of {need}",

@@ -4443,6 +4443,7 @@ export const ru = {
   "mod.gutters.draw.alsoNewRun": "По «Сохранить» следующие gutter возьмут эти свойства",
   "mod.gutters.draw.alsoNewDs": "По «Сохранить» следующие downspout возьмут эти свойства",
   "mod.gutters.draw.newDefaults.reset": "Как в настройках компании",
+  "mod.gutters.draw.northUp": "Север вверх",
   "mod.gutters.draw.dsShort.title": "Не хватает downspout",
   "mod.gutters.draw.dsShort.titleMany": "Не хватает downspout на {n} линиях",
   "mod.gutters.draw.dsShort.hint": "{run}: downspout {have} из {need}",
