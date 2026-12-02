@@ -44,7 +44,10 @@ exports.run = async (h) => {
   const site = rowOf("v130-site");
   await site.scrollIntoViewIfNeeded();
   const siteText = await flat(site);
-  for (const w of ["10:00", "PM", ids.site, "На месте"]) h.expect(siteText.includes(w), `the visit row shows «${w}»: ${JSON.stringify(ids)} ${siteText.slice(0, 300)}`);
+  for (const w of ["10:00", ids.site, "На месте"]) h.expect(siteText.includes(w), `the visit row shows «${w}»: ${JSON.stringify(ids)} ${siteText.slice(0, 300)}`);
+  // #3655: «PM» is two small letters in a column beside «10:00» (TimeStack) — the row says «10:00 PM» whole to a screen reader
+  const siteSaid = (await site.getAttribute("aria-label")) || "";
+  h.expect(/^10:00 PM, /.test(siteSaid), `the row says «10:00 PM» first: ${siteSaid}`);
   h.expect(!siteText.includes("…"), "no «…» on the row");
   h.expect(!/Накладка/.test(siteText), "the control is clean: no overlap sign");
 
