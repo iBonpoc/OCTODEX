@@ -9,12 +9,12 @@ const CONTAINERS = [
   769, 770, 771, 772, 773, 774, 775, // old epics Э0–Э6, kept as task folders
   1341, // Э5 continued
   1542, 2431, // stage 1 «Надёжность» (part 2 — #1542 hit GitHub's 100 sub-issue limit)
-  1878, 2432, 3096, // stage 2 «Главный путь» (parts 2 and 3 — same limit)
+  1878, 2432, 3096, 3461, // stage 2 «Главный путь» (parts 2, 3 and 4 — same limit)
   1879, // stage 3 «Gutters»
   1880, 1526, // stage 4 «Люди и компании»
   1881, 1544, // stage 5 «ИИ-помощник и сканеры»
   1882, // stage 6 «Админ-панель и магазин»
-  2294, // «Редизайн Графит — всё приложение» (решение основателя 20.11, вопрос 52)
+  2294, // «Редизайн: дизайн-система GoRix — всё приложение» (бывш. «Графит»; одна система — #3241) (решение основателя 20.11, вопрос 52)
 ];
 const EPICS = CONTAINERS; // old name, kept for callers
 const LABEL = "до-1.0";

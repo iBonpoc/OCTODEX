@@ -9,14 +9,28 @@ export const CHECK_EVERY_MS = 30 * 60 * 1000;
 /** coming back to the app looks at once, but not more often than this (a person flipping between apps) */
 export const MIN_GAP_MS = 5 * 60 * 1000;
 
+/**
+ * The web looks more often (#3227: «в течение нескольких минут или сразу при возвращении»): one small file, no download — every 5 minutes
+ * while the tab is seen, and at once when it comes back, but not more often than once a minute.
+ */
+export const WEB_CHECK_EVERY_MS = 5 * 60 * 1000;
+export const WEB_MIN_GAP_MS = 60 * 1000;
+
+/**
+ * The timer's tick comes a moment early against `lastAt`: `lastAt` is set when the previous look ENDED (after the network), the interval counts
+ * from when it started — without this slack every second tick was skipped (5 minutes became 10; review of #3227).
+ */
+export const TIMER_SLACK_MS = 30 * 1000;
+
 export type CheckReason = "foreground" | "timer" | "manual";
 
 /** is it time to look? `manual` (the person pressed «Проверить обновление») always is */
-export function shouldCheck(p: { reason: CheckReason; now: number; lastAt: number | null }): boolean {
+export function shouldCheck(p: { reason: CheckReason; now: number; lastAt: number | null; web?: boolean }): boolean {
   if (p.reason === "manual") return true;
   if (p.lastAt === null) return true;
   const gap = p.now - p.lastAt;
-  return p.reason === "timer" ? gap >= CHECK_EVERY_MS : gap >= MIN_GAP_MS;
+  if (p.reason === "timer") return gap >= (p.web ? WEB_CHECK_EVERY_MS : CHECK_EVERY_MS) - TIMER_SLACK_MS;
+  return gap >= (p.web ? WEB_MIN_GAP_MS : MIN_GAP_MS);
 }
 
 /** what the strip shows: nothing, «a new version is ready» (downloaded, one press), «this build is too old for the new code» */
@@ -79,4 +93,33 @@ export async function applyUpdate(p: {
   await p.settle();
   await p.reload();
   return "reloaded";
+}
+
+/**
+ * The web (#3227, founder 01.12.2026: «каждый раз после того, как у меня обновляется веб-приложение… обязательно должно приходить уведомление…
+ * с кнопкой „Обновить“»). Every site build puts `/version.json` next to the app (scripts/setBuild.cjs writes it with version.ts); an open tab
+ * reads it and, when the site now serves another build, shows the same strip. A reload gives whatever the site serves, so «another» — not
+ * «a bigger number» (build numbers are PR numbers and do not grow in merge order).
+ */
+export type WebVersion = { build: number; builtAt: string };
+
+export function parseWebVersion(raw: unknown): WebVersion | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as { build?: unknown; builtAt?: unknown };
+  if (typeof o.build !== "number" || !Number.isInteger(o.build) || o.build < 0) return null;
+  return { build: o.build, builtAt: typeof o.builtAt === "string" ? o.builtAt.trim() : "" };
+}
+
+/**
+ * The version this tab runs: the build's own number and moment; a local build (BUILD 0) does not know it — then the first answer of the site
+ * is taken as the running one (null here).
+ */
+export function runningWebVersion(build: number, builtAt: string): WebVersion | null {
+  return build > 0 ? { build, builtAt: builtAt.trim() } : null;
+}
+
+/** does the site now serve another build than the tab runs? Unknown on either side — no (silence) */
+export function webVersionChanged(running: WebVersion | null, served: WebVersion | null): boolean {
+  if (!running || !served) return false;
+  return running.build !== served.build || (running.builtAt !== "" && served.builtAt !== "" && running.builtAt !== served.builtAt);
 }

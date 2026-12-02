@@ -4068,7 +4068,7 @@ begin
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text)',
                         'record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'refund_record(uuid,bigint,text,text,text)',
-                        'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'reopen_estimate(uuid,text)', 'reopen_signed_estimate(uuid,text,uuid)',
+                        'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_estimate(uuid,text)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
                         'save_customer_people(uuid,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)',
                         'save_lead_people(uuid,jsonb)', 'send_estimate(uuid,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
@@ -5075,11 +5075,16 @@ set request.jwt.claims = '{"is_anonymous": true, "amr": []}';
 select tst.fails_like($q$select public.delete_account('DELETE')$q$, '%sign in first%', 'an anonymous sign-in deletes nothing');
 :as_super
 select tst.ok((select status from public.memberships where user_id = 'a5000000-0000-4000-8000-000000000001') = 'active', 'the refusals changed nothing');
+-- #3395 (spec 52 §15.9 п.4): Tom signed in with Apple — his token must outlive delete_account (step 2a revokes, then drops it)
+:as_super
+insert into app.apple_tokens (user_id, client_id, refresh_token) values ('a5000000-0000-4000-8000-000000000001', 'com.example.app', 'rt-tom');
 -- delete Tom
 :as_tom50
 select tst.fresh(2);
 select tst.ok((public.delete_account('УДАЛИТЬ') ->> 'deleted')::boolean, 'Tom deletes his account (fresh sign-in, the word in Russian)');
 :as_super
+select tst.ok((select count(*) = 1 from app.apple_tokens where user_id = 'a5000000-0000-4000-8000-000000000001'),
+              'T50 #3395 delete_account leaves the Apple token for step 2a (no cascade, no erase)');
 select tst.ok((select every(status = 'deleted' and deleted_at is not null and title is null and not share_location) from public.memberships where user_id = 'a5000000-0000-4000-8000-000000000001'), 'his membership is deleted');
 select tst.ok((select full_name = 'Deleted user' and email = 'deleted+a5000000-0000-4000-8000-000000000001@deleted.invalid' and phone is null and deleted_at is not null from public.users where id = 'a5000000-0000-4000-8000-000000000001'), 'the profile is anonymised');
 select tst.ok((select count(*) from public.member_prefs where user_id = 'a5000000-0000-4000-8000-000000000001') = 0, 'his settings are gone');
@@ -9497,7 +9502,7 @@ select tst.ok((select token ~ '^f[0-9a-f]{32}$' from tst.intake_tok where k = 'f
 select tst.ok((select public_token is not null from public.intake_endpoints where id = (select id from tst.intake_tok where k = 'form'))
           and (select public_token is null from public.intake_endpoints where id = (select id from tst.intake_tok where k = 'hook')),
   'T112 the owner reads the form link again; the webhook key is not kept');
-select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_daily_limit => 1000);
+select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_daily_limit => 1000, p_captcha_required => false); -- #3360: a new form asks for a captcha (T477); these tests switch it on themselves (T116, T411–T413)
 select public.intake_endpoint_set((select id from tst.intake_tok where k = 'hook'), p_daily_limit => 1000);
 do $$ begin
   perform tst.fails($q$select token_hash from public.intake_endpoints$q$, 'T112 nobody in the app reads the token hash');
@@ -19753,5 +19758,627 @@ select tst.ok(has_function_privilege('authenticated', 'public.reopen_signed_esti
   'T473 rule 18: the app runs it, anon and public do not');
 rollback;
 \echo 'T473 «don''t sign — change it» takes off only the signature the phone saw ok'
+
+-- T474 (#3161): a client's photo without a visit, as the app sends it from «Фото и файлы» of the client (cloud/ops.ts file.add:
+-- {kind photo, customer_id}): the office adds it; a tech — only to a client of his (a visit of his on the client's job,
+-- app.is_customer_assignee); never a tech to another client, never a subcontractor (app.sub_file_ok: no customer_id), even of
+-- a client he works for. The rule is 20261115170000; the app is to show «＋» by the same rule (#3161, its own PR).
+-- Its own people and clients (a tech, a subcontractor; «his» client with a job and a visit of both, «another» client).
+\set as_tech474 'reset role; set request.jwt.claim.sub = ''a4740000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_sub474 'reset role; set request.jwt.claim.sub = ''a4740000-0000-4000-8000-000000000002''; set role authenticated;'
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4740000-0000-4000-8000-000000000001', 'tech474@a.test', '{"full_name":"Tom Tech"}'),
+  ('a4740000-0000-4000-8000-000000000002', 'sub474@a.test', '{"full_name":"Sid Sub"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4740000-0000-4000-8000-000000000001', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4740000-0000-4000-8000-000000000002', 'subcontractor', 'active');
+insert into public.customers (id, company_id, display_name) values
+  ('c4740000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T474 his client'),
+  ('c4740000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T474 another client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4740000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4740000-0000-4000-8000-000000000001', '74 Elm St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id) values
+  ('e4740000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T474 job', 'c4740000-0000-4000-8000-000000000001', 'd4740000-0000-4000-8000-000000000001');
+insert into public.visits (id, company_id, job_id, starts_at, ends_at) values
+  ('f4740000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'e4740000-0000-4000-8000-000000000001', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f4740000-0000-4000-8000-000000000011', 'a4740000-0000-4000-8000-000000000001'),
+  ('ca000000-0000-0000-0000-000000000000', 'f4740000-0000-4000-8000-000000000011', 'a4740000-0000-4000-8000-000000000002');
+:as_office_a
+insert into public.files (id, company_id, kind, customer_id) values
+  ('f4740000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4740000-0000-4000-8000-000000000002');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f4740000-0000-4000-8000-000000000001'$q$) = 1,
+              'T474 the office adds a photo to any client');
+:as_tech474
+insert into public.files (id, company_id, kind, customer_id) values
+  ('f4740000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4740000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f4740000-0000-4000-8000-000000000002'$q$) = 1,
+              'T474 a tech adds a photo to a client of his (his visit on the client''s job)');
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4740000-0000-4000-8000-000000000002')$q$, '%row-level security%',
+                      'T474 a tech does not add a photo to another client');
+:as_sub474
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4740000-0000-4000-8000-000000000001')$q$, '%row-level security%',
+                      'T474 a subcontractor does not add a photo to the client, even one he works for');
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4740000-0000-4000-8000-000000000002')$q$, '%row-level security%',
+                      'T474 nor to another client');
+-- the visit stops counting (cancelled): the client is not his any more — refused
+:as_super
+update public.visits set status = 'cancelled' where id = 'f4740000-0000-4000-8000-000000000011';
+:as_tech474
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4740000-0000-4000-8000-000000000001')$q$, '%row-level security%',
+                      'T474 a tech whose visit is cancelled: no photo to that client');
+rollback;
+\echo 'T474 a client''s photo without a visit: the office, a tech of the client — never a subcontractor ok'
+-- T475 (#3162): a client who owes is not made inactive by hand — the server, not only the app (spec 04 §4, #3044): a person's
+-- update of customers.status to «archived» while a live invoice of the client is not paid is refused for good (22023, hint
+-- client_owes), for the office and for sales (who does not see the invoices: the debt is read by a definer helper). A client with
+-- no invoices, only a void one or a $0 one is made inactive; «не обслуживаем» → inactive and an upsert are asked
+-- too; the server's own moves (merge_customers, a superuser) are not stopped. Its own people and clients. Red before 20261117710000.
+\set as_off475 'reset role; set request.jwt.claim.sub = ''a4750000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_sal475 'reset role; set request.jwt.claim.sub = ''a4750000-0000-4000-8000-000000000002''; set role authenticated;'
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a4750000-0000-4000-8000-000000000001', 'office475@a.test', '{"full_name":"Olive Office"}'),
+  ('a4750000-0000-4000-8000-000000000002', 'sales475@a.test', '{"full_name":"Sal Sales"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4750000-0000-4000-8000-000000000001', 'office', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a4750000-0000-4000-8000-000000000002', 'sales', 'active');
+insert into public.customers (id, company_id, display_name, status) values
+  ('c4750000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T475 owes', 'active'),
+  ('c4750000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T475 no invoices', 'active'),
+  ('c4750000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T475 only void', 'active'),
+  ('c4750000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'T475 owes, server', 'active'),
+  ('c4750000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'T475 a $0 invoice', 'active'),
+  ('c4750000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'T475 merge keeps', 'active'),
+  ('c4750000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'T475 merge drops (owes)', 'active');
+insert into public.invoices (id, company_id, customer_id, kind, total_cents) values
+  ('14750000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4750000-0000-4000-8000-000000000001', 'standalone', 184000),
+  ('14750000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'c4750000-0000-4000-8000-000000000003', 'standalone', 50000),
+  ('14750000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'c4750000-0000-4000-8000-000000000004', 'standalone', 9900),
+  ('14750000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'c4750000-0000-4000-8000-000000000005', 'standalone', 0),
+  ('14750000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'c4750000-0000-4000-8000-000000000007', 'standalone', 12000);
+-- a $0 invoice owes nothing (an invoice is never soft-deleted — void or refund; the helper's deleted_at is only a guard)
+update public.invoices set status = 'sent', sent_at = now() where id in ('14750000-0000-4000-8000-000000000001', '14750000-0000-4000-8000-000000000003', '14750000-0000-4000-8000-000000000004');
+update public.invoices set status = 'void', void_reason = 'T475 test' where id = '14750000-0000-4000-8000-000000000003';
+select tst.ok((select status from public.invoices where id = '14750000-0000-4000-8000-000000000003') = 'void', 'T475 the fixture: a void invoice');
+:as_off475
+select tst.fails_like($q$update public.customers set status = 'archived' where id = 'c4750000-0000-4000-8000-000000000001'$q$, 'client_owes%',
+                      'T475 the office does not make a client who owes inactive');
+:as_sal475
+select tst.fails_like($q$update public.customers set status = 'archived' where id = 'c4750000-0000-4000-8000-000000000001'$q$, 'client_owes%',
+                      'T475 nor sales (who does not see the invoices)');
+-- an upsert of the status (insert … on conflict do update) is the same update: refused
+select tst.fails_like($q$insert into public.customers (id, company_id, display_name, status) values ('c4750000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T475 owes', 'archived') on conflict (id) do update set status = excluded.status$q$, 'client_owes%',
+                      'T475 nor by an upsert');
+:as_super
+select tst.ok((select status from public.customers where id = 'c4750000-0000-4000-8000-000000000001') = 'active', 'T475 the debtor stays active');
+-- «не обслуживаем» → «неактивный» while he owes: refused too
+update public.customers set status = 'do_not_service', do_not_service_reason = 'T475' where id = 'c4750000-0000-4000-8000-000000000001';
+:as_off475
+select tst.fails_like($q$update public.customers set status = 'archived', do_not_service_reason = null where id = 'c4750000-0000-4000-8000-000000000001'$q$, 'client_owes%',
+                      'T475 from «не обслуживаем» to inactive while he owes: refused');
+-- a $0 invoice: nothing owed — made inactive
+update public.customers set status = 'archived' where id = 'c4750000-0000-4000-8000-000000000005';
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c4750000-0000-4000-8000-000000000005' and status = 'archived'$q$) = 1,
+              'T475 a $0 invoice does not stop it');
+:as_off475
+update public.customers set status = 'archived' where id in ('c4750000-0000-4000-8000-000000000002', 'c4750000-0000-4000-8000-000000000003');
+select tst.ok(tst.cnt($q$select 1 from public.customers where id in ('c4750000-0000-4000-8000-000000000002', 'c4750000-0000-4000-8000-000000000003') and status = 'archived'$q$) = 2,
+              'T475 no invoices or only a void one: made inactive');
+-- back from inactive by hand (map §5: «active — вручную», #3044): not stopped
+update public.customers set status = 'active' where id = 'c4750000-0000-4000-8000-000000000002';
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c4750000-0000-4000-8000-000000000002' and status = 'active'$q$) = 1,
+              'T475 back to active by hand');
+-- another field of the debtor changes as before (only the move to «archived» is asked)
+update public.customers set display_name = 'T475 owes (renamed)' where id = 'c4750000-0000-4000-8000-000000000001';
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c4750000-0000-4000-8000-000000000001' and display_name = 'T475 owes (renamed)'$q$) = 1,
+              'T475 the debtor''s other fields change as before');
+:as_owner_a
+-- the server's own move is not stopped: merge_customers (a definer, S3d) archives the dropped card that owed — its invoice moved
+-- to the kept one first
+select public.merge_customers('c4750000-0000-4000-8000-000000000006', 'c4750000-0000-4000-8000-000000000007');
+:as_super
+select tst.ok((select status from public.customers where id = 'c4750000-0000-4000-8000-000000000007') = 'archived'
+          and (select customer_id from public.invoices where id = '14750000-0000-4000-8000-000000000007') = 'c4750000-0000-4000-8000-000000000006',
+  'T475 merge_customers archives the dropped card, its unpaid invoice moved to the kept one');
+-- a superuser's own update (a server job) is not stopped
+update public.customers set status = 'archived' where id = 'c4750000-0000-4000-8000-000000000004';
+select tst.ok((select status from public.customers where id = 'c4750000-0000-4000-8000-000000000004') = 'archived', 'T475 the server''s own move is not stopped');
+select tst.ok(not has_function_privilege('anon', 'app.customer_owes(uuid, uuid)', 'EXECUTE')
+          and not has_function_privilege('public', 'app.customer_owes(uuid, uuid)', 'EXECUTE')
+          and not has_function_privilege('authenticated', 'app.tg_customer_archive_owes()', 'EXECUTE'),
+  'T475 rule 18: the helper not for anon / public, the trigger function for nobody');
+:as_tech_a
+-- the helper answers only the staff (a tech asking about a client gets «no»)
+select tst.ok(not app.customer_owes('ca000000-0000-0000-0000-000000000000', 'c4750000-0000-4000-8000-000000000001'), 'T475 the helper says nothing to a tech');
+:as_super
+rollback;
+\echo 'T475 a client who owes is not made inactive by hand — the server ok'
+
+-- T476 (#866, X-06): the time of «work started» and of the signature is the phone's moment of the action, checked by the
+-- server as en_route_at (T36): kept inside the window; later than now() + 5 min, before the visit was created, older than
+-- 3 days or a signature before the work → now() (not a refusal: the offline queue would jam); a time once set still does not
+-- change (tg_visit_steps); the server's own writes (no user) are free. Red before 20261117720000.
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name) values ('c4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T476 Client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values ('d4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4760000-0000-4000-8000-000000000001', '476 Clock St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('e4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T476 job', 'c4760000-0000-4000-8000-000000000001', 'd4760000-0000-4000-8000-000000000001', 'in_progress');
+insert into public.visits (id, company_id, job_id, starts_at, status, created_at) values
+  ('f4760000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '5 days', 'on_site', now() - interval '5 days'),
+  ('f4760000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours'),
+  ('f4760000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'e4760000-0000-4000-8000-000000000001', now() - interval '3 hours', 'on_site', now() - interval '2 hours');
+:as_owner_a
+-- done offline an hour ago, sent now: the phone time stays
+update public.visits set work_started_at = now() - interval '1 hour' where id = 'f4760000-0000-4000-8000-000000000001';
+update public.visits set signed_at = now() - interval '30 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000001';
+select tst.ok((select work_started_at = now() - interval '1 hour' and signed_at = now() - interval '30 minutes' from public.visits where id = 'f4760000-0000-4000-8000-000000000001'),
+              'T476 the phone times of «work started» and of the signature are kept');
+-- a replay of the op (the queue) with the same or another time keeps the first, no error; a wipe is still refused
+update public.visits set signed_at = now() - interval '30 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000001';
+update public.visits set signed_at = now() - interval '20 minutes', work_started_at = now() - interval '50 minutes' where id = 'f4760000-0000-4000-8000-000000000001';
+select tst.ok((select work_started_at = now() - interval '1 hour' and signed_at = now() - interval '30 minutes' from public.visits where id = 'f4760000-0000-4000-8000-000000000001'),
+              'T476 a replay with another time keeps the first times');
+select tst.fails($q$update public.visits set signed_at = null where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a signature time is not wiped');
+select tst.fails($q$update public.visits set work_started_at = null where id = 'f4760000-0000-4000-8000-000000000001'$q$, 'T476 a «work started» time is not wiped');
+-- times the server cannot believe → now()
+update public.visits set work_started_at = now() + interval '10 minutes' where id = 'f4760000-0000-4000-8000-000000000002';
+update public.visits set work_started_at = now() - interval '3 hours' where id = 'f4760000-0000-4000-8000-000000000003';
+update public.visits set work_started_at = now() - interval '4 days' where id = 'f4760000-0000-4000-8000-000000000004';
+select tst.ok((select bool_and(work_started_at = now()) from public.visits where id in ('f4760000-0000-4000-8000-000000000002', 'f4760000-0000-4000-8000-000000000003', 'f4760000-0000-4000-8000-000000000004')),
+              'T476 a time in the future, before the visit was created or older than 3 days becomes now()');
+update public.visits set signed_at = now() + interval '1 day', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000002';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000002'), 'T476 a signature in the future becomes now()');
+-- the server put now() in place of the phone time, the answer was lost: the queue repeats the op with the phone time — no error
+update public.visits set signed_at = now() + interval '1 day', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000002';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000002'), 'T476 a replay after now() was put in keeps now()');
+-- a signature older than the window becomes now()
+update public.visits set signed_at = now() - interval '4 days', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000004';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000004'), 'T476 a signature older than 3 days becomes now()');
+-- the signature never before the work
+update public.visits set work_started_at = now() - interval '1 hour' where id = 'f4760000-0000-4000-8000-000000000005';
+update public.visits set signed_at = now() - interval '90 minutes', signature_svg = 'M0 0' where id = 'f4760000-0000-4000-8000-000000000005';
+select tst.ok((select signed_at = now() from public.visits where id = 'f4760000-0000-4000-8000-000000000005'), 'T476 a signature before the work started becomes now()');
+-- the server's own writes (no user) are not checked
+:as_super
+update public.visits set work_started_at = now() - interval '10 days' where id = 'f4760000-0000-4000-8000-000000000006';
+select tst.ok((select work_started_at = now() - interval '10 days' from public.visits where id = 'f4760000-0000-4000-8000-000000000006'), 'T476 the server''s own write is free');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_visit_action_at()', 'execute') and not has_function_privilege('anon', 'app.tg_visit_action_at()', 'execute'),
+              'T476 rule 18: the trigger function for nobody');
+rollback;
+\echo 'T476 the time of «work started» and of the signature — the phone''s, checked ok'
+
+-- T477 (#3360): spam protection on by default — a new form asks for a captcha, a webhook does not; a request without an
+-- answer (a PR preview with no widget, a blocked widget, Cloudflare down) is held with its fields, never lost; «ok» passes;
+-- the company switches it off; the trigger function is for nobody (rule 18)
+begin;
+insert into public.companies (id, name) values ('c4770000-0000-4000-8000-000000000001', 'T477 co');
+insert into public.lead_sources (id, company_id, name, kind) values
+  ('c4770000-0000-4000-8000-0000000000a1', 'c4770000-0000-4000-8000-000000000001', 'Website (T477)', 'own');
+insert into public.intake_endpoints (id, company_id, kind, token_hash, public_token, token_hint, source_id, daily_limit) values
+  ('c4770000-0000-4000-8000-0000000000f1', 'c4770000-0000-4000-8000-000000000001', 'form', repeat('7', 64), 'f' || repeat('7', 32), '7777', 'c4770000-0000-4000-8000-0000000000a1', 1000),
+  ('c4770000-0000-4000-8000-0000000000f2', 'c4770000-0000-4000-8000-000000000001', 'webhook', repeat('8', 64), null, '8888', 'c4770000-0000-4000-8000-0000000000a1', 1000);
+select tst.ok((select captcha_required from public.intake_endpoints where id = 'c4770000-0000-4000-8000-0000000000f1'),
+              'T477 a new form asks for a captcha (spam protection on by default)');
+select tst.ok((select not captcha_required from public.intake_endpoints where id = 'c4770000-0000-4000-8000-0000000000f2'),
+              'T477 a webhook (Zapier) does not — it has no widget, its leads are not held');
+select tst.ok((app.intake_lead('form', repeat('7', 64), 'k477a', repeat('a', 64), repeat('1', 64), '{"phone":"(213) 555-0477"}', '{}') ->> 'status') = 'held',
+              'T477 no captcha answer (a PR preview, a blocked widget): held for a person');
+select tst.ok((select reason = 'no_captcha' and payload ->> 'phone' = '(213) 555-0477' and lead_id is null from public.intake_events where event_key = 'k477a'),
+              'T477 … with its fields, as «no captcha», no lead until a person accepts');
+select tst.ok((app.intake_lead('form', repeat('7', 64), 'k477b', repeat('b', 64), repeat('2', 64), '{"phone":"(213) 555-0478"}', '{"captcha":"ok"}') ->> 'status') = 'accepted',
+              'T477 a solved captcha passes');
+select tst.ok((app.intake_lead('webhook', repeat('8', 64), 'e:k477c', repeat('c', 64), null, '{"phone":"(213) 555-0479"}', '{}') ->> 'status') = 'accepted',
+              'T477 a webhook lead without a captcha is accepted');
+update public.intake_endpoints set captcha_required = false where id = 'c4770000-0000-4000-8000-0000000000f1';
+select tst.ok((app.intake_lead('form', repeat('7', 64), 'k477d', repeat('d', 64), repeat('3', 64), '{"phone":"(213) 555-0480"}', '{}') ->> 'status') = 'accepted',
+              'T477 switched off by the company: no captcha needed');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_intake_form_captcha()', 'execute')
+              and not has_function_privilege('anon', 'app.tg_intake_form_captcha()', 'execute'),
+              'T477 rule 18: the trigger function for nobody');
+:as_sales_a
+do $$ begin
+  perform tst.fails($q$select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_captcha_required => false)$q$,
+                    'T477 a sales member cannot switch off the spam protection (owner / admin only)');
+end $$;
+:as_super
+rollback;
+\echo 'T477 spam protection on by default for forms, never a lost request ok'
+
+-- ======================================================================= #1555, spec 78 PR-1: the app's own error reports
+-- users of T478–T482: e478…01 member of A (+ B as disabled), e478…02 member of B, e478…03 no company,
+-- e478…04 no company (limits), e478…05 member of A (limits), e478…06 erased with the account, e478…07 owner of a company closed
+\set as_err1 'reset role; set request.jwt.claim.sub = ''e4780000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_err2 'reset role; set request.jwt.claim.sub = ''e4780000-0000-4000-8000-000000000002''; set role authenticated;'
+\set as_err3 'reset role; set request.jwt.claim.sub = ''e4780000-0000-4000-8000-000000000003''; set role authenticated;'
+\set as_err4 'reset role; set request.jwt.claim.sub = ''e4780000-0000-4000-8000-000000000004''; set role authenticated;'
+\set as_err5 'reset role; set request.jwt.claim.sub = ''e4780000-0000-4000-8000-000000000005''; set role authenticated;'
+
+-- T478 (С1, С2, С5, С11, С14, С16): the intake — the company only from my active membership, the person from the token,
+-- the fingerprint is the server's, a repeat folds into the counter, a bad item drops alone, a bad body is «0», never an error
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e4780000-0000-4000-8000-000000000001', 'err1@a.test', '{"full_name":"Err One"}'),
+  ('e4780000-0000-4000-8000-000000000002', 'err2@b.test', '{"full_name":"Err Two"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', 'office', 'active'),
+  ('cb000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', 'office', 'disabled'),
+  ('cb000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000002', 'office', 'active');
+insert into public.companies (id, name) values ('c4780000-0000-4000-8000-000000000001', 'T478 left');
+insert into public.memberships (company_id, user_id, role, status, deleted_at) values
+  ('c4780000-0000-4000-8000-000000000001', 'e4780000-0000-4000-8000-000000000001', 'office', 'active', now());
+:as_err1
+select tst.ok(public.report_client_errors('[{"kind":"render","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000",
+  "app_version":"1.0.0","build":18,"platform":"ios","os":"18.1","route":"/visit/[id]",
+  "stack":"renderVisit @ src/app/visit/[id].tsx:42:7\nmap @ src/ui/list.tsx:10:3",
+  "user_id":"e4780000-0000-4000-8000-000000000002","fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}]') = 1,
+  'T478 С1 one record taken');
+:as_super
+select tst.ok((select company_id = 'ca000000-0000-0000-0000-000000000000' and user_id = 'e4780000-0000-4000-8000-000000000001'
+                      and count = 1 and fingerprint <> repeat('0', 64) and platform = 'ios' and os = '18.1' and build = 18
+                      and route = '/visit/[id]' and message = 'TypeError'
+                 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000001'),
+              'T478 С1 the company of my membership, me from the token (user_id of the body ignored), С5 the server''s fingerprint');
+:as_err1
+-- the same error, another line number (a new build) — the same fingerprint, the same row
+select tst.ok(public.report_client_errors('[{"kind":"render","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000",
+  "app_version":"1.0.0","platform":"ios","stack":"renderVisit @ src/app/visit/[id].tsx:57:1\nmap @ src/ui/list.tsx:11:3"}]') = 1,
+  'T478 С1 the second one taken');
+:as_super
+select tst.ok((select count(*) = 1 and sum(count) = 2 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000001'),
+              'T478 С1 + С5 a repeat (only the line number differs) folds into one row, count = 2');
+:as_err1
+-- С2: a company I am not in; С16: a company where I am disabled — no company
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"RangeError","company_id":"cb000000-0000-0000-0000-000000000000"},
+  {"kind":"js","message":"SyntaxError","company_id":"c4770000-0000-4000-8000-000000000001"},
+  {"kind":"js","message":"EvalError","company_id":"not-a-uuid"},
+  {"kind":"js","message":"URIError","company_id":"c4780000-0000-4000-8000-000000000001"}]') = 4, 'T478 С2 taken with a foreign hint');
+:as_super
+select tst.ok((select count(*) = 4 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000001' and kind = 'js' and company_id is null),
+              'T478 С2 / С16 a company I am not an active member of (disabled, foreign, left, not a uuid) — null');
+:as_err1
+-- С11: a kind out of the list drops alone; С14: not an object — skipped
+select tst.ok(public.report_client_errors('[{"kind":"evil","message":"X"}, 42, "str", null, {"kind":"sync","message":"ServerError: 500","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T478 С11 / С14 a bad kind and non-objects dropped, the rest taken');
+-- С14: not an array, too big, nothing — 0, no exception
+select tst.ok(public.report_client_errors('{"kind":"js"}') = 0 and public.report_client_errors('"x"') = 0
+              and public.report_client_errors(null) = 0 and public.report_client_errors('[]') = 0,
+              'T478 С14 not an array — 0');
+select tst.ok(public.report_client_errors(jsonb_build_array(jsonb_build_object('kind', 'js', 'stack', repeat('a', 70000)))) = 0,
+              'T478 С14 a body over 64 KB — 0');
+-- the batch: only the first 20 count
+select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'outbox', 'message', 'Outbox: photo.add · 42501',
+                'company_id', 'ca000000-0000-0000-0000-000000000000')) from generate_series(1, 25) g)) = 20,
+              'T478 a batch over 20 — the first 20 (one new fingerprint counted once in the batch)');
+-- an anonymous Supabase sign-in reports nothing (С3)
+set request.jwt.claims = '{"is_anonymous": true}';
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0,
+              'T478 С3 an anonymous sign-in — 0');
+reset request.jwt.claims;
+-- white list of the small fields: anything else is «other» / null
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"WeirdError","app_version":"1.0.0; drop","platform":"windows","os":"Mac OS X 10","build":"12x","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T478 odd small fields taken');
+:as_super
+select tst.ok((select app_version = 'other' and platform = 'other' and os = 'other' and build is null
+                 from platform.client_errors where message = 'WeirdError'),
+              'T478 app_version / platform / os / build out of their white lists — other / null');
+rollback;
+\echo 'T478 error reports: company from membership, person from token, server fingerprint, folding, bad input ok'
+
+-- T479 (С4, Б2): poison strings never reach the table — the white list first, the cleaning second
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e4780000-0000-4000-8000-000000000001', 'err1@a.test', '{"full_name":"Err One"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000001', 'office', 'active');
+:as_err1
+select tst.ok(public.report_client_errors(jsonb_build_array(
+  jsonb_build_object('kind', 'js', 'message', 'duplicate key: Key (email)=(ann@client.com) already exists',
+                     'route', '/p/AbCdEf123456789xyz?code=99#access_token=secret', 'stack', 'x @ y:1'),
+  jsonb_build_object('kind', 'js', 'message', 'Call John at (555) 123-4567',
+                     'route', '/customer/0e1a0000-0000-4000-8000-000000000001/ann@client.com/12345678/Иван/José',
+                     'stack', E'renderName @ src/app/customer/[id].tsx:1:2\n"Ann Smith" @ src/x.tsx:1\nfetch @ https://x.supabase.co/rest/v1/customers?select=*&email=eq.ann@client.com:1:1\nfoo @ src/a.tsx:1:1 ann@client.com\nбар @ src/b.tsx:1:1\nuser_0e1a0000-0000-4000-8000-000000000001 @ src/c.tsx:3:4'),
+  jsonb_build_object('kind', 'outbox', 'message', 'ServerError: 23505', 'route', '/estimate/[id]/edit?token=abc'))) = 3,
+  'T479 three poisoned records taken (cleaned)');
+:as_super
+do $$
+declare bad text;
+begin
+  select string_agg(coalesce(message, '') || ' | ' || coalesce(route, '') || ' | ' || coalesce(stack, ''), ' || ') into bad
+    from platform.client_errors
+   where user_id = 'e4780000-0000-4000-8000-000000000001'
+     and (coalesce(message, '') || coalesce(route, '') || coalesce(stack, ''))
+         ~* 'ann|client\.com|@client|555|123-4567|4567|0e1a0000|AbCdEf|secret|access_token|code=|token=|Иван|José|John|Smith|supabase|https?:|бар|12345678';
+  perform tst.ok(bad is null, 'T479 С4 no email, phone, uuid, link token, query, fragment, name or URL in the table: ' || coalesce(bad, ''));
+  perform tst.ok((select message is null from platform.client_errors where route like '/p/%'),
+                 'T479 Б2 a message out of the white list is dropped (only the kind stays)');
+  perform tst.ok((select route = '/p/[id]' from platform.client_errors where kind = 'js' and route like '/p/%'),
+                 'T479 a client-link token in the route → [id], the query and the fragment gone');
+  perform tst.ok((select route = '/customer/[id]/[id]/[id]/[id]/[id]' and stack = 'renderName @ src/app/customer/[id].tsx:1:2'
+                    from platform.client_errors where route like '/customer/%'),
+                 'T479 route segments like an id, an email, a number, a name → [id]; only clean frames stay, cleaned');
+  perform tst.ok((select message = 'ServerError: 23505' and route = '/estimate/[id]/edit' from platform.client_errors where kind = 'outbox'),
+                 'T479 a white-listed message stays; the query of the route is cut');
+end $$;
+-- the message white list: a name after the colon never passes, codes do
+select tst.ok(app.client_error_message_ok('TypeError') and app.client_error_message_ok('ServerError: 23505')
+          and app.client_error_message_ok('Outbox: photo.add · 42501') and app.client_error_message_ok('ServerError: PGRST116')
+          and not app.client_error_message_ok('TypeError: Maria') and not app.client_error_message_ok('TypeError: Maria Lopez 555 1234')
+          and not app.client_error_message_ok('ServerError 23505') and not app.client_error_message_ok('TypeError: x @y')
+          and not app.client_error_message_ok('Ошибка'),
+              'T479 Б2 message: «Name» or «Name: code · code», a code has a digit, a dot or an underscore');
+select tst.ok(app.client_error_route('/customer/john-smith') = '/customer/[id]'
+          and app.client_error_route('/customer/abcdefab-cdef-4abc-8def-abcdefabcdef/edit') = '/customer/[id]/edit'
+          and app.client_error_route('/(tabs)/leads/[id]') = '/(tabs)/leads/[id]'
+          and app.client_error_route('https://x.y/leads') is null,
+              'T479 Б2 route: only the app''s own words, [param] and (group); a slug or an id → [id]');
+-- the cleaning alone (the second line)
+select tst.ok(app.scrub_error_text('mail ann@client.com, phone (555) 123-4567, id 0e1a0000-0000-4000-8000-000000000001, /p/AbC_d-9 "Ann" ''Bob'' «Иван» n 1234567 at x?a=1#b=2' || E'\n' || 'next')
+              = 'mail <email>, phone <n>, id <id>, /p/<t> <s> <s> <s> n <n> at x next',
+              'T479 scrub: email, phone, uuid, link token, quoted, long digits, query/fragment, control chars');
+select tst.ok(char_length(app.scrub_error_text(repeat('я', 1000), 300)) = 300, 'T479 cut by characters');
+select tst.ok(app.client_error_fingerprint('js', 'TypeError', array['a @ b.tsx:1:2', 'c @ d.tsx:3', 'e @ f.tsx:9', 'z @ z.tsx:1'])
+              = app.client_error_fingerprint('js', 'TypeError', array['a @ b.tsx:5:6', 'c @ d.tsx:7', 'e @ f.tsx:1', 'other @ q.tsx:1'])
+              and app.client_error_fingerprint('js', 'TypeError', array['a @ b.tsx:1']) <> app.client_error_fingerprint('render', 'TypeError', array['a @ b.tsx:1']),
+              'T479 С5 the fingerprint: kind, message, the first 3 frames without line numbers');
+rollback;
+\echo 'T479 error reports: white list and cleaning — no client data in the table ok'
+
+-- T480 (С3, С13, Ж4, Ж5, rule 18): who reaches what
+do $$
+declare bad text;
+begin
+  perform tst.ok(not has_function_privilege('anon', 'public.report_client_errors(jsonb)', 'execute')
+             and has_function_privilege('authenticated', 'public.report_client_errors(jsonb)', 'execute')
+             and not exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                              where p.oid = 'public.report_client_errors(jsonb)'::regprocedure and a.grantee = 0),
+                 'T480 С3 the intake: authenticated only (not anon, not PUBLIC)');
+  perform tst.ok(not has_schema_privilege('anon', 'platform', 'USAGE') and not has_schema_privilege('authenticated', 'platform', 'USAGE')
+             and not has_schema_privilege('authenticated', 'platform', 'CREATE'),
+                 'T480 Ж4 schema platform: no usage for anon / authenticated');
+  select string_agg(r || ':' || p, ', ') into bad
+    from unnest(array['anon', 'authenticated', 'service_role']) r,
+         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
+   where has_table_privilege(r, 'platform.client_errors', p);
+  perform tst.ok(bad is null, 'T480 С13 no API role has a right on platform.client_errors: ' || coalesce(bad, ''));
+  perform tst.ok((select relrowsecurity and relforcerowsecurity from pg_class where oid = 'platform.client_errors'::regclass),
+                 'T480 Ж4 row security on and forced');
+  select string_agg(p.oid::regprocedure::text, ', ') into bad
+    from pg_proc p
+   where p.oid in ('app.scrub_error_text(text,int)'::regprocedure, 'app.client_error_route(text)'::regprocedure,
+                   'app.client_error_stack(text)'::regprocedure, 'app.client_error_fingerprint(text,text,text[])'::regprocedure,
+                   'app.client_errors_retention_days()'::regprocedure, 'app.client_errors_max_rows(boolean)'::regprocedure,
+                   'app.purge_client_errors()'::regprocedure, 'app.client_error_route_words()'::regprocedure,
+                   'app.client_error_message_ok(text)'::regprocedure,
+                   'app.tg_client_errors_erase_user()'::regprocedure, 'app.tg_client_errors_erase_company()'::regprocedure)
+     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'));
+  perform tst.ok(bad is null, 'T480 Ж5 rule 18: the helpers for nobody: ' || coalesce(bad, ''));
+end $$;
+:as_owner_a
+do $$ begin
+  perform tst.fails($q$select count(*) from platform.client_errors$q$, 'T480 С13 a member cannot read the table');
+  perform tst.fails($q$insert into platform.client_errors (user_id, app_version, platform, os, kind, fingerprint) values (auth.uid(), 'other', 'ios', 'other', 'js', repeat('a', 64))$q$,
+                    'T480 С13 a member cannot write the table directly');
+  perform tst.fails($q$select app.scrub_error_text('x')$q$, 'T480 a member cannot call the helpers');
+end $$;
+reset role; reset request.jwt.claim.sub; set role anon;
+do $$ begin
+  perform tst.fails($q$select public.report_client_errors('[{"kind":"js"}]')$q$, 'T480 С3 anon cannot report');
+end $$;
+:as_super
+\echo 'T480 error reports: rights — authenticated reports, nobody reads ok'
+
+-- T481 (С7, С15, Б4): the limits — 60 an hour per person, 300 per company; a record without a company 5 per person and
+-- 200 for all (whoever sends it); new fingerprints 20 per person; the table's ceilings
+\set as_err8 'reset role; set request.jwt.claim.sub = ''e4780000-0000-4000-8000-000000000008''; set role authenticated;'
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e4780000-0000-4000-8000-000000000003', 'err3@x.test', '{"full_name":"Err Three"}'),
+  ('e4780000-0000-4000-8000-000000000004', 'err4@x.test', '{"full_name":"Err Four"}'),
+  ('e4780000-0000-4000-8000-000000000005', 'err5@a.test', '{"full_name":"Err Five"}'),
+  ('e4780000-0000-4000-8000-000000000008', 'err8@a.test', '{"full_name":"Err Eight"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000005', 'office', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000008', 'office', 'active');
+:as_err5
+-- 3 batches of 20 = 60 taken, the 61st not (С7); no exception
+select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError',
+                'company_id', 'ca000000-0000-0000-0000-000000000000')) from generate_series(1, 20))) = 20
+          and public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError',
+                'company_id', 'ca000000-0000-0000-0000-000000000000')) from generate_series(1, 20))) = 20
+          and public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'RangeError',
+                'company_id', 'ca000000-0000-0000-0000-000000000000')) from generate_series(1, 20))) = 20,
+              'T481 60 records an hour taken (a repeat counts too)');
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0,
+              'T481 С7 the 61st in the hour — 0, no exception');
+:as_err3
+-- С15: no company — 5 an hour
+select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError')) from generate_series(1, 8))) = 5,
+              'T481 С15 a person without a company — 5 an hour');
+:as_err8
+-- a member leaving the company out pays the same 5 (not a way around the newcomers'' limits)
+select tst.ok(public.report_client_errors((select jsonb_agg(jsonb_build_object('kind', 'js', 'message', 'TypeError')) from generate_series(1, 8))) = 5,
+              'T481 Б4 a member''s record without a company — 5 an hour too');
+:as_super
+-- С15: the common key of records without a company is spent — another newcomer writes nothing, a company's record still does
+insert into app.rate_hits (key) select 'client_err_nocompany:all' from generate_series(1, 200);
+:as_err4
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError"}]') = 0, 'T481 С15 the common key spent — 0');
+:as_err8
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T481 С15 … a company''s record is still written');
+:as_super
+select tst.ok((select count(*) = 0 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000004'), 'T481 С15 … nothing written for the newcomer');
+select tst.ok((select sum(count) = 60 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000005')
+          and (select sum(count) = 5 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000003'),
+              'T481 the counters hold what was taken');
+-- the company: 300 an hour
+insert into app.rate_hits (key) select 'client_err_company:ca000000-0000-0000-0000-000000000000' from generate_series(1, 300);
+:as_err8
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0,
+              'T481 Б4 the company''s 300 an hour spent — 0');
+:as_super
+delete from app.rate_hits where key like 'client_err_company:%';
+-- new fingerprints: 20 an hour per person; a known one still counts
+insert into app.rate_hits (key) select 'client_err_new_fingerprint_user:e4780000-0000-4000-8000-000000000008' from generate_series(1, 20);
+:as_err8
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"NeverSeenError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0
+          and public.report_client_errors('[{"kind":"js","message":"TypeError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T481 Б4 new fingerprints: 20 an hour per person spent — a new one 0, a known one taken');
+:as_super
+-- the ceilings: rows without a company at 10 000 — a new one is not written; a company's still is
+delete from app.rate_hits where key like 'client_err_%';
+insert into platform.client_errors (user_id, app_version, platform, os, kind, fingerprint)
+  select 'e4780000-0000-4000-8000-000000000005', 'other', 'ios', 'other', 'js', encode(sha256(convert_to('t481-' || g, 'UTF8')), 'hex')
+    from generate_series(1, 10000) g;
+:as_err5
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"BrandNewError"}]') = 0, 'T481 С7 the table at its ceiling (no company) — a new row not written');
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"BrandNewError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T481 … a company''s new row still written (two ceilings)');
+:as_super
+-- the companies' ceiling: by the planner's estimate of the table
+update pg_class set reltuples = 200000 where oid = 'platform.client_errors'::regclass;
+:as_err5
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"OtherNewError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 0,
+              'T481 С7 the companies'' ceiling reached — a new row 0');
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"BrandNewError","company_id":"ca000000-0000-0000-0000-000000000000"}]') = 1,
+              'T481 … a repeat of a known row still counts');
+:as_super
+do $$ begin
+  perform tst.fails($q$update platform.client_errors set company_id = null where user_id = 'e4780000-0000-4000-8000-000000000005' and company_id is not null$q$,
+                    'T481 T59 a row never moves to another company');
+end $$;
+rollback;
+\echo 'T481 error reports: limits per person, per company, without a company, new fingerprints, table ceilings ok'
+
+-- T482 (С8, С12, Б1): 30 days; the account erased — its rows gone; a company closed — its rows gone
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e4780000-0000-4000-8000-000000000006', 'err6@a.test', '{"full_name":"Err Six"}'),
+  ('e4780000-0000-4000-8000-000000000007', 'err7@x.test', '{"full_name":"Err Seven"}');
+insert into public.companies (id, name) values ('c4820000-0000-4000-8000-000000000001', 'T482 co');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000006', 'office', 'active'),
+  ('c4820000-0000-4000-8000-000000000001', 'e4780000-0000-4000-8000-000000000007', 'owner', 'active');
+insert into platform.client_errors (company_id, user_id, app_version, platform, os, kind, fingerprint, first_at, last_at, day) values
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000006', 'other', 'ios', 'other', 'js', repeat('1', 64), now() - interval '31 days', now() - interval '31 days', ((now() at time zone 'utc')::date - 31)),
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000006', 'other', 'ios', 'other', 'js', repeat('2', 64), now() - interval '29 days', now() - interval '29 days', ((now() at time zone 'utc')::date - 29)),
+  ('ca000000-0000-0000-0000-000000000000', 'e4780000-0000-4000-8000-000000000006', 'other', 'ios', 'other', 'js', repeat('3', 64), now(), now(), (now() at time zone 'utc')::date),
+  ('c4820000-0000-4000-8000-000000000001', 'e4780000-0000-4000-8000-000000000007', 'other', 'ios', 'other', 'js', repeat('4', 64), now(), now(), (now() at time zone 'utc')::date),
+  (null, 'e4780000-0000-4000-8000-000000000007', 'other', 'ios', 'other', 'js', repeat('5', 64), now(), now(), (now() at time zone 'utc')::date);
+select app.purge_client_errors();
+select tst.ok((select array_agg(left(fingerprint, 1) order by fingerprint) = array['2', '3', '4', '5'] from platform.client_errors
+                where user_id in ('e4780000-0000-4000-8000-000000000006', 'e4780000-0000-4000-8000-000000000007')),
+              'T482 С8 a row older than 30 days purged, a younger one kept');
+-- С12: the account erased by the real path (app.erase_account) — every row of the person gone
+select app.erase_account('e4780000-0000-4000-8000-000000000006');
+select tst.ok((select count(*) = 0 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000006'), 'T482 С12 the account erased — its rows gone');
+-- С12: the company closed with its last owner — its rows gone, the person's rows without a company stay until his own erasure
+set local app.accepting_invite = 'on';  -- as app.erase_account does
+update public.companies set closed_at = now() where id = 'c4820000-0000-4000-8000-000000000001';
+select tst.ok((select count(*) = 0 from platform.client_errors where company_id = 'c4820000-0000-4000-8000-000000000001')
+          and (select count(*) = 1 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000007'),
+              'T482 С12 a closed company — its rows gone');
+delete from public.memberships where user_id = 'e4780000-0000-4000-8000-000000000007';
+delete from auth.users where id = 'e4780000-0000-4000-8000-000000000007';
+select tst.ok((select count(*) = 0 from platform.client_errors where user_id = 'e4780000-0000-4000-8000-000000000007'), 'T482 С12 a person removed from Auth — cascade');
+rollback;
+begin;
+-- a deleted account reports nothing
+insert into auth.users (id, email, raw_user_meta_data) values ('e4780000-0000-4000-8000-000000000006', 'err6@a.test', '{"full_name":"Err Six"}');
+update public.users set deleted_at = now() where id = 'e4780000-0000-4000-8000-000000000006';
+\set as_err6 'reset role; set request.jwt.claim.sub = ''e4780000-0000-4000-8000-000000000006''; set role authenticated;'
+:as_err6
+select tst.ok(public.report_client_errors('[{"kind":"js","message":"TypeError"}]') = 0, 'T482 a deleted account reports nothing');
+:as_super
+rollback;
+\echo 'T482 error reports: 30 days, erased with the account and the company ok'
+
+-- ======================================================================= #3395, spec 52 §15.9: Apple's refresh token for the revoke
+-- T484 (С6): rights — anon / authenticated read nothing and call nothing; only service_role calls the four functions
+:as_super
+select tst.ok(not has_table_privilege(r, t, p), format('T484 С6 %s: no %s on %s', r, p, t))
+  from unnest(array['anon', 'authenticated']) r,
+       unnest(array['app.apple_tokens', 'app.apple_token_tries', 'app.apple_revoke_failures']) t,
+       unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p;
+select tst.ok(not has_function_privilege(r, f, 'EXECUTE') and has_function_privilege('service_role', f, 'EXECUTE'),
+              format('T484 С6 %s: only service_role runs %s', r, f))
+  from unnest(array['public', 'anon', 'authenticated']) r,
+       unnest(array['public.apple_token_try(uuid)', 'public.apple_token_save(uuid,text,text)',
+                    'public.apple_token_get(uuid)', 'public.apple_token_drop(uuid,text)']) f
+;
+select tst.ok((select bool_and(prosecdef and proconfig @> array['search_path=""'])
+                 from pg_proc where oid in ('public.apple_token_try(uuid)'::regprocedure, 'public.apple_token_save(uuid,text,text)'::regprocedure,
+                                            'public.apple_token_get(uuid)'::regprocedure, 'public.apple_token_drop(uuid,text)'::regprocedure,
+                                            'public.apple_revoke_failed(uuid,text)'::regprocedure)),
+              'T484 the five are security definer with an empty search_path');
+select tst.ok((select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
+                where oid in ('app.apple_tokens'::regclass, 'app.apple_token_tries'::regclass, 'app.apple_revoke_failures'::regclass)),
+              'T484 the three tables: RLS enabled and forced');
+\echo 'T484 Apple tokens: only the server touches them ok'
+
+-- T485 (С1, С3, С4, С8): save → get → drop as the edge functions do it; a failure keeps only Apple's code
+begin;
+set role service_role;
+select public.apple_token_save('e4850000-0000-4000-8000-000000000001', 'com.example.app', 'rt-old');
+select public.apple_token_save('e4850000-0000-4000-8000-000000000001', 'com.example.app', 'rt-new');
+select tst.ok((select count(*) = 1 from public.apple_token_get('e4850000-0000-4000-8000-000000000001') g
+                where g.client_id = 'com.example.app' and g.refresh_token = 'rt-new'),
+              'T485 С1 one row per person, a new sign-in replaces the token');
+select tst.ok((select count(*) = 0 from public.apple_token_get('e4850000-0000-4000-8000-000000000002')), 'T485 no row — nothing to revoke');
+select tst.fails_like($q$select public.apple_token_save('e4850000-0000-4000-8000-000000000002', 'com.example.app', '')$q$,
+                      '%apple_token_save: empty%', 'T485 an empty token is refused');
+-- С8: reading does not take the token; the repeat finds it again
+select tst.ok((select count(*) = 1 from public.apple_token_get('e4850000-0000-4000-8000-000000000001')), 'T485 С8 the token stays until dropped');
+select public.apple_token_drop('e4850000-0000-4000-8000-000000000001');
+select tst.ok((select count(*) = 0 from public.apple_token_get('e4850000-0000-4000-8000-000000000001')), 'T485 С3 dropped after the revoke');
+select public.apple_token_save('e4850000-0000-4000-8000-000000000003', 'com.example.app', 'rt-three');
+select public.apple_token_drop('e4850000-0000-4000-8000-000000000003', 'invalid_client rt-three!');
+reset role;
+select tst.ok((select count(*) = 0 from app.apple_tokens where user_id = 'e4850000-0000-4000-8000-000000000003')
+          and (select code = 'invalid_clientrt-three' from app.apple_revoke_failures where user_id = 'e4850000-0000-4000-8000-000000000003'),
+              'T485 С4 after three refusals the row goes, the failure keeps only a cleaned code');
+select tst.ok(not exists (select 1 from app.apple_revoke_failures f where f.code like '%rt-new%'), 'T485 no token in the failures');
+-- a sign-in racing a deletion: no token is kept for an erased person
+insert into auth.users (id, email) values ('e4850000-0000-4000-8000-000000000006', 'apple6@t.test');
+update public.users set deleted_at = now() where id = 'e4850000-0000-4000-8000-000000000006';
+set role service_role;
+select public.apple_token_save('e4850000-0000-4000-8000-000000000006', 'com.example.app', 'rt-six');
+reset role;
+select tst.ok((select count(*) = 0 from app.apple_tokens where user_id = 'e4850000-0000-4000-8000-000000000006'),
+              'T485 a save that comes after the deletion keeps nothing');
+-- a passing trouble: the failure is noted, the token row stays for a later try; a word of only bad characters is «unknown»
+set role service_role;
+select public.apple_token_save('e4850000-0000-4000-8000-000000000004', 'com.example.app', 'rt-four');
+select public.apple_revoke_failed('e4850000-0000-4000-8000-000000000004', '<>!!');
+select public.apple_token_drop('e4850000-0000-4000-8000-000000000005', '***');
+reset role;
+select tst.ok((select count(*) = 1 from app.apple_tokens where user_id = 'e4850000-0000-4000-8000-000000000004')
+          and (select code = 'unknown' from app.apple_revoke_failures where user_id = 'e4850000-0000-4000-8000-000000000004')
+          and (select code = 'unknown' from app.apple_revoke_failures where user_id = 'e4850000-0000-4000-8000-000000000005'),
+              'T485 a failure keeps the token row; an empty cleaned word is «unknown», never a rolled-back drop');
+rollback;
+\echo 'T485 Apple tokens: save, replace, get, drop, failure code ok'
+
+-- T486: apple-token tries — once a minute per person
+begin;
+set role service_role;
+select tst.ok(public.apple_token_try('e4860000-0000-4000-8000-000000000001'), 'T486 the first try passes');
+select tst.ok(not public.apple_token_try('e4860000-0000-4000-8000-000000000001'), 'T486 a second try within the minute does not');
+select tst.ok(public.apple_token_try('e4860000-0000-4000-8000-000000000002'), 'T486 another person is not held');
+select tst.ok(not public.apple_token_try(null), 'T486 no person — no');
+reset role;
+update app.apple_token_tries set at = now() - interval '61 seconds' where user_id = 'e4860000-0000-4000-8000-000000000001';
+set role service_role;
+select tst.ok(public.apple_token_try('e4860000-0000-4000-8000-000000000001'), 'T486 after a minute it passes again');
+reset role;
+rollback;
+\echo 'T486 Apple token exchange: once a minute ok'
 
 \echo 'ALL TESTS PASSED'

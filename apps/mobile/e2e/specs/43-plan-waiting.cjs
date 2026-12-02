@@ -47,10 +47,18 @@ exports.run = async (h) => {
   h.expect(/\/job\/schedule/.test(p.url()), `the form for the job opens (${p.url()})`);
   await p.getByTestId("vf-date-row-button").locator("visible=true").first().click(); // the day — DateField (spec 56 wave 5б)
   await p.getByTestId("vf-date-panel").locator("visible=true").first().waitFor({ timeout: 4000 });
-  await p.getByTestId("vf-date-day-next").locator("visible=true").first().click(); // «Следующий месяц»
   // next month of the company's calendar, the 15th (a day key: labelled in UTC, as the calendar does — П4b)
   const [ny, nm] = todayKey().split("-").map(Number);
   const nextKey = new Date(Date.UTC(ny, nm, 15)).toISOString().slice(0, 10);
+  // «Следующий месяц» until that month shows: the calendar opens on the month of the form's day, which on the last day of a
+  // month is already the next one (#3225: the nightly of 30.11 went red here — one blind «›» went to the month after)
+  const firstDay = () => p.evaluate(() => [...document.querySelectorAll('[data-testid^="vf-date-day-2"]')].find((e) => e.offsetParent !== null)?.getAttribute("data-testid") ?? "");
+  for (let i = 0; i < 2 && (await p.getByTestId(`vf-date-day-${nextKey}`).locator("visible=true").count()) === 0; i++) {
+    const was = await firstDay();
+    await p.getByTestId("vf-date-day-next").locator("visible=true").first().click();
+    // the grid turned to the next month (its first day changed)
+    await p.waitForFunction((w) => ([...document.querySelectorAll('[data-testid^="vf-date-day-2"]')].find((e) => e.offsetParent !== null)?.getAttribute("data-testid") ?? "") !== w, was, { timeout: 3000 });
+  }
   const label = new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${nextKey}T12:00:00Z`));
   const cell = p.getByTestId(`vf-date-day-${nextKey}`).locator("visible=true").first();
   h.expect((await cell.getAttribute("aria-label")) === label, `the day says its full date (${label})`);

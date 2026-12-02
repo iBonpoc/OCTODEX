@@ -51,7 +51,8 @@ exports.run = async (h) => {
   h.expect(JSON.stringify(cardDocs) === JSON.stringify(["view-doc-client", "view-doc-shop-order"]), `the card: «Чертёж» and «Заказ материалов» only (${cardDocs})`);
   h.expect(/Чертёж/.test(await text("view-doc-client")) && /Заказ материалов/.test(await text("view-doc-shop-order")), "their names");
   await docsFor(p, "view-doc-crew");
-  h.expect((await tid("view-doc-crew").count()) === 1 && (await tid("view-doc-shop").count()) === 1, "«⋯ → Документы бригады»: the cut and the shop drawings");
+  // #3526 (founder 02.12): the shop drawings G-1/G-2 are gone — the cut only
+  h.expect((await tid("view-doc-crew").count()) === 1 && (await tid("view-doc-shop").count()) === 0, "«⋯ → Документы бригады»: the cut, no shop drawings");
   await h.shot("crew-docs");
   await docsFor(p, "view-docs");
   await sheetGone(p);
@@ -86,11 +87,18 @@ exports.run = async (h) => {
   h.expect(before.every((k) => now.includes(k)), "the estimate's own lines stay");
   await tid("view-action-open").waitFor({ timeout: 8000 });
   h.expect((await tid("view-action-make").count()) === 0 && (await tid("view-open-other").count()) === 0, "no «Сделать смету», no «другая смета»: it is this one");
+  // founder 29.11 (#3182): no «Позвонить · SMS · Маршрут» on the measurement (they are the client's)
+  h.expect((await p.locator('[data-testid="view-call"], [data-testid="view-sms"], [data-testid="view-route"]').locator("visible=true").count()) === 0, "no call / SMS / route row on the measurement");
+  // founder 29.11: «Править чертёж» together with the step in «Сейчас» (a row where both fit, DS §7.4; on 390 the pair stacks)
+  h.expect((await tid("view-now").locator('[data-testid="view-edit"]').count()) === 1, "«Править чертёж» stands in «Сейчас» with the step");
   await h.shot("after-link");
 
-  // «Лид» → the lead; back; «Открыть смету» → that estimate
-  // #3028: «Лид» is a place in the row of actions (no loose «Открыть лид ›» line)
-  await pressWhenStill(tid("view-open-who"));
+  // «Открыть лид» (in «⋯» — founder 29.11: the lead's buttons are not the measurement's) → the lead; back; «Открыть смету» — the step → that estimate
+  const more = async (name) => {
+    await pressWhenStill(p.getByTestId("view-more").locator("visible=true").first().getByRole("button"));
+    await p.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await more("Открыть лид");
   await waitFor(() => new URL(p.url()).pathname === `/lead/${lead.id}`, `«Открыть лид» opens the lead (${p.url()})`);
   // the lead's card: the measurement's buttons on top of «Обзор», above the events (not at the very bottom)
   await tid("module-place-lead").waitFor({ timeout: 8000 });

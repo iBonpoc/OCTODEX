@@ -77,6 +77,16 @@ export function taskProgress(tasks: readonly Task[]): { total: number; done: num
 }
 
 /** search: the title, the description and the name of what it is tied to */
+/**
+ * Where a tap on «К чему» of the task form goes (#3210, founder 29.11: «меня выкидывают из создания задачи и открывается просто
+ * этот же клиент»): a new task — nowhere, the form stays (what is typed is not lost); the screen the form is on — nowhere either;
+ * a saved task opened elsewhere (the «Задачи» list) — its subject (13 §3.7, spec 90).
+ */
+export function subjectLink(href: string | undefined, at: { saved: boolean; here: string }): string | undefined {
+  if (!href || !at.saved) return undefined;
+  return href.split("?")[0] === at.here ? undefined : href;
+}
+
 export function matchTask(db: Parameters<typeof taskSubject>[0], t: Task, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;

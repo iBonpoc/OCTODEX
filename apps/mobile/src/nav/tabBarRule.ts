@@ -13,7 +13,7 @@ import { sectionOfRoute, type SectionId } from "./sections";
 
 /** creating or editing something, signing, signing in, the client page, the legal texts */
 export const NO_TAB_BAR = [
-  "auth/company", "auth/invite", "auth/sign-in", "auth/terms", "auth/trade",
+  "auth/callback", "auth/company", "auth/invite", "auth/sign-in", "auth/terms", "auth/trade",
   // a catalog item is a form («Новая позиция» / edit, «Сохранить»): a tab would drop what is not saved (review #274)
   "catalog/[id]",
   // founder 21.11 (#2350): an object's card keeps the tab bar — its next step lives in the «Сейчас» card at the top, no pinned slab
@@ -122,8 +122,11 @@ export function appStackRoutes(state: NavState): string[] {
 
 /** routes that are no place of any tab: they light none (prototype audit 12 §1 — «Поиск» lit «Главная») */
 export const LIGHTS_NO_TAB: readonly string[] = ["search"];
-/** the bar's own targets that are cards over the tabs, not tabs («Деньги» → /finance, its lists): they light their section, not the tab lying under them */
-export const LIGHTS_OWN: readonly string[] = ["finance", "estimates"];
+/** the bar's own targets that are cards over the tabs, not tabs: they light their section, not the tab lying under them. «Деньги» opens
+ *  /invoice (#3025; /finance redirects there) and its segment switches «Сметы · Счета · Оплаты» (features/moneyTabs HREF) — all three
+ *  light «Деньги» (#3197: /invoice was missing, the tab the press came from stayed lit); «Расходы» (/money, opened from «Ещё») is money
+ *  too — it lights «Деньги», not the «Ещё» under it (#3228) */
+export const LIGHTS_OWN: readonly string[] = ["finance", "estimates", "invoice", "payments", "money"];
 
 /** the tab a card was opened from: the focused route of the tab navigator lying under the cards; none when the tabs are on top
  *  or not in the stack (a deep link) */
