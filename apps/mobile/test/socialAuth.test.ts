@@ -60,7 +60,7 @@ describe("appleName — С4", () => {
   });
 });
 
-describe("socialError", () => {
+describe("socialError — С3", () => {
   it("words of the app, never the provider's text", () => {
     expect(socialError("User is banned")).toBe("auth.err.blocked");
     expect(socialError("TypeError: Failed to fetch")).toBe("auth.err.network");
@@ -71,32 +71,47 @@ describe("socialError", () => {
 });
 
 // the tick for Apple / Google: the email is unknown before, so it counts only for a session of THAT way in, for 10 minutes
-describe("rememberSocialAgreement", () => {
+describe("rememberSocialAgreement — С6", () => {
   const kv = () => {
     const m = new Map<string, string>();
     return { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => void m.set(k, v), removeItem: async (k: string) => void m.delete(k), m };
   };
-  it("a Google tick counts for a Google session, not for Apple, not for a code session", async () => {
+  const at = (ms: number) => new Date(ms).toISOString();
+  it("a Google tick counts for an account with Google, signed in at or after the tick", async () => {
     const s = kv();
     const now = Date.now();
-    await rememberSocialAgreement(s, "google", new Date(now).toISOString());
-    expect(await peekAgreement(s, "ana@gmail.com", now + 1000, "google")).not.toBeNull();
-    expect(await peekAgreement(s, "ana@gmail.com", now + 1000, "apple")).toBeNull();
-    expect(await peekAgreement(s, "ana@gmail.com", now + 1000, "email")).toBeNull();
+    await rememberSocialAgreement(s, "google", at(now));
+    expect(await peekAgreement(s, "ana@gmail.com", now + 1000, { providers: ["google"], signedInAt: at(now + 500) })).not.toBeNull();
+    // an account first made by email and linked to Google: its ways are [email, google]
+    expect(await peekAgreement(s, "ana@gmail.com", now + 1000, { providers: ["email", "google"], signedInAt: at(now + 500) })).not.toBeNull();
+  });
+  it("not for another way in, not without the session's facts", async () => {
+    const s = kv();
+    const now = Date.now();
+    await rememberSocialAgreement(s, "google", at(now));
+    expect(await peekAgreement(s, "ana@gmail.com", now + 1000, { providers: ["apple"], signedInAt: at(now + 500) })).toBeNull();
+    expect(await peekAgreement(s, "ana@gmail.com", now + 1000, { providers: ["email"], signedInAt: at(now + 500) })).toBeNull();
     expect(await peekAgreement(s, "ana@gmail.com", now + 1000)).toBeNull();
+  });
+  it("a session signed in BEFORE the tick (someone already in on this device) does not take it", async () => {
+    const s = kv();
+    const now = Date.now();
+    await rememberSocialAgreement(s, "google", at(now));
+    expect(await peekAgreement(s, "b@gmail.com", now + 1000, { providers: ["google"], signedInAt: at(now - 60_000) })).toBeNull();
   });
   it("only within its 10 minutes", async () => {
     const s = kv();
     const now = Date.now();
-    await rememberSocialAgreement(s, "apple", new Date(now).toISOString());
-    expect(await peekAgreement(s, "x@privaterelay.appleid.com", now + PENDING_SOCIAL_TTL_MS, "apple")).not.toBeNull();
-    expect(await peekAgreement(s, "x@privaterelay.appleid.com", now + PENDING_SOCIAL_TTL_MS + 1, "apple")).toBeNull();
+    const social = { providers: ["apple"], signedInAt: at(now + 1) };
+    await rememberSocialAgreement(s, "apple", at(now));
+    expect(await peekAgreement(s, "x@privaterelay.appleid.com", now + PENDING_SOCIAL_TTL_MS, social)).not.toBeNull();
+    expect(await peekAgreement(s, "x@privaterelay.appleid.com", now + PENDING_SOCIAL_TTL_MS + 1, social)).toBeNull();
   });
   it("an email tick still needs its own email (unchanged)", async () => {
     const s = kv();
     await rememberAgreement(s, "a@a.test");
     expect(await peekAgreement(s, "a@a.test")).not.toBeNull();
-    expect(await peekAgreement(s, "b@a.test", Date.now(), "google")).toBeNull();
+    expect(await peekAgreement(s, "b@a.test", Date.now(), { providers: ["google"], signedInAt: at(Date.now()) })).toBeNull();
     expect(s.m.has(PENDING_LEGAL_KEY)).toBe(true);
   });
 });

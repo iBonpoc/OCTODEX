@@ -88,11 +88,11 @@ export async function signInApple(): Promise<SocialResult> {
     return (e as Error)?.message || "apple";
   }
   if (!cred.identityToken) return "apple: no token";
-  const { error } = await supabase.auth.signInWithIdToken({ provider: "apple", token: cred.identityToken, nonce: raw });
+  const { data, error } = await supabase.auth.signInWithIdToken({ provider: "apple", token: cred.identityToken, nonce: raw });
   if (error) return error.message;
   const name = appleName(cred.fullName);
-  // the first sign-in only: kept at once, the company step reads it (a failure here does not undo the sign-in)
-  if (name) await supabase.auth.updateUser({ data: { full_name: name } }).catch(() => {});
+  // the first sign-in only, and never over a name the person has (an account linked by the same email keeps its own)
+  if (name && !data.user?.user_metadata?.full_name) await supabase.auth.updateUser({ data: { full_name: name } }).catch(() => {});
   return null;
 }
 

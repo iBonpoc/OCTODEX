@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { useAuth } from "@/cloud/auth";
 import { finishCallback, parseCallback, socialError } from "@/cloud/socialAuth";
-import { legalErrorKey } from "@/features/legal";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { Empty, Screen } from "@/ui/surfaces";
@@ -15,8 +14,8 @@ const WAIT_MS = 15000;
 /**
  * Where «Продолжить с Google» comes back (#1822, spec 52 §15.2): the site — /auth/callback?code=… (the client exchanges
  * the code itself: PKCE + detectSessionInUrl); a phone — gorix://auth/callback when the window handed the address to
- * the app instead of returning it (the app was closed meanwhile). Then the consent goes to the server (the tick of the
- * sign-in screen) and the way on, as after a code. An error or a refusal — words and «Назад ко входу».
+ * the app instead of returning it (the app was closed meanwhile). Then on to the company step; the consent is the session's
+ * own check (the tick of THIS way in, made before this sign-in — else LegalGate asks). An error — words and «Назад ко входу».
  */
 export default function AuthCallback() {
   const { t } = useI18n();
@@ -40,17 +39,14 @@ export default function AuthCallback() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
-  // signed in: the consent, then on (the company step or the app)
+  // signed in: never «agree» here (security-check #1822 №1) — the session's own check took the tick of the sign-in screen
+  // only if it was made for THIS way in and before this sign-in (cloud/auth.tsx checkLegal); without it LegalGate asks
   useEffect(() => {
-    if (!auth.session || started.current) return;
+    if (!auth.session || !auth.legalChecked || started.current) return;
     started.current = true;
     setErr(null);
-    void auth.agree().then((e) => {
-      const k = legalErrorKey(e);
-      if (k) return setErr(t(k));
-      router.replace("/auth/company");
-    });
-  }, [auth.session, auth, t]);
+    router.replace("/auth/company");
+  }, [auth.session, auth.legalChecked]);
 
   useEffect(() => {
     if (auth.session) return;

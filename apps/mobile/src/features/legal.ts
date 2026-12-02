@@ -51,8 +51,9 @@ export async function rememberSocialAgreement(store: Pick<KV, "setItem">, via: S
  */
 export async function peekAgreement(
   store: Pick<KV, "getItem">, email: string | null | undefined, now = Date.now(),
-  /** the session's way in (app_metadata.provider): a tick made for Apple / Google counts only for a session of it */
-  provider?: string | null,
+  /** the session's ways in (app_metadata.providers) and its sign-in time: a tick made for Apple / Google counts only for an
+   *  account that has that way and a sign-in at or after the tick (a tick left by a window that never came back is no one else's) */
+  social?: { providers?: readonly string[] | null; signedInAt?: string | null } | null,
 ): Promise<typeof LEGAL_VERSIONS | null> {
   try {
     const v = JSON.parse((await store.getItem(PENDING_LEGAL_KEY)) ?? "null") as { versions?: Record<string, string>; email?: string; via?: string; at?: string } | null;
@@ -61,7 +62,8 @@ export async function peekAgreement(
       v?.via &&
       v.versions?.terms === LEGAL_VERSIONS.terms &&
       v.versions.privacy === LEGAL_VERSIONS.privacy &&
-      v.via === provider &&
+      !!social?.providers?.includes(v.via) &&
+      Date.parse(social.signedInAt ?? "") >= Date.parse(v.at ?? "") &&
       age >= 0 &&
       age <= PENDING_SOCIAL_TTL_MS
     )
@@ -130,12 +132,12 @@ export async function resolveLegal(
     accept: () => Promise<LegalStatus>;
     status: () => Promise<LegalStatus>;
     now?: number;
-    /** the session's way in (#1822): «apple» / «google» take a tick made for that button */
-    provider?: string | null;
+    /** the session's ways in and sign-in time (#1822): «apple» / «google» take a tick made for that button, before this sign-in */
+    social?: { providers?: readonly string[] | null; signedInAt?: string | null } | null;
   },
 ): Promise<LegalState> {
   try {
-    if (await peekAgreement(deps.store, email, deps.now, deps.provider)) {
+    if (await peekAgreement(deps.store, email, deps.now, deps.social)) {
       const s = legalState(await deps.accept());
       await deps.store.removeItem(PENDING_LEGAL_KEY).catch(() => {});
       return s;

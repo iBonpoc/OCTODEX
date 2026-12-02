@@ -205,12 +205,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** a tick remembered on the sign-in screen goes to the server first; otherwise just ask where the person stands */
   const checkLegal = useCallback(
-    (email: string | null | undefined, provider?: string | null) => {
+    (email: string | null | undefined, social?: { providers?: readonly string[] | null; signedInAt?: string | null }) => {
       sessionEmail.current = email ?? null;
       if (legalRun.current) return legalRun.current;
       const ticket = tickets.take();
       legalRun.current = (async () => {
-        const st = await resolveLegal(email, { store: AsyncStorage, accept: acceptLegal, status: legalStatus, provider });
+        const st = await resolveLegal(email, { store: AsyncStorage, accept: acceptLegal, status: legalStatus, social });
         // no network or an old server: «unknown» never blocks the work; asked again (the retry effect below)
         if (tickets.isNewest(ticket)) setLegal(st);
         setLegalChecked(true);
@@ -363,7 +363,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (s: Session) => {
       const mems = await reloadMemberships();
       const r = await gone.run(s.user.id, !!mems?.length);
-      if (r === false) await checkLegal(s.user.email, s.user.app_metadata?.provider as string | undefined);
+      if (r === false) await checkLegal(s.user.email, { providers: s.user.app_metadata?.providers as string[] | undefined, signedInAt: s.user.last_sign_in_at });
       return r;
     },
     [reloadMemberships, checkLegal, gone],
