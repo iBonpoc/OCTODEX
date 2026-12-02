@@ -96,6 +96,8 @@ describe("tear-off (С1–С6) and «Только снять»", () => {
   it("С6: a replaced downspout of 22 ft with the 10 ft step — «Снять старый водосток» 30 ft (Д1), by its own storey; the new one is still there", () => {
     const p = computeGutterParts({ runs: [run({ id: "1", lengthIn: 240, story: 2 })], corners: [], downspouts: [ds({ id: "d1", runId: "1", heightIn: 264, tearOff: true })] }).parts;
     expect(q(p, "labor.tearoff_ds.story2")).toBe("30");
+    // the line says why: rounded up as the new downspout is (§2.3)
+    expect(p.find((x) => x.key === "labor.tearoff_ds.story2")!.why).toMatchObject({ rule: "ds_round_up", params: { lengthIn: 264, stepFt: 10, ft: 30 } });
     expect(q(p, "labor.downspout.story2")).toBe("1");
     expect(q(p, "labor.haul")).toBe("1");
   });
@@ -117,5 +119,9 @@ describe("tear-off (С1–С6) and «Только снять»", () => {
     expect(keys(p).filter((k) => k.startsWith("labor.")).sort()).toEqual(["labor.downspout.story1", "labor.guard_install", "labor.install.story1"]);
     expect(q(p, "gutter.k.6.alu_032.white")).toBe("40");
     expect(q(p, "guardpiece.micromesh.k.6")).toBe("10");
+  });
+  it("a replaced downspout without its run is said once", () => {
+    const { advice } = computeGutterParts({ runs: [], corners: [], downspouts: [ds({ id: "d1", runId: "x", tearOff: true })] });
+    expect(advice.filter((a) => a.code === "downspout_without_run")).toHaveLength(1);
   });
 });

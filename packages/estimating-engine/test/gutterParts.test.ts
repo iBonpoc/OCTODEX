@@ -1032,8 +1032,8 @@ describe("G2 (v43): elbows bent on site vs bought, angles, offset styles, a down
     });
   });
 
-  it("the parts rule is version 7 (estimates of version 6 say «расчёт изменился», #1165)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("8") // 8 — spec 73 (gutterGuardsRemoval.test.ts);
+  it("the parts rule is version 8 (spec 73; estimates of version 6 say «расчёт изменился», #1165)", () => {
+    expect(GUTTER_PARTS_VERSION).toBe("8"); // 8 — spec 73 (gutterGuardsRemoval.test.ts)
   });
   it("fieldElbowsOf: own bends when any, else the company's", () => {
     expect(fieldElbowsOf({ shape: "rect", dsStyle: "plain", elbowBend: "field", elbows: [{ style: "A", qty: 0 }] })).toEqual([{ style: "A", qty: 3 }]);

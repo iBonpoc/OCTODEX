@@ -60,9 +60,6 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
     const it = catalogMatch(pool, alt)[0];
     if (it) return it;
   }
-  // М8 («Расход v2» PR-2): a copper or zinc job's screw, anchor or strap strip carries its metal; a company that priced the same fastener
-  // without a metal keeps that price until it prices the metal's own (no mark — the director's decision on §5а №2, as #2000). Only an
-  // item WITHOUT a metal: a stainless screw never prices a copper one
   // С5 (spec 33-consumption §2.4, spec 73): before v8 the tear-off had no storey — a company's «Tear-off» item without a storey prices
   // every storey until the company prices one of its own (the storey's own item wins above); nothing is moved
   if (want.work === "tearoff" && want.story) {
@@ -70,6 +67,9 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
     const it = catalogMatch(pool.filter((x) => !x.attributes?.story), plain)[0];
     if (it) return it;
   }
+  // М8 («Расход v2» PR-2): a copper or zinc job's screw, anchor or strap strip carries its metal; a company that priced the same fastener
+  // without a metal keeps that price until it prices the metal's own (no mark — the director's decision on §5а №2, as #2000). Only an
+  // item WITHOUT a metal: a stainless screw never prices a copper one
   if (want.metal && METAL_FALLBACK_PARTS.has(want.part ?? "")) {
     const { metal: _m, ...plain } = want;
     const it = catalogMatch(pool.filter((x) => !x.attributes?.metal), plain)[0];
@@ -180,6 +180,9 @@ export function priceFromOtherDegree(catalog: readonly CatalogItem[], p: Pick<Pa
   // М8 (review PR-2): a copper fastener priced by the same fastener without a metal borrows its price too — its own name in the line, and
   // the price list still shows its own item missing («Создать позиции сразу» makes it; its price is then its own)
   if (p.attrs.metal && METAL_FALLBACK_PARTS.has(p.attrs.part ?? "") && it.attributes?.metal !== p.attrs.metal) return true;
+  // С5 (spec 73): a storey's tear-off priced by the old item without a storey borrows it — the line keeps its own name, the price list
+  // shows the storey's own item missing (its price may differ: §2.15 п.8)
+  if (p.attrs.work === "tearoff" && p.attrs.story && !it.attributes?.story) return true;
   // the #871 «A» name of the 45° elbow is the same elbow under its old name — not another degree
   return p.attrs.part === "elbow" && p.attrs.shape === "round" && ROUND_DEFAULT_STYLES.has(p.attrs.style ?? "") && it.attributes?.style !== p.attrs.style;
 }
@@ -260,7 +263,9 @@ export function sampleJob(raw: unknown): MeasurementInput {
  * the same item. A line with no part (labor: work, storey) or a part the sample job has no row for stays as it is.
  */
 export function starterWant(settings: unknown, match: Record<string, string>): Record<string, string> {
-  if (!match.part) return match;
+  // a labor by storey a starter names without one (the tear-off of «Замена», spec 73): the 1st storey's item first; a company's old item
+  // without a storey still serves (the line's wider match), never one of another storey
+  if (!match.part) return match.work && !match.story && LABOR_PARTS.some((x) => x.attrs.work === match.work && x.attrs.story) ? { ...match, story: "1" } : match;
   const row = materialRows(settings).find((r) => matchAttrs(r.part).part === match.part);
   return row ? { ...matchAttrs(row.part), ...match } : match;
 }

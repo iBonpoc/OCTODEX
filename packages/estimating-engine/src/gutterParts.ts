@@ -1065,11 +1065,14 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   }
   for (const d of tornDs) {
     const run = allRuns.get(d.runId);
-    if (!run) { advice.push({ code: "downspout_without_run", downspoutId: d.id }); continue; }
-    // the downspout's own length, no bends on site; rounded as the new one is (Д1: one rule in one estimate)
-    const billIn = dsRoundedIn(downspoutLengthIn(d, run.story, rules), rules.dsRoundUpFt);
+    // a new downspout without its run is said once, by the loop above
+    if (!run) { if (goneDsIds.has(d.id)) advice.push({ code: "downspout_without_run", downspoutId: d.id }); continue; }
+    // the downspout's own length, no bends on site; rounded as the new one is (Д1: one rule in one estimate), and says so (§2.3)
+    const lenIn = downspoutLengthIn(d, run.story, rules);
+    const billIn = dsRoundedIn(lenIn, rules.dsRoundUpFt);
     const st = storyKey(dsStoryOf(d, run.story));
-    acc.add({ key: `labor.tearoff_ds.story${st}`, section: "labor", unit: "ft", use: "estimate", kind: "labor", attrs: { work: "tearoff_ds", story: st } }, ft(dec(billIn)));
+    acc.add({ key: `labor.tearoff_ds.story${st}`, section: "labor", unit: "ft", use: "estimate", kind: "labor", attrs: { work: "tearoff_ds", story: st } }, ft(dec(billIn)),
+      rules.dsRoundUpFt > 1 ? { rule: "ds_round_up", params: { downspouts: 1, lengthIn: lenIn, stepFt: rules.dsRoundUpFt, ft: billIn / 12 }, setting: "dsRoundUpFt" } : undefined);
   }
   if ((tornRuns.length || tornDs.length) && rules.haulLine && input.haul !== false)
     acc.add({ key: "labor.haul", section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "haul" } }, 1);

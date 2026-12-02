@@ -388,7 +388,8 @@ export function runEnds(d: Pick<Drawing, "runs">, corners: FoundCorner[], tolIn 
       if (r.noCap?.[e]) return { kind: "join" };
       if (isOpenEnd(r, e)) return { kind: "cap" };
       const p = e ? r.b : r.a;
-      const joined = d.runs.some((o) => o.id !== r.id && sameStory(o, r) && (dist(o.a, p) <= tolIn || dist(o.b, p) <= tolIn));
+      // a run that only comes off («Только снять», spec 73) is no neighbour: the new run ends there with a cap
+      const joined = d.runs.some((o) => o.id !== r.id && o.attrs.install !== false && sameStory(o, r) && (dist(o.a, p) <= tolIn || dist(o.b, p) <= tolIn));
       if (joined) return { kind: "join" };
       return { kind: "cap" };
     }) as [RunEnd, RunEnd];
