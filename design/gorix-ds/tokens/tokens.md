@@ -420,6 +420,13 @@
 | `component.select.thumb` | 40 |
 | `component.select.swatchField` | 18 |
 | `component.select.swatchRow` | 24 |
+| `component.arcPicker.card.w` | 156 |
+| `component.arcPicker.card.h` | 212 |
+| `component.arcPicker.swatch.h` | 148 |
+| `component.arcPicker.arc.radius` | 620 |
+| `component.arcPicker.stepDeg` | 14 |
+| `component.arcPicker.minScale` | 0.86 |
+| `component.arcPicker.row.h` | 304 |
 | `component.rowOption` | 48 |
 | `component.choiceRow.sub` | 56 |
 | `component.choiceRow.avatar` | 32 |

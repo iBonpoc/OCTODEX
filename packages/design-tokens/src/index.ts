@@ -319,6 +319,10 @@ export const component = {
    *  the field; a list (not a menu) opens past `menuMaxItems` items or a label longer than `menuMaxChars`, or when a row has a picture;
    *  search from `searchFrom`; the picture of a part `thumb`; a colour's sample — `swatchField` in the field, `swatchRow` in the list */
   select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 12, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
+  /** arc colour picker (DS §9б.7, sample S20, #3218): a card `card.w` × `card.h` (its colour fills `swatch.h`, the name below); the cards
+   *  ride a circle of `arc.radius` under the row, `stepDeg` apart, the side ones shrink to `minScale`; the row is `row.h` tall. The snap —
+   *  `motion.spring`; reduced motion — no inertia, at once */
+  arcPicker: { card: { w: 156, h: 212 }, swatch: { h: 148 }, arc: { radius: 620 }, stepDeg: 14, minScale: 0.86, row: { h: 304 } },
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
   /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 24
