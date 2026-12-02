@@ -18,6 +18,7 @@ import { RowsSection } from "@/features/showcase/Rows";
 import { BrandSection } from "@/features/showcase/Brand";
 import { IconsSection } from "@/features/showcase/Icons";
 import { ChoiceSection } from "@/features/showcase/Choice";
+import { ChoiceListsSection } from "@/features/showcase/ChoiceLists";
 import { ProtoObject } from "@/features/showcase/ProtoObject";
 import { ProtoLists } from "@/features/showcase/ProtoLists";
 import { ProtoV2 } from "@/features/showcase/ProtoV2";
@@ -56,6 +57,7 @@ export default function DesignSystemSection() {
       {s.id === "rows" ? <RowsSection /> : null}
       {s.id === "fields" ? <FieldsSection /> : null}
       {s.id === "choice" ? <ChoiceSection /> : null}
+      {s.id === "choice" ? <ChoiceListsSection /> : null}
       {s.id === "brand" ? <BrandSection /> : null}
       {s.id === "icons" ? <IconsSection /> : null}
       {s.id === "proto" ? (
