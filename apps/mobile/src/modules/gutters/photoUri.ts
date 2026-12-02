@@ -1,22 +1,7 @@
 /**
- * A photo's address the screen may load (e2e 149, CI 08.11). On the web the file picker gives a `blob:` address of the
- * open page; the phone's copy of the data keeps it, but after a reload (or in another tab) it points at nothing — the
- * preview stays empty and the browser logs ERR_FILE_NOT_FOUND. Such an address is shown only while the page that made
- * it is open; otherwise the tile shows the picture sign, like a photo that lives on the server. Pure but for the set of
- * this page's addresses.
+ * A photo's address the screen may load (e2e 149, CI 08.11) — the same rule as a visit's photo (features/photoUri.ts): on the
+ * web a `blob:` of the open page loads; one of an earlier page loads at the address revived from its file kept in IndexedDB
+ * (#1523, data/webPhotos.ts), otherwise the tile shows the picture sign, like a photo that lives on the server. One rule for
+ * the core and the module, so a measurement's photo also survives a reload.
  */
-import { photoFileUri } from "@/data/photoPath";
-
-const here = new Set<string>();
-
-/** an address the picker made on this page (call it when a photo is added) */
-export function madeHere(uri: string | undefined): void {
-  if (uri && uri.startsWith("blob:")) here.add(uri);
-}
-
-/** the address to load, or undefined: a `blob:` of another page (dead) is never loaded */
-export function liveUri(uri: string | undefined, made: ReadonlySet<string> = here): string | undefined {
-  if (!uri) return undefined;
-  // #786 Ф-1а: a photo kept in the permanent folder is read under this run's folder (the iOS path changes with an update)
-  return uri.startsWith("blob:") && !made.has(uri) ? undefined : photoFileUri(uri);
-}
+export { liveUri, madeHere } from "@/features/photoUri";

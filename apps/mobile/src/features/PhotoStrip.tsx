@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { liveUri } from "./photoUri";
+import { onWebPhotos, webPhotosReady } from "@/data/webPhotos";
 import { gridTile } from "./photoGrid";
 import { needsPut, offsetOf, pageOf, stepPage } from "./photoPager";
 import type { PickedPhoto } from "@/data/photoShrink";
@@ -27,6 +28,13 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
   const store = useStore();
   const prepareAgain = onPrepare ?? ((id: string) => store.preparePhotoAgain({ photoId: id }));
   const [opened, setOpen] = useState<Photo | null>(null);
+  // #1523: on the web, the photos of an earlier page are shown once their files kept in IndexedDB are revived
+  const [, revived] = useState(0);
+  useEffect(() => {
+    const off = onWebPhotos(() => revived((n) => n + 1));
+    void webPhotosReady();
+    return off;
+  }, []);
   // #3076: in the grid the thumbnails fill the width — 4 in a row on a phone, more where `photoThumb` fits more (no new size: the
   // width is the container's, the least size is `photoThumb`)
   const [gridW, setGridW] = useState(0);
