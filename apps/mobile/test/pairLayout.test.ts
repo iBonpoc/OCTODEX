@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { component, layout, space } from "@octo/design-tokens";
-import { buttonNeed, buttonPairLayout, fieldRowLayout, pairShell } from "../src/ui/pairLayout";
+import { buttonNeed, buttonPairLayout, fieldRowLayout, pairOrder, pairShell } from "../src/ui/pairLayout";
 
 const PHONE = 390 - space[4] * 2; // the content of a 390 phone (the screen's gutters)
 
@@ -110,5 +110,28 @@ describe("unit:pairLayout — #3151 a pair does not jump under the finger", () =
     // the web measures before the first paint (useLayoutEffect), so the site never shows the hidden pair
     expect(p).toMatch(/useLayoutEffect\(\(\) => \{\s*if \(Platform\.OS !== "web" \|\| w\) return;/);
     expect(p).toMatch(/ref=\{box\}/);
+  });
+});
+
+describe("unit:pairLayout — #3647 the order in a pair (DS §7.3 «Порядок в паре», HIG «Alerts»; §7.4)", () => {
+  it("in a row — halves or by words — the second on the left, the main on the right (as ActionBar)", () => {
+    expect(pairOrder("row")).toEqual(["second", "main"]);
+    expect(pairOrder("words")).toEqual(["second", "main"]);
+  });
+  it("in the column the main is on top", () => {
+    expect(pairOrder("column")).toEqual(["main", "second"]);
+  });
+  it("two equals (both secondary — the estimate's 2 × 2, DS §8.2а) keep the reading order: main first", () => {
+    expect(pairOrder("row", true)).toEqual(["main", "second"]);
+    expect(pairOrder("words", true)).toEqual(["main", "second"]);
+    const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+    expect(p).toMatch(/const equal = !!second && \(main\.variant \?\? "primary"\) === \(second\.variant \?\? "secondary"\)/);
+  });
+  it("ButtonPair lays both row branches by pairOrder and keeps the round icon after them, at the row's end", () => {
+    const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+    const pair = p.slice(p.indexOf("export function ButtonPair"), p.indexOf("export function ButtonMenu"));
+    expect(pair).toMatch(/const mainFirst = pairOrder\(how, equal\)\[0\] === "main"/);
+    expect(pair).toMatch(/\{mainFirst \? byWords\.main : byWords\.second\}\s*\{mainFirst \? byWords\.second : byWords\.main\}\s*\{square\}/);
+    expect(pair).toMatch(/\{mainFirst \? halves\.main : halves\.second\}\s*\{mainFirst \? halves\.second : halves\.main\}\s*\{square\}/);
   });
 });
