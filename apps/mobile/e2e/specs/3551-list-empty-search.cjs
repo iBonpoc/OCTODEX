@@ -15,10 +15,10 @@ exports.run = async (h) => {
   };
   // estimates: segments are views, not filters — the plain «Ничего не нашлось»
   await h.go("/estimates");
-  await tid("estimates-search").waitFor({ timeout: 10000 });
-  await search("estimates");
-  await tid("estimates-empty-search").waitFor({ timeout: 5000 });
-  h.expect((await tid("estimates-empty-search").innerText()).includes(Q), "estimates: «Ничего не нашлось» names the search");
+  await tid("est-list-search").waitFor({ timeout: 10000 });
+  await search("est-list");
+  await tid("est-list-empty-search").waitFor({ timeout: 5000 });
+  h.expect((await tid("est-list-empty").innerText()).includes(Q), "estimates: «Ничего не нашлось» names the search");
   await h.shot("estimates-empty-search");
 
   // clients: under «Должны» — «в этом отборе» + «Искать во всех» → «Все», then the plain «Ничего не нашлось»
