@@ -55,6 +55,13 @@ export const fitKey = (text: string, fontScale: number): string => `${fontScale}
 export function natFor(m: FitMeasure, key: string): number {
   return m.key === key ? m.w : 0;
 }
+/** the box's width while it is (re)measured: the last measured width (the box never collapses to a space's width between two
+ *  sums — 308 caught «$123,456.78» in a 5-wide box), nothing at the first drawing */
+export const fitBoxWidth = (m: FitMeasure, nat: number): number | undefined => (nat > 0 ? nat : m.w > 0 ? m.w : undefined);
+/** the room the box had, read only for the width it was laid out at (`box`): a room measured for another width (the box while
+ *  re-measuring) would shrink the new words into the old box for a frame — unknown instead (scale 1, the box clips) */
+export type FitRoom = { box: number | undefined; w: number };
+export const roomFor = (r: FitRoom, box: number | undefined): number => (r.box === box ? r.w : 0);
 
 /** where the header is folded (pt of scroll); an editor never folds */
 export function foldEnd(kind: HeaderKind): number {

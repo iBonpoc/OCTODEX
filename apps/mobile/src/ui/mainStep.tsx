@@ -6,7 +6,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "./controls";
 import { Icon, Press, T } from "./primitives";
 import { foldMotion, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed, type FoldFrom } from "./mainStepRules";
-import { fitKey, fitScale, natFor, type FitMeasure } from "./templates/headerMath";
+import { fitBoxWidth, fitKey, fitScale, natFor, roomFor, type FitMeasure, type FitRoom } from "./templates/headerMath";
 import { useFontScale } from "./fontScale";
 import type { MainAction } from "./templates/types";
 
@@ -227,16 +227,19 @@ function TotalPart({ total, onNeed }: { total: MainStepTotal; onNeed?: (need: nu
  */
 function FitText({ v, tone, text, floor, testID, onNat }: { v: "title" | "caption"; tone?: "mut"; text: string; floor: number; testID?: string; onNat?: (w: number) => void }) {
   const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
-  const [room, setRoom] = useState(0);
+  const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   const fontScale = useFontScale();
-  // #3697: measured for these words at this text size, else measured again in this very drawing (the layer below is keyed)
+  // #3697: measured for these words at this text size, else measured again in this very drawing (the layer below is keyed); the
+  // box keeps its last width meanwhile, and its room counts only for the width it was laid out at
   const key = fitKey(text, fontScale);
   const nat = natFor(measured, key);
+  const boxW = fitBoxWidth(measured, nat);
+  const room = roomFor(fit, boxW);
   const s = fitScale(nat, room, floor);
   const measuring = nat <= 0;
   return (
     // #3004: the measuring layer (ten thousand wide) is clipped here, or the page scrolls sideways (the editor's «Итого · налог» on 390)
-    <View testID={testID} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flexShrink: 1, minWidth: 0, width: measuring ? undefined : nat, maxWidth: "100%", overflow: "hidden" }}>
+    <View testID={testID} onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })} style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%", overflow: "hidden" }}>
       {/* the line's height (a space: no second copy of the words for the tests and the screen reader) */}
       <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
         <T v={v}> </T>
