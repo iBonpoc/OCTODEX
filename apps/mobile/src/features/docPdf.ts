@@ -11,9 +11,9 @@ import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
 import { contractInvoices, isContractKind } from "@/features/contractKind";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
-import { contractStatement, fmtUsd, invoiceOwes } from "@octo/estimating-engine";
+import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import { licenseLine, type PortalData } from "@/cloud/portal";
-import type { DB, Invoice, Payment } from "@/data/types";
+import type { ChangeOrder, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { getZone, zonedFormat } from "@/features/zone";
@@ -162,6 +162,53 @@ ${payInstructions(db, t)}`;
   return docPage({
     title,
     meta: [`${t("inv.date")}: ${day(inv.sentAt ?? inv.dueDate)}`, `${t("inv.due")}: ${day(inv.dueDate)}`],
+    footer: [title, company.name].filter(Boolean).join(" · "),
+    company,
+    body,
+    opts,
+  });
+}
+
+/**
+ * #3131 В3б (spec 82 §7, spec 75 §5): «Доп. работы №N к смете EST-…» — the client's copy, in THEIR language (rule 7): the
+ * lines (only the ones the client sees and, for an optional one, only when chosen), the tax and the total, how the client
+ * agreed («Согласовано устно: имя · дата» / the signature on site / by the link). The signed estimate is never changed: this is
+ * a document of its own, the second part of one contract.
+ */
+export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["company"], opts: DocOpts): string {
+  const t = tFor(opts.lang);
+  const money = docMoney;
+  const job = findJob(db, co.jobId);
+  const cust = db.customers.find((c) => c.id === job?.customerId);
+  const prop = db.properties.find((p) => p.id === job?.propertyId);
+  const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
+  const lines = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
+  const how =
+    co.status === "approved"
+      ? [
+          co.approvalMethod === "on_site" ? t("chg.how.signed") : co.approvalMethod === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
+          co.approvedAt ? docDay(co.approvedAt) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+  const body = `
+<p><b>${esc(t("portal.for"))}:</b> ${esc(cust?.name ?? "")}<br>${esc([prop?.address, prop?.city].filter(Boolean).join(", "))}</p>
+<h2>${esc(job?.title ?? "")}</h2>
+<table>
+<tr><th>${esc(t("chg.pdf.item"))}</th><th class="r">${esc(t("chg.pdf.qty"))}</th><th class="r">${esc(t("chg.pdf.price"))}</th><th class="r">${esc(t("chg.total"))}</th></tr>
+${lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="r">${esc(l.quantity.trim())}</td><td class="r">${signed(l.unitPriceCents)}</td><td class="r">${signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))}</td></tr>`).join("")}
+</table>
+<table class="sums">
+${co.taxCents ? `<tr><td>${esc(t("job5.lines.subtotal"))}</td><td class="r">${signed(sumCents([co.amountCents, -co.taxCents]))}</td></tr><tr><td>${esc(t("chg.tax"))}</td><td class="r">${signed(co.taxCents)}</td></tr>` : ""}
+<tr class="tot"><td>${esc(t("chg.total"))}</td><td class="r">${signed(co.amountCents)}</td></tr>
+</table>
+${how ? `<p class="ok">✓ ${esc(how)}</p>` : ""}`;
+  const title = [t("chg.row", { n: co.seq ?? 1 }), est?.number ? t("chg.pdf.toEstimate", { n: est.number }) : null].filter(Boolean).join(" ");
+  return docPage({
+    title,
+    meta: [co.number ?? "", co.approvedAt ? `${t("inv.date")}: ${docDay(co.approvedAt)}` : ""].filter(Boolean),
     footer: [title, company.name].filter(Boolean).join(" · "),
     company,
     body,
