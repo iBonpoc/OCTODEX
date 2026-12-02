@@ -19977,6 +19977,12 @@ select tst.ok((app.intake_lead('form', repeat('7', 64), 'k477d', repeat('d', 64)
 select tst.ok(not has_function_privilege('authenticated', 'app.tg_intake_form_captcha()', 'execute')
               and not has_function_privilege('anon', 'app.tg_intake_form_captcha()', 'execute'),
               'T477 rule 18: the trigger function for nobody');
+:as_sales_a
+do $$ begin
+  perform tst.fails($q$select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_captcha_required => false)$q$,
+                    'T477 a sales member cannot switch off the spam protection (owner / admin only)');
+end $$;
+:as_super
 rollback;
 \echo 'T477 spam protection on by default for forms, never a lost request ok'
 

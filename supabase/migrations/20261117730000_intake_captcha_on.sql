@@ -7,7 +7,8 @@
 -- with its fields (held / no_captcha), never lost. The company switches it off in «Приём заявок» (intake_endpoint_set).
 -- Rule 16: data only (no rename, no drop). Test: supabase/tests/core_rls.sql T477.
 
--- the table's rights as they were (migration 20261108210000): nothing new is granted here
+-- the table's rights exactly as they were (migration 20261108210000, the last one to grant on it): this block changes
+-- nothing — it is the rule of every new migration (CLAUDE.md «revoke all … then the minimal grant»)
 revoke all on public.intake_endpoints from anon, authenticated;
 grant select (id, company_id, kind, public_token, token_hint, source_id, service_category_id, enabled, captcha_required,
               sms_consent_enabled, daily_limit, rotated_at, created_at, updated_at, deleted_at)
