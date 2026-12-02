@@ -341,8 +341,9 @@ export const component = {
   statTile: { h: 112, hSm: 92, icon: 28, glyph: 18 },
   /** DayStrip (visual v2): pills 46 × 64 (radius 23), 7 fill the 358 row with `gap` 6; the day 12/600 over the number 17/700, the «есть выезды» dot `dot` 4 */
   dayPill: { w: 46, h: 64, dot: 4, gap: 6 },
-  /** StatusPill (visual v2): 24 high (`chip.h`), radius 12, the icon `icon` 13 and the word 12/600, padding `padL` 7 · `padR` 9 */
-  statusPill: { icon: 16, padL: 7, padR: 9 },
+  /** StatusPill: 24 high (`chip.h`), radius 12, the icon `icon` 16 and the word 13/600, padding `padL` 7 · `padR` 9; the badge that opens the
+   *  status menu (`StatusMenu`, DS А10) — `hMenu` 32 high with a field's frame, so it reads as a thing to press */
+  statusPill: { icon: 16, padL: 7, padR: 9, hMenu: 32 },
   /** CheckList (visual v2): the circle `dot` 20 (empty — a dashed `dash` 1.5 ring), a row `row` 34, one line `line` 1 on the left through the circles */
   checkList: { dot: 20, row: 34, line: 1, dash: 1.5, glyph: 13 },
   /** FigureRow «цифры справа» (visual v2): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 13, a value column `colW` 64 */

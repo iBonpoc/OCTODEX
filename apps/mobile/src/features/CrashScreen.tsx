@@ -1,7 +1,8 @@
 /**
  * The screen when the app itself fails (#1555, DS §13 «Экран сбоя»): the router's ErrorBoundary of the root layout draws it instead of a
  * white screen. It stands OUTSIDE every provider (the theme, the language and the store may be what failed), so it takes the system's
- * theme and the device's language, as the launch layer does. No raw error text on the screen (it goes to the console); «Повторить» draws
+ * theme and the device's language, as the launch layer does. No raw error text on the screen (it goes to the console; a clean record —
+ * name and frames — to our own error buffer, spec 78); «Повторить» draws
  * the screen again, «Перезапустить» reloads the app. Nothing is deleted: the unsent changes stay on the phone.
  */
 import { useEffect } from "react";
@@ -12,6 +13,7 @@ import { tFor } from "@/i18n/translate";
 import { StaticThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { Icon, T } from "@/ui/primitives";
 import { Button } from "@/ui/controls";
+import { recordError } from "@/data/errorBuffer";
 import { deviceDocLang, releaseSplash, reload } from "./boot";
 
 type Say = (key: DictKey) => string;
@@ -47,6 +49,8 @@ export function CrashScreen({ error, retry }: { error: Error; retry: () => void 
   useEffect(() => {
     releaseSplash();
     console.error("[crash]", error?.message ?? error);
+    // #1555: the crash is recorded for us (its name and stack frames only, never the message — spec 78 §4)
+    void recordError(error, "render");
   }, [error]);
   return (
     <StaticThemeProvider name={scheme === "light" ? "light" : "dark"}>
