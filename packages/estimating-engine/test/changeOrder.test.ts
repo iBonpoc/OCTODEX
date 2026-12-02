@@ -64,7 +64,7 @@ describe("approve: the floor and the bills (S11c)", () => {
     const fin = { kind: "final", totalCents: 108000, paidCents: 0 };
     expect(approveChangeOrder(120000, [deposit, fin], 45000)).toEqual({ ok: true, contractCents: 165000, bill: { kind: "final", totalCents: 153000 } });
   });
-  it("С7а: a final paid in full is never changed — a new invoice for the change order", () => {
+  it("С7а (engine part): a final paid in full is never changed — a new invoice of the change order's amount (visitPayment of it — PR-2 with record_visit_payment)", () => {
     const fin = { kind: "final", totalCents: 108000, paidCents: 108000 };
     const r = approveChangeOrder(120000, [deposit, fin], 45000);
     expect(r).toEqual({ ok: true, contractCents: 165000, bill: { kind: "new", totalCents: 45000 } });
@@ -106,4 +106,41 @@ describe("the floor counts only what bills the contract", () => {
       ]),
     ).toBe(12000 + 5000);
   });
+
+describe("review of PR-1: the final changes by the change order, not by the unbilled rest", () => {
+  const deposit = { kind: "deposit", totalCents: 12000, paidCents: 12000 };
+  it("an unpaid final $1,000 with $530 not billed yet: −$200 → final $800 (the client sees −$200), not $1,330", () => {
+    const fin = { kind: "final", totalCents: 100000, paidCents: 0 };
+    expect(approveChangeOrder(165000, [deposit, fin], -20000)).toEqual({ ok: true, contractCents: 145000, bill: { kind: "final", totalCents: 80000 } });
+  });
+  it("…and +$450 → final $1,450 (+$450)", () => {
+    const fin = { kind: "final", totalCents: 100000, paidCents: 0 };
+    expect(approveChangeOrder(165000, [deposit, fin], 45000)).toMatchObject({ bill: { kind: "final", totalCents: 145000 } });
+  });
+  it("a negative one larger than the final's balance: the final down to its payments, the rest from the unbilled part", () => {
+    const fin = { kind: "final", totalCents: 100000, paidCents: 90000 };
+    // floor = 12000 + 90000; unbilled 53000 + final balance 10000 = 63000 may go
+    expect(approveChangeOrder(165000, [deposit, fin], -60000)).toEqual({ ok: true, contractCents: 105000, bill: { kind: "final", totalCents: 90000 } });
+    expect(approveChangeOrder(165000, [deposit, fin], -64000)).toMatchObject({ ok: false, floorCents: 102000 });
+  });
+  it("a final paid in full and +$450 with an unbilled rest: the new invoice is $450, not more", () => {
+    const fin = { kind: "final", totalCents: 100000, paidCents: 100000 };
+    expect(approveChangeOrder(165000, [deposit, fin], 45000)).toMatchObject({ bill: { kind: "new", totalCents: 45000 } });
+  });
+  it("a final paid in full and a negative one within the unbilled rest: allowed, nothing re-billed (spec 82 §4.3 corrected)", () => {
+    const fin = { kind: "final", totalCents: 100000, paidCents: 100000 };
+    expect(approveChangeOrder(165000, [deposit, fin], -20000)).toEqual({ ok: true, contractCents: 145000, bill: { kind: "none" } });
+  });
+  it("a draft final is not touched (the office edits it); a zero change order changes nothing", () => {
+    expect(approveChangeOrder(120000, [deposit, { kind: "final", totalCents: 108000, paidCents: 0, draft: true }], 45000)).toMatchObject({ bill: { kind: "none" } });
+    expect(approveChangeOrder(120000, [deposit, { kind: "final", totalCents: 108000, paidCents: 0 }], 0)).toMatchObject({ bill: { kind: "none" } });
+  });
+  it("whole cents only", () => {
+    expect(() => approveChangeOrder(120000, [], 0.5)).toThrow(RangeError);
+  });
+  it("a negative exact half cent of tax rounds away from zero: −10100 × 9.5 % = −959.5 → −960 (the server's change-order functions must use round(), not floor(x + 0.5))", () => {
+    const t = changeOrderTotals([{ name: "Removed", quantity: -1, unitPriceCents: 10100, taxable: true }], tax95);
+    expect(t.tax).toBe(-960);
+  });
+});
 });

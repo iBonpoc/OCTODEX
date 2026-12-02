@@ -70,21 +70,26 @@ export type ChangeOrderApproval =
 
 /**
  * May a change order of `amountCents` be approved on a contract of `contractCents` (already holding the approved ones),
- * and what becomes of the job's invoices (spec 82 §4.3, S11c).
+ * and what becomes of the job's invoices (spec 82 §4.3, S11c). The final changes BY the change order (the client sees
+ * «изменён: ±$X»), never by the rest of the contract not billed yet:
+ *  - an unpaid (or partly paid) final: + the change order; a negative one takes from the final first (never below what is
+ *    paid on it), the rest from what is not billed yet;
+ *  - a final paid in full is never changed: a positive change order is billed by a new invoice of its amount; a negative
+ *    one takes from what is not billed yet;
+ *  - no final: nothing changes (the next invoice bills the new contract).
+ * Below the floor (changeOrderFloorCents) — refused. A draft invoice is not billed yet: the office edits it.
  */
 export function approveChangeOrder(contractCents: number, invoices: readonly JobInvoiceLike[], amountCents: number): ChangeOrderApproval {
+  if (!Number.isInteger(contractCents) || !Number.isInteger(amountCents)) throw new RangeError("change order: whole cents only");
   const next = contractCents + amountCents;
   const floorCents = changeOrderFloorCents(invoices);
   if (next < floorCents) return { ok: false, reason: "change_order_below_billed", floorCents };
-  const live = billing(invoices);
-  const fin = live.find((i) => i.kind === "final");
-  if (!fin) return { ok: true, contractCents: next, bill: { kind: "none" } };
-  const others = live.reduce((s, i) => (i === fin ? s : s + i.totalCents), 0);
-  const paidInFull = fin.paidCents >= fin.totalCents;
-  // a final paid in full is never changed: what grows is billed by a new invoice; what shrinks is the unbilled rest
-  if (paidInFull) {
-    const rest = next - others - fin.totalCents;
-    return { ok: true, contractCents: next, bill: rest > 0 ? { kind: "new", totalCents: rest } : { kind: "none" } };
+  const fin = billing(invoices).find((i) => i.kind === "final");
+  if (!fin || amountCents === 0) return { ok: true, contractCents: next, bill: { kind: "none" } };
+  const paid = Math.min(fin.paidCents, fin.totalCents);
+  if (paid >= fin.totalCents) {
+    return { ok: true, contractCents: next, bill: amountCents > 0 ? { kind: "new", totalCents: amountCents } : { kind: "none" } };
   }
-  return { ok: true, contractCents: next, bill: { kind: "final", totalCents: next - others } };
+  const finTotal = amountCents > 0 ? fin.totalCents + amountCents : Math.max(paid, fin.totalCents + amountCents);
+  return { ok: true, contractCents: next, bill: { kind: "final", totalCents: finTotal } };
 }
