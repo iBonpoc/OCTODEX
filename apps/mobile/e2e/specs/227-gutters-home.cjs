@@ -10,6 +10,7 @@
  *   its own screen.
  * Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -27,7 +28,7 @@ exports.run = async (h) => {
   const db = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db, DB_KEY);
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
 
