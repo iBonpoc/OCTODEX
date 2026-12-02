@@ -1,0 +1,50 @@
+/**
+ * #3574 (audit #3565, rule 31, #3029): an overview shows whole dollars — «Требует внимания» (the debt and the amount of a card),
+ * the Plan's visit card (1280: «$3,078», not «$3,078.00») and the job's «Сейчас» (the trio «договор · оплачено · осталось» and
+ * «Прибыль сейчас»). Cents stay only under a dollar («$0.45») and in documents. Before: `money` (with cents) in all three places.
+ * Then the job's «Счета» (its rows; also «Расходы», history and «К оплате» on the job). Read by testID; any «$N.NN» of a dollar or more on these blocks is the old format.
+ */
+exports.run = async (h) => {
+  const p = h.page;
+  const cents = /\$(?!0\.)[\d,]+\.\d\d/; // a sum of a dollar or more with its cents
+  const text = async (id) => (await p.getByTestId(id).locator("visible=true").allInnerTexts()).join(" | ");
+
+  // «Требует внимания» on «Главная»: the cards of the office
+  await h.go("/today");
+  await p.getByTestId("today-attention").locator("visible=true").first().waitFor({ timeout: 8000 });
+  const att = await text("today-attention");
+  h.expect(/\$\d/.test(att), `«Требует внимания» shows sums: ${att.slice(0, 200)}`);
+  h.expect(!cents.test(att), `«Требует внимания»: whole dollars, no cents: ${att.match(cents)?.[0]}`);
+
+  // «Разобрать» (/triage): the top card and the cards of the queue (a refused money change keeps its cents — none in the demo)
+  await h.go("/triage");
+  await p.getByText(/\$\d/).locator("visible=true").first().waitFor({ timeout: 8000 });
+  const tri = (await p.locator("body").innerText()).replace(/\n/g, " | ");
+  h.expect(!cents.test(tri), `«Разобрать»: whole dollars on the cards: ${tri.match(cents)?.[0]}`);
+
+  // the Plan: the visit cards (the board at 820/1280, the day list at 390)
+  await h.go("/plan");
+  await p.getByTestId("plan").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // the board of 1280 has the visit cards with their sums (the audit's «$3,078.00»)
+  if (h.layout.width === 1280) await p.getByText(/\$\d/).locator("visible=true").first().waitFor({ timeout: 8000 });
+  const plan = (await p.locator("body").innerText()).replace(/\n/g, " | ");
+  h.expect(!cents.test(plan), `the Plan: whole dollars on the visit cards: ${plan.match(cents)?.[0]}`);
+
+  // the job: «Сейчас» — the trio and «Прибыль сейчас»
+  await h.go("/job/j1");
+  await p.getByTestId("job-now-trio").locator("visible=true").first().waitFor({ timeout: 8000 });
+  const trio = await text("job-now-trio");
+  h.expect(/\$\d/.test(trio) && !cents.test(trio), `the job's trio in whole dollars: ${trio}`);
+  if (await p.getByTestId("job-profit").locator("visible=true").count()) {
+    const pr = await text("job-profit");
+    h.expect(!cents.test(pr), `«Прибыль сейчас» in whole dollars: ${pr}`);
+  }
+  await h.shot("job");
+
+  // the job's «Счета»: a row of the list is an overview too (design-reviewer of #3574: the rows kept their cents)
+  await p.getByTestId("job-screen-sections-invoices").locator("visible=true").click();
+  const inv = p.locator('[data-testid^="job-invoice-"]').locator("visible=true");
+  await inv.first().waitFor({ timeout: 8000 });
+  const invText = (await inv.allInnerTexts()).join(" | ");
+  h.expect(/\$\d/.test(invText) && !cents.test(invText), `the job's invoice rows in whole dollars: ${invText.slice(0, 200)}`);
+};
