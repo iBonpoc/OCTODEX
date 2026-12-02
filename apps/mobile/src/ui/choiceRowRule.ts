@@ -75,6 +75,14 @@ export function choiceHints(r: { kind: ChoiceRowKind; next?: boolean; screen?: b
   return out;
 }
 
+/** the circle of a round icon (`minusCircle`: r 9 in the 24 box of `icons.json`) takes this part of the icon's box */
+export const ICON_CIRCLE_PART = 18 / 24;
+
+/** the size to draw a round icon at so its circle is as wide as the avatar beside it («Не назначать» among people, #3539 review) */
+export function iconAsAvatar(avatar: number): number {
+  return avatar / ICON_CIRCLE_PART;
+}
+
 /** the row's role: one of many — `radio`; several — `option` (`aria-selected`); an action — `button` */
 export function choiceRole(kind: ChoiceRowKind, multiple?: boolean): "radio" | "option" | "button" {
   if (kind === "action") return "button";

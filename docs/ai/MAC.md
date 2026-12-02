@@ -21,7 +21,7 @@
 | Основная копия | `~/GoRix/OCTODEX` | Чистая, на `origin/main` (24.11). Прежние локальные правки двух файлов (автоформат Expo после `expo run:ios`) — `docs/notes/OCTODEX-main-copy-local-diff-2026-11-24.patch`, в работу не нужны. |
 | Память чатов | `~/.claude/projects/-Users-*-GoRix*/memory/` | Копия текстом — `docs/notes/archive/memory/` (24.11). Новое правило — сразу в репозиторий. |
 
-Диагноз окружения Mac (типы, тесты, нет PostgreSQL) — `docs/ai/MAC-ENV-2026-11-24.md`.
+Диагноз окружения Mac (типы, тесты, нет PostgreSQL) — `docs/archive/ai/MAC-ENV-2026-11-24.md`.
 
 _Уроки памяток (02.12, #2716; выписка `docs/notes/2026-12-02-handover-lessons.md`, `2026-11-25-board-lessons.md`):_
 - Expo переписывает `apps/mobile/tsconfig.json` — перед коммитом на Mac `git checkout -- apps/mobile/tsconfig.json` (H21:17, HD:89).
