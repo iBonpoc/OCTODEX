@@ -7,19 +7,25 @@ import { signOutPlan } from "../src/features/signOutAsk";
 
 describe("unit:signOutPlan — what the sign-out window says", () => {
   it("nothing unsent: no window", () => {
-    expect(signOutPlan(0, 0)).toEqual({ ask: false, queue: 0, drafts: 0, exit: "leave" });
+    expect(signOutPlan(0, 0)).toEqual({ ask: false, queue: 0, photos: 0, drafts: 0, exit: "leave" });
   });
   it("only the queue: its line, no drafts line, a plain «Выйти» (the queue stays on the phone)", () => {
-    expect(signOutPlan(3, 0)).toEqual({ ask: true, queue: 3, drafts: 0, exit: "leave" });
+    expect(signOutPlan(3, 0)).toEqual({ ask: true, queue: 3, photos: 0, drafts: 0, exit: "leave" });
   });
   it("only drafts: their line, no queue line, «Выйти и стереть»", () => {
-    expect(signOutPlan(0, 2)).toEqual({ ask: true, queue: 0, drafts: 2, exit: "wipe" });
+    expect(signOutPlan(0, 2)).toEqual({ ask: true, queue: 0, photos: 0, drafts: 2, exit: "wipe" });
   });
   it("both: two lines, «Выйти и стереть» (about the drafts)", () => {
-    expect(signOutPlan(3, 2)).toEqual({ ask: true, queue: 3, drafts: 2, exit: "wipe" });
+    expect(signOutPlan(3, 2)).toEqual({ ask: true, queue: 3, photos: 0, drafts: 2, exit: "wipe" });
   });
   it("nonsense numbers never make a window or a negative line", () => {
     expect(signOutPlan(-1, -5).ask).toBe(false);
     expect(signOutPlan(1.9, 0).queue).toBe(1);
+  });
+  it("#786 Ф-1б: of the queue, the photos — never more than the queue, never negative; drafts alone have none", () => {
+    expect(signOutPlan(4, 0, 2)).toEqual({ ask: true, queue: 4, photos: 2, drafts: 0, exit: "leave" });
+    expect(signOutPlan(1, 0, 3).photos).toBe(1);
+    expect(signOutPlan(2, 0, -1).photos).toBe(0);
+    expect(signOutPlan(0, 2, 5).photos).toBe(0);
   });
 });

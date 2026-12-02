@@ -9,6 +9,7 @@
  */
 import * as ImageManipulator from "expo-image-manipulator";
 import { dropPickedCopy, keptHere } from "./localFiles";
+import { keepForever } from "./photoPath";
 import type { PrepWay } from "./types";
 
 /** the long side of a kept photo, px (decision of the director 14.11, #642) */
@@ -68,7 +69,8 @@ async function viaManipulator(img: PickedImage, max: number, q: number): Promise
       refs.push(out);
     }
     const saved = await out.saveAsync({ compress: q, format: ImageManipulator.SaveFormat.JPEG });
-    return saved.uri;
+    // #786 Ф-1а: the file the cloud gets lives in the app's permanent folder, not in the cache iOS may empty before it is sent
+    return keepForever(saved.uri);
   } finally {
     for (const r of refs) r.release();
     ctx.release();

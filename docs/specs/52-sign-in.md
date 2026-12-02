@@ -298,3 +298,118 @@ minimum interval per user — **60 с** (= `RESEND_S`), sign-ups and sign-ins �
   анонимный вход выкл.; ночная сверка облака; честная Р5.
 - **map-keeper:** раздел стыков (S0, S21, S22, S28, S31, S42); состояния User; Estixa; «banned» и «письма не уходят» в
   таблице отказов; тесты приглашения и удаления; что в каком PR; список устаревших документов; деньги (Pro) — вопрос.
+
+## 15. Вход через Apple и Google (#1822; этап 0, К1, 02.12.2026)
+
+Слово основателя: 16.11 «зайти с Apple, зайти с Google — тоже должно быть всё»; 01.12 (#3311) «Вход через Apple и Google. Да». Кабинеты настроены основателем 01–02.12 (комментарии #3311): Apple — App ID `com.gorix.app`, Services ID `com.gorix.app.signin`, ключ создан, в Supabase Apple включён с Client IDs `com.gorix.app,com.gorix.app.signin` **без секрета для веба**; Google — проект GoRix, клиенты Web и iOS, в Supabase Google включён (Client IDs веб и iOS, секрет веб-клиента), Auth Platform в режиме **Testing** (входит только тестовый пользователь — основатель).
+
+### 15.1. Оспаривание
+
+| Утверждение | Где | Итог | Доказательство |
+|---|---|---|---|
+| Р8 «Apple и Google — после 1.0, оба вместе» | §4 Р8 | **опровергнуто по сроку, подтверждено по «вместе»** | 15.11 граница 1.0 снята (правило 22); 01.12 основатель — «Да». «Вместе» остаётся: App Store 4.8 требует Apple, если есть Google |
+| «Google Sign-In — новая нативная зависимость» | #1822 | **оспорено** | Google можно делать через `signInWithOAuth` в системном окне браузера (`expo-web-browser`, PKCE) — один путь для iOS, Android и сайта, без проблемы nonce: GoogleSignIn iOS SDK кладёт nonce в id_token, Supabase тогда требует выключить проверку nonce (слабее). См. 15.2 |
+| «Apple на всех платформах» | #1822 | **оспорено** | на сайте и Android Apple идёт через веб-OAuth и нужен секрет (JWT из .p8, менять раз в 6 мес.) — его нет. До секрета Apple только на iPhone/iPad (натив); на сайте и Android кнопки нет (не «не работает») |
+| «Одна почта → один аккаунт» | #1822 | **подтверждено с оговоркой** | Supabase связывает identities с одинаковой подтверждённой почтой. Apple «Скрыть e-mail» даёт адрес-прокладку → это новый аккаунт |
+| «Приглашение принимать по ссылке и коду, не по почте» | #1822 | **опровергнуто кодом** | `accept_invitation` сверяет почту входа с почтой приглашения. Человек со скрытой почтой Apple принять приглашение на настоящую почту не сможет. Задача #3397 |
+| «Имя от Apple — только при первом входе» | #1822 | **подтверждено** | Apple отдаёт `fullName` один раз; сохраняем сразу в `user_metadata.full_name` |
+| «При удалении — отзыв токена Apple» | спека 50, 5.1.1(v) | **подтверждено, вне этого PR** | нужен сервер с ключом .p8 (`/auth/revoke`); до отправки в App Store — задача (15.7) |
+| «Письма на скрытую почту Apple доходят» | — | **оспорено** | Private Relay пропускает письма только с доменов, зарегистрированных в Apple Developer (Sign in with Apple for Email Communication). Код удаления аккаунта и письма компании на прокладку иначе не дойдут — шаг основателю (15.7) |
+
+### 15.2. Варианты и решение
+
+| | Apple | Google |
+|---|---|---|
+| **А. Всё нативно** | `expo-apple-authentication` → `signInWithIdToken` | `@react-native-google-signin/google-signin` → `signInWithIdToken`; на iOS — выключить проверку nonce в Supabase; на Android — ещё Android Client ID (его нет) |
+| **Б. Apple нативно, Google — системное окно** ✅ | так же | `supabase.auth.signInWithOAuth({provider:"google", skipBrowserRedirect})` → `WebBrowser.openAuthSessionAsync(url, "gorix://auth/callback")` → `exchangeCodeForSession(code)`; на сайте — обычный редирект (`detectSessionInUrl` уже есть) |
+| **В. Всё через окно** | веб-OAuth Apple — нужен секрет из .p8; Apple HIG просит нативную кнопку и лист на iOS | как Б |
+
+**Решение — Б.** Apple на iPhone — нативный лист с Face ID (как требует HIG и как у всех лучших). Google — один код на трёх платформах, без ослабления nonce и без новой нативной Google-библиотеки; окно — системное (`ASWebAuthenticationSession` / Custom Tabs), с сохранённым входом Google в Safari — одно касание «Продолжить». Цена: на iPhone вверху системный вопрос «GoRix хочет войти через supabase.co» — у Slack и Linear так же.
+
+### 15.3. Чем лучше образца (п.4а) и «современно»
+
+- Housecall Pro: Apple, Google, почта + пароль; Jobber: почта + пароль, Google. У нас — Apple и Google одним касанием **и** код из письма вместо пароля: пароля нет совсем (Р5).
+- Шаги: Apple на iPhone — 2 касания (кнопка → Face ID), Google — 2–3 (кнопка → «Продолжить» → аккаунт, если их несколько). Против кода из письма: 4+ действия и переход в почту.
+- Галочка согласия с условиями (Р… §6) **остаётся обязательной** и для Apple/Google: без неё кнопка говорит «Отметьте согласие» у галочки (как кнопка «Получить код»).
+
+### 15.4. Экран (`auth/sign-in.tsx`, шаг 1)
+
+Сверху вниз: логотип → **«Продолжить с Apple»** (только iOS, когда `AppleAuthentication.isAvailableAsync()`) → **«Продолжить с Google»** → разделитель «или» → почта и «Получить код» → галочка согласия. Кнопки одной высоты и ширины. Apple — `AppleAuthenticationButton` (вид рисует Apple: чёрная в светлой теме, белая в тёмной — требование Apple, исключение правила 29 записью в DS); Google — наш `Button` вторичный с цветным фирменным знаком «G» (`Button mark="google"`, ассет `assets/brand/google-g*.png`: правила бренда Google запрещают перекрашивать, поэтому не через `icons.json`; исключение DS §8.0 «фирменные знаки входа — только на экране входа», согласовано «Одна дизайн-система» №3, 02.12.2026). На предпросмотрах PR (`gorix--*.expo.app`) кнопки Google нет: их нет в Redirect URLs Supabase, и он молча увёл бы на основной сайт без verifier. Где кнопки нет (Expo Go, сайт для Apple) — её нет совсем.
+
+Отмена в листе Apple / окне Google — тишина (не ошибка). Ошибка — строка у кнопок словами `signInError`. Google в режиме Testing для не-тестового пользователя: Google сам показывает «Доступ заблокирован» — возврат без ошибки у нас; до публикации Google (Branding, #836, #3223) кнопку видят все — это допустимо до запуска.
+
+### 15.5. Данные и права
+
+- Новых таблиц и миграций нет: identities — в `auth.identities` Supabase. Согласие с условиями — тот же `auth.agree()` после входа.
+- Имя Apple (первый вход): `supabase.auth.updateUser({ data: { full_name } })` до перехода на `/auth/company`; экран компании берёт имя оттуда.
+- Nonce Apple: случайные 32 байта (`expo-crypto`), Apple получает sha256, Supabase — исходный.
+- Redirect `gorix://auth/callback` и `https://gorix.expo.app/auth/callback` — в Supabase → Auth → URL Configuration → Redirect URLs (шаг основателю, 15.7). Предпросмотры PR (`gorix--*.expo.app`) — Google на них не входит (нет в списке), кнопка остаётся, ошибка Supabase «redirect not allowed» показывается как «Вход через Google здесь недоступен» — или кнопку прячем на хостах не из списка (решается в PR, тестом).
+
+### 15.6. Приёмка — сценарии (у теста тот же номер)
+
+- С1. ДАНО экран входа, шаг 1; КОГДА он открыт на iPhone-сборке с листом Apple; ТОГДА видны «Продолжить с Apple» и «Продолжить с Google». На сайте, в Android и в Expo Go — только «Продолжить с Google», кнопки Apple нет совсем (unit `socialButtons`).
+- С2. ДАНО вход через Apple; КОГДА приложение просит лист Apple; ТОГДА Apple получает sha256 одноразового nonce, а Supabase — исходный nonce, и у каждого входа он новый (unit `appleNonce`).
+- С3. ДАНО окно Google вернуло адрес; КОГДА в нём код; ТОГДА код обменивается на сессию (PKCE). КОГДА в адресе ошибка — ТОГДА экран показывает свои слова, а не текст Google. КОГДА человек нажал «Отмена» (access_denied) или закрыл окно — ТОГДА тишина, без ошибки (unit `parseCallback`, `socialError`).
+- С4. ДАНО первый вход через Apple с именем; КОГДА Apple прислал имя; ТОГДА оно сохраняется в профиль. КОГДА при следующем входе имени нет — ТОГДА сохранённое не стирается (unit `appleName`).
+- С5. ДАНО сайт, шаг 1 входа; КОГДА человек нажимает «Продолжить с Google» без галочки согласия; ТОГДА подсказка стоит у галочки, а окно не открывается. КОГДА галочка стоит — ТОГДА страница уходит на authorize Supabase для Google с PKCE (code_challenge) и возвратом на `/auth/callback`. КОГДА возврат пришёл с отказом — ТОГДА экран говорит, что делать, и ведёт «Назад ко входу» (e2e `1822-sign-in-social`, 6 видов).
+- С6. ДАНО галочка согласия поставлена перед кнопкой Google; КОГДА через 10 минут или позже в этом же браузере входят иначе (кодом или через Apple); ТОГДА эта галочка не засчитывается чужому входу (unit `rememberSocialAgreement`).
+- Натив (правило 27, проверка на пачке TestFlight): Apple — Face ID → вход; второй вход; «Скрыть e-mail» → новый аккаунт. Google — окно → «Продолжить» → вход. Отмена в обоих — тишина. Строка «Натив:» в PR, «нужна сборка» (новые нативные модули `expo-apple-authentication`, `expo-web-browser`). Настоящий Google и Apple в CI не войти, облачной e2e нет.
+
+### 15.7. Вне PR — задачи и шаги основателю
+
+1. ✅ 02.12 Supabase → Redirect URLs: `gorix://auth/callback`, `https://gorix.expo.app/auth/callback` (основатель).
+2. Apple Developer → Sign in with Apple for Email Communication: домен `auth.gorix.app`, адрес `login@auth.gorix.app` (своя почта Resend уже включена, 02.12) — иначе письма на скрытую почту не дойдут.
+3. #3395: отзыв токена Apple при удалении аккаунта (сервер с .p8; до App Store — обязательно, 5.1.1(v)). **Шаг основателю — внести ключ .p8 и три секрета в Supabase (§15.9 п.7) до отправки в App Store.**
+4. #3396: секрет Apple для веба (JWT из .p8, напоминание раз в 6 мес.) → кнопка Apple на сайте и Android.
+5. #3397: приглашение для входа со скрытой почтой Apple (принять по коду приглашения при входе Apple).
+6. Google → Publish (Branding: сайт, privacy, terms — #836, #3223) — перед запуском.
+
+### 15.8. План PR
+
+- **PR-A (К1, этот):** зависимости `expo-apple-authentication`, `expo-web-browser` (правило 17, `npx expo install`), `app.json` (`ios.usesAppleSignIn`, plugin), `src/cloud/socialAuth.ts` (Apple nonce, Google окно, имя), `src/cloud/auth.tsx` (две функции в контексте), `auth/sign-in.tsx` (кнопки), маршрут `auth/callback` (сайт и натив), i18n блок `c1822.*`, DS (исключение Apple-кнопки, значок G), тесты С1–С5. Нужна сборка.
+- Ревью: code-reviewer + security-check; вид — «Одна дизайн-система»; design-reviewer и crm-reviewer — экран.
+
+### 15.9. Отзыв токена Apple при удалении аккаунта (#3395; этап 0, К1, 02.12.2026)
+
+**Зачем.** App Store 5.1.1(v): приложение с «Войти через Apple» при удалении учётной записи отзывает её токены у Apple (`POST https://appleid.apple.com/auth/revoke`). Без этого — отказ на проверке. Срок — до первой отправки в App Store (этап 6), но код — сейчас, пока свежи #1822 и спека 50.
+
+**Проверить, что уже сделано (`PLANNING.md` шаг 1а).** Сделано ли: нет — `delete-account` (`supabase/functions/delete-account/handler.ts`) закрывает вход в Supabase (`auth.admin.deleteUser`), но Apple не зовёт. Supabase при `signInWithIdToken` токенов Apple не хранит (он получает только `identityToken`), поэтому отзывать сейчас нечего — нужен свой refresh-токен. Что сломается: ничего, если без секретов всё молча пропускается.
+
+**Брейншторм — варианты.**
+
+| | Как | Плюсы | Минусы |
+|---|---|---|---|
+| А ✅ | После входа через Apple приложение шлёт `authorizationCode` (одноразовый, живёт 5 мин) в новую Edge-функцию `apple-token`; она меняет его у Apple (`/auth/token`) на `refresh_token` и хранит в `app.apple_tokens` (только сервер). `delete-account` перед закрытием входа зовёт `/auth/revoke` с ним и стирает строку | токен не бывает на телефоне; отзыв гарантирован при каждом удалении; так делают по документации Apple (TN3194) | новая функция, таблица и секрет .p8 |
+| Б | Отзывать `authorizationCode`, сохранённый на телефоне до удаления | без таблицы | код живёт 5 минут — к удалению давно мёртв; Apple такой отзыв не засчитывает |
+| В | Просить человека отозвать вручную (Настройки iPhone → Apple ID → «Вход с Apple») | без кода | не соответствует 5.1.1(v): отзыв — забота приложения |
+
+**Решение — А.** Подробно:
+1. `socialAuth.ts`: после успешного `signInWithIdToken` для Apple — `supabase.functions.invoke("apple-token", { body: { code: authorizationCode } })`, «выстрелил и забыл»: ошибка вход не ломает (повтор — при следующем входе через Apple; Apple отдаёт новый код на каждый вход).
+2. **Общий кусок Apple** `supabase/functions/_shared/apple.ts` (руководитель 02.12: один на #3395 и #3396): чтение секретов (`APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_CLIENT_ID`; неполный набор = «секретов нет»), `clientSecret()` — ES256 JWT (`iss` = Team ID, `sub` = client_id, `aud` = `https://appleid.apple.com`, `kid` = Key ID, живёт 5 мин), `exchangeCode()` и `revoke()` с тайм-аутом 3 с на запрос. #3396 (веб) берёт тот же кусок со своим client_id (Services ID).
+3. `apple-token` (verify_jwt): `uid` — только из токена; тело — только `{ code }` (строка ≤ 512, иначе 400, как `parseBody` в delete-account); не чаще раза в минуту на `uid`. Обмен кода у Apple; в ответе `id_token` — **`sub` должен совпасть с `auth.identities.provider_id` (provider = apple) этого `uid`, `aud` — с client_id**, иначе 403 и ничего не пишется (чужой код не прикрепить к себе). Повтор того же кода (`invalid_grant`) — 400 без подробностей, сохранённый токен не трогается. Пишет `public.apple_token_save(uid, client_id, token)` → `app.apple_tokens (user_id pk, client_id, refresh_token, updated_at)`.
+4. `delete-account`, шаг 2а — **до** `delete_account` (её стирание не трогает `app.apple_tokens`, а `on delete cascade` не сработает: удаление входа мягкое, строка в `auth.users` остаётся — поэтому строку стирает только этот шаг, проверяется тестом): `apple_token_get(uid)` → `/auth/revoke` (`token_type_hint = refresh_token`, client_id — из строки), до 3 попыток, общий бюджет шага ≤ 8 с → `apple_token_drop(uid)` после успеха **или** трёх неудач (тогда строка в `app.apple_revoke_failures (user_id, at, code)` — только код ошибки Apple, без токена). Падение функции посреди отзыва токен не теряет: он стирается отдельным вызовом после ответа Apple; повтор удаления (`repeat: true`) делает шаг снова. Ошибка Apple удаление **не** держит.
+5. Права (правило 18): `apple_token_save/get/drop` — `security definer set search_path = ''`, `revoke all … from public, anon, authenticated`, `grant execute … to service_role`; таблицы — `revoke all`, `enable` + `force row level security`; сторожа T52, T50/T59 (у таблиц есть `user_id`). Шифрование (Vault/pgsodium) не нужно: refresh-токен Apple даёт только проверку и отзыв, не данные; закрытой таблицы в `app`, как `app.erase_queue`, достаточно.
+6. Журнал: только `error` из ответа Apple (`invalid_grant`…), не тело ответа и не текст исключения; client_secret и `.p8` — никогда; нет секретов — одна строка «apple secrets missing». Токен — ни в ответ, ни в лог.
+7. Секретов нет — `apple-token` отвечает 204 и ничего не пишет, `delete-account` пропускает шаг. Кто вошёл через Apple до внесения секретов, получит токен при следующем входе через Apple. **Шаг основателю (обязателен до отправки в App Store, строка в 15.7):** Apple Developer → Certificates, Identifiers & Profiles → Keys → «+» → Sign in with Apple → скачать .p8; Supabase → Project Settings → Edge Functions → Secrets → добавить четыре секрета. Значения — только туда, не в чат и не в задачи. client_id для iPhone — Bundle ID приложения.
+
+**Оспаривание.**
+
+| № | Утверждение | Где | Вывод | Доказательство |
+|---|---|---|---|---|
+| О1 | «Отозвать токен при удалении — требование 5.1.1(v)» | #3395, §15.1 | **подтверждено** | App Review Guidelines 5.1.1(v); Apple TN3194 «Handling account deletions and revoking tokens for Sign in with Apple» |
+| О2 | «Приложение при первом входе сохраняет authorizationCode / refresh-токен на сервере» | #3395 | **оспорено** | не при первом — при **каждом** входе через Apple (новый код, старый refresh-токен заменяется); иначе человек, вошедший до этой правки, остаётся без токена |
+| О3 | «Серверная функция с ключом .p8 в секретах Supabase» | #3395 | **подтверждено** | тот же ключ нужен #3396 (веб-вход Apple); один секрет на обе задачи |
+| О4 | «Без отзыва удаление не завершать» | — (вариант) | **опровергнуто** | данные человека уже стёрты транзакцией `delete_account`; держать удаление из-за Apple — хуже для человека и для спеки 50 (удаление сразу); неудача — в журнал |
+
+**Приёмка — сценарии.**
+- С1. ДАНО вход через Apple; КОГДА приложение отправило `authorizationCode`; ТОГДА в `app.apple_tokens` строка этого человека, токена нет ни в ответе, ни в логе (unit функции с подделкой Apple).
+- С2. ДАНО человек вошёл почтой или Google; КОГДА зовёт `apple-token`; ТОГДА 403, строка не пишется.
+- С3. ДАНО у человека есть токен Apple; КОГДА он удаляет аккаунт; ТОГДА Apple получает `/auth/revoke` с этим токеном, строка стёрта, ответ `delete-account` прежний.
+- С4. ДАНО Apple отвечает ошибкой три раза; КОГДА удаление; ТОГДА аккаунт удалён, ответ прежний, строка в `app.apple_revoke_failures` с кодом ошибки, без токена; шаг уложился в 8 с.
+- С5. ДАНО секретов нет; ТОГДА `apple-token` — 204 без записи, `delete-account` — прежний путь.
+- С6. ДАНО `authenticated`/`anon`; КОГДА читают `app.apple_tokens`, `app.apple_revoke_failures` или зовут `apple_token_save/get/drop`; ТОГДА отказ (T-тест, правило 18).
+- С7. ДАНО человек с Apple-аккаунтом A; КОГДА присылает код от Apple-аккаунта B (`sub` в `id_token` не его); ТОГДА 403, строка не пишется.
+- С8. ДАНО функция удаления упала после чтения токена, до ответа Apple; КОГДА удаление повторяют; ТОГДА токен на месте и отзывается.
+- Натив (правило 27): вход через Apple на пачке TestFlight → строка в таблице; удаление → в Настройках iPhone «Вход с Apple» GoRix пропадает.
+
+**PR.** Один PR К1: миграция + T, `_shared/apple.ts`, `apple-token`, шаг 2а в `delete-account`, строка в `socialAuth.ts`, тесты (`appleToken.test.ts`, `deleteAccountFn.test.ts`). Ревью — `security-check` (этап 0 — внесено: сверка `sub`, отзыв до стирания, тайм-ауты, лимиты, права, журнал) и `code-reviewer`.

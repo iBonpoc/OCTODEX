@@ -101,9 +101,15 @@ describe("the angle from a triangle measured on site (founder 08.11)", () => {
     const t = setCornerAngle(d, f, 110);
     const g = findCorners(t)[0]!;
     expect(180 - g.turnDeg).toBe(110);
-    expect(t.runs.find((x) => x.id === "a")).toEqual(d.runs.find((x) => x.id === "a"));
+    // the first gutter stays where it was; since spec 77 it carries the measured angle at its corner end
+    const a0 = d.runs.find((x) => x.id === "a")!, a1 = t.runs.find((x) => x.id === "a")!;
+    expect([a1.a, a1.b]).toEqual([a0.a, a0.b]);
+    expect(Object.values(a1.attrs.cornerDeg ?? {})).toEqual([110]);
     expect(cornerCut(t, g).angleDeg).toBe(110);
-    expect(setCornerAngle(d, f, 90)).toBe(d);
+    // the drawing already at 90°: nothing moves, only the measure is kept; the same measure again — the same drawing back
+    const s90 = setCornerAngle(d, f, 90);
+    expect(s90.runs.map((x) => [x.a, x.b])).toEqual(d.runs.map((x) => [x.a, x.b]));
+    expect(setCornerAngle(s90, findCorners(s90)[0]!, 90)).toBe(s90);
   });
   it("what hangs on the far end turns with it", () => {
     const d: Drawing = { runs: [r("a", [0, ft(10)], [ft(10), ft(10)]), r("b", [ft(10), ft(10)], [ft(10), 0]), r("c", [ft(10), 0], [0, 0])], downspouts: [] };

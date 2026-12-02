@@ -421,6 +421,8 @@
 | `component.select.swatchField` | 18 |
 | `component.select.swatchRow` | 24 |
 | `component.rowOption` | 48 |
+| `component.choiceRow.sub` | 56 |
+| `component.choiceRow.avatar` | 32 |
 | `component.tileMin` | 78 |
 | `component.optionTile.h` | 76 |
 | `component.optionTile.maxW` | 120 |

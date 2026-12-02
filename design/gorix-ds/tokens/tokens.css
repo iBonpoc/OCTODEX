@@ -279,6 +279,8 @@
   --component-select-swatch-field: 18px;
   --component-select-swatch-row: 24px;
   --component-row-option: 48;
+  --component-choice-row-sub: 56;
+  --component-choice-row-avatar: 32;
   --component-tile-min: 78px;
   --component-option-tile-h: 76px;
   --component-option-tile-max-w: 120px;
