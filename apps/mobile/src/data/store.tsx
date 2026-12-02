@@ -26,6 +26,7 @@ import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
 import { leadCols, type LeadPatch } from "@/cloud/leadCols";
 import { canMakeEstimateAt, keepCosts, leadEstimatePropertyId, serverSaysCosts } from "@/features/access";
+import { changeOrderWriter } from "@/features/changeOrder/changeOrderSheetRule";
 import { signTotalFor } from "@/cloud/legacyTotals";
 import { leadStatusToDb } from "@/cloud/statusMap";
 
@@ -2597,8 +2598,14 @@ export function StoreProvider({
         const co = (d0.changeOrders ?? []).find((c) => c.id === id);
         const job = co ? findJob(d0, co.jobId) : undefined;
         if (!job) return { ok: false, reason: "not_found" };
+        // the server's own refusals, never queued (rule 6; change_order_approve_as): a cancelled job takes nothing, a done job
+        // takes only the client's signature after the office's «yes»; the right (app.change_order_can_write) — always,
+        // refused as the server does it («no such change order»)
+        if (coJobCancelled(d0, job.id)) return { ok: false, reason: "job_closed" };
+        if (!changeOrderWriter(d0, role, job.id)) return { ok: false, reason: "not_found" };
         const a = changeOrderApproveOp(co, method, svg, ownSaveWaits(id));
         if (!a.ok) return a;
+        if (a.op && !a.signatureOnly && job.status === "done") return { ok: false, reason: "job_closed" };
         // approved already: a replay (nothing sent), or the client's signature after the office's «yes» — sent, the money as it is
         if (!a.op) return { ok: true, undo: NO_UNDO };
         if (a.signatureOnly) {
@@ -2630,6 +2637,8 @@ export function StoreProvider({
       deleteChangeOrder: (id) => {
         const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
         if (!co || co.status !== "draft") return NO_UNDO;
+        // change_order_delete: only the right is checked (a draft of a closed job may go); without it — nothing queued
+        if (!changeOrderWriter(dbRef.current, role, co.jobId)) return NO_UNDO;
         return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
       },
       sendChangeOrder: (id) => {
@@ -2661,8 +2670,11 @@ export function StoreProvider({
       },
       declineChangeOrder: (id, reason) => {
         const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
-        if (co && !findJob(dbRef.current, co.jobId)) return { ok: false, reason: "not_found" };
-        if (co && coJobCancelled(dbRef.current, co.jobId)) return { ok: false, reason: "job_closed" };
+        const job = co ? findJob(dbRef.current, co.jobId) : undefined;
+        if (co && !job) return { ok: false, reason: "not_found" };
+        // change_order_decline_as (20261117930000): a closed or cancelled job — job_closed; the right — always
+        if (co && (coJobCancelled(dbRef.current, co.jobId) || job?.status === "done")) return { ok: false, reason: "job_closed" };
+        if (co && !changeOrderWriter(dbRef.current, role, co.jobId)) return { ok: false, reason: "not_found" };
         const r = changeOrderDeclineOp(co, reason);
         if (!r.ok) return r;
         if (!r.op) return { ok: true, undo: NO_UNDO };
