@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PanResponder, Platform, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { SignatureInk } from "./SignatureInkView";
-import { undoStroke } from "./signatureInk";
+import { strokeController, undoStroke } from "./signaturePen";
 import { radius, space, component } from "@octo/design-tokens";
 import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -40,6 +40,18 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
   // made once (a lazy state init: `useRef(padScrollLock(...))` would build a new one on every render and throw it away)
   const [padLock] = useState(() => padScrollLock(() => lockRef.current));
   useEffect(() => () => padLock.unmount(), [padLock]);
+  // S15 (#2215): the spring pen — the finger sets a target, the pen follows it; its points are what is stored and drawn
+  const [pen] = useState(() =>
+    strokeController(
+      () => dRef.current,
+      (v) => {
+        dRef.current = v;
+        setD(v);
+      },
+    ),
+  );
+  const at = (e: { nativeEvent: { locationX: number; locationY: number } }) => ({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
+  const ts = (e: { nativeEvent: { timestamp?: number } }) => e.nativeEvent.timestamp ?? Date.now();
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -47,17 +59,17 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         padLock.grant();
-        const { locationX: x, locationY: y } = e.nativeEvent;
-        dRef.current += `M${x.toFixed(1)} ${y.toFixed(1)} `;
-        setD(dRef.current);
+        pen.down(at(e), ts(e));
       },
-      onPanResponderMove: (e) => {
-        const { locationX: x, locationY: y } = e.nativeEvent;
-        dRef.current += `L${x.toFixed(1)} ${y.toFixed(1)} `;
-        setD(dRef.current);
+      onPanResponderMove: (e) => pen.move(at(e), ts(e)),
+      onPanResponderRelease: () => {
+        pen.up();
+        padLock.release();
       },
-      onPanResponderRelease: () => padLock.release(),
-      onPanResponderTerminate: () => padLock.terminate(),
+      onPanResponderTerminate: () => {
+        pen.up();
+        padLock.terminate();
+      },
     }),
   ).current;
   const clear = () => {

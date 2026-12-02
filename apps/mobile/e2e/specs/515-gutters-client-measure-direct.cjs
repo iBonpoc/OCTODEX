@@ -8,6 +8,7 @@
  * Every URL the app goes through is recorded (pushState / replaceState / popstate), so a start screen that shows for one frame
  * and replaces itself is caught. Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 
 const DB_KEY = "octo.db.v5";
@@ -34,7 +35,7 @@ exports.run = async (h) => {
   const reset = () => p.evaluate(() => { window.__nav = []; });
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").waitFor({ timeout: 8000 });
   const d0 = await db();
   const placesOf = (c) => d0.properties.filter((q) => q.customerId === c.id);

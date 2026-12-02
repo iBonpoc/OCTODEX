@@ -4,7 +4,7 @@
  * chain — still one; a separate gutter has its own; one taken off by hand is not put back. Every view. Finds things by testID /
  * stored elements; waits on what it checks (no pauses).
  */
-const { skipLength, closeDsMenu, viewTotal } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, viewTotal, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // this spec is about them (the runner switches them off for the others)
@@ -26,7 +26,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

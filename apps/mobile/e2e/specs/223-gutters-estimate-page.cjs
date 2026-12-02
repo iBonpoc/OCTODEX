@@ -8,7 +8,7 @@
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
-const { skipLength, openView, backToCanvas, pressWhenStill } = require("../gutters.cjs");
+const { skipLength, openView, backToCanvas, pressWhenStill, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const TOKEN = "e2e223gutterpage0000000000000001";
 
@@ -38,7 +38,7 @@ exports.run = async (h) => {
   await h.go("/today");
   const lead = (await db()).leads.find((l) => l.propertyId) || (await db()).leads[0];
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
 
   await h.go(`/lead/${lead.id}`);
