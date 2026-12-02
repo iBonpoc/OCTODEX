@@ -142,7 +142,16 @@ export const DEFAULT_GUARD_KITS: Record<string, GuardKit> = {
   screen: { pieceIn: 72, parts: [{ part: "screw", per: 2, attrs: { screw: "8x0.5" } }] },
   /** a guard that locks onto the gutter lip (spec П18.15): 4 ft pieces, 2 screws a piece («проверить») */
   lock_screen: { pieceIn: 48, parts: [{ part: "screw", per: 2, attrs: { screw: "8x0.5" } }] },
+  /** spec 33-gutters-consumption §2.5 З1 (founder 16.11 §2.15 п.11): the professional kinds; pieces and screws are company settings («тест.») */
+  hinged: { pieceIn: 48, parts: [{ part: "screw", per: 3, attrs: { screw: "8x0.5" } }] },
+  mesh_frame: { pieceIn: 48, parts: [{ part: "screw", per: 2, attrs: { screw: "8x0.5" } }] },
+  reverse_curve: { pieceIn: 48, parts: [{ part: "screw", per: 3, attrs: { screw: "8x0.5" } }] },
+  /** a brush lies in the gutter: 3 ft pieces, no screws */
+  brush: { pieceIn: 36, parts: [] },
 };
+
+/** the guard kinds a gutter may be given, in the order of the choice (З1); the kits stay all — an old measurement's kind still counts */
+export const GUARD_CHOICES = ["micromesh", "screen", "lock_screen", "hinged", "mesh_frame", "reverse_curve", "brush"] as const;
 
 /** the wood screw every kit uses (SCREW_WOOD) — the company may take another size or one with a washer (spec П18.15) */
 export const WOOD_SCREW = "10x1.5";
