@@ -18,5 +18,6 @@
 | `prototypes/` (`doc-actions`, `gutters-plan`, `list-cards`, `list-filters`, `price-update` `.html`) | пробные макеты 11–20.11 — заменены спеками 06, 31, 33, 53 и `../design/gorix-ds/GORIX-DS.md`; в архиве с 02.12.2026 (#3382) |
 | `inputs/` (`gpt-octo-brief-2026-11-02.md`, `external-crm-entities-gap-analysis.md`) | входящие материалы 02–03.11: разбор брифа — `../inputs/gpt-brief-review.md`, сущности — `../04-domain-model.md`; в архиве с 02.12.2026 (#3382) |
 | `03-prd/mvp-scope.md` | фиксация MVP 03.11 — заменена этапами 1–6 (правило 22), `../10-build-plan.md` §0; в архиве с 02.12.2026 (#3382) |
+| `ai/` (`HANDOVER-*` смен №21–№27, `LOG.md`, `BOARD-archive.md`, `OLD-PR-TRIAGE-2026-11-24.md`, `TEST-LIST-2026-11-24.md`, `MAC-ENV-2026-11-24.md`) | бывшие `docs/ai/*`: памятки и журналы руководителей 05–25.11 — уроки выписаны в `../notes/2026-12-02-handover-lessons.md`, `../../.claude/rules/`, `../ai/DIRECTOR.md`, `../ai/WORKER.md`, `../ai/MAC.md`, `../ai/CHECKS.md` §9; живое — GitHub Issues и `../ai/BOARD.md`; в архиве с 02.12.2026 (#3382) |
 
 Архивы внутри разделов: `adr/archive/` (ADR-003, ADR-008).

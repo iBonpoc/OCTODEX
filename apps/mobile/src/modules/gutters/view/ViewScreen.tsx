@@ -7,7 +7,7 @@
  * total, the estimates, the estimate action — canSeeClientMoney).
  */
 import { APP_NAME } from "@/config/product";
-import { useEffect, useMemo, useRef, useState, type ElementRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
@@ -22,7 +22,7 @@ import { moduleActive, moduleHref } from "@/modules/registry";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { Banner } from "@/ui/banner";
 import { Icon, T, type IconKey } from "@/ui/primitives";
-import { HelpButton, Menu, Sheet, useToast } from "@/ui/overlays";
+import { HelpButton, Sheet, useToast } from "@/ui/overlays";
 import { Card, CardList, Divider, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { NotFound } from "@/ui/emptyStates";
 import { blueprint, sheetPage } from "./blueprint";
@@ -46,7 +46,7 @@ import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { LinkSheet } from "../draw/LinkSheet";
 import { dsNumbers, dsTotals, measureSpec, partGroups } from "./spec";
 import { drawingPdfHtml, drawingPdfName } from "./drawingPdf";
-import { shopFileName, shopHtml, shopJob, shopPagePt, shopSheets, type ShopPaper } from "./shop";
+import { shopFileName, shopHtml, shopJob, shopPagePt, shopSheets } from "./shop";
 import { openShopPdf, saveShopPdf } from "./shop/savePdf";
 import { companyForPortal } from "@/cloud/portal";
 import { docDay } from "@/features/docPdf";
@@ -113,14 +113,6 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   const [linkOpen, setLinkOpen] = useState(false);
   // the paper menu of «Рабочие чертежи» (#1349): its button's place. Hooks stand above the «not found» return below —
   // a measurement that goes (deleted, a copy undone) must not change their count
-  const shopRef = useRef<ElementRef<typeof View>>(null);
-  const [shopAt, setShopAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  /** what the paper menu of the shop drawings is for: «Открыть» or «Отправить» (#2157) */
-  const [shopHow, setShopHow] = useState<"open" | "send">("open");
-  const shopMenu = (how: "open" | "send") => {
-    setShopHow(how);
-    shopRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setShopAt({ x, y, w, h }));
-  };
   // «Подробно» (П25.3 Б7): what the drawing is made of — folded; the sheet, the action and the documents come first
   const [details, setDetails] = useState(false);
   /** «⋯ → Документы бригады» (#2989) */
@@ -262,13 +254,13 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
     (how === "open" ? openPdfPreview : saveEstimatePdf)(html, drawingPdfName(kind, tt, dw.who)).catch(() => toast.show(t("err.pdfSave")));
   };
 
-  // «Рабочие чертежи» (#1349): the plan sheets G-1 …, the schedules and the supplier's order — 11 × 17, or the same
-  // sheets reduced to Letter; the quantities are the estimate's (`parts`). The crew's are in the app's language, the
-  // supplier's order in English (spec 36 №19). A sheet with overlapping labels is still given, with a warning.
-  const shop = (kind: "drawings" | "order", paper: ShopPaper, how: "open" | "send" = "open") => {
+  // «Заказ материалов» (MO-1, #1349): the supplier's order on Letter, in English (spec 36 №19); the quantities are the estimate's
+  // (`parts`). The detailed shop drawings G-1/G-2 are gone from the app (the founder 02.12, #3526: «старые подробные чертежи не надо…
+  // для бригады не нужны»; 22.11, #2416): «Чертёж» is the one drawing for everyone.
+  const order = (how: "open" | "send" = "open") => {
     const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
-    // the crew's sheets — the company's language, the supplier's order — en (#2158; spec 36 №19)
-    const tt = tFor(gutterDocLang(store.db, m, kind === "order" ? "supplier" : "crew"));
+    // the supplier's order — en (spec 36 №19)
+    const tt = tFor(gutterDocLang(store.db, m, "supplier"));
     // whose and where on every sheet — or «Черновик · без адреса» (#2159), in the sheet's language
     const dw = docWho(store.db, m, tt("mod.gutters.pdf.draft"));
     const r = readRules(settings);
@@ -279,25 +271,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
       parts,
       fmt,
     });
-    const sheets = kind === "order" ? set.order : set.drawings;
-    const problems = kind === "order" ? set.orderProblems : set.problems;
-    if (problems.length) toast.show(t("mod.gutters.shop.problems", { n: problems.length }));
-    (how === "open" ? openShopPdf : saveShopPdf)(shopHtml(sheets, shopFileName(tt, kind, dw.who), paper), shopFileName(tt, kind, dw.who), shopPagePt(sheets, paper)).catch(() => toast.show(t("err.pdfSave")));
+    if (set.orderProblems.length) toast.show(t("mod.gutters.shop.problems", { n: set.orderProblems.length }));
+    (how === "open" ? openShopPdf : saveShopPdf)(shopHtml(set.order, shopFileName(tt, "order", dw.who), "letter"), shopFileName(tt, "order", dw.who), shopPagePt(set.order, "letter")).catch(() => toast.show(t("err.pdfSave")));
   };
 
   const content = (
     <>
-      <Menu
-        visible={!!shopAt}
-        anchor={shopAt}
-        title={t("mod.gutters.shop.paper")}
-        items={[
-          { key: "ansiB" as const, label: t("mod.gutters.shop.paperB"), testID: "view-shop-paper-ansiB" },
-          { key: "letter" as const, label: t("mod.gutters.shop.paperLetter"), testID: "view-shop-paper-letter" },
-        ]}
-        onSelect={(k) => shop("drawings", k, shopHow)}
-        onClose={() => setShopAt(null)}
-      />
       <View testID="view-screen" style={{ gap: space[4] }}>
         {obj ? null : <CardHead m={m} drawn={drawing.runs.length > 0} onGone={onGone} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} />}
         {/* 820 / 1280 on its own page: two columns — the sheet and the action on the left, the documents, the photos and
@@ -384,7 +363,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
               onSend={() => pdf("client", "send")}
             />
             {money$ ? (
-              <DocRow id="shop-order" icon="box" title={t("mod.gutters.shop.docOrder")} sub={t("mod.gutters.shop.docOrderSub")} openTestID="view-pdf-shop-order" onOpen={() => shop("order", "letter")} onSend={() => shop("order", "letter", "send")} />
+              <DocRow id="shop-order" icon="box" title={t("mod.gutters.shop.docOrder")} sub={t("mod.gutters.shop.docOrderSub")} openTestID="view-pdf-shop-order" onOpen={() => order()} onSend={() => order("send")} />
             ) : null}
           </Card>
           </View>
@@ -523,13 +502,11 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
         </View>
       </View>
       <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} />
-      {/* «Документы бригады» (#2989): the cut and the shop drawings, off the card — kept until the job's card has them (#2729) */}
+      {/* «Документы бригады» (#2989): the cut, off the card — kept until the job's card has it (#2729); the shop drawings G-1/G-2 are gone (#3526) */}
       <Sheet visible={crewDocs} onClose={() => setCrewDocs(false)} title={t("mod.gutters.card.crewDocs")}>
         <View testID="view-crew-docs" style={{ gap: space[1] }}>
           <T v="caption" tone="mut">{t("mod.gutters.card.crewDocsHint")}</T>
           <DocRow id="crew" title={t("mod.gutters.card.docCrew")} sub={t("mod.gutters.card.docCrewSub", { n: spec.parts.length })} openTestID="view-pdf-crew" onOpen={() => pdf("crew")} onSend={() => pdf("crew", "send")} />
-          {/* one row, the paper is chosen on the press (founder 13.11: «объединить в одну»): 11 × 17, or the same sheets reduced to Letter */}
-          <DocRow id="shop" title={t("mod.gutters.shop.doc")} sub={t("mod.gutters.shop.docSize")} openTestID="view-pdf-shop" anchorRef={shopRef} onOpen={() => shopMenu("open")} onSend={() => shopMenu("send")} />
         </View>
       </Sheet>
     </>
@@ -568,9 +545,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
 }
 
 /** a row of «Документы»: who reads it, what it is, «Открыть» (rule 12: rows of one object inside its card) */
-/** `anchorRef` — the place of the button, for a menu that opens at it. `onSend` — «Отправить» beside it, on a phone only (#2157:
+/** `onSend` — «Отправить» beside it, on a phone only (#2157:
  *  «Открыть» shows the document; on the web the print preview already saves it) */
-function DocRow({ id, title, sub, openTestID, onOpen, onSend, anchorRef, icon = "invoice" }: { id: string; title: string; sub: string; openTestID: string; onOpen: () => void; onSend?: () => void; anchorRef?: RefObject<ElementRef<typeof View> | null>; /** what the document is (#2989, Н6: not «$» on every row) */ icon?: IconKey }) {
+function DocRow({ id, title, sub, openTestID, onOpen, onSend, icon = "invoice" }: { id: string; title: string; sub: string; openTestID: string; onOpen: () => void; onSend?: () => void; /** what the document is (#2989, Н6: not «$» on every row) */ icon?: IconKey }) {
   const { t } = useI18n();
   const send = onSend && Platform.OS !== "web";
   return (
@@ -582,7 +559,7 @@ function DocRow({ id, title, sub, openTestID, onOpen, onSend, anchorRef, icon = 
         right={
           <RowView style={{ gap: space[1] }}>
             {send ? <View testID={`${openTestID}-send`}><IconButton icon="send" label={`${t("mod.gutters.card.send")}: ${title}`} onPress={onSend} /></View> : null}
-            <View testID={openTestID} ref={anchorRef} collapsable={false}><Button label={t("mod.gutters.card.open")} variant="secondary" size="sm" onPress={onOpen} /></View>
+            <View testID={openTestID}><Button label={t("mod.gutters.card.open")} variant="secondary" size="sm" onPress={onOpen} /></View>
           </RowView>
         }
       />
