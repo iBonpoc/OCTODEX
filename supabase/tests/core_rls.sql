@@ -20478,5 +20478,77 @@ select tst.ok(app.is_customer_assignee('c4870000-0000-4000-8000-000000000001')
 reset role;
 rollback;
 \echo 'T487–T489 a deleted client is not «his» for a tech (#3170)'
+-- T490 (#3169): a client's file (files.customer_id) is never tied to a visit or a job of another client of the same company
+-- (the foreign keys check the company only). A file of the visit alone, or of the client alone, goes as before; the
+-- client's own visit and job — yes; another client's — refused (file_customer_mismatch), on insert and on update.
+-- Its own clients (urok T474).
+begin;
+:as_super
+insert into public.customers (id, company_id, display_name) values
+  ('c4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T490 client A'),
+  ('c4900000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T490 client B');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c4900000-0000-4000-8000-000000000001', '90 Pine St', 'Pasadena'),
+  ('d4900000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c4900000-0000-4000-8000-000000000002', '91 Pine St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id) values
+  ('e4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T490 job of A', 'c4900000-0000-4000-8000-000000000001', 'd4900000-0000-4000-8000-000000000001'),
+  ('e4900000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T490 job of B', 'c4900000-0000-4000-8000-000000000002', 'd4900000-0000-4000-8000-000000000002');
+insert into public.visits (id, company_id, job_id, starts_at, ends_at) values
+  ('f4900000-0000-4000-8000-000000000011', 'ca000000-0000-0000-0000-000000000000', 'e4900000-0000-4000-8000-000000000001', now(), now() + interval '1 hour'),
+  ('f4900000-0000-4000-8000-000000000012', 'ca000000-0000-0000-0000-000000000000', 'e4900000-0000-4000-8000-000000000002', now(), now() + interval '1 hour');
+:as_office_a
+insert into public.files (id, company_id, kind, customer_id, visit_id, job_id) values
+  ('f4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001',
+   'f4900000-0000-4000-8000-000000000011', 'e4900000-0000-4000-8000-000000000001');
+insert into public.files (id, company_id, kind, visit_id) values
+  ('f4900000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'photo', 'f4900000-0000-4000-8000-000000000012');
+insert into public.files (id, company_id, kind, customer_id) values
+  ('f4900000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id in ('f4900000-0000-4000-8000-000000000001', 'f4900000-0000-4000-8000-000000000002', 'f4900000-0000-4000-8000-000000000003')$q$) = 3,
+              'T490 the client''s file on his own visit and job, a visit''s file, a client''s file — all go');
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id, visit_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001', 'f4900000-0000-4000-8000-000000000012')$q$,
+                      '%file_customer_mismatch%', 'T490 a file of client A is not tied to a visit of client B');
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id, job_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001', 'e4900000-0000-4000-8000-000000000002')$q$,
+                      '%file_customer_mismatch%', 'T490 nor to a job of client B');
+select tst.fails_like($q$update public.files set customer_id = 'c4900000-0000-4000-8000-000000000001' where id = 'f4900000-0000-4000-8000-000000000002'$q$,
+                      '%file_customer_mismatch%', 'T490 nor by an update: a visit''s file of B does not become A''s');
+select tst.fails_like($q$update public.files set visit_id = 'f4900000-0000-4000-8000-000000000012' where id = 'f4900000-0000-4000-8000-000000000003'$q$,
+                      '%file_customer_mismatch%', 'T490 nor a client''s file moved onto another client''s visit');
+-- a visit on a lead of client B (the coalesce's lead branch); a tech on his own visit of A — not refused falsely
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a4909000-0000-4000-8000-000000000001', 'tech490@a.test', '{"full_name":"Ty Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a4909000-0000-4000-8000-000000000001', 'tech', 'active');
+insert into public.leads (id, company_id, source_id, contact_name, phone, customer_id, property_id) values
+  ('b4900000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000001', 'T490 Lead of B', '(818) 555-4900',
+   'c4900000-0000-4000-8000-000000000002', 'd4900000-0000-4000-8000-000000000002');
+insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values
+  ('f4900000-0000-4000-8000-000000000013', 'ca000000-0000-0000-0000-000000000000', 'b4900000-0000-4000-8000-000000000001', 'd4900000-0000-4000-8000-000000000002', 'inspection', now());
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f4900000-0000-4000-8000-000000000011', 'a4909000-0000-4000-8000-000000000001');
+:as_office_a
+select tst.fails_like($q$insert into public.files (company_id, kind, customer_id, visit_id) values ('ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001', 'f4900000-0000-4000-8000-000000000013')$q$,
+                      '%file_customer_mismatch%', 'T490 nor to a visit on a lead of client B');
+reset role; set request.jwt.claim.sub = 'a4909000-0000-4000-8000-000000000001'; set role authenticated;
+insert into public.files (id, company_id, kind, customer_id) values
+  ('f4900000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f4900000-0000-4000-8000-000000000004'$q$) = 1,
+              'T490 a tech adds a photo to the client of his visit — the check does not refuse him');
+-- a row that was crooked before the rule (written past it): an update that keeps the pair passes (as merge does)
+:as_super
+alter table public.files disable trigger t13_customer_match;
+insert into public.files (id, company_id, kind, customer_id, visit_id) values
+  ('f4900000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'photo', 'c4900000-0000-4000-8000-000000000001', 'f4900000-0000-4000-8000-000000000012');
+alter table public.files enable trigger t13_customer_match;
+insert into public.customers (id, company_id, display_name) values
+  ('c4900000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T490 client C (merged into)');
+update public.files set customer_id = 'c4900000-0000-4000-8000-000000000003' where id = 'f4900000-0000-4000-8000-000000000005';
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f4900000-0000-4000-8000-000000000005' and customer_id = 'c4900000-0000-4000-8000-000000000003'$q$) = 1,
+              'T490 an old crooked row is not refused on a change of its client only (merge A→C, t01 keep working)');
+select tst.fails_like($q$update public.files set visit_id = 'f4900000-0000-4000-8000-000000000013' where id = 'f4900000-0000-4000-8000-000000000005'$q$,
+                      '%file_customer_mismatch%', 'T490 but moving it onto another visit of another client is refused');
+reset role;
+rollback;
+\echo 'T490 a client''s file is never tied to another client''s visit or job (#3169)'
 
 \echo 'ALL TESTS PASSED'

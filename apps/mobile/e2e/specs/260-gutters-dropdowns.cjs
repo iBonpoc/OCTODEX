@@ -3,14 +3,14 @@
  * (#677 founder 09.11: «Материал, профиль, толщина — селекторы»; «Строка "Размер" слишком широкая»). Every view.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { openProps, skipLength, pickAttr, attrShown, attrKeys, attrChosen, openAttrMore, tilesEven, pairFits } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, attrShown, attrKeys, attrChosen, openAttrMore, tilesEven, pairFits, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").waitFor({ timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
