@@ -5,11 +5,34 @@
  * 1) the person comes with their own JWT (verify_jwt = true; the uid is taken ONLY from the token, never from the body);
  * 2) public.delete_account runs AS THE PERSON: the checks (fresh sign-in, the word, the last owner) and the erasing are
  *    one SQL transaction;
+ * 2a) #3395 (spec 52 §15.9 п.4): the person's Apple refresh token, if kept, is revoked at Apple (App Store 5.1.1(v)) — up to
+ *    3 tries within 8 s; the row is dropped after Apple's «ok» or a final refusal (invalid_grant: the token is dead anyway);
+ *    a passing trouble (timeout, network, 5xx, a bad secret) keeps the row and notes the failure (Apple's word only) for a later try.
+ *    It never changes the answer. It runs BEFORE the sign-in closes: a crash in between keeps the row and the sign-in open,
+ *    so the repeat (repeat: true) revokes it. After the sign-in closed, a kept row waits for a later job (#3529).
  * 3) then Supabase Auth closes the sign-in itself: auth.admin.deleteUser(uid, shouldSoftDelete = true) under service_role.
  *    If 3 fails the data is already closed (account_alive); the answer says auth: "pending" and a repeat finishes it
  *    (delete_account answers repeat: true).
  * The service-role key never appears in a log or an answer.
  */
+import { type AppleSecrets, type Fetch, APPLE_TIMEOUT_MS, FINAL_REVOKE_ERRORS, revoke } from "../_shared/apple.ts";
+
+/** step 2a: what the Apple revoke needs; absent (or no secrets) — the step is skipped */
+export interface AppleRevokeDeps {
+  secrets: (clientId: string) => AppleSecrets | null;
+  /** public.apple_token_get */
+  tokenOf: (uid: string) => Promise<{ clientId: string; refreshToken: string } | null>;
+  /** public.apple_token_drop (failedCode — Apple's final refusal, noted with the drop) */
+  drop: (uid: string, failedCode?: string) => Promise<void>;
+  /** public.apple_revoke_failed: the tries ran out on a passing trouble (timeout, network, 5xx, our config) — the row STAYS */
+  fail: (uid: string, code: string) => Promise<void>;
+  fetch: Fetch;
+  /** ms clock for the budget (tests pass a fake) */
+  now?: () => number;
+}
+export const APPLE_TRIES = 3;
+export const APPLE_BUDGET_MS = 8000;
+
 export interface DeleteDeps {
   /** the verified user id of the bearer token (auth.getUser), or null */
   userOf: (jwt: string) => Promise<string | null>;
@@ -19,6 +42,8 @@ export interface DeleteDeps {
   closeSignIn: (uid: string) => Promise<{ error?: { message: string } | null }>;
   /** 50-3: after the deletion, one try to remove the Storage objects the erasure queued (never changes the answer; a failure is only logged) */
   eraseStorage?: () => Promise<unknown>;
+  /** #3395 step 2a */
+  apple?: AppleRevokeDeps;
   log?: (msg: string) => void;
   /** the pause between the tries of closeSignIn (ms); tests pass a no-op */
   wait?: (ms: number) => Promise<void>;
@@ -108,9 +133,10 @@ async function handleDeleteInner(req: Req, deps: DeleteDeps): Promise<Res> {
     deps.log?.(`delete-account: rpc failed (${r.error.code ?? "no code"})`);
     return json(500, { error: "account deletion failed" });
   }
+  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  await revokeApple(uid, deps, wait);
   // the data is closed; now the sign-in — a few tries (a «pending» account could sign in but do nothing — №1)
   let closed: { error?: { message: string } | null } = { error: { message: "not tried" } };
-  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   for (let i = 0; i < CLOSE_TRIES && closed.error; i++) {
     if (i > 0) await wait(300 * i);
     closed = await deps.closeSignIn(uid).catch((e: Error) => ({ error: { message: e.message } }));
@@ -130,5 +156,44 @@ async function tryEraseStorage(deps: DeleteDeps, wait: (ms: number) => Promise<v
     await Promise.race([deps.eraseStorage().catch(() => deps.log?.("delete-account: storage erase failed")), wait(3000)]);
   } catch {
     deps.log?.("delete-account: storage erase failed");
+  }
+}
+
+/** #3395 step 2a: revoke the kept Apple token (≤ 3 tries, ≤ 8 s); never throws, never changes the answer */
+export async function revokeApple(uid: string, deps: DeleteDeps, wait: (ms: number) => Promise<void>): Promise<void> {
+  const a = deps.apple;
+  if (!a) return;
+  try {
+    const row = await a.tokenOf(uid);
+    if (!row) return;
+    const secrets = a.secrets(row.clientId);
+    if (!secrets) {
+      // the row stays and the failure is noted: the sign-in closes next, so only a later job can revoke it
+      deps.log?.("delete-account: apple secrets missing");
+      await a.fail(uid, "no_secrets");
+      return;
+    }
+    const now = a.now ?? (() => Date.now());
+    const start = now();
+    let last = "not_tried";
+    for (let i = 0; i < APPLE_TRIES; i++) {
+      if (i > 0) await wait(300 * i);
+      // one more request only if it fits the budget whole (its own timeout is 3 s)
+      if (now() - start + APPLE_TIMEOUT_MS > APPLE_BUDGET_MS) break;
+      const r = await revoke(a.fetch, secrets, row.refreshToken);
+      if (r.ok) {
+        await a.drop(uid);
+        return;
+      }
+      last = r.error;
+      deps.log?.(`delete-account: apple revoke failed (${r.error})`);
+      if (FINAL_REVOKE_ERRORS.has(r.error)) {
+        await a.drop(uid, r.error);
+        return;
+      }
+    }
+    await a.fail(uid, last);
+  } catch {
+    deps.log?.("delete-account: apple revoke step failed");
   }
 }

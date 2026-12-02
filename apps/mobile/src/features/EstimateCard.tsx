@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElem
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
 import { haptics } from "@/ui/haptics";
-import { space, type StatusName, size } from "@octo/design-tokens";
+import { rhythm, space, type StatusName, size } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { DB, Estimate, PaymentMethod } from "@/data/types";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
@@ -34,6 +34,8 @@ import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { canCountersign, canManageLink, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
+import { ActionList, type ActionItem } from "@/ui/actionList";
+import { GroupHead } from "@/ui/groupedList";
 import type { IconRowItem } from "@/ui/iconRow";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { estimateRemind } from "@/features/estimateRemind";
@@ -682,16 +684,18 @@ function useSendGo(e: Estimate, force: boolean) {
     const q = queue();
     if (!q) return false;
     if (!(await deliver(how, q.url))) return false;
-    toast.show(how === "copy" ? t("ue.linkCopied") : t("est.sentToast", { name: customer?.name ?? "" }), e.status === "draft" ? q.undo : undefined);
+    // rule 6: without the network the send waits in the queue — the toast says so, not «Отправлено» (crm-reviewer, #3388)
+    toast.show(how === "copy" ? t("ue.linkCopied") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
     return true;
   };
   return { customer, notes, issues, go, queue, deliver };
 }
 
 /**
- * «Отправить клиенту» (#2218, visual v2 «Шторка»): who and where; the check (C5) when something holds it; ONE main button — by SMS
- * when there is a phone, else by mail — that, pressed, sends at once (MAP §13 п.1: no countdown, the press is the confirmation; rule 5:
- * the toast's «Вернуть» takes a draft's send back); under it two in a row: the other way and «Ссылка».
+ * «Отправить клиенту» (#2218, #3388; DS §9в.3 `ActionList`): who; the check (C5) when something holds it — then no ways to send until
+ * it is fixed or «Всё равно»; else the ways as rows of one list: «SMS · phone», «Email · address», «Копировать ссылку». A press sends at
+ * once (MAP §13 п.1: no countdown, the press is the confirmation) and the sheet goes; the send's own toast carries «Вернуть» for a
+ * draft (rule 5), so the rows carry no `done` of their own.
  */
 function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
   const store = useStore();
@@ -702,17 +706,25 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     setForce(false);
     onClose();
   };
-  /** MAP §13 п.1: no countdown — the press IS the confirmation; the send is in the queue at once (rule 6), the toast's «Вернуть» takes a draft's send back (rule 5) */
-  const go = async (how: "sms" | "email" | "copy") => {
-    if (await send(how)) close(); // sent: the sheet goes (a second press would send again), the toast says it and offers «Вернуть»
+  /** the row closes the sheet itself (ActionList); the send goes into the queue at once (rule 6) and its toast says what happened */
+  const go = (how: "sms" | "email" | "copy") => {
+    void send(how);
   };
-  const mainHow: "sms" | "email" | null = customer?.phone ? "sms" : customer?.email ? "email" : null;
+  const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
+  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: e.token ? clientLink(e.token) : t("ue.sendWays.linkLater") }).text;
+  const ways: ActionItem[] = [
+    ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "sms" as const, onPress: () => go("sms") }] : []),
+    ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, onPress: () => go("email") }] : []),
+    { key: "copy", title: t("est.menu.copyLink"), icon: "link", onPress: () => go("copy") }, // one word with the «⋯» menu (design-reviewer, #3388)
+  ];
+  /** «Как увидит клиент ›» — the client's page, a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10) */
+  const look: ActionItem[] = e.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${e.token}`) }] : [];
   return (
     <Sheet visible={visible} onClose={close} title={t("ue.send")}>
       <View style={{ gap: space[3] }}>
-        <T v="body">{customer?.name}</T>
         <T v="caption" tone="mut">
-          {[customer?.phone, customer?.email].filter(Boolean).join(" · ")}
+          {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
         </T>
         {issues ? (
           <SendCheck
@@ -731,37 +743,21 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
             }
             onForce={() => setForce(true)}
           />
-        ) : null}
-        <View testID="send-buttons" style={{ gap: space[2] }}>
-          {mainHow ? (
-            <View testID={mainHow === "sms" ? "send-sms" : "send-email"}>
-              <Button
-                label={t("ue.send")}
-                accessibilityLabel={`${t("ue.send")}: ${t(mainHow === "sms" ? "ue.sendSms" : "ue.sendEmail")}`}
-                icon={mainHow === "sms" ? "message" : "send"}
-                size="bar"
-                full
-                onPress={() => go(mainHow)}
-                disabled={!!issues}
-              />
+        ) : (
+          <>
+            <View testID="send-preview">
+              <Card>
+                <T v="body" numberOfLines={3}>{preview}</T>
+              </Card>
             </View>
-          ) : null}
-          {/* the other way and «Ссылка» — two in a row (compact, visual v2) */}
-          <RowView gap={space[2]}>
-            {mainHow === "sms" && customer?.email ? (
-              <View testID="send-email" style={{ flex: 1, minWidth: 0 }}>
-                <Button label={t("ue.sendEmail")} icon="send" variant="secondary" full onPress={() => go("email")} disabled={!!issues} />
-              </View>
-            ) : null}
-            <View testID="send-copy" style={{ flex: 1, minWidth: 0 }}>
-              <Button label={t("proto.money.act.link")} accessibilityLabel={t("ue.copyLink")} icon="link" variant="secondary" full onPress={() => go("copy")} disabled={!!issues} />
+            {look.length ? <ActionList label={t("ue.sendWays.preview")} items={look} testID="send-look" /> : null}
+            {/* the group's own head (DS §12 GroupedList; «Одна ДС» №4), not a free text line */}
+            <View style={{ gap: rhythm.headGap }}>
+              <GroupHead title={t("ue.sendWays.title")} />
+              <ActionList label={t("ue.sendWays.title")} items={ways} testID="send" />
             </View>
-          </RowView>
-        </View>
-        <Divider />
-        <T v="caption" tone="mut">
-          {t("ue.sendNote")}
-        </T>
+          </>
+        )}
         {store.mode === "demo" ? (
           <StatusNote tone="warn">{t("ue.demoLink")}</StatusNote>
         ) : null}

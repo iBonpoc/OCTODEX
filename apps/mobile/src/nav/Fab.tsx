@@ -18,7 +18,7 @@ import { placeActions } from "@/modules/registry";
 
 /**
  * «＋» of a screen (docs/specs/13 v2 §2.4, §2.5; 13а §9). The set comes from sections.ts (FAB_SETS) by screen and role.
- * Phone: a round button floating bottom-right (the main action, accent). 820/1280: a plain «＋» in the screen's header,
+ * Every width: a round «＋» in the screen's header (no floating «＋», DS §5.3, §12.11);
  * «＋ Создать» in the side menu opens the home set. One item = the button does it at once; more = a sheet.
  * Replaces the old QuickActions.
  */

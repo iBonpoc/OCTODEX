@@ -21,17 +21,20 @@ import { expenseCategoryToDb, pages } from "./repo";
 import { classify } from "@/data/outboxRetry";
 import { photoFailOf, storageNotNow, tooBig } from "@/data/photoUpload";
 import { companyModulesFromRows, moduleDef, moduleState, moduleUsable } from "@/modules/registry";
+import { photoFileUri } from "@/data/photoPath";
+import { webPhotosReady } from "@/data/webPhotos";
 import { LEAD_ASSIGNEE_GONE, MODULE_INACTIVE, unknownOp } from "@/data/outboxRetry";
 import { withSendablePages } from "@/features/docPages";
 import { versionRows } from "./estimateRows";
 
 export type Op =
-  /** at: when the tech left (step en_route), phone time — visits.en_route_at (П3c) */
+  /** at: phone time of the step — en_route: visits.en_route_at (П3c); working: visits.work_started_at (#866); older ops have none */
   | { k: "visit.step"; visitId: string; to: VisitStep; at?: string }
-  | { k: "photo.add"; id: string; visitId: string; jobId?: string; stage: "before" | "after"; uri?: string }
+  // #1521 `at`: the moment the photo was taken on the phone (its files.taken_at); an op queued by an older build has none — now
+  | { k: "photo.add"; id: string; visitId: string; jobId?: string; stage: "before" | "after"; uri?: string; at?: string }
   | { k: "photo.remove"; id: string }
   /** #3085: a photo of the client, no visit (files.customer_id); its bytes go the photo's way (uploadPhoto) */
-  | { k: "file.add"; id: string; customerId: string; uri?: string }
+  | { k: "file.add"; id: string; customerId: string; uri?: string; at?: string }
   /** #1431 «Повторить»: the file of a photo the cloud refused, sent again (its files row is already there) */
   | { k: "photo.retry"; id: string; visitId: string; uri: string }
   /** #1558: a receipt's bytes once the phone could prepare them (the files row went with expense.add) */
@@ -78,7 +81,8 @@ export type Op =
   | { k: "po.receive"; id: string; lines: { id: string; received: string }[]; rowVersion?: number }
   /** the company's photo rules, whole (owner, admin) */
   | { k: "company.visitSettings"; settings: VisitSettings }
-  | { k: "visit.sign"; visitId: string; svg: string }
+  /** at: when the client signed on the phone — visits.signed_at (#866); an op queued by an older build has none — the send time */
+  | { k: "visit.sign"; visitId: string; svg: string; at?: string }
   /** dueDate: the company's day when the invoice was made (offline at 11:50 PM it stays that day); older queued ops have none */
   | { k: "visit.pay"; visitId: string; jobId: string; customerId: string; invoiceId: string; paymentId: string; amountCents: number; method: PaymentMethod; dueDate?: string }
   | { k: "lead.reply"; leadId: string }
@@ -331,7 +335,7 @@ export type Op =
     }
   | { k: "invoice.pay"; invoiceId: string; paymentId: string; customerId: string; amountCents: number; method: PaymentMethod }
   /** #1538: receiptFileId + receiptUri — the receipt's files row, then its bytes (an older op has neither: as before) */
-  | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string };
+  | { k: "expense.add"; id: string; jobId: string | null; vendor: string; category: ExpenseCategory; amountCents: number; receiptFileId?: string; receiptUri?: string; at?: string };
 
 export interface OutboxItem {
   id: string;
@@ -546,7 +550,9 @@ export async function uploadPhoto(companyId: string, fileId: string, uri: string
   };
   let blob: Blob;
   try {
-    blob = await (await fetch(uri)).blob();
+    // #1523: a web photo of an earlier page is read from IndexedDB — its address revived first
+    if (uri.startsWith("blob:")) await webPhotosReady();
+    blob = await (await fetch(photoFileUri(uri))).blob(); // #786: a kept photo's path re-rooted to this run's folder
   } catch {
     // the photo is gone from the phone: nothing to send again
     return failed("gone");
@@ -611,6 +617,13 @@ export function customerCols(op: Extract<Op, { k: "customer.update" }>): Record<
 /** what the queue tells the phone back: a visit photo's file taken or refused (#1431); an expense's receipt (#1538) */
 export type OpResult = { photo?: { id: string; failed: PhotoFail | null }; receipt?: { expenseId: string; failed: PhotoFail | null } };
 
+/**
+ * #1521: a photo's (a receipt's) files.taken_at is the moment it was taken on the phone, not the moment the queue sent it
+ * (a photo taken offline at 9:00 and sent at 17:00 says 9:00). An op from an older build carries no `at` — the send time,
+ * as before (rule 16 for phones whose queue is already there); a broken value is never sent.
+ */
+export const takenAt = (at: unknown): string => (typeof at === "string" && !Number.isNaN(Date.parse(at)) ? at : new Date().toISOString());
+
 export async function applyOp(op: Op, companyId: string, userId: string): Promise<OpResult | void> {
   const c = companyId;
   switch (op.k) {
@@ -618,19 +631,19 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // «on the way» carries the phone time; an op queued by an older build has none — the server notes now() (migration 20261105360000)
       if (op.to === "en_route") return run(supabase.from("visits").update(op.at ? { status: op.to, en_route_at: op.at } : { status: op.to }).eq("id", op.visitId));
       if (op.to === "on_site") return run(supabase.from("visits").update({ status: op.to }).eq("id", op.visitId));
-      if (op.to === "working") return run(supabase.from("visits").update({ work_started_at: new Date().toISOString() }).eq("id", op.visitId));
+      if (op.to === "working") return run(supabase.from("visits").update({ work_started_at: op.at ?? new Date().toISOString() }).eq("id", op.visitId));
       // an inspection ends on site: completed (S10); a job visit with nothing to pay ends here too
       if (op.to === "done") return run(supabase.from("visits").update({ status: "completed" }).eq("id", op.visitId).eq("status", "on_site"));
       return;
     }
     case "file.add": {
-      await run(ins("files", { id: op.id, company_id: c, kind: "photo", customer_id: op.customerId, taken_at: new Date().toISOString() }));
+      await run(ins("files", { id: op.id, company_id: c, kind: "photo", customer_id: op.customerId, taken_at: takenAt(op.at) }));
       if (op.uri) return { photo: { id: op.id, failed: await uploadPhoto(c, op.id, op.uri) } };
       return;
     }
     case "photo.add": {
       await run(
-        ins("files", { id: op.id, company_id: c, kind: "photo", visit_id: op.visitId, job_id: realJob(op.jobId), stage: op.stage, taken_at: new Date().toISOString() }),
+        ins("files", { id: op.id, company_id: c, kind: "photo", visit_id: op.visitId, job_id: realJob(op.jobId), stage: op.stage, taken_at: takenAt(op.at) }),
       );
       if (op.uri) return { photo: { id: op.id, failed: await uploadPhoto(c, op.id, op.uri) } };
       return;
@@ -717,7 +730,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "company.visitSettings":
       return run(supabase.from("companies").update({ visit_settings: op.settings }).eq("id", c));
     case "visit.sign":
-      return run(supabase.from("visits").update({ signed_at: new Date().toISOString(), signature_svg: op.svg }).eq("id", op.visitId));
+      return run(supabase.from("visits").update({ signed_at: op.at ?? new Date().toISOString(), signature_svg: op.svg }).eq("id", op.visitId));
     case "visit.pay":
       // one server function (#757, audit B-02 / B-05 / A-17): the tech may not insert an invoice himself, and the job may
       // already have its final invoice — the server picks the invoice, counts the amount and completes the visit. An old
@@ -1354,7 +1367,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       // #1538: the receipt's row first (the expense points at it), then the expense, then the bytes — as a visit's photo
       // (a refusal marks the file «failed», no network repeats the op; every step is idempotent)
       if (op.receiptFileId)
-        await run(ins("files", { id: op.receiptFileId, company_id: c, kind: "receipt", job_id: realJob(op.jobId), taken_at: new Date().toISOString() }));
+        await run(ins("files", { id: op.receiptFileId, company_id: c, kind: "receipt", job_id: realJob(op.jobId), taken_at: takenAt(op.at) }));
       await run(
         ins("expenses", {
           id: op.id, company_id: c, job_id: realJob(op.jobId), vendor: op.vendor, category: expenseCategoryToDb[op.category],

@@ -204,7 +204,7 @@ function PlateTime({ text, color }: { text: string; color: string }) {
         {m ? m[1] : text}
       </T>
       {m ? (
-        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ alignItems: "center" }}>
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ alignItems: "center", marginTop: k.meridiemShift }}>
           {[m[2]!, m[3]!].map((ch, i) => (
             <T key={i} v="micro" w="bold" capped style={{ color, fontSize: k.meridiem, lineHeight: k.meridiemLine }}>
               {ch.toUpperCase()}

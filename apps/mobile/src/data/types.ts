@@ -1091,6 +1091,8 @@ export interface QueuedAction {
   id: ID;
   label: string;
   at: string;
+  /** #786 Ф-1б: the photo whose file this action carries (data/photoQueue.ts). Optional: older saves have none (rule 16) */
+  photoId?: ID;
 }
 
 /** A direction of the business: a preset (seedKey, translated) or the company's own name. Never deleted, only archived. */

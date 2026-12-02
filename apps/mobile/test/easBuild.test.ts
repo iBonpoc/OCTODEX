@@ -117,10 +117,11 @@ describe("app.json: what the build and Expo Go share (spec 30, п.8–9)", () =>
   // (like src/features/pushNative.ts) and a new TestFlight build is needed. Update this list in the same PR.
   it("the native modules are the known ones", () => {
     const NATIVE = [
-      "@react-native-async-storage/async-storage", "expo", "expo-blur", "expo-clipboard", "expo-constants", "expo-crypto",
+      // #1822: Sign in with Apple (the sheet) and the system sign-in window for Google — lazy-loaded, a new build
+      "@react-native-async-storage/async-storage", "expo", "expo-apple-authentication", "expo-blur", "expo-clipboard", "expo-constants", "expo-crypto",
       "expo-document-picker", "expo-file-system", "expo-font", "expo-glass-effect", "expo-haptics", "expo-image-manipulator", "expo-image-picker",
       "expo-linking", "expo-localization", "expo-location", "expo-notifications", "expo-print", "expo-router", "expo-secure-store", "expo-sharing",
-      "expo-splash-screen", "expo-status-bar", "expo-updates", "react-native", "react-native-gesture-handler", "react-native-reanimated",
+      "expo-splash-screen", "expo-status-bar", "expo-updates", "expo-web-browser", "react-native", "react-native-gesture-handler", "react-native-reanimated",
       "react-native-safe-area-context", "react-native-screens", "react-native-svg", "react-native-worklets",
     ];
     // native = the package ships iOS code (an Expo module, an ios/ folder or a podspec); without node_modules — by name

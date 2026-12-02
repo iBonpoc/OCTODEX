@@ -18,7 +18,7 @@
  */
 import type { DB, FileItem } from "@/data/types";
 import { supabase } from "@/cloud/client";
-import { PermanentError, uploadPhoto } from "@/cloud/ops";
+import { PermanentError, takenAt, uploadPhoto } from "@/cloud/ops";
 import type { ModuleOpHandler, ModuleRead, ModuleStore } from "../registry";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { type GuardedUndo, markOf, NO_UNDO, TOO_LATE } from "@/data/undo";
@@ -332,7 +332,7 @@ export function addPhoto(store: ModuleStore, x: { id: string; measurementId: str
   const f: FileItem = { id: x.id, kind: "photo", measurementId: x.measurementId, ...(x.elementId ? { elementId: x.elementId } : {}), ...(x.uri ? { uri: x.uri } : {}), at: x.at };
   return store.moduleOp(KEY, {
     kind: K.pAdd,
-    payload: { f: { id: f.id, measurementId: f.measurementId, elementId: f.elementId ?? null, uri: f.uri ?? null } },
+    payload: { f: { id: f.id, measurementId: f.measurementId, elementId: f.elementId ?? null, uri: f.uri ?? null, at: f.at } },
     apply: (d) => ({ ...d, files: [...(d.files ?? []).filter((y) => y.id !== f.id), f] }),
     made: [f.id],
   });
@@ -395,7 +395,7 @@ export const guttersOps: ModuleOpHandler = async (op, { companyId, run }) => {
       const eid = str(f.elementId);
       await run(
         supabase.from("files").upsert(
-          { id, company_id: companyId, kind: "photo", measurement_id: mid, element_id: eid ?? null, taken_at: now },
+          { id, company_id: companyId, kind: "photo", measurement_id: mid, element_id: eid ?? null, taken_at: takenAt(f.at) },
           { onConflict: "id", ignoreDuplicates: true },
         ),
       );

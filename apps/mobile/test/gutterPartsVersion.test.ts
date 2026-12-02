@@ -29,8 +29,8 @@ const m = { id: M, status: "ready" as const, leadId: "l", propertyId: null };
 describe("#1355: the parts version went up, old estimates are told, never recounted", () => {
   const LAST = "1"; // what the lines of an estimate made before #1355 carry
   const old = (status: Estimate["status"] = "draft") => estimate(linesAt(LAST) as ModuleLine[], status);
-  it("the parts version is 7 (G2: a downspout's own storey, bends of a plain one with no bought elbows, elbow angles and offset B as parts of their own, the stand's heads; 6: «Расход v2» PR-2: soldering kit, fasteners' metal, expansion by metal; 5: PR-1б: bends on site, the round default, Д1; 4: elbows by default by kind; 3: a fixed 10 ft of waste; 2: an outside corner 14″)", () => {
-    expect(ENGINE_VERSION).toBe("7");
+  it("the parts version is 8 (spec 73: tear-off by storey, «Только снять», haul, guard installation; 7 — G2: a downspout's own storey, bends of a plain one with no bought elbows, elbow angles and offset B as parts of their own, the stand's heads; 6: «Расход v2» PR-2: soldering kit, fasteners' metal, expansion by metal; 5: PR-1б: bends on site, the round default, Д1; 4: elbows by default by kind; 3: a fixed 10 ft of waste; 2: an outside corner 14″)", () => {
+    expect(ENGINE_VERSION).toBe("8");
     expect(engineOlder(LAST)).toBe(true);
     // an estimate of version 6 is told «Расчёт изменился» and updated by a person's action only (the next test's rule)
     expect(engineOlder("6")).toBe(true);
@@ -42,6 +42,14 @@ describe("#1355: the parts version went up, old estimates are told, never recoun
     expect(measurementState({ estimates: [e] }, m, true)).toMatchObject({ engineChanged: true });
     expect(estimateAction({ estimates: [e] }, m, true)).toEqual({ kind: "update", estimateId: "e1" }); // offered, not done
     expect(JSON.stringify(e.doc!.options[0]!.lines)).toBe(before); // asking changed nothing
+  });
+  it("spec 73 (v8): an estimate of version 7 says «Расчёт изменился», its lines — the storeyless tear-off too — stay as they were", () => {
+    const e = estimate(linesAt("7") as ModuleLine[]);
+    const before = JSON.stringify(e.doc!.options[0]!.lines);
+    expect(engineOlder("7")).toBe(true);
+    expect(engineChangedFor(e, M)).toBe(true);
+    expect(estimateAction({ estimates: [e] }, m, true)).toEqual({ kind: "update", estimateId: "e1" });
+    expect(JSON.stringify(e.doc!.options[0]!.lines)).toBe(before);
   });
   it("a signed estimate is only told: «Открыть», never «Обновить»", () => {
     expect(estimateAction({ estimates: [old("approved")] }, m, true)).toMatchObject({ kind: "open", signed: true });
