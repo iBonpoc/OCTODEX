@@ -28,7 +28,7 @@ export function stepIndex(step: VisitStep): number {
 
 export function VisitCard({ v, showTech }: { v: Visit; showTech?: boolean }) {
   const { db } = useStore();
-  const { t, time, money } = useI18n();
+  const { t, time, moneyWhole } = useI18n();
   const { c } = useTheme();
   const { job, property, customer, tech } = visitContext(db, v);
   const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company));
@@ -62,7 +62,7 @@ export function VisitCard({ v, showTech }: { v: Visit; showTech?: boolean }) {
         </T>
         {visitDueCents(db, v) > 0 ? (
           <T v="body" w="semibold" tabular>
-            {money(visitDueCents(db, v))}
+            {moneyWhole(visitDueCents(db, v))}
           </T>
         ) : null}
       </RowView>
