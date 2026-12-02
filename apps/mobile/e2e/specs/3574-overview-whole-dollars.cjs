@@ -41,7 +41,14 @@ exports.run = async (h) => {
   }
   await h.shot("job");
 
-  // the job's «Счета»: a row of the list is an overview too (design-reviewer of #3574: the rows kept their cents)
+  // the job's «Счета» of the technician (the office sees the contract statement — a document, with cents): a row of the list is
+  // an overview too (design-reviewer of #3574: the rows kept their cents) — his job with an invoice owing a dollar or more
+  const db = await h.db();
+  const mine = (jobId) => db.visits.some((v) => v.jobId === jobId && (v.techId === db.me || (v.assigneeIds ?? []).includes(db.me)));
+  const owing = db.invoices.find((i) => i.jobId && i.totalCents - i.paidCents >= 100 && mine(i.jobId));
+  h.expect(!!owing, "the demo has a job of mine with an invoice owing a dollar or more");
+  await h.seed("octo.role.v1", "tech"); // from a page without the app (CHECKS §9 №12), as spec 468
+  await h.go(`/job/${owing.jobId}`);
   await p.getByTestId("job-screen-sections-invoices").locator("visible=true").click();
   const inv = p.locator('[data-testid^="job-invoice-"]').locator("visible=true");
   await inv.first().waitFor({ timeout: 8000 });
