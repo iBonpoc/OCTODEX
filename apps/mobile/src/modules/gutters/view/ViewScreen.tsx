@@ -21,6 +21,7 @@ import { EstimateListCard } from "@/features/listCards";
 import { moduleActive, moduleHref } from "@/modules/registry";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { Banner } from "@/ui/banner";
+import { drawingChecks } from "../canvas/checks";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { HelpButton, Sheet, useToast } from "@/ui/overlays";
 import { Card, CardList, Divider, ListRow, RowView, Screen } from "@/ui/surfaces";
@@ -102,6 +103,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   // #1092: the company's format of lengths — the sheet, the lists, the parts and the PDFs follow it
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
   const rules = useMemo(() => ({ over: toRulesOverride(settings), corner: readRules(settings).corner }), [settings]);
+  // spec 79 (#3449): the drawing's checks, as the canvas counts them
+  const hints = useMemo(() => drawingChecks(drawing, readRules(settings).runPerDsFt), [drawing, settings]);
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
   const parts = useMemo<PartQty[]>(() => (measured ? computeGutterParts(measured, rules.over).parts : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
@@ -278,6 +281,10 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
             action={{ label: t(action.kind === "make" ? "mod.gutters.est.make" : "mod.gutters.est.update"), onPress: () => { setAsk(false); doEstimate(); } }}
             onClose={() => setAsk(false)}
           />
+        ) : null}
+        {/* spec 79 §5.2 (#3449): the drawing's checks before the estimate — one line, never holding it; one banner at a time (DS Б9) */}
+        {!(ask && (action.kind === "make" || action.kind === "update")) && hints.length ? (
+          <Banner tone="warn" testID="view-checks" title={t("mod.gutters.check.viewRow", { n: hints.length })} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.view.edit"), onPress: edit } : undefined} />
         ) : null}
         {/* the drawing whole — to look at only: no gestures, nothing to tap */}
         <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>

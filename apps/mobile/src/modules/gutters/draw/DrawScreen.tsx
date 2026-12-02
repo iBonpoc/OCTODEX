@@ -79,6 +79,8 @@ import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
 import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type FoundCorner, type P } from "../geometry";
 import { localUndo, type GuardedUndo } from "@/data/undo";
+import { drawingChecks, markOk, unmarkOk, type DrawingHint } from "../canvas/checks";
+import { ChecksSheet } from "./ChecksSheet";
 
 type Tool = "line" | "ds";
 /** a finger's reach on the glass, whatever the zoom: half the 44 pt touch target */
@@ -181,6 +183,10 @@ function SwingChip({ swing, view, box, gap }: { swing: { a: P; b: P; deg: number
 
 /** the look of the summary chip (not glass: the overlay colour and a hairline, DS «Экран-холст») */
 const SUMMARY_CHIP = (c: { ov: string; bd: string }) => ({ height: component.button.phone, flexDirection: "row" as const, alignItems: "center" as const, gap: space[2], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd });
+/** spec 79 §5.3 («Дизайн-система» №4): with the drawing's checks the chip is ONE plate of two rows — the summary and «Проверить: N» — not a
+ *  second plate; the rows lose the chip's own frame, the plate keeps it */
+const SUMMARY_ROW = { height: component.button.phone, flexDirection: "row" as const, alignItems: "center" as const, gap: space[2], paddingHorizontal: space[3] };
+const SUMMARY_BOX = (c: { ov: string; bd: string }) => ({ borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, overflow: "hidden" as const });
 
 /** «86′ · Дальше: водостоки» — the hint with its action */
 function NextDsLine({ gutterFt, icon, text }: { gutterFt: number; icon: IconKey; text: string }) {
@@ -292,6 +298,8 @@ function DrawCanvas() {
   const sceneRef = useRef<Scene | null>(null);
   /** the corner tapped: inside / outside (founder 08.11) */
   const [cornerSheet, setCornerSheet] = useState<string | null>(null);
+  /** «Проверка чертежа» (spec 79 §5.2) */
+  const [checksOpen, setChecksOpen] = useState(false);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
   // the last tap on the canvas: a second one on the same object inside `motion.doubleTapMs` is a double tap (spec 33 §3); a single tap never waits for it
@@ -1456,6 +1464,11 @@ function DrawCanvas() {
   const summary0 = summaryOf(drawing, parts, selText ? { text: selText, dsIcon: selDsIcon } : null, (tool === "ds" && !toolFresh) || !!ghost);
   // a module that is off still says what is picked (as the old row did); the hint and the totals are for a drawing that is saved
   const summary = canSave || summary0?.kind === "selected" ? summary0 : null;
+  // spec 79 (#3449): the drawing's checks from the drawing as it is when the finger rests (С7) — never a popup (§5.2, #1856)
+  const runPerDsFt = useMemo(() => readRules(settings).runPerDsFt, [settings]);
+  const hints = useMemo(() => drawingChecks(calmDrawing, runPerDsFt), [calmDrawing, runPerDsFt]);
+  const keptHints = useMemo(() => drawingChecks(calmDrawing, runPerDsFt, true), [calmDrawing, runPerDsFt]);
+  const showChecks = canSave && !gripping && hints.length > 0;
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
   // an end and a corner are taken, with any tool (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
@@ -1679,8 +1692,10 @@ function DrawCanvas() {
         ) : null}
         {/* the summary chip (#1274, founder 12.11: «строки выбора нет — маленькая полупрозрачная плашка-сводка в нижнем углу», over the drawing, no row of its own):
             what is picked, else «Дальше: водостоки», else the totals; a tap opens the measurement's «Просмотр» (the materials and the sum) */}
-        {summary && !gripping && (!flat || summary.kind === "selected") ? (
+        {(summary && !gripping && (!flat || summary.kind === "selected")) || showChecks ? (
           <View pointerEvents="box-none" style={{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }}>
+            <View testID={showChecks ? "draw-summary-box" : undefined} style={showChecks ? SUMMARY_BOX(c) : undefined}>
+            {summary && !gripping && (!flat || summary.kind === "selected") ? (
             <Press
               testID="draw-summary"
               // «Дальше: водостоки» is a hint with its action (the downspout tool); the rest opens the measurement's «Просмотр»
@@ -1689,7 +1704,7 @@ function DrawCanvas() {
               visibleHeight={component.button.phone}
               accessibilityRole="button"
               accessibilityLabel={summaryA11y}
-              style={SUMMARY_CHIP(c)}
+              style={showChecks ? SUMMARY_ROW : SUMMARY_CHIP(c)}
             >
               {summary.kind === "selected" ? (
                 <View testID="draw-selected" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
@@ -1710,8 +1725,18 @@ function DrawCanvas() {
                 </View>
               )}
             </Press>
+            ) : null}
+            {/* spec 79 §5.2–5.3 (#3449): «Проверить: N» — the warn icon and the word (rule 2), the whole row a press; N = 0 — no row */}
+            {showChecks ? (
+              <Press testID="draw-checks" onPress={() => setChecksOpen(true)} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.row", { n: hints.length })} style={SUMMARY_ROW}>
+                <Icon name="warn" s={sizes.iconSm} color={c.status.warn.text} />
+                <T v="caption" w="semibold" tone="warn">{t("mod.gutters.check.row", { n: hints.length })}</T>
+              </Press>
+            ) : null}
+            </View>
+
             {/* a picked one hides nothing: «Дальше: водостоки» stays under it until the first downspout is there (founder 12.11) */}
-            {summary.kind === "selected" && summary.next !== null && !flat && canSave ? (
+            {summary?.kind === "selected" && summary.next !== null && !flat && canSave ? (
               <Press testID="draw-summary-next" onPress={() => pick("ds")} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.draw.nextDs")} style={SUMMARY_CHIP(c)}>
                 <NextDsLine gutterFt={summary.next} icon={lineIcon} text={t("mod.gutters.draw.nextDsShort")} />
               </Press>
@@ -1768,6 +1793,25 @@ function DrawCanvas() {
         <AttrBody inSheet>{newBody()}</AttrBody>
       </Sheet>
       {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} /> : null}
+      <ChecksSheet
+        visible={checksOpen}
+        hints={hints}
+        kept={keptHints}
+        drawing={drawing}
+        fmt={ch.lenFormat}
+        onClose={() => setChecksOpen(false)}
+        // the place on the canvas: its gutter picked (a downspout off every gutter has no place — the sheet only closes)
+        onGo={(h: DrawingHint) => {
+          setChecksOpen(false);
+          if (h.runIds[0]) setSelected(h.runIds[0]);
+        }}
+        // «Так задумано»: kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
+        onKeep={(h: DrawingHint) => {
+          commit(markOk(cur.current.drawing, h));
+          toast.show(t("mod.gutters.check.okDone"), localUndo(() => { const now = cur.current.drawing; commit(unmarkOk(now, h), now, true); }));
+        }}
+        onBack={(h: DrawingHint) => commit(unmarkOk(cur.current.drawing, h))}
+      />
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={deleteNow} onClose={() => setAskDelete(null)} />
       <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} />
       <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false}>

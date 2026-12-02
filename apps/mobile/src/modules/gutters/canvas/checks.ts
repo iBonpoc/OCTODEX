@@ -157,8 +157,9 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
   return { pathIn: Math.round(best.pathIn), runId: best.runId };
 }
 
-/** every hint of the drawing, «Так задумано» ones left out; `runPerDsFt` — the company's setting (40 by default) */
-export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40): DrawingHint[] {
+/** every hint of the drawing, «Так задумано» ones left out (`kept: true` — only those, for the sheet's folded group «Отмечено так
+ *  задуманным»); `runPerDsFt` — the company's setting (40 by default) */
+export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, kept = false): DrawingHint[] {
   const ok = okOf(d);
   const out: DrawingHint[] = [];
   const runIds = new Set(d.runs.map((r) => r.id));
@@ -200,7 +201,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
       }
     }
   }
-  return out.filter((h) => !ok.has(h.key));
+  return out.filter((h) => ok.has(h.key) === kept);
 }
 
 /**
@@ -215,5 +216,13 @@ export function markOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: 
     return { ...d, runs: d.runs.map((r) => (r.id === id ? { ...r, attrs: { ...r.attrs, checkOk: add(r.attrs.checkOk) } } : r)) };
   }
   if (h.downspoutId) return { ...d, downspouts: d.downspouts.map((x) => (x.id === h.downspoutId ? { ...x, checkOk: add(x.checkOk) } : x)) };
+  return d;
+}
+
+/** «Вернуть» a kept hint (from the toast or the folded group): its key off the gutter or the downspout that keeps it */
+export function unmarkOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: DrawingHint): D {
+  const off = (list: readonly string[] | undefined) => (list ?? []).filter((k) => k !== h.key);
+  if (h.holder) return { ...d, runs: d.runs.map((r) => (r.id === h.holder && r.attrs.checkOk?.includes(h.key) ? { ...r, attrs: { ...r.attrs, checkOk: off(r.attrs.checkOk) } } : r)) };
+  if (h.downspoutId) return { ...d, downspouts: d.downspouts.map((x) => (x.id === h.downspoutId && x.checkOk?.includes(h.key) ? { ...x, checkOk: off(x.checkOk) } : x)) };
   return d;
 }
