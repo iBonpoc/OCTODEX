@@ -2655,7 +2655,7 @@ export const en: Dict = {
   "legal.terms.8.b": "We show the new edition in the app before it takes effect. Material changes are accepted again the next time you sign in.",
   "legal.terms.basis": "Draft. The final text will be based on the Common Paper Cloud Service Agreement (CC BY 4.0).",
   "legal.privacy.1.t": "What we collect",
-  "legal.privacy.1.b": "Your account (name, email, phone), your company profile, and what you enter about your customers, jobs, estimates, invoices and payments. Photos you attach. Technical data needed to run the service.",
+  "legal.privacy.1.b": "Your account (name, email, phone), your company profile, and what you enter about your customers, jobs, estimates, invoices and payments. Photos you attach. Technical data needed to run the service. App problem reports (the problem's type and code, where in the app it happened, the app version and the device type — no customer data), kept 30 days.",
   "legal.privacy.2.t": "Your customers' data",
   "legal.privacy.2.b": "We process your customers' data for you, as a service provider. We do not sell it and do not share it for marketing. Mobile information will not be shared with third parties or affiliates for marketing/promotional purposes.",
   "legal.privacy.sms.note": "The text SMS carriers require (A2P 10DLC registration):",
