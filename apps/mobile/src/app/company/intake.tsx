@@ -37,7 +37,7 @@ export default function CompanyIntake() {
   const director = store.role === "director";
   const [eps, setEps] = useState<IntakeEndpoint[] | null>(null);
   const [events, setEvents] = useState<IntakeEvent[]>([]);
-  const [status, setStatus] = useState<{ ipSecret: boolean } | null | undefined>(undefined);
+  const [status, setStatus] = useState<{ ipSecret: boolean; captchaSecret: boolean } | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [sourceId, setSourceId] = useState<string>("");
   const [shownKey, setShownKey] = useState<string | null>(null);
