@@ -61,7 +61,11 @@ exports.run = async (h) => {
   await h.go(`/f/${TOKEN}?utm_source=gbp&utm_campaign=fall`);
   await h.expectText(/Sunset Gutters/, "the company's name");
   await h.expectText(/Tell Sunset Gutters what you need/, "in English");
-  h.expect(await p.locator('[data-testid="intake-consent"]').count() === 1, "the SMS box is there when the company turned it on");
+  // #3691: the SMS box is always on the form, never ticked beforehand (CTIA, decision 11.11), the privacy policy right under it
+  h.expect(await p.locator('[data-testid="intake-consent"]').count() === 1, "the SMS box is there");
+  h.expect((await p.getByRole("switch", { name: /I agree to receive text messages/ }).first().getAttribute("aria-checked")) !== "true", "the SMS box is not ticked beforehand");
+  h.expect(await p.getByTestId("intake-consent-privacy").count() === 1, "the privacy policy is one tap away");
+  await h.expectText(/Msg frequency varies.*HELP for help/, "the CTIA words: frequency, rates, STOP, HELP");
   await h.expectText(/Gutters/, "a preset kind of work in the client's language");
   // the kinds of work are a «Type of work ⌄» row now (spec 56 §3 row 4): the company's own kind is in its menu (picked below)
   h.expect(await p.getByTestId("intake-category-button").locator("visible=true").count() === 1, "«Type of work» is a row with a menu");
@@ -175,13 +179,14 @@ exports.run = async (h) => {
   await send().click();
   await h.expectText(/Request sent/, "a failed widget still sends");
   h.expect(posts.length === 1 && !("captcha" in posts[0]), "sent without an answer");
+  h.expect(posts[0].consent !== true, "the box not ticked: no consent goes with the request");
   widgetFails = false;
   captcha = false;
 
-  // a company without the SMS box; ?lang=ru
+  // a company whose old setting had the SMS box off; ?lang=ru — #3691: the box is there all the same
   smsConsent = false;
   await h.go(`/f/${TOKEN}?lang=ru`);
   await h.expectText(/Напишите Sunset Gutters, что нужно сделать/, "?lang= sets the language");
-  h.expect(await p.locator('[data-testid="intake-consent"]').count() === 0, "no SMS box when the company has it off");
+  h.expect(await p.locator('[data-testid="intake-consent"]').count() === 1, "the SMS box whatever the company's old setting");
   await h.shot("form-ru");
 };
