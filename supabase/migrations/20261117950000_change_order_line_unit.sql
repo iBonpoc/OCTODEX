@@ -1,6 +1,7 @@
 -- #3754 (word of «Одна ДС» №4, 02.12, the В3б layout fix 4): a change order's line keeps its unit — «1 ea», «2 sq ft», as an
 -- estimate's line for the tech. The document already kept any key that is not a cost; now `unit` is checked like the
--- others: absent or null (old builds — rule 16), else a text of at most 16 characters with no control characters; anything
+-- others: absent or null (old builds — rule 16), else a text of at most 16 characters with no control, zero-width or direction
+-- characters; anything
 -- else — change_order_bad_doc. The client's page already prints `unit` (portal_change_order's list, 20261117890000).
 -- Body: 20261117840000 (the latest app.change_order_count), one condition added. The same signature; the same revoke.
 -- Test: core_rls.sql T569–T572.
@@ -23,9 +24,12 @@ begin
        or jsonb_typeof(l -> 'unitPriceCents') is distinct from 'number'
        or coalesce(jsonb_typeof(l -> 'quantity'), '') not in ('number', 'string')
        or (l ? 'taxable' and jsonb_typeof(l -> 'taxable') not in ('boolean', 'null'))
-       -- #3754: the unit — none, null, or a short text («ea», «sq ft», «lin ft») with no control characters
+       -- #3754: the unit — none, null, or a short text («ea», «sq ft», «lin ft»): no control, zero-width, line-separator or
+       -- direction characters (the same class as the decline reason, 20261117890000) — the client signs what the page shows
        or (l ? 'unit' and jsonb_typeof(l -> 'unit') <> 'null'
-           and (jsonb_typeof(l -> 'unit') <> 'string' or char_length(l ->> 'unit') > 16 or (l ->> 'unit') ~ '[[:cntrl:]]')) then
+           and (jsonb_typeof(l -> 'unit') <> 'string' or char_length(l ->> 'unit') > 16
+                or (l ->> 'unit') ~ ('[[:cntrl:]' || chr(133) || chr(1564) || chr(8203) || '-' || chr(8207) || chr(8288) || chr(65279)
+                                      || chr(8232) || '-' || chr(8238) || chr(8294) || '-' || chr(8297) || ']'))) then
       raise exception 'change order: a bad line' using errcode = '22023', hint = 'change_order_bad_doc';
     end if;
     ids := ids || id;

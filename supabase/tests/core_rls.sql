@@ -22026,8 +22026,12 @@ select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, n
               and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
                 tst.co_doc(tst.co_line('a', '1', 500) || '{"unit":5}'))) = '22023 change_order_bad_doc'
               and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
-                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('unit', E'ea\n')))) = '22023 change_order_bad_doc',
-              'T571 a unit longer than 16, not a text, or with a control character: change_order_bad_doc');
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('unit', E'ea\n')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('unit', E'\u202Eae')))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, null, 500)$q$, tst.co_id('569', 'a3'), tst.co_id('569', '31'),
+                tst.co_doc(tst.co_line('a', '1', 500) || jsonb_build_object('unit', E'e\u200Ba')))) = '22023 change_order_bad_doc',
+              'T571 a unit longer than 16, not a text, with a control, direction or zero-width character: change_order_bad_doc');
 select public.send_change_order(tst.co_id('569', 'a1')) ->> 'token' as t572_tok \gset
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((select r -> 'lines' -> 0 ->> 'unit' = 'sq ft' from (select public.portal_change_order(:'t572_tok') r) x),
