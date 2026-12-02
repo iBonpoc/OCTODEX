@@ -6,6 +6,7 @@
  * A colour is its name with its sample in the one colour field (DS §9б.6, rule 2 3rd exception). The lists are what the company installs and its palette (settings, M7b);
  * an element's own value the company no longer offers stays as one more chip «нет в списке» (spec 33 П22.2 №7).
  */
+import { ButtonPair } from "@/ui/pairs";
 import { sizeText } from "../sizeText";
 import { Children, useEffect, useRef, useState } from "react";
 import { Keyboard, ScrollView, useWindowDimensions, View } from "react-native";
@@ -852,14 +853,13 @@ export function AttrBody({ children, inSheet }: { children: React.ReactNode; inS
 export function WinButtons({ onClose, onSave }: { onClose: () => void; onSave: () => void }) {
   const { t } = useI18n();
   const sheetClose = useSheetClose();
+  // the shared pair (DS §7.3/§7.4, #3666): «Закрыть» on the left, «Сохранить» — the main — on the right; one look in every window
   return (
-    <View style={{ flexDirection: "row", gap: space[2] }} testID="attr-win-buttons">
-      <View style={{ flex: 1, minWidth: 0 }} testID="attr-win-close">
-        <Button label={t(k("close"))} variant="secondary" size="bar" full onPress={sheetClose ?? onClose} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }} testID="attr-win-save">
-        <Button label={t(k("save"))} size="bar" full onPress={() => { if (!holdForOwnBad()) onSave(); }} />
-      </View>
-    </View>
+    <ButtonPair
+      testID="attr-win-buttons"
+      ids={{ second: "attr-win-close", main: "attr-win-save" }}
+      second={{ label: t(k("close")), variant: "secondary", size: "bar", onPress: sheetClose ?? onClose }}
+      main={{ label: t(k("save")), size: "bar", onPress: () => { if (!holdForOwnBad()) onSave(); } }}
+    />
   );
 }
