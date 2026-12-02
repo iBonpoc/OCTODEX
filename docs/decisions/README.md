@@ -150,4 +150,4 @@
 | «Строки не должны быть полупустыми» (20.11) — в дизайн-систему задачей #2701 | `../notes/2026-11-20-owner-layout-feedback.md` |
 | Ответы из 18 лент чатов Mac (132 ответа; чего нет в журнале — `MISSING*.md`) | `../notes/archive/mac-2026-11-25/answers/` |
 | Ответы со страниц claude.ai (A, B, C) | `../notes/review-v2/artifact-answers/` |
-| Решения чата аудита по вопросам 12.11; решения 15.11 | `../audit/2026-11-12-decisions.md`; `../audit/2026-11-15-research/README.md` |
+| Решения чата аудита по вопросам 12.11; решения 15.11 | `../audit/archive/2026-11-12-decisions.md`; `../audit/2026-11-15-research/README.md` |
