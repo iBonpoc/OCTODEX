@@ -21583,5 +21583,12 @@ select tst.ok((select bool_and(not sms_consent and consent_text_version is null)
 select tst.intake('webhook', 'hook', 'c527', '{"phone":"(213) 555-0528"}', null, '{"consent":"true","consent_version":"sms-v2"}');
 select tst.ok((select not sms_consent from public.intake_events where event_key = 'c527'),
   'T527 a webhook (no box of ours): «consent» counts only with the company''s setting on');
+:as_owner_a
+select public.intake_endpoint_set((select id from tst.intake_tok where k = 'hook'), p_sms_consent_enabled => true);
+:as_service
+select tst.intake('webhook', 'hook', 'c527b', '{"phone":"(213) 555-0529"}', null, '{"consent":"true","consent_version":"sms-v2"}');
+select tst.intake('webhook', 'hook', 'c527c', '{"phone":"(213) 555-0530"}', null, '{"consent":"false"}');
+select tst.ok((select sms_consent from public.intake_events where event_key = 'c527b') and (select not sms_consent from public.intake_events where event_key = 'c527c'),
+  'T527 a webhook with the company''s setting on: its «consent» counts, and only when it says true');
 \echo 'T525–T527 the form''s SMS consent box counts the person''s own tick (#3691) ok'
 \echo 'ALL TESTS PASSED'
