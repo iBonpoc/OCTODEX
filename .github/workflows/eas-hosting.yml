@@ -3,6 +3,8 @@
 #   list              — every project of the account: subdomain, aliases, last deployments → the log; nothing changes.
 #   delete            — deletes exactly the aliases named in `target` («@owner/slug:alias, …»); the deployments stay.
 #   delete-deployment — deletes one old deployment named in `target` («@owner/slug:<id>», #3377: octodex.expo.app).
+#   find-deployment   — `target` «YYYY-MM-DD https://<name>.expo.app»: all deployments of that day with their bundle,
+#                       the one the address serves is marked; nothing changes (#3377: the copy of 14.11).
 # gorix.expo.app (production) is refused by scripts/easHosting.cjs before any call; the names stay reserved at Expo.
 # The Free plan allows 5 aliases on the account (#3180): deleting dead ones frees the slots.
 name: EAS hosting
@@ -12,10 +14,10 @@ on:
       mode:
         description: list (only show), delete (aliases) or delete-deployment
         type: choice
-        options: [list, delete, delete-deployment]
+        options: [list, delete, delete-deployment, find-deployment]
         default: list
       target:
-        description: "delete: @owner/slug:alias, @owner/slug:alias — delete-deployment: @owner/slug:<id>"
+        description: "delete: @owner/slug:alias, … — delete-deployment: @owner/slug:<id> — find-deployment: YYYY-MM-DD https://<name>.expo.app"
         type: string
         default: ""
 
@@ -44,17 +46,22 @@ jobs:
           node-version: 22
       - name: The aliases and deployments now
         run: node scripts/easHosting.cjs list
+      - name: Find the deployment
+        if: inputs.mode == 'find-deployment'
+        env:
+          TARGET: ${{ inputs.target }}
+        run: node scripts/easHosting.cjs find-deployment "$TARGET"
       - name: Delete what is named
-        if: inputs.mode != 'list'
+        if: inputs.mode == 'delete' || inputs.mode == 'delete-deployment'
         env:
           MODE: ${{ inputs.mode }}
           TARGET: ${{ inputs.target }}
         run: node scripts/easHosting.cjs "$MODE" "$TARGET"
       - name: The aliases after
-        if: inputs.mode != 'list'
+        if: inputs.mode == 'delete' || inputs.mode == 'delete-deployment'
         run: node scripts/easHosting.cjs list
       - name: The live site still answers
-        if: inputs.mode != 'list'
+        if: inputs.mode == 'delete' || inputs.mode == 'delete-deployment'
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' https://gorix.expo.app)
           echo "gorix.expo.app → $code"
