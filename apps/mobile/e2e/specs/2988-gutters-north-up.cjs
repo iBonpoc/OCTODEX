@@ -1,9 +1,9 @@
 /**
- * e2e 556 — #2988 (spec 33 П39, DS §19а): two fingers turn the drawing's view; «Север вверх» shows only while it is turned and one
+ * e2e 2988 — #2988 (spec 33 П39, DS §19а): two fingers turn the drawing's view; «Север вверх» shows only while it is turned and one
  * press brings it back to 0° and goes. The turn is the view's only: the stored drawing is not changed. Every view.
  * The fingers are CDP touches (as e2e 353's pinch): a mouse cannot turn. Finds things by testID; waits on what it checks.
  */
-const { skipLength, canvasAt, fitAll } = require("../gutters.cjs");
+const { skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -19,7 +19,7 @@ exports.run = async (h) => {
   const runs = () => p.evaluate((k) => JSON.stringify(((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").map((e) => e.geom ?? e.a ?? e)), KEY);
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
