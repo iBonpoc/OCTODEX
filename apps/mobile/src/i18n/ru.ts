@@ -245,6 +245,7 @@ export const ru = {
   "signout.title": "Перед выходом",
   "signout.queue": "Не отправлено: {n} — уйдёт, когда появится сеть.",
   "signout.drafts": "Черновики: {n} — есть только на этом устройстве, после выхода сотрутся.",
+  "signout.queuePhotos": "Не отправлено: {n}, из них фото: {k} — уйдёт, когда появится сеть.",
   "signout.leave": "Выйти",
   "signout.wait": "Подождать",
   "signout.wipe": "Выйти и стереть",
@@ -5140,6 +5141,10 @@ export const ru = {
   "photoUp.prep.again": "Подготовить снова",
   "photoUp.prep.toast": "Фото готовится — уйдёт само",
   "photoUp.prep.notAdded": "Фото не добавилось — добавьте его снова",
+  // #786 Ф-1б: photos waiting in the queue on this phone
+  "photoQueue.strip": "Ждут отправки: {n} — уйдут сами, когда появится сеть",
+  "photoQueue.view": "Фото на этом телефоне. Уйдёт само, когда появится сеть.",
+  "photoQueue.a11y": "на телефоне — ждёт отправки",
   // people.switch.* — the company switcher (spec 42 S34, §14, #1673)
   "people.switch.title": "Компании",
   "people.switch.open": "Сменить компанию: {name}",

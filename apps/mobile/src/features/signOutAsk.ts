@@ -4,17 +4,21 @@
  * owner sends it) and the estimate drafts («Черновики: M» — only on this device; a sign-out erases them if the person says so).
  * A line only when its number is above zero; nothing above zero — no window. The one destructive button, «Выйти и стереть»,
  * is about the drafts: with none there is nothing to erase and the exit is a plain «Выйти».
+ * #786 Ф-1б: the queue line says how many of it are photos («Не отправлено: N, из них фото: K») — never more than N.
  */
 export interface SignOutPlan {
   /** the window is shown */
   ask: boolean;
   queue: number;
+  /** of `queue`, the photos (0 — the line names none) */
+  photos: number;
   drafts: number;
   /** what the exit button does: erase the drafts too, or only sign out */
   exit: "wipe" | "leave";
 }
-export function signOutPlan(queue: number, drafts: number): SignOutPlan {
+export function signOutPlan(queue: number, drafts: number, photos = 0): SignOutPlan {
   const q = Math.max(0, Math.floor(queue));
   const d = Math.max(0, Math.floor(drafts));
-  return { ask: q + d > 0, queue: q, drafts: d, exit: d > 0 ? "wipe" : "leave" };
+  const p = Math.min(q, Math.max(0, Math.floor(photos)));
+  return { ask: q + d > 0, queue: q, photos: p, drafts: d, exit: d > 0 ? "wipe" : "leave" };
 }

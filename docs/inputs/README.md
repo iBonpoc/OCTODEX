@@ -7,6 +7,6 @@
 | Файл | О чём |
 |---|---|
 | `README.md` | Внешние материалы (`docs/inputs/`) — оглавление раздела |
-| `external-crm-entities-gap-analysis.md` | Сравнение со словарём сущностей внешней CRM (gap-анализ) |
-| `gpt-brief-review.md` | Разбор брифа от GPT (`gpt-octo-brief-2026-11-02.md`) |
-| `gpt-octo-brief-2026-11-02.md` | OCTO — Product Brainstorm & AI Planning Brief |
+| `../archive/inputs/external-crm-entities-gap-analysis.md` | Сравнение со словарём сущностей внешней CRM (gap-анализ); в архиве с 02.12.2026 (#3382), выводы — в `04-domain-model.md` |
+| `gpt-brief-review.md` | Разбор брифа от GPT (`../archive/inputs/gpt-octo-brief-2026-11-02.md`) |
+| `../archive/inputs/gpt-octo-brief-2026-11-02.md` | OCTO — Product Brainstorm & AI Planning Brief (02.11); в архиве с 02.12.2026 (#3382), разбор — `gpt-brief-review.md` |
