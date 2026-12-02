@@ -19,9 +19,9 @@ exports.run = async (h) => {
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
     localStorage.setItem("octo.planMode.v1", JSON.stringify("feed"));
   }, task);
-  const chip = (name) => p.getByRole("radio", { name, exact: true }).last();
-  // ChoiceChips does not expose «selected» to the web's accessibility tree (reported): read the chip's frame instead (the chosen one has the ink frame)
-  const frame = (name) => chip(name).evaluate((e) => { const s = getComputedStyle(e.firstElementChild); return `${s.borderTopColor} ${s.borderTopWidth}`; });
+  // #3576 (DS А5): one switch «Показывать выполненные», applied at once
+  const sw = () => p.getByTestId("settings-show-done").locator("visible=true").first();
+  const on = async () => (await sw().getAttribute("aria-checked")) === "true";
 
   // the Plan: hidden by default; «Показывать выполненные» shows it and saves the personal setting
   await h.go("/plan");
@@ -36,13 +36,13 @@ exports.run = async (h) => {
   await h.go("/settings");
   await h.expectText(/План/, "the settings have the «План» section");
   await h.expectText(/одинакова на всех ваших устройствах/, "it says the setting follows the person");
-  const [showFrame, hideFrame] = [await frame("Показывать выполненные"), await frame("Скрыть выполненные")];
-  h.expect(showFrame !== hideFrame, "one of the two chips is chosen");
+  h.expect((await p.getByRole("radio", { name: "Скрыть выполненные" }).count()) === 0, "no two buttons «Скрыть / Показывать»");
+  h.expect(await on(), "«Мои настройки» opened with «Показывать выполненные» on");
   await expectOneAccent(h, "«Мои настройки» with the Plan section");
   await h.shot("settings-plan");
-  await chip("Скрыть выполненные").click(); await p.waitForTimeout(400);
-  // the frames swap: so «Показывать выполненные» was the chosen one when the settings opened
-  h.expect((await frame("Скрыть выполненные")) === showFrame && (await frame("Показывать выполненные")) === hideFrame, "«Мои настройки» opened with «Показывать выполненные» chosen");
+  await sw().click();
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.prefs?.planShowDone === false, null, { timeout: 5000 });
+  h.expect(!(await on()), "the switch is off after a tap");
   db = await h.db();
   h.expect(db.prefs.planShowDone === false, "hidden from the settings");
   await h.go("/plan");

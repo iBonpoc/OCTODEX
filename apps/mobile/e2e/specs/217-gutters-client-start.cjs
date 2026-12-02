@@ -6,6 +6,7 @@
  * (S4h — a lead's measurement on its address — is unit:gutterLink: the e2e would have to edit the app's own storage.)
  * Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -20,7 +21,7 @@ exports.run = async (h) => {
   const qp = (k) => new URL(p.url()).searchParams.get(k);
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => (await tid("module-gutters-status").count()) === 1, "the module is on");
   const d0 = await db();
   const byCount = (n) => d0.customers.find((c) => d0.properties.filter((q) => q.customerId === c.id).length === n);

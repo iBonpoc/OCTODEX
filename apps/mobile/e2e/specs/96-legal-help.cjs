@@ -76,7 +76,9 @@ exports.run = async (h) => {
   await p.waitForTimeout(700);
   h.expect(path(h) === "/help", `the tile opens /help (${path(h)})`);
   const help = await vis("help-screen").innerText();
-  for (const s of ["support@gorix.example", "Написать в поддержку", "Сообщить о проблеме", "Юридических и налоговых советов мы не даём", "Условия использования", "Политика конфиденциальности", "GoRix v"])
+  // #3692: the real address (decision 12.11), no «Временный адрес» note under it
+  h.expect(!help.includes("Временный адрес"), "help: no placeholder note");
+  for (const s of ["hello@gorix.app", "Написать в поддержку", "Сообщить о проблеме", "Юридических и налоговых советов мы не даём", "Условия использования", "Политика конфиденциальности", "GoRix v"])
     h.expect(help.includes(s), `help: «${s}»`);
   await h.shot("help");
 

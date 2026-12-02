@@ -23,8 +23,10 @@ exports.run = async (h) => {
   h.expect(/^LEA-\d{4}$/.test(tom.number ?? ""), `the lead has its number (${tom.number})`);
   await h.expectText(/Чего не хватает для сметы/, "what is missing");
 
-  // interest: one tap
-  await p.getByRole("radio", { name: "Горячий" }).locator("visible=true").first().click();
+  // interest (#3576): the menu at the field — no chips; «Не задан» until chosen
+  h.expect((await p.getByRole("radio", { name: "Горячий" }).count()) === 0, "interest: no chips");
+  await tid("lead-interest-button").click();
+  await tid("lead-interest-hot").click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.name === "Tom Becker")?.interest === "hot", null, { timeout: 5000 });
 
   // the estimate first: it makes the prospect client + property (S3)

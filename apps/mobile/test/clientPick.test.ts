@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { makeSeed } from "../src/data/seed";
+import { pickRows } from "../src/features/clientPick";
+import { pickMatches } from "../src/ui/pickerMatch";
+
+/** #3247 (founder 01.12): the one client picker — the estimate's and «Новый замер»'s */
+const words = { client: "Клиент", lead: "Лид", recent: "недавний" };
+
+describe("unit:clientPick — the rows (#3247)", () => {
+  it("a client's row per address with the mark «Клиент»; leads without a client only when asked, marked «Лид»", () => {
+    const db = makeSeed();
+    const now = Date.now();
+    const off = pickRows(db, { leads: false, now, words });
+    expect(off.every((r) => r.kind === "client" && r.subtitle.startsWith("Клиент"))).toBe(true);
+    expect(off.map((r) => r.key).sort()).toEqual(db.properties.filter((p) => db.customers.some((c) => c.id === p.customerId)).map((p) => p.id).sort());
+    const on = pickRows(db, { leads: true, now, words });
+    const leads = on.filter((r) => r.kind === "lead");
+    expect(leads.map((r) => r.leadId).sort()).toEqual(db.leads.filter((l) => !l.customerId).map((l) => l.id).sort());
+    expect(leads.every((r) => r.key === `lead:${r.leadId}` && r.subtitle.startsWith("Лид"))).toBe(true);
+  });
+  it("the recent go first and say «недавний»; today's visit's client is the first of them", () => {
+    const db = makeSeed();
+    const now = Date.now();
+    const p = db.properties[0]!;
+    db.visits = [{ ...db.visits[0]!, id: "v-now", propertyId: p.id, start: new Date(now - 60_000).toISOString() }, ...db.visits];
+    const rows = pickRows(db, { leads: true, now, words });
+    expect(rows[0]!.customerId).toBe(p.customerId);
+    expect(rows[0]!.recent).toBe(true);
+    expect(rows[0]!.subtitle).toMatch(/^Клиент · недавний · /);
+    const firstOld = rows.findIndex((r) => !r.recent);
+    expect(rows.slice(firstOld).every((r) => !r.recent)).toBe(true);
+    expect(rows.filter((r) => r.recent && r.kind === "client").length + rows.filter((r) => r.recent && r.kind === "lead").length).toBeLessThanOrEqual(rows.length);
+  });
+  it("a future visit is not «recent»: only work that has begun counts", () => {
+    const db = makeSeed();
+    const now = Date.now();
+    db.estimates = [];
+    db.leads = [];
+    db.visits = [{ ...db.visits[0]!, id: "v-later", propertyId: db.properties[0]!.id, start: new Date(now + 86_400_000).toISOString() }];
+    expect(pickRows(db, { leads: true, now, words }).some((r) => r.recent)).toBe(false);
+  });
+});
+
+describe("unit:pickerMatch — the search (#3247, DS А3)", () => {
+  it("the shown and the hidden words, case-free", () => {
+    expect(pickMatches("Linda Alvarez Клиент · 2207 Ocean Park Blvd", "ocean")).toBe(true);
+    expect(pickMatches("Robert Chen Chen Roofing LLC", "roofing")).toBe(true);
+    expect(pickMatches("Robert Chen", "smith")).toBe(false);
+  });
+  it("from 3 digits the phone's digits, any part, whatever the punctuation", () => {
+    const hay = "Linda Alvarez (310) 555-0110";
+    expect(pickMatches(hay, "310")).toBe(true);
+    expect(pickMatches(hay, "5550110")).toBe(true);
+    expect(pickMatches(hay, "555-01")).toBe(true);
+    // across the punctuation only the digits match — and only from 3 of them
+    expect(pickMatches(hay, "5501")).toBe(true);
+    expect(pickMatches(hay, "05")).toBe(false); // two digits: too few to be a phone
+    expect(pickMatches(hay, "999")).toBe(false);
+  });
+});
