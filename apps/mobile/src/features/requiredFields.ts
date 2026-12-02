@@ -63,7 +63,8 @@ export const REQUIRED_FORMS: RequiredForm[] = [
   { file: "company/[section].tsx", route: "/company/[section]", status: "todo", fields: [] },
   { file: "team.tsx", route: "/team", status: "todo", fields: [] },
   { file: "purchase-order/[id].tsx", route: "/purchase-order/[id]", status: "todo", fields: [] },
-  { file: "f/[token].tsx", route: "/f/[token]", status: "todo", fields: [] },
+  // #3717: a phone or an email — the words go under the phone (the first of the two)
+  { file: "f/[token].tsx", route: "/f/[token]", status: "done", fields: [{ id: "phone", errorKey: "intake.needContact" }], e2e: "178-lead-intake-page.cjs" },
   { file: "estimate/templates.tsx", route: "/estimate/templates", status: "todo", fields: [] },
   { file: "auth/sign-in.tsx", route: "/auth/sign-in", status: "todo", fields: [] },
   { file: "job/[id].tsx", route: "/job/[id]", status: "exempt", fields: [], why: "the note composer: «Добавить» is off while the note is empty — one optional input, not a form" },

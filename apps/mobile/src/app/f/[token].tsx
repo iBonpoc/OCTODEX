@@ -10,6 +10,7 @@ import {
   attribution, browserLang, canSend, fetchIntakeForm, newNonce, submitIntake, type IntakeFields, type IntakeForm,
 } from "@/cloud/intake";
 import { Button, TextField } from "@/ui/controls";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Banner } from "@/ui/banner";
@@ -80,7 +81,7 @@ function IntakeState({ loading, failed, back, retry }: { loading: boolean; faile
 
 const EMPTY = { name: "", phone: "", email: "", address: "", city: "", state: "", zip: "", message: "", website: "" };
 
-function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
+function IntakeBody({ token, form: intake, lang, setLang, back, search, preview }: {
   token: string; form: IntakeForm; lang: DocLang; setLang: (l: DocLang) => void; back?: () => void;
   search: Record<string, string | string[] | undefined>;
   /** #3074: the contractor's preview — this note on top, «Отправить» sends nothing (says so) */
@@ -94,7 +95,9 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
   const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   const opened = useRef(clock());
   const sending = useRef(false);
-  const [noContact, setNoContact] = useState(false);
+  // #3717 (DS §11 п.3): the main button is never off — `useRequiredForm` shows «what to write» under the phone, scrolls there
+  // below the header, focuses it and vibrates once
+  const form = useRequiredForm();
   const nonce = useRef(newNonce());
   const [f, setF] = useState(EMPTY);
   const [categoryId, setCategoryId] = useState<string>("");
@@ -106,7 +109,7 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
   // #3313: Cloudflare Turnstile when the form asks for a captcha — only on the key's hosts (not a PR preview, not the
   // contractor's preview, not native); __e2eTurnstile: the browser runs use Cloudflare's always-pass test key
   const captchaSlot = useRef<ComponentRef<typeof View>>(null);
-  const siteKey = form.captcha && !sent
+  const siteKey = intake.captcha && !sent
     ? turnstileKey({
       web: Platform.OS === "web",
       host: typeof location !== "undefined" ? location.hostname : undefined,
@@ -120,20 +123,19 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
     return (
       <Screen title={t("intake.title")} back={back}>
         <View testID="intake-sent">
-          <Empty icon="check" title={t("intake.sent")} hint={t("intake.sentHint", { company: form.company })} />
+          <Empty icon="check" title={t("intake.sent")} hint={t("intake.sentHint", { company: intake.company })} />
         </View>
       </Screen>
     );
   }
 
   const ready = canSend(f);
-  /** #3717: «Send request» was pressed with no way to answer — the words under the phone field until a contact is typed */
-  const contactError = noContact && !ready ? t("intake.needContact") : undefined;
   const send = async () => {
     // a preview never sends: the button looks as the homeowner's (#3074 design-reviewer), a tap says why nothing goes
     if (preview) return void toast.show(appNote);
-    // #3717 (DS §11 п.3): the button is never off — a tap with no phone and no email says so under the phone field, nothing goes
-    if (!ready) return void setNoContact(true);
+    // #3717 (DS §11 п.3): no phone and no email — the form says so under the phone field, nothing goes
+    if (!ready) return void form.submit([{ id: "phone", text: t("intake.needContact") }], () => {});
+    form.clearAll();
     if (sending.current) return; // a double tap sends once
     sending.current = true;
     setBusy(true);
@@ -164,12 +166,12 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
           <SelectField testID="intake-lang" label={t("intake.lang")} value={lang} items={langs} onChange={setLang} />
         </View>
         <Card>
-          <T v="heading">{form.company}</T>
-          <T v="body" tone="mut">{t("intake.intro", { company: form.company })}</T>
+          <T v="heading">{intake.company}</T>
+          <T v="body" tone="mut">{t("intake.intro", { company: intake.company })}</T>
         </Card>
         <FieldGroup testID="intake-fields">
           <View testID="intake-name"><TextField type="name" value={f.name} onChangeText={set("name")} placeholder={t("intake.name")} label={t("intake.name")} /></View>
-          <View testID="intake-phone"><TextField type="phone" value={f.phone} onChangeText={set("phone")} placeholder={t("intake.phone")} label={t("intake.phone")} error={contactError} /></View>
+          <View testID="intake-phone"><TextField type="phone" value={f.phone} onChangeText={set("phone")} placeholder={t("intake.phone")} label={t("intake.phone")} field={form.field("phone")} /></View>
           <View testID="intake-email"><TextField type="email" value={f.email} onChangeText={set("email")} placeholder={t("intake.email")} label={t("intake.email")} /></View>
           <View testID="intake-address"><TextField type="street" value={f.address} onChangeText={set("address")} placeholder={t("intake.address")} label={t("intake.address")} /></View>
           <RowView>
@@ -177,12 +179,12 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
             <View style={{ flex: 1 }}><TextField type="state" value={f.state} onChangeText={set("state")} placeholder={t("intake.state")} label={t("intake.state")} /></View>
             <View style={{ flex: 1 }}><TextField type="zip" value={f.zip} onChangeText={set("zip")} placeholder={t("intake.zip")} label={t("intake.zip")} /></View>
           </RowView>
-          {form.categories.length > 1 ? (
+          {intake.categories.length > 1 ? (
             <SelectField
               testID="intake-category"
               label={t("intake.service")}
               value={categoryId || null}
-              items={form.categories.map((c) => ({ key: c.id, label: categoryLabel({ id: c.id, seedKey: c.key, name: c.name, position: 0 }, t as never) }))}
+              items={intake.categories.map((c) => ({ key: c.id, label: categoryLabel({ id: c.id, seedKey: c.key, name: c.name, position: 0 }, t as never) }))}
               onChange={setCategoryId}
             />
           ) : null}
@@ -197,7 +199,7 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
             setting — and never ticked beforehand (TCPA: express, clear and separate; spec 56 §3 row 1). Its words carry what CTIA asks
             (frequency, rates, STOP, HELP); the privacy policy is one tap away right under it */}
         <Card>
-          <ToggleRow testID="intake-consent" label={t("intake.consent", { company: form.company })} value={consent} onChange={setConsent} />
+          <ToggleRow testID="intake-consent" label={t("intake.consent", { company: intake.company })} value={consent} onChange={setConsent} />
           <View testID="intake-consent-privacy">
             <ListRow title={t("legal.privacy.title")} onPress={() => router.push(legalHref("privacy"))} />
           </View>
@@ -219,7 +221,7 @@ function IntakeBody({ token, form, lang, setLang, back, search, preview }: {
         <FormMain testID="intake-send">
           <Button label={busy ? t("intake.sending") : t("intake.send")} onPress={send} disabled={busy} full />
         </FormMain>
-        <T v="caption" tone="mut">{t("intake.privacy", { company: form.company })}</T>
+        <T v="caption" tone="mut">{t("intake.privacy", { company: intake.company })}</T>
       </CardList>
     </Screen>
   );

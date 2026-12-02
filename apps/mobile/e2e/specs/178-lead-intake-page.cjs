@@ -73,7 +73,13 @@ exports.run = async (h) => {
   h.expect(await send().getAttribute("aria-disabled") !== "true", "no phone and no email: «Send request» is still on");
   const before = posts.length;
   await send().click();
-  await p.getByTestId("intake-phone").locator("visible=true").first().getByText(/Leave a phone or an email/).waitFor({ timeout: 4000 });
+  const phoneErr = p.getByTestId("field-phone-error").locator("visible=true").first();
+  await phoneErr.waitFor({ timeout: 4000 });
+  h.expect(/Leave a phone or an email/.test(await phoneErr.innerText()), "the words under the phone field");
+  // scrolled below the header, the phone field in view and focused (DS §11 п.3)
+  await p.waitForFunction(() => { const i = document.querySelector('[data-testid="intake-phone"] input'); return i && document.activeElement === i; }, null, { timeout: 4000 });
+  const box = await p.getByTestId("intake-phone").locator("visible=true").first().boundingBox();
+  h.expect(box && box.y > 40, `the phone field is below the header, not under it (y ${box && Math.round(box.y)})`);
   h.expect(posts.length === before, "nothing sent without a contact");
   await h.shot("form-en");
 
