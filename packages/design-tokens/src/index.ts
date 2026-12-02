@@ -48,7 +48,6 @@ export const radius = {
   /** redesign #2348: calmer, iOS 26 inset-grouped */
   card: 22,
   inner: 14,
-  sheet: 28,
   tip: 8,
 } as const;
 
@@ -429,17 +428,6 @@ export const layout = { contentMax: 1200, formMax: 560, gridCols: { phone: 1, ta
 export type ThemeName = "dark" | "light";
 export type StatusName = "ok" | "info" | "warn" | "bad" | "neutral";
 
-export interface GlowSpot {
-  /** position as fraction of the screen */
-  cx: number;
-  cy: number;
-  /** radius in px (ellipse rx/ry) */
-  rx: number;
-  ry: number;
-  color: string;
-  opacity: number;
-}
-
 /** the screen ground as a linear gradient (founder 21.11: «тёплый 100 %» in the accent picker); points are fractions of the screen */
 export interface GroundGradient {
   x1: number;
@@ -498,7 +486,6 @@ export interface ThemeColors {
   blur: number;
   blurOverlay: number;
   blurTint: "dark" | "light";
-  glow: GlowSpot[];
   /** null — a flat `bg` */
   ground: GroundGradient | null;
   status: Record<StatusName, { fill: string; text: string; on: string }>;
@@ -575,7 +562,6 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "dark",
-    glow: [],
     // founder 21.11: «задний фон — градиент» → in the picker «Тёплый» 100 %: warm graphite at the top, deeper at the bottom (CSS 170°)
     ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#43392F" }, { offset: 0.55, color: "#26282C" }, { offset: 1, color: "#191A1D" }] },
     status: {
@@ -625,7 +611,6 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "light",
-    glow: [],
     ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#E1D9CA" }, { offset: 0.55, color: "#D6D7D1" }, { offset: 1, color: "#BBBCB6" }] },
     status: {
       ok: { fill: "#DCEBDF", text: "#1B6034", on: "#1B6034" },

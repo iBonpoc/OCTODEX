@@ -160,7 +160,6 @@
 | `radius.chip` | 999 |
 | `radius.card` | 22 |
 | `radius.inner` | 14 |
-| `radius.sheet` | 28 |
 | `radius.tip` | 8 |
 
 ## Размеры (`size`)
