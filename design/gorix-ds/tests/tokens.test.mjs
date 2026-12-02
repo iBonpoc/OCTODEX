@@ -8,7 +8,8 @@ const rd = (p) => readFileSync(join(root, p), 'utf8');
 let failed = 0, checked = 0;
 const ok = (cond, msg) => { checked++; if (!cond) { failed++; console.error('FAIL', msg); } };
 
-for (const f of ['tokens/theme.css', 'tokens/status.css', 'tokens/foundation.css', 'tokens/icons.json', 'tokens/Tokens.swift', 'styles.css', 'CLAUDE.md', 'HANDOFF.md', 'CHECKLIST.md', 'CONTRAST.md']) ok(existsSync(join(root, f)), `нет файла ${f}`);
+// одна дизайн-система (#3241): документ GORIX-DS.md и токены; старые файлы папки — в design/archive/naryad-2026-11/
+for (const f of ['GORIX-DS.md', 'tokens/theme.css', 'tokens/status.css', 'tokens/foundation.css', 'tokens/icons.json', 'tokens/tokens.css', 'tokens/tokens.md']) ok(existsSync(join(root, f)), `нет файла ${f}`);
 
 const theme = rd('tokens/theme.css'), found = rd('tokens/foundation.css'), status = rd('tokens/status.css');
 for (const v of ['--acc', '--on-acc', '--r', '--ri', '--blur', '--blurov', '--bg', '--ink', '--mut', '--surf', '--surf2', '--in', '--bd', '--ov']) ok(theme.includes(v + ':'), `нет токена ${v} в theme.css`);
@@ -26,8 +27,5 @@ ok(!/data-style=|matte|soft/i.test(theme), 'в theme.css остались сти
 const icons = JSON.parse(rd('tokens/icons.json')).icons;
 ok(Object.keys(icons).length >= 30, 'иконок меньше 30');
 for (const k of ['phone', 'pin', 'message', 'sms', 'mail', 'camera', 'mic', 'calendar', 'home', 'search', 'bell', 'route', 'copy', 'undo', 'trash', 'invoice', 'clock', 'close']) ok(!!icons[k], `нет иконки ${k}`);
-ok(/Color\(hex: 0xE2C15E\)/.test(rd('tokens/Tokens.swift')), 'в Tokens.swift нет акцента');
-ok(/86D3A0/.test(rd('tokens/Tokens.swift')) && /86D3A0/i.test(status), 'цвет статуса в Tokens.swift не совпадает с status.css');
-ok(/B3B6BE/i.test(theme) && /B3B6BE/i.test(rd('tokens/Tokens.swift')), '--mut в Tokens.swift не совпадает с theme.css');
 console.log(`токены: проверено ${checked}, ошибок ${failed}`);
 process.exit(failed ? 1 : 0);

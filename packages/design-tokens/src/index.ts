@@ -1,6 +1,6 @@
 /**
  * OCTODEX design tokens (from the founder's "Naryad" design system) — single source of truth for the app (iOS, Android, tablet, web).
- * Mirrors design/naryad-ds/tokens/{foundation,components,theme,status}.css one to one.
+ * Mirrors design/gorix-ds/tokens/{foundation,components,theme,status}.css one to one.
  * Rule: no component may use a value that is not here. Change a token → it changes everywhere.
  */
 export * from "./icons";
@@ -641,7 +641,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
 };
 
 /** Printed documents (estimate, invoice, receipt PDF): white paper, light-theme ink. Paper never follows the dark theme.
- *  Mirror of design/naryad-ds/tokens/print.css. Three document styles (docs/specs/07 §2.2 В, §3.4);
+ *  Mirror of design/gorix-ds/tokens/print.css. Three document styles (docs/specs/07 §2.2 В, §3.4);
  *  the brand band colour is the company's setting (brand.color), tokens hold only sizes and positions. */
 /**
  * GoRix этап 3 «Основа» (опись 26.11.2026, работа на улице): «Повышение контраста» — iOS «Настройки → Универсальный доступ →
@@ -707,7 +707,7 @@ export const print = {
 } as const;
 
 /** Status glyph (DS: always icon + word): its own glyph in a circle (ok ✓, info i, warn △, bad ×, neutral — an empty circle; #2350). */
-/** sizes on the drawing canvas (design/naryad-ds/tokens/foundation.css --draw-*): line widths, a downspout, a node,
+/** sizes on the drawing canvas (design/gorix-ds/tokens/foundation.css --draw-*): line widths, a downspout, a node,
  *  the gap between a length label and its line; colours are themes[t].drawing */
 export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
