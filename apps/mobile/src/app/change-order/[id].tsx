@@ -29,8 +29,7 @@ import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
-import { MainStep } from "@/ui/mainStep";
-import { TextField } from "@/ui/controls";
+import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
 
 export default function ChangeOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,7 +39,6 @@ export default function ChangeOrderScreen() {
   const toast = useToast();
   const [signing, setSigning] = useState(false);
   const [declining, setDeclining] = useState(false);
-  const [why, setWhy] = useState("");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const co = (db.changeOrders ?? []).find((c) => c.id === id);
   const job = co ? db.jobs.find((j) => j.id === co.jobId) : undefined;
@@ -104,11 +102,10 @@ export default function ChangeOrderScreen() {
     said(t("chg.revoked"), r.undo);
   };
   // spec 82 §4.3: the office writes down the client's «no» said by phone (one line of why); «Вернуть» takes it back (rule 5)
-  const decline = () => {
-    const r = store.declineChangeOrder(co.id, why.trim().slice(0, 1000) || undefined);
+  const decline = (reason: string | undefined) => {
+    const r = store.declineChangeOrder(co.id, reason);
     if (!r.ok) return toast.show(t(`chg.err.${r.reason}`));
     setDeclining(false);
-    setWhy("");
     said(t("chg.declined"), r.undo);
   };
   // «Подпись клиента» of a sent one: the client signs on this phone, over «Total +$X» in THEIR language (#3744, rule 7)
@@ -153,7 +150,8 @@ export default function ChangeOrderScreen() {
         labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
       }}
       statusLine
-      subtitle={[co.number, how].filter(Boolean).join(" · ")}
+      // «Одна ДС» №4 (DS §1751 п.1, #2995): the sum first in the status line, as the invoice; the tech — no sum
+      subtitle={[showMoney ? signed(co.amountCents) : null, co.number, how].filter(Boolean).join(" · ")}
       main={main ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main" } : undefined}
       sections={[]}
       section=""
@@ -240,16 +238,7 @@ export default function ChangeOrderScreen() {
           <SignaturePad consent={null} label={lang("visit.signHere")} confirmLabel={lang("chg.signBtn")} onConfirm={sign} />
         </View>
       </Sheet>
-      <Sheet
-        visible={declining}
-        onClose={() => setDeclining(false)}
-        title={t("chg.declineMenu")}
-        footer={<MainStep placement="bar" outline main={{ label: t("chg.declineSave"), onPress: decline, testID: "co-decline-save" }} />}
-      >
-        <View testID="co-decline" style={{ gap: space[3] }}>
-          <TextField type="text" value={why} onChangeText={setWhy} placeholder={t("chg.declineWhy")} label={t("chg.declineWhy")} />
-        </View>
-      </Sheet>
+      <DeclineSheet visible={declining} onClose={() => setDeclining(false)} onSave={decline} />
     </ObjectScreen>
   );
 }

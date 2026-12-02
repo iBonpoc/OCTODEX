@@ -24,7 +24,7 @@ exports.run = async (h) => {
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect(p.url().includes("/change-order/co-demo-1"), "the row opens the card");
   const head = await tid("co-screen-subtitle").innerText();
-  h.expect(head.includes("Одобрены") && head.includes("CO-0001") && head.includes("Согласовано устно"), `the status line: icon, word, number, how (${head})`);
+  h.expect(head.includes("Одобрены") && head.includes("+$180.00") && head.includes("CO-0001") && head.includes("Согласовано устно"), `the status line: status, the sum first, number, how (${head})`);
   h.expect((await tid("co-lines").innerText()).includes("Ceiling paint, 1 room"), "the lines");
   h.expect((await p.getByText("+$180.00", { exact: true }).locator("visible=true").count()) >= 1, "«Итого +$180.00»");
   h.expect((await tid("co-main").innerText()).includes("PDF клиенту"), "approved: the main step «PDF клиенту»");
@@ -116,7 +116,7 @@ exports.run = async (h) => {
   h.expect(lines.includes("Кол-во: 3") && !lines.includes("$"), `the tech: «Кол-во: 3», no price (${lines})`);
   h.expect((await tid("co-main").innerText()).includes("Подпись клиента"), "the tech, a spoken «yes»: the client's signature can still be added (spec 82 §4.3)");
   h.expect((await p.getByTestId("co-related").locator("visible=true").count()) === 0, "the tech: no «Связано» to the estimate (the office's)");
-  h.expect(!(await p.locator("body").innerText()).includes("+$270"), "the tech: no total");
+  h.expect(!(await p.locator("body").innerText()).includes("$270"), "the tech: no total, no sum in the status line");
   await h.shot("tech");
   await h.seed("octo.role.v1", "director");
 };
