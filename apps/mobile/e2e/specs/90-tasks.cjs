@@ -82,7 +82,10 @@ exports.run = async (h) => {
   await listSearch(p, "Mitchell");
   await h.expectText(new RegExp(TITLE), "the search finds it by the client");
   await listSearch(p, "zzzz");
-  await h.expectText(/Задач не найдено/, "nothing found");
+  // nothing found — the one empty of the ListScreen template (DS §13, #3561): by testID (in a filter or not), saying the search
+  const nothing = p.locator('[data-testid="tasks-empty-search"], [data-testid="tasks-empty-search-filter"]').locator("visible=true").first();
+  await nothing.waitFor({ timeout: 5000 });
+  h.expect((await p.getByTestId("tasks-empty").locator("visible=true").first().innerText()).includes("zzzz"), "nothing found: «Ничего не нашлось по «zzzz»»");
   await listSearchClear(p);
 
   // the task with a time is in the Plan: its day (v2: «Лента» is gone — the Day of the strip)
