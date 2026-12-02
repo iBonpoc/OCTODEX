@@ -17,6 +17,8 @@
  --alert-max-w:340px;--sheet-medium-ratio:.5;--popover-w:360px;
  /* карточки списков (docs/specs/06-list-cards.md): строка выбора в шторке, мин. ширина плитки цифр */
  --row-option:48px;--tile-min:78px;
+ /* строка окна выбора ChoiceRow (DS §9в, #3388): с подзаголовком 56, аватар 32 */
+ --choice-row-sub:56px;--choice-row-avatar:32px;
  --ease-liquid:cubic-bezier(.3,1.35,.5,1);
  --liquid-stretch:160ms;--liquid-settle:420ms;
 }
