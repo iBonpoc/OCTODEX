@@ -159,10 +159,13 @@ describe("serverContract — the parser itself", () => {
 
 describe("serverContract — every rpc of the app exists as it is called", () => {
   // the edge function runs public.delete_account with the PERSON's token (verify_jwt) — the same rule as the app.
-  // erase-storage (50-3) calls only with the SERVICE key: its three functions are granted to service_role, never to authenticated (rule 18)
+  // erase-storage (50-3) calls only with the SERVICE key: its three functions are granted to service_role, never to authenticated (rule 18);
+  // so do the Apple token functions (#3395) — apple-token and delete-account step 2a call them with the service key only
+  const serviceRole = (c: (typeof CALLS)[number]) =>
+    c.where.startsWith("supabase/functions/erase-storage/") || (c.where.startsWith("supabase/functions/") && c.fn.startsWith("apple_token_"));
   for (const c of CALLS) {
     it(`${c.fn} — ${c.where}`, () => {
-      expect(checkCall(c, FNS, { serviceRole: c.where.startsWith("supabase/functions/erase-storage/") })).toEqual([]);
+      expect(checkCall(c, FNS, { serviceRole: serviceRole(c) })).toEqual([]);
     });
   }
 });

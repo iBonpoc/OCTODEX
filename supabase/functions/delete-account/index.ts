@@ -2,6 +2,7 @@
 // Deployed by .github/workflows/release.yml after the migrations; verify_jwt = true (supabase/config.toml).
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { CLEARED_METADATA, handleDelete } from "./handler.ts";
+import { appleSecrets } from "../_shared/apple.ts";
 import { drainStorageQueue } from "../erase-storage/handler.ts";
 import { storageDeps } from "../erase-storage/deps.ts";
 
@@ -32,6 +33,21 @@ Deno.serve(async (req: Request) => {
       eraseStorage: async () => {
         const job = drainStorageQueue(storageDeps(admin)).catch(() => {});
         (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(job);
+      },
+      // #3395 step 2a: the Apple token (service role; the token never leaves this process)
+      apple: {
+        secrets: (clientId) => appleSecrets((n) => Deno.env.get(n), clientId),
+        tokenOf: async (uid) => {
+          const { data, error } = await admin.rpc("apple_token_get", { p_user: uid });
+          if (error) throw new Error("apple_token_get");
+          const row = (data as { client_id: string; refresh_token: string }[] | null)?.[0];
+          return row ? { clientId: row.client_id, refreshToken: row.refresh_token } : null;
+        },
+        drop: async (uid, failedCode) => {
+          const { error } = await admin.rpc("apple_token_drop", { p_user: uid, p_failed_code: failedCode ?? null });
+          if (error) throw new Error("apple_token_drop");
+        },
+        fetch: (url, init) => fetch(url, init),
       },
       log: (m) => console.warn(m),
     },

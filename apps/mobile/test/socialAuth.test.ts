@@ -116,12 +116,13 @@ describe("rememberSocialAgreement — С6", () => {
 // the flows with fake Apple / Google / Supabase: what goes where (С2, С3, С4)
 describe("signInApple — С2, С4", () => {
   const deps = (o: Partial<AppleDeps> = {}) => {
-    const calls: Record<string, unknown[]> = { sheet: [], signIn: [], saveName: [] };
+    const calls: Record<string, unknown[]> = { sheet: [], signIn: [], saveName: [], sendCode: [] };
     const d: AppleDeps = {
       nonce: async () => ({ raw: "RAW", hashed: "HASHED" }),
       sheet: async (h) => (calls.sheet.push(h), { identityToken: "tok", fullName: { givenName: "Ana", familyName: "López" } }),
       signIn: async (t, n) => (calls.signIn.push([t, n]), { error: null, userId: "u1", keptName: null, email: "x@privaterelay.appleid.com" }),
       saveName: async (...a) => void calls.saveName.push(a),
+      sendCode: async (c) => void calls.sendCode.push(c),
       ...o,
     };
     return { d, calls };
@@ -139,6 +140,42 @@ describe("signInApple — С2, С4", () => {
     const kept = deps({ signIn: async () => ({ error: null, userId: "u1", keptName: "Ana" }) });
     expect(await signInApple(kept.d)).toBeNull();
     expect(kept.calls.saveName).toEqual([]);
+  });
+});
+
+describe("signInApple — #3395 the code to the server (spec 52 §15.9 С1)", () => {
+  const base = (o: Partial<AppleDeps> = {}): { d: AppleDeps; sent: string[] } => {
+    const sent: string[] = [];
+    return {
+      sent,
+      d: {
+        nonce: async () => ({ raw: "RAW", hashed: "HASHED" }),
+        sheet: async () => ({ identityToken: "tok", authorizationCode: "c.0.abc" }),
+        signIn: async () => ({ error: null, userId: "u1", keptName: "Ana" }),
+        saveName: async () => {},
+        sendCode: async (c) => void sent.push(c),
+        ...o,
+      },
+    };
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  it("after a sign-in the one-time code goes to apple-token", async () => {
+    const { d, sent } = base();
+    expect(await signInApple(d)).toBeNull();
+    await tick();
+    expect(sent).toEqual(["c.0.abc"]);
+  });
+  it("a failed sign-in or no code sends nothing; a failed send never breaks the sign-in", async () => {
+    const refused = base({ signIn: async () => ({ error: "Invalid id token" }) });
+    expect(await signInApple(refused.d)).toBe("Invalid id token");
+    const none = base({ sheet: async () => ({ identityToken: "tok", authorizationCode: null }) });
+    expect(await signInApple(none.d)).toBeNull();
+    await tick();
+    expect(refused.sent).toEqual([]);
+    expect(none.sent).toEqual([]);
+    expect(await signInApple(base({ sendCode: () => Promise.reject(new Error("offline")) }).d)).toBeNull();
+    expect(await signInApple(base({ sendCode: () => { throw new Error("sync"); } }).d)).toBeNull();
+    await tick();
   });
 });
 

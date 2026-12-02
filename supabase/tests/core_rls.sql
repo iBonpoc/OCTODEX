@@ -19986,4 +19986,66 @@ end $$;
 rollback;
 \echo 'T477 spam protection on by default for forms, never a lost request ok'
 
+-- ======================================================================= #3395, spec 52 §15.9: Apple's refresh token for the revoke
+-- T484 (С6): rights — anon / authenticated read nothing and call nothing; only service_role calls the four functions
+:as_super
+select tst.ok(not has_table_privilege(r, t, p), format('T484 С6 %s: no %s on %s', r, p, t))
+  from unnest(array['anon', 'authenticated']) r,
+       unnest(array['app.apple_tokens', 'app.apple_token_tries', 'app.apple_revoke_failures']) t,
+       unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p;
+select tst.ok(not has_function_privilege(r, f, 'EXECUTE') and has_function_privilege('service_role', f, 'EXECUTE'),
+              format('T484 С6 %s: only service_role runs %s', r, f))
+  from unnest(array['public', 'anon', 'authenticated']) r,
+       unnest(array['public.apple_token_try(uuid)', 'public.apple_token_save(uuid,text,text)',
+                    'public.apple_token_get(uuid)', 'public.apple_token_drop(uuid,text)']) f
+;
+select tst.ok((select bool_and(prosecdef and proconfig @> array['search_path=""'])
+                 from pg_proc where oid in ('public.apple_token_try(uuid)'::regprocedure, 'public.apple_token_save(uuid,text,text)'::regprocedure,
+                                            'public.apple_token_get(uuid)'::regprocedure, 'public.apple_token_drop(uuid,text)'::regprocedure)),
+              'T484 the four are security definer with an empty search_path');
+select tst.ok((select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
+                where oid in ('app.apple_tokens'::regclass, 'app.apple_token_tries'::regclass, 'app.apple_revoke_failures'::regclass)),
+              'T484 the three tables: RLS enabled and forced');
+\echo 'T484 Apple tokens: only the server touches them ok'
+
+-- T485 (С1, С3, С4, С8): save → get → drop as the edge functions do it; a failure keeps only Apple's code
+begin;
+set role service_role;
+select public.apple_token_save('e4850000-0000-4000-8000-000000000001', 'com.example.app', 'rt-old');
+select public.apple_token_save('e4850000-0000-4000-8000-000000000001', 'com.example.app', 'rt-new');
+select tst.ok((select count(*) = 1 from public.apple_token_get('e4850000-0000-4000-8000-000000000001') g
+                where g.client_id = 'com.example.app' and g.refresh_token = 'rt-new'),
+              'T485 С1 one row per person, a new sign-in replaces the token');
+select tst.ok((select count(*) = 0 from public.apple_token_get('e4850000-0000-4000-8000-000000000002')), 'T485 no row — nothing to revoke');
+select tst.fails_like($q$select public.apple_token_save('e4850000-0000-4000-8000-000000000002', 'com.example.app', '')$q$,
+                      '%apple_token_save: empty%', 'T485 an empty token is refused');
+-- С8: reading does not take the token; the repeat finds it again
+select tst.ok((select count(*) = 1 from public.apple_token_get('e4850000-0000-4000-8000-000000000001')), 'T485 С8 the token stays until dropped');
+select public.apple_token_drop('e4850000-0000-4000-8000-000000000001');
+select tst.ok((select count(*) = 0 from public.apple_token_get('e4850000-0000-4000-8000-000000000001')), 'T485 С3 dropped after the revoke');
+select public.apple_token_save('e4850000-0000-4000-8000-000000000003', 'com.example.app', 'rt-three');
+select public.apple_token_drop('e4850000-0000-4000-8000-000000000003', 'invalid_client rt-three!');
+reset role;
+select tst.ok((select count(*) = 0 from app.apple_tokens where user_id = 'e4850000-0000-4000-8000-000000000003')
+          and (select code = 'invalid_clientrt-three' from app.apple_revoke_failures where user_id = 'e4850000-0000-4000-8000-000000000003'),
+              'T485 С4 after three refusals the row goes, the failure keeps only a cleaned code');
+select tst.ok(not exists (select 1 from app.apple_revoke_failures f where f.code like '%rt-new%'), 'T485 no token in the failures');
+rollback;
+\echo 'T485 Apple tokens: save, replace, get, drop, failure code ok'
+
+-- T486: apple-token tries — once a minute per person
+begin;
+set role service_role;
+select tst.ok(public.apple_token_try('e4860000-0000-4000-8000-000000000001'), 'T486 the first try passes');
+select tst.ok(not public.apple_token_try('e4860000-0000-4000-8000-000000000001'), 'T486 a second try within the minute does not');
+select tst.ok(public.apple_token_try('e4860000-0000-4000-8000-000000000002'), 'T486 another person is not held');
+select tst.ok(not public.apple_token_try(null), 'T486 no person — no');
+reset role;
+update app.apple_token_tries set at = now() - interval '61 seconds' where user_id = 'e4860000-0000-4000-8000-000000000001';
+set role service_role;
+select tst.ok(public.apple_token_try('e4860000-0000-4000-8000-000000000001'), 'T486 after a minute it passes again');
+reset role;
+rollback;
+\echo 'T486 Apple token exchange: once a minute ok'
+
 \echo 'ALL TESTS PASSED'
