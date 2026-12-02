@@ -12,7 +12,7 @@ paths:
 
 Статус: действует · сверено 25.11.2026 · подгружается само, когда чат читает или правит настройки сборки, `src/nav/**` или `src/ui/**`.
 
-Источник строк: `A` — `docs/ai/BOARD-archive.md`, `B` — `docs/ai/BOARD.md`, `L` — `docs/ai/LOG.md` (номер — строка); выписка — `docs/notes/2026-11-25-board-lessons.md` §5. Главное — `CLAUDE.md` правила 11 (номер сборки) и 27 (телефон — не браузер), `docs/ai/MAC.md`.
+Источник строк: `A` — `docs/archive/ai/BOARD-archive.md`, `B` — `docs/ai/BOARD.md`, `L` — `docs/archive/ai/LOG.md` (номер — строка); выписка — `docs/notes/2026-11-25-board-lessons.md` §5. Главное — `CLAUDE.md` правила 11 (номер сборки) и 27 (телефон — не браузер), `docs/ai/MAC.md`.
 
 ## Сборка и магазин
 - `eas-cli --non-interactive` не создаёт сертификат и ключ APNs — первый запуск под Apple ID руками (A:262; L:141). В поле Apple ID — почта целиком (A:262).
