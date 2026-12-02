@@ -64,6 +64,17 @@ exports.run = async (h) => {
   h.expect(/80/.test(durPress), `motion.durPress shows 80 (${durPress.replace(/\n/g, " ")})`);
   h.expect((await p.getByTestId("token-motion.easeInOut").count()) === 1, "motion.easeInOut is in the showcase");
 
+  // #3571 (rule 32, «Витрина — как есть»): an unused size token says so; «Детали экранов» is `parts`, with no prototype in it
+  await h.go("/settings/design-system/spacing");
+  await vis("token-size.controlSm").waitFor({ timeout: 5000 });
+  h.expect((await p.getByTestId("token-unused-size.controlSm").count()) === 1, "size.controlSm is marked «не используется»");
+  h.expect((await p.getByTestId("token-unused-size.fieldPhone").count()) === 0, "size.fieldPhone is used — no mark");
+  await h.go("/settings/design-system/parts");
+  await vis("showcase-parts-lists").waitFor({ timeout: 8000 });
+  for (const id of ["showcase-parts-object", "showcase-parts-templates", "showcase-parts-visual"]) h.expect((await p.getByTestId(id).count()) >= 1, `${id} is on «Детали экранов»`);
+  h.expect((await p.getByText(/Прототип|v2\b/).count()) === 0, "no «Прототип» / «v2» on «Детали экранов»");
+  h.expect((await p.getByTestId("showcase-vis-check").count()) === 0 && (await p.getByTestId("showcase-object-bar").count()) === 0, "no part that no screen uses (CheckList, ObjectHeaderBar)");
+
   // an unknown section returns to the list
   await h.go("/settings/design-system/nothing");
   await vis("showcase-sections").waitFor({ timeout: 5000 });
