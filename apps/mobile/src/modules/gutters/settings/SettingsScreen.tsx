@@ -25,7 +25,6 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { SelectField } from "@/ui/selectField";
 import { Card, ListRow, RowView, Screen } from "@/ui/surfaces";
-import { SelectField } from "@/ui/selectField";
 import { DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, WALLS } from "../canvas/attrs";
 import { fmtLen, LEN_FORMATS } from "../canvas/format";
 import { useColorLabel } from "../draw/AttrPanel";
