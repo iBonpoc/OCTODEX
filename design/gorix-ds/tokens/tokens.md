@@ -160,7 +160,6 @@
 | `radius.chip` | 999 |
 | `radius.card` | 22 |
 | `radius.inner` | 14 |
-| `radius.sheet` | 28 |
 | `radius.tip` | 8 |
 
 ## Размеры (`size`)
@@ -457,7 +456,8 @@
 | `component.timeSlot.interval` | 26 |
 | `component.timeSlot.notch` | 8 |
 | `component.timeSlot.meridiem` | 6 |
-| `component.timeSlot.meridiemLine` | 5 |
+| `component.timeSlot.meridiemLine` | 4.5 |
+| `component.timeSlot.meridiemShift` | 1 |
 | `component.totalFold.down` | 24 |
 | `component.totalFold.up` | 8 |
 | `component.roundButton.header` | 40 |
