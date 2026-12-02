@@ -22006,4 +22006,10 @@ select tst.ok((public.portal_change_order(:'t564_tok3') ->> 'status') = 'decline
 reset role;
 rollback;
 \echo 'T564–T567 a change order on a closed job (#3736) ok'
+-- T568 (#3131 В3б): the route of the new screen /change-order/[id] keeps its word in a client error report, the id never
+reset role; reset request.jwt.claim.sub;
+select tst.ok(app.client_error_route('/change-order/3f2a1b4c-0000-4000-8000-000000000001') = '/change-order/[id]'
+              and app.client_error_route('/job/123/change-order/abc') = '/job/[id]/change-order/[id]',
+              'T568 /change-order/<id> is kept as /change-order/[id] in an error report');
+\echo 'T568 the change order screen in error reports ok'
 \echo 'ALL TESTS PASSED'
