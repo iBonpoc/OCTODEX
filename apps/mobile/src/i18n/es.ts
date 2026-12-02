@@ -5239,6 +5239,17 @@ export const es: Dict = {
   // #3639 «Надёжность»: a write on a property deleted meanwhile
   "sync.rej.propertyDeletedTitle": "No guardado: la propiedad fue eliminada",
   "sync.rej.propertyDeleted": "La propiedad se eliminó mientras este cambio esperaba la red, así que el servidor no lo guardó. Pregunte a la oficina si la propiedad todavía se necesita y vuelva a intentarlo",
+  // «Доп. работы» (spec 82, #3131): the server's refusals
+  "co.rej.title": "Orden de cambio no guardada",
+  "co.rej.approveTitle": "La aprobación del cliente de la orden de cambio no se registró",
+  "co.rej.deleteTitle": "Orden de cambio no eliminada",
+  "co.rej.conflict": "La orden de cambio se editó en otro dispositivo mientras esto esperaba la red. Ábrala de nuevo y revise el monto: el cliente debe aceptar lo que ve",
+  "co.rej.totalMismatch": "El monto de la orden de cambio en el teléfono no coincidió con el del servidor. Ábrala de nuevo y guarde otra vez",
+  "co.rej.belowBilled": "El total del trabajo quedaría por debajo de lo ya facturado. Reduzca la orden de cambio o corrija las facturas en la oficina",
+  "co.rej.locked": "Esta orden de cambio ya fue aprobada o rechazada y no se puede cambiar. Agregue una nueva orden de cambio",
+  "co.rej.jobClosed": "El trabajo está cerrado, cancelado o eliminado: no se le puede agregar una orden de cambio",
+  "co.rej.signatureRequired": "Se necesitan la firma del cliente y su consentimiento para firmar electrónicamente",
+  "co.rej.badDoc": "Una línea de la orden de cambio no tiene cantidad o precio. Corrija la línea y guarde",
   "price.group.rejConflict": "El precio del grupo no se guardó: lo cambiaron en otro teléfono. Abra el artículo y ponga el precio otra vez",
   "sup.rej.taxStale": "El impuesto del proveedor no se guardó: alguien lo cambió antes. Abra al proveedor y repita",
   "price.cost.rejConflict": "Costo no guardado: se cambió en otro teléfono o al cargar una lista de precios. Abra el artículo y revíselo",
@@ -5985,4 +5996,11 @@ export const es: Dict = {
   "ds.cw.mainStep": "El paso principal es el botón de abajo: «Agendar evaluación»",
   "ds.cw.wonHint": "«Cliente» — sin cambios manuales: la insignia no tiene «⌄» y no se pulsa",
   "ds.cw.offlineHint": "Sin conexión: el cambio que necesita el servidor está atenuado; al tocarlo dice «Se necesita conexión»",
+  // #1832 (Pantallas №3): la ventana al guardar un presupuesto en pérdida — un aviso, no una prohibición (el fundador 02.12)
+  "est.loss.saveQ": "¿Guardar el presupuesto en pérdida?",
+  "est.loss.profit": "Ganancia −{sum}.",
+  "est.loss.optProfit": "Opción «{name}»: ganancia −{sum}.",
+  "est.loss.lines": "Líneas por debajo del costo: {n}.",
+  "est.loss.save": "Guardar",
+  "est.loss.note": "Este presupuesto está en pérdida. {what}",
 };
