@@ -59,7 +59,6 @@
  "design/palette-contrast.md",
  "guides/apple-google-setup.md",
  "guides/resend-email-setup.md",
- "inputs/external-crm-entities-gap-analysis.md",
  "inputs/gpt-brief-review.md",
  "prototypes/1999/README.md",
  "prototypes/1999/texts.md",
@@ -124,6 +123,5 @@
  "specs/53-samples/order-ack.synthetic.expected.md",
  "specs/54-catalog-item-supplier-card.md",
  "specs/58-sign-in-apple-google-faceid.md",
- "specs/61-gutters-prices.md",
- "specs/66-ds-founder-choice.md"
+ "specs/61-gutters-prices.md"
 ]

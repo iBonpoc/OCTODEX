@@ -13,7 +13,7 @@
 | Низ side-nav | **да** (в аудите — «под полоской») | `SideNav.tsx:46` paddingBottom insets.bottom; фон до края — так и надо |
 | Лево/право | нет | grep `insets.left|right` — пусто |
 | PWA viewport-fit=cover | да | `public/index.html:7` |
-| Правило max(16, env) | только в прототипах | `docs/prototypes/list-cards.html`, `list-filters.html` |
+| Правило max(16, env) | только в прототипах | `docs/archive/prototypes/list-cards.html`, `list-filters.html` |
 
 ## 2. Оспаривание
 | № | Утверждение | Итог | Доказательство |
