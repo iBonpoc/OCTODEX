@@ -91,7 +91,7 @@
  "e2e/specs/18-handoffs-lead-to-deposit.cjs": 5,
  "e2e/specs/180-gutters-ds-menu.cjs": 2,
  "e2e/specs/181-no-framing.cjs": 1,
- "e2e/specs/186-visit-photo-reload.cjs": 3,
+ "e2e/specs/186-visit-photo-reload.cjs": 1,
  "e2e/specs/187-report-crumb-line-qty.cjs": 3,
  "e2e/specs/188-lead-tabs-dup-photo.cjs": 1,
  "e2e/specs/189-client-merge.cjs": 1,

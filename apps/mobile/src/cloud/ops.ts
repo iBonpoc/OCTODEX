@@ -22,6 +22,7 @@ import { classify } from "@/data/outboxRetry";
 import { photoFailOf, storageNotNow, tooBig } from "@/data/photoUpload";
 import { companyModulesFromRows, moduleDef, moduleState, moduleUsable } from "@/modules/registry";
 import { photoFileUri } from "@/data/photoPath";
+import { webPhotosReady } from "@/data/webPhotos";
 import { LEAD_ASSIGNEE_GONE, MODULE_INACTIVE, unknownOp } from "@/data/outboxRetry";
 import { withSendablePages } from "@/features/docPages";
 import { versionRows } from "./estimateRows";
@@ -549,6 +550,8 @@ export async function uploadPhoto(companyId: string, fileId: string, uri: string
   };
   let blob: Blob;
   try {
+    // #1523: a web photo of an earlier page is read from IndexedDB — its address revived first
+    if (uri.startsWith("blob:")) await webPhotosReady();
     blob = await (await fetch(photoFileUri(uri))).blob(); // #786: a kept photo's path re-rooted to this run's folder
   } catch {
     // the photo is gone from the phone: nothing to send again
