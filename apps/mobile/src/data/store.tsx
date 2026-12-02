@@ -51,7 +51,7 @@ import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrder as approveChangeOrderMoney, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
-import { changeOrderCount, changeOrderTax, withChangeOrderMarks } from "@/data/changeOrders";
+import { changeOrderApproveOp, changeOrderSave, changeOrderTax, withChangeOrderMarks, type ChangeOrderApproveRefusal, type ChangeOrderSaveRefusal } from "@/data/changeOrders";
 import { markNotDuplicateDb, mergeCustomersDb } from "@/features/clientDuplicates";
 import { canRetry, keepPhotoLocal, keepReceiptLocal, markPhoto, markReceipt } from "./photoUpload";
 import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePersistentState } from "./persist";
@@ -467,15 +467,15 @@ interface StoreCtx {
    *  null — done; else why not (the screen says). Server: public.cancel_job (db T383–T390). */
   cancelJob: (id: ID, reason: string) => JobCancelRefusal | null;
   /** «Доп. работы» (spec 82 §4.4, #3131): save a draft of a job's change order — the amount counted as the server does
-   *  (changeOrderCount), sent with it; the server's row_version from its last answer (absent while its own save waits).
-   *  Returns the change order's id. */
-  saveChangeOrder: (input: { id?: ID; jobId: ID; lines: ChangeOrderLine[]; reason?: string }) => ID;
+   *  and sent with it; the server's checks made first (a refusal is returned, nothing queued); no version guessed
+   *  (data/changeOrders changeOrderSave). Nothing changed — nothing sent. «Вернуть» — `undo`. */
+  saveChangeOrder: (input: { id?: ID; jobId: ID; lines: ChangeOrderLine[]; reason?: string }) => { ok: false; reason: ChangeOrderSaveRefusal } | { ok: true; id: ID; undo: GuardedUndo };
   /** the client agreed: «Клиент согласился» (manual) or a signature here (on_site, with the ESIGN consent). The job's sum
-   *  and its final grow at once (approveChangeOrder of the engine); a new invoice for a final paid in full comes from the
-   *  server. null — done; else why not ("below_billed" — the sum would drop below what is billed). */
-  approveChangeOrder: (id: ID, method: "manual" | "on_site", svg?: string) => "below_billed" | "not_found" | null;
-  /** a draft only (the server: change_order_delete) */
-  deleteChangeOrder: (id: ID) => void;
+   *  and its unpaid final grow at once (approveChangeOrder of the engine); a new invoice for a final paid in full comes from
+   *  the server. A refusal — why (below_billed: the sum would drop below what is billed). «Вернуть» — `undo` (spec 82 С6). */
+  approveChangeOrder: (id: ID, method: "manual" | "on_site", svg?: string) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
+  /** a draft only (the server: change_order_delete); «Вернуть» — the undo */
+  deleteChangeOrder: (id: ID) => GuardedUndo;
   /** #1304 (docs/specs/40 §6): the Terms a new estimate starts with — the company's default in the client's language */
   estimateTerms: (at: TermsFor) => { text: string; lang: DocLang };
   /** #1304: the client of a draft changed — the untouched default follows the new client's language, an edited text stays */
@@ -870,7 +870,7 @@ export function StoreProvider({
    * reload would wipe it from the screens (review #259 №4). Only stuck ops left: the server's truth comes back.
    */
   /** «Доп. работы»: a save of this change order still waits in this phone's queue (spec 82 §4.4: then no row_version is sent) */
-  const ownSaveWaits = (coId: string) => outboxRef.current.some((o) => o.op.k === "co.save" && o.op.id === coId);
+  const ownSaveWaits = (coId: string) => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck && o.op.k === "co.save" && o.op.id === coId);
   const pendingLive = () => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck);
   // the op being sent now: «Отменить изменение…» and «Повторить» wait for its answer (review #259 №5)
   const inFlight = useRef<string | null>(null);
@@ -2565,59 +2565,49 @@ export function StoreProvider({
       },
       saveChangeOrder: ({ id, jobId, lines, reason }) => {
         const d0 = dbRef.current;
-        // spec 82 §4.4: no row_version while this phone's own save of it waits in the queue (the version it will make is not
-        // known yet) — the server lets the one who saved last go on; else the version of the server's last answer
         const coId = id ?? uid();
-        const prev = (d0.changeOrders ?? []).find((c) => c.id === coId);
-        const { amountCents, taxCents } = changeOrderCount(lines, changeOrderTax(d0, jobId));
-        const why = reason?.trim() || undefined;
-        mutate(
-          "co.save",
-          (d) => {
-            const cur = (d.changeOrders ?? []).find((c) => c.id === coId);
-            const next: ChangeOrder = {
-              ...(cur ?? { id: coId, jobId, status: "draft" as const, local: true }),
-              lines, amountCents, taxCents, ...(why ? { reason: why } : {}),
-            };
-            if (!why) delete next.reason;
-            // the server's row_version grows by one with this save: kept here, so the next save or the approval after this
-            // one is sent (before the next load) carries the version the server will have — never a false conflict
-            if (cur?.rowVersion !== undefined) next.rowVersion = cur.rowVersion + 1;
-            return { ...d, changeOrders: [...(d.changeOrders ?? []).filter((c) => c.id !== coId), next] };
-          },
-          // the version the phone knows (the server's last answer); none while its own first save still waits
-          { k: "co.save", id: coId, jobId, lines, ...(why ? { reason: why } : {}), expectedCents: amountCents,
-            ...(prev && !prev.local && prev.rowVersion !== undefined && !ownSaveWaits(coId) ? { rowVersion: prev.rowVersion } : {}) },
-        );
-        return coId;
+        if (!findJob(d0, jobId)) return { ok: false, reason: "not_found" };
+        const cur = (d0.changeOrders ?? []).find((c) => c.id === coId);
+        // the server's checks first (never queue what it is sure to refuse); no version guessed — changeOrderSave
+        const r = changeOrderSave(cur, { id: coId, jobId, lines, ...(reason !== undefined ? { reason } : {}) }, changeOrderTax(d0, jobId), ownSaveWaits(coId));
+        if (!r.ok) return r;
+        // nothing the server compares changed (and no cost): nothing sent — the next approval keeps the version it knows
+        if (!r.op) return { ok: true, id: coId, undo: NO_UNDO };
+        const undo = mutate("co.save", (d) => ({ ...d, changeOrders: [...(d.changeOrders ?? []).filter((c) => c.id !== coId), r.next] }), r.op);
+        return { ok: true, id: coId, undo };
       },
       approveChangeOrder: (id, method, svg) => {
         const d0 = dbRef.current;
         const co = (d0.changeOrders ?? []).find((c) => c.id === id);
+        if (co?.status === "approved") return { ok: true, undo: NO_UNDO }; // a replay: nothing more
         const job = co ? findJob(d0, co.jobId) : undefined;
-        if (!co || !job || co.status === "approved") return co?.status === "approved" ? null : "not_found";
+        if (!job) return { ok: false, reason: "not_found" };
+        const a = changeOrderApproveOp(co, method, svg, ownSaveWaits(id));
+        if (!a.ok) return a;
         const invoices = contractInvoices(d0, job.id).map((i) => ({ ...i, kind: i.kind ?? "final" }));
-        const money = approveChangeOrderMoney(job.amountCents, invoices, co.amountCents);
-        if (!money.ok) return "below_billed";
+        const money = approveChangeOrderMoney(job.amountCents, invoices, co!.amountCents);
+        if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();
         const fin = money.bill.kind === "final" ? invoices.find((i) => i.kind === "final") : undefined;
-        mutate(
+        const finTotal = money.bill.kind === "final" ? money.bill.totalCents : undefined;
+        // the job's sum and its final at once (the engine's approveChangeOrder, the server's rule); a final paid in full —
+        // the new invoice of the change order is the server's (its id comes with the next load)
+        const undo = mutate(
           "co.approve",
           (d) => ({
             ...d,
             changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, status: "approved" as const, approvalMethod: method, approvedAt: at } : c)),
             jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
-            invoices: fin && money.bill.kind === "final" ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: (money.bill as { totalCents: number }).totalCents } : i)) : d.invoices,
+            invoices: fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices,
           }),
-          { k: "co.approve", id, jobId: co.jobId, method, ...(method === "on_site" ? { svg, consent: true } : {}), expectedCents: co.amountCents,
-            ...(!co.local && co.rowVersion !== undefined && !ownSaveWaits(id) ? { rowVersion: co.rowVersion } : {}) },
+          a.op,
         );
-        return null;
+        return { ok: true, undo };
       },
       deleteChangeOrder: (id) => {
         const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
-        if (!co || co.status !== "draft") return;
-        mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
+        if (!co || co.status !== "draft") return NO_UNDO;
+        return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
       },
       issueInvoice: (jobId, kind, amountCents, title) => {
         const d0 = dbRef.current;

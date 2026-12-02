@@ -56,9 +56,9 @@ import type { ChangeOrderLine, DB } from "../src/data/types";
 
 type Value = {
   db: DB; mode: string; role: string;
-  saveChangeOrder: (i: { id?: string; jobId: string; lines: ChangeOrderLine[]; reason?: string }) => string;
-  approveChangeOrder: (id: string, method: "manual" | "on_site", svg?: string) => string | null;
-  deleteChangeOrder: (id: string) => void;
+  saveChangeOrder: (i: { id?: string; jobId: string; lines: ChangeOrderLine[]; reason?: string }) => { ok: boolean; id?: string; reason?: string; undo?: () => void };
+  approveChangeOrder: (id: string, method: "manual" | "on_site", svg?: string) => { ok: boolean; reason?: string; undo?: () => void };
+  deleteChangeOrder: (id: string) => () => void;
   payVisit: (visitId: string, method: "cash") => unknown;
 };
 type P = { children: null };
@@ -102,17 +102,17 @@ describe("unit:changeOrderStore — #3131", () => {
   it("С1. ДАНО работа $1,200.00 и неоплаченный финал $1,080.00. КОГДА черновик 5 × $90.00 и «Клиент согласился». ТОГДА доп. работы +$450.00 одобрены, работа $1,650.00, финал $1,530.00", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;
-    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)], reason: "  more outlets " });
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)], reason: "  more outlets " }).id!;
     await settle();
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ jobId: job.id, status: "draft", amountCents: 45000, taxCents: 0, reason: "more outlets" });
-    expect(valueOf(r).approveChangeOrder(id, "manual")).toBeNull();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
     await settle();
     const d = valueOf(r).db;
     expect(d.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "manual" });
     expect(d.jobs.find((j) => j.id === job.id)!.amountCents).toBe(165000);
     expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(153000);
     // approved again: nothing more (a replay)
-    expect(valueOf(r).approveChangeOrder(id, "manual")).toBeNull();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
     await settle();
     expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(165000);
   });
@@ -122,10 +122,10 @@ describe("unit:changeOrderStore — #3131", () => {
       return { ...x, invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 100000 } : i)) };
     });
     const job = valueOf(r).db.jobs[0]!;
-    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("-1", 30000)] });
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("-1", 30000)] }).id!;
     await settle();
     const before = valueOf(r).db;
-    expect(valueOf(r).approveChangeOrder(id, "manual")).toBe("below_billed");
+    expect(valueOf(r).approveChangeOrder(id, "manual")).toEqual({ ok: false, reason: "below_billed" });
     await settle();
     expect(valueOf(r).db.jobs).toEqual(before.jobs);
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
@@ -133,8 +133,8 @@ describe("unit:changeOrderStore — #3131", () => {
   it("С14. ДАНО черновик. КОГДА удалить. ТОГДА его нет; одобренные не удаляются", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;
-    const a = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 100)] });
-    const b = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 200)] });
+    const a = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 100)] }).id!;
+    const b = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 200)] }).id!;
     await settle();
     valueOf(r).approveChangeOrder(b, "manual");
     await settle();
@@ -163,5 +163,34 @@ describe("unit:changeOrderStore — #3131", () => {
     const d = valueOf(r).db;
     expect((d.payments ?? []).some((p) => p.invoiceId === "coinv" && p.amountCents === 45000)).toBe(true);
     expect(finals()).toBe(before);
+  });
+  it("С6. ДАНО одобренные доп. работы. КОГДА «Вернуть». ТОГДА статус, сумма работы и финал как были", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    const before = valueOf(r).db;
+    const res = valueOf(r).approveChangeOrder(id, "manual");
+    await settle();
+    expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(165000);
+    res.undo!();
+    await settle();
+    expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(before.jobs.find((j) => j.id === job.id)!.amountCents);
+    expect(valueOf(r).db.invoices.find((i) => i.id === "fin")!.totalCents).toBe(108000);
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+  });
+  it("отказы до очереди: пустой документ, количество «1,5», цена на скрытой строке — bad_doc; одобренные не правятся — locked; подпись на месте без подписи — signature_required", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [] })).toEqual({ ok: false, reason: "bad_doc" });
+    expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1,5", 100)] })).toEqual({ ok: false, reason: "bad_doc" });
+    expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("1", 100), clientVisible: false }] })).toEqual({ ok: false, reason: "bad_doc" });
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 100)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "on_site")).toEqual({ ok: false, reason: "signature_required" });
+    valueOf(r).approveChangeOrder(id, "manual");
+    await settle();
+    expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("2", 100)] })).toEqual({ ok: false, reason: "locked" });
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.lines[0]!.quantity).toBe("1");
   });
 });

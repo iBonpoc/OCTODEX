@@ -119,7 +119,11 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
   it("#3131: a refused «Доп. работы» op is money — a card on its job, with the reason when known, never dropped", () => {
     const save = { id: "q4", op: { k: "co.save", id: "co1", jobId: "j1", lines: [], expectedCents: 100 } as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me } as OwnedItem;
     const approve = { id: "q5", op: { k: "co.approve", id: "co1", jobId: "j1", method: "manual", expectedCents: 100 } as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me } as OwnedItem;
-    expect(rejectedOf(approve, "x", NOW, me, "change_order_conflict")).toMatchObject({ what: "job", href: "/job/j1", labelKey: "co.rej.title", reason: "change_order_conflict" });
+    expect(rejectedOf(approve, "x", NOW, me, "change_order_conflict")).toMatchObject({ what: "job", href: "/job/j1", labelKey: "co.rej.approveTitle", reason: "change_order_conflict" });
+    // a delete of a change order the server never had (42501, no reason): it is gone already — no card
+    const del = { id: "q6", op: { k: "co.delete", id: "co1", jobId: "j1" } as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me } as OwnedItem;
+    expect(rejectedOf(del, "x", NOW, me)).toBeNull();
+    expect(rejectedOf(del, "x", NOW, me, "change_order_locked")).toMatchObject({ labelKey: "co.rej.deleteTitle", reason: "change_order_locked" });
     expect(rejectedOf(save, "x", NOW, me, "change_order_total_mismatch")).toMatchObject({ what: "job", href: "/job/j1", reason: "change_order_total_mismatch" });
     // an unknown refusal: still a card (money), no reason
     expect(rejectedOf(save, "x", NOW, me)).toMatchObject({ what: "job", href: "/job/j1", labelKey: "co.rej.title" });

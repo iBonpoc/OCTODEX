@@ -5242,6 +5242,8 @@ export const en: Dict = {
   "sync.rej.propertyDeleted": "The property was deleted while this change waited for the network, so the server did not keep it. Ask the office whether the property is still needed, then try again",
   // «Доп. работы» (spec 82, #3131): the server's refusals
   "co.rej.title": "Change order not saved",
+  "co.rej.approveTitle": "The client's approval of the change order was not recorded",
+  "co.rej.deleteTitle": "Change order not deleted",
   "co.rej.conflict": "The change order was edited on another device while this waited for the network. Open it again and check the amount — the client must agree to what they see",
   "co.rej.totalMismatch": "The change order amount on the phone did not match the server. Open it again and save once more",
   "co.rej.belowBilled": "The job total would drop below what is already invoiced. Reduce the change order or fix the invoices in the office",

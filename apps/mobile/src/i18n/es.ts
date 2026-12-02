@@ -5242,6 +5242,8 @@ export const es: Dict = {
   "sync.rej.propertyDeleted": "La propiedad se eliminó mientras este cambio esperaba la red, así que el servidor no lo guardó. Pregunte a la oficina si la propiedad todavía se necesita y vuelva a intentarlo",
   // «Доп. работы» (spec 82, #3131): the server's refusals
   "co.rej.title": "Orden de cambio no guardada",
+  "co.rej.approveTitle": "La aprobación del cliente de la orden de cambio no se registró",
+  "co.rej.deleteTitle": "Orden de cambio no eliminada",
   "co.rej.conflict": "La orden de cambio se editó en otro dispositivo mientras esto esperaba la red. Ábrala de nuevo y revise el monto: el cliente debe aceptar lo que ve",
   "co.rej.totalMismatch": "El monto de la orden de cambio en el teléfono no coincidió con el del servidor. Ábrala de nuevo y guarde otra vez",
   "co.rej.belowBilled": "El total del trabajo quedaría por debajo de lo ya facturado. Reduzca la orden de cambio o corrija las facturas en la oficina",

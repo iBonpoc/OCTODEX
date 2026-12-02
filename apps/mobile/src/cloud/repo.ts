@@ -123,7 +123,8 @@ const orNoTable = (e: unknown): Row[] => {
 const key = (...cols: string[]): Order[] => cols.map((col) => ({ col }));
 
 /** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs) */
-export function changeOrderFromRow(r: Row): ChangeOrder {
+export function changeOrderFromRow(r: Row, costs: Row[] = []): ChangeOrder {
+  const costOf = new Map(costs.filter((c) => s(c.change_order_id) === s(r.id)).map((c) => [s(c.line_id), n(c.unit_cost_cents)]));
   const doc = (r.doc ?? {}) as { lines?: unknown };
   const lines = Array.isArray(doc.lines) ? (doc.lines as Row[]) : [];
   const method = r.approval_method;
@@ -132,6 +133,7 @@ export function changeOrderFromRow(r: Row): ChangeOrder {
       id: s(l.id), name: s(l.name), quantity: String(l.quantity ?? "0"), unitPriceCents: n(l.unitPriceCents),
       ...(l.taxable === true ? { taxable: true } : {}), ...(l.isOptional === true ? { isOptional: true, selected: l.selected === true } : {}),
       ...(l.clientVisible === false ? { clientVisible: false } : {}),
+      ...(costOf.has(s(l.id)) ? { unitCostCents: costOf.get(s(l.id))! } : {}),
     })),
     amountCents: n(r.amount_cents), taxCents: n(r.tax_cents),
     status: (["draft", "sent", "approved", "declined"].includes(s(r.status)) ? s(r.status) : "draft") as ChangeOrder["status"],
@@ -287,6 +289,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       if (isMissingTable(e)) return [] as Row[];
       throw e;
     });
+  const coBilled = new Set(coRows.filter((r) => r.status === "approved" && r.billed_invoice_id).map((r) => s(r.billed_invoice_id)));
+  // the office's costs of the lines (change_order_line_costs, only who sees costs — RLS): never lost on the phone, so a save
+  // of the editor sends them back as they are (review of PR-B п.13)
+  const coCosts = coRows.length
+    ? await every<Row>("change_order_line_costs", "change_order_id, line_id, unit_cost_cents", key("change_order_id", "line_id")).catch(orNoTable)
+    : [];
   const supplierRows = await live<Row>("suppliers", "id, name, contact_name, phone, email, account_number, address, payment_terms, terms_note, purchase_tax_bps, notes, is_active")
     .then((r) => r as Row[] | null, (e) => {
       if (isMissingTable(e)) return null;
@@ -483,8 +491,11 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
         // what a payment on this visit takes — the server's rule (record_visit_payment, #757 A-17): the final invoice's
         // balance, or what is not yet billed (a deposit off); not the whole contract. Sent invoices only, as the server and the
         // invoice list read them (a draft is not billed)
+        // #3131 (S12d): the invoice an approved change order made takes the payment when the final is paid in full
         amountDueCents: job
-          ? visitPayment(n(job.contract_total_cents), invoices.filter((i) => i.job_id === job.id && i.status === "sent" && isContractKind(typeof i.kind === "string" ? i.kind : undefined)).map((i) => ({ kind: s(i.kind), totalCents: n(i.total_cents), paidCents: n(i.paid_cents) }))).amountCents
+          ? visitPayment(n(job.contract_total_cents), invoices.filter((i) => i.job_id === job.id && i.status === "sent" && isContractKind(typeof i.kind === "string" ? i.kind : undefined))
+              .sort((x, y) => s(x.created_at).localeCompare(s(y.created_at)) || s(x.id).localeCompare(s(y.id)))
+              .map((i) => ({ kind: s(i.kind), totalCents: n(i.total_cents), paidCents: n(i.paid_cents), ...(coBilled.has(s(i.id)) ? { changeOrder: true } : {}) }))).amountCents
           : 0,
         signature: (v.signature_svg as string | null) ?? undefined,
         closed: v.status === "completed" || v.status === "no_show" || undefined,
@@ -841,7 +852,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     moduleData,
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
-    changeOrders: coRows.map(changeOrderFromRow),
+    changeOrders: coRows.map((r) => changeOrderFromRow(r, coCosts)),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
     costHistory: [],
     ...(supplierRows ? {} : { suppliersLegacy: true }),
