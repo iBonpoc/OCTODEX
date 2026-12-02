@@ -3,7 +3,7 @@ import { toastArmed } from "./toastArm";
 import { stackDrop, stackLife, stackReplace, stackShow, stackTop } from "./toastStack";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
-import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./menuLayout";
+import { actionMenuWidth, fitMenuMaxW, fitMenuPlace, menuListHeight, menuScrollTo } from "./menuLayout";
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
@@ -17,6 +17,7 @@ import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage 
 import { useScrollFade } from "./scrollFade";
 import { noteQuestionCancelled, registerDirtySheet } from "./dirtySheets";
 import { BlurView } from "expo-blur";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
@@ -24,6 +25,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
+import { ChoiceMark } from "./choiceMark";
 import type { GuardedUndo } from "@/data/undo";
 import { SheetHead } from "./templates/screenHeader";
 
@@ -112,7 +114,7 @@ export function Menu<K extends string>({
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
+  // the circle's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
   // none — its words stand on one line with its header (#3539 review)
   const checks = items.some((it) => it.selected !== undefined);
   // a row with a person (`lead`) is as high as a row of the sheet's list: 48 (`rowOption`), the avatar 32 (#3539 review)
@@ -168,7 +170,8 @@ export function Menu<K extends string>({
   // the edges: 16 from the window, and clear of the notch and the home indicator (docs/specs/32)
   const e = { l: Math.max(insets.left, space[4]), r: Math.max(insets.right, space[4]), t: Math.max(insets.top, space[4]), b: Math.max(insets.bottom, space[4]) + (wide ? 0 : size.tabbarH) };
   // ↑ the phone: a menu never stands over the tab bar — near the bottom it opens upward (#3539 review)
-  const w = Math.min(fit ? component.select.menuMaxW : matchWidth ? Math.min(Math.max(component.menuW, at.w), component.modalW) : actionMenuWidth(items.map((it) => it.label)), winW - e.l - e.r);
+  const people = items.some((it) => it.lead);
+  const w = Math.min(fit ? fitMenuMaxW({ fieldW: at.w, people }) : matchWidth ? Math.min(Math.max(component.menuW, at.w), component.modalW) : actionMenuWidth(items.map((it) => it.label)), winW - e.l - e.r);
   const left = Math.max(e.l, Math.min(at.x, winW - w - e.r));
   // a value menu: the right edge on the field's when the field is as wide as the menu can be; else from the field's left edge
   const fitPlace = fitMenuPlace({ x: at.x, w: at.w, winW, minW: Math.min(component.menuW, w), maxW: w, edgeL: e.l, edgeR: e.r });
@@ -245,9 +248,10 @@ export function Menu<K extends string>({
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
               style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
             >
-              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
+              {/* the one mark of a value in the app — the circle on the left (DS §9б.4, §9в.1; founder 02.12.2026, #2527) */}
+              {checks ? <ChoiceMark on={!!it.selected} testID={it.testID} /> : null}
               {it.lead ?? null}
-              <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
+              <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? (people ? 2 : 1) : undefined}>
                 {it.label}
               </T>
               {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
@@ -343,6 +347,7 @@ export function Sheet({
   onEscape,
   canClose,
   footer: footerNow,
+  sticky,
   height: heightNow = "fit",
   onBack: onBackNow,
   help: helpNow,
@@ -353,6 +358,8 @@ export function Sheet({
   children: ReactNode;
   /** the pinned bottom bar (DS Б1): the main action, always in view above the keyboard; the body scrolls above it */
   footer?: ReactNode;
+  /** #3247 (DS А3): what stays pinned under the header while the body scrolls — the search of a long list */
+  sticky?: ReactNode;
   /** `fit` — by the content (default), at most `sheetHeightRatio`; `medium` — half the screen, can be pulled to `large`;
    *  `large` — nearly the full screen. Centred windows from 820 are always by the content. */
   height?: "fit" | "medium" | "large";
@@ -835,6 +842,7 @@ export function Sheet({
                 <View style={{ height: space[2] }} />
               )}
             </View>
+            {sticky && !ask ? <View testID="sheet-sticky" style={{ paddingBottom: space[2] }}>{sticky}</View> : null}
             {ask ? (
               <View style={{ gap: space[3] }} accessibilityLiveRegion="polite">
                 <T v="heading">{t("sheet.unsavedTitle")}</T>
@@ -1292,4 +1300,20 @@ export function useToast() {
   const v = useContext(ToastCtx);
   if (!v) throw new Error("useToast outside ToastProvider");
   return v;
+}
+
+/**
+ * A full-screen mode (DS Б11: the signature, the canvas, a photo, a colour sample): the whole screen, no tabs, closed only by its own
+ * button or Android «Назад» / Esc (`onClose`) — no swipe down, so it does not close by accident. `statusBar` — the icons' tone over the
+ * content (a light sample — "dark"). Fades in and out; every orientation. The one place a full-screen `Modal` is drawn (rule 29).
+ */
+export function FullscreenOverlay({ visible, onClose, statusBar, testID, children }: { visible: boolean; onClose: () => void; statusBar?: "light" | "dark"; testID?: string; children: ReactNode }) {
+  return (
+    <Modal visible={visible} animationType="fade" onRequestClose={onClose} supportedOrientations={ALL_ORIENTATIONS} statusBarTranslucent>
+      {statusBar ? <StatusBar style={statusBar} /> : null}
+      <View testID={testID} style={{ flex: 1 }}>
+        {children}
+      </View>
+    </Modal>
+  );
 }

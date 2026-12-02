@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useI18n, type DictKey } from "@/i18n";
-import { Button, ChoiceChips, ReadOnly, Stepper, TextField } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, ReadOnly, Stepper, TextField } from "@/ui/controls";
 import { component, space } from "@octo/design-tokens";
 import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
+import { PickerSheet } from "@/ui/pickerSheet";
 import { ColorField } from "@/ui/colorField";
 import { T } from "@/ui/primitives";
 import { Card, FieldGroup, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { StatusNote } from "@/ui/statusNote";
 import { ViewTabs } from "@/ui/viewTabs";
+import { ScrollFadeRow } from "@/ui/scrollFade";
+import { useTheme } from "@/theme/ThemeProvider";
 
 const UNITS = ["ft", "in", "yd", "m", "cm", "mm"] as const;
 /** DS §9б: short words → the menu at the field; long names → the list («›»); a colour → the colour field (demo palette — data, not tokens) */
@@ -23,6 +26,8 @@ const PALETTE: { key: string; label: string; hex?: string }[] = [
   { key: "royal", label: "Royal Brown", hex: "#4A3226" },
   { key: "green", label: "Grecian Green", hex: "#4F6B52" },
 ];
+/** the sample row of keys: twelve different drawings (rule 32), wider than a phone row */
+const FADE_KEYS = ["home", "inbox", "phone", "mail", "camera", "calendar", "pin", "note", "user", "settings", "search", "star"] as const;
 const TWENTY = Array.from({ length: 20 }, (_, i) => `n${i + 1}`);
 const MANY = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12"] as const;
 type Unit = (typeof UNITS)[number];
@@ -63,6 +68,9 @@ export function SelectorsSection() {
   const [reqName, setReqName] = useState("");
   const [reqKind, setReqKind] = useState<"a" | "b" | null>(null);
   const [reqDone, setReqDone] = useState(false);
+  const { c } = useTheme();
+  const [pickOpen, setPickOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   return (
     <View testID="showcase-selectors" style={{ gap: space[3] }}>
       <SectionTitle title={`${t(s.title)} · ${s.ds}`} />
@@ -74,6 +82,46 @@ export function SelectorsSection() {
         <View testID="showcase-vtabs-picked">
           <T v="caption">{t("ds.vtabs.picked", { name: t(VTABS.find(([k]) => k === vtab)![1]) })}</T>
         </View>
+      </Card>
+      {/* DS «ScrollFade» horizontal (#3080): a row of chips wider than its place fades at the edge with more past it */}
+      <Card>
+        <T v="heading">{t("ds.sfade.title")}</T>
+        <T v="caption" tone="mut">{t("ds.sfade.hint")}</T>
+        <ScrollFadeRow ground={c.surf} testID="showcase-sfade-row">
+          {/* DS «Ряд вбок с затуханием»: keys with no chosen state (a choice of one value is Segmented or a menu, А1в) */}
+          <View style={{ flexDirection: "row", gap: space[2] }}>
+            {FADE_KEYS.map((k, i) => <IconButton key={k} icon={k} label={t("ds.sfade.key", { n: i + 1 })} onPress={() => {}} />)}
+          </View>
+        </ScrollFadeRow>
+      </Card>
+      {/* DS А3 «Выбор клиента» (#3247): the search pinned under the header, the actions over the list, «Недавние / Все», «недавний» */}
+      <Card>
+        <T v="heading">{t("ds.clientPick.title")}</T>
+        <T v="caption" tone="mut">{t("ds.clientPick.hint")}</T>
+        <View testID="showcase-client-pick-open" style={{ alignSelf: "flex-start" }}>
+          <Button label={t("ds.clientPick.open")} variant="secondary" icon="users" onPress={() => setPickOpen(true)} />
+        </View>
+        {picked ? <T v="caption">{t("ds.vtabs.picked", { name: picked })}</T> : null}
+        <PickerSheet<string>
+          visible={pickOpen}
+          title={t("ds.clientPick.sheet")}
+          testID="showcase-client-pick"
+          value={null}
+          actions={[
+            { key: "new", label: t("clients.new"), queryLabel: (q) => t("pick.newClientQ", { q }), icon: "users" },
+            { key: "lead", label: t("pick.newLead"), icon: "user" },
+            { key: "draft", label: t("pick.draft"), icon: "draft" },
+          ]}
+          onAction={(k, q) => setPicked(k === "new" && q ? t("pick.newClientQ", { q }) : k)}
+          items={[
+            { key: "dk", label: "David Kim", subtitle: `${t("pick.client")} · ${t("pick.recent")} · 4512 Ventura Canyon Ave`, recent: true, match: "(818) 555-0142" },
+            { key: "la", label: "Linda Alvarez", subtitle: `${t("pick.lead")} · ${t("pick.recent")} · 2207 Ocean Park Blvd`, recent: true, match: "(310) 555-0110" },
+            { key: "rc", label: "Robert Chen", subtitle: `${t("pick.client")} · 77 Elm Ave`, match: "Chen Roofing LLC (213) 555-0199" },
+            { key: "sm", label: "Sarah Mitchell", subtitle: `${t("pick.client")} · 118 Pine St`, match: "(818) 555-0177" },
+          ]}
+          onSelect={(k) => setPicked(k)}
+          onClose={() => setPickOpen(false)}
+        />
       </Card>
       <Card>
         <T v="heading">{t("ds.select.title")}</T>

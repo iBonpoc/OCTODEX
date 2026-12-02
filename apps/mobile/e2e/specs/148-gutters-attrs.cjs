@@ -10,7 +10,7 @@
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -59,7 +59,7 @@ exports.run = async (h) => {
 
   // the trial on, a run and a downspout on it
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -166,10 +166,11 @@ exports.run = async (h) => {
   await waitFor(async () => (await labels()).some((t) => /^25′ 6″/.test(t)), "after a reload: the taped length"); // i18n-old: ok — «taped» is the data value, not a label
   // the reload fits the drawing anew: tap the run where it is drawn now («Желоб» tool: a tap picks)
   const at = await svg().locator("line:not([id^=halo])").first().evaluate((l) => {
-    const r = l.ownerSVGElement.getBoundingClientRect();
+    // #2988: the sheet reaches `pad` past the canvas and its viewBox starts at −pad — the line's own screen matrix, not the sheet's corner
     const n = (k) => Number(l.getAttribute(k));
     // three quarters along: the downspout sits near the start (the tape redraws the line, П20.13)
-    return [r.x + (n("x1") + n("x2") * 3) / 4, r.y + (n("y1") + n("y2") * 3) / 4];
+    const q = new DOMPoint((n("x1") + n("x2") * 3) / 4, (n("y1") + n("y2") * 3) / 4).matrixTransform(l.getScreenCTM());
+    return [q.x, q.y];
   });
   await p.mouse.click(at[0], at[1]);
   await waitFor(async () => /Gutter/.test((await tid("draw-selected").count()) ? await tid("draw-selected").innerText() : ""), "the run picked");

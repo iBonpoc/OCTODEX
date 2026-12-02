@@ -13,11 +13,11 @@ import { Card } from "./surfaces";
  * The card of a group of `ChoiceRow` (DS §9в): no padding of its own (the rows keep the side field 16), a hairline `bd` between
  * the rows that starts from the text (`choiceHairlineInset`). One group — one card; `ActionList` puts its groups one under another.
  */
-export function ChoiceGroup({ children, leadSlot = 0, testID }: { children: ReactNode; leadSlot?: number; testID?: string }) {
+export function ChoiceGroup({ children, leadSlot = 0, mark, testID }: { children: ReactNode; leadSlot?: number; /** the rows carry the choice circle on the left */ mark?: boolean; testID?: string }) {
   const { c } = useTheme();
   const rows = Children.toArray(children).filter(Boolean);
   if (!rows.length) return null;
-  const inset = choiceHairlineInset(leadSlot);
+  const inset = choiceHairlineInset(leadSlot, mark);
   return (
     <Card style={{ padding: 0, gap: 0 }}>
       <View testID={testID}>
@@ -45,7 +45,8 @@ export interface ChoiceItem<K extends string> {
 
 /**
  * `ChoiceList` — a VALUE chosen in a sheet (DS §9в; replaces `OptionRows`, `StatusPicker` rows, `EndSheet`, own `ListRow` with a check —
- * by the waves of #3388). One group card; the chosen row has the thin check `ink` on the right, no fill, no `acc`. One —
+ * by the waves of #3388). One group card; each row has the circle on the left (founder 02.12.2026, #2527: «Кружок слева»): one — a radio
+ * circle, the chosen one with the dot `ink`; several — a circle, a chosen one filled `ink` with a check; no fill, no `acc`. One —
  * `radiogroup`, a tap chooses (with `closeOnPick` it also closes the sheet: the only question of the sheet); several — `listbox`
  * + `aria-multiselectable`, a tap adds or takes away, the sheet's `footer` «Готово · N» applies (Б1). Web keys: ↑ / ↓, Home / End,
  * Space / Enter.
@@ -55,7 +56,7 @@ export function ChoiceList<K extends string>(
     /** what the group is a choice of — read with it («Кому назначить») */
     label: string;
     items: ChoiceItem<K>[];
-    /** the group's testID; a row — `<testID>-<key>`, its check — `<testID>-<key>-check` */
+    /** the group's testID; a row — `<testID>-<key>`, its circle — `<testID>-<key>-mark`, the chosen sign in it — `<testID>-<key>-check` */
     testID?: string;
     disabled?: boolean;
     /** one: the tap also closes the sheet the list is in (the sheet's only question). Not in a page of a sheet that returns to its form */
@@ -86,7 +87,7 @@ export function ChoiceList<K extends string>(
         ? ({ onKeyDown: (e: Parameters<typeof rovingKeyDown>[0]) => rovingKeyDown(e, '[role="radio"],[role="option"]', (i) => items[i] && !disabled && !ro && choose(items[i]!.key)) } as object)
         : null)}
     >
-      <ChoiceGroup leadSlot={slot}>
+      <ChoiceGroup leadSlot={slot} mark>
         {items.map((it, i) => (
           <ChoiceRow
             key={it.key}

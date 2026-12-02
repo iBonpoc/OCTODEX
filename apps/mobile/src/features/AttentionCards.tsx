@@ -7,7 +7,6 @@
 import { useState } from "react";
 import { Linking, View } from "react-native"; // ds-allow: layout only
 import { router, type Href } from "expo-router";
-import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { visitContext } from "@/data/selectors";
 import { canRetry } from "@/data/photoUpload";
@@ -15,8 +14,8 @@ import { useI18n } from "@/i18n";
 import { attentionHref, type AttentionItem } from "./attention";
 import { attentionPeople, subjectOf } from "./attentionPeople";
 import { AssignSheet, ReplySheet } from "./sheets";
-import { cleanPhone } from "./contactLinks";
-import { enRouteSms } from "./jobHistory";
+import { cleanPhone, telHref } from "./contactLinks";
+import { enRouteSms, lateSms } from "./jobHistory";
 import { useConsentQuestion } from "./LocationParts";
 import { smsWithBody } from "./sms";
 import { formatDayKey, minuteIn } from "./zone";
@@ -27,9 +26,8 @@ import { useSearchIcon } from "@/nav/HeaderIcons";
 import { unreadCount } from "@/nav/notices";
 import type { Visit } from "@/data/types";
 import { useDevice } from "@/theme/ThemeProvider";
-import { GroupRow } from "@/ui/groupedList";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { haptics } from "@/ui/haptics";
-import { ListCard } from "@/ui/listCard";
 import { useToast } from "@/ui/overlays";
 import type { IconKey } from "@/ui/primitives";
 import type { CreateAction, IconAction } from "@/ui/templates/types";
@@ -85,8 +83,8 @@ export function useAttentionVerbs() {
 
 /** the icon of a reason's verb on a 56 row (П6: an icon with its words for VoiceOver, the words also in the row's line) */
 const VERB_ICON: Partial<Record<AttentionItem["kind"], IconKey>> = {
-  lead: "message",
-  unassigned: "user",
+  lead: "reply",
+  unassigned: "userCheck",
   schedule: "calendar",
   visitNoShow: "calendar",
   late: "phone",
@@ -115,7 +113,7 @@ export interface AttentionLine {
  */
 export function useAttentionNow(items: AttentionItem[]) {
   const { db, role } = useStore();
-  const { t, money } = useI18n();
+  const { t, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   const lines: AttentionLine[] = attentionPeople(db, items).map((p) => {
@@ -131,7 +129,7 @@ export function useAttentionNow(items: AttentionItem[]) {
       reason: `${t(worst.chip, waitParams(worst.params, t))}${more}`,
       status: worst.status,
       chip: t(worst.chip, waitParams(worst.params, t)),
-      debt: office && p.debtCents > 0 ? money(p.debtCents) : undefined,
+      debt: office && p.debtCents > 0 ? moneyWhole(p.debtCents) : undefined,
       lead: !!l,
       verb: verb(worst),
       open: () => router.push(c ? `/client/${c.id}` : l ? `/lead/${l.id}` : attentionHref(worst)),
@@ -240,39 +238,65 @@ export function useGreeting() {
   return greetingFor(me?.name ?? "", minuteIn(Date.now()), t);
 }
 
-/** «Triage»: the rest of the queue — one reason per card, every card opens its record (it did not before). */
+/**
+ * «Triage»: the rest of the queue — one reason per row, each its own frame (rule 12, #3519 В1; DS §5.5), every row opens its record.
+ * The reason is the title (two lines) with the phone beside it, the person under it (when the reason does not name them already),
+ * the sum and the reason's StatusPill the last line of every row (`statusBelow`: one look for all). The step that settles the reason
+ * is a WORD (`verb`: «Ответить», «Назначить мастера», «Просмотрено»…; DS §5.5 «глагол решения — словом»), the contact ways are
+ * icons: «Позвонить», and for «Мастер опаздывает» also an SMS to the client in the client's language. The wrapper keeps `list-card`
+ * round the row AND its buttons (they are the row's neighbours, not its children).
+ */
 export function AttentionRows({ items }: { items: AttentionItem[] }) {
   const { db, role } = useStore();
-  const { t, money } = useI18n();
+  const { t, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   return (
-    <View style={{ gap: space[2] }}>
-      {items.map((it) => {
-        const s = subjectOf(db, it);
-        const who = s.customerId ? db.customers.find((c) => c.id === s.customerId) : undefined;
-        const lead = s.leadId ? db.leads.find((x) => x.id === s.leadId) : undefined;
-        // a reason with no client or lead (a refused money change): its status word, not empty initials
-        const name = who?.name ?? lead?.name ?? (it.name || t(it.chip, waitParams(it.params, t)));
-        return (
-          <ListCard
-            key={it.id}
-            title={t(it.label, waitParams(it.params, t))}
-            when={name}
-            lead={{ kind: "initials", text: initials(name), dashed: !!lead }}
-            // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8)
-            value={(office || it.kind === "rejected") && it.amountCents ? money(it.amountCents) : undefined}
-            status={{ tone: it.status, label: t(it.chip, waitParams(it.params, t)) }}
-            edge={it.status === "bad" || it.status === "warn" ? it.status : null}
-            facts={{ phone: who?.phone ?? lead?.phone }}
-            contact={{ phone: who?.phone ?? lead?.phone }}
-            action={verb(it)}
-            density="regular"
-            onPress={() => router.push(attentionHref(it))}
-          />
-        );
-      })}
+    <>
+      <ListGroup separate testID="triage-rest">
+        {items.map((it) => {
+          const s = subjectOf(db, it);
+          const who = s.customerId ? db.customers.find((c) => c.id === s.customerId) : undefined;
+          const lead = s.leadId ? db.leads.find((x) => x.id === s.leadId) : undefined;
+          // a reason with no client or lead (a refused money change): its status word, not empty initials
+          const name = who?.name ?? lead?.name ?? (it.name || t(it.chip, waitParams(it.params, t)));
+          const label = t(it.label, waitParams(it.params, t));
+          // «Мастер опаздывает»: its «verb» is a call — a contact way, so an icon with the visit's client, and an SMS beside it
+          const visit = it.kind === "late" ? db.visits.find((x) => x.id === it.refId) : undefined;
+          const client = visit ? visitContext(db, visit).customer : undefined;
+          const phone = visit ? client?.phone : (who?.phone ?? lead?.phone);
+          const tel = telHref(phone);
+          const sms = visit && cleanPhone(phone) ? smsWithBody(cleanPhone(phone)!, lateSms(db, client?.id)) : "";
+          const v = it.kind === "late" ? undefined : verb(it);
+          const actions: IconAction[] = [
+            ...(tel ? [{ icon: "phone" as IconKey, a11y: `${t("visit.call")} ${client?.name ?? name}`, onPress: () => void Linking.openURL(tel).catch(() => undefined), testID: `triage-call-${it.id}` }] : []),
+            ...(sms ? [{ icon: "sms" as IconKey, a11y: `${t("contact.sms")} ${client?.name ?? name}`, onPress: () => void Linking.openURL(sms).catch(() => undefined), testID: `triage-sms-${it.id}` }] : []),
+          ];
+          return (
+            <View key={it.id} testID="list-card">
+              <GroupRow
+                title={label}
+                titleNote={phone}
+                // the reason mostly names the person already («Просрочен счёт · David Kim») — then the name is not said twice
+                subtitle={label.includes(name) ? undefined : name}
+                lead={{ initials: initials(name) }}
+                // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8);
+                // an overview's sum — whole dollars (rule 31)
+                value={(office || it.kind === "rejected") && it.amountCents ? moneyWhole(it.amountCents) : undefined}
+                status={{ status: it.status, label: t(it.chip, waitParams(it.params, t)) }}
+                statusBelow
+                actions={actions}
+                verb={v ? { label: v.label, onPress: v.onPress, a11y: `${v.label} ${name}`, testID: `triage-verb-${it.id}` } : undefined}
+                // DS §5.5: a row that only opens its screen shows «›»
+                chevron={!v && !actions.length}
+                wrap
+                onPress={() => router.push(attentionHref(it))}
+              />
+            </View>
+          );
+        })}
+      </ListGroup>
       {sheets}
-    </View>
+    </>
   );
 }

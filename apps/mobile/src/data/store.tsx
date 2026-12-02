@@ -50,7 +50,12 @@ import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, ty
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
-import { acceptPayment, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
+import { acceptPayment, approveChangeOrder as approveChangeOrderMoney, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
+import {
+  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
+  type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
+} from "@/data/changeOrders";
+import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
 import { markNotDuplicateDb, mergeCustomersDb } from "@/features/clientDuplicates";
 import { canRetry, keepPhotoLocal, keepReceiptLocal, markPhoto, markReceipt } from "./photoUpload";
 import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePersistentState } from "./persist";
@@ -136,6 +141,8 @@ import {
   type ItemVariant,
   type Photo,
   type FileItem,
+  type ChangeOrder,
+  type ChangeOrderLine,
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
@@ -463,6 +470,28 @@ interface StoreCtx {
    *  its unpaid invoices voided with it; it moves to cancelledJobs with the reason. No «Отменить» (the server never lets it back).
    *  null — done; else why not (the screen says). Server: public.cancel_job (db T383–T390). */
   cancelJob: (id: ID, reason: string) => JobCancelRefusal | null;
+  /** «Доп. работы» (spec 82 §4.4, #3131): save a draft of a job's change order — the amount counted as the server does
+   *  and sent with it; the server's checks made first (a refusal is returned, nothing queued); no version guessed
+   *  (data/changeOrders changeOrderSave). Nothing changed — nothing sent. «Вернуть» — `undo`. */
+  saveChangeOrder: (input: { id?: ID; jobId: ID; lines: ChangeOrderLine[]; reason?: string }) => { ok: false; reason: ChangeOrderSaveRefusal } | { ok: true; id: ID; undo: GuardedUndo };
+  /** the client agreed: «Клиент согласился» (manual) or a signature here (on_site, with the ESIGN consent). The job's sum
+   *  and its unpaid final grow at once (approveChangeOrder of the engine); a new invoice for a final paid in full comes from
+   *  the server. A refusal — why (below_billed: the sum would drop below what is billed). «Вернуть» — `undo` (spec 82 С6). */
+  approveChangeOrder: (id: ID, method: "manual" | "on_site", svg?: string) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
+  /** a draft only (the server: change_order_delete); «Вернуть» — the undo */
+  deleteChangeOrder: (id: ID) => GuardedUndo;
+  /** #3131 В2: «Отправить клиенту» — draft → sent, the document locked (send_change_order). Sent already — nothing sent.
+   *  An empty or bad document, a cancelled job — refused, nothing queued. (The link itself: a read-only server door, next wave.) */
+  sendChangeOrder: (id: ID) => { ok: false; reason: ChangeOrderSendRefusal } | { ok: true; undo: GuardedUndo };
+  /** director / office: the client's link ends, a sent change order comes back to a draft (revoke_change_order_link);
+   *  not_allowed for anyone else, locked when not sent — nothing queued */
+  revokeChangeOrderLink: (id: ID) => { ok: false; reason: ChangeOrderRevokeRefusal } | { ok: true; undo: GuardedUndo };
+  /** «Скопировать ссылку» (#3731): the client's link of a sent change order, read from the server (change_order_link — it
+   *  never sends). null: not sent, its own send / revoke / decline still waits in the queue, offline, no right. Demo: a link
+   *  of the demo. */
+  changeOrderLink: (id: ID) => Promise<string | null>;
+  /** the client said no by phone: sent → declined with the reason on one line (decline_change_order) */
+  declineChangeOrder: (id: ID, reason?: string) => { ok: false; reason: ChangeOrderDeclineRefusal } | { ok: true; undo: GuardedUndo };
   /** #1304 (docs/specs/40 §6): the Terms a new estimate starts with — the company's default in the client's language */
   estimateTerms: (at: TermsFor) => { text: string; lang: DocLang };
   /** #1304: the client of a draft changed — the untouched default follows the new client's language, an edited text stays */
@@ -856,6 +885,8 @@ export function StoreProvider({
    * an op of this person that is not stuck — also one waiting behind a stuck one: its change is only on the phone, a
    * reload would wipe it from the screens (review #259 №4). Only stuck ops left: the server's truth comes back.
    */
+  /** «Доп. работы»: a save of this change order still waits in this phone's queue (spec 82 §4.4: then no row_version is sent) */
+  const ownSaveWaits = (coId: string) => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck && o.op.k === "co.save" && o.op.id === coId);
   const pendingLive = () => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck);
   // the op being sent now: «Отменить изменение…» and «Повторить» wait for its answer (review #259 №5)
   const inFlight = useRef<string | null>(null);
@@ -2069,11 +2100,13 @@ export function StoreProvider({
         // invoice takes its balance; with none, a new final invoice bills what is not yet billed (a deposit off)
         const job = v.jobId ? findJob(d0, v.jobId) : undefined;
         // #1193 п.1: the contract's own invoices (a standalone one is outside the contract) — as the server
-        const jobInvoices = v.jobId ? contractInvoices(d0, v.jobId) : [];
+        // #3131: the invoices an approved change order made are marked — the final paid in full, the payment goes into them
+        const jobInvoices = v.jobId ? withChangeOrderMarks(contractInvoices(d0, v.jobId), d0.changeOrders) : [];
         // the same amount the screen showed (features/visitDue.ts) — the money in the tech's hand
         const plan = job ? visitPayment(job.amountCents, jobInvoices) : { amountCents: 0, into: "none" as const, overCents: 0 };
         // the final invoice the engine counted (void ones never reach the phone: repo.ts loads live invoices only)
-        const finalInv = plan.into === "final" ? jobInvoices.find((i) => i.kind === "final") : undefined;
+        const finalInv =
+          plan.into === "final" ? jobInvoices.find((i) => i.kind === "final") : plan.into === "co" && plan.index != null ? jobInvoices[plan.index] : undefined;
         const finalId = finalInv?.id ?? invoiceId;
         // the op always carries a new invoice id: the server uses it only when it makes the final invoice (no final yet)
         return mutate(
@@ -2085,7 +2118,7 @@ export function StoreProvider({
             // payment with its receipt, as «Принять оплату» (#1103: the invoice was marked paid with no payment — «Получено»
             // and the client's «Оплатил» stayed behind); its id is the op's: the server writes that payment (record_visit_payment)
             const billed =
-              plan.into === "final"
+              plan.into === "final" || plan.into === "co"
                 ? next
                 : withTaxSplit({ ...next, invoices: [...next.invoices, { id: invoiceId, customerId, jobId: v.jobId!, totalCents: plan.amountCents, paidCents: 0, dueDate: now, method, kind: "final" as const }] }, invoiceId);
             return withPayment(
@@ -2545,6 +2578,96 @@ export function StoreProvider({
           { k: "job.cancel", jobId: id, reason: why },
         );
         return null;
+      },
+      saveChangeOrder: ({ id, jobId, lines, reason }) => {
+        const d0 = dbRef.current;
+        const coId = id ?? uid();
+        if (!findJob(d0, jobId)) return { ok: false, reason: "not_found" };
+        const cur = (d0.changeOrders ?? []).find((c) => c.id === coId);
+        // the server's checks first (never queue what it is sure to refuse); no version guessed — changeOrderSave
+        const r = changeOrderSave(cur, { id: coId, jobId, lines, ...(reason !== undefined ? { reason } : {}) }, changeOrderTax(d0, jobId), ownSaveWaits(coId));
+        if (!r.ok) return r;
+        // nothing the server compares changed (and no cost): nothing sent — the next approval keeps the version it knows
+        if (!r.op) return { ok: true, id: coId, undo: NO_UNDO };
+        const undo = mutate("co.save", (d) => ({ ...d, changeOrders: [...(d.changeOrders ?? []).filter((c) => c.id !== coId), r.next] }), r.op);
+        return { ok: true, id: coId, undo };
+      },
+      approveChangeOrder: (id, method, svg) => {
+        const d0 = dbRef.current;
+        const co = (d0.changeOrders ?? []).find((c) => c.id === id);
+        const job = co ? findJob(d0, co.jobId) : undefined;
+        if (!job) return { ok: false, reason: "not_found" };
+        const a = changeOrderApproveOp(co, method, svg, ownSaveWaits(id));
+        if (!a.ok) return a;
+        // approved already: a replay (nothing sent), or the client's signature after the office's «yes» — sent, the money as it is
+        if (!a.op) return { ok: true, undo: NO_UNDO };
+        if (a.signatureOnly) {
+          const signedOp = a.op;
+          const undo = mutate("co.approve", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, approvalMethod: "on_site" as const } : c)) }), signedOp);
+          return { ok: true, undo };
+        }
+        const invoices = contractInvoices(d0, job.id).map((i) => ({ ...i, kind: i.kind ?? "final" }));
+        const money = approveChangeOrderMoney(job.amountCents, invoices, co!.amountCents);
+        if (!money.ok) return { ok: false, reason: "below_billed" };
+        const at = new Date().toISOString();
+        const fin = money.bill.kind === "final" ? invoices.find((i) => i.kind === "final") : undefined;
+        const finTotal = money.bill.kind === "final" ? money.bill.totalCents : undefined;
+        // the job's sum and its final at once (the engine's approveChangeOrder, the server's rule); a final paid in full —
+        // the new invoice of the change order is the server's (its id comes with the next load)
+        const approveOp = a.op;
+        const undo = mutate(
+          "co.approve",
+          (d) => ({
+            ...d,
+            changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, status: "approved" as const, approvalMethod: method, approvedAt: at } : c)),
+            jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
+            invoices: fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices,
+          }),
+          approveOp,
+        );
+        return { ok: true, undo };
+      },
+      deleteChangeOrder: (id) => {
+        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
+        if (!co || co.status !== "draft") return NO_UNDO;
+        return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
+      },
+      sendChangeOrder: (id) => {
+        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
+        if (co && !findJob(dbRef.current, co.jobId)) return { ok: false, reason: "not_found" };
+        // the server refuses a cancelled job (change_order_job_closed): never queue what it is sure to refuse
+        if (co && coJobCancelled(dbRef.current, co.jobId)) return { ok: false, reason: "job_closed" };
+        const r = changeOrderSendOp(co);
+        if (!r.ok) return r;
+        if (!r.op) return { ok: true, undo: NO_UNDO };
+        const next = r.next;
+        return { ok: true, undo: mutate("co.send", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
+      },
+      changeOrderLink: async (id) => {
+        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
+        if (!co || co.status !== "sent") return null;
+        if (modeRef.current !== "cloud") return `demo-${id}`;
+        // its own status move still waits: the server's link is not this one yet (a send — none; a revoke or decline — ended)
+        if (mineOf(outboxRef.current, whoRef.current).some((o) => (o.op.k === "co.send" || o.op.k === "co.revoke" || o.op.k === "co.decline") && o.op.id === id)) return null;
+        return fetchChangeOrderLink(id);
+      },
+      revokeChangeOrderLink: (id) => {
+        // the server lets the director and the office (revoke_change_order_link), as an estimate's link
+        if (!canManageLink(dbRef.current, dbRef.current.me)) return { ok: false, reason: "not_allowed" };
+        const r = changeOrderRevokeOp((dbRef.current.changeOrders ?? []).find((c) => c.id === id));
+        if (!r.ok) return r;
+        const next = r.next;
+        return { ok: true, undo: mutate("co.revoke", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
+      },
+      declineChangeOrder: (id, reason) => {
+        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
+        if (co && !findJob(dbRef.current, co.jobId)) return { ok: false, reason: "not_found" };
+        if (co && coJobCancelled(dbRef.current, co.jobId)) return { ok: false, reason: "job_closed" };
+        const r = changeOrderDeclineOp(co, reason);
+        if (!r.ok) return r;
+        if (!r.op) return { ok: true, undo: NO_UNDO };
+        const next = r.next;
+        return { ok: true, undo: mutate("co.decline", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
       },
       issueInvoice: (jobId, kind, amountCents, title) => {
         const d0 = dbRef.current;

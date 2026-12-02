@@ -14,7 +14,7 @@ import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier } from "@/data/types";
+import type { PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine } from "@/data/types";
 import { assigneeToSend, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
 import { expenseCategoryToDb, pages } from "./repo";
@@ -312,6 +312,16 @@ export type Op =
   /* ---- wave E2a: the company signs; the client link can be revoked (docs/specs/07 §2.2 А, Б) ---- */
   | { k: "estimate.countersign"; id: string; svg?: string; memberSignatureId?: string; jobId?: string; invoiceId?: string }
   | { k: "estimate.revoke"; id: string }
+  /* ---- «Доп. работы» (spec 82 §4.3–§4.4, #3131): the server counts the amount and refuses another; rowVersion — the
+   *  server's last answer (absent only while this phone's own save of it is still queued) ---- */
+  | { k: "co.save"; id: string; jobId: string; lines: ChangeOrderLine[]; reason?: string; expectedCents: number; rowVersion?: number }
+  | { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; expectedCents: number; rowVersion?: number }
+  | { k: "co.delete"; id: string; jobId: string }
+  /* #3131 В2 (server 20261117890000): the client's link — draft → sent (send_change_order, the token comes from the server),
+   * the office ends it (sent → draft), the client's «no» by phone (sent → declined, the reason on one line ≤ 1000) */
+  | { k: "co.send"; id: string; jobId: string }
+  | { k: "co.revoke"; id: string; jobId: string }
+  | { k: "co.decline"; id: string; jobId: string; reason?: string }
   /* ---- wave E2b-1 ---- */
   | { k: "estimate.decline"; id: string; text: string }
   | { k: "estimate.reopen"; id: string; reason: string; /** #2478: the option the phone saw the client sign; absent in older builds */ signedOptionId?: string }
@@ -984,6 +994,24 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       });
       return run(Promise.resolve({ error, status }));
     }
+    case "co.save":
+      return run(supabase.rpc("change_order_save", {
+        p_id: op.id, p_job_id: op.jobId, p_doc: { lines: op.lines }, p_reason: op.reason ?? null,
+        p_expected_cents: op.expectedCents, p_row_version: op.rowVersion ?? null,
+      }));
+    case "co.approve":
+      return run(supabase.rpc("change_order_approve", {
+        p_id: op.id, p_method: op.method, p_signature_svg: op.svg ?? null, p_consent: op.consent === true,
+        p_expected_cents: op.expectedCents, p_row_version: op.rowVersion ?? null,
+      }));
+    case "co.delete":
+      return run(supabase.rpc("change_order_delete", { p_id: op.id }));
+    case "co.send":
+      return run(supabase.rpc("send_change_order", { p_id: op.id }));
+    case "co.revoke":
+      return run(supabase.rpc("revoke_change_order_link", { p_id: op.id }));
+    case "co.decline":
+      return run(supabase.rpc("decline_change_order", { p_id: op.id, p_reason: op.reason ?? null }));
     case "job.complete":
       return run(supabase.rpc("complete_job", { p_job_id: op.id }));
     case "job.create":
