@@ -50,14 +50,15 @@ svg.i.sm{width:var(--icon-sm);height:var(--icon-sm)}
 .group{background:var(--surf);border-radius:var(--ri);overflow:hidden}
 [data-theme="dark"] .group{background:var(--surf2)}
 .gap{height:var(--space-3)}
-.row{display:flex;align-items:stretch;gap:var(--space-3);min-height:var(--hit-min);padding-left:var(--space-4)}
+.row{display:flex;align-items:stretch;gap:var(--space-3);min-height:var(--row-option);padding-left:var(--space-4)}
 .row.two{min-height:56px}
 .row>svg.i,.row>.av{align-self:center}
 .main{flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-3);padding-right:var(--space-4)}
 .row+.row .main{box-shadow:inset 0 1px 0 var(--bd)}
 .t{flex:1;min-width:0}
 .t1{font-size:var(--fs-body);font-weight:var(--fw-medium);line-height:var(--lh-snug);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.t2{font-size:var(--fs-caption);color:var(--mut);line-height:var(--lh-snug);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:var(--fs-caption);color:var(--mut);line-height:var(--lh-snug)}
+.row.two .main{padding-top:var(--space-2);padding-bottom:var(--space-2)}
 .val{color:var(--mut);font-size:var(--fs-body);white-space:nowrap}
 .val.ink{color:var(--ink);font-weight:var(--fw-semibold)}
 .chev{color:var(--mut)}
@@ -77,12 +78,30 @@ svg.i.sm{width:var(--icon-sm);height:var(--icon-sm)}
 .fig{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-1)}
 .fig b{display:block;font-weight:var(--fw-semibold);font-size:var(--fs-body)}
 .fig span{font-size:var(--fs-caption);color:var(--mut)}
+.toast{display:flex;align-items:center;gap:var(--space-3);min-height:var(--row-option);padding:0 var(--space-4);border-radius:var(--ri);background:var(--toast);color:var(--on-toast);box-shadow:var(--shadow-pop)}
+.toast b{color:var(--toast-action);font-weight:var(--fw-bold)}
+.over{position:absolute;left:var(--space-4);right:var(--space-4);z-index:var(--z-toast);display:flex;flex-direction:column;gap:var(--space-2)}
+.chips{display:flex;gap:var(--space-2);margin-top:var(--space-2)}
+.cc{display:inline-flex;align-items:center;height:var(--btn-sm);padding:0 var(--space-3);border-radius:var(--radius-chip);font-size:var(--fs-caption);font-weight:var(--fw-medium);color:var(--mut);box-shadow:inset 0 0 0 1px var(--bd-field)}
+.cc.on{background:var(--surf2);color:var(--ink);font-weight:var(--fw-semibold);box-shadow:var(--shadow-sm)}
+[data-theme="dark"] .cc.on{background:var(--surf3)}
+.sw{width:var(--switch-w);height:var(--switch-h);border-radius:var(--radius-pill);background:var(--track);position:relative;flex:none}
+.sw i{position:absolute;top:3px;left:3px;width:var(--switch-knob);height:var(--switch-knob);border-radius:var(--radius-pill);background:var(--on-acc)}
+.sw.on{background:var(--acc)}.sw.on i{left:auto;right:3px}
+.field.big{height:56px}.field.big .cur{font-size:var(--fs-figure);font-weight:var(--fw-bold);color:var(--mut)}.field.big .amt{font-size:var(--fs-figure);font-weight:var(--fw-bold)}
+.ic{display:inline-flex;align-items:center;gap:var(--space-1)}
+.lead.ic{display:flex}
+.warnline{display:flex;gap:var(--space-2);align-items:flex-start;color:var(--st-warn-text);font-size:var(--fs-caption);line-height:var(--lh-snug);padding:0 var(--space-4);margin-top:var(--space-3)}
+.warnline svg{margin-top:1px}
+.stchip{display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--fs-caption);font-weight:var(--fw-semibold);border-radius:var(--radius-pill);padding:var(--space-hair) var(--space-2)}
+.stchip.bad{background:var(--st-bad);color:var(--st-bad-text)}.stchip.warn{background:var(--st-warn);color:var(--st-warn-text)}
+.av svg{color:var(--mut)}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
-const ICONS = {"close":"M6 6l12 12M18 6 6 18","chevronRight":"M9 6l6 6-6 6","chevronLeft":"M15 6l-6 6 6 6","chevronDown":"M6 9l6 6 6-6","check":"M5 12.5l4.5 4.5L19 7.5","sms":"M12 4.5c4.7 0 8.5 3 8.5 6.8s-3.8 6.8-8.5 6.8c-1 0-2-.1-2.9-.4L5 19.5l1-3.4c-1.6-1.2-2.5-2.9-2.5-4.8 0-3.8 3.8-6.8 8.5-6.8Z","mail":"M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-12a1 1 0 0 1 1 -1ZM3.5 7.5l8.5 6 8.5-6","link":"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 10 18.7l1-1","send":"M20.5 3.5 3.5 10.5l7 3 3 7ZM20.5 3.5l-10 10","signature":"M3 16.5c2.5-.5 3.6-8.5 6.5-8.5 2 0 .2 7 2.2 7 1.4 0 2-2.8 3.4-2.8s1.4 2.8 4.9 2.8M3 20.5h18","plus":"M12 5v14M5 12h14","userCheck":"M6 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0ZM3 20c0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6ZM16.5 11l2 2 3.5-3.5","dollar":"M12 3v18M16.5 7.5C16 6 14.5 5 12 5S7.5 6.2 7.5 8s1.8 2.6 4.5 3.2 4.5 1.4 4.5 3.3S14.8 19 12 19s-4.4-1-5-2.6","wallet":"M4 6.5h16a1 1 0 0 1 1 1v11.5a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-11.5a1 1 0 0 1 1 -1ZM6 6.5v-.8A1.7 1.7 0 0 1 7.7 4H17M21 11h-3.5a2 2 0 0 0 0 4H21","money":"M3.5 6h17a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-17a1 1 0 0 1 -1 -1v-10a1 1 0 0 1 1 -1ZM12 8.2v7.6M13.9 9.9c-.3-.6-1-1-1.9-1-1.1 0-1.9.5-1.9 1.3s.8 1.1 1.9 1.3 1.9.6 1.9 1.3-.8 1.3-1.9 1.3c-1 0-1.7-.4-2-1.1","receipt":"M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6M9 16h3","payment":"M4 5.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-11a1 1 0 0 1 1 -1ZM3 10h18M7 15h3","cornerIn":"M12 3l9 9-9 9-9-9zM12 11l1 1-1 1-1-1z","cornerOut":"M12 3l9 9-9 9-9-9z","refresh":"M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2","bad":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM9 9l6 6M15 9l-6 6","phone":"M5 4h3.2l1.8 4.5-2.3 1.4a11 11 0 0 0 6.4 6.4l1.4-2.3L20 15.8V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4Z","message":"M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-4 3v-3.2a1.5 1.5 0 0 1-1-1.3ZM19 8.6a1.5 1.5 0 0 1 1 1.4v6a1.5 1.5 0 0 1-1 1.4V20l-3.5-2.6H11a1.5 1.5 0 0 1-1.4-1","camera":"M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1ZM8.5 13.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z","more":"M4.7 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0ZM10.7 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0ZM16.7 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z","search":"M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0ZM15 15l5.5 5.5","navigate":"M4 11 20 4l-7 16-2-7Z","pencil":"M15.5 4.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4ZM13.5 6.5l3 3","info":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM12 11v5.5","doc":"M6 4.5A1.5 1.5 0 0 1 7.5 3H14l4 4v12.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5ZM14 3v4h4M9 12h6M9 15.5h6","sliders":"M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z","repeat":"M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5","help":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8","estimate":"M6 4h12a1 1 0 0 1 1 1v15a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1v-15a1 1 0 0 1 1 -1ZM9.5 2.5h5a1 1 0 0 1 1 1V5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1ZM9 11h6M9 14.5h6M9 18h3","plan":"M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1 -1 1h-14a1 1 0 0 1 -1 -1v-13a1 1 0 0 1 1 -1ZM9 3v4M15 3v4M4 10h16M7.5 13.5h9M7.5 16.5h5.5","user":"M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM4.5 20.5c0-4 3.4-7 7.5-7s7.5 3 7.5 7Z"};
+const ICONS = {"close":"M6 6l12 12M18 6 6 18","chevronRight":"M9 6l6 6-6 6","chevronLeft":"M15 6l-6 6 6 6","chevronDown":"M6 9l6 6 6-6","check":"M5 12.5l4.5 4.5L19 7.5","sms":"M12 4.5c4.7 0 8.5 3 8.5 6.8s-3.8 6.8-8.5 6.8c-1 0-2-.1-2.9-.4L5 19.5l1-3.4c-1.6-1.2-2.5-2.9-2.5-4.8 0-3.8 3.8-6.8 8.5-6.8Z","mail":"M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-12a1 1 0 0 1 1 -1ZM3.5 7.5l8.5 6 8.5-6","link":"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 10 18.7l1-1","send":"M20.5 3.5 3.5 10.5l7 3 3 7ZM20.5 3.5l-10 10","signature":"M3 16.5c2.5-.5 3.6-8.5 6.5-8.5 2 0 .2 7 2.2 7 1.4 0 2-2.8 3.4-2.8s1.4 2.8 4.9 2.8M3 20.5h18","plus":"M12 5v14M5 12h14","userCheck":"M6 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0ZM3 20c0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6ZM16.5 11l2 2 3.5-3.5","dollar":"M12 3v18M16.5 7.5C16 6 14.5 5 12 5S7.5 6.2 7.5 8s1.8 2.6 4.5 3.2 4.5 1.4 4.5 3.3S14.8 19 12 19s-4.4-1-5-2.6","wallet":"M4 6.5h16a1 1 0 0 1 1 1v11.5a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-11.5a1 1 0 0 1 1 -1ZM6 6.5v-.8A1.7 1.7 0 0 1 7.7 4H17M21 11h-3.5a2 2 0 0 0 0 4H21","money":"M3.5 6h17a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-17a1 1 0 0 1 -1 -1v-10a1 1 0 0 1 1 -1ZM12 8.2v7.6M13.9 9.9c-.3-.6-1-1-1.9-1-1.1 0-1.9.5-1.9 1.3s.8 1.1 1.9 1.3 1.9.6 1.9 1.3-.8 1.3-1.9 1.3c-1 0-1.7-.4-2-1.1","receipt":"M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6M9 16h3","payment":"M4 5.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-11a1 1 0 0 1 1 -1ZM3 10h18M7 15h3","cornerIn":"M12 3l9 9-9 9-9-9zM12 11l1 1-1 1-1-1z","cornerOut":"M12 3l9 9-9 9-9-9z","refresh":"M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2","bad":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM9 9l6 6M15 9l-6 6","phone":"M5 4h3.2l1.8 4.5-2.3 1.4a11 11 0 0 0 6.4 6.4l1.4-2.3L20 15.8V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4Z","message":"M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-4 3v-3.2a1.5 1.5 0 0 1-1-1.3ZM19 8.6a1.5 1.5 0 0 1 1 1.4v6a1.5 1.5 0 0 1-1 1.4V20l-3.5-2.6H11a1.5 1.5 0 0 1-1.4-1","camera":"M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1ZM8.5 13.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z","more":"M4.7 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0ZM10.7 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0ZM16.7 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z","search":"M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0ZM15 15l5.5 5.5","navigate":"M4 11 20 4l-7 16-2-7Z","pencil":"M15.5 4.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4ZM13.5 6.5l3 3","info":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM12 11v5.5","doc":"M6 4.5A1.5 1.5 0 0 1 7.5 3H14l4 4v12.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5ZM14 3v4h4M9 12h6M9 15.5h6","sliders":"M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z","repeat":"M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5","help":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8","estimate":"M6 4h12a1 1 0 0 1 1 1v15a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1v-15a1 1 0 0 1 1 -1ZM9.5 2.5h5a1 1 0 0 1 1 1V5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1ZM9 11h6M9 14.5h6M9 18h3","plan":"M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1 -1 1h-14a1 1 0 0 1 -1 -1v-13a1 1 0 0 1 1 -1ZM9 3v4M15 3v4M4 10h16M7.5 13.5h9M7.5 16.5h5.5","user":"M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM4.5 20.5c0-4 3.4-7 7.5-7s7.5 3 7.5 7Z","eye":"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z","draft":"M13.10 3.07A9 9 0 0 1 16.36 4.13M18.14 5.42A9 9 0 0 1 20.16 8.20M20.83 10.28A9 9 0 0 1 20.83 13.72M20.16 15.80A9 9 0 0 1 18.14 18.58M16.36 19.87A9 9 0 0 1 13.10 20.93M10.90 20.93A9 9 0 0 1 7.64 19.87M5.86 18.58A9 9 0 0 1 3.84 15.80M3.17 13.72A9 9 0 0 1 3.17 10.28M3.84 8.20A9 9 0 0 1 5.86 5.42M7.64 4.13A9 9 0 0 1 10.90 3.07","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM12 6.5V12h4","alert":"M10.3 4.2a2 2 0 0 1 3.4 0l7.6 13a2 2 0 0 1-1.7 3H4.4a2 2 0 0 1-1.7-3ZM12 9.5v4","warn":"M10.3 4.2a2 2 0 0 1 3.4 0l7.6 13a2 2 0 0 1-1.7 3H4.4a2 2 0 0 1-1.7-3ZM12 9.5v4","minusCircle":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM8 12h8"};
 const STROKE = 1.3;
 const q = new URLSearchParams(location.search);
 document.documentElement.dataset.theme = q.get("t") || "dark";
@@ -103,133 +122,132 @@ const sheet = (html, style = "") => `<div class="scrim"></div><div class="sheet"
 const estimateBg = (extra = "") => `<div class="bg">
   <div class="top"><span class="circ">${I("chevronLeft")}</span><span class="crumb">Sarah Mitchell</span><span class="demo">Демо</span><span class="sp"></span><span class="circ">${I("more")}</span></div>
   <div style="display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-2)"><span class="h1" style="font-size:var(--fs-figure);white-space:nowrap">Смета EST-0099</span><span class="circ" style="width:28px;height:28px;background:var(--surf2)">${I("chevronDown", "sm")}</span>
-  <span style="border-left:1px solid var(--bd-field);padding-left:var(--space-3);margin-left:auto"><b>$772.36</b><div class="mut" style="font-size:var(--fs-caption);white-space:nowrap">◌ Черновик ⌄</div></span></div>
+  <span style="border-left:1px solid var(--bd-field);padding-left:var(--space-3);margin-left:auto"><b>$772.36</b><div class="mut ic" style="font-size:var(--fs-caption);white-space:nowrap">${I("draft", "sm")}Черновик ⌄</div></span></div>
   <div class="qa"><div><span class="circ">${I("phone")}</span>Позвонить</div><div><span class="circ">${I("sms")}</span>SMS</div><div><span class="circ">${I("mail")}</span>Почта</div><div><span class="circ">${I("doc")}</span>PDF</div><div><span class="circ acc">${I("send")}</span>Отправить</div></div>
   <div style="margin-top:var(--space-3)"><span class="chip on">Русский</span><span class="chip">English · клиента</span></div>
   ${extra}</div>`;
 
+const toast = (text) => `<div class="toast">${I("check", "sm")}<span class="sp">${text}</span><b>Вернуть</b></div>`;
+const chips = (list, sel) => `<div class="chips">${list.map((c) => `<span class="cc ${c === sel ? "on" : ""}">${c}</span>`).join("")}</div>`;
+const sel = (label, value, glyph = "chevronDown") => `<div class="row"><div class="main"><div class="t"><div class="t1">${label}</div></div><span class="val">${value}</span><span class="chev">${I(glyph, "sm")}</span></div></div>`;
+const toggleRow = (label, on) => `<div class="row"><div class="main"><div class="t"><div class="t1">${label}</div></div><span class="sw ${on ? "on" : ""}"><i></i></span></div></div>`;
+const raw = (rowsHtml) => `<div class="group">${rowsHtml}</div>`;
+const over = (html) => `<div class="over">${html}</div>`;
+const invoiceBg = (crumb, num, wait, who) => `<div class="bg">
+    <div class="top"><span class="circ">${I("chevronLeft")}</span><span class="crumb">${crumb}</span><span class="demo">Демо</span><span class="sp"></span><span class="circ">${I("more")}</span></div>
+    <div class="h1" style="margin-top:var(--space-2)">Счёт ${num}</div>
+    <div class="mut ic" style="margin-top:var(--space-4)">${I("info", "sm")}Ждёт оплаты · ${wait}</div>
+    <div class="mut" style="margin-top:var(--space-4);font-weight:var(--fw-semibold)">${who} ›</div>
+    <div class="qa" style="justify-content:space-evenly"><div><span class="circ">${I("phone")}</span>Позвонить</div><div><span class="circ">${I("sms")}</span>SMS</div></div>
+    <div class="btn" style="display:inline-flex;padding:0 var(--space-4)">Принять оплату · ${wait}</div></div>`;
+const canvasTop = `<div class="top" style="gap:var(--space-2)"><span class="circ">${I("chevronLeft")}</span><span class="pill">Привязать</span><span class="mut">${I("help", "sm")}</span><span class="sp"></span><span class="circ">${I("camera")}</span><span class="circ">${I("more")}</span><span class="pill" style="background:var(--acc);color:var(--on-acc)">Готово</span></div>`;
+const pay = ({ lead, amount, hint, chipList, chipSel, method, btn, link }) => sheet(`${head("Принять оплату")}
+    <div class="lead">${lead}</div>
+    <div class="field big"><span class="cur">$</span><span class="amt">${amount}</span><span class="sp"></span><span class="t2">${hint}</span></div>
+    ${chips(chipList, chipSel)}
+    <div class="cap">Как</div>
+    ${group([
+      { icon: "payment", t1: "Tap to Pay", t2: "Карта к телефону", right: method === "Tap to Pay" ? "check" : "" },
+      { icon: "money", t1: "Наличные", right: method === "Наличные" ? "check" : "" },
+      { icon: "receipt", t1: "Чек", right: method === "Чек" ? "check" : "" },
+      { icon: "phone", t1: "Zelle", right: method === "Zelle" ? "check" : "" },
+    ])}<div class="gap"></div>
+    ${group([{ icon: "sms", t1: "Отправить ссылку на оплату", t2: link, right: "chev" }])}
+    <div class="btn">${btn}</div>`);
+
 const W = {
-  // a) «Отправить клиенту»: предпросмотр + каналы строками ActionList; нажатие на строку отправляет, главной кнопки нет
+  // a) «Отправить клиенту»: «Как увидит клиент ›» (шаг), каналы — ActionList (нажатие делает), тост
   a: () => estimateBg() + sheet(`${head("Отправить клиенту")}
-    <div class="lead">Sarah Mitchell · клиент получит на English</div>
+    <div class="lead">Sarah Mitchell · клиент получит на английском</div>
     <div class="bubble">GoRix Demo Home Services: estimate for Sarah Mitchell, $772.36. Open, choose an option and sign: gorix.app/p/7Kq2…</div>
+    <div class="gap"></div>
+    ${group([{ icon: "eye", t1: "Как увидит клиент", right: "chev" }])}
     <div class="cap">Отправить</div>
     ${group([
-      { icon: "sms", t1: "SMS · (626) 555-0142", t2: "Текст и ссылка на смету" },
-      { icon: "mail", t1: "Email · sarah.m@example.com", t2: "Письмо с кнопкой «Открыть и подписать»" },
-      { icon: "link", t1: "Скопировать ссылку", t2: "Смета станет «Отправлена»" },
+      { icon: "sms", t1: "SMS · (626) 555-0142", t2: "Откроется в «Сообщениях» — нажмите там «Отправить»" },
+      { icon: "mail", t1: "Email · sarah.m@example.com", t2: "Откроется «Почта» — нажмите там «Отправить»" },
+      { icon: "link", t1: "Скопировать ссылку", t2: "Отправлена — когда клиент откроет" },
     ])}
-    <div class="note">SMS и письмо открываются на телефоне — нажмите там «Отправить».</div>`),
+    <div class="warnline">${I("alert", "sm")}<span>Демо-режим: данные только на этом телефоне, поэтому ссылка откроется здесь же.</span></div>`)
+    + over(toast("Смета отмечена отправленной")),
 
-  // b) «Статус сметы»: ActionList без «›» и без «✓»-значка; отказ — внизу красным отдельно
+  // b) «Статус сметы»: «Сейчас · ○ Черновик»; сразу — без «›» + тост; шаг — «›»; отказ — последним, отдельно, красным
   b: () => estimateBg(`<div class="card"><div class="mut" style="font-size:var(--fs-caption)">Услуги</div>
     <div style="display:flex;margin-top:var(--space-2)"><span class="sp">Debris haul-away (pickup load)</span>$150.00</div><div class="mut" style="font-size:var(--fs-caption)">1 flat × $150.00</div>
     <div style="display:flex;margin-top:var(--space-3)"><span class="sp">Deep clean after work</span>+ $90.00</div><div class="mut" style="font-size:var(--fs-caption)">Дополнительно, по желанию · 1 room × $90.00</div>
     <div class="mut" style="font-size:var(--fs-caption);margin-top:var(--space-3)">Работа</div>
     <div style="display:flex;margin-top:var(--space-2)"><span class="sp">Carpet removal</span>$180.00</div><div class="mut" style="font-size:var(--fs-caption)">120 sq ft × $1.50</div></div>`)
     + sheet(`${head("Статус сметы")}
+    <div class="lead ic">Сейчас ·${I("draft", "sm")}Черновик</div>
     ${group([
       { icon: "send", t1: "Отметить отправленной", t2: "Ушла не через приложение: PDF, бумага" },
-      { icon: "userCheck", t1: "Клиент одобрил без подписи", t2: "Устно, по телефону, сообщением" },
+      { icon: "userCheck", t1: "Клиент одобрил без подписи", t2: "Устно, по телефону, сообщением", right: "chev" },
     ])}<div class="gap"></div>
-    ${group([{ icon: "bad", t1: "Клиент отказался", t2: "Спросим причину", danger: true }])}<div style="height:var(--space-2)"></div>`),
+    ${group([{ icon: "bad", t1: "Клиент отказался", t2: "Спросим причину", danger: true, right: "chev" }])}<div style="height:var(--space-2)"></div>`)
+    + over(toast("Смета отмечена отправленной")),
 
-  // c) «Клиент одобрил без подписи»: ChoiceList с галочкой, клиент подзаголовком, «Как» — подпись 13 mut
+  // c) «Клиент одобрил без подписи»: Кто ›, Как ⌄ (поле-меню), Дата ›; главная без значка
   c: () => estimateBg() + sheet(`${head("Клиент одобрил без подписи", { back: true, sm: true })}
-    <div class="lead" style="padding-left:40px">Кто одобрил · Sarah Mitchell</div>
-    <div class="cap">Как</div>
-    ${group([
-      { t1: "Устно", right: "check" },
-      { t1: "По телефону" },
-      { t1: "Сообщением" },
-      { t1: "На бумаге" },
-    ])}<div class="gap"></div>
-    ${group([{ t1: "Дата", right: { val: "Сегодня", chev: true } }])}
-    <div class="btn">${I("check", "sm")}Отметить одобренной · $772.36</div>`),
+    ${raw(
+      `<div class="row"><div class="main"><div class="t"><div class="t1">Кто</div></div><span class="val">Sarah Mitchell</span><span class="chev">${I("chevronRight", "sm")}</span></div></div>`
+      + sel("Как", "Устно") + sel("Дата", "Сегодня", "chevronRight"))}
+    <div class="btn">Отметить одобренной · $772.36</div>`),
 
-  // d) «Доп. работы»: позиции — список; «как согласился» — ActionList отдельной группой, строка сразу добавляет
+  // d) «Доп. работы»: «как согласился» — ChoiceList с галочкой ink; главная acc меняет текст; тост
   d: () => `<div class="bg">
     <div class="top"><span class="circ">${I("chevronLeft")}</span><span class="crumb">Sarah Mitchell</span><span class="demo">Демо</span><span class="sp"></span><span class="circ">${I("plus")}</span><span class="circ">${I("more")}</span></div>
     <div class="h1" style="margin-top:var(--space-2)">Bathroom remodel</div><div class="mut" style="margin-top:var(--space-2)">vanity, toilet, tile</div>
     <div class="qa"><div><span class="circ">${I("phone")}</span>Позвонить</div><div><span class="circ">${I("sms")}</span>SMS</div><div><span class="circ">${I("navigate")}</span>Маршрут</div><div><span class="circ">${I("camera")}</span>Фото</div></div>
-    <div class="card"><div style="display:flex" class="mut"><span class="sp" style="font-size:var(--fs-micro);font-weight:var(--fw-semibold)">БЛИЖАЙШИЙ ВЫЕЗД</span><span style="font-size:var(--fs-caption)">Запланирована</span></div><div style="margin-top:var(--space-2);font-weight:var(--fw-semibold)">сб, 28 нояб. 8:30 AM · Alex Petrov</div></div></div>`
+    <div class="card"><div style="display:flex;align-items:center" class="mut"><span class="sp" style="font-size:var(--fs-micro);font-weight:var(--fw-semibold)">БЛИЖАЙШИЙ ВЫЕЗД</span><span class="ic" style="font-size:var(--fs-caption)">${I("clock", "sm")}Запланирована</span></div><div style="margin-top:var(--space-2);font-weight:var(--fw-semibold)">сб, 28 нояб. 8:30 AM · Alex Petrov</div></div></div>`
     + sheet(`${head("Доп. работы")}
     ${group([
       { t1: "Outlet install", t2: "Из каталога · 5 × $90.00", right: { ink: "$450.00" } },
       { icon: "plus", t1: "Ещё позиция", right: "chev" },
     ])}
-    <div class="cap">Добавить · +$450.00 — как клиент согласился</div>
+    <div class="cap">Как клиент согласился</div>
     ${group([
-      { icon: "userCheck", t1: "Согласился устно · Sarah Mitchell", t2: "Без подписи · копия клиенту · сразу" },
-      { icon: "signature", t1: "Подпись клиента здесь", t2: "Подпишет на этом телефоне", right: "chev" },
-      { icon: "send", t1: "Отправить на согласование", t2: "Ссылка по SMS или почте", right: "chev" },
-    ])}<div style="height:var(--space-2)"></div>`),
-
-  // e) «Взять оплату · по графику»: сумма — ChoiceList (галочка ink), способ — ActionList
-  e: () => `<div class="bg"><div class="top"><span class="circ">${I("chevronLeft")}</span><span class="crumb">Bathroom remodel</span><span class="sp"></span><span class="circ">${I("more")}</span></div></div>`
-    + sheet(`${head("Взять оплату")}
-    <div class="lead">Счёт INV-0105 · $3,420.00 · оплачено $1,200.00</div>
-    <div class="cap first">Сколько</div>
-    ${group([
-      { t1: "$1,000.00 · платёж 2 по графику", t2: "до 25 нояб.", right: "check" },
-      { t1: "$2,220.00 · весь остаток", t2: "платежи 2 и 3" },
-      { t1: "Другая сумма", t2: "график пересчитается сам" },
+      { icon: "userCheck", t1: "Устно · Sarah Mitchell", t2: "Без подписи", right: "check" },
+      { icon: "signature", t1: "Подпись клиента здесь", t2: "Подпишет на этом телефоне" },
+      { icon: "send", t1: "Ссылка на согласование", t2: "По SMS или почте" },
     ])}
-    <div class="cap">Как</div>
-    ${group([
-      { icon: "dollar", t1: "Записать оплату на месте", t2: "карта, наличные, чек", right: "chev" },
-      { icon: "sms", t1: "Отправить ссылку · SMS", t2: "(626) 555-0142 · клиент оплатит сам" },
-    ])}
-    <div class="note c" style="margin-top:var(--space-3)">На каждую оплату — квитанция. Клиент по ссылке видит счёт, график, что оплачено и что осталось.</div>`),
+    <div class="btn">Добавить · +$450.00</div>
+    <div class="note c">Копия клиенту — после тоста «Вернуть»</div>`)
+    + over(toast("Добавлено +$450.00")),
 
-  // e2) настоящее «Принять оплату»: сумма — поле-меню (2–12), способ — ChoiceList строками с галочкой ink
-  e2: (menu) => `<div class="bg">
-    <div class="top"><span class="circ">${I("chevronLeft")}</span><span class="crumb">Работа</span><span class="demo">Демо</span><span class="sp"></span><span class="circ">${I("more")}</span></div>
-    <div class="h1" style="margin-top:var(--space-2)">Счёт INV-0102</div>
-    <div class="mut" style="margin-top:var(--space-4)">ⓘ Ждёт оплаты · $960.00</div>
-    <div class="mut" style="margin-top:var(--space-4);font-weight:var(--fw-semibold)">Robert Chen · Interior painting, 2 bedrooms ›</div>
-    <div class="qa" style="justify-content:space-evenly"><div><span class="circ">${I("phone")}</span>Позвонить</div><div><span class="circ">${I("sms")}</span>SMS</div></div>
-    <div class="btn" style="display:inline-flex;padding:0 var(--space-4)">Принять оплату · $960.00</div></div>`
-    + sheet(`${head("Принять оплату")}
-    <div class="lead">INV-0102 · Robert Chen</div>
-    <div class="field" id="amt"><span class="sp">Сумма</span><span class="val">Весь остаток · $960.00</span><span class="chev">${I("chevronDown", "sm")}</span></div>
-    <div class="cap">Способ</div>
-    ${group([
-      { icon: "payment", t1: "Tap to Pay", t2: "Карта к телефону, чаевые — клиент", right: "check" },
-      { icon: "money", t1: "Наличные" },
-      { icon: "receipt", t1: "Чек" },
-      { icon: "repeat", t1: "Zelle" },
-    ])}
-    <div class="btn">${I("wallet", "sm")}Принять картой · $960.00</div>`)
-    + (menu ? `<div class="menu" style="right:16px;top:${menu}px">
-      <div class="mi"><span class="slot chk">${I("check", "sm")}</span><span class="sp">Весь остаток</span><span class="val">$960.00</span></div>
-      <div class="mi"><span class="slot"></span><span class="sp">Половина</span><span class="val">$480.00</span></div>
-      <div class="mi"><span class="slot"></span><span class="sp">Другая сумма</span></div></div>` : ""),
+  // e) «Принять оплату» с графиком
+  e: () => invoiceBg("Bathroom remodel", "INV-0105", "$2,220.00", "Sarah Mitchell · Bathroom remodel") + pay({
+    lead: "Счёт INV-0105 · $3,420.00 · оплачено $1,200.00", amount: "1,000.00", hint: "Платёж 2 · до 25 нояб.",
+    chipList: ["Платёж 2", "Весь остаток", "Половина"], chipSel: "Платёж 2", method: "Наличные",
+    btn: "Записать · $1,000.00", link: "SMS (626) 555-0142",
+  }),
+  // e2) «Принять оплату» без графика (настоящий счёт)
+  e2: () => invoiceBg("Работа", "INV-0102", "$960.00", "Robert Chen · Interior painting, 2 bedrooms") + pay({
+    lead: "INV-0102 · Robert Chen", amount: "960.00", hint: "из $960.00",
+    chipList: ["Весь остаток", "Половина"], chipSel: "Весь остаток", method: "Наличные",
+    btn: "Записать · $960.00", link: "SMS Robert Chen",
+  }),
 
-  // f) угол Gutters: ChoiceList Outside / Inside; «Разъединить» — отдельной строкой-действием ниже
-  f: () => `<div class="grid"></div><div class="bg" style="z-index:var(--z-over)"><div class="top" style="gap:var(--space-2)"><span class="circ">${I("chevronLeft")}</span><span class="pill">Привязать</span><span class="mut">${I("help", "sm")}</span><span class="sp"></span><span class="circ">${I("camera")}</span><span class="circ">${I("more")}</span><span class="pill" style="background:var(--acc);color:var(--on-acc)">Готово</span></div></div>`
-    + sheet(`${head("Corner", { close: false, sm: true })}
+  // f) угол: «✕», высота по содержимому, холст виден; Outside/Inside 48; «Разъединить» отдельной группой + тост
+  f: () => `<div class="grid"></div><div class="bg" style="z-index:var(--z-over)">${canvasTop}
+    <svg viewBox="0 0 358 380" style="width:358px;height:380px;margin-top:20px" fill="none">
+      <path d="M40 90H250V330" stroke="var(--draw-node)" stroke-width="6"/>
+      <path d="M40 78H262V330" stroke="var(--draw-node)" stroke-width="2" stroke-dasharray="5 4"/>
+      <circle cx="250" cy="90" r="10" fill="var(--page)" stroke="var(--draw-node)" stroke-width="3"/>
+      <rect x="110" y="48" width="70" height="22" rx="11" fill="var(--surf)"/><text x="122" y="64" fill="var(--ink)" font-size="12" font-weight="600">19′ 7″</text>
+      <rect x="270" y="190" width="70" height="22" rx="11" fill="var(--surf)"/><text x="282" y="206" fill="var(--ink)" font-size="12" font-weight="600">21′ 2″</text>
+    </svg></div>`
+    + sheet(`${head("Corner", { sm: true })}
     ${group([
       { icon: "cornerOut", t1: "Outside", right: "check" },
       { icon: "cornerIn", t1: "Inside" },
     ])}
     <div class="note">Сменится сторона всей линии</div>
     <div class="gap"></div>
-    ${group([{ icon: "link", t1: "Разъединить", t2: "Угол станет двумя концами" }])}
-    <svg viewBox="0 0 358 190" style="width:100%;height:190px;margin-top:var(--space-2)" fill="none">
-      <rect x="110" y="30" width="170" height="22" fill="var(--surf2)"/><rect x="258" y="30" width="22" height="150" fill="var(--surf2)"/>
-      <path d="M110 30H280V180" stroke="var(--ink)" stroke-dasharray="4 4" stroke-width="2"/>
-      <path d="M110 52H258V180" stroke="var(--ink)" stroke-width="3"/><path d="M258 52 280 30" stroke="var(--ink)" stroke-width="3"/>
-      <text x="150" y="20" fill="var(--ink)" font-size="13" font-weight="600">лицевая 19′ 7″</text>
-      <text x="125" y="72" fill="var(--mut)" font-size="13">стена 19′ 2″</text>
-      <text x="215" y="80" fill="var(--ink)" font-size="12" font-weight="600">90°</text>
-    </svg>
-    <div style="display:flex;align-items:baseline;margin-top:var(--space-2)"><span class="title sm sp">Раскрой</span><span class="mut" style="font-size:var(--fs-caption)">угол 90°</span></div>
-    <div class="card" style="background:var(--surf2);margin-top:var(--space-2)"><b>Gutter 1</b><div class="fig" style="margin-top:var(--space-2)"><div><span>По стене</span><b>19′ 2″</b></div><div><span>По лицу</span><b>19′ 7″</b></div><div><span>Рез</span><b>45°</b></div></div></div>
-    <div class="card" style="background:var(--surf2);margin-top:var(--space-2)"><b>Gutter 2</b><div class="fig" style="margin-top:var(--space-2)"><div><span>По стене</span><b>20′ 9″</b></div><div><span>По лицу</span><b>21′ 2″</b></div><div><span>Рез</span><b>45°</b></div></div></div>`, "top:100px"),
+    ${group([{ icon: "link", t1: "Разъединить", t2: "Угол станет двумя концами" }])}<div style="height:var(--space-2)"></div>`)
+    + over(toast("Разъединено")),
 
-  // f2) конец Gutters: ChoiceList С / Без End Cap; «с другой стороны» — действие отдельной строкой, без «›»
-  f2: () => `<div class="grid"></div><div class="bg" style="z-index:var(--z-over)"><div class="top" style="gap:var(--space-2)"><span class="circ">${I("chevronLeft")}</span><span class="pill">Привязать</span><span class="mut">${I("help", "sm")}</span><span class="sp"></span><span class="circ">${I("camera")}</span><span class="circ">${I("more")}</span><span class="pill" style="background:var(--acc);color:var(--on-acc)">Готово</span></div>
+  // f2) конец: «✕»; ToggleRow «End Cap»; «с другой стороны» — действие + тост
+  f2: () => `<div class="grid"></div><div class="bg" style="z-index:var(--z-over)">${canvasTop}
     <svg viewBox="0 0 358 60" style="width:358px;height:60px;margin-top:150px" fill="none">
       <text x="118" y="14" fill="var(--ink)" font-size="12" font-weight="600">19′ 2″</text><text x="176" y="12" fill="var(--ink)" font-size="12" font-weight="600">AAA</text>
       <path d="M42 24H196" stroke="var(--draw-story1)" stroke-dasharray="4 3" stroke-width="2"/><path d="M42 31H200" stroke="var(--draw-story1)" stroke-width="6"/>
@@ -237,50 +255,49 @@ const W = {
       <circle cx="174" cy="31" r="11" fill="var(--draw-story1)"/><text x="165" y="36" fill="var(--page)" font-size="11" font-weight="700">D1</text>
       <circle cx="200" cy="31" r="11" fill="var(--draw-story1)" stroke="var(--ink)" stroke-width="4"/><text x="196" y="36" fill="var(--page)" font-size="11" font-weight="700">L</text>
     </svg></div>`
-    + sheet(`${head("Конец gutter", { close: false, sm: true })}
-    ${group([
-      { t1: "С End Cap", right: "check" },
-      { t1: "Без End Cap" },
-    ])}
-    <div class="note">Без End Cap: gutter упирается в стену, столб или другой gutter — End Cap не рисуется и не считается.</div>
+    + sheet(`${head("Конец gutter", { sm: true })}
+    ${raw(toggleRow("End Cap", true))}
+    <div class="note">Выключено: gutter упирается в стену, столб или другой gutter — End Cap не рисуется и не считается.</div>
     <div class="gap"></div>
-    ${group([{ icon: "refresh", t1: "End Cap с другой стороны", t2: "L · вся линия" }])}<div style="height:var(--space-2)"></div>`),
+    ${group([{ icon: "refresh", t1: "End Cap с другой стороны", t2: "L · вся линия" }])}<div style="height:var(--space-2)"></div>`)
+    + over(toast("End Cap перенесён на L")),
 
-  // g) «Кто» в задаче: страница внутри той же шторки, люди строками (аватар 32 + имя), галочка; нажатие выбирает и возвращает
+  // g) «Кто» в задаче: страница в шторке; «Не назначать» первой; аватар + имя
   g: () => `<div class="bg">
     <div class="top"><span class="circ">${I("chevronLeft")}</span><span class="crumb">Ещё</span><span class="demo">Демо</span><span class="sp"></span><span class="circ">${I("search")}</span><span class="circ">${I("plus")}</span><span class="circ">${I("more")}</span></div>
     <div class="h1" style="margin-top:var(--space-2)">Задачи</div></div>`
     + sheet(`${head("Кто", { back: true })}
     <div class="lead" style="padding-left:40px">Новая задача · Robert Chen</div>
     ${group([
-      { av: "AP", t1: "Alex Petrov", t2: "Выездов сегодня: 3", right: "check" },
-      { av: "IS", t1: "Ivan Sokolov", t2: "Выездов сегодня: 1" },
-      { av: "DO", t1: "Dmitry Orlov", t2: "Свободен" },
-      { av: "VE", t1: "Valley Electric LLC", t2: "субподрядчик · выездов сегодня: 1" },
+      { av: I("minusCircle", "sm"), t1: "Не назначать" },
+      { av: "AP", t1: "Alex Petrov", right: "check" },
+      { av: "IS", t1: "Ivan Sokolov" },
+      { av: "DO", t1: "Dmitry Orlov" },
+      { av: "VE", t1: "Valley Electric LLC" },
     ])}<div style="height:var(--space-2)"></div>`),
 
-  // g2) «Кому назначить» в Плане: тот же ChoiceList, без «Сохранить» — нажатие назначает и закрывает
+  // g2) «Кому назначить» в Плане: подпись выезда, загрузка, нажатие назначает + тост
   g2: () => `<div class="bg">
     <div class="top" style="gap:var(--space-2)"><span class="av" style="width:40px;height:40px">AP</span><span style="font-size:var(--fs-title);font-weight:var(--fw-bold);white-space:nowrap">План · Декабрь</span><span class="sp"></span><span class="circ">${I("search")}</span><span class="circ">${I("sliders")}</span><span class="circ">${I("plus")}</span></div>
     <div style="display:flex;background:var(--surf);border-radius:var(--radius-pill);padding:var(--seg-pad);margin-top:var(--space-2)"><span class="chip on" style="flex:1;justify-content:center">День</span><span class="chip" style="flex:1;justify-content:center">Неделя</span><span class="chip" style="flex:1;justify-content:center">Месяц</span></div>
     <div style="display:flex;justify-content:space-between;margin-top:var(--space-3)">${["Пн 30", "Вт 1", "Ср 2", "Чт 3", "Пт 4", "Сб 5", "Вс 6"].map((d, i) => `<div style="width:46px;height:62px;border-radius:var(--radius-pill);background:var(--surf);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:var(--fs-caption);${i === 1 ? "box-shadow:inset 0 0 0 1px var(--acc-text);color:var(--acc-text)" : "color:var(--mut)"}"><span>${d.split(" ")[0]}</span><b style="font-size:var(--fs-figure-sm);color:inherit">${d.split(" ")[1]}</b></div>`).join("")}</div>
-    <div style="display:flex;gap:var(--space-3);margin-top:var(--space-3)"><div class="mut" style="width:52px"><b style="color:var(--ink)">1:30</b><br>2 ч</div><div class="card" style="flex:1;margin:0"><div style="font-weight:var(--fw-semibold)">David Kim</div><div class="mut" style="font-size:var(--fs-caption)">Kitchen faucet + garbage disposal · Alex</div></div></div>
-    <div style="display:flex;gap:var(--space-3);margin-top:var(--space-2)"><div class="mut" style="width:52px"><b style="color:var(--ink)">3:00</b><br>45 мин</div><div class="card" style="flex:1;margin:0"><div style="display:flex"><span class="sp" style="font-weight:var(--fw-semibold)">Emily Park</span><span style="color:var(--st-warn-text);font-size:var(--fs-caption)">▲ Не назначен</span></div><div class="mut" style="font-size:var(--fs-caption)">Осмотр</div></div></div></div>`
+    <div style="display:flex;gap:var(--space-3);margin-top:var(--space-3)"><div class="mut" style="width:52px"><b style="color:var(--ink)">1:30</b><br>2 ч</div><div class="card" style="flex:1;margin:0"><div style="display:flex;align-items:center"><span class="sp" style="font-weight:var(--fw-semibold)">David Kim</span><span class="stchip bad">${I("bad", "sm")}Пропущен</span></div><div class="mut" style="font-size:var(--fs-caption)">Kitchen faucet + garbage disposal · Alex</div></div></div>
+    <div style="display:flex;gap:var(--space-3);margin-top:var(--space-2)"><div class="mut" style="width:52px"><b style="color:var(--ink)">3:00</b><br>45 мин</div><div class="card" style="flex:1;margin:0"><div style="display:flex;align-items:center"><span class="sp" style="font-weight:var(--fw-semibold)">Emily Park</span><span class="stchip warn">${I("warn", "sm")}Не назначен</span></div><div class="mut" style="font-size:var(--fs-caption)">Осмотр</div></div></div></div>`
     + sheet(`${head("Кому назначить")}
+    <div class="lead">Emily Park · вт, 1 дек. · 3:00</div>
     ${group([
       { av: "AP", t1: "Alex Petrov", t2: "Выездов в этот день: 3" },
       { av: "IS", t1: "Ivan Sokolov", t2: "Выездов в этот день: 1" },
       { av: "DO", t1: "Dmitry Orlov", t2: "Свободен" },
       { av: "VE", t1: "Valley Electric LLC", t2: "субподрядчик · Выездов в этот день: 1" },
-    ])}<div style="height:var(--space-2)"></div>`),
+    ])}<div style="height:var(--space-2)"></div>`)
+    + over(toast("Назначен Ivan Sokolov")),
 };
 const w = q.get("w") || "a";
-let html = w === "e3" ? W.e2(1) : W[w]();
-document.getElementById("app").innerHTML = `<div class="screen">${html}</div>`;
-if (w === "e3") { // меню у поля «Сумма»: открывается под полем, ширина 240
-  const r = document.getElementById("amt").getBoundingClientRect();
-  document.querySelector(".menu").style.top = (r.bottom + 6) + "px";
-}
+document.getElementById("app").innerHTML = `<div class="screen">${W[w]()}</div>`;
+// тост — над шторкой (после нажатия строка делает дело, шторка закрывается, тост «Вернуть» 5 с)
+const ov = document.querySelector(".over"), sh = document.querySelector(".sheet");
+if (ov && sh) ov.style.bottom = (sh.offsetHeight + 12) + "px";
 </script>
 </body>
 </html>

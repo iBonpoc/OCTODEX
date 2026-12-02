@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, "../../../../..");
 const DIR = __dirname;
 const OUT = path.resolve(DIR, "..");
 const icons = JSON.parse(fs.readFileSync(path.join(ROOT, "design/naryad-ds/tokens/icons.json"), "utf8"));
-const NEED = ["close", "chevronRight", "chevronLeft", "chevronDown", "check", "sms", "mail", "link", "send", "signature", "plus", "userCheck", "dollar", "wallet", "money", "receipt", "payment", "cornerIn", "cornerOut", "refresh", "bad", "phone", "message", "camera", "more", "search", "navigate", "pencil", "info", "doc", "sliders", "repeat", "help", "estimate", "plan", "user"];
+const NEED = ["close", "chevronRight", "chevronLeft", "chevronDown", "check", "sms", "mail", "link", "send", "signature", "plus", "userCheck", "dollar", "wallet", "money", "receipt", "payment", "cornerIn", "cornerOut", "refresh", "bad", "phone", "message", "camera", "more", "search", "navigate", "pencil", "info", "doc", "sliders", "repeat", "help", "estimate", "plan", "user", "eye", "draft", "clock", "alert", "warn", "minusCircle"];
 const ICONS = Object.fromEntries(NEED.map((k) => [k, icons.icons[k]]));
 const tpl = fs.readFileSync(path.join(DIR, "mock.src.html"), "utf8").replace("/*ICONS*/{}", JSON.stringify(ICONS)).replace("/*STROKE*/1.3", String(icons.stroke));
 fs.writeFileSync(path.join(DIR, "mock.html"), tpl);
@@ -18,9 +18,8 @@ const SHOTS = [
   ["b", "estimate-status"],
   ["c", "approved-no-signature"],
   ["d", "extra-work"],
-  ["e", "pay-schedule"],
-  ["e2", "take-payment"],
-  ["e3", "take-payment-menu"],
+  ["e", "take-payment"],
+  ["e2", "take-payment-nosched"],
   ["f", "gutters-corner"],
   ["f2", "gutters-endcap"],
   ["g", "task-who"],
