@@ -96,7 +96,11 @@ exports.run = async (h) => {
   await tid("showcase-people-crew-button").click();
   await tid("showcase-people-crew-picker-list-emily-park").waitFor({ timeout: 5000 });
   h.expect(await has("showcase-people-crew-picker-list-ivan-sokolov-check"), `П3 ${L}: the crew has «я»`);
+  // several — said from the first frame: «Можно несколько» and «Готово · 1» seen at once, pale until a change (review #3710)
+  h.expect(/Можно несколько/.test(await text("showcase-people-crew-picker-many")), `П3 ${L}: «Можно несколько» on top`);
+  h.expect((await tid("showcase-people-crew-done").getAttribute("aria-disabled")) === "true", `П3 ${L}: «Готово · N» is pale before a change`);
   await tid("showcase-people-crew-picker-list-emily-park").click();
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="showcase-people-crew-done"]')].some((e) => e.getAttribute("aria-disabled") !== "true"), null, { timeout: 3000 });
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="showcase-people-crew-done"]')].some((e) => /2/.test(e.textContent ?? "")), null, { timeout: 3000 });
   await tid("showcase-people-crew-done").click();
   await sheetGone(p);

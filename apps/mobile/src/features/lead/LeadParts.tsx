@@ -35,6 +35,7 @@ import { TaskSheet } from "@/features/tasks/TaskSheet";
 import { memberLabel, memberName } from "@/features/team";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { type GuardedUndo } from "@/data/undo";
+import { ChoiceLead } from "@/ui/choiceMark";
 
 const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 const tel = (p?: string) => (p ?? "").replace(/[^\d+]/g, "");
@@ -375,8 +376,13 @@ function AssigneeSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onC
             <ListRow
               title={m.name}
               subtitle={m.roles.map((r) => t(`role.${r}` as DictKey)).join(" · ")}
-              left={<Avatar initials={m.initials} sub={m.kind === "sub"} />}
-              right={m.id === l.assigneeId ? <Icon name="check" /> : undefined}
+              // the circle on the left, then the avatar (DS §9в.1; founder 02.12.2026, #2527)
+              left={
+                <ChoiceLead on={m.id === l.assigneeId}>
+                  <Avatar initials={m.initials} sub={m.kind === "sub"} />
+                </ChoiceLead>
+              }
+              selected={m.id === l.assigneeId}
               onPress={() => {
                 if (m.id !== l.assigneeId) saved(store.assignLead(l.id, m.id), t("lead.assignedTo", { name: m.name }));
                 onClose();

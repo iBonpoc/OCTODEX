@@ -74,8 +74,8 @@ export function ChoiceListsSection() {
     { key: "close", title: t("ds.cw.closeLead"), icon: "bad", next: true, danger: true, risk: t("ds.cw.closeRisk"), onPress: () => setLeadStep(t("ds.cw.closeLead")) },
   ];
   const people = [
-    // mockup G of #3388: «Не назначать» first, its icon at the avatar's size
-    { key: "nobody" as const, title: t("ds.cw.nobody"), icon: "minusCircle" as const, iconLarge: true },
+    // «Не назначать» first; no icon — the circle says «choose», the avatar's place stays empty (review #3710)
+    { key: "nobody" as const, title: t("ds.cw.nobody") },
     { key: "ivan" as const, title: "Ivan Sokolov", subtitle: t("ds.cw.visits", { n: 2 }), avatar: "IS" },
     { key: "emily" as const, title: "Emily Park", subtitle: t("ds.cw.visits", { n: 0 }), avatar: "EP" },
     { key: "carlos" as const, title: "Carlos Ruiz", subtitle: t("ds.cw.visits", { n: 1 }), avatar: "CR" },

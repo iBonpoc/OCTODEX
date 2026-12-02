@@ -5961,6 +5961,7 @@ export const en: Dict = {
   "ui.people.empty": "No one found for “{q}”",
   "ui.people.me": "You",
   "ui.people.more": "+{n}",
+  "ui.people.many": "You can pick several",
   "ui.people.done": "Done · {n}",
   "ui.status.change": "{what}: {name}, change",
   "ds.cw.peopleTitle": "PeopleField — pick a person",

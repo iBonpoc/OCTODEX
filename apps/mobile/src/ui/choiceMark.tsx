@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
-import { component, radius } from "@octo/design-tokens";
+import { component, radius, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { choiceMarkLook, type ChoiceMarkKind } from "./choiceRowRule";
 import { Icon } from "./primitives";
@@ -12,6 +13,19 @@ import { Icon } from "./primitives";
  * (`radio` / `option`). The `ChoiceRow`, `OptionRow`, `PickerSheet` rows and the value menu (`Menu`, §9б.4) draw it.
  * testID: the circle — `<testID>-mark`; the chosen sign inside (dot or check) — `<testID>-check`.
  */
+/**
+ * The left slot of a choice row built on `ListRow` (an own sheet not yet on `ChoiceList`): the circle first, then the row's own
+ * avatar or icon — the same order as `ChoiceRow` (DS §9в.1).
+ */
+export function ChoiceLead({ on, kind = "one", testID, children }: { on: boolean; kind?: ChoiceMarkKind; testID?: string; children?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
+      <ChoiceMark kind={kind} on={on} testID={testID} />
+      {children}
+    </View>
+  );
+}
+
 export function ChoiceMark({ kind = "one", on, testID }: { kind?: ChoiceMarkKind; on: boolean; testID?: string }) {
   const { c } = useTheme();
   const k = component.choiceRow;

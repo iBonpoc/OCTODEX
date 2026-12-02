@@ -5962,6 +5962,7 @@ export const ru = {
   "ui.people.empty": "Никого не нашлось по «{q}»",
   "ui.people.me": "Вы",
   "ui.people.more": "+{n}",
+  "ui.people.many": "Можно несколько",
   "ui.people.done": "Готово · {n}",
   "ui.status.change": "{what}: {name}, изменить",
   "ds.cw.peopleTitle": "PeopleField — выбрать человека",

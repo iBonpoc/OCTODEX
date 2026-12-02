@@ -15,6 +15,7 @@ import {
   choiceMarkKind,
   choiceMarkLook,
 } from "../src/ui/choiceRowRule";
+import { fitMenuMaxW } from "../src/ui/menuLayout";
 
 const src = (f: string) => readFileSync(join(__dirname, "..", "src", "ui", f), "utf8");
 
@@ -131,6 +132,62 @@ describe("ChoiceRow: the look is only tokens and the shared mark (rule 1, 29)", 
     expect(row).not.toMatch(/<CheckMark/);
     // the circle comes before the lead (avatar / icon) in the row
     expect(row.indexOf("<ChoiceMark")).toBeLessThan(row.indexOf("<Avatar"));
+  });
+  it("CheckMark has no «row» placement — a chosen row is the circle on the left (review #3710)", () => {
+    const s = src("checkMark.tsx");
+    expect(s).not.toMatch(/placement\?: "row"|"row" \|/);
+    expect(s).toMatch(/position: "absolute"/);
+  });
+  it("no check on the right of a choice row: `name=\"check\"` only in the files named here (DS §9в.1 «Исключения»; the list only shrinks)", () => {
+    const { readdirSync, statSync } = require("node:fs") as typeof import("node:fs");
+    const root = join(__dirname, "..", "src");
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => {
+        const p = join(d, f);
+        return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : [];
+      });
+    const found = walk(root)
+      .filter((p) => /name="check"/.test(readFileSync(p, "utf8")))
+      .map((p) => p.slice(root.length + 1).replace(/\\/g, "/"))
+      .sort();
+    /** a check that is NOT the mark of a chosen value in a row — each with its reason (DS §9в.1 «Исключения») */
+    const ALLOWED: Record<string, string> = {
+      "ui/choiceMark.tsx": "the circle of several draws its check inside",
+      "ui/checkMark.tsx": "a tile's corner (OptionTile, ArcColorPicker)",
+      "ui/selectedCheck.tsx": "old tile / open-card mark, leaves by the waves of spec 56",
+      "ui/doneCircle.tsx": "a deed done (checkbox), not a choice",
+      "ui/checklistProgress.tsx": "«all done» of a checklist",
+      "ui/stepLine.tsx": "a step passed",
+      "ui/viewTabs.tsx": "a step passed in the steps tabs",
+      "ui/controls.tsx": "the path of steps; MultiChips (forbidden, leaves with spec 56)",
+      "ui/filterBar.tsx": "a filter chip's own checkbox",
+      "ui/listCard.tsx": "a task's done box in an old ListCard (LISTCARD_LEFT)",
+      "app/(tabs)/more.tsx": "«all synced» status",
+      "app/visit/[id].tsx": "«paid / done» status card",
+      "features/LegalAgree.tsx": "the consent checkbox",
+      "features/LocationParts.tsx": "«on site» status",
+      "features/lead/LeadSheets.tsx": "the icon of the action «Сделать клиентом»",
+      "features/payments/PaySheet.tsx": "the receipt's «paid» status",
+      "modules/gutters/settings/SettingsScreen.tsx": "Gutters settings chips (checkbox chips; wave G)",
+    };
+    const extra = found.filter((f) => !(f in ALLOWED));
+    expect(extra, `a check outside the named files — a chosen row takes ChoiceMark (the circle on the left)`).toEqual([]);
+    const stale = Object.keys(ALLOWED).filter((f) => !found.includes(f));
+    expect(stale, "the list only shrinks: remove a file that no longer draws a check").toEqual([]);
+  });
+  it("the menu of people at a field grows to the field (review #3710): a value menu — up to 280; people — up to the field", () => {
+    expect(fitMenuMaxW({ fieldW: 600, people: false })).toBe(component.select.menuMaxW);
+    expect(fitMenuMaxW({ fieldW: 600, people: true })).toBe(600);
+    expect(fitMenuMaxW({ fieldW: 358, people: true })).toBe(358);
+    expect(fitMenuMaxW({ fieldW: 200, people: true })).toBe(component.select.menuMaxW);
+  });
+  it("own choice sheets moved to the circle: Source, lead assignee, default owner, advance, company, Gutters end, status picker", () => {
+    for (const f of ["features/lead/SourcePicker.tsx", "features/lead/LeadParts.tsx", "app/company/leads.tsx", "features/payments/AdvanceSheet.tsx", "features/CompanySwitcher.tsx", "modules/gutters/draw/EndSheet.tsx"]) {
+      const s = readFileSync(join(__dirname, "..", "src", f), "utf8");
+      expect(s, f).toMatch(/<ChoiceLead/);
+      expect(s, f).not.toMatch(/<CheckMark|SelectedCheck/);
+    }
+    expect(src("listCard.tsx")).toMatch(/<ChoiceMark on=\{!!o\.current\}/);
   });
   it("one look of the mark in the app: OptionRow, PickerSheet and the value menu draw the same ChoiceMark", () => {
     for (const f of ["optionRow.tsx", "pickerSheet.tsx", "overlays.tsx"]) {
