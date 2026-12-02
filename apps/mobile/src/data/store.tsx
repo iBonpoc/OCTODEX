@@ -55,6 +55,7 @@ import {
   changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
+import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
 import { markNotDuplicateDb, mergeCustomersDb } from "@/features/clientDuplicates";
 import { canRetry, keepPhotoLocal, keepReceiptLocal, markPhoto, markReceipt } from "./photoUpload";
 import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePersistentState } from "./persist";
@@ -485,6 +486,10 @@ interface StoreCtx {
   /** director / office: the client's link ends, a sent change order comes back to a draft (revoke_change_order_link);
    *  not_allowed for anyone else, locked when not sent — nothing queued */
   revokeChangeOrderLink: (id: ID) => { ok: false; reason: ChangeOrderRevokeRefusal } | { ok: true; undo: GuardedUndo };
+  /** «Скопировать ссылку» (#3731): the client's link of a sent change order, read from the server (change_order_link — it
+   *  never sends). null: not sent, its own send / revoke / decline still waits in the queue, offline, no right. Demo: a link
+   *  of the demo. */
+  changeOrderLink: (id: ID) => Promise<string | null>;
   /** the client said no by phone: sent → declined with the reason on one line (decline_change_order) */
   declineChangeOrder: (id: ID, reason?: string) => { ok: false; reason: ChangeOrderDeclineRefusal } | { ok: true; undo: GuardedUndo };
   /** #1304 (docs/specs/40 §6): the Terms a new estimate starts with — the company's default in the client's language */
@@ -2637,6 +2642,14 @@ export function StoreProvider({
         if (!r.op) return { ok: true, undo: NO_UNDO };
         const next = r.next;
         return { ok: true, undo: mutate("co.send", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
+      },
+      changeOrderLink: async (id) => {
+        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
+        if (!co || co.status !== "sent") return null;
+        if (modeRef.current !== "cloud") return `demo-${id}`;
+        // its own status move still waits: the server's link is not this one yet (a send — none; a revoke or decline — ended)
+        if (mineOf(outboxRef.current, whoRef.current).some((o) => (o.op.k === "co.send" || o.op.k === "co.revoke" || o.op.k === "co.decline") && o.op.id === id)) return null;
+        return fetchChangeOrderLink(id);
       },
       revokeChangeOrderLink: (id) => {
         // the server lets the director and the office (revoke_change_order_link), as an estimate's link
