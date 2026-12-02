@@ -49,9 +49,9 @@ export function changeOrderCount(lines: readonly ChangeOrderLine[], tax: TaxCont
 const QTY = /^-?\d{1,10}(\.\d{1,4})?$/;
 /** the characters the server refuses in a line's unit (migration 20261117950000; the class of the decline reason) */
 // eslint-disable-next-line no-control-regex
-const UNIT_BAD = /[\u0000-\u001f\u007f\u0085\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/;
+const UNIT_BAD = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/;
 // eslint-disable-next-line no-control-regex
-const UNIT_BAD_ALL = /[\u0000-\u001f\u007f\u0085\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]+/g;
+const UNIT_BAD_ALL = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]+/g;
 /** a unit the server takes: absent, or a text of at most 16 code points without UNIT_BAD */
 export const coUnitOk = (u: unknown): boolean =>
   u === undefined || u === null || (typeof u === "string" && Array.from(u).length <= 16 && !UNIT_BAD.test(u));
@@ -189,7 +189,7 @@ export function changeOrderSendOp(co: ChangeOrder | undefined): { ok: false; rea
  *  (btrim); at most 1000 code points */
 export function declineReasonOf(text: string | undefined): string | undefined {
   // eslint-disable-next-line no-control-regex
-  const one = (text ?? "").replace(/[\u0000-\u001f\u007f\u0085\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]+/g, " ").replace(/^ +| +$/g, "");
+  const one = (text ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]+/g, " ").replace(/^ +| +$/g, "");
   return one ? Array.from(one).slice(0, 1000).join("") : undefined;
 }
 

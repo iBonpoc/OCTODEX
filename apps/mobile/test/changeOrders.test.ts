@@ -160,7 +160,7 @@ describe("unit:changeOrders", () => {
     const line = (unit?: unknown) => ({ id: "a", name: "Downspout", quantity: "2", unitPriceCents: 5000, ...(unit === undefined ? {} : { unit }) }) as never;
     it("the server's check (migration 20261117950000): none, null or ≤ 16 code points without control / zero-width / direction characters", () => {
       for (const u of [undefined, null, "ea", "sq ft", "lin ft", "м²", "x".repeat(16)]) expect(coUnitOk(u), String(u)).toBe(true);
-      for (const u of ["x".repeat(17), 5, "ea\n", "\u202eae", "e\u200ba", "a\u2028b", "\ufeffea"]) expect(coUnitOk(u), JSON.stringify(u)).toBe(false);
+      for (const u of ["x".repeat(17), 5, "ea\n", "\u202eae", "e\u200ba", "a\u2028b", "\ufeffea", "e\u0081a", "\u009b"]) expect(coUnitOk(u), JSON.stringify(u)).toBe(false);
       expect(changeOrderLinesOk([line("sq ft")])).toBe(true);
       expect(changeOrderLinesOk([line("\u202eae")])).toBe(false);
       expect(changeOrderLinesOk([line()])).toBe(true);
@@ -168,6 +168,7 @@ describe("unit:changeOrders", () => {
     it("a unit from the catalog (no limit there) is cleaned to one the server takes; nothing left — none", () => {
       expect(coUnitOf(" sq ft ")).toBe("sq ft");
       expect(coUnitOf("\u202eea\u200b")).toBe("ea");
+      expect(coUnitOf("e\u0081a")).toBe("e a");
       expect(coUnitOf("linear feet of gutter")).toBe("linear feet of g");
       expect(coUnitOk(coUnitOf("linear feet of gutter"))).toBe(true);
       expect(coUnitOf("\u200b \n")).toBeUndefined();
