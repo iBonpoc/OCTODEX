@@ -30,7 +30,7 @@ export function EndSheet({ capOff, side, onCap, onFlip }: { capOff: boolean; sid
       />
       <T v="caption" tone="mut">{t("mod.gutters.end.note")}</T>
       {/* an action, not a way further: no chevron (design-review #3300); «the whole line» under it, not cut off at 390 */}
-      <View testID="end-flip"><ListRow title={t("mod.gutters.end.flip", { s: side === "L" ? "R" : "L" })} subtitle={t("mod.gutters.end.flipSub")} left={<Icon name="repeat" s={sizes.iconMd} color={c.ink} />} onPress={onFlip} /></View>
+      <View testID="end-flip"><ListRow title={t("mod.gutters.end.flip", { s: side === "L" ? "R" : "L" })} subtitle={t("mod.gutters.end.flipSub")} left={<Icon name="repeat" s={sizes.iconMd} color={c.ink} />} chevron={false} onPress={onFlip} /></View>
     </View>
   );
 }
