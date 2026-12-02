@@ -100,7 +100,7 @@ describe("unit:clientFileStore — addClientFile", () => {
     expect(server.sends).toEqual([]);
     expect(valueOf(r).queue.length).toBeGreaterThan(0);
     await tick();
-    expect(server.sends.map((s) => s.op)).toEqual([{ k: "file.add", id: f[0]!.id, customerId: "c1", uri: "file:///c.jpg" }]);
+    expect(server.sends.map((s) => s.op)).toEqual([{ k: "file.add", id: f[0]!.id, customerId: "c1", uri: "file:///c.jpg", at: f[0]!.at }]); // #1521: the moment it was taken
   });
   it("«Вернуть» before it is sent: the file is gone and nothing is sent", { timeout: 15_000 }, async () => {
     const r = await signedIn();

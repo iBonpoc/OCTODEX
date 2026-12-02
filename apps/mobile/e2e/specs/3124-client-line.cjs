@@ -1,7 +1,7 @@
 const { objMore } = require("../objectScreen.cjs");
 const { settle } = require("../settle.cjs");
 /**
- * #3124 В1 (spec 71 §16): the second look of the client card and the job — «Линия работы», switched in «⋯ → Вид», by testID:
+ * #3124 В1 (spec 74 §16): the second look of the client card and the job — «Линия работы», switched in «⋯ → Вид», by testID:
  * - «Обычный» is the default: the client's sections strip is there, no line;
  * - «⋯ → Вид: линия работы»: no strip, «Идут» with the job j1 as a row (its current step «шаг N из M»), the look stays after a reload;
  * - the row opens the job in the same look: the money line, the steps (the estimate passed), no sections strip; «‹» back to the client;

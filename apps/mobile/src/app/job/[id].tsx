@@ -1,4 +1,4 @@
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { visitDueCents } from "@/features/visitDue";
 import { useCallback, useState } from "react";
 import { Linking, Platform, View } from "react-native";
@@ -12,6 +12,7 @@ import { canSeeProfit } from "@/nav/roles";
 import { JobOrdersBlock } from "@/features/JobOrdersBlock";
 import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
 import { useI18n, type DictKey } from "@/i18n";
+import { expenseTitle } from "@/features/expenseAmount";
 import { ContractStatement } from "@/features/ContractStatement";
 import { jobServable, jobStatusView } from "@/features/jobs";
 import { peopleOf } from "@/data/people";
@@ -385,7 +386,7 @@ export default function JobScreen() {
         // #3022 (founder 26.11: «заходишь в работы, там тоже списки… разделить»): each record its own frame, the lists' rows (#3017)
         <ListGroup separate testID="job-visits">
           {visits.map((v) => {
-            const vs = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v));
+            const vs = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company));
             const tech = db.members.find((m) => m.id === v.techId);
             return (
               <GroupRow
@@ -484,7 +485,7 @@ export default function JobScreen() {
               key={x.id}
               testID={`job-expense-${x.id}`}
               lead={{ icon: "wallet" }}
-              title={x.vendor}
+              title={expenseTitle(x, (k) => t(`exp.cat.${k}` as DictKey))}
               subtitle={`${t(`exp.cat.${x.category}` as DictKey)} · ${day(x.at)}`}
               value={money(x.amountCents)}
             />

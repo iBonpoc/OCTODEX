@@ -1,5 +1,5 @@
 /**
- * e2e 250 — #924 (DESIGN-SYSTEM Б1а): the length input is a small window pinned near the top, not a sheet, and the
+ * e2e 250 — #924 (GORIX-DS Б1а): the length input is a small window pinned near the top, not a sheet, and the
  * keyboard does not move it. Every view.
  * - 390 (both themes) and 375×667: it is a window (no sheet grabber), narrower than the screen, near the top; its
  *   place is the same before and after the focus and a typed number, and with the viewport shrunk by a keyboard's
