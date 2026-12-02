@@ -8,6 +8,7 @@ import type { Story } from "./scene";
 import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
+import { deg1 } from "./cornerAngle";
 
 /** shorter than this is a slip of the finger, not a line */
 export const MIN_RUN_IN = 12;
@@ -863,7 +864,14 @@ export function setCornerAngle(d: Drawing, f: Pick<FoundCorner, "runs" | "at">, 
   const cur = (Math.atan2(vin[0] * vout[1] - vin[1] * vout[0], vin[0] * vout[0] + vin[1] * vout[1]) * 180) / Math.PI;
   const want = (cur >= 0 ? 1 : -1) * (180 - angleDeg);
   const rad = ((want - cur) * Math.PI) / 180;
-  if (Math.abs(rad) < 1e-6) return d;
+  // the measure is kept as taken, to 0.1°, on both runs at their corner ends (spec 77 §4.3): the drawing below only pictures it
+  const deg = deg1(angleDeg);
+  const keep = (x: DrawnRun, e: 0 | 1): DrawnRun => ({ ...x, attrs: { ...x.attrs, cornerDeg: { ...x.attrs.cornerDeg, [e ? "b" : "a"]: deg } } });
+  const mark = (dd: Drawing): Drawing => ({
+    ...dd,
+    runs: dd.runs.map((x) => (x.id === A.id ? keep(x, f.runs[0].end) : x.id === B.id ? keep(x, f.runs[1].end) : x)),
+  });
+  if (Math.abs(rad) < 1e-6) return A.attrs.cornerDeg?.[f.runs[0].end ? "b" : "a"] === deg && B.attrs.cornerDeg?.[f.runs[1].end ? "b" : "a"] === deg ? d : mark(d);
   const cos = Math.cos(rad), sin = Math.sin(rad);
   const rot = (p: P): P => {
     const x = p[0] - c[0], y = p[1] - c[1];
@@ -888,7 +896,7 @@ export function setCornerAngle(d: Drawing, f: Pick<FoundCorner, "runs" | "at">, 
   }
   const closed = hang.has(A.id);
   const nb = rot(bFar);
-  return {
+  return mark({
     ...d,
     runs: d.runs.map((x) => {
       if (x.id === B.id) return f.runs[1].end ? { ...x, a: nb } : { ...x, b: nb };
@@ -896,7 +904,7 @@ export function setCornerAngle(d: Drawing, f: Pick<FoundCorner, "runs" | "at">, 
       if (closed && x.id !== A.id && sameStory(x, B)) return near(x.a, bFar) ? { ...x, a: nb } : near(x.b, bFar) ? { ...x, b: nb } : x;
       return x;
     }),
-  };
+  });
 }
 
 /** how a gutter's length is shown on the drawing (founder 09.11): a view only — the length stays in inches */

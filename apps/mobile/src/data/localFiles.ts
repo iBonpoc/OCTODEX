@@ -14,6 +14,7 @@
  * The web keeps `blob:` addresses of the page: nothing to sweep. Pure parts: test/localFiles.test.ts.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { keepDirOf } from "./photoPath";
 
 /** the app's own cache folders the picker and the image manipulator write to (iOS and Android: their sources) */
 export const APP_PHOTO_DIRS = ["ImagePicker", "ImageManipulator"] as const;
@@ -251,7 +252,8 @@ function deviceDeps(): SweepDeps {
       if (os === "web") return null;
       try {
         const { Directory, Paths } = fs();
-        return APP_PHOTO_DIRS.map((n) => new Directory(Paths.cache, n).uri);
+        // #786 Ф-1а: the kept photos' permanent folder is swept by the same rule (a file no record names, old enough)
+        return [...APP_PHOTO_DIRS.map((n) => new Directory(Paths.cache, n).uri), keepDirOf(Paths.document.uri)];
       } catch {
         return null;
       }
