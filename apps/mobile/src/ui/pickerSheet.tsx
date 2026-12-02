@@ -6,7 +6,6 @@ import { useI18n } from "@/i18n";
 import { TextField } from "./controls";
 import { Sheet } from "./overlays";
 import { Icon, T, type IconKey } from "./primitives";
-import { ChoiceMark } from "./choiceMark";
 import { Card, ListRow } from "./surfaces";
 import { component, radius, size, space } from "@octo/design-tokens";
 
@@ -177,17 +176,12 @@ export function PickerSheet<K extends string>({
                       <ListRow
                         title={i.label}
                         subtitle={i.subtitle}
-                        left={
-                          // the circle on the left first (DS §9в.1; founder 02.12.2026, #2527: «Кружок слева»), then the picture
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
-                            <ChoiceMark on={i.key === value} testID={`${testID}-${i.key}`} />
-                            {i.leading ? <LeadingMark leading={i.leading} /> : null}
-                          </View>
-                        }
+                        left={i.leading ? <LeadingMark leading={i.leading} /> : undefined}
                         selected={i.key === value}
                         chevron={false}
                         minHeight={component.rowOption}
                         lines={2}
+                        right={i.key === value ? <Icon name="check" color={c.ink} /> : undefined}
                         onPress={() => {
                           setQ("");
                           onSelect(i.key);
