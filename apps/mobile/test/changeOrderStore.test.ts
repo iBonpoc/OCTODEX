@@ -306,4 +306,13 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "sent" });
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).not.toHaveProperty("declinedReason");
   });
+  it("#3754. ДАНО строка с единицей «sq ft». КОГДА сохранить. ТОГДА единица в доп. работах; единица, которую сервер не примет, — bad_doc до очереди", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const res = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("2", 500), unit: "sq ft" }] });
+    expect(res.ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === res.id)!.lines[0]!.unit).toBe("sq ft");
+    expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("1", 500), unit: "x".repeat(17) }] })).toMatchObject({ ok: false, reason: "bad_doc" });
+  });
 });
