@@ -440,6 +440,7 @@
 | `component.listRow.h` | 56 |
 | `component.listRow.inset` | 64 |
 | `component.listRow.timeW` | 52 |
+| `component.listRow.timeStackW` | 60 |
 | `component.statTile.h` | 112 |
 | `component.statTile.hSm` | 92 |
 | `component.statTile.icon` | 28 |
@@ -467,6 +468,9 @@
 | `component.timeSlot.meridiem` | 6 |
 | `component.timeSlot.meridiemLine` | 4.5 |
 | `component.timeSlot.meridiemShift` | 1 |
+| `component.timeSlot.meridiemLg` | 8 |
+| `component.timeSlot.meridiemLineLg` | 6 |
+| `component.timeSlot.meridiemShiftLg` | 1 |
 | `component.totalFold.down` | 24 |
 | `component.totalFold.up` | 8 |
 | `component.roundButton.header` | 40 |

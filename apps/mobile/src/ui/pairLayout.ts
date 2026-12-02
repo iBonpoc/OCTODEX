@@ -30,6 +30,16 @@ export function buttonPairLayout(buttons: readonly { label: string; icon?: boole
 }
 
 /**
+ * #3647, DS §7.3 «Порядок в паре» (HIG «Alerts») and §7.4: in a row (halves or by words) the `second` stands on the LEFT and the
+ * `main` on the RIGHT — as ActionBar, the thumb's side; in the column the `main` is on top. The round icon (`ButtonPair icon`) is
+ * always at the row's end, after the `main`. Two equals (`equal`: both of one variant, e.g. the 2 × 2 «＋ Позиция · ＋ Раздел» /
+ * «Каталог · Шаблон» of the estimate, DS §8.2а) have no preferred one — they keep the reading order, `main` first.
+ */
+export function pairOrder(how: PairLayout, equal = false): readonly ("main" | "second")[] {
+  return how === "column" || equal ? ["main", "second"] : ["second", "main"];
+}
+
+/**
  * #3151: before its width is measured (0) a pair of buttons is laid out by the labels alone, and on 820 / 1280 it changes to «words»
  * ~40 ms later (onLayout) — a press in between landed where no button stood any more. Until measured the pair is not shown and
  * takes no press; once measured it is drawn where it stays.

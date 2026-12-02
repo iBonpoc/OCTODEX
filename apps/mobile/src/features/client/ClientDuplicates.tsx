@@ -9,6 +9,7 @@ import { statusOf } from "@/features/clients";
 import { useI18n, type DictKey } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { OptionRows } from "@/ui/optionRow";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardGrid, ListCard } from "@/ui/listCard";
@@ -100,10 +101,8 @@ function MergeSheet({ here, other, onClose, visible, onExited }: { here: Custome
       {asking ? (
         <>
           <T v="body">{t("clientDup.confirm", { name: drop.name })}</T>
-          <RowView>
-            <Button label={t("clientDup.confirmYes")} icon="check" variant="danger" onPress={merge} />
-            <Button label={t("common.cancel")} variant="secondary" onPress={() => setAsking(false)} />
-          </RowView>
+          {/* #3647, DS §7.3/§7.4: a confirm pair of a sheet — `ButtonPair`: «Отмена» on the left, the danger on the right (column — on top) */}
+          <ButtonPair main={{ label: t("clientDup.confirmYes"), icon: "check", variant: "danger", onPress: merge }} second={{ label: t("common.cancel"), variant: "secondary", onPress: () => setAsking(false) }} />
         </>
       ) : canMergeClients(role) ? (
         <Button label={t("clientDup.merge")} icon="check" onPress={() => setAsking(true)} />

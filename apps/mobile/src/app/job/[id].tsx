@@ -438,6 +438,7 @@ export default function JobScreen() {
         figureRight
         value={`${co.amountCents < 0 ? "−" : "+"}${moneyWhole(Math.abs(co.amountCents))}`}
         status={{ status: v.s, label: t(v.l), draft: v.d }}
+        onPress={() => router.push(`/change-order/${co.id}`)}
       />
     );
   };
