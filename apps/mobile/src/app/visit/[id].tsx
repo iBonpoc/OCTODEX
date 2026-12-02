@@ -418,26 +418,14 @@ export default function VisitScreen() {
       ) : null}
       {step ? (
         <View style={{ gap: space[1] }}>
-          {v.step === "working" && !signing ? (
-            // DS §7.3 «Порядок в паре» (HIG, #3609; was v2 макет 4 — the yellow on the left): «Фото» dark, its own width, on the LEFT ·
-            // «✓ Завершить» (the one yellow) takes the rest, on the RIGHT · the note square 40 at the row's end, as in every other step
-            <RowView gap={space[2]}>
-              <View style={{ flexShrink: 0 }}>
-                <Button label={t("px2.cv.photo")} icon="camera" variant="secondary" onPress={() => setCamera(true)} testID="visit-camera" />
-              </View>
-              {/* #2363 F01: the main step takes the room, «Фото» only its own width — «Завершить» is never cut */}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Button label={step.label} icon="check" variant={step.outline ? "secondary" : "primary"} onPress={step.onPress} disabled={step.disabled} testID={step.testID} full />
-              </View>
-              {noteSquare ? <IconButton icon={noteSquare.icon} label={noteSquare.a11y} onPress={noteSquare.onPress} testID={noteSquare.testID} /> : null}
-            </RowView>
-          ) : (
-            <ButtonPair
-              main={{ label: step.label, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
-              second={photoStep && !signing ? { label: t("px2.cv.photo"), icon: "camera", onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
-              icon={noteSquare}
-            />
-          )}
+          {/* DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step — «На месте» and «Работа» alike — through the one pair:
+              «Фото» (second) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
+          <ButtonPair
+            main={{ label: step.label, variant: step.outline ? "secondary" : undefined, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
+            second={photoStep && !signing ? { label: t("px2.cv.photo"), icon: "camera", onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
+            icon={noteSquare}
+            testID="visit-step-pair"
+          />
           {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
           {problem === "late" && !timer ? (
             <View testID="visit-late-line">
