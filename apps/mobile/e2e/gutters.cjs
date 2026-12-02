@@ -426,4 +426,14 @@ async function docsFor(p, id) {
   if (!crew) await showSection(p, id);
 }
 
-module.exports = { docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection };
+/**
+ * #3615: the demo opens with Gutters switched on (ModuleDef.demo; the runner's mark keeps it on for a gutter spec, without the example).
+ * On «Компания → Модули»: «Подключить» only while the module is not on yet (a spec that switched it off, a non-gutter spec) — both are fine.
+ */
+async function enableGutters(p) {
+  await p.getByTestId("module-gutters-status").locator("visible=true").first().waitFor({ timeout: 8000 });
+  const enable = p.getByTestId("module-gutters-enable").locator("visible=true");
+  if (await enable.count()) await enable.first().getByRole("button").click();
+}
+
+module.exports = { enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection };
