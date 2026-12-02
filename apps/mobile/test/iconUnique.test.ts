@@ -87,4 +87,10 @@ describe("правило 32: у каждого пункта свой значо�
     expect(items.length).toBeGreaterThan(5);
     expect(sameDrawings(items)).toEqual([]);
   });
+
+  it("шторка угла Gutters (#3071: «Разъединить» — свой рисунок `unlink`, внешний и внутренний угол — разные)", () => {
+    const items = literalIcons(src("modules/gutters/draw/CornerSheet.tsx"));
+    expect(items.map((x) => x.icon)).toEqual(["cornerOut", "cornerIn", "unlink"]);
+    expect(sameDrawings(items)).toEqual([]);
+  });
 });

@@ -135,6 +135,25 @@ export function ProtoLists() {
           <GroupRow title={DEMO[0]!.name} subtitle={DEMO[0]!.line} extra={t("ds.proto.separateExtra")} lead={{ icon: "wrench" }} value={DEMO[0]!.cents} onPress={said(DEMO[0]!.name)} testID="showcase-row-separate-1" />
           <GroupRow title={DEMO[1]!.name} subtitle={DEMO[1]!.line} lead={{ icon: "wrench" }} value={DEMO[1]!.cents} onPress={said(DEMO[1]!.name)} testID="showcase-row-separate-2" />
         </ListGroup>
+        {/* DS §5.5 (#3519, review of #3566): a row with a decision — the ONE step that settles it is a WORD (`verb`: on 390 under the
+            words, from 820 at the right end), the contact ways are icons; the sum and the StatusPill the last line (`statusBelow`); a
+            row that only opens its screen — «›» */}
+        <ListGroup separate title={t("ds.proto.verbRow")} testID="showcase-group-verb">
+          <GroupRow
+            title={t("att.overdue", { name: DEMO[0]!.name })}
+            titleNote="(818) 555-0187"
+            lead={{ initials: DEMO[0]!.initials }}
+            value="$1,240"
+            status={{ status: "bad", label: t("st.overdue") }}
+            statusBelow
+            actions={[{ icon: "phone", a11y: `${t("client.call")} ${DEMO[0]!.name}`, onPress: said(t("client.call")), testID: "showcase-row-verb-call" }]}
+            verb={{ label: t("inbox.reply"), a11y: `${t("inbox.reply")} ${DEMO[0]!.name}`, onPress: said(t("inbox.reply")), testID: "showcase-row-verb" }}
+            wrap
+            onPress={said(DEMO[0]!.name)}
+            testID="showcase-row-verb-row"
+          />
+          <GroupRow title={DEMO[2]!.name} subtitle={DEMO[2]!.line} lead={{ initials: DEMO[2]!.initials }} chevron onPress={said(DEMO[2]!.name)} testID="showcase-row-chevron" />
+        </ListGroup>
         {/* the hour column (as in the Plan) and a task's DoneCircle — the circle is the row's neighbour, not inside its press */}
         <ListGroup title={t("ds.proto.rowLeads")} inset={component.listRow.timeW + space[4] + space[3]}>
           <GroupRow title={DEMO[0]!.name} subtitle={DEMO[0]!.line} lead={{ time: "8:30", sub: "AM" }} onPress={said(DEMO[0]!.name)} testID="showcase-row-time" />

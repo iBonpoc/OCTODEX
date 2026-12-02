@@ -4,6 +4,8 @@
  * so for every app language × client language the document depends only on the client language.
  * Also: one header for estimate / invoice / receipt, no costs, own text goes as typed, two signatures, file name.
  */
+import { inkPaths } from "../src/features/signatureInk";
+import { component } from "@octo/design-tokens";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
@@ -148,17 +150,18 @@ describe("estimate PDF: in the client's language for every app language", () => 
     const signed = { ...e, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: wide, at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
     db.estimates = db.estimates.map((x) => (x.id === e.id ? signed : x));
     const html = estimateHtml(portalFromEstimate(db, signed, "Acme"), { lang: "en" });
-    const d = html.match(/<svg viewBox="0 0 400 160"[^>]*><path d="([^"]+)"/)![1]!;
-    const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    const svg = html.match(/<svg viewBox="0 0 400 160"[^>]*>(.*?)<\/svg>/)![1]!;
+    const ds = [...svg.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]!);
+    const nums = ds.join(" ").match(/-?\d+(\.\d+)?/g)!.map(Number);
     const xs = nums.filter((_, i) => i % 2 === 0);
     const ys = nums.filter((_, i) => i % 2 === 1);
     expect(Math.max(...xs)).toBeLessThanOrEqual(400);
     expect(Math.max(...ys)).toBeLessThanOrEqual(160);
-    // only the scale changes: every point is the original × one factor (no smoothing, no dropped points)
-    const orig = wide.match(/-?\d+(\.\d+)?/g)!.map(Number);
-    expect(nums).toHaveLength(orig.length);
-    const k = 400 / 690; // the widest point decides; one factor for both axes
-    nums.forEach((v, i) => expect(v).toBeCloseTo(orig[i]! * k, 1)); // rounded to 0.01 px
+    // the stored points are only scaled, evenly (one factor for both axes); the PDF draws them with the field's ink (#2215, founder
+    // 02.12: «подпись в пдф должна выглядеть так же, рисуется рукой») — exactly the paths `inkPaths` gives the scaled path
+    const k = 400 / 690;
+    const scaled = wide.replace(/-?\d+(\.\d+)?/g, (n) => String(Math.round(Number(n) * k * 100) / 100));
+    expect(ds).toEqual(inkPaths(scaled, component.signStroke).map((p) => p.d));
   });
 
   it("signed on site: the record says on whose device (security-check 05.11)", () => {

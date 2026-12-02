@@ -23,6 +23,11 @@ exports.run = async (h) => {
         const s = getComputedStyle(a);
         if (parseFloat(s.borderTopWidth) >= 1 && s.borderTopColor !== "rgba(0, 0, 0, 0)") return s.borderTopColor;
       }
+      // #3430: a floating-label field draws its frame as a line (cut under the raised label) — the same token, read from the stroke
+      for (let a = input; a && a !== root.parentElement; a = a.parentElement) {
+        const path = a.querySelector(":scope > svg path[stroke]");
+        if (path) return getComputedStyle(path).stroke;
+      }
       return "none";
     });
   const check = async (path, group) => {

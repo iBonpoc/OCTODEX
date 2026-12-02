@@ -12,6 +12,7 @@ import { useStore } from "@/data/store";
 import { LEAD_FUNNEL, LEAD_INTERESTS, type CallOutcome, type Lead, type LeadInterest } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled } from "@/features/fields";
+import { SelectField } from "@/ui/selectField";
 import { ActionRow } from "@/ui/multiValueField";
 import { isClosedLead, isOpenLead, isSnoozed, leadStatusView, missingForEstimate, type MissingItem } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
@@ -217,13 +218,14 @@ export function InterestPicker({ l }: { l: Lead }) {
   const store = useStore();
   const { t } = useI18n();
   return (
-    <Labeled label={t("lead.interest")}>
-      <ChoiceChips<string>
-        value={l.interest ?? ""}
-        onChange={(k) => store.setLeadInterest(l.id, k === "" || k === l.interest ? undefined : (k as LeadInterest))}
-        items={[{ key: "", label: t("lead.interest.none") }, ...LEAD_INTERESTS.map((k) => ({ key: k, label: t(INTEREST_KEYS[k]) }))]}
-      />
-    </Labeled>
+    // #3576 (DS §20/А2, «Одна ДС» №4): one value of four — the menu at the field, «Не отмечен» first as its own group (§9б.2 `top`); words without colour (not a status)
+    <SelectField<string>
+      testID="lead-interest"
+      label={t("lead.interest")}
+      value={l.interest ?? "none"}
+      onChange={(k) => store.setLeadInterest(l.id, k === "none" ? undefined : (k as LeadInterest))}
+      items={[{ key: "none", label: t("lead.interest.none"), top: true }, ...LEAD_INTERESTS.map((k) => ({ key: k, label: t(INTEREST_KEYS[k]) }))]}
+    />
   );
 }
 

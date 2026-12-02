@@ -7,7 +7,7 @@
  * - «Новый замер» opens an empty canvas; a second drawing makes a second card, the newest first.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, pressWhenStill, editDrawing } = require("../gutters.cjs");
+const { skipLength, pressWhenStill, editDrawing, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -38,7 +38,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 
   // nothing yet: the list says so

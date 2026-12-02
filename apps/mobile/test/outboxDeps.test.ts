@@ -327,3 +327,19 @@ describe("unit:outboxDeps — a deposit on the signature's job and invoice (revi
     expect(ids(dependentsOf([D, touchJob, remind], me, D.id))).toEqual([]); // before: [job.update, invoice.remind]
   });
 });
+
+describe("unit:outboxDeps — «Доп. работы» (#3131, spec 82 §4.4)", () => {
+  const item = (id: string, op: unknown): OwnedItem => ({ id, op: op as Op, at: "2026-12-02T10:00:00.000Z", tries: 0, owner: me });
+  it("the save makes the change order — even an edit of one on the phone (its approval leaves with the save that wrote it)", () => {
+    expect([...createdBy({ k: "co.save", id: u(1), jobId: u(2), lines: [], expectedCents: 0 } as unknown as Op)]).toEqual([u(1)]);
+    expect(madeOnQueue({ k: "co.save", id: u(1), jobId: u(2), lines: [], expectedCents: 0 } as unknown as Op, { changeOrders: [{ id: u(1) }] })).toEqual([u(1)]);
+  });
+  it("«Отменить изменение…» of the save takes its approval with it; another change order's ops stay", () => {
+    const items = [
+      item("a", { k: "co.save", id: u(1), jobId: u(2), lines: [], expectedCents: 0 }),
+      item("b", { k: "co.approve", id: u(1), jobId: u(2), method: "manual", expectedCents: 0 }),
+      item("c", { k: "co.approve", id: u(3), jobId: u(2), method: "manual", expectedCents: 0 }),
+    ];
+    expect(dependentsOf(items, me, "a").map((o) => o.id)).toEqual(["b"]);
+  });
+});

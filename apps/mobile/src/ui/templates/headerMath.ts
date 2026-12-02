@@ -44,6 +44,25 @@ export function fitScale(nat: number, room: number, min: number = font.fitMinSca
   return Math.max(min, room / nat);
 }
 
+/**
+ * #3697: a one-line fit's natural width belongs to the text (and the system text size) it was measured for. Read for another text it
+ * is 0 — «measure again» in the SAME drawing that shows the new words (the measuring layer is keyed by `fitKey` and remounts, so its
+ * layout comes again). A reset by an effect after the drawing missed it: the layer had already laid out the new words with no
+ * `onLayout` on it, nothing changed after the reset, and the text stayed in its measuring box («Итого $1,(» on 390).
+ */
+export type FitMeasure = { key: string; w: number };
+export const fitKey = (text: string, fontScale: number): string => `${fontScale}|${text}`;
+export function natFor(m: FitMeasure, key: string): number {
+  return m.key === key ? m.w : 0;
+}
+/** the box's width while it is (re)measured: the last measured width (the box never collapses to a space's width between two
+ *  sums — 308 caught «$123,456.78» in a 5-wide box), nothing at the first drawing */
+export const fitBoxWidth = (m: FitMeasure, nat: number): number | undefined => (nat > 0 ? nat : m.w > 0 ? m.w : undefined);
+/** the room the box had, read only for the width it was laid out at (`box`): a room measured for another width (the box while
+ *  re-measuring) would shrink the new words into the old box for a frame — unknown instead (scale 1, the box clips) */
+export type FitRoom = { box: number | undefined; w: number };
+export const roomFor = (r: FitRoom, box: number | undefined): number => (r.box === box ? r.w : 0);
+
 /** where the header is folded (pt of scroll); an editor never folds */
 export function foldEnd(kind: HeaderKind): number {
   "worklet";
