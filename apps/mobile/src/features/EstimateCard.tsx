@@ -708,15 +708,22 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   const go = (how: "sms" | "email" | "copy") => {
     void send(how);
   };
+  const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  /** what the client gets (rule 7: the client's language), shown before the press — the link is the real one once the estimate has a token */
+  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: clientLink(e.token ?? "…") }).text;
   const ways: ActionItem[] = [
-    ...(customer?.phone ? [{ key: "sms", title: t("ue.sendSms"), subtitle: customer.phone, icon: "message" as const, onPress: () => go("sms") }] : []),
-    ...(customer?.email ? [{ key: "email", title: t("ue.sendEmail"), subtitle: customer.email, icon: "send" as const, onPress: () => go("email") }] : []),
-    { key: "copy", title: t("ue.copyLink"), icon: "link", group: 1, onPress: () => go("copy") },
+    ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "message" as const, onPress: () => go("sms") }] : []),
+    ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, onPress: () => go("email") }] : []),
+    { key: "copy", title: t("ue.copyLink"), icon: "link", onPress: () => go("copy") },
   ];
+  /** «Как увидит клиент ›» — the client's page, a separate screen (the sheet closes first); only when there is a link (spec 35 §4д п.10) */
+  const look: ActionItem[] = e.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => router.push(`/p/${e.token}`) }] : [];
   return (
     <Sheet visible={visible} onClose={close} title={t("ue.send")}>
       <View style={{ gap: space[3] }}>
-        <T v="body">{customer?.name}</T>
+        <T v="caption" tone="mut">
+          {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
+        </T>
         {issues ? (
           <SendCheck
             id="send-check"
@@ -735,11 +742,19 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
             onForce={() => setForce(true)}
           />
         ) : (
-          <ActionList label={t("ue.send")} items={ways} testID="send" />
+          <>
+            <View testID="send-preview">
+              <Card>
+                <T v="body">{preview}</T>
+              </Card>
+            </View>
+            {look.length ? <ActionList label={t("ue.sendWays.preview")} items={look} testID="send-look" /> : null}
+            <T v="caption" tone="mut">
+              {t("ue.sendWays.title")}
+            </T>
+            <ActionList label={t("ue.sendWays.title")} items={ways} testID="send" />
+          </>
         )}
-        <T v="caption" tone="mut">
-          {t("ue.sendNote")}
-        </T>
         {store.mode === "demo" ? (
           <StatusNote tone="warn">{t("ue.demoLink")}</StatusNote>
         ) : null}

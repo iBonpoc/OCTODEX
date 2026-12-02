@@ -56,7 +56,7 @@ exports.run = async (h) => {
   // #1113 (П-23/П-44): ?send=1 opens no send sheet for him, «the office sends it» instead of the button; the builder saves only
   await h.go("/estimate/e6?send=1");
   await p.getByTestId("est-send-office").first().waitFor({ state: "visible", timeout: 15000 });
-  h.expect((await p.getByTestId("send-buttons").count()) === 0, "the tech: ?send=1 opens no send sheet");
+  h.expect((await p.getByTestId("send").count()) === 0, "the tech: ?send=1 opens no send sheet");
   h.expect((await p.getByTestId("est-send").count()) === 0, "the tech: no «Отправить» button");
   await h.go("/estimate/new?id=e6");
   await p.getByTestId("ue-save").first().waitFor({ state: "visible", timeout: 15000 });
