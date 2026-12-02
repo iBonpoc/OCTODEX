@@ -164,6 +164,9 @@
   --component-button-glyph: 22px;
   --component-field-h: 40px;
   --component-field-phone: 44;
+  --component-float-field-label-scale: 0.75;
+  --component-float-field-notch-pad: 4;
+  --component-float-field-focus-w: 2;
   --component-chip-h: 24px;
   --component-chip-px: 10px;
   --component-segmented-h: 36px;
@@ -287,6 +290,10 @@
   --component-row-option: 48;
   --component-choice-row-sub: 56;
   --component-choice-row-avatar: 32;
+  --component-choice-row-mark: 22px;
+  --component-choice-row-ring: 1.5px;
+  --component-choice-row-dot: 10px;
+  --component-choice-row-glyph: 14px;
   --component-tile-min: 78px;
   --component-option-tile-h: 76px;
   --component-option-tile-max-w: 120px;

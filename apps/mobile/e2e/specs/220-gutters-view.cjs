@@ -10,7 +10,7 @@
  * - a technician opens the same review: the drawing and the list, no money — no total, no estimate action.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, backToCanvas, pressWhenStill, canEditDrawing } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, backToCanvas, pressWhenStill, canEditDrawing, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -32,7 +32,7 @@ exports.run = async (h) => {
   const runsCount = () => p.getByTestId("draw-svg").first().locator("line:not([id^=halo])").count();
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

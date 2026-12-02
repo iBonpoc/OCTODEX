@@ -306,6 +306,9 @@
 | `component.button.glyph` | 22 |
 | `component.field.h` | 40 |
 | `component.field.phone` | 44 |
+| `component.floatField.labelScale` | 0.75 |
+| `component.floatField.notchPad` | 4 |
+| `component.floatField.focusW` | 2 |
 | `component.chip.h` | 24 |
 | `component.chip.px` | 10 |
 | `component.segmented.h` | 36 |
@@ -429,6 +432,10 @@
 | `component.rowOption` | 48 |
 | `component.choiceRow.sub` | 56 |
 | `component.choiceRow.avatar` | 32 |
+| `component.choiceRow.mark` | 22 |
+| `component.choiceRow.ring` | 1.5 |
+| `component.choiceRow.dot` | 10 |
+| `component.choiceRow.glyph` | 14 |
 | `component.tileMin` | 78 |
 | `component.optionTile.h` | 76 |
 | `component.optionTile.maxW` | 120 |

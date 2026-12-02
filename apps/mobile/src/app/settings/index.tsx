@@ -4,7 +4,8 @@ import { router } from "expo-router";
 import { useStore } from "@/data/store";
 import { languages, useI18n, type Lang } from "@/i18n";
 import { useTheme, type ThemePref } from "@/theme/ThemeProvider";
-import { Button, ChoiceChips, Segmented, Toggle } from "@/ui/controls";
+import { Button, Segmented, Toggle } from "@/ui/controls";
+import { ToggleRow } from "@/ui/toggleRow";
 import { Press, T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { useHints } from "@/ui/hints";
@@ -93,16 +94,8 @@ export default function Settings() {
       {/* wave 7б-1: personal, the same on every device (docs/specs/03 §12) */}
       <SectionTitle title={t("pref7b.plan")} />
       <Card>
-        <T v="heading">{t("plan5.showDone")}</T>
-        <T v="caption" tone="mut">{t("pref7b.showDoneHint")}</T>
-        <ChoiceChips
-          value={showDone ? "show" : "hide"}
-          onChange={(k) => setShowDone(k === "show")}
-          items={[
-            { key: "hide", label: t("plan5.hideDone") },
-            { key: "show", label: t("plan5.showDone") },
-          ]}
-        />
+        {/* #3576 (DS А5): on / off is one switch, applied at once — not two buttons «Скрыть / Показывать» */}
+        <ToggleRow testID="settings-show-done" label={t("plan5.showDone")} caption={t("pref7b.showDoneHint")} value={showDone} onChange={setShowDone} />
       </Card>
       {/* wave 7б-2: location during visits — only when the company allows it (docs/specs/03 §12) */}
       <LocationSetting />

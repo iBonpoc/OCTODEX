@@ -17,16 +17,29 @@ describe("mainStepLayout", () => {
     expect(mainStepLayout({ total: { label: "Итого", value: "$1" } })).toEqual({ layout: "total", secondInMore: false });
     expect(mainStepLayout({ total: {}, second: { label: "Черновик" } })).toEqual({ layout: "total", secondInMore: true });
   });
-  it("the compact bar has one place on the left: a held step's reason takes it, the second goes into «⋯» (21.11, #2350)", () => {
-    expect(mainStepLayout({ second: { label: "Черновик" }, reason: "Нет подписи" })).toEqual({ layout: "single", secondInMore: true });
+  it("#3348: the hint stands over the buttons — it no longer pushes the second one into «⋯» (red before: single + secondInMore)", () => {
+    expect(mainStepLayout({ second: { label: "Черновик" }, reason: "Нет подписи" })).toEqual({ layout: "pair", secondInMore: false });
     expect(mainStepLayout({ reason: "Нет подписи" })).toEqual({ layout: "single", secondInMore: false });
     expect(mainStepLayout({ total: {}, reason: "Нет подписи" }).layout).toBe("total");
   });
-  it("the bar is one row ≤ 56: the button 40 by its words, no 44 plate across the width", () => {
+  it("#3348 (founder 02.12 «на всю длину и подсказку над ней»): the bar without a total — the hint first, then the button 44 across the bar", () => {
     const s = readFileSync(join(__dirname, "..", "src", "ui", "mainStep.tsx"), "utf8");
-    expect(s).not.toMatch(/size=\{placement === "bar" \? "bar"/);
+    expect(s).toMatch(/const wholeBar = placement === "bar" && layout !== "total"/);
+    expect(s).toMatch(/size=\{wholeBar \? "bar" : undefined\}/);
     expect(s).toMatch(/full=\{!byWords\}/);
-    expect(component.button.phone + 2 * 8).toBeLessThanOrEqual(56);
+    expect(s).toMatch(/const byWords = \(placement === "bar" && !wholeBar\) \|\| fit/);
+    // the hint is drawn BEFORE the row of buttons in the whole bar
+    const bar = s.slice(s.indexOf("if (wholeBar) {"), s.indexOf("let left: ReactNode"));
+    expect(bar.indexOf("{reason}")).toBeGreaterThan(-1);
+    expect(bar.indexOf("{reason}")).toBeLessThan(bar.indexOf("{button}"));
+    // 2 : 3 with a second one on the left
+    expect(bar).toMatch(/flex: 2/);
+    expect(bar).toMatch(/flex: 3/);
+    expect(component.button.hit).toBe(44);
+  });
+  it("#3348: the editor's `save` cannot be disabled (DS §11 п.3 — the main button of a form is always active)", () => {
+    const s = readFileSync(join(__dirname, "..", "src", "ui", "templates", "EditorScreen.tsx"), "utf8");
+    expect(s).toMatch(/save: Omit<MainAction, "disabled">/);
   });
 });
 

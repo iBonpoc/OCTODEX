@@ -39,10 +39,16 @@ export function chipTags(src: string): { tag: string; line: number }[] {
 }
 
 /** how many <ChoiceChips> are still the old chips (no `label`). Lower it as screens move over; never raise it. */
-const LEGACY_MAX = 43; // 44 → 43 (02.12, #3603): the close-lead reasons — ChoiceList; 49 → 44 (27.11, #2998 founder «нет полотна чипов»): «Когда нужно» лида — SelectField (#2991) and the waves of other chats; only down // 50 → 49 (21.11): `layout="strip"` is counted as one line, as `nowrap`; 72 → 59: spec 56 wave 4 (client) took 8 old chips away; 59 → 56: wave 4б (/f/, «Местоположение»); 56 → 55: the catalog item type (§3а.4); 55 → 52: wave 5а (task sheet); 52 → 50: wave 5б (the visit day and start — DateField, SelectField)
+const LEGACY_MAX = 41; // 44 → 41 (02.12, #3603 + #3576): the close-lead reasons — ChoiceList; the lead's interest — SelectField, «Показывать выполненные» — ToggleRow; 49 → 44 (27.11, #2998 founder «нет полотна чипов»): «Когда нужно» лида — SelectField (#2991) and the waves of other chats; only down // 50 → 49 (21.11): `layout="strip"` is counted as one line, as `nowrap`; 72 → 59: spec 56 wave 4 (client) took 8 old chips away; 59 → 56: wave 4б (/f/, «Местоположение»); 56 → 55: the catalog item type (§3а.4); 55 → 52: wave 5а (task sheet); 52 → 50: wave 5б (the visit day and start — DateField, SelectField)
+
+/** the files where chips in a sideways row (`nowrap`) still choose one value — DS §8.0 exception list, only shrinks */
+const NOWRAP_CHOICE = [
+  "modules/gutters/draw/FracPicker.tsx", // the inch fraction in the length window: founder 13.11 (#1316), until the question #3663
+];
 
 describe("ChoiceChips name their field (#1095)", () => {
   const legacy: string[] = [];
+  const nowrapChoice: string[] = [];
   let all = 0;
   for (const f of files) {
     for (const { tag, line } of chipTags(readFileSync(f, "utf8"))) {
@@ -52,8 +58,12 @@ describe("ChoiceChips name their field (#1095)", () => {
       const named = /\blabel=/.test(t) && !/\blabel=\{\s*(undefined|null|"")\s*\}/.test(t) && !/\blabel=""/.test(t);
       // `layout="strip"` (prototype v2) is the one sideways line too — ChoiceChips draws it as `nowrap` in its own ScrollView
       if (!named && !/\bnowrap\b|\blayout="strip"/.test(t)) legacy.push(`${relative(ROOT, f)}:${line}`);
+      if (/\bnowrap\b/.test(t) && !nowrapChoice.includes(relative(ROOT, f))) nowrapChoice.push(relative(ROOT, f));
     }
   }
+  it("a choice of one value by a sideways row of chips (`nowrap`) — only the named exception (DS А1в, §8.0; #3663)", () => {
+    expect(nowrapChoice.sort(), "a choice of one value is Segmented or a menu at the field (А1в); a sideways row is keys, not a choice").toEqual([...NOWRAP_CHOICE].sort());
+  });
   it("the old chips (no label, not in a horizontal scroll) do not grow", () => {
     expect(legacy.length, `new <ChoiceChips> needs label=; the old ones:\n${legacy.join("\n")}`).toBeLessThanOrEqual(LEGACY_MAX);
   });
@@ -63,9 +73,9 @@ describe("ChoiceChips name their field (#1095)", () => {
     expect(/\blabel=""/.test(sample('<ChoiceChips label="" items={x} />'))).toBe(true);
   });
   it("the parser sees the chips (guards the guard)", () => {
-    // 80 → 75: the accuracy choice left the canvas and the card (#768, #1764); 75 → 70: spec 56 wave 4 (client) took 8 away; 70 → 67: wave 4б took 3; 67 → 61: wave 5а took 5 (job/new 2, task sheet 3); 61 → 58: wave 5б (the visit day and start); 58 → 54: Gutters windows G1 (#2412) took 4 (the attribute panel picks through SelectField);
+    // 80 → 75: the accuracy choice left the canvas and the card (#768, #1764); 75 → 70: spec 56 wave 4 (client) took 8 away; 70 → 67: wave 4б took 3; 67 → 61: wave 5а took 5 (job/new 2, task sheet 3); 61 → 58: wave 5б (the visit day and start); 58 → 54: Gutters windows G1 (#2412) took 4 (the attribute panel picks through SelectField); 54 → 50: #3603 (close reasons — ChoiceList) and #3576 (interest — SelectField, «выполненные» — ToggleRow), 02.12;
     // the parser still sees every chip
-    expect(all).toBeGreaterThan(54);
+    expect(all).toBeGreaterThan(50);
     expect(all - legacy.length).toBeGreaterThanOrEqual(5);
   });
 });

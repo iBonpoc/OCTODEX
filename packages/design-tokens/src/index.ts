@@ -194,6 +194,10 @@ export const component = {
   /** visual v2: the phone's capsule 40, the icon in it `glyph` 18 */
   button: { sm: 32, md: 36, phone: 40, hit: 44, glyph: 22 },
   field: { h: 40, phone: 44 },
+  /** #3430 (founder 02.12, #3478 «подпись поля уезжает вверх»; «делаем 44», «смещение должно уходить за поле»): the label sits inside
+   *  the field and, on focus / value, goes onto the frame's top line at `labelScale`; the frame is cut under it with `notchPad` of air
+   *  each side; the focus frame `focusW` wide (`ink`, not `acc`: `acc` on `in` is 1.27:1 in the light theme). The field keeps 44 / 40. */
+  floatField: { labelScale: 0.75, notchPad: 4, focusW: 2 },
   chip: { h: 24, px: 10 },
   /** visual v2: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
   segmented: { h: 36, pad: 3 },
@@ -327,8 +331,9 @@ export const component = {
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
   /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 24
-   *  or an avatar `avatar` 32 */
-  choiceRow: { sub: 56, avatar: 32 },
+   *  or an avatar `avatar` 32. The mark of a choice — the circle on the LEFT (founder 02.12.2026, #2527: «Кружок слева»): `mark` 22, the ring
+   *  `ring` 1.5 (`mut`; chosen — `ink`); one of many — the dot `dot` 10 `ink` inside; several — the circle filled `ink` with the check `glyph` 14 */
+  choiceRow: { sub: 56, avatar: 32, mark: 22, ring: 1.5, dot: 10, glyph: 14 },
   tileMin: 78,
   /** choice controls (DS §9, spec 56 wave 1а): a tile of `OptionTile` (≈ 100 × 76, not wider than 120 — the row stays left on 1280, А2б); the «⊖» of a repeated value — visible 22,
    *  the zone 44 (А14а); its label button — not wider than 110 (the row on 390: ⊖ 36 + label 110 + 8 + field 204) */

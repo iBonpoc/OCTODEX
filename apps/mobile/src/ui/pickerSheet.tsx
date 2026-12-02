@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from "react";
+import { pickMatches } from "./pickerMatch";
 import { Image, View, type ImageSourcePropType } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { TextField } from "./controls";
 import { Sheet } from "./overlays";
 import { Icon, T, type IconKey } from "./primitives";
+import { ChoiceMark } from "./choiceMark";
 import { Card, ListRow } from "./surfaces";
 import { component, radius, size, space } from "@octo/design-tokens";
 
@@ -23,6 +25,20 @@ export interface PickerItem<K extends string> {
   leading?: Leading;
   /** «Ничего», «As the other part», «Unpainted»: their own group over the list (DS §9б.5) */
   top?: boolean;
+  /** #3247 (DS А3 «Недавние / Все»): one of the recent — its own group «Недавние» over «Все» */
+  recent?: boolean;
+  /** read by the search, not shown (a phone, a company): from 3 digits the phone's digits match, any part */
+  match?: string;
+}
+
+/** #3247 (DS А3 «создание из поиска»): an action row over the list — always shown, the search does not hide it; `queryLabel` —
+ *  its words once something is typed («Новый клиент „Смит“») */
+export interface PickerAction {
+  key: string;
+  label: string;
+  icon: IconKey;
+  queryLabel?: (q: string) => string;
+  testID?: string;
 }
 
 /** the start of a row or of a field: the picture 40, the sample 24 (18 in a field) with a `mut` ring, the struck ring, an icon */
@@ -61,6 +77,8 @@ export function PickerSheet<K extends string>({
   onExited,
   testID = "picker-sheet",
   search = true,
+  actions,
+  onAction,
 }: {
   visible: boolean;
   title: string;
@@ -73,6 +91,9 @@ export function PickerSheet<K extends string>({
   testID?: string;
   /** people and objects always have the search (А3); a value list from a field — from `select.searchFrom` items (§9б.5) */
   search?: boolean;
+  /** #3247: rows of actions over the list («⊕ Новый клиент», «Без клиента — черновик»); the sheet closes, then `onAction(key, typed)` */
+  actions?: PickerAction[];
+  onAction?: (key: string, typed: string) => void;
 }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -87,7 +108,7 @@ export function PickerSheet<K extends string>({
   };
   const found = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return needle ? items.filter((i) => `${i.label} ${i.subtitle ?? ""}`.toLowerCase().includes(needle)) : items;
+    return needle ? items.filter((i) => pickMatches(`${i.label} ${i.subtitle ?? ""} ${i.match ?? ""}`, q)) : items;
   }, [items, q]);
   const close = () => {
     setQ("");
@@ -95,12 +116,42 @@ export function PickerSheet<K extends string>({
   };
   return (
     // Esc: the first press clears the search, the second closes (DS А3)
-    <Sheet visible={visible} onClose={close} onExited={onExited} title={title} height="large" onEscape={() => (qNow.current ? (change(""), true) : Date.now() - clearedAt.current < ESC_AFTER_CLEAR_MS)}>
-      <View testID={testID} style={{ gap: space[2] }}>
-        {search ? (
+    <Sheet
+      visible={visible}
+      onClose={close}
+      onExited={onExited}
+      title={title}
+      height="large"
+      // DS А3: the search is pinned under the header — the list scrolls under it
+      sticky={
+        search ? (
           <View testID={`${testID}-search`} accessibilityRole="search">
             <TextField type="search" icon="search" value={q} onChangeText={change} placeholder={t("ui.picker.search")} label={t("ui.picker.search")} />
           </View>
+        ) : undefined
+      }
+      onEscape={() => (qNow.current ? (change(""), true) : Date.now() - clearedAt.current < ESC_AFTER_CLEAR_MS)}>
+      <View testID={testID} style={{ gap: space[2] }}>
+        {actions?.length ? (
+          <Card>
+            {actions.map((a, n) => (
+              <View key={a.key} testID={a.testID ?? `${testID}-action-${a.key}`}>
+                {n > 0 ? <View style={{ height: component.hairline, backgroundColor: c.bd }} /> : null}
+                <ListRow
+                  title={q.trim() && a.queryLabel ? a.queryLabel(q.trim()) : a.label}
+                  left={<LeadingMark leading={{ icon: a.icon }} />}
+                  chevron={false}
+                  minHeight={component.rowOption}
+                  onPress={() => {
+                    const typed = q.trim();
+                    setQ("");
+                    onClose();
+                    onAction?.(a.key, typed);
+                  }}
+                />
+              </View>
+            ))}
+          </Card>
         ) : null}
         {found.length === 0 ? (
           <View testID={`${testID}-empty`} accessibilityLiveRegion="polite">
@@ -110,21 +161,33 @@ export function PickerSheet<K extends string>({
           </View>
         ) : (
           <>
-            {[found.filter((i) => i.top), found.filter((i) => !i.top)].map((group, g) =>
+            {[
+              { rows: found.filter((i) => i.top) },
+              // #3247 (DS А3): «Недавние» over «Все» — titled only when there are recent ones
+              { rows: found.filter((i) => !i.top && i.recent), title: t("ui.picker.recent") },
+              { rows: found.filter((i) => !i.top && !i.recent), title: found.some((i) => !i.top && i.recent) ? t("ui.picker.all") : undefined },
+            ].map(({ rows: group, title: gt }, g) =>
               group.length ? (
-                <Card key={g}>
+                <View key={g} style={{ gap: space[1] }}>
+                {gt ? <T v="caption" tone="mut">{gt}</T> : null}
+                <Card>
                   {group.map((i, n) => (
                     <View key={i.key} testID={`${testID}-${i.key}`}>
                       {n > 0 ? <View style={{ height: component.hairline, backgroundColor: c.bd }} /> : null}
                       <ListRow
                         title={i.label}
                         subtitle={i.subtitle}
-                        left={i.leading ? <LeadingMark leading={i.leading} /> : undefined}
+                        left={
+                          // the circle on the left first (DS §9в.1; founder 02.12.2026, #2527: «Кружок слева»), then the picture
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
+                            <ChoiceMark on={i.key === value} testID={`${testID}-${i.key}`} />
+                            {i.leading ? <LeadingMark leading={i.leading} /> : null}
+                          </View>
+                        }
                         selected={i.key === value}
                         chevron={false}
                         minHeight={component.rowOption}
                         lines={2}
-                        right={i.key === value ? <Icon name="check" color={c.ink} /> : undefined}
                         onPress={() => {
                           setQ("");
                           onSelect(i.key);
@@ -134,6 +197,7 @@ export function PickerSheet<K extends string>({
                     </View>
                   ))}
                 </Card>
+                </View>
               ) : null,
             )}
           </>
