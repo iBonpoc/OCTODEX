@@ -7,7 +7,7 @@
  *   the toolbar and the drawing; a tap on a gutter opens its attributes in a sheet («Свойства»).
  * Finds things by testID / id; waits on what it checks.
  */
-const { skipLength, canvasAt, openProps, doubleTapUntil } = require("../gutters.cjs");
+const { skipLength, canvasAt, openProps, doubleTapUntil, enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs"); // the one that throws when a layer stays
 
 exports.run = async (h) => {
@@ -22,7 +22,7 @@ exports.run = async (h) => {
   const runLine = () => svg().locator("line:not([id^=halo])").first().evaluate((l) => Math.hypot(l.x2.baseVal.value - l.x1.baseVal.value, l.y2.baseVal.value - l.y1.baseVal.value));
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

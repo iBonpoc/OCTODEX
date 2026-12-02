@@ -10,6 +10,7 @@
  * - a tech (read only): the «read only» banner, and no card marked «test price».
  * Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
@@ -36,7 +37,7 @@ exports.run = async (h) => {
   // «Подключить» from the banner → «Модули», on
   await tid("gpr-locked-action").getByRole("button", { name: "Подключить" }).click();
   await p.waitForURL(/\/company\/modules/, { timeout: 8000 });
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 
   // on, nothing in the price list: one warn banner with the number and its action; the cards do not repeat it

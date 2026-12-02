@@ -15,7 +15,7 @@
  * Finds things by testID; waits on what it checks.
  */
 // the demo company's data on the phone: the module's slice DB.moduleData.gutters (spec 33 П21)
-const { skipLength, closeDsMenu, savedOnce } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, savedOnce, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -167,7 +167,7 @@ exports.run = async (h) => {
 
   // on: the 7-day trial → the drawing is kept on the phone in the database's shape and comes back
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await tid("module-gutters-draw").click();
   await p.waitForURL(/\/module\/gutters\/draw$/, { timeout: 5000 });

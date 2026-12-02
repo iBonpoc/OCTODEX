@@ -5,7 +5,7 @@
  * - Настройки Gutters → «Дом и крыша» → «Вынос крыши»: 2 ft by default, another pick is kept after a reload.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { openProps, skipLength, sheetGone } = require("../gutters.cjs");
+const { openProps, skipLength, sheetGone, enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -17,7 +17,7 @@ exports.run = async (h) => {
   const words = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => t.textContent || "").filter((s) => /′|″/.test(s)));
 
   await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

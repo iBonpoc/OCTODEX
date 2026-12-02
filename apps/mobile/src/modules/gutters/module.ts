@@ -10,6 +10,7 @@ import { asGutterData, clientStartFor, guttersOps, linkLead, loadGutters, measur
 import { engineStaleMeasurements, staleMeasurements } from "./estimateLink";
 import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
+import { demoExample } from "./demo";
 
 const draw = moduleHref("gutters", "draw");
 /** «Просмотр замера» (#698): the drawing whole, its list, the estimate by the state; estimate=1 asks to make / update it (a press writes) */
@@ -166,6 +167,8 @@ const gutters: ModuleDef = {
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
   fullScreen: ["draw", ...(benchOfferedHere() ? ["bench"] : [])],
+  // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house)
+  demo: { example: (db) => demoExample(db) },
   screens: {
     draw: () => require("./draw/DrawScreen").default,
     view: () => require("./view/ViewScreen").default,
