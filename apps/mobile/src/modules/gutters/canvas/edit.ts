@@ -871,7 +871,7 @@ export function setCornerAngle(d: Drawing, f: Pick<FoundCorner, "runs" | "at">, 
     ...dd,
     runs: dd.runs.map((x) => (x.id === A.id ? keep(x, f.runs[0].end) : x.id === B.id ? keep(x, f.runs[1].end) : x)),
   });
-  if (Math.abs(rad) < 1e-6) return A.attrs.cornerDeg?.[f.runs[0].end ? "b" : "a"] === deg ? d : mark(d);
+  if (Math.abs(rad) < 1e-6) return A.attrs.cornerDeg?.[f.runs[0].end ? "b" : "a"] === deg && B.attrs.cornerDeg?.[f.runs[1].end ? "b" : "a"] === deg ? d : mark(d);
   const cos = Math.cos(rad), sin = Math.sin(rad);
   const rot = (p: P): P => {
     const x = p[0] - c[0], y = p[1] - c[1];

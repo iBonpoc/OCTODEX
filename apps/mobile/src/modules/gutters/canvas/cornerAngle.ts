@@ -6,9 +6,11 @@
  * Degrees to 0.1° — the measure is kept as taken (`cornerDeg`), never rounded by the drawing.
  */
 
-/** a measured angle is trusted while the drawing's own angle is within this many degrees of it (the drawing rounds its points to
- *  whole inches: up to ~0.7° on a 2 ft gutter); further off — the corner was redrawn by hand, the drawing wins */
+/** a measured angle is trusted while the drawing's own angle is within this many degrees of it — plus what rounding the drawing's
+ *  points to whole inches can do to the shorter gutter (`cornerTolDeg`); further off — the corner was redrawn by hand, the drawing wins */
 export const CORNER_DEG_TOL = 2;
+/** the drawing's rounding: the far end moves up to ~0.71″ (half an inch each way) — atan(0.71 / length) — on a 12″ gutter ~3.4° (review PR-1 №1) */
+export const cornerTolDeg = (shorterIn: number) => CORNER_DEG_TOL + (Math.atan(0.75 / Math.max(shorterIn, 1)) * 180) / Math.PI;
 
 /** to 0.1° */
 export const deg1 = (n: number) => Math.round(n * 10) / 10;

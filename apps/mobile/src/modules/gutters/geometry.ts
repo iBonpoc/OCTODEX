@@ -1,5 +1,5 @@
 import type { MeasurementInput, MeasuredCorner, MeasuredDownspout, MeasuredRun, RunEnd } from "@octo/estimating-engine";
-import { CORNER_DEG_TOL, deg1 } from "./canvas/cornerAngle";
+import { cornerTolDeg, deg1 } from "./canvas/cornerAngle";
 
 /**
  * Geometry of the gutter drawing (docs/specs/33-gutters-module.md §3, П14.2 «модель замера»).
@@ -337,10 +337,13 @@ export function findCorners(d: Pick<Drawing, "runs">, tolIn = 1): FoundCorner[] 
           const sideA = side(A);
           const walkSide = ea ? sideA : (sideA === "L" ? "R" : "L");
           const towardHouse = (turn > 0 && walkSide === "L") || (turn < 0 && walkSide === "R");
-          const kind = t < 70 ? "bay" : towardHouse ? "out" : "in";
-          // the angle measured on site wins while the drawing is near it (spec 77 §4.3): the drawing only pictures it
-          const m = measuredDeg(A, ea) ?? measuredDeg(B, eb);
-          const turnDeg = m !== undefined && Math.abs(180 - t - m) <= CORNER_DEG_TOL ? deg1(180 - m) : Math.round(t);
+          // the angle measured on site wins while the drawing is near it (spec 77 §4.3): the drawing only pictures it. Both gutters carry
+          // the same measure (set together): one alone is a measure of another corner (a gutter drawn anew at that end — review PR-1 №5)
+          const ma = measuredDeg(A, ea), mb = measuredDeg(B, eb);
+          const m = ma !== undefined && ma === mb && Math.abs(180 - t - ma) <= cornerTolDeg(Math.min(dist(A.a, A.b), dist(B.a, B.b))) ? ma : undefined;
+          const turn1 = m !== undefined ? deg1(180 - m) : Math.round(t);
+          const kind = (m !== undefined ? turn1 : t) < 70 ? "bay" : towardHouse ? "out" : "in";
+          const turnDeg = turn1;
           out.push({ id: `c:${A.id}:${B.id}`, runs: [{ id: A.id, end: ea }, { id: B.id, end: eb }], at: pa, kind, turnDeg, outward: towardHouse });
         }
       }
@@ -385,7 +388,7 @@ export function cornerCut(d: Pick<Drawing, "runs">, f: Pick<FoundCorner, "runs">
     const back = runLengthIn(r);
     return { id, backIn: sixteenth(back), frontIn: sixteenth(back + delta), offsetIn: off };
   });
-  return { angleDeg: 180 - (here?.turnDeg ?? 90), runs };
+  return { angleDeg: deg1(180 - (here?.turnDeg ?? 90)), runs };
 }
 
 /** Ends of each run: corner, straight join with another run, or an end cap (unless the user removed it). */
