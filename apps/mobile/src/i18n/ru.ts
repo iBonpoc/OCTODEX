@@ -6030,6 +6030,9 @@ export const ru = {
   "est.loss.lines": "Строк ниже закупки: {n}.",
   "est.loss.save": "Сохранить",
   "est.loss.note": "Смета в минус. {what}",
+  // #3131 «Доп. работы» — screens (chg.*; co.* is the company settings' block)
+  "chg.fab": "Доп. работы",
+  "chg.fabHint": "Добавить к этой работе: строки, согласие клиента",
 } as const;
 
 export type DictKey = keyof typeof ru;
