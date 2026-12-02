@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
-import { useDevice, useTheme } from "@/theme/ThemeProvider";
+import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 
@@ -19,13 +19,13 @@ export function SocialButtons({ apple, google, busy, onPress }: {
 }) {
   const { t } = useI18n();
   const { name } = useTheme();
-  const { wide } = useDevice();
   if (!apple && !google) return null;
-  const h = component.button[wide ? "md" : "phone"];
+  // DS §8.0 (ДС №3, 02.12): both sign-in buttons are 44 visible = the touch zone (Apple's system button takes no hitSlop)
+  const h = component.button.hit;
   return (
     <View testID="auth-social" style={{ gap: space[3], marginBottom: space[3] }}>
       {apple ? <AppleButton dark={name === "dark"} height={h} busy={busy} onPress={() => onPress("apple")} /> : null}
-      {google ? <Button label={t("c1822.google")} variant="secondary" mark="google" full onPress={() => onPress("google")} testID="auth-google" /> : null}
+      {google ? <Button label={t("c1822.google")} variant="secondary" mark="google" size="bar" full onPress={() => onPress("google")} testID="auth-google" /> : null}
       <T v="caption" tone="mut" center>
         {t("c1822.or")}
       </T>

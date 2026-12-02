@@ -5930,5 +5930,5 @@ export const es: Dict = {
   "c1822.back": "Volver al inicio de sesión",
   "c1822.err.off": "Este acceso aún no está disponible aquí: use el código por correo.",
   "c1822.err.failed": "Aún no ha iniciado sesión. Inténtelo de nuevo o use el código por correo.",
-  "c1822.dsNote": "Solo la pantalla de inicio de sesión: el botón de Apple es el del sistema (lo dibuja Apple, solo iPhone/iPad); la marca de Google, con sus colores.",
+  "c1822.dsNote": "44 — solo la pantalla de inicio de sesión: el botón de Apple es el del sistema (lo dibuja Apple, solo iPhone/iPad); la marca de Google, con sus colores.",
 };

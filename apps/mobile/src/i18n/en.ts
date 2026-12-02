@@ -5930,5 +5930,5 @@ export const en: Dict = {
   "c1822.back": "Back to sign-in",
   "c1822.err.off": "This sign-in is not available here yet — use the code by email.",
   "c1822.err.failed": "You are not signed in yet. Try again or use the code by email.",
-  "c1822.dsNote": "Sign-in screen only: the Apple button is the system one (drawn by Apple, iPhone/iPad only), the Google mark is the brand’s own colours.",
+  "c1822.dsNote": "44 — sign-in screen only: the Apple button is the system one (drawn by Apple, iPhone/iPad only), the Google mark is the brand’s own colours.",
 };
