@@ -13,6 +13,7 @@ import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
 import { SignBlock } from "@/features/SignBlock";
+import { canWriteChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { clientDoc, issueCount, isUniversal, mainOption, marginView, newToken, SEND_ISSUE_KINDS, sendIssues, uid, type SendIssues } from "@/features/estimateDoc";
@@ -319,7 +320,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
 }
 
 type EstSection = "doc" | "sign";
-type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink";
+type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink" | "changeOrder";
 
 /**
  * «Смета — просмотр» — the Object template (prototype v2 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.8, object-cards «Смета»).
@@ -411,6 +412,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     ...actions.filter((x) => x.key !== "pdf").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
     ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, testID: "est-act-copy-link" }] : []),
+    // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
+    ...(e.status === "approved" && job && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
     // «Подписать здесь» keeps its place in «⋯» when «Позвонить» holds the second step
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
   ];
@@ -418,6 +421,10 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     const key = k as EstMore;
     if (key === "reopen" || key === "decline") return setAsk(key);
     if (key === "signHere") return setSection("sign");
+    if (key === "changeOrder") {
+      if (job) router.push(`/job/${job.id}?co=1`);
+      return;
+    }
     if (key === "copyLink") {
       if (e.token) copyText(clientLink(e.token)).then(() => toast.show(t("ue.linkCopied")), () => toast.show(t("est.menu.copyLinkFail")));
       return;
