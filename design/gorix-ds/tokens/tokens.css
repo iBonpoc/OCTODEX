@@ -307,11 +307,11 @@
   --component-status-pill-pad-l: 7px;
   --component-status-pill-pad-r: 9px;
   --component-status-pill-h-menu: 32;
-  --component-check-list-dot: 20px;
-  --component-check-list-row: 34px;
-  --component-check-list-line: 1px;
+  --component-check-list-dot: 22px;
+  --component-check-list-row: 44px;
   --component-check-list-dash: 1.5;
-  --component-check-list-glyph: 13px;
+  --component-check-list-glyph: 14px;
+  --component-check-list-bar: 4px;
   --component-figure-row-h: 64px;
   --component-figure-row-icon: 40px;
   --component-figure-row-icon-radius: 13;

@@ -30,7 +30,7 @@
    - Build output directory: `apps/mobile/dist`
    - Root directory: **пусто**
    - Environment variables → Add: `NODE_VERSION` = `22`
-4. **Save and Deploy**. Адрес будет `https://octodex.pages.dev`. Пришлите его Claude.
+4. **Save and Deploy**. Адрес будет `https://<проект>.pages.dev`. Пришлите его Claude. (`octodex.pages.dev` — чужой сайт, не наш (#3377); сайт приложения — https://gorix.expo.app.)
 
 ## 2. Supabase: куда ведут письма
 1. https://supabase.com/dashboard/project/kgiaxygsjkyiquhjbxdg/auth/url-configuration
