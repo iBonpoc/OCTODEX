@@ -5961,5 +5961,9 @@ export const en: Dict = {
   "p3594.noneFor": "{who}: no free time on {day}",
   "p3594.startTitle": "Start · {day}",
   "p3594.untilWindow": "Until {time} · the client sees {from}–{to}",
+  "p3594.time": "Time",
+  "p3594.busyWord": "busy",
+  "p3594.legend": "Busy: {ranges}",
+  "p3594.spanWindow": "{span} · the client sees {from}–{to}",
   "p3594.until": "Until {time}",
 };

@@ -5961,5 +5961,9 @@ export const es: Dict = {
   "p3594.noneFor": "{who}: sin hueco libre el {day}",
   "p3594.startTitle": "Inicio · {day}",
   "p3594.untilWindow": "Hasta {time} · el cliente verá {from}–{to}",
+  "p3594.time": "Hora",
+  "p3594.busyWord": "ocupado",
+  "p3594.legend": "Ocupado: {ranges}",
+  "p3594.spanWindow": "{span} · el cliente verá {from}–{to}",
   "p3594.until": "Hasta {time}",
 };

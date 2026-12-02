@@ -5962,6 +5962,10 @@ export const ru = {
   "p3594.noneFor": "{who}: в {day} свободного времени нет",
   "p3594.startTitle": "Начало · {day}",
   "p3594.untilWindow": "До {time} · клиент увидит окно {from}–{to}",
+  "p3594.time": "Время",
+  "p3594.busyWord": "занят",
+  "p3594.legend": "Занято: {ranges}",
+  "p3594.spanWindow": "{span} · клиент увидит окно {from}–{to}",
   "p3594.until": "До {time}",
 } as const;
 

@@ -31,6 +31,7 @@ import { choiceLeadSlot } from "@/ui/choiceRowRule";
 import type { IconKey } from "@/ui/primitives";
 import { initialsOf, peopleSummary } from "@/ui/peopleFieldRule";
 import { nearestWindows } from "@/features/visitWindows";
+import { DaySlotPickerDraft } from "@/features/DaySlotPickerDraft";
 
 import { OptionRows } from "@/ui/optionRow";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -275,64 +276,71 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
     ? t("p3594.untilWindow", { time: companyTime(end, tz), from: companyTime(win.from, tz), to: companyTime(win.to, tz) })
     : t("p3594.until", { time: companyTime(end, tz) });
   const other = f.warnings.filter((w) => w.key !== "busy");
+  // the grey pieces of the strip: the chosen people's visits that day, in minutes of the day
+  const busyPieces = f.techIds.flatMap((id) => dayVisits(db, id, f.day, f.exceptId).filter((v) => !v.allDay).map((v) => {
+    const from = minuteIn(v.start);
+    return { from, to: from + (v.durationMin || 0), who: nameOf(id) };
+  }));
+  const span = `${companyTime(f.value.start, tz)} – ${companyTime(end, tz)}`;
+  const summary = win && win.to !== end ? t("p3594.spanWindow", { span, from: companyTime(win.from, tz), to: companyTime(win.to, tz) }) : span;
+  // «10:30» over the block; «8 AM · 10 · 12 PM · 2 · 4 · 6 PM» under the strip
+  const slotTime = (m: number, form?: "hour" | "bare") => {
+    const full = time(atMinute(f.day, m));
+    if (form === "bare") return full.replace(/\s?[AP]M$/i, "");
+    if (form === "hour") {
+      const h = Math.floor(m / 60) % 12 || 12;
+      return m === f.hours.dayStartMin || m === f.hours.dayEndMin || m === 12 * 60 ? `${h} ${m < 12 * 60 ? "AM" : "PM"}` : String(h);
+    }
+    return full;
+  };
   return (
     <View style={{ gap: space[3] }}>
       {f.allowAllDay ? (
         // «Весь день» over the fields it switches (as All-day in iOS Calendar)
         <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} />
       ) : null}
-      {/* «Дата | Начало» (DS А9, §9 «пара полей — в ряд»); the day «Завтра, 3 дек.» — the same short form with «Весь день» (review 2 п.3) */}
-      <View style={{ gap: space[1] }}>
-        <DateField
-          testID="vf-date"
-          label={t("sch.date")}
-          labelAbove
-          value={f.day}
-          // the chosen hour stays on another day (#3594 review п.4)
-          onChange={(k) => { if (k && k !== f.day) f.setDayOffset(dayOffsetOf(k)); }}
-          beside={f.allDay ? undefined : (
-            <ListSheetField label={t("sch.start")} testID="vf-start" shown={time(f.value.start)} title={t("p3594.startTitle", { day: dayWord(f.day, t, dayOf) })}>
-              {(close) => (
-                <View style={{ gap: space[4] }}>
-                  <ChoiceList<string>
-                    testID="vf-start-list"
-                    label={t("sch.start")}
-                    items={starts.map((m) => ({ key: String(m), title: time(atMinute(f.day, m)), subtitle: busyAt(m) }))}
-                    value={String(f.startMin)}
-                    onChange={(k) => { f.setMinute(Number(k)); close(); }}
-                  />
-                  <NextRow testID="vf-start-other" title={t("p3594.otherTime")} icon="clock" onPress={() => {}} />
-                </View>
-              )}
-            </ListSheetField>
-          )}
-        />
-        {/* the overlap and the hours warn right under the row they are about (review 2 п.7), the same warn line as in the people sheet */}
-        {clashNote ? <StatusNote tone="warn">{clashNote}</StatusNote> : null}
-        {nearest ? <StatusNote tone="warn">{t("p3594.noneFor", { who: whoFull, day: dayOf(f.day) })}</StatusNote> : null}
-        {!nearest ? other.map((w) => <StatusNote key={w.key} tone="warn">{t(`vf.warn.${w.key}` as DictKey)}</StatusNote>) : null}
-      </View>
-      {nearest ? (
-        // an action row 48 «Взять … ›» (verb, «›»): a tap takes the day and the time
-        <NextRow
-          testID="vf-nearest"
-          title={t("p3594.take", { when: `${dayOf(nearest.day)}, ${time(atMinute(nearest.day, nearest.from))}` })}
-          icon="calendar"
-          onPress={() => { f.setDayOffset(dayOffsetOf(nearest.day)); f.setMinute(nearest.from); }}
-        />
-      ) : null}
+      {/* «Дата» alone, the label over it (§9б.2); «Завтра, 3 дек.» */}
+      <DateField
+        testID="vf-date"
+        label={t("sch.date")}
+        labelAbove
+        value={f.day}
+        // the chosen hour stays on another day (#3594 review п.4)
+        onChange={(k) => { if (k && k !== f.day) f.setDayOffset(dayOffsetOf(k)); }}
+      />
       {f.allDay ? null : (
-        <View style={{ gap: space[1] }}>
-          <ListSheetField label={t("sch.duration")} testID="vf-duration" shown={duration(f.duration)} title={t("sch.duration")} height="fit">
-            {(close) => (
-              <View style={{ gap: space[4] }}>
-                <ChoiceList<string> testID="vf-duration-list" label={t("sch.duration")} items={durationChoices(f.duration).map((m) => ({ key: String(m), title: duration(m) }))} value={String(f.duration)} onChange={(k) => { f.setDuration(Number(k)); close(); }} />
-                <NextRow testID="vf-duration-other" title={t("p3594.otherDur")} icon="timer" onPress={() => {}} />
-              </View>
-            )}
-          </ListSheetField>
-          {/* the one summary line (review 2 п.6): the end; the client's window only when it differs */}
-          <T v="caption" tone="mut" tabular>{until}</T>
+        // #3594 round 3 (#3658/#3659): ONE block «Время» — S14 DaySlotPicker of «Встраивание» (here a draft): the small length
+        // capsule, the strip of the working day with the busy pieces and the visit's block; the warnings right under the strip
+        <View style={{ gap: space[2] }}>
+          <DaySlotPickerDraft
+            testID="vf-slot"
+            label={t("p3594.time")}
+            busyWord={t("p3594.busyWord")}
+            legend={busyPieces.length ? t("p3594.legend", { ranges: busyPieces.map((b) => `${time(atMinute(f.day, b.from))} – ${time(atMinute(f.day, b.to))} · ${b.who}`).join(", ") }) : undefined}
+            hours={f.hours}
+            startMin={f.startMin}
+            duration={f.duration}
+            busy={busyPieces}
+            durations={[...durationChoices(f.duration).map((m) => ({ key: m as number | "other", label: duration(m) })), { key: "other" as const, label: t("p3594.otherDur") }]}
+            durationLabel={duration(f.duration)}
+            timeLabel={slotTime}
+            onStart={(m) => f.setMinute(m)}
+            onDuration={f.setDuration}
+          />
+          {clashNote ? <StatusNote tone="warn">{clashNote}</StatusNote> : null}
+          {nearest ? <StatusNote tone="warn">{t("p3594.noneFor", { who: whoFull, day: dayOf(f.day) })}</StatusNote> : null}
+          {!nearest ? other.map((w) => <StatusNote key={w.key} tone="warn">{t(`vf.warn.${w.key}` as DictKey)}</StatusNote>) : null}
+          {nearest ? (
+            <NextRow
+              testID="vf-nearest"
+              title={t("p3594.take", { when: `${dayOf(nearest.day)}, ${time(atMinute(nearest.day, nearest.from))}` })}
+              icon="calendar"
+              onPress={() => { f.setDayOffset(dayOffsetOf(nearest.day)); f.setMinute(nearest.from); }}
+            />
+          ) : null}
+          <NextRow testID="vf-start-other" title={t("p3594.otherTime")} icon="clock" onPress={() => {}} />
+          {/* the one summary line: «10:30 AM – 12:30 PM»; the client's window only when it differs */}
+          <T v="caption" tone="mut" tabular>{summary}</T>
         </View>
       )}
       {planner ? <VisitPeopleField f={f} techs={techs} sub={sub} clashNote={clashNote} /> : <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>}
