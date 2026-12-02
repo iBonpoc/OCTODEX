@@ -51,7 +51,7 @@ export const startMinutes = (slots: number[], chosen: number): number[] =>
   (slots.slice(0, 12).includes(chosen) ? slots.slice(0, 12) : [...slots.slice(0, 11), chosen]).sort((x, y) => x - y);
 
 /** the usual lengths of a visit (DS А8 «Длительность»), the chosen one always among them */
-export const durationChoices = (chosen: number): number[] => [...new Set([30, 60, 90, 120, 180, 240, chosen])].sort((x, y) => x - y);
+export const durationChoices = (chosen: number): number[] => [...new Set([30, 60, 120, 180, 240, chosen])].sort((x, y) => x - y);
 /** every start of the working day by its step (a day with no free slot still offers a time) */
 const dayGrid = (h: { dayStartMin: number; dayEndMin: number; stepMin: number }): number[] => {
   const out: number[] = [];
@@ -234,7 +234,7 @@ function VisitPeopleField({ f, techs, sub, clashNote }: { f: ReturnType<typeof u
 export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof useVisitForm>; noteLabel?: boolean }) {
   const { db, role } = useStore();
   const planner = canPlan([role]);
-  const { t, tn, time, duration, dayOf } = useI18n();
+  const { t, tn, time, duration, dayOf, lang } = useI18n();
   const techs = db.members.filter((m) => m.roles.includes("tech") && !m.pending);
   const range = (v: Visit) => visitWhen(v, time, t("plan5.allDay"));
   const nameOf = (id: ID) => techs.find((m) => m.id === id)?.name ?? "";
@@ -267,7 +267,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
   const sch = scheduleSettingsOf(db.company);
   const bh = businessHoursOf(db.company);
   // no free time this day for the chosen people: the warning, then one action row «Взять …» (review 2 п.4)
-  const nearest = !f.allDay && f.techIds.length && !f.slots.length
+  const nearest = !f.allDay && (f.techIds.length || f.hours.off) && !f.slots.length
     ? nearestWindows(db, f.techIds, addDays(f.day, 1), f.duration, { hoursOf: (d) => formHours(bh, sch.stepMin, d), exceptId: f.exceptId, max: 1 })[0]
     : undefined;
   const whoFull = f.techIds.map(nameOf).filter(Boolean).join(", ");
@@ -276,6 +276,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
     ? t("p3594.untilWindow", { time: companyTime(end, tz), from: companyTime(win.from, tz), to: companyTime(win.to, tz) })
     : t("p3594.until", { time: companyTime(end, tz) });
   const other = f.warnings.filter((w) => w.key !== "busy");
+  const [startSheet, setStartSheet] = useState(false);
   // the grey pieces of the strip: the chosen people's visits that day, in minutes of the day
   const busyPieces = f.techIds.flatMap((id) => dayVisits(db, id, f.day, f.exceptId).filter((v) => !v.allDay).map((v) => {
     const from = minuteIn(v.start);
@@ -308,6 +309,8 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
         // the chosen hour stays on another day (#3594 review п.4)
         onChange={(k) => { if (k && k !== f.day) f.setDayOffset(dayOffsetOf(k)); }}
       />
+      {/* «дата → мастер → время» (DS §9 вводная; crm round 3): the strip shows the busy time of the people chosen above it */}
+      {planner ? <VisitPeopleField f={f} techs={techs} sub={sub} clashNote={clashNote} /> : <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>}
       {f.allDay ? null : (
         // #3594 round 3 (#3658/#3659): ONE block «Время» — S14 DaySlotPicker of «Встраивание» (here a draft): the small length
         // capsule, the strip of the working day with the busy pieces and the visit's block; the warnings right under the strip
@@ -316,7 +319,8 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
             testID="vf-slot"
             label={t("p3594.time")}
             busyWord={t("p3594.busyWord")}
-            legend={busyPieces.length ? t("p3594.legend", { ranges: busyPieces.map((b) => `${time(atMinute(f.day, b.from))} – ${time(atMinute(f.day, b.to))} · ${b.who}`).join(", ") }) : undefined}
+            offWord={t("schs.dayOff")}
+            off={!!f.hours.off}
             hours={f.hours}
             startMin={f.startMin}
             duration={f.duration}
@@ -324,11 +328,19 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
             durations={[...durationChoices(f.duration).map((m) => ({ key: m as number | "other", label: duration(m) })), { key: "other" as const, label: t("p3594.otherDur") }]}
             durationLabel={duration(f.duration)}
             timeLabel={slotTime}
+            busyTip={(b) => t("p3594.busyWho", { who: b.who, ranges: `${slotTime(b.from)} – ${slotTime(b.to)}` })}
             onStart={(m) => f.setMinute(m)}
             onDuration={f.setDuration}
+            onTimePress={() => setStartSheet(true)}
+            legend={f.techIds.length > 1 && busyPieces.length ? <T v="caption" tone="mut">{t("p3594.legend", { ranges: busyPieces.map((b) => `${slotTime(b.from)} – ${slotTime(b.to)} · ${b.who}`).join(", ") })}</T> : undefined}
+            hint={t("p3594.hint")}
           />
+          {/* what the client is told — one line, only when it differs from the visit's time */}
+          {win && win.to !== end ? <T v="caption" tone="mut">{t("p3594.clientWindow", { from: companyTime(win.from, tz), to: companyTime(win.to, tz) })}</T> : null}
           {clashNote ? <StatusNote tone="warn">{clashNote}</StatusNote> : null}
-          {nearest ? <StatusNote tone="warn">{t("p3594.noneFor", { who: whoFull, day: dayOf(f.day) })}</StatusNote> : null}
+          {/* a day off says so on the strip itself; a working day with nothing free — the warning */}
+          {f.hours.off ? <View testID="vf-day-off"><T v="caption" tone="mut">{t("p3594.dayOffLine", { day: weekdayOf(f.day, lang) })}</T></View> : null}
+          {nearest && !f.hours.off ? <StatusNote tone="warn">{t("p3594.noneFor", { who: whoFull, day: dayOf(f.day) })}</StatusNote> : null}
           {!nearest ? other.map((w) => <StatusNote key={w.key} tone="warn">{t(`vf.warn.${w.key}` as DictKey)}</StatusNote>) : null}
           {nearest ? (
             <NextRow
@@ -338,12 +350,21 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
               onPress={() => { f.setDayOffset(dayOffsetOf(nearest.day)); f.setMinute(nearest.from); }}
             />
           ) : null}
-          <NextRow testID="vf-start-other" title={t("p3594.otherTime")} icon="clock" onPress={() => {}} />
-          {/* the one summary line: «10:30 AM – 12:30 PM»; the client's window only when it differs */}
-          <T v="caption" tone="mut" tabular>{summary}</T>
+          {/* the day's list of starts — opened by the time over the block; «Другое время…» — its last row */}
+          <Sheet visible={startSheet} onClose={() => setStartSheet(false)} title={t("p3594.startTitle", { day: dayWord(f.day, t, dayOf) })} height="large">
+            <View style={{ gap: space[4] }}>
+              <ChoiceList<string>
+                testID="vf-start-list"
+                label={t("sch.start")}
+                items={starts.map((m) => ({ key: String(m), title: time(atMinute(f.day, m)), subtitle: busyAt(m) }))}
+                value={String(f.startMin)}
+                onChange={(k) => { f.setMinute(Number(k)); setStartSheet(false); }}
+              />
+              <NextRow testID="vf-start-other" title={t("p3594.otherTime")} icon="clock" onPress={() => {}} />
+            </View>
+          </Sheet>
         </View>
       )}
-      {planner ? <VisitPeopleField f={f} techs={techs} sub={sub} clashNote={clashNote} /> : <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>}
       {noteLabel ? (
         <Field label={t("lead.book.note")}>
           <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
@@ -353,6 +374,12 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
     </View>
   );
 }
+
+/** «Воскресенье» — the weekday of a company day, in the interface language */
+const weekdayOf = (d: DayKey, lang: string) => {
+  const w = new Intl.DateTimeFormat(lang === "en" ? "en-US" : lang === "es" ? "es-US" : "ru-RU", { weekday: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
 
 /** «Завтра, чт 3 дек.» / «чт 3 дек.» — the sheet's title */
 const dayWord = (d: DayKey, t: ReturnType<typeof useI18n>["t"], dayOf: (d: DayKey) => string) => {

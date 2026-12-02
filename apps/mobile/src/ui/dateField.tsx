@@ -65,7 +65,15 @@ export function DateField({
   const first = min ?? today;
   const word = value === today ? t("common.today") : value === tomorrow ? t("common.tomorrow") : null;
   // in a row with `beside` the half is narrow: the day alone («пт, 20 нояб.»), the calendar still marks today
-  const shown = value ? (word ? (beside || labelAbove ? `${word}, ${dayOf(value).replace(/^[^,]+,\s*/, "")}` : `${word}, ${dayOf(value)}`) : dayOf(value)) : null;
+  // in a pair the half is narrow: «Завтра, 3 дек.»; alone with the label over it — the full А7 «Завтра, чт 3 дек.» / «Вс, 6 дек.» (#3594 draft)
+  const cap1 = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
+  const shown = value
+    ? beside
+      ? word ? `${word}, ${dayOf(value).replace(/^[^,]+,\s*/, "")}` : dayOf(value)
+      : labelAbove
+        ? word ? `${word}, ${dayOf(value).replace(",", "")}` : cap1(dayOf(value))
+        : word ? `${word}, ${dayOf(value)}` : dayOf(value)
+    : null;
   // the focus goes back to the row (as SelectField does when its picker closes, DS А3)
   const back = () => {
     if (Platform.OS === "web") {

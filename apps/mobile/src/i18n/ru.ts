@@ -5966,6 +5966,9 @@ export const ru = {
   "p3594.busyWord": "занят",
   "p3594.legend": "Занято: {ranges}",
   "p3594.spanWindow": "{span} · клиент увидит окно {from}–{to}",
+  "p3594.dayOffLine": "{day} — выходной",
+  "p3594.hint": "Нажмите или тяните",
+  "p3594.clientWindow": "Клиент увидит окно {from}–{to}",
   "p3594.until": "До {time}",
 } as const;
 

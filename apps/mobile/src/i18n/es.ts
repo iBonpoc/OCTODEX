@@ -5965,5 +5965,8 @@ export const es: Dict = {
   "p3594.busyWord": "ocupado",
   "p3594.legend": "Ocupado: {ranges}",
   "p3594.spanWindow": "{span} · el cliente verá {from}–{to}",
+  "p3594.dayOffLine": "{day}: día libre",
+  "p3594.hint": "Toque o arrastre",
+  "p3594.clientWindow": "El cliente verá la ventana {from}–{to}",
   "p3594.until": "Hasta {time}",
 };
