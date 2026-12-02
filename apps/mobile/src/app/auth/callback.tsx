@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { useAuth } from "@/cloud/auth";
@@ -26,10 +26,12 @@ export default function AuthCallback() {
 
   // the address itself: an error from Google / Supabase, or (a phone) a code to exchange here
   useEffect(() => {
-    const href = typeof location !== "undefined" ? location.href : url;
+    // the site reads its own address; a phone — the link the app was opened with (location there is the bundle's, review №2)
+    const web = Platform.OS === "web";
+    const href = web && typeof location !== "undefined" ? location.href : url;
     const p = parseCallback(href);
     if (p && "error" in p) return setErr(t(socialError(p.error)));
-    if (p && "code" in p && typeof location === "undefined" && !auth.session) {
+    if (p && "code" in p && !web && !auth.session) {
       void finishCallback(href!).then((r) => {
         if (r && r !== "cancel") setErr(t(socialError(r)));
       });

@@ -1,18 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("expo-crypto", async () => {
-  const { createHash, randomBytes } = await import("node:crypto");
-  return {
-    getRandomBytes: (n: number) => new Uint8Array(randomBytes(n)),
-    digestStringAsync: async (_a: string, s: string) => createHash("sha256").update(s).digest("hex"),
-    CryptoDigestAlgorithm: { SHA256: "SHA-256" },
-  };
-});
 vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 
 import { createHash } from "node:crypto";
-import { appleName, appleNonce, parseCallback, socialButtons, socialError } from "../src/cloud/socialAuth";
+import { appleName, appleNonce, finishCallback, parseCallback, signInApple, signInGoogle, socialButtons, socialError, type AppleDeps, type GoogleDeps } from "../src/cloud/socialAuth";
+import { randomBytes } from "node:crypto";
+const nodeCrypto = { bytes: (n: number) => new Uint8Array(randomBytes(n)), sha256: async (x: string) => createHash("sha256").update(x).digest("hex") };
 import { PENDING_LEGAL_KEY, PENDING_SOCIAL_TTL_MS, peekAgreement, rememberAgreement, rememberSocialAgreement } from "../src/features/legal";
 
 // #1822, spec 52 §15.6
@@ -22,15 +16,18 @@ describe("socialButtons — С1", () => {
     expect(socialButtons({ os: "ios", appleAvailable: false })).toEqual({ apple: false, google: true }); // Expo Go, an old iOS
     expect(socialButtons({ os: "web", appleAvailable: true })).toEqual({ apple: false, google: true }); // no web secret yet (#3396)
     expect(socialButtons({ os: "android", appleAvailable: false })).toEqual({ apple: false, google: true });
+    // a PR preview is not in Supabase's return list: Google would land on the main site — no button there
+    expect(socialButtons({ os: "web", appleAvailable: false, host: "gorix--pr1822.expo.app" })).toEqual({ apple: false, google: false });
+    expect(socialButtons({ os: "web", appleAvailable: false, host: "gorix.expo.app" }).google).toBe(true);
   });
 });
 
 describe("appleNonce — С2", () => {
   it("Apple gets the sha256 of the raw nonce, Supabase the raw one; a new one each time", async () => {
-    const a = await appleNonce();
+    const a = await appleNonce(nodeCrypto);
     expect(a.raw).toMatch(/^[0-9a-f]{64}$/);
     expect(a.hashed).toBe(createHash("sha256").update(a.raw).digest("hex"));
-    expect((await appleNonce()).raw).not.toBe(a.raw);
+    expect((await appleNonce(nodeCrypto)).raw).not.toBe(a.raw);
   });
 });
 
@@ -113,5 +110,75 @@ describe("rememberSocialAgreement — С6", () => {
     expect(await peekAgreement(s, "a@a.test")).not.toBeNull();
     expect(await peekAgreement(s, "b@a.test", Date.now(), { providers: ["google"], signedInAt: at(Date.now()) })).toBeNull();
     expect(s.m.has(PENDING_LEGAL_KEY)).toBe(true);
+  });
+});
+
+// the flows with fake Apple / Google / Supabase: what goes where (С2, С3, С4)
+describe("signInApple — С2, С4", () => {
+  const deps = (o: Partial<AppleDeps> = {}) => {
+    const calls: Record<string, unknown[]> = { sheet: [], signIn: [], saveName: [] };
+    const d: AppleDeps = {
+      nonce: async () => ({ raw: "RAW", hashed: "HASHED" }),
+      sheet: async (h) => (calls.sheet.push(h), { identityToken: "tok", fullName: { givenName: "Ana", familyName: "López" } }),
+      signIn: async (t, n) => (calls.signIn.push([t, n]), { error: null, userId: "u1", keptName: null, email: "x@privaterelay.appleid.com" }),
+      saveName: async (...a) => void calls.saveName.push(a),
+      ...o,
+    };
+    return { d, calls };
+  };
+  it("Apple gets the HASHED nonce, Supabase the RAW one; the first name is saved", async () => {
+    const { d, calls } = deps();
+    expect(await signInApple(d)).toBeNull();
+    expect(calls.sheet).toEqual(["HASHED"]);
+    expect(calls.signIn).toEqual([["tok", "RAW"]]);
+    expect(calls.saveName).toEqual([["u1", "Ana López", "x@privaterelay.appleid.com"]]);
+  });
+  it("a closed sheet is silence; Supabase's refusal is its text; no name over a kept one", async () => {
+    expect(await signInApple(deps({ sheet: async () => { throw Object.assign(new Error("x"), { code: "ERR_REQUEST_CANCELED" }); } }).d)).toBe("cancel");
+    expect(await signInApple(deps({ signIn: async () => ({ error: "Invalid id token" }) }).d)).toBe("Invalid id token");
+    const kept = deps({ signIn: async () => ({ error: null, userId: "u1", keptName: "Ana" }) });
+    expect(await signInApple(kept.d)).toBeNull();
+    expect(kept.calls.saveName).toEqual([]);
+  });
+});
+
+describe("signInGoogle / finishCallback — С3", () => {
+  const deps = (o: Partial<GoogleDeps> = {}) => {
+    const calls: Record<string, unknown[]> = { start: [], window: [], exchange: [] };
+    const d: GoogleDeps = {
+      web: false,
+      origin: "",
+      start: async (r, skip) => (calls.start.push([r, skip]), { url: "https://x.supabase.co/auth/v1/authorize?provider=google", error: null }),
+      window: async (u, back) => (calls.window.push([u, back]), "gorix://auth/callback?code=c-1"),
+      exchange: async (c) => (calls.exchange.push(c), null),
+      ...o,
+    };
+    return { d, calls };
+  };
+  it("a phone: the window returns to gorix://auth/callback, its code is exchanged", async () => {
+    const { d, calls } = deps();
+    expect(await signInGoogle(d)).toBeNull();
+    expect(calls.start).toEqual([["gorix://auth/callback", true]]);
+    expect(calls.window[0]).toEqual(["https://x.supabase.co/auth/v1/authorize?provider=google", "gorix://auth/callback"]);
+    expect(calls.exchange).toEqual(["c-1"]);
+  });
+  it("the site leaves for Google with its own /auth/callback", async () => {
+    const { d, calls } = deps({ web: true, origin: "https://gorix.expo.app" });
+    expect(await signInGoogle(d)).toBe("redirect");
+    expect(calls.start).toEqual([["https://gorix.expo.app/auth/callback", false]]);
+  });
+  it("a closed window or «Cancel» on Google's page is silence; nothing is exchanged", async () => {
+    const closed = deps({ window: async () => null });
+    expect(await signInGoogle(closed.d)).toBe("cancel");
+    const denied = deps({ window: async () => "gorix://auth/callback?error=access_denied&code=zz" });
+    expect(await signInGoogle(denied.d)).toBe("cancel");
+    expect([...closed.calls.exchange, ...denied.calls.exchange]).toEqual([]);
+  });
+  it("one code is exchanged once (Android: the window and the app's own link)", async () => {
+    const seen: string[] = [];
+    const ex = async (c: string) => (seen.push(c), null);
+    expect(await finishCallback("gorix://auth/callback?code=once-1", ex)).toBeNull();
+    expect(await finishCallback("gorix://auth/callback?code=once-1", ex)).toBe("cancel");
+    expect(seen).toEqual(["once-1"]);
   });
 });

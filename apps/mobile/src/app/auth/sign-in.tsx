@@ -138,7 +138,19 @@ export default function SignIn() {
       on = false;
     };
   }, []);
-  const social = socialButtons({ os: Platform.OS, appleAvailable: appleOk });
+  const social = socialButtons({ os: Platform.OS, appleAvailable: appleOk, host: Platform.OS === "web" && typeof location !== "undefined" ? location.hostname : null });
+  // the site left for Google and the person came back with «Назад» (the page restored from the browser's cache): the
+  // buttons answer again
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const back = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      running.current = false;
+      setBusy(false);
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
   /** Apple / Google: the same tick first; closing the sheet or the window is silence; the site leaves for Google */
   const signInSocial = async (via: "apple" | "google") => {
     if (busy || running.current) return;
