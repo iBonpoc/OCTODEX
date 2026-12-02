@@ -5894,6 +5894,12 @@ export const es: Dict = {
   "line.paidAll": "Pagado {paid}",
   "line.owes": "debe {due}",
   "line.noDebt": "sin deuda",
+  // #2799 (founder #2768 В5 (б)): a late visit the day of its window, «Не состоялся» from the next day
+  "v2799.lateFor": "Con retraso · {d}",
+  "v2799.notLeft": "No ha salido",
+  "v2799.enRoute": "En camino",
+  "v2799.enRouteSince": "En camino desde las {time}",
+  "v2799.moveWhy": "La hora de la visita ya pasó: elija otra",
   // #3061 resumen del cliente
   "ov3061.important": "Para tener en cuenta",
   "ov3061.ahead": "Próximo",
@@ -5923,4 +5929,7 @@ export const es: Dict = {
   "v3245.noTech": "Sin técnico: irá a «Requiere atención»",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Terminando la verificación antispam: si arriba aparece una casilla, márquela.",
+  // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
+  "c3360.captcha": "Protección antispam",
+  "c3360.captchaHint": "Normalmente no hay que pulsar nada. Una solicitud sin la verificación espera su decisión.",
 };

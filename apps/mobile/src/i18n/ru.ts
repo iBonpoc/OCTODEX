@@ -210,7 +210,7 @@ export const ru = {
   "st.inspection": "Осмотр",
   "st.unassigned": "Не назначен",
   "st.late": "Опаздывает",
-  "st.missed": "Пропущен",
+  "st.missed": "Не состоялся",
 
   "visits.title": "Мои выезды",
   "visits.empty": "На сегодня выездов нет",
@@ -5685,10 +5685,10 @@ export const ru = {
   "w2a.lateN.few": "{n} опаздывают",
   "w2a.lateN.many": "{n} опаздывают",
   "w2a.lateN.other": "{n} опаздывают",
-  "w2a.missedN.one": "{n} пропущен",
-  "w2a.missedN.few": "{n} пропущено",
-  "w2a.missedN.many": "{n} пропущено",
-  "w2a.missedN.other": "{n} пропущено",
+  "w2a.missedN.one": "{n} не состоялся",
+  "w2a.missedN.few": "{n} не состоялись",
+  "w2a.missedN.many": "{n} не состоялись",
+  "w2a.missedN.other": "{n} не состоялись",
   "w2a.onSite": "на месте",
   "w2a.checklist": "чек-лист",
   "w2a.tech": "мастер",
@@ -5895,6 +5895,12 @@ export const ru = {
   "line.paidAll": "Оплачено {paid}",
   "line.owes": "должен {due}",
   "line.noDebt": "долга нет",
+  // #2799 (founder #2768 В5 (б)): a late visit the day of its window, «Не состоялся» from the next day
+  "v2799.lateFor": "Опаздывает · {d}",
+  "v2799.notLeft": "Не выехал",
+  "v2799.enRoute": "В пути",
+  "v2799.enRouteSince": "В пути с {time}",
+  "v2799.moveWhy": "Время выезда прошло — выберите новое",
   // #3061 «Обзор» клиента: группы с заголовками, закреплённая заметка — кто, когда, кто видит, «Открепить»
   "ov3061.important": "Важно знать",
   "ov3061.ahead": "Впереди",
@@ -5924,6 +5930,9 @@ export const ru = {
   "v3245.noTech": "Без мастера — попадёт в «Требует внимания»",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Заканчиваем проверку от спама — если выше появилось поле, отметьте его.",
+  // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
+  "c3360.captcha": "Защита от спама",
+  "c3360.captchaHint": "Обычно нажимать ничего не нужно. Заявка без проверки ждёт вашего решения.",
 } as const;
 
 export type DictKey = keyof typeof ru;

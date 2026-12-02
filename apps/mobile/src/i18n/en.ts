@@ -211,7 +211,7 @@ export const en: Dict = {
   "st.inspection": "Estimate visit",
   "st.unassigned": "Unassigned",
   "st.late": "Running late",
-  "st.missed": "Missed",
+  "st.missed": "Didn't happen",
 
   "visits.title": "My visits",
   "visits.empty": "No visits today",
@@ -5685,10 +5685,10 @@ export const en: Dict = {
   "w2a.lateN.few": "{n} running late",
   "w2a.lateN.many": "{n} running late",
   "w2a.lateN.other": "{n} running late",
-  "w2a.missedN.one": "{n} missed",
-  "w2a.missedN.few": "{n} missed",
-  "w2a.missedN.many": "{n} missed",
-  "w2a.missedN.other": "{n} missed",
+  "w2a.missedN.one": "{n} didn't happen",
+  "w2a.missedN.few": "{n} didn't happen",
+  "w2a.missedN.many": "{n} didn't happen",
+  "w2a.missedN.other": "{n} didn't happen",
   "w2a.onSite": "on site",
   "w2a.checklist": "checklist",
   "w2a.tech": "tech",
@@ -5894,6 +5894,12 @@ export const en: Dict = {
   "line.paidAll": "Paid {paid}",
   "line.owes": "owes {due}",
   "line.noDebt": "no balance",
+  // #2799 (founder #2768 В5 (б)): a late visit the day of its window, «Не состоялся» from the next day
+  "v2799.lateFor": "Running late · {d}",
+  "v2799.notLeft": "Not left yet",
+  "v2799.enRoute": "On the way",
+  "v2799.enRouteSince": "On the way since {time}",
+  "v2799.moveWhy": "The visit's time has passed — pick a new one",
   // #3061 the client's overview
   "ov3061.important": "Good to know",
   "ov3061.ahead": "Coming up",
@@ -5923,4 +5929,7 @@ export const en: Dict = {
   "v3245.noTech": "No technician — it goes to “Needs attention”",
   // #3313: «Send» waits for the spam check on the request page /f/ (Managed may ask for a tick)
   "c3313.wait": "Finishing the spam check — if a box shows above, tick it.",
+  // #3360: «Приём заявок» — the switch of the form's spam protection (Turnstile), on by default
+  "c3360.captcha": "Spam protection",
+  "c3360.captchaHint": "Usually nothing to tap. A request without the check waits for your decision.",
 };
