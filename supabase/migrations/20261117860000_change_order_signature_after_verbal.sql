@@ -4,6 +4,10 @@
 -- the job's journal notes it; the change order, the job's sum and the invoices do not change (the money was approved
 -- once). The answer stays «replay» with signature_added: true. A manual call on an approved change order — «replay», as
 -- before; an on_site one when a signature is already there — «replay», nothing written twice.
+-- A cancelled or deleted job takes no late signature (change_order_job_closed: the record would say the client confirmed
+-- work that is not there); a closed one does — the money was approved, the signature is evidence (spec 82 §4.3).
+-- Once only: a partial unique index on change_order_approvals (one on_site approval per change order), besides the job's
+-- lock; a signature that lost the race answers replay with already_signed (the app tells the tech it was not kept).
 -- The same signature (rule 16: no new arguments, the body only — the latest body of 20261117840000).
 -- Words: «договор мы не меняем» (#2934) — a change order is «Доп. работы №N к смете», the signed estimate never changes.
 -- Test: supabase/tests/core_rls.sql T519.
@@ -54,6 +58,9 @@ begin
     if p_method = 'on_site'
        and not exists (select 1 from public.change_order_approvals a
                         where a.company_id = co.company_id and a.change_order_id = co.id and a.channel = 'on_site') then
+      if j.deleted_at is not null or j.status = 'cancelled' then
+        raise exception 'change order: the job is closed' using errcode = '22023', hint = 'change_order_job_closed';
+      end if;
       if nullif(btrim(p_signature_svg), '') is null or p_consent is not true or octet_length(p_signature_svg) > 65536 then
         raise exception 'change order: a signature and the consent are needed' using errcode = '22023', hint = 'change_order_signature_required';
       end if;
@@ -76,7 +83,8 @@ begin
                                 'invoice_id', co.billed_invoice_id, 'signature_added', true);
     end if;
     return jsonb_build_object('status', 'replay', 'id', co.id, 'number', co.number, 'contract_total_cents', j.contract_total_cents,
-                              'invoice_id', co.billed_invoice_id);
+                              'invoice_id', co.billed_invoice_id,
+                              'already_signed', p_method = 'on_site');
   end if;
   if co.deleted_at is not null then
     raise exception 'change order: no such change order' using errcode = '42501';
@@ -198,3 +206,8 @@ end;
 $$;
 revoke all on function public.change_order_approve(uuid, text, text, boolean, bigint, bigint) from public, anon;
 grant execute on function public.change_order_approve(uuid, text, text, boolean, bigint, bigint) to authenticated;
+
+-- one client signature per change order (defence in depth under the job's lock; the table is new — no concurrently)
+-- rule16: small (change_order_approvals is new, empty in production)
+create unique index if not exists change_order_approvals_one_signature
+  on public.change_order_approvals (company_id, change_order_id) where channel = 'on_site' and decision = 'approved';
