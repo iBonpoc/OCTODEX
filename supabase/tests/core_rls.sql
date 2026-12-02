@@ -20381,4 +20381,47 @@ reset role;
 rollback;
 \echo 'T486 Apple token exchange: once a minute ok'
 
+-- T492 (#3557, spec 83 §5.2): the photo underlay of a Gutters drawing (gutter_measurements.underlay). The office sets it;
+-- an OLD phone's measurement.save (a full row without the field — PostgREST upsert updates the columns it sends) keeps it;
+-- null clears it. Refused: a photo of another measurement, not an id, not an object, over 4 KB, a paper not in the list,
+-- not 4 corners.
+begin;
+:as_super
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = now() + interval '7 days';
+insert into public.gutter_measurements (id, company_id, label, created_by) values
+  ('9e492000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T492', 'a0000000-0000-0000-0000-000000000001'),
+  ('9e492000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T492 other', 'a0000000-0000-0000-0000-000000000001');
+insert into public.files (id, company_id, kind, measurement_id) values
+  ('f4920000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'photo', '9e492000-0000-4000-8000-000000000001'),
+  ('f4920000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'photo', '9e492000-0000-4000-8000-000000000002');
+:as_office_a
+update public.gutter_measurements set underlay = '{"photoId":"f4920000-0000-4000-8000-000000000001","corners":[[10,10],[900,12],[905,1200],[8,1190]],"paper":"letter","landscape":false,"scale":null,"opacity":0.35}'::jsonb where id = '9e492000-0000-4000-8000-000000000001';
+select tst.ok((select underlay ->> 'paper' from public.gutter_measurements where id = '9e492000-0000-4000-8000-000000000001') = 'letter',
+              'T492 the office sets the underlay of a measurement to its own photo');
+-- an old phone: measurement.save as a full row WITHOUT underlay (the upsert updates the columns sent)
+insert into public.gutter_measurements (id, company_id, property_id, lead_id, label, status, deleted_at)
+values ('9e492000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, null, 'T492 renamed', 'draft', null)
+on conflict (id) do update set company_id = excluded.company_id, property_id = excluded.property_id, lead_id = excluded.lead_id,
+  label = excluded.label, status = excluded.status, deleted_at = excluded.deleted_at;
+select tst.ok((select underlay is not null and label = 'T492 renamed' from public.gutter_measurements where id = '9e492000-0000-4000-8000-000000000001'),
+              'T492 an old phone''s measurement.save without the field keeps the underlay (rule 16)');
+select tst.fails_like($q$update public.gutter_measurements set underlay = jsonb_set('{"photoId":"f4920000-0000-4000-8000-000000000001","corners":[[10,10],[900,12],[905,1200],[8,1190]],"paper":"letter","landscape":false,"scale":null,"opacity":0.35}'::jsonb, '{photoId}', '"f4920000-0000-4000-8000-000000000002"') where id = '9e492000-0000-4000-8000-000000000001'$q$,
+                      '%underlay_photo%', 'T492 a photo of another measurement — refused');
+select tst.fails_like($q$update public.gutter_measurements set underlay = jsonb_set('{"photoId":"f4920000-0000-4000-8000-000000000001","corners":[[10,10],[900,12],[905,1200],[8,1190]],"paper":"letter","landscape":false,"scale":null,"opacity":0.35}'::jsonb, '{photoId}', '"x"') where id = '9e492000-0000-4000-8000-000000000001'$q$,
+                      '%underlay_photo%', 'T492 a photoId that is not an id — refused');
+select tst.fails_like($q$update public.gutter_measurements set underlay = '[1]'::jsonb where id = '9e492000-0000-4000-8000-000000000001'$q$,
+                      '%underlay_check%', 'T492 not an object — refused');
+select tst.fails_like($q$update public.gutter_measurements set underlay = jsonb_set('{"photoId":"f4920000-0000-4000-8000-000000000001","corners":[[10,10],[900,12],[905,1200],[8,1190]],"paper":"letter","landscape":false,"scale":null,"opacity":0.35}'::jsonb, '{note}', to_jsonb(repeat('x', 5000))) where id = '9e492000-0000-4000-8000-000000000001'$q$,
+                      '%underlay_check%', 'T492 over 4 KB — refused');
+select tst.fails_like($q$update public.gutter_measurements set underlay = jsonb_set('{"photoId":"f4920000-0000-4000-8000-000000000001","corners":[[10,10],[900,12],[905,1200],[8,1190]],"paper":"letter","landscape":false,"scale":null,"opacity":0.35}'::jsonb, '{paper}', '"napkin"') where id = '9e492000-0000-4000-8000-000000000001'$q$,
+                      '%underlay_check%', 'T492 a paper not in the list — refused');
+select tst.fails_like($q$update public.gutter_measurements set underlay = jsonb_set('{"photoId":"f4920000-0000-4000-8000-000000000001","corners":[[10,10],[900,12],[905,1200],[8,1190]],"paper":"letter","landscape":false,"scale":null,"opacity":0.35}'::jsonb, '{corners}', '[[0,0],[1,1],[2,2]]') where id = '9e492000-0000-4000-8000-000000000001'$q$,
+                      '%underlay_check%', 'T492 three corners — refused');
+update public.gutter_measurements set underlay = null where id = '9e492000-0000-4000-8000-000000000001';
+select tst.ok((select underlay is null from public.gutter_measurements where id = '9e492000-0000-4000-8000-000000000001'), 'T492 null clears it');
+reset role;
+rollback;
+\echo 'T492 the underlay of a Gutters measurement: set, kept by an old phone, checked (#3557)'
+
 \echo 'ALL TESTS PASSED'
