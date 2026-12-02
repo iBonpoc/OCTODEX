@@ -2710,7 +2710,6 @@ export const es: Dict = {
   "w6.task.f.open": "Abiertas",
   "w6.task.f.overdue": "Vencidas",
   "w6.task.f.done": "Hechas",
-  "w6.task.emptySearch": "No se encontraron tareas",
   "w6.task.emptyDone": "Aún no hay tareas hechas",
   "w6.task.emptyHint": "Una tarea se relaciona con un cliente, prospecto, trabajo o propiedad. Con hora aparece en el Plan.",
   // wave 7б-1 «Работы и выезды»: personal settings
@@ -5531,7 +5530,6 @@ export const es: Dict = {
   "proto.leads.dupSign": "¿Duplicado?",
   "proto.leads.dups": "Ya existe",
   "proto.leads.emptyChip": "No hay clientes potenciales aquí",
-  "proto.leads.emptySearch": "No se encontró nada",
   "proto.leads.f.archive": "Archivo",
   "proto.leads.f.booked": "Agendados",
   "proto.leads.f.estimate": "Presupuesto",
