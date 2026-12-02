@@ -5947,10 +5947,10 @@ export const en: Dict = {
   "ds.cw.wonHint": "“Client” — no manual transitions: the badge has no “⌄” and does not press",
   "ds.cw.offlineHint": "Offline: a transition that needs the server is pale; a tap says “Needs a connection”",
   // #1832 (Screens №3): the window at the save of an estimate at a loss — a warning, not a ban (the founder 02.12)
-  "est.loss.saveQ": "This estimate is at a loss. Save anyway?",
-  "est.loss.sendQ": "This estimate is at a loss. Send anyway?",
+  "est.loss.saveQ": "Save this estimate at a loss?",
+  "est.loss.profit": "Profit −{sum}.",
+  "est.loss.optProfit": "Option “{name}”: profit −{sum}.",
   "est.loss.lines": "Lines below cost: {n}.",
-  "est.loss.profit": "Estimate profit: at a loss of {sum}.",
-  "est.loss.save": "Save anyway",
-  "est.loss.send": "Send anyway",
+  "est.loss.save": "Save",
+  "est.loss.note": "This estimate is at a loss. {what}",
 };

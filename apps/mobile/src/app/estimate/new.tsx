@@ -59,7 +59,7 @@ import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, use
 import { draftCtx, draftSnapshot, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { barSteps, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine } from "@/features/estimate/editSession";
-import { lossCheck } from "@/features/estimate/lossCheck";
+import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
@@ -912,15 +912,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // Р4: only «Мои правки» goes on; «Назад» and Esc stay with the edits, nothing saved
     return takeMine(k) ? "go" : "stop";
   };
-  /** #1832: the estimate in the red (a line below its cost, or the profit after the discount) — asked once per press; who does not see costs — never */
+  /** #1832: «Готово» of an estimate in the red asks only when the loss is new or deeper than in the saved version (lossGrew); «Отправить»
+   *  never asks (DS Б3: no dialog at the send) — the send sheet says it; who does not see costs — never */
   const askLoss = async (clean: EstimateDoc, send: boolean): Promise<"go" | "stop"> => {
+    if (send) return "go";
     const loss = lossCheck(clean, seeCosts);
-    if (!loss) return "go";
-    const text = [loss.lines ? t("est.loss.lines", { n: String(loss.lines) }) : "", loss.profit !== null ? t("est.loss.profit", { sum: docMoney(Math.abs(loss.profit)) }) : ""].filter(Boolean).join(" ");
+    if (!loss || !lossGrew(existing?.doc ? lossCheck(existing.doc, seeCosts) : null, loss)) return "go";
     const k = await ask({
-      title: t(send ? "est.loss.sendQ" : "est.loss.saveQ"),
-      text,
-      actions: [{ key: "back", label: t("k1.back"), tone: "cancel", testID: "est-loss-back" }, { key: "go", label: t(send ? "est.loss.send" : "est.loss.save"), tone: "primary", testID: "est-loss-go" }],
+      title: t("est.loss.saveQ"),
+      text: lossWords(loss, t, docMoney),
+      actions: [{ key: "back", label: t("k1.back"), tone: "cancel", testID: "est-loss-back" }, { key: "go", label: t("est.loss.save"), tone: "primary", testID: "est-loss-go" }],
       testID: "est-loss-ask",
     });
     return k === "go" ? "go" : "stop";
@@ -955,8 +956,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       savingRef.current = false;
       return;
     }
-    // #1832 (founder 02.12: «запрещать не надо, но нужно предупреждать… при сохранении диалоговое окно»): in the red — a question,
-    // never a ban; «Назад» keeps the edits on the screen
+    // #1832 (founder 02.12: «запрещать не надо, но нужно предупреждать… при сохранении диалоговое окно»): a new or deeper loss —
+    // a question at «Готово», never a ban; «Назад» keeps the edits on the screen
     if ((await askLoss(clean, send)) === "stop") {
       savingRef.current = false;
       return;
