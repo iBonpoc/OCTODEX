@@ -114,10 +114,16 @@ export function changeOrderApproveOp(
   method: "manual" | "on_site",
   svg: string | undefined,
   ownSaveWaits: boolean,
-): { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; op: CoApproveOp } {
+): { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; op: CoApproveOp | null; signatureOnly?: true } {
   if (!co) return { ok: false, reason: "not_found" };
-  if (co.status !== "draft" && co.status !== "sent") return { ok: false, reason: "locked" };
   if (method === "on_site" && !svg?.trim()) return { ok: false, reason: "signature_required" };
+  if (co.status === "approved") {
+    // the client signs after the office's «Клиент согласился» (#3718): the same call, on_site — the server keeps the signature
+    // as a second approval row; nothing about the money changes. Signed on site already, or another «yes» — a replay, nothing sent
+    if (method !== "on_site" || co.approvalMethod === "on_site") return { ok: true, op: null };
+    return { ok: true, signatureOnly: true, op: { k: "co.approve", id: co.id, jobId: co.jobId, method, svg, consent: true, expectedCents: co.amountCents } };
+  }
+  if (co.status !== "draft" && co.status !== "sent") return { ok: false, reason: "locked" };
   const version = !co.local && co.rowVersion !== undefined && !ownSaveWaits ? co.rowVersion : undefined;
   return {
     ok: true,

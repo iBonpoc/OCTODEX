@@ -87,6 +87,15 @@ describe("unit:changeOrders", () => {
       expect(changeOrderApproveOp(server, "on_site", " ", false)).toEqual({ ok: false, reason: "signature_required" });
       expect(changeOrderApproveOp({ ...server, status: "declined" }, "manual", undefined, false)).toEqual({ ok: false, reason: "locked" });
     });
+    it("подпись клиента после устного «да» офиса (#3718): одобренные + на месте → в очередь (подпись, согласие, сумма), без версии; повтор и «да» второй раз — ничего", () => {
+      const approved = { ...server, status: "approved" as const, approvalMethod: "manual" as const };
+      expect(changeOrderApproveOp(approved, "on_site", "<svg/>", false)).toEqual({
+        ok: true, signatureOnly: true, op: { k: "co.approve", id: "c", jobId: "j", method: "on_site", svg: "<svg/>", consent: true, expectedCents: 100 },
+      });
+      expect(changeOrderApproveOp({ ...approved, approvalMethod: "on_site" }, "on_site", "<svg/>", false)).toEqual({ ok: true, op: null });
+      expect(changeOrderApproveOp(approved, "manual", undefined, false)).toEqual({ ok: true, op: null });
+      expect(changeOrderApproveOp(approved, "on_site", "", false)).toEqual({ ok: false, reason: "signature_required" });
+    });
   });
   it("сумма одобренных доп. работ работы (их не стирает пересчёт строк)", () => {
     const cos = [{ id: "1", jobId: "j", status: "approved", amountCents: 100 }, { id: "2", jobId: "j", status: "draft", amountCents: 50 }, { id: "3", jobId: "k", status: "approved", amountCents: 7 }] as ChangeOrder[];

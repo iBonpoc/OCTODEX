@@ -2579,11 +2579,17 @@ export function StoreProvider({
       approveChangeOrder: (id, method, svg) => {
         const d0 = dbRef.current;
         const co = (d0.changeOrders ?? []).find((c) => c.id === id);
-        if (co?.status === "approved") return { ok: true, undo: NO_UNDO }; // a replay: nothing more
         const job = co ? findJob(d0, co.jobId) : undefined;
         if (!job) return { ok: false, reason: "not_found" };
         const a = changeOrderApproveOp(co, method, svg, ownSaveWaits(id));
         if (!a.ok) return a;
+        // approved already: a replay (nothing sent), or the client's signature after the office's «yes» — sent, the money as it is
+        if (!a.op) return { ok: true, undo: NO_UNDO };
+        if (a.signatureOnly) {
+          const signedOp = a.op;
+          const undo = mutate("co.approve", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, approvalMethod: "on_site" as const } : c)) }), signedOp);
+          return { ok: true, undo };
+        }
         const invoices = contractInvoices(d0, job.id).map((i) => ({ ...i, kind: i.kind ?? "final" }));
         const money = approveChangeOrderMoney(job.amountCents, invoices, co!.amountCents);
         if (!money.ok) return { ok: false, reason: "below_billed" };
@@ -2592,6 +2598,7 @@ export function StoreProvider({
         const finTotal = money.bill.kind === "final" ? money.bill.totalCents : undefined;
         // the job's sum and its final at once (the engine's approveChangeOrder, the server's rule); a final paid in full —
         // the new invoice of the change order is the server's (its id comes with the next load)
+        const approveOp = a.op;
         const undo = mutate(
           "co.approve",
           (d) => ({
@@ -2600,7 +2607,7 @@ export function StoreProvider({
             jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
             invoices: fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices,
           }),
-          a.op,
+          approveOp,
         );
         return { ok: true, undo };
       },

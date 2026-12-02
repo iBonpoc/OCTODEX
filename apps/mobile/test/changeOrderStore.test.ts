@@ -193,4 +193,19 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).saveChangeOrder({ id, jobId: job.id, lines: [line("2", 100)] })).toEqual({ ok: false, reason: "locked" });
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.lines[0]!.quantity).toBe("1");
   });
+  it("#3718. ДАНО офис одобрил «Клиент согласился». КОГДА клиент расписывается у мастера. ТОГДА подпись принята (на месте), сумма работы и финал не изменились", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    valueOf(r).approveChangeOrder(id, "manual");
+    await settle();
+    const before = valueOf(r).db;
+    expect(valueOf(r).approveChangeOrder(id, "on_site", "<svg>sig</svg>").ok).toBe(true);
+    await settle();
+    const after = valueOf(r).db;
+    expect(after.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "on_site" });
+    expect(after.jobs.find((j) => j.id === job.id)!.amountCents).toBe(before.jobs.find((j) => j.id === job.id)!.amountCents);
+    expect(after.invoices.find((i) => i.id === "fin")!.totalCents).toBe(153000);
+  });
 });
