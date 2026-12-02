@@ -1,7 +1,7 @@
 import { motion } from "@octo/design-tokens";
 
 /**
- * The toast stack (DS Б8, §15.2; #2211, #2214, closes #2213 — moved from the «Графит» pilot): up to `motion.toastStack`
+ * The toast stack (DS Б8, §15.2; #2211, #2214, closes #2213): up to `motion.toastStack`
  * toasts, the newest first (on top); a fourth pushes the oldest out. Each toast has its own «Вернуть» and its own clock, so a
  * second action no longer takes away the «Вернуть» of the first. Pure: test/toastStack.test.ts.
  */

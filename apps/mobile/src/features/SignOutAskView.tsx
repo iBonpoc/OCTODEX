@@ -22,7 +22,7 @@ import { T } from "@/ui/primitives";
 export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
   const auth = useAuth();
   const { t } = useI18n();
-  const { db, unsentAll, mode, companyLoaded } = useStore();
+  const { db, unsentAll, unsentPhotos, mode, companyLoaded } = useStore();
   const [plan, setPlan] = useState<SignOutPlan | null>(null);
   const [open, setOpen] = useState(false);
   const ask = () => {
@@ -31,7 +31,7 @@ export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
       // #2381 Ж1: an edit of an estimate gone from THIS company's loaded store is not asked about (it stays on the phone — never dropped without asking, rule 5; «Выйти и стереть» erases all as always)
       const here = draftsKey(mode === "cloud", auth.company?.companyId, me);
       const drafts = me ? await countUnsentDrafts(me, undefined, undefined, (id) => db.estimates.some((e) => e.id === id), (k, id) => companyLoaded && k === here && !db.estimates.some((e) => e.id === id)) : 0;
-      const next = signOutPlan(unsentAll, drafts);
+      const next = signOutPlan(unsentAll, drafts, unsentPhotos);
       if (!next.ask) return void auth.signOut();
       setPlan(next);
       setOpen(true);
@@ -42,7 +42,7 @@ export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
       <View testID="signout-ask" style={{ gap: space[3] }}>
         {plan && plan.queue > 0 ? (
           <View testID="signout-queue">
-            <T v="body">{t("signout.queue", { n: plan.queue })}</T>
+            <T v="body">{plan.photos > 0 ? t("signout.queuePhotos", { n: plan.queue, k: plan.photos }) : t("signout.queue", { n: plan.queue })}</T>
           </View>
         ) : null}
         {plan && plan.drafts > 0 ? (
