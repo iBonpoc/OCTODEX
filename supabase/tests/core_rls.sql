@@ -22076,4 +22076,43 @@ select tst.ok(not exists (select 1 from public.change_orders where id = tst.co_i
               'T576 the refusals wrote nothing; the description keeps its line break and tab');
 rollback;
 \echo 'T573–T576 a change order line''s name and description (#3764) ok'
+
+-- T581–T584 (#3797, review of #3793): the client's page of a change order tells «the office agreed by word» from «the
+-- client signed»: approval_method (only once approved) and signed — never the signature or the signer's name.
+begin;
+select tst.co_fix('581', true, 120000);
+reset role; select tst.co_as('581', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('581', 'a1'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('a', '1', 10000)), 'By word', 10000);
+select public.change_order_save(tst.co_id('581', 'a2'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('b', '1', 2000)), 'On the page', 2000);
+select public.change_order_save(tst.co_id('581', 'a3'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('c', '1', 3000)), 'Declined', 3000);
+select public.send_change_order(tst.co_id('581', 'a1')) ->> 'token' as t581_tok1 \gset
+select public.send_change_order(tst.co_id('581', 'a2')) ->> 'token' as t581_tok2 \gset
+select public.send_change_order(tst.co_id('581', 'a3')) ->> 'token' as t581_tok3 \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r ? 'approval_method' and r -> 'approval_method' = 'null'::jsonb and (r ->> 'signed')::boolean = false
+                 from (select public.portal_change_order(:'t581_tok1') r) x),
+              'T581 sent, not yet approved: approval_method null, signed false');
+reset role; select tst.co_as('581', '12'); set role authenticated;
+select public.change_order_approve(tst.co_id('581', 'a1'), 'manual', null, false, 10000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select (r ->> 'status', r ->> 'approval_method', (r ->> 'signed')::boolean) = ('approved', 'manual', false)
+                 from (select public.portal_change_order(:'t581_tok1') r) x),
+              'T582 the office agreed by word: manual, not signed');
+reset role; select tst.co_as('581', '13'); set role authenticated;
+select public.change_order_approve(tst.co_id('581', 'a1'), 'on_site', '<svg>t581-sig</svg>', true, 10000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('manual', true)
+                      and r::text not like '%t581-sig%' and r::text not like '%svg%' and r::text not like '%T581 Client%'
+                 from (select public.portal_change_order(:'t581_tok1') r) x),
+              'T583 the client signed after the office''s «yes»: still manual, signed — no signature, no name in the answer');
+select public.portal_accept_change_order(:'t581_tok2', '<svg>t581-p</svg>', true, 2000);
+select public.portal_decline_change_order(:'t581_tok3', 'no');
+select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('portal', true) and r::text not like '%t581-p%'
+                 from (select public.portal_change_order(:'t581_tok2') r) x)
+              and (select (r ->> 'status', r -> 'approval_method' = 'null'::jsonb, (r ->> 'signed')::boolean) = ('declined', true, false)
+                     from (select public.portal_change_order(:'t581_tok3') r) x),
+              'T584 signed on the page: portal, signed; declined: no method, not signed');
+reset role;
+rollback;
+\echo 'T581–T584 the change order page: how it was approved, signed or not (#3797) ok'
 \echo 'ALL TESTS PASSED'
