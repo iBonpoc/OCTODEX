@@ -9,7 +9,7 @@ import type { CalendarEvent, CalendarEventKind, DB, ID, Task, Visit } from "@/da
 import { findJob } from "@/data/jobs";
 import { visitPropertyId } from "@/data/selectors";
 import { todayKey, type DayKey } from "@/features/calendar";
-import { lateAfterOf, scheduleSettingsOf } from "@/features/scheduleSettings";
+import { lateAfterOf, scheduleSettingsOf, companyTz } from "@/features/scheduleSettings";
 import { visitStatus } from "@/features/visits";
 import { overlapSigns } from "@/features/listSigns";
 import { AssignSheet } from "@/features/sheets";
@@ -77,7 +77,7 @@ export function PlanRow({ x, onEvent, onAssign, onMove }: { x: PlanItem } & RowH
   if (x.kind === "visit") {
     const v = x.visit;
     const { client } = visitWho(db, v);
-    const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db)));
+    const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db), undefined, companyTz(db.company)));
     const late = st.label === "late.enRoute" || st.label === "late.notLeft";
     const nobody = !liveAssignees(v, db.members).length;
     const work = findJob(db, v.jobId)?.title ?? (v.kind === "inspection" ? t("plan.kind.inspection") : t("plan.kind.job"));
@@ -137,7 +137,7 @@ export function PlanDay({ items, day, title, testID }: { items: PlanItem[]; day:
   const rows = items.filter((x) => x.day === day);
   const now = Date.now();
   const near = day === todayKey() ? nearIndex(rows, now) : -1;
-  const st = rows.map((x) => (x.kind === "visit" ? withOverlap(db, x.visit, visitStatus(x.visit, db.members, now, lateAfterOf(db))) : x.kind === "task" && x.done ? { status: "ok" as const, label: "plan5.done" as const } : undefined));
+  const st = rows.map((x) => (x.kind === "visit" ? withOverlap(db, x.visit, visitStatus(x.visit, db.members, now, lateAfterOf(db), undefined, companyTz(db.company))) : x.kind === "task" && x.done ? { status: "ok" as const, label: "plan5.done" as const } : undefined));
   const shown = quietStatuses(st.map((s) => s?.status));
   const kinds = st.map((s) => (!s ? null : s.label === "st.missed" ? "missed" : s.label === "late.enRoute" || s.label === "late.notLeft" ? "late" : null));
   const sum = problemSummary(kinds);

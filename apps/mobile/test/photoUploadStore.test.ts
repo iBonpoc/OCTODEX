@@ -162,6 +162,8 @@ describe("unit:photoUploadStore — a refused photo on the phone (#1431)", () =>
     expect(photo.upload).toBeUndefined();
     const add = await sent(1);
     expect(add.op).toMatchObject({ k: "photo.add", id: photo.id, uri: "file:///big.jpg" });
+    // #1521: the op carries the moment the photo was taken (its files.taken_at), not the send time
+    expect(Date.parse((add.op as { at?: string }).at ?? "")).not.toBeNaN();
     add.d.resolve({ photo: { id: photo.id, failed: "refused" } });
     await settle();
     expect(photoOf(r, visitId, photo.id).upload?.failed).toBe("refused");
@@ -326,7 +328,7 @@ describe("unit:photoUploadStore — #1558 the original never goes to the cloud (
     const x = valueOf(r).db.expenses![0]!;
     expect(x).toMatchObject({ receiptUri: "file:///orig-with-gps.heic", receiptFailed: "preparing" });
     const add = await sent(1);
-    expect(add.op).toMatchObject({ k: "expense.add", id: x.id, receiptFileId: x.receiptFileId });
+    expect(add.op).toMatchObject({ k: "expense.add", id: x.id, receiptFileId: x.receiptFileId, at: x.at });
     expect((add.op as { receiptUri?: string }).receiptUri).toBeUndefined();
     add.d.resolve(undefined);
     await settle();
@@ -381,7 +383,7 @@ describe("unit:photoUploadStore — a measurement's refused photo (#1441)", () =
     await settle();
     expect(fileOf(r, "mp1").upload).toBeUndefined();
     const add = await sent(1);
-    expect(add.op).toMatchObject({ k: "module.op", module: "gutters", kind: "photo.add" });
+    expect(add.op).toMatchObject({ k: "module.op", module: "gutters", kind: "photo.add", payload: { f: { id: "mp1", at: "2026-11-18T10:00:00Z" } } });
     add.d.resolve({ photo: { id: "mp1", failed: "refused" } });
     await settle();
     expect(fileOf(r, "mp1").upload?.failed).toBe("refused");
@@ -433,7 +435,7 @@ describe("unit:photoUploadStore — #3161 a client's photo without a visit: «П
     await settle();
     const id = (valueOf(r).db.files ?? []).find((f) => f.customerId === cid && f.uri === "file:///c.jpg")!.id;
     const add = await sent(1);
-    expect(add.op).toMatchObject({ k: "file.add", id, customerId: cid, uri: "file:///c.jpg" });
+    expect(add.op).toMatchObject({ k: "file.add", id, customerId: cid, uri: "file:///c.jpg", at: fileOf(r, id)!.at });
     add.d.resolve({ photo: { id, failed: "refused" } });
     await settle();
     expect(fileOf(r, id)?.upload?.failed).toBe("refused");

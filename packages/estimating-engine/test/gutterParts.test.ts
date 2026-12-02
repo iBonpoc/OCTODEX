@@ -47,7 +47,8 @@ describe("computeGutterParts — one straight run", () => {
   it("labor is separate lines: install by story, downspout by story, tear-off (founder О4)", () => {
     expect(q(parts, "labor.install.story1")).toBe("40");
     expect(q(parts, "labor.downspout.story1")).toBe("1");
-    expect(q(parts, "labor.tearoff")).toBe("40");
+    expect(q(parts, "labor.tearoff.story1")).toBe("40"); // by storey since v8 (spec 73, С1)
+    expect(q(parts, "labor.haul")).toBe("1");
     expect(parts.filter((p) => p.kind === "labor").every((p) => p.section === "labor" && p.use === "estimate")).toBe(true);
   });
   it("consumables by joint (П18.8): rivets caps 2×2 + outlet 4 + 5 downspout joints × 2 = 18, painted to the color; 3 sealant points → 1 tube; no field cut → no paint", () => {
@@ -1031,8 +1032,8 @@ describe("G2 (v43): elbows bent on site vs bought, angles, offset styles, a down
     });
   });
 
-  it("the parts rule is version 7 (estimates of version 6 say «расчёт изменился», #1165)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("7");
+  it("the parts rule is version 8 (spec 73; estimates of version 6 say «расчёт изменился», #1165)", () => {
+    expect(GUTTER_PARTS_VERSION).toBe("8"); // 8 — spec 73 (gutterGuardsRemoval.test.ts)
   });
   it("fieldElbowsOf: own bends when any, else the company's", () => {
     expect(fieldElbowsOf({ shape: "rect", dsStyle: "plain", elbowBend: "field", elbows: [{ style: "A", qty: 0 }] })).toEqual([{ style: "A", qty: 3 }]);

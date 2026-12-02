@@ -26,7 +26,7 @@ exports.run = async (h) => {
   h.expect(/CLT-0001/.test(await inner("client-facts")), "client number in the header's panel");
   h.expect(/VIP/.test(await vis("screen-head-big").innerText()), "the first tag beside the name");
   const people = await inner("client-people");
-  h.expect(/Контакты · 2[\s\S]*\(626\) 555-0142[\s\S]*\(626\) 555-0143[\s\S]*Tom Mitchell/.test(people), `the main person's contacts first, then Tom («Контакты · 2»): ${people.slice(0, 200)}`);
+  h.expect(/Контакты · 2[\s\S]*\(626\) 555-0142[\s\S]*\(626\) 555-0143[\s\S]*Tom Mitchell/.test(people), `the main person's contacts first, then Tom («Контакты · 2»): ${people.slice(0, 200)}`); // i18n-old: ok — demo data, not the removed «Графит» sample
 
   // «Журнал»: the history; the address keeps the section
   await section("log");

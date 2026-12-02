@@ -6,7 +6,7 @@ paths:
 
 Статус: действует · сверено 25.11.2026 · подгружается само, когда чат читает или правит `apps/mobile/src/modules/gutters/**`.
 
-Источник строк: `A` — `docs/ai/BOARD-archive.md`, `B` — `docs/ai/BOARD.md`, `L` — `docs/ai/LOG.md` (номер — строка); выписка — `docs/notes/2026-11-25-board-lessons.md` §6. Решения основателя по Gutters — карта `docs/decisions/gutters.md`; спеки — `docs/specs/33-gutters-*.md`.
+Источник строк: `A` — `docs/archive/ai/BOARD-archive.md`, `B` — `docs/ai/BOARD.md`, `L` — `docs/archive/ai/LOG.md` (номер — строка); выписка — `docs/notes/2026-11-25-board-lessons.md` §6. Решения основателя по Gutters — карта `docs/decisions/gutters.md`; спеки — `docs/specs/33-gutters-*.md`.
 
 - Строгий `catalogMatch`: новое свойство детали снимает связанную цену — новое свойство делать включаемым (A:64).
 - В демо-прайсе нет позиций gutter — смета из замера в демо всегда «нет цены» (A:104). Ручная цена переживает «Обновить» (A:104).

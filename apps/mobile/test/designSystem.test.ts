@@ -33,14 +33,6 @@ const rules: { name: string; re: RegExp }[] = [
 ];
 
 const outsideUi = code.filter((f) => !f.includes(`${join("src", "ui")}`));
-/**
- * «Графит» — пилот витрины #2254, НЕ ПРАВИЛО (условие аудита 1; DS §8.0 и §25): ONE named exception — its own folder may
- * have its own Text, Pressable, TextInput and Modal (the pilot does not touch src/ui). Every tokens-only rule below still
- * holds there, through the `graphite` tokens. Roll-back = delete the folder (and this line).
- */
-const PILOT_GRAPHITE = join("src", "features", "showcase", "graphite");
-const inPilot = (f: string) => f.includes(PILOT_GRAPHITE);
-const outsideUiAndPilot = outsideUi.filter((f) => !inPilot(f));
 
 /** #816 (C-08): the general rule lets a bare 0 and 1 through; the module's screens carry no such border — `component.hairline` */
 describe("design system: the module's hairline is a token", () => {
@@ -59,14 +51,14 @@ describe("design system: the module's hairline is a token", () => {
 
 describe("design system: components", () => {
   it("text only through <T> (no raw react-native Text outside src/ui)", () => {
-    const hits = outsideUiAndPilot.filter((f) => {
+    const hits = outsideUi.filter((f) => {
       const imp = readFileSync(f, "utf8").split("\n").find((l) => /from "react-native"/.test(l) && /\bText\b/.test(l) && !l.includes("ds-allow"));
       return !!imp;
     });
     expect(hits.map((f) => relative(ROOT, f))).toEqual([]);
   });
   it("taps only through Press / Button / IconButton / Card (44 pt hit area), no raw Pressable / Touchable* outside src/ui", () => {
-    const hits = outsideUiAndPilot.filter((f) =>
+    const hits = outsideUi.filter((f) =>
       readFileSync(f, "utf8")
         .split("\n")
         .some((l) => /from "react-native"/.test(l) && /\b(Pressable|TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback)\b/.test(l) && !l.includes("ds-allow")),
@@ -84,7 +76,7 @@ describe("design system: components", () => {
   const countIn = (src: string, re: RegExp) => (src.match(re) || []).length;
   it("rule 29: no own Modal outside src/ui (sheets and windows — Sheet / InputDialog of src/ui); the old ones only go down", () => {
     const now: Record<string, number> = {};
-    for (const f of outsideUiAndPilot) {
+    for (const f of outsideUi) {
       const src = readFileSync(f, "utf8");
       if (!/import\s*\{[^}]*\bModal\b[^}]*\}\s*from\s*"react-native"/.test(src)) continue;
       const n = countIn(src, /<Modal\b/g);
@@ -292,7 +284,7 @@ describe("design system: components", () => {
     for (const f of ["SortableList.tsx", "dnd.tsx"]) expect(readFileSync(join(ROOT, "features", f), "utf8")).toMatch(/[hH]oldConfig\(/);
   });
   it("text fields only through <TextField> (no raw TextInput outside src/ui)", () => {
-    const hits = outsideUiAndPilot.filter((f) =>
+    const hits = outsideUi.filter((f) =>
       readFileSync(f, "utf8")
         .split("\n")
         .some((l) => /from "react-native"/.test(l) && /\bTextInput\b/.test(l) && !l.includes("ds-allow")),
@@ -325,18 +317,9 @@ describe("design system: components", () => {
   });
 });
 
-describe("design system: «Графит» stays a pilot (#2254)", () => {
-  const REL = (f: string) => relative(ROOT, f).split("\\").join("/");
-  it("the `graphite` tokens are read only inside the pilot folder", () => {
-    const hits = code.filter((f) => !inPilot(f) && /\bgraphite(Themes)?\b[^\n]*from "@octo\/design-tokens"|from "@octo\/design-tokens"[^\n]*\bgraphite\b/.test(readFileSync(f, "utf8"))).map(REL);
-    expect(hits).toEqual([]);
-  });
-  it("the pilot folder is opened only by the showcase (its first screen and its section screen)", () => {
-    const hits = code.filter((f) => !inPilot(f) && /features\/showcase\/graphite\//.test(readFileSync(f, "utf8"))).map(REL);
-    expect(hits.sort()).toEqual(["app/settings/design-system/[section].tsx", "app/settings/design-system/index.tsx"]);
-  });
-  it("Jost is loaded only by the pilot (the app's start is not touched)", () => {
-    const hits = code.filter((f) => !inPilot(f) && /@expo-google-fonts\/jost/.test(readFileSync(f, "utf8"))).map(REL);
+describe("design system: one design system (#3241, CLAUDE.md rule 32)", () => {
+  it("no second token set, pilot folder or pilot font in src («Графит» removed 01.12.2026; archive branch archive/graphite-2026-12-01)", () => {
+    const hits = code.filter((f) => /\bgraphite(Themes)?\b[^\n]*from "@octo\/design-tokens"|features\/showcase\/graphite\/|@expo-google-fonts\/jost/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(hits).toEqual([]);
   });
 });
@@ -356,8 +339,8 @@ describe("design system: the showcase covers everything (#1093, Настройк
     const missing = Object.keys(tokens).filter((g) => !listed(g));
     expect(missing, "add the token group to a section of features/showcase/registry.ts").toEqual([]);
   });
-  it("every section points to a heading that exists in DESIGN-SYSTEM.md", () => {
-    const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "naryad-ds", "DESIGN-SYSTEM.md"), "utf8");
+  it("every section points to a heading that exists in GORIX-DS.md", () => {
+    const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
     const bad: string[] = [];
     for (const m of reg.matchAll(/ds: "§(\d+(?:\.\d+)?)"/g)) {
       const n = m[1]!;
@@ -369,14 +352,14 @@ describe("design system: the showcase covers everything (#1093, Настройк
 
 // #2350 (SCREEN-SPECS.md): every variant of the last v2 pass is written in DS §12.14 and drawn by the showcase
 describe("design system: the v2 variants are written and shown (DS §12.14)", () => {
-  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "naryad-ds", "DESIGN-SYSTEM.md"), "utf8");
+  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
   const sec = ds.slice(ds.indexOf("### 12.14."), ds.indexOf("### 12.15."));
   it("DS §12.14 exists and comes before §12.15", () => expect(sec.length).toBeGreaterThan(1000));
   it.each(V2_VARIANTS.map((v) => [`${v.part} ${v.prop}`, v] as const))("%s", (_, v) => {
     const src = readFileSync(join(ROOT, v.src), "utf8");
     expect(new RegExp(`\\b${v.part}\\b`).test(src), `${v.part} is not in ${v.src} any more — update V2_VARIANTS`).toBe(true);
     expect(new RegExp(`\\b${v.prop}\\b`).test(src), `${v.part}: prop «${v.prop}» is not in ${v.src} any more`).toBe(true);
-    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in DESIGN-SYSTEM.md §12.14`).toBe(true);
+    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in GORIX-DS.md §12.14`).toBe(true);
     if (v.shown) expect(readFileSync(join(ROOT, "features", "showcase", v.shown), "utf8").includes(v.use), `show ${v.part} ${v.use.trim()} in features/showcase/${v.shown}`).toBe(true);
     else expect(v.why ?? "", "a variant not in the showcase says where it is seen").not.toBe("");
   });
@@ -710,7 +693,7 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
   };
   it("no new container with ≥ 3 buttons; the old ones only go down", () => {
     const now: Record<string, number[]> = {};
-    for (const f of code.filter((x) => x.endsWith(".tsx") && !x.includes(join("showcase", "graphite")))) {
+    for (const f of code.filter((x) => x.endsWith(".tsx"))) {
       const src = readFileSync(f, "utf8");
       if (!/<Button/.test(src)) continue;
       const at = columns(f, src);

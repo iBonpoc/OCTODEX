@@ -21,7 +21,8 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const est = async () => ((await h.db())?.estimates ?? []).find((e) => e.id === EID);
-  const disabled = async (key) => (await tid(`send-${key}`).getByRole("button").getAttribute("aria-disabled")) === "true";
+  // #3388: while the check holds the send, the ways to send are not shown at all (ActionList appears after a fix or «Всё равно»)
+  const disabled = async (key) => (await tid(`send-${key}`).count()) === 0;
   const openSend = async () => { await tid("est-send").first().click(); await tid("send-check").waitFor({ timeout: 8000 }); };
 
   await h.go("/today");
@@ -80,7 +81,7 @@ exports.run = async (h) => {
   await tid("send-check-force").getByRole("button").click();
   await waitFor(async () => (await tid("send-check").count()) === 0, "the check is gone after «Всё равно отправить»");
   await waitFor(async () => !(await disabled("copy")), "the send buttons are on");
-  await tid("send-copy").getByRole("button").click();
+  await tid("send-copy").click();
   await waitFor(async () => (await est())?.status === "sent", "the estimate is sent");
 
   // the client page: no quantity-0 line, no module words

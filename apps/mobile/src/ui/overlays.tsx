@@ -70,8 +70,15 @@ export interface MenuItem<K extends string> {
   dim?: boolean;
   /** the first item of its own group (after a line): actions after the choices of a label menu — «Сделать основным» (DS §9 А14а) */
   group?: boolean;
+  /** what stands before the word (a person's `Avatar` in `PeopleField`, DS §9 А3) — the caller draws it, the menu gives it its place */
+  lead?: ReactNode;
+  /** the item opens the next step (a sheet with the reason, a page): «›» after its icon, as `ActionList` (DS §9в, А10) */
+  next?: boolean;
+  /** what the screen reader adds after the label (the next step, the risk) — DS §9в.1 */
+  hint?: string;
   testID?: string;
 }
+const menuHintId = (key: string) => `menu-hint-${key.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 export function Menu<K extends string>({
   visible,
   anchor,
@@ -82,6 +89,7 @@ export function Menu<K extends string>({
   matchWidth,
   fit,
   a11yLabel,
+  header,
 }: {
   visible: boolean;
   anchor: { x: number; y: number; w: number; h: number } | null;
@@ -96,11 +104,19 @@ export function Menu<K extends string>({
   fit?: boolean;
   /** what the backdrop reads out when there is no title */
   a11yLabel?: string;
+  /** a row over the items instead of the `title` text: the status menu's current status as its icon and word (DS А10) */
+  header?: ReactNode;
 }) {
   const { c } = useTheme();
+  const { wide } = useDevice();
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
+  // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
+  // none — its words stand on one line with its header (#3539 review)
+  const checks = items.some((it) => it.selected !== undefined);
+  // a row with a person (`lead`) is as high as a row of the sheet's list: 48 (`rowOption`), the avatar 32 (#3539 review)
+  const rowH = items.some((it) => it.lead) ? component.rowOption : size.hitMin;
   // an item picked runs only once the menu's Modal is gone (#743: on iOS a sheet opened while it closes never shows,
   // and its invisible layer takes every touch) — menuPick.ts
   const live = useRef({ onSelect, onClose });
@@ -150,7 +166,8 @@ export function Menu<K extends string>({
   if (!at) return null;
   const open = visible && !!anchor;
   // the edges: 16 from the window, and clear of the notch and the home indicator (docs/specs/32)
-  const e = { l: Math.max(insets.left, space[4]), r: Math.max(insets.right, space[4]), t: Math.max(insets.top, space[4]), b: Math.max(insets.bottom, space[4]) };
+  const e = { l: Math.max(insets.left, space[4]), r: Math.max(insets.right, space[4]), t: Math.max(insets.top, space[4]), b: Math.max(insets.bottom, space[4]) + (wide ? 0 : size.tabbarH) };
+  // ↑ the phone: a menu never stands over the tab bar — near the bottom it opens upward (#3539 review)
   const w = Math.min(fit ? component.select.menuMaxW : matchWidth ? Math.min(Math.max(component.menuW, at.w), component.modalW) : actionMenuWidth(items.map((it) => it.label)), winW - e.l - e.r);
   const left = Math.max(e.l, Math.min(at.x, winW - w - e.r));
   // a value menu: the right edge on the field's when the field is as wide as the menu can be; else from the field's left edge
@@ -161,7 +178,7 @@ export function Menu<K extends string>({
   // at most `menuMaxRows` rows show (the last one half: it scrolls); a window shorter than that cuts it further
   // the lines between groups (drawn below, before a group's first item) take their place too
   const lines = items.filter((it, i) => i > 0 && ((it.destructive && !items[i - 1]!.destructive) || it.group)).length;
-  const listH = menuListHeight({ count: items.length, rowH: size.hitMin, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) });
+  const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) });
   const scrollToChosen = () => {
     if (scrolled.current) return;
     const rows = Object.values(rowAt.current);
@@ -174,7 +191,7 @@ export function Menu<K extends string>({
     scrolled.current = true;
     listRef.current?.scrollTo({ y: menuScrollTo({ rowY: row.y, rowH: row.h, viewH: listH, contentH }), animated: false });
   };
-  const estH = Math.min(listH + (title ? size.hitMin : 0) + space[2] * 2, room);
+  const estH = Math.min(listH + (title || header ? size.hitMin : 0) + space[2] * 2, room);
   const gap = fit ? component.select.menuGap : space[1];
   const top = below + estH > winH - e.b ? Math.max(e.t, Math.min(at.y - estH - gap, winH - e.b - estH)) : below;
   return (
@@ -187,7 +204,9 @@ export function Menu<K extends string>({
         accessibilityRole="menu"
       >
         <Glass strong style={{ borderRadius: radius.inner, paddingVertical: space[2] }}>
-          {title ? (
+          {header ? (
+            <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4] }}>{header}</View>
+          ) : title ? (
             <T v="micro" tone="mut" style={{ paddingHorizontal: space[4], paddingVertical: space[1] }}>
               {title}
             </T>
@@ -218,17 +237,32 @@ export function Menu<K extends string>({
                 scrollToChosen(); // every row has its place, or not yet: tried at each
               }}
               onPress={() => picker.pick(it.key)}
-              visibleHeight={size.hitMin}
+              visibleHeight={rowH}
               accessibilityRole="menuitem"
               accessibilityState={{ selected: !!it.selected }}
               accessibilityLabel={it.label}
-              style={{ minHeight: size.hitMin, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
+              accessibilityHint={it.hint}
+              {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
+              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
             >
-              <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View>
+              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
+              {it.lead ?? null}
               <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
                 {it.label}
               </T>
-              {it.icon ? <Icon name={it.icon} /> : null}
+              {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
+              {it.icon ? <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} /> : null}
+              {it.next ? (
+                <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                  <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+                </View>
+              ) : null}
+              {/* the web drops `accessibilityHint`: a hidden line the item points to (as ChoiceRow) */}
+              {Platform.OS === "web" && it.hint ? (
+                <View nativeID={menuHintId(it.key)} style={{ display: "none" }}>
+                  <T v="caption">{it.hint}</T>
+                </View>
+              ) : null}
             </Press>
             </Fragment>
           ))}
@@ -1011,7 +1045,7 @@ interface ToastItem {
   undo?: GuardedUndo;
 }
 /**
- * A stack of up to `motion.toastStack` toasts, the newest on top (moved from the «Графит» pilot): a second action no longer takes
+ * A stack of up to `motion.toastStack` toasts, the newest on top: a second action no longer takes
  * away the «Вернуть» of the first. Each toast has its own clock (≥ 5 s; it stands while a finger is on the toast; with VoiceOver a
  * toast with «Вернуть» has none — `stackLife`). `grow` — the id of the toast on top, which then stays and takes the new text and
  * «Вернуть» with 5 fresh seconds (a series of deletions is one toast «Удалено позиций: N»). `show` returns the toast's id;
