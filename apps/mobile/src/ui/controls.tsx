@@ -18,6 +18,8 @@ import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { focusPlan, lateSelectOk } from "./fieldFocus";
+import { framePath, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
+import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
 
 /**
@@ -607,6 +609,7 @@ export function TextField({
   action,
   big,
   plate,
+  float,
 }: {
   value: string;
   onChangeText: (s: string) => void;
@@ -656,12 +659,18 @@ export function TextField({
   /** visual v2 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
    *  no frame (an error still draws the `status.bad` frame), its text 15/600 */
   plate?: boolean;
+  /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
+   *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 52 phone / 48 wide */
+  float?: boolean;
 }) {
   const ro = useReadOnly();
   const { c } = useTheme();
   const { wide } = useDevice();
   const f = FIELD[type];
   const multi = multiline ?? f.multiline ?? false;
+  // #3430: the floating label — only with a label, never on the one big value of a sheet
+  const isFloat = !!float && !!label && !big;
+  const [focused, setFocused] = useState(false);
   const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
@@ -697,6 +706,31 @@ export function TextField({
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
   useFieldScroll(field);
+  // #3430: where the floating label stands; it moves by a transform (no layout jump), `durFast` easeOut, at once with reduced motion
+  const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
+  const up = labelUp(fState);
+  const reduce = useReducedMotion();
+  const padTop = multi ? space[2] : 0;
+  const rest = restTop(h, line, multi, padTop);
+  const lift = useSharedValue(up ? 1 : 0);
+  useEffect(() => {
+    lift.value = reduce ? (up ? 1 : 0) : withTiming(up ? 1 : 0, { duration: motion.durFast, easing: Easing.bezier(...motion.easeOut) });
+  }, [up, reduce, lift]);
+  // founder 02.12: «делаем 44», «смещение должно уходить за поле» — up, the label sits on the frame's top line, the frame cut under it
+  const iconShift = icon ? sizes.iconSm + space[2] : 0;
+  const upPose = labelPose(true, rest, line, iconShift);
+  const labelStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: upPose.x * lift.value },
+      { translateY: upPose.y * lift.value },
+      { scale: 1 + (upPose.scale - 1) * lift.value },
+    ],
+  }));
+  const focusFrame = isFloat && focused && !shownError;
+  const fw = focusFrame ? component.floatField.focusW : 1;
+  const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
+  const [labelW, setLabelW] = useState(0);
+  const frameColor = shownError ? c.status.bad.fill : focusFrame ? c.ink : c.bdField;
   return (
     <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1] }}>
     <View
@@ -704,8 +738,9 @@ export function TextField({
         minHeight: h,
         borderRadius: radius.field,
         borderWidth: 1,
-        borderColor: shownError ? c.status.bad.fill : plate ? "transparent" : c.bdField,
-        borderTopColor: shownError ? c.status.bad.fill : plate ? c.hl : c.bdField,
+        // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
+        borderColor: isFloat ? "transparent" : shownError ? c.status.bad.fill : plate ? "transparent" : c.bdField,
+        borderTopColor: isFloat ? "transparent" : shownError ? c.status.bad.fill : plate ? c.hl : c.bdField,
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -714,7 +749,49 @@ export function TextField({
         paddingVertical: one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0,
         gap: space[2],
       }}
+      onLayout={isFloat ? (e: LayoutChangeEvent) => setFrameBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
     >
+      {isFloat && frameBox.w > 0 ? (
+        <Svg
+          pointerEvents="none"
+          width={frameBox.w}
+          height={frameBox.h}
+          style={{ position: "absolute", left: -1, top: -1 }}
+          testID={tid ? `${tid}-frame` : undefined}
+        >
+          <SvgPath
+            d={framePath(frameBox.w, frameBox.h, radius.field, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
+            stroke={frameColor}
+            strokeWidth={fw}
+            fill="none"
+          />
+        </Svg>
+      ) : null}
+      {isFloat ? (
+        <Animated.Text
+          testID={tid ? `${tid}-label` : undefined}
+          aria-hidden
+          numberOfLines={1}
+          pointerEvents="none"
+          onLayout={(e: LayoutChangeEvent) => setLabelW(e.nativeEvent.layout.width)}
+          style={[
+            {
+              position: "absolute",
+              left: space[3] + iconShift,
+              maxWidth: Math.max(0, frameBox.w - 2 * space[3] - iconShift),
+              top: rest - 1,
+              color: c.mut,
+              fontFamily: font.families.regular,
+              fontSize: font.size.input,
+              lineHeight: line,
+              transformOrigin: "left top",
+            },
+            labelStyle,
+          ]}
+        >
+          {label}
+        </Animated.Text>
+      ) : null}
       {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
       {prefix ? <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
       <TextInput
@@ -724,7 +801,8 @@ export function TextField({
         }}
         value={value}
         editable={!ro}
-        onFocus={selectOnFocus || onFocus ? () => {
+        onFocus={selectOnFocus || onFocus || isFloat ? () => {
+          if (isFloat) setFocused(true);
           onFocus?.();
           if (!selectOnFocus || ro) return;
           // all selected AT the focus (a digit typed at once replaces it), again a moment later (Safari's click, iOS) — but only while
@@ -737,7 +815,7 @@ export function TextField({
             if (lateSelectOk(typed.current, isFocused())) selectNow();
           }, 0);
         } : undefined}
-        onBlur={field || onBlurText ? () => { field?.blur(value); onBlurText?.(); } : undefined}
+        onBlur={field || onBlurText || isFloat ? () => { if (isFloat) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
         inputAccessoryViewID={accessoryID}
         aria-disabled={ro || undefined}
         // a key counts as typed even when it leaves the same text («1» over «1»: React sends no change then — code review of #2469)
@@ -753,7 +831,9 @@ export function TextField({
           onChangeText(nv);
         }}
         placeholder={placeholder}
-        placeholderTextColor={c.mut}
+        // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
+        // the attribute stays, so the field is still found by it
+        placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}

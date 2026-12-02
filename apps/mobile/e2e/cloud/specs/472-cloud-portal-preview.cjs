@@ -80,7 +80,8 @@ exports.run = async (h, { seed, admin }) => {
   await p.mouse.move(bb.x + 30, bb.y + 60); await p.mouse.down();
   for (let i = 0; i < 20; i++) await p.mouse.move(bb.x + 30 + i * 12, bb.y + 60 - Math.sin(i / 2) * 30);
   await p.mouse.up();
-  h.expect(await p.getByTestId("signature-clear").locator("visible=true").last().getByRole("button").isDisabled(), "С1: the pad took no stroke («Clear» off)");
+  // #3131: «Clear» shows only after a stroke — none in the preview means the pad took no stroke
+  h.expect((await p.getByTestId("signature-clear").locator("visible=true").count()) === 0, "С1: the pad took no stroke (no «Clear»)");
   h.expect(await approve.isDisabled(), "С1: «Approve and sign» still off after the stroke");
   await h.shot("preview-sign");
   const [e1] = await admin(`estimates?id=eq.${est[0].e}&select=status`);

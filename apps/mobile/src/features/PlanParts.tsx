@@ -267,6 +267,8 @@ export function WeekList({ days, items, h, onDay }: { days: DayKey[]; items: Pla
                 key={r.day}
                 title={`${r.day === today ? `${t("common.today")} · ` : ""}${dayOf(r.day)}`}
                 all={{ label: t("plan.day"), onPress: () => onDay(r.day), testID: `plan-week-day-${r.day}` }}
+                // #3573 (rule 12, DS §5.5; design-reviewer): a visit is a record — each its own frame, as the day and «Главная»
+                separate
               >
                 {r.items.map((x) => (
                   <PlanRow key={`${x.kind}:${x.id}:${r.day}`} x={x} {...h} />

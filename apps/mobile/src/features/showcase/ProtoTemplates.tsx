@@ -183,7 +183,8 @@ export function ProtoTemplates() {
         title={t("ds.tpl.newClient")}
         back={said(t("common.back"))}
         dirty={name !== ""}
-        save={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.save")), disabled: name === "", reason: name === "" ? t("ds.tpl.saveReason") : undefined, testID: "tpl-editor-save" }}
+        // always active (DS §11 п.3, #3348): the hint over the button says what is missing; a press says it too
+        save={{ label: t("ds.tpl.save"), onPress: said(name === "" ? t("ds.tpl.saveReason") : t("ds.tpl.save")), reason: name === "" ? t("ds.tpl.saveReason") : undefined, testID: "tpl-editor-save" }}
         more={more}
         onMore={pick}
       >
