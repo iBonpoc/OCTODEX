@@ -5894,6 +5894,12 @@ export const es: Dict = {
   "line.paidAll": "Pagado {paid}",
   "line.owes": "debe {due}",
   "line.noDebt": "sin deuda",
+  // #2799 (founder #2768 В5 (б)): a late visit the day of its window, «Не состоялся» from the next day
+  "v2799.lateFor": "Con retraso · {d}",
+  "v2799.notLeft": "No ha salido",
+  "v2799.enRoute": "En camino",
+  "v2799.enRouteSince": "En camino desde las {time}",
+  "v2799.moveWhy": "La hora de la visita ya pasó: elija otra",
   // #3061 resumen del cliente
   "ov3061.important": "Para tener en cuenta",
   "ov3061.ahead": "Próximo",
