@@ -12,6 +12,9 @@
 const { openProps, skipLength, winSave, enableGutters } = require("../gutters.cjs");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
+// #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
+exports.moduleDemo = "off";
+
 exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;

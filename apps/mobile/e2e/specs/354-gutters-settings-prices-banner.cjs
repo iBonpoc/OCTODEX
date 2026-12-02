@@ -11,6 +11,9 @@
  * Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
+// #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
+exports.moduleDemo = "off";
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
