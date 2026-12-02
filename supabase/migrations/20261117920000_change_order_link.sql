@@ -15,7 +15,7 @@ begin
     raise exception 'change order: no such change order' using errcode = '42501';
   end if;
   if co.status <> 'sent' then return null; end if;
-  -- a job closed, cancelled or deleted: no link to hand out (the page would not take a signature — security-check of #3731)
+  -- a job closed, cancelled or deleted: no link to hand out — the same as send_change_order refuses (security-check of #3731)
   if exists (select 1 from public.jobs j where j.id = co.job_id and (j.deleted_at is not null or j.status in ('closed', 'cancelled'))) then
     return null;
   end if;
