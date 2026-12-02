@@ -9747,8 +9747,9 @@ select tst.ok((select customer_id is null and assigned_to = 'a0000000-0000-0000-
   'T119 B''s client with the same phone and B''s person as A''s choice are never used; «ES» is Spanish');
 select tst.ok((select c.sms_consent_status = 'opted_in' from public.contacts c join public.leads l on l.id = c.lead_id where l.phone = '(213) 555-0124' and c.is_primary)
           and (select sms_consent and consent_text_version = 'sms-v1' from public.intake_events where event_key = 'consent119'), 'T119 the consent box: the person opted in, the record kept');
-select tst.ok((select c.sms_consent_status = 'unknown' from public.contacts c join public.leads l on l.id = c.lead_id where l.phone = '(213) 555-0126' and c.is_primary),
-  'T119 consent from a form without the box is ignored');
+-- #3691: the form's box is always on the page — the person's own tick counts whatever the old setting (was «ignored»)
+select tst.ok((select c.sms_consent_status = 'opted_in' from public.contacts c join public.leads l on l.id = c.lead_id where l.phone = '(213) 555-0126' and c.is_primary),
+  'T119 (#3691) the form''s own tick counts though the old setting is off');
 -- a held one refused by hand; company B decides nothing of A
 update public.intake_events set status = 'held' where event_key = 'flood116';
 update public.intake_events set payload = '{"phone":"(818) 555-0190"}' where event_key = 'flood116';
@@ -21560,4 +21561,27 @@ select tst.fails_like(format($q$insert into public.change_order_approvals (compa
                       '%change_order_approvals_one_signature%', 'T519 one signature per change order, whoever writes it');
 rollback;
 \echo 'T519 a signature after the office''s «yes» is kept; 8.875 % ok'
+-- T525–T527 (#3691, decision 11.11 «галочку ставим… CTIA»): the consent box is always on the public form; the person's tick is
+-- written whatever `sms_consent_enabled` says, no tick — no consent; a webhook (no box of ours) still needs the company's setting
+:as_owner_a
+select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_enabled => true, p_sms_consent_enabled => false);
+:as_service
+select tst.intake('form', 'form', 'c525', '{"phone":"(213) 555-0525"}', '7.7.25.1', '{"consent":"true","consent_version":"sms-v2"}');
+select tst.ok((select sms_consent and consent_text_version = 'sms-v2' from public.intake_events where event_key = 'c525'),
+  'T525 the form: the person''s tick is written though the old setting is off (with its text version)');
+:as_owner_a
+select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_sms_consent_enabled => true);
+:as_service
+select tst.intake('form', 'form', 'c526a', '{"phone":"(213) 555-0526"}', '7.7.26.1', '{"consent":"false"}');
+:as_owner_a
+select public.intake_endpoint_set((select id from tst.intake_tok where k = 'form'), p_sms_consent_enabled => false);
+:as_service
+select tst.intake('form', 'form', 'c526b', '{"phone":"(213) 555-0527"}', '7.7.26.2', '{}');
+select tst.ok((select bool_and(not sms_consent and consent_text_version is null) from public.intake_events where event_key in ('c526a', 'c526b'))
+              and (select count(*) = 2 from public.intake_events where event_key in ('c526a', 'c526b')),
+  'T526 the form: no tick — no consent, whatever the setting (never ticked for the person)');
+select tst.intake('webhook', 'hook', 'c527', '{"phone":"(213) 555-0528"}', null, '{"consent":"true","consent_version":"sms-v2"}');
+select tst.ok((select not sms_consent from public.intake_events where event_key = 'c527'),
+  'T527 a webhook (no box of ours): «consent» counts only with the company''s setting on');
+\echo 'T525–T527 the form''s SMS consent box counts the person''s own tick (#3691) ok'
 \echo 'ALL TESTS PASSED'
