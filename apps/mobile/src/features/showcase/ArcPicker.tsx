@@ -8,13 +8,16 @@ import { Card, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 
 /** a demo palette — data, not tokens (a company's own colours; rule 2, 3rd exception: always with the name) */
-const PALETTE: { key: string; label: string; hex?: string }[] = [
+const PALETTE: { key: string; label: string; hex?: string; none?: boolean; top?: boolean }[] = [
+  { key: "none", label: "Unpainted", none: true, top: true },
   { key: "white", label: "High Gloss White", hex: "#F7F7F4" },
   { key: "almond", label: "Almond", hex: "#E9DCC3" },
   { key: "clay", label: "Natural Clay", hex: "#B5A488" },
   { key: "musket", label: "Musket Brown", hex: "#6E5A45" },
   { key: "royal", label: "Royal Brown", hex: "#4A3226" },
-  { key: "green", label: "Grecian Green", hex: "#4F6B52" },
+  { key: "green", label: "Hunter Green", hex: "#1F5A3A" },
+  { key: "red", label: "Barn Red", hex: "#8E1F1B" },
+  { key: "blue", label: "Colonial Blue", hex: "#1D4E89" },
   { key: "gray", label: "Dark Gray", hex: "#55585C" },
   { key: "black", label: "Black", hex: "#1B1B1B" },
   { key: "own", label: "Copper (own)" },

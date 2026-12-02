@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { a11yPosition, arcSpacing, cardPose, clampIndex, dragPos, indexAfterChange, snapIndex } from "../src/ui/arcPickerRule";
+import { a11yPosition, arcSpacing, cardPose, carouselColors, chosenIndex, clampIndex, drawWindow, dragPos, flickCards, indexAfterChange, rowHeight, snapIndex, stepsThatFit } from "../src/ui/arcPickerRule";
 
-const G = { radius: 600, stepDeg: 14 };
+const G = { radius: 900, stepDeg: 14 };
+const CARD = { w: 208, h: 280 };
 const S = arcSpacing(G);
 
 describe("arc colour picker — the math a finger depends on (rule 27а)", () => {
@@ -26,7 +27,7 @@ describe("arc colour picker — the math a finger depends on (rule 27а)", () =>
   });
 
   it("a flick carries forward, at most 3 cards, never past the ends", () => {
-    expect(snapIndex(2, -3000, S, 10)).toBe(5);
+    expect(snapIndex(2, -6000, S, 10)).toBe(5);
     expect(snapIndex(8.2, -3000, S, 10)).toBe(9);
     expect(snapIndex(1, 3000, S, 10)).toBe(0);
   });
@@ -66,5 +67,38 @@ describe("arc colour picker — the math a finger depends on (rule 27а)", () =>
     expect(a11yPosition(0, 12)).toEqual({ n: 1, of: 12 });
     expect(a11yPosition(40, 12)).toEqual({ n: 12, of: 12 });
     expect(clampIndex(-3, 4)).toBe(0);
+  });
+
+  it("a long palette (13+) flicks further — up to 8 cards", () => {
+    expect(flickCards(9)).toBe(3);
+    expect(flickCards(24)).toBe(8);
+    expect(snapIndex(2, -12000, S, 24)).toBe(10);
+  });
+
+  it("how many fit: a phone ±1, a wide screen ±2; the row is as tall as the lowest shown card, no empty band", () => {
+    expect(stepsThatFit(195, G, CARD.w)).toBe(1);
+    expect(stepsThatFit(560, G, CARD.w)).toBe(2);
+    const phone = rowHeight(G, CARD, 1, 8);
+    const wide = rowHeight(G, CARD, 2, 8);
+    expect(phone).toBeGreaterThan(CARD.h + cardPose(1, G).y);
+    expect(phone).toBeLessThan(CARD.h + 70);
+    expect(wide).toBeGreaterThan(phone);
+  });
+
+  it("a long drag draws the cards around where the row is now, not where it started", () => {
+    expect(drawWindow(0, 24)).toEqual([0, 4]);
+    expect(drawWindow(6.6, 24)).toEqual([3, 11]);
+    expect(drawWindow(23, 24)).toEqual([19, 23]);
+  });
+
+  it("the carousel is the palette only; «Без покраски» and the special group stay in the list", () => {
+    const all = [{ key: "same", top: true }, { key: "none", none: true }, { key: "white" }, { key: "own" }];
+    expect(carouselColors(all).map((x) => x.key)).toEqual(["white", "own"]);
+  });
+
+  it("nothing chosen — no card is marked, even with the first one in the centre", () => {
+    expect(chosenIndex(["a", "b"], null)).toBe(-1);
+    expect(chosenIndex(["a", "b"], "b")).toBe(1);
+    expect(chosenIndex(["a", "b"], "gone")).toBe(-1);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * The arc colour picker's math (sample S20 «Arc carousel», founder 29.11 #3218 and 02.12 #3479: «вначале надо сделать дугу»; DS §9б.7).
+ * The arc colour picker's math (sample S20 «Arc carousel», founder 29.11 #3218 and 02.12 #3479: «вначале надо сделать дугу»; DS §9б.6а).
  * Pure functions, no React — so the rules a phone's finger depends on are unit-tested (CLAUDE.md rule 27а): the bounds, the card
  * under the finger, no jump on release, no reset when the palette re-renders. The view (`arcColorPicker.tsx`) only calls these.
  *
@@ -40,6 +40,11 @@ export function dragPos(start: number, dx: number, spacing: number, n: number): 
   return raw;
 }
 
+/** a flick carries at most 3 cards; a long palette (13+, the size where lists get a search) — 8, as a wheel carries far */
+export function flickCards(n: number): number {
+  return n >= 13 ? 8 : 3;
+}
+
 /** how far a flick carries: velocity (pt/s) × this many seconds, then rounded to a card */
 export const FLICK_S = 0.18;
 
@@ -51,7 +56,7 @@ export function snapIndex(pos: number, velocityX: number, spacing: number, n: nu
   if (n <= 1) return 0;
   if (o.reduceMotion || spacing <= 0) return clampIndex(pos, n);
   const carry = (-velocityX * FLICK_S) / spacing;
-  const max = o.maxCards ?? 3;
+  const max = o.maxCards ?? flickCards(n);
   const limited = Math.max(-max, Math.min(max, carry));
   const target = Math.round(pos + limited);
   // a slow drag that ends between two cards keeps the direction of travel: never settles behind the finger
@@ -69,7 +74,7 @@ export interface CardPose {
   opacity: number;
 }
 
-/** cards further than this many steps from the centre are not drawn (only ~5 fit on a phone) */
+/** cards fade out between this step and the next; a phone shows ±1, a wide screen ±2 (how many fit — `stepsThatFit`) */
 export const VISIBLE_STEPS = 3;
 
 /** the pose of a card `r` steps from the centre (fractional while the row moves) */
@@ -99,4 +104,36 @@ export function indexAfterChange(keys: readonly string[], selectedKey: string | 
 /** what the screen reader says on a card: «Цвет: Musket Brown, 3 из 12» (the words come from i18n) */
 export function a11yPosition(i: number, n: number): { n: number; of: number } {
   return { n: clampIndex(i, n) + 1, of: Math.max(0, n) };
+}
+
+/** how many steps either side are on the row: a card counts while any of it is inside half the row's width (at least 1, at most 2) */
+export function stepsThatFit(halfWidth: number, g: ArcGeometry, cardW: number): number {
+  let k = 0;
+  while (k < VISIBLE_STEPS - 1 && cardPose(k + 1, g).x - cardW / 2 < halfWidth) k++;
+  return Math.max(1, k);
+}
+
+/** the row's height: the card, how low the outermost shown card rides, and the corner its turn lifts below — no empty band under it */
+export function rowHeight(g: ArcGeometry, card: { w: number; h: number }, steps: number, top: number, minScale?: number): number {
+  const p = cardPose(steps, g, { minScale });
+  const a = Math.abs(p.rotateDeg) * RAD;
+  // the lowest point of the turned, shrunk card below its centre; the centre card's own bottom is the floor
+  const low = p.y + p.scale * ((card.h / 2) * Math.cos(a) + (card.w / 2) * Math.sin(a));
+  return Math.ceil(top * 2 + card.h / 2 + Math.max(card.h / 2, low));
+}
+
+/** the window of cards to draw around the row's place now (while dragging too — no gap at the edge on a long drag) */
+export function drawWindow(at: number, n: number, steps = VISIBLE_STEPS + 1): [number, number] {
+  const c = Math.round(at);
+  return [Math.max(0, c - steps), Math.min(n - 1, c + steps)];
+}
+
+/** the carousel shows the palette only: «Без покраски» (`none`) and the special group (`top`) stay in the list */
+export function carouselColors<T extends { none?: boolean; top?: boolean }>(colors: readonly T[]): T[] {
+  return colors.filter((x) => !x.none && !x.top);
+}
+
+/** the chosen card is the value, not the centre: nothing chosen — no card marked (−1) */
+export function chosenIndex(keys: readonly string[], value: string | null | undefined): number {
+  return value == null ? -1 : keys.indexOf(value);
 }

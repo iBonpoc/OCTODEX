@@ -278,13 +278,12 @@
   --component-select-thumb: 40px;
   --component-select-swatch-field: 18px;
   --component-select-swatch-row: 24px;
-  --component-arc-picker-card-w: 156px;
-  --component-arc-picker-card-h: 212px;
-  --component-arc-picker-swatch-h: 148px;
-  --component-arc-picker-arc-radius: 620px;
+  --component-arc-picker-card-w: 208px;
+  --component-arc-picker-card-h: 280px;
+  --component-arc-picker-swatch-h: 208px;
+  --component-arc-picker-arc-radius: 900px;
   --component-arc-picker-step-deg: 14;
   --component-arc-picker-min-scale: 0.86;
-  --component-arc-picker-row-h: 304px;
   --component-row-option: 48;
   --component-choice-row-sub: 56;
   --component-choice-row-avatar: 32;
