@@ -2,8 +2,9 @@
  * The language of a Gutters document (founder 18.11, #2158: «Рабочий чертёж почему-то на русском… сохранилось всё на
  * русском»; rule 7: the app's language is never the document's):
  * - the client's (the drawing for the client) — the client's language (`clientLangOf`: person → client → lead → company);
- * - the crew's (the cut, the shop drawings) — the crew member's when the app knows it (it does not yet: no language of a
- *   team member), else the company's document language (en in the US);
+ * - the crew's (the cut) — opened in the app, the language of the app of the one who opens it (founder 02.12, #3524: «внутри
+ *   приложения каждый видит на своём языке интерфейса»; rule 7: the crew member's own language); no app language given — the
+ *   company's document language (en in the US);
  * - the supplier's (the order) — en: a US supplier.
  */
 import type { DB } from "@/data/types";
@@ -13,8 +14,8 @@ import type { MeasurementRow } from "./canvas/model";
 
 export type GutterDocFor = "client" | "crew" | "supplier";
 
-export function gutterDocLang(db: DB, m: Pick<MeasurementRow, "leadId" | "propertyId">, forWhom: GutterDocFor): DocLang {
+export function gutterDocLang(db: DB, m: Pick<MeasurementRow, "leadId" | "propertyId">, forWhom: GutterDocFor, appLang?: DocLang): DocLang {
   if (forWhom === "client") return clientLangOf(db, m);
   if (forWhom === "supplier") return "en";
-  return db.company?.docLanguage ?? "en";
+  return appLang ?? db.company?.docLanguage ?? "en";
 }
