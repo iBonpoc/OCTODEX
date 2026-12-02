@@ -158,7 +158,7 @@
  "e2e/specs/66-visit-move-quick.cjs": 4,
  "e2e/specs/67-plan-feed.cjs": 2,
  "e2e/specs/68-plan-events.cjs": 16,
- "e2e/specs/69-plan-show-done-personal.cjs": 2,
+ "e2e/specs/69-plan-show-done-personal.cjs": 1,
  "e2e/specs/70-client-rows.cjs": 2,
  "e2e/specs/71-client-form.cjs": 6,
  "e2e/specs/72-tax-exempt-estimate.cjs": 3,
