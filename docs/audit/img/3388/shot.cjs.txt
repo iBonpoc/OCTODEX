@@ -1,0 +1,136 @@
+// usage (from apps/mobile): node /tmp/claude-0/sel/shot.cjs [name ...] — 390x844 @2x shots of the built app, ru, director, both themes
+const { chromium } = require("playwright");
+const path = require("path");
+const { serveDist } = require("/home/user/OCTODEX/apps/mobile/e2e/serve.cjs");
+const G = require("/home/user/OCTODEX/apps/mobile/e2e/gutters.cjs");
+const OUT = "/tmp/claude-0/sel/out";
+require("fs").mkdirSync(OUT, { recursive: true });
+const KEY = "octo.db.v5";
+const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
+const go = async (p, base, route) => { await p.goto(base + route, { waitUntil: "networkidle" }); await p.waitForTimeout(1200); };
+const sheetSettled = async (p) => { await p.waitForTimeout(900); };
+
+async function stroke(p, a, b) {
+  await G.canvasAt(p, a[0], a[1]);
+  await p.mouse.move(a[0], a[1]); await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
+  await p.mouse.up();
+}
+async function gutterCanvas(p, base) {
+  await go(p, base, "/company/modules");
+  await vis(p, "module-gutters-enable").getByRole("button").click();
+  await p.waitForFunction(() => /^Без срока/.test(document.querySelector('[data-testid="module-gutters-status"]')?.innerText?.trim() || ""), null, { timeout: 8000 });
+  await go(p, base, "/module/gutters/draw");
+  await vis(p, "draw-surface").waitFor({ timeout: 8000 });
+  const b = await p.getByTestId("draw-surface").boundingBox();
+  const x0 = b.x + b.width * 0.15, x1 = b.x + b.width * 0.55, y0 = b.y + b.height * 0.25, y1 = b.y + b.height * 0.45;
+  await stroke(p, [x0, y0], [x1, y0]);
+  await G.skipLength(p);
+  return { b, x0, x1, y0, y1 };
+}
+const caps = (p) => p.getByTestId("draw-svg").first().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+
+const JOBS = {
+  // a) «Отправить клиенту» on a draft estimate with phone and email (as e2e 538)
+  "a-send-estimate": async (p, base) => {
+    await go(p, base, "/today");
+    await p.evaluate((k) => {
+      const s = JSON.parse(localStorage.getItem(k));
+      const base = s.db.estimates.find((e) => e.doc && e.customerId);
+      const c = s.db.customers.find((x) => x.id === base.customerId);
+      c.phone = c.phone || "(626) 555-0142"; c.email = c.email || "client@example.com";
+      s.db.estimates.push({ ...base, id: "e-shot", number: "EST-0099", status: "draft", token: undefined, sentAt: undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined, depositPaidAt: undefined });
+      localStorage.setItem(k, JSON.stringify(s));
+    }, KEY);
+    await go(p, base, "/estimate/e-shot");
+    await vis(p, "est-send").click();
+    await vis(p, "send-buttons").waitFor({ timeout: 8000 });
+    await sheetSettled(p);
+  },
+  // b ≈ today: the estimate's «⋯» (Menu, the only place for status-like actions now)
+  "b-estimate-more-menu": async (p, base) => {
+    await go(p, base, "/estimate/e6");
+    await vis(p, "estimate-screen-more").getByRole("button").first().click();
+    await vis(p, "menu-items").waitFor({ timeout: 4000 });
+    await p.waitForTimeout(500);
+  },
+  // b ≈ today: a real status sheet — the lead's «Статус» (header status → sheet)
+  "b-lead-status": async (p, base) => {
+    await go(p, base, "/today");
+    const id = await p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); return (s.db.leads.find((l) => l.status === "new" && !l.deletedAt) || s.db.leads[0]).id; }, KEY);
+    await go(p, base, `/lead/${id}`);
+    await vis(p, "lead-header-status").click();
+    await sheetSettled(p);
+  },
+  // e ≈ today: «Принять оплату» on an invoice (amount + method)
+  "e-invoice-take-payment": async (p, base) => {
+    await go(p, base, "/invoice/i2");
+    await vis(p, "invoice-take-payment").click();
+    await sheetSettled(p);
+  },
+  // f) Gutters: the corner's sheet (two gutters at 90°, double tap on the corner)
+  "f-gutters-corner": async (p, base) => {
+    const { x0, x1, y0, y1 } = await gutterCanvas(p, base);
+    const end = (await caps(p)).sort((a, c) => c[0] - a[0])[0];
+    await stroke(p, end, [end[0], end[1] + (y1 - y0)]);
+    await G.skipLength(p);
+    const corner = await p.getByTestId("draw-svg").first().locator('[id^="c:"]').first().boundingBox();
+    const cx = corner.x + corner.width / 2, cy = corner.y + corner.height / 2;
+    await G.canvasAt(p, cx, cy);
+    await G.pastDoubleTap(p);
+    await G.doubleTap(p, cx, cy);
+    await vis(p, "corner-sheet").waitFor({ timeout: 6000 });
+    await sheetSettled(p);
+  },
+  // f) Gutters: the end's sheet («Конец желоба»: End Cap on / off, side)
+  "f-gutters-endcap": async (p, base) => {
+    await gutterCanvas(p, base);
+    const at = (await caps(p)).sort((a, c) => a[0] - c[0])[0];
+    await G.pastDoubleTap(p);
+    await p.mouse.click(...at);
+    await G.pastDoubleTap(p);
+    await p.mouse.click(...at); await p.mouse.click(...at);
+    await vis(p, "end-sheet").waitFor({ timeout: 6000 });
+    await sheetSettled(p);
+  },
+  // g) «Кто» in «Новая задача» (SelectField → Menu)
+  "g-task-who": async (p, base) => {
+    await go(p, base, "/tasks");
+    await vis(p, "tasks-create").getByRole("button").first().click();
+    await vis(p, "menu-items").waitFor({ timeout: 3000 });
+    await vis(p, "tasks-create-new").click();
+    await p.waitForTimeout(900);
+    const btn = vis(p, "task-who-button");
+    await btn.scrollIntoViewIfNeeded();
+    await btn.click();
+    await p.getByRole("menu").waitFor({ timeout: 4000 });
+    await p.waitForTimeout(500);
+  },
+};
+
+(async () => {
+  const want = process.argv.slice(2);
+  const names = want.length ? want : Object.keys(JOBS);
+  const server = await serveDist("/home/user/OCTODEX/apps/mobile/dist");
+  const browser = await chromium.launch();
+  for (const theme of ["light", "dark"]) for (const name of names) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "en-US", reducedMotion: "reduce", timezoneId: "America/Los_Angeles" });
+    await ctx.addInitScript((o) => {
+      localStorage.setItem("octo.lang.v1", JSON.stringify("ru"));
+      localStorage.setItem("octo.role.v1", JSON.stringify("director"));
+      localStorage.setItem("octo.theme.v1", JSON.stringify(o.theme));
+      localStorage.setItem("octo.hints.v1", JSON.stringify(["today","company","clients","estimate-builder","inbox","triage","money","jobs","team","catalog","plan","visits"]));
+    }, { theme });
+    const page = await ctx.newPage();
+    try {
+      await JOBS[name](page, server.base);
+      await page.screenshot({ path: path.join(OUT, `${name}-${theme}.png`) });
+      console.log("ok", name, theme);
+    } catch (e) {
+      await page.screenshot({ path: path.join(OUT, `FAIL-${name}-${theme}.png`) }).catch(() => {});
+      console.log("FAIL", name, theme, String(e).split("\n")[0]);
+    }
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+})().catch((e) => { console.error(e); process.exit(1); });
