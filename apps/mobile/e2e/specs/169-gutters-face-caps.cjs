@@ -68,8 +68,12 @@ exports.run = async (h) => {
     const c1 = await caps();
     return Object.keys(c0).every((k) => c1[k] && c1[k] !== c0[k]);
   }, "«L ↔ R» in the end's sheet: both caps swap");
-  await p.getByRole("button", { name: /^(Закрыть|Close|Cerrar)$/ }).last().click({ position: { x: 10, y: 10 } });
+  // spec 72 С5 (#3300): the end cap's window is a part's window — «End cap · L/R» in its head, a draft kept by «Сохранить» (DS §7.3)
+  h.expect(/^End cap · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "С5: the window's title «End cap · L/R»");
+  await winSave(p);
   await waitFor(async () => (await tid("end-sheet").count()) === 0, "the end sheet closes");
+  const c1s = await caps();
+  h.expect(Object.keys(c0).every((k) => c1s[k] && c1s[k] !== c0[k]), "«Сохранить»: the swap is kept");
   await h.shot("caps");
 
   // a second gutter from the right end, turning down: a corner, two caps left (the free ends)

@@ -1,0 +1,96 @@
+/**
+ * e2e 3300 — one window per kind of part (spec 72 §4, #3300; founder 01.12: «окна… должны быть все одинаковые»). Every view.
+ * С3: a gutter just drawn — the length only and «Ещё свойства ›»; it keeps the length and opens the whole window «Gutter N».
+ * С4: a corner — «Corner N» (the head on the phone), «Раскрой» open, the sketch and «Угол по замеру» folded, the way it is made in it;
+ *     «Закрыть» after an edit asks, «Не сохранять» takes the edit back.
+ * С8: an end cap — «End cap · L/R», two tiles «С End Cap / Без End Cap»; «Без End Cap» + «Сохранить» takes the cap away.
+ * Finds things by testID; waits on what it checks.
+ */
+const { canvasAt, doubleTap, pastDoubleTap, winSave, winClose, sheetGone, enableGutters } = require("../gutters.cjs");
+const KEY = "octo.db.v5";
+
+exports.run = async (h) => {
+  const p = h.page;
+  const wide = h.layout.width > 390;
+  const tid = (id) => p.getByTestId(id).locator("visible=true");
+  const svg = () => p.getByTestId("draw-svg").first();
+  const titleOf = async (inPanel) => (await tid(wide && inPanel ? "attr-title" : "sheet-title").first().innerText()).trim();
+  const waitFor = async (ok, what, tries = 400) => {
+    let v = await ok();
+    for (let i = 0; i < tries && !v; i++) { await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r()))); v = await ok(); }
+    h.expect(!!v, what);
+  };
+  const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run"), KEY);
+  const stroke = async (a, b) => {
+    await p.mouse.move(a[0], a[1]);
+    await p.mouse.down();
+    for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
+    await p.mouse.up();
+  };
+  const centre = async (loc) => { const r = await loc.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+
+  await h.go("/company/modules");
+  await enableGutters(p);
+  await h.go("/module/gutters/draw");
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  const b = await p.getByTestId("draw-surface").boundingBox();
+  const x0 = b.x + b.width * 0.15, x1 = b.x + b.width * 0.45;
+  const y0 = b.y + b.height * 0.3, y1 = b.y + b.height * 0.55;
+
+  // С3: the first gutter — its length only, then «Ещё свойства ›»
+  await stroke([x0, y0], [x1, y0]);
+  await tid("quick-length").waitFor({ timeout: 5000 });
+  h.expect((await tid("attr-profile").count()) === 0, "С3: right after drawing — no properties yet");
+  await tid("quick-length-more").getByRole("button").click();
+  await tid("attr-panel").first().waitFor({ timeout: 5000 });
+  await waitFor(async () => /^Gutter 1$/.test(await titleOf(true)), `С3: «Ещё свойства» opens the whole window «Gutter 1» («${await titleOf(true)}»)`);
+  await waitFor(async () => (await runs()).length === 1, "С3: the gutter and its length are kept");
+  await h.shot("drawn-more");
+  if (!wide) await winSave(p);
+
+  // a second gutter from the right end, turning down: a corner
+  await pastDoubleTap(p);
+  await stroke([x1, y0], [x1, y1]);
+  const apply = tid("quick-length-apply");
+  if (await apply.count()) { await apply.first().getByRole("button").click(); await sheetGone(p); }
+  await waitFor(async () => (await svg().locator('[id^="c:"]').count()) === 1, "a corner");
+
+  // С4: the corner's window
+  const at = await centre(svg().locator('[id^="c:"]'));
+  await canvasAt(p, at[0], at[1]);
+  await doubleTap(p, at[0], at[1]);
+  await tid("corner-sheet").waitFor({ timeout: 5000 });
+  h.expect(/^Corner 1$/.test((await tid("sheet-title").innerText()).trim()), "С4: the window «Corner 1» in its head");
+  h.expect((await tid("corner-cut").count()) === 1 && (await tid("corner-sketch").count()) === 0 && (await tid("corner-triangle").count()) === 0, "С9: «Раскрой» open, the sketch and «Угол по замеру» folded");
+  h.expect((await tid("corner-method").count()) === 1, "the way the corner is made — in the corner's window");
+  const kind0 = (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim();
+  const other = kind0 === "Outside" ? "Inside" : "Outside";
+  await tid("corner-kind").getByRole("radio", { name: other, exact: true }).click();
+  await waitFor(async () => (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim() === other, `${other} picked`);
+  await h.shot("corner");
+  await winClose(p);
+  await p.getByText("Сохранить изменения?").locator("visible=true").first().waitFor({ timeout: 3000 });
+  h.expect(true, "С4: «Закрыть» after an edit asks");
+  await p.getByRole("button", { name: "Не сохранять" }).locator("visible=true").first().click();
+  await sheetGone(p);
+  await waitFor(async () => (await tid("corner-sheet").count()) === 0, "the corner's window closed");
+
+  // С8: the end cap's window — tiles; «Без End Cap» + «Сохранить» takes the cap away
+  await pastDoubleTap(p);
+  const capsBefore = await svg().locator('[id^="cap:"]').count();
+  const capAt = await centre(svg().locator('[id^="cap:"]').first());
+  await canvasAt(p, capAt[0], capAt[1]);
+  await doubleTap(p, capAt[0], capAt[1]);
+  await tid("end-sheet").waitFor({ timeout: 5000 });
+  h.expect(/^End cap · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "С8: «End cap · L/R» in the head");
+  const tiles = tid("end-cap").getByRole("radio");
+  h.expect((await tiles.count()) === 2 && (await tiles.nth(0).locator("svg").count()) >= 1, "С8: two tiles with a picture");
+  h.expect((await tid("end-cap-on").getAttribute("aria-checked")) === "true", "the cap is there: «С End Cap» chosen");
+  await tid("end-cap-off").click();
+  await waitFor(async () => (await tid("end-cap-off").getAttribute("aria-checked")) === "true", "«Без End Cap» chosen");
+  await h.shot("end-cap");
+  await winSave(p);
+  await waitFor(async () => (await tid("end-sheet").count()) === 0, "the window closed");
+  await waitFor(async () => (await svg().locator('[id^="cap:"]').count()) === capsBefore - 1, "С8: «Сохранить» — one cap fewer");
+  await waitFor(async () => (await runs()).some((r) => r.geom && r.geom.noCap && r.geom.noCap.some(Boolean)), "С8: kept — the end has no cap");
+};

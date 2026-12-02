@@ -9,7 +9,7 @@
  *   820/1280: the side panel keeps its own scroll.
  * Finds things by testID / role; waits on what it checks.
  */
-const { openProps, skipLength, sheetGone, pressWhenStill, canvasAt, stands, enableGutters } = require("../gutters.cjs");
+const { openProps, skipLength, sheetGone, pressWhenStill, canvasAt, stands, enableGutters, dsMore } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 
 exports.run = async (h) => {
@@ -127,6 +127,7 @@ exports.run = async (h) => {
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click((x0 + x1) / 2, y);
   await panel().waitFor({ timeout: 5000 });
+  await dsMore(p); // spec 72 §4: the height first, «Ещё свойства ›» unfolds the whole window
   await stands(tid("sheet-panel").last());
   { const n = await scrollers(); h.expect(n === 1, `the downspout's sheet: only the sheet's own scroll (${n})`); }
   // the rows of the window (#2412 G1): Вид · Размер, elbows, offsets, Низ, Верх, «Ещё»

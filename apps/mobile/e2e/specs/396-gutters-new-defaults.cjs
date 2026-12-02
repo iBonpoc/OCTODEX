@@ -128,10 +128,11 @@ exports.run = async (h) => {
   await tid("attr-ds-size").waitFor({ timeout: 5000 });
   await choose("attr-ds-size", "3x4");
   await p.waitForFunction(() => /3×4/.test(document.querySelector('[data-testid="draw-new-defaults"]')?.textContent || ""), null, { timeout: 5000 });
-  // the title on top of the window, as a downspout's own; no ✕ — «Закрыть / Сохранить» at the bottom (#2987, DS §7.3)
-  const title = await tid("draw-new-defaults").innerText();
-  h.expect(/^Новые downspout/.test(title.trim()), `«Новые downspout» on top (${JSON.stringify(title.slice(0, 60))})`);
-  h.expect((await tid("sheet-close").count()) === 0 && (await tid("draw-panel-close").count()) === 0, "no ✕ in the window");
+  // spec 72 С2 (#3300): the same window as a downspout's own, titled «Для новых downspout» — in the sheet's head with ✕ on the phone,
+  // on top of the side column wider; «Закрыть / Сохранить» at the bottom (DS §7.3)
+  const title = await tid(wide ? "draw-new-title" : "sheet-title").innerText();
+  h.expect(/^Для новых downspout$/.test(title.trim()), `«Для новых downspout» is the title (${JSON.stringify(title.slice(0, 60))})`);
+  if (!wide) h.expect((await tid("sheet-close").count()) === 1, "the sheet's ✕ in its head");
   h.expect((await tid("attr-win-close").count()) === 1 && (await tid("attr-win-save").count()) === 1, "«Закрыть» and «Сохранить» at the bottom");
   await closeNew();
   // a new downspout is 3×4; the one put before keeps the company's size
@@ -181,7 +182,7 @@ exports.run = async (h) => {
     const [x, yy] = at ?? [sb.x + sb.width * 0.45, sb.y + sb.height * 0.45];
     await doubleTapUntil(p, x, yy, { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the gutter's own window");
   }
-  h.expect(/Gutter/.test(await tid("attr-panel").first().innerText()), "a gutter's window (not a downspout's)");
+  h.expect(/^Gutter \d+$/.test((await tid(wide ? "attr-title" : "sheet-title").first().innerText()).trim()), "a gutter's window (not a downspout's)");
   await choose("attr-color", "brown");
   await tid("attr-also-new").click();
   await winSave(p);

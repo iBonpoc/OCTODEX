@@ -218,6 +218,7 @@ async function fitAll(p) {
 async function openAttrMore(p) {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
+  if (await tid("attr-ds-more").count()) await dsMore(p); // spec 72 §4: a downspout just set down — unfold its window first
   if (await tid("attr-more").count()) {
     await tid("attr-more-toggle").first().click();
     await tid("attr-more-open").first().waitFor({ timeout: 5000 });
@@ -361,6 +362,7 @@ async function pickAttr(p, id, key) {
 /** the open downspout's kind (its menu is open): a field on top (#2412 G1); `key` — rectPlain, rectRibbed, roundPlain, roundRibbed */
 async function pickDsKind(p, key) {
   await p.getByTestId("attr-panel").locator("visible=true").first().waitFor({ timeout: 5000 });
+  if (await p.getByTestId("attr-ds-more").locator("visible=true").count()) await dsMore(p); // spec 72 §4: just set down — unfold first
   await pickAttr(p, "attr-ds-kind", key); // tiles (#2980): pickAttr waits until the tile is checked
 }
 
@@ -453,10 +455,22 @@ async function autoEstimateOf(p, mid, edit = true) {
  * #3615: the demo opens with Gutters switched on (ModuleDef.demo; the runner's mark keeps it on for a gutter spec, without the example).
  * On «Компания → Модули»: «Подключить» only while the module is not on yet (a spec that switched it off, a non-gutter spec) — both are fine.
  */
+/**
+ * spec 72 §4 (#3300): a downspout just set down opens its height only, with «Ещё свойства ›» — the rest of its window one row away.
+ * Waits for the window and unfolds it (a window opened another way is whole already — nothing to press).
+ */
+async function dsMore(p) {
+  const more = p.getByTestId("attr-ds-more").locator("visible=true");
+  const kind = p.getByTestId("attr-ds-kind").locator("visible=true");
+  await p.waitForFunction(() => ["attr-ds-more", "attr-ds-kind"].some((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getClientRects().length > 0)), null, { timeout: 8000 });
+  if (await more.count()) await more.first().getByRole("button").click();
+  await kind.first().waitFor({ timeout: 5000 });
+}
+
 async function enableGutters(p) {
   await p.getByTestId("module-gutters-status").locator("visible=true").first().waitFor({ timeout: 8000 });
   const enable = p.getByTestId("module-gutters-enable").locator("visible=true");
   if (await enable.count()) await enable.first().getByRole("button").click();
 }
 
-module.exports = { enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };
+module.exports = { dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };

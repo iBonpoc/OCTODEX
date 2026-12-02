@@ -5,7 +5,7 @@
  * sheet; two taps on the empty place — the whole drawing; with «Водосток» two quick taps on a gutter put ONE downspout. «Вписать» left
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters } = require("../gutters.cjs");
+const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -78,8 +78,9 @@ exports.run = async (h) => {
   await tid("end-cap-off").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && !e.deletedAt && e.geom.noCap && e.geom.noCap.some(Boolean)), KEY, { timeout: 8000 });
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 1, null, { timeout: 5000 });
-  // closed and opened again: a double tap on the end WITHOUT a cap opens «Конец желоба» (not the gutter's properties) — «с заглушкой» is there (review of #1366)
-  await closeSheet();
+  // kept by «Сохранить» (spec 72 §4.1, #3300: the end cap's window is a draft, DS §7.3) and opened again: a double tap on the end WITHOUT a cap
+  // opens «Конец желоба» (not the gutter's properties) — «с заглушкой» is there (review of #1366)
+  await winSave(p);
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
   await doubleTap(p, capAt[0], capAt[1]);
@@ -88,7 +89,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 });
   await p.waitForFunction((k) => !((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && !e.deletedAt && e.geom.noCap && e.geom.noCap.some(Boolean)), KEY, { timeout: 8000 }); // «с заглушкой»: the mark is gone from the saved copy too
   await h.shot("end");
-  await closeSheet();
+  await winSave(p);
 
   // #1855 (founder 16.11: «выбираю End Cap и нажимаю удалить — удаляется весь желоб»): one tap on a cap picks the cap — the chip
   // says «End cap» — and 🗑 takes the cap off; the gutter stays; «Отменить» puts the cap back

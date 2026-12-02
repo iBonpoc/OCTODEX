@@ -63,7 +63,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
       {/* spec 72 §4.5 (#3300, founder 01.12: «чертежи, которые раскрываются… однотипные»): the sketch, «Раскрой» and «Угол по замеру» —
           sections of one make (Collapsible, DS §19а): «Раскрой» open, the sketch and the triangle folded */}
       {cut ? (
-        <Collapsible title={t("mod.gutters.win.sketch")} testID="corner-sketch-sec">
+        <Collapsible title={t("mod.gutters.win.sketch")} testID="corner-sec-sketch">
           <View style={{ gap: space[2] }}>
             <View onLayout={(e) => setSketchW(e.nativeEvent.layout.width)}>
               {sketchW > 0 ? <CornerSketch d={d} f={f} cut={cut.runs} w={sketchW} angleDeg={cut.angleDeg} fmt={fmt} /> : null}
@@ -74,7 +74,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
         </Collapsible>
       ) : null}
       {cut ? (
-        <Collapsible title={t("mod.gutters.draw.cutTitle")} defaultOpen testID="corner-cut-sec">
+        <Collapsible title={t("mod.gutters.draw.cutTitle")} defaultOpen testID="corner-sec-cut">
         <View testID="corner-cut" style={{ gap: space[2] }}>
           <View testID="corner-cut-angle"><T v="caption" tone="mut">{t("mod.gutters.draw.cutAngle", { deg: cut.angleDeg })}</T></View>
           {/* a card for each piece: along the wall · along the face · the cut */}
@@ -101,7 +101,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
         </View>
         </Collapsible>
       ) : null}
-      <Collapsible title={t("mod.gutters.draw.triTitle")} testID="corner-tri-sec">
+      <Collapsible title={t("mod.gutters.draw.triTitle")} testID="corner-sec-tri">
         <CornerTriangle key={f.id} d={d} f={f} onAngle={onAngle} bare />
       </Collapsible>
     </View>

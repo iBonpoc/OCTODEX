@@ -154,7 +154,9 @@ exports.run = async (h) => {
   await tid("corner-kind").getByRole("radio", { name: kind0, exact: true }).click();
   await waitFor(async () => (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim() === kind0, "and back");
 
-  // 3) the cut's drawing: as wide as the sheet, its chips, A B C
+  // 3) the cut's drawing: as wide as the sheet, its chips, A B C — in its own section, folded at first (spec 72 §4.5)
+  if (!(await tid("corner-sketch").count())) await tid("corner-sec-sketch").click();
+  await tid("corner-sketch").waitFor({ timeout: 3000 });
   const sk = await tid("corner-sketch").boundingBox();
   const sheetW = (await tid("corner-sheet").boundingBox()).width;
   h.expect(sk.width >= sheetW * 0.9, `the sketch is as wide as the sheet (${Math.round(sk.width)} of ${Math.round(sheetW)})`);
@@ -174,7 +176,10 @@ exports.run = async (h) => {
   const far = (qs) => qs.reduce((n, q) => n + Math.hypot(q.x - deg.x, q.y - deg.y), 0) / Math.max(1, qs.length);
   const faceOut = far(sketchLines.filter((q) => q.dashed)) > far(sketchLines.filter((q) => !q.dashed));
   h.expect(faceOut === (kind0 === "Outside"), `${kind0}: the face is ${kind0 === "Outside" ? "outside" : "inside"} the angle`);
-  // 4) the triangle in plain words
+  // 4) the triangle in plain words — in its own section «Угол по замеру», folded at first (spec 72 §4.5 С9)
+  h.expect((await tid("corner-triangle").count()) === 0, "С9: «Угол по замеру» is folded at first");
+  await tid("corner-sec-tri").click();
+  await tid("tri-a").waitFor({ timeout: 3000 });
   h.expect(/^A — /.test(await tid("tri-a").innerText()) && /^B — /.test(await tid("tri-b").innerText()) && /^C — /.test(await tid("tri-c").innerText()), "A, B, C in plain words");
   await h.shot("corner");
 };
