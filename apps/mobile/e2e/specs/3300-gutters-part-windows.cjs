@@ -3,10 +3,11 @@
  * С3: a gutter just drawn — the length only and «Ещё свойства ›»; it keeps the length and opens the whole window «Gutter N».
  * С4: a corner — «Corner N» (the head on the phone), «Раскрой» open, the sketch and «Угол по замеру» folded, the way it is made in it;
  *     «Закрыть» after an edit asks, «Не сохранять» takes the edit back.
- * С8: an end cap — «End cap · L/R», two tiles «С End Cap / Без End Cap»; «Без End Cap» + «Сохранить» takes the cap away.
+ * С8: an end cap — «End Cap · L/R», two tiles «С End Cap / Без End Cap»; «Без End Cap» + «Сохранить» takes the cap away.
+ * 820/1280 (design-review #3300): a gutter's edit in the column on the right is kept when an end cap's window opens over it and is closed.
  * Finds things by testID; waits on what it checks.
  */
-const { canvasAt, doubleTap, pastDoubleTap, winSave, winClose, sheetGone, enableGutters } = require("../gutters.cjs");
+const { canvasAt, doubleTap, pastDoubleTap, winSave, winClose, sheetGone, enableGutters, pickAttr } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -76,6 +77,21 @@ exports.run = async (h) => {
   await sheetGone(p);
   await waitFor(async () => (await tid("corner-sheet").count()) === 0, "the corner's window closed");
 
+  if (wide) {
+    // the column on the right: the first gutter's profile changed, not saved — then an end cap's window opens over it and «Закрыть»
+    await canvasAt(p, (x0 + x1) / 2, y0);
+    await tid("attr-profile").first().waitFor({ timeout: 5000 });
+    await pickAttr(p, "attr-profile", "half_round");
+    await pastDoubleTap(p);
+    const at0 = await centre(svg().locator('[id^="cap:"]').first());
+    await canvasAt(p, at0[0], at0[1]);
+    await doubleTap(p, at0[0], at0[1]);
+    await tid("end-sheet").waitFor({ timeout: 5000 });
+    await winClose(p);
+    await waitFor(async () => (await tid("end-sheet").count()) === 0, "the end cap's window closed");
+    await waitFor(async () => (await runs()).some((r) => r.attrs && r.attrs.profile === "half_round"), "820/1280: the column's edit stays after the end cap's «Закрыть»");
+  }
+
   // С8: the end cap's window — tiles; «Без End Cap» + «Сохранить» takes the cap away
   await pastDoubleTap(p);
   const capsBefore = await svg().locator('[id^="cap:"]').count();
@@ -83,7 +99,7 @@ exports.run = async (h) => {
   await canvasAt(p, capAt[0], capAt[1]);
   await doubleTap(p, capAt[0], capAt[1]);
   await tid("end-sheet").waitFor({ timeout: 5000 });
-  h.expect(/^End cap · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "С8: «End cap · L/R» in the head");
+  h.expect(/^End Cap · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "С8: «End Cap · L/R» in the head");
   const tiles = tid("end-cap").getByRole("radio");
   h.expect((await tiles.count()) === 2 && (await tiles.nth(0).locator("svg").count()) >= 1, "С8: two tiles with a picture");
   h.expect((await tid("end-cap-on").getAttribute("aria-checked")) === "true", "the cap is there: «С End Cap» chosen");

@@ -61,18 +61,8 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
       {f.kind === "in" ? <ToggleRow testID="corner-splash" label={t("mod.gutters.draw.splash")} value={splashOn} onChange={onSplash} /> : null}
       {method}
       {/* spec 72 §4.5 (#3300, founder 01.12: «чертежи, которые раскрываются… однотипные»): the sketch, «Раскрой» and «Угол по замеру» —
-          sections of one make (Collapsible, DS §19а): «Раскрой» open, the sketch and the triangle folded */}
-      {cut ? (
-        <Collapsible title={t("mod.gutters.win.sketch")} testID="corner-sec-sketch">
-          <View style={{ gap: space[2] }}>
-            <View onLayout={(e) => setSketchW(e.nativeEvent.layout.width)}>
-              {sketchW > 0 ? <CornerSketch d={d} f={f} cut={cut.runs} w={sketchW} angleDeg={cut.angleDeg} fmt={fmt} /> : null}
-            </View>
-            {/* the key of the drawing (#3078): its numbers are the gutters of «Раскрой» below, where the lengths are */}
-            <View testID="corner-sketch-key"><T v="caption" tone="mut">{t("mod.gutters.draw.sketchKey")}</T></View>
-          </View>
-        </Collapsible>
-      ) : null}
+          sections of one make (Collapsible, DS §19а): «Раскрой» first and open (design-review #3300: seen without scrolling on 390), the sketch
+          and the triangle folded */}
       {cut ? (
         <Collapsible title={t("mod.gutters.draw.cutTitle")} defaultOpen testID="corner-sec-cut">
         <View testID="corner-cut" style={{ gap: space[2] }}>
@@ -99,6 +89,17 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
           ))}
           {/* the measure is rough: ONE line, at the bottom of the cut */}
         </View>
+        </Collapsible>
+      ) : null}
+      {cut ? (
+        <Collapsible title={t("mod.gutters.win.sketch")} testID="corner-sec-sketch">
+          <View style={{ gap: space[2] }}>
+            <View onLayout={(e) => setSketchW(e.nativeEvent.layout.width)}>
+              {sketchW > 0 ? <CornerSketch d={d} f={f} cut={cut.runs} w={sketchW} angleDeg={cut.angleDeg} fmt={fmt} /> : null}
+            </View>
+            {/* the key of the drawing (#3078): its numbers are the gutters of «Раскрой» below, where the lengths are */}
+            <View testID="corner-sketch-key"><T v="caption" tone="mut">{t("mod.gutters.draw.sketchKey")}</T></View>
+          </View>
         </Collapsible>
       ) : null}
       <Collapsible title={t("mod.gutters.draw.triTitle")} testID="corner-sec-tri">

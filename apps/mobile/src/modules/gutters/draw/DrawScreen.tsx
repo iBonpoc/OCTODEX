@@ -942,6 +942,13 @@ function DrawCanvas() {
     flush();
   };
   const winEdited = useMemo(() => winDirty(winDraft, drawing), [winDraft, drawing]);
+  // a corner's or an end cap's window opens over the column on 820/1280 (design-review #3300): the column's open draft is kept first, as its
+  // own step — else that window's «Закрыть» would take the column's edits back with its own
+  const partOver = !!cornerSheet || !!endSheet;
+  useEffect(() => {
+    if (partOver && winRef.current) saveWin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partOver]);
   const onRunAttrs = (p: Partial<RunAttrs>) => {
     const id = cur.current.selected;
     if (!id) return;

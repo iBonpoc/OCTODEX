@@ -72,7 +72,7 @@ describe("titles — the part's name English on every language (#2979), the rest
     expect(partTitleText(ru, partWindowFor("run", "part", { n: 1 })!)).toBe("Gutter 1");
     expect(partTitleText(ru, partWindowFor("ds", "part", { n: 2 })!)).toBe("Downspout 2");
     expect(partTitleText(ru, partWindowFor("corner", "part", { n: 3 })!)).toBe("Corner 3");
-    expect(partTitleText(ru, partWindowFor("end", "part", { side: "L" })!)).toBe("End cap · L");
+    expect(partTitleText(ru, partWindowFor("end", "part", { side: "L" })!)).toBe("End Cap · L");
     expect(partTitleText(ru, partWindowFor("run", "tool")!)).toBe("Для новых gutter");
     expect(partTitleText(ru, partWindowFor("ds", "tool")!)).toBe("Для новых downspout");
   });
