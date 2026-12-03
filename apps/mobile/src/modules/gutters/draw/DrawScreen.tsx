@@ -1623,18 +1623,24 @@ function DrawCanvas() {
           ) : null}
         </RowView>
         {canSave ? null : (
-          <View testID="draw-not-saved" style={{ gap: space[2], padding: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
-            <StatusChip status="warn" label={t("mod.gutters.draw.notSaved")} />
-            <T v="caption">{t(access === "expired" ? "mod.gutters.draw.expired" : "mod.gutters.draw.off")}</T>
-            <RowView style={{ flexWrap: "wrap", gap: space[2] }}>
-              <Button label={t("mod.gutters.draw.connect")} variant="secondary" onPress={() => router.push("/company/modules")} />
-              {/* past the trial a draft opens for reading — its photos too (founder О2) */}
-              {mPhotos && !wide ? (
-                <View testID="draw-photos-open">
-                  <Button label={t("mod.gutters.photo.open")} icon="camera" size="sm" variant="ghost" onPress={() => setPhotoSheet(true)} />
-                </View>
-              ) : null}
-            </RowView>
+          // #3583 (audit #3565, the leader's choice Б): the shared Banner (DS Б9), not a box of its own (rule 29) — on the demo site the
+          // module is off until «Подключить», and the canvas says so with the way there
+          <View testID="draw-not-saved" style={{ gap: space[2] }}>
+            {/* design-review #3633: the same title as the review's («Модуль не подключён» / «Пробный период закончился»), the hint says
+                what it means here; «Подключить» only to whom it is for — the director (as PricesScreen), the others read */}
+            <Banner
+              tone="warn"
+              testID="draw-not-saved-banner"
+              title={t(access === "expired" ? "mod.st.expired" : "mod.gutters.set.locked")}
+              hint={t("mod.gutters.draw.notSavedHint")}
+              action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
+            />
+            {/* past the trial a draft opens for reading — its photos too (founder О2) */}
+            {mPhotos && !wide ? (
+              <View testID="draw-photos-open" style={{ alignSelf: "flex-start" }}>
+                <Button label={t("mod.gutters.photo.open")} icon="camera" size="sm" variant="ghost" onPress={() => setPhotoSheet(true)} />
+              </View>
+            ) : null}
           </View>
         )}
         {/* a chain short of downspouts (#1570): under the header, as a banner stands (DS) — not at the bottom, where the hand draws */}
