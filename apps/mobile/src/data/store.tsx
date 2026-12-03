@@ -2642,13 +2642,19 @@ export function StoreProvider({
         return mutate("co.delete", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).filter((c) => c.id !== id) }), { k: "co.delete", id, jobId: co.jobId });
       },
       sendChangeOrder: (id) => {
-        const co = (dbRef.current.changeOrders ?? []).find((c) => c.id === id);
-        if (co && !findJob(dbRef.current, co.jobId)) return { ok: false, reason: "not_found" };
-        // the server refuses a cancelled job (change_order_job_closed): never queue what it is sure to refuse
-        if (co && coJobCancelled(dbRef.current, co.jobId)) return { ok: false, reason: "job_closed" };
+        const d0 = dbRef.current;
+        const co = (d0.changeOrders ?? []).find((c) => c.id === id);
+        const job = co ? findJob(d0, co.jobId) : undefined;
+        if (co && !job) return { ok: false, reason: "not_found" };
+        // the server's own refusals, never queued (rule 6; send_change_order): a cancelled job (change_order_job_closed);
+        // the right (app.change_order_can_write) — refused as the server does it («no such change order»), as approve
+        if (co && coJobCancelled(d0, co.jobId)) return { ok: false, reason: "job_closed" };
+        if (co && !changeOrderWriter(d0, role, co.jobId)) return { ok: false, reason: "not_found" };
         const r = changeOrderSendOp(co);
         if (!r.ok) return r;
         if (!r.op) return { ok: true, undo: NO_UNDO };
+        // a done job (the server's closed): no send (change_order_job_closed)
+        if (job?.status === "done") return { ok: false, reason: "job_closed" };
         const next = r.next;
         return { ok: true, undo: mutate("co.send", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
       },
