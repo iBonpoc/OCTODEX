@@ -51,10 +51,14 @@ const CapMark = memo(function CapMark({ k, color, halo, tr = 0 }: { k: SceneCap;
   const [x, y] = k.at;
   // picked up (#1272): the bar itself is bigger; a free end it can stick to has a dashed ring, a picked gutter's free end a ring (the handle, #504)
   const s = k.lifted ? drawing.liftScale : 1;
-  const half = (drawing.endCapLen * s) / 2;
   const [nx, ny] = [-k.dir[1], k.dir[0]]; // across the gutter
-  const [lx, ly] = capLabelAt(k.at, k.dir, FS, s);
   const ring = CAP_HALF + drawing.nodeR;
+  // a ringed end (picked gutter's handle, lifted, a place to stick): the bar spans the ring in the ring's colour — on the picked gutter's
+  // thick line of the same storey colour it was lost (design-review #3443); an open end has the ring only, so a cap still reads as a cap
+  const ringed = !!(k.selected || k.lifted || k.target);
+  const half = ringed ? ring * s : (drawing.endCapLen * s) / 2;
+  const bar = ringed ? halo : color;
+  const [lx, ly] = capLabelAt(k.at, k.dir, FS, s, ringed);
   const zone = capZoneHalf(FS, s, sizes.hitMin);
   return (
     <G id={k.id}>
@@ -65,7 +69,7 @@ const CapMark = memo(function CapMark({ k, color, halo, tr = 0 }: { k: SceneCap;
           mark's box is centred on the end (the canvas finds the end by distance, `FINGER` = hitMin / 2) */}
       <Rect id={`zone-${k.id}`} x={x - zone} y={y - zone} width={zone * 2} height={zone * 2} fill="none" stroke="none" />
       {/* a path, not a <line>: e2e count the gutters' lines */}
-      <Path id={`bar-${k.id}`} d={`M${x - nx * half} ${y - ny * half}L${x + nx * half} ${y + ny * half}`} stroke={color} strokeWidth={drawing.endCapW * s} strokeLinecap="round" fill="none" />
+      <Path id={`bar-${k.id}`} d={`M${x - nx * half} ${y - ny * half}L${x + nx * half} ${y + ny * half}`} stroke={bar} strokeWidth={drawing.endCapW * s} strokeLinecap="round" fill="none" />
       <SvgText x={lx} y={ly + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={color} textAnchor="middle" transform={tr ? `rotate(${tr} ${lx} ${ly})` : undefined}>
         {k.side}
       </SvgText>

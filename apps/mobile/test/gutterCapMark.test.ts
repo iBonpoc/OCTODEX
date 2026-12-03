@@ -37,13 +37,20 @@ describe("End Cap mark: the bar across the end (#3443)", () => {
     const at: [number, number] = [100, 100];
     const dir: [number, number] = [1, 0];
     for (const scale of [1, drawing.liftScale]) {
-      const [x, y] = capLabelAt(at, dir, 13, scale);
+      const [x, y] = capLabelAt(at, dir, 13, scale, true);
       expect(y).toBe(100);
       const ring = (drawing.dsR + drawing.nodeR) * scale; // the ring a picked gutter's free end gets (SvgPainter)
       expect(x - 100 - 13 * 0.5).toBeGreaterThanOrEqual(ring); // the letter's near edge clear of the ring
       expect(x - 100 + 13 * 0.6).toBeLessThanOrEqual(capZoneHalf(13, scale, size.hitMin)); // its far edge within the zone
       expect(capZoneHalf(13, scale, size.hitMin)).toBeGreaterThanOrEqual(size.hitMin / 2);
     }
+  });
+
+  it("an end without a ring: the letter right past the bar, nearer than with a ring (design-review #3443)", () => {
+    const [x] = capLabelAt([0, 0], [1, 0], 13);
+    const [xr] = capLabelAt([0, 0], [1, 0], 13, 1, true);
+    expect(x - 13 * 0.5).toBeGreaterThanOrEqual(drawing.endCapW / 2);
+    expect(x).toBeLessThan(xr);
   });
 
   it("a gutter of no length: a direction all the same (no NaN)", () => {

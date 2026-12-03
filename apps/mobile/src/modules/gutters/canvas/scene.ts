@@ -89,10 +89,11 @@ export interface SceneRun {
 /** an end cap (founder 08.11): left or right, looking at the face; a tap swaps both caps of the line */
 export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; /** the unit vector (screen) along the gutter, out of its end (#3443): the cap is a bar across it, «L/R» beyond the bar */ dir: [number, number]; side: "L" | "R"; story: Story; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
 /** a corner: outside / inside (a tap swaps); an inside one gets a splash guard by itself */
-/** where an end cap's «L/R» stands (#3443): beyond the bar across the end, along the gutter — and beyond the ring a picked gutter's free
- *  end gets (the handle, #504: `dsR + nodeR`), so the ring never covers it; `scale` — a lifted cap is bigger (#1272) */
-export function capLabelAt(at: readonly [number, number], dir: readonly [number, number], fs: number, scale = 1): [number, number] {
-  const out = (DT.dsR + DT.nodeR) * scale + DT.labelGap / 2 + fs * 0.5;
+/** where an end cap's «L/R» stands (#3443): beyond the bar across the end, along the gutter — next to the bar; when the end has a ring
+ *  (a picked gutter's handle #504, lifted #1272, a place to stick: `dsR + nodeR`) beyond the ring, so it never covers the letter
+ *  (design-review #3443: far from an unpicked end it read as a label of its own). `scale` — a lifted cap is bigger */
+export function capLabelAt(at: readonly [number, number], dir: readonly [number, number], fs: number, scale = 1, ringed = false): [number, number] {
+  const out = (ringed ? (DT.dsR + DT.nodeR) * scale : (DT.endCapW * scale) / 2) + DT.labelGap / 2 + fs * 0.5;
   return [at[0] + dir[0] * out, at[1] + dir[1] * out];
 }
 /** the cap mark's unseen square round its end: at least the finger's `hitMin` 44, and the letter inside it — the mark's box stays centred
