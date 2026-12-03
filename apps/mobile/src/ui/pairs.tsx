@@ -5,21 +5,23 @@ import { Button, IconButton } from "./controls";
 import { Menu, type MenuItem } from "./overlays";
 import type { IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
-import { buttonPairLayout, fieldRowLayout, pairShell } from "./pairLayout";
+import { buttonPairLayout, fieldRowLayout, pairOrder, pairShell } from "./pairLayout";
 import { RowView } from "./surfaces";
 
 type ButtonProps = ComponentProps<typeof Button>;
 
 /**
- * Two buttons of a form, a sheet or a card (visual v2 «Кнопки», DS §7.4; founder 21.11.2026, #2350: «две кнопки в ряд»): in a row
- * `space[2]` apart when both labels fit (`buttonPairLayout`): the filled `main` on the LEFT, the dark `second` (the cell `surf2`, yellow
- * words) after it and, with `icon`, a round icon 40 at the end («☎», «✎») — the v2 order «залитая жёлтая + тёмная + квадрат-значок».
- * A long label or a narrow screen — the column, `main` first (the icon then stands under them on the left). One button (no `second`)
- * — the whole width. The screen does not choose: the rule is here.
+ * Two buttons of a form, a sheet or a card (DS §7.3 «Порядок в паре», §7.4; founder 21.11.2026, #2350: «две кнопки в ряд»): in a row
+ * `space[2]` apart when both labels fit (`buttonPairLayout`): the `second` (the cell `surf2`, yellow words) on the LEFT, the filled
+ * `main` on the RIGHT — as ActionBar and HIG «Alerts» (#3647, `pairOrder`) — and, with `icon`, a round icon 40 at the row's end
+ * («☎», «✎»). A long label or a narrow screen — the column, `main` on top (the icon then stands under them on the left). One button
+ * (no `second`) — the whole width. The screen does not choose: the rule is here.
  */
 export function ButtonPair({ main, second, icon, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null; testID?: string; /** the testIDs of each button's place (the tests find a button inside its place) */ ids?: { main?: string; second?: string } }) {
   const [w, setW] = useState(0);
   const both = second ? [main, second] : [main];
+  // two of one variant (two `secondary`) have no preferred one: the reading order stays (pairOrder, DS §7.4)
+  const equal = !!second && (main.variant ?? "primary") === (second.variant ?? "secondary");
   // the round icon takes its 40 and a gap out of the row first
   const reserve = icon ? component.roundButton.header + space[2] : 0;
   const how = buttonPairLayout(both.map((b) => ({ label: b.label, icon: !!b.icon })), w ? w - reserve : w);
@@ -32,29 +34,45 @@ export function ButtonPair({ main, second, icon, testID, ids }: { main: ButtonPr
   }, [w]);
   const shell = pairShell(w);
   const square = icon ? <IconButton icon={icon.icon} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} /> : null;
+  // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
+  const mainFirst = pairOrder(how, equal)[0] === "main";
+  const byWords = {
+    main: (
+      <View testID={ids?.main}>
+        <Button {...main} />
+      </View>
+    ),
+    second: second ? (
+      <View testID={ids?.second}>
+        <Button {...second} variant={second.variant ?? "secondary"} />
+      </View>
+    ) : null,
+  };
+  const halves = {
+    main: (
+      <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
+        <Button {...main} full />
+      </View>
+    ),
+    second: second ? (
+      <View testID={ids?.second} style={{ flex: 1, minWidth: 0 }}>
+        <Button {...second} variant={second.variant ?? "secondary"} full />
+      </View>
+    ) : null,
+  };
   return (
     // #3151: not shown, not pressable and hidden from VoiceOver/TalkBack until measured (pairShell) — the layout may jump to «words» right after the first measure
     <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" ? "stretch" : "center", gap: space[2], opacity: shell.opacity }}>
       {how === "words" ? (
         <>
-          <View testID={ids?.main}>
-            <Button {...main} />
-          </View>
-          {second ? (
-            <View testID={ids?.second}>
-              <Button {...second} variant={second.variant ?? "secondary"} />
-            </View>
-          ) : null}
+          {mainFirst ? byWords.main : byWords.second}
+          {mainFirst ? byWords.second : byWords.main}
           {square}
         </>
       ) : how === "row" && second ? (
         <>
-          <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-            <Button {...main} full />
-          </View>
-          <View testID={ids?.second} style={{ flex: 1, minWidth: 0 }}>
-            <Button {...second} variant={second.variant ?? "secondary"} full />
-          </View>
+          {mainFirst ? halves.main : halves.second}
+          {mainFirst ? halves.second : halves.main}
           {square}
         </>
       ) : (

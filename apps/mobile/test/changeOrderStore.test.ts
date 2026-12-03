@@ -146,7 +146,8 @@ describe("unit:changeOrderStore — #3131", () => {
     valueOf(r).deleteChangeOrder(a);
     valueOf(r).deleteChangeOrder(b);
     await settle();
-    expect(valueOf(r).db.changeOrders!.map((c) => c.id)).toEqual([b]);
+    // this job's change orders (the demo has its own on another job, #3131 В3б: seed j4)
+    expect(valueOf(r).db.changeOrders!.filter((c) => c.jobId === job.id).map((c) => c.id)).toEqual([b]);
   });
   it("S12d. ДАНО финал оплачен полностью и счёт одобренных доп. работ $450.00 не оплачен. КОГДА мастер принимает оплату на выезде. ТОГДА $450.00 идут в счёт доп. работ, новый финал не создан", async () => {
     const r = await open((d) => {
@@ -305,5 +306,14 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "sent" });
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).not.toHaveProperty("declinedReason");
+  });
+  it("#3754. ДАНО строка с единицей «sq ft». КОГДА сохранить. ТОГДА единица в доп. работах; единица, которую сервер не примет, — bad_doc до очереди", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const res = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("2", 500), unit: "sq ft" }] });
+    expect(res.ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === res.id)!.lines[0]!.unit).toBe("sq ft");
+    expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("1", 500), unit: "x".repeat(17) }] })).toMatchObject({ ok: false, reason: "bad_doc" });
   });
 });
