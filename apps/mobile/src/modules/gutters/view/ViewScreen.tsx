@@ -34,6 +34,7 @@ import { fromElements } from "../canvas/model";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
 import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, makeEstimate, ofMeasurement, otherEstimates, pageIdOf } from "../estimateLink";
+import { addToLabel, autoStepDecide, autoStepStart, joinedSaid, type AutoStepState } from "./autoStep";
 import { estimateView } from "@/features/estimateStatus";
 import { CardHead } from "./CardHead";
 import { MeasurementObject } from "./MeasurementObject";
@@ -169,7 +170,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       return;
     }
     const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
-    const said = r.joined ? t("mod.gutters.est.joined", { n: n ?? "" }) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made");
+    const said = r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : silent ? "mod.gutters.est.madeAuto" : "mod.gutters.est.made");
     // review K1 #3186 №3: right after a link — one toast, one «Вернуть»: the estimate first, then the link and the new lead
     if (link) toast.show(`${t("mod.gutters.link.done", { who: link.who })} · ${said}`, undoAll(store, [...(link.undo ? [link.undo] : []), r.undo]));
     else toast.show(said, r.undo);
@@ -188,17 +189,16 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const linkDone = useRef<LinkDone | null>(null);
   const sayLinked = (l: LinkDone) => toast.show(t("mod.gutters.link.done", { who: l.who }), l.undo ?? undefined);
   const who = m ? m.leadId ?? m.propertyId ?? null : null;
-  const autoAt = useRef<{ who: string | null; done: boolean }>({ who, done: from !== "draw" });
+  const autoAt = useRef<AutoStepState>(autoStepStart(who, from === "draw"));
   useEffect(() => {
     const link = linkDone.current;
     linkDone.current = null;
-    // review K1 #3186 №1: by itself only for who may see and make the estimate (a tech: nothing, no toast)
-    if (!m || panel || !money$) return void (link && sayLinked(link));
-    const linked = !autoAt.current.who && !!who;
-    autoAt.current.who = who;
-    if (autoAt.current.done && !linked) return void (link && sayLinked(link));
-    autoAt.current.done = true;
-    if (autoEstimateNow(store.db, m, drawing.runs.length > 0)) doEstimate(true, link ?? undefined);
+    if (!m) return;
+    // review K1 #3186 №1: by itself only for who may see and make the estimate (a tech: nothing, no toast); #3673: the 1280 panel —
+    // for a link made in it (its own «Привязать»), never twice with the card's screen over it (autoStep.ts)
+    const { next, act } = autoStepDecide(autoAt.current, { who, money: money$, panel: !!panel, ownLink: !!link });
+    autoAt.current = next;
+    if (act === "step" && autoEstimateNow(store.db, m, drawing.runs.length > 0)) doEstimate(true, link ?? undefined);
     else if (link) sayLinked(link);
   });
   const auto = useRef(!!autoEstimate);
@@ -572,7 +572,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const main = !money$ ? undefined
     : action.kind === "needLead" ? { label: t("mod.gutters.view.link"), onPress: () => setLinkOpen(true), testID: "view-action-link" }
     : action.kind === "make" || action.kind === "update" || action.kind === "open"
-      ? { label: joinTo ? t("mod.gutters.est.addTo", { n: joinTo.number ?? "" }) : t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"), onPress: () => doEstimate(), testID: `view-action-${action.kind === "open" && action.signed ? "signed" : action.kind}` }
+      ? { label: joinTo ? addToLabel(t, joinTo.number) : t(action.kind === "make" ? "mod.gutters.est.make" : action.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open"), onPress: () => doEstimate(), testID: `view-action-${action.kind === "open" && action.signed ? "signed" : action.kind}` }
       : undefined;
   // founder 29.11 (#3182): «Править чертёж» in one row with the step («Открыть смету»); another estimate of the lead — in «⋯».
   // design-reviewer 29.11 (#3183): the round pencil 40 at the end of the pair (`ButtonPair icon`, DS §7.4) — the row holds on 390 in

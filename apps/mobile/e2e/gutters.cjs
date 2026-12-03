@@ -433,7 +433,7 @@ async function docsFor(p, id) {
   if (!crew) await showSection(p, id);
 }
 
-/** #3027: a lead with nothing open of its own — its «Готово» makes a NEW estimate (a lead with an open one gets the drawing in it, e2e 556) */
+/** #3027: a lead with nothing open of its own — its «Готово» makes a NEW estimate (a lead with an open one gets the drawing in it, e2e 3027 B) */
 function freeLead(d) {
   const free = (l) => !d.estimates.some((e) => e.status !== "declined" && ((e.leadId && e.leadId === l.id) || (l.propertyId && e.propertyId === l.propertyId)));
   return d.leads.find((l) => free(l) && l.propertyId && !["won", "lost", "declined"].includes(l.status)) || d.leads.find((l) => free(l) && !["won", "lost", "declined"].includes(l.status));

@@ -4418,6 +4418,8 @@ export const ru = {
   "mod.gutters.est.joined": "Замер добавлен в смету {n}",
   "mod.gutters.est.madeAuto": "Смета из замера готова — черновик",
   "mod.gutters.est.addTo": "Добавить в {n}",
+  "mod.gutters.est.joinedNoNum": "Замер добавлен в смету",
+  "mod.gutters.est.addToNoNum": "Добавить в смету",
   "mod.gutters.est.made": "Смета создана из замера",
   "mod.gutters.est.updated": "Смета обновлена: правленое руками осталось",
   "mod.gutters.est.fromLead": "Смета из замера",

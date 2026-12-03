@@ -4418,6 +4418,8 @@ export const en: Dict = {
   "mod.gutters.est.joined": "Measurement added to estimate {n}",
   "mod.gutters.est.madeAuto": "Estimate from the measurement is ready — a draft",
   "mod.gutters.est.addTo": "Add to {n}",
+  "mod.gutters.est.joinedNoNum": "Measurement added to the estimate",
+  "mod.gutters.est.addToNoNum": "Add to the estimate",
   "mod.gutters.est.made": "Estimate made from the measurement",
   "mod.gutters.est.updated": "Estimate updated: your hand changes stayed",
   "mod.gutters.est.fromLead": "Estimate from measurement",
