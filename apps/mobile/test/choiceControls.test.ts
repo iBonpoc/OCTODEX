@@ -108,7 +108,8 @@ describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
   const PLACES: Record<string, string[]> = {
     PctUsdField: ["features/showcase/Choice.tsx"],
     // + the Gutters windows: the downspout's kind and the gutter's profile by their icons (founder 27.11, #2980 / #2986)
-    OptionTiles: ["features/showcase/Choice.tsx", "modules/gutters/draw/AttrPanel.tsx", "modules/gutters/draw/CornerSheet.tsx"],
+    // EndSheet: the end cap «С End Cap · Без End Cap» — founder 01.12 (#3300, spec 72 §4.4, DS §9 А2б places)
+    OptionTiles: ["features/showcase/Choice.tsx", "modules/gutters/draw/AttrPanel.tsx", "modules/gutters/draw/CornerSheet.tsx", "modules/gutters/draw/EndSheet.tsx"],
   };
   for (const [name, allowed] of Object.entries(PLACES)) {
     it(`п.27.12: <${name} only in the places of the list`, () => {

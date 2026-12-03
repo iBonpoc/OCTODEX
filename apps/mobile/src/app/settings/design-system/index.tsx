@@ -1,6 +1,5 @@
 import { View } from "react-native";
-import { Redirect, router } from "expo-router";
-import { useStore } from "@/data/store";
+import { router } from "expo-router";
 import { useI18n } from "@/i18n";
 import { Icon, T } from "@/ui/primitives";
 import { Card, Divider, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
@@ -8,6 +7,8 @@ import { space } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { ShowcaseThemeField } from "@/features/showcase/ThemeSwitch";
 import { canSeeShowcase } from "@/features/showcase/access";
+import { useDevMode } from "@/features/devMode";
+import { PageNotFound } from "@/ui/emptyStates";
 import { SCREENS } from "@/features/showcase/registry";
 
 /**
@@ -23,9 +24,15 @@ const GROUPS: { id: "tokens" | "parts"; title: DictKey }[] = [
 
 export default function DesignSystemShowcase() {
   const { t } = useI18n();
-  const { mode, role } = useStore();
-  // the showcase is the company owner's (and the demo's): the Settings row is hidden for others, the address checks too
-  if (!canSeeShowcase(mode, role)) return <Redirect href="/settings" />;
+  const dev = useDevMode();
+  // only for developers (founder 02.12.2026, #3379): without the developer mode the address is «Страницы нет», as an unknown one
+  if (!dev.ready) return null;
+  if (!canSeeShowcase(dev.on))
+    return (
+      <Screen title={t("empty.page")}>
+        <PageNotFound titled={false} />
+      </Screen>
+    );
   return (
     <Screen title={t("ds.title")} back={() => (router.canGoBack() ? router.back() : router.replace("/settings"))}>
       <View testID="showcase-intro">

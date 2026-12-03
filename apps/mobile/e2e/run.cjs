@@ -107,8 +107,10 @@ async function waitPastCompanyMidnight() {
       localStorage.setItem("octo.lang.v1", JSON.stringify(o.lang));
       localStorage.setItem("octo.role.v1", JSON.stringify(o.role));
       localStorage.setItem("octo.theme.v1", JSON.stringify(o.theme));
+      // «Режим разработчика» (#3379): the showcase is only in it; on for every spec, `exports.init = { devMode: false }` — off
+      localStorage.setItem("octo.devMode.v1", JSON.stringify(o.devMode));
       localStorage.setItem("octo.hints.v1", JSON.stringify(["today", "company", "clients", "estimate-builder", "inbox", "triage", "money", "jobs", "team", "catalog", "plan", "visits"]));
-    }, { lang: "ru", role: "director", theme: layout.theme, moduleDemo: spec.moduleDemo || (/gutter/i.test(file) ? "example-off" : "off"), ...(spec.init || {}) });
+    }, { lang: "ru", role: "director", theme: layout.theme, moduleDemo: spec.moduleDemo || (/gutter/i.test(file) ? "example-off" : "off"), devMode: true, ...(spec.init || {}) });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));

@@ -6,12 +6,23 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
-import { useI18n } from "@/i18n";
+import { useI18n, type DictKey } from "@/i18n";
 import { TextField } from "@/ui/controls";
 import { MainStep } from "@/ui/mainStep";
 import { Sheet } from "@/ui/overlays";
 
-export function DeclineSheet({ visible, onClose, onSave }: { visible: boolean; onClose: () => void; onSave: (why: string | undefined) => void }) {
+/** `words`: the client's own words on /p/ (В3б-2b) — «Отказаться», not the office's «Записать отказ» */
+export function DeclineSheet({
+  visible,
+  onClose,
+  onSave,
+  words = { title: "chg.declineMenu", save: "chg.declineSave", why: "chg.declineWhy" },
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSave: (why: string | undefined) => void;
+  words?: { title: DictKey; save: DictKey; why: DictKey };
+}) {
   const { t } = useI18n();
   const [why, setWhy] = useState("");
   const close = () => {
@@ -22,13 +33,13 @@ export function DeclineSheet({ visible, onClose, onSave }: { visible: boolean; o
     <Sheet
       visible={visible}
       onClose={close}
-      title={t("chg.declineMenu")}
+      title={t(words.title)}
       footer={
         <MainStep
           placement="bar"
           outline
           main={{
-            label: t("chg.declineSave"),
+            label: t(words.save),
             onPress: () => {
               onSave(why.trim().slice(0, 1000) || undefined);
               setWhy("");
@@ -39,7 +50,7 @@ export function DeclineSheet({ visible, onClose, onSave }: { visible: boolean; o
       }
     >
       <View testID="co-decline" style={{ gap: space[3] }}>
-        <TextField type="text" value={why} onChangeText={setWhy} placeholder={t("chg.declineWhy")} label={t("chg.declineWhy")} />
+        <TextField type="text" value={why} onChangeText={setWhy} placeholder={t(words.why)} label={t(words.why)} />
       </View>
     </Sheet>
   );

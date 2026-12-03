@@ -308,6 +308,9 @@ export function useSheetEscape(onEscape: (() => boolean) | null) {
  * arrows «›» at the end of the rows (founder 13.11, #1339; DS Б1).
  */
 const SheetInset = createContext<{ l: number; r: number }>({ l: 0, r: 0 });
+/** #3742: room under the sheet's body for the shadow of its last card — the body's gap to the footer (`space[3]`); the sheet's
+ *  own bottom padding is `space[4]` or more, so the room never runs past the sheet */
+export const SHEET_SHADOW_ROOM = space[3];
 export function SheetScroll({ style, contentContainerStyle, ...rest }: ComponentProps<typeof ScrollView>) {
   const g = useContext(SheetInset);
   return (
@@ -888,8 +891,10 @@ export function Sheet({
                 <SheetScroll
                   ref={bodyRef}
                   testID="sheet-scroll"
-                  style={{ flexGrow: 0 }}
-                  contentContainerStyle={{ gap: space[3] }}
+                  // #3742: the last card's shadow is not cut by the scroll's edge — the scroll reaches into the room under
+                  // the body (the sheet's gap to its footer or its own padding, both `space[3]` or more) and gives it back inside
+                  style={{ flexGrow: 0, marginBottom: -SHEET_SHADOW_ROOM }}
+                  contentContainerStyle={{ gap: space[3], paddingBottom: SHEET_SHADOW_ROOM }}
                   keyboardShouldPersistTaps="handled"
                   bounces={false}
                   scrollEventThrottle={16}

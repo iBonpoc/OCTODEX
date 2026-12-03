@@ -39,6 +39,7 @@ exports.run = async (h, { browser, BASE, layouts, installClock }) => {
       await ctx.addInitScript((th) => {
         localStorage.setItem("octo.lang.v1", JSON.stringify("ru")); localStorage.setItem("octo.role.v1", JSON.stringify("director"));
         localStorage.setItem("octo.theme.v1", JSON.stringify(th)); localStorage.setItem("octo.hints.v1", JSON.stringify(["today", "company", "clients", "estimate-builder", "inbox", "money", "jobs", "team", "catalog", "plan"]));
+        localStorage.setItem("octo.devMode.v1", "true"); // the showcase is in SCREENS: developer mode on, as in run.cjs (#3379)
       }, theme);
       const p = await ctx.newPage();
       const errs = [];
@@ -72,7 +73,9 @@ exports.run = async (h, { browser, BASE, layouts, installClock }) => {
         const missing = shown.match(NOT_THERE);
         if (missing && !NOT_THERE_OK.includes(s)) errs.push(`${s} ${width} ${theme}: the screen says «${missing[0]}»`);
         // the one header (visual-v2 «Единая шапка»): the row of every screen; the version line is no longer over it
-        if (!(await p.locator('[data-testid="screen-head"]').count()) && !NO_HEADER.includes(s)) errs.push(`${s} ${width} ${theme}: no header (screen-head)`);
+        // waited for, not counted once after the fixed 700 ms: under load a screen draws its head later (#3781, CHECKS §9 №129)
+        const head = NO_HEADER.includes(s) || (await p.locator('[data-testid="screen-head"]').first().waitFor({ state: "attached", timeout: 4000 }).then(() => true, () => false));
+        if (!head) errs.push(`${s} ${width} ${theme}: no header (screen-head)`);
         const over = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
         if (over) errs.push(`horizontal overflow ${s} ${width} ${theme}`);
         const cards = CARD_SCREENS.find((x) => x.path === s);

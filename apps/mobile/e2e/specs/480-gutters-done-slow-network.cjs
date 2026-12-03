@@ -7,6 +7,10 @@
 const { skipLength, savedOnce, editDrawing, enableGutters } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const DB_KEY = "octo.db.v5";
+// С2 cuts the network itself (setOffline): a fetch the page makes in that moment (its timing is the browser's) is refused and logged
+// «Failed to load resource: net::ERR_INTERNET_DISCONNECTED» — that line is what С2 puts in, not a fault (#3814: the run counted it,
+// red on one view, green again). Only that exact line; any other console error still fails the spec
+exports.allowConsole = [/^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/];
 
 exports.run = async (h) => {
   const p = h.page;

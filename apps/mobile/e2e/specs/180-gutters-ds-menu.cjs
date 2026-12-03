@@ -9,7 +9,7 @@
  * - the grip: while dragged it says where to let go.
  * Finds things by testID / id; waits on what it checks.
  */
-const { openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters } = require("../gutters.cjs");
+const { openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -67,6 +67,7 @@ exports.run = async (h) => {
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click(x0 + 2, (y0 + y1) / 2);
   await panel().waitFor({ timeout: 5000 });
+  await dsMore(p); // spec 72 §4 (#3300): set down — the height only; «Ещё свойства ›» unfolds the rest
   await tid("attr-ds-size").waitFor({ timeout: 3000 });
   h.expect((await tid("attr-ds-size-button").count()) === 1, "the size is a field");
   await openAttrMore(p); // the colour, material, wall, length (#2412 G1)

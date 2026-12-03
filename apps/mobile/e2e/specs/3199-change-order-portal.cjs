@@ -1,0 +1,111 @@
+/**
+ * e2e 3199 — the client's page of a change order (#3131 В3б-2b; spec 82 §4.3), every view, by testID:
+ * - the card: «⋯ → Отправить клиенту» sends a draft; «⋯ → Скопировать ссылку» of a sent one says the link is copied (#3768);
+ * - /p/<link>: in the CLIENT's language (rule 7; the client speaks es) — the lines, «+$X» total, the E-SIGN consent and the pad;
+ *   signed → approved «by the link» (approvalMethod portal), the page says it is signed;
+ * - another one: «Rechazar» with a line of why → declined with that reason, the page says so;
+ * - agreed by the client's word (the office's «Клиент согласился»): «Acordado», not «signed», and the client may still sign
+ *   (spec 82 §4.3, signature_added) → signed;
+ * - a draft's link (not sent) leads nowhere: «no longer valid» in the client's language;
+ * - the tech (sees no sums) has no «Скопировать ссылку»: the page shows the sums (#3793 M6).
+ */
+const { objMore, objMoreHas } = require("../objectScreen.cjs");
+const { waited } = require("../sheet.cjs");
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const KEY = "octo.db.v5";
+  const co = (id) => p.evaluate(([k, id]) => (JSON.parse(localStorage.getItem(k)).db.changeOrders ?? []).find((c) => c.id === id), [KEY, id]);
+  const until = (id, fn) => p.waitForFunction(([k, id, src]) => {
+    const c = (JSON.parse(localStorage.getItem(k)).db.changeOrders ?? []).find((x) => x.id === id);
+    return !!c && new Function("c", `return (${src})(c)`)(c);
+  }, [KEY, id, fn.toString()], { timeout: 6000 });
+
+  // the demo, written from a page without the app (h.seed, CHECKS §9 №12): three change orders of j1, its client speaks Spanish
+  await h.go("/today");
+  {
+    const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    const c1 = raw.db.customers.find((c) => c.id === "c1");
+    const people = c1.people?.length ? c1.people : [{ id: "c1-main", name: c1.name, role: "main", phones: [], emails: [] }];
+    people[0] = { ...people[0], language: "es" };
+    c1.people = people;
+    const mk = (id, seq, name, cents, status) => ({ id, jobId: "j1", seq, number: `CO-00${seq}0`, lines: [{ id: `l-${id}`, name, quantity: "2", unitPriceCents: cents / 2 }], amountCents: cents, taxCents: 0, status });
+    raw.db.changeOrders = [...(raw.db.changeOrders ?? []), mk("cop-a", 7, "Fascia board", 9000, "draft"), mk("cop-b", 8, "Drip edge", 6000, "sent"), mk("cop-c", 9, "Splash block", 3000, "draft"), mk("cop-d", 6, "Gutter guard", 4000, "sent"), { ...mk("cop-e", 5, "Downspout", 5000, "approved"), approvalMethod: "manual", approvedAt: "2026-12-01T18:00:00Z" }];
+    await h.seed(KEY, raw);
+  }
+
+  // the card: «Отправить клиенту» — sent; «Скопировать ссылку» — copied
+  await h.go("/change-order/cop-a");
+  await tid("co-lines").waitFor({ timeout: 6000 });
+  await objMore(p, "co-screen", "co-act-send");
+  h.expect(await waited(until("cop-a", (c) => c.status === "sent")), "«Отправить клиенту»: sent");
+  await objMore(p, "co-screen", "co-act-link");
+  h.expect(await waited(tid("toast-text").waitFor({ timeout: 4000 })), "«Скопировать ссылку»: a toast");
+  h.expect(!/Ссылки (пока )?нет/.test(await tid("toast-text").innerText()), "«Скопировать ссылку»: a link, not «no link»");
+
+  // the client's page by the demo's link: Spanish, the lines and the total
+  await h.go("/p/demo-cop-a");
+  await tid("cop-lines").waitFor({ timeout: 6000 });
+  const lines = await tid("cop-lines").innerText();
+  h.expect(/Fascia board/.test(lines) && /\+\$90\.00/.test(lines), `the lines and «+$90.00» (${lines})`);
+  h.expect(/Trabajo adicional/.test(await p.locator("body").innerText()) && !/Доп\. работы/.test(await tid("cop-sign").innerText()), "the page is in the client's language (es)");
+  await h.shot("page");
+  // E-SIGN consent first, then the signature
+  await tid("cop-consent").click();
+  const pad = p.getByLabel(/firma aquí|signs here|расписывается/i).last();
+  await pad.scrollIntoViewIfNeeded();
+  const bb = await pad.boundingBox();
+  await p.mouse.move(bb.x + 30, bb.y + 60);
+  await p.mouse.down();
+  for (let i = 0; i < 20; i++) await p.mouse.move(bb.x + 30 + i * 10, bb.y + 60 - Math.sin(i / 2) * 30);
+  await p.mouse.up();
+  await tid("signature-confirm").click();
+  h.expect(await waited(until("cop-a", (c) => c.status === "approved" && c.approvalMethod === "portal")), "signed on the page: approved by the link");
+  h.expect(await waited(tid("cop-signed").waitFor({ timeout: 4000 })), "the page says it is signed");
+  await h.shot("signed");
+
+  // another one: the client declines with a line of why
+  await h.go("/p/demo-cop-b");
+  await tid("cop-decline").waitFor({ timeout: 6000 });
+  await tid("cop-decline").getByRole("button").click();
+  await tid("co-decline").waitFor({ timeout: 4000 });
+  await tid("co-decline").getByRole("textbox").fill("Too pricey");
+  await tid("co-decline-save").click();
+  h.expect(await waited(until("cop-b", (c) => c.status === "declined" && c.declinedReason === "Too pricey")), "declined with the reason");
+  h.expect(await waited(tid("cop-declined").waitFor({ timeout: 4000 })), "the page says it is declined");
+
+  // agreed by the client's word: «Acordado», not «Firmado»; the client may still sign → signed (the pad and consent as above)
+  await h.go("/p/demo-cop-e");
+  await tid("cop-agreed").waitFor({ timeout: 6000 });
+  h.expect((await p.getByTestId("cop-signed").locator("visible=true").count()) === 0, "agreed by word: not «signed»");
+  h.expect((await p.getByTestId("cop-decline").locator("visible=true").count()) === 0, "agreed: no «Rechazar»");
+  await tid("cop-consent").click();
+  {
+    const pad2 = p.getByLabel(/firma aquí|signs here|расписывается/i).last();
+    await pad2.scrollIntoViewIfNeeded();
+    const b2 = await pad2.boundingBox();
+    await p.mouse.move(b2.x + 30, b2.y + 60);
+    await p.mouse.down();
+    for (let i = 0; i < 20; i++) await p.mouse.move(b2.x + 30 + i * 10, b2.y + 60 - Math.sin(i / 2) * 30);
+    await p.mouse.up();
+  }
+  await tid("signature-confirm").click();
+  h.expect(await waited(tid("cop-signed").waitFor({ timeout: 4000 })), "agreed, then signed: «Firmado»");
+  h.expect(await waited(until("cop-e", (c) => c.status === "approved" && c.approvalMethod === "on_site")), "the signature is kept on it (still approved)");
+
+  // a draft's link (never sent): leads nowhere, in the client's language
+  await h.go("/p/demo-cop-c");
+  h.expect(await waited(tid("cop-gone").waitFor({ timeout: 6000 })), "a draft's link: the ended-link card");
+  h.expect(/ya no es válido/.test(await tid("cop-gone").innerText()), "…in the client's language (es)");
+  h.expect((await p.getByTestId("cop-lines").locator("visible=true").count()) === 0, "a draft's link shows no lines");
+
+  // the tech (on a visit of j1, sees no sums): a sent one has no «Скопировать ссылку» — the client's page shows the sums
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/change-order/cop-d");
+  await tid("co-lines").waitFor({ timeout: 6000 });
+  // the menu is there (not a vacuous «no»): «Клиент согласился» is in it
+  h.expect(await objMoreHas(p, "co-screen", "co-act-agree"), "the tech: «⋯» has «Клиент согласился»");
+  h.expect(!(await objMoreHas(p, "co-screen", "co-act-link")), "the tech: no «Скопировать ссылку»");
+  await h.seed("octo.role.v1", "director");
+};
