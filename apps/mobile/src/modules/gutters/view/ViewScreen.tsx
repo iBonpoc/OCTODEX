@@ -96,7 +96,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const obj = !!route;
   /** a block of this section: the panel and the old card show every block, the object screen only its section's */
   const on = (k: MSection) => !obj || section === k;
-  const { t, money, day } = useI18n();
+  const { t, money, day, lang } = useI18n();
   const toast = useToast();
   const g = gutterData(store.db);
   const found = mid ? measurementOf(g, mid) : null;
@@ -285,8 +285,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   /** «Открыть» — look first (#2157), «Отправить» — the file to send at once (a phone) */
   const pdf = (kind: "client" | "crew", how: "open" | "send" = "open") => {
     const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
-    // the client's — the client's language, the crew's — the company's (#2158, rule 7: never the app's own)
-    const docLang = gutterDocLang(store.db, m, kind);
+    // the client's drawing — the client's language; the crew's cut OPENED here — this app's language (#3524), SENT — the company's
+    // document language: who reads it is not known (rule 7; review #3599)
+    const docLang = gutterDocLang(store.db, m, kind, lang, how);
     const tt = tFor(docLang);
     // whose and where — or «Черновик · без адреса» (#2159), in the document's language
     const dw = docWho(store.db, m, tt("mod.gutters.pdf.draft"));
