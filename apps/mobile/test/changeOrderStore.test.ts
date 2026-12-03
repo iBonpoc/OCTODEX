@@ -366,4 +366,18 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === res.id)!.lines[0]!.unit).toBe("sq ft");
     expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("1", 500), unit: "x".repeat(17) }] })).toMatchObject({ ok: false, reason: "bad_doc" });
   });
+  it("#3785. ДАНО причина доп. работ. КОГДА в ней символ, разворачивающий текст (U+202E), управляющий C1 или длиннее 1000. ТОГДА bad_doc до очереди; перенос строки, табуляция и эмодзи с U+200D — сохраняются", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const queueOf = () => (valueOf(r) as unknown as { queue: unknown[] }).queue.length;
+    const queued = queueOf();
+    for (const bad of ["why\u202eevil", "why\u0081", "wh\ufeffy", "x".repeat(1001)])
+      expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 500)], reason: bad })).toEqual({ ok: false, reason: "bad_doc" });
+    expect(queueOf()).toBe(queued);
+    const good = "line one\nline two\tend \u{1F468}\u200d\u{1F527}";
+    const res = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 500)], reason: good });
+    expect(res.ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => res.ok && c.id === res.id)!.reason).toBe(good);
+  });
 });
