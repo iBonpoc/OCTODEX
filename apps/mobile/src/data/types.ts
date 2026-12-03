@@ -1067,7 +1067,13 @@ export interface ChangeOrder {
   amountCents: number;
   taxCents: number;
   status: ChangeOrderStatus;
+  /** how it was approved — never changed by a signature added later (the server keeps «manual», #3828) */
   approvalMethod?: "manual" | "on_site" | "portal";
+  /** #3828: the client signed after the office's «yes» by their word (the server's signature row, change_order_approvals);
+   *  absent — not known to be signed (older records, a role that does not read the approvals): read through `coSignedVia` */
+  signed?: boolean;
+  /** where that signature was made: at the job (on_site) or on the client's page (portal, the demo) */
+  signedVia?: "on_site" | "portal";
   approvedAt?: string;
   /** declined (by the client on /p/ or by the office on the client's word; #3131 В2) — when and why, as the server keeps it */
   declinedAt?: string;

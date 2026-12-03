@@ -5,7 +5,7 @@ import { DEMO_CO_PREFIX, fromServer, localChangeOrderPortal } from "../src/cloud
 import { changeOrderPortalFail } from "../src/features/changeOrder/changeOrderPortalFail";
 import type { DB } from "../src/data/types";
 
-const db = (over: { coStatus?: string; cancelled?: boolean; lang?: string; how?: string } = {}) =>
+const db = (over: { coStatus?: string; cancelled?: boolean; lang?: string; how?: string; signedVia?: string } = {}) =>
   ({
     company: { name: "Acme Gutters", phone: "(555) 010-0000" },
     jobs: [{ id: "j", title: "Gutters, 12 Oak St", customerId: "c", estimateId: "e", status: "scheduled", ...(over.cancelled ? { cancelledAt: "2026-12-01T00:00:00Z" } : {}) }],
@@ -16,7 +16,7 @@ const db = (over: { coStatus?: string; cancelled?: boolean; lang?: string; how?:
       {
         id: "co1", jobId: "j", seq: 2, number: "CO-0002", reason: "Rotten fascia",
         lines: [{ id: "l", name: "Fascia board", quantity: "3", unitPriceCents: 4500, unitCostCents: 2000, taxable: true }],
-        amountCents: 13500, taxCents: 0, status: over.coStatus ?? "sent", ...(over.how ? { approvalMethod: over.how } : {}),
+        amountCents: 13500, taxCents: 0, status: over.coStatus ?? "sent", ...(over.how ? { approvalMethod: over.how } : {}), ...(over.signedVia ? { signed: true, signedVia: over.signedVia } : {}),
       },
     ],
   }) as unknown as DB;
@@ -52,6 +52,8 @@ describe("unit:changeOrderPortal", () => {
     expect(localChangeOrderPortal(db({ coStatus: "approved", how: "manual" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ status: "approved", approvalMethod: "verbal", signed: false });
     expect(localChangeOrderPortal(db({ coStatus: "approved", how: "on_site" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ approvalMethod: "on_site", signed: true });
     expect(localChangeOrderPortal(db({ coStatus: "approved", how: "portal" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ approvalMethod: "portal", signed: true });
+    // #3828: «yes» by the client's word, then signed (on the demo's page) — still «verbal», signed: as the server's T583b
+    expect(localChangeOrderPortal(db({ coStatus: "approved", how: "manual", signedVia: "portal" }), `${DEMO_CO_PREFIX}co1`, "X", true)).toMatchObject({ approvalMethod: "verbal", signed: true });
     expect(fromServer({ status: "approved", approval_method: "verbal", signed: false })).toMatchObject({ approvalMethod: "verbal", signed: false });
     // the server's own word (#3802): «manual»
     expect(fromServer({ status: "approved", approval_method: "manual", signed: false })).toMatchObject({ approvalMethod: "verbal", signed: false });

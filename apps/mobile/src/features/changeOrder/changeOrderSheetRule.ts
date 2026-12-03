@@ -98,13 +98,15 @@ export type CardStep = "sign" | "agree" | "pdf" | "send" | "link" | "decline" | 
 export function cardSteps(a: {
   status: ChangeOrder["status"];
   approvalMethod?: ChangeOrder["approvalMethod"];
+  /** #3828: the client's signature is on it already (coSignedVia) — no «sign» after the office's «yes» */
+  signed?: boolean;
   role: Role;
   canWrite: boolean;
   showMoney: boolean;
 }): { main: CardStep | null; more: CardStep[] } {
   const office = a.role === "director" || a.role === "dispatcher";
   const open = a.status === "draft" || a.status === "sent";
-  const signLater = a.status === "approved" && a.approvalMethod === "manual";
+  const signLater = a.status === "approved" && a.approvalMethod === "manual" && !a.signed;
   const main: CardStep | null =
     open && a.canWrite
       ? a.status === "sent" && office

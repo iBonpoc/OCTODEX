@@ -2614,8 +2614,9 @@ export function StoreProvider({
         if (!a.op) return { ok: true, undo: NO_UNDO };
         if (a.signatureOnly) {
           const signedOp = a.op;
-          // the card says how it was signed: on the client's page — «portal» (the demo only; the op is the server's on_site)
-          const undo = mutate("co.approve", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, approvalMethod: method === "portal" ? ("portal" as const) : ("on_site" as const) } : c)) }), signedOp);
+          // #3828: the method stays the office's «manual» (as the server keeps it); the signature is its own mark — on the
+          // client's page «portal» (the demo only; the op is the server's on_site)
+          const undo = mutate("co.approve", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, signed: true, signedVia: method === "portal" ? ("portal" as const) : ("on_site" as const) } : c)) }), signedOp);
           return { ok: true, undo };
         }
         const invoices = contractInvoices(d0, job.id).map((i) => ({ ...i, kind: i.kind ?? "final" }));

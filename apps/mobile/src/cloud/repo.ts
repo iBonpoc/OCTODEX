@@ -126,7 +126,13 @@ const key = (...cols: string[]): Order[] => cols.map((col) => ({ col }));
 export const CHANGE_ORDER_COLS =
   "id, job_id, number, seq, reason, doc, amount_cents, tax_cents, status, approval_method, approved_at, declined_at, declined_reason, billed_invoice_id, row_version";
 /** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs) */
-export function changeOrderFromRow(r: Row, costs: Row[] = []): ChangeOrder {
+/** #3828: the signatures on change orders — `change_order_approvals` rows (decision approved, signature_svg not null) read as
+ *  change_order_id + channel only (never the signature, the name or the IP); RLS shows them to the office only — for other
+ *  roles the read is empty (not an error, nothing queued) */
+export type CoSignatures = Map<string, "on_site" | "portal">;
+export const coSignaturesOf = (rows: Row[]): CoSignatures =>
+  new Map(rows.filter((a) => a.channel === "on_site" || a.channel === "portal").map((a) => [s(a.change_order_id), a.channel as "on_site" | "portal"]));
+export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures = new Map()): ChangeOrder {
   const costOf = new Map(costs.filter((c) => s(c.change_order_id) === s(r.id)).map((c) => [s(c.line_id), n(c.unit_cost_cents)]));
   const doc = (r.doc ?? {}) as { lines?: unknown };
   const lines = Array.isArray(doc.lines) ? (doc.lines as Row[]) : [];
@@ -144,6 +150,8 @@ export function changeOrderFromRow(r: Row, costs: Row[] = []): ChangeOrder {
     ...(r.number ? { number: s(r.number) } : {}), ...(typeof r.seq === "number" ? { seq: r.seq } : {}),
     ...(r.reason ? { reason: s(r.reason) } : {}),
     ...(method === "manual" || method === "on_site" || method === "portal" ? { approvalMethod: method } : {}),
+    // #3828: signed after the office's «yes» — the method stays «manual» (as the server keeps it), the signature its own mark
+    ...(s(r.status) === "approved" && sigs.has(s(r.id)) ? { signed: true, signedVia: sigs.get(s(r.id))! } : {}),
     ...(r.approved_at ? { approvedAt: s(r.approved_at) } : {}), ...(r.billed_invoice_id ? { billedInvoiceId: s(r.billed_invoice_id) } : {}),
     ...(r.declined_at ? { declinedAt: s(r.declined_at) } : {}), ...(r.declined_reason ? { declinedReason: s(r.declined_reason) } : {}),
     ...(typeof r.row_version === "number" ? { rowVersion: r.row_version } : {}),
@@ -300,6 +308,16 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   const coCosts = coRows.length
     ? await every<Row>("change_order_line_costs", "change_order_id, line_id, unit_cost_cents", key("change_order_id", "line_id")).catch(orNoTable)
     : [];
+  // #3828: which approved change orders carry the client's signature — the row's id, change order and channel only (never
+  // the signature, the name or the IP). RLS shows them to the office only: for others the answer is empty, not an error
+  const coSigRows = coRows.some((r) => r.status === "approved")
+    ? await pages<Row>(
+        () => supabase.from("change_order_approvals").select("id, change_order_id, channel").eq("company_id", companyId)
+          .eq("decision", "approved").not("signature_svg", "is", null),
+        byId,
+      ).catch(orNoTable)
+    : [];
+  const coSigs = coSignaturesOf(coSigRows);
   const supplierRows = await live<Row>("suppliers", "id, name, contact_name, phone, email, account_number, address, payment_terms, terms_note, purchase_tax_bps, notes, is_active")
     .then((r) => r as Row[] | null, (e) => {
       if (isMissingTable(e)) return null;
@@ -857,7 +875,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     moduleData,
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
-    changeOrders: coRows.map((r) => changeOrderFromRow(r, coCosts)),
+    changeOrders: coRows.map((r) => changeOrderFromRow(r, coCosts, coSigs)),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
     costHistory: [],
     ...(supplierRows ? {} : { suppliersLegacy: true }),

@@ -54,6 +54,16 @@ describe("unit:changeOrderPdf", () => {
     expect(h).toContain(translate("es", "chg.how.verbal", { name: "Rosa Diaz" }));
     expect(h).not.toContain(translate("ru", "chg.total"));
   });
+  it("#3828. ДАНО устное «да», потом подпись клиента (метод остался manual, signed). ТОГДА PDF говорит «подписал» (на месте / по ссылке), а не «устно»", () => {
+    const { db, co } = dbWith("en");
+    const job = db.jobs.find((j) => j.id === co.jobId)!;
+    const pdf = (c: ChangeOrder) => changeOrderHtml(db, c, companyForPortal(db, "Acme"), { lang: docLanguageFor(db, { customerId: job.customerId }) });
+    const site = pdf({ ...co, signed: true, signedVia: "on_site" });
+    expect(site).toContain(translate("en", "chg.how.signed"));
+    expect(site).not.toContain(translate("en", "chg.how.verbal", { name: "Rosa Diaz" }));
+    expect(pdf({ ...co, signed: true, signedVia: "portal" })).toContain(translate("en", "chg.how.portal"));
+    expect(pdf(co)).toContain(translate("en", "chg.how.verbal", { name: "Rosa Diaz" }));
+  });
   it("строки клиента, налог и итог: скрытая строка и невыбранная необязательная в PDF не попадают", () => {
     const h = html("en");
     expect(h).toContain("Outlet install");

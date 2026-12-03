@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/cloud/client", () => ({ supabase: {} }));
-import { CHANGE_ORDER_COLS, changeOrderFromRow } from "../src/cloud/repo";
+import { CHANGE_ORDER_COLS, changeOrderFromRow, coSignaturesOf } from "../src/cloud/repo";
 
 describe("unit:changeOrderRow", () => {
   it("the server's row: number, status, money, version, approval, the invoice it made; the costs of who sees them", () => {
@@ -19,6 +19,20 @@ describe("unit:changeOrderRow", () => {
         { id: "b", name: "Hidden", quantity: "1", unitPriceCents: 0, isOptional: true, selected: true, clientVisible: false },
       ],
     });
+  });
+  it("#3828: signed after the office's «yes» — the method stays «manual», the signature (approvals row) is its own mark; none without one", () => {
+    const row = { id: "co1", job_id: "j", amount_cents: 100, tax_cents: 0, status: "approved", approval_method: "manual" };
+    const sigs = coSignaturesOf([{ id: "a1", change_order_id: "co1", channel: "portal" }, { id: "a2", change_order_id: "x", channel: "manual" }]);
+    expect(changeOrderFromRow(row, [], sigs)).toMatchObject({ approvalMethod: "manual", signed: true, signedVia: "portal" });
+    expect(changeOrderFromRow(row, [], coSignaturesOf([{ id: "a1", change_order_id: "co1", channel: "on_site" }]))).toMatchObject({ approvalMethod: "manual", signed: true, signedVia: "on_site" });
+    // no signature row (or a role that reads none — RLS: empty): not signed, no field
+    const bare = changeOrderFromRow(row, [], coSignaturesOf([]));
+    expect(bare).toMatchObject({ approvalMethod: "manual" });
+    expect(bare).not.toHaveProperty("signed");
+    expect(changeOrderFromRow(row)).not.toHaveProperty("signed");
+    // a manual row (no signature) never counts; only an approved change order carries the mark
+    expect(coSignaturesOf([{ id: "a", change_order_id: "co1", channel: "manual" }]).size).toBe(0);
+    expect(changeOrderFromRow({ ...row, status: "sent" }, [], sigs)).not.toHaveProperty("signed");
   });
   it("#3131 В2: every column it maps is read from the server (review of В2: declined_at / declined_reason were mapped, not read)", () => {
     for (const col of ["declined_at", "declined_reason", "approved_at", "approval_method", "billed_invoice_id", "row_version", "reason", "doc"])
