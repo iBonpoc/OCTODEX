@@ -57,6 +57,9 @@ const DESC_BAD = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u20
 /** #3785: a reason the server takes (change_order_save, migration 20261117990000): at most 1000 code points, without the
  *  characters a description refuses (a line break, a carriage return and a tab stay) — never queued to be refused (rule 6) */
 export const coReasonOk = (why: string | undefined): boolean => why === undefined || (Array.from(why).length <= 1000 && !DESC_BAD.test(why));
+/** #3820: a text with line breaks (a change order's reason) as the client reads it — what the server's app.co_text_clean(…, true)
+ *  makes of it: every run of the characters a description refuses becomes one space; line breaks, carriage returns and tabs stay */
+export const coTextOf = (raw: string): string => raw.replace(new RegExp(`${DESC_BAD.source}+`, "g"), " ");
 /** a name for a change order line from anywhere (a catalog item, a pasted text): what the server refuses becomes a space */
 export const coNameOf = (raw: string): string => raw.replace(new RegExp(NAME_BAD.source, "g"), " ").replace(/ {2,}/g, " ").trim();
 /** the characters the server refuses in a line's unit (migration 20261117950000; the class of the decline reason) */

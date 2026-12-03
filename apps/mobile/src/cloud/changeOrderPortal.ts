@@ -6,6 +6,7 @@
  */
 import type { ChangeOrder, DB } from "@/data/types";
 import { docLanguageFor } from "@/data/people";
+import { coNameOf, coTextOf, coUnitOf } from "@/data/changeOrders";
 import type { DocLang } from "@/i18n/translate";
 import { supabase } from "./client";
 
@@ -105,8 +106,9 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
     status: co.status,
     number: co.number,
     seq: co.seq,
-    reason: co.reason,
-    lines: co.lines.map((l) => ({ id: l.id, name: l.name, quantity: l.quantity, unitPriceCents: l.unitPriceCents })),
+    // #3820: cleaned as the server's page (#3810) — the demo's data may be older than its checks
+    reason: co.reason ? coTextOf(co.reason).trim() || undefined : undefined,
+    lines: co.lines.map((l) => ({ id: l.id, name: coNameOf(l.name), quantity: l.quantity, unit: coUnitOf(l.unit), unitPriceCents: l.unitPriceCents })),
     amountCents: co.amountCents,
     taxCents: co.taxCents,
     estimateNumber: est?.number,
