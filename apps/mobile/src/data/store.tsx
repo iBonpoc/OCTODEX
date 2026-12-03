@@ -478,7 +478,8 @@ interface StoreCtx {
   /** the client agreed: «Клиент согласился» (manual) or a signature here (on_site, with the ESIGN consent). The job's sum
    *  and its unpaid final grow at once (approveChangeOrder of the engine); a new invoice for a final paid in full comes from
    *  the server. A refusal — why (below_billed: the sum would drop below what is billed). «Вернуть» — `undo` (spec 82 С6). */
-  approveChangeOrder: (id: ID, method: "manual" | "on_site", svg?: string) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
+  /** «portal»: the client signs on /p/ — only the demo's page calls it (in the cloud the server signs by the link, #3131 В3б-2b) */
+  approveChangeOrder: (id: ID, method: "manual" | "on_site" | "portal", svg?: string) => { ok: false; reason: ChangeOrderApproveRefusal } | { ok: true; undo: GuardedUndo };
   /** a draft only (the server: change_order_delete); «Вернуть» — the undo */
   deleteChangeOrder: (id: ID) => GuardedUndo;
   /** #3131 В2: «Отправить клиенту» — draft → sent, the document locked (send_change_order). Sent already — nothing sent.
@@ -2598,12 +2599,15 @@ export function StoreProvider({
         const co = (d0.changeOrders ?? []).find((c) => c.id === id);
         const job = co ? findJob(d0, co.jobId) : undefined;
         if (!job) return { ok: false, reason: "not_found" };
+        // the client's signature by the link: the demo's page only — a phone of the company never signs for the client in the cloud
+        if (method === "portal" && modeRef.current === "cloud") return { ok: false, reason: "locked" };
         // the server's own refusals, never queued (rule 6; change_order_approve_as): a cancelled job takes nothing, a done job
         // takes only the client's signature after the office's «yes»; the right (app.change_order_can_write) — always,
-        // refused as the server does it («no such change order»)
+        // refused as the server does it («no such change order»); the client on the demo's page is no employee (as the server's
+        // p_portal: the link is the right)
         if (coJobCancelled(d0, job.id)) return { ok: false, reason: "job_closed" };
-        if (!changeOrderWriter(d0, role, job.id)) return { ok: false, reason: "not_found" };
-        const a = changeOrderApproveOp(co, method, svg, ownSaveWaits(id));
+        if (method !== "portal" && !changeOrderWriter(d0, role, job.id)) return { ok: false, reason: "not_found" };
+        const a = changeOrderApproveOp(co, method === "portal" ? "on_site" : method, svg, ownSaveWaits(id));
         if (!a.ok) return a;
         if (a.op && !a.signatureOnly && job.status === "done") return { ok: false, reason: "job_closed" };
         // approved already: a replay (nothing sent), or the client's signature after the office's «yes» — sent, the money as it is
