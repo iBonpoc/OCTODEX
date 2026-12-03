@@ -19,5 +19,21 @@ exports.run = async (h) => {
   await h.go("/invoice/i1");
   await p.getByTestId("invoice-head-status").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await count("invoice-head-status")) === 1, "the invoice keeps its status line (its status once, under the name)");
+  // #3131 В3б: a long status line wraps inside its text — the «·» stays on the first line beside the status, never starts a line.
+  // The column is narrowed in the page so the line must wrap at every width.
+  const wrap = await p.evaluate(() => {
+    // `<screen>-subtitle` is also the Screen's own subtitle (see above): the line is found from its separator
+    const sep = [...document.querySelectorAll('[data-testid="invoice-screen-subtitle-sep"]')].find((n) => n.offsetParent);
+    const line = sep?.parentElement;
+    const text = line?.querySelector('[data-testid="invoice-screen-subtitle-text"]');
+    if (!line || !sep || !text) return null;
+    line.style.width = "140px";
+    const lh = parseFloat(getComputedStyle(text.firstElementChild ?? text).lineHeight) || 16;
+    const first = line.firstElementChild.getBoundingClientRect();
+    return { sepTop: sep.getBoundingClientRect().top, statusTop: first.top, textH: text.getBoundingClientRect().height, lh };
+  });
+  h.expect(!!wrap, "the invoice's status line has its own separator «·» and text");
+  h.expect(Math.abs(wrap.sepTop - wrap.statusTop) <= 3, `the «·» stays on the first line beside the status (sep ${wrap.sepTop}, status ${wrap.statusTop})`);
+  h.expect(wrap.textH > 0, "the line's text is drawn beside the «·»");
   await h.shot(1);
 };

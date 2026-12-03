@@ -110,10 +110,22 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   );
   // the whole line under the name with the status (#3012/#3031 review: «Оплачено» stood a grey word without its icon — rule 2):
   // the status with its icon first, then the line («✓ Оплачено · $342.00»); never cut — it wraps whole
+  // #3131 В3б: a long line («✓ Одобрены · CO-0001 · Согласовано устно: … · ср, 2 дек.») wraps INSIDE its text, beside the status —
+  // the «·» stays on the first line after the status; a wrapped line never starts with a separator (it did: the whole «· …» text
+  // jumped to the second line)
   const statusLine = p.statusLine && p.subtitle && p.header.status ? (
-    <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[1] }}>
+    <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "flex-start", columnGap: space[1] }}>
       {objectHeadSub(p.header).line2}
-      {p.subtitle ? <T v="caption" w="medium" tone="mut">{`· ${p.subtitle}`}</T> : null}
+      <View testID={`${p.testID}-subtitle-sep`}>
+        <T v="caption" w="medium" tone="mut">
+          ·
+        </T>
+      </View>
+      <View style={{ flexShrink: 1 }} testID={`${p.testID}-subtitle-text`}>
+        <T v="caption" w="medium" tone="mut">
+          {p.subtitle}
+        </T>
+      </View>
     </View>
   ) : null;
   const top = (
