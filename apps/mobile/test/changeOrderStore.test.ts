@@ -357,6 +357,29 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r2).db.changeOrders!.find((c) => c.id === sent)!.status).toBe("sent");
     expect(valueOf(r2).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(120000);
   });
+  it("#3131 (отправка, после #3792). ДАНО работа закрыта (done) или продавец без сделки этой работы. КОГДА отправить доп. работу клиенту. ТОГДА отказ до очереди, как у сервера (job_closed / not_found), черновик остаётся черновиком", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const draft = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    await settle();
+    root!.unmount();
+    const d = valueOf(r).db;
+    const r2 = await open(() => ({ ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, status: "done" as const } : j)) }));
+    const q2 = valueOf(r2).queue.length;
+    expect(valueOf(r2).sendChangeOrder(draft)).toEqual({ ok: false, reason: "job_closed" });
+    await settle();
+    expect(valueOf(r2).queue.length).toBe(q2);
+    expect(valueOf(r2).db.changeOrders!.find((c) => c.id === draft)!.status).toBe("draft");
+    root!.unmount();
+    const r3 = await open(() => ({ ...d, members: d.members.map((m) => (m.id === d.me ? { ...m, roles: ["sales"] } : m)) }) as DB);
+    valueOf(r3).setRole("sales");
+    await settle();
+    const q3 = valueOf(r3).queue.length;
+    expect(valueOf(r3).sendChangeOrder(draft)).toEqual({ ok: false, reason: "not_found" });
+    await settle();
+    expect(valueOf(r3).queue.length).toBe(q3);
+    expect(valueOf(r3).db.changeOrders!.find((c) => c.id === draft)!.status).toBe("draft");
+  });
   it("#3754. ДАНО строка с единицей «sq ft». КОГДА сохранить. ТОГДА единица в доп. работах; единица, которую сервер не примет, — bad_doc до очереди", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;
