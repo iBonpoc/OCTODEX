@@ -1,4 +1,7 @@
 const { pressEscUntilClosed } = require("./sheet.cjs");
+const { settle, appReady } = require("./settle.cjs");
+/** the Gutters module's own page (#3314): its status and «Подключить» are only there */
+const MODULE_PAGE = "/company/modules/gutters";
 // Gutters canvas: right after a gutter is drawn the «Длина желоба» sheet opens (feet focused, the drawn length in the
 // fields). Tests that do not check the length press «Применить» — the drawn length stays («Отменить» takes the gutter away).
 async function skipLength(p) {
@@ -472,7 +475,19 @@ async function dsMore(p) {
   await kind.first().waitFor({ timeout: 5000 });
 }
 
+/**
+ * Gutters on in the demo company. The module's status and «Подключить» live on its own page `/company/modules/gutters` since #3314:
+ * the helper opens that page itself, so a spec that still goes to the old list `/company/modules` first (or anywhere) does not break
+ * (#3837 — the second red `main` of 03.12 from the same cause after #3832: 2988, 3300, then 3678, 3673, 3449). Waits like `h.go`.
+ */
 async function enableGutters(p) {
+  const here = new URL(p.url());
+  if (here.origin === "null") throw new Error("enableGutters: open the app first (h.go), the page is still blank");
+  if (here.pathname !== MODULE_PAGE) {
+    await p.goto(`${here.origin}${MODULE_PAGE}`);
+    await appReady(p);
+    await settle(p);
+  }
   await p.getByTestId("module-gutters-status").locator("visible=true").first().waitFor({ timeout: 8000 });
   const enable = p.getByTestId("module-gutters-enable").locator("visible=true");
   if (await enable.count()) await enable.first().getByRole("button").click();
