@@ -57,6 +57,9 @@ const DESC_BAD = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u20
 /** #3785: a reason the server takes (change_order_save, migration 20261117990000): at most 1000 code points, without the
  *  characters a description refuses (a line break, a carriage return and a tab stay) — never queued to be refused (rule 6) */
 export const coReasonOk = (why: string | undefined): boolean => why === undefined || (Array.from(why).length <= 1000 && !DESC_BAD.test(why));
+/** #3820: a text with line breaks (a change order's reason) as the client reads it — what the server's app.co_text_clean(…, true)
+ *  makes of it: every run of the characters a description refuses becomes one space; line breaks, carriage returns and tabs stay */
+export const coTextOf = (raw: string): string => raw.replace(new RegExp(`${DESC_BAD.source}+`, "g"), " ");
 /** a name for a change order line from anywhere (a catalog item, a pasted text): what the server refuses becomes a space */
 export const coNameOf = (raw: string): string => raw.replace(new RegExp(NAME_BAD.source, "g"), " ").replace(/ {2,}/g, " ").trim();
 /** the characters the server refuses in a line's unit (migration 20261117950000; the class of the decline reason) */
@@ -137,6 +140,13 @@ export function changeOrderSave(
   };
 }
 export type CoSaveOp = { k: "co.save"; id: string; jobId: string; lines: ChangeOrderLine[]; reason?: string; expectedCents: number; rowVersion?: number };
+/** #3828: how the client's signature is on an approved change order — signed at once (on_site / portal), or after the office's
+ *  «yes» by their word (`signed`, the method stays «manual» as on the server); undefined — no signature known */
+export function coSignedVia(co: Pick<ChangeOrder, "approvalMethod" | "signed" | "signedVia">): "on_site" | "portal" | undefined {
+  if (co.approvalMethod === "on_site" || co.approvalMethod === "portal") return co.approvalMethod;
+  return co.signed ? (co.signedVia ?? "on_site") : undefined;
+}
+
 export type CoApproveOp = { k: "co.approve"; id: string; jobId: string; method: "manual" | "on_site"; svg?: string; consent?: boolean; expectedCents: number; rowVersion?: number };
 
 export type ChangeOrderApproveRefusal = "not_found" | "locked" | "signature_required" | "job_closed" | "below_billed";
@@ -152,7 +162,7 @@ export function changeOrderApproveOp(
   if (co.status === "approved") {
     // the client signs after the office's «Клиент согласился» (#3718): the same call, on_site — the server keeps the signature
     // as a second approval row; nothing about the money changes. Signed on site already, or another «yes» — a replay, nothing sent
-    if (method !== "on_site" || co.approvalMethod === "on_site") return { ok: true, op: null };
+    if (method !== "on_site" || coSignedVia(co)) return { ok: true, op: null };
     return { ok: true, signatureOnly: true, op: { k: "co.approve", id: co.id, jobId: co.jobId, method, svg, consent: true, expectedCents: co.amountCents } };
   }
   if (co.status !== "draft" && co.status !== "sent") return { ok: false, reason: "locked" };

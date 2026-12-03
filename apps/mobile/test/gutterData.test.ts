@@ -335,17 +335,29 @@ describe("unit:gutterData — M5b: places and «Сделать заявкой» 
       ["mod.gutters.est.fromLead", "/module/gutters/view?m=m0&estimate=1"],
     ]);
   });
-  it("property: its own measurements; home: «Замерить здесь» — a new draft; nothing while the module is not active", async () => {
+  it("property: its own measurements; home: «Новый замер» — «Для кого замер?» first (#3247); nothing while the module is not active", async () => {
     const { placeActions } = await import("../src/modules/registry");
     const data = { gutters: g([{ propertyId: "p1" }]) };
     expect(placeActions("property", on, { role: "sales", propertyId: "p1" }, undefined, data)[0]).toMatchObject({ href: "/module/gutters/view?m=m0" });
     expect(placeActions("property", on, { role: "sales", propertyId: "p2" }, undefined, data)[0]).toMatchObject({ href: "/module/gutters/draw?property=p2" });
-    expect(placeActions("home", on, { role: "tech" })).toEqual([
-      expect.objectContaining({ id: "here", labelKey: "mod.gutters.measureHere", href: "/module/gutters/draw" }),
-      // «Замеры» (founder 09.11): every measurement, the drafts too
-      expect.objectContaining({ id: "list", labelKey: "mod.gutters.list.action", href: "/module/gutters/list" }),
-    ]);
+    // #3247 (founder 01.12): «＋» only creates — «Новый замер» opens the client picker; the list of measurements is in «Ещё»
+    expect(placeActions("home", on, { role: "tech" })).toEqual([expect.objectContaining({ id: "here", labelKey: "mod.gutters.list.new", icon: "measure", href: "/module/gutters/new" })]);
+    expect(placeActions("more", on, { role: "tech" })).toEqual([expect.objectContaining({ id: "list", href: "/module/gutters/list" })]);
     expect(placeActions("home", { modules: {} }, { role: "tech" })).toEqual([]);
+  });
+  it("#3247 a job: its measurement for the crew (the crew's papers at once); none and no estimate — a new one at the job's address; none but an estimate — nothing", async () => {
+    const { placeActions } = await import("../src/modules/registry");
+    const data = { gutters: g([{ propertyId: "p1" }]) };
+    expect(placeActions("job", on, { role: "tech", jobId: "j1", propertyId: "p1" }, undefined, data)).toEqual([expect.objectContaining({ id: "measure", icon: "measure", href: "/module/gutters/view?m=m0&crew=1" })]);
+    expect(placeActions("job", on, { role: "tech", jobId: "j2", propertyId: "p2" }, undefined, data)).toEqual([expect.objectContaining({ href: "/module/gutters/draw?property=p2" })]);
+    expect(placeActions("job", on, { role: "tech", jobId: "j2", propertyId: "p2", estimateId: "e1" }, undefined, data)).toEqual([]);
+  });
+  it("#3247 the module's page: «Работа» (Замеры, Холст) for all; «Настройки» — settings for the director / office, prices for all but a tech", async () => {
+    const { placeActions } = await import("../src/modules/registry");
+    const of = (role: "director" | "tech" | "sales") => placeActions("page", on, { role }).map((a) => `${a.groupKey}:${a.id}`).filter((x) => !x.endsWith(":bench"));
+    expect(of("director")).toEqual(["mod.page.groupWork:list", "mod.page.groupWork:draw", "mod.page.groupSettings:settings", "mod.page.groupSettings:prices"]);
+    expect(of("sales")).toEqual(["mod.page.groupWork:list", "mod.page.groupWork:draw", "mod.page.groupSettings:prices"]);
+    expect(of("tech")).toEqual(["mod.page.groupWork:list", "mod.page.groupWork:draw"]);
   });
   it("«Замеры» is a tab (bottom tabs, side menu) only while the module is usable — for every role", async () => {
     const { moduleTabs } = await import("../src/modules/registry");

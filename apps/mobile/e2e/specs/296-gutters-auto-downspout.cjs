@@ -78,7 +78,11 @@ exports.run = async (h) => {
   const withoutDs = (await viewTotal(p)).total;
   h.expect(withoutDs < withDs, `…and taking one off lowers it (${withDs} → ${withoutDs})`);
   await p.getByTestId("toast-undo").locator("visible=true").last().waitFor({ timeout: 3000 }); // the toast: it is undoable
-  await stroke([b.x + b.width * 0.55, y3], [b.x + b.width * 0.8, y3 - 4]); // another change on the same row
+  // another change, on a free row above the toast: «Удалено · Вернуть» stands over the summary plate, and since #3596 the plate has a
+  // second row («Проверить: 1» — the gutter now lacks a downspout), so the toast is higher and covers the third gutter's row — a stroke
+  // started on it never reaches the canvas (#3840)
+  const y4 = b.y + b.height * 0.62;
+  await stroke([b.x + b.width * 0.55, y4], [b.x + b.width * 0.8, y4 - 4]);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length >= 4, KEY, { timeout: 8000 });
   const after = await dsOf();
   h.expect(!after.some((s) => s.geom.runId === third.id), "the downspout taken off by hand is not put back on its gutter");

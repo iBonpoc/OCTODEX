@@ -1,7 +1,7 @@
 /** unit:changeOrders — «Доп. работы» on the phone (spec 82, #3131): the tax and amount the phone counts are the server's (db T501, T519). */
 import { describe, expect, it } from "vitest";
 import {
-  approvedChangeOrdersCents, changeOrderApproveOp, changeOrderCount, changeOrderDeclineOp, changeOrderLinesOk, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp,
+  approvedChangeOrdersCents, changeOrderApproveOp, coSignedVia, changeOrderCount, changeOrderDeclineOp, changeOrderLinesOk, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp,
   CHANGE_ORDER_MOVES, changeOrderTax, coNameOf, coUnitOf, coUnitOk, coJobCancelled, declineReasonOf, linkTokenOf, withChangeOrderMarks,
 } from "../src/data/changeOrders";
 import { readFileSync } from "node:fs";
@@ -100,6 +100,21 @@ describe("unit:changeOrders", () => {
       expect(changeOrderApproveOp({ ...approved, approvalMethod: "on_site" }, "on_site", "<svg/>", false)).toEqual({ ok: true, op: null });
       expect(changeOrderApproveOp(approved, "manual", undefined, false)).toEqual({ ok: true, op: null });
       expect(changeOrderApproveOp(approved, "on_site", "", false)).toEqual({ ok: false, reason: "signature_required" });
+    });
+    it("#3828. ДАНО устное «да» и подпись уже есть (signed, метод остался manual — как на сервере). КОГДА подпись ещё раз. ТОГДА повтор — ничего не уходит", () => {
+      const approved = { ...server, status: "approved" as const, approvalMethod: "manual" as const };
+      expect(changeOrderApproveOp({ ...approved, signed: true, signedVia: "on_site" }, "on_site", "<svg/>", false)).toEqual({ ok: true, op: null });
+      expect(changeOrderApproveOp({ ...approved, signed: true, signedVia: "portal" }, "on_site", "<svg/>", false)).toEqual({ ok: true, op: null });
+      expect(changeOrderApproveOp({ ...approved, signed: false }, "on_site", "<svg/>", false)).toMatchObject({ ok: true, signatureOnly: true });
+    });
+    it("#3828. coSignedVia: сразу на месте / по ссылке; устно + подпись — где подписали (по умолчанию на месте); устно без подписи и старые записи без поля — нет", () => {
+      expect(coSignedVia({ approvalMethod: "on_site" })).toBe("on_site");
+      expect(coSignedVia({ approvalMethod: "portal" })).toBe("portal");
+      expect(coSignedVia({ approvalMethod: "manual", signed: true, signedVia: "portal" })).toBe("portal");
+      expect(coSignedVia({ approvalMethod: "manual", signed: true })).toBe("on_site");
+      expect(coSignedVia({ approvalMethod: "manual", signed: false, signedVia: "portal" })).toBeUndefined();
+      expect(coSignedVia({ approvalMethod: "manual" })).toBeUndefined();
+      expect(coSignedVia({})).toBeUndefined();
     });
   });
   it("сумма одобренных доп. работ работы (их не стирает пересчёт строк)", () => {

@@ -6,6 +6,7 @@
  */
 import type { ChangeOrder, DB } from "@/data/types";
 import { docLanguageFor } from "@/data/people";
+import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import type { DocLang } from "@/i18n/translate";
 import { supabase } from "./client";
 
@@ -88,7 +89,7 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
  * The demo's page: the same rules as the server — a draft has no link, a cancelled, closed or gone job ends it; only the lines'
  * printed fields (never a cost). Only the demo (`demo`): a company in the cloud answers by the server's link, never from the
  * phone (security-check of В3б-2b S1 — an employee must not «answer as the client» by a demo link). The demo keeps
- * `approvalMethod: "portal"` on the device only (it never syncs).
+ * `approvalMethod: "portal"` (or, signed after the office's «yes», `signedVia: "portal"`, #3828) on the device only (it never syncs).
  */
 export function localChangeOrderPortal(db: DB, token: string, companyName: string, demo: boolean): ChangeOrderPortalData | null {
   if (!demo || !token.startsWith(DEMO_CO_PREFIX)) return null;
@@ -105,8 +106,9 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
     status: co.status,
     number: co.number,
     seq: co.seq,
-    reason: co.reason,
-    lines: co.lines.map((l) => ({ id: l.id, name: l.name, quantity: l.quantity, unitPriceCents: l.unitPriceCents })),
+    // #3820: cleaned as the server's page (#3810) — the demo's data may be older than its checks
+    reason: co.reason ? coTextOf(co.reason).trim() || undefined : undefined,
+    lines: co.lines.map((l) => ({ id: l.id, name: coNameOf(l.name), quantity: l.quantity, unit: coUnitOf(l.unit), unitPriceCents: l.unitPriceCents })),
     amountCents: co.amountCents,
     taxCents: co.taxCents,
     estimateNumber: est?.number,
@@ -114,7 +116,7 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
     lang,
     approvedAt: co.approvedAt,
     ...(co.status === "approved"
-      ? { approvalMethod: co.approvalMethod === "manual" || !co.approvalMethod ? ("verbal" as const) : co.approvalMethod, signed: co.approvalMethod === "on_site" || co.approvalMethod === "portal" }
+      ? { approvalMethod: co.approvalMethod === "manual" || !co.approvalMethod ? ("verbal" as const) : co.approvalMethod, signed: !!coSignedVia(co) }
       : {}),
     declinedAt: co.declinedAt,
     company,

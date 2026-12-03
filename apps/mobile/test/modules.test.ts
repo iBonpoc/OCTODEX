@@ -467,7 +467,8 @@ describe("unit:modules — the module's tab never goes silently (founder 18.11: 
 
 describe("unit:modules — #3247 the module's page and the job's place (spec 71)", () => {
   it("a module with no `page` yet shows its `settings` rows on its page, in one group", () => {
-    const g = modulePageGroups(gutters, { role: "director" }, undefined, "mod.page.groupWork");
+    const noPage = { ...gutters, places: { settings: gutters.places?.settings } } as typeof gutters;
+    const g = modulePageGroups(noPage, { role: "director" }, undefined, "mod.page.groupWork");
     const ids = (gutters.places?.settings?.({ role: "director" }, undefined) ?? []).map((a) => a.id);
     expect(g.map((x) => x.key)).toEqual(["mod.page.groupWork"]);
     expect(g[0]!.rows.map((a) => a.id)).toEqual(ids);

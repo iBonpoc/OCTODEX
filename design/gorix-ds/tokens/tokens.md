@@ -176,7 +176,7 @@
 | `size.fieldPhone` | 44 |
 | `size.iconXs` | 14 |
 | `size.iconSm` | 18 |
-| `size.iconMd` | 24 |
+| `size.iconMd` | 25 |
 | `size.iconLg` | 28 |
 | `size.iconStroke` | 1.75 |
 | `size.statusbarH` | 44 |
@@ -417,7 +417,7 @@
 | `component.menuMaxRows` | 6.5 |
 | `component.select.menuMaxW` | 280 |
 | `component.select.menuGap` | 6 |
-| `component.select.menuMaxItems` | 12 |
+| `component.select.menuMaxItems` | 6 |
 | `component.select.menuMaxChars` | 22 |
 | `component.select.searchFrom` | 13 |
 | `component.select.thumb` | 40 |
@@ -489,7 +489,6 @@
 | `component.mainStep.reasonGap` | 4 |
 | `component.objectHeader.maxH` | 104 |
 | `component.objectHeader.collapseAt` | 24 |
-| `component.headerIcon` | 36 |
 | `component.mainBar` | 44 |
 | `component.header.row` | 48 |
 | `component.header.big` | 64 |

@@ -3,7 +3,7 @@
  * - NumberTrio — «тройка цифр»: three cells `surf2` (radius 14) 8 apart, the figure 17/700 over its word 12/600 `mut`.
  * - FigureRow — a row «цифры справа»: a card from `figureRow.h` 64, an icon in a square 40 (radius 13) on the cell, the name 15/700 and
  *   a line 12/600 `mut`; on the right columns «word 12 / value 15/700» (`colW` 64 at least each but the last; a wider value widens the column, the text beside it is cut), or a StatusPill, or «›».
- * - TimerLine — «таймер»: the hourglass 20, «1:12:40» 17/700 tabular, «с 8:34» 13 `mut`; on the right a round 32 («⌃»).
+ * - TimerLine — «таймер»: the iOS-like dial `timer` 24 (founder 02.12.2026, #2528), «1:12:40» 17/700 tabular, «с 8:34» 13 `mut`; on the right a round 32 («⌃»).
  * - TimeSlot — «время и интервал»: the hour column `timeSlot.timeW` 44 (the hour 15/700, the length 12) and the visit's card with the
  *   interval plate 26 «8:30 ▸ 12:30» of two halves; the nearest one in the accent's TONE (`tint`/`tint2` + `accText`), never a fill.
  * All figures are tabular (T draws them so).
@@ -172,13 +172,13 @@ export function FigureRow({ title, line, icon, lead, cols, status, onPress, test
   );
 }
 
-/** «⌛ 1:12:40 с 8:34 ⌃» — the time on the visit; `action` — the round 32 on the right */
+/** «⏲ 1:12:40 с 8:34 ⌃» — the time on the visit (the dial `timer`, «как в iOS», founder 02.12.2026, #2528); `action` — the round 32 on the right */
 export function TimerLine({ value, since, action, testID }: { value: string; since?: string; action?: IconAction; testID?: string }) {
   const { c } = useTheme();
   return (
     <View testID={testID} style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
       <View accessible accessibilityLabel={[value, since].filter(Boolean).join(", ")} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[2] }}>
-        <Icon name="hourglass" s={size.iconMd} color={c.ink} />
+        <Icon name="timer" s={size.iconMd} color={c.ink} />
         <T v="heading" numberOfLines={1}>
           {value}
         </T>

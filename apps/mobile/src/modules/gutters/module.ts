@@ -6,7 +6,7 @@
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
 import { moduleHref, type ModuleDef } from "../registry";
-import { asGutterData, clientStartFor, guttersOps, linkLead, loadGutters, measureHref, rebuildOp } from "./data";
+import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp } from "./data";
 import { engineStaleMeasurements, staleMeasurements } from "./estimateLink";
 import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
@@ -31,6 +31,8 @@ function measure(data: unknown, by: { leadId?: string; propertyId?: string; lead
 const gutters: ModuleDef = {
   key: "gutters",
   titleKey: "mod.gutters.title",
+  // #3247 (spec 71 §4.4): the module's short name and its own mark on «Компания → Модули» and its page
+  nameKey: "mod.gutters.list.tab",
   // #3065: the module's mark — the measure (as a draft measurement's row), not the gear of its «Настройки»
   icon: "measure",
   hintKey: "mod.gutters.hint",
@@ -54,11 +56,27 @@ const gutters: ModuleDef = {
     },
     // П24 А7: a visit — the measurement of its lead, else of its address
     visit: (ctx, data) => (ctx.leadId || ctx.propertyId ? measure(data, ctx.leadId ? { leadId: ctx.leadId, ...(ctx.propertyId ? { propertyId: ctx.propertyId } : {}) } : { propertyId: ctx.propertyId, leadIds: ctx.leadIds }) : []),
-    // «Замерить здесь»: a draft without a lead (S1b → «Сделать заявкой»); the address by location — stage 3 (П21.2 №8)
-    home: () => [
-      { id: "here", labelKey: "mod.gutters.measureHere", icon: "pencil", href: draw },
-      // «Замеры» (founder 09.11): every measurement, the drafts without a client too — found again after leaving
-      { id: "list", labelKey: "mod.gutters.list.action", icon: "note", href: moduleHref("gutters", "list") },
+    // #3247 (founder 01.12, spec 71 §4.2): «＋» only creates — «Новый замер» asks «Для кого замер?» (the one client picker: clients,
+    // leads, «Без клиента — черновик», «Новый лид»); the list of measurements is no longer here
+    home: () => [{ id: "here", labelKey: "mod.gutters.list.new", icon: "measure", href: moduleHref("gutters", "new") }],
+    // #3247: a job's card — the job's measurement for the crew (the drawing, the cut G-1, the shop drawings G-2 at once); a job with
+    // neither an estimate nor a measurement — a new one at the job's address
+    job: (ctx, data) => {
+      if (!ctx.propertyId) return [];
+      const m = latestFor(asGutterData(data), { propertyId: ctx.propertyId });
+      if (m) return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${view}?m=${encodeURIComponent(m.id)}&crew=1` }];
+      if (ctx.estimateId) return [];
+      return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${draw}?property=${encodeURIComponent(ctx.propertyId)}` }];
+    },
+    // #3247: «Ещё → Замеры» (group «Работа»): every measurement, the drafts too
+    more: () => [{ id: "list", labelKey: "mod.gutters.list.action", icon: "note", href: moduleHref("gutters", "list") }],
+    // #3247 (spec 71 §4.4): the module's page «Компания → Модули → Gutters» — «Работа» and «Настройки» as rows «›»; the roles as before
+    page: (ctx) => [
+      { id: "list", labelKey: "mod.gutters.list.action", icon: "note", href: moduleHref("gutters", "list"), groupKey: "mod.page.groupWork" },
+      { id: "draw", labelKey: "mod.gutters.draw.action", icon: "pencil", href: draw, groupKey: "mod.page.groupWork" },
+      ...(benchOfferedHere() ? [{ id: "bench", labelKey: "mod.gutters.bench.action" as const, icon: "clock" as const, href: moduleHref("gutters", "bench"), groupKey: "mod.page.groupWork" as const }] : []),
+      ...(ctx.role === "director" || ctx.role === "dispatcher" ? [{ id: "settings", labelKey: "mod.gutters.set.action" as const, icon: "settings" as const, href: moduleHref("gutters", "settings"), groupKey: "mod.page.groupSettings" as const }] : []),
+      ...(ctx.role !== "tech" ? [{ id: "prices", labelKey: "mod.gutters.pr.action" as const, icon: "box" as const, href: moduleHref("gutters", "prices"), groupKey: "mod.page.groupSettings" as const }] : []),
     ],
     // «Замеры» in the bottom tabs and the side menu (founder 09.11: «делай»): every measurement, the drafts too
     tab: () => [{ id: "list", labelKey: "mod.gutters.list.tab", icon: "note", href: moduleHref("gutters", "list") }],
@@ -177,6 +195,8 @@ const gutters: ModuleDef = {
     view: () => require("./view/ViewScreen").default,
     list: () => require("./list/MeasurementsScreen").default,
     start: () => require("./list/StartScreen").default,
+    // #3247: «＋ → Новый замер» — «Для кого замер?» first
+    new: () => require("./list/NewScreen").default,
     // the speed check is a developer's screen: registered only where it is offered (Expo Go, a development build) — the store build
     // and the web have no such route at all, a link to it is «not found»
     ...(benchOfferedHere() ? { bench: () => require("./bench/BenchScreen").default } : {}),

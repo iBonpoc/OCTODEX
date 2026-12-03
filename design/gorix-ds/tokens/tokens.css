@@ -59,7 +59,7 @@
   --size-field-phone: 44px;
   --size-icon-xs: 14px;
   --size-icon-sm: 18px;
-  --size-icon-md: 24px;
+  --size-icon-md: 25px;
   --size-icon-lg: 28px;
   --size-icon-stroke: 1.75;
   --size-statusbar-h: 44px;
@@ -275,7 +275,7 @@
   --component-menu-max-rows: 6.5;
   --component-select-menu-max-w: 280;
   --component-select-menu-gap: 6;
-  --component-select-menu-max-items: 12;
+  --component-select-menu-max-items: 6;
   --component-select-menu-max-chars: 22;
   --component-select-search-from: 13;
   --component-select-thumb: 40px;
@@ -347,7 +347,6 @@
   --component-main-step-reason-gap: 4;
   --component-object-header-max-h: 104;
   --component-object-header-collapse-at: 24;
-  --component-header-icon: 36;
   --component-main-bar: 44;
   --component-header-row: 48px;
   --component-header-big: 64;

@@ -26,7 +26,7 @@ describe("value menu place (fitMenuPlace)", () => {
   });
 });
 
-// DS §9б.1 п.6: more than 12, a picture or a line under the name → a list, not a menu; long names — the place says `list`
+// DS §9б.1 п.6: more than 6 (#3635), a picture or a line under the name → a list, not a menu; long names — the place says `list`
 describe("menu or list (opensList)", () => {
   const short = ["Ничего", "Splash Blocks", "Flex-A-Spout", "В землю", "На нижнюю крышу"].map((label) => ({ label }));
   it("5 short words — the menu («Низ»)", () => expect(opensList(short, S.menuMaxItems)).toBe(false));
@@ -37,7 +37,8 @@ describe("menu or list (opensList)", () => {
   it("13 short ones — the list", () => expect(opensList(Array.from({ length: 13 }, (_, i) => ({ label: `${i}` })), S.menuMaxItems)).toBe(true));
   it("SelectField: a field with `onOpen` keeps its own sheet and ⌄; `list` forces the list", () => {
     const f = readFileSync(join(__dirname, "..", "src", "ui", "selectField.tsx"), "utf8");
-    expect(f).toMatch(/const long = !onOpen && \(!!list \|\| opensList\(items, MENU_MAX\)\)/);
+    // #3635: the rule is `selectWay` (menuRows.test.ts) — `onOpen` keeps the field's own sheet, `list` goes into the rule
+    expect(f).toMatch(/const way = onOpen \? "menu" : selectWay\(items, \{ fontScale, list, maxItems: MENU_MAX \}\)/);
   });
 });
 

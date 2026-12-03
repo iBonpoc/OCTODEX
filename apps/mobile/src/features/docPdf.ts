@@ -9,7 +9,7 @@
  */
 import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
-import { coNameOf } from "@/data/changeOrders";
+import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { contractInvoices, isContractKind } from "@/features/contractKind";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -185,10 +185,12 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const lines = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
+  // #3820: what the client's page (/p/) prints, cleaned as the server does it (#3810) — an old reason may carry what it refuses now
+  const reason = co.reason ? coTextOf(co.reason).trim() : "";
   const how =
     co.status === "approved"
       ? [
-          co.approvalMethod === "on_site" ? t("chg.how.signed") : co.approvalMethod === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
+          coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
           co.approvedAt ? docDay(co.approvedAt) : null,
         ]
           .filter(Boolean)
@@ -197,9 +199,10 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   const body = `
 <p><b>${esc(t("portal.for"))}:</b> ${esc(cust?.name ?? "")}<br>${esc([prop?.address, prop?.city].filter(Boolean).join(", "))}</p>
 <h2>${esc(job?.title ?? "")}</h2>
+${reason ? `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>` : ""}
 <table>
 <tr><th>${esc(t("chg.pdf.item"))}</th><th class="r">${esc(t("chg.pdf.qty"))}</th><th class="r">${esc(t("chg.pdf.price"))}</th><th class="r">${esc(t("chg.total"))}</th></tr>
-${lines.map((l) => `<tr><td>${esc(coNameOf(l.name))}</td><td class="r">${esc(l.quantity.trim())}</td><td class="r">${signed(l.unitPriceCents)}</td><td class="r">${signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))}</td></tr>`).join("")}
+${lines.map((l) => `<tr><td>${esc(coNameOf(l.name))}</td><td class="r">${esc([l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" "))}</td><td class="r">${signed(l.unitPriceCents)}</td><td class="r">${signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))}</td></tr>`).join("")}
 </table>
 <table class="sums">
 ${co.taxCents ? `<tr><td>${esc(t("job5.lines.subtotal"))}</td><td class="r">${signed(sumCents([co.amountCents, -co.taxCents]))}</td></tr><tr><td>${esc(t("chg.tax"))}</td><td class="r">${signed(co.taxCents)}</td></tr>` : ""}

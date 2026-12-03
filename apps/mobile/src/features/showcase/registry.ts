@@ -44,7 +44,7 @@ export const SCREENS: ShowcaseScreen[] = [
   // #2745: the tokens first — the still ones (colour, text, spacing), then motion
   { id: "base", title: "ds.scr.base", hint: "ds.scr.baseHint", icon: "eye", ds: "§3–§4", where: "ds.where.base", group: "tokens" },
   { id: "spacing", title: "ds.sec.layout", hint: "ds.scr.spacingHint", icon: "ruler", ds: "§5", where: "ds.where.spacing", group: "tokens" },
-  { id: "motion", title: "ds.sec.motion", hint: "ds.scr.motionHint", icon: "timer", ds: "§14", where: "ds.where.motion", group: "tokens" },
+  { id: "motion", title: "ds.sec.motion", hint: "ds.scr.motionHint", icon: "stopwatch", ds: "§14", where: "ds.where.motion", group: "tokens" },
   { id: "buttons", title: "ds.scr.buttons", hint: "ds.scr.buttonsHint", icon: "cursor", ds: "§7", where: "ds.where.buttons" },
   { id: "selectors", title: "ds.sec.selectors", hint: "ds.scr.selectorsHint", icon: "sliders", ds: "§9", where: "ds.where.selectors" },
   { id: "windows", title: "ds.sec.windows", hint: "ds.scr.windowsHint", icon: "copy", ds: "§10", where: "ds.where.windows" },

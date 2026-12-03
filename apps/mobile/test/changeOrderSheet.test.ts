@@ -114,4 +114,8 @@ describe("unit:changeOrderSheet", () => {
     expect(cardSteps({ status: "approved", approvalMethod: "manual", role: "tech", canWrite: false, showMoney: false })).toEqual({ main: "sign", more: [] });
     expect(cardSteps({ status: "declined", role: "director", canWrite: true, showMoney: true })).toEqual({ main: null, more: ["pdf"] });
   });
+  it("#3828. ДАНО устное «да» и подпись клиента уже есть (метод остался manual). ТОГДА «Подписать» больше не предлагается", () => {
+    expect(cardSteps({ status: "approved", approvalMethod: "manual", signed: true, role: "director", canWrite: true, showMoney: true })).toEqual({ main: "pdf", more: [] });
+    expect(cardSteps({ status: "approved", approvalMethod: "manual", signed: true, role: "tech", canWrite: false, showMoney: false })).toEqual({ main: null, more: [] });
+  });
 });

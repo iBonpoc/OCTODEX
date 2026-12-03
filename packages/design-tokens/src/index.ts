@@ -67,7 +67,7 @@ export const size = {
   // #2350: основной размер значков 24 (основатель 21.11.2026: «измени на 24, не 22»); всё ×1,2 от прежних 12/16/20/24
   iconXs: 14,
   iconSm: 18,
-  iconMd: 24,
+  iconMd: 25,
   iconLg: 28,
   iconStroke: 1.75,
   statusbarH: 44,
@@ -191,7 +191,7 @@ export const gesture = {
 
 /* ---------- components.css ---------- */
 export const component = {
-  /** visual v2: the phone's capsule 40, the icon in it `glyph` 18 */
+  /** visual v2: the phone's capsule 40, the icon in it `glyph` 22 */
   button: { sm: 32, md: 36, phone: 40, hit: 44, glyph: 22 },
   field: { h: 40, phone: 44 },
   /** #3430 (founder 02.12, #3478 «подпись поля уезжает вверх»; «делаем 44», «смещение должно уходить за поле»): the label sits inside
@@ -320,9 +320,10 @@ export const component = {
   /** a menu shows at most this many rows (the last one half — it scrolls); a longer list is a PickerSheet (DS А2, #1164) */
   menuMaxRows: 6.5,
   /** choosing a value (DS §9б, council 23.11.2026, #2412): the value menu is as wide as its words — `menuW`…`menuMaxW`, `menuGap` under
-   *  the field; a list (not a menu) opens past `menuMaxItems` items or a label longer than `menuMaxChars`, or when a row has a picture;
+   *  the field; a list (not a menu) opens past `menuMaxItems` items (6 — every row of a menu seen whole, DS Б0, #3635) or with the
+   *  big system text (`fontScale` ≥ 1,35), or for a label longer than `menuMaxChars`, or when a row has a picture;
    *  search from `searchFrom`; the picture of a part `thumb`; a colour's sample — `swatchField` in the field, `swatchRow` in the list */
-  select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 12, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
+  select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 6, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
   /** arc colour picker (DS §9б.6а, sample S20, #3218; founder 02.12 #3555 «образцы большие… чтоб их сильнее было видно»; designer brainstorm
    *  #3611): a card like a paper paint chip — the colour fills it, the name on a `strip.h` band at its foot; on a phone the card is `phoneShare`
    *  of the width (not wider than `card.w`), `card.h` / `card.w` tall; the cards ride an arc `stepDeg` apart whose step is the card's width (`arcFor`), the side ones
@@ -330,7 +331,7 @@ export const component = {
   arcPicker: { card: { w: 300, h: 375 }, phoneShare: 0.72, strip: { h: 64 }, stepDeg: 7, minScale: 0.85 },
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
-  /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 24
+  /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 25
    *  or an avatar `avatar` 32 */
   choiceRow: { sub: 56, avatar: 32 },
   tileMin: 78,
@@ -345,7 +346,7 @@ export const component = {
    *  («8:30 AM» by TimeStack lg, GroupRow `lead={{ time, stack }}`, План «День» / «Неделя»): 60 holds «12:30» 17/700 tabular (48) + 2 +
    *  the AM/PM column (7) with a margin (#3655, measured at 390). Both are MINIMUM widths: a larger system text grows the column (DS §4.3) */
   listRow: { h: 56, inset: 64, timeW: 52, timeStackW: 60 },
-  /** StatTile (visual v2): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 15 in a circle `icon` 28
+  /** StatTile (visual v2): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 18 in a circle `icon` 28
    *  top left, the word 12 over the figure, the unit 12 paler; one tile of a screen may be the yellow one */
   statTile: { h: 112, hSm: 92, icon: 28, glyph: 18 },
   /** DayStrip (visual v2): pills 46 × 64 (radius 23), 7 fill the 358 row with `gap` 6; the day 12/600 over the number 17/700, the «есть выезды» dot `dot` 4 */
@@ -385,8 +386,6 @@ export const component = {
   mainStep: { reasonGap: 4 },
   /** ObjectHeader: the folded header is not taller than `maxH` 104 (no status bar); after `collapseAt` 24 pt of scroll it shrinks to one line 44 */
   objectHeader: { maxH: 104, collapseAt: 24 },
-  /** HeaderActions (search, «＋», bell, «⋯»): a circle 36 without a fill, the zone 44 (BUILD-SPEC §1 HeaderActions) */
-  headerIcon: 36,
   /** the main button pinned at the bottom of an object / editor (MainStepBar, ActionBar): 44 full width (founder 21.11, #2350) */
   mainBar: 44,
   /**
