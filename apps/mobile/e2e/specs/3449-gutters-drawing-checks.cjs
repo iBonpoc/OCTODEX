@@ -10,6 +10,7 @@
  */
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const { undo } = require("../estimateLine.cjs");
+const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e3449";
 const R1 = `${M}-r1`;
@@ -21,8 +22,9 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
   await h.seed("octo.role.v1", "director");
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  // the module's own page (#3314; #3837 — it went to the old list /company/modules): the helper presses «Подключить» there
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.modules?.gutters?.enabled, KEY, { timeout: 5000 });
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
