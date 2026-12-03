@@ -25,7 +25,7 @@ exports.run = async (h) => {
     await p.waitForFunction((t) => performance.now() - t > 650, t0); // held: a long press (500 ms) takes the end
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");

@@ -1,7 +1,7 @@
 /**
  * e2e 316 — the list of a sheet scrolls across the sheet's insets, so the scroll indicator stands in the inset and not over the
  * arrows «›» at the end of the rows (founder 13.11, #1339), every view: the scroll view reaches the sheet's edge and the rows end
- * at least a inset's worth before it.
+ * at least a inset's worth before it. #3742: under the body too — the last card's shadow is not cut by the scroll's edge.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -19,6 +19,14 @@ exports.run = async (h) => {
   });
   h.expect(g.row <= g.sv - 12, `the rows end a inset before the scroll view's edge (row ${g.row}, scroll view ${g.sv})`);
   h.expect(g.sv >= g.body + 12 && g.svLeft <= g.bodyLeft - 12, `the scroll view spans the sheet's insets (${g.svLeft}…${g.sv} vs body ${g.bodyLeft}…${g.body})`);
+  // #3742: the body's scroll reaches into the room under it and gives it back inside — the last card's shadow is not cut
+  const bottom = await p.evaluate(() => {
+    const sv = document.querySelector('[data-testid="sheet-scroll"]');
+    const body = document.querySelector('[data-testid="sheet-body"]');
+    return { pad: parseFloat(getComputedStyle(sv.firstElementChild).paddingBottom), sv: sv.getBoundingClientRect().bottom, body: body.getBoundingClientRect().bottom };
+  });
+  h.expect(bottom.pad >= 12, `the body's scroll keeps room for the last card's shadow (padding ${bottom.pad})`);
+  h.expect(bottom.sv >= bottom.body + 12, `the body's scroll reaches under the body (${bottom.sv} vs body ${bottom.body})`);
   await h.shot("source");
   // the showcase's long list is the same: its scroll view spans the insets too
   await h.go("/settings/design-system/windows");

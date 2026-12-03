@@ -23,7 +23,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   const d0 = await db();

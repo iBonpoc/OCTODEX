@@ -77,7 +77,7 @@ exports.run = async (h) => {
     return p.evaluate(() => window.__pdf);
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");

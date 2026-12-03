@@ -41,7 +41,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/today");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
   const d0 = await db();

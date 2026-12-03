@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const svg = () => p.getByTestId("draw-svg").first();
   const words = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => t.textContent || "").filter((s) => /′|″/.test(s)));
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");

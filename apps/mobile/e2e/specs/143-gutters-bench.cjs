@@ -9,7 +9,7 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters").waitFor({ timeout: 5000 });
   await tid("module-gutters-settings").first().waitFor({ timeout: 5000 });
   h.expect((await p.getByTestId("module-gutters-bench").count()) === 0, "«Модули»: no «Проверка скорости» in this build");

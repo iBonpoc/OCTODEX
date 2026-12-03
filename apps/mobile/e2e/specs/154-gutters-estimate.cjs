@@ -44,7 +44,7 @@ exports.run = async (h) => {
   const free = (l) => !d0.estimates.some((e) => e.status !== "declined" && ((e.leadId && e.leadId === l.id) || (l.propertyId && e.propertyId === l.propertyId)));
   const lead = d0.leads.find((l) => free(l) && !["won", "lost", "declined"].includes(l.status));
   h.expect(!!lead, "the demo has a lead with no estimate");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
 

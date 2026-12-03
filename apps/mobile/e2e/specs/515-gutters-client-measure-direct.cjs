@@ -34,7 +34,7 @@ exports.run = async (h) => {
   const navs = () => p.evaluate(() => window.__nav.slice());
   const reset = () => p.evaluate(() => { window.__nav = []; });
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").waitFor({ timeout: 8000 });
   const d0 = await db();

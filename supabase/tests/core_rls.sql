@@ -22175,8 +22175,140 @@ set session_replication_role = origin;
 reset role; reset request.jwt.claim.sub; set role anon;
 select tst.ok((select r ? 'contract_total' and r ->> 'contract_total' is null and r -> 'change_orders' = '[]'::jsonb
                  from (select public.portal_estimate('T579tokenSigned0123456789abcdefghij') r) x),
-              'T580d a cancelled job: no contract, no change orders');
+              'T580e a cancelled job: no contract, no change orders');
 reset role;
 rollback;
 \echo 'T577–T580 the estimate page: the contract in parts (#3131 В3б-2c) ok'
+-- T581–T584 (#3797, review of #3793): the client's page of a change order tells «the office agreed by word» from «the
+-- client signed»: approval_method (only once approved) and signed — never the signature or the signer's name.
+begin;
+select tst.co_fix('581', true, 120000);
+reset role; select tst.co_as('581', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('581', 'a1'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('a', '1', 10000)), 'By word', 10000);
+select public.change_order_save(tst.co_id('581', 'a2'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('b', '1', 2000)), 'On the page', 2000);
+select public.change_order_save(tst.co_id('581', 'a3'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('c', '1', 3000)), 'Declined', 3000);
+select public.send_change_order(tst.co_id('581', 'a1')) ->> 'token' as t581_tok1 \gset
+select public.send_change_order(tst.co_id('581', 'a2')) ->> 'token' as t581_tok2 \gset
+select public.send_change_order(tst.co_id('581', 'a3')) ->> 'token' as t581_tok3 \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r ? 'approval_method' and r -> 'approval_method' = 'null'::jsonb and (r ->> 'signed')::boolean = false
+                 from (select public.portal_change_order(:'t581_tok1') r) x),
+              'T581 sent, not yet approved: approval_method null, signed false');
+reset role; select tst.co_as('581', '12'); set role authenticated;
+select public.change_order_approve(tst.co_id('581', 'a1'), 'manual', null, false, 10000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select (r ->> 'status', r ->> 'approval_method', (r ->> 'signed')::boolean) = ('approved', 'manual', false)
+                 from (select public.portal_change_order(:'t581_tok1') r) x),
+              'T582 the office agreed by word: manual, not signed');
+reset role; select tst.co_as('581', '13'); set role authenticated;
+set request.headers = '{"cf-connecting-ip": "198.51.100.58"}';
+select public.change_order_approve(tst.co_id('581', 'a1'), 'on_site', '<svg>t581-sig</svg>', true, 10000);
+reset request.headers;
+reset role;
+select tst.ok(exists (select 1 from public.change_order_approvals where change_order_id = tst.co_id('581', 'a1') and ip = '198.51.100.58'::inet),
+              'T583a the signature row keeps the signer''s IP (the setup of the check below)');
+reset request.jwt.claim.sub; set role anon;
+select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('manual', true)
+                      and r::text not like '%t581-sig%' and r::text not like '%svg%' and r::text not like '%T581 Client%'
+                      and r::text not like '%198.51.100.58%'
+                 from (select public.portal_change_order(:'t581_tok1') r) x),
+              'T583b the client signed after the office''s «yes»: still manual, signed — no signature, no name, no IP in the answer');
+reset role; select tst.co_as('581', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('581', 'a4'), tst.co_id('581', '31'), tst.co_doc(tst.co_line('d', '1', 4000)), 'At the job', 4000);
+select public.send_change_order(tst.co_id('581', 'a4')) ->> 'token' as t581_tok4 \gset
+reset role; select tst.co_as('581', '13'); set role authenticated;
+select public.change_order_approve(tst.co_id('581', 'a4'), 'on_site', '<svg>t581-o</svg>', true, 4000, tst.co_ver(tst.co_id('581', 'a4')));
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('on_site', true) and r::text not like '%t581-o%'
+                 from (select public.portal_change_order(:'t581_tok4') r) x),
+              'T584a signed at the job right away: on_site, signed');
+select public.portal_accept_change_order(:'t581_tok2', '<svg>t581-p</svg>', true, 2000);
+select public.portal_decline_change_order(:'t581_tok3', 'no');
+select tst.ok((select (r ->> 'approval_method', (r ->> 'signed')::boolean) = ('portal', true) and r::text not like '%t581-p%'
+                 from (select public.portal_change_order(:'t581_tok2') r) x)
+              and (select (r ->> 'status', r -> 'approval_method' = 'null'::jsonb, (r ->> 'signed')::boolean) = ('declined', true, false)
+                     from (select public.portal_change_order(:'t581_tok3') r) x),
+              'T584b signed on the page: portal, signed; declined: no method, not signed');
+reset role;
+rollback;
+\echo 'T581–T584 the change order page: how it was approved, signed or not (#3797) ok'
+
+-- T585–T588 (#3785, security-check of #3764): what a change order shows the client is checked by one class of characters.
+-- The reason is refused like a line's description (a line break and a tab stay; U+200D stays); the decline reason is
+-- cleaned by the listed class (C1 U+0081 / U+0085, U+202E out); a row saved before the checks is printed clean on /p/,
+-- the stored row untouched; the helpers are executed by nobody but the server's own functions.
+begin;
+select tst.co_fix('585', true, 120000);
+reset role; select tst.co_as('585', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, %L, 1000)$q$, tst.co_id('585', 'a1'), tst.co_id('585', '31'),
+                tst.co_doc(tst.co_line('a', '1', 1000)), 'why' || chr(8238) || 'evil')) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, %L, 1000)$q$, tst.co_id('585', 'a1'), tst.co_id('585', '31'),
+                tst.co_doc(tst.co_line('a', '1', 1000)), 'why' || chr(129))) = '22023 change_order_bad_doc'
+              and tst.co_err(format($q$select public.change_order_save(%L, %L, %L, %L, 1000)$q$, tst.co_id('585', 'a1'), tst.co_id('585', '31'),
+                tst.co_doc(tst.co_line('a', '1', 1000)), 'why' || chr(65279))) = '22023 change_order_bad_doc',
+              'T585 a reason with U+202E, a C1 control (U+0081) or U+FEFF: change_order_bad_doc');
+select tst.ok(not exists (select 1 from public.change_orders where id = tst.co_id('585', 'a1')), 'T585 the refusals wrote nothing');
+select public.change_order_save(tst.co_id('585', 'a1'), tst.co_id('585', '31'), tst.co_doc(tst.co_line('a', '1', 1000)),
+         E'line one\nline two\tend ' || chr(128104) || chr(8205) || chr(128295), 1000) is not null as t585_saved;
+reset role;
+select tst.ok((select reason from public.change_orders where id = tst.co_id('585', 'a1'))
+                = E'line one\nline two\tend ' || chr(128104) || chr(8205) || chr(128295),
+              'T585 a reason with a line break, a tab and an emoji joined by U+200D is kept as written');
+select tst.co_as('585', '12'); set role authenticated;
+select tst.ok(tst.co_err(format($q$select public.change_order_save(%L, %L, %L, %L, 1000)$q$, tst.co_id('585', 'a1'), tst.co_id('585', '31'),
+                tst.co_doc(tst.co_line('a', '1', 1000)), 'edited' || chr(8238))) = '22023 change_order_bad_doc',
+              'T585 the draft saved again with such a reason: change_order_bad_doc');
+reset role;
+select tst.ok((select reason from public.change_orders where id = tst.co_id('585', 'a1'))
+                = E'line one\nline two\tend ' || chr(128104) || chr(8205) || chr(128295),
+              'T585 the refused save left the draft as it was');
+reset role; select tst.co_as('585', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('585', 'a2'), tst.co_id('585', '31'), tst.co_doc(tst.co_line('b', '1', 2000)), null, 2000) is not null as t586_s;
+select public.send_change_order(tst.co_id('585', 'a2')) ->> 'token' as t586_tok \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_decline_change_order(:'t586_tok', 'too' || chr(129) || 'much' || chr(133) || 'money' || chr(8238) || '!') is not null as t586_d;
+reset role;
+select tst.ok((select declined_reason from public.change_orders where id = tst.co_id('585', 'a2')) = 'too much money !',
+              'T586 the decline reason: U+0081, U+0085 and U+202E each one space (the listed class, not the locale''s)');
+-- a row as it was before the checks (written past the functions, as an old build''s save was taken)
+reset role; select tst.co_as('585', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('585', 'a3'), tst.co_id('585', '31'), tst.co_doc(tst.co_line('c', '1', 3000)), null, 3000) is not null as t587_s;
+select public.send_change_order(tst.co_id('585', 'a3')) ->> 'token' as t587_tok \gset
+reset role;
+set session_replication_role = replica;
+update public.change_orders
+   set reason = 'old' || chr(8238) || 'why',
+       doc = jsonb_set(jsonb_set(jsonb_set(doc, '{lines,0,name}', to_jsonb('Gut' || chr(8238) || 'ter')),
+                                 '{lines,0,description}', to_jsonb('d' || chr(1) || E'\nnext')),
+                       '{lines,0,unit}', to_jsonb('ft' || chr(8203)))
+ where id = tst.co_id('585', 'a3');
+set session_replication_role = origin;
+reset request.jwt.claim.sub; set role anon;
+select tst.ok((select r ->> 'reason' = 'old why' and r -> 'lines' -> 0 ->> 'name' = 'Gut ter'
+                      and r -> 'lines' -> 0 ->> 'description' = E'd \nnext' and r -> 'lines' -> 0 ->> 'unit' = 'ft'
+                 from (select public.portal_change_order(:'t587_tok') r) x),
+              'T587 a row saved before the checks: /p/ prints the reason, name, unit and description cleaned (the line break stays)');
+reset role; select tst.co_as('585', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('585', 'a4'), tst.co_id('585', '31'), tst.co_doc(tst.co_line('d', '1', 4000)), null, 4000) is not null as t587_s4;
+select public.send_change_order(tst.co_id('585', 'a4')) is not null as t587_sent4;
+reset role;
+set session_replication_role = replica;
+update public.change_orders set reason = 'queued' || chr(8238) || 'why' where id = tst.co_id('585', 'a4');
+set session_replication_role = origin;
+select tst.co_as('585', '12'); set role authenticated;
+select tst.ok((public.change_order_save(tst.co_id('585', 'a4'), tst.co_id('585', '31'), tst.co_doc(tst.co_line('d', '1', 4000)),
+                 'queued' || chr(8238) || 'why', 4000) ->> 'replay')::boolean,
+              'T587 an old build''s queued resend of a sent change order (the same reason): replay, never a false refusal (rule 6)');
+reset role;
+select tst.ok((select reason from public.change_orders where id = tst.co_id('585', 'a3')) = 'old' || chr(8238) || 'why',
+              'T588 the stored row is not touched (rule 16: printed clean, not rewritten)');
+select tst.ok(not has_function_privilege('anon', 'app.co_text_clean(text, boolean)', 'execute')
+              and not has_function_privilege('authenticated', 'app.co_text_clean(text, boolean)', 'execute')
+              and not has_function_privilege('authenticated', 'app.co_text_bad(text, boolean)', 'execute')
+              and not has_function_privilege('anon', 'app.co_text_bad(text, boolean)', 'execute')
+              and not has_function_privilege('anon', 'app.co_text_class(boolean)', 'execute')
+              and not has_function_privilege('authenticated', 'app.co_text_class(boolean)', 'execute'),
+              'T588 the helpers: nobody executes them but the server''s functions (rule 18)');
+rollback;
+\echo 'T585–T588 one class for the change order''s text (#3785) ok'
 \echo 'ALL TESTS PASSED'

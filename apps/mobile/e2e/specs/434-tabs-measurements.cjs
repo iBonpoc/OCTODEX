@@ -35,7 +35,7 @@ exports.run = async (h) => {
     h.expect((await tid("more-plan").count()) === 0, "off: no «План» tile in «Ещё» (it is a tab)");
   }
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/today");

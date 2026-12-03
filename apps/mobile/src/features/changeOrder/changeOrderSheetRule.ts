@@ -20,6 +20,17 @@ export type ChangeOrderWay = "manual" | "on_site";
 export function canWriteChangeOrder(d: Pick<DB, "jobs" | "visits" | "me" | "estimates" | "leads">, role: Role, jobId: ID, now = Date.now()): boolean {
   const job = d.jobs.find((j) => j.id === jobId);
   if (!job || job.status === "done" || job.cancelledAt) return false;
+  return changeOrderWriter(d, role, jobId, now);
+}
+
+/**
+ * only the right (app.change_order_can_write), not whether the job is still open: the server checks the right on every
+ * write of a change order and the closed job separately — the client's signature after the office's «yes» is taken on a
+ * done job too (change_order_approve_as), a delete of a draft does not look at the job at all (#3131, review of #3771)
+ */
+export function changeOrderWriter(d: Pick<DB, "jobs" | "visits" | "me" | "estimates" | "leads">, role: Role, jobId: ID, now = Date.now()): boolean {
+  const job = d.jobs.find((j) => j.id === jobId);
+  if (!job) return false;
   if (role === "director" || role === "dispatcher") return true;
   if (role === "sales") {
     const e = job.estimateId ? d.estimates.find((x) => x.id === job.estimateId) : undefined;
@@ -72,7 +83,7 @@ export const CHANGE_ORDER_VIEW: Record<ChangeOrderStatus, { s: StatusName; l: Di
   declined: { s: "bad", l: "chg.st.declined" },
 };
 
-export type CardStep = "sign" | "agree" | "pdf" | "decline" | "revoke" | "delete";
+export type CardStep = "sign" | "agree" | "pdf" | "send" | "link" | "decline" | "revoke" | "delete";
 
 /**
  * The card's steps by the status and by who holds the phone (#3131 В3б-1; crm review, code review К1): `main` — the one step under
@@ -80,8 +91,9 @@ export type CardStep = "sign" | "agree" | "pdf" | "decline" | "revoke" | "delete
  * orders (`canWrite` = canWriteChangeOrder: the server's own rule — an offline «yes» must not grow the job's sum and bounce);
  * the one exception: the client's signature after a spoken «yes» — the server takes it on a closed job too (signature_added).
  * «Клиент согласился» — everyone who may write (spec 82 §2.2 п.8: the tech on their visit too); it is the office's main step on a
- * sent one (the client said «yes» by phone), the client's signature is the main step of those on site. «Отправить клиенту» comes
- * with the client's page and its link (В3б-2b, #3768). «Отозвать ссылку» and «Клиент отказался» — the office only.
+ * sent one (the client said «yes» by phone), the client's signature is the main step of those on site. «Отправить клиенту» (a
+ * draft) and «Скопировать ссылку» (a sent one; not the tech — the page shows the sums) — whoever writes (the server's
+ * change_order_can_write), with the client's page on /p/ (В3б-2b, #3768). «Отозвать ссылку» and «Клиент отказался» — the office only.
  */
 export function cardSteps(a: {
   status: ChangeOrder["status"];
@@ -105,6 +117,9 @@ export function cardSteps(a: {
           : null;
   const more: CardStep[] = [];
   if (a.showMoney && main !== "pdf") more.push("pdf");
+  if (a.canWrite && a.status === "draft") more.push("send");
+  // the link shows the sums: not for who sees none (the tech, spec 82 §7; the lead's word on #3793 M6)
+  if (a.canWrite && a.showMoney && a.status === "sent") more.push("link");
   if (open && a.canWrite && main !== "agree") more.push("agree");
   if (main !== "sign" && ((open && a.canWrite) || signLater)) more.push("sign");
   if (office && a.canWrite && a.status === "sent") more.push("decline", "revoke");

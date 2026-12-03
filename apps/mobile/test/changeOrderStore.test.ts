@@ -57,7 +57,7 @@ import type { ChangeOrderLine, DB } from "../src/data/types";
 type Value = {
   db: DB; mode: string; role: string;
   saveChangeOrder: (i: { id?: string; jobId: string; lines: ChangeOrderLine[]; reason?: string }) => { ok: boolean; id?: string; reason?: string; undo?: () => void };
-  approveChangeOrder: (id: string, method: "manual" | "on_site", svg?: string) => { ok: boolean; reason?: string; undo?: () => void };
+  approveChangeOrder: (id: string, method: "manual" | "on_site" | "portal", svg?: string) => { ok: boolean; reason?: string; undo?: () => void };
   deleteChangeOrder: (id: string) => () => void;
   sendChangeOrder: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
   revokeChangeOrderLink: (id: string) => { ok: boolean; reason?: string; undo?: () => void };
@@ -65,6 +65,7 @@ type Value = {
   setRole: (r: string) => void;
   declineChangeOrder: (id: string, reason?: string) => { ok: boolean; reason?: string; undo?: () => void };
   payVisit: (visitId: string, method: "cash") => unknown;
+  queue: unknown[];
 };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
@@ -135,6 +136,37 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.jobs).toEqual(before.jobs);
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
   });
+  it("С15. ДАНО отправленные доп. работы в демо. КОГДА клиент подписал на /p/ (method portal). ТОГДА одобрены «по ссылке»; без подписи — отказ", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).sendChangeOrder(id).ok).toBe(true);
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "portal")).toEqual({ ok: false, reason: "signature_required" });
+    expect(valueOf(r).approveChangeOrder(id, "portal", "M0 0 L10 10").ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "portal" });
+  });
+
+  it("С16. ДАНО компания в облаке и отправленные доп. работы. КОГДА телефон зовёт подпись «portal». ТОГДА отказ locked: доп. работы и работа как были, на сервер ничего не ушло (подписывает только клиент по ссылке)", async () => {
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    const seed = makeSeed();
+    const job = seed.jobs[0]!;
+    const sent = { id: "co-cloud", jobId: job.id, seq: 1, number: "CO-0001", lines: [line("1", 9000)], amountCents: 9000, taxCents: 0, status: "sent" as const, rowVersion: 1 };
+    server.loads.splice(0).forEach((d) => d.resolve({ ...seed, me: "u1", changeOrders: [sent] }));
+    await settle();
+    expect(valueOf(r).mode).toBe("cloud");
+    const before = JSON.stringify({ co: valueOf(r).db.changeOrders, job: valueOf(r).db.jobs.find((j) => j.id === job.id) });
+    expect(valueOf(r).approveChangeOrder("co-cloud", "portal", "M0 0 L10 10")).toEqual({ ok: false, reason: "locked" });
+    await settle();
+    await new Promise((res) => setTimeout(res, 50));
+    expect(JSON.stringify({ co: valueOf(r).db.changeOrders, job: valueOf(r).db.jobs.find((j) => j.id === job.id) })).toBe(before);
+    expect(server.sends.filter((x) => x.op.k === "co.approve")).toEqual([]);
+  });
+
   it("С14. ДАНО черновик. КОГДА удалить. ТОГДА его нет; одобренные не удаляются", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;
@@ -307,6 +339,82 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "sent" });
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).not.toHaveProperty("declinedReason");
   });
+  it("#3131 (ревью #3771). ДАНО работа закрыта (done). КОГДА одобрить или записать отказ. ТОГДА job_closed до очереди; подпись клиента после устного «да» и удаление черновика — проходят (как сервер)", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const draft = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    const sent = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 800)] }).id!;
+    const yes = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 900)] }).id!;
+    await settle();
+    valueOf(r).sendChangeOrder(sent);
+    valueOf(r).approveChangeOrder(yes, "manual");
+    await settle();
+    root!.unmount();
+    const d = valueOf(r).db;
+    const r2 = await open(() => ({ ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, status: "done" as const } : j)) }));
+    const q = valueOf(r2).queue.length;
+    expect(valueOf(r2).approveChangeOrder(draft, "manual")).toEqual({ ok: false, reason: "job_closed" });
+    expect(valueOf(r2).approveChangeOrder(sent, "on_site", "<svg/>")).toEqual({ ok: false, reason: "job_closed" });
+    expect(valueOf(r2).declineChangeOrder(sent, "no")).toEqual({ ok: false, reason: "job_closed" });
+    await settle();
+    expect(valueOf(r2).queue.length).toBe(q);
+    expect(valueOf(r2).db.changeOrders!.find((c) => c.id === sent)!.status).toBe("sent");
+    expect(valueOf(r2).approveChangeOrder(yes, "on_site", "<svg/>").ok).toBe(true);
+    valueOf(r2).deleteChangeOrder(draft);
+    await settle();
+    expect(valueOf(r2).db.changeOrders!.some((c) => c.id === draft)).toBe(false);
+  });
+  it("#3131 (ревью #3771). ДАНО продавец без сделки этой работы. КОГДА одобрить, записать отказ или удалить черновик. ТОГДА отказ до очереди (как сервер: нет права), ничего не изменилось", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const draft = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    const sent = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 800)] }).id!;
+    await settle();
+    valueOf(r).sendChangeOrder(sent);
+    await settle();
+    root!.unmount();
+    const d = valueOf(r).db;
+    const r2 = await open(() => ({ ...d, members: d.members.map((m) => (m.id === d.me ? { ...m, roles: ["sales"] } : m)) }) as DB);
+    valueOf(r2).setRole("sales");
+    await settle();
+    expect(valueOf(r2).role).toBe("sales");
+    const q = valueOf(r2).queue.length;
+    expect(valueOf(r2).approveChangeOrder(draft, "manual")).toEqual({ ok: false, reason: "not_found" });
+    expect(valueOf(r2).declineChangeOrder(sent, "no")).toEqual({ ok: false, reason: "not_found" });
+    valueOf(r2).deleteChangeOrder(draft);
+    await settle();
+    expect(valueOf(r2).queue.length).toBe(q);
+    expect(valueOf(r2).db.changeOrders!.find((c) => c.id === draft)!.status).toBe("draft");
+    expect(valueOf(r2).db.changeOrders!.find((c) => c.id === sent)!.status).toBe("sent");
+    expect(valueOf(r2).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(120000);
+    // the client's signature on the demo's page (/p/): the client is no employee — the link is the right (as the server's p_portal)
+    expect(valueOf(r2).approveChangeOrder(sent, "portal", "M0 0 L10 10").ok).toBe(true);
+    await settle();
+    expect(valueOf(r2).db.changeOrders!.find((c) => c.id === sent)).toMatchObject({ status: "approved", approvalMethod: "portal" });
+  });
+  it("#3131 (отправка, после #3792). ДАНО работа закрыта (done) или продавец без сделки этой работы. КОГДА отправить доп. работу клиенту. ТОГДА отказ до очереди, как у сервера (job_closed / not_found), черновик остаётся черновиком", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const draft = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    await settle();
+    root!.unmount();
+    const d = valueOf(r).db;
+    const r2 = await open(() => ({ ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, status: "done" as const } : j)) }));
+    const q2 = valueOf(r2).queue.length;
+    expect(valueOf(r2).sendChangeOrder(draft)).toEqual({ ok: false, reason: "job_closed" });
+    await settle();
+    expect(valueOf(r2).queue.length).toBe(q2);
+    expect(valueOf(r2).db.changeOrders!.find((c) => c.id === draft)!.status).toBe("draft");
+    root!.unmount();
+    const r3 = await open(() => ({ ...d, members: d.members.map((m) => (m.id === d.me ? { ...m, roles: ["sales"] } : m)) }) as DB);
+    valueOf(r3).setRole("sales");
+    await settle();
+    const q3 = valueOf(r3).queue.length;
+    expect(valueOf(r3).sendChangeOrder(draft)).toEqual({ ok: false, reason: "not_found" });
+    await settle();
+    expect(valueOf(r3).queue.length).toBe(q3);
+    expect(valueOf(r3).db.changeOrders!.find((c) => c.id === draft)!.status).toBe("draft");
+  });
   it("#3754. ДАНО строка с единицей «sq ft». КОГДА сохранить. ТОГДА единица в доп. работах; единица, которую сервер не примет, — bad_doc до очереди", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;
@@ -315,5 +423,19 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === res.id)!.lines[0]!.unit).toBe("sq ft");
     expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [{ ...line("1", 500), unit: "x".repeat(17) }] })).toMatchObject({ ok: false, reason: "bad_doc" });
+  });
+  it("#3785. ДАНО причина доп. работ. КОГДА в ней символ, разворачивающий текст (U+202E), управляющий C1 или длиннее 1000. ТОГДА bad_doc до очереди; перенос строки, табуляция и эмодзи с U+200D — сохраняются", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const queueOf = () => (valueOf(r) as unknown as { queue: unknown[] }).queue.length;
+    const queued = queueOf();
+    for (const bad of ["why\u202eevil", "why\u0081", "wh\ufeffy", "x".repeat(1001)])
+      expect(valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 500)], reason: bad })).toEqual({ ok: false, reason: "bad_doc" });
+    expect(queueOf()).toBe(queued);
+    const good = "line one\nline two\tend \u{1F468}\u200d\u{1F527}";
+    const res = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 500)], reason: good });
+    expect(res.ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => res.ok && c.id === res.id)!.reason).toBe(good);
   });
 });

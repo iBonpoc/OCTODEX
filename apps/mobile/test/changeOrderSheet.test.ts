@@ -1,7 +1,7 @@
 /** unit:changeOrderSheet — the rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7): who writes, the lines, the step. */
 import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
-import { addLabel, canWriteChangeOrder, cardSteps, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
+import { addLabel, canWriteChangeOrder, cardSteps, changeOrderWriter, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
 import type { DB } from "../src/data/types";
 
 const NOW = Date.parse("2026-12-02T20:00:00Z");
@@ -42,6 +42,14 @@ describe("unit:changeOrderSheet", () => {
     expect(canWriteChangeOrder(d({ est: { createdBy: "m2", leadId: "l1" }, leadTo: "m1" }), "sales", "j", NOW)).toBe(true);
     expect(canWriteChangeOrder(d({ est: { createdBy: "m2", leadId: "l1" }, leadTo: "m2" }), "sales", "j", NOW)).toBe(false);
     expect(canWriteChangeOrder(d(), "sales", "j", NOW)).toBe(false);
+  });
+  it("право без проверки «работа закрыта» (changeOrderWriter): закрытая работа — право есть, писать нельзя; без права — нет обоих (ревью #3771)", () => {
+    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(false);
+    expect(changeOrderWriter(d({ status: "done" }), "director", "j", NOW)).toBe(true);
+    expect(changeOrderWriter(d({ status: "done", est: { createdBy: "m1" } }), "sales", "j", NOW)).toBe(true);
+    expect(changeOrderWriter(d({ status: "done" }), "sales", "j", NOW)).toBe(false);
+    expect(changeOrderWriter(d({ tech: "m2" }), "tech", "j", NOW)).toBe(false);
+    expect(changeOrderWriter(d(), "director", "missing", NOW)).toBe(false);
   });
   it("суммы в шторке видят офис и продажи (они продают), мастер — нет", () => {
     expect(sheetShowsMoney("director")).toBe(true);
@@ -86,19 +94,19 @@ describe("unit:changeOrderSheet", () => {
     expect(hasApprovedChangeOrder({ changeOrders: cos }, "k")).toBe(true);
     expect(hasApprovedChangeOrder({}, "j")).toBe(false);
   });
-  it("карточка: черновик — «Подпись клиента»; офису в «⋯» «Клиент согласился» и «Удалить»; без права писать — ни одного шага записи", () => {
+  it("карточка: черновик — «Подпись клиента»; в «⋯» «Отправить клиенту», «Клиент согласился» и «Удалить»; без права писать — ни одного шага записи", () => {
     const dir = cardSteps({ status: "draft", role: "director", canWrite: true, showMoney: true });
-    expect(dir).toEqual({ main: "sign", more: ["pdf", "agree", "delete"] });
+    expect(dir).toEqual({ main: "sign", more: ["pdf", "send", "agree", "delete"] });
     const tech = cardSteps({ status: "draft", role: "tech", canWrite: true, showMoney: false });
-    expect(tech).toEqual({ main: "sign", more: ["agree", "delete"] });
+    expect(tech).toEqual({ main: "sign", more: ["send", "agree", "delete"] });
     // the server would refuse (not their deal / no visit that counts / the job closed): nothing that writes, only the PDF
     expect(cardSteps({ status: "draft", role: "sales", canWrite: false, showMoney: true })).toEqual({ main: null, more: ["pdf"] });
     expect(cardSteps({ status: "sent", role: "director", canWrite: false, showMoney: true })).toEqual({ main: null, more: ["pdf"] });
   });
-  it("отправленные: офису — «Клиент согласился» (по телефону), в «⋯» подпись, отказ, отзыв; мастеру — подпись, «Клиент согласился» в «⋯»", () => {
-    expect(cardSteps({ status: "sent", role: "dispatcher", canWrite: true, showMoney: true })).toEqual({ main: "agree", more: ["pdf", "sign", "decline", "revoke"] });
+  it("отправленные: офису — «Клиент согласился» (по телефону), в «⋯» «Скопировать ссылку», подпись, отказ, отзыв; мастеру — подпись и «Клиент согласился» в «⋯», без ссылки (на ней суммы)", () => {
+    expect(cardSteps({ status: "sent", role: "dispatcher", canWrite: true, showMoney: true })).toEqual({ main: "agree", more: ["pdf", "link", "sign", "decline", "revoke"] });
     expect(cardSteps({ status: "sent", role: "tech", canWrite: true, showMoney: false })).toEqual({ main: "sign", more: ["agree"] });
-    expect(cardSteps({ status: "sent", role: "sales", canWrite: true, showMoney: true })).toEqual({ main: "sign", more: ["pdf", "agree"] });
+    expect(cardSteps({ status: "sent", role: "sales", canWrite: true, showMoney: true })).toEqual({ main: "sign", more: ["pdf", "link", "agree"] });
   });
   it("одобренные: «PDF клиенту»; после устного «да» подпись можно добавить — даже без права писать (сервер берёт её и на закрытой работе)", () => {
     expect(cardSteps({ status: "approved", approvalMethod: "on_site", role: "director", canWrite: true, showMoney: true })).toEqual({ main: "pdf", more: [] });

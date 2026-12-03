@@ -27,7 +27,7 @@ exports.run = async (h) => {
   // the middle of the canvas (820/1280: the attribute panel stands right of it)
   const mid = async () => { const s = await p.getByTestId("draw-surface").boundingBox(); return s.x + s.width / 2; };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");

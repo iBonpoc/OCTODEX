@@ -33,7 +33,7 @@ exports.run = async (h) => {
   h.expect((await here().count()) === 0, "off: no «Замер желобов» (было «Замерить здесь»)"); // i18n-old: ok — the old name on purpose
   await pressEscUntilClosed(p);
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 
