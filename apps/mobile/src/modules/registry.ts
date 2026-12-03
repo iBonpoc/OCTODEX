@@ -15,7 +15,9 @@ import type { DictKey } from "@/i18n";
 /** `tab` (founder 09.11): a section of the module in the bottom tabs (phone, before «Ещё») and in the side menu (820/1280) —
  *  while the module is switched on, usable or its trial over (founder 18.11: never gone silently; `moduleTabs`); the core's own 5 tabs stay as they are. `client` and `visit` (09.11, spec 33 П24 А3,
  *  А7): the client's card and a visit's screen — the module decides what its buttons do there */
-export type ModulePlace = "lead" | "property" | "client" | "visit" | "home" | "estimate" | "job" | "settings" | "tab";
+export type ModulePlace = "lead" | "property" | "client" | "visit" | "home" | "estimate" | "job" | "settings" | "tab" | "page" | "more";
+/* #3247 (founder 01.12, spec 71): `page` — the rows of the module's own page «Компания → Модули → <module>» (ModulePage), each in
+ * its group (`groupKey`); `more` — the module's rows in «Ещё» (group «Работа»); `job` — a job's card (its row of icons). */
 
 /** a row of public.company_modules as the phone keeps it (Company.modules[key]) */
 export interface CompanyModule {
@@ -41,6 +43,8 @@ export interface PlaceCtx {
   propertyId?: string;
   /** a visit's screen: the visit (its lead, client and property come in the fields above) */
   visitId?: string;
+  /** #3247: a job's card — the job (its client and property come in the fields above) */
+  jobId?: string;
   /** the leads of this address or client (a lead that got the address: what was made on the lead shows here too —
    *  spec 33 П24 Б4, S4h) */
   leadIds?: string[];
@@ -67,6 +71,9 @@ export interface ModuleAction {
   pick?: { titleKey: DictKey; items: { id: string; title: string; subtitle?: string; href: string }[] };
   /** #2271: nowhere to go yet (no address): the press shows this line under the buttons instead of a transition */
   noteKey?: DictKey;
+  /** #3247, place `page`: the group of the module's page this row stands in («Работа», «Настройки»); a line under its title */
+  groupKey?: DictKey;
+  subtitleKey?: DictKey;
 }
 
 /** a module's change as the queue carries it (Op "module.op"): what to do and with what */
@@ -180,6 +187,8 @@ export interface ModuleDef {
   titleKey: DictKey;
   /** #3065: the module's own mark on «Компания → Модули» (not the «Настройки» gear); none — the gear */
   icon?: import("@/ui/primitives").IconKey;
+  /** #3247: the module's short name — the title of its page and its row in «Модули»; none — `titleKey` */
+  nameKey?: DictKey;
   hintKey: DictKey;
   trialDays: number;
   /** the add-on's price a month (founder О1); payment itself is the step «Оплаты» */
@@ -346,6 +355,16 @@ export const activeModules = (company: Pick<Company, "modules"> | null | undefin
   allModules().filter((d) => moduleActive(company, d.key, now));
 
 /** the actions the company's usable modules add to a place (a module not active adds nothing — founder О2) */
+/**
+ * #3247 (spec 71 §4.4): the rows of a module's own page «Компания → Модули → <module>», grouped by `groupKey` in their first order.
+ * A module that has no `page` place yet shows its `settings` rows (its old «Разделы модуля») in one group — nothing gets lost.
+ */
+export function modulePageGroups(d: ModuleDef, ctx: PlaceCtx, data: unknown, fallbackGroup: DictKey): { key: DictKey; rows: ModuleAction[] }[] {
+  const rows = (d.places?.page ?? d.places?.settings)?.(ctx, data) ?? [];
+  const keys = [...new Set(rows.map((a) => a.groupKey ?? fallbackGroup))];
+  return keys.map((key) => ({ key, rows: rows.filter((a) => (a.groupKey ?? fallbackGroup) === key) }));
+}
+
 export function placeActions(place: ModulePlace, company: Pick<Company, "modules"> | null | undefined, ctx: PlaceCtx, now = Date.now(), moduleData?: Record<string, unknown>): (ModuleAction & { module: string })[] {
   return activeModules(company, now).flatMap((d) => (d.places?.[place]?.(ctx, moduleData?.[d.key]) ?? []).map((a) => ({ ...a, module: d.key })));
 }

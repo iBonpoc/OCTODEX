@@ -33,7 +33,7 @@ exports.run = async (h) => {
     await waitFor(async () => (await lines()) === n + 1, `gutter ${n + 1} drawn`);
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => (await tid("module-gutters-status").count()) === 1, "the module's status");
   // «Замер желобов» (было «Замерить здесь») — no client, no lead

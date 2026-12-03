@@ -20,7 +20,7 @@ exports.run = async (h) => {
   const db = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db, DB_KEY);
   const qp = (k) => new URL(p.url()).searchParams.get(k);
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => (await tid("module-gutters-status").count()) === 1, "the module is on");
   const d0 = await db();

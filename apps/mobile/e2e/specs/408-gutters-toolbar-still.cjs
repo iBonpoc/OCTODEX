@@ -44,7 +44,7 @@ exports.run = async (h) => {
     await p.waitForFunction((want) => { const t = [...document.querySelectorAll('[data-testid="draw-toolbar"]')].find((e) => e.offsetParent)?.getBoundingClientRect(); return !!t && (want === "bottom" ? t.width > t.height : t.height > t.width); }, k, { timeout: 5000 });
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");

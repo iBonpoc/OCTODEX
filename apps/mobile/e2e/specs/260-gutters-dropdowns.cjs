@@ -9,7 +9,7 @@ exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").waitFor({ timeout: 8000 });
   await h.go("/module/gutters/draw");

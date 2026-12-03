@@ -23,7 +23,7 @@ exports.run = async (h) => {
   const items = async () => ((await h.db()).catalog || []).filter((x) => x.id === "e2e-470-w" || x.id === "e2e-470-b");
 
   // the module on, two colours of one part at different prices (the white changed last)
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   const mk = (id, color, priceCents, sku, at) => ({ id, kind: "material", name: `Gutter ${color} (test)`, unit: "ft", priceCents, attributes: { ...ATTR, color }, supplierSku: sku, updatedAt: at });

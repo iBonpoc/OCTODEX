@@ -247,7 +247,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
             testID="view-locked"
             title={t(moduleState(store.db.company?.modules?.[KEY]).access === "expired" ? "mod.st.expired" : "mod.gutters.set.locked")}
             hint={t("mod.gutters.view.lockedHint")}
-            action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
+            action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
           />
         )}
       </View>

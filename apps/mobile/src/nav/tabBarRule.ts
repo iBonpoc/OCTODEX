@@ -58,6 +58,8 @@ export const WITH_TAB_BAR = [
   "company/intake",
   "company/payments",
   "company/modules",
+  // #3247: a module's own page (its rows open its screens) — a settings page, the bar stays
+  "company/modules/[key]",
   "company/checklists",
   "estimate/templates", "estimates", "figures/[metric]", "finance", "help",
   "invoice", "jobs", "leads",

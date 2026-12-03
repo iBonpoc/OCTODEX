@@ -44,7 +44,7 @@ exports.run = async (h) => {
   await setRole(h, "director");
   // an own labor item without properties, to bind
   await editDb((d) => ({ ...d, catalog: [...d.catalog, { id: "own-install-4", kind: "labor", name: "Мой монтаж, 4 этаж", unit: "ft", priceCents: 700 }] }));
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => !!(await mod()).enabled, "on");
   await tid("module-gutters-prices").click();

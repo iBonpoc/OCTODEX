@@ -37,7 +37,7 @@ exports.run = async (h) => {
 
   await h.go("/today");
   const lead = freeLead(await db()); // #3027: no open estimate of its own — «Готово» makes a new one
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
 
