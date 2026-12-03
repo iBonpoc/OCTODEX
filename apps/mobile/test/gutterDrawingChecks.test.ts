@@ -3,7 +3,7 @@
  * a downspout off its gutter; «Так задумано» keeps a hint away; every limit on both sides.
  */
 import { describe, expect, it } from "vitest";
-import { drawingChecks, waterChains, dropOver, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
+import { drawingChecks, shownHints, unmarkOk, waterChains, dropOver, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
 import { findCorners, toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 
 const run = (id: string, a: P, b: P, attrs: Partial<DrawnRun["attrs"]> = {}, extra: Partial<DrawnRun> = {}): DrawnRun =>
@@ -158,5 +158,25 @@ describe("unit:gutterDrawingChecks — «Так задумано» (С5)", () =>
   });
   it("an old drawing without the field: as before", () => {
     expect(drawingChecks(d([run("r1", [0, 0], [360, 0])], [ds("d1", "r1", 0)]))).toEqual([]);
+  });
+  it("the kept ones are listed apart (the sheet's folded group); «Показать снова» / «Вернуть» brings one back", () => {
+    const [h] = drawingChecks(far);
+    const kept = markOk(far, h!);
+    expect(drawingChecks(kept, 40, true).map((x) => x.key)).toEqual([h!.key]);
+    expect(drawingChecks(far, 40, true)).toEqual([]);
+    const back = unmarkOk(kept, h!);
+    expect(drawingChecks(back).map((x) => x.key)).toEqual([h!.key]);
+    expect(drawingChecks(back, 40, true)).toEqual([]);
+    // nothing kept: the same drawing object back (no empty commit)
+    expect(unmarkOk(far, h!)).toBe(far);
+    // kept twice — the same drawing (no empty step of «Назад», no second toast; review 79-2 №3)
+    expect(markOk(kept, h!)).toBe(kept);
+  });
+  it("shownHints: «Нет downspout» is not said while the drawing has no downspout at all («Дальше: downspout» says it)", () => {
+    const none = d([run("r1", [0, 0], [360, 0])]);
+    expect(shownHints(none)).toEqual([]);
+    expect(drawingChecks(none).map((x) => x.code)).toEqual(["no_ds"]);
+    const one = d([run("r1", [0, 0], [360, 0]), run("r2", [0, 100], [360, 100])], [ds("d1", "r1", 0)]);
+    expect(shownHints(one).map((x) => [x.code, x.runIds])).toEqual([["no_ds", ["r2"]]]);
   });
 });
