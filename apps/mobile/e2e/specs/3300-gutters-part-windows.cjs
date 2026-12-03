@@ -3,7 +3,8 @@
  * С3: a gutter just drawn — the length only and «Ещё свойства ›»; it keeps the length and opens the whole window «Gutter N».
  * С4: a corner — «Corner N» (the head on the phone), «Раскрой» open, the sketch and «Угол по замеру» folded, the way it is made in it;
  *     «Закрыть» after an edit asks, «Не сохранять» takes the edit back.
- * С8: an end cap — «End Cap · L/R», two tiles «С End Cap / Без End Cap»; «Без End Cap» + «Сохранить» takes the cap away.
+ * С8: an end cap (#3443) — «End Cap · L/R»; the face's row on top, «Удалить End Cap» a red action under it: the window closes, the cap
+ *     is gone and stored; «Вернуть» on the toast puts it back.
  * 820/1280 (design-review #3300): a gutter's edit in the column on the right is kept when an end cap's window opens over it and is closed.
  * Finds things by testID; waits on what it checks.
  */
@@ -101,7 +102,14 @@ exports.run = async (h) => {
     await waitFor(async () => (await runs()).some((r) => r.attrs && r.attrs.profile === "half_round"), "820/1280: the column's edit stays after the end cap's «Закрыть»");
   }
 
-  // С8: the end cap's window — tiles; «Без End Cap» + «Сохранить» takes the cap away
+  // the face's row names where THIS cap goes after the flip — the other letter than the title's (design-review #3443: on one end it
+  // said the title's letter)
+  const expectFlipSays = async () => {
+    const was = (await tid("sheet-title").innerText()).trim().slice(-1);
+    const says = ((await tid("end-flip").innerText()).match(/\b([LR])\b/) || [])[1];
+    h.expect(says && says !== was, `the face's row says the other side (title ${was}, row ${says})`);
+  };
+  // С8 (#3443): the end cap's window — the face on top, «Удалить End Cap» an action at once: the window closes, «Вернуть» puts it back
   await pastDoubleTap(p);
   const capsBefore = await svg().locator('[id^="cap:"]').count();
   const capAt = await centre(svg().locator('[id^="cap:"]').first());
@@ -109,14 +117,27 @@ exports.run = async (h) => {
   await doubleTap(p, capAt[0], capAt[1]);
   await tid("end-sheet").waitFor({ timeout: 5000 });
   h.expect(/^End Cap · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "С8: «End Cap · L/R» in the head");
-  const tiles = tid("end-cap").getByRole("radio");
-  h.expect((await tiles.count()) === 2 && (await tiles.nth(0).locator("svg").count()) >= 1, "С8: two tiles with a picture");
-  h.expect((await tid("end-cap-on").getAttribute("aria-checked")) === "true", "the cap is there: «С End Cap» chosen");
-  await tid("end-cap-off").click();
-  await waitFor(async () => (await tid("end-cap-off").getAttribute("aria-checked")) === "true", "«Без End Cap» chosen");
+  const top = async (id) => (await tid(id).boundingBox()).y;
+  h.expect((await top("end-flip")) < (await top("end-cap-off")), "С8: the face's row stands above «Удалить End Cap»");
+  h.expect((await tid("end-cap-on").count()) === 0, "С8: a cap on the end — no «Поставить End Cap»");
+  await expectFlipSays();
   await h.shot("end-cap");
-  await winSave(p);
-  await waitFor(async () => (await tid("end-sheet").count()) === 0, "the window closed");
-  await waitFor(async () => (await svg().locator('[id^="cap:"]').count()) === capsBefore - 1, "С8: «Сохранить» — one cap fewer");
-  await waitFor(async () => (await runs()).some((r) => r.geom && r.geom.noCap && r.geom.noCap.some(Boolean)), "С8: kept — the end has no cap");
+  // the face flipped first (a draft), then «Удалить End Cap»: the flip is kept with it (DS Б1 — as the corner's «Разъединить»), «Вернуть»
+  // puts back the cap only (code-review #3443)
+  const sidesNow = () => svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => `${g.id}=${g.textContent.trim()}`).sort().join(",")); // each cap by its id: the line's two caps swap L ↔ R
+  const sides0 = await sidesNow();
+  await tid("end-flip").click();
+  await waitFor(async () => (await sidesNow()) !== sides0, "С8: «Сменить сторону лица» — the caps swap on the canvas at once");
+  const sides1 = await sidesNow();
+  await tid("end-cap-off").click();
+  await waitFor(async () => (await tid("end-sheet").count()) === 0, "С8: «Удалить End Cap» closes the window");
+  await waitFor(async () => (await svg().locator('[id^="cap:"]').count()) === capsBefore - 1, "С8: one cap fewer");
+  await waitFor(async () => (await runs()).some((r) => r.geom && r.geom.noCap && r.geom.noCap.some(Boolean)), "С8: stored — the end has no cap");
+  // «Вернуть» arms after `motion.doubleTapMs` (CHECKS §9 №31): pressed once it is armed
+  const armedAt = await p.evaluate(() => performance.now());
+  await p.waitForFunction((t0) => performance.now() - t0 > 400, armedAt, { polling: 50 });
+  await p.locator('[data-testid="toast-text"]', { hasText: /End Cap/ }).locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
+  await waitFor(async () => (await svg().locator('[id^="cap:"]').count()) === capsBefore, "С8: «Вернуть» — the cap is back");
+  await waitFor(async () => (await sidesNow()) === sides1, "С8: «Вернуть» — the cap is back on its flipped side, the flip stays");
+  await waitFor(async () => !(await runs()).some((r) => r.geom && r.geom.noCap && r.geom.noCap.some(Boolean)), "С8: «Вернуть» — stored with the cap again");
 };
