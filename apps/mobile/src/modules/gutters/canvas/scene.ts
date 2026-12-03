@@ -87,8 +87,19 @@ export interface SceneRun {
   face: [[number, number], [number, number]];
 }
 /** an end cap (founder 08.11): left or right, looking at the face; a tap swaps both caps of the line */
-export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; side: "L" | "R"; story: Story; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
+export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; /** the unit vector (screen) along the gutter, out of its end (#3443): the cap is a bar across it, «L/R» beyond the bar */ dir: [number, number]; side: "L" | "R"; story: Story; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
 /** a corner: outside / inside (a tap swaps); an inside one gets a splash guard by itself */
+/** where an end cap's «L/R» stands (#3443): beyond the bar across the end, along the gutter — and beyond the ring a picked gutter's free
+ *  end gets (the handle, #504: `dsR + nodeR`), so the ring never covers it; `scale` — a lifted cap is bigger (#1272) */
+export function capLabelAt(at: readonly [number, number], dir: readonly [number, number], fs: number, scale = 1): [number, number] {
+  const out = (DT.dsR + DT.nodeR) * scale + DT.labelGap / 2 + fs * 0.5;
+  return [at[0] + dir[0] * out, at[1] + dir[1] * out];
+}
+/** the cap mark's unseen square round its end: at least the finger's `hitMin` 44, and the letter inside it — the mark's box stays centred
+ *  on the end (e2e and the eye find the end by it) */
+export function capZoneHalf(fs: number, scale = 1, hitMin = 44): number {
+  return Math.max(hitMin / 2, (DT.dsR + DT.nodeR) * scale + DT.labelGap / 2 + fs * 1.1);
+}
 export interface SceneCorner { id: string; runId: string; at: [number, number]; kind: "out" | "in" | "bay"; splash: boolean; /** the angle between the walls, whole degrees (#933): said on the chip */ angleDeg: number; /** the unit vector (screen) along the bisector of the angle between the two gutters, into the angle: where its degrees are written (#1275) */ bis: [number, number]; /** the dash-dot arc across the angle between the two gutters, as an angle is marked in a drawing (founder 12.11); none when a side is too short on the screen or they are one line */ arc: { from: [number, number]; to: [number, number]; r: number; sweep: 0 | 1 } | null; /** a gutter of this corner is picked: the joint is a handle to drag — the ring (#818) */ handle: boolean; /** the corner itself is picked (#3066): the same ring, its gutters are not */ picked?: boolean; /** picked up by a hold or being dragged (#1272) */ lifted?: boolean }
 export interface SceneDs {
   id: string; at: [number, number]; story: Story; selected: boolean;
@@ -193,7 +204,11 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
         const k = Math.min(o.dsPad * 2, n / 2) / n;
         at = [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k];
       }
-      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...(o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" ? { target: true } : {}) });
+      const from = toScreen(o.view, e ? r.a : r.b);
+      const end = toScreen(o.view, point);
+      const len = Math.hypot(end[0] - from[0], end[1] - from[1]);
+      const dir: [number, number] = len > 0 ? [(end[0] - from[0]) / len, (end[1] - from[1]) / len] : [1, 0];
+      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, dir, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...(o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" ? { target: true } : {}) });
     });
   }
   const corners: SceneCorner[] = found.map((f) => {
