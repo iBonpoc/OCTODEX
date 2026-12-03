@@ -5,7 +5,7 @@
  *   signed → approved «by the link» (approvalMethod portal), the page says it is signed;
  * - another one: «Rechazar» with a line of why → declined with that reason, the page says so;
  * - agreed by the client's word (the office's «Клиент согласился»): «Acordado», not «signed», and the client may still sign
- *   (spec 82 §4.3, signature_added) → signed;
+ *   (spec 82 §4.3, signature_added) → signed (the method stays «manual», `signed` + `signedVia: "portal"`, #3828);
  * - a draft's link (not sent) leads nowhere: «no longer valid» in the client's language;
  * - the tech (sees no sums) has no «Скопировать ссылку»: the page shows the sums (#3793 M6).
  */
@@ -92,7 +92,7 @@ exports.run = async (h) => {
   }
   await tid("signature-confirm").click();
   h.expect(await waited(tid("cop-signed").waitFor({ timeout: 4000 })), "agreed, then signed: «Firmado»");
-  h.expect(await waited(until("cop-e", (c) => c.status === "approved" && c.approvalMethod === "portal")), "the signature is kept on it (still approved), signed by the link (#3820)");
+  h.expect(await waited(until("cop-e", (c) => c.status === "approved" && c.approvalMethod === "manual" && c.signed === true && c.signedVia === "portal")), "the signature is kept on it (still approved, the method stays «manual» as on the server — #3828), signed by the link (#3820)");
 
   // a draft's link (never sent): leads nowhere, in the client's language
   await h.go("/p/demo-cop-c");

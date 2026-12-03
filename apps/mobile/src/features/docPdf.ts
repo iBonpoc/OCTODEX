@@ -9,7 +9,7 @@
  */
 import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
-import { coNameOf, coTextOf, coUnitOf } from "@/data/changeOrders";
+import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { contractInvoices, isContractKind } from "@/features/contractKind";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -190,7 +190,7 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   const how =
     co.status === "approved"
       ? [
-          co.approvalMethod === "on_site" ? t("chg.how.signed") : co.approvalMethod === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
+          coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
           co.approvedAt ? docDay(co.approvedAt) : null,
         ]
           .filter(Boolean)

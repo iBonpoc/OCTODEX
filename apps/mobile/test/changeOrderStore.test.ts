@@ -149,7 +149,7 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "portal" });
   });
 
-  it("#3820. ДАНО доп. работы одобрены устно (manual). КОГДА клиент подписал на /p/ в демо. ТОГДА карточка говорит «по ссылке» (portal), а не «на месте»; деньги не тронуты", async () => {
+  it("#3820. ДАНО доп. работы одобрены устно (manual). КОГДА клиент подписал на /p/ в демо. ТОГДА карточка говорит «по ссылке» (signedVia portal; метод остался manual, #3828), а не «на месте»; деньги не тронуты", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;
     const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 9000)] }).id!;
@@ -159,7 +159,8 @@ describe("unit:changeOrderStore — #3131", () => {
     const amount = valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents;
     expect(valueOf(r).approveChangeOrder(id, "portal", "M0 0 L10 10").ok).toBe(true);
     await settle();
-    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "portal" });
+    // #3828: «manual» stays; signed by the link
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "manual", signed: true, signedVia: "portal" });
     expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(amount);
   });
   it("С16. ДАНО компания в облаке и отправленные доп. работы. КОГДА телефон зовёт подпись «portal». ТОГДА отказ locked: доп. работы и работа как были, на сервер ничего не ушло (подписывает только клиент по ссылке)", async () => {
@@ -255,7 +256,8 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).approveChangeOrder(id, "on_site", "<svg>sig</svg>").ok).toBe(true);
     await settle();
     const after = valueOf(r).db;
-    expect(after.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "on_site" });
+    // #3828: the method stays the office's «manual» (as the server keeps it, T583b); the signature is its own mark
+    expect(after.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "manual", signed: true, signedVia: "on_site" });
     expect(after.jobs.find((j) => j.id === job.id)!.amountCents).toBe(before.jobs.find((j) => j.id === job.id)!.amountCents);
     expect(after.invoices.find((i) => i.id === "fin")!.totalCents).toBe(153000);
   });
