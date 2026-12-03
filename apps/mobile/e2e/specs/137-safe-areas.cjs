@@ -188,7 +188,8 @@ exports.run = async (h) => {
       // header snaps a small scroll back): on «Главная» the content's left is the first card's own button, wherever it stands
       // no double padding: after the side menu the content starts 16 from it, the notch is the menu's (useNavInsets)
       const cl = await contentLeft(p);
-      if (name === "Главная") cl.left = Math.min(cl.left, await p.evaluate(() => { const e = document.querySelector('[data-testid="home-main-en-route"]') || document.querySelector('[data-testid="home-main-open"]'); return e ? e.getBoundingClientRect().left : Infinity; }));
+      // #3803: since #3666 the pair stands «second left, main right» (DS §7.3) — the leftmost button of the card is «Маршрут» when it is there
+      if (name === "Главная") cl.left = Math.min(cl.left, await p.evaluate(() => { const els = [...document.querySelectorAll('[data-testid="home-main-en-route"], [data-testid="home-main-open"], [data-testid="home-route"]')].filter((e) => e.offsetParent !== null); return els.length ? Math.min(...els.map((e) => e.getBoundingClientRect().left)) : Infinity; }));
       // v2 «Главная» has no avatar from 820 (the profile is in the side menu): at 820 the leftmost button is the one inside the first card, 16 further
       const want = wide ? cl.nav + 16 + (name === "Главная" && c.w < 1280 ? 16 : 0) : Math.max(c.l, 16);
       if (wide && cl.nav === null) h.failures.push(`${c.name} ${name}: no side menu`);

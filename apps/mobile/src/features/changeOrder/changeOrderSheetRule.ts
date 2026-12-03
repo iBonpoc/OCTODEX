@@ -20,6 +20,17 @@ export type ChangeOrderWay = "manual" | "on_site";
 export function canWriteChangeOrder(d: Pick<DB, "jobs" | "visits" | "me" | "estimates" | "leads">, role: Role, jobId: ID, now = Date.now()): boolean {
   const job = d.jobs.find((j) => j.id === jobId);
   if (!job || job.status === "done" || job.cancelledAt) return false;
+  return changeOrderWriter(d, role, jobId, now);
+}
+
+/**
+ * only the right (app.change_order_can_write), not whether the job is still open: the server checks the right on every
+ * write of a change order and the closed job separately — the client's signature after the office's «yes» is taken on a
+ * done job too (change_order_approve_as), a delete of a draft does not look at the job at all (#3131, review of #3771)
+ */
+export function changeOrderWriter(d: Pick<DB, "jobs" | "visits" | "me" | "estimates" | "leads">, role: Role, jobId: ID, now = Date.now()): boolean {
+  const job = d.jobs.find((j) => j.id === jobId);
+  if (!job) return false;
   if (role === "director" || role === "dispatcher") return true;
   if (role === "sales") {
     const e = job.estimateId ? d.estimates.find((x) => x.id === job.estimateId) : undefined;

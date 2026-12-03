@@ -56,7 +56,7 @@ exports.run = async (h) => {
   await p.waitForURL(/\/module\/gutters\/draw$/, { timeout: 5000 });
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-not-saved").waitFor({ timeout: 5000 });
-  h.expect(/Модуль не подключён — рисунок не сохранится/.test(await tid("draw-not-saved").innerText()), "off: says nothing will be saved");
+  { const said = await tid("draw-not-saved").innerText(); h.expect(/Модуль не подключён/.test(said) && /Подключите модуль, чтобы сохранять замеры/.test(said), "off: says nothing will be saved"); }
   await tid("draw-empty").waitFor({ timeout: 3000 });
   // no «roof» on an empty grid (founder 16.11, #1819: «Про какую крышу он говорит?»)
   h.expect(/gutter/.test(await tid("draw-empty").innerText()) && !/крыш|желоб/.test(await tid("draw-empty").innerText()), `the empty canvas: how to draw a gutter (#2186), no roof, no «желоб» (founder 16.11) (${await tid("draw-empty").innerText()})`); // i18n-old: ok — checks the old word is gone
