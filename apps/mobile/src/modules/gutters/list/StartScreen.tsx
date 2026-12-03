@@ -35,7 +35,7 @@ export default function StartScreen() {
           <T v="body" tone="mut">{t("mod.gutters.start.pick")}</T>
           <ListGroup separate testID="start-places">
             {to.places.map((p) => (
-              <GroupRow key={p.id} testID={`start-place-${p.id}`} title={p.address} subtitle={p.city} lead={{ icon: "pin" }} chevron onPress={() => router.replace(p.href as Href)} />
+              <GroupRow key={p.id} testID={`start-place-${p.id}`} title={p.address} subtitle={p.city} lead={{ icon: "property" }} chevron onPress={() => router.replace(p.href as Href)} />
             ))}
           </ListGroup>
         </>

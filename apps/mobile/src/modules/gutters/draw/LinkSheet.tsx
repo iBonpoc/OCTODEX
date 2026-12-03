@@ -78,7 +78,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visib
             <T v="caption" tone="mut">{t("mod.gutters.link.pickPlace", { name: client.c.name })}</T>
             {client.places.map((p) => (
               <View key={p.id} testID={`link-place-${p.id}`}>
-                <ListRow title={p.address} subtitle={p.city} left={<Icon name="pin" />} onPress={() => toPlace(client.c, p)} />
+                <ListRow title={p.address} subtitle={p.city} left={<Icon name="property" />} onPress={() => toPlace(client.c, p)} />
               </View>
             ))}
           </View>
