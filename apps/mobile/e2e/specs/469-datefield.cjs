@@ -119,13 +119,13 @@ exports.run = async (h) => {
   await tid(`vf-date-day-${target}`).click();
   await tid("vf-date-panel").waitFor({ state: "hidden", timeout: 4000 });
   if (ahead === 1) h.expect(/Завтра/.test(await tid("vf-date-row-button").innerText()), "С7 the visit day: «Завтра»");
-  // «Начало ⌄»: the menu of free slots; the second one
+  // «Начало ⌄»: the free slots — up to 6 a menu, more a sheet-list (DS Б0, #3635); the second one
   await tid("vf-start-button").click();
-  await tid("menu-items").waitFor({ timeout: 4000 });
-  const items = p.getByTestId("menu-items").locator('[data-testid^="vf-start-"]').locator("visible=true");
-  const ids = (await items.evaluateAll((es) => es.map((e) => e.getAttribute("data-testid")))).filter((x) => /^vf-start-\d+$/.test(x));
+  await p.locator('[data-testid="menu-items"], [data-testid="vf-start-picker"]').locator("visible=true").first().waitFor({ timeout: 4000 });
+  const items = p.locator('[data-testid="menu-items"] [data-testid^="vf-start-"], [data-testid="vf-start-picker"] [data-testid^="vf-start-picker-"]').locator("visible=true");
+  const ids = (await items.evaluateAll((es) => es.map((e) => e.getAttribute("data-testid")))).filter((x) => /^vf-start-(picker-)?\d+$/.test(x));
   h.expect(ids.length >= 2, `С7 «Начало» lists the free slots (${ids.join(", ")})`);
-  const minute = Number(ids[1].slice("vf-start-".length));
+  const minute = Number(ids[1].replace(/^vf-start-(picker-)?/, ""));
   await tid(ids[1]).click();
   await h.shot("form");
   const before = (await h.db()).visits.map((v) => v.id);

@@ -320,9 +320,10 @@ export const component = {
   /** a menu shows at most this many rows (the last one half — it scrolls); a longer list is a PickerSheet (DS А2, #1164) */
   menuMaxRows: 6.5,
   /** choosing a value (DS §9б, council 23.11.2026, #2412): the value menu is as wide as its words — `menuW`…`menuMaxW`, `menuGap` under
-   *  the field; a list (not a menu) opens past `menuMaxItems` items or a label longer than `menuMaxChars`, or when a row has a picture;
+   *  the field; a list (not a menu) opens past `menuMaxItems` items (6 — every row of a menu seen whole, DS Б0, #3635) or with the
+   *  big system text (`fontScale` ≥ 1,35), or for a label longer than `menuMaxChars`, or when a row has a picture;
    *  search from `searchFrom`; the picture of a part `thumb`; a colour's sample — `swatchField` in the field, `swatchRow` in the list */
-  select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 12, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
+  select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 6, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
   /** arc colour picker (DS §9б.6а, sample S20, #3218; founder 02.12 #3555 «образцы большие… чтоб их сильнее было видно»; designer brainstorm
    *  #3611): a card like a paper paint chip — the colour fills it, the name on a `strip.h` band at its foot; on a phone the card is `phoneShare`
    *  of the width (not wider than `card.w`), `card.h` / `card.w` tall; the cards ride an arc `stepDeg` apart whose step is the card's width (`arcFor`), the side ones

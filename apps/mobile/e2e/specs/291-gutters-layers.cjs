@@ -94,7 +94,9 @@ exports.run = async (h) => {
   await button.waitFor({ timeout: 5000 });
   h.expect(/(^|\s)2′/.test(await button.innerText()), "2 ft by default: " + (await button.innerText()));
   await button.click();
-  await tid("gset-roof-overhang-3").click();
+  // 10 overhangs (0…6 ft): not a menu but the sheet-list (DS Б0, #3635) — its row is `<field>-picker-<key>`
+  await tid("gset-roof-overhang-picker-3").click();
+  await tid("gset-roof-overhang-picker").waitFor({ state: "detached", timeout: 5000 });
   await p.waitForFunction(() => /3′/.test(document.querySelector('[data-testid="gset-roof-overhang-button"]')?.textContent || ""), null, { timeout: 5000 });
   await h.go("/module/gutters/settings");
   await tid("gset-roof-overhang-button").waitFor({ timeout: 8000 });

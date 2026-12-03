@@ -1,7 +1,7 @@
 /**
  * The visit form's day and start (spec 56 wave 5б, DS А7): the day is a `DateField` row — tap it, then the day of the month
  * calendar under it (`vf-date-day-YYYY-MM-DD`, the company's calendar); the start is a `SelectField` «Начало ⌄» of the free
- * slots (`vf-start-<minute>`). `scope` — the sheet, when the form is in one (the menu of «Начало» is the page's).
+ * slots (`vf-start-<minute>` in the menu, `vf-start-picker-<minute>` in the sheet-list past 6). `scope` — the sheet, when the form is in one (the menu of «Начало» is the page's).
  */
 const { todayKey, addDays } = require("./companyTime.cjs");
 
@@ -24,7 +24,8 @@ async function pickVisitDay(page, offset, scope) {
 async function pickVisitStart(page, minute, scope) {
   const root = scope || page;
   await root.getByTestId("vf-start-button").locator("visible=true").first().click();
-  await page.getByTestId(`vf-start-${minute}`).locator("visible=true").first().click();
+  // up to 6 free slots — the menu (`vf-start-<minute>`); more — the sheet-list (`vf-start-picker-<minute>`, DS Б0, #3635)
+  await page.locator(`[data-testid="vf-start-${minute}"], [data-testid="vf-start-picker-${minute}"]`).locator("visible=true").first().click();
 }
 
 module.exports = { pickVisitDay, pickVisitStart };
