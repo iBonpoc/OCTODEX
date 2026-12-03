@@ -5,9 +5,9 @@
  */
 import { memo } from "react";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
-import { drawing, font, radius } from "@octo/design-tokens";
+import { drawing, font, radius, size as sizes } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import type { Scene, SceneCap, SceneCorner, SceneDs, SceneLabel, SceneRun } from "./scene";
+import { capLabelAt, capZoneHalf, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
 
 const FS = font.size.caption;
 
@@ -40,19 +40,37 @@ const DsMark = memo(function DsMark({ d, color, fill, halo, tr = 0 }: { d: Scene
   );
 });
 
-/** an end cap: a square of its storey's colour with «L» / «R» (a rect, not a circle — e2e counts downspout circles) */
+/**
+ * An end cap (#3443; founder 02.12, #3429: «эндкапы и даунспоты одинаково на чертеже обозначаются»; DS §19а, spec 77 §4.6; «Одна ДС» №4 —
+ * variant А): a short bar ACROSS the gutter's end, as a closed end is drawn in a building drawing — `drawing.endCapLen` long, `endCapW`
+ * thick, the storey's colour; «L» / «R» beyond the bar along the gutter, the storey's colour. A downspout stays a disc with its number,
+ * a corner a diamond. Not a <circle> (e2e count the downspouts' circles). The finger's zone is the canvas's own (`hitMin` 44 round the end).
+ */
 export const CAP_HALF = drawing.dsR;
-const CapMark = memo(function CapMark({ k, color, fill, halo, tr = 0 }: { k: SceneCap; color: string; fill: string; halo: string; tr?: number }) {
+const CapMark = memo(function CapMark({ k, color, halo, tr = 0 }: { k: SceneCap; color: string; halo: string; tr?: number }) {
   const [x, y] = k.at;
-  // picked up (#1272): the point itself is bigger and brighter (a ring of the selection colour); a free end it can stick to has a ring too
-  const half = k.lifted ? CAP_HALF * drawing.liftScale : CAP_HALF;
+  // picked up (#1272): the bar itself is bigger; a free end it can stick to has a dashed ring, a picked gutter's free end a ring (the handle, #504)
+  const s = k.lifted ? drawing.liftScale : 1;
+  const [nx, ny] = [-k.dir[1], k.dir[0]]; // across the gutter
+  const ring = CAP_HALF + drawing.nodeR;
+  // a ringed end (picked gutter's handle, lifted, a place to stick): the bar spans the ring in the ring's colour — on the picked gutter's
+  // thick line of the same storey colour it was lost (design-review #3443); an open end has the ring only, so a cap still reads as a cap
+  const ringed = !!(k.selected || k.lifted || k.target);
+  const half = ringed ? ring * s : (drawing.endCapLen * s) / 2;
+  const bar = ringed ? halo : color;
+  const [lx, ly] = capLabelAt(k.at, k.dir, FS, s, ringed);
+  const zone = capZoneHalf(FS, s, sizes.hitMin);
   return (
     <G id={k.id}>
-      {k.lifted || k.target ? <Rect id={`${k.lifted ? "lift" : "target"}-${k.id}`} x={x - half - drawing.nodeR} y={y - half - drawing.nodeR} width={(half + drawing.nodeR) * 2} height={(half + drawing.nodeR) * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={k.lifted ? drawing.labelGap : drawing.runW / 2} strokeDasharray={k.target ? `${drawing.runW} ${drawing.runW}` : undefined} /> : null}
-      {/* a picked gutter's free end is a handle (#504): a ring round the cap — a rect, not a circle (e2e counts circles) */}
-      {k.selected ? <Rect id={`handle-${k.id}`} x={x - CAP_HALF - drawing.nodeR} y={y - CAP_HALF - drawing.nodeR} width={(CAP_HALF + drawing.nodeR) * 2} height={(CAP_HALF + drawing.nodeR) * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
-      <Rect x={x - half} y={y - half} width={half * 2} height={half * 2} rx={radius.chip} fill={color} stroke={fill} strokeWidth={drawing.runW / 2} />
-      <SvgText x={x} y={y + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={fill} textAnchor="middle" transform={tr ? `rotate(${tr} ${x} ${y})` : undefined}>
+      {k.lifted || k.target ? <Rect id={`${k.lifted ? "lift" : "target"}-${k.id}`} x={x - ring * s} y={y - ring * s} width={ring * s * 2} height={ring * s * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={k.lifted ? drawing.labelGap : drawing.runW / 2} strokeDasharray={k.target ? `${drawing.runW} ${drawing.runW}` : undefined} /> : null}
+      {/* a picked gutter's free end is a handle (#504): a ring round the end — a rect, not a circle (e2e count circles) */}
+      {k.selected ? <Rect id={`handle-${k.id}`} x={x - ring} y={y - ring} width={ring * 2} height={ring * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
+      {/* the finger's zone, unseen («Одна ДС» №4, #3443): a square of at least `hitMin` 44 round the end with the letter inside — the
+          mark's box is centred on the end (the canvas finds the end by distance, `FINGER` = hitMin / 2) */}
+      <Rect id={`zone-${k.id}`} x={x - zone} y={y - zone} width={zone * 2} height={zone * 2} fill="none" stroke="none" />
+      {/* a path, not a <line>: e2e count the gutters' lines */}
+      <Path id={`bar-${k.id}`} d={`M${x - nx * half} ${y - ny * half}L${x + nx * half} ${y + ny * half}`} stroke={bar} strokeWidth={drawing.endCapW * s} strokeLinecap="round" fill="none" />
+      <SvgText x={lx} y={ly + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={color} textAnchor="middle" transform={tr ? `rotate(${tr} ${lx} ${ly})` : undefined}>
         {k.side}
       </SvgText>
     </G>
@@ -111,7 +129,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0 }: { scen
         <CornerMark key={k.id} k={k} color={c.drawing.node} fill={c.bg} halo={c.drawing.node} />
       ))}
       {scene.caps.map((k) => (
-        <CapMark key={k.id} k={k} color={story[k.story - 1]!} fill={c.bg} halo={c.drawing.node} tr={tr} />
+        <CapMark key={k.id} k={k} color={story[k.story - 1]!} halo={c.drawing.node} tr={tr} />
       ))}
       {scene.ds.map((d) => (
         <DsMark key={d.id} d={d} color={story[d.story - 1]!} fill={c.bg} halo={c.drawing.node} tr={tr} />
