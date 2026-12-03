@@ -53,3 +53,12 @@ export function scrollTargetY(a: { offset: number; nodeY: number; viewY: number;
 export function coveredBottomOf(o: { keyboard: boolean; keyboardMargin: number; navBottom: number; fab: number; footer: number }): number {
   return o.keyboard ? o.keyboardMargin : o.navBottom + o.fab + o.footer;
 }
+
+/**
+ * #3779: the focus goes to the first wrong field a moment after «Сохранить» (the scroll first) — only if the person has not put it
+ * into another field meanwhile: the text they type there must never land in the first wrong field. `atSubmit` — the text field
+ * focused when the button was pressed, `now` — the one focused when the focus is due (null: none).
+ */
+export function mayFocusFirst<T>(atSubmit: T | null, now: T | null): boolean {
+  return now === null || now === atSubmit;
+}
