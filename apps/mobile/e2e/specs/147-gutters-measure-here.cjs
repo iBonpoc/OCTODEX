@@ -1,7 +1,7 @@
 /**
  * e2e 147 — «Замер желобов» (было «Замерить здесь») → «Привязать» (docs/specs/33-gutters-screens.md П21 M5b; стык S1b). Every view.
  * - the home «＋» has «Замер желобов» (было «Замерить здесь») only while the module is active;
- * - it opens a new draft without a lead; before the first save there is no «Привязать»; after it — there is;
+ * - it asks «Для кого замер?» (#3247: the one client picker), «Без клиента — черновик» opens a new draft without a lead; before the first save there is no «Привязать»; after it — there is;
  * - «Привязать» → «Привязать замер» → a new lead by its phone right in the sheet (founder 09.11, #688); saved → the new lead's card has «Открыть замер», and the draft
  *   is now the lead's; the canvas shows the lead.
  * Finds things by testID; waits on what it checks.
@@ -42,6 +42,11 @@ exports.run = async (h) => {
   await here().waitFor({ timeout: 5000 });
   await h.shot("plus");
   await here().click();
+  // #3247 (founder 01.12): «Новый замер» asks «Для кого замер?» first — the one client picker; a draft without a client here
+  await tid("est-client-pick").waitFor({ timeout: 8000 });
+  h.expect((await tid("pick-new-lead").count()) === 1, "«Новый лид» is offered");
+  await h.shot("for-whom");
+  await tid("pick-draft").click();
   await p.waitForURL(/\/module\/gutters\/draw$/, { timeout: 5000 });
   await tid("draw-surface").waitFor({ timeout: 8000 });
   h.expect((await tid("draw-to-lead").count()) === 0, "nothing saved yet: no «Привязать»");
