@@ -14,6 +14,10 @@
  */
 const DB = "octo.db.v5";
 const DRAFTS = "octo.drafts.v1.demo";
+// §10 cuts the network itself (setOffline): a fetch the page makes in that moment (its timing is the browser's) is refused and logged
+// «Failed to load resource: net::ERR_INTERNET_DISCONNECTED» — that line is what §10 puts in, not a fault (#3826, as 480 in #3814).
+// Only that exact line; any other console error still fails the spec
+exports.allowConsole = [/^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/];
 
 exports.run = async (h) => {
   const p = h.page;
