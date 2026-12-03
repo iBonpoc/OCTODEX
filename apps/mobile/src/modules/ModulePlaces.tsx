@@ -3,7 +3,7 @@
  * here. No module switched on (or the trial over — founder О2) → nothing, the screen is as before. Home is «＋»
  * (nav/Fab.tsx), estimate and job get their place with their first content (C4b, C8).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
@@ -15,10 +15,12 @@ import { T } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
 import { placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
 
-export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home">; ctx: Omit<PlaceCtx, "role"> }) {
-  const { db, role } = useStore();
+/**
+ * #3247: what pressing a module's action does — go (`href`), a choice sheet first (`pick`, #2271: one transition), or a line instead
+ * of going (`noteKey`). Used by the rows of a place and by a core icon that stands for one action (the client's «Замер»).
+ */
+export function useModulePress(actions: readonly (ModuleAction & { module: string })[]): { press: (a: ModuleAction & { module: string }) => void; ui: ReactNode } {
   const { t } = useI18n();
-  const actions = placeActions(place, db.company, { ...ctx, role }, undefined, db.moduleData);
   // #2271: the action whose choice sheet is open, the line said instead of a transition, the href to go to once the sheet is gone
   const [picking, setPicking] = useState<(ModuleAction & { module: string }) | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -28,7 +30,6 @@ export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home
   useEffect(() => {
     if (note && !noted?.noteKey) setNote(null);
   }, [note, noted?.noteKey]);
-  if (!actions.length) return null;
   const press = (a: ModuleAction & { module: string }) => {
     if (a.noteKey) return setNote(`${a.module}-${a.id}`);
     setNote(null);
@@ -37,16 +38,8 @@ export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home
     if (a.pick) return setPicking(a);
     router.push(a.href as Href);
   };
-  return (
-    <View style={{ gap: space[2] }}>
-      {/* DS §7.5 (#3064, #3065 п.11): a module's places are rows «›» of one group, as «Компания → Модули», not a row of buttons */}
-      <ListGroup testID={`module-place-${place}`}>
-        {actions.map((a) => (
-          <View key={`${a.module}-${a.id}`} testID={`module-${a.module}-${a.id}`}>
-            <GroupRow title={t(a.labelKey)} lead={{ icon: a.icon }} chevron onPress={() => press(a)} />
-          </View>
-        ))}
-      </ListGroup>
+  const ui = (
+    <>
       {noted?.noteKey ? (
         <View testID={`module-${noted.module}-${noted.id}-note`}>
           <T v="caption" tone="mut">{t(noted.noteKey)}</T>
@@ -69,6 +62,28 @@ export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home
           </View>
         ))}
       </Sheet>
+    </>
+  );
+  return { press, ui };
+}
+
+export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home">; ctx: Omit<PlaceCtx, "role"> }) {
+  const { db, role } = useStore();
+  const { t } = useI18n();
+  const actions = placeActions(place, db.company, { ...ctx, role }, undefined, db.moduleData);
+  const { press, ui } = useModulePress(actions);
+  if (!actions.length) return null;
+  return (
+    <View style={{ gap: space[2] }}>
+      {/* DS §7.5 (#3064, #3065 п.11): a module's places are rows «›» of one group, as «Компания → Модули», not a row of buttons */}
+      <ListGroup testID={`module-place-${place}`}>
+        {actions.map((a) => (
+          <View key={`${a.module}-${a.id}`} testID={`module-${a.module}-${a.id}`}>
+            <GroupRow title={t(a.labelKey)} lead={{ icon: a.icon }} chevron onPress={() => press(a)} />
+          </View>
+        ))}
+      </ListGroup>
+      {ui}
     </View>
   );
 }

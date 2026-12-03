@@ -62,14 +62,14 @@ import { openPdfPreview, saveEstimatePdf } from "@/features/estimatePdf";
 export default function ViewScreen() {
   const store = useStore();
   const { t } = useI18n();
-  const params = useLocalSearchParams<{ m?: string; estimate?: string; from?: string }>();
+  const params = useLocalSearchParams<{ m?: string; estimate?: string; from?: string; crew?: string }>();
   const mid = typeof params.m === "string" ? params.m : "";
   const m = mid ? measurementOf(gutterData(store.db), mid)?.m : undefined;
   const lead = m?.leadId ? store.db.leads.find((l) => l.id === m.leadId) : undefined;
   const addr = m?.propertyId ? store.db.properties.find((p) => p.id === m.propertyId) : undefined;
   const back = () => (router.canGoBack() ? router.back() : router.replace(moduleHref("gutters", "list") as Href));
   // #2995 (the open cards' one frame, ObjectScreen): a found measurement is an object screen of its own; «not found» stays a plain screen
-  if (m) return <MeasurementView key={mid} mid={mid} estimate={params.estimate === "1"} from={params.from} onGone={back} route={{ back }} />;
+  if (m) return <MeasurementView key={mid} mid={mid} estimate={params.estimate === "1"} from={params.from} crew={params.crew === "1"} onGone={back} route={{ back }} />;
   return (
     <Screen title={t("mod.gutters.view.title")} subtitle={lead?.name ?? addr?.address} back={back} help={t("mod.gutters.view.help")}>
       <MeasurementView key={mid} mid={mid} estimate={params.estimate === "1"} from={params.from} onGone={back} />
@@ -87,7 +87,7 @@ export type MSection = "overview" | "photos" | "estimates" | "history";
 /** a link made in the sheet, said by the card (review K1 #3186 №3) */
 type LinkDone = { undo: GuardedUndo | null; who: string };
 
-export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, panel, route }: { mid: string; estimate?: boolean; from?: string; /** the measurement was deleted from its card */ onGone: () => void; /** in the 1280 panel beside «Замеры»: one column */ panel?: boolean; /** its own screen (#2995): the object frame — the name, the row of actions, the one step, «⋯» */ route?: { back: () => void } }) {
+export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGone, panel, route }: { mid: string; estimate?: boolean; from?: string; /** #3247: opened from a job — «Документы бригады» at once (the drawing, the cut G-1, the shop drawings G-2) */ crew?: boolean; /** the measurement was deleted from its card */ onGone: () => void; /** in the 1280 panel beside «Замеры»: one column */ panel?: boolean; /** its own screen (#2995): the object frame — the name, the row of actions, the one step, «⋯» */ route?: { back: () => void } }) {
   const store = useStore();
   const { device } = useDevice();
   const { c } = useTheme();
@@ -120,7 +120,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, onGone, pan
   // «Подробно» (П25.3 Б7): what the drawing is made of — folded; the sheet, the action and the documents come first
   const [details, setDetails] = useState(false);
   /** «⋯ → Документы бригады» (#2989) */
-  const [crewDocs, setCrewDocs] = useState(false);
+  const [crewDocs, setCrewDocs] = useState(!!crew);
   /** its own screen (#3028, spec 67 §8.9 п.3): the sections «Обзор · Фото · Сметы · История» */
   const [section, setSection] = useState<MSection>("overview");
 
