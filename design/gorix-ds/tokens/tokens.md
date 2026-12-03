@@ -176,7 +176,7 @@
 | `size.fieldPhone` | 44 |
 | `size.iconXs` | 14 |
 | `size.iconSm` | 18 |
-| `size.iconMd` | 24 |
+| `size.iconMd` | 25 |
 | `size.iconLg` | 28 |
 | `size.iconStroke` | 1.75 |
 | `size.statusbarH` | 44 |

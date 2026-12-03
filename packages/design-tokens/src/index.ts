@@ -67,7 +67,7 @@ export const size = {
   // #2350: основной размер значков 24 (основатель 21.11.2026: «измени на 24, не 22»); всё ×1,2 от прежних 12/16/20/24
   iconXs: 14,
   iconSm: 18,
-  iconMd: 24,
+  iconMd: 25,
   iconLg: 28,
   iconStroke: 1.75,
   statusbarH: 44,
@@ -330,7 +330,7 @@ export const component = {
   arcPicker: { card: { w: 300, h: 375 }, phoneShare: 0.72, strip: { h: 64 }, stepDeg: 7, minScale: 0.85 },
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
-  /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 24
+  /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 25
    *  or an avatar `avatar` 32 */
   choiceRow: { sub: 56, avatar: 32 },
   tileMin: 78,
