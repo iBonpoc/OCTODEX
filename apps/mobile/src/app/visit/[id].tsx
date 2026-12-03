@@ -418,25 +418,14 @@ export default function VisitScreen() {
       ) : null}
       {step ? (
         <View style={{ gap: space[1] }}>
-          {v.step === "working" && !signing ? (
-            // v2 макет 4: «✓ Завершить» (the one yellow) 1.15 · «Фото» dark 1 · the note square 40 — one row (the short words of this step)
-            <RowView gap={space[2]}>
-              {/* #2363 F01: the main step takes the room, «Фото» only its own width — «Завершить» is never cut */}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Button label={step.label} icon="check" variant={step.outline ? "secondary" : "primary"} onPress={step.onPress} disabled={step.disabled} testID={step.testID} full />
-              </View>
-              <View style={{ flexShrink: 0 }}>
-                <Button label={t("px2.cv.photo")} icon="camera" variant="secondary" onPress={() => setCamera(true)} testID="visit-camera" />
-              </View>
-              {noteSquare ? <IconButton icon={noteSquare.icon} label={noteSquare.a11y} onPress={noteSquare.onPress} testID={noteSquare.testID} /> : null}
-            </RowView>
-          ) : (
-            <ButtonPair
-              main={{ label: step.label, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
-              second={photoStep && !signing ? { label: t("px2.cv.photo"), icon: "camera", onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
-              icon={noteSquare}
-            />
-          )}
+          {/* DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step — «На месте» and «Работа» alike — through the one pair:
+              «Фото» (second) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
+          <ButtonPair
+            main={{ label: step.label, variant: step.outline ? "secondary" : undefined, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
+            second={photoStep && !signing ? { label: t("px2.cv.photo"), icon: "camera", onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
+            icon={noteSquare}
+            testID="visit-step-pair"
+          />
           {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
           {problem === "late" && !timer ? (
             <View testID="visit-late-line">
@@ -687,7 +676,7 @@ export function clockText(ms: number): string {
   return `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`;
 }
 
-/** v2 «Таймер»: «⌛ 1:58:12 с 8:34 ⌃» — the time since the tech left (the one step time the visit keeps, `enRouteAt`), ticking */
+/** v2 «Таймер»: «⏲ 1:58:12 с 8:34 ⌃» — the time since the tech left (the one step time the visit keeps, `enRouteAt`), ticking */
 function VisitTimer({ since, sinceText, action }: { since: string; sinceText: string; action?: { icon: "chevronUp" | "chevronDown"; a11y: string; onPress: () => void; testID: string } }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

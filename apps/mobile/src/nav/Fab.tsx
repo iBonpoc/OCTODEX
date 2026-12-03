@@ -124,7 +124,7 @@ export function Fab({ placement, bottom = 0, right = space[4], ...p }: FabProps 
   const press = () => (one ? run(one) : setOpen(true));
   const sheet = one ? null : <FabSheet {...p} visible={open} onClose={() => setOpen(false)} />;
   if (placement === "header") {
-    // the founder 21.11 (#2350): «＋» in the header is an ICON — a tonal circle `headerIcon` 36 (zone 44), never the filled accent:
+    // the founder 21.11 (#2350): «＋» in the header is an ICON — a tonal circle `header.circle` 40 (zone 44), never the filled accent:
     // one filled accent on a screen, and it is the screen's main step, not «make a new one». Its words are the VoiceOver label.
     return (
       <>

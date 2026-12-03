@@ -1,0 +1,102 @@
+/**
+ * e2e 3449 — spec 79 (#3449, the look — «Дизайн-система» №4): the drawing's checks. Every view.
+ * - С1: two gutters of 30 ft, a downspout on the first only → in the summary plate «Проверить: 1» (warn icon and word, one plate of
+ *   two rows), nothing popped up;
+ * - the row opens «Проверка чертежа»; a press on «Gutter 2 · 30′» closes it and picks that gutter;
+ * - С5: «Так задумано» (the web: the row's button; a phone: a swipe) → in «Отмечено так задуманным»; «Вернуть» on the toast brings it
+ *   back; kept again — after a reload it stays kept (the drawing carries it), «Показать снова» brings it back;
+ * - the measurement's review: «Проверка чертежа: 1», the finding, «Показать» → the canvas with the sheet open.
+ * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
+ */
+const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
+const { undo } = require("../estimateLine.cjs");
+const { enableGutters } = require("../gutters.cjs");
+const KEY = "octo.db.v5";
+const M = "e2e3449";
+const R1 = `${M}-r1`;
+const R2 = `${M}-r2`;
+const HINT = `no_ds:${R2}`;
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true");
+
+  await h.seed("octo.role.v1", "director");
+  // the module's own page (#3314; #3837 — it went to the old list /company/modules): the helper presses «Подключить» there
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
+  await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
+  await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.modules?.gutters?.enabled, KEY, { timeout: 5000 });
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  st.db.moduleData = st.db.moduleData || {};
+  const g = st.db.moduleData.gutters || { measurements: [], elements: [] };
+  g.measurements = [...(g.measurements || []).filter((x) => x.id !== M), { id: M, label: null, status: "draft", propertyId: null, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }];
+  g.elements = [
+    ...(g.elements || []).filter((e) => e.measurementId !== M),
+    { id: R1, measurementId: M, kind: "run", geom: { a: [0, 0], b: [360, 0] }, attrs: {}, confidence: "drawn" },
+    { id: R2, measurementId: M, kind: "run", geom: { a: [0, 240], b: [360, 240] }, attrs: {}, confidence: "drawn" },
+    { id: `${M}-d1`, measurementId: M, kind: "downspout", geom: { runId: R1, atIn: 0 }, attrs: {}, confidence: "drawn" },
+  ];
+  st.db.moduleData.gutters = g;
+  await h.seed(KEY, st);
+
+  // С1: the plate says it — a word with the warn icon, no popup
+  await h.go(`/module/gutters/draw?m=${M}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 8000 });
+  h.expect((await tid("draw-summary-box").count()) === 1, "one plate of two rows, not a second plate (DS №4)");
+  h.expect((await tid("draw-checks-sheet").count()) === 0, "nothing popped up by itself (#1856)");
+  await h.shot("plate");
+
+  // the list → the place on the canvas
+  const row = tid(`draw-check-${HINT}`).first();
+  const openSheet = async () => {
+    await tid("draw-checks").click();
+    await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
+  };
+  await openSheet();
+  await row.waitFor({ timeout: 5000 });
+  h.expect(/Нет downspout/.test(await row.innerText()) && /Gutter 2 · 30′/.test(await row.innerText()), "the finding and where it is");
+  await h.shot("sheet");
+  // the text, not the button on the right (on 390 the middle of the row is the button)
+  await row.click({ position: { x: 40, y: 12 } });
+  await sheetGone(p);
+  await tid("draw-selected").waitFor({ timeout: 5000 });
+
+  // С5: «Так задумано» → the folded group; «Вернуть» on the toast brings it back at once
+  await openSheet();
+  await tid(`draw-check-ok-${HINT}`).getByRole("button").click();
+  await tid("draw-checks-kept").filter({ hasText: /Отмечено так задуманным/ }).waitFor({ timeout: 5000 });
+  // the toast stands over the canvas: the sheet goes first
+  await pressEscUntilClosed(p);
+  await p.waitForFunction(() => !document.querySelector('[data-testid="draw-checks"]'), null, { timeout: 5000 });
+  h.expect(await undo(h), "«Вернуть» on the toast");
+  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 5000 });
+  // kept again: no «Проверить»; after a reload still kept (the drawing carries it — rule 6)
+  await openSheet();
+  await tid(`draw-check-ok-${HINT}`).getByRole("button").click();
+  await tid("draw-checks-kept").waitFor({ timeout: 5000 });
+  await pressEscUntilClosed(p);
+  await p.waitForFunction(() => !document.querySelector('[data-testid="draw-checks"]'), null, { timeout: 5000 });
+  await h.go(`/module/gutters/draw?m=${M}&checks=1`);
+  await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
+  await tid("draw-checks-kept").waitFor({ timeout: 5000 });
+  h.expect((await tid(`draw-check-ok-${HINT}`).count()) === 0, "after a reload: still kept");
+  await h.shot("kept");
+  // «Показать снова» from the folded group
+  await tid("draw-checks-kept").first().click();
+  await tid(`draw-check-back-${HINT}`).waitFor({ timeout: 5000 });
+  await tid(`draw-check-back-${HINT}`).getByRole("button").click();
+  await tid(`draw-check-ok-${HINT}`).waitFor({ timeout: 5000 });
+  await pressEscUntilClosed(p);
+  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 5000 });
+
+  // the review before the estimate: one line with the finding, «Показать» → the canvas with the sheet open
+  await h.go(`/module/gutters/view?m=${M}`);
+  const banner = tid("view-checks").filter({ hasText: "Проверка чертежа: 1" }).first();
+  await banner.waitFor({ timeout: 8000 });
+  h.expect(/Нет downspout/.test(await banner.innerText()), "the finding is said on the review");
+  await h.shot("view");
+  await tid("view-checks-action").getByRole("button").click();
+  await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
+};

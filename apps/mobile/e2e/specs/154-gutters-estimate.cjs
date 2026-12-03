@@ -39,7 +39,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/today");
-  // a lead with nothing open of its own (#3027: «Готово» makes a NEW estimate for it — a lead with an open one gets the drawing in it, e2e 556)
+  // a lead with nothing open of its own (#3027: «Готово» makes a NEW estimate for it — a lead with an open one gets the drawing in it, e2e 3027 B)
   const d0 = await db();
   const free = (l) => !d0.estimates.some((e) => e.status !== "declined" && ((e.leadId && e.leadId === l.id) || (l.propertyId && e.propertyId === l.propertyId)));
   const lead = d0.leads.find((l) => free(l) && !["won", "lost", "declined"].includes(l.status));
