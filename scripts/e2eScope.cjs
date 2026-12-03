@@ -12,6 +12,11 @@
  * FAST MODE until the launch (#3220, founder 30.11.2026): the lead merges on the PR's own green checks — the label «к-влитию» is
  * optional; a push to main runs, like a PR, only the specs the push changed (a helper — the full matrix); the FULL matrix runs
  * nightly on main and by hand (workflow_dispatch). Before stage 6 set FAST_MODE = false: a push to main runs the full matrix again.
+ * A SHARED COMPONENT (#3807, CHECKS §9 №130–131): a PR changing apps/mobile/src/ui/** also runs every spec that names a testID
+ *   of that component or of the files using it (`uiReach`): the component and the ui files built on it, then every source
+ *   importing one of them; their testIDs (whole, a fixed start «co-${id}» → «co-», a component's fixed end «${testID}-check»
+ *   → «-check») are looked for in the specs. Reaching more than UI_WIDE specs — the full matrix (one job of so many is slower
+ *   than the matrix). Twice on 02.12 a PR was green on its own specs and main went red on others reading its component.
  * `decide` is pure; the CLI part reads the diff and the PR's labels NOW (a re-run keeps the old payload, see pipelinePause #1253).
  */
 const MERGE_LABEL = "к-влитию";
@@ -19,6 +24,9 @@ const FAST_MODE = true;
 const ALL_VIEWS = ["390-dark", "390-light", "820-dark", "820-light", "1280-dark", "1280-light"];
 const SPEC_RE = /^apps\/mobile\/e2e\/specs\/([\w.-]+\.cjs)$/;
 const HELPER_RE = /^apps\/mobile\/e2e\/[\w.-]+\.cjs$/;
+const UI_RE = /^apps\/mobile\/src\/ui\/([\w.-]+)\.tsx?$/;
+/** more specs than this reached by a shared component — the full matrix (#3807) */
+const UI_WIDE = 60;
 
 /** a changed e2e helper (e2e/*.cjs, not a spec) among the paths */
 function helperChanged(paths) {
@@ -30,13 +38,91 @@ function specsFrom(paths) {
   return [...new Set((Array.isArray(paths) ? paths : []).map((p) => SPEC_RE.exec(String(p).trim())?.[1]).filter(Boolean))].sort();
 }
 
+/** the shared components (src/ui modules, not tests) among the paths — #3807 */
+function uiChanged(paths) {
+  return [...new Set((Array.isArray(paths) ? paths : []).map((p) => UI_RE.exec(String(p).trim())?.[1]).filter((m) => m && !/\.test$/.test(m)))].sort();
+}
+
+/** the ui modules a source imports: «@/ui/x», «…/ui/x»; inside src/ui also «./x» */
+function uiImports(path, src) {
+  const out = new Set();
+  const inUi = /^apps\/mobile\/src\/ui\//.test(path);
+  for (const m of String(src).matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
+    const r = /(?:^@|\/)ui\/([\w.-]+)$/.exec(m[1]) || (inUi ? /^\.\/([\w.-]+)$/.exec(m[1]) : null);
+    if (r) out.add(r[1]);
+  }
+  return out;
+}
+
+/** the testIDs a source names: whole ids, the fixed starts of template ones («co-${id}» → «co-») and their fixed ends
+ *  («${testID}-check» → «-check»); shorter than 3 characters — too common to tell a spec by */
+function testIds(src) {
+  const ids = new Set(), prefixes = new Set(), suffixes = new Set();
+  const s = String(src);
+  for (const m of s.matchAll(/testID\s*[=:]\s*/g)) {
+    let i = m.index + m[0].length, expr = "";
+    if (s[i] === "{") {
+      for (let depth = 0; i < s.length; i++) {
+        const c = s[i];
+        if (c === "{") depth++;
+        else if (c === "}" && --depth === 0) break;
+        expr += c;
+      }
+    } else expr = (/^(?:"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)/.exec(s.slice(i)) || [""])[0];
+    for (const q of expr.matchAll(/"([^"\n]+)"|'([^'\n]+)'/g)) {
+      const v = q[1] ?? q[2];
+      if (/^[\w-]{3,}$/.test(v)) ids.add(v);
+    }
+    for (const q of expr.matchAll(/`([^`\n]*)`/g)) {
+      const parts = q[1].split(/\$\{[^}]*\}/);
+      if (parts.length === 1) { if (/^[\w-]{3,}$/.test(parts[0])) ids.add(parts[0]); continue; }
+      if (/^[\w-]{3,}$/.test(parts[0])) prefixes.add(parts[0]);
+      if (/^-[\w-]{3,}$/.test(parts[parts.length - 1])) suffixes.add(parts[parts.length - 1]);
+    }
+  }
+  return { ids, prefixes, suffixes };
+}
+
+const esc = (t) => t.replace(/[-]/g, "\\-");
 /**
- * @param {{event: string, labels: string[], changedSpecs: string[] | null, helper?: boolean, draft?: boolean}} a  changedSpecs
- *   null = the diff is unknown; helper = an e2e helper changed; draft = the PR is a draft now
+ * the specs a change of shared components reaches (#3807)
+ * @param {{changedUi: string[], sources: Record<string, string>, specs: Record<string, string>}} a  sources: repo path → text of
+ *   apps/mobile/src; specs: spec basename → text
+ * @returns {{modules: string[], users: string[], specs: string[]}}
+ */
+function uiReach({ changedUi, sources, specs }) {
+  const mods = new Set(changedUi);
+  const imps = Object.fromEntries(Object.entries(sources).map(([p, src]) => [p, uiImports(p, src)]));
+  const modOf = (p) => UI_RE.exec(p)?.[1];
+  // the ui files built on a changed one change with it
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const p of Object.keys(sources)) {
+      const m = modOf(p);
+      if (m && !mods.has(m) && [...imps[p]].some((x) => mods.has(x))) { mods.add(m); grew = true; }
+    }
+  }
+  const users = Object.keys(sources).filter((p) => (modOf(p) && mods.has(modOf(p))) || [...imps[p]].some((x) => mods.has(x))).sort();
+  const res = [];
+  for (const p of users) {
+    const t = testIds(sources[p]);
+    t.ids.forEach((x) => res.push(new RegExp(`["'\`]${esc(x)}["'\`]`)));
+    t.prefixes.forEach((x) => res.push(new RegExp(`["'\`]${esc(x)}`)));
+    // a component's own fixed end («${testID}-check»): a screen's ends are its own business
+    if (modOf(p)) t.suffixes.forEach((x) => res.push(new RegExp(`${esc(x)}["'\`\\]]`)));
+  }
+  const hit = Object.entries(specs).filter(([, txt]) => res.some((re) => re.test(txt))).map(([n]) => n).sort();
+  return { modules: [...mods].sort(), users, specs: hit };
+}
+
+/**
+ * @param {{event: string, labels: string[], changedSpecs: string[] | null, helper?: boolean, draft?: boolean,
+ *   uiSpecs?: string[] | null}} a  changedSpecs null = the diff is unknown; helper = an e2e helper changed; draft = the PR is a
+ *   draft now; uiSpecs = the specs a changed shared component reaches (uiReach), null = it could not be read
  * @returns {{mode: "full" | "changed" | "none", views: string[], parts: number[], specs: string[], draft: boolean, message: string}}
  *   draft true = a draft without the label: e2e and the bundle are skipped (checks.yml reads it as green)
  */
-function decide({ event, labels, changedSpecs, helper = false, draft = false, fast = FAST_MODE }) {
+function decide({ event, labels, changedSpecs, helper = false, draft = false, uiSpecs = [], fast = FAST_MODE }) {
   const full = (why) => ({ mode: "full", views: ALL_VIEWS, parts: [1, 2], specs: [], draft: false, message: `full e2e matrix: ${why}` });
   if (event === "push" && fast) {
     // fast mode (#3220): the push's own specs at all 6 views; the full matrix comes at night
@@ -51,12 +137,17 @@ function decide({ event, labels, changedSpecs, helper = false, draft = false, fa
   if (draft === true) return { mode: "none", views: [], parts: [], specs: [], draft: true, message: "draft PR: no e2e and no bundle until «Ready for review» or the label «" + MERGE_LABEL + "»" };
   if (changedSpecs == null) return full("the PR's diff could not be read");
   if (helper) return full("an e2e helper changed (it reaches every spec)");
-  const specs = specsFrom(changedSpecs.map((s) => (s.includes("/") ? s : `apps/mobile/e2e/specs/${s}`)));
+  // #3807: a shared component — every spec naming its testIDs (or those of the screens built on it)
+  if (uiSpecs == null) return full("a shared component (src/ui) changed and its specs could not be found");
+  if (uiSpecs.length > UI_WIDE) return full(`a shared component (src/ui) changed: it reaches ${uiSpecs.length} specs (more than ${UI_WIDE})`);
+  const own = specsFrom(changedSpecs.map((s) => (s.includes("/") ? s : `apps/mobile/e2e/specs/${s}`)));
+  const specs = [...new Set([...own, ...uiSpecs])].sort();
   if (!specs.length) return { mode: "none", views: [], parts: [], specs, draft: false, message: `no spec changed: e2e skipped until the label «${MERGE_LABEL}»` };
-  return { mode: "changed", views: ["all"], parts: [1], specs, draft: false, message: `only the PR's specs at all 6 views: ${specs.join(" ")} (full matrix after the label «${MERGE_LABEL}»)` };
+  const ui = uiSpecs.length ? `; a shared component (src/ui) changed — its ${uiSpecs.length} specs too` : "";
+  return { mode: "changed", views: ["all"], parts: [1], specs, draft: false, message: `only the PR's specs at all 6 views: ${specs.join(" ")}${ui} (full matrix after the label «${MERGE_LABEL}»)` };
 }
 
-module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, specsFrom, helperChanged, decide };
+module.exports = { MERGE_LABEL, FAST_MODE, ALL_VIEWS, UI_WIDE, specsFrom, helperChanged, uiChanged, uiImports, testIds, uiReach, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
@@ -67,6 +158,7 @@ if (require.main === module) {
   let changedSpecs = null;
   let helper = false;
   let draft = env.PR_DRAFT === "true";
+  let uiSpecs = [];
   if (env.EVENT_NAME === "pull_request") {
     // the labels and the draft state the PR has NOW (a removed label counts as removed, «ready for review» as not a draft);
     // the payload only when GitHub cannot be read
@@ -80,6 +172,21 @@ if (require.main === module) {
       const paths = sh("git", ["diff", "--name-only", "--diff-filter=AMR", `${env.BASE_SHA}...${env.PR_HEAD_SHA}`]).split("\n");
       changedSpecs = specsFrom(paths);
       helper = helperChanged(paths);
+      const changedUi = uiChanged(paths);
+      if (changedUi.length) {
+        // #3807: the specs the shared component reaches, read from the checkout (the PR's code)
+        try {
+          const path = require("node:path");
+          const root = path.resolve(__dirname, "..");
+          const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+          const sources = Object.fromEntries(walk(path.join(root, "apps/mobile/src")).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
+            .map((f) => [path.relative(root, f).split(path.sep).join("/"), fs.readFileSync(f, "utf8")]));
+          const specDir = path.join(root, "apps/mobile/e2e/specs");
+          const specs = Object.fromEntries(fs.readdirSync(specDir).filter((f) => f.endsWith(".cjs")).map((f) => [f, fs.readFileSync(path.join(specDir, f), "utf8")]));
+          uiSpecs = uiReach({ changedUi, sources, specs }).specs;
+          console.log(`shared components changed: ${changedUi.join(" ")} — ${uiSpecs.length} specs name their testIDs`);
+        } catch { uiSpecs = null; }
+      }
     } catch { changedSpecs = null; }
   } else if (env.EVENT_NAME === "push") {
     // fast mode (#3220): what this push brought to main (before..after); an unknown «before» (a new branch, zeros) — the full matrix
@@ -92,7 +199,7 @@ if (require.main === module) {
       } catch { changedSpecs = null; }
     }
   }
-  const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft });
+  const r = decide({ event: env.EVENT_NAME || "", labels, changedSpecs, helper, draft, uiSpecs });
   console.log(r.message);
   const out = [`mode=${r.mode}`, `draft=${r.draft}`, `views=${JSON.stringify(r.views)}`, `parts=${JSON.stringify(r.parts)}`, `specs=${r.specs.join(" ")}`];
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, out.join("\n") + "\n");
