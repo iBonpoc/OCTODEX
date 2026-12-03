@@ -1,36 +1,78 @@
 /**
- * The end cap's window (#1273; spec 72 §4.4, #3300 — founder 01.12: «селектор вот этот мне не нравится… список какой-то некрасивый»): the
- * same make as every part's window — its title in the sheet's head («End Cap · L»), the main value on top, «Закрыть | Сохранить» below
- * (the owner's, a draft: DS §7.3). The cap is there / none — two tiles with a picture (OptionTiles, DS §9 А2б, as the corner's kind;
- * `noCap` — the crew butts the gutter to a wall or a post, the cap is neither drawn nor counted); «End Cap на сторону L/R» — an action row that
- * flips the line's face (the whole line). «С выпуском» (an overhang) waits for the object of it (#1247): it is not shown, not broken.
+ * The end cap's window (#1273; spec 72 §4.4). The same make as every part's window — its title in the sheet's head («End Cap · L»),
+ * «Закрыть | Сохранить» below (the owner's, a draft: DS §7.3).
+ * #3443 (founder 02.12, #3429: «End Cap с другой стороны я бы поднял вверх… что поменяется лицо, с какой стороны будет лицо Гаттерса…
+ * включить-выключить End Cap я бы сделал типа как удалить»):
+ * - on top — the side of the gutter's face: a row that flips the face of the whole line; the caps follow it (L ↔ R). A draft edit,
+ *   kept by «Сохранить».
+ * - below, its own group — «Удалить End Cap», a dangerous action (red, last; DS §9в.3): done at once, the window closes, the toast
+ *   «Вернуть» 5 s (rule 5). An end without a cap — «Поставить End Cap» in its place, done at once too.
+ * The rows are `ChoiceRow` actions (DS §9в) and not `ActionList`: the owner closes the window itself after the action, as the corner's
+ * «Разъединить» — the sheet's own close would ask «Сохранить изменения?» over a draft the action has just saved.
+ * «С выпуском» (an overhang) waits for the object of it (#1247): it is not shown, not broken.
  */
 import { View } from "react-native";
+import { space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
-import { size as sizes, space } from "@octo/design-tokens";
-import { OptionTiles } from "@/ui/optionTile";
-import { Icon, T } from "@/ui/primitives";
-import { ListRow } from "@/ui/surfaces";
-import { useTheme } from "@/theme/ThemeProvider";
+import { ChoiceGroup } from "@/ui/choiceList";
+import { ChoiceRow } from "@/ui/choiceRow";
+import { choiceLeadSlot } from "@/ui/choiceRowRule";
+import type { IconKey } from "@/ui/primitives";
+import { capAfterFlip, endCapAction } from "./endCapAction";
 
-export function EndSheet({ capOff, side, onCap, onFlip }: { capOff: boolean; side: "L" | "R"; onCap: (off: boolean) => void; onFlip: () => void }) {
+const ICON: Record<"flip" | "remove" | "put", IconKey> = { flip: "repeat", remove: "trash", put: "endCap" };
+
+export function EndSheet({ capOff, side, onCap, onFlip }: {
+  capOff: boolean;
+  /** THIS end's cap side now, as the title («End Cap · L»): the face's row says where it goes after the flip */
+  side: "L" | "R";
+  /** done at once by the owner: the window closes, the toast «Вернуть» */
+  onCap: (off: boolean) => void;
+  /** a draft edit of the window */
+  onFlip: () => void;
+}) {
   const { t } = useI18n();
-  const { c } = useTheme();
+  const act = endCapAction(capOff);
+  const slot = choiceLeadSlot([{ icon: ICON.flip }, { icon: ICON[act] }]);
+  const other = capAfterFlip(side);
   return (
-    <View testID="end-sheet" style={{ gap: space[3] }}>
-      <OptionTiles
-        testID="end-cap"
-        label={t("mod.gutters.end.title")}
-        items={[
-          { key: "on" as const, label: t("mod.gutters.end.capOn"), icon: "endCap" as const },
-          { key: "off" as const, label: t("mod.gutters.end.capOff"), icon: "endOpen" as const },
-        ]}
-        value={capOff ? "off" : "on"}
-        onChange={(k) => onCap(k === "off")}
-      />
-      <T v="caption" tone="mut">{t("mod.gutters.end.note")}</T>
-      {/* an action, not a way further: no chevron (design-review #3300); «the whole line» under it, not cut off at 390 */}
-      <View testID="end-flip"><ListRow title={t("mod.gutters.end.flip", { s: side === "L" ? "R" : "L" })} subtitle={t("mod.gutters.end.flipSub")} left={<Icon name="repeat" s={sizes.iconMd} color={c.ink} />} chevron={false} onPress={onFlip} /></View>
+    <View testID="end-sheet" style={{ gap: space[4] }}>
+      <ChoiceGroup leadSlot={slot} testID="end-face">
+        <ChoiceRow
+          kind="action"
+          testID="end-flip"
+          title={t("mod.gutters.end.face")}
+          subtitle={t("mod.gutters.end.faceSub", { s: other })}
+          lead={{ icon: ICON.flip }}
+          leadSlot={slot}
+          onPress={onFlip}
+        />
+      </ChoiceGroup>
+      <ChoiceGroup leadSlot={slot} testID="end-cap">
+        {act === "remove" ? (
+          <ChoiceRow
+            kind="action"
+            danger
+            testID="end-cap-off"
+            title={t("mod.gutters.end.remove")}
+            subtitle={t("mod.gutters.end.removeSub")}
+            lead={{ icon: ICON.remove }}
+            leadSlot={slot}
+            hint={t("mod.gutters.end.removeRisk")}
+            onPress={() => onCap(true)}
+          />
+        ) : (
+          <ChoiceRow
+            kind="action"
+            testID="end-cap-on"
+            title={t("mod.gutters.end.put")}
+            subtitle={t("mod.gutters.end.putSub")}
+            lead={{ icon: ICON.put }}
+            leadSlot={slot}
+            onPress={() => onCap(false)}
+          />
+        )}
+      </ChoiceGroup>
     </View>
   );
 }

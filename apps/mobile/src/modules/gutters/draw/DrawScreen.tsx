@@ -1217,6 +1217,17 @@ function DrawCanvas() {
     commit(next, before);
     toast.show(t("mod.gutters.draw.cornerSplit.done"), localUndo(() => commit(before, cur.current.drawing, true))); // put back as it was: no recount (#1264)
   };
+  /** «Удалить End Cap» / «Поставить End Cap» of the end cap's window (#3443, spec 72 §4.4): an action, as the corner's «Разъединить» —
+   *  what the window changed before it stays (DS §7.3), the window closes, the toast «Вернуть» 5 s puts the cap back as it was (rule 5) */
+  const capNow = (id: string, end: 0 | 1, off: boolean) => {
+    if (winRef.current) saveWin();
+    setEndSheet(null);
+    const before = cur.current.drawing;
+    const next = setCapOff(before, id, end, off);
+    if (next === before) return;
+    commit(next, before);
+    toast.show(t(off ? "mod.gutters.draw.capRemoved" : "mod.gutters.draw.capPut"), localUndo(() => { const now = cur.current.drawing; commit(setCapOff(now, id, end, !off), now, true); }));
+  };
   const doDelete = () => {
     // a picked corner: 🗑 takes the joint apart (crm-review #3066 №2) — the gutters stay, each with its own end cap; «Вернуть» on the toast
     if (!selected && cur.current.pickedCorner) return splitAt(cur.current.pickedCorner);
@@ -1926,7 +1937,7 @@ function DrawCanvas() {
       <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { setSelected(id); setSheet(true); } }}>
         {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
       </InputWindow>
-      {/* «Конец желоба» (a double tap on a free end, #1273): the cap is there / none, the line's face L ↔ R */}
+      {/* «End Cap · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
       {/* spec 72 §4.4 (#3300): the end cap's window is a part's window — its title in the head, a draft, «Закрыть | Сохранить» (DS §7.3) */}
       <Sheet
         title={endTitle}
@@ -1939,8 +1950,8 @@ function DrawCanvas() {
         {endRun && endSheet ? (
           <EndSheet
             capOff={!!endRun.noCap?.[endSheet.end]}
-            side={houseSides(drawing)(endRun)}
-            onCap={(off) => winCommit(setCapOff(cur.current.drawing, endSheet.id, endSheet.end, off))}
+            side={capSide(endSheet.end, houseSides(drawing)(endRun))}
+            onCap={(off) => capNow(endSheet.id, endSheet.end, off)}
             onFlip={() => winCommit(flipFace(cur.current.drawing, endSheet.id))}
           />
         ) : null}
