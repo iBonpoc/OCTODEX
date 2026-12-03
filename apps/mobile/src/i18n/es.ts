@@ -3329,6 +3329,9 @@ export const es: Dict = {
   "ds.sec.motion": "Movimiento y tiempo",
   "ds.sec.print": "Impresión",
   "ds.rowHint": "Tokens, botones, ventanas, vibración: muestras en vivo",
+  // «Modo de desarrollador» (#3379): 7 toques en el número de compilación
+  "devmode.on": "Modo de desarrollador activado",
+  "devmode.off": "Modo de desarrollador desactivado",
   "haptics.title": "Vibración",
   "haptics.hint": "Un toque breve al guardar, arrastrar o marcar. Este ajuste es de este dispositivo; también puedes desactivar la vibración en los ajustes del teléfono.",
   "pref7b.plan": "Plan",

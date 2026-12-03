@@ -1,11 +1,12 @@
 import { FieldsSection } from "@/features/showcase/Fields";
 import { View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { T } from "@/ui/primitives";
 import { Screen, SectionTitle } from "@/ui/surfaces";
 import { canSeeShowcase } from "@/features/showcase/access";
+import { useDevMode } from "@/features/devMode";
+import { PageNotFound } from "@/ui/emptyStates";
 import { SCREENS } from "@/features/showcase/registry";
 import { TokenSections } from "@/features/showcase/Tokens";
 import { ShowcaseThemeButton } from "@/features/showcase/ThemeSwitch";
@@ -28,9 +29,16 @@ import { ProtoV2 } from "@/features/showcase/ProtoV2";
 /** One section of the showcase on its own screen (#1150). The id is the registry's `SCREENS[].id`. */
 export default function DesignSystemSection() {
   const { t } = useI18n();
-  const { mode, role } = useStore();
+  const dev = useDevMode();
   const { section } = useLocalSearchParams<{ section: string }>();
-  if (!canSeeShowcase(mode, role)) return <Redirect href="/settings" />;
+  // only for developers (#3379): without the developer mode — «Страницы нет», as an unknown address
+  if (!dev.ready) return null;
+  if (!canSeeShowcase(dev.on))
+    return (
+      <Screen title={t("empty.page")}>
+        <PageNotFound titled={false} />
+      </Screen>
+    );
   const s = SCREENS.find((x) => x.id === section);
   if (!s) return <Redirect href="/settings/design-system" />;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/settings/design-system"));
