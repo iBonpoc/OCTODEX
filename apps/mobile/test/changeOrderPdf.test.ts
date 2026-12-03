@@ -88,4 +88,11 @@ describe("unit:changeOrderPdf", () => {
     expect(h).toContain(">5<");
     expect(h).not.toMatch(/<h2>[^<]*<\/h2>\s*<p>/);
   });
+  it("#3811. ДАНО название строки, сохранённое до проверок сервера, с U+202E и U+200B. ТОГДА в PDF — без них (как на /p/, coNameOf)", () => {
+    const { db, co } = dbWith("en");
+    const bad = { ...co, lines: [{ ...co.lines[0]!, name: "Outlet\u202Eecnalab\u200B install" }] };
+    const h = changeOrderHtml(db, bad, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(h).not.toMatch(/[\u202e\u200b]/);
+    expect(h).toContain("Outlet ecnalab install");
+  });
 });
