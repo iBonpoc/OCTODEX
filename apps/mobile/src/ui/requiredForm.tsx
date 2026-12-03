@@ -5,7 +5,7 @@ import { motion, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { haptics } from "./haptics";
 import { Icon, T } from "./primitives";
-import { afterBlur, afterEdit, errorsOf, firstProblem, type Check, type Problem } from "./requiredLogic";
+import { afterBlur, afterEdit, errorsOf, firstProblem, mayFocusFirst, type Check, type Problem } from "./requiredLogic";
 
 export { scrollTargetY, firstProblem, type Problem } from "./requiredLogic";
 
@@ -73,6 +73,15 @@ export interface RequiredForm {
 }
 
 /** the web would scroll the page by itself to the focused field — our own smooth scroll has already done it */
+/** the text field that has the focus now (null: none) — the web: the page's focused input; a phone: TextInput's own */
+function focusedInput(): unknown {
+  if (Platform.OS === "web") {
+    const a = typeof document !== "undefined" ? document.activeElement : null;
+    return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") ? a : null;
+  }
+  return TextInput.State.currentlyFocusedInput?.() ?? null;
+}
+
 function focusNoScroll(n: InputNode | null | undefined) {
   if (!n) return;
   if (Platform.OS === "web") (n as unknown as { focus: (o?: { preventScroll: boolean }) => void }).focus({ preventScroll: true });
@@ -133,12 +142,16 @@ export function useRequiredForm(): RequiredForm {
       // VoiceOver / TalkBack: the first thing to fix is read aloud (the web reads the live region under the field)
       if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(first.text);
       reveal?.(first.id);
-      // after the block has opened and the errors are on the screen: scroll, then the focus (the keyboard comes last)
+      // after the block has opened and the errors are on the screen: scroll, then the focus (the keyboard comes last) — unless the
+      // person has gone into another field meanwhile (#3779: what they type there must stay there)
+      const atSubmit = focusedInput();
       setTimeout(() => {
         const node = nodes.current[first.id];
         const scroll = ctxScroll ?? fieldScroll.current;
         if (node && scroll) scroll.scrollToNode(node, space[6], !reduce);
-        setTimeout(() => focusNoScroll(inputs.current[first.id]), reduce ? 0 : motion.durBase);
+        setTimeout(() => {
+          if (mayFocusFirst(atSubmit, focusedInput())) focusNoScroll(inputs.current[first.id]);
+        }, reduce ? 0 : motion.durBase);
       }, 0);
       return false;
     },
