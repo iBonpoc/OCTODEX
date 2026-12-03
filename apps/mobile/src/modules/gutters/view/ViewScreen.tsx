@@ -18,7 +18,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
 import { canSeeClientMoney } from "@/features/clients";
 import { EstimateListCard } from "@/features/listCards";
-import { moduleActive, moduleHref } from "@/modules/registry";
+import { moduleActive, moduleHref, moduleState } from "@/modules/registry";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { Banner } from "@/ui/banner";
 import { Icon, T, type IconKey } from "@/ui/primitives";
@@ -235,8 +235,21 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   if (!m) {
     const toList = () => (panel ? onGone() : router.replace(moduleHref("gutters", "list") as Href));
     return (
-      <View testID="view-not-found">
-        <NotFound title={t("mod.gutters.view.notFound")} listLabel={t("mod.gutters.view.toList")} onList={toList} />
+      <View testID="view-not-found" style={{ gap: space[4] }}>
+        {/* #3583 (audit #3565, choice Б): the module is off (the demo site until «Подключить») — the shared Banner (DS Б9) ALONE: a «not
+            found · maybe deleted» under it would give a second, wrong reason (design-review #3633); past the trial — its own title;
+            «Подключить» only to the director (the others cannot) */}
+        {moduleActive(store.db.company, KEY) ? (
+          <NotFound title={t("mod.gutters.view.notFound")} listLabel={t("mod.gutters.view.toList")} onList={toList} />
+        ) : (
+          <Banner
+            tone="warn"
+            testID="view-locked"
+            title={t(moduleState(store.db.company?.modules?.[KEY]).access === "expired" ? "mod.st.expired" : "mod.gutters.set.locked")}
+            hint={t("mod.gutters.view.lockedHint")}
+            action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
+          />
+        )}
       </View>
     );
   }
