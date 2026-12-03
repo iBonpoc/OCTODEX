@@ -1,7 +1,7 @@
 /** unit:changeOrderSheet — the rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7): who writes, the lines, the step. */
 import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
-import { addLabel, canWriteChangeOrder, cardSteps, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
+import { addLabel, canWriteChangeOrder, cardSteps, changeOrderWriter, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
 import type { DB } from "../src/data/types";
 
 const NOW = Date.parse("2026-12-02T20:00:00Z");
@@ -42,6 +42,14 @@ describe("unit:changeOrderSheet", () => {
     expect(canWriteChangeOrder(d({ est: { createdBy: "m2", leadId: "l1" }, leadTo: "m1" }), "sales", "j", NOW)).toBe(true);
     expect(canWriteChangeOrder(d({ est: { createdBy: "m2", leadId: "l1" }, leadTo: "m2" }), "sales", "j", NOW)).toBe(false);
     expect(canWriteChangeOrder(d(), "sales", "j", NOW)).toBe(false);
+  });
+  it("право без проверки «работа закрыта» (changeOrderWriter): закрытая работа — право есть, писать нельзя; без права — нет обоих (ревью #3771)", () => {
+    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(false);
+    expect(changeOrderWriter(d({ status: "done" }), "director", "j", NOW)).toBe(true);
+    expect(changeOrderWriter(d({ status: "done", est: { createdBy: "m1" } }), "sales", "j", NOW)).toBe(true);
+    expect(changeOrderWriter(d({ status: "done" }), "sales", "j", NOW)).toBe(false);
+    expect(changeOrderWriter(d({ tech: "m2" }), "tech", "j", NOW)).toBe(false);
+    expect(changeOrderWriter(d(), "director", "missing", NOW)).toBe(false);
   });
   it("суммы в шторке видят офис и продажи (они продают), мастер — нет", () => {
     expect(sheetShowsMoney("director")).toBe(true);
