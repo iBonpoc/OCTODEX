@@ -125,13 +125,14 @@ const key = (...cols: string[]): Order[] => cols.map((col) => ({ col }));
 /** the change_orders columns the phone reads — every one changeOrderFromRow maps (test: changeOrderRow «every column it maps is read») */
 export const CHANGE_ORDER_COLS =
   "id, job_id, number, seq, reason, doc, amount_cents, tax_cents, status, approval_method, approved_at, declined_at, declined_reason, billed_invoice_id, row_version";
-/** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs) */
 /** #3828: the signatures on change orders — `change_order_approvals` rows (decision approved, signature_svg not null) read as
  *  change_order_id + channel only (never the signature, the name or the IP); RLS shows them to the office only — for other
  *  roles the read is empty (not an error, nothing queued) */
 export type CoSignatures = Map<string, "on_site" | "portal">;
+/** a signature row's channel → where the client signed (a «manual» row carries none); `signed` without it reads as on_site */
 export const coSignaturesOf = (rows: Row[]): CoSignatures =>
   new Map(rows.filter((a) => a.channel === "on_site" || a.channel === "portal").map((a) => [s(a.change_order_id), a.channel as "on_site" | "portal"]));
+/** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs); `sigs` — #3828 */
 export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures = new Map()): ChangeOrder {
   const costOf = new Map(costs.filter((c) => s(c.change_order_id) === s(r.id)).map((c) => [s(c.line_id), n(c.unit_cost_cents)]));
   const doc = (r.doc ?? {}) as { lines?: unknown };
