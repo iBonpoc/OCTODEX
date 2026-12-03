@@ -50,7 +50,7 @@ exports.run = async (h) => {
       return m ? { m, elements: g.elements.filter((e) => e.measurementId === m.id) } : null;
     }, KEY);
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-draw").scrollIntoViewIfNeeded();
   await tid("module-gutters-draw").click();
   await p.waitForURL(/\/module\/gutters\/draw$/, { timeout: 5000 });
@@ -169,7 +169,7 @@ exports.run = async (h) => {
   h.expect((await stored()) === null, "off: nothing stored");
 
   // on: the 7-day trial → the drawing is kept on the phone in the database's shape and comes back
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await tid("module-gutters-draw").click();

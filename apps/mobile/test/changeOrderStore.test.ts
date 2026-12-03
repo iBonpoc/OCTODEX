@@ -149,6 +149,19 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "portal" });
   });
 
+  it("#3820. ДАНО доп. работы одобрены устно (manual). КОГДА клиент подписал на /p/ в демо. ТОГДА карточка говорит «по ссылке» (portal), а не «на месте»; деньги не тронуты", async () => {
+    const r = await open(withJob);
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const amount = valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents;
+    expect(valueOf(r).approveChangeOrder(id, "portal", "M0 0 L10 10").ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "approved", approvalMethod: "portal" });
+    expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(amount);
+  });
   it("С16. ДАНО компания в облаке и отправленные доп. работы. КОГДА телефон зовёт подпись «portal». ТОГДА отказ locked: доп. работы и работа как были, на сервер ничего не ушло (подписывает только клиент по ссылке)", async () => {
     Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
     const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));

@@ -70,4 +70,14 @@ describe("unit:changeOrderPortal", () => {
     expect(changeOrderPortalFail(t as never, new TypeError("Failed to fetch"))).toBe("portal.offline");
     expect(changeOrderPortalFail(t as never, new Error("boom"))).toBe("portal.failed");
   });
+  it("#3820. демо: название, единица и причина — очищены, как на странице сервера (#3810); единица строки — на странице", () => {
+    const d = db();
+    (d.changeOrders![0] as unknown as { reason: string }).reason = "Rotten\u202Efascia";
+    (d.changeOrders![0].lines[0] as unknown as { name: string; unit: string }).name = "Fascia\u200Bboard";
+    (d.changeOrders![0].lines[0] as unknown as { unit: string }).unit = "ft\u202E";
+    const p = localChangeOrderPortal(d, `${DEMO_CO_PREFIX}co1`, "X", true)!;
+    expect(JSON.stringify(p)).not.toMatch(/\\u202e|\\u200b|[\u202e\u200b]/i);
+    expect(p.reason).toBe("Rotten fascia");
+    expect(p.lines[0]).toMatchObject({ name: "Fascia board", unit: "ft" });
+  });
 });

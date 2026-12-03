@@ -25,7 +25,7 @@ exports.run = async (h) => {
   };
   const runsCount = () => p.getByTestId("draw-svg").first().locator("line:not([id^=halo])").count();
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");

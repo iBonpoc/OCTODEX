@@ -2,7 +2,8 @@ import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { visitDueCents } from "@/features/visitDue";
 import { useCallback, useState } from "react";
 import { Linking, Platform, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
+import { placeActions } from "@/modules/registry";
 import { space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
 import { findJob } from "@/data/jobs";
@@ -286,6 +287,15 @@ export default function JobScreen() {
     ...(tel || main ? [{ icon: "sms" as const, label: t("proto.job.sms"), a11y: `${t("proto.job.sms")} ${who}`, onPress: sms, testID: "job-write" }] : []),
     ...(addr ? [{ icon: "route" as const, label: t("proto.job.route"), a11y: `${t("proto.job.route")}: ${addr}`, onPress: route, testID: "job-route" }] : []),
     { icon: "camera" as const, label: t("proto.job.photo"), a11y: `${t("proto.job.photo")}: ${j.title}`, onPress: () => open("photos"), testID: "job-photo" },
+    // #3247 (founder 01.12, spec 71 §4.2): an add-on module's action on the job — its own mark and word in the same row (the module
+    // decides what it opens: the job's measurement for the crew, or a new one); nothing unless a module is switched on
+    ...placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId } : {}) }, undefined, store.db.moduleData).map((a) => ({
+      icon: a.icon,
+      label: t(a.labelKey),
+      a11y: `${t(a.labelKey)}: ${j.title}`,
+      onPress: () => router.push(a.href as Href),
+      testID: `module-${a.module}-${a.id}`,
+    })),
   ];
 
   const { name: headName, rest: headRest } = jobHeadParts(j.title);

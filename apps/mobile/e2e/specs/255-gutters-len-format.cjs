@@ -50,7 +50,7 @@ exports.run = async (h) => {
   };
   const sheetText = () => tid("view-svg").innerText();
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction(() => /^Без срока/.test((document.querySelector('[data-testid="module-gutters-status"]')?.textContent ?? "").trim()), null, { timeout: 8000 });
 

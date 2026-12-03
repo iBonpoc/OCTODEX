@@ -20,7 +20,7 @@ exports.run = async (h) => {
   };
   // the runner turns motion down for every spec (run.cjs); here motion is on, as on a phone by default — before the app loads
   await p.emulateMedia({ reducedMotion: "no-preference" });
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await open();

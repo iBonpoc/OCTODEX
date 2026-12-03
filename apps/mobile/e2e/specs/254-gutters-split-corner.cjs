@@ -27,7 +27,7 @@ exports.run = async (h) => {
     await item.waitFor({ state: "hidden", timeout: 3000 });
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction(() => /^Без срока/.test(([...document.querySelectorAll('[data-testid="module-gutters-status"]')].find((e) => e.getBoundingClientRect().height > 0)?.innerText ?? "").trim()), null, { timeout: 8000 });
   await h.go("/module/gutters/draw");

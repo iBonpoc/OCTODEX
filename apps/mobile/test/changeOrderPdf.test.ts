@@ -75,4 +75,24 @@ describe("unit:changeOrderPdf", () => {
     const h = changeOrderHtml(db, { ...co, status: "draft", approvedAt: undefined, approvalMethod: undefined }, companyForPortal(db, "Acme"), { lang: "en" });
     expect(h).not.toContain("✓");
   });
+  it("#3820. ДАНО строка с единицей и причина доп. работ (старые данные с U+202E / U+200B, две строки). ТОГДА PDF печатает единицу и причину, как страница /p/, — очищенными, перенос строки — <br>", () => {
+    const { db, co } = dbWith("en");
+    const bad = { ...co, reason: "Rotten\u202E fascia\nsecond line\u200B", lines: [{ ...co.lines[0]!, unit: "sq ft\u200B" }] };
+    const h = changeOrderHtml(db, bad, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(h).not.toMatch(/[\u202e\u200b]/);
+    expect(h).toContain("<p>Rotten  fascia<br>second line</p>");
+    expect(h).toContain(">5 sq ft<");
+  });
+  it("#3820. без единицы и без причины — как было: только количество, абзаца причины нет", () => {
+    const h = html("en");
+    expect(h).toContain(">5<");
+    expect(h).not.toMatch(/<h2>[^<]*<\/h2>\s*<p>/);
+  });
+  it("#3811. ДАНО название строки, сохранённое до проверок сервера, с U+202E и U+200B. ТОГДА в PDF — без них (как на /p/, coNameOf)", () => {
+    const { db, co } = dbWith("en");
+    const bad = { ...co, lines: [{ ...co.lines[0]!, name: "Outlet\u202Eecnalab\u200B install" }] };
+    const h = changeOrderHtml(db, bad, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(h).not.toMatch(/[\u202e\u200b]/);
+    expect(h).toContain("Outlet ecnalab install");
+  });
 });

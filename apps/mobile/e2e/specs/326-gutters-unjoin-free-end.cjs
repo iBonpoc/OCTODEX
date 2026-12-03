@@ -25,7 +25,7 @@ exports.run = async (h) => {
   const W = async (label, ...a) => { try { await p.waitForFunction(...a); } catch (e) { throw new Error(`stuck at ${label}: ${JSON.stringify(await rows())}`); } };
   const same = (u, v) => Math.abs(u[0] - v[0]) < 1.5 && Math.abs(u[1] - v[1]) < 1.5;
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");

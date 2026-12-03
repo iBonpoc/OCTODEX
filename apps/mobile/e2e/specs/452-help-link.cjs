@@ -39,7 +39,7 @@ exports.run = async (h) => {
   await follow("showcase-help-object", "/suppliers");
 
   // Gutters: a group of parts — its «?» next to the title, to the module's settings
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");

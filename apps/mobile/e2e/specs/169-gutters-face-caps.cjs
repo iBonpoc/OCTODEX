@@ -35,7 +35,7 @@ exports.run = async (h) => {
   };
   const chips = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");

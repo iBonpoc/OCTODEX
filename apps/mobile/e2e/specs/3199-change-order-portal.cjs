@@ -92,7 +92,7 @@ exports.run = async (h) => {
   }
   await tid("signature-confirm").click();
   h.expect(await waited(tid("cop-signed").waitFor({ timeout: 4000 })), "agreed, then signed: «Firmado»");
-  h.expect(await waited(until("cop-e", (c) => c.status === "approved" && c.approvalMethod === "on_site")), "the signature is kept on it (still approved)");
+  h.expect(await waited(until("cop-e", (c) => c.status === "approved" && c.approvalMethod === "portal")), "the signature is kept on it (still approved), signed by the link (#3820)");
 
   // a draft's link (never sent): leads nowhere, in the client's language
   await h.go("/p/demo-cop-c");

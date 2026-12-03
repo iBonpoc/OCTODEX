@@ -11,7 +11,7 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 8000 });
   h.expect((await tid("module-gutters-enable").count()) === 0, "on already: no «Подключить» to press");
   await h.shot("modules-on");

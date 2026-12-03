@@ -14,7 +14,7 @@ exports.run = async (h) => {
   const waitDb = (fn, what, arg = null) => p.waitForFunction(([src, a]) => { const d = (JSON.parse(localStorage.getItem("octo.db.v5") || "null") || {}).db; return !!d && new Function("d", "a", `return (${src})(d, a)`)(d, a); }, [fn.toString(), arg], { timeout: 9000 }).catch(() => h.expect(false, what));
   const db = () => h.db();
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitDb((d) => !!d.company?.modules?.gutters?.enabled, "Gutters on");
 

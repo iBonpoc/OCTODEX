@@ -71,7 +71,7 @@ exports.run = async (h) => {
     if (side) h.expect(s.left >= s.tbRight, `${what}: nothing under the toolbar at the left (${Math.round(s.left)} ≥ ${Math.round(s.tbRight)})`);
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");

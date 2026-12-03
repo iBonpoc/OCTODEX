@@ -51,7 +51,7 @@ exports.run = async (h) => {
 
   await h.go("/today");
   await setRole(h, "director");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
 
@@ -137,11 +137,21 @@ exports.run = async (h) => {
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await waitFor(async () => (await svg().locator("circle").count()) === 1, "after a reload: the downspout");
-  const at = await svg().locator("circle").first().evaluate((c) => {
-    const r = c.getBoundingClientRect();
-    return [r.x + r.width / 2, r.y + r.height / 2];
-  });
   await tid("draw-tool-line").getByRole("button").click();
+  // #3809: after a reload the canvas still fits itself to the drawing (and on 820/1280 the column beside it lays out) — the mark's
+  // place read at once was where it no longer was, the tap missed. Its place is read once it stands still (two frames alike) and the
+  // canvas is under it
+  const markAt = () => svg().locator("circle").first().evaluate((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const frame = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  let at = await markAt();
+  await waitFor(async () => {
+    await frame();
+    const now = await markAt();
+    const still = Math.hypot(now[0] - at[0], now[1] - at[1]) < 0.5;
+    at = now;
+    return still;
+  }, "after a reload: the downspout's mark stands still");
+  await canvasAt(p, at[0], at[1]);
   await p.mouse.click(at[0], at[1]);
   await waitFor(async () => (await tid("draw-selected").count()) > 0, "the downspout picked");
   await openAttrs();

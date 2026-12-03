@@ -1665,7 +1665,7 @@ function DrawCanvas() {
               testID="draw-not-saved-banner"
               title={t(access === "expired" ? "mod.st.expired" : "mod.gutters.set.locked")}
               hint={t("mod.gutters.draw.notSavedHint")}
-              action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
+              action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
             />
             {/* past the trial a draft opens for reading — its photos too (founder О2) */}
             {mPhotos && !wide ? (

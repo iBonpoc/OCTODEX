@@ -1,7 +1,8 @@
 /**
  * e2e 214 — «Замеры»: где мои замеры (основатель 09.11, версия 475: «из замера вышел — замеры никуда не сохраняются,
  * черновиков нет»; docs/specs/33-gutters-canvas.md П20.22). Every view.
- * - «＋» → «Замер желобов» (было «Замерить здесь») → two gutters → back home; «＋» → «Замеры» → a card «Без клиента», «Желобов: 2»,
+ * - «＋» → «Новый замер» → «Для кого замер?» → «Без клиента — черновик» → two gutters; «Замеры» (#3247: no longer in «＋» — the
+ *   module's list by its address) → a card «Без клиента», «Желобов: 2»,
  *   «Черновик»; it opens the measurement's card (spec 33 П25.3 А; 1280 — beside the list), «Править чертёж» — the same
  *   drawing (two lines);
  * - «Новый замер» opens an empty canvas; a second drawing makes a second card, the newest first.
@@ -30,30 +31,37 @@ exports.run = async (h) => {
     await p.mouse.up();
     await skipLength(p);
   };
-  const fab = async (id) => {
+  // #3247 (spec 71 §4.2): «＋» only creates — «Новый замер» asks «Для кого замер?»; «Без клиента — черновик» opens the canvas
+  const newDraft = async () => {
     await h.go("/today");
     await plus().first().click();
-    await tid(`fab-module.gutters.${id}`).waitFor({ timeout: 5000 });
-    await tid(`fab-module.gutters.${id}`).click();
+    await tid("fab-module.gutters.here").waitFor({ timeout: 5000 });
+    await tid("fab-module.gutters.here").click();
+    await tid("pick-draft").first().waitFor({ timeout: 5000 });
+    await tid("pick-draft").first().click();
+  };
+  // the list of measurements is no longer in «＋» (#3247): its own address, as the module's tab and «Ещё» open it
+  const list = async () => {
+    await h.go("/module/gutters/list");
+    await p.waitForURL(/\/module\/gutters\/list/, { timeout: 5000 });
   };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 
   // nothing yet: the list says so
-  await fab("list");
-  await p.waitForURL(/\/module\/gutters\/list/, { timeout: 5000 });
+  await list();
   await waitFor(async () => (await cards().count()) === 0 && /Замеров пока нет/.test(await p.locator("body").innerText()), "an empty list says so");
 
   // a draft without a client
-  await fab("here");
+  await newDraft();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await stroke(0.3);
   await stroke(0.5);
   await waitFor(async () => (await lines()) === 2, "two gutters");
 
-  await fab("list");
+  await list();
   await waitFor(async () => (await cards().count()) === 1, "one card in «Замеры»");
   const text = await cards().first().innerText();
   // #3028: a draft for nobody — «Черновик», «Без адреса», what is measured in feet and downspouts (no «Gutter: N»)
@@ -67,14 +75,14 @@ exports.run = async (h) => {
   await waitFor(async () => (await lines()) === 2, "it opens the same drawing");
 
   // «Новый замер»: empty; drawn → a second card, the newest first
-  await fab("list");
+  await list();
   await tid("draw-surface").or(cards().first()).first().waitFor({ timeout: 5000 });
   await p.getByRole("button", { name: "Новый замер", exact: true }).click();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   h.expect((await lines()) === 0, "a new measurement is empty");
   await stroke(0.4);
   await waitFor(async () => (await lines()) === 1, "one gutter in the new one");
-  await fab("list");
+  await list();
   await waitFor(async () => (await cards().count()) === 2, "two cards");
   // the newest first: the one with a single gutter has fewer feet than the one with two
   const ft = async (i) => Number(((await cards().nth(i).innerText()).match(/(\d+) ft/) || [])[1]);

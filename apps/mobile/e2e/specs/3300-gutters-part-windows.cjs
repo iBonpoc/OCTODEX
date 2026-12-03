@@ -31,7 +31,7 @@ exports.run = async (h) => {
   };
   const centre = async (loc) => { const r = await loc.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters"); // #3314: the module's status and «Подключить» are on its own page
   await enableGutters(p);
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

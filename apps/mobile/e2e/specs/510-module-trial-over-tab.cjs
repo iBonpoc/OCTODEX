@@ -28,7 +28,7 @@ exports.run = async (h) => {
   const tabIds = () => tid("tab-bar").locator('[data-testid^="tab-"]').evaluateAll((xs) => xs.map((x) => x.getAttribute("data-testid")));
 
   // switched on once, then the stored row is made the founder's: the trial ran out a week ago, no payment
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await status(/^Без срока/);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
@@ -65,14 +65,15 @@ exports.run = async (h) => {
   h.expect((await tid("measurements-expired").getByRole("button").count()) === 0, "a tech: the words, no «Подключить»");
   await h.seed("octo.role.v1", "director");
 
-  // the director: «Подключить» → «Компания → Модули», the trial over as before
+  // the director: «Подключить» → the module's own page «Модули → Gutters» (#3247), the trial over as before
   await h.go("/module/gutters/list");
   await tid("measurements-expired").getByRole("button").click();
-  await p.waitForURL((u) => u.pathname.endsWith("/company/modules"), { timeout: 8000 });
+  await p.waitForURL((u) => u.pathname.endsWith("/company/modules/gutters"), { timeout: 8000 });
   await status(/^Пробный период закончился$/).catch(() => h.expect(false, "«Модули»: «Пробный период закончился», as before"));
 
   // switched off: the tab goes, «План» is back; «Модули» says «Отключён»
   await tid("module-gutters-disable").getByRole("button").click();
+  await tid("module-gutters-disable-yes").click(); // DS Б3: asked in the middle (#3247)
   await status(/^Отключён$/).catch(() => h.expect(false, "switched off: «Отключён»"));
   await h.go("/today");
   await tid(wide ? "side-nav" : "tab-bar").waitFor({ timeout: 8000 });

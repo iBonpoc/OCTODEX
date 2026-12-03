@@ -34,7 +34,7 @@ exports.run = async (h) => {
 
   await h.go("/today");
   await setRole(h, "director");
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => !!(await mod()).enabled, "on");
   await tid("module-gutters-settings").click(); // #3065: the module's places are rows «›» now, the row is the press
