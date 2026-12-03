@@ -18,7 +18,7 @@ exports.run = async (h) => {
   };
   const runs = () => p.evaluate((k) => JSON.stringify(((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").map((e) => e.geom ?? e.a ?? e)), KEY);
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters"); // #3314: the module's status and «Подключить» are on its own page
   await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
