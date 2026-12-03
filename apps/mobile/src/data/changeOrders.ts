@@ -54,6 +54,9 @@ const NAME_BAD = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u20
 /** the same in a description, which keeps its line breaks, carriage returns and tabs */
 // eslint-disable-next-line no-control-regex
 const DESC_BAD = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/;
+/** #3785: a reason the server takes (change_order_save, migration 20261117990000): at most 1000 code points, without the
+ *  characters a description refuses (a line break, a carriage return and a tab stay) — never queued to be refused (rule 6) */
+export const coReasonOk = (why: string | undefined): boolean => why === undefined || (Array.from(why).length <= 1000 && !DESC_BAD.test(why));
 /** a name for a change order line from anywhere (a catalog item, a pasted text): what the server refuses becomes a space */
 export const coNameOf = (raw: string): string => raw.replace(new RegExp(NAME_BAD.source, "g"), " ").replace(/ {2,}/g, " ").trim();
 /** the characters the server refuses in a line's unit (migration 20261117950000; the class of the decline reason) */
@@ -116,6 +119,7 @@ export function changeOrderSave(
   if (cur && cur.status !== "draft") return { ok: false, reason: "locked" };
   if (!changeOrderLinesOk(input.lines)) return { ok: false, reason: "bad_doc" };
   const why = input.reason?.trim() || undefined;
+  if (!coReasonOk(why)) return { ok: false, reason: "bad_doc" };
   const { amountCents, taxCents } = changeOrderCount(input.lines, tax);
   const changed = !cur || contentOf(cur.lines, cur.reason, cur.amountCents) !== contentOf(input.lines, why, amountCents);
   const costs = !!cur && costsOf(cur.lines) !== costsOf(input.lines);
@@ -196,7 +200,7 @@ export function changeOrderSendOp(co: ChangeOrder | undefined): { ok: false; rea
   return { ok: true, next: { ...co, status: "sent", ...bumped(co) }, op: { k: "co.send", id: co.id, jobId: co.jobId } };
 }
 
-/** the reason as the server keeps it (decline_change_order): the same characters out — control (ASCII and U+0085), U+061C,
+/** the reason as the server keeps it (decline_change_order): the same characters out — control (C0 and C1), U+061C,
  *  U+200B–200F, U+2028–202E, U+2060, U+2066–2069, U+FEFF — each run one space; only plain spaces cut at the ends
  *  (btrim); at most 1000 code points */
 export function declineReasonOf(text: string | undefined): string | undefined {
