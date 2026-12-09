@@ -40,6 +40,9 @@ import { paymentRight } from "@/features/moneyLists";
 import { StatusNote } from "@/ui/statusNote";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { useToast } from "@/ui/overlays";
+import { contractParts, hasChangeOrderParts, invoiceChanges, needsResend, showsContractParts } from "@/features/changeOrder/contractParts";
+import { tFor } from "@/i18n/translate";
+import { docMoney } from "@/features/docPdf";
 
 /**
  * «Счёт» — the Object template (prototype v2 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
@@ -115,6 +118,26 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     // the list's swipe opens it once, on arrival
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // #3852 (spec 82 §14.3 Ф3, §14.4): the job's sum in its parts, and what changed the invoice after it was sent. «Отправить
+  // заново» — while the client has not heard of a change (after the sending and the last message about it, `remindersOf`);
+  // the message is the client's language (rule 7) and is logged in their feed as a message about this invoice
+  const parts = job && showsContractParts(inv) ? contractParts(db, job.id) : [];
+  const showParts = hasChangeOrderParts(parts);
+  const changes = invoiceChanges(db, inv);
+  const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
+  const resend = () => {
+    const lt = tFor(lang);
+    const ch = cust?.phone ? "sms" : "email";
+    const sign = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
+    const changed = changes.map((c) => lt("inv.parts.changed", { amount: sign(c.cents), n: c.seq ?? "" })).join("; ");
+    const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
+    const full = link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
+    (ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, msg().subject, full)).catch(() => {});
+    const undo = store.remindInvoice(inv.id, ch);
+    toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"), undo);
+  };
 
   const next = invoiceNext(inv, lastReminder ? day(lastReminder.at) : undefined, day(inv.dueDate));
   const sent = inv.sentAt ? t("inv.sentOn", { date: day(inv.sentAt) }) : undefined;
@@ -192,6 +215,35 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         ) : null}
         {howHint(false)}
       </Card>
+      {changes.length ? (
+        <View testID="invoice-changed">
+          <StatusNote tone="info">{changes.map((c) => t("inv.parts.changed", { amount: signedMoney(c.cents), n: c.seq ?? "" })).join("\n")}</StatusNote>
+        </View>
+      ) : null}
+      {resendNow ? (
+        // the payment stays THE step (#3012); «Отправить заново» is where the change is said, seen without «⋯» (spec 82 §14.3 Ф3)
+        <View testID="invoice-resend-block" style={{ gap: space[2] }}>
+          <T v="caption" tone="mut">
+            {t("inv.parts.resendReason")}
+          </T>
+          <View testID="invoice-resend">
+            <Button label={t("inv.parts.resend")} icon="send" variant="secondary" size="sm" onPress={resend} />
+          </View>
+        </View>
+      ) : null}
+      {showParts ? (
+        // the job's sum in its parts (an «итог», not a list of records: one frame, rule 12)
+        <ListGroup title={t("inv.parts.title")} testID="invoice-parts">
+          {parts.map((p) =>
+            p.kind === "base" ? (
+              <GroupRow key="base" compact testID="invoice-part-base" lead={{ icon: "invoice" }} title={p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")} value={money(p.cents)} />
+            ) : (
+              <GroupRow key={p.id} compact testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} titleNote={p.number} value={signedMoney(p.cents)} onPress={() => router.push(`/change-order/${p.id}`)} />
+            ),
+          )}
+          <GroupRow compact testID="invoice-part-total" title={t("inv.parts.total")} value={money(job!.amountCents)} />
+        </ListGroup>
+      ) : null}
       {pays.length ? (
         <ListGroup title={`${t("proto.money.payments")} · ${pays.length}`} testID="invoice-payments">
           {pays.map((p) => (

@@ -6189,6 +6189,17 @@ export const ru = {
   "chg.err.signature_required": "Нужна подпись клиента",
   "chg.err.job_closed": "Работа закрыта — доп. работы не добавить",
   "chg.err.below_billed": "Сумма работы стала бы меньше выставленной в счетах",
+  // #3852 (спека 82 §14.4): из чего сумма счёта — смета и доп. работы; «Изменён» после отправки
+  "inv.parts.title": "Из чего сумма работы",
+  "inv.parts.estimate": "Смета {n}",
+  "inv.parts.estimateNoNumber": "Смета",
+  "inv.parts.co": "Доп. работы №{n}",
+  "inv.parts.total": "Смета + доп. работы",
+  "inv.parts.changed": "Изменён: {amount} (Доп. работы №{n})",
+  "inv.parts.resend": "Отправить заново",
+  "inv.parts.resendReason": "Сумма изменилась после отправки — клиент видел старую",
+  "inv.parts.resent": "Отправлено заново",
+  "inv.parts.resendText": "Счёт {number} от {company} изменён: {changes}. К оплате {amount}.",
 } as const;
 
 export type DictKey = keyof typeof ru;

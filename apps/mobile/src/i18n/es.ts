@@ -6188,4 +6188,15 @@ export const es: Dict = {
   "chg.err.signature_required": "Se necesita la firma del cliente",
   "chg.err.job_closed": "El trabajo está cerrado: no se puede agregar trabajo adicional",
   "chg.err.below_billed": "El total del trabajo quedaría por debajo de lo facturado",
+  // #3852 (spec 82 §14.4)
+  "inv.parts.title": "De qué se compone el total del trabajo",
+  "inv.parts.estimate": "Presupuesto {n}",
+  "inv.parts.estimateNoNumber": "Presupuesto",
+  "inv.parts.co": "Trabajo adicional n.º {n}",
+  "inv.parts.total": "Presupuesto + trabajo adicional",
+  "inv.parts.changed": "Modificada: {amount} (Trabajo adicional n.º {n})",
+  "inv.parts.resend": "Enviar de nuevo",
+  "inv.parts.resendReason": "El importe cambió después del envío; el cliente vio el anterior",
+  "inv.parts.resent": "Enviada de nuevo",
+  "inv.parts.resendText": "La factura {number} de {company} se modificó: {changes}. Importe a pagar {amount}.",
 };
