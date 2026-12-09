@@ -8,7 +8,15 @@ import type { DictKey } from "@/i18n";
 import type { StatusName } from "@octo/design-tokens";
 import { techVisitCounts } from "@/features/comms/comms";
 
-export type ChangeOrderWay = "manual" | "on_site";
+/** how the client says yes in the sheet: by their word, by their signature here, or by the link they get (#3853) */
+export type ChangeOrderWay = "manual" | "on_site" | "link";
+
+/**
+ * the sheet's ways (#3853, spec 82 §14.2 Р3): «Клиент согласился», «Подпись клиента» — for everyone who writes; «Отправить
+ * ссылку клиенту» — for who sees the sums only: the client's page shows them, and the link is copied from the card by who may
+ * see it (cardSteps: «Скопировать ссылку» is not the tech's) — a link the tech sends no one could give the client from his phone
+ */
+export const sheetWays = (showMoney: boolean): ChangeOrderWay[] => (showMoney ? ["manual", "on_site", "link"] : ["manual", "on_site"]);
 
 /**
  * who writes a job's change order — the server's own rule (change_order_save; app.change_order_sales_job,

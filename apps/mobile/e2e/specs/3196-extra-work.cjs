@@ -7,7 +7,10 @@
  * - С6: «Подпись клиента» shows the shared signature pad inside the sheet, the footer's button gives way to the pad's own;
  * - С5: the tech on a visit of the job: the sheet without a sum (no «+$» on the step, no prices in the catalog), a trash on a line;
  *   at «Подпись клиента» the client's «Итого +$X» over the pad, in the client's language (#3744, founder: «Да показывать сумму»);
- * - rule 5: «Вернуть» takes back the approval and the change order together.
+ * - rule 5: «Вернуть» takes back the approval and the change order together;
+ * - #3853 (spec 82 §14.2 Р3): the third way «Отправить ссылку клиенту» — the step reads «Отправить клиенту · +$X», the change
+ *   order goes «Отправлены» (not into the job's sum), its card opens (its «⋯ → Скопировать ссылку» — 3197); «Вернуть» takes back the
+ *   send and the change order together; the tech has no such way (the client's page shows the sums).
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 const { objSection, objMore } = require("../objectScreen.cjs");
@@ -73,6 +76,32 @@ exports.run = async (h) => {
   h.expect((await row.innerText()).includes("Одобрены"), "the status in the plural: «Одобрены» (design review)");
   await h.shot("row");
 
+  // #3853 — «Отправить ссылку клиенту»: the draft is sent, the client answers by the link; the job's sum does not grow
+  await h.go("/job/j1");
+  await tid("job-screen-create").waitFor({ timeout: 8000 });
+  const sum0 = (await h.db()).jobs.find((j) => j.id === "j1").amountCents;
+  const ids0 = ((await h.db()).changeOrders ?? []).map((c) => c.id);
+  await openPlus();
+  await tid("job-create-changeOrder").click();
+  await tid("chg-from-catalog").click();
+  await p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first().click();
+  await tid("chg-lines").waitFor({ timeout: 4000 });
+  await tid("chg-way-link").click();
+  await tid("chg-way-link-check").waitFor({ timeout: 3000 });
+  const sendLabel = await tid("chg-add").innerText();
+  h.expect(/Отправить клиенту · \+\$/.test(sendLabel), `the link way: the step reads «Отправить клиенту · +$X» (${sendLabel})`);
+  await h.shot("sheet-link");
+  await tid("chg-add").click();
+  await sheetGone(p);
+  h.expect(await waited(tid("co-screen").waitFor({ timeout: 6000 })), "the link way: the card of the sent change order opens");
+  const sentOne = () => p.waitForFunction(([ids]) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => c.jobId === "j1" && c.status === "sent" && !ids.includes(c.id)), [ids0], { timeout: 4000 });
+  h.expect(await waited(sentOne()), "the link way: the change order is «Отправлены» (sent), not approved");
+  h.expect((await h.db()).jobs.find((j) => j.id === "j1").amountCents === sum0, "the link way: the job's sum does not grow until the client says yes");
+  // the toast lasts 5 s: «Вернуть» first, the card's «⋯ → Скопировать ссылку» of a sent one is 3197's
+  await pressUndo(p, "Отправлено");
+  const gone = () => p.waitForFunction(([ids]) => !(JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => !ids.includes(c.id)), [ids0], { timeout: 4000 });
+  h.expect(await waited(gone()), "«Вернуть» after the send: no change order is left, not even a draft");
+
   // rule 5: «Вернуть» takes back the whole of it — the approval and the change order (no draft left behind)
   await h.go("/job/j1");
   await tid("job-screen-create").waitFor({ timeout: 8000 });
@@ -115,6 +144,7 @@ exports.run = async (h) => {
   await tid("chg-way-on_site").click();
   await tid("chg-sign-total").waitFor({ timeout: 3000 });
   h.expect(/^Total\s*\+\$/.test(await tid("chg-sign-total").innerText()), "the tech: at the signature the client sees «Total +$X» (the client's language)");
+  h.expect((await p.getByTestId("chg-way-link").locator("visible=true").count()) === 0, "the tech: no «Отправить ссылку клиенту» (the page shows the sums)");
   await tid("chg-way-manual").click();
   const del = p.locator('[data-testid^="chg-line-del-"]').locator("visible=true").first();
   h.expect(await del.isVisible(), "the tech: a wrong line goes by its trash");

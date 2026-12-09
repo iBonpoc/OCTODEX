@@ -6160,9 +6160,11 @@ export const ru = {
   "chg.signTitle": "Подпись клиента",
   "chg.signBtn": "Подписать",
   "chg.newLine": "Новая позиция",
-  "chg.how": "Как согласовал клиент",
+  "chg.how": "Согласие клиента",
   "chg.way.manual": "Клиент согласился",
   "chg.way.onSite": "Подпись клиента",
+  "chg.way.link": "Отправить ссылку клиенту",
+  "chg.way.linkSub": "Посмотрит и подпишет по ссылке",
   "chg.signConsent": "Подписывая, клиент соглашается на доп. работы и их сумму.",
   // #3131 В3б-2b: the client's page of a change order (/p/), in the client's language
   "chg.p.title": "Доп. работы",
