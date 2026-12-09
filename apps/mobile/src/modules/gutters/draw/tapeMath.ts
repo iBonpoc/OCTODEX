@@ -21,3 +21,12 @@ export const give = (f: number, max: number): number => (f < 1 ? 1 - (1 - f) * G
  * value written back by the window, #2414) never moves it.
  */
 export const pullAt = (start: number, dx: number, tick: number, max: number): number => give(start - dx / tick, max);
+
+/** a text's width in its font sizes (digits and ′ ″ /, the app's sans): a little wide on purpose, so a label never touches */
+export const TEXT_EM = 0.62;
+export const textWidth = (s: string, fontSize: number): number => s.length * fontSize * TEXT_EM;
+/**
+ * #3916: a whole length at its inch («25′ 6″», founder 09.11) stands beside the red whole length under the centre only where they do
+ * not touch: `dx` — from the centre to the label's mark, both widths and the gap between them in px.
+ */
+export const sideClear = (dx: number, centreW: number, labelW: number, gap: number): boolean => Math.abs(dx) >= (centreW + labelW) / 2 + gap;

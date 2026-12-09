@@ -10,7 +10,9 @@ import { addDays, todayKey, type DayKey } from "@/features/calendar";
 import { uid } from "@/features/estimateDoc";
 import { eventFields, eventProblems, eventRange } from "@/features/planFeed";
 import { atMinute, SCHEDULE_DEFAULTS } from "@/features/schedule";
-import { ChoiceChips, Stepper, labelInside, TextField } from "@/ui/controls";
+import { Stepper, labelInside, TextField } from "@/ui/controls";
+import { PeopleField } from "@/ui/peopleField";
+import { ToggleRow } from "@/ui/toggleRow";
 import { DateField } from "@/ui/dateField";
 import { ButtonPair } from "@/ui/pairs";
 import { FormMain } from "@/ui/surfaces";
@@ -121,10 +123,6 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
     toast.show(t("plan5.ev.removed"), store.removeCalendarEvent(e.id));
     onClose();
   };
-  const whoItems = [
-    ...(kind === "event" ? [{ key: "all", label: t("plan5.company") }] : []),
-    ...people.map((m) => ({ key: m.id, label: m.name })),
-  ];
   const sheetTitle = t(kind === "time_off" ? (e ? "plan5.timeOff" : "plan5.ev.newTimeOff") : e ? "plan5.event" : "plan5.ev.newEvent");
 
   return (
@@ -133,21 +131,23 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
         <Field label={t("plan5.ev.name")}>
           <TextField type="title" value={title} onChangeText={setTitle} placeholder={t(kind === "time_off" ? "plan5.ev.namePhOff" : "plan5.ev.namePh")} field={form.field("title")} testID="ev-title" />
         </Field>
-        <Field label={t("plan5.ev.who")}>
-          <FieldAnchor field={form.field("person")} testID="ev-person">
-            <ChoiceChips value={who || "_"} onChange={changeWho} items={whoItems} />
-            <FieldError text={errorOf("person")} testID="ev-person-error" />
-          </FieldAnchor>
-        </Field>
-        {/* chips, not a switch: the form keeps one yellow — «Сохранить» (rule 2); above the day: they decide if a time stands beside it */}
-        <ChoiceChips
-          value={allDay ? "allDay" : "time"}
-          onChange={(k) => timeEdit(() => setAllDay(k === "allDay"))}
-          items={[
-            { key: "allDay", label: t("plan5.allDay") },
-            { key: "time", label: t("plan5.withTime") },
-          ]}
-        />
+        {/* #3940 (decision #3349 «Кто в форме — поле-меню»): who — PeopleField; an event of the whole company — «Вся компания» first (`users`) */}
+        <FieldAnchor field={form.field("person")} testID="ev-person">
+          <PeopleField<ID>
+            testID="ev-who"
+            label={t("plan5.ev.who")}
+            // DS §9б.2 «одно окно — один вид поля»: with a time the window has a row (day · start) — every label above, «Кто» too
+            labelAbove={!allDay}
+            people={people.map((m) => ({ key: m.id, name: m.name }))}
+            none={kind === "event" ? t("plan5.company") : undefined}
+            noneIcon={kind === "event" ? "users" : undefined}
+            value={who && who !== "all" ? who : null}
+            onChange={(k) => changeWho(k ?? (kind === "event" ? "all" : ""))}
+          />
+          <FieldError text={errorOf("person")} testID="ev-person-error" />
+        </FieldAnchor>
+        {/* #3940 (DS З23, spec 56 §3 row 2; as the visit form and iOS Calendar): «Весь день» — one switch, not two chips without a caption */}
+        <ToggleRow testID="ev-all-day" label={t("plan5.allDay")} value={allDay} onChange={(on) => timeEdit(() => setAllDay(on))} />
         {/* the day and the start in one row while they fit (#2350: «дата, время… горизонтально в ряд»), the calendar under both */}
         <DateField
           testID="ev-day"

@@ -1147,11 +1147,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         main={{ label: t("est.row.addShort"), icon: "plus", variant: "secondary", accessibilityLabel: t("px3.est.newLine"), onPress: () => addNew() }}
         second={{ label: t("est2.add.section"), icon: "plus", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") }}
         ids={{ main: "est-add-new", second: "est-add-section" }}
+        equal
       />
       <ButtonPair
         main={{ label: t("cat.title"), icon: "catalog", variant: "secondary", accessibilityLabel: t("px3.est.fromCatalog"), onPress: openCatalog }}
         second={tplEdit ? null : { label: t("px3.est.template"), icon: "template", variant: "secondary", accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates }}
         ids={{ main: "est-add-catalog", second: "est-from-template" }}
+        equal
       />
     </View>
   );

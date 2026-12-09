@@ -19,7 +19,7 @@ vi.mock("@/ui/overlays", () => ({ useSheetHold: () => ({ current: false }) }));
 vi.mock("@/ui/haptics", () => ({ haptics: { selection: () => {} } }));
 
 describe("the tape", () => {
-  it("1/16″ scale: every inch with the whole length «25′ 6″», the feet bold, the fractions shorter, glyphs on the eighths only", async () => {
+  it("1/16″ scale: every inch with the whole length «25′ 6″», the feet bold, the fractions shorter, the eighths in digits only (#3918)", async () => {
     const { SIXTEENTHS_SCALE: S } = await import("../src/modules/gutters/draw/Tape");
     expect(S(192)).toMatchObject({ text: "1′", bold: true });
     expect(S(192 + 80)).toMatchObject({ text: "1′ 5″" });
@@ -27,8 +27,8 @@ describe("the tape", () => {
     expect(S(8).h).toBeGreaterThan(S(4).h);
     expect(S(4).h).toBeGreaterThan(S(2).h);
     expect(S(2).h).toBeGreaterThan(S(1).h);
-    expect(S(8)).toMatchObject({ frac: "½", big: true });
-    expect(S(6).frac).toBe("⅜");
+    expect(S(8)).toMatchObject({ frac: "1/2", big: true });
+    expect(S(6).frac).toBe("3/8");
     expect(S(3).frac).toBeUndefined();
     expect(S(3).text).toBeUndefined();
   });
@@ -54,10 +54,10 @@ describe("the tape", () => {
 });
 
 describe("no red line: the number under the centre is red and bold (founder 01.12.2026, #3319)", () => {
-  it("every mark has something to say under the centre: the length at an inch, the glyph at an eighth, «3/16» at a sixteenth", async () => {
+  it("every mark has something to say under the centre: the length at an inch, the eighth in digits (#3918), «3/16» at a sixteenth", async () => {
     const { SIXTEENTHS_SCALE: S, centreLabel } = await import("../src/modules/gutters/draw/Tape");
     expect(centreLabel(S(25 * 192 + 6 * 16))).toEqual({ label: "25′ 6″", at: "text" });
-    expect(centreLabel(S(6))).toEqual({ label: "⅜", at: "frac" });
+    expect(centreLabel(S(6))).toEqual({ label: "3/8", at: "frac" });
     expect(centreLabel(S(3))).toEqual({ label: "3/16", at: "frac" });
     expect(centreLabel(S(16 * 10 + 15))).toEqual({ label: "15/16", at: "frac" });
     // a sixteenth carries its label only for the centre: drawn elsewhere, the eighths stay readable (16 px apart)
@@ -117,5 +117,24 @@ describe("a tick for every mark crossed, not a buzz (#1315)", () => {
     for (let k = 1, t = 1000; k <= 20; k++, t += 4) if (tickDue(k - 1, k, last, t)) (ticks++, (last = t));
     expect(ticks).toBeGreaterThan(1);
     expect(ticks).toBeLessThan(20);
+  });
+});
+
+// #3916: the red whole length under the centre in ft+in; the whole lengths at their inches («25′ 6″», founder 09.11) stay beside it
+// only where they do not touch it
+import { sideClear, textWidth } from "../src/modules/gutters/draw/tapeMath";
+describe("a side label beside the red whole length (#3916)", () => {
+  const red = textWidth("25′ 6 3/8″", 20);
+  const side = textWidth("25′ 6″", 20);
+  it("a longer text is wider", () => expect(textWidth("25′ 6 3/8″", 20)).toBeGreaterThan(textWidth("25′ 6″", 20)));
+  it("the inch next to the centre (6 px off, at 3/8 short of it) is left out", () => expect(sideClear(6 * 16, red, side, 8)).toBe(false));
+  it("a far inch stays, on either side", () => {
+    expect(sideClear(300, red, side, 8)).toBe(true);
+    expect(sideClear(-300, red, side, 8)).toBe(true);
+  });
+  it("exactly touching (no gap) is left out; the gap counts", () => {
+    const touch = (red + side) / 2;
+    expect(sideClear(touch, red, side, 8)).toBe(false);
+    expect(sideClear(touch + 8, red, side, 8)).toBe(true);
   });
 });
