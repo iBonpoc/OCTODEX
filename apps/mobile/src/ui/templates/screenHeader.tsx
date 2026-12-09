@@ -609,19 +609,22 @@ export function HeaderBig({
 }
 
 /**
- * The status as the second line right of the rule (v2 «Клиент · VIP / ◷ Активный»): the status's icon and its word, 13/500 `mut` —
- * no plate (rule 2: an icon and a word, never a colour alone). A tap — the office's StatusPicker.
+ * The status as the second line right of the rule (v2 «Клиент · VIP / ◷ Активный»): the status's icon and its word, 13/500 in the
+ * status's tone `status[x].text` — the same colour as the record's badge in a list (#3770, the founder 03.12: «статусы покрасить
+ * надо везде»); no plate (rule 2: an icon and a word, never a colour alone). A tap — the office's status menu.
  */
 export function HeadStatus({ status, icon, label, draft, onPress, testID }: { status: StatusName; icon?: IconKey; label: string; draft?: boolean; onPress?: () => void; testID?: string }) {
   const { c } = useTheme();
+  // #3770: the status's own tone (as StatusPill in a list), not `mut` — the sum beside it stays quiet
+  const tone = c.status[status].text;
   const line = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }}>
-      <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconXs} color={c.mut} />
-      <T v="caption" w="medium" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
+      <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconXs} color={tone} />
+      <T v="caption" w="medium" numberOfLines={1} style={{ color: tone, flexShrink: 1 }}>
         {label}
       </T>
       {/* #3023: a status that changes from here says so — «⌄» after its word (the founder did not see it could be changed) */}
-      {onPress ? <Icon name="chevronDown" s={size.iconXs} color={c.mut} /> : null}
+      {onPress ? <Icon name="chevronDown" s={size.iconXs} color={tone} /> : null}
     </View>
   );
   return onPress ? (

@@ -11,7 +11,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { layout as screenLayout, space } from "@octo/design-tokens";
+import { layout as screenLayout, space, spaceHalf } from "@octo/design-tokens";
 import { IconRow, type IconRowItem } from "../iconRow";
 import { MainStep, type MainStepTotal } from "../mainStep";
 import { ObjectHeader, objectHeadSub, type ObjectHeaderProps } from "../objectHeader";
@@ -59,7 +59,7 @@ export interface ObjectScreenProps<S extends string> {
   subtitle?: string;
   /** #3012: the status from the header and `subtitle` as ONE line under the name («✓ Оплачено · $342.00») — the screen asks for it
    *  (the invoice). A screen with its own status in `lead` (the visit's pill) does not: its status would be said twice (#3013 review) */
-  statusLine?: boolean;
+  statusLine?: boolean | "stack";
   /** what stands under the header instead of the quick actions row (макет 4 «Выезд»: «◷ Идёт · Код … · ☎ ✉ ◎») */
   lead?: ReactNode;
   /** the open section's content */
@@ -113,7 +113,18 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // #3131 В3б: a long line («✓ Одобрены · CO-0001 · Согласовано устно: … · ср, 2 дек.») wraps INSIDE its text, beside the status —
   // the «·» stays on the first line after the status; a wrapped line never starts with a separator (it did: the whole «· …» text
   // jumped to the second line)
-  const statusLine = p.statusLine && p.subtitle && p.header.status ? (
+  // #3770 (design-reviewer): `stack` — the status its own line under the name, the line under it (the job: a grey `neutral` word
+  // beside a grey tail read as one grey line — the founder «не увидел статус»)
+  const statusLine = p.statusLine === "stack" && p.subtitle && p.header.status ? (
+    <View testID={`${p.testID}-subtitle`} style={{ gap: spaceHalf.hair }}>
+      {objectHeadSub(p.header).line2}
+      <View testID={`${p.testID}-subtitle-text`}>
+        <T v="caption" w="medium" tone="mut">
+          {p.subtitle}
+        </T>
+      </View>
+    </View>
+  ) : p.statusLine && p.subtitle && p.header.status ? (
     <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "flex-start", columnGap: space[1] }}>
       {objectHeadSub(p.header).line2}
       <View testID={`${p.testID}-subtitle-sep`}>
