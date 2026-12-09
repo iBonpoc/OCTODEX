@@ -150,7 +150,7 @@ function SwipeSample() {
             <T v="caption" tone="mut">120 LF × $8.50</T>
           </View>
         </SwipeRow>
-        {/* the row of a swiped list is opaque: its tone must be the card's (`surfSolid` = `surf` over `bg`) */}
+        {/* the row of a swiped list is opaque: its tone is the card's (`surfSolid` = `surf` over `bg`); the caption says what it is and where it is seen (#3571) */}
         <RowView>
           <Card style={{ flex: 1 }}>
             <T v="caption">{t("ds.rows.swipeToneCard")}</T>
@@ -159,6 +159,7 @@ function SwipeSample() {
             <T v="caption">{t("ds.rows.swipeToneSolid")}</T>
           </View>
         </RowView>
+        <T v="caption" tone="mut">{t("ds.rows.swipeToneHint")}</T>
         <View testID="showcase-swipe-last">
           <T v="caption">{last ? t("ds.hap.last", { name: last }) : t("ds.hap.none")}</T>
         </View>

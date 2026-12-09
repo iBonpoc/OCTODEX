@@ -126,7 +126,7 @@ export function ButtonsSection() {
         {sample("outline", t("ds.btn.outlineNote"), <Button label={t("ds.btn.outline")} variant="outline" onPress={press} />)}
         {sample("ghost", t("ds.btn.ghostNote"), <Button label={t("ds.btn.ghost")} variant="ghost" onPress={press} />)}
         {sample("danger", t("ds.btn.dangerNote"), <Button label={t("ds.btn.danger")} variant="danger" onPress={press} />)}
-        {sample("icon", t("ds.btn.iconNote"), <Button label={t("ds.btn.withIcon")} icon="plus" variant="secondary" onPress={press} />)}
+        {sample("icon", t("ds.btn.iconNote", { n: b.glyph }), <Button label={t("ds.btn.withIcon")} icon="plus" variant="secondary" onPress={press} />)}
       </Card>
       <Card>
         <T v="heading">{t("ds.btn.sizes")}</T>
@@ -145,14 +145,14 @@ export function ButtonsSection() {
         <RowView>
           <View testID="showcase-btn-iconbutton" style={{ gap: space[1] }}>
             <IconButton icon="phone" label={t("ds.btn.iconButton")} onPress={press} />
-            <T v="caption" tone="mut">{`component.dockBtn ${component.dockBtn}`}</T>
+            <T v="caption" tone="mut">{`component.roundButton.header ${component.roundButton.header}`}</T>
           </View>
           <View testID="showcase-btn-iconbutton-active" style={{ gap: space[1], flex: 1 }}>
             <IconButton icon="star" label={t("ds.btn.iconButtonActive")} active={active} onPress={() => { setActive((v) => !v); press(); }} />
             <T v="caption" tone="mut">{t("ds.btn.toggle")}</T>
           </View>
         </RowView>
-        {sample("fab", t("ds.btn.fabNote", { fab: component.fab }), <Fab placement="header" set="home" />)}
+        {sample("fab", t("ds.btn.fabNote", { h: component.header.circle }), <Fab placement="header" set="home" />)}
         {/* #1822 (DS §8.0): the sign-in screen's buttons, live — Apple's own button only where Apple draws it (iPhone / iPad) */}
         {sample("social", t("c1822.dsNote"), <SocialButtons apple={socialButtons({ os: Platform.OS, appleAvailable: Platform.OS === "ios" }).apple} google busy={false} onPress={press} />)}
       </Card>

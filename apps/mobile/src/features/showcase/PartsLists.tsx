@@ -1,11 +1,11 @@
 /**
- * Showcase section «Список и календарь» of the prototype v2 (BUILD-PLAN §1 поток В): GroupedList / ListGroup / GroupRow,
+ * Showcase section «Список и календарь» (Детали экранов): GroupedList / ListGroup / GroupRow — each record its own frame (rule 12, DS §5.5),
  * MonthHead + DayStrip (the month «Ноябрь ⌄» opens the calendar in place), FilterBar «значки в шапке» (useFilterHeader), StatGrid / StatTile, StatusPill, NowCard, ChoiceChips layout="strip". Registered by поток А (registry.ts).
  * The names and sums are demo data, the words come from i18n.
  */
 import { useMemo, useState } from "react";
 import { View } from "react-native";
-import { component, space, type StatusName } from "@octo/design-tokens";
+import { space, type StatusName } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { todayKey, addDays, type DayKey } from "@/features/calendar";
 import type { DayLoad } from "@/features/planFeed";
@@ -31,7 +31,7 @@ const DEMO = [
 ];
 const TONE: Record<(typeof DEMO)[number]["st"], StatusName> = { sent: "info", paid: "ok", overdue: "bad" };
 
-export function ProtoLists() {
+export function PartsLists() {
   const { t } = useI18n();
   const toast = useToast();
   const [date, setDate] = useState<DayKey>(todayKey());
@@ -48,7 +48,7 @@ export function ProtoLists() {
   const groups = [{ key: "people", title: t("card.filter.masters"), single: true, options: DEMO.map((d) => ({ key: d.id, label: d.name, on: who === d.id })), onToggle: (k: string) => setWho(who === k ? null : k) }];
   const fh = useFilterHeader({ search: { value: q }, groups, testID: "showcase-filter-head" });
   return (
-    <View style={{ gap: space[6] }} testID="showcase-proto-lists">
+    <View style={{ gap: space[6] }} testID="showcase-parts-lists">
       <DayStrip date={date} loads={loads} onPick={setDate} testID="showcase-day-strip" />
       <View style={{ gap: space[2] }} testID="showcase-filter-header">
         <RowView style={{ justifyContent: "flex-end" }} gap={space[2]}>
@@ -98,7 +98,8 @@ export function ProtoLists() {
         <StatusPill status="neutral" draft label={t("st.draft")} onPress={said(t("st.draft"))} testID="showcase-pill-press" />
       </View>
       <GroupedList testID="showcase-grouped">
-        <ListGroup title={t("nav.clients")} all={{ label: t("cat.all"), onPress: said(t("cat.all")), testID: "showcase-group-all" }}>
+        {/* rule 12 / DS §5.5 (#3017, #3571): a list of records — each record its own frame (`separate`), in every sample */}
+        <ListGroup separate title={t("nav.clients")} all={{ label: t("cat.all"), onPress: said(t("cat.all")), testID: "showcase-group-all" }}>
           {DEMO.map((d) => (
             <GroupRow
               key={d.id}
@@ -116,7 +117,7 @@ export function ProtoLists() {
             />
           ))}
         </ListGroup>
-        <ListGroup title={t("tab.visits")}>
+        <ListGroup separate title={t("tab.visits")}>
           <GroupRow
             testID="showcase-row-quick"
             title={DEMO[1]!.name}
@@ -155,11 +156,11 @@ export function ProtoLists() {
           <GroupRow title={DEMO[2]!.name} subtitle={DEMO[2]!.line} lead={{ initials: DEMO[2]!.initials }} chevron onPress={said(DEMO[2]!.name)} testID="showcase-row-chevron" />
         </ListGroup>
         {/* the hour column (as in the Plan) and a task's DoneCircle — the circle is the row's neighbour, not inside its press */}
-        <ListGroup title={t("ds.proto.rowLeads")} inset={component.listRow.timeW + space[4] + space[3]}>
+        <ListGroup separate title={t("ds.proto.rowLeads")}>
           <GroupRow title={DEMO[0]!.name} subtitle={DEMO[0]!.line} lead={{ time: "8:30", sub: "AM" }} onPress={said(DEMO[0]!.name)} testID="showcase-row-time" />
           <GroupRow title={t("ds.proto.taskCall")} subtitle={DEMO[1]!.name} lead={{ done: taskDone, onToggle: setTaskDone, label: t("ds.proto.taskCall"), testID: "showcase-row-done-circle" }} onPress={said(t("ds.proto.taskCall"))} testID="showcase-row-done" />
         </ListGroup>
-        {/* DS §8.7а: a totals row in one line — the word · [% · Выкл. · $] · the value · the sum (the estimate's Скидка / Налог / Депозит) */}
+        {/* not a list of records — the totals of an estimate stay one frame (rule 12: итоги); DS §8.7а: a totals row in one line — the word · [% · Выкл. · $] · the value · the sum (the estimate's Скидка / Налог / Депозит) */}
         <ListGroup title={t("ds.proto.modeRows")}>
           <ModeRow title={t("ue.discount")} modes={modes} mode={disc} off="off" onMode={setDisc} sum={disc === "off" ? "—" : disc === "pct" ? "−$37.89" : "−$50.00"} field={disc === "pct" ? <PctField bps={500} onChange={() => {}} /> : <MoneyField cents={5000} onChange={() => {}} />} testID="showcase-mode-row" />
           <ModeRow title={t("ue.deposit")} modes={modes} mode="pct" off="off" onMode={() => {}} sum="$77.24" field={<PctField bps={1000} onChange={() => {}} />} locked testID="showcase-mode-row-locked" />
