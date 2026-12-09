@@ -5,6 +5,7 @@ import { motion, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { haptics } from "./haptics";
 import { Icon, T } from "./primitives";
+import { FieldGroupAnchorCtx, scrollToGroup, type GroupAnchor } from "./fieldGroupAnchor";
 import { afterBlur, afterEdit, errorsOf, firstProblem, mayFocusFirst, type Check, type Problem } from "./requiredLogic";
 
 export { scrollTargetY, firstProblem, type Problem } from "./requiredLogic";
@@ -46,6 +47,8 @@ export interface FieldBinding {
   /** «что вписать» — under the field (alert + text), the frame `status.bad` */
   error?: string;
   anchorRef: (n: ViewNode | null) => void;
+  /** #3772 п.2: the titled group the field sits in (FieldGroup) — a wrong first field is scrolled to with the title in sight */
+  inGroup?: (g: GroupAnchor | null) => void;
   inputRef: (n: InputNode | null) => void;
   /** the person edits the field: its error goes — or stays with the new text, while the value is still wrong (`check`) */
   clear: () => void;
@@ -95,6 +98,7 @@ export function useRequiredForm(): RequiredForm {
   const reduce = useReducedMotion();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const nodes = useRef<Record<string, ViewNode | null>>({});
+  const groups = useRef<Record<string, GroupAnchor | null>>({});
   const inputs = useRef<Record<string, InputNode | null>>({});
   const bindings = useRef<Record<string, FieldBinding>>({});
   const errorsRef = useRef(errors);
@@ -117,6 +121,7 @@ export function useRequiredForm(): RequiredForm {
         testID: have?.testID ?? `field-${id}`,
         error: errorsRef.current[id],
         anchorRef: have?.anchorRef ?? ((n: ViewNode | null) => void (nodes.current[id] = n)),
+        inGroup: have?.inGroup ?? ((g: GroupAnchor | null) => void (groups.current[id] = g)),
         inputRef: have?.inputRef ?? ((n: InputNode | null) => void (inputs.current[id] = n)),
         clear: have?.clear ?? (() => clearOne(id)),
         // an error on the field stays while the value is still wrong, with the right text; else it goes
@@ -148,7 +153,13 @@ export function useRequiredForm(): RequiredForm {
       setTimeout(() => {
         const node = nodes.current[first.id];
         const scroll = ctxScroll ?? fieldScroll.current;
-        if (node && scroll) scroll.scrollToNode(node, space[6], !reduce);
+        const g = groups.current[first.id];
+        const go = (target: ViewNode) => scroll?.scrollToNode(target, space[6], !reduce);
+        // #3772 п.2: the first field of a titled group — its title stays in sight (the scroll goes to the group)
+        if (node && scroll && g?.node.current && g.head.current > 0) {
+          const groupNode = g.node.current;
+          groupNode.measureInWindow((_gx, gy) => node.measureInWindow((_x, fy) => go(scrollToGroup(fy, gy, g.head.current) ? (groupNode as unknown as ViewNode) : node)));
+        } else if (node && scroll) go(node);
         setTimeout(() => {
           if (mayFocusFirst(atSubmit, focusedInput())) focusNoScroll(inputs.current[first.id]);
         }, reduce ? 0 : motion.durBase);
@@ -192,10 +203,19 @@ export function FieldAnchor({ field, children, style, testID }: { field: FieldBi
 }
 
 /** a required field that brings its own control: the place for the scroll, the error under it */
+/** #3772 п.2: a required field tells its form which titled group (`FieldGroup`) it sits in */
+export function useFieldGroup(field?: FieldBinding) {
+  const g = useContext(FieldGroupAnchorCtx);
+  const inGroup = field?.inGroup;
+  // a ref-like registration: the binding is stable per id; the group's anchor object is stable per group
+  if (inGroup) inGroup(g);
+}
+
 export function Anchored({ field, children, frame = true }: { field: FieldBinding; children: ReactNode; /** #3760: false — the control paints the
  *  wrong frame on its own field (`TextField invalid`), not around the whole group (a row of phones: picker + field + «＋») */ frame?: boolean }) {
   const { c } = useTheme();
   useFieldScroll(field);
+  useFieldGroup(field);
   return (
     <View ref={field.anchorRef} collapsable={false} testID={field.testID} style={{ gap: space[1] }}>
       {/* the frame of a wrong field is `status.bad.text` (Р10 п.2; ≥ 3:1, #3760), as on a text field */}
