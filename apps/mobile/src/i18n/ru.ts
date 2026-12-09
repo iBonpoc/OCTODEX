@@ -6127,6 +6127,11 @@ export const ru = {
   "rec.kind.co": "Доп. работы",
   "rec.kind.client": "Клиент",
   "rec.kind.lead": "Лид",
+  // #3849: «Доп. работы» on the job's «Обзор»
+  "chg.ov.add": "Доп. работы",
+  "chg.ov.notSent": "Черновик: {n}",
+  "chg.ov.waiting": "Отправлены, ждут ответа: {n}",
+  "chg.ov.all": "Все доп. работы · {n}",
   "chg.st.draft": "Черновик",
   "chg.st.sent": "Отправлены",
   "chg.st.approved": "Одобрены",

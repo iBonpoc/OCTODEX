@@ -60,6 +60,7 @@ import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
+import { jobChangeOrdersView } from "@/features/changeOrder/jobChangeOrders";
 
 /** the job's sections, in the strip under the header (BUILD-SPEC §2.5) */
 type Section = "overview" | "visits" | "estimates" | "invoices" | "expenses" | "orders" | "photos" | "notes";
@@ -335,6 +336,76 @@ export default function JobScreen() {
     />
   );
 
+  /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
+  // «Доп. работы №N · CO-0001 · статус · +$X» — the money only for who sees it (the tech: number, status and word, §14.5)
+  const changeOrders = changeOrdersOf(db, j.id);
+  const signed = (cents: number) => `${cents < 0 ? "−" : "+"}${moneyWhole(Math.abs(cents))}`;
+  const changeOrderCard = (co: (typeof changeOrders)[number], i: number, place: "estimates" | "overview" = "estimates") => {
+    const v = CHANGE_ORDER_VIEW[co.status];
+    return (
+      <GroupRow
+        key={co.id}
+        testID={place === "overview" ? `job-ov-co-${co.id}` : `job-co-${co.id}`}
+        lead={{ icon: "hammer" }}
+        title={t("chg.row", { n: co.seq ?? i + 1 })}
+        titleNote={co.number}
+        figureRight
+        // on «Обзор» a declined one has no sum (it is not in the job's — design review: it read as counted in the title's sum)
+        value={showMoney && !(place === "overview" && co.status === "declined") ? signed(co.amountCents) : undefined}
+        status={{ status: v.s, label: t(v.l), draft: v.d }}
+        onPress={() => router.push(`/change-order/${co.id}`)}
+      />
+    );
+  };
+  const canAddChangeOrder = servable && canWriteChangeOrder(db, store.role, j.id);
+  const coView = jobChangeOrdersView(changeOrders, { canWrite: canAddChangeOrder, showMoney });
+  // up to 3 rows for who has the «Сметы» tab; the tech has no other list of them — he sees all
+  const coShown = coView.kind === "list" ? (showMoney && coView.rows.length > 3 ? 3 : coView.rows.length) : 0;
+  const coMarks = coView.kind === "list" ? [coView.notSent ? t("chg.ov.notSent", { n: coView.notSent }) : "", coView.waiting ? t("chg.ov.waiting", { n: coView.waiting }) : ""].filter(Boolean).join(" · ") : "";
+  const coSection =
+    coView.kind === "add" ? (
+      // none yet: one quiet button under «Позиции» — never a second main step (the tech's main one is «Начать выезд»; crm review)
+      <View testID="job-ov-co-add" style={{ alignSelf: "flex-start" }}>
+        <Button label={t("chg.ov.add")} icon="plus" variant="ghost" onPress={() => setChangeOrderOpen(true)} />
+      </View>
+    ) : coView.kind === "list" ? (
+      <View testID="job-ov-co" style={{ gap: space[2] }}>
+        <SectionTitle
+          title={t("chg.title")}
+          right={
+            coView.sum !== null ? (
+              <View testID="job-ov-co-sum">
+                <T v="body" w="semibold" tabular>
+                  {signed(coView.sum)}
+                </T>
+              </View>
+            ) : undefined
+          }
+        />
+        {coMarks ? (
+          <View testID="job-ov-co-marks">
+            <T v="caption" w="medium" tone="mut">
+              {coMarks}
+            </T>
+          </View>
+        ) : null}
+        <ListGroup separate testID="job-ov-co-rows">
+          {coView.rows.slice(0, coShown).map((co) => changeOrderCard(co, changeOrders.indexOf(co), "overview"))}
+        </ListGroup>
+        {coShown < coView.rows.length ? (
+          // more than 3 (design review, DS PlaceCard «не больше 3»): the rest in «Сметы», where all of them stand under the estimate
+          <ListGroup testID="job-ov-co-all" inset={space[4]}>
+            <GroupRow compact chevron title={t("chg.ov.all", { n: coView.rows.length })} onPress={() => open("estimates")} />
+          </ListGroup>
+        ) : null}
+        {canAddChangeOrder ? (
+          <View testID="job-ov-co-more" style={{ alignSelf: "flex-start" }}>
+            <Button label={t("chg.ov.add")} icon="plus" variant="ghost" onPress={() => setChangeOrderOpen(true)} />
+          </View>
+        ) : null}
+      </View>
+    ) : null;
+
   /* ---------- sections ---------- */
   // AccessNote (BUILD-SPEC §1): the first line of the overview; the tech sees the code on the visit day and the day before
   const accessText = p?.accessNotes?.trim();
@@ -349,6 +420,8 @@ export default function JobScreen() {
       {!servable ? <Banner tone="warn" testID="job-no-service" title={t("client.st.doNotService")} hint={`${t("job5.noService")} ${t("job5.noServiceHint")}`} /> : null}
       {/* «Позиции · N» — the job's own lines (the technician reads them, changes nothing — server: app.is_staff) */}
       <JobLinesBlock job={j} />
+      {/* #3849 (decision #3848): the job's change orders on its main page — the tech finds his own here («Сметы» is hidden from him) */}
+      {coSection}
       {/* связанное: what the header does not name already (смета, задаток, расход, заказ) */}
       <RelatedBlock of={{ type: "job", id: j.id }} hide={["customer", "property", "estimate", "invoice"]} />
       <ListGroup testID="job-facts" inset={space[4]}>
@@ -435,28 +508,10 @@ export default function JobScreen() {
     );
   };
   const newEstimate = office && estimateHref && !j.estimateId && makes.some((m) => m.id === "estimate") ? () => router.push(estimateHref as never) : undefined;
-  // #3131 В3а (spec 82 §7, spec 74 п.3): «Доп. работы №N · CO-0001 · статус · +$X» under the estimate
-  const changeOrders = changeOrdersOf(db, j.id);
-  const changeOrderCard = (co: (typeof changeOrders)[number], i: number) => {
-    const v = CHANGE_ORDER_VIEW[co.status];
-    return (
-      <GroupRow
-        key={co.id}
-        testID={`job-co-${co.id}`}
-        lead={{ icon: "hammer" }}
-        title={t("chg.row", { n: co.seq ?? i + 1 })}
-        titleNote={co.number}
-        figureRight
-        value={`${co.amountCents < 0 ? "−" : "+"}${moneyWhole(Math.abs(co.amountCents))}`}
-        status={{ status: v.s, label: t(v.l), draft: v.d }}
-        onPress={() => router.push(`/change-order/${co.id}`)}
-      />
-    );
-  };
   const estimatesSection = estimates.length || changeOrders.length ? (
     <ListGroup separate testID="job-estimates">
       {estimates.map(estimateCard)}
-      {changeOrders.map(changeOrderCard)}
+      {changeOrders.map((co, i) => changeOrderCard(co, i))}
     </ListGroup>
   ) : (
     <View testID="job-money-no-estimate">
