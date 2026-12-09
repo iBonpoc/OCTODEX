@@ -27,7 +27,7 @@ exports.run = async (h) => {
   // the rail: on the left, 72 wide, no top pill and no bottom tabs
   const rail = await box(nav());
   h.expect(rail.x === 0 && Math.round(rail.width) === 72, `the rail on the left, 72 wide (${rail.x}, ${rail.width})`);
-  for (const name of ["Главная", "План", "Сообщения", "Звонки", "Клиенты"])
+  for (const name of ["Главная", "Календарь", "Сообщения", "Звонки", "Клиенты"])
     h.expect((await p.getByRole("tab", { name, exact: true }).locator("visible=true").count()) === 0, `no bottom/top tab «${name}» on 820/1280`);
   const title = await box(p.locator('[role="heading"][aria-level="1"]:visible').first());
   h.expect(title.x >= rail.width, `the screen starts right of the rail (${title.x})`);

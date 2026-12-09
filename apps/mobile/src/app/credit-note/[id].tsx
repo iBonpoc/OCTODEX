@@ -23,6 +23,7 @@ import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { ObjectScreen } from "@/ui/templates";
+import { recordLine } from "@/ui/recordLine";
 
 const DAY_MS = 86_400_000;
 
@@ -89,7 +90,9 @@ export default function CreditNoteScreen() {
       back={back}
       header={{
         testID: "cn-head",
-        title,
+        // DS §12.13 Д-шапка-8, вариант B (#3892, #3975): big — who it is for (the client), «Кредит-нота · CN-0001» over it
+        title: cust?.name || t("cn.title"),
+        record: cust?.name ? recordLine(t("cn.title"), n.number) : n.number || undefined,
         status,
         amount: money(n.amountCents),
         ...(job ? { link: { label: job.title, onPress: () => router.push(`/job/${job.id}`) } } : {}),
@@ -97,7 +100,7 @@ export default function CreditNoteScreen() {
       }}
       statusLine
       // the sum once, with its direction — to the client (design review п.6: never «−» beside «вернуть»)
-      subtitle={[t("cn.toClient", { amount: money(n.amountCents) }), cust?.name, day(n.createdAt)].filter(Boolean).join(" · ")}
+      subtitle={[t("cn.toClient", { amount: money(n.amountCents) }), day(n.createdAt)].filter(Boolean).join(" · ")}
       main={choice.chooses ? { label: mainLabel, onPress: () => setChoosing(true), testID: "cn-main" } : undefined}
       sections={[]}
       section=""
