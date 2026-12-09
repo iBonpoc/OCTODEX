@@ -56,6 +56,8 @@ export function Collapsible({
         accessibilityRole="button"
         accessibilityLabel={words}
         accessibilityState={{ expanded: isOpen }}
+        // the web reads `aria-expanded` only when it is set on the element (as SelectField does; found by Gutters №8, #4022)
+        {...({ "aria-expanded": isOpen } as object)}
         style={{ flexDirection: "row", alignItems: "center", gap: space[1], minHeight: size.hitMin }}
       >
         <T v="caption" w="semibold" tone="mut" numberOfLines={1}>

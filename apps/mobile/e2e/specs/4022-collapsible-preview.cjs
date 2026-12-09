@@ -14,7 +14,9 @@ exports.run = async (h) => {
   h.expect(b && Math.round(b.width) === 64 && Math.round(b.height) === 40, `the picture is 64 × 40 (${JSON.stringify(b)})`);
   h.expect(b && hb && b.x + b.width > hb.x + hb.width - 2, "the picture stands at the heading's right edge");
   h.expect((await p.getByTestId("showcase-collapsible-preview-body").count()) === 0, "shut by default");
+  h.expect((await head.getAttribute("aria-expanded")) === "false", "the web screen reader hears «свёрнуто» (aria-expanded=false)");
   await pic.click();
   await p.getByTestId("showcase-collapsible-preview-body").locator("visible=true").first().waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("showcase-collapsible-preview-body").locator("visible=true").count()) === 1, "the tap on the picture opened the part");
+  h.expect((await head.getAttribute("aria-expanded")) === "true", "and «развёрнуто» (aria-expanded=true)");
 };
