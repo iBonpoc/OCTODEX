@@ -21,6 +21,8 @@ export const unreadCount = (db: DB, role: Role, now: number = Date.now()) => bel
 /** where a notice opens: its estimate, invoice, or the late visit; nothing to open — no link */
 export function noticeHref(n: Notice): string | undefined {
   if (n.kind === "visit.late") return n.visitId ? `/visit/${n.visitId}` : undefined;
+  // #3867: a credit note's notice opens the credit note (its choice is there)
+  if (n.creditNoteId) return `/credit-note/${n.creditNoteId}`;
   // invoice.paid → the invoice when notifications.invoice_id comes (wave П); until then its estimate or job
   if (n.estimateId) return `/estimate/${n.estimateId}`;
   if (n.jobId) return `/job/${n.jobId}`;

@@ -192,6 +192,34 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
           </Card>
         </View>
       ) : null}
+      {/* #3867 (spec 82 §15.7): a minus past what the client paid — what is owed to them, then what became of it */}
+      {approved && data.creditNote ? (
+        <View testID="cop-credit">
+          <Card status={data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? "info" : "ok"}>
+            <T v="caption" tone="mut">{`${t("cn.title")} ${data.creditNote.number}`}</T>
+            {data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? (
+              <View testID="cop-credit-owed">
+                <T v="body" w="semibold">{t("chg.creditNoteClient", { amount: money(data.creditNote.remainingCents) })}</T>
+              </View>
+            ) : null}
+            {data.creditNote.refundedCents > 0 ? (
+              <View testID="cop-credit-refunded">
+                <T v="body">{`${t("cn.doc.refunded")}: ${money(data.creditNote.refundedCents)}`}</T>
+              </View>
+            ) : null}
+            {data.creditNote.appliedCents > 0 ? (
+              <View testID="cop-credit-applied">
+                <T v="body">{`${t("cn.doc.applied", { number: data.creditNote.appliedTo.join(", ") })}: ${money(data.creditNote.appliedCents)}`}</T>
+              </View>
+            ) : null}
+            {data.creditNote.remainingCents > 0 && data.creditNote.autoCredit ? (
+              <View testID="cop-credit-next">
+                <T v="body">{`${t("cn.doc.next")}: ${money(data.creditNote.remainingCents)}`}</T>
+              </View>
+            ) : null}
+          </Card>
+        </View>
+      ) : null}
       {data.status === "sent" || canSignAfter ? (
         <View key={round} testID="cop-sign" style={{ gap: space[3] }}>
           <T v="body">{canSignAfter ? t("chg.p.signAfter") : t("chg.p.ask")}</T>

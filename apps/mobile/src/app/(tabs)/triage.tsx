@@ -65,6 +65,8 @@ export default function Triage() {
       case "leadOrphan":
         return <Button label={t("fr7.handOver")} icon="user" onPress={() => router.push(attentionHref(it))} />;
       case "taskOrphan":
+      // #3867: a credit note waits — open it, where «Вернуть или зачесть» is
+      case "creditNote":
         return <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(attentionHref(it))} />;
       // #2048: the job done with money not invoiced — open the job, where its «Выставить остаток» is
       case "jobNotInvoiced":

@@ -62,7 +62,7 @@ import { AttrBody, CornerMethodPick, DsAttrsView, QuickLength, RunAttrsView, Win
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { MeasurePhotos } from "./Photos";
-import { fmtLen } from "../canvas/format";
+import { fmtLen, type LenUnit } from "../canvas/format";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, relink } from "../data";
@@ -304,6 +304,9 @@ function DrawCanvas() {
   const [layers, setLayers] = useState({ grid: true, labels: true, ds: true });
   /** the gutter just drawn: its length by hand at once (просьба основателя 08.11) */
   const [quickRun, setQuickRun] = useState<string | null>(null);
+  // #3919: the unit picked in a length window — the next length windows of this canvas open in it; leaving the canvas (or another
+  // measurement) gives the company's format back; never stored (the unit's setting is the company's)
+  const [lenUnit, setLenUnit] = useState<LenUnit | null>(null);
   /** a length label tapped (founder 09.11): the length of that gutter, without its properties */
   const [lenEdit, setLenEdit] = useState<string | null>(null);
   /** the length sheet is open for a gutter that grew straight on from its end (not a new one): «Отменить» undoes the growth */
@@ -1336,6 +1339,14 @@ function DrawCanvas() {
   // re-reads the stored map in one queue; the entries of measurements that are gone are pruned once the phone's data is loaded (not at the
   // delete, which has «Отменить»)
   const mId = m?.id ?? null;
+  // #3919: another measurement on the same screen — its length windows start in the company's format again
+  const unitFor = useRef(mId);
+  useEffect(() => {
+    // a new drawing gets its id at the first gutter: that is the same canvas, the unit stays
+    const was = unitFor.current;
+    unitFor.current = mId;
+    if (was && was !== mId) setLenUnit(null);
+  }, [mId]);
   /** the measurement whose entry the screen holds now (read and adopted): writes go only after that */
   const adopted = useRef<string | null>(null);
   useEffect(() => {
@@ -1978,11 +1989,11 @@ function DrawCanvas() {
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={deleteNow} onClose={() => setAskDelete(null)} />
       <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} />
       <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false}>
-        {editRun ? <QuickLength key={editRun.id} fmt={ch.lenFormat} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
+        {editRun ? <QuickLength key={editRun.id} fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
       </InputWindow>
       {/* «Ещё свойства ›» (spec 72 С3): the gutter's whole window opens once the length window has gone — never two at once (#743) */}
       <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { setSelected(id); setSheet(true); } }}>
-        {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onTyped={(n) => { quickTyped.current = n; }} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
+        {quick ? <QuickLength fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onTyped={(n) => { quickTyped.current = n; }} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
       </InputWindow>
       {/* «Gutter end · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
       {/* #3830 (design-reviewer + crm-reviewer 09.12): no fields, only actions — an action sheet: each row done at once with «Вернуть»,

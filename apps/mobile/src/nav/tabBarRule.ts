@@ -47,6 +47,8 @@ export const NO_TAB_BAR = [
 export const WITH_TAB_BAR = [
   // #3131 В3б: the card of «Доп. работы» is an object: it keeps the tab bar, its step in the content (as the job)
   "change-order/[id]",
+  // #3867: the card of a credit note is an object, as «Доп. работы»: the bar stays, its step in the content
+  "credit-note/[id]",
   "index", "inbox",
   "calls", "catalog", "client/imports", "clients", "company",
   // #3076 «Фото и файлы» клиента: a list of the client's photos — the bar stays, as on the client's card

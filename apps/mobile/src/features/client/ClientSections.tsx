@@ -8,6 +8,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { creditLeft } from "@/features/payments/creditNote";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -98,7 +99,7 @@ export function useClientFacts(c: Customer) {
   const status = statusOf(c);
   const state: ClientState = clientStateOf(status, { owesCents: office ? m.owesCents : 0, jobs: r.jobs.length, paidCents: office ? m.paidTotalCents : 0, toBillCents });
   const advanceCents = office ? (db.advances ?? []).filter((a) => a.customerId === c.id).reduce((s, a) => s + a.amountCents, 0) : 0;
-  const hasMoney = office && (r.invoices.length > 0 || r.receipts.length > 0 || toBillCents > 0 || advanceCents > 0);
+  const hasMoney = office && (r.invoices.length > 0 || r.receipts.length > 0 || toBillCents > 0 || advanceCents > 0 || (db.creditNotes ?? []).some((n) => n.customerId === c.id));
   const nextVisit = visits.find((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0);
   // the tech's own visit of today or tomorrow: his «В путь»
   const techVisit = !office ? visits.find((v) => isOpenVisit(v) && [0, 1].includes(dayOffsetOf(isoDayKey(v.start))) && v.jobId) : undefined;
@@ -614,6 +615,28 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
         ]}
       />
       <GroupedList>
+        {/* #3867 (spec 82 §15.7): «Кредит клиента $X · N дн.» — the client's credit notes, the open ones first (the office's) */}
+        <ListGroup separate title={t("cn.listTitle")} testID="client-credit-notes">
+          {(f.office ? (db.creditNotes ?? []).filter((n) => n.customerId === c.id) : [])
+            .sort((a, b) => (a.status === b.status ? b.createdAt.localeCompare(a.createdAt) : a.status === "open" ? -1 : 1))
+            .map((n) => (
+              <GroupRow
+                key={n.id}
+                testID={`client-cn-${n.id}`}
+                lead={{ icon: "receipt" }}
+                title={`${t("cn.title")} ${n.number}`}
+                subtitle={
+                  n.status === "open"
+                    ? t("cn.clientCredit", { amount: moneyWhole(creditLeft(n)), n: Math.max(0, Math.floor((Date.now() - Date.parse(n.createdAt)) / 86_400_000)) })
+                    : day(n.createdAt)
+                }
+                figureRight
+                value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
+                status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                onPress={() => router.push(`/credit-note/${n.id}`)}
+              />
+            ))}
+        </ListGroup>
         <ListGroup separate title={t("client.invoices")} testID="client-invoices">
           {r.invoices.map((inv) => {
             const ic = invoiceChip(inv);
