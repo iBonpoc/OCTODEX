@@ -18,6 +18,7 @@ import { withOptional } from "@/ui/floatLabelRule";
 import { useI18n, type DictKey } from "@/i18n";
 import { assigneesOf, atMinute, canPlan, visitWhen, wholeDay, canReschedule, dayVisits, formHours, formWarnings, freeSlots, jobRollsBack, leadRollsBack, SCHEDULE_DEFAULTS } from "@/features/schedule";
 import { nearestWindows } from "@/features/visitWindows";
+import { startItems } from "@/features/visitStartRule";
 import { arrivalWindow, businessHoursOf, clientDate, companyTime, companyTz, scheduleSettingsOf } from "@/features/scheduleSettings";
 import { AssignSheet } from "@/features/sheets";
 import { dayOffsetOf } from "@/features/DatePick";
@@ -39,10 +40,6 @@ import { NO_UNDO } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 
 export type VisitFormValue = { start: string; durationMin: number; techId: ID | null; assigneeIds: ID[]; note: string; allDay?: boolean };
-
-/** «Начало ⌄»: the first 12 free slots as before (a menu, not a sheet: MENU_MAX), the chosen minute always among them */
-export const startMinutes = (slots: number[], chosen: number): number[] =>
-  (slots.slice(0, 12).includes(chosen) ? slots.slice(0, 12) : [...slots.slice(0, 11), chosen]).sort((x, y) => x - y);
 
 /** a day of the company, `offset` days after its today (the form works on the company's calendar, П4b) */
 const dayAt = (offset: number) => addDays(todayKey(), offset);
@@ -105,6 +102,8 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
   const value: VisitFormValue = { start, durationMin: len, techId, assigneeIds: techIds, note, allDay: allDay || undefined };
   return {
     value, day, hours, dayOffset, setDayOffset, duration, setDuration, techId, techIds, setTechId, toggleTech, note, setNote, slots, startMin,
+    // #3780 п.4: «Начало» — every step of the day with what it is (free / busy / outside hours)
+    startItems: startItems(db, { techId: techIds, day, durationMin: len, exceptId: init.exceptId }, startMin, { hours, from: SCHEDULE_DEFAULTS.earliestMin, to: SCHEDULE_DEFAULTS.latestMin }),
     setMinute, warnings, past: warnings.some((w) => w.key === "past"), exceptId: init.exceptId,
     allDay, setAllDay, allowAllDay: !!init.allowAllDay,
     dirty: dayOffset !== initDay || duration !== initDur || techIds.join() !== initTechs.join() || note.trim().length > 0 || (minute !== null && !initStart) || allDay !== (!!init.allDay && !!init.allowAllDay),
@@ -166,25 +165,20 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
         <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} />
       ) : null}
       {f.allDay ? null : (<>
-      {/* «Начало» once: the row says it (the old caption over the chips is gone, review of 5б) */}
+      {/* #3780 п.4 (DS А8 «Время», З19): «Начало» — ОДНО поле, без «− время +»: один список по времени, у строки — свободно / занято / нерабочее */}
       <View style={{ gap: space[1] }}>
-        {/* «Начало ⌄» — the free slots of the day (display only: the busy rule is formWarnings/freeSlots, unchanged); ± below */}
-        {f.slots.length ? (
-          <SelectField<string>
-            testID="vf-start"
-            label={t("sch.start")}
-            value={String(f.startMin)}
-            items={startMinutes(f.slots, f.startMin).map((m) => ({ key: String(m), label: time(atMinute(f.day, m)) }))}
-            onChange={(k) => f.setMinute(Number(k))}
-          />
-        ) : (
-          <T v="caption" tone="mut">{t("vf.noSlots")}</T>
-        )}
-        <RowView style={{ justifyContent: "space-between" }}>
-          <IconButton icon="minus" label={`${t("vf.otherTime")} −${f.hours.stepMin}`} onPress={() => f.setMinute(Math.max(SCHEDULE_DEFAULTS.earliestMin, f.startMin - f.hours.stepMin))} />
-          <T v="title" tabular>{time(f.value.start)}</T>
-          <IconButton icon="plus" label={`${t("vf.otherTime")} +${f.hours.stepMin}`} onPress={() => f.setMinute(Math.min(SCHEDULE_DEFAULTS.latestMin, f.startMin + f.hours.stepMin))} />
-        </RowView>
+        <SelectField<string>
+          testID="vf-start"
+          label={t("sch.start")}
+          value={String(f.startMin)}
+          items={f.startItems.map((s) => ({
+            key: String(s.minute),
+            label: time(atMinute(f.day, s.minute)),
+            subtitle: s.state === "busy" ? t("vf.startBusy", { ranges: (s.busy ?? []).map(range).join(", ") }) : t(s.state === "free" ? "vf.startFree" : "vf.startOff"),
+          }))}
+          onChange={(k) => f.setMinute(Number(k))}
+        />
+        {f.slots.length ? null : <T v="caption" tone="mut">{t("vf.startNoFree")}</T>}
       </View>
       <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />
       </>)}
