@@ -140,7 +140,7 @@ export default function CatalogItemScreen() {
           testID="catalog-unit"
           label={t("cat.unitLabel")}
           value={ownUnit ? OWN : it.unit}
-          items={[...UNITS.map((u) => ({ key: u as string, label: u })), { key: OWN, label: t("est.row.unitOwn") }]}
+          items={[...UNITS.map((u) => ({ key: u as string, label: u })), { key: OWN, label: t("est.row.unitOwn"), own: true }]}
           onChange={(u) => (u === OWN ? setPickedOwn(true) : (setPickedOwn(false), set({ unit: u })))}
         />
         {ownUnit ? <TextField type="unit" value={it.unit} onChangeText={(v) => set({ unit: v })} placeholder="ea" label={t("est.row.unitOwn")} testID="catalog-unit-own" /> : null}

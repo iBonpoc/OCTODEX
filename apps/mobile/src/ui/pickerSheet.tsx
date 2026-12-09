@@ -24,6 +24,8 @@ export interface PickerItem<K extends string> {
   leading?: Leading;
   /** «Ничего», «As the other part», «Unpainted»: their own group over the list (DS §9б.5) */
   top?: boolean;
+  /** «Своя…» — a value the person types in a field under the row: last, its own group after a line, the `pencil` (DS §9б.2, #3780) */
+  own?: boolean;
   /** #3247 (DS А3 «Недавние / Все»): one of the recent — its own group «Недавние» over «Все» */
   recent?: boolean;
   /** read by the search, not shown (a phone, a company): from 3 digits the phone's digits match, any part */

@@ -2876,6 +2876,7 @@ export const es: Dict = {
   "ds.count.hint": "Nombre a la izquierda, valor en el campo, cantidad con el contador; la palabra del contador solo la lee el lector de pantalla.",
   "ds.count.name": "Codo A",
   "ds.select.error": "Elija una unidad",
+  "ds.select.own": "Unidad con «Otra…»: la última, su propio grupo, con el lápiz",
   "ds.select.tenth": "Doce, el décimo elegido: la hoja de lista se abre en él",
   "ds.select.twelve": "Doce elementos: hoja de lista (más de seis)",
   "ds.select.twenty": "Más de doce (20): una hoja con búsqueda",
