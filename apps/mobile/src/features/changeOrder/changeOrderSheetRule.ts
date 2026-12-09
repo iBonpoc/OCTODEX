@@ -2,7 +2,8 @@
  * The rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7, spec 75 §5): who may write a job's change order, the lines it
  * starts with from a catalog item, what the main step reads and when it is ready. Pure: test/changeOrderSheet.test.ts.
  */
-import type { CustomLine } from "@octo/estimating-engine";
+import { changeOrderFloorCents, type CustomLine } from "@octo/estimating-engine";
+import { contractInvoices } from "@/features/contractKind";
 import type { ChangeOrder, ChangeOrderLine, ChangeOrderStatus, DB, ID, Role } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import type { StatusName } from "@octo/design-tokens";
@@ -51,12 +52,16 @@ export function changeOrderWriter(d: Pick<DB, "jobs" | "visits" | "me" | "estima
 /** who sees the sums in the sheet: the office and sales (they price what they sell — spec 82 §7 «по праву на сметы»); not the tech */
 export const sheetShowsMoney = (role: Role): boolean => role !== "tech";
 
-/** an estimate line of the sheet → the change order's line as the server keeps it (the unit and the group stay on the phone) */
-export const toChangeOrderLine = (l: CustomLine, costsVisible: boolean): ChangeOrderLine => ({
+/**
+ * an estimate line of the sheet → the change order's line as the server keeps it (the unit and the group stay on the phone).
+ * `remove` (#3854, «Убрать из работ»): the line takes work away — its price goes with a minus (the quantity stays above zero,
+ * as the server's check wants it); the person types the price as it is, the sheet gives the sign
+ */
+export const toChangeOrderLine = (l: CustomLine, costsVisible: boolean, remove = false): ChangeOrderLine => ({
   id: l.id,
   name: l.name.trim(),
   quantity: String(l.quantity).trim(),
-  unitPriceCents: l.unitPriceCents,
+  unitPriceCents: remove ? -Math.abs(l.unitPriceCents) : l.unitPriceCents,
   taxable: true,
   ...(l.optional ? { isOptional: true, selected: !!l.selected } : {}),
   ...(costsVisible && l.unitCostCents !== undefined ? { unitCostCents: l.unitCostCents } : {}),
@@ -67,6 +72,22 @@ export function sheetReady(lines: readonly CustomLine[]): boolean {
   if (!lines.length) return false;
   return lines.every((l) => l.name.trim().length > 0 && /^\d*\.?\d+$/.test(String(l.quantity).trim()) && Number(l.quantity) > 0);
 }
+
+/**
+ * How much a change order may take off the job (#3854, spec 82 §14.3 Ф1–Ф3, Ф7): the job's sum down to what is billed — the
+ * engine's floor (changeOrderFloorCents: every sent contract invoice but the final + what is paid on the final), as the
+ * store's approval and the server's change_order_approve count it. Never below 0: all billed — nothing to take off (the rest is
+ * a credit note, #3867).
+ */
+export function removeLimitCents(d: Pick<DB, "jobs" | "invoices">, jobId: ID): number {
+  const job = d.jobs.find((j) => j.id === jobId);
+  if (!job) return 0;
+  const invoices = contractInvoices(d, jobId).map((i) => ({ ...i, kind: i.kind ?? "final" }));
+  return Math.max(0, job.amountCents - changeOrderFloorCents(invoices));
+}
+
+/** the sheet's minus goes past the limit: the change order's sum (with its tax) below −limit */
+export const overRemoveLimit = (amountCents: number, limitCents: number): boolean => amountCents < 0 && -amountCents > limitCents;
 
 /** «Добавить · +$450.00» for who sees the sums, «Добавить» for the tech (spec 82 §7: the tech does not see the sums) */
 export function addLabel(word: string, cents: number, showMoney: boolean, money: (c: number) => string): string {
