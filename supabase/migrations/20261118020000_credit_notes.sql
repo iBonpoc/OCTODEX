@@ -605,6 +605,9 @@ begin
   if (select x.credit_note_id from public.refunds x where x.id = (v_out ->> 'id')::uuid) is distinct from n.id then
     raise exception 'key used' using errcode = '23505';
   end if;
+  -- the answer tells the tax the row keeps now — the credit note's, not the payment's (review К1 п.5)
+  v_out := v_out || (select jsonb_build_object('tax_cents', x.tax_cents, 'net_cents', x.net_cents)
+                       from public.refunds x where x.id = (v_out ->> 'id')::uuid);
   n := app.credit_note_sync(n.id);
   return v_out || jsonb_build_object('credit_note', app.credit_note_json(n));
 end;
@@ -1226,7 +1229,8 @@ begin
          set total_cents = v_fin_total,
              tax_cents = least(tax_cents, v_fin_total),
              subtotal_cents = greatest(0, v_fin_total - least(tax_cents, v_fin_total) + discount_cents),
-             revision = revision + case when status = 'sent' then 1 else 0 end
+             -- review К1 п.3: a sum that did not move (a payment on its way holds it) is no new revision
+             revision = revision + case when status = 'sent' and total_cents <> v_fin_total then 1 else 0 end
        where id = fin.id returning * into fin;
     end if;
   end if;

@@ -50,6 +50,7 @@ import { docForSave, newToken, normalizeDoc, storedDoc, summarize } from "@/feat
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
+import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
 import {
@@ -2107,7 +2108,7 @@ export function StoreProvider({
         // #3131: the invoices an approved change order made are marked — the final paid in full, the payment goes into them
         const jobInvoices = v.jobId ? withChangeOrderMarks(contractInvoices(d0, v.jobId), d0.changeOrders) : [];
         // the same amount the screen showed (features/visitDue.ts) — the money in the tech's hand
-        const plan = job ? visitPayment(job.amountCents, jobInvoices) : { amountCents: 0, into: "none" as const, overCents: 0 };
+        const plan = job ? visitPayment(job.amountCents, jobInvoices, undefined, jobCreditCents(d0, job.id)) : { amountCents: 0, into: "none" as const, overCents: 0 };
         // the final invoice the engine counted (void ones never reach the phone: repo.ts loads live invoices only)
         const finalInv =
           plan.into === "final" ? jobInvoices.find((i) => i.kind === "final") : plan.into === "co" && plan.index != null ? jobInvoices[plan.index] : undefined;

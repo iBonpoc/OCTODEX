@@ -101,7 +101,7 @@ const KINDS = ["rescission", "cancellation", "goodwill", "other"] as const;
 export const REFUSALS = [
   "refund_above_available", "refund_disputed", "refund_in_progress", "refund_not_refundable", "refund_not_stripe",
   // #3867: the credit note's own words (credit_note_stripe_refund_open) and the guard of an ordinary refund past it
-  "refund_credit_note_open", "credit_note_closed", "credit_note_above_remaining", "credit_note_other_job",
+  "refund_credit_note_open", "credit_note_closed", "credit_note_above_remaining", "credit_note_other_job", "key used",
 ] as const;
 const json = (status: number, body: unknown): Res => ({ status, body: JSON.stringify(body), headers: { ...CORS, "Content-Type": "application/json" } });
 

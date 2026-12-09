@@ -12,7 +12,7 @@ import { businessHoursOf, companyTz, scheduleSettingsOf } from "./scheduleSettin
 import { dayKeyIn } from "./zone";
 import { isSnoozed } from "@/features/attentionSnooze";
 import { jobAwaitingClose } from "@/features/jobDone";
-import { isContractKind } from "@/features/contractKind";
+import { isContractKind, jobCreditCents } from "@/features/contractKind";
 import { goneId } from "./team";
 import type { DictKey } from "@/i18n";
 import { rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@/data/outboxRejected";
@@ -299,7 +299,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       const byJob = new Map<ID, typeof db.invoices>();
       for (const i of db.invoices) if (i.jobId && isContractKind(i.kind)) byJob.set(i.jobId, [...(byJob.get(i.jobId) ?? []), i]);
       for (const j of done) {
-        const left = contractStatement(j.amountCents, byJob.get(j.id) ?? []).toInvoice;
+        const left = contractStatement(j.amountCents, byJob.get(j.id) ?? [], jobCreditCents(db, j.id)).toInvoice;
         if (!(left > 0)) continue;
         const c = db.customers.find((x) => x.id === (j.customerId ?? db.properties.find((p) => p.id === j.propertyId)?.customerId));
         out.push({ id: `noinv-${j.id}`, kind: "jobNotInvoiced", refId: j.id, name: c?.name ?? "", label: "att.notInvoiced", params: { name: c?.name ?? "", title: j.title }, chip: "att.notInvoicedChip", status: "warn", amountCents: left, score: 820 });

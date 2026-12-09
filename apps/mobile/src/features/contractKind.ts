@@ -17,10 +17,15 @@ export const contractInvoices = (d: Pick<DB, "invoices">, jobId: ID): Invoice[] 
  * progress / final invoices, as the server's app.job_contract_billed. One answer for the job screen's «Выставить
  * остаток», the invoice PDF and «Требует внимания»; a standalone or recurring invoice never lowers it.
  */
-export function contractToInvoiceCents(d: Pick<DB, "invoices">, job: Pick<Job, "id" | "amountCents">): number {
+export function contractToInvoiceCents(d: Pick<DB, "invoices"> & Pick<Partial<DB>, "creditNotes">, job: Pick<Job, "id" | "amountCents">): number {
   if (!Number.isFinite(job.amountCents) || !(job.amountCents > 0)) return 0;
-  return contractStatement(job.amountCents, contractInvoices(d, job.id)).toInvoice;
+  return contractStatement(job.amountCents, contractInvoices(d, job.id), jobCreditCents(d, job.id)).toInvoice;
 }
+
+/** #3867 (spec 82 §15, review К1 п.2): Σ the job's credit notes — they bill the job back (the server's app.job_contract_billed),
+ *  so «осталось выставить», a new invoice's limit and a visit's payment count net of them */
+export const jobCreditCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
+  (d.creditNotes ?? []).filter((n) => n.jobId === jobId).reduce((s, n) => s + n.amountCents, 0);
 
 /**
  * review of #2061: what kind the rest of the contract is issued as — a final, unless the job already has a live one

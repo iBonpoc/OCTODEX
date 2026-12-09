@@ -262,6 +262,28 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(server.sends.filter((x) => x.op.k === "co.approve")).toEqual([]);
   });
 
+  it("#3867 (ревью К1 п.6). ДАНО облако, финал $1,080.00 оплачен целиком, отправленные доп. работы −$300.00. КОГДА «Клиент согласился». ТОГДА одобрение уходит на сервер, своей кредит-ноты телефон не заводит (её заведёт сервер), оплаченный счёт не меняется", async () => {
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    const seed = withJob(makeSeed());
+    const job = seed.jobs[0]!;
+    const paid = { ...seed, invoices: seed.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 108000 } : i)) };
+    const sent = { id: "co-minus", jobId: job.id, seq: 1, number: "CO-0001", lines: [line("-1", 30000)], amountCents: -30000, taxCents: 0, status: "sent" as const, rowVersion: 1 };
+    server.loads.splice(0).forEach((d) => d.resolve({ ...paid, me: "u1", changeOrders: [sent] }));
+    await settle();
+    expect(valueOf(r).mode).toBe("cloud");
+    expect(valueOf(r).approveChangeOrder("co-minus", "manual").ok).toBe(true);
+    await settle();
+    await new Promise((res) => setTimeout(res, 50));
+    const d = valueOf(r).db;
+    expect(d.creditNotes ?? []).toEqual([]);
+    expect(d.creditApplications ?? []).toEqual([]);
+    expect(d.invoices.find((i) => i.id === "fin")).toMatchObject({ totalCents: 108000, paidCents: 108000 });
+    // the approval goes to the server (it waits its turn in the queue) — the server makes the credit note
+    expect([...server.sends.map((x) => x.op.k), ...(valueOf(r).queue as { label?: string }[]).map((q) => q.label)]).toContain("co.approve");
+  });
+
   it("С14. ДАНО черновик. КОГДА удалить. ТОГДА его нет; одобренные не удаляются", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;

@@ -10,7 +10,7 @@
 import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
-import { contractInvoices, isContractKind } from "@/features/contractKind";
+import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
@@ -147,7 +147,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   // of this contract), as the server's app.job_contract_billed; a standalone / recurring invoice shows no «Договор» line,
   // and an older final with no kind lists its «less» lines as a final
   const jobInvoices = inv.jobId ? contractInvoices(db, inv.jobId) : [];
-  const st = job ? contractStatement(job.amountCents, jobInvoices) : null;
+  const st = job ? contractStatement(job.amountCents, jobInvoices, jobCreditCents(db, job.id)) : null;
   const prior = jobInvoices.filter((i) => i.id !== inv.id && (i.sentAt ?? "") <= (inv.sentAt ?? "~"));
   // #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — instead of one
   // «Договор» line, and «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent (§14.3 Ф3)

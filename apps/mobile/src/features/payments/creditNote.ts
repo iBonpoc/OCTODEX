@@ -11,14 +11,26 @@ import { mayRefund, refundable } from "./refund";
 export type CreditNoteError =
   | "credit_note_closed" | "credit_note_above_remaining" | "credit_note_other_client" | "credit_note_other_job"
   | "credit_note_invoice_not_open" | "refund_above_available" | "refund_through_stripe" | "not_allowed" | "company_closed"
-  | "retry_later" | "offline" | "failed";
+  | "retry_later" | "offline" | "failed"
+  /** review К1 п.4: a refund's own refusals on the way (the payment's dispute, Stripe's no, another refund on its way) and a
+   *  key already used by another refund (the next try is a new key) */
+  | "refund_disputed" | "refund_not_refundable" | "refund_in_progress" | "stripe_refused" | "not_configured" | "live_refused" | "key_used";
 const KNOWN: CreditNoteError[] = [
   "credit_note_closed", "credit_note_above_remaining", "credit_note_other_client", "credit_note_other_job",
   "credit_note_invoice_not_open", "refund_above_available", "refund_through_stripe",
+  "refund_disputed", "refund_not_refundable", "refund_in_progress", "stripe_refused", "not_configured", "live_refused",
+  "retry_later", "not_allowed", "company_closed", "offline",
 ];
 /** the server's word → ours (cn.err.*); anything else — «failed» */
 export const creditNoteError = (word: unknown): CreditNoteError =>
-  typeof word === "string" ? (KNOWN.find((k) => word.includes(k)) ?? "failed") : "failed";
+  typeof word === "string" ? (/key used/.test(word) ? "key_used" : (KNOWN.find((k) => word.includes(k)) ?? "failed")) : "failed";
+/** a final «no»: nothing was refunded or credited under this key — the next try is a new key; anything else may have been
+ *  kept: the same key again (never twice) */
+export const CREDIT_FINAL: CreditNoteError[] = [
+  "credit_note_closed", "credit_note_above_remaining", "credit_note_other_client", "credit_note_other_job",
+  "credit_note_invoice_not_open", "refund_above_available", "refund_through_stripe", "refund_disputed", "refund_not_refundable",
+  "stripe_refused", "not_configured", "live_refused", "not_allowed", "company_closed", "key_used", "offline",
+];
 
 /** «Зачесть» — owner, admin, office (spec 82 §15.4; the demo's «director» and «office»); «Вернуть» — as every refund */
 export const mayCredit = (serverRole: string | null | undefined, mode: "cloud" | "demo", appRole?: string): boolean =>
@@ -30,22 +42,30 @@ export const creditLeft = (n: Pick<CreditNote, "amountCents" | "refundedCents" |
 
 /** the payments of the credit note's job a refund may go back by (its invoices'), with the most each may give back */
 export function creditRefundSources(
-  db: { payments: Payment[]; invoices: Invoice[] },
+  db: { payments: Payment[]; invoices: Invoice[]; jobs?: { id: string; amountCents: number }[] },
   n: CreditNote,
 ): { payment: Payment; maxCents: number }[] {
   const jobInvoices = new Set(db.invoices.filter((i) => i.jobId === n.jobId).map((i) => i.id));
   const pays = db.payments.filter((p) => p.invoiceId !== null && jobInvoices.has(p.invoiceId));
-  const jobNet = sumCents(pays.map((p) => p.amountCents));
+  // what the job received net above its sum now (the server's credit_refund_check: never more than the overpayment)
+  const job = db.jobs?.find((j) => j.id === n.jobId);
+  const received = sumCents(pays.map((p) => p.amountCents));
+  const jobNet = job ? Math.max(0, received - job.amountCents) : received;
   return pays
     .map((payment) => ({ payment, maxCents: creditRefundLimit(creditLeft(n), refundable(payment), jobNet) }))
     .filter((x) => x.maxCents > 0);
 }
 
 /** the client's invoices a credit may pay: sent, of the same client, owing — with the most each may take */
-export function creditApplyTargets(db: { invoices: Invoice[] }, n: CreditNote): { invoice: Invoice; maxCents: number }[] {
+export function creditApplyTargets(
+  db: { invoices: Invoice[]; pendingPayments?: { invoiceId: string | null; amountCents: number }[] },
+  n: CreditNote,
+): { invoice: Invoice; maxCents: number }[] {
+  // review К1 п.4: a payment on its way already covers its part (the server's credit_note_apply the same)
+  const pending = (id: string) => sumCents((db.pendingPayments ?? []).filter((p) => p.invoiceId === id).map((p) => p.amountCents));
   return db.invoices
     .filter((i) => i.customerId === n.customerId && i.status !== "void")
-    .map((invoice) => ({ invoice, maxCents: creditApplyLimit(creditLeft(n), invoiceOwes(invoice)) }))
+    .map((invoice) => ({ invoice, maxCents: creditApplyLimit(creditLeft(n), Math.max(0, invoiceOwes(invoice) - pending(invoice.id))) }))
     .filter((x) => x.maxCents > 0);
 }
 

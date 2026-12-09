@@ -39,11 +39,15 @@ export async function creditNoteRefund(a: { creditNoteId: string; paymentId: str
   }
 }
 
-/** a card / ACH payment Stripe took: through stripe-refund (the note's sums come with the next load) */
-export async function creditNoteRefundStripe(a: { creditNoteId: string; paymentId: string; amountCents: number; reason: string | null; key: string; online: boolean }) {
-  if (!a.online) return { ok: false as const, error: "offline" as const };
-  return refundStripe({ paymentId: a.paymentId, amountCents: a.amountCents, reasonKind: "other", reason: a.reason, key: a.key, creditNoteId: a.creditNoteId });
+/** a card / ACH payment Stripe took: through stripe-refund (the note's sums come with the next load). Review К1 п.1: the
+ *  edge's refusals are read as the credit note's words (credit_note_closed, above_remaining, …), never «failed» */
+export async function creditNoteRefundStripe(a: { creditNoteId: string; paymentId: string; amountCents: number; reason: string | null; key: string; online: boolean }): Promise<CreditNoteStripeAnswer> {
+  if (!a.online) return OFFLINE as { ok: false; error: CreditNoteError };
+  const r = await refundStripe({ paymentId: a.paymentId, amountCents: a.amountCents, reasonKind: "other", reason: a.reason, key: a.key, creditNoteId: a.creditNoteId });
+  if (r.ok) return { ok: true, status: r.status === "pending" ? "pending" : "succeeded" };
+  return { ok: false, error: creditNoteError(r.word ?? r.error) };
 }
+export type CreditNoteStripeAnswer = { ok: true; status: "succeeded" | "pending" } | { ok: false; error: CreditNoteError };
 
 export async function creditNoteApply(a: { creditNoteId: string; invoiceId: string; amountCents: number; online: boolean }): Promise<CreditNoteAnswer> {
   if (!a.online) return OFFLINE;

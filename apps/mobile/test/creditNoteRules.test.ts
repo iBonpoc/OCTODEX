@@ -79,3 +79,25 @@ describe("unit:creditNoteRules — #3867", () => {
       .toEqual({ id: "a", creditNoteId: "n", invoiceId: "i", amountCents: 300, createdAt: "t" });
   });
 });
+
+describe("unit:creditNoteRules — review К1 tails (#3867 wave 3)", () => {
+  it("п.1/п.4: the edge's and the database's refusals read as the credit note's words; «key used» — its own", () => {
+    expect(creditNoteError("credit_note_closed")).toBe("credit_note_closed");
+    expect(creditNoteError("refund_disputed")).toBe("refund_disputed");
+    expect(creditNoteError("refund_not_refundable")).toBe("refund_not_refundable");
+    expect(creditNoteError("stripe_refused")).toBe("stripe_refused");
+    expect(creditNoteError("key used")).toBe("key_used");
+    expect(creditNoteError("something else")).toBe("failed");
+  });
+  it("п.4: a payment on its way already covers its part — the credit takes only the rest of the invoice", () => {
+    const targets = creditApplyTargets(
+      { invoices: [inv("i2", { jobId: "j2", totalCents: 50000, paidCents: 0 })], pendingPayments: [{ invoiceId: "i2", amountCents: 40000 }] },
+      cn(),
+    );
+    expect(targets.map((x) => x.maxCents)).toEqual([10000]);
+  });
+  it("refund limit: never more than the job received above its sum now (the server's credit_refund_check)", () => {
+    const db = { payments: [pay("p1", "fin", 100000)], invoices: [inv("fin")], jobs: [{ id: "j1", amountCents: 85000 }] };
+    expect(creditRefundSources(db, cn()).map((x) => x.maxCents)).toEqual([15000]);
+  });
+});
