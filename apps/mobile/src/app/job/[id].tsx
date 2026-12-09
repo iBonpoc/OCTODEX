@@ -197,12 +197,12 @@ export default function JobScreen() {
     const unagreed = unagreedChangeOrders(db, j.id);
     if (unagreed.length > 0) {
       const k = await ask({
-        title: t("chg.done.title", { n: String(unagreed.length) }),
-        text: t("chg.done.text"),
+        title: t("chg.done.title"),
+        text: t("chg.done.text", { n: String(unagreed.length) }),
         actions: [
           { key: "back", label: t("chg.done.back"), tone: "cancel", testID: "job-done-co-back" },
           { key: "open", label: t("chg.done.open"), tone: "primary", testID: "job-done-co-open" },
-          { key: "done", label: t("chg.done.anyway"), tone: "danger", testID: "job-done-co-anyway" },
+          { key: "done", label: t("chg.done.anyway"), testID: "job-done-co-anyway" },
         ],
         testID: "job-done-co-ask",
       });

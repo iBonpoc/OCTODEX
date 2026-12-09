@@ -6217,9 +6217,9 @@ export const es: Dict = {
   "chg.err.signature_required": "Se necesita la firma del cliente",
   "chg.err.job_closed": "El trabajo está cerrado: no se puede agregar trabajo adicional",
   "chg.err.below_billed": "El total del trabajo quedaría por debajo de lo facturado",
-  "chg.done.title": "Trabajos adicionales sin acordar: {n}",
-  "chg.done.text": "Los borradores y los enviados al cliente quedan como están y no entran en el total del trabajo.",
-  "chg.done.open": "Abrir",
+  "chg.done.title": "¿Completar el trabajo sin los trabajos adicionales?",
+  "chg.done.text": "Trabajos adicionales sin acordar: {n}. Los borradores y los enviados al cliente quedan como están y no entran en el total del trabajo.",
+  "chg.done.open": "Abrir trabajos adicionales",
   "chg.done.anyway": "Completar de todos modos",
   "chg.done.back": "Atrás",
   // #3852 (spec 82 §14.4)
