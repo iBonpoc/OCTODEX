@@ -8,6 +8,7 @@
  * or without a term: the developer's company (companies.developer_account, #2410) and the demo (no server, no trial).
  * After the trial without payment nothing of the module is saved (founder О2, 07.11.2026): drafts open read-only.
  */
+import { servesTrade, TRADE_PLACES } from "./placeTrade";
 import type { Company } from "@/data/types";
 import type { DictKey } from "@/i18n";
 
@@ -52,6 +53,9 @@ export interface PlaceCtx {
   /** #2271: the addresses of the screen's object (a client's card): what an action needs to know its target at the press —
    *  each with the leads on it */
   places?: PlaceAddress[];
+  /** #3405: the direction of the business of a lead's or a visit's object — its preset key («roofing»); none — unknown
+   *  (`placeTrade.ts`). A module with `trades` shows there only for one of its own */
+  trade?: string;
 }
 /** an address as a module's place sees it (#2271) */
 export interface PlaceAddress {
@@ -197,6 +201,9 @@ export interface ModuleDef {
   /** the module's actions by place; a place with nothing for this screen / role returns []. `data` — the module's own
    *  DB.moduleData[key] (e.g. «Открыть замер» when the lead has one) */
   places?: Partial<Record<ModulePlace, (ctx: PlaceCtx, data: unknown) => ModuleAction[]>>;
+  /** #3405: the directions of the business the module serves (preset keys, docs/specs/11-trade.md): at a lead and a visit of another
+   *  direction its places are empty; none — every direction */
+  trades?: readonly string[];
   /** sends the module's own changes (module.op); a module without it has no changes of its own yet */
   ops?: ModuleOpHandler;
   /**
@@ -367,7 +374,10 @@ export function modulePageGroups(d: ModuleDef, ctx: PlaceCtx, data: unknown, fal
 }
 
 export function placeActions(place: ModulePlace, company: Pick<Company, "modules"> | null | undefined, ctx: PlaceCtx, now = Date.now(), moduleData?: Record<string, unknown>): (ModuleAction & { module: string })[] {
-  return activeModules(company, now).flatMap((d) => (d.places?.[place]?.(ctx, moduleData?.[d.key]) ?? []).map((a) => ({ ...a, module: d.key })));
+  const byTrade = (TRADE_PLACES as readonly ModulePlace[]).includes(place);
+  return activeModules(company, now)
+    .filter((d) => !byTrade || servesTrade(d.trades, ctx.trade))
+    .flatMap((d) => (d.places?.[place]?.(ctx, moduleData?.[d.key]) ?? []).map((a) => ({ ...a, module: d.key })));
 }
 
 /**
