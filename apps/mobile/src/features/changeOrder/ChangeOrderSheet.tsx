@@ -51,6 +51,7 @@ export function ChangeOrderSheet({
   clientName,
   customerId,
   showMoney,
+  onCreditNote,
 }: {
   jobId: ID;
   visible: boolean;
@@ -61,6 +62,8 @@ export function ChangeOrderSheet({
   customerId?: ID;
   /** who sees the sums: the tech does not (spec 82 §7) */
   showMoney: boolean;
+  /** #3867 (crm review п.1): a minus approved past what is billed — the job opens the credit note's choice once the toast is gone */
+  onCreditNote?: (changeOrderId: ID) => void;
 }) {
   const store = useStore();
   const { db } = store;
@@ -166,6 +169,7 @@ export function ChangeOrderSheet({
       store.online ? t("chg.added") : t("offline.queued"),
       store.undoTogether([saved.undo, ok.undo]),
     );
+    if (credit > 0 && showMoney) onCreditNote?.(saved.id);
     close();
   };
 

@@ -1,7 +1,8 @@
 /**
  * «Вернуть или зачесть» — the office's choice of a credit note (spec 82 §15.7, #3867, decision #3855). One sheet, two steps,
- * built of the shared parts only (rule 29): `Segmented` «Зачесть | Вернуть» (who may: «Зачесть» — owner/admin/office,
- * «Вернуть» — owner/admin, as every refund), `ChoiceList` of where it goes (the client's open invoices and «в следующий счёт»;
+ * built of the shared parts only (rule 29): `ChoiceList` «Что сделать» — Зачесть / Вернуть (a value chosen in a sheet, DS §9в;
+ * who may: «Зачесть» — owner/admin/office, «Вернуть» — owner/admin, as every refund: the office is told who may), `ChoiceList` of
+ * where it goes (the client's open invoices and «в следующий счёт»;
  * the job's payments — card •••• 4242 · cash · check · Zelle), `MoneyField` (in parts); then the confirmation — money that
  * left or a credit cannot be taken back from the phone (rule 5: a confirmation, no «Вернуть» toast). The main way is «Зачесть»
  * when the client has an open invoice, else «Вернуть». Offline — the actions are inactive with words why (rule 6; the doors
@@ -10,16 +11,17 @@
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
-import type { CreditNote, DB, ID } from "@/data/types";
+import type { CreditNote, DB, ID, PaymentMethod } from "@/data/types";
+import type { IconKey } from "@/ui/primitives";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
 import { CREDIT_FINAL, creditApplyTargets, creditLeft, creditRefundSources, type CreditNoteError } from "./creditNote";
 import { newRefundKey, viaStripe } from "./refund";
 import { ChoiceList } from "@/ui/choiceList";
-import { Button, Segmented, StatusChip } from "@/ui/controls";
+import { Button, StatusChip } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
-import { Card, RowView } from "@/ui/surfaces";
+
 
 export type CreditChoice =
   | { kind: "refund"; paymentId: ID; amountCents: number; key: string; stripe: boolean }
@@ -28,6 +30,8 @@ export type CreditChoice =
 export type CreditAnswer = { ok: true; pending?: boolean } | { ok: false; error: CreditNoteError };
 
 const NEXT = "next";
+/** each way of paying its own picture in one list (rule 32) */
+const METHOD_ICON: Record<PaymentMethod, IconKey> = { card: "payment", cash: "money", check: "doc", zelle: "send", ach: "sync" };
 
 export function CreditNoteSheet({
   visible,
@@ -127,7 +131,7 @@ export function CreditNoteSheet({
 
   const payLabel = (id: string) => {
     const p = sources.find((x) => x.payment.id === id)!.payment;
-    return [t(`pay.${p.method}` as DictKey), p.reference && p.reference !== "stripe-simulated" ? p.reference : undefined, day(p.at)].filter(Boolean).join(" · ");
+    return [t(`pay.${p.method}` as DictKey), p.reference && p.reference !== "stripe-simulated" ? p.reference : undefined, money(p.amountCents), day(p.at)].filter(Boolean).join(" · ");
   };
 
   return (
@@ -135,27 +139,15 @@ export function CreditNoteSheet({
       visible={visible}
       canClose={!busy}
       onClose={busy ? () => {} : onClose}
-      title={`${t("cn.title")} ${note.number}`}
+      // the sheet is named by its task (HIG); the credit note's number is the screen's
+      title={t("cn.choose")}
       dirty={false}
     >
       {step === "form" ? (
         <View style={{ gap: space[3] }} testID="cn-form">
-          <Card>
-            <RowView style={{ justifyContent: "space-between" }}>
-              <T v="body" tone="mut">
-                {t("cn.left")}
-              </T>
-              <View testID="cn-left">
-                <T v="title" tabular>
-                  {money(left)}
-                </T>
-              </View>
-            </RowView>
-          </Card>
           {ways.length > 1 ? (
-            <Segmented
+            <ChoiceList
               testID="cn-way"
-              full
               label={t("cn.wayLabel")}
               value={way}
               onChange={(w) => {
@@ -164,10 +156,18 @@ export function CreditNoteSheet({
                 setErr(null);
               }}
               items={[
-                { key: "apply", label: t("cn.way.apply") },
-                { key: "refund", label: t("cn.way.refund") },
+                { key: "apply" as const, title: t("cn.way.apply"), subtitle: t("cn.way.applySub"), icon: "invoice" as const },
+                { key: "refund" as const, title: t("cn.way.refund"), subtitle: t("cn.way.refundSub", { amount: money(left) }), icon: "undo" as const },
               ]}
             />
+          ) : null}
+          {/* the office credits but never refunds: it is told who may (crm review п.3; §15.4) */}
+          {!canRefund ? (
+            <View testID="cn-refund-who">
+              <T v="caption" tone="mut">
+                {t("cn.refundWho")}
+              </T>
+            </View>
           ) : null}
           {way === "apply" ? (
             <ChoiceList
@@ -202,7 +202,7 @@ export function CreditNoteSheet({
                 key: x.payment.id,
                 title: payLabel(x.payment.id),
                 subtitle: t("cn.upTo", { amount: money(x.maxCents) }),
-                icon: viaStripe(x.payment) ? ("wallet" as const) : ("dollar" as const),
+                icon: METHOD_ICON[x.payment.method] ?? ("dollar" as const),
               }))}
             />
           )}

@@ -1,14 +1,15 @@
 /**
  * e2e 3867 — «Кредит-нота» (#3867; spec 82 §15.7, §15.9 С19.a, С19.b, С19.f, С19.j), every view, by testID:
  * - the office takes off more than is left to bill on demo j1 ($3,420.00, its deposit $342.00 paid): the sheet does not refuse —
- *   over the step «Сверх выставленного $22.00 — кредит-нота…»; approved, the job's sum $320.00, CN $22.00 waits;
+ *   over the step «Клиенту причитается $22.00 — после одобрения выберете…»; approved, the job's sum $320.00, CN $22.00 waits,
+ *   and once the approval's toast is gone the choice «Вернуть или зачесть» opens by itself (closed here — chosen later);
  * - the job's overview shows the credit note; «Требует внимания» has «Кредит-нота … — вернуть или зачесть?»; the client's
  *   «Деньги» — its row; the deposit's receipt «Вернуть» leads into the credit note (never a second refund — С19.j);
  * - the card: «Вернуть или зачесть» → «Вернуть» by the deposit's payment → the confirmation → done: the note closed, the
  *   deposit still paid (С19.b), its card says «Закрыта»;
  * - the tech sees no credit note on the job.
  */
-const { sheetGone, waited } = require("../sheet.cjs");
+const { closeSheet, sheetGone, waited } = require("../sheet.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -32,8 +33,8 @@ exports.run = async (h) => {
   const lineId = (await nameBox.getAttribute("data-testid")).slice("est-name-".length);
   await nameBox.locator("input").fill("Client keeps the old vanity");
   await tid(`est-price-${lineId}`).locator("input").fill(String(minus / 100));
-  const said = () => p.waitForFunction(() => /Сверх выставленного \$22\.00 — кредит-нота/.test(document.body.innerText), null, { timeout: 4000 });
-  h.expect(await waited(said()), "over the step: «Сверх выставленного $22.00 — кредит-нота: вернуть или зачесть»");
+  const said = () => p.waitForFunction(() => /Клиенту причитается \$22\.00 — после одобрения/.test(document.body.innerText), null, { timeout: 4000 });
+  h.expect(await waited(said()), "over the step: «Клиенту причитается $22.00 — после одобрения выберете…»");
   h.expect((await p.getByTestId("field-chg-limit-error").locator("visible=true").count()) === 0, "past what is billed: no error under the lines");
   await h.shot("sheet-credit");
   await tid("chg-add").click();
@@ -45,6 +46,9 @@ exports.run = async (h) => {
   h.expect(note.amountCents === 2200 && note.refundedCents === 0 && note.appliedCents === 0, `CN $22.00 (${note.amountCents})`);
   h.expect(db1.jobs.find((j) => j.id === "j1").amountCents === job0 - minus, "the job's sum dropped by the whole minus");
   h.expect(db1.invoices.find((i) => i.id === "i5").paidCents === 34200, "the paid deposit is untouched");
+  h.expect(await waited(tid("cn-form").waitFor({ timeout: 12000 })), "the choice opens by itself after the toast");
+  await closeSheet(p);
+  await sheetGone(p);
 
   // the job's overview: the credit note under the change orders
   await h.go("/job/j1");
@@ -72,13 +76,14 @@ exports.run = async (h) => {
   // the card: «Вернуть или зачесть» → «Вернуть» by the deposit → confirm
   await tid("cn-screen").waitFor({ timeout: 8000 });
   h.expect((await tid("cn-card-left").innerText()).includes(money(2200)), "the card: $22.00 left");
+  h.expect((await tid("cn-main").innerText()).includes(`Вернуть ${money(2200)}`), "the main step names what opens: «Вернуть $22.00»");
   await h.shot("card");
   await tid("cn-main").click();
   await tid("cn-form").waitFor({ timeout: 4000 });
   const way = p.getByTestId("cn-way-refund").locator("visible=true");
   if (await way.count()) await way.first().click();
   await tid("cn-source").waitFor({ timeout: 3000 });
-  h.expect((await tid("cn-left").innerText()).includes(money(2200)), "the sheet: $22.00 to refund or apply");
+  h.expect((await tid("cn-source").innerText()).includes(money(2200)), "the sheet: up to $22.00 back by the deposit's payment");
   await h.shot("choose");
   await tid("cn-next").getByRole("button").first().click();
   await tid("cn-confirm").waitFor({ timeout: 3000 });
@@ -96,7 +101,7 @@ exports.run = async (h) => {
   // the tech: no credit note on the job
   await h.seed("octo.role.v1", "tech");
   await h.go("/job/j1");
-  await p.getByTestId("job-screen-create").locator("visible=true").first().waitFor({ timeout: 8000 }).catch(() => {});
+  h.expect(await waited(p.getByTestId("job-ov-co").locator("visible=true").first().waitFor({ timeout: 8000 })), "the tech: the job's change orders are there");
   h.expect((await p.getByTestId(`job-ov-cn-${note.id}`).locator("visible=true").count()) === 0, "the tech: no credit note");
   await h.seed("octo.role.v1", "director");
 };

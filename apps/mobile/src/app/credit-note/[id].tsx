@@ -10,17 +10,14 @@ import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { APP_NAME } from "@/config/product";
 import { useStore } from "@/data/store";
-import { useAuth } from "@/cloud/auth";
 import { companyForPortal } from "@/cloud/portal";
-import { creditNoteApply, creditNoteAuto, creditNoteRefund, creditNoteRefundStripe } from "@/cloud/creditNote";
 import { docLanguageFor } from "@/data/people";
 import { useI18n } from "@/i18n";
-import { creditLeft, mayCredit, mayRefundCredit } from "@/features/payments/creditNote";
-import { CreditNoteSheet, type CreditAnswer, type CreditChoice } from "@/features/payments/CreditNoteSheet";
+import { creditLeft } from "@/features/payments/creditNote";
+import { CreditNoteChoice, useCreditChoice } from "@/features/payments/CreditNoteChoice";
 import { creditNoteHtml, creditNoteMessage } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { openEmail, openSms } from "@/features/sendEstimate";
-import { haptics } from "@/ui/haptics";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
@@ -33,13 +30,13 @@ export default function CreditNoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const { db } = store;
-  const auth = useAuth();
   const { t, money, day } = useI18n();
   const toast = useToast();
   const [choosing, setChoosing] = useState(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/money"));
   const n = (db.creditNotes ?? []).find((x) => x.id === id);
   const job = n ? db.jobs.find((j) => j.id === n.jobId) : undefined;
+  const choice = useCreditChoice(n);
   if (!n || store.role === "tech")
     return (
       <Screen title={t("cn.title")} back={back}>
@@ -49,12 +46,12 @@ export default function CreditNoteScreen() {
   const co = (db.changeOrders ?? []).find((c) => c.id === n.changeOrderId);
   const cust = db.customers.find((c) => c.id === n.customerId);
   const left = creditLeft(n);
-  const canCredit = mayCredit(auth.company?.role, store.mode, store.role);
-  const canRefund = mayRefundCredit(auth.company?.role, store.mode, store.role);
-  const online = store.mode === "demo" || store.online;
   const title = `${t("cn.title")} ${n.number}`;
   const age = Math.max(0, Math.floor((Date.now() - Date.parse(n.createdAt)) / DAY_MS));
-  const status = n.status === "open" ? { name: "warn" as const, label: t("cn.st.waiting") } : { name: "ok" as const, label: t("cn.st.closed") };
+  // a refund by it that did not go through (С19.k): its own status, as «Требует внимания» says (crm review п.4)
+  const failed = n.status === "open" && (db.notices ?? []).some((x) => x.kind === "credit_note.refund_failed" && x.creditNoteId === n.id);
+  const status =
+    n.status !== "open" ? { name: "ok" as const, label: t("cn.st.closed") } : failed ? { name: "bad" as const, label: t("cn.st.failedHead") } : { name: "warn" as const, label: t("cn.st.waiting") };
   const apps = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id);
   // a live credit only (a voided invoice voids its credits — they are not loaded)
   const invOf = (iid: string) => db.invoices.find((i) => i.id === iid);
@@ -69,39 +66,9 @@ export default function CreditNoteScreen() {
     ...(sms ? [{ key: "sms", label: t("ue.sendSms"), icon: "message" as const, testID: "cn-act-sms" }] : []),
     ...(email ? [{ key: "email", label: t("ue.sendEmail"), icon: "send" as const, testID: "cn-act-email" }] : []),
   ];
-  const chooses = n.status === "open" && (canCredit || canRefund);
-
-  const send = async (c: CreditChoice): Promise<CreditAnswer> => {
-    if (store.mode === "demo") {
-      const e = store.creditNoteDemo(n.id, c.kind === "refund" ? { kind: "refund", paymentId: c.paymentId, amountCents: c.amountCents } : c);
-      return e ? { ok: false, error: e } : { ok: true };
-    }
-    if (c.kind === "refund") {
-      const a = { creditNoteId: n.id, paymentId: c.paymentId, amountCents: c.amountCents, reason: null, key: c.key, online: store.online };
-      if (c.stripe) {
-        const r = await creditNoteRefundStripe(a);
-        return r.ok ? { ok: true, pending: r.status === "pending" } : r;
-      }
-      const r = await creditNoteRefund(a);
-      return r.ok ? { ok: true } : r;
-    }
-    const r = c.kind === "apply"
-      ? await creditNoteApply({ creditNoteId: n.id, invoiceId: c.invoiceId, amountCents: c.amountCents, online: store.online })
-      : await creditNoteAuto({ creditNoteId: n.id, on: true, online: store.online });
-    return r.ok ? { ok: true } : r;
-  };
-  const done = (c: CreditChoice, a: { pending?: boolean }) => {
-    setChoosing(false);
-    haptics.success();
-    if (store.mode === "cloud") void store.refresh();
-    const text =
-      c.kind === "refund"
-        ? t(a.pending ? "cn.done.refundPending" : "cn.done.refund", { amount: money(c.amountCents) })
-        : c.kind === "apply"
-          ? t("cn.done.apply", { amount: money(c.amountCents) })
-          : t("cn.done.next");
-    toast.show(store.mode === "demo" ? `${text} · ${t("cn.demo")}` : text);
-  };
+  // the main step names what opens first (§15.7): «Зачесть в INV-0042», else «Вернуть $X», else «Зачесть в следующий счёт»
+  const mainLabel =
+    choice.main === "refund" ? t("cn.main.refund", { amount: money(left) }) : choice.main === "next" ? t("cn.main.next") : choice.main ? t("cn.main.apply", { number: choice.main }) : "";
 
   const line = (label: string, v: string, testID?: string) => (
     <RowView style={{ justifyContent: "space-between" }}>
@@ -124,14 +91,14 @@ export default function CreditNoteScreen() {
         testID: "cn-head",
         title,
         status,
-        amount: `−${money(n.amountCents)}`,
-        meta: [{ id: "num", label: n.number }],
+        amount: money(n.amountCents),
         ...(job ? { link: { label: job.title, onPress: () => router.push(`/job/${job.id}`) } } : {}),
         labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (k) => t("ds.proto.moreN", { n: k }) },
       }}
       statusLine
-      subtitle={[`−${money(n.amountCents)}`, cust?.name, day(n.createdAt)].filter(Boolean).join(" · ")}
-      main={chooses ? { label: t("cn.choose"), onPress: () => setChoosing(true), testID: "cn-main" } : undefined}
+      // the sum once, with its direction — to the client (design review п.6: never «−» beside «вернуть»)
+      subtitle={[t("cn.toClient", { amount: money(n.amountCents) }), cust?.name, day(n.createdAt)].filter(Boolean).join(" · ")}
+      main={choice.chooses ? { label: mainLabel, onPress: () => setChoosing(true), testID: "cn-main" } : undefined}
       sections={[]}
       section=""
       onSection={() => {}}
@@ -144,7 +111,6 @@ export default function CreditNoteScreen() {
       }}
     >
       <Card>
-        {co ? line(t("cn.fromCo"), [t("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · "), "cn-co") : null}
         {n.taxCents ? line(t("cn.doc.tax"), money(n.taxCents), "cn-tax") : null}
         {line(t("cn.doc.refunded"), money(n.refundedCents), "cn-refunded")}
         {line(t("cn.st.applied"), money(n.appliedCents), "cn-applied")}
@@ -177,6 +143,7 @@ export default function CreditNoteScreen() {
               title={t("cn.doc.applied", { number: i?.number ?? "" })}
               subtitle={day(a.createdAt)}
               value={money(a.amountCents)}
+              chevron
               onPress={i ? () => router.push(`/invoice/${i.id}`) : undefined}
             />
           );
@@ -184,22 +151,10 @@ export default function CreditNoteScreen() {
       </ListGroup>
       {cust ? <SectionTitle title={t("chg.related")} /> : null}
       <ListGroup testID="cn-related" inset={16}>
-        {cust ? <GroupRow compact lead={{ icon: "user" }} title={cust.name} subtitle={t("cn.client")} onPress={() => router.push(`/client/${cust.id}`)} /> : null}
-        {co ? <GroupRow compact lead={{ icon: "hammer" }} title={[t("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · ")} onPress={() => router.push(`/change-order/${co.id}`)} /> : null}
+        {cust ? <GroupRow compact chevron lead={{ icon: "user" }} title={cust.name} subtitle={t("cn.client")} onPress={() => router.push(`/client/${cust.id}`)} /> : null}
+        {co ? <GroupRow compact chevron lead={{ icon: "hammer" }} title={[t("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · ")} subtitle={t("cn.fromCo")} onPress={() => router.push(`/change-order/${co.id}`)} /> : null}
       </ListGroup>
-      {chooses ? (
-        <CreditNoteSheet
-          visible={choosing}
-          onClose={() => setChoosing(false)}
-          note={n}
-          db={db}
-          online={online}
-          canRefund={canRefund}
-          canCredit={canCredit}
-          send={send}
-          onDone={done}
-        />
-      ) : null}
+      {choice.chooses ? <CreditNoteChoice note={n} visible={choosing} onClose={() => setChoosing(false)} /> : null}
     </ObjectScreen>
   );
 }

@@ -1,7 +1,7 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { recordOver } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
@@ -35,7 +35,8 @@ import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
-import { useToast } from "@/ui/overlays";
+import { useToast, useToastShown } from "@/ui/overlays";
+import { CreditNoteChoice } from "@/features/payments/CreditNoteChoice";
 import { useConfirm } from "@/ui/confirmDialog";
 import { visitStatus } from "@/features/visits";
 import { Button, IconButton, TextField } from "@/ui/controls";
@@ -95,6 +96,23 @@ export default function JobScreen() {
   const toast = useToast();
   const [dialog, ask] = useConfirm();
   const [tab, setTab] = useState<Section>("overview");
+  // #3867 (spec 82 §15.7, crm review п.1): the minus just approved left a credit note — its choice opens once the approval's toast
+  // is gone (the demo's note is at once; the cloud's comes with the server's answer). «Вернуть» on the toast takes it all back
+  const [creditOf, setCreditOf] = useState<string | null>(null);
+  // the note stays once chosen: the sheet closes by `visible`, never cut away mid-close (DS #1163)
+  const [creditNoteId, setCreditNoteId] = useState<string | null>(null);
+  const [creditOpen, setCreditOpen] = useState(false);
+  const toastShown = useToastShown();
+  useEffect(() => {
+    if (!creditOf || toastShown) return;
+    const n = (db.creditNotes ?? []).find((x) => x.changeOrderId === creditOf);
+    if (!n) return;
+    setCreditOf(null);
+    if (n.status === "open") {
+      setCreditNoteId(n.id);
+      setCreditOpen(true);
+    }
+  }, [creditOf, toastShown, db.creditNotes]);
   const [filter, setFilter] = useState<JobHistoryFilter>("all");
   const [noteText, setNoteText] = useState("");
   const [focusNote, setFocusNote] = useState(false);
@@ -325,6 +343,7 @@ export default function JobScreen() {
   const exact = showMoney ? jobFigures(j, invoices) : null;
   // the trio in whole dollars adds up (#3631): «Остаток» is the difference of the shown sums
   const figs = exact ? wholeFigures(exact) : null;
+  const owedToClient = (db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").reduce((x, n) => x + creditLeft(n), 0);
   const e0 = estimates[0];
   const nowCard = (
     <NowCard
@@ -344,7 +363,10 @@ export default function JobScreen() {
           ? [
               { value: moneyWhole(figs.contract), label: t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e0 ? "proto.client.stEstimate" : "w2b.job.contract") },
               { value: moneyWhole(figs.paid), label: t("cl6.money.paid") },
-              { value: moneyWhole(figs.remaining), label: t("w2b.client.left") },
+              // #3867 (design review п.2): an open credit note — the client is owed, not «Остаток $0»
+              owedToClient > 0
+                ? { value: moneyWhole(owedToClient), label: t("cn.owedToClient") }
+                : { value: moneyWhole(figs.remaining), label: t("w2b.client.left") },
             ]
           : undefined
       }
@@ -377,6 +399,7 @@ export default function JobScreen() {
   };
   const canAddChangeOrder = servable && canWriteChangeOrder(db, store.role, j.id);
   const creditNotes = (db.creditNotes ?? []).filter((n) => n.jobId === j.id);
+  const creditNote = creditNoteId ? creditNotes.find((n) => n.id === creditNoteId) : undefined;
   const coView = jobChangeOrdersView(changeOrders, { canWrite: canAddChangeOrder, showMoney });
   // up to 3 rows for who has the «Сметы» tab; the tech has no other list of them — he sees all
   const coShown = coView.kind === "list" ? (showMoney && coView.rows.length > 3 ? 3 : coView.rows.length) : 0;
@@ -419,8 +442,7 @@ export default function JobScreen() {
                 <GroupRow
                   lead={{ icon: "receipt" }}
                   title={`${t("cn.title")} ${n.number}`}
-                  subtitle={n.status === "open" ? t("cn.leftShort", { amount: moneyWhole(creditLeft(n)) }) : undefined}
-                  value={`−${moneyWhole(n.amountCents)}`}
+                  value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
                   status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
                   statusBelow
                   chevron
@@ -754,7 +776,8 @@ export default function JobScreen() {
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
-      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} />
+      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} onCreditNote={setCreditOf} />
+      {creditNote ? <CreditNoteChoice note={creditNote} visible={creditOpen} onClose={() => setCreditOpen(false)} /> : null}
     </>
   );
 }

@@ -99,7 +99,7 @@ export default function ReceiptScreen() {
     // money back: the entry only — the sheet asks how much and why, and confirms (rule 5, unchanged)
     ...(canRefund
       ? [openNote
-          ? { key: "credit", label: t("cn.refundVia", { number: openNote.number }), icon: "receipt" as const, testID: "rcpt-refund-cn" }
+          ? { key: "credit", label: t("cn.refundVia", { number: openNote.number }), icon: "undo" as const, testID: "rcpt-refund-cn" }
           : { key: "refund", label: t("mny.refund.menu"), icon: "undo" as const, destructive: true, testID: "rcpt-refund" }]
       : []),
   ];
