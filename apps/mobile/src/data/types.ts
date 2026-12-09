@@ -196,6 +196,9 @@ export interface Job {
   /** #2015 (spec 38 §12): a cancelled job (db.cancelledJobs) — why and when (server: jobs.cancel_reason / cancelled_at) */
   cancelReason?: string;
   cancelledAt?: string;
+  /** #3868 (spec 82 §14.2 Р5): the job is closed on the server (jobs.status = 'closed'), not only completed — the app shows both as
+   *  `done`, but a closed job takes no change orders (change_order_job_closed); a completed one does (#3860) */
+  closed?: boolean;
 }
 
 /** #2227: the supplier's data of one variant of an item (catalog_items.variant_skus); absent — the item's own */

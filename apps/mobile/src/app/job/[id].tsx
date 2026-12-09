@@ -23,7 +23,7 @@ import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet"
 import { enRouteSms, filterJobHistory, jobHistory, nextOpenVisit, type JobHistoryFilter } from "@/features/jobHistory";
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
-import { completeBlock, jobAwaitingClose } from "@/features/jobDone";
+import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe } from "@octo/estimating-engine";
 import { contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
 import { RelatedBlock } from "@/features/RelatedBlock";
@@ -36,6 +36,7 @@ import { PhotoStrip } from "@/features/PhotoStrip";
 import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
 import { useToast } from "@/ui/overlays";
+import { useConfirm } from "@/ui/confirmDialog";
 import { visitStatus } from "@/features/visits";
 import { Button, IconButton, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -91,6 +92,7 @@ export default function JobScreen() {
   const { db } = store;
   const { t, moneyWhole, day, time, duration } = useI18n();
   const toast = useToast();
+  const [dialog, ask] = useConfirm();
   const [tab, setTab] = useState<Section>("overview");
   const [filter, setFilter] = useState<JobHistoryFilter>("all");
   const [noteText, setNoteText] = useState("");
@@ -186,11 +188,27 @@ export default function JobScreen() {
   const awaiting = jobAwaitingClose(db, j);
   // #2061: the contract's own invoices only (a standalone one is extra work) — as the server's limit
   const rest = contractToInvoiceCents(db, j);
-  const complete = () => {
+  const complete = async () => {
     const block = completeBlock(db, j);
     if (block === "openVisits") return toast.show(t("job3.done.openVisits"));
     if (block === "notStarted") return toast.show(t("job3.done.notStarted"));
     if (block) return;
+    // #3868 (spec 82 §14.2 Р6): change orders not agreed yet — one warning; they stay as they are, not in the job's sum
+    const unagreed = unagreedChangeOrders(db, j.id);
+    if (unagreed.length > 0) {
+      const k = await ask({
+        title: t("chg.done.title", { n: String(unagreed.length) }),
+        text: t("chg.done.text"),
+        actions: [
+          { key: "back", label: t("chg.done.back"), tone: "cancel", testID: "job-done-co-back" },
+          { key: "open", label: t("chg.done.open"), tone: "primary", testID: "job-done-co-open" },
+          { key: "done", label: t("chg.done.anyway"), tone: "danger", testID: "job-done-co-anyway" },
+        ],
+        testID: "job-done-co-ask",
+      });
+      if (k === "open") return router.push(`/change-order/${unagreed[0].id}`);
+      if (k !== "done") return;
+    }
     toast.show(store.online ? t("job3.done.closed") : t("offline.queued"), store.completeJob(j.id));
   };
   const invoiceRest = () => {
@@ -671,6 +689,7 @@ export default function JobScreen() {
 
   return (
     <>
+      {dialog}
       <ObjectScreen<Section>
         testID="job-screen"
         back={back}

@@ -11,6 +11,9 @@
  * - #3853 (spec 82 §14.2 Р3): the third way «Отправить ссылку клиенту» — the step reads «Отправить клиенту · +$X», the change
  *   order goes «Отправлены» (not into the job's sum), its card opens (its «⋯ → Скопировать ссылку» — 3197); «Вернуть» takes back the
  *   send and the change order together; the tech has no such way (the client's page shows the sums).
+ * - С18 (#3868, spec 82 §14.2 Р4, Р6; решение #3860): a completed job takes change orders («＋ → Доп. работы» is there); «Да,
+ *   выполнена» on a job with a draft change order warns «Доп. работы не согласованы: 1» — «Открыть» opens the draft, «Завершить
+ *   всё равно» completes the job, the draft stays a draft.
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 const { objSection, objMore } = require("../objectScreen.cjs");
@@ -152,4 +155,37 @@ exports.run = async (h) => {
   await del.click();
   h.expect(await waited(p.getByTestId("chg-lines").locator("visible=true").first().waitFor({ state: "detached", timeout: 3000 })), "the tech: the line is gone");
   await h.seed("octo.role.v1", "director");
+
+  // С18 (#3868) — a completed job (demo j4 is «Завершена») takes change orders
+  await h.go("/job/j4");
+  await tid("job-screen-create").waitFor({ timeout: 8000 });
+  await openPlus();
+  h.expect((await p.getByTestId("job-create-changeOrder").locator("visible=true").count()) === 1, "С18: a completed job — «＋ → Доп. работы» is there");
+
+  // С18 — «Да, выполнена» with a draft change order: one warning (j2 going, its only visit paid — as spec 65)
+  await p.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    const j = raw.db.jobs.find((x) => x.id === "j2");
+    raw.db.jobs = raw.db.jobs.map((x) => (x.id === "j2" ? { ...x, status: "in_progress" } : x));
+    raw.db.visits = [...raw.db.visits.filter((v) => v.jobId !== "j2"), { id: "e2e3196", jobId: "j2", propertyId: j.propertyId, kind: "install", techId: "m-ivan", assigneeIds: ["m-ivan"], start: new Date(Date.now() - 5 * 3600_000).toISOString(), durationMin: 60, step: "paid", scope: [], checklist: [], photos: [], amountDueCents: 0 }];
+    raw.db.changeOrders = [...(raw.db.changeOrders ?? []), { id: "co-e2e3196", jobId: "j2", seq: 1, number: "CO-0091", status: "draft", lines: [{ id: "l1", name: "Extra outlet", group: "labor", quantity: 1, unitPriceCents: 9000 }], amountCents: 9000, taxCents: 0 }];
+    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
+  });
+  await h.go("/job/j2");
+  await tid("job-next-close").waitFor({ timeout: 8000 });
+  await tid("job-next-close").click();
+  await tid("job-done-co-ask").waitFor({ timeout: 4000 });
+  h.expect(/Доп\. работы не согласованы: 1/.test(await tid("job-done-co-ask").innerText()), "С18: «Доп. работы не согласованы: 1»");
+  await h.shot("done-unagreed");
+  await tid("job-done-co-open").click();
+  h.expect(await waited(p.waitForURL(/\/change-order\/co-e2e3196/, { timeout: 5000 })), "С18: «Открыть» opens the draft");
+  h.expect((await h.db()).jobs.find((j) => j.id === "j2").status !== "done", "С18: «Открыть» — the job is not completed");
+  await h.go("/job/j2");
+  await tid("job-next-close").waitFor({ timeout: 8000 });
+  await tid("job-next-close").click();
+  await tid("job-done-co-ask").waitFor({ timeout: 4000 });
+  await tid("job-done-co-anyway").click();
+  const done = () => p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.jobs?.find((j) => j.id === "j2")?.status === "done", null, { timeout: 4000 });
+  h.expect(await waited(done()), "С18: «Завершить всё равно» completes the job");
+  h.expect((await h.db()).changeOrders.find((c) => c.id === "co-e2e3196").status === "draft", "С18: the draft stays a draft");
 };
