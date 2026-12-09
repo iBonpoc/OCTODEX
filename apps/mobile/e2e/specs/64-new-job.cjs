@@ -42,9 +42,11 @@ exports.run = async (h) => {
     const framed = await dir.evaluate((n) => [n, ...n.querySelectorAll("*")].some((x) => parseFloat(getComputedStyle(x).borderTopWidth) >= 1));
     h.expect(framed, "«Направление»: a field in its frame, not a bare row");
     await p.getByTestId("dir-field-button").locator("visible=true").first().click();
-    await h.sheet().getByRole("radio").first().waitFor({ timeout: 4000 });
+    const opt = h.sheet().getByRole("radio").first();
+    await opt.waitFor({ timeout: 4000 });
     await p.keyboard.press("Escape");
-    await p.waitForTimeout(400);
+    // the list is gone before the next field is pressed (CHECKS §10: wait for the sheet to leave, not a time)
+    await opt.waitFor({ state: "hidden", timeout: 5000 });
   }
   // «Тип работы» — five options: a field with a menu at the row (#1095)
   await p.getByTestId("job-new-type-button").locator("visible=true").last().click();
