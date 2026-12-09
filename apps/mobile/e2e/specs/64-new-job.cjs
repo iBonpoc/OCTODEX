@@ -35,6 +35,17 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: client.name }).first().click();
   await p.waitForTimeout(400);
   await p.getByTestId("job-new-title").locator("visible=true").locator("input").last().fill("Downspout reattach");
+  // #3985 (design review #3970): «Направление» in the form is a field in its frame (a menu field), «›» opens the list of directions
+  const dir = p.getByTestId("dir-field").locator("visible=true").first();
+  h.expect((await dir.count()) === 1, "the demo has directions: «Направление» is in the form");
+  {
+    const framed = await dir.evaluate((n) => [n, ...n.querySelectorAll("*")].some((x) => parseFloat(getComputedStyle(x).borderTopWidth) >= 1));
+    h.expect(framed, "«Направление»: a field in its frame, not a bare row");
+    await p.getByTestId("dir-field-button").locator("visible=true").first().click();
+    await h.sheet().getByRole("radio").first().waitFor({ timeout: 4000 });
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(400);
+  }
   // «Тип работы» — five options: a field with a menu at the row (#1095)
   await p.getByTestId("job-new-type-button").locator("visible=true").last().click();
   await p.getByTestId("job-new-type-jt-repair").locator("visible=true").last().click();
