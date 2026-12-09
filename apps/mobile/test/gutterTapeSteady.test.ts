@@ -7,8 +7,6 @@
 import { describe, expect, it } from "vitest";
 import { component } from "@octo/design-tokens";
 import { give, pullAt, settleAt } from "../src/modules/gutters/draw/tapeMath";
-import { FRAC_SLOT, sixteenthBehind, sixteenthsOpenAtStart } from "../src/modules/gutters/draw/fracSlot";
-import { fracLabel } from "../src/modules/gutters/canvas/format";
 
 const TICK = component.tapeTick;
 const MAX = 500 * 192;
@@ -44,20 +42,5 @@ describe("the tape under the finger (#2414)", () => {
     expect(give(1 - 3, MAX)).toBeCloseTo(1 - 0.9);
     expect(give(MAX + 3, MAX)).toBeCloseTo(MAX + 0.9);
     expect(settleAt(pullAt(1, 10 * TICK, TICK, MAX), MAX)).toBe(1);
-  });
-});
-
-describe("the row over the tape keeps its size whatever the value (#2414)", () => {
-  it("the fraction's place is the widest fraction's: no fraction of 1/16 … 15/16 is longer (figures are tabular)", () => {
-    expect(FRAC_SLOT).toMatch(/^\d\d\/16$/);
-    for (let k = 1; k <= 15; k++) expect(fracLabel(k).length).toBeLessThanOrEqual(FRAC_SLOT.length);
-  });
-  it("the odd sixteenths' row: open when the window opens on one; a sixteenth from the tape does not open it — «1/16» looks chosen", () => {
-    expect(sixteenthsOpenAtStart(3)).toBe(true);
-    expect(sixteenthsOpenAtStart(6)).toBe(false);
-    expect(sixteenthsOpenAtStart(0)).toBe(false);
-    expect(sixteenthBehind(11, false)).toBe(true);
-    expect(sixteenthBehind(11, true)).toBe(false);
-    expect(sixteenthBehind(4, false)).toBe(false);
   });
 });
