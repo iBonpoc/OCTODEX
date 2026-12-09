@@ -67,10 +67,14 @@ exports.run = async (h) => {
   h.expect(/^Corner 1$/.test((await tid("sheet-title").innerText()).trim()), "С4: the window «Corner 1» in its head");
   h.expect((await tid("corner-cut").count()) === 1 && (await tid("corner-sketch").count()) === 0 && (await tid("corner-triangle").count()) === 0, "С9: «Раскрой» open, the sketch and «Угол по замеру» folded");
   h.expect((await tid("corner-method").count()) === 1, "the way the corner is made — in the corner's window");
+  // #3830 п.2: nothing changed yet — «Сохранить» stands dimmed and does not take a press; after the first edit it is the main button
+  const saveOff = async () => (await p.getByTestId("attr-win-save").locator("visible=true").last().getByRole("button").getAttribute("aria-disabled")) === "true";
+  h.expect(await saveOff(), "#3830 п.2: no edit — «Сохранить» is dimmed");
   const kind0 = (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim();
   const other = kind0 === "Outside" ? "Inside" : "Outside";
   await tid("corner-kind").getByRole("radio", { name: other, exact: true }).click();
   await waitFor(async () => (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim() === other, `${other} picked`);
+  await waitFor(async () => !(await saveOff()), "#3830 п.2: after an edit «Сохранить» can be pressed");
   await h.shot("corner");
   await winClose(p);
   await p.getByText("Сохранить изменения?").locator("visible=true").first().waitFor({ timeout: 3000 });
@@ -92,8 +96,9 @@ exports.run = async (h) => {
     await canvasAt(p, at0[0], at0[1]);
     await doubleTap(p, at0[0], at0[1]);
     await tid("end-sheet").waitFor({ timeout: 5000 });
-    await winClose(p);
-    // nothing changed in the end cap's window: «Закрыть» closes it without asking (the column's edit is not that window's)
+    // the end cap's window has no «Закрыть | Сохранить» (#3830 п.1): ✕ in its head
+    await tid("sheet-close").last().click();
+    // nothing changed in the end cap's window: ✕ closes it without asking (the column's edit is not that window's)
     const asks = () => p.getByText("Сохранить изменения?").locator("visible=true").count();
     await waitFor(async () => (await tid("end-sheet").count()) === 0 || (await asks()) > 0, "the end cap's window closes or asks");
     h.expect((await asks()) === 0, "820/1280: the end cap's «Закрыть» does not ask about the column's edit");
@@ -116,19 +121,28 @@ exports.run = async (h) => {
   await canvasAt(p, capAt[0], capAt[1]);
   await doubleTap(p, capAt[0], capAt[1]);
   await tid("end-sheet").waitFor({ timeout: 5000 });
-  h.expect(/^End Cap · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "С8: «End Cap · L/R» in the head");
+  h.expect(/^Gutter end · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "#3830 п.3: «Gutter end · L/R» in the head");
+  h.expect((await tid("attr-win-save").count()) === 0 && (await tid("attr-win-close").count()) === 0, "#3830 п.1: no «Закрыть | Сохранить» in the end cap's window");
   const top = async (id) => (await tid(id).boundingBox()).y;
   h.expect((await top("end-flip")) < (await top("end-cap-off")), "С8: the face's row stands above «Удалить End Cap»");
   h.expect((await tid("end-cap-on").count()) === 0, "С8: a cap on the end — no «Поставить End Cap»");
   await expectFlipSays();
   await h.shot("end-cap");
-  // the face flipped first (a draft), then «Удалить End Cap»: the flip is kept with it (DS Б1 — as the corner's «Разъединить»), «Вернуть»
-  // puts back the cap only (code-review #3443)
+  // #3830 п.1: «Сменить сторону лица» — at once: the window closes, the caps swap, the toast says the side; then «Удалить End Cap» from
+  // the window opened again: «Вернуть» puts back the cap only, on its flipped side
   const sidesNow = () => svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => `${g.id}=${g.textContent.trim()}`).sort().join(",")); // each cap by its id: the line's two caps swap L ↔ R
   const sides0 = await sidesNow();
   await tid("end-flip").click();
+  await waitFor(async () => (await tid("end-sheet").count()) === 0, "#3830 п.1: «Сменить сторону лица» closes the window at once");
   await waitFor(async () => (await sidesNow()) !== sides0, "С8: «Сменить сторону лица» — the caps swap on the canvas at once");
+  await waitFor(async () => (await p.locator('[data-testid="toast-text"]', { hasText: /^(Сторона лица|Face side|Lado del frente): [LR]$/ }).count()) > 0, "#3830 п.4: the toast says the new face side");
   const sides1 = await sidesNow();
+  await sheetGone(p);
+  await pastDoubleTap(p);
+  const capAt2 = await centre(svg().locator('[id^="cap:"]').first());
+  await canvasAt(p, capAt2[0], capAt2[1]);
+  await doubleTap(p, capAt2[0], capAt2[1]);
+  await tid("end-sheet").waitFor({ timeout: 5000 });
   await tid("end-cap-off").click();
   await waitFor(async () => (await tid("end-sheet").count()) === 0, "С8: «Удалить End Cap» closes the window");
   await waitFor(async () => (await svg().locator('[id^="cap:"]').count()) === capsBefore - 1, "С8: one cap fewer");

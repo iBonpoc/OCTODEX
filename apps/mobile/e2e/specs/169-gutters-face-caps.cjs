@@ -63,17 +63,16 @@ exports.run = async (h) => {
   await p.mouse.click(...capAt);
   await p.mouse.click(...capAt);
   await tid("end-sheet").waitFor({ timeout: 5000 });
+  // #3830 п.3: the window of the end — «Gutter end · L/R» in its head, cap or not
+  h.expect(/^Gutter end · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "#3830: the window's title «Gutter end · L/R»");
+  // #3830 п.1: no fields — an action sheet: the flip is done at once, the window closes, no «Сохранить»
+  h.expect((await tid("attr-win-save").count()) === 0, "#3830: no «Сохранить» in the end cap's window");
   await tid("end-flip").click();
+  await waitFor(async () => (await tid("end-sheet").count()) === 0, "#3830: «Сменить сторону лица» closes the window at once");
   await waitFor(async () => {
     const c1 = await caps();
     return Object.keys(c0).every((k) => c1[k] && c1[k] !== c0[k]);
-  }, "«L ↔ R» in the end's sheet: both caps swap");
-  // spec 72 С5 (#3300): the end cap's window is a part's window — «End Cap · L/R» in its head, a draft kept by «Сохранить» (DS §7.3)
-  h.expect(/^End Cap · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "С5: the window's title «End Cap · L/R»");
-  await winSave(p);
-  await waitFor(async () => (await tid("end-sheet").count()) === 0, "the end sheet closes");
-  const c1s = await caps();
-  h.expect(Object.keys(c0).every((k) => c1s[k] && c1s[k] !== c0[k]), "«Сохранить»: the swap is kept");
+  }, "«L ↔ R» from the end's sheet: both caps swap, kept with no «Сохранить»");
   await h.shot("caps");
 
   // a second gutter from the right end, turning down: a corner, two caps left (the free ends)

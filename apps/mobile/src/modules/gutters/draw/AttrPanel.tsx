@@ -850,7 +850,7 @@ export function AttrBody({ children, inSheet }: { children: React.ReactNode; inS
  * half the width each, 44 visible (`Button size="bar"`, as the action bar); no ✕ on top. In the sheet (390) «Закрыть» goes the sheet's own
  * way out — with unsaved edits it asks «Сохранить изменения?» first (`useSheetClose`); in the side column (820/1280) — `onClose`.
  */
-export function WinButtons({ onClose, onSave }: { onClose: () => void; onSave: () => void }) {
+export function WinButtons({ onClose, onSave, dirty = true }: { onClose: () => void; onSave: () => void; /** an edit in the window: without one «Сохранить» stays in its place, dimmed and not pressable (#3830 п.2) */ dirty?: boolean }) {
   const { t } = useI18n();
   const sheetClose = useSheetClose();
   // the shared pair (DS §7.3/§7.4, #3666): «Закрыть» on the left, «Сохранить» — the main — on the right; one look in every window
@@ -859,7 +859,8 @@ export function WinButtons({ onClose, onSave }: { onClose: () => void; onSave: (
       testID="attr-win-buttons"
       ids={{ second: "attr-win-close", main: "attr-win-save" }}
       second={{ label: t(k("close")), variant: "secondary", size: "bar", onPress: sheetClose ?? onClose }}
-      main={{ label: t(k("save")), size: "bar", onPress: () => { if (!holdForOwnBad()) onSave(); } }}
+      // nothing changed yet: «Сохранить» is dimmed in its place (the row never jumps), «Закрыть» is the next step (#3830 п.2, both reviewers 09.12)
+      main={{ label: t(k("save")), size: "bar", disabled: !dirty, onPress: () => { if (!holdForOwnBad()) onSave(); } }}
     />
   );
 }

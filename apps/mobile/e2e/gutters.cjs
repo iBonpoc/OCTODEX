@@ -389,7 +389,9 @@ async function pressUndo(p, text) {
 // «Закрыть | Сохранить» of the part's window (#3300). On 820/1280 the column on the right keeps the selected gutter's window while a
 // corner's or an end cap's window opens over it: the window opened last is the one to press.
 async function winSave(p) {
-  const btn = p.getByTestId("attr-win-save").locator("visible=true").last().getByRole("button");
+  let btn = p.getByTestId("attr-win-save").locator("visible=true").last().getByRole("button");
+  // #3830 п.2: with no edit «Сохранить» is dimmed — nothing to keep, the window's «Закрыть» closes it (it does not ask)
+  if ((await btn.getAttribute("aria-disabled", { timeout: 30000 })) === "true") btn = p.getByTestId("attr-win-close").locator("visible=true").last().getByRole("button");
   const el = await btn.elementHandle({ timeout: 30000 });
   await btn.click();
   // the pressed window is gone
