@@ -91,6 +91,13 @@ exports.run = async (h) => {
   const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length, KEY);
   // a length typed before the window went (crm-review №1): «Вернуть» brings the gutter back WITH it — 30′ (the inches touched by the tape stay), nothing typed is lost
   await tid("quick-length-ft").locator("input").fill("30");
+  // #3929: the unit changed after typing — the typed length lives on in the new unit and «Вернуть» still brings it (not the drawn one)
+  await tid("quick-length-unit").click();
+  const metres = p.getByRole("menuitem", { name: "м", exact: true });
+  await metres.waitFor({ timeout: 3000 });
+  await metres.click();
+  await metres.waitFor({ state: "hidden", timeout: 3000 });
+  await tid("quick-length-m").waitFor({ timeout: 3000 });
   await tid("quick-length-cancel").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "detached", timeout: 5000 });
   const undo = p.getByRole("button", { name: "Вернуть" }).locator("visible=true").first();
