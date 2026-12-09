@@ -6158,9 +6158,11 @@ export const en: Dict = {
   "chg.signTitle": "Client signature",
   "chg.signBtn": "Sign",
   "chg.newLine": "New item",
-  "chg.how": "How the client agreed",
+  "chg.how": "Client approval",
   "chg.way.manual": "Client agreed",
   "chg.way.onSite": "Client signature",
+  "chg.way.link": "Send the client a link",
+  "chg.way.linkSub": "Reviews and signs by the link",
   "chg.signConsent": "By signing, the client agrees to the extra work and its amount.",
   // #3131 В3б-2b: the client's page of a change order (/p/), in the client's language
   "chg.p.title": "Extra work",

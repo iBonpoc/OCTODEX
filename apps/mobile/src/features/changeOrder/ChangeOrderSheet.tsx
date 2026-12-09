@@ -1,15 +1,16 @@
 /**
  * «Доп. работы» of a job (#3131 В3а; spec 82 §7, spec 75 §5): one sheet, built of the shared parts only (rule 29) — the lines are
  * the estimate's `LineRow`, «Из каталога» / «Новая позиция» are `ActionRow`s, the catalog is a page of this sheet (DS Б1: a nested
- * step is a page, never a second sheet), «Как согласовал клиент» is `ChoiceList`, the signature is the shared `SignaturePad`,
+ * step is a page, never a second sheet), «Согласие клиента» is `ChoiceList`, the signature is the shared `SignaturePad`,
  * the main step is `MainStep` in the sheet's footer. Taps from the job: ＋ → Доп. работы → a catalog row → «Добавить · +$X» = 4
  * («Клиент согласился» is the default). The tech sees no sums (spec 82 §7).
  */
 import { useMemo, useState } from "react";
 import { View } from "react-native";
+import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import type { CustomLine } from "@octo/estimating-engine";
-import { useStore } from "@/data/store";
+import { useStore, type GuardedUndo } from "@/data/store";
 import type { ID } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { tFor } from "@/i18n/translate";
@@ -35,6 +36,7 @@ import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import {
   addLabel,
   sheetReady,
+  sheetWays,
   toChangeOrderLine,
   type ChangeOrderWay,
 } from "./changeOrderSheetRule";
@@ -118,6 +120,7 @@ export function ChangeOrderSheet({
     if (!ready) return;
     const saved = store.saveChangeOrder({ jobId, lines: coLines });
     if (!saved.ok) return toast.show(t(`chg.err.${saved.reason}`));
+    if (way === "link") return sendLink(saved.id, saved.undo);
     const ok = store.approveChangeOrder(saved.id, way, svg);
     if (!ok.ok) {
       // the client's yes cannot be kept (below what is billed, the job closed): the draft just saved goes too — no draft
@@ -134,12 +137,27 @@ export function ChangeOrderSheet({
     close();
   };
 
+  // #3853 (spec 82 §14.2 Р3): «Отправить ссылку клиенту» — the draft is sent (status «Отправлены»), the client answers on
+  // their page; the card opens, where «⋯ → Скопировать ссылку» gives the link (#3768). «Вернуть» takes back the send and the
+  // change order together (rule 5) — no draft left behind; a refused send takes the draft just saved away, as a refused «yes»
+  const sendLink = (id: ID, savedUndo: GuardedUndo) => {
+    const r = store.sendChangeOrder(id);
+    if (!r.ok) {
+      store.deleteChangeOrder(id);
+      return toast.show(t(`chg.err.${r.reason}`));
+    }
+    haptics.success();
+    toast.show(store.online ? t("chg.sentDone") : t("offline.queued"), store.undoTogether([savedUndo, r.undo]));
+    close();
+    router.push(`/change-order/${id}`);
+  };
+
   const footer =
-    page === "form" && way === "manual" ? (
+    page === "form" && way !== "on_site" ? (
       <MainStep
         placement="bar"
         main={{
-          label: addLabel(t("chg.add"), amountCents, showMoney, money),
+          label: addLabel(way === "link" ? t("chg.sendMenu") : t("chg.add"), amountCents, showMoney, money),
           onPress: () => form.submit(problems, () => add()),
           reason: ready ? undefined : t("chg.needLine"),
           testID: "chg-add",
@@ -274,15 +292,13 @@ export function ChangeOrderSheet({
             label={t("chg.how")}
             value={way}
             onChange={setWay}
-            items={[
-              {
-                key: "manual",
-                title: t("chg.way.manual"),
-                subtitle: clientName || undefined,
-                icon: "userCheck",
-              },
-              { key: "on_site", title: t("chg.way.onSite"), icon: "signature" },
-            ]}
+            items={sheetWays(showMoney).map((key) =>
+              key === "manual"
+                ? { key, title: t("chg.way.manual"), subtitle: clientName || undefined, icon: "userCheck" as const }
+                : key === "on_site"
+                  ? { key, title: t("chg.way.onSite"), icon: "signature" as const }
+                  : { key, title: t("chg.way.link"), subtitle: t("chg.way.linkSub"), icon: "send" as const },
+            )}
           />
           {way === "on_site" ? (
             <View testID="chg-sign">
