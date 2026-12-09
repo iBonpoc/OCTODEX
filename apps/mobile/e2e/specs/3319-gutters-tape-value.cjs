@@ -62,6 +62,10 @@ exports.run = async (h) => {
     return t ? t.s : "";
   };
   await check("on open");
+  // #3918: one record of fractions in the window — the tape's marks in digits («3/8», «1/2»), never a glyph («⅜», «½»)
+  const fr = (await read()).texts.map((t) => t.s);
+  h.expect(!fr.some((s) => /[¼½¾⅛⅜⅝⅞]/.test(s)), `the tape's fractions are digits, no glyphs: ${fr.join(" | ")}`);
+  h.expect(fr.some((s) => /^\d\/[248]$/.test(s)), `the tape writes its eighths in digits («3/8»): ${fr.join(" | ")}`);
   // С6 (#3319 v3): the focus in the feet, its number selected; no «Далее» button in the row; nothing drawn over the centre (no triangle, #3882)
   await p.waitForFunction(() => document.activeElement?.tagName === "INPUT" && !!document.activeElement.closest('[data-testid="quick-length-ft"]'), null, { timeout: 5000 }).catch(async () => { throw new Error("С6: the feet field has no focus: " + (await p.evaluate(() => document.activeElement?.outerHTML?.slice(0, 160)))); });
   const active = await p.evaluate(() => { const el = document.activeElement; const root = el && el.closest("[data-testid]"); return { id: root ? root.getAttribute("data-testid") : "", tag: el ? el.tagName : "" }; });

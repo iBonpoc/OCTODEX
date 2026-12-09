@@ -55,8 +55,9 @@ export interface Mark {
 }
 export type Scale = (k: number) => Mark;
 
-/** the fractions of an inch as a tape writes them: a glyph at an eighth (⅜); the sixteenths between carry none (too narrow) */
-const EIGHTH = ["", "⅛", "¼", "⅜", "½", "⅝", "¾", "⅞"];
+/** the fractions of an inch at the eighths, in digits as the length window writes them («3/8», never «⅜» — one record in one window:
+ *  #3918, founder 09.12 #3319 «Дробь вводится цифрами»); the sixteenths between carry none (too narrow) */
+const EIGHTH = ["", "1/8", "1/4", "3/8", "1/2", "5/8", "3/4", "7/8"];
 /** the short marks between two inches, 1/16″ apart: the half longest, then the quarters, the eighths, the sixteenths shortest */
 const short = (k: number): Mark => ({ h: k % 8 === 0 ? 0.36 : k % 4 === 0 ? 0.3 : k % 2 === 0 ? 0.24 : 0.16, ...(k % 2 === 0 ? { frac: EIGHTH[(k % 16) / 2], big: k % 16 === 8 } : { sub: `${k % 16}/16` }) });
 /**
@@ -214,7 +215,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
     const on = Math.abs(k - at) < 0.5;
     const near = Math.abs(k - at) * TICK < NEAR_PX;
     drawn.push(<Line key={`m${k}`} x1={x} y1={0} x2={x} y2={H * m.h} stroke={c.ink} strokeWidth={m.bold ? dt.runW / 2 : 1} />);
-    // the fraction under its mark (a real tape: ⅛ ¼ ⅜ ½ ⅝ ¾ ⅞, ½ bigger)
+    // the fraction under its mark (a real tape: 1/8 1/4 3/8 1/2 … in digits, #3918; 1/2 bigger)
     if (m.frac && !on && !(wide && Math.abs(k - Math.round(at)) === 1)) {
       const fy = H * m.h + font.size.caption + spaceHalf.hair;
       drawn.push(
