@@ -24,12 +24,13 @@ export const sheetWays = (showMoney: boolean): ChangeOrderWay[] => (showMoney ? 
  * who writes a job's change order — the server's own rule (change_order_save; app.change_order_sales_job,
  * app.change_order_tech_job): the director and the office — always; sales — a job of their deal (its estimate is theirs, or
  * the lead of it is assigned to them: app.sales_deal_estimate); the tech — on a visit of this job of theirs that still counts
- * (not cancelled or a no-show, within their 14 days: techVisitCounts). A done or cancelled job takes none (job_closed).
+ * (not cancelled or a no-show, within their 14 days: techVisitCounts). A completed job takes them (#3860: the money goes by
+ * spec 82 §14.3, usually a new invoice); a closed (server jobs.status 'closed') or cancelled one takes none (job_closed).
  * The phone never lets through what the server will refuse (an offline yes would grow the job's sum, then bounce).
  */
 export function canWriteChangeOrder(d: Pick<DB, "jobs" | "visits" | "me" | "estimates" | "leads">, role: Role, jobId: ID, now = Date.now()): boolean {
   const job = d.jobs.find((j) => j.id === jobId);
-  if (!job || job.status === "done" || job.cancelledAt) return false;
+  if (!job || job.closed || job.cancelledAt) return false;
   return changeOrderWriter(d, role, jobId, now);
 }
 
@@ -47,7 +48,10 @@ export function changeOrderWriter(d: Pick<DB, "jobs" | "visits" | "me" | "estima
     if (!e) return false;
     return e.createdBy === d.me || (!!e.leadId && d.leads.some((l) => l.id === e.leadId && l.assigneeId === d.me));
   }
-  return d.visits.some((v) => v.jobId === jobId && techVisitCounts(d, v, now));
+  // app.tech_visit_counts drops only a cancelled or closed job's visits — a completed job's visit still counts (#3868);
+  // the phone's techVisitCounts drops every `done` job (it also serves other lists), so the completed job is read as open here
+  const asServer = job.status === "done" && !job.closed ? { ...d, jobs: d.jobs.map((x) => (x.id === jobId ? { ...x, status: "in_progress" as const } : x)) } : d;
+  return d.visits.some((v) => v.jobId === jobId && techVisitCounts(asServer, v, now));
 }
 
 /** who sees the sums in the sheet: the office and sales (they price what they sell — spec 82 §7 «по праву на сметы»); not the tech */

@@ -6228,6 +6228,11 @@ export const en: Dict = {
   "chg.err.signature_required": "The client’s signature is needed",
   "chg.err.job_closed": "The job is closed — no extra work can be added",
   "chg.err.below_billed": "The job total would drop below what is invoiced",
+  "chg.done.title": "Complete the job without the change orders?",
+  "chg.done.text": "Change orders not agreed: {n}. Drafts and those sent to the client stay as they are and are not in the job total.",
+  "chg.done.open": "Open change orders",
+  "chg.done.anyway": "Complete anyway",
+  "chg.done.back": "Back",
   // #3852 (spec 82 §14.4)
   "inv.parts.title": "What the job total is made of",
   "inv.parts.estimate": "Estimate {n}",

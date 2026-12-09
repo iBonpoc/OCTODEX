@@ -8,7 +8,7 @@
  *   when no visit of the job is still open;
  * - «Работа выполнена?» (computed, S15): the job is `in_progress`, no visit is open, at least one is finished.
  */
-import type { DB, Job, JobStatus, Visit, VisitStep } from "@/data/types";
+import type { ChangeOrder, DB, Job, JobStatus, Visit, VisitStep } from "@/data/types";
 
 /** a visit that is over for the job: paid, done (an inspection), or closed */
 export const visitFinished = (v: Pick<Visit, "step" | "closed">) => v.step === "paid" || v.step === "done" || !!v.closed;
@@ -42,4 +42,15 @@ export function completeBlock(d: Pick<DB, "visits">, j: Pick<Job, "id" | "status
 
 export function withJobDone(d: DB, jobId: string): DB {
   return { ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, status: "done" } : j)) };
+}
+
+/**
+ * #3868 (spec 82 §14.2 Р6, решение #3860): the job's change orders not agreed yet — a draft or one sent to the client and
+ * waiting — before «Завершить работу» the office is warned about them (they stay as they are and are not in the job's sum);
+ * the oldest first, so «Открыть» opens the one waiting longest
+ */
+export function unagreedChangeOrders(d: Pick<DB, "changeOrders">, jobId: string): ChangeOrder[] {
+  return (d.changeOrders ?? [])
+    .filter((co) => co.jobId === jobId && (co.status === "draft" || co.status === "sent"))
+    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
 }
