@@ -102,9 +102,11 @@ exports.run = async (h) => {
   await pressUndo(p, "Согласие клиента записано");
   h.expect(await waited(st("sent")), "«Вернуть»: sent again (rule 5)");
 
-  // a closed job (j4 is done): the server refuses writing (job_closed) — no step that writes, only the PDF (code review К1 п.1)
+  // a closed job (j4, closed on the server — Job.closed; a completed one takes change orders since #3868): the server refuses
+  // writing (job_closed) — no step that writes, only the PDF (code review К1 п.1)
   {
     const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j4" ? { ...j, closed: true } : j));
     raw.db.changeOrders.push({ id: "co-e2e-closed", jobId: "j4", seq: 5, number: "CO-0006", lines: [{ id: "l", name: "Shelf", quantity: "1", unitPriceCents: 3000 }], amountCents: 3000, taxCents: 0, status: "draft" });
     await h.seed(KEY, raw);
   }
