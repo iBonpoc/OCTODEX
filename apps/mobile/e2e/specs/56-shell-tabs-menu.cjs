@@ -4,9 +4,9 @@
  * the side menu (820/1280) by rights, the old «Продажи» and «Ещё» addresses, Calls and Messages from what the app
  * recorded, the company crumb.
  */
-const TABS = { director: ["Главная", "План", "Клиенты", "Деньги", "Лиды"], dispatcher: ["Главная", "План", "Клиенты", "Деньги", "Лиды"], sales: ["Главная", "План", "Клиенты", "Деньги", "Лиды"], tech: ["Главная", "План", "Клиенты", "Лиды"] };
+const TABS = { director: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], dispatcher: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], sales: ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"], tech: ["Главная", "Календарь", "Клиенты", "Лиды"] };
 /** 820/1280: no bottom tabs — the places on the side rail; «Ещё» is not there */
-const WIDE_PLACES = ["Главная", "План", "Сообщения", "Клиенты", "Звонки", "Лиды"];
+const WIDE_PLACES = ["Главная", "Календарь", "Сообщения", "Клиенты", "Звонки", "Лиды"];
 const HOME = { director: "/today", dispatcher: "/triage", sales: "/leads", tech: "/visits" };
 /** ☰ by role (13 §4): [must have, must not have]; on the phone «Лиды» is a tab, not a row of «Ещё» (see below) */
 const MENU = {
@@ -27,7 +27,7 @@ exports.run = async (h) => {
   const openMenu = m.open;
   const wide = h.layout.width >= 820;
   // phone: the 5 bottom tabs; 820/1280: the same places on the side rail (13 §2.5)
-  const SIDE = { Главная: "home", План: "plan", Сообщения: "messages", Звонки: "calls", Клиенты: "clients", Лиды: "leads" };
+  const SIDE = { Главная: "home", Календарь: "plan", Сообщения: "messages", Звонки: "calls", Клиенты: "clients", Лиды: "leads" };
   const phone = m.phone;
   const place = (name) => (wide ? p.getByTestId(`side-${SIDE[name]}`) : p.getByRole("tab", { name, exact: true }));
   const lit = async (name) => (wide ? (await place(name).getAttribute("aria-current")) === "page" : (await p.getByRole("tab", { name, selected: true }).count()) === 1);

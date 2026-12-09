@@ -113,7 +113,7 @@ exports.run = async (h) => {
   await objSection(p, "lead-screen", "tasks");
   await p.getByTestId("lead-task-new").locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.expectText(/К чему.*Lead|К чему.*Лид/, "the lead's form shows its subject");
-  await h.expectText(/В Плане/, "and has «В Плане»");
+  await h.expectText(/В Календаре/, "and has «В Календаре»");
   await h.shot("lead-form");
 
   // the technician: a task on his own job (the job of his visit), in «Мои»

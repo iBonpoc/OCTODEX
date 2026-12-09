@@ -49,5 +49,5 @@ exports.run = async (h) => {
   await h.go("/today");
   await p.getByTestId("crew-plan").locator("visible=true").first().click();
   await p.waitForURL(/\/plan/, { timeout: 5000 });
-  h.expect(true, `«План ›» opens the plan (${p.url()})`);
+  h.expect(true, `«Календарь ›» opens the plan (${p.url()})`);
 };

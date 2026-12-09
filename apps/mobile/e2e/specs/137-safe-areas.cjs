@@ -180,7 +180,7 @@ exports.run = async (h) => {
   for (const c of CASES[h.layout.width]) {
     await p.setViewportSize({ width: c.w, height: c.h });
     const wide = c.w >= 820;
-    for (const [path, name] of [["/", "Главная"], ["/plan", "План"], ["/clients", "Клиенты"]]) {
+    for (const [path, name] of [["/", "Главная"], ["/plan", "Календарь"], ["/clients", "Клиенты"]]) {
       await h.go(path);
       await insets(p, c);
       await clear(h, c, name);
