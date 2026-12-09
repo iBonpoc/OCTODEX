@@ -48,6 +48,9 @@ export type HeadSpec =
     }
   | {
       kind: "object";
+      /** #3850 (founder 03.12: «нигде не вижу что у меня открыто»): the record's kind and number over the name, 13/600 `mut` —
+       *  the same line as a root's kicker («Работа · JOB-0006»; no number yet — the kind word alone). DS §12.13 «Строка вида» */
+      kicker?: string;
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
@@ -553,7 +556,18 @@ export function HeaderBig({
         </View>
       </View>
     ) : (
-      <View style={{ minHeight: H.big, flexDirection: "row", alignItems: "center", gap: space[3], paddingTop: spaceHalf.hair, paddingBottom: space[1] }}>
+      <View style={{ minHeight: H.big, justifyContent: "flex-end", paddingTop: spaceHalf.hair, paddingBottom: space[1] }}>
+        {/* #3850: «Работа · JOB-0006» over the name — a root's kicker line, fading as it does */}
+        {kicker ? (
+          <Animated.View style={kickLook}>
+            <View testID="screen-head-kicker">
+              <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
+                {kicker}
+              </T>
+            </View>
+          </Animated.View>
+        ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
         {/* the name keeps its room first (up to two thirds of the line); the two lines take what is left and cut with «…»;
             with no two lines the name has the whole line (e2e 457: «Настройки приложения» was cut at 66 % on 390) */}
         <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
@@ -581,6 +595,7 @@ export function HeaderBig({
             </View>
           </Animated.View>
         ) : null}
+        </View>
       </View>
     );
   // the window is taller than the block by the hold (and as much less below it): the held block is never cut at its own bottom

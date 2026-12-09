@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { recordOver } from "@/ui/recordLine";
 import { keepCosts, seeCosts } from "./access";
 import { canPlan, visitWhen } from "@/features/schedule";
 import { useHeldSheet } from "@/ui/heldSheet";
@@ -511,6 +512,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           // the work goes into the line under it, after the client
           // DS §12.13 «Шапка» (#2841, founder #2843 (а)): «Смета EST-0005»; without a number — the work's title
           title: e.number ? `${t("est.detail")} ${e.number}` : e.title || t("est.detail"),
+          // #3850: «Смета» over the work's title while it has no number; «Смета EST-0005» says it itself (recordOver)
+          record: recordOver(e.number ? `${t("est.detail")} ${e.number}` : e.title || t("est.detail"), t("rec.kind.estimate"), e.number),
           status: { name: st.s, label: t(st.l), draft: st.d },
           amount: money(e.totalCents),
           // «Linda Alvarez › · задаток $77.24» (object-cards): who, and what is taken before the work — once

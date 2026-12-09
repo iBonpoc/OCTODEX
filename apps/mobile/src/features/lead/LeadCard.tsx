@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { recordOver } from "@/ui/recordLine";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
@@ -333,6 +334,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         header={{
           testID: "lead-header",
           title: l.name || "—",
+          // #3850: «Лид · LEA-0001» over the name
+          record: recordOver(l.name || "—", t("rec.kind.lead"), l.number),
           avatar: initials(l.name),
           status: { name: sv.status, label: statusLabel, onPress: () => setSheet("status") },
           labels: { expand: t("proto.client.expand"), collapse: t("proto.client.collapse"), more: (n) => t("cw4.moreTags", { n }) },

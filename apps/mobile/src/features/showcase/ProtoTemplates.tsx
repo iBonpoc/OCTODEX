@@ -16,6 +16,7 @@ import { Button, Segmented, TextField } from "@/ui/controls";
 import { GroupRow } from "@/ui/groupedList";
 import { ListPanel } from "@/ui/listPanel";
 import { useToast } from "@/ui/overlays";
+import { recordOver } from "@/ui/recordLine";
 import { T } from "@/ui/primitives";
 import { Empty, FieldGroup } from "@/ui/surfaces";
 import { CalendarScreen, EditorScreen, ListScreen, ModulePage, ObjectScreen, OverviewScreen } from "@/ui/templates";
@@ -141,6 +142,8 @@ export function ProtoTemplates() {
         header={{
           testID: "tpl-object-header",
           title: DEMO[0]!.name,
+          // #3850 (DS §12.13 «Строка вида над именем»): «Клиент · CLT-0001» over the name
+          record: recordOver(DEMO[0]!.name, t("rec.kind.client"), "CLT-0001"),
           avatar: DEMO[0]!.initials,
           status: { name: "bad", label: t("ds.proto.owes") },
           meta: [{ id: "vip", label: t("ds.proto.vip") }],

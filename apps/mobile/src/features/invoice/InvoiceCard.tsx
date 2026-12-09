@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { recordOver } from "@/ui/recordLine";
 import { findJob } from "@/data/jobs";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
@@ -353,6 +354,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
           testID: "invoice-head",
           // DS §12.13 «Шапка» (#2841, founder #2843 (а)): a document is named by its kind and number; who and what — the link under it
           title: `${t("inv.title")} ${number}`.trim(),
+          // #3850: «Счёт INV-0004» names its kind itself — no line over it (recordOver)
+          record: recordOver(`${t("inv.title")} ${number}`.trim(), t("rec.kind.invoice"), number),
           status: { name: chip.s, label: statusLabel },
           link: { label: [who, job?.title].filter(Boolean).join(" · ") || t("proto.money.invoiceOf", { num: number }).trim(), onPress: () => (inv.customerId ? router.push(`/client/${inv.customerId}`) : job ? router.push(`/job/${job.id}`) : undefined) },
           // «⌄»: who and what it is tied to, and its dates — once, here (П7, П9)
