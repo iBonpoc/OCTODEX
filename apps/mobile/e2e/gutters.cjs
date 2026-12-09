@@ -32,8 +32,11 @@ async function closeDsMenu(p) {
     return;
   }
   if ((p.viewportSize()?.width ?? 0) > 390) return;
-  // the window's own «Сохранить» (DS §7.3, #2412 PR3): what was picked in it stays; nothing picked — it just closes
-  await p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button").click();
+  // the window's own «Сохранить» (DS §7.3, #2412 PR3): what was picked in it stays; nothing picked — «Сохранить» is dimmed (#3830 п.2)
+  // and «Закрыть» closes it without asking
+  const save = p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button");
+  const off = (await save.getAttribute("aria-disabled", { timeout: 5000 })) === "true";
+  await (off ? p.getByTestId("attr-win-close").locator("visible=true").first().getByRole("button") : save).click();
   await panel.waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   await sheetGone(p);
 }
