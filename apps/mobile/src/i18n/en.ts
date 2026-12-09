@@ -2876,6 +2876,7 @@ export const en: Dict = {
   "ds.count.hint": "Name on the left, value in the field, count by the stepper; the stepper's word is read only by the screen reader.",
   "ds.count.name": "Elbow A",
   "ds.select.error": "Choose a unit",
+  "ds.select.own": "Unit with «Custom…»: last, its own group, with the pencil",
   "ds.select.tenth": "Twelve, the tenth chosen: the list sheet opens at it",
   "ds.select.twelve": "Twelve items — a list sheet (more than six)",
   "ds.select.twenty": "More than twelve (20): a sheet with search",
