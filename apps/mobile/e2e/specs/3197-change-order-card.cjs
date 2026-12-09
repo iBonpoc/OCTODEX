@@ -24,7 +24,9 @@ exports.run = async (h) => {
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect(p.url().includes("/change-order/co-demo-1"), "the row opens the card");
   const head = await tid("co-screen-subtitle").innerText();
-  h.expect(head.includes("Одобрены") && head.includes("+$180.00") && head.includes("CO-0001") && head.includes("Согласовано устно"), `the status line: status, the sum first, number, how (${head})`);
+  // #3975: the number is in the line over the name («CO-0001»), not twice in the status line
+  h.expect(head.includes("Одобрены") && head.includes("+$180.00") && !head.includes("CO-0001") && head.includes("Согласовано устно"), `the status line: status, the sum first, how (${head})`);
+  h.expect((await tid("screen-head-kicker").innerText()).includes("CO-0001"), "the number over the name");
   h.expect((await tid("co-lines").innerText()).includes("Ceiling paint, 1 room"), "the lines");
   h.expect((await p.getByText("+$180.00", { exact: true }).locator("visible=true").count()) >= 1, "«Итого +$180.00»");
   h.expect((await tid("co-main").innerText()).includes("PDF клиенту"), "approved: the main step «PDF клиенту»");

@@ -34,7 +34,7 @@ exports.run = async (h) => {
 
   // «Мои настройки → План»: the same value, kept after a reload
   await h.go("/settings");
-  await h.expectText(/План/, "the settings have the «План» section");
+  await h.expectText(/Календарь/, "the settings have the «Календарь» section");
   await h.expectText(/одинакова на всех ваших устройствах/, "it says the setting follows the person");
   h.expect((await p.getByRole("radio", { name: "Скрыть выполненные" }).count()) === 0, "no two buttons «Скрыть / Показывать»");
   h.expect(await on(), "«Мои настройки» opened with «Показывать выполненные» on");
