@@ -34,8 +34,10 @@
 --   is open again.
 -- Tests: core_rls.sql T602–T616 (С19.a, С19.c–С19.m); upgrade/20261118020000_* (С19.i); engine creditNote.test.ts.
 
--- The office's notices (credit_note.created / applied / refund_failed: their icons and words are the app's — wave 3,
--- spec 82 §15.7) are not written yet: «Требует внимания» reads the open credit notes themselves (wave 2).
+-- The office's notices (wave 3, spec 82 §15.7): credit_note.created (a credit waits for the choice), credit_note.applied
+-- («credit the next» took it by itself), credit_note.refund_failed (a refund by it failed) — their icons and words are the
+-- app's; «Требует внимания» reads the open credit notes themselves. The client's letter (email_outbox kind credit_note, in
+-- the client's language; the sender П1b renders «Credit memo CN-…») — at each choice of the office (§11 at the end).
 
 -- ---- 0. The kind of number (a shared list: only an addition) --------------------------------------------------------------------
 alter table app.company_numbering drop constraint if exists company_numbering_doc_type_check;
@@ -570,6 +572,7 @@ begin
          status = case when p.refunded_cents + p_amount_cents >= p.amount_cents then 'refunded' else 'partially_refunded' end
    where id = p.id;
   n := app.credit_note_sync(n.id);
+  perform app.credit_note_mail(n.id, v_user);
   return app.refund_json(r) || jsonb_build_object('credit_note', app.credit_note_json(n));
 end;
 $$;
@@ -609,6 +612,7 @@ begin
   v_out := v_out || (select jsonb_build_object('tax_cents', x.tax_cents, 'net_cents', x.net_cents)
                        from public.refunds x where x.id = (v_out ->> 'id')::uuid);
   n := app.credit_note_sync(n.id);
+  perform app.credit_note_mail(n.id, p_user_id);
   return v_out || jsonb_build_object('credit_note', app.credit_note_json(n));
 end;
 $$;
@@ -645,6 +649,7 @@ begin
     raise exception 'credit_note_above_remaining' using errcode = 'check_violation';
   end if;
   perform app.credit_apply_row(n.id, i.id, p_amount_cents, v_user);
+  perform app.credit_note_mail(n.id, v_user);
   select * into n from public.credit_notes where id = n.id;
   return jsonb_build_object('invoice_id', i.id, 'applied_cents', p_amount_cents, 'credit_note', app.credit_note_json(n));
 end;
@@ -706,6 +711,8 @@ begin
   if p_on then v_sum := app.credit_note_autoapply(n.id); end if;
   update public.credit_notes set auto_credit = p_on, updated_at = now(), row_version = row_version + 1
    where id = n.id and auto_credit is distinct from p_on;
+  -- the client: «Будет зачтено в следующий счёт» (or what it took now)
+  if p_on then perform app.credit_note_mail(n.id, v_user); end if;
   select * into n from public.credit_notes where id = n.id;
   return jsonb_build_object('applied_cents', v_sum, 'credit_note', app.credit_note_json(n));
 end;
@@ -807,6 +814,9 @@ begin
     v_take := least(n.amount_cents - n.refunded_cents - n.applied_cents, app.credit_invoice_owes(new.id));
     exit when v_take <= 0;
     perform app.credit_apply_row(n.id, new.id, v_take, null);
+    -- the office: «Зачтено $X в INV-…» (wave 3); the client: the credit memo with the invoice it went to
+    perform app.credit_note_notice(n, 'credit_note.applied', v_take, new.id);
+    perform app.credit_note_mail(n.id, null);
   end loop;
   perform set_config('app.invoice_recalc', coalesce(v_mark, ''), true);
   return null;
@@ -828,6 +838,11 @@ begin
   -- one order of locks: the payment's invoice, then the note (security-check Ж-г)
   perform 1 from public.invoices i where i.id = (select p.invoice_id from public.payments p where p.id = new.payment_id) for update;
   perform app.credit_note_sync(new.credit_note_id);
+  -- the office: «Возврат CN-… не прошёл — вернуть чеком или зачесть» (С19.k; wave 3)
+  if tg_op = 'UPDATE' and new.status in ('failed', 'canceled') and old.status not in ('failed', 'canceled') then
+    perform app.credit_note_notice((select x from public.credit_notes x where x.id = new.credit_note_id), 'credit_note.refund_failed',
+                                   new.amount_cents, null);
+  end if;
   return null;
 end;
 $$;
@@ -1362,6 +1377,10 @@ begin
       end if;
     end loop;
     select * into cn from public.credit_notes where id = cn.id;
+    -- the office: «Кредит-нота CN-… $X — вернуть или зачесть?» (wave 3); nothing left — no question
+    if cn.status = 'open' then
+      perform app.credit_note_notice(cn, 'credit_note.created', cn.amount_cents - cn.refunded_cents - cn.applied_cents, null);
+    end if;
   end if;
 
   return jsonb_build_object('status', 'approved', 'id', co.id, 'number', co.number, 'contract_total_cents', j.contract_total_cents,
@@ -1372,3 +1391,161 @@ begin
 end;
 $$;
 revoke all on function app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, text) from public, anon, authenticated;
+
+-- ---- 11. The office's notices and the client's letter (wave 3, spec 82 §15.7) --------------------------------------------
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('estimate.viewed', 'estimate.client_signed', 'estimate.approved', 'deposit.paid', 'invoice.paid',
+                  'credit_note.created', 'credit_note.applied', 'credit_note.refund_failed'));
+
+-- one notice of a credit note: the client's name, the sum, its number (and the invoice's), the note's id in the payload —
+-- the office side reads it (notifications_select: owner/admin/office; a tech never)
+create or replace function app.credit_note_notice(n public.credit_notes, p_kind text, p_amount bigint, p_invoice uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if n.id is null then return; end if;
+  insert into public.notifications (company_id, kind, job_id, invoice_id, payload)
+  values (n.company_id, p_kind, n.job_id, p_invoice,
+          jsonb_build_object('customer', (select c.display_name from public.customers c where c.id = n.customer_id),
+                             'total', p_amount, 'number', n.number, 'credit_note_id', n.id,
+                             'invoice_number', (select i.number from public.invoices i where i.id = p_invoice)));
+exception when others then
+  -- a notice never rolls the money back
+  raise warning 'notifications: credit note % notice % not written (%)', n.id, p_kind, sqlstate;
+end;
+$$;
+revoke all on function app.credit_note_notice(public.credit_notes, text, bigint, uuid) from public, anon, authenticated;
+
+-- the client's letter: the outbox takes a credit memo (its own column; one row per choice of the office)
+alter table public.email_outbox add column if not exists credit_note_id uuid;
+alter table public.email_outbox add constraint email_outbox_credit_note_fk foreign key (company_id, credit_note_id)
+  references public.credit_notes (company_id, id);
+-- rule16: small (email_outbox is a short queue — a few rows a day per company)
+create index if not exists email_outbox_credit_note_idx on public.email_outbox (company_id, credit_note_id) where credit_note_id is not null;
+alter table public.email_outbox drop constraint if exists email_outbox_kind_check;
+alter table public.email_outbox add constraint email_outbox_kind_check check (kind in ('signed_copy', 'change_order_invoice', 'credit_note'));
+alter table public.email_outbox drop constraint if exists email_outbox_subject_check;
+alter table public.email_outbox add constraint email_outbox_subject_check
+  check (estimate_id is not null or invoice_id is not null or credit_note_id is not null);
+alter table public.email_outbox add constraint email_outbox_credit_note_kind_check
+  check (kind <> 'credit_note' or (credit_note_id is not null and estimate_id is null and invoice_id is null));
+
+-- the letter in the client's language (rule 7: the person → the company's documents → en); never rolls the choice back
+create or replace function app.credit_note_mail(p_cn uuid, p_by uuid)
+returns text language plpgsql security definer set search_path = '' as $$
+declare n public.credit_notes; v_email text; v_lang text; v_mail text;
+begin
+  select * into n from public.credit_notes where id = p_cn;
+  if n.id is null then return null; end if;
+  v_email := app.clean_email((select coalesce(ce.address, p.email)
+                                from public.customers cu
+                                join public.contacts p on p.id = cu.primary_contact_id and p.deleted_at is null
+                                left join lateral (select x.address from public.contact_emails x
+                                                    where x.contact_id = p.id and x.deleted_at is null and app.clean_email(x.address) is not null
+                                                    order by x.is_primary desc, x.position, x.created_at limit 1) ce on true
+                               where cu.id = n.customer_id and cu.deleted_at is null));
+  v_lang := coalesce((select p.preferred_language from public.customers cu join public.contacts p on p.id = cu.primary_contact_id
+                       where cu.id = n.customer_id and cu.deleted_at is null and p.deleted_at is null),
+                     (select c.doc_language from public.companies c where c.id = n.company_id), 'en');
+  if v_lang not in ('en', 'es', 'ru') then v_lang := 'en'; end if;
+  perform pg_advisory_xact_lock(hashtext('email_outbox_limit'));
+  v_mail := case when v_email is null then 'skipped_no_email'
+                 when app.email_over_limit(n.company_id) then 'rate_limited'
+                 else 'queued' end;
+  insert into public.email_outbox (company_id, estimate_id, invoice_id, credit_note_id, kind, lang, status, requested_by)
+  values (n.company_id, null, null, n.id, 'credit_note', v_lang, v_mail, p_by);
+  return v_mail;
+exception when others then
+  raise warning 'email_outbox: the credit memo % not queued (%)', p_cn, sqlstate;
+  return 'failed_to_queue';
+end;
+$$;
+revoke all on function app.credit_note_mail(uuid, uuid) from public, anon, authenticated;
+
+-- ---- 12. The client's page tells the credit note (create or replace of 20261118010000's; changes marked #3867) ----------
+create or replace function public.portal_change_order(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare t record; co public.change_orders; j public.jobs; c public.companies; v_lang text; v_est text; inv public.invoices; v_inv jsonb;
+        v_note public.credit_notes; v_cn jsonb;
+begin
+  if p_token is null or char_length(p_token) not between 20 and 128 then return null; end if;
+  select * into t from app.change_order_of_token(p_token);
+  if t.co_id is null then return null; end if;
+  select * into co from public.change_orders where id = t.co_id;
+  select * into c from public.companies where id = co.company_id;
+  select * into j from public.jobs where id = co.job_id;
+  -- the client's language (rule 7): the job's client's primary person → the company's → en
+  v_lang := coalesce((select p.preferred_language from public.customers cu join public.contacts p on p.id = cu.primary_contact_id
+                       where cu.id = j.customer_id and cu.deleted_at is null and p.deleted_at is null), c.doc_language, 'en');
+  if c.closed_at is not null then
+    return jsonb_build_object('status', 'closed', 'doc_language', v_lang, 'company', jsonb_build_object('name', coalesce(nullif(c.dba, ''), c.name)));
+  end if;
+  -- an ended link, a deleted change order, a cancelled or deleted job: nothing of the document (security-check п.4);
+  -- a closed job: a change order still waiting for the client (sent) is no longer open to sign or decline (#3736)
+  if t.revoked or co.deleted_at is not null or j.deleted_at is not null or j.status = 'cancelled'
+     or (j.status = 'closed' and co.status = 'sent') then
+    return jsonb_build_object('status', 'revoked', 'doc_language', v_lang, 'company', jsonb_build_object('name', coalesce(nullif(c.dba, ''), c.name), 'phone', c.phone));
+  end if;
+  select e.number into v_est from public.estimates e where e.id = j.estimate_id;
+  -- #3866 (spec 82 §14.3 Ф4, Ф5): the change order's own new invoice (not the final it grew) — what the page prints of it
+  -- and, while it is owed, the estimate's live link where the client pays it (stripe_pay_open takes the estimate's token);
+  -- a void, deleted or paid one — no link
+  if co.status = 'approved' and co.billed_invoice_id is not null then
+    select * into inv from public.invoices i
+     where i.id = co.billed_invoice_id and i.company_id = co.company_id and i.kind = 'progress'
+       and i.status = 'sent' and i.deleted_at is null;
+    if inv.id is not null then
+      v_inv := jsonb_build_object('title', inv.title, 'total_cents', inv.total_cents, 'due_date', inv.due_date,
+                                  'paid', inv.paid_cents >= inv.total_cents,
+                                  -- the estimate's page only while its own link is open (not deleted, not revoked or past
+                                  -- «valid until»: stripe_pay_open checks the same) and it is this client's (security-check)
+                                  'pay_token', case when inv.paid_cents < inv.total_cents
+                                                     and exists (select 1 from public.estimates e
+                                                                  where e.id = j.estimate_id and e.company_id = co.company_id
+                                                                    and e.customer_id = j.customer_id and e.deleted_at is null
+                                                                    and app.estimate_link_open(e))
+                                                    then app.estimate_current_token(j.estimate_id) end);
+    end if;
+  end if;
+  -- #3867 (spec 82 §15.7): the credit note of this change order — «Вам причитается $X», then what became of it: refunded,
+  -- credited (to which invoices of this client), «в следующий счёт». Never a payment's details beyond its kind.
+  if co.status = 'approved' then
+    select * into v_note from public.credit_notes x where x.change_order_id = co.id and x.company_id = co.company_id;
+    if v_note.id is not null then
+      v_cn := jsonb_build_object('number', v_note.number, 'amount_cents', v_note.amount_cents, 'tax_cents', v_note.tax_cents,
+                                 'refunded_cents', v_note.refunded_cents, 'applied_cents', v_note.applied_cents,
+                                 'remaining_cents', v_note.amount_cents - v_note.refunded_cents - v_note.applied_cents, 'auto_credit', v_note.auto_credit,
+                                 'applied_to', coalesce((select jsonb_agg(distinct i.number) from public.credit_applications a
+                                                           join public.invoices i on i.id = a.invoice_id
+                                                          where a.credit_note_id = v_note.id and a.voided_at is null and i.number is not null), '[]'::jsonb));
+    end if;
+  end if;
+  return jsonb_build_object(
+    'credit_note', v_cn,
+    'status', co.status, 'number', co.number, 'reason', nullif(btrim(app.co_text_clean(co.reason, true)), ''),
+    -- only what the page prints, by a list (never a cost, a markup or a note of the office, whatever the phone wrote)
+    'lines', coalesce((select jsonb_agg((select coalesce(jsonb_object_agg(e.key, case
+                                            -- #3785: a row saved before the checks (20261117950000, 960000) is printed clean
+                                            when jsonb_typeof(e.value) = 'string' and e.key in ('name', 'unit')
+                                              then to_jsonb(btrim(app.co_text_clean(e.value #>> '{}', false)))
+                                            when jsonb_typeof(e.value) = 'string' and e.key = 'description'
+                                              then to_jsonb(app.co_text_clean(e.value #>> '{}', true))
+                                            else e.value end), '{}'::jsonb) from jsonb_each(l) e
+                                          where e.key in ('id', 'name', 'description', 'quantity', 'unit', 'unitPriceCents', 'taxable'))
+                                        order by n)
+                         from jsonb_array_elements(case when jsonb_typeof(co.doc -> 'lines') = 'array' then co.doc -> 'lines' else '[]'::jsonb end)
+                              with ordinality x(l, n)), '[]'::jsonb),
+    'amount_cents', co.amount_cents, 'tax_cents', co.tax_cents,
+    'estimate_number', v_est, 'job_title', j.title, 'doc_language', v_lang,
+    'approved_at', co.approved_at, 'declined_at', co.declined_at,
+    -- how it was approved (manual — the office by word; on_site — at the job; portal — on this page) and whether the client
+    -- has signed (on_site / portal, or a signature added after the office's «yes»): never the signature or the name (#3797)
+    'approval_method', case when co.status = 'approved' then co.approval_method end,
+    'signed', co.status = 'approved' and exists (select 1 from public.change_order_approvals a
+                                                 where a.change_order_id = co.id and a.company_id = co.company_id and a.decision = 'approved' and a.signature_svg is not null),
+    'invoice', v_inv,
+    'company', jsonb_build_object('name', coalesce(nullif(c.dba, ''), c.name), 'phone', c.phone));
+end;
+$$;
+revoke all on function public.portal_change_order(text) from public, anon, authenticated;
+grant execute on function public.portal_change_order(text) to anon, authenticated;

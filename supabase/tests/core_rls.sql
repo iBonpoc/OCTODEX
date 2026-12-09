@@ -22681,8 +22681,42 @@ select tst.ok((public.change_order_approve(tst.co_id('602', 'a1'), 'manual', nul
               'T602 the replay answers the same credit note');
 reset role;
 select tst.ok((select count(*) = 1 from public.credit_notes where job_id = tst.co_id('602', '31')), 'T602 one credit note');
+-- wave 3: the office's notice «Кредит-нота CN-0001 $200.00 — вернуть или зачесть?» (once — the replay adds none)
+select tst.ok((select count(*) = 1 and bool_and((payload ->> 'total', payload ->> 'number', payload ->> 'credit_note_id')
+                                               = ('20000', 'CN-0001', :'t602_r'::jsonb ->> 'credit_note_id'))
+                 from public.notifications where company_id = tst.co_id('602', '01') and kind = 'credit_note.created'),
+              'T602 wave 3: one notice credit_note.created $200.00 to the office');
 rollback;
 \echo 'T602 С19.a a minus after payment: a credit note, the paid final untouched ok'
+
+-- T602 (С19.f, wave 3): the client approves the minus by the link → the credit note waits, the office is told, the client's page
+-- says «Вам причитается $200.00»; once the office credits it — what became of it (never a payment's details)
+begin;
+select tst.co_fix('622', true, 100000);
+select tst.co_inv('622', 'final', 100000, 100000);
+reset role; select tst.co_as('622', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('622', 'a1'), tst.co_id('622', '31'), tst.co_doc(tst.co_line('a', '1', -20000)), 'Took off a line', -20000);
+select public.send_change_order(tst.co_id('622', 'a1')) ->> 'token' as t602p_tok \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_accept_change_order(:'t602p_tok', '<svg>s</svg>', true, -20000);
+select public.portal_change_order(:'t602p_tok') -> 'credit_note' as t602p_cn \gset
+reset role;
+select tst.ok((:'t602p_cn'::jsonb ->> 'remaining_cents', :'t602p_cn'::jsonb ->> 'number', :'t602p_cn'::jsonb ->> 'applied_cents')
+                = ('20000', 'CN-0001', '0'), 'T602 С19.f the client''s page: «Вам причитается $200.00», CN-0001');
+select tst.ok((select count(*) = 1 from public.notifications where company_id = tst.co_id('622', '01') and kind = 'credit_note.created'),
+              'T602 С19.f the office told: the credit note waits for the choice');
+insert into public.invoices (id, company_id, customer_id, kind, status, number, subtotal_cents, total_cents, sent_at) values
+  (tst.co_id('622', 'b1'), tst.co_id('622', '01'), tst.co_id('622', '21'), 'standalone', 'sent', 'INV-T622', 50000, 50000, now());
+select tst.co_as('622', '12'); set role authenticated;
+select public.credit_note_apply((tst.cn_of('622')).id, tst.co_id('622', 'b1'), 20000);
+reset role; set role anon;
+select public.portal_change_order(:'t602p_tok') -> 'credit_note' as t602p_cn2 \gset
+reset role;
+select tst.ok((:'t602p_cn2'::jsonb ->> 'remaining_cents', :'t602p_cn2'::jsonb ->> 'applied_cents', :'t602p_cn2'::jsonb -> 'applied_to')
+                = ('0', '20000', jsonb_build_array((select number from public.invoices where id = tst.co_id('622', 'b1')))),
+              'T602 the page after «Зачесть»: credited $200.00 to the client''s invoice by its number');
+rollback;
+\echo 'T602 С19.f the client''s minus by the link: the note waits, the office told, the page says what is owed ok'
 
 -- T603 (С19.c): «Зачесть» — the client's open invoice $500.00 (another bill) takes $200.00: owes $300.00, «из них зачтено»;
 -- in parts; another client's, a draft, more than left — refused. «Зачесть в следующий»: no open invoice — waits; the next
@@ -22705,6 +22739,9 @@ select tst.fails_like(format($q$select public.credit_note_apply(%L, %L, 1000)$q$
 select tst.fails_like(format($q$select public.credit_note_apply(%L, %L, 20001)$q$, :'t603_cn', tst.co_id('603', 'b1')), '%credit_note_above_remaining%', 'T603 more than left: credit_note_above_remaining');
 select tst.ok((public.credit_note_apply(:'t603_cn', tst.co_id('603', 'b1'), 5000) -> 'credit_note' ->> 'remaining_cents') = '15000', 'T603 in parts: $50.00, $150.00 left');
 select tst.ok((public.credit_note_apply(:'t603_cn', tst.co_id('603', 'b1'), 15000) -> 'credit_note' ->> 'status') = 'closed', 'T603 the rest $150.00: closed');
+select tst.ok((select count(*) = 2 and bool_and(kind = 'credit_note' and estimate_id is null and invoice_id is null)
+                 from public.email_outbox where credit_note_id = :'t603_cn'),
+              'T603 wave 3: each «Зачесть» — the client''s letter (credit memo) in the outbox');
 reset role;
 select tst.ok((select (paid_cents, credited_cents, payment_status, balance_cents) = (20000::bigint, 20000::bigint, 'partially_paid', 30000::bigint)
                  from public.invoices where id = tst.co_id('603', 'b1')), 'T603 С19.c the invoice $500.00: $200.00 credited, owes $300.00');
@@ -22749,6 +22786,9 @@ select tst.ok((select (paid_cents, credited_cents, payment_status) = (12000::big
               'T603 the next invoice sent takes the credit by itself ($120.00 of $200.00)');
 select tst.ok((select (applied_cents, status) = (12000::bigint, 'open') from public.credit_notes where id = :'t603c_cn'),
               'T603 $80.00 waits for the next one');
+select tst.ok((select count(*) = 1 and bool_and((payload ->> 'total', invoice_id) = ('12000', tst.co_id('605', 'b1'))) from public.notifications
+                 where kind = 'credit_note.applied' and payload ->> 'credit_note_id' = :'t603c_cn'),
+              'T603 wave 3: the office told «Зачтено $120.00» with the invoice');
 -- money before a credit (code review №1): the client pays the invoice in full anyway — $50.00 of cash takes the place
 -- of the newest credit, the rest of it stays credited; the credit note open with what was given back
 select tst.co_as('605', '12'); set role authenticated;
@@ -22800,10 +22840,12 @@ select tst.co_fix('621', true, 100000);
 select tst.co_inv('621', 'final', 100000) as t604p_fin \gset
 insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
   (tst.co_id('621', '01'), :'t604p_fin', tst.co_id('621', '21'), 'ach', 100000, 'pending', 'k-t604-ach');
+select revision as t604p_rev from public.invoices where id = :'t604p_fin' \gset
 reset role; select tst.co_as('621', '12'); set role authenticated;
 select tst.ok((tst.cn_approve('621', 'a1', -30000) ->> 'credit_cents') = '30000', 'T604 an ACH on its way: the $300.00 is a credit note');
 reset role;
 select tst.ok((select total_cents = 100000 from public.invoices where id = :'t604p_fin'), 'T604 … the final stays $1,000.00');
+select tst.ok((select revision = :'t604p_rev'::int from public.invoices where id = :'t604p_fin'), 'T604 … its revision as it was (the sum did not move; review К1 п.3)');
 -- nothing received yet: the note is no money to give back (security-check Ж-а: never above the job's overpayment)
 insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
   (tst.co_id('621', '01'), (select id from public.invoices where job_id = tst.co_id('621', '31') and kind = 'final'), tst.co_id('621', '21'), 'cash', 1, 'succeeded', 'k-t604-cent');
@@ -22985,6 +23027,8 @@ update public.refunds set status = 'failed' where id = :'t610_ref';
 select app.refund_unwind(:'t610_ref');
 select tst.ok((select (refunded_cents, status) = (0::bigint, 'open') from public.credit_notes where id = :'t610_cn'),
               'T610 С19.k the refund failed: the note open again with $200.00');
+select tst.ok((select count(*) = 1 from public.notifications where kind = 'credit_note.refund_failed' and payload ->> 'credit_note_id' = :'t610_cn'),
+              'T610 wave 3: the office told «Возврат CN-… не прошёл»');
 select tst.ok((select (paid_cents, payment_status) = (100000::bigint, 'paid') from public.invoices where id = :'t610_fin')
               and (select refunded_cents = 0 from public.payments where id = tst.co_id('612', 'e1')),
               'T610 the payment whole again, the final still paid');

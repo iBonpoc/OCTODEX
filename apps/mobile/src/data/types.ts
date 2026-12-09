@@ -895,7 +895,9 @@ export interface PriceHistoryEntry {
 }
 
 /** visit.late — computed in the app for the office (docs/specs/03 П3c), never stored and not in the server notifications.kind */
-export type NoticeKind = "estimate.viewed" | "estimate.approved" | "estimate.client_signed" | "deposit.paid" | "invoice.paid" | "visit.late";
+export type NoticeKind = "estimate.viewed" | "estimate.approved" | "estimate.client_signed" | "deposit.paid" | "invoice.paid" | "visit.late"
+  /** #3867 (spec 82 §15.7): a credit waits for the choice · «credit the next» took it · a refund by it failed */
+  | "credit_note.created" | "credit_note.applied" | "credit_note.refund_failed";
 export interface Notice {
   id: ID;
   kind: NoticeKind;
@@ -911,6 +913,10 @@ export interface Notice {
   lateAt?: string;
   totalCents?: number;
   depositCents?: number;
+  /** #3867: the credit note of a credit_note.* notice (payload.credit_note_id), its number and the invoice's it went to */
+  creditNoteId?: ID;
+  number?: string;
+  invoiceNumber?: string;
   at: string;
   read?: boolean;
 }

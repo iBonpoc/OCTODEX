@@ -961,11 +961,13 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       createdAt: s(r.created_at), revokedAt: (r.revoked_at as string | null) ?? undefined,
     })),
     notices: notifications.map((r) => {
-      const p = (r.payload ?? {}) as { customer?: string; total?: number; deposit?: number };
+      const p = (r.payload ?? {}) as { customer?: string; total?: number; deposit?: number; credit_note_id?: string; number?: string; invoice_number?: string };
       return {
         id: s(r.id), kind: s(r.kind) as Notice["kind"], estimateId: (r.estimate_id as string | null) ?? undefined, jobId: (r.job_id as string | null) ?? undefined,
         invoiceId: (r.invoice_id as string | null) ?? undefined, visitId: (r.visit_id as string | null) ?? undefined, customer: p.customer ?? "",
-        totalCents: p.total, depositCents: p.deposit, at: s(r.created_at), read: noticeRead(r.read_at as string | null, readByMe.has(s(r.id)), noticeSplitAt),
+        totalCents: p.total, depositCents: p.deposit,
+        ...(typeof p.credit_note_id === "string" ? { creditNoteId: p.credit_note_id, number: p.number ?? "", ...(p.invoice_number ? { invoiceNumber: p.invoice_number } : {}) } : {}),
+        at: s(r.created_at), read: noticeRead(r.read_at as string | null, readByMe.has(s(r.id)), noticeSplitAt),
       };
     }),
   };
