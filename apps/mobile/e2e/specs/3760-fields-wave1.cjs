@@ -72,6 +72,17 @@ exports.run = async (h) => {
   await vis("ev-title-label").waitFor({ timeout: 3000 });
   h.expect(await insideFrame("ev-title"), "«Название» inside the event's name field");
   h.expect((await vis("ev-description-label").innerText()).trim() === "Описание · необязательно", "the event's description says it is optional");
+  // #3772 п.3 (DS §9б.2): the window has the row «День · Начало», so «Длительность» is captioned above its stepper, not on its left
+  const dur = await p.evaluate(() => {
+    const a = [...document.querySelectorAll('[data-testid="ev-time"]')].find((e) => e.offsetParent);
+    const cap = a && a.previousElementSibling;
+    const minus = a && a.querySelector('[role="button"]');
+    if (!a || !cap || !minus) return null;
+    const c = cap.getBoundingClientRect(), b = a.getBoundingClientRect(), m = minus.getBoundingClientRect();
+    return { text: cap.textContent.trim(), above: c.bottom <= b.top + 1, leftEdge: Math.abs(m.left - b.left) <= 1 };
+  });
+  h.expect(dur && dur.text === "Длительность" && dur.above, `«Длительность» is a caption above the stepper (${JSON.stringify(dur)})`);
+  h.expect(dur && dur.leftEdge, `the stepper starts at the field's left edge, no word on its left (${JSON.stringify(dur)})`);
   h.expect((await h.sheet().getByText("Кто", { exact: true }).locator("visible=true").count()) === 1, "«Кто» over the chips stays a caption");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click();
   await vis("ev-title-error").waitFor({ timeout: 3000 });

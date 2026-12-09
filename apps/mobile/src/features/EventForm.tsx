@@ -165,14 +165,18 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
             />
           )}
         />
-        {allDay ? (
-          <Stepper label={t("plan5.ev.days")} value={days} min={1} max={Math.max(31, init.days)} onChange={(n) => timeEdit(() => setDays(n))} />
-        ) : (
-          <Stepper label={t("sch.duration")} unit={t("sch.min")} value={duration} step={15} min={15} max={Math.max(SCHEDULE_DEFAULTS.maxDurationMin, init.duration)} onChange={(n) => timeEdit(() => setDuration(n))} />
-        )}
-        <FieldAnchor field={form.field("time")} testID="ev-time">
-          <FieldError text={errorOf("time")} testID="ev-time-error" />
-        </FieldAnchor>
+        {/* #3772 п.3 (DS §9б.2 «одно окно — один вид поля»): the window has a row (day · start), so the count is captioned above too, not
+            «Длительность» on the left; its error sits under it in the same anchor — an empty anchor of its own was one more gap */}
+        <Field label={allDay ? t("plan5.ev.days") : t("sch.duration")}>
+          <FieldAnchor field={form.field("time")} testID="ev-time">
+            {allDay ? (
+              <Stepper hideLabel label={t("plan5.ev.days")} value={days} min={1} max={Math.max(31, init.days)} onChange={(n) => timeEdit(() => setDays(n))} />
+            ) : (
+              <Stepper hideLabel label={t("sch.duration")} unit={t("sch.min")} value={duration} step={15} min={15} max={Math.max(SCHEDULE_DEFAULTS.maxDurationMin, init.duration)} onChange={(n) => timeEdit(() => setDuration(n))} />
+            )}
+            <FieldError text={errorOf("time")} testID="ev-time-error" />
+          </FieldAnchor>
+        </Field>
         <Field label={t("plan5.ev.description")} optional>
           <TextField type="note" value={description} onChangeText={setDescription} placeholder={t("plan5.ev.descriptionPh")} field={form.field("description")} testID="ev-description" />
         </Field>
