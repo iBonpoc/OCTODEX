@@ -70,7 +70,7 @@ export const SECTIONS: readonly Section[] = [
   // «Звонки» is not a tab until the company has its own number (founder 06.11, variant Б; 13 v2 §2.1)
   { id: "calls", label: "nav.calls", icon: "phone", group: "work" },
   // wave 6 (20 §7): every role; the technician sees his own (RLS)
-  { id: "tasks", label: "task.title", icon: "check", group: "work" },
+  { id: "tasks", label: "task.title", icon: "checklist", group: "work" },
   { id: "estimates", label: "nav.estimates", icon: "estimate", group: "docs" },
   { id: "invoices", label: "nav.invoices", icon: "invoice", group: "docs", roles: OFFICE },
   { id: "catalog", label: "nav.catalog", icon: "catalog", group: "docs" },
@@ -242,7 +242,7 @@ const FAB_LOOK: Record<FabId, { label: DictKey; icon: IconKey; hint?: DictKey }>
   planEvent: { label: "plan5.addEvent", icon: "clock" },
   planTimeOff: { label: "plan5.addTimeOff", icon: "sun" },
   photo: { label: "path.photoAdd", icon: "camera" },
-  task: { label: "task.new", icon: "check" },
+  task: { label: "task.new", icon: "checklist" },
   call: { label: "w6.call.title", icon: "phone" },
   message: { label: "w6.msg.new", icon: "sms" },
   // #3131: «Доп. работы» to this job — the sheet of the job's screen (spec 75 §5); its hint parts it from «Новая смета»

@@ -45,6 +45,7 @@ export function ChoiceListsSection() {
   const [small, setSmall] = useState<string | null>("ivan-sokolov");
   const [big, setBig] = useState<string | null>(null);
   const [crew, setCrew] = useState<string[]>(["ivan-sokolov"]);
+  const [whose, setWhose] = useState<string | null>(null);
   const [lead, setLead] = useState<LeadSt>("new");
   const [leadStep, setLeadStep] = useState<string | null>(null);
   const team = (names: string[]): PersonItem<string>[] => names.map((name, i) => ({ key: slug(name), name, subtitle: t("ds.cw.visits", { n: i % 3 }) }));
@@ -148,6 +149,9 @@ export function ChoiceListsSection() {
         <PeopleField testID="showcase-people-big" label={t("ds.cw.whoLabel")} people={bigTeam} none={t("ds.cw.nobody")} me="ivan-sokolov" value={big} onChange={setBig} />
         <T v="caption" tone="mut">{t("ds.cw.crewMany")}</T>
         <PeopleField multiple testID="showcase-people-crew" label={t("ds.cw.crew")} people={bigTeam} me="ivan-sokolov" value={crew} onChange={setCrew} />
+        {/* #3940: the «none» row is not always «Не назначать» — the event form's «Вся компания» (`noneIcon="users"`) */}
+        <T v="caption" tone="mut">{t("ds.cw.whoAll")}</T>
+        <PeopleField testID="showcase-people-all" label={t("ds.cw.who")} people={smallTeam} none={t("plan5.company")} noneIcon="users" value={whose} onChange={setWhose} />
       </Card>
       <Card>
         <T v="heading">{t("ds.cw.statusTitle")}</T>

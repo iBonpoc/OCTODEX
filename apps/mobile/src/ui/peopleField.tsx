@@ -8,7 +8,7 @@ import { Avatar, Button, TextField } from "./controls";
 import { Menu, Sheet, useSheetEscape, type MenuItem } from "./overlays";
 import { iconAsAvatar } from "./choiceRowRule";
 import { initialsOf, peopleMode, peopleRows, peopleSummary } from "./peopleFieldRule";
-import { Icon, T } from "./primitives";
+import { Icon, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 
 /** an Esc this soon after the field emptied itself is the one that emptied it (the browser clears a search field on Esc) */
@@ -34,6 +34,8 @@ type PickerProps<K extends string> = {
   people: PersonItem<K>[];
   /** the «Не назначать» row's words: the row stands first, `minusCircle` at the avatar's size; its value is `null` */
   none?: string;
+  /** #3940: the «none» row's icon when it is not «Не назначать» — «Вся компания» (`users`) in the event form; default `minusCircle` */
+  noneIcon?: IconKey;
   /** «я»: second, after «Не назначать», with «Вы» under the name */
   me?: K;
   /** the search on top (the field gives it from `select.searchFrom` 13 people) */
@@ -64,7 +66,7 @@ export function PeoplePicker<K extends string>(props: PickerProps<K>) {
   const rows = peopleRows(people, { query: search ? q : "", me, none: !!none });
   const items: ChoiceItem<K>[] = rows.map((r) =>
     r.none
-      ? { key: NOBODY as K, title: none!, icon: "minusCircle", iconLarge: true }
+      ? { key: NOBODY as K, title: none!, icon: props.noneIcon ?? "minusCircle", iconLarge: true }
       : {
           key: r.person.key,
           title: r.person.name,
@@ -114,6 +116,8 @@ export function PeopleField<K extends string>(
     label: string;
     people: PersonItem<K>[];
     none?: string;
+    /** the «none» row's icon (default `minusCircle`): «Вся компания» — `users` (#3940) */
+    noneIcon?: IconKey;
     me?: K;
     /** shown while nobody is chosen and there is no «Не назначать» (default «Выберите») */
     placeholder?: string;
@@ -165,7 +169,7 @@ export function PeopleField<K extends string>(
           // the circle as wide as an avatar (as in the sheet's list): the icon overflows only its box's empty corners
           lead: (
             <View style={{ width: A, alignItems: "center" }}>
-              <Icon name="minusCircle" s={iconAsAvatar(A)} color={c.mut} />
+              <Icon name={props.noneIcon ?? "minusCircle"} s={iconAsAvatar(A)} color={c.mut} />
             </View>
           ),
           testID: testID ? `${testID}-${NOBODY}` : undefined,
@@ -234,6 +238,7 @@ export function PeopleField<K extends string>(
               label={label}
               people={people}
               none={none}
+              noneIcon={props.noneIcon}
               me={me}
               search={mode === "search"}
               value={props.value}

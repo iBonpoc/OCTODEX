@@ -48,7 +48,10 @@ exports.run = async (h) => {
   h.expect((await tid("ev-person-error").count()) === 0, "a new day off says nothing before «Сохранить»");
   await tid("ev-save").click();
   await tid("ev-person-error").filter({ hasText: "Выберите, чей это выходной" }).waitFor({ timeout: 5000 });
-  await tid("ev-person").getByRole("radio").first().click();
+  // #3940: «Кто» is a people field — open it, pick the first person of the team
+  const firstId = (await h.db()).members.find((m) => !m.pending).id;
+  await tid("ev-who-button").first().click();
+  await p.locator(`[data-testid="ev-who-${firstId}"], [data-testid="ev-who-picker-${firstId}"]`).locator("visible=true").first().click();
   await tid("ev-person-error").waitFor({ state: "detached", timeout: 5000 });
   await tid("ev-save").click();
   await sheetGone(p);
