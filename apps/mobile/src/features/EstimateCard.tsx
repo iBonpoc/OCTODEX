@@ -1,5 +1,5 @@
 import { APP_NAME } from "@/config/product";
-import { recordOver } from "@/ui/recordLine";
+import { recordLine } from "@/ui/recordLine";
 import { keepCosts, seeCosts } from "./access";
 import { canPlan, visitWhen } from "@/features/schedule";
 import { useHeldSheet } from "@/ui/heldSheet";
@@ -508,20 +508,21 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         back={back}
         header={{
           testID: "estimate-head",
-          // the number alone is the name (30 → 22,5, then «…»): with the work's title too it took the line and cut the status off;
-          // the work goes into the line under it, after the client
-          // DS §12.13 «Шапка» (#2841, founder #2843 (а)): «Смета EST-0005»; without a number — the work's title
-          title: e.number ? `${t("est.detail")} ${e.number}` : e.title || t("est.detail"),
-          // #3850: «Смета» over the work's title while it has no number; «Смета EST-0005» says it itself (recordOver)
-          record: recordOver(e.number ? `${t("est.detail")} ${e.number}` : e.title || t("est.detail"), t("rec.kind.estimate"), e.number),
+          // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — what it is about (the work's title), the kind and
+          // number in the small line over it — «Смета · EST-0005»; no title yet — «Смета» big, the line only with a number
+          title: e.title || t("est.detail"),
+          record: e.number ? recordLine(t("rec.kind.estimate"), e.number) : e.title ? t("rec.kind.estimate") : undefined,
           status: { name: st.s, label: t(st.l), draft: st.d },
-          amount: money(e.totalCents),
           // «Linda Alvarez › · задаток $77.24» (object-cards): who, and what is taken before the work — once
           link: customer ? { label: [customer.name, e.depositCents ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : ""].filter(Boolean).join(" · "), onPress: () => router.push(`/client/${customer.id}`) } : undefined,
           details,
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
         actions={iconActions}
+        // #3975 (design review): the work's title takes the whole width — the status and the sum one whole line under it
+        // («ⓘ Отправлена · $772.36»), as the invoice (#2995); a column right of the rule cut the title to a third
+        subtitle={money(e.totalCents)}
+        statusLine
         main={main}
         second={second}
         sections={sections}

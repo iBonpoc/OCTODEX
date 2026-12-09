@@ -137,7 +137,7 @@ exports.run = async (h) => {
   await openMenu("plan-create");
   h.expect(await has("plan-create-visit", "plan-create-event", "plan-create-time-off"), "Plan «＋»: visit, event, day off");
   await item("plan-create-visit").click();
-  await h.expectText(/Осмотр|осмотр/, "«Записать в план» opens the Plan's sheet");
+  await h.expectText(/Осмотр|осмотр/, "«Записать в календарь» opens the Plan's sheet");
   await pressEscUntilClosed(p);
   // «Событие» and «Выходной» open the Plan's event sheet straight away (wave 5, #187/#188)
   for (const id of ["plan-create-event", "plan-create-time-off"]) {
