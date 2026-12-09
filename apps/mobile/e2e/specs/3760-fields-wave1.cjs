@@ -83,6 +83,27 @@ exports.run = async (h) => {
   });
   h.expect(dur && dur.text === "Длительность" && dur.above, `«Длительность» is a caption above the stepper (${JSON.stringify(dur)})`);
   h.expect(dur && dur.leftEdge, `the stepper starts at the field's left edge, no word on its left (${JSON.stringify(dur)})`);
+  // DS §11 п.17: the main button stands apart from the last field — 12 + 16 = 28
+  const gapSave = await p.evaluate(() => {
+    const d = [...document.querySelectorAll('[data-testid="ev-description"]')].find((e) => e.offsetParent);
+    const s = [...document.querySelectorAll('[data-testid="ev-save"]')].find((e) => e.offsetParent);
+    return d && s ? Math.round(s.getBoundingClientRect().top - d.getBoundingClientRect().bottom) : null;
+  });
+  h.expect(gapSave !== null && gapSave >= 27, `«Сохранить» stands apart from «Описание» (${gapSave} ≥ 28)`);
+  // all day: no row in the window, so «Дней» stays on the left of its stepper, like «День» (DS §9б.2); then back to a time
+  await h.sheet().getByText("Весь день", { exact: true }).locator("visible=true").first().click();
+  await h.sheet().getByText("Дней", { exact: true }).locator("visible=true").first().waitFor({ timeout: 3000 });
+  const days = await p.evaluate(() => {
+    const a = [...document.querySelectorAll('[data-testid="ev-time"]')].find((e) => e.offsetParent);
+    const word = a && [...a.querySelectorAll("div")].find((e) => e.textContent.trim() === "Дней" && !e.children.length);
+    const minus = a && a.querySelector('[role="button"]');
+    if (!word || !minus) return null;
+    const w = word.getBoundingClientRect(), m = minus.getBoundingClientRect();
+    return { left: w.right <= m.left, sameRow: Math.abs((w.top + w.bottom) / 2 - (m.top + m.bottom) / 2) < 8 };
+  });
+  h.expect(days && days.left && days.sameRow, `all day: «Дней» on the left of its stepper (${JSON.stringify(days)})`);
+  await h.sheet().getByText("Со временем", { exact: true }).locator("visible=true").first().click();
+  await vis("ev-start").waitFor({ timeout: 3000 });
   h.expect((await h.sheet().getByText("Кто", { exact: true }).locator("visible=true").count()) === 1, "«Кто» over the chips stays a caption");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click();
   await vis("ev-title-error").waitFor({ timeout: 3000 });
