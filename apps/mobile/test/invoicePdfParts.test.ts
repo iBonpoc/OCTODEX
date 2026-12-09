@@ -62,12 +62,13 @@ describe("unit:invoicePdfParts", () => {
     const { db, fin } = world("2026-12-02T18:00:00.000Z", "co-inv");
     expect(invoiceHtml(db, fin, company(db), { lang: "en" })).not.toContain("Changed:");
   });
-  it("без одобренных доп. работ — прежняя строка «Contract», депозит — без частей", () => {
+  it("без одобренных доп. работ — одна строка «Job total» (не «Contract»: спека 82 §14, #3880), депозит — без частей", () => {
     const { db, fin } = world("2026-12-02T18:00:00.000Z");
     db.changeOrders = [];
     db.jobs = db.jobs.map((j) => (j.id === fin.jobId ? { ...j, amountCents: 120_000 } : j));
     const h = invoiceHtml(db, { ...fin, totalCents: 108_000 }, company(db), { lang: "en" });
-    expect(h).toContain("Contract:");
+    expect(h).toContain("Job total:");
+    expect(h).not.toContain("Contract");
     expect(h).not.toContain("Change order");
     const { db: db2 } = world("2026-12-02T18:00:00.000Z");
     expect(invoiceHtml(db2, db2.invoices[0]!, company(db2), { lang: "en" })).not.toContain("Change order");

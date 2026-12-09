@@ -14,13 +14,13 @@ import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
 export function PortalContractParts({ contract, estimateNumber }: { contract: NonNullable<PortalData["contract"]>; estimateNumber?: string }) {
   const { t, money } = useI18n();
   const base = sumCents([contract.totalCents, -sumCents(contract.changeOrders.map((c) => c.cents))]);
-  const row = (label: string, value: string, testID: string, strong?: boolean) => (
+  const row = (label: string, value: string, testID: string) => (
     <View testID={testID}>
       <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-        <T v="body" w={strong ? "semibold" : undefined} style={{ flex: 1 }}>
+        <T v="body" style={{ flex: 1 }}>
           {label}
         </T>
-        <T v="body" w={strong ? "semibold" : undefined} tabular>
+        <T v="body" tabular>
           {value}
         </T>
       </RowView>
@@ -39,7 +39,18 @@ export function PortalContractParts({ contract, estimateNumber }: { contract: No
           ),
         )}
         <Divider />
-        {row(t("inv.parts.total"), money(contract.totalCents), "portal-part-total", true)}
+        {/* #3880: the job's sum is the total of the page — set as a total (heading), not a line, so the estimate's big
+            «Estimate total» above is not read as the main figure */}
+        <View testID="portal-part-total">
+          <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
+            <T v="heading" style={{ flex: 1 }}>
+              {t("inv.parts.total")}
+            </T>
+            <T v="title" tabular>
+              {money(contract.totalCents)}
+            </T>
+          </RowView>
+        </View>
       </Card>
     </View>
   );

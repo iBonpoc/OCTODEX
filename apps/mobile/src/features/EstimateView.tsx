@@ -23,6 +23,7 @@ export function EstimateView({
   onAddons,
   readOnly,
   terms,
+  totalLabel,
 }: {
   doc: EstimateDoc;
   optionId: string;
@@ -33,6 +34,9 @@ export function EstimateView({
   /** #1304: the «Terms & conditions» the client reads (termsForClient: the estimate's own, or the company's default for an
    *  older estimate) — shown here, above the signature that follows the view; "" / absent — no block */
   terms?: string;
+  /** #3880: the word of the big total — «Estimate total» on the client's page once the job has change orders, so the
+   *  estimate's total is not read as the job's (the parts below end with «Estimate + change orders»); default «Total» */
+  totalLabel?: string;
 }) {
   const { t, money } = useI18n();
   const { c } = useTheme();
@@ -146,7 +150,7 @@ export function EstimateView({
         {tot.discount ? <Line label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
         {tot.tax ? <Line label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
         <RowView style={{ justifyContent: "space-between" }}>
-          <T v="title">{t("ue.total")}</T>
+          <T v="title">{totalLabel ?? t("ue.total")}</T>
           <View testID="est-client-total">
             <T v="display" tabular>
               {money(tot.total)}
