@@ -368,6 +368,7 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
           onMarks={(m) => { edited.current = true; restTouched.current = true; setFracLeft(false); setVals(valsOfMarks(m, unit)); }}
           pill={false}
           centreText={lenText(lastLen.current, unit, mw)}
+          sides={!metric}
           testID="quick-length-tape"
           short={short}
           label={t(k("pull"))}

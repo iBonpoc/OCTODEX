@@ -124,7 +124,8 @@ exports.run = async (h) => {
   const marks = await tid("quick-length-tape").locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
   // (the marks are 16 px apart, #1315: ±175 px of a phone-wide tape show the inches around the value — 25′ 6″ and 25′ 7″ — not a third one)
   h.expect(marks.length >= 4, `the tape draws its marks (${marks.length})`);
-  h.expect(["25′ 6″", "25′ 7″"].every((m) => marks.includes(m)), `the whole length at each inch (${marks.join(" | ")})`);
+  // #3916: the inch the red whole length «25′ 6 3/8″» would touch is said by it (the red length starts with it); the next one stands as its own
+  h.expect(marks.includes("25′ 7″") && marks.some((m) => m === "25′ 6″" || m.startsWith("25′ 6 ")), `the whole length at each inch (${marks.join(" | ")})`);
   // a tap on a number: the tape comes to it — the whole inch, no eighths (the sample's click on a page)
   const seven = await tid("quick-length-tape").locator("text").filter({ hasText: /^25′ 7″$/ }).first().boundingBox();
   await p.mouse.click(seven.x + seven.width / 2, seven.y + seven.height / 2);
