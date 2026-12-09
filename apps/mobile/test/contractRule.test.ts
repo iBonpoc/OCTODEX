@@ -144,7 +144,7 @@ describe("#2061 one rule: the contract's own invoices", () => {
       expect(st.toInvoice).toBe(screen);
       expect([st.paid, st.remaining]).toEqual([paid, remaining]);
       expect(clientToBill([EST], [j], db.invoices)).toBe(screen);
-      expect(jobFigures(j, db.invoices)).toEqual({ contract: 50000, paid, remaining });
+      expect(jobFigures(j, db.invoices)).toEqual({ contract: 50000, paid, remaining, credited: 0 });
     });
   }
   it("#2486 the client's next step «Выставить счёт» carries the job screen's rest: a paid standalone does not lower it", () => {
