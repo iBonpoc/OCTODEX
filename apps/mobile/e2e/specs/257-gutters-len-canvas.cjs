@@ -32,15 +32,15 @@ exports.run = async (h) => {
   await p.mouse.up();
 
   // the length window: typed in mm from the start, the drawn length in mm
-  await tid("quick-length-one").waitFor({ timeout: 5000 });
+  await tid("quick-length-mm").waitFor({ timeout: 5000 });
   h.expect((await tid("quick-length-ft").count()) === 0, "mm typed from the start, no feet fields");
   const sheet = await tid("quick-length").innerText();
-  h.expect(/\d+ mm/.test(sheet) && !/\d′/.test(sheet), "the window says the drawn length in mm: " + sheet.replace(/\n/g, " | ").slice(0, 120));
+  h.expect(/\d+ мм/.test(sheet) && !/\d′/.test(sheet), "the window says the drawn length in mm: " + sheet.replace(/\n/g, " | ").slice(0, 120));
   // #1181 review Б1: the field and the tape start from the drawn length in mm — not from the inches (60 in → «60», «60 mm»)
-  const drawnMm = sheet.match(/([\d,]+) mm/)[1].replace(/,/g, ""); // «5,817 mm» (thousands, #2412)
-  const typed = await tid("quick-length-one").locator("input").inputValue();
+  const drawnMm = sheet.match(/([\d,]+) мм/)[1].replace(/,/g, ""); // «5,817 mm» (thousands, #2412)
+  const typed = await tid("quick-length-mm").locator("input").inputValue();
   h.expect(typed === drawnMm, `the field holds the drawn length in mm (${typed} vs ${drawnMm})`);
-  const tapeSays = await tid("quick-length-tape-value").innerText();
+  const tapeSays = (await tid("quick-length-tape").getAttribute("data-value"));
   h.expect(tapeSays.replace(/,/g, "").includes(drawnMm), `the tape's big value is the drawn length in mm (${tapeSays} vs ${drawnMm})`);
   await skipLength(p);
 

@@ -20,7 +20,7 @@ exports.run = async (h) => {
   h.expect(/Ждёт оплаты до /.test(await nextOf("/invoice/i2")), "i2: waiting until the due day");
   const empty = (await tid("invoice-no-receipts").innerText()).replace(/\s+/g, " ");
   h.expect(/Оплат пока нет/.test(empty), `i2: no receipts yet (${empty})`);
-  // v2: where a payment comes from is the main step right under the header, not a hint in the empty text
+  // DS: where a payment comes from is the main step right under the header, not a hint in the empty text
   h.expect(/Принять оплату/.test(await tid("invoice-take-payment").innerText()), "i2: «Принять оплату» is the main step");
   h.expect(/Оплачен полностью/.test(await nextOf("/invoice/i3")), "i3: paid in full");
 

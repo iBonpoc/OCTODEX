@@ -13,7 +13,7 @@ const { sheetGone } = require("../sheet.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  // v2: «＋» of the Plan's header → «Событие» / «Выходной» opens its form at once
+  // DS: «＋» of the Plan's header → «Событие» / «Выходной» opens its form at once
   const openAdd = async (what) => {
     await tid("plan-create").first().getByRole("button").first().click();
     await tid("menu-items").first().waitFor({ timeout: 3000 });

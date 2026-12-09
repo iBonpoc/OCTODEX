@@ -1,5 +1,5 @@
 /**
- * The one header's motion, pure (docs/design/visual-v2.html «Сворачивающаяся шапка»; rule 27а — the math is tested, the phone is
+ * The one header's motion, pure (design/gorix-ds/GORIX-DS.md §12.12 «Сворачивающаяся шапка»; rule 27а — the math is tested, the phone is
  * not a browser). The scroll leads, not a timer: every look below is a function of the page's scroll `y` alone, so a finger that
  * stops halfway holds the header halfway, and a bounce above 0 is the open header. Only transform and opacity (LAYOUT-RULES §8 п.5).
  *
@@ -35,7 +35,7 @@ const lerp = (from: number, to: number, p: number) => {
 };
 
 /**
- * The one-line title's scale (v2: «сжимается до 22,5 по fitMinScale, потом «…»»): its natural width `nat` in the `room` it has —
+ * The one-line title's scale (DS: «сжимается до 22,5 по fitMinScale, потом «…»»): its natural width `nat` in the `room` it has —
  * 1 when it fits, down to `font.fitMinScale` (30 → 22,5); past that the caller cuts it with «…» at that scale. Not measured — 1.
  */
 export function fitScale(nat: number, room: number, min: number = font.fitMinScale): number {
@@ -267,7 +267,7 @@ export function reducedFrame(kind: HeaderKind, p: number): HeaderFrame {
 }
 
 /**
- * The sticky strip under the pinned row (v2: the sections strip / the segment stick to the row's bottom): the scroll's own sticking
+ * The sticky strip under the pinned row (DS: the sections strip / the segment stick to the row's bottom): the scroll's own sticking
  * holds a strip at the page's top edge; the row covers the first `off` pt of it. From where the strip meets the row (`top − off`)
  * it goes down as the page goes up, so it stands still right under the row; from `top` on — `off` (the scroll holds it).
  * Not measured yet (`top` 0) or no row — no shift.

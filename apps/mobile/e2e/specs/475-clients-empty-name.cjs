@@ -1,7 +1,7 @@
 /**
  * e2e 473 — #2014 (audit #2004 B-10): a client with an empty name brought the whole clients list down (`name[0]!`).
  * С1 ДАНО среди клиентов есть клиент с пустым именем; КОГДА открываю «Клиенты»; ТОГДА список открывается, этот клиент — в группе «#».
- * Every view; seeded from a page without the app (h.seed, CHECKS §9 №12). v2 (#2350): the letters are drawn from 50 clients on
+ * Every view; seeded from a page without the app (h.seed, CHECKS §9 №12). DS (#2350): the letters are drawn from 50 clients on
  * (features/clientGroups `LETTERS_FROM`; under it one card of rows), so the spec seeds 50 more clients; groups `clients-group-<key>`.
  */
 const DB_KEY = "octo.db.v5";

@@ -1,5 +1,5 @@
 /**
- * Wave 2a of the app shell (docs/specs/13 v2 §2.1–§2.3, §4; 13а), prototype v2 (sections.ts TAB_ORDER): the bottom tabs
+ * Wave 2a of the app shell (docs/specs/13 v2 §2.1–§2.3, §4; 13а), DS §12.11 (sections.ts TAB_ORDER): the bottom tabs
  * Главная · План · Клиенты · Деньги · Лиды (the tech has no «Деньги»), «Ещё» behind the root header's avatar (phone) /
  * the side menu (820/1280) by rights, the old «Продажи» and «Ещё» addresses, Calls and Messages from what the app
  * recorded, the company crumb.
@@ -36,7 +36,7 @@ exports.run = async (h) => {
   for (const role of ["director", "dispatcher", "sales", "tech"]) {
     await setRole(h, role);
     await h.go("/plan");
-    // v2: the 5 tabs (the tech 4); no «Звонки» tab (until the own number), no «Продажи», «Сообщения» and «Ещё» are not tabs
+    // DS: the 5 tabs (the tech 4); no «Звонки» tab (until the own number), no «Продажи», «Сообщения» and «Ещё» are not tabs
     for (const name of wide ? WIDE_PLACES : TABS[role]) h.expect((await place(name).count()) === 1, `${role}: place «${name}»`);
     for (const name of ["Звонки", "Продажи", "Разбор", "Выезды", "Сегодня", "Ещё", "Сообщения", ...(role === "tech" ? ["Деньги"] : [])]) h.expect((await p.getByRole("tab", { name, exact: true }).count()) === 0, `${role}: no tab «${name}»`);
     // no ☰ in the header on the phone (variant Б)
@@ -68,7 +68,7 @@ exports.run = async (h) => {
   await menu().getByRole("button", { name: "Счета", exact: true }).click();
   await p.waitForTimeout(700);
   h.expect(path(h) === "/invoice", `Счета → /invoice (${p.url()})`);
-  // v2: the list opens with the overdue group first
+  // DS: the list opens with the overdue group first
   await p.getByTestId("invoice-list-group-overdue").locator("visible=true").first().waitFor({ timeout: 5000 });
   const groups = await p.locator('[data-testid^="invoice-list-group-"]:visible').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
   h.expect(groups[0] === "invoice-list-group-overdue", `the invoices list opens on the overdue group (${groups.join(", ")})`);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { jobHeadParts } from "../src/features/job/headName";
 
-describe("the job's name in the header (v2 «Имя | строка», #2350)", () => {
+describe("the job's name in the header (DS «Имя | строка», #2350)", () => {
   it("up to «:» is the name, the rest the line", () => expect(jobHeadParts("Bathroom remodel: vanity, toilet, tile")).toEqual({ name: "Bathroom remodel", rest: "vanity, toilet, tile" }));
   it("«, » and « — » split too", () => {
     expect(jobHeadParts("Interior painting, 2 bedrooms")).toEqual({ name: "Interior painting", rest: "2 bedrooms" });

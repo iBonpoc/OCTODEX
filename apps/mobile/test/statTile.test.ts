@@ -19,7 +19,7 @@ describe("StatTile / StatGrid (BUILD-SPEC §1)", () => {
     expect(statRows([1, 2, 3], 2)).toEqual([[1, 2], [3]]);
     expect(statRows([1, 2], 1)).toEqual([[1], [2]]);
   });
-  // visual v2 «Плитки» (21.11): a card tile with an icon in a circle, not a pastel; the one yellow tile is `accent`
+  // DS §12.12 «Плитки» (21.11): a card tile with an icon in a circle, not a pastel; the one yellow tile is `accent`
   it("the tile is a card with its word and an icon in a circle; one may be the yellow; «!» is the warn icon, the tile keeps its colour", () => {
     const src = readFileSync(join(__dirname, "..", "src", "ui", "statTile.tsx"), "utf8");
     expect(src).not.toMatch(/pastels/);

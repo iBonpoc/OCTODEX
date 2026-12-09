@@ -5,10 +5,10 @@ import { addLabel, canWriteChangeOrder, cardSteps, changeOrderWriter, sheetShows
 import type { DB } from "../src/data/types";
 
 const NOW = Date.parse("2026-12-02T20:00:00Z");
-const d = (over: { status?: string; cancelledAt?: string; tech?: string | null; closed?: boolean; start?: string; est?: { createdBy?: string; leadId?: string }; leadTo?: string } = {}) =>
+const d = (over: { status?: string; jobClosed?: boolean; cancelledAt?: string; tech?: string | null; closed?: boolean; start?: string; est?: { createdBy?: string; leadId?: string }; leadTo?: string } = {}) =>
   ({
     me: "m1",
-    jobs: [{ id: "j", status: over.status ?? "scheduled", estimateId: over.est ? "e" : undefined, ...(over.cancelledAt ? { cancelledAt: over.cancelledAt } : {}) }],
+    jobs: [{ id: "j", status: over.status ?? "scheduled", estimateId: over.est ? "e" : undefined, ...(over.cancelledAt ? { cancelledAt: over.cancelledAt } : {}), ...(over.jobClosed ? { closed: true } : {}) }],
     visits: [
       {
         id: "v",
@@ -44,7 +44,7 @@ describe("unit:changeOrderSheet", () => {
     expect(canWriteChangeOrder(d(), "sales", "j", NOW)).toBe(false);
   });
   it("право без проверки «работа закрыта» (changeOrderWriter): закрытая работа — право есть, писать нельзя; без права — нет обоих (ревью #3771)", () => {
-    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(false);
+    expect(canWriteChangeOrder(d({ status: "done", jobClosed: true }), "director", "j", NOW)).toBe(false);
     expect(changeOrderWriter(d({ status: "done" }), "director", "j", NOW)).toBe(true);
     expect(changeOrderWriter(d({ status: "done", est: { createdBy: "m1" } }), "sales", "j", NOW)).toBe(true);
     expect(changeOrderWriter(d({ status: "done" }), "sales", "j", NOW)).toBe(false);
@@ -83,8 +83,15 @@ describe("unit:changeOrderSheet", () => {
     expect(sheetShowsMoney("sales")).toBe(true);
     expect(sheetShowsMoney("tech")).toBe(false);
   });
-  it("ДАНО работа завершена, отменена или её нет. ТОГДА доп. работы не пишет никто (сервер откажет job_closed)", () => {
-    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(false);
+  it("С18 (#3868, решение #3860): ДАНО работа «Завершена» (completed). ТОГДА доп. работы можно — как сервер", () => {
+    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(true);
+    expect(canWriteChangeOrder(d({ status: "done" }), "dispatcher", "j", NOW)).toBe(true);
+    // the tech on his visit of it too: app.tech_visit_counts drops only a cancelled or closed job
+    expect(canWriteChangeOrder(d({ status: "done" }), "tech", "j", NOW)).toBe(true);
+    expect(canWriteChangeOrder(d({ status: "done", tech: "m2" }), "tech", "j", NOW)).toBe(false);
+  });
+  it("ДАНО работа закрыта на сервере, отменена или её нет. ТОГДА доп. работы не пишет никто (сервер откажет job_closed)", () => {
+    expect(canWriteChangeOrder(d({ status: "done", jobClosed: true }), "director", "j", NOW)).toBe(false);
     expect(canWriteChangeOrder(d({ cancelledAt: "2026-12-01T00:00:00Z" }), "director", "j", NOW)).toBe(false);
     expect(canWriteChangeOrder(d(), "director", "none", NOW)).toBe(false);
   });

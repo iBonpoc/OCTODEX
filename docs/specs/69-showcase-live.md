@@ -61,7 +61,7 @@
 | **Основа** — «цвета, шрифты, отступы, движение: из чего собрано всё» | Цвет и статусы · Текст · Отступы и размеры · Углы и фон карточек · Движение и жесты · Вибрация · Значки · Бренд · Печать сметы и счёта | §3, §4, §5, §6, §14, §15.6, §18, §19.1 |
 | **Детали** — «кнопки, поля, окна, строки: из чего собраны экраны» | Кнопки · Ввод (набираете с клавиатуры) · Выбор (нажимаете готовый вариант) · Окна и шторки · Уведомления и состояния экрана · Строки и карточки · Календарь и время · Шапки и шаблоны экранов | §7–§13, §15 |
 | **Модули** — «то, что есть только у отдельных направлений работ»; группа видна всегда, по строке на модуль | Gutters: чертёж, рулетка, цвет материала, рабочие чертежи и бланк раскроя (бригаде, правило 7). Модуль включён (`moduleActive(company, "gutters")`, `modules/registry.ts`, читает `Company.modules`, `types.ts:973`) — строка открывается; выключен — та же строка серой подписью «Выключен в настройках компании», не нажимается | §19а, §19.2, правило 2 искл. |
-| — | Пилот «Графит» — строкой внизу, как сейчас | §25 |
+| — | Пилот пробного вида — удалён (#3241, #3862) | — |
 
 Признак «Ввод» / «Выбор» — одной строкой в DS §21.0: **Ввод — человек набирает с клавиатуры** (`TextField`, `NumberField`, `DateField`, `PctUsdField`, `ModeRow`); **Выбор — выбирает готовое** (`SelectField`, `OptionRow`, `Toggle`, `Segmented`, `PickerSheet`). Деталь, которая не ввод и не выбор (`ActionRow`, `MetaLine`), — в «Строки и карточки». Ни одна деталь не стоит в двух строках.
 
@@ -75,7 +75,7 @@
 |---|---|
 | `themes` (кроме `*.tape`), `accents`, `statusIcon`, `timing`, `pastels` (tokens-color, tokens-motion, вне `tokens`) | Цвет и статусы (`timing` — пороги «смета ждёт N дн» → плашка warn/bad; `pastels` — образцом аватара) |
 | `font` (tokens-text) | Текст |
-| `space`, `spaceHalf`, `rhythm`, `size`, `breakpoint`, `layout` (tokens-layout, proto-v2) | Отступы и размеры (`breakpoint`, `layout` — образцом «Ширина», §4) |
+| `space`, `spaceHalf`, `rhythm`, `size`, `breakpoint`, `layout` (tokens-layout, parts-visual) | Отступы и размеры (`breakpoint`, `layout` — образцом «Ширина», §4) |
 | `radius`, `z` + стекло DS §6 (tokens-layout) | Углы и фон карточек (`z` — образцом «Слой», §4) |
 | `component.<деталь>.*` (tokens-layout) | на экране своей детали блоком «Размеры этой детали»; `component.select.swatch*` → Модули |
 | `motion`, `gesture` (tokens-motion, вне `tokens`) | Движение и жесты |
@@ -99,7 +99,7 @@
 | brand (5) | `BrandMark`, `BrandLogo`, `BrandLaunch`, `BrandWait`, `BrandIntro` → Бренд |
 | icons (1) | `Icon` → Значки |
 | proto-object (8) | `ObjectHeader`, `ObjectHeaderBar`, `MainStep`, `ViewSteps` → Шапки и шаблоны; `IconRow`, `SummaryLine`, `Collapsible`, `AccessNote` → Строки и карточки |
-| proto-v2 (12) | `CheckList`, `NumberTrio`, `ProgressWords`, `TonePill`, `FigureRow`, `CountPill`, `HatchPlate`, `ProgressBar` → Строки и карточки; `TimerLine`, `IntervalPlate`, `TimeSlot` → Календарь и время; `Segmented` → Выбор |
+| parts-visual (12) | `CheckList`, `NumberTrio`, `ProgressWords`, `TonePill`, `FigureRow`, `CountPill`, `HatchPlate`, `ProgressBar` → Строки и карточки; `TimerLine`, `IntervalPlate`, `TimeSlot` → Календарь и время; `Segmented` → Выбор |
 | proto-lists (18) | `GroupedList`, `ListGroup`, `GroupRow`, `GroupHead`, `GroupRowBody`, `GroupHairline`, `StatTile`, `StatGrid`, `StatusPill`, `NowCard` → Строки и карточки; `DayCell`, `WeekStrip`, `MonthHead`, `MonthArrows`, `MonthPick`, `DayStrip` → Календарь и время; `ButtonMenu` → Кнопки; `ModeRow` → Ввод |
 | proto-templates (26) | `OverviewScreen`, `ListScreen`, `ObjectScreen`, `EditorScreen`, `CalendarScreen`, `CreateButton`, `MoreButton`, `HeaderIcons`, `HeaderIcon`, `HeaderButton`, `HeaderBar`, `HeaderBig`, `HeaderAvatar`, `HeaderBack`, `HeaderClose`, `HeaderPlate`, `HeaderFade`, `HeaderScroll`, `HeaderStill`, `FitTitle`, `HeadStatus`, `DemoPlate`, `DemoDot`, `TemplateFrame` → Шапки и шаблоны; `ConfirmSheet`, `SheetHead` → Окна и шторки (шторка подтверждения и её шапка) |
 | haptics (0) | экран «Вибрация» — та же строка |
@@ -228,5 +228,5 @@
 
 ## 10. Не трогаем
 
-- Пилот «Графит» (`showcase/graphite/**`) — судьбу решает основатель (#2529, #2681).
+- Пилот пробного вида (`showcase/graphite/**`) — удалён 01.12.2026 (#3241); материалы удалены (#3862), решения — DS §23а.
 - Сравнение «как есть | как будет» — только на веб-странице (§9, #2750), не в приложении.

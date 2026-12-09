@@ -26,6 +26,6 @@ export default function EstimateScreen() {
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />
       </Screen>
     );
-  // prototype v2 #2350: the Object template — the header with the status and the sum once, the icons, ONE next step under them
+  // DS §12.11 #2350: the Object template — the header with the status and the sum once, the icons, ONE next step under them
   return <EstimateObject key={e.id} e={e} openSend={send === "1"} back={back} />;
 }

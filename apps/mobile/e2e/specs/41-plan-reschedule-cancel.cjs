@@ -17,7 +17,7 @@ exports.run = async (h) => {
 
   // book an inspection through the form
   await h.go(`/lead/${angela.id}`);
-  // v2: «Записать на оценку» is an item of the lead's «＋»
+  // DS: «Записать на оценку» is an item of the lead's «＋»
   await objCreate(p, "lead-screen", "lead-create-book"); await p.waitForTimeout(400);
   await h.sheet().getByRole("button", { name: "Записать на оценку" }).last().click(); await p.waitForTimeout(500);
   await h.sheet().getByRole("button", { name: "Не сейчас" }).click(); await p.waitForTimeout(300);
@@ -39,7 +39,7 @@ exports.run = async (h) => {
   h.expect(db.leads.find((x) => x.id === angela.id).status === "booked", "S4a: a move keeps the lead booked");
 
   // cancel the only inspection: the sheet says what happens; the lead goes back to "In touch"
-  // v2: «Отменить выезд» is the red item of the header's «⋯»
+  // DS: «Отменить выезд» is the red item of the header's «⋯»
   await visitAct(p, "visit-act-cancel"); await p.waitForTimeout(400);
   await h.expectText(/Лид вернётся в «На связи»/, "the cancel sheet tells the consequence");
   await h.sheet().getByRole("radio", { name: "Другое" }).click(); // the reason — a row with a check (spec 56 wave 5б)
@@ -60,7 +60,7 @@ exports.run = async (h) => {
   // S9a: the only visit of a scheduled job (demo j2) — the job waits for a date again
   h.expect(db.jobs.find((j) => j.id === "j2").status === "scheduled" && db.visits.filter((x) => x.jobId === "j2").length === 1, "j2 has one visit");
   await h.go("/visit/v2");
-  // v2: «Отменить выезд» is the red item of the header's «⋯»
+  // DS: «Отменить выезд» is the red item of the header's «⋯»
   await visitAct(p, "visit-act-cancel"); await p.waitForTimeout(400);
   await h.expectText(/Работа снова будет ждать даты/, "the cancel sheet tells the job consequence");
   await h.sheet().getByRole("radio", { name: "Мы отменили" }).click(); // the reason — a row with a check (spec 56 wave 5б)

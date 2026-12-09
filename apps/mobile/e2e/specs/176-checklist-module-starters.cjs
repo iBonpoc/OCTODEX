@@ -102,7 +102,7 @@ exports.run = async (h) => {
   await h.go("/inbox");
   const angela = (await h.db()).leads.find((x) => x.name === "Angela Rossi");
   await h.go(`/lead/${angela.id}`);
-  // v2 (#2350): «Записать на оценку» is an item of the lead's «＋» (ObjectScreen `create`), it opens the booking sheet
+  // DS (#2350): «Записать на оценку» is an item of the lead's «＋» (ObjectScreen `create`), it opens the booking sheet
   await tid("lead-screen-create").getByRole("button").first().click();
   await tid("lead-create-book").click();
   await h.sheet().getByRole("option", { name: "Ivan Sokolov" }).click();

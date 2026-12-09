@@ -2,7 +2,7 @@ const { listSearch, listSearchClear } = require("../listSearch.cjs");
 /**
  * «Расходы», «Счета» и отчёты по одному правилу фильтров (docs/specs/31-list-filters.md, director 07.11), every view:
  * - «Расходы»: a magnifier (vendor, category, work, client, who paid); nothing found — «В этом отборе никого нет»; ✕ — all;
- * - «Счета» (prototype v2 #2350, the List template — no FilterBar, no «Фильтры» sheet): one client's invoices are the address
+ * - «Счета» (DS §12.11 #2350, the List template — no FilterBar, no «Фильтры» sheet): one client's invoices are the address
  *   `?customer=` (a client's «Должен»): the client's name is the title, only his rows (`invoice-row-<id>`); «‹» — back to that client;
  *   no «Все клиенты» button;
  * - a report: the periods are a lane (no magnifier), in one row with «CSV» (a phone: «CSV» under it); a tap changes the period.

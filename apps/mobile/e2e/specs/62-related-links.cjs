@@ -3,7 +3,7 @@
  * - tech: visit → «Работа JOB-0002» → job → «Клиент …» → client (the chain worked only from the Plan before);
  * - office: an inspection → «Лид LEA-0001» → lead; a finished inspection → «Сделать смету» with the lead filled in;
  * - «Этажей: N» is gone from the visit (niche field, 13 §3.3).
- * v2 (#2350): the visit names its job in its header (`visit-job`), the job names its client in the header's parent link
+ * DS (#2350): the visit names its job in its header (`visit-job`), the job names its client in the header's parent link
  * (`hdr-parent`) — «Связано» hides what the header shows (features/RelatedBlock `hide`); the inspection's lead is `related-lead`.
  */
 const { atMinute, todayKey } = require("../companyTime.cjs");

@@ -1,5 +1,5 @@
 /**
- * The setup of a new company on the owner's «Главная» (prototype v2, template OverviewScreen): grouped rows 56 like the rest of the
+ * The setup of a new company on the owner's «Главная» (DS §12.11, template OverviewScreen): grouped rows 56 like the rest of the
  * Overview — no accent frames, no progress cards (LAYOUT-RULES §8 п.19: no «hero» cards). «Настройка компании · 3 из 8» — one row,
  * the next step; «Первые шаги · 2 из 4» (13 §3.11 п.2) — a row per step, «Скрыть» the last row (13 §5а). Both go when all is done.
  */

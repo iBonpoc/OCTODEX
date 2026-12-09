@@ -1,5 +1,5 @@
 /**
- * «Демо» in the one header (docs/design/visual-v2.html «Где строка версии и «Демо»»; #1183 п.1): not a strip of its own any more —
+ * «Демо» in the one header (design/gorix-ds/GORIX-DS.md §12.12 «Где строка версии и «Демо»»; #1183 п.1): not a strip of its own any more —
  * a plate `warn` 20 («● Демо», 12/600) in the smallest line of the header (a root: next to the date; an object: next to the parent's
  * word; an editor: the word in its state line), and once the header has folded — a dot 6 `warn` on the avatar / at «←».
  * A tap goes where the strip went: sign-in, or creating a company when the person is signed in without one (`demoBadgeTarget`).

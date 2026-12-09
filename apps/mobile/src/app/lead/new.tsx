@@ -18,7 +18,7 @@ import { EditorScreen } from "@/ui/templates";
 import { moduleDef } from "@/modules/registry";
 
 /**
- * Новый лид — шаблон «Редактор» (prototype v2, LAYOUT-RULES §3): the fields in two groups «Кто · Что нужно», the street and the city
+ * Новый лид — шаблон «Редактор» (DS §12.11, LAYOUT-RULES §3): the fields in two groups «Кто · Что нужно», the street and the city
  * in a row, ONE step «Сохранить лид» pinned at the bottom (EditorScreen) with what is still missing over it; «назад» with something
  * typed asks «Выйти без сохранения?» (rule 5). The same phone / email → «уже ваш клиент / открытый лид» rows before saving.
  * New lead in ~10 seconds, during the call: phone (paste), name, address, source, what they need.

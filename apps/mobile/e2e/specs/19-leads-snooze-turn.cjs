@@ -18,7 +18,7 @@ exports.run = async (h) => {
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
   });
   await h.go("/inbox?tab=leads");
-  // v2 (#2350): the chips of the list «Все · … · Отложенные 1»; rows by testID
+  // DS (#2350): the chips of the list «Все · … · Отложенные 1»; rows by testID
   await listChip(p, "leads", /^Все/).click();
   await p.getByTestId("lead-row-l2").locator("visible=true").first().waitFor();
   h.expect((await p.getByTestId("lead-row-l1").locator("visible=true").count()) === 0, "snoozed lead is not in the open list");

@@ -1,7 +1,7 @@
 /** S10 «Работа выполнена» (features/jobDone.ts, attention «jobDone»; docs/specs/17-job.md §4; server T46). */
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
-import { completeBlock, jobAwaitingClose, jobStatusAfterSchedule, jobStatusAfterStep, visitFinished, withJobDone } from "../src/features/jobDone";
+import { completeBlock, jobAwaitingClose, jobStatusAfterSchedule, jobStatusAfterStep, unagreedChangeOrders, visitFinished, withJobDone } from "../src/features/jobDone";
 import { buildAttention, attentionHref } from "../src/features/attention";
 import type { DB, Visit } from "../src/data/types";
 
@@ -73,5 +73,15 @@ describe("quickStarts (move form, 13 §3.6)", () => {
     expect(quickStarts("2026-11-09", 0).find((q) => q.key === "monday")!.day).toBe("2026-11-16");
     expect(quickStarts("2026-11-30", 0).find((q) => q.key === "tomorrow")!.day).toBe("2026-12-01");
     expect(quickStarts("2026-11-29", 0).find((q) => q.key === "monday")!.day).toBe("2026-11-30");
+  });
+});
+
+describe("unit:jobDone — доп. работы не согласованы (#3868, спека 82 §14.2 Р6)", () => {
+  const co = (id: string, jobId: string, status: string, seq: number) => ({ id, jobId, status, seq, lines: [], amountCents: 0, taxCents: 0 });
+  it("С18: ДАНО черновик и отправленные доп. работы. ТОГДА перед «Завершить работу» — они, старшие первыми; одобренные, отклонённые и чужие — нет", () => {
+    const d = { changeOrders: [co("c3", "j", "sent", 3), co("c1", "j", "draft", 1), co("c2", "j", "approved", 2), co("c4", "j", "declined", 4), co("c5", "k", "draft", 1)] } as unknown as Pick<DB, "changeOrders">;
+    expect(unagreedChangeOrders(d, "j").map((c) => c.id)).toEqual(["c1", "c3"]);
+    expect(unagreedChangeOrders(d, "k").map((c) => c.id)).toEqual(["c5"]);
+    expect(unagreedChangeOrders({ changeOrders: undefined } as Pick<DB, "changeOrders">, "j")).toEqual([]);
   });
 });

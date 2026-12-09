@@ -70,8 +70,8 @@ describe.each(names)("%s theme contrast (DS rule: text ≥ 4.5:1)", (name) => {
   });
 });
 
-/** visual v2 (docs/design/visual-v2.html, 21.11): the accent as text and as a tone, the layers, the tab bar */
-describe.each(names)("%s visual v2: accent text and tone, layers, tab bar (text ≥ 4.5:1, lines ≥ 3:1)", (name) => {
+/** DS §12.12 (design/gorix-ds/GORIX-DS.md §12.12, 21.11): the accent as text and as a tone, the layers, the tab bar */
+describe.each(names)("%s DS §12.12: accent text and tone, layers, tab bar (text ≥ 4.5:1, lines ≥ 3:1)", (name) => {
   const c = themes[name];
   const str = (x: RGBA) => `rgb(${x[0]},${x[1]},${x[2]})`;
   const card = over(c.surf, c.bg);

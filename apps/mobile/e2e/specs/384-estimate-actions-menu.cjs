@@ -1,5 +1,5 @@
 /**
- * e2e 384 — the estimate's screen: the icons under the header, ONE main step and «⋯» (prototype v2 #2350, the Object template;
+ * e2e 384 — the estimate's screen: the icons under the header, ONE main step and «⋯» (DS §12.11 #2350, the Object template;
  * before it — founder 14.11, #1412), a sent estimate (EST-0006) as the director, every view, by testID:
  * - the icon row under the header (#2995/#2997, design + crm review 27.11): the person first — Позвонить · SMS · Почта, then PDF;
  *   nothing in it sends the estimate (SMS / Почта open the phone's app to the client);

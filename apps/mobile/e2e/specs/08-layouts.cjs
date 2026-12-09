@@ -72,7 +72,7 @@ exports.run = async (h, { browser, BASE, layouts, installClock }) => {
         });
         const missing = shown.match(NOT_THERE);
         if (missing && !NOT_THERE_OK.includes(s)) errs.push(`${s} ${width} ${theme}: the screen says «${missing[0]}»`);
-        // the one header (visual-v2 «Единая шапка»): the row of every screen; the version line is no longer over it
+        // the one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): the row of every screen; the version line is no longer over it
         // waited for, not counted once after the fixed 700 ms: under load a screen draws its head later (#3781, CHECKS §9 №129)
         const head = NO_HEADER.includes(s) || (await p.locator('[data-testid="screen-head"]').first().waitFor({ state: "attached", timeout: 4000 }).then(() => true, () => false));
         if (!head) errs.push(`${s} ${width} ${theme}: no header (screen-head)`);

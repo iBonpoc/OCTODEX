@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { docMoney, rowQtyLine, rowSum } from "../src/features/estimate/rowLine";
 import { shownQty } from "../src/features/estimateDoc";
 
-describe("rowQtyLine — «кол-во × цена» of a folded line (visual v2 №5)", () => {
+describe("rowQtyLine — «кол-во × цена» of a folded line (DS §12.12 №5)", () => {
   it("several — «120 sq ft × $1.50»", () => {
     expect(rowQtyLine({ quantity: "120", unit: "sq ft", unitPriceCents: 150 }, shownQty)).toBe("120 sq ft × $1.50");
     expect(rowQtyLine({ quantity: "12", unit: "ea", unitPriceCents: 1213 }, shownQty)).toBe("12 ea × $12.13");

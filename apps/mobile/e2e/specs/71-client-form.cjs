@@ -72,7 +72,7 @@ exports.run = async (h) => {
   h.expect(c.sourceId === "src-google", `source saved (${c.sourceId})`);
   h.expect(c.billing && c.billing.line1 === "PO Box 4512" && c.billing.city === "Sherman Oaks" && c.billing.zip === "91413", `billing saved: ${JSON.stringify(c.billing)}`);
 
-  // the card (v2: the header's panel) shows the billing address among its facts and the new phone among the contacts
+  // the card (DS: the header's panel) shows the billing address among its facts and the new phone among the contacts
   await h.go("/client/c2");
   // #3023: «Для счетов» — the value, then its name under it
   await p.getByTestId("client-for-invoices").first().waitFor({ state: "attached", timeout: 8000 });

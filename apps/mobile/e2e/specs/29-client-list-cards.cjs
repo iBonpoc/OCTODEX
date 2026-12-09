@@ -1,5 +1,5 @@
 /**
- * The clients list in the v2 List template (#2350, CLAUDE.md rule 12; was the list cards of step 10а): every view, by testID.
+ * The clients list in the DS List template (#2350, CLAUDE.md rule 12; was the list cards of step 10а): every view, by testID.
  * One card of GroupRows `client-row-<id>` (under 50 clients — one group, no letters): initials, the name, ONE line under it (the
  * next visit, else what happened last, else the address — never the phone), ONE money figure on the right — the debt (none —
  * no figure: a call icon instead, BUILD-SPEC §2.3); an overdue debt adds its sign «N дн». The chips strip is one row (statuses

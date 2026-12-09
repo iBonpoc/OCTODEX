@@ -27,7 +27,7 @@ exports.run = async (h) => {
   // S9a: cancel a job visit (demo v1 of j1)
   await h.go("/visit/v1");
   await p.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
-  // v2: «Отменить выезд» is the red item of the header's «⋯» (asked in the template's sheet, then the reason sheet)
+  // DS: «Отменить выезд» is the red item of the header's «⋯» (asked in the template's sheet, then the reason sheet)
   await visitAct(p, "visit-act-cancel"); await p.waitForTimeout(400);
   await h.sheet().getByRole("radio", { name: "Клиент отменил" }).click(); // the reason — a row with a check (spec 56 wave 5б)
   await h.sheet().getByRole("button", { name: "Отменить выезд", exact: true }).last().click(); await p.waitForTimeout(600);
@@ -50,7 +50,7 @@ exports.run = async (h) => {
   // S4a: a lead's inspection — book it, then cancel; «Не сейчас» writes nothing and leaves the visit screen
   const angela = db.leads.find((x) => x.name === "Angela Rossi");
   await h.go(`/lead/${angela.id}`);
-  // v2: «Записать на оценку» is an item of the lead's «＋»
+  // DS: «Записать на оценку» is an item of the lead's «＋»
   await objCreate(p, "lead-screen", "lead-create-book"); await p.waitForTimeout(400);
   await h.sheet().getByRole("button", { name: "Записать на оценку" }).last().click(); await p.waitForTimeout(500);
   await h.sheet().getByRole("button", { name: "Не сейчас" }).click(); await p.waitForTimeout(300);
@@ -58,7 +58,7 @@ exports.run = async (h) => {
   const v = db.visits.find((x) => x.leadId === angela.id);
   h.expect(!!v, "inspection booked");
   await h.go(`/visit/${v.id}`);
-  // v2: «Отменить выезд» is the red item of the header's «⋯» (asked in the template's sheet, then the reason sheet)
+  // DS: «Отменить выезд» is the red item of the header's «⋯» (asked in the template's sheet, then the reason sheet)
   await visitAct(p, "visit-act-cancel"); await p.waitForTimeout(400);
   await h.sheet().getByRole("radio", { name: "Мы отменили" }).click(); // the reason — a row with a check (spec 56 wave 5б)
   await h.sheet().getByRole("button", { name: "Отменить выезд", exact: true }).last().click(); await p.waitForTimeout(600);

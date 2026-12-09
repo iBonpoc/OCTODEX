@@ -87,7 +87,7 @@ export function Card({
   inner?: boolean;
 }) {
   const { c } = useTheme();
-  // visual v2 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
+  // DS §12.12 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
   const base: ViewStyle = {
     backgroundColor: inner ? c.surf2 : c.surf,
     borderWidth: 0,
@@ -494,7 +494,7 @@ const noFocusRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as V
  * screen to stop scrolling for the stroke. Outside a Screen it is a no-op.
  */
 /** the pinned bar (`footer`) stands only on a phone, and only where the route has no tab bar (NO_TAB_BAR — a form, an object of
- *  prototype v2), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
+ *  DS §12.11), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
 const footerShown = (wide: boolean, routeName: string) => !wide && !showsTabBar(routeName);
 export function useFooterShown(): boolean {
   const { wide } = useDevice();
@@ -573,9 +573,9 @@ export function Screen({
   fabCtx?: FabCtx;
   /** «＋» items only this screen can do (Plan: its own «Записать в план» sheet) */
   fabOn?: Partial<Record<NonNullable<FabItem["act"]>, () => void>>;
-  /** prototype v2 (BUILD-PLAN §1 поток А): round icons of the header (search, the bell) — they stand left of «＋»; each names its object (`a11y`, П6) */
+  /** DS §12.11 (BUILD-PLAN §1 поток А): round icons of the header (search, the bell) — they stand left of «＋»; each names its object (`a11y`, П6) */
   headerIcons?: IconAction[];
-  /** prototype v2 (templates/ObjectScreen): the screen's own header shows the name (ObjectHeader) — the title is not drawn a second time (П7);
+  /** DS §12.11 (templates/ObjectScreen): the screen's own header shows the name (ObjectHeader) — the title is not drawn a second time (П7);
    *  `title` still names the screen (the mini header, the tests) */
   titleHidden?: boolean;
   /** «Главная» of a role: the bell, the sync badge and the profile on the right (13 v2 §2.2, §3.14) */
@@ -603,7 +603,7 @@ export function Screen({
   /** the screen's content, for the tests (a record that opened: its own testID, not its words — CHECKS §9 п.2) */
   testID?: string;
   /**
-   * The one header (templates/screenHeader.tsx, visual-v2 «Единая шапка»): root / object / editor and what each shows. Without it
+   * The one header (templates/screenHeader.tsx, design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): root / object / editor and what each shows. Without it
    * the Screen works the kind out: a parent (or «‹ Ещё») — an object; else a root. An editor says so (EditorScreen, the estimate).
    */
   head?: HeadSpec;
@@ -691,7 +691,7 @@ export function Screen({
       };
     }, [pathname]),
   );
-  /** prototype v2 (BUILD-SPEC «Решения по умолчанию», BUILD-PLAN §0): «＋» is in the header on every width and every screen — no floating «＋» */
+  /** DS §12.11 (BUILD-SPEC «Решения по умолчанию», BUILD-PLAN §0): «＋» is in the header on every width and every screen — no floating «＋» */
   const headerFab = fab ? <Fab placement="header" set={fab} ctx={fabCtx} on={fabOn} /> : null;
   /** the header's round icons (search, bell): left of «＋», «⋯» stays the last */
   const headerIconRow = headerIcons?.length
@@ -710,7 +710,7 @@ export function Screen({
                 <Icon name="chevronLeft" s={size.iconSm} color={c.ink} />
               </Press>
             ) : null}
-            {/* prototype v2 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
+            {/* DS §12.11 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
             {trail.length && wide ? (
               <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} />
             ) : (
@@ -764,7 +764,7 @@ export function Screen({
     setPanelOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  /* ---- the one header (templates/screenHeader.tsx, visual-v2 «Единая шапка»): one row of the same parts on every screen ---- */
+  /* ---- the one header (templates/screenHeader.tsx, design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): one row of the same parts on every screen ---- */
   const kind: HeaderKind = head?.kind ?? (hasUp || backMore ? "object" : "root");
   /** the row stands pinned over the page and folds as the page goes up; 820/1280 with a parent keep the pinned address bar */
   const overlay = scroll && !pinned;
@@ -819,7 +819,7 @@ export function Screen({
           ? {
               open: panelOpen,
               label: panelOpen ? objHead.expand.collapseLabel : objHead.expand.expandLabel,
-              // folded (v2 «⌄ в свёрнутой»): the same panel over the page with a veil 50 %; while it is open the header holds
+              // folded (DS «⌄ в свёрнутой»): the same panel over the page with a veil 50 %; while it is open the header holds
               // still; a scroll of more than 8 or a tap on the veil closes it
               onPress: () => (panelOpen ? closePanel() : openPanel()),
             }
@@ -848,7 +848,7 @@ export function Screen({
   const header = (
     // v2 макет 1: the big title → the first card ~12 (the block's own 4 + the column's gap 12); no margin of its own
     <View style={{ gap: space[2], marginBottom: kind === "editor" ? space[3] : 0 }}>
-      {/* no version line and no «Демо» strip over the header any more (v2 «Где строка версии и «Демо»»): the version is at the
+      {/* no version line and no «Демо» strip over the header any more (DS «Где строка версии и «Демо»»): the version is at the
           bottom of «Ещё» and in «Настройки → О приложении»; «Демо» is a plate in the header's smallest line */}
       {overlay || pinned ? null : bar}
       {/* the big block is the page's first part: its cut at the pinned row's bottom starts right where it stands (headerMath `bigClip`) */}
@@ -1079,7 +1079,7 @@ export function Screen({
   const jsScroll = useRef(onJsScroll);
   jsScroll.current = onJsScroll;
   const callJsScroll = useCallback((y: number, max: number) => jsScroll.current(y, max), []);
-  // let go between the open and the folded header: the page goes to the nearer end in `durBase` easeOut (v2 «Отпустил посередине»)
+  // let go between the open and the folded header: the page goes to the nearer end in `durBase` easeOut (DS «Отпустил посередине»)
   const snapY = useSharedValue(0);
   const snapping = useSharedValue(false);
   const settles = overlay && kind !== "editor";
@@ -1172,7 +1172,7 @@ export function Screen({
                 <ScreenScrollCtx.Provider value={screenScroll}>{content}</ScreenScrollCtx.Provider>
               </ScrollLockCtx.Provider>
               {tabs ? (
-                // the strip sticks right under the pinned row (v2: the sections strip / the segment stick to the row's bottom): from where
+                // the strip sticks right under the pinned row (DS: the sections strip / the segment stick to the row's bottom): from where
                 // it meets the row it goes down as the page goes up (transform only), until the scroll's own sticking holds it there
                 <Animated.View style={tabsShift}>
                 <View
@@ -1269,7 +1269,7 @@ export function Screen({
           >
             {footer}
             {/* under the home indicator the bar goes on in one fill (the glass has its own, the corners above stay round) */}
-            {/* an editor's low part is the floating card «Итого» (v2: 64, 16 from the edges, 8 over the home zone) — under it the
+            {/* an editor's low part is the floating card «Итого» (DS: 64, 16 from the edges, 8 over the home zone) — under it the
                 screen's own ground, no band; other bars go on in one fill under the home indicator */}
             {safe.bottom > 0 ? <View style={{ height: safe.bottom, backgroundColor: kind === "editor" ? undefined : c.ov }} /> : null}
           </View>

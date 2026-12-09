@@ -1,6 +1,6 @@
 /**
  * Property card (docs/specs/13-app-structure.md §3.3 «Объект», wave 4a-2): lives only inside its client («‹ Client»).
- * The one header «Объект | 1420 Oak Grove Ave / Pasadena, CA 91103» (visual v2 «Объект»: the address once, never cut to «1420 Oak
+ * The one header «Объект | 1420 Oak Grove Ave / Pasadena, CA 91103» (DS §12.12 «Объект»: the address once, never cut to «1420 Oak
  * Grov…» as a 30 title; the client is «‹» — not a second line under it, #2350); the card: label and kind, «✎», Маршрут · Клиент tiles;
  * «Записать на оценку» (the card's step, #1474), «＋ Смета»; «now at this property»; access notes and
  * the gate code (a tech sees it only on the visit day and the day before). Below — rows with counters, each opens its

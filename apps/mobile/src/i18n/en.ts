@@ -737,7 +737,7 @@ export const en: Dict = {
   "account.demo": "Demo mode: test data, stored only on this device.",
   "demo.badge": "Demo · data stays on this device only",
   "demo.badgeAction": "Sign in or create a company",
-  // the one header (visual-v2 «Единая шапка»): the «Демо» plate word, the folded Home title, the version line
+  // the one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): the «Демо» plate word, the folded Home title, the version line
   "hdr.demo": "Demo",
   "hdr.contactsHide": "Hide contacts",
   "hdr.today": "Today, {d}",
@@ -2082,7 +2082,7 @@ export const en: Dict = {
   "mny.refund.pending": "Refund of {amount} on its way",
   "mny.refund.demo": "Demo: the refund is kept on this device only",
   "mny.refund.review": "Check",
-  // prototype v2 «Деньги», Счёт, приём оплаты (#2350, волна 3 Э5)
+  // DS §12.11 «Деньги», Счёт, приём оплаты (#2350, волна 3 Э5)
   "proto.money.tile.waiting": "Awaiting payment",
   "proto.money.tile.overdue": "Overdue",
   "proto.money.tile.received": "Received",
@@ -2152,7 +2152,7 @@ export const en: Dict = {
   "w2m.due.late": "Overdue {d} d",
   "w2m.due.in": "{d} d",
   "w2m.due.today": "today",
-  // визуал v2, Смета-редактор и Деньги (#2344, px3)
+  // DS §12.12, Смета-редактор и Деньги (#2344, px3)
   "px3.money.owed": "Owed · invoices",
   "px3.money.overdue.one": "{n} overdue",
   "px3.money.overdue.few": "{n} overdue",
@@ -2342,7 +2342,7 @@ export const en: Dict = {
   // job card #1474: the main step and the «⋯» items — verbs (DS Б4)
   "job3.main.start": "Start visit",
   "job3.main.pay": "Take payment",
-  // prototype v2 wave 3 Э4: job and visit (BUILD-SPEC §2.5–2.6)
+  // DS §12.11 wave 3 Э4: job and visit (BUILD-SPEC §2.5–2.6)
   "proto.job.sections": "Job sections",
   "proto.job.expand": "Expand",
   "proto.job.collapse": "Collapse",
@@ -3921,6 +3921,15 @@ export const en: Dict = {
   "mod.gutters.attr.offsetOwn": "Custom",
   "mod.gutters.attr.quickTitle": "Gutter length",
   "mod.gutters.attr.quickDrawn": "Drawn: {len}",
+  "mod.gutters.attr.drawnLabel": "Drawn",
+  "mod.gutters.attr.frac": "fraction",
+  "mod.gutters.attr.len.inEq": "= {len}",
+  "mod.gutters.attr.len.bad.in12": "Inches under 12: 12″ is a foot",
+  "mod.gutters.attr.len.bad.frac": "Fraction: e.g. 1/2 or 3/16",
+  "mod.gutters.attr.len.bad.cm100": "cm — 0 to 99",
+  "mod.gutters.attr.len.bad.mm10": "mm — 0 to 9",
+  "mod.gutters.attr.len.bad.len": "Length from 1″ to 500′",
+  "mod.gutters.attr.len.runRemoved": "Gutter removed",
   // module M7b: company settings (spec 33 П22)
   "mod.gutters.attr.notOffered": "not offered",
   "mod.gutters.set.action": "Settings",
@@ -5557,7 +5566,7 @@ export const en: Dict = {
   "job6.why.pay": "The client owes {amount}",
   "job6.noInvoices": "No invoices yet",
   "job6.noPhotos": "No photos yet — they're taken on the visit",
-  // prototype v2 — client (wave 3, Э3)
+  // DS §12.11 — client (wave 3, Э3)
   "proto.client.access": "Access",
   "proto.client.active": "Active",
   "proto.client.addresses": "Addresses",
@@ -5650,7 +5659,7 @@ export const en: Dict = {
   "proto.client.lateDays": "{d}d",
   "proto.client.remindEstimate": "Remind about the estimate",
   "proto.client.remindWhy": "Estimate {n} is with the client — no answer yet",
-  // prototype v2 «Лиды», Лид, «Задачи», «Поиск» (#2350, волна 3 Э7)
+  // DS §12.11 «Лиды», Лид, «Задачи», «Поиск» (#2350, волна 3 Э7)
   "proto.leads.answered": "Replied",
   "proto.leads.answeredToast": "Marked: replied in {source}",
   "proto.leads.createFor": "Create for {name}",
@@ -5725,7 +5734,7 @@ export const en: Dict = {
   "proto.est.sentNote": "Already sent — send again after edits",
   "proto.est.draftBack": "An unsaved draft continued",
   "proto.est.titleLabel": "Title",
-  // w2b — wave 2 «Клиенты · Клиент · Работа · Лиды · Объект» (visual v2, #2350)
+  // w2b — wave 2 «Клиенты · Клиент · Работа · Лиды · Объект» (DS §12.12, #2350)
   "w2b.client.active": "Active",
   "w2b.client.measure": "Measure",
   "w2b.client.noMail": "No email — add one in «Edit»",
@@ -5743,7 +5752,7 @@ export const en: Dict = {
   "w2b.job.rest": "Invoice the rest",
   "w2b.job.next": "Next visit",
   "w2b.job.contract": "Total",
-  // wave 2A (Home, Plan, Visit — visual v2, audit 12)
+  // wave 2A (Home, Plan, Visit — DS §12.12, audit 12)
   "w2a.windows": "Nearest free windows",
   "w2a.lateN.one": "{n} running late",
   "w2a.lateN.few": "{n} running late",
@@ -5782,7 +5791,7 @@ export const en: Dict = {
   "ds.note.queueHint": "While something waits to be sent or there is no network — a thin line over the tabs: an icon and a word. A tap opens the list.",
   "ds.note.sign": "Pen signature",
   "ds.note.signHint": "The stroke is smoothed and thicker when drawn slowly; every point is kept. «Undo stroke» removes the last one.",
-  // px1 — Главная и План один в один с visual-v2 макеты 1 и 2 (21.11)
+  // px1 — Главная и План один в один с design/gorix-ds/GORIX-DS.md §12.12 макеты 1 и 2 (21.11)
   "px1.now": "Now",
   "px1.work": "Work",
   "px1.onRoad": "on the road",
@@ -5809,7 +5818,7 @@ export const en: Dict = {
   "px1.visitsN.many": "{n} visits",
   "px1.visitsN.other": "{n} visits",
   "px1.plan.nowA11y": "Now {time}",
-  // px2.cv — visual v2 макеты 3–4 «Клиент» / «Выезд» (#2350)
+  // px2.cv — DS §12.12 макеты 3–4 «Клиент» / «Выезд» (#2350)
   "px2.cv.accepted": "Estimate accepted",
   "px2.cv.kind": "Client",
   "px2.cv.estimate": "Estimate",
@@ -6115,6 +6124,8 @@ export const en: Dict = {
   "chg.fabHint": "Add to this job: lines and the client's OK",
   // #3760 wave 1 — the word after the label of an optional field (DS §11 п.4)
   "w3760.optional": "optional",
+  // #3772 (fields wave 2): the city field says its format — the example is not shown under a floating label
+  "w3772.cityStateZip": "City, state, ZIP",
   "chg.title": "Extra work",
   "chg.add": "Add",
   "chg.signAdd": "Sign and add",
@@ -6217,6 +6228,11 @@ export const en: Dict = {
   "chg.err.signature_required": "The client’s signature is needed",
   "chg.err.job_closed": "The job is closed — no extra work can be added",
   "chg.err.below_billed": "The job total would drop below what is invoiced",
+  "chg.done.title": "Complete the job without the change orders?",
+  "chg.done.text": "Change orders not agreed: {n}. Drafts and those sent to the client stay as they are and are not in the job total.",
+  "chg.done.open": "Open change orders",
+  "chg.done.anyway": "Complete anyway",
+  "chg.done.back": "Back",
   // #3852 (spec 82 §14.4)
   "inv.parts.title": "What the job total is made of",
   "inv.parts.estimate": "Estimate {n}",

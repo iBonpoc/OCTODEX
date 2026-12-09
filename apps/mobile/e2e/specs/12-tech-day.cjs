@@ -26,7 +26,7 @@ exports.run = async (h) => {
   if (collected0) await h.expectText(/Собрал сегодня/, "collected tile");
   await h.shot("day");
 
-  // v2: the card «Дальше» holds the ONE main step «В пути» of the next visit not over; then «Продолжить выезд» opens it
+  // DS: the card «Дальше» holds the ONE main step «В пути» of the next visit not over; then «Продолжить выезд» opens it
   const nowMs = Date.now();
   const next = mine.filter((v) => v.step === "scheduled" && Date.parse(v.start) + v.durationMin * 60_000 > nowMs).sort((a, b) => a.start.localeCompare(b.start))[0];
   h.expect(!!next, "a visit of today not started and not over");
@@ -68,7 +68,7 @@ exports.run = async (h) => {
   h.expect(v.photos.length === 1, "undo restores the photo");
 
   await visitStep(p, "work");
-  // own checklist item: «⋯ → Добавить пункт» (v2)
+  // own checklist item: «⋯ → Добавить пункт» (DS)
   await visitAct(p, "visit-act-add-item");
   await p.getByPlaceholder("Свой пункт чек-листа").last().fill("Check for leaks");
   await h.click("Добавить");
@@ -83,7 +83,7 @@ exports.run = async (h) => {
   h.expect(v.checklist.every((x) => x.done), `all items checked: ${JSON.stringify(v.checklist)}`);
   await h.shot("work");
 
-  // client signs on the tech's phone: «Завершить» turns the body to the pad (v2)
+  // client signs on the tech's phone: «Завершить» turns the body to the pad (DS)
   await visitStep(p, "finish");
   const pad = p.getByLabel(/расписывается/i).last();
   await pad.scrollIntoViewIfNeeded();

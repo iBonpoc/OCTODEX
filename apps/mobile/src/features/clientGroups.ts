@@ -24,7 +24,7 @@ export function groupByLetter<T extends { name?: string | null }>(list: T[]): [s
 }
 
 /**
- * Letters only from 50 clients (wireframes-v2 «Клиенты»: «буквы-разделители — с 50 клиентов»): a short list is ONE group of rows 56
+ * Letters only from 50 clients (design/gorix-ds/GORIX-DS.md §12.11 «Клиенты»: «буквы-разделители — с 50 клиентов»): a short list is ONE group of rows 56
  * in one card — not a card and a letter for each client (audit 2.1: 115 pt a client). From 50 — the letters, each group its card.
  */
 export const LETTERS_FROM = 50;

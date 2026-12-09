@@ -58,7 +58,7 @@ exports.run = async (h) => {
     h.expect(await atPath(h, "/more"), `the swipe → /more, as «‹ Ещё» (${p.url()})`);
     await p.locator('[data-testid="more-messages"]:visible').first().waitFor();
 
-    // «Лиды» is a bottom tab (v2): nothing to go back to
+    // «Лиды» is a bottom tab (DS): nothing to go back to
     await h.go("/leads");
     await p.getByRole("heading", { level: 1 }).locator("visible=true").first().waitFor();
     h.expect((await swipeOn(h).count()) === 0, "Leads (a bottom-bar tab): no back swipe");

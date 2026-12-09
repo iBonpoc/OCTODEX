@@ -2,7 +2,7 @@
  * The filters of «План» (docs/specs/31-list-filters.md, one rule — director 07.11): «Мастер» and «Выполненные» are groups
  * of the «Фильтры» sheet; what is on is a chip under the row («Мастер: Ivan Sokolov ✕», «Выполненные ✕»).
  * planMaster(p, name) — pick a person (null: nobody, i.e. everyone); planShowDone(p, on) — show the done ones or not.
- * Found by testID; 1280 opens the group's own button, 390 / 820 the «Фильтры» button — v2 (#2350, FilterBar «значки в шапке»):
+ * Found by testID; 1280 opens the group's own button, 390 / 820 the «Фильтры» button — DS (#2350, FilterBar «значки в шапке»):
  * on 390 / 820 the header's icon `plan-filters` opens the sheet of all groups.
  */
 const vis = (loc) => loc.locator("visible=true");

@@ -66,7 +66,7 @@ exports.run = async (h) => {
     v.checklist = [];
     await h.seed("octo.db.v5", raw);
     await h.go("/visit/v1");
-    // v2: the main step «Завершить» turns the body to the client's signature (visit/[id].tsx)
+    // DS: the main step «Завершить» turns the body to the client's signature (visit/[id].tsx)
     await p.getByTestId("visit-main-finish").locator("visible=true").first().click();
     await p.getByTestId("visit-signature").locator("visible=true").first().waitFor({ timeout: 5000 });
     const pad = p.getByTestId("signature-pad").locator("visible=true").first();

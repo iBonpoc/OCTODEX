@@ -372,7 +372,7 @@ async function pickDsKind(p, key) {
   await pickAttr(p, "attr-ds-kind", key); // tiles (#2980): pickAttr waits until the tile is checked
 }
 
-// «Отменить» of a toast (v2, #2086): the word ignores a tap until it is armed (`aria-busy` false, motion.toastArmMs after the toast
+// «Отменить» of a toast (DS, #2086): the word ignores a tap until it is armed (`aria-busy` false, motion.toastArmMs after the toast
 // showed) — waits for that, then presses. A stack of up to three toasts, the NEWEST ON TOP (first in the page; the old
 // `getByRole("button", { name: "Отменить" }).last()` took the oldest — «Уже не отменить» of another action). `text` — the newest toast
 // with that text; none — the newest one.

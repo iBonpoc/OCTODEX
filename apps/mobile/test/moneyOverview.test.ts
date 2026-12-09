@@ -1,4 +1,4 @@
-/** «Деньги» — the overview (visual-v2 №6): the tiles, «К оплате» and «Оплачены сегодня» on the company's days. */
+/** «Деньги» — the overview (design/gorix-ds/GORIX-DS.md §12.12 №6): the tiles, «К оплате» and «Оплачены сегодня» on the company's days. */
 import { afterEach, describe, expect, it } from "vitest";
 import type { DB, Estimate, Expense, Invoice, Payment } from "../src/data/types";
 import { setZone } from "../src/features/zone";

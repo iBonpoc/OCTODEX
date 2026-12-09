@@ -28,7 +28,7 @@ const GROUP: Record<SearchGroup, { label: DictKey; kind: DictKey; icon: IconKey 
 type Scope = "all" | SearchGroup;
 
 /**
- * Поиск — шаблон «Список» (prototype v2, wireframes-v2 №20, BUILD-SPEC §2.15): opened by the search icon of a header, the field at
+ * Поиск — шаблон «Список» (DS §12.11, design/gorix-ds/GORIX-DS.md §12.11 №20, BUILD-SPEC §2.15): opened by the search icon of a header, the field at
  * once with the cursor (no icon to tap first — the whole screen is the search), the scopes one strip «Всё · Клиенты · Лиды · Работы ·
  * Сметы · Счета…» (only the ones with hits, with their counts), then the hits as grouped rows: the type icon, the name, «Тип · главное ·
  * почему нашлось»; a client has a call icon right in the row. «Всё» shows 3 per group with «Все ›» (the group's scope); nothing found —

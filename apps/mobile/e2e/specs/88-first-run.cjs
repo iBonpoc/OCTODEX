@@ -39,7 +39,7 @@ exports.run = async (h) => {
   // each step opens its screen
   for (const [id, to] of [["job", "/job/new"], ["team", "/team"], ["profile", "/company/profile"]]) {
     await h.go("/today");
-    // v2: a step is one row, the row itself opens its screen (no «Начать» button)
+    // DS: a step is one row, the row itself opens its screen (no «Начать» button)
     await vis(`first-${id}`).first().click();
     await p.waitForTimeout(700);
     h.expect(path(h) === to, `«${id}» → ${to} (${p.url()})`);
