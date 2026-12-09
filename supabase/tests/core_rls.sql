@@ -22567,5 +22567,28 @@ select tst.ok((select (c.status, c.billed_invoice_id is not null, a.meta ->> 'ma
                 where c.id = tst.co_id('601', 'a3')) = '(approved,t,failed_to_queue)',
               'T601 a broken queue: the invoice is made, the journal says failed_to_queue');
 rollback;
+-- T601b (security-check): the company's 20 letters a day already went — the new invoice is sent, its letter rate_limited;
+-- the office of another company never sees the letter.
+begin;
+select tst.co_fix('602', true, 120000);
+select tst.co_fix('603', true, 120000);
+insert into public.contacts (id, company_id, customer_id, name, email, is_primary)
+values (tst.co_id('602', '23'), tst.co_id('602', '01'), tst.co_id('602', '21'), 'T602 Client', 'client602@t.test', true);
+update public.customers set primary_contact_id = tst.co_id('602', '23') where id = tst.co_id('602', '21');
+select tst.co_inv('602', 'final', 120000, 120000) as t602_fin \gset
+insert into public.email_outbox (company_id, invoice_id, kind, lang, status)
+select tst.co_id('602', '01'), :'t602_fin', 'signed_copy', 'en', 'sent' from generate_series(1, app.email_company_daily_limit());
+select tst.co_as('602', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('602', 'a1'), tst.co_id('602', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select public.change_order_approve(tst.co_id('602', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('602', 'a1')), tst.co_ver(tst.co_id('602', 'a1')));
+reset role;
+select tst.ok((select (o.status, i.status)::text from public.email_outbox o join public.invoices i on i.id = o.invoice_id
+                where o.change_order_id = tst.co_id('602', 'a1')) = '(rate_limited,sent)',
+              'T601b over the company''s daily limit: the invoice is sent, the letter rate_limited');
+select tst.co_as('603', '12'); set role authenticated;
+select tst.ok((select count(*) from public.email_outbox where change_order_id = tst.co_id('602', 'a1')) = 0,
+              'T601b the office of another company does not see the letter');
+reset role;
+rollback;
 \echo 'T595–T601 a final paid in part, on its way or overdue is not grown; the new invoice by the company''s terms (#3865, #3866) ok'
 \echo 'ALL TESTS PASSED'
