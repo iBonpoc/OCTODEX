@@ -30,6 +30,19 @@ exports.run = async (h) => {
   await tid("catalog-name").locator("input").first().fill("Hanger 463");
   // the unit: a list (the sheet), and «Своя…» puts a field under the row
   await tid("catalog-unit-button").click();
+  await tid("catalog-unit-picker-__own__").waitFor({ timeout: 4000 });
+  // #3780 (DS §9б.2): «Своя…» — last, its own card after a gap, with the pencil
+  const own = await p.evaluate(() => {
+    const vis = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent);
+    const o = vis("catalog-unit-picker-__own__"), l = vis("catalog-unit-picker-lot");
+    if (!o || !l) return null;
+    const word = [...l.querySelectorAll("div")].find((e) => e.textContent.trim() === "lot" && !e.children.length);
+    return { gap: Math.round(o.getBoundingClientRect().top - l.getBoundingClientRect().bottom), ownIcon: !!o.querySelector("svg"), indent: word ? Math.round(word.getBoundingClientRect().left - l.getBoundingClientRect().left) : null };
+  });
+  h.expect(own && own.gap >= 12, `«Своя…» stands in its own card under «lot» (${JSON.stringify(own)})`);
+  h.expect(own && own.ownIcon, `«Своя…» has the pencil (${JSON.stringify(own)})`);
+  // the pencil's column is the own card's only: the units above start at the card's side field, not after an empty icon column
+  h.expect(own && own.indent !== null && own.indent <= 20, `the units are not pushed right by «Своя…»'s icon (${JSON.stringify(own)})`);
   await tid("catalog-unit-picker-__own__").click(); // 8 units — the sheet-list, not a menu (DS Б0, #3635)
   await tid("catalog-unit-own").waitFor({ timeout: 4000 });
   await tid("catalog-unit-own").locator("input").first().fill("box");
