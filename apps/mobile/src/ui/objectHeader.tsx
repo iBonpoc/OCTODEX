@@ -29,6 +29,8 @@ export interface ObjectHeaderLabels {
 export interface ObjectHeaderProps {
   /** the name — once on the screen (П7) */
   title: string;
+  /** #3850 (DS §12.13 «Строка вида»): what this record is and its number, over the name — `recordLine(t("rec.kind.job"), j.number)` */
+  record?: string;
   /** the tags after the status: «VIP · Regular» */
   meta?: MetaPart[];
   /** what the object is, first on the line right of the rule (v2 «Клиент · VIP») */

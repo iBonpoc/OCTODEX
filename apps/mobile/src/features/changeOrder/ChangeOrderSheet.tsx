@@ -35,6 +35,8 @@ import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import {
   addLabel,
+  overRemoveLimit,
+  removeLimitCents,
   sheetReady,
   sheetWays,
   toChangeOrderLine,
@@ -65,6 +67,8 @@ export function ChangeOrderSheet({
   const toast = useToast();
   const form = useRequiredForm();
   const [lines, setLines] = useState<CustomLine[]>([]);
+  // #3854 «Убрать из работ»: the lines that take work away (their price goes with a minus)
+  const [minus, setMinus] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   // a new item opens on its name (as the estimate); a catalog line comes folded (Одна ДС №4, 02.12)
   const [fresh, setFresh] = useState<string | null>(null);
@@ -73,12 +77,32 @@ export function ChangeOrderSheet({
   const [q, setQ] = useState("");
 
   const tax = changeOrderTax(db, jobId);
-  const coLines = lines.map((l) => toChangeOrderLine(l, showMoney));
+  const coLines = lines.map((l) =>
+    toChangeOrderLine(l, showMoney, minus.has(l.id)),
+  );
   const { amountCents } = changeOrderCount(coLines, tax);
   const ready = sheetReady(lines);
+  // #3854 (spec 82 §14.3 Ф7): a minus takes off no more than is not billed yet — said under the lines before anything is
+  // saved, with the sum it may be (the typed lines stay); past it — a credit note, #3867
+  const limit = removeLimitCents(db, jobId);
+  const over = overRemoveLimit(amountCents, limit);
   // DS §11 п.3: the main button is always on — pressed with no line it says so under «Из каталога», scrolls there, vibrates
   const linesField = form.field("chg-lines");
-  const problems = ready ? [] : [{ id: "chg-lines", text: t("chg.needLine") }];
+  // the limit is said on the lines themselves (their frame, the error under them), not on «Из каталога» (design review)
+  const limitField = form.field("chg-limit");
+  const problems = !ready
+    ? [{ id: "chg-lines", text: t("chg.needLine") }]
+    : over
+      ? [
+          {
+            id: "chg-limit",
+            text:
+              limit > 0
+                ? t("chg.removeMax", { max: money(limit) })
+                : t("chg.removeNone"),
+          },
+        ]
+      : [];
 
   const catalog = useMemo(
     () =>
@@ -93,6 +117,7 @@ export function ChangeOrderSheet({
 
   const reset = () => {
     setLines([]);
+    setMinus(new Set());
     setOpen(null);
     setPage("form");
     setWay("manual");
@@ -110,7 +135,8 @@ export function ChangeOrderSheet({
       setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))),
     action: (id, a) =>
       a === "delete"
-        ? setLines((ls) => ls.filter((l) => l.id !== id))
+        ? (setLines((ls) => ls.filter((l) => l.id !== id)),
+          setMinus((m) => new Set([...m].filter((x) => x !== id))))
         : undefined,
     bad: () => {},
     openInCatalog: () => {},
@@ -157,7 +183,13 @@ export function ChangeOrderSheet({
       <MainStep
         placement="bar"
         main={{
-          label: addLabel(way === "link" ? t("chg.sendMenu") : t("chg.add"), amountCents, showMoney, money),
+          // #3853: the link way — «Отправить клиенту»; a minus in all — «Убрать · −$X», never «Добавить · −$X» (design review #3854)
+          label: addLabel(
+            way === "link" ? t("chg.sendMenu") : amountCents < 0 ? t("chg.removeAdd") : t("chg.add"),
+            amountCents,
+            showMoney,
+            money,
+          ),
           onPress: () => form.submit(problems, () => add()),
           reason: ready ? undefined : t("chg.needLine"),
           testID: "chg-add",
@@ -218,47 +250,60 @@ export function ChangeOrderSheet({
       ) : (
         <View testID="chg-sheet" style={{ gap: space[3] }}>
           {lines.length ? (
-            <View testID="chg-lines" style={{ gap: space[2] }}>
-              {lines.map((l) =>
-                showMoney ? (
-                  <LineRow
-                    key={l.id}
-                    line={l}
-                    open={open === l.id}
-                    total={rowFigures(l, true).total}
-                    costsVisible={false}
-                    form={form}
-                    api={api}
-                    autoFocus={fresh === l.id ? "name" : "qty"}
-                  />
-                ) : (
-                  // the tech (spec 82 §7: no sums): the line's name and its quantity only — no price, no sum
-                  <Card key={l.id}>
-                    <View testID={`chg-line-${l.id}`} style={{ gap: space[2] }}>
-                      <RowView style={{ justifyContent: "space-between" }}>
-                        <T v="body" w="semibold" style={{ flex: 1 }}>
-                          {l.name}
-                        </T>
-                        {/* a wrong pick goes as on the office's LineRow: the trash of the line (design review) */}
-                        <IconButton
-                          icon="trash"
-                          label={t("job5.lines.remove")}
-                          onPress={() => api.action(l.id, "delete")}
-                          testID={`chg-line-del-${l.id}`}
+            <Anchored field={limitField}>
+              <View testID="chg-lines" style={{ gap: space[2] }}>
+                {lines.map((l) =>
+                  showMoney ? (
+                    <LineRow
+                      key={l.id}
+                      line={l}
+                      open={open === l.id}
+                      // «Убрать из работ»: the line's sum with a minus, as it counts (#3854)
+                      total={
+                        minus.has(l.id)
+                          ? -rowFigures(l, true).total
+                          : rowFigures(l, true).total
+                      }
+                      minus={minus.has(l.id)}
+                      costsVisible={false}
+                      form={form}
+                      api={api}
+                      autoFocus={fresh === l.id ? "name" : "qty"}
+                    />
+                  ) : (
+                    // the tech (spec 82 §7: no sums): the line's name and its quantity only — no price, no sum
+                    <Card key={l.id}>
+                      <View
+                        testID={`chg-line-${l.id}`}
+                        style={{ gap: space[2] }}
+                      >
+                        <RowView style={{ justifyContent: "space-between" }}>
+                          <T v="body" w="semibold" style={{ flex: 1 }}>
+                            {l.name}
+                          </T>
+                          {/* a wrong pick goes as on the office's LineRow: the trash of the line (design review) */}
+                          <IconButton
+                            icon="trash"
+                            label={t("job5.lines.remove")}
+                            onPress={() => api.action(l.id, "delete")}
+                            testID={`chg-line-del-${l.id}`}
+                          />
+                        </RowView>
+                        <NumberField
+                          kind="qty"
+                          label={t("chg.qty")}
+                          unit={l.unit}
+                          qty={String(l.quantity)}
+                          onChange={(quantity) =>
+                            api.change(l.id, { quantity })
+                          }
                         />
-                      </RowView>
-                      <NumberField
-                        kind="qty"
-                        label={t("chg.qty")}
-                        unit={l.unit}
-                        qty={String(l.quantity)}
-                        onChange={(quantity) => api.change(l.id, { quantity })}
-                      />
-                    </View>
-                  </Card>
-                ),
-              )}
-            </View>
+                      </View>
+                    </Card>
+                  ),
+                )}
+              </View>
+            </Anchored>
           ) : null}
           <Anchored field={linesField}>
             <Card>
@@ -278,6 +323,24 @@ export function ChangeOrderSheet({
                   onPress={() => {
                     const l = newLine("service", { name: "", quantity: "1" });
                     setLines((ls) => [...ls, l]);
+                    setFresh(l.id);
+                    setOpen(l.id);
+                    linesField.clear();
+                  }}
+                />
+              ) : null}
+              {showMoney ? <Divider /> : null}
+              {/* #3854: less work than signed — a line with a minus (its price as it is, the sheet gives the sign); the tech,
+                  who sees no sums, does not price it */}
+              {showMoney ? (
+                <ActionRow
+                  testID="chg-remove-line"
+                  icon="minusCircle"
+                  label={t("chg.removeLine")}
+                  onPress={() => {
+                    const l = newLine("service", { name: "", quantity: "1" });
+                    setLines((ls) => [...ls, l]);
+                    setMinus((m) => new Set([...m, l.id]));
                     setFresh(l.id);
                     setOpen(l.id);
                     linesField.clear();
@@ -308,7 +371,9 @@ export function ChangeOrderSheet({
                   language; the tech sees it here only, at the client's signature (nowhere else in the sheet) */}
               <View testID="chg-sign-total">
                 <RowView style={{ justifyContent: "space-between" }}>
-                  <T v="heading">{tFor(docLanguageFor(db, { customerId }))("chg.total")}</T>
+                  <T v="heading">
+                    {tFor(docLanguageFor(db, { customerId }))("chg.total")}
+                  </T>
                   <T v="title" tabular>
                     {`${amountCents < 0 ? "−" : "+"}${money(Math.abs(amountCents))}`}
                   </T>
@@ -321,8 +386,12 @@ export function ChangeOrderSheet({
               <SignaturePad
                 consent={null}
                 // the client signs: the pad's words in THEIR language (rule 7, #3646; crm review В3б п.1)
-                label={tFor(docLanguageFor(db, { customerId }))("visit.signHere")}
-                confirmLabel={tFor(docLanguageFor(db, { customerId }))("chg.signBtn")}
+                label={tFor(docLanguageFor(db, { customerId }))(
+                  "visit.signHere",
+                )}
+                confirmLabel={tFor(docLanguageFor(db, { customerId }))(
+                  "chg.signBtn",
+                )}
                 onConfirm={(svg) => form.submit(problems, () => add(svg))}
               />
             </View>

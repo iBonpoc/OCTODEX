@@ -141,6 +141,8 @@ export function ProtoTemplates() {
         header={{
           testID: "tpl-object-header",
           title: DEMO[0]!.name,
+          // #3850 (DS §12.13 «Строка вида над именем»): a client — its number only, «CLT-0001» (#3023)
+          record: "CLT-0001",
           avatar: DEMO[0]!.initials,
           status: { name: "bad", label: t("ds.proto.owes") },
           meta: [{ id: "vip", label: t("ds.proto.vip") }],

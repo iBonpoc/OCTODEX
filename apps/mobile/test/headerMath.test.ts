@@ -70,6 +70,11 @@ describe("object (0–112)", () => {
     expect(headerFrame("object", 56).titleScale).toBe(1);
     expect(headerFrame("object", 84).titleScale).toBeCloseTo((1 + H.foldScale) / 2);
   });
+  it("#3850: the record's line over the name («Работа · JOB-0006», `kick`) fades with the parent's word — gone before the small name comes in", () => {
+    for (const y of [0, 56, 68, 80, 96]) expect(headerFrame("object", y).kick).toBe(1 - ramp(y, 56, 80));
+    expect(headerFrame("object", 80).kick).toBe(0);
+    expect(headerFrame("object", 80).mini).toBe(0);
+  });
   it("folded from 112: «← Имя ⌄ ⋯» — the small name in, «＋» gone into «⋯», the plate on, the «Демо» dot at «←»", () => {
     const f = headerFrame("object", 112);
     expect([f.title, f.mini, f.plate, f.plus, f.demoDot, f.sub, f.actions]).toEqual([0, 1, 1, 0, 1, 0, 0]);

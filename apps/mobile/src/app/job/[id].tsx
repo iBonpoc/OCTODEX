@@ -1,4 +1,5 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
+import { recordOver } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
 import { useCallback, useState } from "react";
 import { Linking, Platform, View } from "react-native";
@@ -679,6 +680,8 @@ export default function JobScreen() {
           // v2 «Bathroom remodel | vanity, toilet, tile»: the name before «:» is the big title, the rest the line right of the rule;
           // the status stands in the «Сейчас» card (a long word is never cut at the screen's edge, #2350)
           title: headName,
+          // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open)
+          record: recordOver(headName, t("rec.kind.job"), j.number),
           // the sum is the «Сейчас» card's figures, the address its small line (nothing twice, #2350)
           link: c ? { label: c.name, onPress: () => router.push(`/client/${c.id}`) } : undefined,
           labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },

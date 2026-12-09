@@ -6119,6 +6119,12 @@ export const ru = {
   "chg.qty": "Кол-во",
   "chg.estimatePlus": "Смета + доп.",
   "chg.row": "Доп. работы №{n}",
+  // #3850: the record's kind over its name (DS §12.13 «Строка вида»)
+  "rec.kind.job": "Работа",
+  "rec.kind.estimate": "Смета",
+  "rec.kind.invoice": "Счёт",
+  "rec.kind.visit": "Выезд",
+  "rec.kind.co": "Доп. работы",
   // #3849: «Доп. работы» on the job's «Обзор»
   "chg.ov.add": "Доп. работы",
   "chg.ov.notSent": "Черновик: {n}",
@@ -6159,6 +6165,10 @@ export const ru = {
   "chg.signTitle": "Подпись клиента",
   "chg.signBtn": "Подписать",
   "chg.newLine": "Новая позиция",
+  "chg.removeLine": "Убрать из работ",
+  "chg.removeAdd": "Убрать",
+  "chg.removeMax": "Убрать можно не больше {max} — остальное уже в счетах",
+  "chg.removeNone": "Убрать нечего — вся сумма работы уже в счетах",
   "chg.how": "Согласие клиента",
   "chg.way.manual": "Клиент согласился",
   "chg.way.onSite": "Подпись клиента",

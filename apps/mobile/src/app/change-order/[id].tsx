@@ -5,6 +5,7 @@
  * клиенту». «⋯»: PDF, «Удалить черновик» (red; a toast «Вернуть», rule 5). The tech sees no sums (spec 82 §7).
  * «Одна ДС» №4: макет В3б 02.12, поправки 1–3 (4 — #3754).
  */
+import { recordOver } from "@/ui/recordLine";
 import { APP_NAME } from "@/config/product";
 import { router, useLocalSearchParams } from "expo-router";
 import { dec, roundCents, sumCents } from "@octo/estimating-engine";
@@ -155,6 +156,8 @@ export default function ChangeOrderScreen() {
       header={{
         testID: "co-head",
         title,
+        // #3850: «Доп. работы №1» names its kind itself — no line over it (recordOver; the number is in the status line)
+        record: recordOver(title, t("rec.kind.co"), co.number),
         status: { name: v.s, label: t(v.l), draft: v.d },
         amount: showMoney ? signed(co.amountCents) : undefined,
         meta: co.number ? [{ id: "num", label: co.number }] : [],

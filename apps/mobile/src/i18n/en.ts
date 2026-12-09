@@ -6118,6 +6118,12 @@ export const en: Dict = {
   "chg.qty": "Qty",
   "chg.estimatePlus": "Est. + extra",
   "chg.row": "Extra work #{n}",
+  // #3850: the record's kind over its name (DS §12.13 «Строка вида»)
+  "rec.kind.job": "Job",
+  "rec.kind.estimate": "Estimate",
+  "rec.kind.invoice": "Invoice",
+  "rec.kind.visit": "Visit",
+  "rec.kind.co": "Extra work",
   // #3849: «Доп. работы» on the job's «Обзор»
   "chg.ov.add": "Extra work",
   "chg.ov.notSent": "Draft: {n}",
@@ -6158,6 +6164,10 @@ export const en: Dict = {
   "chg.signTitle": "Client signature",
   "chg.signBtn": "Sign",
   "chg.newLine": "New item",
+  "chg.removeLine": "Remove from the work",
+  "chg.removeAdd": "Remove",
+  "chg.removeMax": "You can remove up to {max} — the rest is already invoiced",
+  "chg.removeNone": "Nothing to remove — the whole job total is already invoiced",
   "chg.how": "Client approval",
   "chg.way.manual": "Client agreed",
   "chg.way.onSite": "Client signature",

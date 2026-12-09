@@ -1,4 +1,5 @@
 import { ModulePlaces } from "@/modules/ModulePlaces";
+import { recordOver } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
 import { signedAction } from "@/features/visitSignedAction";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
@@ -371,6 +372,8 @@ export default function VisitScreen() {
     testID: "visit-head",
     // DS §12.13 «Шапка» (#2841, ревью design/crm): the visit is named by its day — «Выезд · Fri, Nov 6» (the app's day format)
     title: visitHeadTitle(t("visit.title"), day(v.start)),
+    // #3850: «Выезд · Fri, Nov 6» names its kind itself — no line over it (recordOver)
+    record: recordOver(visitHeadTitle(t("visit.title"), day(v.start)), t("rec.kind.visit")),
     meta: [{ id: "client", label: whoLine }],
     status: { name: st.status, label: stWord },
     amount: v.step === "signed" && due > 0 ? money(due) : isoDayKey(v.start) === todayKey() ? undefined : day(v.start),
