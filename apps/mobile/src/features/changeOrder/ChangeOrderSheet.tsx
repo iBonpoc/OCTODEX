@@ -41,6 +41,7 @@ import {
   sheetWays,
   toChangeOrderLine,
   type ChangeOrderWay,
+  newInvoiceCents,
 } from "./changeOrderSheetRule";
 
 export function ChangeOrderSheet({
@@ -82,6 +83,10 @@ export function ChangeOrderSheet({
   );
   const { amountCents } = changeOrderCount(coLines, tax);
   const ready = sheetReady(lines);
+  // #3866 (spec 82 §14.3 Ф4, Ф5; rule 5 — no countdown): the yes makes a new invoice that goes to the client at once — said
+  // over the step before the tap («что будет», MainAction.note); the tech sees no sums — the words without one
+  const newInvoice = ready && way !== "link" ? newInvoiceCents(db, jobId, amountCents) : null;
+  const newInvoiceNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
   // #3854 (spec 82 §14.3 Ф7): a minus takes off no more than is not billed yet — said under the lines before anything is
   // saved, with the sum it may be (the typed lines stay); past it — a credit note, #3867
   const limit = removeLimitCents(db, jobId);
@@ -191,7 +196,8 @@ export function ChangeOrderSheet({
             money,
           ),
           onPress: () => form.submit(problems, () => add()),
-          reason: ready ? undefined : t("chg.needLine"),
+          reason: ready ? newInvoiceNote : t("chg.needLine"),
+          note: ready && newInvoiceNote ? true : undefined,
           testID: "chg-add",
         }}
       />
@@ -383,6 +389,14 @@ export function ChangeOrderSheet({
               <T v="caption" tone="mut">
                 {tFor(docLanguageFor(db, { customerId }))("chg.signConsent")}
               </T>
+              {/* #3866: the client signs here — what follows is said to them, in THEIR language (rule 7, #3646) */}
+              {newInvoice !== null ? (
+                <View testID="chg-new-invoice">
+                  <T v="caption" tone="mut">
+                    {tFor(docLanguageFor(db, { customerId }))("chg.newInvoiceClient", { amount: money(newInvoice) })}
+                  </T>
+                </View>
+              ) : null}
               <SignaturePad
                 consent={null}
                 // the client signs: the pad's words in THEIR language (rule 7, #3646; crm review В3б п.1)

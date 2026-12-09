@@ -229,6 +229,22 @@ export default function CompanySection() {
             <CompanyTerms est={draft.estimate} onChange={(estimate) => set({ estimate })} />
           </FieldGroup>
           <FieldGroup title={t("co.payment")} testID="co-group-payment">
+            {/* #3866 (spec 82 §6, §14.3): «Срок оплаты счетов» — a change order's new invoice is due by it */}
+            <T v="body">{t("co.invoiceDue")}</T>
+            <T v="caption" tone="mut">
+              {t("co.invoiceDueHint")}
+            </T>
+            <Segmented
+              full
+              testID="co-invoice-due"
+              value={String(draft.payment.invoiceDueDays ?? 0)}
+              onChange={(k) => set({ payment: { ...draft.payment, invoiceDueDays: Number(k) } })}
+              items={[
+                { key: "0", label: t("co.invoiceDue0") },
+                { key: "15", label: t("co.invoiceDue15") },
+                { key: "30", label: t("co.invoiceDue30") },
+              ]}
+            />
             <TextField type="email" value={draft.payment.zelle ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, zelle: v } })} placeholder={t("co.zelle")} />
             <TextField type="company" value={draft.payment.checkPayableTo ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, checkPayableTo: v } })} placeholder={t("co.checkTo")} />
           </FieldGroup>

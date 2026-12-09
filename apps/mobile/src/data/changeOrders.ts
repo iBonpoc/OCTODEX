@@ -5,8 +5,10 @@
  * amount the server counts (p_expected_cents), an op the server is sure to refuse is never queued, and no version is guessed.
  * Pure: test/changeOrders.test.ts.
  */
-import { changeOrderTotals, type TaxContext } from "@octo/estimating-engine";
+import { changeOrderInvoiceDue, changeOrderTotals, type TaxContext } from "@octo/estimating-engine";
 import type { ChangeOrder, ChangeOrderLine, DB, ID, Invoice } from "./types";
+import { tFor, type DocLang } from "@/i18n/translate";
+import { docLanguageFor } from "./people";
 
 const OFF: TaxContext = { mode: "added_on_top", enabled: false, rateBps: 0 };
 /** the server's rate rule (app.version_tax_ppm): the ppm when it is set, else the basis points × 100 */
@@ -251,4 +253,35 @@ export const approvedChangeOrdersCents = (cos: readonly ChangeOrder[] | undefine
 export function withChangeOrderMarks<T extends Pick<Invoice, "id">>(invoices: readonly T[], cos: readonly ChangeOrder[] | undefined): (T & { changeOrder?: boolean })[] {
   const billed = new Set((cos ?? []).filter((c) => c.status === "approved" && c.billedInvoiceId).map((c) => c.billedInvoiceId!));
   return invoices.map((i) => (billed.has(i.id) ? { ...i, changeOrder: true } : i));
+}
+
+/**
+ * The title of a change order's new invoice in the client's language (#3866, spec 82 §14.3 Ф4, Ф5): «Доп. работы №N к смете
+ * EST-…» / «Extra work #N to estimate EST-…» / «Trabajo adicional n.º N del presupuesto EST-…» — the server's own words in
+ * change_order_approve_as (never «CO-0001»); a job without an estimate — «Доп. работы №N».
+ */
+export function coInvoiceTitle(lang: DocLang, seq: number, estimateNumber?: string): string {
+  const t = tFor(lang);
+  return [t("chg.row", { n: seq }), estimateNumber ? t("chg.pdf.toEstimate", { n: estimateNumber }) : null].filter(Boolean).join(" ");
+}
+
+/**
+ * The demo's new invoice of a change order (Ф4, Ф5; the cloud's is the server's): its amount, sent now, due `today` (the
+ * company's day) + «Срок оплаты счетов», titled in the client's language.
+ */
+export function coNewInvoice(d: DB, job: { id: ID; customerId?: ID; estimateId?: ID }, co: Pick<ChangeOrder, "seq">, cents: number, today: string, at: string, id: ID): Invoice {
+  const est = job.estimateId ? d.estimates.find((e) => e.id === job.estimateId) : undefined;
+  const lang = docLanguageFor(d, { customerId: job.customerId });
+  return {
+    id,
+    customerId: job.customerId ?? "",
+    jobId: job.id,
+    kind: "progress",
+    totalCents: cents,
+    subtotalCents: cents,
+    paidCents: 0,
+    dueDate: changeOrderInvoiceDue(today, d.company?.payment.invoiceDueDays ?? 0),
+    title: coInvoiceTitle(lang, co.seq ?? 1, est?.number),
+    sentAt: at,
+  };
 }
