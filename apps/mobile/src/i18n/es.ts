@@ -6187,6 +6187,10 @@ export const es: Dict = {
   "chg.way.linkSub": "Lo revisa y firma con el enlace",
   "chg.signConsent": "Al firmar, el cliente acepta el trabajo adicional y su monto.",
   // #3131 В3б-2b: the client's page of a change order (/p/), in the client's language
+  "chg.p.invoice": "Nueva factura",
+  "chg.p.invoiceDue": "Vence el {date}",
+  "chg.p.invoicePaid": "Pagada",
+  "chg.p.invoicePay": "Pagar",
   "chg.p.title": "Trabajo adicional",
   "chg.p.forEstimate": "Para el presupuesto {n}",
   "chg.p.ask": "Revise el trabajo adicional y firme si está de acuerdo.",

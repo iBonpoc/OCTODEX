@@ -5,7 +5,8 @@
  *   final grows);
  * - the final paid $100.00 (Ф4): over «Добавить · +$X» the note «Новый счёт $X уйдёт клиенту» (rule 5: seen before the tap);
  *   «Добавить» → the final as it was, a new invoice of the change order — sent, due today + 15 (the company's day), titled
- *   «… #N …» in the client's language, never «CO-0001».
+ *   «… #N …» in the client's language, never «CO-0001»;
+ * - the client's page of the change order (/p/demo-<id>): the new invoice — its title, sum and «Pay» to the estimate's page.
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 const { addDays, dayKey } = require("../companyTime.cjs");
@@ -28,7 +29,8 @@ exports.run = async (h) => {
   raw0.db.invoices = raw0.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: 0, dueDate: "2999-12-31" } : i));
   raw0.db.payments = (raw0.db.payments ?? []).filter((x) => x.invoiceId !== "i2");
   // the demo's j4 is done: change orders there are #3868 — here an open job of the same final
-  raw0.db.jobs = raw0.db.jobs.map((j) => (j.id === "j4" ? { ...j, status: "scheduled" } : j));
+  // …and of a signed estimate with a client link (the demo's j4 has none): the client pays the new invoice there
+  raw0.db.jobs = raw0.db.jobs.map((j) => (j.id === "j4" ? { ...j, status: "scheduled", estimateId: "e6" } : j));
   await h.seed("octo.db.v5", raw0);
   const openSheet = async () => {
     await h.go("/job/j4");
@@ -73,6 +75,17 @@ exports.run = async (h) => {
   const today = dayKey(await p.evaluate(() => Date.now()));
   h.expect(inv.dueDate === addDays(today, 15), `С17: due the day of approval + 15 (${inv.dueDate})`);
   h.expect(/(Extra work #|Доп\. работы №|Trabajo adicional n\.º )\d+/.test(inv.title) && !/CO-\d/.test(inv.title), `the title in the client's language (${inv.title})`);
+  // the client's page of the change order (spec 82 §14.3: the yes by the link — the new invoice with it): its title, sum,
+  // due date and «Pay» — the estimate's page, where invoices are paid
+  const estToken = db1.estimates.find((e) => e.id === "e6").token;
+  await h.go(`/p/demo-${co.id}`);
+  const card = tid("cop-invoice");
+  h.expect(await waited(card.waitFor({ timeout: 8000 })), "/p/: the new invoice is on the change order's page");
+  const cardText = await card.innerText();
+  h.expect(cardText.includes(inv.title) && cardText.includes("$"), `/p/: its title and sum (${cardText.slice(0, 120)})`);
+  await h.shot("portal-invoice");
+  await tid("cop-invoice-pay").getByRole("button").first().click();
+  h.expect(await waited(p.waitForURL((u) => u.pathname === `/p/${estToken}`, { timeout: 6000 })), "«Pay» opens the estimate's page, where the invoice is paid");
   await h.go(`/invoice/${inv.id}`);
   h.expect(await waited(p.getByText(inv.title).locator("visible=true").first().waitFor({ timeout: 6000 })), "the new invoice opens with its title");
   await h.shot("new-invoice");

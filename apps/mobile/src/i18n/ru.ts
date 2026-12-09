@@ -6188,6 +6188,10 @@ export const ru = {
   "chg.way.linkSub": "Посмотрит и подпишет по ссылке",
   "chg.signConsent": "Подписывая, клиент соглашается на доп. работы и их сумму.",
   // #3131 В3б-2b: the client's page of a change order (/p/), in the client's language
+  "chg.p.invoice": "Новый счёт",
+  "chg.p.invoiceDue": "Оплатить до {date}",
+  "chg.p.invoicePaid": "Оплачен",
+  "chg.p.invoicePay": "Оплатить",
   "chg.p.title": "Доп. работы",
   "chg.p.forEstimate": "К смете {n}",
   "chg.p.ask": "Посмотрите доп. работы и подпишите, если согласны.",

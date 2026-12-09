@@ -22541,6 +22541,35 @@ reset role; reset request.jwt.claim.sub; set role anon;
 select public.portal_accept_change_order(:'t601_tok', '<svg>s</svg>', true, 45000) as t601_res \gset
 reset role;
 select tst.ok(not (:'t601_res'::jsonb ? 'invoice_id') and not (:'t601_res'::jsonb ? 'mail'), 'T601 the page''s answer: no invoice id, no mail status');
+-- the client's page after the yes: the new invoice — title, sum, due, not paid, the estimate's live link to pay it
+insert into app.estimate_tokens (token, estimate_id, company_id) values (repeat('k', 40), tst.co_id('601', '51'), tst.co_id('601', '01'));
+reset role; set role anon;
+select public.portal_change_order(:'t601_tok') -> 'invoice' as t601_inv \gset
+reset role;
+select tst.ok((:'t601_inv'::jsonb ->> 'total_cents')::bigint = 45000 and (:'t601_inv'::jsonb ->> 'paid')::boolean = false
+              and (:'t601_inv'::jsonb ->> 'title') like 'Extra work #1 to estimate %'
+              and (:'t601_inv'::jsonb ->> 'pay_token') = repeat('k', 40),
+              'T601 /p/ of the change order: its new invoice and where to pay it');
+-- the estimate's link revoked: the invoice is shown, no way to pay it there; paid: paid, no link; void: no invoice at all
+set session_replication_role = replica;   -- the link revoked (the app does it by revoke_estimate_link)
+update public.estimates set link_revoked_at = now() where id = tst.co_id('601', '51');
+set session_replication_role = origin;
+select tst.ok((select (r -> 'invoice' ? 'title') and (r -> 'invoice' ->> 'pay_token') is null from (select public.portal_change_order(:'t601_tok') r) x),
+              'T601 the estimate''s link revoked: the invoice, no pay link');
+set session_replication_role = replica;
+update public.estimates set link_revoked_at = null where id = tst.co_id('601', '51');
+set session_replication_role = origin;
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+select tst.co_id('601', '01'), billed_invoice_id, tst.co_id('601', '21'), 'cash', 45000, 'succeeded', gen_random_uuid()::text
+  from public.change_orders where id = tst.co_id('601', 'a1');
+select tst.ok((select (r -> 'invoice' ->> 'paid')::boolean and (r -> 'invoice' ->> 'pay_token') is null from (select public.portal_change_order(:'t601_tok') r) x),
+              'T601 the invoice paid: «paid», no pay link');
+set session_replication_role = replica;   -- a paid invoice is not voided by the app; the page's own rule only
+update public.invoices set status = 'void', void_reason = 'T601 test', voided_at = now()
+ where id = (select billed_invoice_id from public.change_orders where id = tst.co_id('601', 'a1'));
+set session_replication_role = origin;
+select tst.ok((select not (r ? 'invoice') or r -> 'invoice' = 'null'::jsonb from (select public.portal_change_order(:'t601_tok') r) x),
+              'T601 a void invoice: not on the page');
 select tst.ok((select (o.status, o.requested_by is null, o.invoice_id = c.billed_invoice_id)::text
                  from public.email_outbox o join public.change_orders c on c.id = o.change_order_id where c.id = tst.co_id('601', 'a1')) = '(skipped_no_email,t,t)',
               'T601 signed on /p/: the letter of the new invoice, no employee as its requester');
