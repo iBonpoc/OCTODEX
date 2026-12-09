@@ -9,6 +9,7 @@ const { minuteOf, workdayOffset, addDays, todayKey } = require("../companyTime.c
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
 const { objMoreText } = require("../objectScreen.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 
 const { pickVisitDay, pickVisitStart } = require("../visitForm.cjs");
 exports.run = async (h) => {
@@ -35,6 +36,18 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: client.name }).first().click();
   await p.waitForTimeout(400);
   await p.getByTestId("job-new-title").locator("visible=true").locator("input").last().fill("Downspout reattach");
+  // #3985 (design review #3970): «Направление» in the form is a field in its frame (a menu field), «›» opens the list of directions
+  const dir = p.getByTestId("dir-field").locator("visible=true").first();
+  h.expect((await dir.count()) === 1, "the demo has directions: «Направление» is in the form");
+  {
+    const framed = await dir.evaluate((n) => [n, ...n.querySelectorAll("*")].some((x) => parseFloat(getComputedStyle(x).borderTopWidth) >= 1));
+    h.expect(framed, "«Направление»: a field in its frame, not a bare row");
+    await p.getByTestId("dir-field-button").locator("visible=true").first().click();
+    const list = h.sheet();
+    await list.getByRole("radio").first().waitFor({ timeout: 4000 });
+    // the list is gone before the next field is pressed (CHECKS §10, e2eSheetGuard: Esc until the sheet has left, not a time)
+    await pressEscUntilClosed(p, list);
+  }
   // «Тип работы» — five options: a field with a menu at the row (#1095)
   await p.getByTestId("job-new-type-button").locator("visible=true").last().click();
   await p.getByTestId("job-new-type-jt-repair").locator("visible=true").last().click();

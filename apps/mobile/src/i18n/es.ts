@@ -5553,6 +5553,8 @@ export const es: Dict = {
   "ds.ch.done.b": "Fotos antes del trabajo",
   "ds.ch.done.count": "Hecho {n} de {m}",
   "ds.ch.done.mark": "Un punto de foto se marca con su foto, no con un toque: el mismo círculo (abierto: un anillo; hecho: con marca)",
+  // #3970 «Одна ДС» №8: ToggleRow in a group card
+  "ds3970.rowHint": "En una tarjeta de grupo (ajustes): una fila sin marco propio, variant «row» (§11, 17a).",
   "ds.ch.frac.title": "Teclas de fracciones (A6.3)",
   "ds.ch.frac.hint": "Teclas de entrada, no una elección: una línea, también en 390.",
   "ds.ch.frac.typed": "Largo: 6 {frac} in",

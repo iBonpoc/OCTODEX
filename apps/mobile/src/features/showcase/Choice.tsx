@@ -38,6 +38,7 @@ export function ChoiceSection() {
   const [billing, setBilling] = useState(false);
   const [billTo, setBillTo] = useState<"manager" | "owner" | null>(null);
   const [allDay, setAllDay] = useState(true);
+  const [groupOn, setGroupOn] = useState(false);
   const [unit, setUnit] = useState<PctUsdUnit>("pct");
   const [bps, setBps] = useState(4000);
   const [cents, setCents] = useState(1000);
@@ -143,6 +144,11 @@ export function ChoiceSection() {
         </ToggleRow>
         <ToggleRow testID="showcase-toggle-allday" label={t("ds.ch.toggle.allDay")} value={allDay} onChange={setAllDay} />
         <ToggleRow testID="showcase-toggle-disabled" label={t("ds.ch.toggle.locked")} value disabled onChange={() => {}} />
+      </Card>
+      {/* #3970 (DS §11 п.17а): in a group card (settings) the row has no frame of its own — `variant="row"` */}
+      <Card>
+        <T v="caption" tone="mut">{t("ds3970.rowHint")}</T>
+        <ToggleRow variant="row" testID="showcase-toggle-group" label={t("plan5.showDone")} caption={t("pref7b.showDoneHint")} value={groupOn} onChange={setGroupOn} />
       </Card>
       <Card>
         <T v="heading">{t("ds.ch.pct.title")}</T>

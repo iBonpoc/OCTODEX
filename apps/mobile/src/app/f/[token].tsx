@@ -199,7 +199,7 @@ function IntakeBody({ token, form: intake, lang, setLang, back, search, preview 
             setting — and never ticked beforehand (TCPA: express, clear and separate; spec 56 §3 row 1). Its words carry what CTIA asks
             (frequency, rates, STOP, HELP); the privacy policy is one tap away right under it */}
         <Card>
-          <ToggleRow testID="intake-consent" label={t("intake.consent", { company: intake.company })} value={consent} onChange={setConsent} />
+          <ToggleRow variant="row" testID="intake-consent" label={t("intake.consent", { company: intake.company })} value={consent} onChange={setConsent} />
           <View testID="intake-consent-privacy">
             <ListRow title={t("legal.privacy.title")} onPress={() => router.push(legalHref("privacy"))} />
           </View>
