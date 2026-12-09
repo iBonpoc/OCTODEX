@@ -1,16 +1,17 @@
 /**
  * e2e 3928 — #3928 (09.12.2026): on the site, with the animations on, the length window opened with the focus on the backdrop
  * («Закрыть»), not in the feet: the window fades in, the field was hidden at its autoFocus. Spec 72 С6: the focus in the feet, its
- * number selected (a digit typed replaces it). Runs with the animations ON (`exports.motion`); every view (820/1280 — the sheet).
+ * number selected (a digit typed replaces it). Runs with the animations ON (the page asks for no reduced motion — the one spec that does,
+ * test/e2eMotion.test.ts knows it by name); every view (820/1280 — the sheet).
  */
 const { enableGutters } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
-exports.motion = true;
-
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
+  // the animations on, as on the site and the phone (every other spec runs with reduced motion); before the first load
+  await p.emulateMedia({ reducedMotion: "no-preference" });
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
