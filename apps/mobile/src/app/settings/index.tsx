@@ -71,14 +71,6 @@ export default function Settings() {
         <T v="heading">{t("more.language")}</T>
         <Segmented<Lang> full value={lang} onChange={setLang} items={languages.map((l) => ({ key: l.id, label: l.label }))} />
       </Card>
-      {/* «Дизайн-система» (#1093): the showcase of every token and component — only for developers (founder 02.12, #3379) */}
-      {canSeeShowcase(dev.on) ? (
-        <Card>
-          <View testID="settings-design-system">
-            <ListRow title={t("ds.title")} subtitle={t("ds.rowHint")} lines={0} onPress={() => router.push("/settings/design-system")} />
-          </View>
-        </Card>
-      ) : null}
       {/* «Вибрация» (DS §15.6, В-20): a setting of this device, on by default; the web has no vibration, so no switch there */}
       {Platform.OS !== "web" ? (
         <Card>
@@ -161,6 +153,23 @@ export default function Settings() {
         </>
       ) : null}
 
+      {/* «Разработчику» (#3707, crm-ревью; DS §12): in the developer mode — its own group at the very bottom: the mode itself as a
+          visible switch (off — the group goes; 7 taps on the build bring it back) and «Дизайн-система» (#1093, founder 02.12, #3379) */}
+      {canSeeShowcase(dev.on) ? (
+        <>
+          <SectionTitle title={t("devmode.section")} />
+          <Card>
+            <ToggleRow testID="settings-dev-mode" label={t("devmode.title")} caption={t("devmode.hint")} value={dev.on} onChange={(on) => {
+              dev.set(on);
+              toast.show(t(on ? "devmode.on" : "devmode.off"), localUndo(() => dev.set(!on)));
+            }} />
+            <Divider />
+            <View testID="settings-design-system">
+              <ListRow title={t("ds.title")} subtitle={t("ds.rowHint")} lines={0} onPress={() => router.push("/settings/design-system")} />
+            </View>
+          </Card>
+        </>
+      ) : null}
     </Screen>
   );
 }

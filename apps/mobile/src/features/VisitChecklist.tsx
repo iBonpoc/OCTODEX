@@ -14,7 +14,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { canAddItem, canAttachPhoto, canRemoveItem, canSetRequired, canTick, cleanText, itemDone, itemKind, itemRequired, itemSkipped, itemsFromTemplate, LABEL_MAX, templatesForVisit, type Missing } from "@/features/checklist";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { Button, StatusChip, TextField } from "@/ui/controls";
-import { DoneCircle } from "@/ui/doneCircle";
+import { DoneCircle, DoneMark } from "@/ui/doneCircle";
 import { ProgressWords } from "@/ui/figures";
 import { ChecklistProgress } from "@/ui/checklistProgress";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -126,21 +126,25 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
     const photos = v.photos.filter((p) => item.photoIds?.includes(p.id));
     return (
       <View testID={`chk-item-${item.id}`} accessibilityLabel={item.label} style={{ gap: space[1] }}>
-        <RowView gap={space[2]}>
-          <Icon name={done ? "check" : "camera"} s={size.iconSm} color={done ? c.status.ok.text : c.mut} />
-          <T v="body" style={{ flex: 1 }}>
+        {/* #3780 п.4: «сделано» — тот же кружок, что у пункта-галочки (DoneMark, DS §9 А4), не зелёная ✓; камера — только на плитке */}
+        <RowView gap={space[3]} style={{ minHeight: component.checkList.row }}>
+          <DoneMark look="list" done={done} testID={`chk-item-${item.id}-circle`} />
+          <T v="body" tone={done ? "mut" : "ink"} style={{ flex: 1, textDecorationLine: done ? "line-through" : "none" }}>
             {item.label}
           </T>
         </RowView>
-        {sub}
-        <PhotoStrip
-          photos={photos}
-          title={t("chk.photoItem")}
-          onAdd={canAttachPhoto(store.role) ? (uri, small) => toast.show(t("toast.photo"), store.attachItemPhoto(v.id, item.id, small ? { uri, small } : uri)) : undefined}
-          onAddPreparing={canAttachPhoto(store.role) ? (p) => toast.show(t("photoUp.prep.toast"), store.attachItemPhoto(v.id, item.id, p)) : undefined}
-          onRemove={(id) => toast.show(t("photo.deleted"), store.removePhoto(v.id, id))}
-          onRetry={(id) => toast.show(store.online ? t("photoUp.retried") : t("offline.queued"), store.retryPhoto(v.id, id))}
-        />
+        {/* the line under the name and the photo tile stand under the words, as under a tick item */}
+        <View style={{ paddingLeft: component.checkList.dot + space[3], gap: space[1] }}>
+          {sub}
+          <PhotoStrip
+            photos={photos}
+            title={t("chk.photoItem")}
+            onAdd={canAttachPhoto(store.role) ? (uri, small) => toast.show(t("toast.photo"), store.attachItemPhoto(v.id, item.id, small ? { uri, small } : uri)) : undefined}
+            onAddPreparing={canAttachPhoto(store.role) ? (p) => toast.show(t("photoUp.prep.toast"), store.attachItemPhoto(v.id, item.id, p)) : undefined}
+            onRemove={(id) => toast.show(t("photo.deleted"), store.removePhoto(v.id, id))}
+            onRetry={(id) => toast.show(store.online ? t("photoUp.retried") : t("offline.queued"), store.retryPhoto(v.id, id))}
+          />
+        </View>
       </View>
     );
   }
