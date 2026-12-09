@@ -13,6 +13,7 @@ import { atMinute, SCHEDULE_DEFAULTS } from "@/features/schedule";
 import { ChoiceChips, Stepper, labelInside, TextField } from "@/ui/controls";
 import { DateField } from "@/ui/dateField";
 import { ButtonPair } from "@/ui/pairs";
+import { FormMain } from "@/ui/surfaces";
 import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -165,22 +166,32 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
             />
           )}
         />
+        {/* #3772 п.3 (DS §9б.2 «одно окно — один вид поля»): with a time the window has a row (day · start), so the duration is captioned
+            above; all day — no row, the day is «подпись слева · значение справа», and so is «Дней». The time error sits under the count in
+            the same anchor — an empty anchor of its own was one more gap */}
         {allDay ? (
-          <Stepper label={t("plan5.ev.days")} value={days} min={1} max={Math.max(31, init.days)} onChange={(n) => timeEdit(() => setDays(n))} />
+          <FieldAnchor field={form.field("time")} testID="ev-time">
+            <Stepper label={t("plan5.ev.days")} value={days} min={1} max={Math.max(31, init.days)} onChange={(n) => timeEdit(() => setDays(n))} />
+            <FieldError text={errorOf("time")} testID="ev-time-error" />
+          </FieldAnchor>
         ) : (
-          <Stepper label={t("sch.duration")} unit={t("sch.min")} value={duration} step={15} min={15} max={Math.max(SCHEDULE_DEFAULTS.maxDurationMin, init.duration)} onChange={(n) => timeEdit(() => setDuration(n))} />
+          <Field label={t("sch.duration")}>
+            <FieldAnchor field={form.field("time")} testID="ev-time">
+              <Stepper hideLabel label={t("sch.duration")} unit={t("sch.min")} value={duration} step={15} min={15} max={Math.max(SCHEDULE_DEFAULTS.maxDurationMin, init.duration)} onChange={(n) => timeEdit(() => setDuration(n))} />
+              <FieldError text={errorOf("time")} testID="ev-time-error" />
+            </FieldAnchor>
+          </Field>
         )}
-        <FieldAnchor field={form.field("time")} testID="ev-time">
-          <FieldError text={errorOf("time")} testID="ev-time-error" />
-        </FieldAnchor>
         <Field label={t("plan5.ev.description")} optional>
           <TextField type="note" value={description} onChangeText={setDescription} placeholder={t("plan5.ev.descriptionPh")} field={form.field("description")} testID="ev-description" />
         </Field>
-        {/* always live: the errors come only when the person tries to save (#2220) */}
-        <ButtonPair
-          main={{ label: t("plan5.ev.save"), icon: "check", variant: "primary", onPress: trySave, testID: "ev-save" }}
-          second={e ? { label: t("plan5.ev.remove"), icon: "trash", variant: "secondary", onPress: remove } : null}
-        />
+        {/* always live: the errors come only when the person tries to save (#2220); apart from the fields — 12 + 16 (DS §11 п.17, #3772) */}
+        <FormMain>
+          <ButtonPair
+            main={{ label: t("plan5.ev.save"), icon: "check", variant: "primary", onPress: trySave, testID: "ev-save" }}
+            second={e ? { label: t("plan5.ev.remove"), icon: "trash", variant: "secondary", onPress: remove } : null}
+          />
+        </FormMain>
       </View>
     </Sheet>
   );
