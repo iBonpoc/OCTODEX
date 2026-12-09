@@ -6245,4 +6245,8 @@ export const es: Dict = {
   "inv.parts.resendReason": "El importe cambió después del envío; el cliente vio el anterior",
   "inv.parts.resent": "Enviada de nuevo",
   "inv.parts.resendText": "La factura {number} de {company} se modificó: {changes}. Importe a pagar {amount}.",
+  // #3780 пачка 4 («Одна ДС»): «Начало» выезда одним полем
+  "v3780.free": "libre",
+  "v3780.markHint": "Un punto de foto se marca con su foto, no con un toque: el mismo círculo (abierto: un anillo; hecho: con marca)",
+  "v3780.noSlots": "Sin horario libre: elija cualquier hora en «Inicio»; el solapamiento se verá abajo",
 };

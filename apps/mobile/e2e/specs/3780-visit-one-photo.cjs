@@ -1,0 +1,86 @@
+/**
+ * e2e 3780 — пачка 4 «Выезд» (#3780 п.4, DS §9 А4, А8 З19). Every view. Found by testID.
+ * 1. The row's photo button says WHICH photos — «Фото до» on site, «Фото после» at work: not a second bare «Фото» beside the
+ *    checklist's photo tile.
+ * 2. «Сделано» is one kind of mark: a photo item done by its photo shows the same circle as a done tick item (the same fill),
+ *    not a green ✓; an open photo item — the same open ring as an open tick item.
+ * 3. «Начало» of the visit form is ONE field: no «− time +» buttons under it; its list has the free windows first and any other
+ *    time of the day after them (a time that is not free can be picked and is saved).
+ */
+exports.run = async (h) => {
+  const p = h.page;
+  const vis = (id) => p.getByTestId(id).locator("visible=true").first();
+  await h.go("/today");
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const v = raw.db.visits.find((x) => x.jobId && x.step === "scheduled");
+  const id = v.id;
+  const photo = { id: "e3780-ph", kind: "before", uri: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" };
+  Object.assign(v, {
+    step: "on_site", photos: [photo], techId: raw.db.me, assigneeIds: [raw.db.me],
+    checklist: [
+      { id: "e3780-a", label: "Confirm scope", done: true, kind: "check", required: true },
+      { id: "e3780-b", label: "Walk through", done: false, kind: "check", required: true },
+      { id: "e3780-c", label: "Photo of the area", done: false, kind: "photo", required: true, photoIds: ["e3780-ph"] },
+      { id: "e3780-d", label: "Photo of the gate", done: false, kind: "photo", required: true },
+    ],
+  });
+  await h.seed("octo.db.v5", raw);
+  await h.seed("octo.role.v1", "tech");
+  await h.go(`/visit/${id}`);
+  await vis("visit-camera").waitFor({ timeout: 8000 });
+  const camText = (await vis("visit-camera").innerText()).trim();
+  h.expect(/Фото до/.test(camText), `1 on site the row's button says «Фото до» (${camText})`);
+
+  const look = (cid) => p.evaluate((cid) => {
+    const e = [...document.querySelectorAll(`[data-testid="${cid}"]`)].find((x) => x.getClientRects().length);
+    if (!e) return null;
+    const st = getComputedStyle(e);
+    return { bg: st.backgroundColor, bw: st.borderTopWidth, w: Math.round(e.getBoundingClientRect().width), check: !!e.querySelector("svg") };
+  }, cid);
+  const doneTick = await look("chk-item-e3780-a-circle");
+  const donePhoto = await look("chk-item-e3780-c-circle");
+  const openTick = await look("chk-item-e3780-b-circle");
+  const openPhoto = await look("chk-item-e3780-d-circle");
+  h.expect(donePhoto && doneTick && donePhoto.bg === doneTick.bg && donePhoto.w === doneTick.w && donePhoto.check, `2 a done photo item — the circle of a done tick item (${JSON.stringify({ donePhoto, doneTick })})`);
+  h.expect(openPhoto && openTick && openPhoto.bw === openTick.bw && openPhoto.w === openTick.w && !openPhoto.check, `2 an open photo item — the ring of an open tick item (${JSON.stringify({ openPhoto, openTick })})`);
+  await h.shot("visit");
+
+  // at work: «Фото после»
+  {
+    const now = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    now.db.visits.find((x) => x.id === id).step = "working";
+    await h.seed("octo.db.v5", now);
+  }
+  await h.go(`/visit/${id}`);
+  await vis("visit-camera").waitFor({ timeout: 8000 });
+  const camAfter = (await vis("visit-camera").innerText()).trim();
+  h.expect(/Фото после/.test(camAfter), `1 at work the row's button says «Фото после» (${camAfter})`);
+
+  // 3. the visit form: «Начало» one field — the company works every day (the spec checks the field, not the hours)
+  {
+    const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    const open = [480, 1080];
+    raw.db.company.businessHours = { sun: open, mon: open, tue: open, wed: open, thu: open, fri: open, sat: open };
+    await h.seed("octo.db.v5", raw);
+    await h.seed("octo.role.v1", "director");
+  }
+  await h.go("/job/schedule?jobId=j1");
+  await vis("vf-start-button").waitFor({ timeout: 8000 });
+  const pm = await p.evaluate(() => [...document.querySelectorAll('[aria-label^="Другое время"]')].filter((e) => e.getClientRects().length).length);
+  h.expect(pm === 0, `3 no «− time +» buttons under «Начало» (${pm})`);
+  await vis("vf-start-button").click();
+  await vis("vf-start-picker").waitFor({ timeout: 4000 });
+  const rows = await p.evaluate(() => [...document.querySelectorAll('[data-testid="vf-start-picker"] [data-testid^="vf-start-picker-"]')]
+    .filter((e) => /^vf-start-picker-\d+$/.test(e.getAttribute("data-testid")) && e.getClientRects().length)
+    .map((e) => ({ m: Number(e.getAttribute("data-testid").replace("vf-start-picker-", "")), free: /свободно/.test(e.textContent || "") })));
+  const firstBusy = rows.findIndex((r) => !r.free);
+  h.expect(rows.length > 12 && rows[0].free, `3 the free windows first, then other times (${rows.length} rows, first free: ${rows[0] && rows[0].free})`);
+  h.expect(firstBusy > 0 && rows.slice(firstBusy).every((r) => !r.free), "3 the free group stands whole above the rest");
+  // a time of the day that is not among the free windows: 6:00 AM (before the company opens)
+  const other = rows.find((r) => !r.free && r.m === 360) || rows[firstBusy];
+  await vis(`vf-start-picker-${other.m}`).click();
+  await vis("vf-start-picker").waitFor({ state: "hidden", timeout: 4000 });
+  const h0 = String(Math.floor(other.m / 60) % 12 || 12), mm = String(other.m % 60).padStart(2, "0");
+  const shown = await vis("vf-start-button").innerText();
+  h.expect(shown.replace(/\s+/g, " ").includes(`${h0}:${mm}`), `3 the chosen other time is in the field (${shown} / ${h0}:${mm})`);
+};

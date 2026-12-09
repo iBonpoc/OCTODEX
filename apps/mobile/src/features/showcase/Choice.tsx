@@ -6,14 +6,14 @@ import { useI18n } from "@/i18n";
 import { Button, StatusChip } from "@/ui/controls";
 import { MetaLine } from "@/ui/metaLine";
 import { SelectField } from "@/ui/selectField";
-import { DoneCircle } from "@/ui/doneCircle";
+import { DoneCircle, DoneMark } from "@/ui/doneCircle";
 import { FracKeys, type FracKey } from "@/ui/fracKeys";
 import { ActionRow, MultiValueField, type MultiValue } from "@/ui/multiValueField";
 import { OptionRows } from "@/ui/optionRow";
 import { OptionTiles } from "@/ui/optionTile";
 import { PctUsdField, type PctUsdUnit } from "@/ui/pctUsdField";
 import { T } from "@/ui/primitives";
-import { Card, SectionTitle } from "@/ui/surfaces";
+import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { SECTIONS } from "./registry";
@@ -208,6 +208,14 @@ export function ChoiceSection() {
         <DoneCircle testID="showcase-done-a" label={t("ds.ch.done.a")} title={t("ds.ch.done.a")} done={!!done.a} onChange={(v) => setDone((d) => ({ ...d, a: v }))} />
         <DoneCircle testID="showcase-done-b" label={t("ds.ch.done.b")} title={t("ds.ch.done.b")} done={!!done.b} onChange={(v) => setDone((d) => ({ ...d, b: v }))} />
         <T v="caption" tone="mut">{t("ds.ch.done.count", { n: doneN, m: 2 })}</T>
+        {/* #3780 п.4: DoneMark — the same circle, not pressed: a checklist photo item is done by its photo */}
+        <T v="caption" tone="mut">{t("v3780.markHint")}</T>
+        <View testID="showcase-done-mark">
+          <RowView gap={space[3]}>
+            <DoneMark look="list" done={false} testID="showcase-done-mark-open" />
+            <DoneMark look="list" done testID="showcase-done-mark-done" />
+          </RowView>
+        </View>
       </Card>
       <Card>
         <T v="heading">{t("ds.ch.frac.title")}</T>

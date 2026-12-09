@@ -6245,4 +6245,8 @@ export const en: Dict = {
   "inv.parts.resendReason": "The amount changed after it was sent — the client saw the old one",
   "inv.parts.resent": "Sent again",
   "inv.parts.resendText": "Invoice {number} from {company} has changed: {changes}. Amount due {amount}.",
+  // #3780 пачка 4 («Одна ДС»): «Начало» выезда одним полем
+  "v3780.free": "free",
+  "v3780.markHint": "A photo item is marked by its photo, not by a tap: the same circle (open — a ring, done — with a check)",
+  "v3780.noSlots": "No free time — pick any time in «Start»; an overlap shows below",
 };
