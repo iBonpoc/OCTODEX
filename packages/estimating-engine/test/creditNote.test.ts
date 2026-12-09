@@ -64,6 +64,22 @@ describe("approveChangeOrderCredit — the minus after payment", () => {
     expect(approveChangeOrderCredit(100000, [], -100000).ok).toBe(true);
     expect(() => approveChangeOrderCredit(100000, [], -0.5)).toThrow(RangeError);
   });
+  it("a second minus after a credit note: only its own amount is credited (the earlier note already lowered the floor)", () => {
+    // the final $1,530.00 paid $1,400.00 + a paid deposit $120.00, contract $1,650.00: −$200.00 → the final $1,400.00, CN $70.00
+    const inv = [{ kind: "deposit", totalCents: 12000, paidCents: 12000 }, { kind: "final", totalCents: 153000, paidCents: 140000 }];
+    const first = approveChangeOrderCredit(165000, inv, -20000);
+    expect(first.ok && [first.creditCents, first.contractCents]).toEqual([7000, 145000]);
+    const after = [inv[0]!, { kind: "final", totalCents: 140000, paidCents: 140000 }];
+    const second = approveChangeOrderCredit(145000, after, -5000, 7000);
+    expect(second.ok && [second.creditCents, second.contractCents, second.bill.kind]).toEqual([5000, 140000, "none"]);
+    // a plus in between not billed yet is taken first by the next minus (no final: what is not billed)
+    const third = approveChangeOrderCredit(150000, after, -30000, 12000);
+    expect(third.ok && third.creditCents).toBe(20000);
+    // … billed as a new invoice (Ф5) and unpaid: the minus is credited wholly and pays that invoice first (db T613)
+    const billed = [...after, { kind: "progress", totalCents: 10000, paidCents: 0 }];
+    const fourth = approveChangeOrderCredit(150000, billed, -30000, 12000);
+    expect(fourth.ok && [fourth.creditCents, fourth.autoApplied]).toEqual([30000, [{ index: 2, cents: 10000 }]]);
+  });
   it("a positive change order never makes a credit note", () => {
     const r = approveChangeOrderCredit(100000, [{ kind: "final", totalCents: 100000, paidCents: 100000 }], 20000);
     expect(r).toEqual({ ok: true, contractCents: 120000, bill: { kind: "new", totalCents: 20000 }, creditCents: 0, autoApplied: [] });

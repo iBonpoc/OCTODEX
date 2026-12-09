@@ -132,19 +132,24 @@ export type ChangeOrderCreditApproval =
  *  (1) what is not billed yet and (2) the unpaid part of the final (approveChangeOrder's Ф3/Ф4) take the minus first;
  *  (3) the rest R — a credit note; (3а) it pays the job's sent, unpaid deposit / progress invoices at once (the oldest
  *  first; what a payment on its way already covers is not taken — `pendingCents`); what is left waits for the office's
- *  choice: refund or credit. Paid invoices never change. Never refused but for a minus larger than the whole job (the
+ *  choice: refund or credit. Paid invoices never change. `priorCreditCents` — Σ the job's earlier credit notes (the
+ *  contract is already below what is billed by them: only the new minus is credited). Never refused but for a minus larger than the whole job (the
  *  contract below 0 — change_order_below_billed, the old code kept: rule 16).
  */
 export function approveChangeOrderCredit(
   contractCents: number,
   invoices: readonly (JobInvoiceLike & { pendingCents?: number })[],
   amountCents: number,
+  priorCreditCents = 0,
 ): ChangeOrderCreditApproval {
-  if (!Number.isInteger(contractCents) || !Number.isInteger(amountCents)) throw new RangeError("change order: whole cents only");
+  if (!Number.isInteger(contractCents) || !Number.isInteger(amountCents) || !Number.isInteger(priorCreditCents)) {
+    throw new RangeError("change order: whole cents only");
+  }
   const next = contractCents + amountCents;
   const floorCents = changeOrderFloorCents(invoices);
   if (next < 0) return { ok: false, reason: "change_order_below_billed", floorCents };
-  const creditCents = Math.max(0, floorCents - next);
+  // the job's earlier credit notes already took the contract below what is billed by their sum
+  const creditCents = Math.max(0, floorCents - Math.max(0, priorCreditCents) - next);
   const autoApplied: { index: number; cents: number }[] = [];
   let left = creditCents;
   invoices.forEach((i, index) => {
