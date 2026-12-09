@@ -22487,7 +22487,7 @@ select tst.ok((select i.due_date from public.invoices i join public.change_order
 select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('598', 'a1'))
               = 'Trabajo adicional n.º 1 del presupuesto ' || (select number from public.estimates where id = tst.co_id('598', '51')),
               'T598 the title in the client''s language, not «CO-0001»');
-select tst.ok((select (o.kind, o.lang, o.status, o.estimate_id = tst.co_id('598', '51'))::text from public.email_outbox o
+select tst.ok((select (o.kind, o.lang, o.status, o.estimate_id is null and o.requested_by is null)::text from public.email_outbox o
                 where o.change_order_id = tst.co_id('598', 'a1')
                   and o.invoice_id = (select billed_invoice_id from public.change_orders where id = tst.co_id('598', 'a1')))
               = '(change_order_invoice,es,queued,t)',
@@ -22520,7 +22520,7 @@ select tst.co_inv('600', 'final', 100000, 100000);
 reset role; select tst.co_as('600', '12'); set role authenticated;
 select public.change_order_save(tst.co_id('600', 'a1'), tst.co_id('600', '31'), tst.co_doc(tst.co_line('a', '1', 5000)), null, 5000);
 select public.change_order_approve(tst.co_id('600', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('600', 'a1')), tst.co_ver(tst.co_id('600', 'a1')));
-select tst.ok((select count(*) from public.email_outbox where change_order_id = tst.co_id('600', 'a1') and estimate_id is null) = 1,
+select tst.ok((select count(*) from public.email_outbox where change_order_id = tst.co_id('600', 'a1')) = 1,
               'T600 the office sees the letter of a job without an estimate');
 reset role; select tst.co_as('600', '13'); set role authenticated;
 select tst.ok((select count(*) from public.email_outbox where change_order_id = tst.co_id('600', 'a1')) = 0, 'T600 a tech does not see the outbox');
@@ -22528,5 +22528,44 @@ reset role;
 select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('600', 'a1')) = 'Extra work #1',
               'T600 a job without an estimate: «Extra work #1»');
 rollback;
-\echo 'T595–T600 a final paid in part, on its way or overdue is not grown; the new invoice by the company''s terms (#3865, #3866) ok'
+-- T601 (security-check): the client signs on /p/ (anon) — the final paid in full: a new invoice and one letter, no employee
+-- in it (requested_by null); the page's answer carries no invoice id or mail status; a second change order of the same
+-- estimate gets its own letter (the «one signed copy» index never meets it); a broken queue never rolls the approval back.
+begin;
+select tst.co_fix('601', true, 120000);
+select tst.co_inv('601', 'final', 120000, 120000);
+reset role; select tst.co_as('601', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('601', 'a1'), tst.co_id('601', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select public.send_change_order(tst.co_id('601', 'a1')) ->> 'token' as t601_tok \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select public.portal_accept_change_order(:'t601_tok', '<svg>s</svg>', true, 45000) as t601_res \gset
+reset role;
+select tst.ok(not (:'t601_res'::jsonb ? 'invoice_id') and not (:'t601_res'::jsonb ? 'mail'), 'T601 the page''s answer: no invoice id, no mail status');
+select tst.ok((select (o.status, o.requested_by is null, o.invoice_id = c.billed_invoice_id)::text
+                 from public.email_outbox o join public.change_orders c on c.id = o.change_order_id where c.id = tst.co_id('601', 'a1')) = '(skipped_no_email,t,t)',
+              'T601 signed on /p/: the letter of the new invoice, no employee as its requester');
+select tst.co_as('601', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('601', 'a2'), tst.co_id('601', '31'), tst.co_doc(tst.co_line('b', '1', 10000)), null, 10000);
+select public.change_order_approve(tst.co_id('601', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('601', 'a2')), tst.co_ver(tst.co_id('601', 'a2')));
+reset role;
+select tst.ok((select count(*) from public.email_outbox where change_order_id in (tst.co_id('601', 'a1'), tst.co_id('601', 'a2'))) = 2,
+              'T601 two change orders of one estimate: two letters');
+-- the queue broken (a letter of this change order is somehow there already — a unique violation): the approval stays,
+-- its invoice is made, the journal says failed_to_queue
+select tst.co_as('601', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('601', 'a3'), tst.co_id('601', '31'), tst.co_doc(tst.co_line('c', '1', 20000)), null, 20000);
+reset role;
+insert into public.email_outbox (company_id, invoice_id, change_order_id, kind, lang, status)
+select tst.co_id('601', '01'), billed_invoice_id, tst.co_id('601', 'a3'), 'change_order_invoice', 'en', 'skipped_no_email'
+  from public.change_orders where id = tst.co_id('601', 'a1');
+select tst.co_as('601', '12'); set role authenticated;
+select tst.ok((public.change_order_approve(tst.co_id('601', 'a3'), 'manual', null, false, tst.co_amt(tst.co_id('601', 'a3')), tst.co_ver(tst.co_id('601', 'a3'))) ->> 'status') = 'approved',
+              'T601 a broken queue: the approval stays');
+reset role;
+select tst.ok((select (c.status, c.billed_invoice_id is not null, a.meta ->> 'mail')::text from public.change_orders c
+                 join public.activities a on a.meta ->> 'change_order_id' = c.id::text and a.body = 'change_order_approved'
+                where c.id = tst.co_id('601', 'a3')) = '(approved,t,failed_to_queue)',
+              'T601 a broken queue: the invoice is made, the journal says failed_to_queue');
+rollback;
+\echo 'T595–T601 a final paid in part, on its way or overdue is not grown; the new invoice by the company''s terms (#3865, #3866) ok'
 \echo 'ALL TESTS PASSED'

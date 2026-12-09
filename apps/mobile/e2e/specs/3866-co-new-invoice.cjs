@@ -24,15 +24,12 @@ exports.run = async (h) => {
   h.expect(await waited(kept(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.company?.payment?.invoiceDueDays === 15)), "«Срок оплаты счетов» 15 дней is saved");
 
   // the final of j4: not paid, not due yet (rule 19: a date the calendar never passes)
-  await h.seed("octo.e2e.noop", 1);
-  await p.evaluate(() => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.invoices = raw.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: 0, dueDate: "2999-12-31" } : i));
-    raw.db.payments = (raw.db.payments ?? []).filter((x) => x.invoiceId !== "i2");
-    // the demo's j4 is done: change orders there are #3868 — here an open job of the same final
-    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j4" ? { ...j, status: "scheduled" } : j));
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  });
+  const raw0 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw0.db.invoices = raw0.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: 0, dueDate: "2999-12-31" } : i));
+  raw0.db.payments = (raw0.db.payments ?? []).filter((x) => x.invoiceId !== "i2");
+  // the demo's j4 is done: change orders there are #3868 — here an open job of the same final
+  raw0.db.jobs = raw0.db.jobs.map((j) => (j.id === "j4" ? { ...j, status: "scheduled" } : j));
+  await h.seed("octo.db.v5", raw0);
   const openSheet = async () => {
     await h.go("/job/j4");
     await tid("job-screen-create").waitFor({ timeout: 8000 });
@@ -51,12 +48,9 @@ exports.run = async (h) => {
   await h.shot("f3-no-note");
 
   // Ф4: the final paid $100.00
-  await h.seed("octo.e2e.noop", 1);
-  await p.evaluate(() => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.invoices = raw.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: 10000 } : i));
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  });
+  const raw1 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw1.db.invoices = raw1.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: 10000 } : i));
+  await h.seed("octo.db.v5", raw1);
   const db0 = await h.db();
   const fin0 = db0.invoices.find((i) => i.id === "i2").totalCents;
   const ids0 = (db0.changeOrders ?? []).map((c) => c.id);

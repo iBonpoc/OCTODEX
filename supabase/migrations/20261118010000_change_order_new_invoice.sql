@@ -13,11 +13,13 @@
 --   (sent_at, rule 5: the sheet says «Новый счёт $X уйдёт клиенту» before the tap) and the client's letter is queued in
 --   public.email_outbox (kind change_order_invoice — sent by П1b, as the signed copy; errors never roll back the approval).
 -- * email_outbox (rule 16, step 1 — only additions): kind 'change_order_invoice'; invoice_id and change_order_id (nullable,
---   their indexes); estimate_id may be null for a job of its own lines (Р2) — one of estimate_id / invoice_id is always set.
---   A row of a change order's invoice carries requested_by (who approved, or who wrote the change order), so the unique
---   «one automatic signed copy» index (where requested_by is null) never meets it.
+--   their indexes); estimate_id may be null — one of estimate_id / invoice_id is always set. A row of a change order's
+--   invoice is keyed by its invoice and change order, never by the estimate (estimate_id null: the «one automatic signed
+--   copy» index (estimate_id, kind) never meets it, two change orders of one estimate get two letters) and carries no
+--   employee (requested_by null: on /p/ no one asked — security-check); one letter per change order (its own unique index).
+--   Sending it (public.email_claim by kind, the invoice still sent) is П1b's — #3904; until then the row waits.
 -- public.change_order_approve keeps its signature; app.change_order_approve_as is the body of 20261117890000 with step 5 and
--- the new invoice changed. Rule 18: no new public function. Tests: core_rls.sql T{T0}–T{T5}.
+-- the new invoice changed. Rule 18: no new public function. Tests: core_rls.sql T595–T601; upgrade/20261118010000_*.
 
 -- ---- 1. The outbox takes the change order's invoice --------------------------------------------------------------------
 alter table public.email_outbox drop constraint if exists email_outbox_kind_check;
@@ -32,6 +34,10 @@ alter table public.email_outbox add constraint email_outbox_subject_check check 
 create index if not exists email_outbox_invoice_idx on public.email_outbox (company_id, invoice_id) where invoice_id is not null;
 -- rule16: small (email_outbox is a short queue — a few rows a day per company)
 create index if not exists email_outbox_change_order_idx on public.email_outbox (company_id, change_order_id) where change_order_id is not null;
+-- rule16: small (email_outbox is a short queue — a few rows a day per company)
+create unique index if not exists email_outbox_change_order_once on public.email_outbox (change_order_id) where kind = 'change_order_invoice';
+alter table public.email_outbox add constraint email_outbox_change_order_kind_check
+  check (kind <> 'change_order_invoice' or (invoice_id is not null and change_order_id is not null and estimate_id is null));
 
 -- ---- 2. The approval -------------------------------------------------------------------------------------------------
 create or replace function app.change_order_approve_as(p_id uuid, p_method text, p_signature_svg text, p_consent boolean,
@@ -224,7 +230,7 @@ begin
                                         then least((c.payment_settings ->> 'invoice_due_days')::int, 90) end
                               from public.companies c where c.id = j.company_id), 0);
     v_lang := coalesce((select p.preferred_language from public.customers cu join public.contacts p on p.id = cu.primary_contact_id
-                         where cu.id = j.customer_id and p.deleted_at is null),
+                         where cu.id = j.customer_id and cu.deleted_at is null and p.deleted_at is null),
                        (select c.doc_language from public.companies c where c.id = j.company_id), 'en');
     if v_lang not in ('en', 'es', 'ru') then v_lang := 'en'; end if;
     v_est := (select e.number from public.estimates e where e.id = j.estimate_id);
@@ -251,8 +257,7 @@ begin
                      when app.email_over_limit(j.company_id) then 'rate_limited'
                      else 'queued' end;
       insert into public.email_outbox (company_id, estimate_id, invoice_id, change_order_id, kind, lang, status, requested_by)
-      values (j.company_id, j.estimate_id, inv.id, co.id, 'change_order_invoice', v_lang, v_mail,
-              coalesce(v_uid, co.updated_by, co.created_by));
+      values (j.company_id, null, inv.id, co.id, 'change_order_invoice', v_lang, v_mail, null);
     exception when others then
       v_mail := 'failed_to_queue';
       raise warning 'email_outbox: the change order''s invoice not queued for % (%)', co.id, sqlstate;
