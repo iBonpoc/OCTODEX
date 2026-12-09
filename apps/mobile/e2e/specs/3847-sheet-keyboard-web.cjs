@@ -96,7 +96,7 @@ exports.run = async (h) => {
   else h.expect(pb.y >= 0 && pb.y + pb.height <= vh + 1, "no keyboard: the centred window is whole in view");
 
   // #3878 — both kinds on the showcase («Объект»): «why early» stays, «what will happen» (`note`) steps aside while the keyboard is up
-  await h.go("/settings/design-system/proto");
+  await h.go("/settings/design-system/parts");
   const shown = (id) => p.evaluate((x) => [...document.querySelectorAll(`[data-testid="${x}"]`)].some((e) => e.getBoundingClientRect().height > 0), id);
   await tid("showcase-main-note-reason").waitFor({ timeout: 8000 });
   h.expect(await shown("showcase-main-hint-reason"), "showcase, no keyboard: «why early» is there");
