@@ -311,7 +311,6 @@ export default function JobScreen() {
     <NowCard
       testID="job-now"
       kicker={next ? t("w2b.job.next") : t("proto.client.now")}
-      status={{ status: st.status, label: t(st.label) }}
       title={
         next
           ? `${nextWhen} · ${nextWho}`
@@ -677,9 +676,11 @@ export default function JobScreen() {
         back={back}
         header={{
           testID: "job-head",
-          // v2 «Bathroom remodel | vanity, toilet, tile»: the name before «:» is the big title, the rest the line right of the rule;
-          // the status stands in the «Сейчас» card (a long word is never cut at the screen's edge, #2350)
+          // v2 «Bathroom remodel | vanity, toilet, tile»: the name before «:» is the big title, the rest the line right of the rule
           title: headName,
+          // #3770 (the founder 03.12: «В работах я вообще не увидел статус»): the status under the name in its tone, as on every
+          // object (§12.13) and in both looks — it left the «Сейчас» card (nothing twice, #2350)
+          status: { name: st.status, label: t(st.label) },
           // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open)
           record: recordOver(headName, t("rec.kind.job"), j.number),
           // the sum is the «Сейчас» card's figures, the address its small line (nothing twice, #2350)
@@ -689,6 +690,9 @@ export default function JobScreen() {
         actions={actions}
         // #2995 (layout review 27.11): the title's tail «vanity, toilet, tile» was cut right of the rule on 390 — a whole line under the name
         subtitle={headRest || undefined}
+        // #3770: with the title's tail the status is its own line under the name and the tail under it (design-reviewer: a grey
+        // «Запланирована» beside the grey tail read as one grey line); without a tail — right of the rule, as every object
+        statusLine="stack"
         now={look === "line" ? undefined : nowCard}
         sections={look === "line" ? [] : ordered.map((k) => ({ key: k, label: t(SECTION_LABEL[k]), count: counts[k] || undefined }))}
         section={current}
