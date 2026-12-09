@@ -1,14 +1,13 @@
 /**
- * Showcase section «Объект: шапка и действия» of the prototype v2 (BUILD-PLAN §1 поток Б, registered by поток А):
- * ObjectHeader (shut / open by «⌄» or a swipe), ObjectHeaderBar (the compact bar on scroll), IconRow `row` / `inline`,
+ * Showcase section «Объект: шапка и действия» (Детали экранов): ObjectHeader (shut / open by «⌄» or a swipe), IconRow `row` / `inline`,
  * MainStep (in the content; «вторая + главная»; «итог + кнопка»; «контурная» — `main.outline`), SummaryLine, Collapsible; wave 3:
- * the compact bar «‹ Имя ⌄ ⋯», AccessNote (code; held back + pinned), ViewSteps (the visit's steps), IconRow with two-line captions.
+ * AccessNote (code; held back + pinned), ViewSteps (the visit's steps), IconRow with two-line captions. The compact bar
+ * `ObjectHeaderBar` is not shown: no screen uses it yet (#3571, registry UI_UNUSED).
  * Names and sums — demo data.
  */
 import { useState } from "react";
 import { View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
-import { component, space } from "@octo/design-tokens";
+import { space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { NO_UNDO } from "@/data/undo";
 import { Button, TextField } from "@/ui/controls";
@@ -16,32 +15,24 @@ import { AccessNote } from "@/ui/accessNote";
 import { Collapsible } from "@/ui/collapsible";
 import { IconRow, type IconRowItem } from "@/ui/iconRow";
 import { MainStep } from "@/ui/mainStep";
-import { ObjectHeader, ObjectHeaderBar } from "@/ui/objectHeader";
+import { ObjectHeader } from "@/ui/objectHeader";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { SummaryLine } from "@/ui/summaryLine";
 import { Card, SectionTitle } from "@/ui/surfaces";
-import { MoreButton } from "@/ui/templates/parts";
 import { ViewSteps } from "@/ui/viewTabs";
 import { StepLine } from "@/ui/stepLine";
-import { ProtoTemplates } from "./ProtoTemplates";
+import { PartsTemplates } from "./PartsTemplates";
 
 /** a demo person of the samples (not a UI word) */
 const NAME = "David Kim";
 
-export function ProtoObject() {
+export function PartsObject() {
   const { t } = useI18n();
   const toast = useToast();
   const said = (x: string) => () => toast.show(t("ds.proto.pressed", { x }), NO_UNDO);
   const [totalOpen, setTotalOpen] = useState(false);
-  const scrollY = useSharedValue(0);
-  const [compact, setCompact] = useState(false);
   const [kbDemo, setKbDemo] = useState("");
-  const flip = () => {
-    const next = !compact;
-    setCompact(next);
-    scrollY.value = next ? component.objectHeader.collapseAt * 4 : 0;
-  };
   const act = (key: string, icon: IconRowItem["icon"], label: string, extra?: Partial<IconRowItem>): IconRowItem => ({
     icon,
     label,
@@ -76,7 +67,7 @@ export function ProtoObject() {
   ];
   return (
     <>
-    <View style={{ gap: space[6] }} testID="showcase-proto-object">
+    <View style={{ gap: space[6] }} testID="showcase-parts-object">
       <ObjectHeader
         testID="showcase-object-header"
         title={NAME}
@@ -95,22 +86,6 @@ export function ProtoObject() {
         onEdit={said(t("ds.proto.edit"))}
         labels={{ expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }), edit: t("ds.proto.edit") }}
       />
-      <Card>
-        <View style={{ gap: space[2] }}>
-          <T v="heading">{t("ds.proto.compact")}</T>
-          <ObjectHeaderBar testID="showcase-object-bar" title={NAME} scrollY={scrollY} onExpand={flip} expandLabel={t("ds.proto.expand")} />
-          <T v="caption" tone="mut">{t("ds.proto.compactBar")}</T>
-          <ObjectHeaderBar
-            testID="showcase-object-bar-full"
-            title={NAME}
-            back={{ label: t("common.back"), onPress: said(t("common.back")) }}
-            right={<MoreButton items={[{ key: "archive", label: t("ds.tpl.archive"), icon: "inbox" }]} onMore={(k) => said(k)()} testID="showcase-object-bar-more" />}
-            onExpand={said(t("ds.proto.expand"))}
-            expandLabel={t("ds.proto.expand")}
-          />
-          <Button testID="showcase-object-bar-flip" variant="secondary" size="sm" label={compact ? t("ds.proto.compactHide") : t("ds.proto.compactShow")} onPress={flip} />
-        </View>
-      </Card>
       <IconRow testID="showcase-icon-row" actions={row} />
       <SectionTitle title={t("ds.proto.w3")} />
       <AccessNote testID="showcase-access" label={t("ds.proto.access")} text={t("ds.proto.accessText")} code="#4471" codeWord={t("ds.proto.code")} />
@@ -227,9 +202,9 @@ export function ProtoObject() {
         />
       </View>
     </View>
-    {/* the five screen templates (поток Г) — shown here so the «Прототип v2» screen needs no change of its route */}
+    {/* the five screen templates (ui/templates/*) — on the same screen «Детали экранов» */}
     <SectionTitle title={t("ds.sec.protoTemplates")} />
-    <ProtoTemplates />
+    <PartsTemplates />
     </>
   );
 }

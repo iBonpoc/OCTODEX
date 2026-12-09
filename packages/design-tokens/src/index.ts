@@ -59,7 +59,6 @@ export const size = {
   /** Android touch target (Google Play / Material 48 dp) */
   hitMinAndroid: 48,
   /** visible button on a phone (--control-lg / --control-md-phone) */
-  /** redesign #2348: the phone's main / secondary button 50 (gloves, thumb; rule 3 — founder's decision pending) */
   /** founder 21.11 (#2350): «кнопку 50 я бы не делал» — compact 40, the touch zone stays 44 */
   controlLg: 40,
   controlMdPhone: 36,
