@@ -9,6 +9,7 @@ const { minuteOf, workdayOffset, addDays, todayKey } = require("../companyTime.c
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
 const { objMoreText } = require("../objectScreen.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 
 const { pickVisitDay, pickVisitStart } = require("../visitForm.cjs");
 exports.run = async (h) => {
@@ -42,11 +43,10 @@ exports.run = async (h) => {
     const framed = await dir.evaluate((n) => [n, ...n.querySelectorAll("*")].some((x) => parseFloat(getComputedStyle(x).borderTopWidth) >= 1));
     h.expect(framed, "«Направление»: a field in its frame, not a bare row");
     await p.getByTestId("dir-field-button").locator("visible=true").first().click();
-    const opt = h.sheet().getByRole("radio").first();
-    await opt.waitFor({ timeout: 4000 });
-    await p.keyboard.press("Escape");
-    // the list is gone before the next field is pressed (CHECKS §10: wait for the sheet to leave, not a time)
-    await opt.waitFor({ state: "hidden", timeout: 5000 });
+    const list = h.sheet();
+    await list.getByRole("radio").first().waitFor({ timeout: 4000 });
+    // the list is gone before the next field is pressed (CHECKS §10, e2eSheetGuard: Esc until the sheet has left, not a time)
+    await pressEscUntilClosed(p, list);
   }
   // «Тип работы» — five options: a field with a menu at the row (#1095)
   await p.getByTestId("job-new-type-button").locator("visible=true").last().click();
