@@ -182,7 +182,7 @@ describe("app tokens mirror the founder's DS css", () => {
     it("tape measure: the number under the mark (founder 09.11, #674)", () => {
       expect(norm(c.tape.markFill)).toBe(norm(v("tape-mark-fill", t)));
       expect(norm(c.tape.markText)).toBe(norm(v("tape-mark-text", t)));
-      expect(norm(c.tape.needle)).toBe(norm(v("tape-needle", t)));
+      expect(norm(c.tape.value)).toBe(norm(v("tape-value", t)));
     });
   });
   it("icons are exactly the DS icon set", () => {
