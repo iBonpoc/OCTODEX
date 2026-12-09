@@ -102,6 +102,8 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
   const value: VisitFormValue = { start, durationMin: len, techId, assigneeIds: techIds, note, allDay: allDay || undefined };
   return {
     value, day, hours, dayOffset, setDayOffset, duration, setDuration, techId, techIds, setTechId, toggleTech, note, setNote, slots, startMin,
+    // #3780 п.4: «Начало» — every step of the day with what it is (free / busy / outside hours)
+    startItems: startItems(db, { techId: techIds, day, durationMin: len, exceptId: init.exceptId }, startMin, { hours, from: SCHEDULE_DEFAULTS.earliestMin, to: SCHEDULE_DEFAULTS.latestMin }),
     setMinute, warnings, past: warnings.some((w) => w.key === "past"), exceptId: init.exceptId,
     allDay, setAllDay, allowAllDay: !!init.allowAllDay,
     dirty: dayOffset !== initDay || duration !== initDur || techIds.join() !== initTechs.join() || note.trim().length > 0 || (minute !== null && !initStart) || allDay !== (!!init.allDay && !!init.allowAllDay),
@@ -163,21 +165,20 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
         <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} />
       ) : null}
       {f.allDay ? null : (<>
-      {/* #3780 п.4 (DS А8 «Время», З19): «Начало» — ОДНО поле: свободные окна первыми («свободно»), затем любой шаг дня; без «− время +» */}
+      {/* #3780 п.4 (DS А8 «Время», З19): «Начало» — ОДНО поле, без «− время +»: один список по времени, у строки — свободно / занято / нерабочее */}
       <View style={{ gap: space[1] }}>
         <SelectField<string>
           testID="vf-start"
           label={t("sch.start")}
           value={String(f.startMin)}
-          items={startItems(f.slots, f.startMin, SCHEDULE_DEFAULTS.earliestMin, SCHEDULE_DEFAULTS.latestMin, f.hours.stepMin).map((s) => ({
+          items={f.startItems.map((s) => ({
             key: String(s.minute),
             label: time(atMinute(f.day, s.minute)),
-            subtitle: s.free ? t("v3780.free") : undefined,
-            top: s.free,
+            subtitle: s.state === "busy" ? t("vf.startBusy", { ranges: (s.busy ?? []).map(range).join(", ") }) : t(s.state === "free" ? "vf.startFree" : "vf.startOff"),
           }))}
           onChange={(k) => f.setMinute(Number(k))}
         />
-        {f.slots.length ? null : <T v="caption" tone="mut">{t("v3780.noSlots")}</T>}
+        {f.slots.length ? null : <T v="caption" tone="mut">{t("vf.startNoFree")}</T>}
       </View>
       <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />
       </>)}

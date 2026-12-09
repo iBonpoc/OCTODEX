@@ -422,10 +422,10 @@ export default function VisitScreen() {
       {step ? (
         <View style={{ gap: space[1] }}>
           {/* DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step — «На месте» and «Работа» alike — through the one pair:
-              «Фото до» / «Фото после» (second; #3780 п.4: says WHICH photos — the checklist's photo tile is another «Фото») on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
+              «Фото до» / «Фото после» (second, a word without the camera: #3780 п.4 — it says WHICH photos, the checklist's photo tile is the one camera; «Фото после | Завершить | ✎» keeps one row on 390) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
           <ButtonPair
             main={{ label: step.label, variant: step.outline ? "secondary" : undefined, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
-            second={photoStep && !signing ? { label: v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore"), icon: "camera", onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
+            second={photoStep && !signing ? { label: v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore"), onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
             icon={noteSquare}
             testID="visit-step-pair"
           />

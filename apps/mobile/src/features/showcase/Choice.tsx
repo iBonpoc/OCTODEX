@@ -209,7 +209,7 @@ export function ChoiceSection() {
         <DoneCircle testID="showcase-done-b" label={t("ds.ch.done.b")} title={t("ds.ch.done.b")} done={!!done.b} onChange={(v) => setDone((d) => ({ ...d, b: v }))} />
         <T v="caption" tone="mut">{t("ds.ch.done.count", { n: doneN, m: 2 })}</T>
         {/* #3780 п.4: DoneMark — the same circle, not pressed: a checklist photo item is done by its photo */}
-        <T v="caption" tone="mut">{t("v3780.markHint")}</T>
+        <T v="caption" tone="mut">{t("ds.ch.done.mark")}</T>
         <View testID="showcase-done-mark">
           <RowView gap={space[3]}>
             <DoneMark look="list" done={false} testID="showcase-done-mark-open" />

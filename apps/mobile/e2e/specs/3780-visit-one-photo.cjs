@@ -4,8 +4,8 @@
  *    checklist's photo tile.
  * 2. «Сделано» is one kind of mark: a photo item done by its photo shows the same circle as a done tick item (the same fill),
  *    not a green ✓; an open photo item — the same open ring as an open tick item.
- * 3. «Начало» of the visit form is ONE field: no «− time +» buttons under it; its list has the free windows first and any other
- *    time of the day after them (a time that is not free can be picked and is saved).
+ * 3. «Начало» of the visit form is ONE field: no «− time +» buttons under it; its list is one, in time order, every start says what it
+ *    is (свободно / занято / нерабочее время); a time that is not free can be picked and stands in the field.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -29,6 +29,7 @@ exports.run = async (h) => {
   await h.go(`/visit/${id}`);
   await vis("visit-camera").waitFor({ timeout: 8000 });
   const camText = (await vis("visit-camera").innerText()).trim();
+  const pairRow = await p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="visit-step-pair"]')].find((x) => x.getClientRects().length); return e && getComputedStyle(e).flexDirection; });
   h.expect(/Фото до/.test(camText), `1 on site the row's button says «Фото до» (${camText})`);
 
   const look = (cid) => p.evaluate((cid) => {
@@ -54,6 +55,8 @@ exports.run = async (h) => {
   await h.go(`/visit/${id}`);
   await vis("visit-camera").waitFor({ timeout: 8000 });
   const camAfter = (await vis("visit-camera").innerText()).trim();
+  const pairAfter = await p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="visit-step-pair"]')].find((x) => x.getClientRects().length); return e && getComputedStyle(e).flexDirection; });
+  if (h.layout.width === 390) h.expect(pairRow === "row" && pairAfter === "row", `1 «Фото до | Начать | ✎» and «Фото после | Завершить | ✎» keep one row on 390 (${pairRow}, ${pairAfter})`);
   h.expect(/Фото после/.test(camAfter), `1 at work the row's button says «Фото после» (${camAfter})`);
 
   // 3. the visit form: «Начало» one field — the company works every day (the spec checks the field, not the hours)
@@ -66,18 +69,18 @@ exports.run = async (h) => {
   }
   await h.go("/job/schedule?jobId=j1");
   await vis("vf-start-button").waitFor({ timeout: 8000 });
-  const pm = await p.evaluate(() => [...document.querySelectorAll('[aria-label^="Другое время"]')].filter((e) => e.getClientRects().length).length);
+  const pm = await p.evaluate(() => [...document.querySelectorAll('[aria-label^="Другое время"]')].filter((e) => e.getClientRects().length).length);  // i18n-old: ok (the removed ± must stay gone)
   h.expect(pm === 0, `3 no «− time +» buttons under «Начало» (${pm})`);
   await vis("vf-start-button").click();
   await vis("vf-start-picker").waitFor({ timeout: 4000 });
   const rows = await p.evaluate(() => [...document.querySelectorAll('[data-testid="vf-start-picker"] [data-testid^="vf-start-picker-"]')]
     .filter((e) => /^vf-start-picker-\d+$/.test(e.getAttribute("data-testid")) && e.getClientRects().length)
-    .map((e) => ({ m: Number(e.getAttribute("data-testid").replace("vf-start-picker-", "")), free: /свободно/.test(e.textContent || "") })));
-  const firstBusy = rows.findIndex((r) => !r.free);
-  h.expect(rows.length > 12 && rows[0].free, `3 the free windows first, then other times (${rows.length} rows, first free: ${rows[0] && rows[0].free})`);
-  h.expect(firstBusy > 0 && rows.slice(firstBusy).every((r) => !r.free), "3 the free group stands whole above the rest");
-  // a time of the day that is not among the free windows: 6:00 AM (before the company opens)
-  const other = rows.find((r) => !r.free && r.m === 360) || rows[firstBusy];
+    .map((e) => ({ m: Number(e.getAttribute("data-testid").replace("vf-start-picker-", "")), say: (e.textContent || "").match(/свободно|занято|нерабочее время/)?.[0] || null })));
+  h.expect(rows.length > 12 && rows.every((r, i) => i === 0 || r.m > rows[i - 1].m), `3 one list, in time order (${rows.map((r) => r.m).join(",")})`);
+  h.expect(rows.every((r) => r.say), `3 every start says what it is — free / busy / outside hours (${JSON.stringify(rows.filter((r) => !r.say))})`);
+  h.expect(rows.some((r) => r.say === "свободно") && rows.some((r) => r.say === "нерабочее время"), "3 free windows and other times are both there");
+  // a time outside the company's hours: 6:00 AM (it opens at 8:00) — it can be picked and is saved in the field
+  const other = rows.find((r) => r.m === 360) || rows.find((r) => r.say !== "свободно");
   await vis(`vf-start-picker-${other.m}`).click();
   await vis("vf-start-picker").waitFor({ state: "hidden", timeout: 4000 });
   const h0 = String(Math.floor(other.m / 60) % 12 || 12), mm = String(other.m % 60).padStart(2, "0");

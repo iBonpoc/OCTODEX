@@ -133,15 +133,18 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
             {item.label}
           </T>
         </RowView>
-        {sub}
-        <PhotoStrip
-          photos={photos}
-          title={t("chk.photoItem")}
-          onAdd={canAttachPhoto(store.role) ? (uri, small) => toast.show(t("toast.photo"), store.attachItemPhoto(v.id, item.id, small ? { uri, small } : uri)) : undefined}
-          onAddPreparing={canAttachPhoto(store.role) ? (p) => toast.show(t("photoUp.prep.toast"), store.attachItemPhoto(v.id, item.id, p)) : undefined}
-          onRemove={(id) => toast.show(t("photo.deleted"), store.removePhoto(v.id, id))}
-          onRetry={(id) => toast.show(store.online ? t("photoUp.retried") : t("offline.queued"), store.retryPhoto(v.id, id))}
-        />
+        {/* the line under the name and the photo tile stand under the words, as under a tick item */}
+        <View style={{ paddingLeft: component.checkList.dot + space[3], gap: space[1] }}>
+          {sub}
+          <PhotoStrip
+            photos={photos}
+            title={t("chk.photoItem")}
+            onAdd={canAttachPhoto(store.role) ? (uri, small) => toast.show(t("toast.photo"), store.attachItemPhoto(v.id, item.id, small ? { uri, small } : uri)) : undefined}
+            onAddPreparing={canAttachPhoto(store.role) ? (p) => toast.show(t("photoUp.prep.toast"), store.attachItemPhoto(v.id, item.id, p)) : undefined}
+            onRemove={(id) => toast.show(t("photo.deleted"), store.removePhoto(v.id, id))}
+            onRetry={(id) => toast.show(store.online ? t("photoUp.retried") : t("offline.queued"), store.retryPhoto(v.id, id))}
+          />
+        </View>
       </View>
     );
   }
