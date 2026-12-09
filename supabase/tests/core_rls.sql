@@ -22367,26 +22367,26 @@ select tst.ok(app.job_contract_tax(tst.co_id('591', '31')) = 95950, 'T591 (fixtu
 select tst.ok((select tax_cents from public.invoices where job_id = tst.co_id('591', '31') and kind = 'final') = 86450,
               'T591 an invoice before the split is still told by the estimate''s own tax: the rest takes its share $864.50');
 rollback;
--- T591 (the director's check): an estimate WITH tax ($10,950.00 with $950.00) billed and paid whole; a change order of a
+-- T593 (the director's check): an estimate WITH tax ($10,950.00 with $950.00) billed and paid whole; a change order of a
 -- NOT taxable $100.00 → its new invoice takes no tax, Σ tax stays the estimate's $950.00.
 begin;
 select tst.co_fix('593', true, 1095000, 95000, 95000);
 select tst.co_inv('593', 'deposit', 109500, 109500) as t591_dep \gset
 select tst.co_inv('593', 'final', 985500, 985500) as t591_fin \gset
 select tst.ok((select array_agg(tax_cents order by total_cents) from public.invoices where job_id = tst.co_id('593', '31')) = array[9500, 85500]::bigint[],
-              'T591 (fixture: the estimate''s invoices split $95.00 + $855.00)');
+              'T593 (fixture: the estimate''s invoices split $95.00 + $855.00)');
 reset role; select tst.co_as('593', '12'); set role authenticated;
 select public.change_order_save(tst.co_id('593', 'a1'), tst.co_id('593', '31'), tst.co_doc(tst.co_line('a', '1', 10000, false)), null, 10000);
 select tst.ok((public.change_order_approve(tst.co_id('593', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('593', 'a1')), tst.co_ver(tst.co_id('593', 'a1'))) ->> 'invoice') = 'new',
-              'T591 a paid final: a new invoice of the change order');
+              'T593 a paid final: a new invoice of the change order');
 reset role;
 select tst.ok((select (i.total_cents, i.tax_cents) = (10000::bigint, 0::bigint)
                  from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('593', 'a1')),
-              'T591 an estimate with tax, a change order without: its invoice $100.00 takes no tax');
+              'T593 an estimate with tax, a change order without: its invoice $100.00 takes no tax');
 select tst.ok((select sum(tax_cents) from public.invoices where job_id = tst.co_id('593', '31')) = 95000 and app.job_contract_tax(tst.co_id('593', '31')) = 95000,
-              'T591 Σ tax = the contract''s $950.00');
+              'T593 Σ tax = the contract''s $950.00');
 rollback;
--- T590 (the director's check): an estimate without tax, the final paid; two change orders — $50.00 not taxed, then a
+-- T594 (the director's check): an estimate without tax, the final paid; two change orders — $50.00 not taxed, then a
 -- taxable $100.00 (+$107.00): the first invoice no tax, the second all $7.00.
 begin;
 select tst.co_fix('594', true, 100000, 0, 70000);
@@ -22400,9 +22400,9 @@ reset role;
 select tst.ok((select array_agg((i.total_cents, i.tax_cents)::text order by c.number) from public.invoices i
                  join public.change_orders c on c.billed_invoice_id = i.id where c.job_id = tst.co_id('594', '31'))
               = array['(5000,0)', '(10700,700)'],
-              'T590 two change orders, one taxed: $50.00 with no tax, $107.00 with all $7.00');
+              'T594 two change orders, one taxed: $50.00 with no tax, $107.00 with all $7.00');
 select tst.ok((select sum(tax_cents) from public.invoices where job_id = tst.co_id('594', '31')) = 700 and app.job_contract_tax(tst.co_id('594', '31')) = 700,
-              'T590 Σ tax = the contract''s $7.00');
+              'T594 Σ tax = the contract''s $7.00');
 rollback;
 -- T592: the function keeps its rights (rule 18): the person who writes the invoice runs it, anon never.
 begin;
