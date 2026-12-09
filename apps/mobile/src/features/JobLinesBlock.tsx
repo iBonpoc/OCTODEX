@@ -154,7 +154,7 @@ export function JobLinesBlock({ job }: { job: Job }) {
         <Card>
           <View testID="job-tax-toggle">
             {/* on / off of one property — a row with its switch (spec 56 §3 row 2) */}
-            <ToggleRow label={t("job5.lines.taxToggle")} value={!!job.taxEnabled} onChange={(on) => setTax(on)} />
+            <ToggleRow variant="row" label={t("job5.lines.taxToggle")} value={!!job.taxEnabled} onChange={(on) => setTax(on)} />
           </View>
           {job.taxEnabled ? (
             <RowView>
