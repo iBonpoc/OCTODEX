@@ -55,8 +55,9 @@ describe.each(names)("%s theme contrast (DS rule: text ≥ 4.5:1)", (name) => {
       expect(ratio(parse(c.ink), s)).toBeGreaterThanOrEqual(4.5);
       expect(ratio(parse(c.mut), s)).toBeGreaterThanOrEqual(4.5);
     });
+    // #3770: the header's status (HeadStatus) is the word in `status[x].text` straight on the screen and the card — neutral too
     it(`status text on ${sname}`, () => {
-      for (const st of ["ok", "info", "warn", "bad"] as const) {
+      for (const st of ["ok", "info", "warn", "bad", "neutral"] as const) {
         expect(ratio(parse(c.status[st].text), s), st).toBeGreaterThanOrEqual(4.5);
       }
     });
