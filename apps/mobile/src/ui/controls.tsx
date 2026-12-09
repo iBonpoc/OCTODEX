@@ -1,5 +1,5 @@
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { useFieldScroll, type FieldBinding } from "./requiredForm";
+import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -17,7 +17,7 @@ import { accEdgeFrame } from "./accEdge";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
-import { focusPlan, lateSelectOk } from "./fieldFocus";
+import { autoFocusLost, focusPlan, lateSelectOk } from "./fieldFocus";
 import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
@@ -710,7 +710,22 @@ export function TextField({
     const id = setTimeout(() => input.current?.focus(), plan.focusAfterMs);
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
+  // #3928 web: the field in a window that fades in was hidden at its autoFocus — the focus went to the backdrop; take it once the window is up
+  useEffect(() => {
+    if (plan.retryAfterMs === null || typeof document === "undefined") return;
+    const id = setTimeout(() => {
+      const a = document.activeElement as HTMLElement | null;
+      const r = a?.getBoundingClientRect?.();
+      const seen = a ? { tag: a.tagName, role: a.getAttribute("role") ?? (a.tagName === "BUTTON" ? "button" : null), text: (a.textContent ?? "").trim(), coversWindow: !!r && r.width >= window.innerWidth - 1 && r.height >= window.innerHeight - 1 } : null;
+      if (isFocused() || !autoFocusLost(seen)) return;
+      input.current?.focus();
+      if (selectOnFocus) selectNow();
+    }, plan.retryAfterMs);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the mount
+  }, [plan.retryAfterMs]);
   useFieldScroll(field);
+  useFieldGroup(field);
   // #3430: where the floating label stands; it moves by a transform (no layout jump), `durFast` easeOut, at once with reduced motion
   const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
   const up = labelUp(fState);
