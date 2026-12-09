@@ -9,7 +9,6 @@
  * «＋» makes from the client (estimate, job, task, property, note); «⋯» holds the rare: «Изменить», status, tags, people.
  * Built on `ObjectScreen` (src/ui/templates) — nothing of its own. Business rules are only called.
  */
-import { recordOver } from "@/ui/recordLine";
 import { useMemo, useState } from "react";
 import { Linking } from "react-native";
 import { router, type Href } from "expo-router";
@@ -233,8 +232,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         header={{
           testID: "client-header",
           title: c.name,
-          // #3850: «Клиент · CLT-0001» over the name
-          record: recordOver(c.name, t("rec.kind.client"), c.number),
+          // #3850: «CLT-0001» over the name — the number only: no kind word (#3023, founder: «дублируется слово клиент» — «‹ Клиенты» says it)
+          record: c.number?.trim() || undefined,
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)

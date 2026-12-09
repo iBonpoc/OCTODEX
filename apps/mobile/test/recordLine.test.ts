@@ -14,7 +14,7 @@ describe("recordLine", () => {
 describe("recordOver — the kind word never twice", () => {
   it("a name that is not the kind: the line is drawn", () => {
     expect(recordOver("Bathroom remodel", "Работа", "JOB-0006")).toBe("Работа · JOB-0006");
-    expect(recordOver("Sarah Mitchell", "Клиент", "CLT-0001")).toBe("Клиент · CLT-0001");
+    expect(recordOver("Kitchen remodel", "Работа", "JOB-0012")).toBe("Работа · JOB-0012");
     expect(recordOver("Bathroom remodel", "Смета", undefined)).toBe("Смета");
   });
   it("a document named by its kind (#2843 (а)): no line", () => {

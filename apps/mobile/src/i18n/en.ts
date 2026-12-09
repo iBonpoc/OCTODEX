@@ -6124,8 +6124,6 @@ export const en: Dict = {
   "rec.kind.invoice": "Invoice",
   "rec.kind.visit": "Visit",
   "rec.kind.co": "Extra work",
-  "rec.kind.client": "Client",
-  "rec.kind.lead": "Lead",
   // #3849: «Доп. работы» on the job's «Обзор»
   "chg.ov.add": "Extra work",
   "chg.ov.notSent": "Draft: {n}",

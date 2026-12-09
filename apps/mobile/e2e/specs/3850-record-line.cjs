@@ -1,7 +1,8 @@
 /**
  * e2e 3850 — the record's line over the name (#3850; DS §12.13 «Строка вида над именем»), every view, by testID:
  * - the job: «Работа · JOB-NNNN» over «Bathroom remodel» (the founder: «нигде не вижу что у меня открыто»);
- * - the client «Клиент · CLT-…» and the lead «Лид · LEA-…» (or the kind word alone while there is no number);
+ * - the client «CLT-…» and the lead «LEA-…» — the number only: «‹ Клиенты» / «‹ Лиды» already say the kind (#3023, the founder:
+ *   «дублируется слово клиент»); no number — no line;
  * - the kind is never said twice: «Смета EST-…», «Счёт INV-…», «Выезд · …», «Доп. работы №N» get no line (Д-шапка-8);
  * - the line goes with the parent's word as the page goes up (folded — not seen).
  */
@@ -25,15 +26,20 @@ exports.run = async (h) => {
 
   const c = db.customers[0];
   await open(`/client/${c.id}`, "client-screen");
-  const cl = (await kicker().first().innerText()).trim();
-  h.expect(cl === (c.number ? `Клиент · ${c.number}` : "Клиент"), `the client: «Клиент · ${c.number ?? ""}» (${cl})`);
+  if (c.number) {
+    const cl = (await kicker().first().innerText()).trim();
+    h.expect(cl === c.number, `the client: the number only «${c.number}» (${cl})`);
+    h.expect(!/Клиент/.test(cl), "the client: the kind word is not said twice (#3023)");
+  } else h.expect((await kicker().count()) === 0, "the client without a number: no line");
   await h.shot("client");
 
   const l = db.leads.find((x) => x.name);
   if (l) {
     await open(`/lead/${l.id}`, "lead-screen");
-    const ll = (await kicker().first().innerText()).trim();
-    h.expect(ll === (l.number ? `Лид · ${l.number}` : "Лид"), `the lead: «Лид · ${l.number ?? ""}» (${ll})`);
+    if (l.number) {
+      const ll = (await kicker().first().innerText()).trim();
+      h.expect(ll === l.number && !/Лид/.test(ll), `the lead: the number only «${l.number}» (${ll})`);
+    } else h.expect((await kicker().count()) === 0, "the lead without a number: no line");
   }
 
   // the kind never twice: the documents named by their kind and number

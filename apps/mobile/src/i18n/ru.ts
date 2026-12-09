@@ -6125,8 +6125,6 @@ export const ru = {
   "rec.kind.invoice": "Счёт",
   "rec.kind.visit": "Выезд",
   "rec.kind.co": "Доп. работы",
-  "rec.kind.client": "Клиент",
-  "rec.kind.lead": "Лид",
   // #3849: «Доп. работы» on the job's «Обзор»
   "chg.ov.add": "Доп. работы",
   "chg.ov.notSent": "Черновик: {n}",
