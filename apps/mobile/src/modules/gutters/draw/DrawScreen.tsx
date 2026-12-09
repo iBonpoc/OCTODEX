@@ -58,7 +58,8 @@ import { haptics } from "@/ui/haptics";
 import { SAVE_ICON, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
-import { AttrBody, CornerMethodPick, DsAttrsView, QuickLength, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
+import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
+import { QuickLength } from "./LengthBody";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { MeasurePhotos } from "./Photos";
@@ -1124,7 +1125,7 @@ function DrawCanvas() {
   const selTitle = selWin ? partTitleText(t, selWin) : undefined;
   const attrs = !sel ? null : (
     <>
-      {"a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
+      {"a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
       {canSave ? (
         <ToggleRow
           testID="attr-also-new"
