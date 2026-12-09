@@ -6115,6 +6115,8 @@ export const es: Dict = {
   "chg.fabHint": "Añadir a este trabajo: líneas y el visto bueno del cliente",
   // #3760 wave 1 — the word after the label of an optional field (DS §11 п.4)
   "w3760.optional": "opcional",
+  // #3772 (fields wave 2): the city field says its format — the example is not shown under a floating label
+  "w3772.cityStateZip": "Ciudad, estado, ZIP",
   "chg.title": "Trabajo adicional",
   "chg.add": "Agregar",
   "chg.signAdd": "Firmar y agregar",

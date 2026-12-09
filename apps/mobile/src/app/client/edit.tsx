@@ -156,15 +156,15 @@ export default function EditClient() {
       save={{ testID: "client-save", label: creating ? t("clients.create") : t("ue.save"), reason: dirty ? missing[0]?.text : undefined, onPress: () => form.submit(missing, save) }}
     >
       <FieldGroup title={t("proto.client.form.who")}>
-        <FieldRow>
-          <Labeled label={t("client.f.first")}>
-            <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" field={form.field("clientName")} />
-          </Labeled>
-          <Labeled label={t("client.f.last")} optional={opt()}>
-            <TextField type="name" value={name.last} onChangeText={(v) => { setPart("last")(v); form.field("clientName").clear(); }} placeholder={t("client.f.last")} />
-          </Labeled>
-        </FieldRow>
-        <Labeled label={t("client.f.company")} optional={opt()}>
+        {/* #3772: «Имя», «Фамилия», «Компания» — each its own row, as iPhone «Контакты» (a half row cut «Фамилия · необяз…» at 390);
+            a name OR a company is required (one of two) — neither says «необязательно», the last name does */}
+        <Labeled label={t("client.f.first")}>
+          <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" field={form.field("clientName")} />
+        </Labeled>
+        <Labeled label={t("client.f.last")} optional={opt()}>
+          <TextField type="name" value={name.last} onChangeText={(v) => { setPart("last")(v); form.field("clientName").clear(); }} placeholder={t("client.f.last")} />
+        </Labeled>
+        <Labeled label={t("client.f.company")}>
           <TextField type="text" value={name.company} onChangeText={(v) => { setPart("company")(v); form.field("clientName").clear(); }} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
         </Labeled>
       </FieldGroup>
@@ -192,8 +192,10 @@ export default function EditClient() {
           actionsFor={(r, i) => (i > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => setPhones((xs) => [...xs.filter((x) => x.k === r.id), ...xs.filter((x) => x.k !== r.id)]) }] : [])}
         />
         </Anchored>
+        {/* #3772: «телефон или email» — the wrong frame is on both: the first phone and the first email */}
         <MultiValueField<string>
           testID="client-emails"
+          invalid={!!reach.error}
           rows={emails.map((x) => ({ id: x.k, label: "", value: x.address }))}
           labels={[]}
           valueType="email"
@@ -215,7 +217,8 @@ export default function EditClient() {
           <Labeled label={t("co.street")}>
             <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" field={creating ? form.field("address") : undefined} />
           </Labeled>
-          <Labeled label={t("co.city")} optional={opt()}>
+          {/* #3772: the example is not shown in a field with a floating label (#3478) — the label says the format */}
+          <Labeled label={t("w3772.cityStateZip")} optional={opt()}>
             <TextField type="city" value={city} onChangeText={(v) => { setCity(v); form.field("address").clear(); }} placeholder="Pasadena, CA 91103" />
           </Labeled>
         </FieldGroup>
