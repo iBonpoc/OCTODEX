@@ -125,13 +125,29 @@ describe("unit:pairLayout — #3647 the order in a pair (DS §7.3 «Порядо
     expect(pairOrder("row", true)).toEqual(["main", "second"]);
     expect(pairOrder("words", true)).toEqual(["main", "second"]);
     const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
-    expect(p).toMatch(/const equal = !!second && \(main\.variant \?\? "primary"\) === \(second\.variant \?\? "secondary"\)/);
+    // #3780: said by the place (`equal`), not guessed from the variants — see the block below
+    expect(p).toMatch(/equal = false/);
   });
   it("ButtonPair lays both row branches by pairOrder and keeps the round icon after them, at the row's end", () => {
     const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
     const pair = p.slice(p.indexOf("export function ButtonPair"), p.indexOf("export function ButtonMenu"));
-    expect(pair).toMatch(/const mainFirst = pairOrder\(how, equal\)\[0\] === "main"/);
+    expect(pair).toMatch(/const mainFirst = pairOrder\(how, equal && !!second\)\[0\] === "main"/);
     expect(pair).toMatch(/\{mainFirst \? byWords\.main : byWords\.second\}\s*\{mainFirst \? byWords\.second : byWords\.main\}\s*\{square\}/);
     expect(pair).toMatch(/\{mainFirst \? halves\.main : halves\.second\}\s*\{mainFirst \? halves\.second : halves\.main\}\s*\{square\}/);
+  });
+});
+
+// #3780 (code-review #3666, design-review 02.12): «two equal» is said by the place, not guessed from the variants; the square ends a row
+describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () => {
+  const f = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+  it("no guess from the variants", () => expect(f).not.toMatch(/main\.variant \?\? "primary"\) === \(second\.variant/));
+  it("`equal` is a prop of the pair", () => expect(f).toMatch(/equal = false/));
+  it("in the column the square is not a line of its own", () => expect(f).not.toMatch(/second && square \? <View style=\{\{ alignSelf: "flex-start" \}\}>/));
+  it("the places that were «equal» by their variants say it", () => {
+    const read = (p: string) => readFileSync(join(__dirname, "..", "src", ...p.split("/")), "utf8");
+    expect(read("ui/objectHeader.tsx")).toMatch(/\n\s+equal\n/);
+    expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(2);
+    expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
+    expect(read("app/visit/[id].tsx")).toMatch(/equal=\{!!step\.outline/);
   });
 });
