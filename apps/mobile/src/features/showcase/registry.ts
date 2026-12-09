@@ -129,7 +129,7 @@ export const UI_NOT_SHOWN: Record<string, string> = {
 };
 
 /**
- * The variants of the 21.11 pass (#2350; docs/design/SCREEN-SPECS.md, DS §12.14): a prop of a detail that changes how it looks.
+ * The variants of the 21.11 pass (#2350; DS §12.14 — the old docs/design/SCREEN-SPECS.md is removed, #3862): a prop of a detail that changes how it looks.
  * The guard (designSystem.test.ts) checks each one three ways: the prop still exists in `src` of the detail, GORIX-DS.md §12.14
  * names it, and the showcase file `shown` draws it (the snippet `use` is in that file). `shown: null` — not a sample of the showcase
  * (a function or a screen part), `why` says where it is seen. A new variant of a detail is added here in the same PR.

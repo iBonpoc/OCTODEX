@@ -384,7 +384,7 @@ describe("design system: the showcase covers everything (#1093, Настройк
   });
 });
 
-// #2350 (SCREEN-SPECS.md): every variant of the 21.11 pass is written in DS §12.14 and drawn by the showcase
+// #2350 (DS §12.14; the old screen tables docs/design/SCREEN-SPECS.md are removed, #3862): every variant of the 21.11 pass is written in DS §12.14 and drawn by the showcase
 describe("design system: the variants of the parts are written and shown (DS §12.14)", () => {
   const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
   const sec = ds.slice(ds.indexOf("### 12.14."), ds.indexOf("### 12.15."));
