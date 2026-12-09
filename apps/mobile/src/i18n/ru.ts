@@ -6119,6 +6119,11 @@ export const ru = {
   "chg.qty": "Кол-во",
   "chg.estimatePlus": "Смета + доп.",
   "chg.row": "Доп. работы №{n}",
+  // #3849: «Доп. работы» on the job's «Обзор»
+  "chg.ov.add": "Доп. работы",
+  "chg.ov.notSent": "Черновик: {n}",
+  "chg.ov.waiting": "Отправлены, ждут ответа: {n}",
+  "chg.ov.all": "Все доп. работы · {n}",
   "chg.st.draft": "Черновик",
   "chg.st.sent": "Отправлены",
   "chg.st.approved": "Одобрены",
