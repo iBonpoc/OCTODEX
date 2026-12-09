@@ -86,12 +86,26 @@ describe("StatusPill (visual v2 «Плашка статуса», 21.11)", () => 
     expect(s).toMatch(/alignItems: "flex-end", flexShrink: 0, gap: spaceHalf\.hair/);
     // the side pill is drawn only when there is no bare sum to stand under
     // (#3017/#3033: not when the status goes to line 3 with titleNote, nor when it is an icon only)
-    expect(s).toMatch(/status && !status\.iconOnly && !\(value && !cols\?\.length\) && !titleNote \? <StatusPill/);
+    expect(s).toMatch(/status && !status\.iconOnly && !\(value && !cols\?\.length\) && !low \? <StatusPill/);
+  });
+  it("#3519 (DS §5.5): the verb is a WORD (a secondary Button), a neighbour of the row's press; on a phone under the words; statusBelow puts the sum and the pill last", () => {
+    const s = src("groupedList.tsx");
+    expect(s).toMatch(/const verbButton = verb \? <Button label=\{verb\.label\} variant="secondary"/);
+    // never inside the row's own press (no button in a button)
+    const press = s.slice(s.indexOf("const tap ="), s.indexOf("const row ="));
+    expect(press).not.toMatch(/verbButton/);
+    expect(s).toMatch(/const verbUnder = !!verb && !wide;/);
+    expect(s.slice(s.indexOf("const shown ="))).toMatch(/\{row\}[\s\S]*\{verbButton\}/);
+    // the sum and the status leave the right side with a phone beside the name OR when asked
+    expect(s).toMatch(/const low = !!titleNote \|\| !!statusBelow;/);
+    // the task's circle: its zone 44 centred over the avatar's column 36 — the words start at listRow.inset like every row's
+    expect(s).toMatch(/const circlePad = \(size\.hitMin - component\.avatar\.md\) \/ 2;/);
+    expect(s).toMatch(/paddingLeft: space\[4\] - circlePad, paddingRight: space\[3\] - circlePad/);
   });
   it("#3033: an icon-only status — the icon without a word, said to VoiceOver; the sum in the name's line", () => {
     const s = src("groupedList.tsx");
     expect(s).toMatch(/accessible accessibilityLabel=\{status\.label\} testID="row-status-icon"/);
-    expect(s).toMatch(/const top = !!value && !titleNote && \(!!status\?\.iconOnly \|\| !!valueTop\)/);
+    expect(s).toMatch(/const top = !!value && !low && \(!!status\?\.iconOnly \|\| !!valueTop\)/);
     // with the sum in the name's line ANY status is its icon there — a status without iconOnly was dropped (jobs on «Все», 27.11)
     expect(s).toMatch(/\{status \? \(\s*<View accessible accessibilityLabel=\{status\.label\} testID="row-status-icon">/);
   });

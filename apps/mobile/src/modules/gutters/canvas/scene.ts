@@ -85,10 +85,24 @@ export interface SceneRun {
   id: string; a: [number, number]; b: [number, number]; story: Story; selected: boolean;
   /** the gutter's face (founder 08.11): a thin line beside the run on the side away from the house */
   face: [[number, number], [number, number]];
+  /** the side of the face just flipped (#3830 п.4): its face line is drawn in the ring's colour for a moment */
+  flash?: boolean;
 }
 /** an end cap (founder 08.11): left or right, looking at the face; a tap swaps both caps of the line */
-export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; side: "L" | "R"; story: Story; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
+export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; /** the unit vector (screen) along the gutter, out of its end (#3443): the cap is a bar across it, «L/R» beyond the bar */ dir: [number, number]; side: "L" | "R"; story: Story; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
 /** a corner: outside / inside (a tap swaps); an inside one gets a splash guard by itself */
+/** where an end cap's «L/R» stands (#3443): beyond the bar across the end, along the gutter — next to the bar; when the end has a ring
+ *  (a picked gutter's handle #504, lifted #1272, a place to stick: `dsR + nodeR`) beyond the ring, so it never covers the letter
+ *  (design-review #3443: far from an unpicked end it read as a label of its own). `scale` — a lifted cap is bigger */
+export function capLabelAt(at: readonly [number, number], dir: readonly [number, number], fs: number, scale = 1, ringed = false): [number, number] {
+  const out = (ringed ? (DT.dsR + DT.nodeR) * scale : (DT.endCapW * scale) / 2) + DT.labelGap / 2 + fs * 0.5;
+  return [at[0] + dir[0] * out, at[1] + dir[1] * out];
+}
+/** the cap mark's unseen square round its end: at least the finger's `hitMin` 44, and the letter inside it — the mark's box stays centred
+ *  on the end (e2e and the eye find the end by it) */
+export function capZoneHalf(fs: number, scale = 1, hitMin = 44): number {
+  return Math.max(hitMin / 2, (DT.dsR + DT.nodeR) * scale + DT.labelGap / 2 + fs * 1.1);
+}
 export interface SceneCorner { id: string; runId: string; at: [number, number]; kind: "out" | "in" | "bay"; splash: boolean; /** the angle between the walls, whole degrees (#933): said on the chip */ angleDeg: number; /** the unit vector (screen) along the bisector of the angle between the two gutters, into the angle: where its degrees are written (#1275) */ bis: [number, number]; /** the dash-dot arc across the angle between the two gutters, as an angle is marked in a drawing (founder 12.11); none when a side is too short on the screen or they are one line */ arc: { from: [number, number]; to: [number, number]; r: number; sweep: 0 | 1 } | null; /** a gutter of this corner is picked: the joint is a handle to drag — the ring (#818) */ handle: boolean; /** the corner itself is picked (#3066): the same ring, its gutters are not */ picked?: boolean; /** picked up by a hold or being dragged (#1272) */ lifted?: boolean }
 export interface SceneDs {
   id: string; at: [number, number]; story: Story; selected: boolean;
@@ -125,6 +139,8 @@ export interface SceneOpts {
   fmt?: LenFormat;
   /** how far the face line stands off the run, px */
   faceOff?: number;
+  /** the gutters whose face was just flipped (#3830 п.4): their face line is lit for a moment */
+  flashFace?: readonly string[] | null;
   /** extra labels (the bench: up to 150 in all) — anchored at a plan point */
   extra?: { id: string; at: P; text: string; kind: SceneLabel["kind"] }[];
   /** the canvas: a run's label is «12′ · эт 2» (founder О3: colour + word); the bench marks storeys apart */
@@ -172,10 +188,15 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const sgn = sideOf(r) === "L" ? 1 : -1;
     const n: P = [(vy / L) * off * sgn, (-vx / L) * off * sgn];
     const fa: P = [r.a[0] + n[0], r.a[1] + n[1]], fb: P = [r.b[0] + n[0], r.b[1] + n[1]];
-    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)] };
+    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}) };
   });
   const found = findCorners(d);
   const ends = runEnds(d, found);
+  // the face stops short of an end cap's bar: the dash and the bar never join into a «Г» (design-review #3830 п.7)
+  for (const sr of runs) {
+    const k = ends[sr.id];
+    sr.face = trimFace(sr.face, k?.[0]?.kind === "cap", k?.[1]?.kind === "cap", FACE_CAP_GAP);
+  }
   const caps: SceneCap[] = [];
   for (const r of d.runs) {
     const side = sideOf(r);
@@ -193,7 +214,11 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
         const k = Math.min(o.dsPad * 2, n / 2) / n;
         at = [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k];
       }
-      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...(o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" ? { target: true } : {}) });
+      const from = toScreen(o.view, e ? r.a : r.b);
+      const end = toScreen(o.view, point);
+      const len = Math.hypot(end[0] - from[0], end[1] - from[1]);
+      const dir: [number, number] = len > 0 ? [(end[0] - from[0]) / len, (end[1] - from[1]) / len] : [1, 0];
+      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, dir, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...(o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" ? { target: true } : {}) });
     });
   }
   const corners: SceneCorner[] = found.map((f) => {
@@ -262,7 +287,8 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   });
   if (o.cornerText) for (const k of corners) {
     // the degrees sit on the bisector of the angle, just outside its arc (founder 12.11: «градус возле дуги, с той стороны, где угол», #1275)
-    const rr = k.arc ? k.arc.r : o.dsPad ?? 0;
+    // a picked corner's round ring (#3071) is the degrees' inner edge too: they never touch it (#3078, design review №19)
+    const rr = Math.max(k.arc ? k.arc.r : o.dsPad ?? 0, k.picked ? DT.dsR * 2 + DT.labelGap * 2 : 0);
     // the degrees are placed BEFORE the lengths (a length slides along its gutter; the angle has one place) and have many places to try: on the
     // bisector, then turned off it, then farther — a sharp wedge still finds one free of the lines (#1352 review: the angle is not lost)
     const hc = Math.ceil(font.size.micro * 1.4);
@@ -286,4 +312,16 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const lines = [...runs.flatMap((r) => [{ a: r.a, b: r.b }, { a: r.face[0], b: r.face[1] }]), ...corners.flatMap((k) => (k.arc ? [{ a: k.arc.from, b: k.arc.to }] : []))];
   const placed = layoutLabels(want, o.viewport, o.gap, o.keepAll, marks, lines);
   return { runs, ds, caps, corners, labels: placed.map((p) => ({ ...p, ...texts.get(p.id)! })) };
+}
+
+/** how far (screen px) the face line stops before an end with a cap: the bar's thickness and the label gap (#3830 п.7) */
+export const FACE_CAP_GAP = DT.endCapW + DT.labelGap;
+/** the face line (screen) shortened by `gap` px at the ends that carry a cap; never turned round on a short run (at most half each way) */
+export function trimFace(face: [[number, number], [number, number]], capA: boolean, capB: boolean, gap: number): [[number, number], [number, number]] {
+  const [a, b] = face;
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (!L || (!capA && !capB)) return face;
+  const g = Math.min(gap, L / 2);
+  const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+  return [capA ? [a[0] + ux * g, a[1] + uy * g] : a, capB ? [b[0] - ux * g, b[1] - uy * g] : b];
 }

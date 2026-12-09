@@ -5,19 +5,23 @@ import { component, radius, size, space } from "@octo/design-tokens";
 import { Platform } from "react-native";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Menu, type MenuItem } from "./overlays";
+import { Menu, Sheet, useSheetBody, type MenuItem } from "./overlays";
 import { LeadingMark, PickerSheet, type PickerItem } from "./pickerSheet";
-import { opensList } from "./menuLayout";
+import { ChoiceList } from "./choiceList";
+import { selectWay, sheetRowScroll } from "./menuLayout";
+import { useFontScale } from "./fontScale";
 import { Icon, Press, T } from "./primitives";
 import { useReadOnly } from "./readOnly";
 
-/** a longer list is not a menu (DS А2: more than 12 → PickerSheet) */
+/** a longer list is not a menu (DS А2, Б0: more than 6 → a sheet-list; #3635) */
 export const MENU_MAX = component.select.menuMaxItems;
 
 /**
- * One of 5–12 values, kept in a form row (DS А2, #947): a row — the label on the left, the value (`mut`) and a chevron
- * on the right — and the `Menu` at the row on tap, a check at the chosen one. Under 5 short values — `Segmented`;
- * more than 12 or a search — `PickerSheet`. An error shows a line with a mark under the row.
+ * One value of a form, kept in a form row (DS А2, §9б, #947): a row — the label, the value (`mut`) and an arrow — and on a tap
+ * what `selectWay` says (one rule for every value menu, Б0, #3635): 2–6 short values — the `Menu` at the row, a check at the
+ * chosen one («⌄»); more than 6, or the big system text (`fontScale` ≥ 1,35) — the same values as a sheet-list `fit`
+ * (`ChoiceList`: the check on the right, a tap chooses and closes; «›»); from 13, with pictures or groups — `PickerSheet` (the
+ * search from 13). An error shows a line with a mark under the row.
  */
 export function SelectField<K extends string>({
   label,
@@ -80,6 +84,7 @@ export function SelectField<K extends string>({
   const { c } = useTheme();
   const { t } = useI18n();
   const ro = useReadOnly();
+  const fontScale = useFontScale();
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const chosen = items.find((i) => i.key === value);
@@ -88,8 +93,9 @@ export function SelectField<K extends string>({
   // «Ничего» and the like first, their own group — in the menu as in the list (DS §9б.2)
   const ordered = [...items.filter((i) => i.top), ...items.filter((i) => !i.top)];
   const menu: MenuItem<K>[] = ordered.map((i, n) => ({ key: i.key, label: i.label, selected: i.key === value, group: n > 0 && !!ordered[n - 1]!.top && !i.top, testID: testID ? `${testID}-${i.key}` : undefined }));
-  // more than 12 values, a picture or the place's `list` are not a menu: a list (DS §9б.1); the field's «›» says so before the tap
-  const long = !onOpen && (!!list || opensList(items, MENU_MAX));
+  // more than 6 values, the big text, a picture or the place's `list` are not a menu: a list (DS §9б.1, Б0); the field's «›» says so before the tap
+  const way = onOpen ? "menu" : selectWay(items, { fontScale, list, maxItems: MENU_MAX });
+  const long = way !== "menu";
   const [picker, setPicker] = useState(false);
   // web: the focus goes back to the row when the sheet closes — Esc, a pick or the ✕ (DS А3), as the menu does
   const opener = useRef<Element | null>(null);
@@ -136,7 +142,7 @@ export function SelectField<K extends string>({
             paddingHorizontal: space[3],
             borderRadius: radius.field,
             borderWidth: component.hairline,
-            borderColor: shownError ? c.status.bad.fill : c.bdField,
+            borderColor: shownError ? c.status.bad.text : c.bdField,
             backgroundColor: c.in,
           }}
         >
@@ -169,11 +175,44 @@ export function SelectField<K extends string>({
           </T>
         </View>
       ) : null}
-      {long ? (
+      {way === "sheet" ? (
+        <Sheet visible={picker} onClose={closePicker} title={label} height="fit">
+          <ValueList label={label} items={ordered} value={value} onChange={(k) => { field?.clear(); onChange(k); }} testID={testID ? `${testID}-picker` : undefined} />
+        </Sheet>
+      ) : long ? (
         <PickerSheet visible={picker} title={label} items={items} search={items.length >= component.select.searchFrom} value={value} onSelect={(k) => { field?.clear(); onChange(k); }} onClose={closePicker} testID={testID ? `${testID}-picker` : undefined} />
       ) : (
         <Menu visible={!!anchor} anchor={anchor} items={menu} onSelect={(k) => { field?.clear(); onChange(k); }} onClose={() => setAnchor(null)} a11yLabel={label} fit />
       )}
+    </View>
+  );
+}
+
+/** the values of a field in its sheet-list (DS §9в.2, Б0; #3635): one `ChoiceList`, a tap chooses and closes; it opens at the chosen
+ *  row — as the menu did (А2): the body scrolls so the chosen one is in its middle (a phone on its side, a small screen) */
+function ValueList<K extends string>({ label, items, value, onChange, testID }: { label: string; items: PickerItem<K>[]; value: K | null | undefined; onChange: (k: K) => void; testID?: string }) {
+  const body = useSheetBody();
+  const done = useRef(false);
+  const index = items.findIndex((i) => i.key === value);
+  return (
+    <View
+      collapsable={false}
+      onLayout={(e) => {
+        if (done.current || !body || index < 0) return;
+        const { y, height } = e.nativeEvent.layout;
+        // the body tells its own size in the same frame or a few later: the scroll is made then
+        const tryAt = (left: number) =>
+          requestAnimationFrame(() => {
+            const s = body.size();
+            if (done.current) return;
+            if (!s.viewH) return void (left > 0 && tryAt(left - 1));
+            done.current = true;
+            body.scrollTo(sheetRowScroll({ index, count: items.length, listY: y, listH: height, viewH: s.viewH, contentH: Math.max(s.contentH, y + height) }));
+          });
+        tryAt(5);
+      }}
+    >
+      <ChoiceList<K> label={label} testID={testID} items={items.map((i) => ({ key: i.key, title: i.label }))} value={value} onChange={onChange} closeOnPick />
     </View>
   );
 }

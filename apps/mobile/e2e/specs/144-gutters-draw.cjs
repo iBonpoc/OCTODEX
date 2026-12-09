@@ -15,8 +15,11 @@
  * Finds things by testID; waits on what it checks.
  */
 // the demo company's data on the phone: the module's slice DB.moduleData.gutters (spec 33 П21)
-const { skipLength, closeDsMenu, savedOnce } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, savedOnce, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
+
+// #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
+exports.moduleDemo = "off";
 
 exports.run = async (h) => {
   const p = h.page;
@@ -47,13 +50,13 @@ exports.run = async (h) => {
       return m ? { m, elements: g.elements.filter((e) => e.measurementId === m.id) } : null;
     }, KEY);
 
-  await h.go("/company/modules");
+  await h.go("/company/modules/gutters");
   await tid("module-gutters-draw").scrollIntoViewIfNeeded();
   await tid("module-gutters-draw").click();
   await p.waitForURL(/\/module\/gutters\/draw$/, { timeout: 5000 });
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-not-saved").waitFor({ timeout: 5000 });
-  h.expect(/Модуль не подключён — рисунок не сохранится/.test(await tid("draw-not-saved").innerText()), "off: says nothing will be saved");
+  { const said = await tid("draw-not-saved").innerText(); h.expect(/Модуль не подключён/.test(said) && /Подключите модуль, чтобы сохранять замеры/.test(said), "off: says nothing will be saved"); }
   await tid("draw-empty").waitFor({ timeout: 3000 });
   // no «roof» on an empty grid (founder 16.11, #1819: «Про какую крышу он говорит?»)
   h.expect(/gutter/.test(await tid("draw-empty").innerText()) && !/крыш|желоб/.test(await tid("draw-empty").innerText()), `the empty canvas: how to draw a gutter (#2186), no roof, no «желоб» (founder 16.11) (${await tid("draw-empty").innerText()})`); // i18n-old: ok — checks the old word is gone
@@ -166,8 +169,8 @@ exports.run = async (h) => {
   h.expect((await stored()) === null, "off: nothing stored");
 
   // on: the 7-day trial → the drawing is kept on the phone in the database's shape and comes back
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await tid("module-gutters-draw").click();
   await p.waitForURL(/\/module\/gutters\/draw$/, { timeout: 5000 });

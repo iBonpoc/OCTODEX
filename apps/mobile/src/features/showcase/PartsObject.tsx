@@ -10,7 +10,7 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { NO_UNDO } from "@/data/undo";
-import { Button } from "@/ui/controls";
+import { Button, TextField } from "@/ui/controls";
 import { AccessNote } from "@/ui/accessNote";
 import { Collapsible } from "@/ui/collapsible";
 import { IconRow, type IconRowItem } from "@/ui/iconRow";
@@ -32,6 +32,7 @@ export function PartsObject() {
   const toast = useToast();
   const said = (x: string) => () => toast.show(t("ds.proto.pressed", { x }), NO_UNDO);
   const [totalOpen, setTotalOpen] = useState(false);
+  const [kbDemo, setKbDemo] = useState("");
   const act = (key: string, icon: IconRowItem["icon"], label: string, extra?: Partial<IconRowItem>): IconRowItem => ({
     icon,
     label,
@@ -138,6 +139,21 @@ export function PartsObject() {
           <MainStep placement="top" main={{ label: `${t("ds.proto.issue")} · $3,078.00`, onPress: said(t("ds.proto.issue")), reason: t("ds.proto.issueReason"), testID: "showcase-main-top" }} />
         </View>
       </Card>
+      {/* #3348 (founder 02.12: «давай на всю длину и подсказку над ней»): the editor's bar — the hint over the button, the button across */}
+      <View style={{ gap: space[2] }} testID="showcase-bar-hint">
+        <T v="heading">{t("ds.proto.barHint")}</T>
+        <MainStep placement="bar" main={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.saveReason")), reason: t("ds.tpl.saveReason"), testID: "showcase-main-hint" }} />
+        {/* #3878 (DS Б1 «Клавиатура»): «what will happen» (`note`) steps aside while the keyboard is up; «why early» (above) stays */}
+        <MainStep placement="bar" main={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.save")), reason: t("ds.proto.barNote"), note: true, testID: "showcase-main-note" }} />
+        <T v="caption" tone="mut">
+          {t("ds.proto.barHintKb")}
+        </T>
+        <TextField type="text" value={kbDemo} onChangeText={setKbDemo} placeholder={t("ds.proto.barHintKbField")} testID="showcase-bar-hint-field" />
+      </View>
+      <View style={{ gap: space[2] }} testID="showcase-bar-plain">
+        <T v="heading">{t("ds.proto.barPlain")}</T>
+        <MainStep placement="bar" main={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.save")), testID: "showcase-main-plain" }} />
+      </View>
       <View style={{ gap: space[2] }}>
         <T v="heading">{t("ds.proto.pair")}</T>
         <MainStep

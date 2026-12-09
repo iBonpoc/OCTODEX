@@ -6,7 +6,7 @@
  * - one more, then the app left at once (another page — pagehide) and the measurement opened by its address → four.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength } = require("../gutters.cjs");
+const { skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -33,8 +33,8 @@ exports.run = async (h) => {
     await waitFor(async () => (await lines()) === n + 1, `gutter ${n + 1} drawn`);
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => (await tid("module-gutters-status").count()) === 1, "the module's status");
   // «Замер желобов» (было «Замерить здесь») — no client, no lead
   await h.go("/module/gutters/draw");

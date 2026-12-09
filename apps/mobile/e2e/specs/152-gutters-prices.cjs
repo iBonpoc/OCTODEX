@@ -10,7 +10,7 @@
  * - the office and sales change prices; a tech reads only; the trial over: read only.
  * Finds things by testID and the store; waits on what it checks.
  */
-const { skipLength, viewTotal, pressUndo } = require("../gutters.cjs");
+const { skipLength, viewTotal, pressUndo, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
@@ -44,8 +44,8 @@ exports.run = async (h) => {
   await setRole(h, "director");
   // an own labor item without properties, to bind
   await editDb((d) => ({ ...d, catalog: [...d.catalog, { id: "own-install-4", kind: "labor", name: "Мой монтаж, 4 этаж", unit: "ft", priceCents: 700 }] }));
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => !!(await mod()).enabled, "on");
   await tid("module-gutters-prices").click();
   await p.waitForURL(/\/module\/gutters\/prices$/, { timeout: 5000 });

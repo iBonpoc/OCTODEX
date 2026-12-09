@@ -5,7 +5,7 @@
  * menu at once, as before; a tap on one that stands picks it, two open it — the same as with «Желоб». Every view (a wide screen shows what is
  * picked in its side panel, by design: the «no menu» checks are the phone's). Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, openDsMenu, pastDoubleTap } = require("../gutters.cjs");
+const { skipLength, openDsMenu, pastDoubleTap, enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -24,8 +24,8 @@ exports.run = async (h) => {
     await sheetGone(p);
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

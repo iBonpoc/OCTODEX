@@ -9,8 +9,11 @@
  * - web: a photo picked before a reload (a dead blob:) is never loaded (CI 08.11); #1523: it is shown again from IndexedDB at a new address.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, winSave } = require("../gutters.cjs");
+const { openProps, skipLength, winSave, enableGutters } = require("../gutters.cjs");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
+// #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
+exports.moduleDemo = "off";
 
 exports.run = async (h) => {
   const p = h.page;
@@ -55,8 +58,8 @@ exports.run = async (h) => {
     "the module off: no photos offered");
 
   // the trial on, a run saved
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

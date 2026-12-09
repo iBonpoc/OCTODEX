@@ -1,4 +1,7 @@
 const { pressEscUntilClosed } = require("./sheet.cjs");
+const { settle, appReady } = require("./settle.cjs");
+/** the Gutters module's own page (#3314): its status and «Подключить» are only there */
+const MODULE_PAGE = "/company/modules/gutters";
 // Gutters canvas: right after a gutter is drawn the «Длина желоба» sheet opens (feet focused, the drawn length in the
 // fields). Tests that do not check the length press «Применить» — the drawn length stays («Отменить» takes the gutter away).
 async function skipLength(p) {
@@ -29,8 +32,11 @@ async function closeDsMenu(p) {
     return;
   }
   if ((p.viewportSize()?.width ?? 0) > 390) return;
-  // the window's own «Сохранить» (DS §7.3, #2412 PR3): what was picked in it stays; nothing picked — it just closes
-  await p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button").click();
+  // the window's own «Сохранить» (DS §7.3, #2412 PR3): what was picked in it stays; nothing picked — «Сохранить» is dimmed (#3830 п.2)
+  // and «Закрыть» closes it without asking
+  const save = p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button");
+  const off = (await save.getAttribute("aria-disabled", { timeout: 5000 })) === "true";
+  await (off ? p.getByTestId("attr-win-close").locator("visible=true").first().getByRole("button") : save).click();
   await panel.waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   await sheetGone(p);
 }
@@ -218,6 +224,7 @@ async function fitAll(p) {
 async function openAttrMore(p) {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
+  if (await tid("attr-ds-more").count()) await dsMore(p); // spec 72 §4: a downspout just set down — unfold its window first
   if (await tid("attr-more").count()) {
     await tid("attr-more-toggle").first().click();
     await tid("attr-more-open").first().waitFor({ timeout: 5000 });
@@ -361,6 +368,7 @@ async function pickAttr(p, id, key) {
 /** the open downspout's kind (its menu is open): a field on top (#2412 G1); `key` — rectPlain, rectRibbed, roundPlain, roundRibbed */
 async function pickDsKind(p, key) {
   await p.getByTestId("attr-panel").locator("visible=true").first().waitFor({ timeout: 5000 });
+  if (await p.getByTestId("attr-ds-more").locator("visible=true").count()) await dsMore(p); // spec 72 §4: just set down — unfold first
   await pickAttr(p, "attr-ds-kind", key); // tiles (#2980): pickAttr waits until the tile is checked
 }
 
@@ -381,13 +389,20 @@ async function pressUndo(p, text) {
  * The gutter / downspout window's own buttons (DS §7.3, #2412 PR3): «Сохранить» keeps its edits (as one step of «Назад»),
  * «Закрыть» closes it (with edits it asks «Сохранить изменения?» first). Waits until the window — and on 390 its sheet — has left.
  */
+// «Закрыть | Сохранить» of the part's window (#3300). On 820/1280 the column on the right keeps the selected gutter's window while a
+// corner's or an end cap's window opens over it: the window opened last is the one to press.
 async function winSave(p) {
-  await p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button").click();
-  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 5000 });
+  let btn = p.getByTestId("attr-win-save").locator("visible=true").last().getByRole("button");
+  // #3830 п.2: with no edit «Сохранить» is dimmed — nothing to keep, the window's «Закрыть» closes it (it does not ask)
+  if ((await btn.getAttribute("aria-disabled", { timeout: 30000 })) === "true") btn = p.getByTestId("attr-win-close").locator("visible=true").last().getByRole("button");
+  const el = await btn.elementHandle({ timeout: 30000 });
+  await btn.click();
+  // the pressed window is gone
+  await p.waitForFunction((e) => !e.isConnected || e.getClientRects().length === 0, el, { timeout: 5000 });
   await sheetGone(p);
 }
 async function winClose(p) {
-  await p.getByTestId("attr-win-close").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("attr-win-close").locator("visible=true").last().getByRole("button").click();
 }
 
 // «Документы бригады» (#2989): the cut and the shop drawings left the card's «Документы» — they are in «⋯ → Документы бригады». `docsFor` makes
@@ -426,4 +441,61 @@ async function docsFor(p, id) {
   if (!crew) await showSection(p, id);
 }
 
-module.exports = { docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection };
+/** #3027: a lead with nothing open of its own — its «Готово» makes a NEW estimate (a lead with an open one gets the drawing in it, e2e 3027 B) */
+function freeLead(d) {
+  const free = (l) => !d.estimates.some((e) => e.status !== "declined" && ((e.leadId && e.leadId === l.id) || (l.propertyId && e.propertyId === l.propertyId)));
+  return d.leads.find((l) => free(l) && l.propertyId && !["won", "lost", "declined"].includes(l.status)) || d.leads.find((l) => free(l) && !["won", "lost", "declined"].includes(l.status));
+}
+
+/**
+ * #3027 (founder 26.11, #3047 А): after «Готово» the estimate comes by itself — its id, waited for in the phone's data; `edit` — then into
+ * the estimate's editor, where «Сделать смету» used to go.
+ */
+async function autoEstimateOf(p, mid, edit = true) {
+  const id = await p.waitForFunction((m) => {
+    const d = (JSON.parse(localStorage.getItem("octo.db.v5") || "null") || {}).db;
+    const e = (d?.estimates || []).find((x) => (x.doc?.options || []).some((o) => o.lines.some((l) => l.source && l.source.module === "gutters" && l.source.measurementId === m)));
+    return e ? e.id : null;
+  }, mid, { timeout: 8000 }).then((h) => h.jsonValue());
+  if (edit) {
+    await p.goto(new URL(`/estimate/new?id=${encodeURIComponent(id)}`, p.url()).toString());
+    await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  }
+  return id;
+}
+
+/**
+ * #3615: the demo opens with Gutters switched on (ModuleDef.demo; the runner's mark keeps it on for a gutter spec, without the example).
+ * On «Компания → Модули»: «Подключить» only while the module is not on yet (a spec that switched it off, a non-gutter spec) — both are fine.
+ */
+/**
+ * spec 72 §4 (#3300): a downspout just set down opens its height only, with «Ещё свойства ›» — the rest of its window one row away.
+ * Waits for the window and unfolds it (a window opened another way is whole already — nothing to press).
+ */
+async function dsMore(p) {
+  const more = p.getByTestId("attr-ds-more").locator("visible=true");
+  const kind = p.getByTestId("attr-ds-kind").locator("visible=true");
+  await p.waitForFunction(() => ["attr-ds-more", "attr-ds-kind"].some((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getClientRects().length > 0)), null, { timeout: 8000 });
+  if (await more.count()) await more.first().getByRole("button").click();
+  await kind.first().waitFor({ timeout: 5000 });
+}
+
+/**
+ * Gutters on in the demo company. The module's status and «Подключить» live on its own page `/company/modules/gutters` since #3314:
+ * the helper opens that page itself, so a spec that still goes to the old list `/company/modules` first (or anywhere) does not break
+ * (#3837 — the second red `main` of 03.12 from the same cause after #3832: 2988, 3300, then 3678, 3673, 3449). Waits like `h.go`.
+ */
+async function enableGutters(p) {
+  const here = new URL(p.url());
+  if (here.origin === "null") throw new Error("enableGutters: open the app first (h.go), the page is still blank");
+  if (here.pathname !== MODULE_PAGE) {
+    await p.goto(`${here.origin}${MODULE_PAGE}`);
+    await appReady(p);
+    await settle(p);
+  }
+  await p.getByTestId("module-gutters-status").locator("visible=true").first().waitFor({ timeout: 8000 });
+  const enable = p.getByTestId("module-gutters-enable").locator("visible=true");
+  if (await enable.count()) await enable.first().getByRole("button").click();
+}
+
+module.exports = { dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };

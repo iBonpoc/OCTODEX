@@ -12,7 +12,7 @@
  *   estimate says why not; a draft is deleted and «Отменить» brings it back.
  * Finds things by testID; waits on what it checks.
  */
-const { pressWhenStill, stands, pressUndo, docsFor, showSection } = require("../gutters.cjs");
+const { pressWhenStill, stands, pressUndo, docsFor, showSection, enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const DB_KEY = "octo.db.v5";
 
@@ -43,8 +43,8 @@ exports.run = async (h) => {
     await stands(tid("view-head"));
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
 

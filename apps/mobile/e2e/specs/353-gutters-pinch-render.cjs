@@ -6,7 +6,7 @@
  * few px (the canvas measures itself again: a render with the same view); the drawing keeps the pinched size under the fingers.
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
-const { skipLength, canvasAt, fitAll } = require("../gutters.cjs");
+const { skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -30,8 +30,8 @@ exports.run = async (h) => {
     return v;
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

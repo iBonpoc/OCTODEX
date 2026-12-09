@@ -4,14 +4,14 @@
  * short one in a frame «№N» with its length once, and the crew's PDF carries it too.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { docsFor } = require("../gutters.cjs");
+const { docsFor, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const place = st.db.properties[0];

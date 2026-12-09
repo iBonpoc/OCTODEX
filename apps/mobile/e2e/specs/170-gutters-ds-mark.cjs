@@ -9,7 +9,7 @@
  *   (docs/specs/33-gutters-canvas-ideas.md П35, founder 12.11: replaces «a long press on an end = a new line» of 08.11; e2e 292, 295).
  * Finds things by id / testID; waits on what it checks.
  */
-const { pickDsKind, pickAttr, skipLength, canvasAt, winSave } = require("../gutters.cjs");
+const { pickDsKind, pickAttr, skipLength, canvasAt, winSave, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -38,8 +38,8 @@ exports.run = async (h) => {
     await tid(`attr-elbow-${style}`).getByRole("button", { name: new RegExp(`${sign === 1 ? "\\+" : "−"}1$`) }).click();
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

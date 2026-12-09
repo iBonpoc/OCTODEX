@@ -4,7 +4,7 @@
  * after «Применить» the label on the canvas is in mm and the picked gutter's panel says its length in mm; there is no unit
  * choice per line any more.
  */
-const { openProps, skipLength } = require("../gutters.cjs");
+const { openProps, skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -12,8 +12,8 @@ exports.run = async (h) => {
   const wide = h.layout.width > 390;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction(() => /^Без срока/.test((document.querySelector('[data-testid="module-gutters-status"]')?.textContent ?? "").trim()), null, { timeout: 8000 });
   await h.go("/module/gutters/settings");
   await tid("gset-len-format").waitFor({ timeout: 8000 });

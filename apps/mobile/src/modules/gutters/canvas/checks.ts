@@ -157,8 +157,9 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
   return { pathIn: Math.round(best.pathIn), runId: best.runId };
 }
 
-/** every hint of the drawing, «Так задумано» ones left out; `runPerDsFt` — the company's setting (40 by default) */
-export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40): DrawingHint[] {
+/** every hint of the drawing, «Так задумано» ones left out (`kept: true` — only those, for the sheet's folded group «Отмечено так
+ *  задуманным»); `runPerDsFt` — the company's setting (40 by default) */
+export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, kept = false): DrawingHint[] {
   const ok = okOf(d);
   const out: DrawingHint[] = [];
   const runIds = new Set(d.runs.map((r) => r.id));
@@ -200,7 +201,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
       }
     }
   }
-  return out.filter((h) => !ok.has(h.key));
+  return out.filter((h) => ok.has(h.key) === kept);
 }
 
 /**
@@ -209,7 +210,10 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
  * keeps it itself.
  */
 export function markOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: DrawingHint): D {
-  const add = (list: readonly string[] | undefined) => (list?.includes(h.key) ? [...list] : [...(list ?? []), h.key]);
+  const add = (list: readonly string[] | undefined) => [...(list ?? []), h.key];
+  // already kept: the same drawing back — no empty step of «Назад», no second toast (code review 79-2 №3)
+  const has = h.holder ? d.runs.find((r) => r.id === h.holder)?.attrs.checkOk?.includes(h.key) : d.downspouts.find((x) => x.id === h.downspoutId)?.checkOk?.includes(h.key);
+  if (has) return d;
   if (h.holder) {
     const id = h.holder;
     return { ...d, runs: d.runs.map((r) => (r.id === id ? { ...r, attrs: { ...r.attrs, checkOk: add(r.attrs.checkOk) } } : r)) };
@@ -217,3 +221,20 @@ export function markOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: 
   if (h.downspoutId) return { ...d, downspouts: d.downspouts.map((x) => (x.id === h.downspoutId ? { ...x, checkOk: add(x.checkOk) } : x)) };
   return d;
 }
+
+/** «Вернуть» a kept hint (from the toast or the folded group): its key off the gutter or the downspout that keeps it */
+export function unmarkOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: DrawingHint): D {
+  const has = h.holder ? d.runs.find((r) => r.id === h.holder)?.attrs.checkOk?.includes(h.key) : d.downspouts.find((x) => x.id === h.downspoutId)?.checkOk?.includes(h.key);
+  if (!has) return d;
+  const off = (list: readonly string[] | undefined) => (list ?? []).filter((k) => k !== h.key);
+  if (h.holder) return { ...d, runs: d.runs.map((r) => (r.id === h.holder && r.attrs.checkOk?.includes(h.key) ? { ...r, attrs: { ...r.attrs, checkOk: off(r.attrs.checkOk) } } : r)) };
+  if (h.downspoutId) return { ...d, downspouts: d.downspouts.map((x) => (x.id === h.downspoutId && x.checkOk?.includes(h.key) ? { ...x, checkOk: off(x.checkOk) } : x)) };
+  return d;
+}
+
+/**
+ * What the canvas and the review say (spec 79 §5.2): every hint, but «Нет downspout» while the drawing has no downspout at all — the
+ * canvas's «Дальше: downspout» already says it (design / code review 79-2: the same thing twice); one rule for both screens.
+ */
+export const shownHints = (d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40): DrawingHint[] =>
+  drawingChecks(d, runPerDsFt).filter((h) => h.code !== "no_ds" || d.downspouts.length > 0);

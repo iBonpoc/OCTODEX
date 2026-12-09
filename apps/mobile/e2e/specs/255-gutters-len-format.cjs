@@ -6,7 +6,7 @@
  * - back to «Футы и дюймы»: the review is in feet-inches again (the setting is the company's, one place).
  * Finds things by testID and by the order of the chips (rule 19); waits on what it checks.
  */
-const { skipLength, openView, pressWhenStill, docsFor } = require("../gutters.cjs");
+const { skipLength, openView, pressWhenStill, docsFor, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -50,8 +50,8 @@ exports.run = async (h) => {
   };
   const sheetText = () => tid("view-svg").innerText();
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction(() => /^Без срока/.test((document.querySelector('[data-testid="module-gutters-status"]')?.textContent ?? "").trim()), null, { timeout: 8000 });
 
   // the setting: feet-inches by default; «Миллиметры» is the fifth item of the field's menu

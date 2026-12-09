@@ -20,3 +20,8 @@ export function clientPlaceCtx(db: Pick<DB, "leads">, customerId: string, leadId
 export function clientMeasureHref(db: DB, role: Role, ctx: Omit<PlaceCtx, "role">, now = Date.now()): string | undefined {
   return placeActions("client", db.company, { ...ctx, role }, now, db.moduleData).find((a) => a.id === "measure")?.href;
 }
+
+/** #3247: the client's «Замер» action itself (its `pick` of addresses, its «add an address» line) — the icon presses it as the rows did */
+export function clientMeasureAction(db: DB, role: Role, ctx: Omit<PlaceCtx, "role">, now = Date.now()) {
+  return placeActions("client", db.company, { ...ctx, role }, now, db.moduleData).find((a) => a.id === "measure");
+}

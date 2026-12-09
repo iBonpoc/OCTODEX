@@ -7,7 +7,7 @@
  * - a draft the previous version kept on the phone (M4b, device-wide, no owner) is forgotten, never moved in.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, savedOnce } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, savedOnce, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const OLD = "octo.mod.gutters.draft.v1";
 
@@ -44,8 +44,8 @@ exports.run = async (h) => {
   };
 
   // the trial on
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
 
   // the first measurement: a run and a downspout

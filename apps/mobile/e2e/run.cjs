@@ -99,12 +99,18 @@ async function waitPastCompanyMidnight() {
     const stopTrace = await startTrace(ctx, { file, layout, out: OUT });
     let runFailed = false;
     await ctx.addInitScript((o) => {
+      // #3615: the demo opens with Gutters on and an example measurement (ModuleDef.demo). A gutter spec gets the module on WITHOUT the
+      // example (it counts the drawings it makes); any other spec — no module on, as the specs written before (the nav, «Модули»).
+      // `exports.moduleDemo`: "on" — as the site shows it (the example too), "example-off", "off" (141: the modules page from the start).
+      localStorage.setItem("octo.e2e.moduleDemo.v1", o.moduleDemo);
       if (localStorage.getItem("octo.lang.v1")) return;
       localStorage.setItem("octo.lang.v1", JSON.stringify(o.lang));
       localStorage.setItem("octo.role.v1", JSON.stringify(o.role));
       localStorage.setItem("octo.theme.v1", JSON.stringify(o.theme));
+      // «Режим разработчика» (#3379): the showcase is only in it; on for every spec, `exports.init = { devMode: false }` — off
+      localStorage.setItem("octo.devMode.v1", JSON.stringify(o.devMode));
       localStorage.setItem("octo.hints.v1", JSON.stringify(["today", "company", "clients", "estimate-builder", "inbox", "triage", "money", "jobs", "team", "catalog", "plan", "visits"]));
-    }, { lang: "ru", role: "director", theme: layout.theme, ...(spec.init || {}) });
+    }, { lang: "ru", role: "director", theme: layout.theme, moduleDemo: spec.moduleDemo || (/gutter/i.test(file) ? "example-off" : "off"), devMode: true, ...(spec.init || {}) });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));

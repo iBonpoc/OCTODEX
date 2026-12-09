@@ -7,7 +7,7 @@ import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./m
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
-import { avoidBehavior } from "./keyboard";
+import { avoidBehavior, useWebKeyboardBox } from "./keyboard";
 import { GestureDetector, GestureHandlerRootView, GestureStateManager, State, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import { menuPick } from "./menuPick";
 import { exitDuration, scrimLevel, swipeCloses, swipeStart, swipeStep, type SwipeState } from "./sheetSwipe";
@@ -17,6 +17,7 @@ import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage 
 import { useScrollFade } from "./scrollFade";
 import { noteQuestionCancelled, registerDirtySheet } from "./dirtySheets";
 import { BlurView } from "expo-blur";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
@@ -285,6 +286,15 @@ export const useSheetHold = () => useContext(SheetHold);
 const SheetCloseCtx = createContext<(() => void) | null>(null);
 export const useSheetClose = () => useContext(SheetCloseCtx);
 
+/** the sheet's body scroll, for its content: a value list opens at the chosen row (DS А2, #3635). Outside a sheet — null */
+export interface SheetBody {
+  /** the body's visible height and its content's height, as last laid out */
+  size: () => { viewH: number; contentH: number };
+  scrollTo: (y: number) => void;
+}
+const SheetBodyCtx = createContext<SheetBody | null>(null);
+export const useSheetBody = () => useContext(SheetBodyCtx);
+
 const SheetEscapeCtx = createContext<{ add: (f: () => boolean) => () => void } | null>(null);
 /**
  * Inside a `Sheet`: `onEscape` runs first on Esc / Android «Назад»; it returns true when it closed something of its own (an open
@@ -307,6 +317,9 @@ export function useSheetEscape(onEscape: (() => boolean) | null) {
  * arrows «›» at the end of the rows (founder 13.11, #1339; DS Б1).
  */
 const SheetInset = createContext<{ l: number; r: number }>({ l: 0, r: 0 });
+/** #3742: room under the sheet's body for the shadow of its last card — the body's gap to the footer (`space[3]`); the sheet's
+ *  own bottom padding is `space[4]` or more, so the room never runs past the sheet */
+export const SHEET_SHADOW_ROOM = space[3];
 export function SheetScroll({ style, contentContainerStyle, ...rest }: ComponentProps<typeof ScrollView>) {
   const g = useContext(SheetInset);
   return (
@@ -343,6 +356,7 @@ export function Sheet({
   onEscape,
   canClose,
   footer: footerNow,
+  sticky,
   height: heightNow = "fit",
   onBack: onBackNow,
   help: helpNow,
@@ -353,6 +367,8 @@ export function Sheet({
   children: ReactNode;
   /** the pinned bottom bar (DS Б1): the main action, always in view above the keyboard; the body scrolls above it */
   footer?: ReactNode;
+  /** #3247 (DS А3): what stays pinned under the header while the body scrolls — the search of a long list */
+  sticky?: ReactNode;
   /** `fit` — by the content (default), at most `sheetHeightRatio`; `medium` — half the screen, can be pulled to `large`;
    *  `large` — nearly the full screen. Centred windows from 820 are always by the content. */
   height?: "fit" | "medium" | "large";
@@ -382,7 +398,11 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const { t } = useI18n();
-  const { height: winH } = useWindowDimensions();
+  const { height: windowH } = useWindowDimensions();
+  // #3847: a phone browser's keyboard shrinks (and Safari pans) the visual viewport only — the sheet takes what it leaves
+  // (KeyboardAvoidingView does nothing on the web); native: null, KeyboardAvoidingView does it
+  const kb = useWebKeyboardBox(visible);
+  const winH = kb ? kb.height : windowH;
   // the help page (DS Б1): the content stays mounted under it (its state is kept), its scroll is given back on «‹»
   const [helpPage, setHelpPage] = useState<HelpPage>(helpClosed);
   const bodyRef = useRef<ScrollViewInstance>(null);
@@ -710,6 +730,15 @@ export function Sheet({
     [drag, requestClose, sheetH, winH],
   );
   const scrollTop = useRef(0);
+  // the body's own size, for a list that opens at its chosen row (`useSheetBody`, #3635)
+  const bodySize = useRef({ viewH: 0, contentH: 0 });
+  const bodyApi = useMemo<SheetBody>(
+    () => ({
+      size: () => bodySize.current,
+      scrollTo: (y: number) => bodyRef.current?.scrollTo({ y, animated: false }),
+    }),
+    [],
+  );
   const held = useRef(false);
   // the body (#505, #714): a native gesture together with the list's own scroll — on iPhone the list's scroll takes the
   // finger from a JS responder, so the swipe is a Gesture Handler pan that runs alongside it: down only (activeOffsetY),
@@ -759,6 +788,16 @@ export function Sheet({
   const scrimFollow = useAnimatedStyle(() => {
     return { opacity: fade.value * scrimLevel(drag.value, sheetH.value || winH) };
   });
+  // #3847 (web): the keyboard came up or Safari panned — the field being typed in is brought back into the sheet's body
+  useEffect(() => {
+    if (!kb || typeof document === "undefined") return;
+    const id = requestAnimationFrame(() => {
+      const el = document.activeElement as HTMLElement | null;
+      const root = rootRef.current as unknown as HTMLElement | null;
+      if (el && root instanceof Element && root.contains(el)) el.scrollIntoView?.({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [kb]);
   const fullH = winH - insets.top - space[2];
   const maxH = full || height === "large" ? fullH : height === "medium" ? winH * component.sheetMediumRatio : winH * component.sheetHeightRatio;
   return (
@@ -774,7 +813,9 @@ export function Sheet({
         // 820/1280: the centred sheet keeps clear of the home indicator too (docs/specs/32) — without one, as before;
         // the phone sheet runs to the edge
         // 820/1280: the window never comes closer than space[8] to the window's top and bottom (DS Б1); its body scrolls inside
-        style={{ flex: 1, justifyContent: wide ? "center" : "flex-end", alignItems: "center", paddingTop: insets.top + (wide ? space[8] : space[2]), paddingBottom: wide ? insets.bottom + space[8] : 0 }}
+        style={[{ flex: 1, justifyContent: wide ? "center" : "flex-end", alignItems: "center", paddingTop: insets.top + (wide ? space[8] : space[2]), paddingBottom: wide ? insets.bottom + space[8] : 0 },
+          // #3847 (web): the keyboard is up — the layer is the part of the window the keys leave, wherever Safari has panned it
+          kb ? { position: "absolute", left: 0, right: 0, top: kb.top, height: kb.height, flex: 0, paddingBottom: wide ? space[8] : 0 } : null]}
       >
         <Animated.View
           entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
@@ -811,7 +852,8 @@ export function Sheet({
               borderBottomRightRadius: wide ? component.sheetRadius : 0,
               padding: space[4],
               paddingTop: wide ? space[4] : 0,
-              paddingBottom: wide ? space[4] : insets.bottom + space[4],
+              // the keyboard up (web, #3847): no home indicator under the sheet — the keys are there
+              paddingBottom: wide ? space[4] : (kb ? 0 : insets.bottom) + space[4],
               // the phone sheet is as wide as the screen: in landscape its rows keep clear of the notch (docs/specs/32)
               paddingLeft: wide ? space[4] : Math.max(insets.left, space[4]),
               paddingRight: wide ? space[4] : Math.max(insets.right, space[4]),
@@ -835,6 +877,7 @@ export function Sheet({
                 <View style={{ height: space[2] }} />
               )}
             </View>
+            {sticky && !ask ? <View testID="sheet-sticky" style={{ paddingBottom: space[2] }}>{sticky}</View> : null}
             {ask ? (
               <View style={{ gap: space[3] }} accessibilityLiveRegion="polite">
                 <T v="heading">{t("sheet.unsavedTitle")}</T>
@@ -883,13 +926,19 @@ export function Sheet({
                 <SheetScroll
                   ref={bodyRef}
                   testID="sheet-scroll"
-                  style={{ flexGrow: 0 }}
-                  contentContainerStyle={{ gap: space[3] }}
+                  // #3742: the last card's shadow is not cut by the scroll's edge — the scroll reaches into the room under
+                  // the body (the sheet's gap to its footer or its own padding, both `space[3]` or more) and gives it back inside
+                  style={{ flexGrow: 0, marginBottom: -SHEET_SHADOW_ROOM }}
+                  contentContainerStyle={{ gap: space[3], paddingBottom: SHEET_SHADOW_ROOM }}
                   keyboardShouldPersistTaps="handled"
                   bounces={false}
                   scrollEventThrottle={16}
-                  onLayout={edgeFade.onLayout}
+                  onLayout={(e) => {
+                    bodySize.current.viewH = e.nativeEvent.layout.height;
+                    edgeFade.onLayout(e);
+                  }}
                   onContentSizeChange={(w, h) => {
+                    bodySize.current.contentH = h;
                     edgeFade.onContentSizeChange(w, h);
                     pageSized(h);
                   }}
@@ -901,7 +950,7 @@ export function Sheet({
                 >
                   {/* the content stays mounted under the help page (its fields, its choices are kept) */}
                   <Animated.View style={[{ gap: space[3], display: helpPage.on ? "none" : "flex" }, pageSlide]} testID="sheet-content">
-                    <SheetHold.Provider value={held}><SheetCloseCtx.Provider value={closeByOwnButton}>{children}</SheetCloseCtx.Provider></SheetHold.Provider>
+                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}>{children}</SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
                   </Animated.View>
                   {helpPage.on && help ? (
                     <Animated.View testID="sheet-help-page" style={[{ gap: space[3] }, pageSlide]}>
@@ -1053,6 +1102,8 @@ interface ToastItem {
  */
 type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => number; showing: (id: number) => boolean };
 const ToastCtx = createContext<ToastApi | null>(null);
+/** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
+const ToastShownCtx = createContext(false);
 
 /** VoiceOver / TalkBack on: the toasts lose their clock (v2 §2.8) */
 function useScreenReader(): boolean {
@@ -1142,8 +1193,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => timers.current.forEach((tm) => clearTimeout(tm)), []);
   return (
     <ToastCtx.Provider value={{ show, showing }}>
-      {children}
-      <ToastStackView stack={stack} onDone={done} onLate={late} onHold={stop} onLetGo={arm} />
+      <ToastShownCtx.Provider value={stack.length > 0}>
+        {children}
+        <ToastStackView stack={stack} onDone={done} onLate={late} onHold={stop} onLetGo={arm} />
+      </ToastShownCtx.Provider>
     </ToastCtx.Provider>
   );
 }
@@ -1288,8 +1341,29 @@ function UndoButton({ onPress, shownAt }: { onPress: () => void; shownAt: number
   );
 }
 
+/** Is a toast on the screen now (#3895: a module's full-screen canvas gives its bottom row to it). Read only — it changes nothing by itself. */
+export function useToastShown(): boolean {
+  return useContext(ToastShownCtx);
+}
+
 export function useToast() {
   const v = useContext(ToastCtx);
   if (!v) throw new Error("useToast outside ToastProvider");
   return v;
+}
+
+/**
+ * A full-screen mode (DS Б11: the signature, the canvas, a photo, a colour sample): the whole screen, no tabs, closed only by its own
+ * button or Android «Назад» / Esc (`onClose`) — no swipe down, so it does not close by accident. `statusBar` — the icons' tone over the
+ * content (a light sample — "dark"). Fades in and out; every orientation. The one place a full-screen `Modal` is drawn (rule 29).
+ */
+export function FullscreenOverlay({ visible, onClose, statusBar, testID, children }: { visible: boolean; onClose: () => void; statusBar?: "light" | "dark"; testID?: string; children: ReactNode }) {
+  return (
+    <Modal visible={visible} animationType="fade" onRequestClose={onClose} supportedOrientations={ALL_ORIENTATIONS} statusBarTranslucent>
+      {statusBar ? <StatusBar style={statusBar} /> : null}
+      <View testID={testID} style={{ flex: 1 }}>
+        {children}
+      </View>
+    </Modal>
+  );
 }

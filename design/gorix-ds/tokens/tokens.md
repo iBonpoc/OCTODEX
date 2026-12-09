@@ -76,7 +76,7 @@
 | `c.drawing.story.3` | `#0B6E50` | `#7CEBC6` |
 | `c.tape.markFill` | `#E2C15E` | `#E2C15E` |
 | `c.tape.markText` | `#1C1A12` | `#1C1A12` |
-| `c.tape.needle` | `#D70015` | `#FF453A` |
+| `c.tape.value` | `#9A2C22` | `#F09A90` |
 
 ## Повышение контраста (`highContrast`) — когда в системе включено «Повышение контраста»
 
@@ -176,7 +176,7 @@
 | `size.fieldPhone` | 44 |
 | `size.iconXs` | 14 |
 | `size.iconSm` | 18 |
-| `size.iconMd` | 24 |
+| `size.iconMd` | 25 |
 | `size.iconLg` | 28 |
 | `size.iconStroke` | 1.75 |
 | `size.statusbarH` | 44 |
@@ -306,6 +306,9 @@
 | `component.button.glyph` | 22 |
 | `component.field.h` | 40 |
 | `component.field.phone` | 44 |
+| `component.floatField.labelScale` | 0.75 |
+| `component.floatField.notchPad` | 4 |
+| `component.floatField.focusW` | 2 |
 | `component.chip.h` | 24 |
 | `component.chip.px` | 10 |
 | `component.segmented.h` | 36 |
@@ -414,12 +417,18 @@
 | `component.menuMaxRows` | 6.5 |
 | `component.select.menuMaxW` | 280 |
 | `component.select.menuGap` | 6 |
-| `component.select.menuMaxItems` | 12 |
+| `component.select.menuMaxItems` | 6 |
 | `component.select.menuMaxChars` | 22 |
 | `component.select.searchFrom` | 13 |
 | `component.select.thumb` | 40 |
 | `component.select.swatchField` | 18 |
 | `component.select.swatchRow` | 24 |
+| `component.arcPicker.card.w` | 300 |
+| `component.arcPicker.card.h` | 375 |
+| `component.arcPicker.phoneShare` | 0.72 |
+| `component.arcPicker.strip.h` | 64 |
+| `component.arcPicker.stepDeg` | 7 |
+| `component.arcPicker.minScale` | 0.85 |
 | `component.rowOption` | 48 |
 | `component.choiceRow.sub` | 56 |
 | `component.choiceRow.avatar` | 32 |
@@ -431,6 +440,7 @@
 | `component.listRow.h` | 56 |
 | `component.listRow.inset` | 64 |
 | `component.listRow.timeW` | 52 |
+| `component.listRow.timeStackW` | 60 |
 | `component.statTile.h` | 112 |
 | `component.statTile.hSm` | 92 |
 | `component.statTile.icon` | 28 |
@@ -443,11 +453,11 @@
 | `component.statusPill.padL` | 7 |
 | `component.statusPill.padR` | 9 |
 | `component.statusPill.hMenu` | 32 |
-| `component.checkList.dot` | 20 |
-| `component.checkList.row` | 34 |
-| `component.checkList.line` | 1 |
+| `component.checkList.dot` | 22 |
+| `component.checkList.row` | 44 |
 | `component.checkList.dash` | 1.5 |
-| `component.checkList.glyph` | 13 |
+| `component.checkList.glyph` | 14 |
+| `component.checkList.bar` | 4 |
 | `component.figureRow.h` | 64 |
 | `component.figureRow.icon` | 40 |
 | `component.figureRow.iconRadius` | 13 |
@@ -458,6 +468,9 @@
 | `component.timeSlot.meridiem` | 6 |
 | `component.timeSlot.meridiemLine` | 4.5 |
 | `component.timeSlot.meridiemShift` | 1 |
+| `component.timeSlot.meridiemLg` | 8 |
+| `component.timeSlot.meridiemLineLg` | 6 |
+| `component.timeSlot.meridiemShiftLg` | 1 |
 | `component.totalFold.down` | 24 |
 | `component.totalFold.up` | 8 |
 | `component.roundButton.header` | 40 |
@@ -476,7 +489,6 @@
 | `component.mainStep.reasonGap` | 4 |
 | `component.objectHeader.maxH` | 104 |
 | `component.objectHeader.collapseAt` | 24 |
-| `component.headerIcon` | 36 |
 | `component.mainBar` | 44 |
 | `component.header.row` | 48 |
 | `component.header.big` | 64 |

@@ -6,7 +6,7 @@
  * - the sheet is the same in the client's PDF.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, pressWhenStill, showSection } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -25,8 +25,8 @@ exports.run = async (h) => {
   };
   const runsCount = () => p.getByTestId("draw-svg").first().locator("line:not([id^=halo])").count();
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

@@ -73,6 +73,9 @@ export interface LineRowProps {
   checkPrice?: boolean;
   /** a signed estimate: the row does not open (DS §8.3) */
   locked?: boolean;
+  /** #3854: a line that takes work away (a change order's «Убрать из работ»): its sum in the open row with a minus, as the
+   *  folded row's `total` (the price is typed as it is; the estimate never passes it) */
+  minus?: boolean;
   /** the template editor: a hidden line is not kept in a template yet (the server does not take it) — no «Скрыть» */
   noHide?: boolean;
   /** the open row's place in the catalog (not for the tech): in it already, or the choice to save it and what the engine says */
@@ -383,7 +386,7 @@ function LineRowView(p: LineRowProps) {
               // a hidden line costs the client $0; «ваш расход» only for who sees costs (and a known cost)
               const spend = isHidden(l) ? hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen }) : null;
               if (isHidden(l)) return spend !== null ? t("est2.row.sumSpend", { total: docMoney(0), spend: docMoney(spend) }) : t("est.row.sum", { total: docMoney(0) });
-              return t("est.row.sum", { total: docMoney(figures.total) });
+              return t("est.row.sum", { total: docMoney(p.minus ? -figures.total : figures.total) });
             })()}
             {!isHidden(l) && figures.profit !== null && !p.clientScreen ? ` · ${t("est.row.profit", { profit: docMoney(figures.profit) })}${figures.marginPct !== null ? ` · ${String(figures.marginPct).replace(/^-/, "−")} %` : ""}` : ""}
             {l.optional ? ` · ${t("est2.row.optionalNote")}` : ""}

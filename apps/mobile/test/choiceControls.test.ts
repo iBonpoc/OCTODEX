@@ -76,7 +76,7 @@ describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
     "app/company/[section].tsx": 5,
     "app/company/checklist/[id].tsx": 5,
     "app/company/checklists.tsx": 2,
-    "app/company/intake.tsx": 3,
+    "app/company/intake.tsx": 2, // 3 → 2: #3691 the SMS consent switch left (the box is always on the form)
     "app/company/schedule.tsx": 1,
     "app/purchase-order/[id].tsx": 1,
     "app/settings/delete-account.tsx": 1,
@@ -108,6 +108,7 @@ describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
   const PLACES: Record<string, string[]> = {
     PctUsdField: ["features/showcase/Choice.tsx"],
     // + the Gutters windows: the downspout's kind and the gutter's profile by their icons (founder 27.11, #2980 / #2986)
+    // (EndSheet left the list, #3443: founder 02.12 «включить-выключить End Cap… как удалить» — an action row, not tiles)
     OptionTiles: ["features/showcase/Choice.tsx", "modules/gutters/draw/AttrPanel.tsx", "modules/gutters/draw/CornerSheet.tsx"],
   };
   for (const [name, allowed] of Object.entries(PLACES)) {

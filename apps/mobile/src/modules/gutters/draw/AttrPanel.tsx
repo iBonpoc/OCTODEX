@@ -6,6 +6,7 @@
  * A colour is its name with its sample in the one colour field (DS §9б.6, rule 2 3rd exception). The lists are what the company installs and its palette (settings, M7b);
  * an element's own value the company no longer offers stays as one more chip «нет в списке» (spec 33 П22.2 №7).
  */
+import { ButtonPair } from "@/ui/pairs";
 import { sizeText } from "../sizeText";
 import { Children, useEffect, useRef, useState } from "react";
 import { Keyboard, ScrollView, useWindowDimensions, View } from "react-native";
@@ -23,7 +24,7 @@ import { OptionTiles } from "@/ui/optionTile";
 import { Icon, Press, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Menu, useSheetClose } from "@/ui/overlays";
-import { RowView } from "@/ui/surfaces";
+import { ListRow, RowView } from "@/ui/surfaces";
 import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, DS_SHAPES, smallerSizes, boughtElbowCounts, dsStoryPatch, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, MAX_RUN_IN, oneIn, tapeIn, unitFields, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
@@ -227,7 +228,8 @@ function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const waiting = useRef(false);
   const [at, setAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const word = unit === "ftin" || unit === "in" ? t(k("in")) : t(k(`unit.${unit}`));
+  // by the title (#3071) it names the whole unit — «фут + дюйм ⌄» is the unit's choice, never read as the inches' label (#3078, design review №12)
+  const word = unit === "in" ? t(k("in")) : t(k(`unit.${unit}`));
   return (
     <>
       <View ref={ref} collapsable={false}>
@@ -273,7 +275,7 @@ function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit
  * selected — a digit typed replaces it. Feet + inches (+ ⅛), inches alone (260″ → 21′ 8″) or mm; kept in inches.
  * «Применить» keeps what is there; «Отменить» (or a tap outside) takes the gutter away — a stray line from a zoom.
  */
-export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "ftin" }: { run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there, «drawn» says it */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
+export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "ftin", onMore }: { /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there, «drawn» says it */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
   const { t } = useI18n();
   const drawn = start ?? drawnLengthIn(run);
   const [unit, setUnit] = useState<LenUnit>(fmt);
@@ -318,12 +320,15 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
     setE16(f.e16);
     setOne(f.one);
   };
-  const apply = () => {
+  const keep = () => {
     const n = edited.current ? typedIn() : canon.current;
     setBad(n === null);
-    if (n === null) return;
+    if (n === null) return false;
     if (n !== drawn) onLength(n);
-    onDone();
+    return true;
+  };
+  const apply = () => {
+    if (keep()) onDone();
   };
   return (
     // the body scrolls, the buttons stay under it in view (the input window gives it its room — InputWindow `scroll={false}`)
@@ -366,6 +371,8 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
       {unit !== "ftin" ? <PullOne one={one} unit={unit} onOne={(v) => { edited.current = true; setOne(v); setBad(false); }} testID="quick-length-tape" /> : null}
       <T v="caption" tone="mut">{t(k("quickDrawn"), { len: fmtLen(drawn, fmt) })}</T>
       {bad ? <View testID="quick-length-bad"><StatusChip status="warn" label={t(k(unit === "mm" ? "badLengthMm" : "badLength"))} soft /></View> : null}
+      {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away («›» opens the next window) */}
+      {onMore ? <View testID="quick-length-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={() => { if (keep()) onMore(); }} /></View> : null}
       </ScrollView>
       <RowView style={{ gap: space[2], justifyContent: "space-between" }}>
         <View testID="quick-length-cancel"><Button label={t(k("quickCancel"))} variant="ghost" onPress={onCancel} /></View>
@@ -454,25 +461,20 @@ function Stock<A extends { material: string; gauge?: string }>({ a, set, ch }: {
 /** a corner of the picked run and how it is made (M7c): stored on the run, else the company's default */
 export interface RunCorner { found: FoundCorner; method: CornerChoice["method"]; own: boolean; /** the company's method */ def: CornerChoice["method"] }
 
-function Corners({ corners, onCorner }: { corners: RunCorner[]; onCorner: (f: FoundCorner, m: CornerChoice["method"] | null) => void }) {
+/** spec 72 §4 (#3300): the way a corner is made, in the corner's own window (one place for a property) — «Как у компании» or its own */
+export function CornerMethodPick({ c, onCorner }: { c: RunCorner; onCorner: (f: FoundCorner, m: CornerChoice["method"] | null) => void }) {
   const { t } = useI18n();
-  if (!corners.length) return null;
   return (
-    <View style={{ gap: space[4] }} testID="attr-corners">
-      {corners.map((c, i) => (
-        // «Как у компании» — the company's method, followed when it changes; a method picked here stays (review M7c №5)
-        <Choice
-          key={c.found.id}
-          testID={`attr-corner-${i}`}
-          label={t(k("cornerN"), { n: i + 1, kind: t(k(`ck.${c.found.kind}`)) })}
-          items={[{ key: "default" as const, label: t(k("cmDefault"), { m: t(k(`cm.${c.def}`)) }), top: true }, ...(["cut", "strip", "prefab"] as const).map((m) => ({ key: m, label: t(k(`cm.${m}`)) }))]}
-          value={c.own ? c.method : "default"}
-          onChange={(m) => onCorner(c.found, m === "default" ? null : m)}
-        />
-      ))}
-    </View>
+    <Choice
+      testID="corner-method"
+      label={t(k("cornerMethod"))}
+      items={[{ key: "default" as const, label: t(k("cmDefault"), { m: t(k(`cm.${c.def}`)) }), top: true }, ...(["cut", "strip", "prefab"] as const).map((m) => ({ key: m, label: t(k(`cm.${m}`)) }))]}
+      value={c.own ? c.method : "default"}
+      onChange={(m) => onCorner(c.found, m === "default" ? null : m)}
+    />
   );
 }
+
 
 /**
  * «Ещё» (П20.9, DS `Collapsible`): what is changed seldom; open by itself when `open0` (a rare field is set), shut again
@@ -496,8 +498,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, corners = [], onCorner, forNew, no,
-}: { /** its number among the drawing's gutters: «Gutter № 2» */ no?: number; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; corners?: RunCorner[]; onCorner?: (f: FoundCorner, m: CornerChoice["method"] | null) => void; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title,
+}: { /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -506,7 +508,7 @@ export function RunAttrsView({
   return (
     <>
       {/* «Новые gutter»: its title, the line under it and «Как в настройках компании» are the owner's (DrawScreen) */}
-      {forNew ? null : <View testID="attr-title"><T v="heading" w="semibold">{no ? t(k("runNo"), { n: no }) : t(k("run"))}</T></View>}
+      {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
       {/* the length of the line in the company's format (and in feet when it is another): the window's title no longer carries it (v43: «линия · 3,810 мм · 12′ 6″») */}
       {forNew ? null : <View testID="attr-line-len"><T v="caption" tone="mut">{t(k("lineLen"), { len: lineLenText(run.lengthIn ?? drawnLengthIn(run), ch.lenFormat) })}</T></View>}
       {forNew ? null : <Tape run={run} onLength={onLength} fmt={ch.lenFormat} />}
@@ -526,7 +528,6 @@ export function RunAttrsView({
         <Choice list label={t(k("hanger"))} testID="attr-hanger" offered={hangerKitsFor(a.profile, ch)} items={kits.map((id) => ({ key: id, label: t(k(`k.${id}`)), leading: { icon: "channel" as const } }))} value={a.hanger} onChange={(hanger) => onAttrs({ hanger })} />
         <Stock a={a} set={onAttrs} ch={ch} />
         <Choice label={t(k("mount"))} testID="attr-mount" items={MOUNTS.map((m) => ({ key: m, label: t(k(`mt.${m}`)) }))} value={a.mount ?? "fascia"} onChange={(mount) => onAttrs({ mount })} />
-        {onCorner && !forNew ? <Corners corners={corners} onCorner={onCorner} /> : null}
       </More>
     </>
   );
@@ -622,7 +623,7 @@ function DsKindPick({ ds, onAttrs, ch }: { ds: DrawnDownspout; onAttrs: (p: Part
  * Верх (a list); its own height under «Размер · Этаж» (#3090); «Ещё» — the colour, material, wall and its hook, the rare parts. G2 (#2412): its own
  * storey, Elbow / Offset A·B with an angle, the heads of the chart, the hooks by shape.
  */
-export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, no, rulesOver }: { /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** its number among the drawing's downspouts (D{n} on the canvas): «Downspout № 2» */ no?: number; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
+export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore }: { /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
   const { t } = useI18n();
   const w = wallOf(ds.shape, ds.wall);
   const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
@@ -636,7 +637,15 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, no,
   const auto = forNew || ln.stories === 0 ? t(k("heightAuto")) : t(k("heightAutoFt"), { ft: ln.ft });
   return (
     <>
-      {forNew ? null : <View testID="attr-title"><T v="heading" w="semibold">{no ? t(k("dsNo"), { n: no }) : t(k("ds"))}</T></View>}
+      {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
+      {onMore ? (
+        <>
+          <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} />
+          {ln.own || ln.stories !== 0 ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
+          <View testID="attr-ds-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={onMore} /></View>
+        </>
+      ) : (
+      <>
       {/* three fields in one row do not fit 390 (a value is cut to «2…», «1…»): «Вид» has its line, «Размер · Этаж» the next (v43 shows the three in one row;
           the shared field has a padding the mock's has not — the words come first) */}
       <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
@@ -664,6 +673,8 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, no,
         <Choice label={t(k("wall"))} testID="attr-wall" items={WALLS.map((x) => ({ key: x, label: t(k(`w.${x}`)) }))} value={w.wall} onChange={(wall) => onAttrs({ wall })} />
         <Choice list label={t(k("wallKit"))} testID="attr-wall-kit" offered={wallKitsFor(ds.shape, w.wall, ch)} items={wallKits.map((id) => ({ key: id, label: t(k(`wk.${id}`)), leading: { icon: "downspout" as const } }))} value={w.kit} onChange={(kit) => onAttrs({ wall: kit })} />
       </More>
+      </>
+      )}
     </>
   );
 }
@@ -839,17 +850,17 @@ export function AttrBody({ children, inSheet }: { children: React.ReactNode; inS
  * half the width each, 44 visible (`Button size="bar"`, as the action bar); no ✕ on top. In the sheet (390) «Закрыть» goes the sheet's own
  * way out — with unsaved edits it asks «Сохранить изменения?» first (`useSheetClose`); in the side column (820/1280) — `onClose`.
  */
-export function WinButtons({ onClose, onSave }: { onClose: () => void; onSave: () => void }) {
+export function WinButtons({ onClose, onSave, dirty = true }: { onClose: () => void; onSave: () => void; /** an edit in the window: without one «Сохранить» stays in its place, dimmed and not pressable (#3830 п.2) */ dirty?: boolean }) {
   const { t } = useI18n();
   const sheetClose = useSheetClose();
+  // the shared pair (DS §7.3/§7.4, #3666): «Закрыть» on the left, «Сохранить» — the main — on the right; one look in every window
   return (
-    <View style={{ flexDirection: "row", gap: space[2] }} testID="attr-win-buttons">
-      <View style={{ flex: 1, minWidth: 0 }} testID="attr-win-close">
-        <Button label={t(k("close"))} variant="secondary" size="bar" full onPress={sheetClose ?? onClose} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }} testID="attr-win-save">
-        <Button label={t(k("save"))} size="bar" full onPress={() => { if (!holdForOwnBad()) onSave(); }} />
-      </View>
-    </View>
+    <ButtonPair
+      testID="attr-win-buttons"
+      ids={{ second: "attr-win-close", main: "attr-win-save" }}
+      second={{ label: t(k("close")), variant: "secondary", size: "bar", onPress: sheetClose ?? onClose }}
+      // nothing changed yet: «Сохранить» is dimmed in its place (the row never jumps), «Закрыть» is the next step (#3830 п.2, both reviewers 09.12)
+      main={{ label: t(k("save")), size: "bar", disabled: !dirty, onPress: () => { if (!holdForOwnBad()) onSave(); } }}
+    />
   );
 }

@@ -110,10 +110,22 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   );
   // the whole line under the name with the status (#3012/#3031 review: «Оплачено» stood a grey word without its icon — rule 2):
   // the status with its icon first, then the line («✓ Оплачено · $342.00»); never cut — it wraps whole
+  // #3131 В3б: a long line («✓ Одобрены · CO-0001 · Согласовано устно: … · ср, 2 дек.») wraps INSIDE its text, beside the status —
+  // the «·» stays on the first line after the status; a wrapped line never starts with a separator (it did: the whole «· …» text
+  // jumped to the second line)
   const statusLine = p.statusLine && p.subtitle && p.header.status ? (
-    <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space[1] }}>
+    <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "flex-start", columnGap: space[1] }}>
       {objectHeadSub(p.header).line2}
-      {p.subtitle ? <T v="caption" w="medium" tone="mut">{`· ${p.subtitle}`}</T> : null}
+      <View testID={`${p.testID}-subtitle-sep`}>
+        <T v="caption" w="medium" tone="mut">
+          ·
+        </T>
+      </View>
+      <View style={{ flexShrink: 1 }} testID={`${p.testID}-subtitle-text`}>
+        <T v="caption" w="medium" tone="mut">
+          {p.subtitle}
+        </T>
+      </View>
     </View>
   ) : null;
   const top = (
@@ -139,6 +151,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // v2 «Объект»: the name 30 | the rule | two lines; a client's «⌄» (the header has a panel) after the name
   const head = {
     kind: "object" as const,
+    kicker: p.header.record,
     sub: p.subtitle !== undefined ? undefined : p.sub ?? objectHeadSub(p.header),
     expand: p.header.details
       ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
@@ -189,7 +202,7 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
 function ObjectPreview<S extends string>(p: ObjectScreenProps<S>) {
   const { right, tabs, top, head, under } = useObjectParts(p);
   return (
-    <TemplateFrame testID={p.testID} kind="object" title={p.header.title} sub={head.sub} back={p.back} right={right}>
+    <TemplateFrame testID={p.testID} kind="object" title={p.header.title} kicker={p.header.record} sub={head.sub} back={p.back} right={right}>
       {top}
       {tabs}
       {under}

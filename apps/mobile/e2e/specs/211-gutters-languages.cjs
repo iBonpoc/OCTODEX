@@ -5,7 +5,7 @@
  *   its prices — no Cyrillic on the screen (the demo has no Russian names on these screens).
  * Finds things by testID; waits on what it checks.
  */
-const { doubleTap, openProps, skipLength, openAttrMore, attrClose, winSave } = require("../gutters.cjs");
+const { doubleTap, openProps, skipLength, openAttrMore, attrClose, winSave, enableGutters } = require("../gutters.cjs");
 
 exports.init = { lang: "en" };
 
@@ -94,8 +94,8 @@ exports.run = async (h) => {
     await clean("the module's prices", lang);
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => (await tid("module-gutters-enable").count()) === 0 || !/^(Off|Выкл)/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await pass("EN");
   await h.shot("en");

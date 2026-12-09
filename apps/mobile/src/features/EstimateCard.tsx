@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { recordOver } from "@/ui/recordLine";
 import { keepCosts, seeCosts } from "./access";
 import { canPlan, visitWhen } from "@/features/schedule";
 import { useHeldSheet } from "@/ui/heldSheet";
@@ -13,6 +14,7 @@ import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import { portalFromEstimate } from "@/cloud/portal";
 import { EstimateView } from "@/features/EstimateView";
 import { SignBlock } from "@/features/SignBlock";
+import { canWriteChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { clientDoc, issueCount, isUniversal, mainOption, marginView, newToken, SEND_ISSUE_KINDS, sendIssues, uid, type SendIssues } from "@/features/estimateDoc";
@@ -34,6 +36,8 @@ import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { canCountersign, canManageLink, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
+import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
+import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
 import { GroupHead } from "@/ui/groupedList";
 import type { IconRowItem } from "@/ui/iconRow";
@@ -317,7 +321,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
 }
 
 type EstSection = "doc" | "sign";
-type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink";
+type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink" | "changeOrder";
 
 /**
  * «Смета — просмотр» — the Object template (prototype v2 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.8, object-cards «Смета»).
@@ -409,6 +413,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     ...actions.filter((x) => x.key !== "pdf").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
     ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, testID: "est-act-copy-link" }] : []),
+    // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
+    ...(e.status === "approved" && job && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
     // «Подписать здесь» keeps its place in «⋯» when «Позвонить» holds the second step
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
   ];
@@ -416,6 +422,10 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     const key = k as EstMore;
     if (key === "reopen" || key === "decline") return setAsk(key);
     if (key === "signHere") return setSection("sign");
+    if (key === "changeOrder") {
+      if (job) router.push(`/job/${job.id}?co=1`);
+      return;
+    }
     if (key === "copyLink") {
       if (e.token) copyText(clientLink(e.token)).then(() => toast.show(t("ue.linkCopied")), () => toast.show(t("est.menu.copyLinkFail")));
       return;
@@ -502,6 +512,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           // the work goes into the line under it, after the client
           // DS §12.13 «Шапка» (#2841, founder #2843 (а)): «Смета EST-0005»; without a number — the work's title
           title: e.number ? `${t("est.detail")} ${e.number}` : e.title || t("est.detail"),
+          // #3850: «Смета» over the work's title while it has no number; «Смета EST-0005» says it itself (recordOver)
+          record: recordOver(e.number ? `${t("est.detail")} ${e.number}` : e.title || t("est.detail"), t("rec.kind.estimate"), e.number),
           status: { name: st.s, label: t(st.l), draft: st.d },
           amount: money(e.totalCents),
           // «Linda Alvarez › · задаток $77.24» (object-cards): who, and what is taken before the work — once
@@ -711,6 +723,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     void send(how);
   };
   const lang = docLanguageFor(store.db, { customerId: e.customerId, leadId: e.leadId });
+  const loss = e.doc ? lossCheck(e.doc, seeCosts(store.db, store.role, store.mode)) : null;
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
   const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: e.token ? clientLink(e.token) : t("ue.sendWays.linkLater") }).text;
   const ways: ActionItem[] = [
@@ -726,6 +739,13 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
         <T v="caption" tone="mut">
           {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
         </T>
+        {/* #1832 (founder 02.12: «запрещать не надо, но нужно предупреждать»): the estimate in the red — a `warn` line here, never a second
+            window at the send (DS Б3); only for who sees costs */}
+        {loss ? (
+          <View testID="send-loss">
+            <StatusNote tone="warn">{t("est.loss.note", { what: lossWords(loss, t, docMoney) })}</StatusNote>
+          </View>
+        ) : null}
         {issues ? (
           <SendCheck
             id="send-check"

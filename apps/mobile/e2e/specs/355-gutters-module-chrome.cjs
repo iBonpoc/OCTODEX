@@ -6,6 +6,7 @@
  * - the canvas takes the whole screen: no bottom tabs on the phone, no side menu from 820.
  * Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
@@ -20,8 +21,8 @@ exports.run = async (h) => {
     h.expect(false, what);
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 
   // the module's lists and cards: the chrome is there

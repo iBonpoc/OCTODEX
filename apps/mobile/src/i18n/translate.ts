@@ -76,5 +76,9 @@ export function moneyWholeText(cents: number): string {
   const dollars = Math.floor((abs + 50) / 100);
   return `${c < 0 ? "−" : ""}$${dollars.toLocaleString("en-US")}`;
 }
-/** A signed number for a percent or a count: «−218.2», not «-218.2» (the minus sign U+2212, DS §4.5) */
-export const signedText = (n: number): string => (n < 0 ? `−${String(-n)}` : String(n));
+/** A signed number for a percent or a count: «−218.2», not «-218.2» (the minus sign U+2212, DS §4.5); a number already
+ *  formatted by the engine («-20.0», its decimals kept — #3698) the same way */
+export const signedText = (n: number | string): string => {
+  const s = String(n);
+  return s.startsWith("-") ? `−${s.slice(1)}` : s;
+};

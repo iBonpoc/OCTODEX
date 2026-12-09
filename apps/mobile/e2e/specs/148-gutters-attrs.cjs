@@ -10,7 +10,7 @@
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -58,8 +58,8 @@ exports.run = async (h) => {
   };
 
   // the trial on, a run and a downspout on it
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -97,7 +97,8 @@ exports.run = async (h) => {
   await waitFor(async () => (await chosen("attr-color")) === "Brown", "brown picked");
   await h.shot("run");
 
-  h.expect(/^Gutter № \d+$/.test((await tid("attr-title").innerText()).trim()), "v43: the window's title is «Gutter № N»");
+  // spec 72 С1 (#3300): the title «Gutter N» — the sheet's head on the phone, on top of the side column wider
+  h.expect(/^Gutter \d+$/.test((await tid(wide ? "attr-title" : "sheet-title").innerText()).trim()), "the window's title is «Gutter N»");
   // a bad tape changes nothing
   await tid("attr-length-in").locator("input").fill("12"); // inches first: a valid foot typed first is a length already (v43: read at once)
   await tid("attr-length-ft").locator("input").fill("25");
@@ -141,6 +142,9 @@ exports.run = async (h) => {
   await p.mouse.click(b.x + b.width * 0.25, y + 3);
   await waitFor(async () => (await svg().locator("circle").count()) === 1, "a downspout");
   await openAttrs();
+  // spec 72 С3 (#3300): set down — the height and «Ещё свойства ›» only; it unfolds the whole window
+  h.expect((await tid("attr-ds-more").count()) === 1 && (await tid("attr-ds-kind").count()) === 0, "С3: a downspout just set down — the height only");
+  await dsMore(p);
   // #2412 G1 (every width): Вид · Размер, elbows, offsets, Низ, Верх on top; one «Ещё» (colour, material, wall…) — closed for this new element
   for (const id of ["attr-ds-kind", "attr-ds-size", "attr-elbow-qty", "attr-bottom", "attr-head"]) h.expect((await tid(id).count()) === 1, `${id} on top`);
   for (const id of ["attr-color", "attr-wall", "attr-wall-kit"]) h.expect((await tid(id).count()) === 0, `${id} under «Ещё»`);
@@ -166,10 +170,11 @@ exports.run = async (h) => {
   await waitFor(async () => (await labels()).some((t) => /^25′ 6″/.test(t)), "after a reload: the taped length"); // i18n-old: ok — «taped» is the data value, not a label
   // the reload fits the drawing anew: tap the run where it is drawn now («Желоб» tool: a tap picks)
   const at = await svg().locator("line:not([id^=halo])").first().evaluate((l) => {
-    const r = l.ownerSVGElement.getBoundingClientRect();
+    // #2988: the sheet reaches `pad` past the canvas and its viewBox starts at −pad — the line's own screen matrix, not the sheet's corner
     const n = (k) => Number(l.getAttribute(k));
     // three quarters along: the downspout sits near the start (the tape redraws the line, П20.13)
-    return [r.x + (n("x1") + n("x2") * 3) / 4, r.y + (n("y1") + n("y2") * 3) / 4];
+    const q = new DOMPoint((n("x1") + n("x2") * 3) / 4, (n("y1") + n("y2") * 3) / 4).matrixTransform(l.getScreenCTM());
+    return [q.x, q.y];
   });
   await p.mouse.click(at[0], at[1]);
   await waitFor(async () => /Gutter/.test((await tid("draw-selected").count()) ? await tid("draw-selected").innerText() : ""), "the run picked");

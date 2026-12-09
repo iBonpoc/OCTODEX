@@ -7,7 +7,7 @@
  * a change is kept only by «Сохранить» («Закрыть» with a change asks, «Не сохранять» drops it); «⋯ → Как рисовать новые» opens it too;
  * «Новые — так же» in a gutter's own window: saved with it on, the next gutter is drawn like it.
  */
-const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -37,7 +37,7 @@ exports.run = async (h) => {
   const gone = () => p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   /** «Сохранить» of the window «Новые …» (#2987: the only way its change is kept) */
   const closeNew = async () => {
-    await tid("attr-win-save").getByRole("button").click();
+    await winSave(p); // no edit: «Сохранить» is dimmed and the helper closes by «Закрыть» (#3830 п.2)
     await gone();
     await sheetGone(p);
   };
@@ -70,8 +70,8 @@ exports.run = async (h) => {
   };
   const waitRuns = (n) => p.waitForFunction(([k, want]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").length === want, [KEY, n], { timeout: 8000 });
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -128,10 +128,11 @@ exports.run = async (h) => {
   await tid("attr-ds-size").waitFor({ timeout: 5000 });
   await choose("attr-ds-size", "3x4");
   await p.waitForFunction(() => /3×4/.test(document.querySelector('[data-testid="draw-new-defaults"]')?.textContent || ""), null, { timeout: 5000 });
-  // the title on top of the window, as a downspout's own; no ✕ — «Закрыть / Сохранить» at the bottom (#2987, DS §7.3)
-  const title = await tid("draw-new-defaults").innerText();
-  h.expect(/^Новые downspout/.test(title.trim()), `«Новые downspout» on top (${JSON.stringify(title.slice(0, 60))})`);
-  h.expect((await tid("sheet-close").count()) === 0 && (await tid("draw-panel-close").count()) === 0, "no ✕ in the window");
+  // spec 72 С2 (#3300): the same window as a downspout's own, titled «Для новых downspout» — in the sheet's head with ✕ on the phone,
+  // on top of the side column wider; «Закрыть / Сохранить» at the bottom (DS §7.3)
+  const title = await tid(wide ? "draw-new-title" : "sheet-title").innerText();
+  h.expect(/^Для новых downspout$/.test(title.trim()), `«Для новых downspout» is the title (${JSON.stringify(title.slice(0, 60))})`);
+  if (!wide) h.expect((await tid("sheet-close").count()) === 1, "the sheet's ✕ in its head");
   h.expect((await tid("attr-win-close").count()) === 1 && (await tid("attr-win-save").count()) === 1, "«Закрыть» and «Сохранить» at the bottom");
   await closeNew();
   // a new downspout is 3×4; the one put before keeps the company's size
@@ -143,7 +144,7 @@ exports.run = async (h) => {
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await openNew("line");
-  h.expect((await chosen("attr-color")) === "Brown", `after a reload: «Новые gutter» still brown (${await chosen("attr-color")})`);
+  h.expect((await chosen("attr-color")) === "Brown", `after a reload: «Для новых gutter» still brown (${await chosen("attr-color")})`);
   // «Как в настройках компании»: white again (as in the company's settings), kept by «Сохранить»
   await tid("draw-new-defaults-reset").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-new-defaults-reset"]'), null, { timeout: 5000 });
@@ -157,7 +158,7 @@ exports.run = async (h) => {
   h.expect(newest.attrs.color === "white", `after «Сбросить»: a new gutter is white again (${newest.attrs.color})`);
   // «Для новых водостоков» after the reload: still 3×4; «Сбросить» — the company's size
   await openNew("ds");
-  h.expect(/3×4/.test(await chosen("attr-ds-size")), `after a reload: «Новые downspout» still 3×4 (${await chosen("attr-ds-size")})`);
+  h.expect(/3×4/.test(await chosen("attr-ds-size")), `after a reload: «Для новых downspout» still 3×4 (${await chosen("attr-ds-size")})`);
   await tid("draw-new-defaults-reset").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-new-defaults-reset"]'), null, { timeout: 5000 });
   h.expect(!/3×4/.test(await chosen("attr-ds-size")), "«Сбросить»: the company's size again");
@@ -181,7 +182,7 @@ exports.run = async (h) => {
     const [x, yy] = at ?? [sb.x + sb.width * 0.45, sb.y + sb.height * 0.45];
     await doubleTapUntil(p, x, yy, { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the gutter's own window");
   }
-  h.expect(/Gutter/.test(await tid("attr-panel").first().innerText()), "a gutter's window (not a downspout's)");
+  h.expect(/^Gutter \d+$/.test((await tid(wide ? "attr-title" : "sheet-title").first().innerText()).trim()), "a gutter's window (not a downspout's)");
   await choose("attr-color", "brown");
   await tid("attr-also-new").click();
   await winSave(p);

@@ -13,7 +13,7 @@ import { useI18n } from "@/i18n";
 import { IconButton, ProgressBar, Segmented } from "@/ui/controls";
 import { TextField } from "@/ui/controls";
 import { MonthArrows, MonthPick, useMonthHead } from "@/ui/dayStrip";
-import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimerLine, TonePill } from "@/ui/figures";
+import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimeStack, TimerLine, TonePill } from "@/ui/figures";
 import { GroupHairline, GroupHead, GroupRowBody, ListGroup, useGroupEdge } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
 import { FitTitle, HeadStatus } from "@/ui/templates/screenHeader";
@@ -155,10 +155,20 @@ export function PartsVisual() {
         <StatTile icon="invoice" label={t("ds.vis.owed")} value="$4,120" testID="showcase-vis-t4-d" />
       </StatGrid>
       <RowView gap={rhythm.cardGap}>
-        <IntervalPlate from="8:30" to="12:30" />
-        <IntervalPlate from="8:30" to="12:30" near />
+        <IntervalPlate from="8:30 AM" to="12:30 PM" />
+        <IntervalPlate from="8:30" to="12:30 PM" near />
         <IntervalPlate from={t("ds.vis.work")} to="" />
       </RowView>
+      {/* #3653/#3655: the time of a visit in the CALENDAR (План «День» / «Неделя») — AM/PM two small letters in a column beside the
+          digits; `lg` — the calendar row's hour (GroupRow `lead={{ time, stack }}`), `sm` — the interval plate. Elsewhere the time is text */}
+      <View testID="showcase-vis-time-stack">
+        <RowView gap={rhythm.cardGap}>
+          <TimeStack size="lg" text="8:30 AM" said testID="showcase-vis-time-lg" />
+          <TimeStack size="lg" text="12:30 PM" said />
+          <TimeStack text="8:30 AM" said testID="showcase-vis-time-sm" />
+          <TimeStack text="12:30 PM" said />
+        </RowView>
+      </View>
       <Card>
         <FitTitle text="Sarah Mitchell-Rodriguez Residence" />
         <HeadStatus status="info" label={t("st.sent")} onPress={said(t("st.sent"))} testID="showcase-vis-head-status" />

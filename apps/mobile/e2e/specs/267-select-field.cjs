@@ -3,7 +3,7 @@
  * - a row: the label on the left, the value on the right; nothing chosen — «Выберите»;
  * - a tap opens the menu at the row with the choices, the chosen one marked; a pick sets the value and closes it;
  * - Esc closes the menu without a change; an error line stands under the row;
- * - #3571 (DS А2, #3429): six items on a screen 390 high — the whole menu inside it; seven and more — a list sheet, not a menu.
+ * - #3635 (DS А2, Б0): six items on a screen 390 high — the whole menu inside it; twelve — the sheet-list, not a menu.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
 
@@ -59,26 +59,30 @@ exports.run = async (h) => {
   await p.getByRole("menu").locator("visible=true").waitFor({ state: "detached", timeout: 3000 });
   h.expect(!/Выберите единицу/.test(await errField.innerText()), "choosing in the field itself clears its error");
 
-  // six items on a screen 390 high (a phone on its side): the whole menu stays inside the screen
+  // a screen 390 high (a phone on its side), DS А2 / Б0 (#3429, #3635): six items — the whole menu inside the screen;
+  // twelve — not a menu but the sheet-list, its last item chosen after a scroll
   const vp = p.viewportSize();
   await p.setViewportSize({ width: vp.width, height: 390 });
-  await chosen.scrollIntoViewIfNeeded();
-  await chosen.getByRole("button").first().click();
+  const six = vis("showcase-select-chosen");
+  await six.scrollIntoViewIfNeeded();
+  await six.getByRole("button").first().click();
   const sm = p.getByRole("menu").locator("visible=true").last();
   await sm.waitFor({ timeout: 3000 });
   const sb = await sm.boundingBox();
   h.expect(sb.y >= 0 && sb.y + sb.height <= 391, `the 6-item menu is inside a 390-high screen (${sb.y}..${sb.y + sb.height})`);
   await pressEscUntilClosed(p, sm);
+  const long = vis("showcase-select-long");
+  await long.scrollIntoViewIfNeeded();
+  h.expect((await vis("showcase-select-long-button").getAttribute("aria-haspopup")) === "dialog", "twelve: the field opens a list, not a menu");
+  await long.getByRole("button").first().click();
+  await vis("showcase-select-long-picker").waitFor({ timeout: 3000 });
+  h.expect((await p.getByRole("menu").locator("visible=true").count()) === 0, "twelve: no menu");
+  h.expect((await p.getByTestId("showcase-select-long-picker-search").locator("visible=true").count()) === 0, "twelve: no search (it comes from 13)");
+  const last = vis("showcase-select-long-picker-a12");
+  await last.scrollIntoViewIfNeeded();
+  await last.click();
+  await p.getByTestId("showcase-select-long-picker").locator("visible=true").waitFor({ state: "detached", timeout: 3000 });
+  await p.waitForFunction(() => /a12/.test(document.querySelector('[data-testid="showcase-select-long"]')?.textContent ?? ""), null, { timeout: 3000 });
   await p.setViewportSize(vp);
 
-  // seven items: not a menu — the list sheet (DS А2, #3429); a pick fills the field and closes it
-  const seven = vis("showcase-select-seven");
-  await seven.scrollIntoViewIfNeeded();
-  h.expect((await vis("showcase-select-seven-button").getAttribute("aria-haspopup")) === "dialog", "seven: the field opens a list, not a menu");
-  await vis("showcase-select-seven-button").click();
-  await vis("showcase-select-seven-picker").waitFor({ timeout: 3000 });
-  h.expect((await p.getByRole("menu").locator("visible=true").count()) === 0, "seven: no menu");
-  h.expect((await p.getByTestId("showcase-select-seven-picker-search").locator("visible=true").count()) === 0, "seven: no search (it comes past twelve)");
-  await vis("showcase-select-seven-picker-a7").getByRole("button").first().click();
-  await p.waitForFunction(() => /a7/.test(document.querySelector('[data-testid="showcase-select-seven"]')?.textContent ?? ""), null, { timeout: 3000 });
 };

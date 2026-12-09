@@ -44,7 +44,7 @@ export const SCREENS: ShowcaseScreen[] = [
   // #2745: the tokens first — the still ones (colour, text, spacing), then motion
   { id: "base", title: "ds.scr.base", hint: "ds.scr.baseHint", icon: "eye", ds: "§3–§4", where: "ds.where.base", group: "tokens" },
   { id: "spacing", title: "ds.sec.layout", hint: "ds.scr.spacingHint", icon: "ruler", ds: "§5", where: "ds.where.spacing", group: "tokens" },
-  { id: "motion", title: "ds.sec.motion", hint: "ds.scr.motionHint", icon: "timer", ds: "§14", where: "ds.where.motion", group: "tokens" },
+  { id: "motion", title: "ds.sec.motion", hint: "ds.scr.motionHint", icon: "stopwatch", ds: "§14", where: "ds.where.motion", group: "tokens" },
   { id: "buttons", title: "ds.scr.buttons", hint: "ds.scr.buttonsHint", icon: "cursor", ds: "§7", where: "ds.where.buttons" },
   { id: "selectors", title: "ds.sec.selectors", hint: "ds.scr.selectorsHint", icon: "sliders", ds: "§9", where: "ds.where.selectors" },
   { id: "windows", title: "ds.sec.windows", hint: "ds.scr.windowsHint", icon: "copy", ds: "§10", where: "ds.where.windows" },
@@ -62,7 +62,9 @@ export const SCREENS: ShowcaseScreen[] = [
 
 export const SECTIONS: ShowcaseSection[] = [
   { id: "windows", screen: "windows", ds: "§10", title: "ds.sec.windows", tokenGroups: [], components: ["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog"] },
-  { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
+  { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
+  { id: "checklist", screen: "choice", ds: "§9", title: "ds.chk.title", tokenGroups: [], components: ["ChecklistProgress", "CheckList"] },
+  { id: "arc-picker", screen: "selectors", ds: "§9б.6а", title: "ds.arc.title", tokenGroups: [], components: ["ArcColorPicker", "FullscreenOverlay"] },
   { id: "choice", screen: "choice", ds: "§9", title: "ds.scr.choice", tokenGroups: [], components: ["OptionRow", "OptionRows", "OptionTiles", "CheckMark", "ToggleRow", "Toggle", "PctUsdField", "MultiValueField", "ActionRow", "MetaLine", "StatusChip", "DoneCircle", "FracKeys"] },
   // #3388 (founder «да» 02.12.2026, #3429): the rows of choice windows — a value (ChoiceList) and do-now actions (ActionList)
   { id: "choice-windows", screen: "choice", ds: "§9в", title: "ds.cw.title", tokenGroups: [], components: ["ChoiceRow", "ChoiceList", "ChoiceGroup", "ActionList", "PeopleField", "PeoplePicker", "StatusMenu"] },
@@ -79,10 +81,10 @@ export const SECTIONS: ShowcaseSection[] = [
   { id: "tokens-motion", screen: "motion", ds: "§14", title: "ds.sec.motion", tokenGroups: ["motion", "timing"], components: [] },
   { id: "parts-object", screen: "parts", ds: "§12.11", title: "ds.sec.protoObject", tokenGroups: [], components: ["ObjectHeader", "IconRow", "MainStep", "SummaryLine", "Collapsible", "AccessNote", "ViewSteps", "StepLine"] },
   // the visual language (DS §12.12, founder 21.11, #2350): the parts by its numbers, as the screens use them
-  { id: "parts-visual", screen: "parts", ds: "§12.12", title: "ds.sec.visual", tokenGroups: ["rhythm"], components: ["NumberTrio", "ProgressWords", "TonePill", "FigureRow", "CountPill", "TimerLine", "IntervalPlate", "TimeSlot", "HatchPlate", "ProgressBar", "Segmented"] },
-  { id: "parts-lists", screen: "parts", ds: "§12.11", title: "ds.sec.protoLists", tokenGroups: [], components: ["DayCell", "MonthHead", "MonthArrows", "MonthPick", "DayStrip", "GroupedList", "ListGroup", "GroupRow", "SwipeRow", "GroupHead", "GroupRowBody", "GroupHairline", "FilterBar", "ChoiceChips", "StatTile", "StatGrid", "StatusPill", "NowCard", "ModeRow", "ModeToggle"] },
+  { id: "parts-visual", screen: "parts", ds: "§12.12", title: "ds.sec.visual", tokenGroups: ["rhythm"], components: ["NumberTrio", "ProgressWords", "TonePill", "FigureRow", "CountPill", "TimerLine", "IntervalPlate", "TimeSlot", "TimeStack", "HatchPlate", "ProgressBar", "Segmented"] },
+  { id: "parts-lists", screen: "parts", ds: "§12.11", title: "ds.sec.protoLists", tokenGroups: [], components: ["DayCell", "WeekStrip", "MonthHead", "MonthArrows", "MonthPick", "DayStrip", "GroupedList", "ListGroup", "GroupRow", "SwipeRow", "GroupHead", "GroupRowBody", "GroupHairline", "FilterBar", "ChoiceChips", "StatTile", "StatGrid", "StatusPill", "NowCard", "ModeRow", "ModeToggle"] },
   // поток Г: the five screen templates (src/ui/templates/*) and their shared parts, in their showcase frame
-  { id: "parts-templates", screen: "parts", ds: "§12.11", title: "ds.sec.protoTemplates", tokenGroups: [], components: ["OverviewScreen", "ListScreen", "ObjectScreen", "EditorScreen", "CalendarScreen", "CreateButton", "MoreButton", "ConfirmSheet", "HeaderIcons", "HeaderIcon", "HeaderButton", "HeaderBar", "HeaderBig", "HeaderAvatar", "HeaderBack", "HeaderClose", "HeaderPlate", "HeaderFade", "HeaderScroll", "HeaderStill", "FitTitle", "HeadStatus", "SheetHead", "DemoPlate", "DemoDot", "TemplateFrame"] },
+  { id: "parts-templates", screen: "parts", ds: "§12.11", title: "ds.sec.protoTemplates", tokenGroups: [], components: ["OverviewScreen", "ListScreen", "ObjectScreen", "EditorScreen", "CalendarScreen", "ModulePage", "CreateButton", "MoreButton", "ConfirmSheet", "HeaderIcons", "HeaderIcon", "HeaderButton", "HeaderBar", "HeaderBig", "HeaderAvatar", "HeaderBack", "HeaderClose", "HeaderPlate", "HeaderFade", "HeaderScroll", "HeaderStill", "FitTitle", "HeadStatus", "SheetHead", "DemoPlate", "DemoDot", "TemplateFrame"] },
   { id: "tokens-print", screen: "base", ds: "§19", title: "ds.sec.print", tokenGroups: ["print", "drawingPrint", "shopSheet"], components: [] },
 ];
 
@@ -103,10 +105,8 @@ export const UI_PENDING: readonly string[] = [
  * screen and drawn by no showcase file. A screen starts using one — it leaves this list for a section, shown, in the same PR.
  */
 export const UI_UNUSED: Record<string, string> = {
-  "CheckList": "the visit checklist of the visual language (§12.12); no screen draws it yet",
   "ObjectHeaderBar": "the compact «‹ Имя ⌄ ⋯» bar of an object's header on scroll (§12.11 wave 3); no screen puts it in its header yet",
   "ButtonMenu": "a button with a «˅» menu (ui/pairs.tsx); no screen uses it",
-  "WeekStrip": "seven day cells in a row (ui/dayStrip.tsx); the Plan draws DayStrip / DayCell, not this",
 };
 
 /**
@@ -115,7 +115,6 @@ export const UI_UNUSED: Record<string, string> = {
  * nothing in src outside the showcase — a screen starts using it, the mark leaves this list the same PR.
  */
 export const UNUSED_TOKENS: Record<string, string> = {
-  "size.controlSm": "28 — the old small control; buttons are component.button sm / md / phone",
   "size.controlLg": "40 — the old phone button; buttons are component.button.phone",
   "size.field": "34 — the old field height; fields are component.field h / phone",
 };

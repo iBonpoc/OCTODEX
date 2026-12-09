@@ -59,7 +59,7 @@
   --size-field-phone: 44px;
   --size-icon-xs: 14px;
   --size-icon-sm: 18px;
-  --size-icon-md: 24px;
+  --size-icon-md: 25px;
   --size-icon-lg: 28px;
   --size-icon-stroke: 1.75;
   --size-statusbar-h: 44px;
@@ -164,6 +164,9 @@
   --component-button-glyph: 22px;
   --component-field-h: 40px;
   --component-field-phone: 44;
+  --component-float-field-label-scale: 0.75;
+  --component-float-field-notch-pad: 4;
+  --component-float-field-focus-w: 2;
   --component-chip-h: 24px;
   --component-chip-px: 10px;
   --component-segmented-h: 36px;
@@ -272,12 +275,18 @@
   --component-menu-max-rows: 6.5;
   --component-select-menu-max-w: 280;
   --component-select-menu-gap: 6;
-  --component-select-menu-max-items: 12;
+  --component-select-menu-max-items: 6;
   --component-select-menu-max-chars: 22;
   --component-select-search-from: 13;
   --component-select-thumb: 40px;
   --component-select-swatch-field: 18px;
   --component-select-swatch-row: 24px;
+  --component-arc-picker-card-w: 300px;
+  --component-arc-picker-card-h: 375px;
+  --component-arc-picker-phone-share: 0.72;
+  --component-arc-picker-strip-h: 64px;
+  --component-arc-picker-step-deg: 7;
+  --component-arc-picker-min-scale: 0.85;
   --component-row-option: 48;
   --component-choice-row-sub: 56;
   --component-choice-row-avatar: 32;
@@ -289,6 +298,7 @@
   --component-list-row-h: 56px;
   --component-list-row-inset: 64px;
   --component-list-row-time-w: 52px;
+  --component-list-row-time-stack-w: 60;
   --component-stat-tile-h: 112px;
   --component-stat-tile-h-sm: 92;
   --component-stat-tile-icon: 28px;
@@ -301,11 +311,11 @@
   --component-status-pill-pad-l: 7px;
   --component-status-pill-pad-r: 9px;
   --component-status-pill-h-menu: 32;
-  --component-check-list-dot: 20px;
-  --component-check-list-row: 34px;
-  --component-check-list-line: 1px;
+  --component-check-list-dot: 22px;
+  --component-check-list-row: 44px;
   --component-check-list-dash: 1.5;
-  --component-check-list-glyph: 13px;
+  --component-check-list-glyph: 14px;
+  --component-check-list-bar: 4px;
   --component-figure-row-h: 64px;
   --component-figure-row-icon: 40px;
   --component-figure-row-icon-radius: 13;
@@ -316,6 +326,9 @@
   --component-time-slot-meridiem: 6;
   --component-time-slot-meridiem-line: 4.5;
   --component-time-slot-meridiem-shift: 1;
+  --component-time-slot-meridiem-lg: 8;
+  --component-time-slot-meridiem-line-lg: 6;
+  --component-time-slot-meridiem-shift-lg: 1;
   --component-total-fold-down: 24;
   --component-total-fold-up: 8;
   --component-round-button-header: 40;
@@ -334,7 +347,6 @@
   --component-main-step-reason-gap: 4;
   --component-object-header-max-h: 104;
   --component-object-header-collapse-at: 24;
-  --component-header-icon: 36;
   --component-main-bar: 44;
   --component-header-row: 48px;
   --component-header-big: 64;
@@ -453,7 +465,7 @@
   --c-drawing-story-3: #0B6E50;
   --c-tape-mark-fill: #E2C15E;
   --c-tape-mark-text: #1C1A12;
-  --c-tape-needle: #D70015;
+  --c-tape-value: #9A2C22;
   color-scheme: light;
 }
 
@@ -528,7 +540,7 @@
     --c-drawing-story-3: #7CEBC6;
     --c-tape-mark-fill: #E2C15E;
     --c-tape-mark-text: #1C1A12;
-    --c-tape-needle: #FF453A;
+    --c-tape-value: #F09A90;
     color-scheme: dark;
   }
 }
@@ -603,6 +615,6 @@
   --c-drawing-story-3: #7CEBC6;
   --c-tape-mark-fill: #E2C15E;
   --c-tape-mark-text: #1C1A12;
-  --c-tape-needle: #FF453A;
+  --c-tape-value: #F09A90;
   color-scheme: dark;
 }

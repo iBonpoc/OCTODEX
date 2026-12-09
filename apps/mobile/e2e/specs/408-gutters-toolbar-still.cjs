@@ -5,7 +5,7 @@
  * very edge; the chip and the hints are above it. Here: the toolbar stays where it is while the chip comes and goes, and a gutter
  * right under the «Водосток» cell gets nothing from taps on the cell. Every view. Finds things by testID / stored elements.
  */
-const { skipLength, pastDoubleTap } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -44,8 +44,8 @@ exports.run = async (h) => {
     await p.waitForFunction((want) => { const t = [...document.querySelectorAll('[data-testid="draw-toolbar"]')].find((e) => e.offsetParent)?.getBoundingClientRect(); return !!t && (want === "bottom" ? t.width > t.height : t.height > t.width); }, k, { timeout: 5000 });
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

@@ -66,8 +66,8 @@ exports.run = async (h) => {
 
   // #3571 (rule 32, «Витрина — как есть»): an unused size token says so; «Детали экранов» is `parts`, with no prototype in it
   await h.go("/settings/design-system/spacing");
-  await vis("token-size.controlSm").waitFor({ timeout: 5000 });
-  h.expect((await p.getByTestId("token-unused-size.controlSm").count()) === 1, "size.controlSm is marked «не используется»");
+  await vis("token-size.controlLg").waitFor({ timeout: 5000 });
+  h.expect((await p.getByTestId("token-unused-size.controlLg").count()) === 1, "size.controlLg is marked «не используется»");
   h.expect((await p.getByTestId("token-unused-size.fieldPhone").count()) === 0, "size.fieldPhone is used — no mark");
   await h.go("/settings/design-system/parts");
   await vis("showcase-parts-lists").waitFor({ timeout: 8000 });

@@ -10,6 +10,7 @@
  * - a tech: no «Копировать», no «Изменить строки».
  * Test prices («тестовые», rule 9). By testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const T_MOD = "tpl-e2e-199-mod";
 const T_OWN = "tpl-e2e-199-own";
@@ -60,8 +61,8 @@ exports.run = async (h) => {
   h.expect(/Водостоки \(Gutters\)/.test(chk) && !/Модуль: gutters/.test(chk), `the module's name on the checklist card: ${chk}`);
 
   // switched on: the module's own starters are offered (the core has none; #1323)
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => !!(await h.db()).company?.modules?.gutters?.enabled, "Gutters on");
   await h.go("/estimate/templates");
   await tid(`est-tpl-${T_OWN}`).waitFor({ timeout: 8000 });

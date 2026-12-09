@@ -5,7 +5,7 @@
  * sheet; two taps on the empty place — the whole drawing; with «Водосток» two quick taps on a gutter put ONE downspout. «Вписать» left
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone } = require("../gutters.cjs");
+const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -28,8 +28,8 @@ exports.run = async (h) => {
     await sheetGone(p);
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -74,21 +74,29 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   await doubleTap(p, capAt[0], capAt[1]);
   await tid("end-sheet").waitFor({ timeout: 5000 });
-  // «без заглушки»: the end has no cap (stored in the gutter's geometry), «с заглушкой» puts it back
+  // «Удалить End Cap» (#3443): an action at once — the window closes, the end has no cap (stored in the gutter's geometry)
   await tid("end-cap-off").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && !e.deletedAt && e.geom.noCap && e.geom.noCap.some(Boolean)), KEY, { timeout: 8000 });
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 1, null, { timeout: 5000 });
-  // closed and opened again: a double tap on the end WITHOUT a cap opens «Конец желоба» (not the gutter's properties) — «с заглушкой» is there (review of #1366)
-  await closeSheet();
+  await sheetGone(p);
+  // opened again: a double tap on the end WITHOUT a cap opens the end's window (not the gutter's properties) — «Поставить End Cap» is
+  // there (review of #1366) and puts the cap back at once
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
   await doubleTap(p, capAt[0], capAt[1]);
   await tid("end-sheet").waitFor({ timeout: 5000 });
+  h.expect((await tid("end-cap-off").count()) === 0, "an end without a cap: no «Удалить End Cap»");
+  {
+    // the face's row names where THIS end's cap goes after the flip — not the title's letter (design-review #3443: here it said «L» under «End Cap · L»)
+    const was = (await tid("sheet-title").innerText()).trim().slice(-1);
+    const says = ((await tid("end-flip").innerText()).match(/\b([LR])\b/) || [])[1];
+    h.expect(says && says !== was, `the face's row says the other side (title ${was}, row ${says})`);
+  }
+  await h.shot("end");
   await tid("end-cap-on").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 });
-  await p.waitForFunction((k) => !((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && !e.deletedAt && e.geom.noCap && e.geom.noCap.some(Boolean)), KEY, { timeout: 8000 }); // «с заглушкой»: the mark is gone from the saved copy too
-  await h.shot("end");
-  await closeSheet();
+  await p.waitForFunction((k) => !((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && !e.deletedAt && e.geom.noCap && e.geom.noCap.some(Boolean)), KEY, { timeout: 8000 }); // «Поставить»: the mark is gone from the saved copy too
+  await sheetGone(p);
 
   // #1855 (founder 16.11: «выбираю End Cap и нажимаю удалить — удаляется весь желоб»): one tap on a cap picks the cap — the chip
   // says «End cap» — and 🗑 takes the cap off; the gutter stays; «Отменить» puts the cap back
@@ -100,11 +108,12 @@ exports.run = async (h) => {
   await tid("draw-delete").getByRole("button").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 1, null, { timeout: 5000 }).catch(() => h.expect(false, "🗑 on the picked cap: one cap left"));
   h.expect((await els()).filter((e) => e.kind === "run").length === runsN, `🗑 on the picked cap: the gutter stays (${runsN} → ${(await els()).filter((e) => e.kind === "run").length})`);
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => e.getClientRects().length && /End cap/.test(e.textContent || "")), null, { timeout: 5000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => e.getClientRects().length && /End [Cc]ap/.test(e.textContent || "")), null, { timeout: 5000 });
   // the toast's «Отменить» arms after `motion.doubleTapMs` (a second tap of a double tap never undoes): pressed once it is armed
   const armedAt = await p.evaluate(() => performance.now());
   await p.waitForFunction((t0) => performance.now() - t0 > 400, armedAt, { polling: 50 });
-  await p.locator('[data-testid="toast-text"]', { hasText: "End cap" }).locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
+  // the window's own «Удалить» / «Поставить» toasts (#3443) can still stand: the newest is the 🗑's
+  await p.locator('[data-testid="toast-text"]', { hasText: /End [Cc]ap/ }).last().locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 }).catch(() => h.expect(false, "«Отменить»: the cap is back"));
 
   // the same as rows of «⋯» (a screen reader has no double tap): «Конец желоба · L/R» of the picked gutter's free ends, and «Свойства» on the phone
@@ -112,7 +121,7 @@ exports.run = async (h) => {
     await p.getByTestId("draw-who").locator("visible=true").getByRole("button").click();
     await p.getByText(re).last().click();
   };
-  await menuRow(/^Конец gutter · [LR]$/);
+  await menuRow(/^Gutter end · [LR]$/);
   await tid("end-sheet").waitFor({ timeout: 5000 });
   await closeSheet();
   if (!wide) {

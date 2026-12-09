@@ -98,7 +98,7 @@ import { madeOnQueue } from "../src/data/outboxDeps";
 import type { Company } from "../src/data/types";
 import { companyFromDb, companyToDb } from "../src/cloud/companyMap";
 import {
-  activeModules, allModules, companyModulesFromRows, discoverModules, enabledLocally, moduleActive, moduleDef, moduleState, moduleUsable, registerModule, withoutTerm,
+  activeModules, allModules, companyModulesFromRows, modulePageGroups, discoverModules, enabledLocally, moduleActive, moduleDef, moduleState, moduleUsable, registerModule, withoutTerm,
   type CompanyModule,
 } from "../src/modules/registry";
 import gutters from "../src/modules/gutters/module";
@@ -462,5 +462,33 @@ describe("unit:modules — the module's tab never goes silently (founder 18.11: 
     expect(tabsOf(co(cm({ trialEndsAt: iso(NOW - DAY), paidUntil: iso(NOW + DAY) })), "director", NOW)).toHaveLength(1);
     expect(tabsOf(co(cm({ enabled: false, trialEndsAt: iso(NOW + DAY) })), "director", NOW)).toEqual([]);
     expect(tabsOf(co(), "director", NOW)).toEqual([]);
+  });
+});
+
+describe("unit:modules — #3247 the module's page and the job's place (spec 71)", () => {
+  it("a module with no `page` yet shows its `settings` rows on its page, in one group", () => {
+    const noPage = { ...gutters, places: { settings: gutters.places?.settings } } as typeof gutters;
+    const g = modulePageGroups(noPage, { role: "director" }, undefined, "mod.page.groupWork");
+    const ids = (gutters.places?.settings?.({ role: "director" }, undefined) ?? []).map((a) => a.id);
+    expect(g.map((x) => x.key)).toEqual(["mod.page.groupWork"]);
+    expect(g[0]!.rows.map((a) => a.id)).toEqual(ids);
+  });
+  it("`page` rows keep their groups in their first order; a row without a group goes to the fallback", () => {
+    const def = { ...gutters, key: "pagedemo", places: { page: () => [
+      { id: "a", labelKey: "mod.title", icon: "note", href: "/a", groupKey: "mod.page.groupWork" },
+      { id: "b", labelKey: "mod.title", icon: "box", href: "/b", groupKey: "mod.page.groupSettings" },
+      { id: "c", labelKey: "mod.title", icon: "pencil", href: "/c" },
+    ] } } as unknown as Parameters<typeof registerModule>[0];
+    const g = modulePageGroups(def, { role: "director" }, undefined, "mod.page.groupWork");
+    expect(g.map((x) => [x.key, x.rows.map((a) => a.id)])).toEqual([["mod.page.groupWork", ["a", "c"]], ["mod.page.groupSettings", ["b"]]]);
+  });
+  it("the job's place gets the job, its client and property; nothing while the module is off", () => {
+    const seen: unknown[] = [];
+    registerModule({ ...gutters, key: "jobdemo", places: { job: (ctx: { jobId?: string }) => (seen.push(ctx), [{ id: "m", labelKey: "mod.title", icon: "measure", href: `/x?job=${ctx.jobId}` }]) } } as unknown as Parameters<typeof registerModule>[0]);
+    const company = { modules: { jobdemo: { enabled: true, settings: {}, rowVersion: 1, unlimited: true } } } as unknown as Company;
+    const acts = placeActions("job", company, { role: "tech", jobId: "j3", propertyId: "p3", customerId: "c3" });
+    expect(acts.map((a) => [a.module, a.id, a.href])).toEqual([["jobdemo", "m", "/x?job=j3"]]);
+    expect(seen[0]).toMatchObject({ jobId: "j3", propertyId: "p3", customerId: "c3", role: "tech" });
+    expect(placeActions("job", { modules: {} } as unknown as Company, { role: "tech", jobId: "j3" })).toEqual([]);
   });
 });

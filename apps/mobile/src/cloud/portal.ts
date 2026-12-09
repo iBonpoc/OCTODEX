@@ -3,6 +3,7 @@
  * Cloud: public.portal_estimate / public.portal_accept (security definer, anon) — no costs ever leave the server.
  * Demo: the same shape built from the data on this device (the contractor shows the page to the client).
  */
+import { contractParts } from "@/features/changeOrder/contractParts";
 import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { clientDoc } from "@/features/estimateDoc";
 import { termsByLangFrom, termsForClient } from "@/features/estimateTerms";
@@ -41,6 +42,9 @@ export interface PortalData {
   depositPaid: boolean;
   /** issued invoices of the job (client pays them on this page) */
   invoices: { id: string; number?: string; title?: string; kind: string; totalCents: number; paidCents: number; dueDate?: string; pendingCents: number }[];
+  /** #3852 (spec 82 §14.4): the job's sum and the approved change orders in it, by number — the server's
+   *  portal_estimate.contract_total / change_orders (20261117970000); absent before the job, or without a change order */
+  contract?: { totalCents: number; changeOrders: { seq?: number; number?: string; cents: number }[] };
   /** the client's language for this page and its PDF (rule 7); from the server: portal_estimate.doc_language */
   lang: DocLang;
   /** #1304: the «Terms & conditions» the client reads above the signature — the estimate's own text, or (an estimate made
@@ -71,6 +75,8 @@ type Raw = {
   approval?: { option_id: string; signer_name: string; signed_at: string; signature_svg?: string; selection?: { addon_ids?: string[]; total?: number; deposit?: number }; channel?: string; device_user?: string | null } | null;
   deposit_paid?: boolean;
   invoices?: { id: string; number?: string; title?: string; kind: string; total: number; paid: number; due_date?: string }[];
+  contract_total?: number | null;
+  change_orders?: { seq?: number; number?: string; cents: number }[] | null;
   doc_language?: string;
   simulated_pay?: boolean;
   online_pay?: boolean;
@@ -79,6 +85,13 @@ type Raw = {
   valid_until?: string | null;
   countersign?: { signer_name: string; signer_title?: string | null; his?: string | null; signed_at: string; signature_svg?: string } | null;
 };
+
+/** #3852: only a job with an approved change order shows its parts; a bad row (no sum) is left out, never a crash */
+export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders">): PortalData["contract"] {
+  const cos = Array.isArray(r.change_orders) ? r.change_orders.filter((c) => c && Number.isFinite(Number(c.cents))) : [];
+  if (r.contract_total == null || !Number.isFinite(Number(r.contract_total)) || !cos.length) return undefined;
+  return { totalCents: Number(r.contract_total), changeOrders: cos.map((c) => ({ seq: c.seq == null ? undefined : Number(c.seq), number: c.number ?? undefined, cents: Number(c.cents) })) };
+}
 
 export function fromRaw(r: Raw): PortalData {
   const p = r.property ?? {};
@@ -121,6 +134,7 @@ export function fromRaw(r: Raw): PortalData {
     simulatedPay: r.status !== "closed" && r.simulated_pay === true,
     // an older server has neither: no online payment, nothing on its way
     onlinePay: r.status !== "closed" && r.online_pay === true,
+    contract: contractFromRaw(r),
     invoices: (r.invoices ?? []).map((i) => ({
       id: i.id, number: i.number, title: i.title ?? undefined, kind: i.kind, totalCents: Number(i.total), paidCents: Number(i.paid), dueDate: i.due_date,
       pendingCents: Number(r.pending?.[i.id] ?? 0) || 0,
@@ -177,6 +191,12 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
     simulatedPay: demo, // the demo on this phone only: a cloud company's preview never records a payment
     preview: !demo,
     onlinePay: false, // Stripe needs the server
+    contract: (() => {
+      const job = db.jobs.find((x) => x.estimateId === e.id && !x.cancelledAt);
+      const parts = job ? contractParts(db, job.id) : [];
+      const cos = parts.flatMap((p) => (p.kind === "co" ? [{ seq: p.seq, number: p.number, cents: p.cents }] : []));
+      return job && cos.length ? { totalCents: job.amountCents, changeOrders: cos } : undefined;
+    })(),
     invoices: (() => {
       const job = db.jobs.find((x) => x.estimateId === e.id);
       return job

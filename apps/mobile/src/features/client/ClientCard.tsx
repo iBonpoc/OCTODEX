@@ -24,7 +24,8 @@ import { callPlaceForClient } from "@/features/comms/comms";
 import { PeopleSheet, StatusSheet, TagsSheet } from "@/features/client/ClientSheets";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { clientSectionKeys, jobChain, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
-import { clientMeasureHref, clientPlaceCtx } from "@/features/client/clientMeasure";
+import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
+import { useModulePress } from "@/modules/ModulePlaces";
 import { ClientContacts } from "@/features/client/ClientContacts";
 import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
@@ -86,7 +87,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const sms = (p?: Person) => (tel || p ? setWriting({ owner: { type: "customer", id: c.id }, person: p ?? main }) : mail ? Linking.openURL(mail).catch(() => {}) : undefined);
   const route = (p: Property) => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(propertyMapQuery(p))}`).catch(() => {});
   // #2996: «Замер» is the measuring module's measurement (never a new estimate); no such module — no icon
-  const measureHref = canServe(db, c.id) ? clientMeasureHref(db, role, clientPlaceCtx(db, c.id, r.leadIds, r.properties)) : undefined;
+  // #3247: the icon presses the module's action as its row did (#2271): several addresses — their sheet on the card, none — a line
+  const measureAct = canServe(db, c.id) ? clientMeasureAction(db, role, clientPlaceCtx(db, c.id, r.leadIds, r.properties)) : undefined;
+  const measureActs = measureAct ? [measureAct] : [];
+  const measure = useModulePress(measureActs);
   /** v2 «быстрые действия»: five icons 44 with their words — one order on every object (#2995): Позвонить · SMS · Почта · Маршрут · Замер;
    *  what cannot be done is dimmed with the reason (VoiceOver) */
   const quick: IconRowItem[] = [
@@ -94,7 +98,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     { icon: "message", label: t("cc.sms"), a11y: `${t("cc.sms")} ${c.name}`, onPress: () => sms(), testID: "client-write", disabled: !tel || !main, reason: t("w2b.client.noPhone") },
     { icon: "mail", label: t("cl6.writeMail"), a11y: `${t("cl6.writeMail")} ${c.name}`, onPress: () => mail && Linking.openURL(mail).catch(() => {}), testID: "client-mail", disabled: !mail, reason: t("w2b.client.noMail") },
     { icon: "route", label: t("client.route"), a11y: place ? `${t("client.route")}: ${place.address}` : t("client.route"), onPress: () => place && route(place), testID: "client-route", disabled: !place, reason: t("w2b.client.noPlace") },
-    ...(measureHref ? [{ icon: "measure" as const, label: t("w2b.client.measure"), a11y: `${t("w2b.client.measure")}: ${c.name}`, onPress: () => router.push(measureHref as Href), testID: "client-measure" }] : []),
+    ...(measureAct ? [{ icon: "measure" as const, label: t("w2b.client.measure"), a11y: `${t("w2b.client.measure")}: ${c.name}`, onPress: () => measure.press(measureAct), testID: "client-measure" }] : []),
   ];
 
   /* ---------- status ---------- */
@@ -228,6 +232,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         header={{
           testID: "client-header",
           title: c.name,
+          // #3850: «CLT-0001» over the name — the number only: no kind word (#3023, founder: «дублируется слово клиент» — «‹ Клиенты» says it)
+          record: c.number?.trim() || undefined,
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
@@ -245,7 +251,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         }}
         actions={quick}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
-        now={look === "line" ? undefined : <ClientNowCard f={f} main={mainStep} />}
+        // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
+        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientNowCard f={f} main={mainStep} /></>}
         sections={look === "line" ? [] : sections}
         section={current}
         onSection={onSection}

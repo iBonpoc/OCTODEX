@@ -7,7 +7,7 @@
  *   client's property gave an address).
  * The web prints from a hidden frame: the spec reads the frame's HTML. Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, stands, sheetGone, docsFor } = require("../gutters.cjs");
+const { skipLength, openView, stands, sheetGone, docsFor, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -61,8 +61,8 @@ exports.run = async (h) => {
     order: text(await printVia("view-pdf-shop-order")),
   });
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   const d0 = await db();
   const lead = d0.leads.find((l) => l.address && l.city && !["won", "lost", "declined"].includes(l.status));

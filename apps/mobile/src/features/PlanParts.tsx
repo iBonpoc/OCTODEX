@@ -70,9 +70,9 @@ export function PlanRow({ x, onEvent, onAssign, onMove }: { x: PlanItem } & RowH
   // (a phone row has ~200 pt for the line: «работа · мастер» first, as in the wireframe v2 №2)
   void until;
   const span = x.allDay || x.at === "" ? when : null;
-  // the hour on the left (GroupRow `lead.time`: «9:00» big, «AM» small); «весь день» / a carried-over span — a calendar icon
-  const hm = span ? null : timeLead(time(x.start));
-  const lead: RowLead = hm ? { time: hm.top, sub: hm.bottom || undefined } : { icon: "calendar" };
+  // the hour on the left (GroupRow `lead.time` + `stack` — the calendar: «9:00» big, «AM» two small letters in a column beside it,
+  // #3653/#3655); «весь день» / a carried-over span — a calendar icon
+  const lead: RowLead = span ? { icon: "calendar" } : { time: time(x.start), stack: true };
   let row;
   if (x.kind === "visit") {
     const v = x.visit;
@@ -267,6 +267,8 @@ export function WeekList({ days, items, h, onDay }: { days: DayKey[]; items: Pla
                 key={r.day}
                 title={`${r.day === today ? `${t("common.today")} · ` : ""}${dayOf(r.day)}`}
                 all={{ label: t("plan.day"), onPress: () => onDay(r.day), testID: `plan-week-day-${r.day}` }}
+                // #3573 (rule 12, DS §5.5; design-reviewer): a visit is a record — each its own frame, as the day and «Главная»
+                separate
               >
                 {r.items.map((x) => (
                   <PlanRow key={`${x.kind}:${x.id}:${r.day}`} x={x} {...h} />

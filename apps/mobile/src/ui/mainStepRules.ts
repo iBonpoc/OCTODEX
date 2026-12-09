@@ -11,8 +11,7 @@ export type MainStepLayout = "single" | "pair" | "total";
 
 export function mainStepLayout(p: { second?: { label: string } | null; total?: unknown; reason?: string }): { layout: MainStepLayout; secondInMore: boolean } {
   if (p.total) return { layout: "total", secondInMore: !!p.second };
-  // the compact bar has one place on the left: the reason (why the step is held) takes it, the second one goes into «⋯»
-  if (p.second && p.reason) return { layout: "single", secondInMore: true };
+  // #3348: the hint stands OVER the buttons now (no longer in their row) — it does not push the second one into «⋯»
   if (!p.second) return { layout: "single", secondInMore: false };
   if (p.second.label.length > component.pair.labelMax) return { layout: "single", secondInMore: true };
   return { layout: "pair", secondInMore: false };
@@ -64,4 +63,14 @@ export function stackedBar(m: { row: number; right: number; need: number }, was 
   if (was) return true;
   if (!(m.row > 0 && m.right > 0 && m.need > 0)) return false;
   return m.need + space[3] + m.right > m.row;
+}
+
+/**
+ * #3878 (DS Б1 «Клавиатура»; руководитель смены 22 по ревью design-reviewer): while the keyboard is up the pinned bar (`bar`) keeps
+ * the hint that says WHY the step is early (the default — a grey or a not-ready button without its «why» is worse than the room it
+ * takes) and drops only a hint that says what WILL happen (`note`), the person is typing. The loading line (spinner, «Не получилось»)
+ * always stays; `top` (in the content) — always.
+ */
+export function barReasonShown(p: { placement: "top" | "bar"; keyboard: boolean; note?: boolean; busy?: boolean }): boolean {
+  return p.placement !== "bar" || !p.keyboard || !p.note || !!p.busy;
 }

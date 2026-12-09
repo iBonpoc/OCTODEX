@@ -6,6 +6,7 @@
  * - a part row the same way.
  * Finds things by testID and the store; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -22,8 +23,8 @@ exports.run = async (h) => {
     }, [KEY, key], { timeout: 8000 });
 
   await h.seed("octo.role.v1", "director");
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/module/gutters/prices");
   await tid("gpr-screen").waitFor({ timeout: 5000 });

@@ -15,7 +15,9 @@ import type { DictKey } from "@/i18n";
 /** `tab` (founder 09.11): a section of the module in the bottom tabs (phone, before «Ещё») and in the side menu (820/1280) —
  *  while the module is switched on, usable or its trial over (founder 18.11: never gone silently; `moduleTabs`); the core's own 5 tabs stay as they are. `client` and `visit` (09.11, spec 33 П24 А3,
  *  А7): the client's card and a visit's screen — the module decides what its buttons do there */
-export type ModulePlace = "lead" | "property" | "client" | "visit" | "home" | "estimate" | "job" | "settings" | "tab";
+export type ModulePlace = "lead" | "property" | "client" | "visit" | "home" | "estimate" | "job" | "settings" | "tab" | "page" | "more";
+/* #3247 (founder 01.12, spec 71): `page` — the rows of the module's own page «Компания → Модули → <module>» (ModulePage), each in
+ * its group (`groupKey`); `more` — the module's rows in «Ещё» (group «Работа»); `job` — a job's card (its row of icons). */
 
 /** a row of public.company_modules as the phone keeps it (Company.modules[key]) */
 export interface CompanyModule {
@@ -41,6 +43,9 @@ export interface PlaceCtx {
   propertyId?: string;
   /** a visit's screen: the visit (its lead, client and property come in the fields above) */
   visitId?: string;
+  /** #3247: a job's card — the job (its client and property come in the fields above) and its estimate, if any */
+  jobId?: string;
+  estimateId?: string;
   /** the leads of this address or client (a lead that got the address: what was made on the lead shows here too —
    *  spec 33 П24 Б4, S4h) */
   leadIds?: string[];
@@ -67,6 +72,9 @@ export interface ModuleAction {
   pick?: { titleKey: DictKey; items: { id: string; title: string; subtitle?: string; href: string }[] };
   /** #2271: nowhere to go yet (no address): the press shows this line under the buttons instead of a transition */
   noteKey?: DictKey;
+  /** #3247, place `page`: the group of the module's page this row stands in («Работа», «Настройки»); a line under its title */
+  groupKey?: DictKey;
+  subtitleKey?: DictKey;
 }
 
 /** a module's change as the queue carries it (Op "module.op"): what to do and with what */
@@ -178,6 +186,10 @@ export interface ModuleDef {
    *  coalesceKey was taken back): its payload now, or null — cannot (then that «Отменить» is too late) */
   rebuild?: (op: { kind: string; payload: Record<string, unknown> }, d: import("@/data/types").DB) => Record<string, unknown> | null;
   titleKey: DictKey;
+  /** #3065: the module's own mark on «Компания → Модули» (not the «Настройки» gear); none — the gear */
+  icon?: import("@/ui/primitives").IconKey;
+  /** #3247: the module's short name — the title of its page and its row in «Модули»; none — `titleKey` */
+  nameKey?: DictKey;
   hintKey: DictKey;
   trialDays: number;
   /** the add-on's price a month (founder О1); payment itself is the step «Оплаты» */
@@ -197,6 +209,13 @@ export interface ModuleDef {
    * 820 (DS Б11, §12.10; #1426). The module's other screens (lists, cards, settings) keep the app's bottom tabs and side menu.
    */
   fullScreen?: readonly string[];
+  /**
+   * #3615: the demo company (no server) starts with this module switched on — no term, as the demo's «Подключить» does — and
+   * with the module's own example in its data (`example`: the module's DB.moduleData[key], e.g. one measurement of a demo
+   * client). The core never knows what is in it. The e2e runner can ask for the demo without the examples (a spec that counts
+   * its own records) or without the modules at all: `MODULE_DEMO_KEY`.
+   */
+  demo?: { example?: (db: import("@/data/types").DB) => unknown };
   /**
    * reads the module's own tables into DB.moduleData[key] (spec 33 П21.2 №4). Called when the company has the module's
    * row (switched on once — after the trial drafts still open, founder О2). A failed read keeps what the phone had.
@@ -337,6 +356,16 @@ export const activeModules = (company: Pick<Company, "modules"> | null | undefin
   allModules().filter((d) => moduleActive(company, d.key, now));
 
 /** the actions the company's usable modules add to a place (a module not active adds nothing — founder О2) */
+/**
+ * #3247 (spec 71 §4.4): the rows of a module's own page «Компания → Модули → <module>», grouped by `groupKey` in their first order.
+ * A module that has no `page` place yet shows its `settings` rows (its old «Разделы модуля») in one group — nothing gets lost.
+ */
+export function modulePageGroups(d: ModuleDef, ctx: PlaceCtx, data: unknown, fallbackGroup: DictKey): { key: DictKey; rows: ModuleAction[] }[] {
+  const rows = (d.places?.page ?? d.places?.settings)?.(ctx, data) ?? [];
+  const keys = [...new Set(rows.map((a) => a.groupKey ?? fallbackGroup))];
+  return keys.map((key) => ({ key, rows: rows.filter((a) => (a.groupKey ?? fallbackGroup) === key) }));
+}
+
 export function placeActions(place: ModulePlace, company: Pick<Company, "modules"> | null | undefined, ctx: PlaceCtx, now = Date.now(), moduleData?: Record<string, unknown>): (ModuleAction & { module: string })[] {
   return activeModules(company, now).flatMap((d) => (d.places?.[place]?.(ctx, moduleData?.[d.key]) ?? []).map((a) => ({ ...a, module: d.key })));
 }
@@ -415,6 +444,45 @@ export const moduleScreen = (key: string | undefined, screen: string | undefined
   // #2043: only its own screens — «constructor», «toString», «__proto__» are not screens (they came from Object.prototype)
   key && screen && defs.get(key)?.screens && Object.hasOwn(defs.get(key)!.screens!, screen) ? defs.get(key)!.screens![screen] : undefined;
 export const moduleHref = (key: string, screen: string) => `/module/${key}/${screen}`;
+
+/**
+ * The e2e runner's mark (e2e/run.cjs, #3615): `"example-off"` — the demo's modules on, without their examples (a module spec
+ * counts the drawings it makes); `"off"` — no module switched on (a spec written before the demo had them: the nav, the
+ * modules page as a new company sees it); `"on"` — as the site shows it. No mark — the demo as the founder and the site see it
+ * (in the unit tests no mark is "off").
+ */
+export const MODULE_DEMO_KEY = "octo.e2e.moduleDemo.v1";
+const demoMark = (): string | null => {
+  try {
+    const m = typeof localStorage !== "undefined" ? localStorage.getItem(MODULE_DEMO_KEY) : null;
+    if (m) return m;
+  } catch {
+    /* no storage: as no mark */
+  }
+  // the unit tests (vitest) build the demo as the tests written before it had modules did; a test of the demo itself says "on"
+  return typeof process !== "undefined" && process.env?.VITEST ? "off" : null;
+};
+
+/**
+ * #3615: the demo as a module wants it (ModuleDef.demo): every such module switched on without a term (as the demo's own
+ * «Подключить», store.enableModule) and its example put in its data. A company that already has the module's record keeps it.
+ * `mark` — the e2e runner's (`MODULE_DEMO_KEY`).
+ */
+export function withModuleDemos(db: import("@/data/types").DB, mark: string | null = demoMark()): import("@/data/types").DB {
+  if (!db.company || mark === "off") return db;
+  const examples = mark !== "example-off";
+  let out = db;
+  for (const def of allModules()) {
+    if (!def.demo) continue;
+    const c = out.company!;
+    const cur = c.modules?.[def.key];
+    const on = cur ?? { ...enabledLocally(undefined, def, Date.now(), { unlimited: true }), rowVersion: 1 };
+    out = { ...out, company: { ...c, modules: { ...c.modules, [def.key]: on } } };
+    if (examples && def.demo.example && !(out.moduleData && def.key in out.moduleData))
+      out = { ...out, moduleData: { ...out.moduleData, [def.key]: def.demo.example(out) } };
+  }
+  return out;
+}
 
 type Ctx = { keys(): string[]; (id: string): { default?: ModuleDef } };
 /** registers every `<key>/module.ts` a context gives (Metro: require.context below; tests: a stand-in) */

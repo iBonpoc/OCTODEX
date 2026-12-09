@@ -26,7 +26,7 @@ import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitScale, foldStage, headerFrame, reducedFrame, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitScale, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -48,6 +48,9 @@ export type HeadSpec =
     }
   | {
       kind: "object";
+      /** #3850 (founder 03.12: «нигде не вижу что у меня открыто»): the record's kind and number over the name, 13/600 `mut` —
+       *  the same line as a root's kicker («Работа · JOB-0006»; no number yet — the kind word alone). DS §12.13 «Строка вида» */
+      kicker?: string;
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
@@ -401,17 +404,22 @@ export function HeaderPlate({ top, testID = "screen-head-plate" }: { top: number
  * scaled width, so the «⌄» and the «?» stand right after it.
  */
 export function FitTitle({ text, track }: { text: string; track?: number }) {
-  const [nat, setNat] = useState(0);
-  const [room, setRoom] = useState(0);
+  const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
+  const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   // measured again when the system text size changes while the screen is open (#2761: the old width put the name over the status)
+  // and when the words change — in the same drawing (#3697: the measuring layer is keyed, so its layout comes again); the box keeps
+  // its last width meanwhile, and its room counts only for the width it was laid out at
   const fontScale = useFontScale();
-  useEffect(() => setNat(0), [text, fontScale]);
+  const key = fitKey(text, fontScale);
+  const nat = natFor(measured, key);
+  const boxW = fitBoxWidth(measured, nat);
+  const room = roomFor(fit, boxW);
   const s = fitScale(nat, room);
   const measuring = nat <= 0;
   return (
     <View
-      onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
-      style={{ flexShrink: 1, minWidth: 0, width: measuring ? undefined : nat, maxWidth: "100%" }}
+      onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })}
+      style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%" }}
     >
       {/* the line's height (a space: no second copy of the name for the tests and the screen reader) */}
       <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
@@ -431,7 +439,7 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
           transformOrigin: "left center",
         }}
       >
-        <View onLayout={measuring ? (e) => setNat(Math.ceil(e.nativeEvent.layout.width) + 1) : undefined} style={{ maxWidth: "100%" }}>
+        <View key={key} onLayout={measuring ? (e) => setMeasured({ key, w: Math.ceil(e.nativeEvent.layout.width) + 1 }) : undefined} style={{ maxWidth: "100%" }}>
           <T v="display" w="semibold" numberOfLines={1} style={{ letterSpacing: track }}>
             {text}
           </T>
@@ -548,7 +556,18 @@ export function HeaderBig({
         </View>
       </View>
     ) : (
-      <View style={{ minHeight: H.big, flexDirection: "row", alignItems: "center", gap: space[3], paddingTop: spaceHalf.hair, paddingBottom: space[1] }}>
+      <View style={{ minHeight: H.big, justifyContent: "flex-end", paddingTop: spaceHalf.hair, paddingBottom: space[1] }}>
+        {/* #3850: «Работа · JOB-0006» over the name — a root's kicker line, fading as it does */}
+        {kicker ? (
+          <Animated.View style={kickLook}>
+            <View testID="screen-head-kicker">
+              <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
+                {kicker}
+              </T>
+            </View>
+          </Animated.View>
+        ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
         {/* the name keeps its room first (up to two thirds of the line); the two lines take what is left and cut with «…»;
             with no two lines the name has the whole line (e2e 457: «Настройки приложения» was cut at 66 % on 390) */}
         <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
@@ -576,6 +595,7 @@ export function HeaderBig({
             </View>
           </Animated.View>
         ) : null}
+        </View>
       </View>
     );
   // the window is taller than the block by the hold (and as much less below it): the held block is never cut at its own bottom

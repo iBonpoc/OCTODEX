@@ -158,6 +158,7 @@ describe("design system: components", () => {
   // or one more in a listed file, is an own button hidden in ui (as the old «Сохранить изменения?» of Sheet was, #1996).
   const UI_OWN_STYLED_PRESS: Record<string, number> = {
     "ui/dayStrip.tsx": 1, // DayCell — the weekday and the day pill (moved from features/PlanParts.tsx, BUILD-PLAN §1 поток В)
+    "ui/arcColorPicker.tsx": 1, // ArcColorPicker — the colour card on the arc (sample S20, #3218, DS §9б.6а)
     "ui/controls.tsx": 7, // Button, IconButton, Toggle, Segmented, TagChip, TextField's action; + a style kept in a variable (#2022)
     "ui/filterBar.tsx": 4, // FilterBar (chip, «Фильтр», «Сброс»), FilterRow
     "ui/fracKeys.tsx": 1, // FracKeys — the key
@@ -468,11 +469,10 @@ describe("design system: tokens only", () => {
   // <ListCard is red, a moved one must be struck off here.
   it("lists are ListGroup/GroupRow: ListCard only in the files not moved yet (the list only shrinks)", () => {
     const LISTCARD_LEFT = new Set([
-      "app/client/import.tsx", "app/client/imports.tsx", "app/company/checklists.tsx", "app/company/intake.tsx", "app/estimate/templates.tsx", "app/messages/[key].tsx", "app/property/[id].tsx", "app/purchase-orders/index.tsx", "app/reports/[id].tsx", "app/suppliers/[id].tsx", "app/suppliers/index.tsx", "app/team.tsx", "features/AttentionCards.tsx", "features/JobOrdersBlock.tsx",
+      "app/client/import.tsx", "app/client/imports.tsx", "app/company/checklists.tsx", "app/company/intake.tsx", "app/estimate/templates.tsx", "app/messages/[key].tsx", "app/property/[id].tsx", "app/purchase-orders/index.tsx", "app/reports/[id].tsx", "app/suppliers/[id].tsx", "app/suppliers/index.tsx", "app/team.tsx", "features/JobOrdersBlock.tsx",
       "features/ServiceCategoryPicker.tsx", "features/client/ClientDuplicates.tsx", "features/client/PropertySections.tsx",
-      "features/comms/MessagesScreen.tsx", "features/invoice/VoidInvoice.tsx",
-      "features/lead/LeadParts.tsx", "features/listCards.tsx", "features/notices.tsx", "features/payments/AdvancesBlock.tsx",
-      "modules/gutters/list/StartScreen.tsx",
+      "features/invoice/VoidInvoice.tsx",
+      "features/listCards.tsx", "features/payments/AdvancesBlock.tsx",
       "modules/gutters/prices/PricesScreen.tsx",
     ]);
     const using = outsideUi
@@ -488,8 +488,8 @@ describe("design system: tokens only", () => {
 
 describe("design system: the tape's yellow (founder 09.11, #674 — an exception to rule 2)", () => {
   it("`tape.*` only in the Gutters tape measure", () => {
-    // the red needle too (#2412, the 5th exception of rule 2): only the tape draws it
-    const hits = code.filter((f) => /\btape\.(markText|markFill|needle)\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
+    // the red number under the centre too (#3319, the 5th exception of rule 2): only the tape draws it
+    const hits = code.filter((f) => /\btape\.(markText|markFill|value)\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(hits).toEqual([join("modules", "gutters", "draw", "Tape.tsx")]);
   });
 });
@@ -686,8 +686,6 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
   const BUTTON_COLUMNS_LEFT: Record<string, number> = {
     "app/estimate/new.tsx": 1, // stays: founder 23.11 (audit MAP wave 1 п.6, picture n09) — the four ways to add, two pairs over the lines
     "features/showcase/Buttons.tsx": 2, // stays: the «wrong» example of §7.5 on purpose; the two ButtonPair samples (row | column) side by side
-    "modules/gutters/settings/SettingsScreen.tsx": 1,
-    "modules/gutters/view/ViewScreen.tsx": 1, // came with main (#2990, «Привязать» · «Открыть EST-…» · «Открыть лид / клиента» under the drawing) — the Gutters zone's next wave
     "ui/confirmDialog.tsx": 2, // stays: a dialog may have three answers in a column (HIG Alerts; «Сохранить изменения?», DS §7.5)
     "ui/dateField.tsx": 1, // the quick days «Сегодня · Завтра · Без даты» are a choice, not actions — goes when they become ChoiceChips
   };

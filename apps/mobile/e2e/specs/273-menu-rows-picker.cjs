@@ -1,7 +1,8 @@
 /**
  * Long lists in a form row (#1164, DS А2 / А3), every view:
- * - #3571 (DS А2, #3429): a value of 2–6 is the menu, shown whole (six rows, no scroll); seven and more — a list sheet;
- * - more than twelve items are not a menu but a sheet with search: search narrows, «Ничего не нашлось», a pick fills the field.
+ * - #3635 (DS А2, Б0; founder «да» 02.12.2026, #3429): a value of 2–6 is the menu, shown whole (six rows, no scroll);
+ *   7–12 — the sheet-list, no menu; it opens at the chosen item (the tenth of twelve is in the sheet's window, on a 390-high screen);
+ * - from thirteen items not a menu but a sheet with search: search narrows, «Ничего не нашлось», a pick fills the field.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
 
@@ -11,7 +12,7 @@ exports.run = async (h) => {
   await h.go("/settings/design-system/selectors");
   await vis("showcase-selectors").waitFor({ timeout: 5000 });
 
-  // six, nothing chosen: the whole menu — six rows, none cut in half, no scroll
+  // six, nothing chosen (DS А2, Б0, #3635): the whole menu — six rows, none cut in half, no scroll
   await vis("showcase-select-empty").scrollIntoViewIfNeeded();
   await vis("showcase-select-empty").getByRole("button").first().click();
   const menu = p.getByTestId("menu-items").locator("visible=true").last();
@@ -22,12 +23,34 @@ exports.run = async (h) => {
   h.expect(!scrolls, "…and it does not scroll");
   await pressEscUntilClosed(p, p.getByRole("menu").locator("visible=true").last());
 
-  // seven: a list sheet, no menu; Esc closes it
-  await vis("showcase-select-seven").scrollIntoViewIfNeeded();
-  await vis("showcase-select-seven").getByRole("button").first().click();
-  await vis("showcase-select-seven-picker").waitFor({ timeout: 3000 });
-  h.expect((await p.getByRole("menu").locator("visible=true").count()) === 0, "seven: a list, not a menu");
-  await pressEscUntilClosed(p, p.getByTestId("showcase-select-seven-picker").locator("visible=true").first());
+  // twelve: not a menu — the sheet-list (the check on the right, no search); Esc closes it
+  await vis("showcase-select-long").scrollIntoViewIfNeeded();
+  await vis("showcase-select-long").getByRole("button").first().click();
+  await vis("showcase-select-long-picker").waitFor({ timeout: 3000 });
+  h.expect((await p.getByRole("menu").locator("visible=true").count()) === 0, "twelve: a list, not a menu");
+  await pressEscUntilClosed(p, p.getByTestId("showcase-select-long-picker").locator("visible=true").first());
+
+  // the tenth of twelve is chosen, on a screen 390 high (a phone on its side): the sheet-list opens at it — the tenth is in the
+  // sheet's window, not scrolled out, and it is the one checked
+  const vp = p.viewportSize();
+  await p.setViewportSize({ width: vp.width, height: 390 });
+  await vis("showcase-select-tenth").scrollIntoViewIfNeeded();
+  await vis("showcase-select-tenth").getByRole("button").first().click();
+  await vis("showcase-select-tenth-picker").waitFor({ timeout: 3000 });
+  const opened = await p.waitForFunction(() => {
+    const last = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).pop()?.getBoundingClientRect();
+    const win = last('[data-testid="sheet-scroll"]');
+    const it = last('[data-testid="showcase-select-tenth-picker-a10"]');
+    return !!win && !!it && it.top >= win.top - 1 && it.bottom <= win.bottom + 1;
+  }, null, { timeout: 3000 }).then(() => true, () => false);
+  const where = await p.evaluate(() => {
+    const r = (s) => { const e = [...document.querySelectorAll(s)].filter((x) => x.getClientRects().length).pop(); return e ? [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().bottom)] : null; };
+    return { row: r('[data-testid="showcase-select-tenth-picker-a10"]'), win: r('[data-testid="sheet-scroll"]') };
+  });
+  h.expect(opened, `the chosen row is inside the sheet's window (${JSON.stringify(where)})`);
+  h.expect((await p.getByTestId("showcase-select-tenth-picker-a10-check").locator("visible=true").count()) === 1, "…and it is the one with the check");
+  await pressEscUntilClosed(p, p.getByTestId("showcase-select-tenth-picker").locator("visible=true").first());
+  await p.setViewportSize(vp);
 
   // twenty: a sheet with search
   await vis("showcase-select-search").scrollIntoViewIfNeeded();
