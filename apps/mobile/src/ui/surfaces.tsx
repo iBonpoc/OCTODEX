@@ -15,6 +15,7 @@ import { isTabScreen } from "@/nav/roles";
 import { BackSwipe } from "@/nav/BackSwipeView";
 import { tabBackSwipe } from "@/nav/backSwipe";
 import { showsTabBar } from "@/nav/tabBarRule";
+import { onTabReselect } from "@/nav/tabReselect";
 import { useAuth } from "@/cloud/auth";
 import { Fab } from "@/nav/Fab";
 import { HomeHeader } from "@/nav/HomeHeader";
@@ -1028,6 +1029,8 @@ export function Screen({
       });
     },
   }).current;
+  // DS §7.3 (З35): the lit tab pressed again on its root — the focused page goes to its top (at once under reduced motion)
+  useFocusEffect(useCallback(() => onTabReselect(() => screenScroll.toTop?.(!reduce)), [screenScroll, reduce]));
   /** the pinned row covers the top of the page: the sticky strip stops under it, a field scrolled to stops below it */
   const stickOff = overlay ? navInsets.safeTop + component.header.bar : 0;
   // only when the chip changes: `tabs` is a new element on every render — on it, every re-render of a list (↓/↑ of the 1280 panel)
