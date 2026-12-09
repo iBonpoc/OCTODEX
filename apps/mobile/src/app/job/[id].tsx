@@ -24,7 +24,7 @@ import { enRouteSms, filterJobHistory, jobHistory, nextOpenVisit, type JobHistor
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
-import { invoiceOwes, invoicesOwe } from "@octo/estimating-engine";
+import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
 import { contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
 import { RelatedBlock } from "@/features/RelatedBlock";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -103,6 +103,12 @@ export default function JobScreen() {
   const [creditNoteId, setCreditNoteId] = useState<string | null>(null);
   const [creditOpen, setCreditOpen] = useState(false);
   const toastShown = useToastShown();
+  // the note may not come (taken back by «Вернуть», the server's answer late): the wait ends in a minute — no sheet out of place
+  useEffect(() => {
+    if (!creditOf) return;
+    const stop = setTimeout(() => setCreditOf(null), 60_000);
+    return () => clearTimeout(stop);
+  }, [creditOf]);
   useEffect(() => {
     if (!creditOf || toastShown) return;
     const n = (db.creditNotes ?? []).find((x) => x.changeOrderId === creditOf);
@@ -343,7 +349,7 @@ export default function JobScreen() {
   const exact = showMoney ? jobFigures(j, invoices) : null;
   // the trio in whole dollars adds up (#3631): «Остаток» is the difference of the shown sums
   const figs = exact ? wholeFigures(exact) : null;
-  const owedToClient = (db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").reduce((x, n) => x + creditLeft(n), 0);
+  const owedToClient = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft));
   const e0 = estimates[0];
   const nowCard = (
     <NowCard

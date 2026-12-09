@@ -13,7 +13,7 @@ import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type Catal
 import type { DbRole } from "./auth";
 import { supabase } from "./client";
 import { legacyForEstimate } from "./legacyTotals";
-import { visitPayment } from "@octo/estimating-engine";
+import { sumCents, visitPayment } from "@octo/estimating-engine";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
 import { isContractKind } from "@/features/contractInvoice";
 import { posFromRows } from "@/features/purchaseOrderRows";
@@ -556,7 +556,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
               .map((i) => ({ kind: s(i.kind), totalCents: n(i.total_cents), paidCents: n(i.paid_cents), ...(coBilled.has(s(i.id)) ? { changeOrder: true } : {}) })),
               undefined,
               // #3867 (review К1 п.2): the job's credit notes bill it back
-              cnRows.filter((r) => r.job_id === job.id).reduce((a, r) => a + n(r.amount_cents), 0)).amountCents
+              sumCents(cnRows.filter((r) => r.job_id === job.id).map((r) => n(r.amount_cents)))).amountCents
           : 0,
         signature: (v.signature_svg as string | null) ?? undefined,
         closed: v.status === "completed" || v.status === "no_show" || undefined,

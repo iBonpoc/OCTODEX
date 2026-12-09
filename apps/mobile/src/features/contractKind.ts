@@ -2,7 +2,7 @@
  * #1193 п.1: which invoices of a job are the contract's — its own module, so the job's lines (jobLines.ts) and the
  * contract's invoices (contractInvoice.ts) read the same rule without importing each other.
  */
-import { contractStatement } from "@octo/estimating-engine";
+import { contractStatement, sumCents } from "@octo/estimating-engine";
 import type { DB, ID, Invoice, Job } from "@/data/types";
 
 /** #1193 п.1: an invoice of the contract — deposit, progress or final (no kind: an older final); a standalone or
@@ -25,7 +25,7 @@ export function contractToInvoiceCents(d: Pick<DB, "invoices"> & Pick<Partial<DB
 /** #3867 (spec 82 §15, review К1 п.2): Σ the job's credit notes — they bill the job back (the server's app.job_contract_billed),
  *  so «осталось выставить», a new invoice's limit and a visit's payment count net of them */
 export const jobCreditCents = (d: Pick<Partial<DB>, "creditNotes">, jobId: ID): number =>
-  (d.creditNotes ?? []).filter((n) => n.jobId === jobId).reduce((s, n) => s + n.amountCents, 0);
+  sumCents((d.creditNotes ?? []).filter((n) => n.jobId === jobId).map((n) => n.amountCents));
 
 /**
  * review of #2061: what kind the rest of the contract is issued as — a final, unless the job already has a live one

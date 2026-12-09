@@ -23053,7 +23053,7 @@ select tst.fails_like(format($q$update public.jobs set contract_total_cents = 79
 rollback;
 begin;
 select tst.co_fix('614', true, 120000);
-select tst.co_inv('614', 'deposit', 50000, 50000);
+select tst.co_inv('614', 'deposit', 50000, 50000) as t611d_dep \gset
 reset role; select tst.co_as('614', '12'); set role authenticated;
 select tst.ok((select (r ->> 'credit_cents', r ->> 'contract_total_cents') = ('20000', '30000') from (select tst.cn_approve('614', 'a1', -90000) r) x),
               'T611 a deposit only: −$900.00 → $700.00 unbilled, CN $200.00, the sum $300.00');
@@ -23063,6 +23063,12 @@ select tst.fails_like(format($q$insert into public.invoices (company_id, custome
 select tst.ok(tst.co_err(format($q$select tst.cn_approve('614', 'a2', -30001)$q$)) = '22023 change_order_below_billed',
               'T611 a minus larger than the whole job: still change_order_below_billed');
 select tst.ok((tst.cn_approve('614', 'a3', 40000) ->> 'contract_total_cents') = '70000', 'T611 +$400.00 after it: the sum $700.00');
+-- code review К1 Б1: the job is not overpaid now ($500.00 received, the sum $700.00) — the note can give nothing back, so an
+-- ordinary refund (a rescission) is not held by it: the money never gets stuck
+reset role; select tst.co_as('614', '11'); set role authenticated;
+select tst.ok((public.refund_record(tst.cn_pay(:'t611d_dep'), 10000, 'rescission', 'x', 'key-t611-0001') ->> 'status') = 'succeeded',
+              'T611 not overpaid: an ordinary refund passes the open note (code review Б1)');
+reset role; select tst.co_as('614', '12'); set role authenticated;
 reset role;
 select tst.ok(app.job_contract_billed(tst.co_id('614', '01'), tst.co_id('614', '31')) = 30000,
               'T611 billed net of the credit note: $500.00 − $200.00 (a visit bills $400.00 of the rest, not $200.00 — code review №2)');

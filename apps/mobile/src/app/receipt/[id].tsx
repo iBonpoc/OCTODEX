@@ -11,7 +11,7 @@ import { advanceApply } from "@/cloud/advance";
 import { applicable, mayApplyAdvance } from "@/features/payments/advance";
 import { AdvanceSheet } from "@/features/payments/AdvanceSheet";
 import { canSeePayments } from "@/features/moneyLists";
-import { mayRefund, refundable, viaStripe } from "@/features/payments/refund";
+import { creditNoteHolds, mayRefund, refundable, viaStripe } from "@/features/payments/refund";
 import { RefundSheet } from "@/features/payments/RefundSheet";
 import { useI18n, type DictKey } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
@@ -59,7 +59,7 @@ export default function ReceiptScreen() {
   const canRefund = mayRefund(auth.company?.role, store.mode, store.role) && refundable(p) > 0;
   // #3867 (spec 82 §15.7): the job has an open credit note — the money goes back through it (never twice; the server's
   // refund_credit_note_open): «Вернуть» opens the credit note
-  const openNote = inv ? (db.creditNotes ?? []).find((n) => n.jobId === inv.jobId && n.status === "open") : undefined;
+  const openNote = inv && creditNoteHolds(db, inv.jobId) ? (db.creditNotes ?? []).find((n) => n.jobId === inv.jobId && n.status === "open") : undefined;
   // the client's PDF and message know payments of invoices; an advance goes as one without an invoice (no invoice lines)
   const asPayment = { ...p, invoiceId: p.invoiceId ?? "" };
   const html = () => receiptHtml(db, asPayment, company, { lang: docLanguageFor(db, { customerId: p.customerId }) });

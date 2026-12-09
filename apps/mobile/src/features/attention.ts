@@ -369,12 +369,16 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   if (office) {
     const failed = new Set((db.notices ?? []).filter((x) => x.kind === "credit_note.refund_failed" && x.creditNoteId).map((x) => x.creditNoteId!));
     for (const n of db.creditNotes ?? []) {
-      if (n.status !== "open" || n.autoCredit) continue;
+      if (n.status !== "open") continue;
       const left = creditLeft(n);
       if (!(left > 0)) continue;
       const c = db.customers.find((x) => x.id === n.customerId);
       const who = c?.name ?? "";
-      const days = daysSince(n.createdAt);
+      // days without a move: from its last credit, else from its birth (code review К1 Ж1)
+      const last = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id).reduce((m, a) => (a.createdAt > m ? a.createdAt : m), n.createdAt);
+      const days = daysSince(last);
+      // «в следующий счёт» waits by itself — until it has waited 30 days with no invoice to take it (never a forever credit)
+      if (n.autoCredit && days < CREDIT_STALE_DAYS && !failed.has(n.id)) continue;
       const params = { name: who, number: n.number, amount: moneyText(left), d: days };
       if (failed.has(n.id))
         out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.failed", params, chip: "cn.st.refundFailed", status: "bad", amountCents: left, score: 850 });

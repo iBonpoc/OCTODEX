@@ -9,7 +9,7 @@
  *   deposit still paid (С19.b), its card says «Закрыта»;
  * - the tech sees no credit note on the job.
  */
-const { closeSheet, sheetGone, waited } = require("../sheet.cjs");
+const { MODAL, pressEscUntilClosed, sheetGone, waited } = require("../sheet.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -47,7 +47,8 @@ exports.run = async (h) => {
   h.expect(db1.jobs.find((j) => j.id === "j1").amountCents === job0 - minus, "the job's sum dropped by the whole minus");
   h.expect(db1.invoices.find((i) => i.id === "i5").paidCents === 34200, "the paid deposit is untouched");
   h.expect(await waited(tid("cn-form").waitFor({ timeout: 12000 })), "the choice opens by itself after the toast");
-  await closeSheet(p);
+  // closed by Esc (on 820/1280 its «Закрыть» may be under the approval's toast as it goes)
+  await pressEscUntilClosed(p, p.locator(MODAL).last());
   await sheetGone(p);
 
   // the job's overview: the credit note under the change orders

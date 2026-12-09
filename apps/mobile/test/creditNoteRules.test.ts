@@ -101,3 +101,14 @@ describe("unit:creditNoteRules — review К1 tails (#3867 wave 3)", () => {
     expect(creditRefundSources(db, cn()).map((x) => x.maxCents)).toEqual([15000]);
   });
 });
+
+describe("unit:creditNoteRules — code review К1 Б1 (#3867)", () => {
+  it("an open note holds an ordinary refund only while the job is overpaid — never stuck", async () => {
+    const { creditNoteHolds } = await import("../src/features/payments/refund");
+    const base = { payments: [pay("p1", "dep", 50000)], invoices: [inv("dep", { kind: "deposit", totalCents: 50000, paidCents: 50000 })], creditNotes: [cn()] };
+    expect(creditNoteHolds({ ...base, jobs: [{ id: "j1", amountCents: 30000 }] }, "j1")).toBe(true);
+    expect(creditNoteHolds({ ...base, jobs: [{ id: "j1", amountCents: 70000 }] }, "j1")).toBe(false);
+    const r = applyRefund({ ...base, jobs: [{ id: "j1", amountCents: 70000 }] }, "p1", 10000, owner);
+    expect(r.ok).toBe(true);
+  });
+});

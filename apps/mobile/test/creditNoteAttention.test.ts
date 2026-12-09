@@ -37,6 +37,8 @@ describe("unit:creditNoteAttention — #3867", () => {
   it("closed, «в следующий счёт» — none; the tech and sales — none", () => {
     expect(cn(db(note({ status: "closed", refundedCents: 20000 })))).toEqual([]);
     expect(cn(db(note({ autoCredit: true })))).toEqual([]);
+    // «в следующий счёт» with no invoice to take it for 30 days — up again (never a forever credit; code review Ж1)
+    expect(cn(db(note({ autoCredit: true, createdAt: new Date(NOW - (CREDIT_STALE_DAYS + 1) * 86_400_000).toISOString() })))[0]).toMatchObject({ label: "cn.att.stale" });
     expect(cn(db(note()), "tech")).toEqual([]);
     expect(cn(db(note()), "sales")).toEqual([]);
   });

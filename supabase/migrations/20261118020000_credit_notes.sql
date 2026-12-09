@@ -457,6 +457,12 @@ begin
     select i.job_id into v_job from public.invoices i where i.id = p.invoice_id;
     if v_job is not null
        and exists (select 1 from public.credit_notes n where n.company_id = p.company_id and n.job_id = v_job and n.status = 'open')
+       -- only while the job is overpaid — while the note itself can give the money back (credit_refund_check); not overpaid
+       -- (a plus after it, a deposit only) — the note gives nothing, an ordinary refund is not held (code review К1 Б1)
+       and (select coalesce(sum(x.amount_cents - x.refunded_cents), 0)
+              from public.payments x join public.invoices i on i.id = x.invoice_id
+             where i.company_id = p.company_id and i.job_id = v_job and x.status in ('succeeded', 'partially_refunded', 'refunded'))
+           > coalesce((select j.contract_total_cents from public.jobs j where j.id = v_job), 0)
        and not exists (select 1 from public.credit_notes n
                         where n.id::text = coalesce(nullif(current_setting('app.credit_note_refund', true), ''), '-')
                           and n.company_id = p.company_id and n.job_id = v_job) then
