@@ -1102,6 +1102,8 @@ interface ToastItem {
  */
 type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => number; showing: (id: number) => boolean };
 const ToastCtx = createContext<ToastApi | null>(null);
+/** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
+const ToastShownCtx = createContext(false);
 
 /** VoiceOver / TalkBack on: the toasts lose their clock (v2 §2.8) */
 function useScreenReader(): boolean {
@@ -1191,8 +1193,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => timers.current.forEach((tm) => clearTimeout(tm)), []);
   return (
     <ToastCtx.Provider value={{ show, showing }}>
-      {children}
-      <ToastStackView stack={stack} onDone={done} onLate={late} onHold={stop} onLetGo={arm} />
+      <ToastShownCtx.Provider value={stack.length > 0}>
+        {children}
+        <ToastStackView stack={stack} onDone={done} onLate={late} onHold={stop} onLetGo={arm} />
+      </ToastShownCtx.Provider>
     </ToastCtx.Provider>
   );
 }
@@ -1335,6 +1339,11 @@ function UndoButton({ onPress, shownAt }: { onPress: () => void; shownAt: number
       </View>
     </Press>
   );
+}
+
+/** Is a toast on the screen now (#3895: a module's full-screen canvas gives its bottom row to it). Read only — it changes nothing by itself. */
+export function useToastShown(): boolean {
+  return useContext(ToastShownCtx);
 }
 
 export function useToast() {
