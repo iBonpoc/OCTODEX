@@ -90,6 +90,19 @@ describe("#865 contract invoices on the phone", () => {
     const job = { ...d.jobs.find((j) => j.id === "j3")!, contractTaxCents: 2_000 };
     expect(contractTaxOf(d, job)).toBe(2_000);
   });
+  it("#3851: the estimate had no tax, the change order brings $7 — its invoice carries all $7.00 (as the server, T589)", () => {
+    const d0 = makeSeed();
+    // the estimate $1,000 signed without tax (the server's reading 0); the approved change order $100 + $7 tax
+    const job = { ...d0.jobs.find((j) => j.id === "j1")!, amountCents: 110_700, contractTaxCents: 0 };
+    const co = { id: "co1", jobId: job.id, lines: [], amountCents: 10_700, taxCents: 700, status: "approved" as const };
+    const fin: Invoice = { id: "fin", customerId: "c1", jobId: job.id, kind: "final", totalCents: 100_000, subtotalCents: 100_000, taxCents: 0, paidCents: 100_000, dueDate: "2026-12-03" };
+    const d: DB = { ...d0, jobs: d0.jobs.map((j) => (j.id === job.id ? job : j)), invoices: [...d0.invoices.filter((i) => i.jobId !== job.id), fin], changeOrders: [co] };
+    expect(contractInvoice(d, job, 10_700)).toEqual({ subtotalCents: 10_000, taxCents: 700 });
+    // the change order's invoice the phone just got: split the same
+    const coInv: Invoice = { id: "coi", customerId: "c1", jobId: job.id, kind: "progress", totalCents: 10_700, paidCents: 0, dueDate: "2026-12-03" };
+    const d1 = withTaxSplit({ ...d, invoices: [...d.invoices, coInv] }, "coi");
+    expect(d1.invoices.find((i) => i.id === "coi")).toMatchObject({ subtotalCents: 10_000, taxCents: 700 });
+  });
   it("the server's refusal above the contract (В1-4б): the card says why", () => {
     const op = { k: "invoice.issue" as const, id: "i9", jobId: "j3", customerId: "c1", kind: "progress" as const, title: "Progress", totalCents: 100, dueDate: "2026-11-12" };
     const r = rejectedOf({ id: "o1", op } as never, "the job's invoices would be more than its contract", Date.parse("2026-11-12T12:00:00Z"), null, "invoice_over_contract");

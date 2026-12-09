@@ -126,12 +126,17 @@ export function canIssue(contractCents: number, invoices: InvoiceLike[], amountC
  * Never below 0, never above the invoice or the tax still left. A contract with an invoice issued before the split (no tax
  * though its share is not 0): every invoice takes its own share, the last one too (no rest gathered into it). The server
  * counts the same (app.invoice_tax_split, migration 20261112060000); tests: engine contract.test.ts, db T196.
+ * #3851: «before the split» is told by the estimate itself (`base`: the contract and its tax without the approved change
+ * orders, server jobs.co_total_cents / co_tax_cents). An estimate without tax had invoices of tax 0 rightly: when the tax
+ * comes with a change order, the invoice that bills the rest takes it all (the change order's own tax), not a share.
+ * Without `base` — the contract itself (no change orders).
  */
 export function invoiceTaxShare(
   contractCents: number,
   contractTaxCents: number,
   invoices: (InvoiceLike & { taxCents?: number })[],
   amountCents: number,
+  base?: { contractCents: number; taxCents: number },
 ): number {
   if (!(contractCents > 0) || !(contractTaxCents > 0) || !(amountCents > 0)) return 0;
   const live = invoices.filter((i) => !i.void);
@@ -140,7 +145,10 @@ export function invoiceTaxShare(
   const prop = (cents: number) => roundCents(dec(cents).mul(contractTaxCents).div(contractCents));
   // an invoice issued before the split (#865) has no tax although its share is not 0: the rest of the tax is not this
   // invoice's — the one that bills the rest counts its own share only (director's decision 12.11, З4)
-  const before = live.some((i) => !((i.taxCents ?? 0) > 0) && prop(i.totalCents) > 0);
+  const baseCents = base ? base.contractCents : contractCents;
+  const baseTax = base ? base.taxCents : contractTaxCents;
+  const propBase = (cents: number) => (baseCents > 0 && baseTax > 0 ? roundCents(dec(cents).mul(baseTax).div(baseCents)) : 0);
+  const before = live.some((i) => !((i.taxCents ?? 0) > 0) && propBase(i.totalCents) > 0);
   const share = invoiced + amountCents >= contractCents && !before ? left : prop(amountCents);
   return Math.max(0, Math.min(share, left, amountCents));
 }
