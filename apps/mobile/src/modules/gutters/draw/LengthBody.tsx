@@ -205,7 +205,6 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID }: { e: LenEntry; i
         ) : null}
       </View>
       <TapeStrip
-        key={unit}
         marks={e.marks}
         max={metric ? Math.floor(MAX_RUN_IN * MM_PER_IN) : Math.round(MAX_RUN_IN * DENOM)}
         scale={metric ? MM_SCALE : unit === "in" ? SIXTEENTHS_SCALE_IN : SIXTEENTHS_SCALE}
@@ -213,6 +212,7 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID }: { e: LenEntry; i
         onMarks={e.pull}
         pill={false}
         centreText={text}
+        centreTextOf={(m) => lenText(metric ? m / MM_PER_IN : m / DENOM, unit, mw)}
         sides={!metric}
         testID={`${id}-tape`}
         short={short}

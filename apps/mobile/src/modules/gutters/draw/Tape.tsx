@@ -28,6 +28,8 @@ const H_SHORT = size.hitMin * 2.5;
 /** a flick: the share of speed kept per millisecond, and the speed (marks per ms) at which it settles */
 const KEEP_PER_MS = 0.996;
 const STOP = 0.002;
+/** #4033: the window gets the tape's value at most this often while the finger moves (ms); the red length under the centre moves at once */
+const SEND_MS = 120;
 /** a move shorter than this is a tap, not a drag (px) */
 const MOVE_PX = space[1];
 /** labels this close to the centre go pale: a mark and a half each side — the red number under the centre reads at once */
@@ -85,7 +87,10 @@ export const MM_SCALE: Scale = (k) =>
 export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null =>
   m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : m.sub ? { label: m.sub, at: "frac" } : null;
 
-export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText, sides = false }: {
+export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText, centreTextOf, sides = false }: {
+  /** #4033: the red length under the centre for a value in marks — the tape writes it itself while the finger moves (the window gets the
+   *  value at most every `SEND_MS` and at the end, not at every mark); over `centreText` */
+  centreTextOf?: (marks: number) => string;
   /** #3916: with `centreText`, the whole lengths at their marks stay beside it (ft+in: «25′ 6″» at every inch, founder 09.11) — only one
    *  that would touch the red length is left out; without — none (metric, design-review #3319 №3) */
   sides?: boolean;
@@ -112,6 +117,9 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   const v = Math.round(marks);
   const now = useRef({ v, onMarks });
   now.current = { v, onMarks };
+  // #4030: the tape is not made anew when the unit changes (its first frame drew no numbers) — the handlers read the scale's end here
+  const maxRef = useRef(max);
+  maxRef.current = max;
   const start = useRef(0);
   /** where the tape is while the finger holds it or it runs on (between marks, past the ends with give); null — at v */
   const [pos, setPos] = useState<number | null>(null);
@@ -123,19 +131,43 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
     fling.current = null;
   };
   useEffect(() => stop, []);
+  // #4030: another unit — another scale: a running flick and a half-sent value are dropped, the tape stands on the new value at once
+  useEffect(() => {
+    stop();
+    pending.current = null;
+    setPos(null);
+  }, [scale]); // eslint-disable-line react-hooks/exhaustive-deps -- the scale is a module constant per unit
   /** when the last tick was given (ms): a mark crossed gives one, a flick over many does not buzz (#1315) */
   const lastTick = useRef(0);
-  const set = (k: number) => {
-    const n = settleAt(k, max);
-    if (n !== now.current.v) {
+  /** #4033: the mark the tape stands on now (ahead of the window's value while the finger moves), what is still to send, when it was sent */
+  const shown = useRef(v);
+  if (pos === null) shown.current = v;
+  const pending = useRef<number | null>(null);
+  const lastSent = useRef(0);
+  const send = (n: number) => {
+    pending.current = null;
+    lastSent.current = Date.now();
+    if (n !== now.current.v) now.current.onMarks(n);
+  };
+  /** the value the tape stands on goes to the window now (the end of a drag or a flick, a step) */
+  const flush = () => {
+    if (pending.current !== null) send(pending.current);
+  };
+  const set = (k: number, at_once = false) => {
+    const n = settleAt(k, maxRef.current);
+    if (n !== shown.current) {
       const t = Date.now();
       // every mark crossed is felt in the hand (DS §15.6: the value changes by steps → `selection`)
-      if (tickDue(now.current.v, n, lastTick.current, t)) {
+      if (tickDue(shown.current, n, lastTick.current, t)) {
         haptics.selection();
         lastTick.current = t;
       }
-      now.current.onMarks(n);
-    }
+      shown.current = n;
+      // #4033 (founder 09.12: «тормозит… телефон греется»): the whole window drew itself again at every mark crossed — now at most every
+      // SEND_MS while the finger moves, and at once at the end
+      if (at_once || t - lastSent.current >= SEND_MS) send(n);
+      else pending.current = n;
+    } else if (at_once) flush();
     return n;
   };
   // in a sheet: the tape keeps its finger — the sheet's swipe to close never takes it over (#714)
@@ -153,7 +185,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
       },
       // the tape moves with the finger: dragged left, more of it comes out
       onPanResponderMove: (_, g) => {
-        const f = pullAt(start.current, g.dx, TICK, max);
+        const f = pullAt(start.current, g.dx, TICK, maxRef.current);
         setPos(f);
         set(f);
       },
@@ -161,6 +193,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
       // taken away (iOS: a scroll view around takes the touch): the tape settles on the mark it shows, it never stays between two (#2414)
       onPanResponderTerminate: () => {
         hold.current = false;
+        flush();
         setPos(null);
       },
       onPanResponderRelease: (_, g) => {
@@ -169,10 +202,10 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
         if (Math.abs(g.dx) < MOVE_PX) {
           setPos(null);
           const k = start.current + (touch.current - widthRef.current / 2) / TICK;
-          for (let d = 0; d <= NEAR; d++) for (const s of [Math.round(k) + d, Math.round(k) - d]) if (scaleRef.current(s).text) return set(s);
+          for (let d = 0; d <= NEAR; d++) for (const s of [Math.round(k) + d, Math.round(k) - d]) if (scaleRef.current(s).text) return set(s, true);
           return;
         }
-        let at = Math.min(max, Math.max(1, start.current - g.dx / TICK));
+        let at = Math.min(maxRef.current, Math.max(1, start.current - g.dx / TICK));
         let speed = -g.vx / TICK;
         let last: number | null = null;
         const step = (t: number) => {
@@ -182,15 +215,20 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
           speed *= Math.pow(KEEP_PER_MS, ms);
           const n = set(at);
           setPos(at);
-          if (Math.abs(speed) < STOP || n <= 1 || n >= max) {
+          if (Math.abs(speed) < STOP || n <= 1 || n >= maxRef.current) {
+            flush();
             setPos(null);
             return stop();
           }
           fling.current = requestAnimationFrame(step);
         };
-        set(at);
-        if (Math.abs(speed) >= STOP) fling.current = requestAnimationFrame(step);
-        else setPos(null);
+        if (Math.abs(speed) >= STOP) {
+          set(at);
+          fling.current = requestAnimationFrame(step);
+        } else {
+          set(at, true);
+          setPos(null);
+        }
       },
     }),
   ).current;
@@ -203,6 +241,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   const cx = w / 2;
   // the red length's size, the larger one (it is `title` on a whole inch): a side label is measured against the widest it can be
   const centreFs = font.size.title;
+  const centreStr = centreTextOf ? centreTextOf(Math.round(at)) : centreText;
   const half = Math.ceil(cx / TICK) + 1;
   const drawn = [];
   // a sixteenth's own label under the centre («3/16») is wider than a mark: the eighths beside it step aside, never touch it (design-review #3319)
@@ -227,7 +266,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
     // the whole length under the centre (centreText): in metric no side labels — cut at the edges and bigger than the value (design-review
     // #3319 №3); in ft+in (`sides`) they stay where they do not touch the red length (#3916)
     const fs = m.bold ? font.size.title : font.size.heading;
-    const clear = !centreText || (sides && m.text ? sideClear(x - cx, textWidth(centreText, centreFs), textWidth(m.text, fs), space[2]) : false);
+    const clear = !centreStr || (sides && m.text ? sideClear(x - cx, textWidth(centreStr, centreFs), textWidth(m.text, fs), space[2]) : false);
     if (m.text && !on && clear) {
       drawn.push(
         <SvgText key={`t${k}`} x={x} y={H - space[2]} fontSize={fs} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={near ? c.mut : c.ink} textAnchor="middle">
@@ -239,7 +278,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   // the red bold number right under the centre (rule 2, the 5th exception — the tape only)
   const centre = Math.round(at);
   const own = centreLabel(scale(centre));
-  const mid = centreText ? { label: centreText, at: "text" as const } : own;
+  const mid = centreStr ? { label: centreStr, at: "text" as const } : own;
   if (mid) {
     const m = scale(centre);
     const x = cx + (centre - at) * TICK;
@@ -253,7 +292,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   }
   const nudge = (d: number) => {
     stop();
-    set(v + d);
+    set(shown.current + d, true);
   };
   return (
     <View style={{ gap: space[1] }}>
