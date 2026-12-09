@@ -3,7 +3,8 @@
  * «Сбросить фильтр», «Найдено во «Все» · 3 → Показать» and the way back from «not found» each answer; «Страницы нет» leads home.
  * The state banner (DS Б9, #957): warn — icon, words, its one action answers; info — «Скрыть» hides it, «Показать снова» brings it back.
  * The compact banner (§15.3, #4028): one line 44 with the hint unseen; the warn is put away by «Так задумано» (on the phone in «⋯»,
- * from 820 a word), never by «✕»; «Показать снова» brings it back.
+ * from 820 a word; on the phone the line
+ * itself is the action), never by «✕»; the toast «Вернуть» brings it back.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -44,16 +45,24 @@ exports.run = async (h) => {
   h.expect(box && box.height <= 46, `the compact banner is one line 44: ${box && box.height}`);
   h.expect(/Нет фото до начала работ/.test(await compact.innerText()), "the compact banner says its state");
   h.expect((await p.getByTestId("showcase-banner-compact-close").count()) === 0, "a compact warn has no «✕»");
-  await vis("showcase-banner-compact-action").getByRole("button", { name: "Добавить" }).click();
-  h.expect((await last()).trim() === "Нажато: Добавить", `the compact action answers: ${await last()}`);
   const phone = (await p.getByTestId("showcase-banner-compact-more").locator("visible=true").count()) > 0;
   if (phone) {
+    // the phone: the title keeps the line (no word next to it), a press on the line is the action, «⋯» holds both words
+    h.expect(/Нет фото до начала работ/.test(await compact.innerText()) && !/Добавить/.test(await compact.innerText()), "the title is whole, no word next to it");
+    await compact.click({ position: { x: 60, y: 20 } });
+    h.expect((await last()).trim() === "Нажато: Добавить", `a press on the line is the action: ${await last()}`);
     await vis("showcase-banner-compact-more").getByRole("button").click();
+    await vis("showcase-banner-compact-action").waitFor({ timeout: 3000 });
     await vis("showcase-banner-compact-dismiss").click();
-  } else await vis("showcase-banner-compact-dismiss").getByRole("button", { name: "Так задумано" }).click();
+  } else {
+    await vis("showcase-banner-compact-action").getByRole("button", { name: "Добавить" }).click();
+    h.expect((await last()).trim() === "Нажато: Добавить", `the compact action answers: ${await last()}`);
+    await vis("showcase-banner-compact-dismiss").getByRole("button", { name: "Так задумано" }).click();
+  }
   await vis("showcase-banner-dismissed").waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("showcase-banner-compact").locator("visible=true").count()) === 0, "put away by the decision");
-  await vis("showcase-banner-dismissed").getByRole("button", { name: "Показать снова" }).click();
+  // rule 5: the decision is taken back by the toast «Вернуть»
+  await vis("toast-undo").click();
   await compact.waitFor({ timeout: 3000 });
   await h.shot("banners");
   await vis("showcase-state-page-home").getByRole("button").click();

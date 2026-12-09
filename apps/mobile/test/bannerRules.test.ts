@@ -50,13 +50,16 @@ describe("Banner: put away by a decision, the compact line (§15.3, #4028)", () 
     expect([warn.tone, bad.tone]).toEqual(["warn", "bad"]);
   });
   it("the full banner: words under the text on the phone, at the right from 820; nothing to say — nothing under", () => {
-    expect(bannerLayout({ compact: false, side: false, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: true });
-    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: false });
+    expect(bannerLayout({ compact: false, side: false, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: true, rowAction: false });
+    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: false, rowAction: false });
     expect(bannerLayout({ compact: false, side: false, action: false, dismiss: false }).under).toBe(false);
   });
-  it("compact: one line — on the phone the decision goes into «⋯» next to an action; alone it stays a word; from 820 both are words", () => {
-    expect(bannerLayout({ compact: true, side: false, action: true, dismiss: true })).toEqual({ inline: ["action"], menu: ["dismiss"], under: false });
-    expect(bannerLayout({ compact: true, side: false, action: false, dismiss: true })).toEqual({ inline: ["dismiss"], menu: [], under: false });
-    expect(bannerLayout({ compact: true, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: false });
+  it("compact on the phone: no word next to the title (it was cut to «Нет фото до н…», design review) — all in «⋯», the line is the action", () => {
+    expect(bannerLayout({ compact: true, side: false, action: true, dismiss: true })).toEqual({ inline: [], menu: ["action", "dismiss"], under: false, rowAction: true });
+    expect(bannerLayout({ compact: true, side: false, action: false, dismiss: true })).toEqual({ inline: [], menu: ["dismiss"], under: false, rowAction: false });
+    expect(bannerLayout({ compact: true, side: false, action: false, dismiss: false })).toEqual({ inline: [], menu: [], under: false, rowAction: false });
+  });
+  it("compact from 820: both words right after the title", () => {
+    expect(bannerLayout({ compact: true, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: false, rowAction: false });
   });
 });

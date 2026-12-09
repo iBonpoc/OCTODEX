@@ -32,6 +32,7 @@ export function NoticesSection() {
   const [undone, setUndone] = useState(0);
   const [pressed, setPressed] = useState<string | null>(null);
   const [infoShown, setInfoShown] = useState(true);
+  const bannerToast = useToast();
   const [compactShown, setCompactShown] = useState(true);
   // leaving the screen puts the network back — only if this screen changed it (the demo queue must not be reset otherwise)
   useEffect(() => () => { if (was.current !== null) void setOnline(was.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -80,8 +81,15 @@ export function NoticesSection() {
               testID="showcase-banner-compact"
               title={t("ds.banner.compactTitle")}
               hint={t("ds.banner.compactHint")}
-              action={{ label: t("ds.banner.compactBtn"), onPress: () => setPressed(t("ds.banner.compactBtn")) }}
-              dismiss={{ label: t("ds.banner.dismiss"), onPress: () => setCompactShown(false) }}
+              action={{ label: t("ds.banner.compactBtn"), icon: "camera", onPress: () => setPressed(t("ds.banner.compactBtn")) }}
+              dismiss={{
+                label: t("ds.banner.dismiss"),
+                onPress: () => {
+                  // rule 5: the decision is a step that can be taken back — the toast «Вернуть» (the screen keeps it on the object)
+                  setCompactShown(false);
+                  bannerToast.show(t("ds.banner.dismissed"), localUndo(() => setCompactShown(true)));
+                },
+              }}
             />
           ) : (
             <View testID="showcase-banner-dismissed" style={{ gap: space[2] }}>
