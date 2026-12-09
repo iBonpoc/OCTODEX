@@ -60,6 +60,7 @@ import { NowCard } from "@/ui/nowCard";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
+import { creditLeft } from "@/features/payments/creditNote";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { jobChangeOrdersView } from "@/features/changeOrder/jobChangeOrders";
 
@@ -375,6 +376,7 @@ export default function JobScreen() {
     );
   };
   const canAddChangeOrder = servable && canWriteChangeOrder(db, store.role, j.id);
+  const creditNotes = (db.creditNotes ?? []).filter((n) => n.jobId === j.id);
   const coView = jobChangeOrdersView(changeOrders, { canWrite: canAddChangeOrder, showMoney });
   // up to 3 rows for who has the «Сметы» tab; the tech has no other list of them — he sees all
   const coShown = coView.kind === "list" ? (showMoney && coView.rows.length > 3 ? 3 : coView.rows.length) : 0;
@@ -409,6 +411,25 @@ export default function JobScreen() {
         <ListGroup separate testID="job-ov-co-rows">
           {coView.rows.slice(0, coShown).map((co) => changeOrderCard(co, changeOrders.indexOf(co), "overview"))}
         </ListGroup>
+        {/* #3867 (spec 82 §15.7): the job's credit notes under its change orders — the office's (a tech reads none) */}
+        {showMoney && creditNotes.length ? (
+          <ListGroup separate testID="job-ov-cn">
+            {creditNotes.map((n) => (
+              <View key={n.id} testID={`job-ov-cn-${n.id}`}>
+                <GroupRow
+                  lead={{ icon: "receipt" }}
+                  title={`${t("cn.title")} ${n.number}`}
+                  subtitle={n.status === "open" ? t("cn.leftShort", { amount: moneyWhole(creditLeft(n)) }) : undefined}
+                  value={`−${moneyWhole(n.amountCents)}`}
+                  status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                  statusBelow
+                  chevron
+                  onPress={() => router.push(`/credit-note/${n.id}`)}
+                />
+              </View>
+            ))}
+          </ListGroup>
+        ) : null}
         {coShown < coView.rows.length ? (
           // more than 3 (design review, DS PlaceCard «не больше 3»): the rest in «Сметы», where all of them stand under the estimate
           <ListGroup testID="job-ov-co-all" inset={space[4]}>

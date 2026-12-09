@@ -13,6 +13,7 @@ import { dayKeyIn } from "./zone";
 import { isSnoozed } from "@/features/attentionSnooze";
 import { jobAwaitingClose } from "@/features/jobDone";
 import { isContractKind, jobCreditCents } from "@/features/contractKind";
+import { creditLeft } from "@/features/payments/creditNote";
 import { goneId } from "./team";
 import type { DictKey } from "@/i18n";
 import { rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@/data/outboxRejected";
@@ -20,6 +21,9 @@ import { canOpen } from "@/nav/roles";
 import { canReview, missedCount, visitMissed, visitSettings } from "./checklist";
 import { failedPhotos } from "@/data/photoUpload";
 import { moneyText } from "@/i18n/translate";
+
+/** #3867: a credit note left this many days without a move comes up again (spec 82 §15.7) */
+export const CREDIT_STALE_DAYS = 30;
 
 /** #1431: photos the cloud did not take are only on one phone — just under a lead waiting for a reply, above the rest */
 export const PHOTO_FAILED_SCORE = 990;
@@ -45,7 +49,9 @@ export type AttentionKind = "lead" | "overdue" | "unassigned" | "estimate" | "la
      the cost (an old build, sales without our costs) */
   | "priceRecalc"
   /* #2066: the client was not home — the office plans the visit again (until a new visit, or the job / lead is closed) */
-  | "visitNoShow";
+  | "visitNoShow"
+  /* #3867 (spec 82 §15.7): a credit note waits for the office's choice — refund or credit (30 days — up again; a failed refund) */
+  | "creditNote";
 export interface AttentionItem {
   id: string;
   kind: AttentionKind;
@@ -75,6 +81,7 @@ export function attentionHref(it: AttentionItem): string {
     case "schedule": return `/job/schedule?jobId=${it.refId}`;
     case "jobDone":
     case "jobNotInvoiced": return `/job/${it.refId}`;
+    case "creditNote": return `/credit-note/${it.refId}`;
     case "rejected":
     case "inspectionNoEstimate": return it.href ?? `/lead/${it.refId}`;
     case "taskOrphan": return `${SUBJECT_PATH[it.subject ?? "lead"]}/${it.refId}`;
@@ -356,6 +363,26 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     if (d < timing.estimateWarnDays) continue;
     const c = db.customers.find((x) => x.id === e.customerId);
     out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: d >= timing.estimateBadDays ? "bad" : "warn", amountCents: e.totalCents, score: 700 + d });
+  }
+  // #3867 (spec 82 §15.7): an open credit note — «Кредит-нота CN-… $X — вернуть или зачесть?» (the office); 30 days without a
+  // move — up again («кредит лежит 30 дней — вернуть?»); a refund by it that did not go through — its own words, first
+  if (office) {
+    const failed = new Set((db.notices ?? []).filter((x) => x.kind === "credit_note.refund_failed" && x.creditNoteId).map((x) => x.creditNoteId!));
+    for (const n of db.creditNotes ?? []) {
+      if (n.status !== "open" || n.autoCredit) continue;
+      const left = creditLeft(n);
+      if (!(left > 0)) continue;
+      const c = db.customers.find((x) => x.id === n.customerId);
+      const who = c?.name ?? "";
+      const days = daysSince(n.createdAt);
+      const params = { name: who, number: n.number, amount: moneyText(left), d: days };
+      if (failed.has(n.id))
+        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.failed", params, chip: "cn.st.refundFailed", status: "bad", amountCents: left, score: 850 });
+      else if (days >= CREDIT_STALE_DAYS)
+        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.stale", params, chip: "cn.st.waiting", status: "warn", amountCents: left, score: 780 + Math.min(days, 99) });
+      else
+        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.open", params, chip: "cn.st.waiting", status: "warn", amountCents: left, score: 740 });
+    }
   }
   // #1431: one reason per visit whose photos the cloud did not take (they are only on the phone that made them)
   const failedBy = new Map<string, number>();

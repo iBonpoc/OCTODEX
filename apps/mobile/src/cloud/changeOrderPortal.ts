@@ -19,6 +19,17 @@ export interface ChangeOrderPortalLine {
   unitPriceCents: number;
 }
 
+export interface PortalCreditNote {
+  number: string;
+  amountCents: number;
+  refundedCents: number;
+  appliedCents: number;
+  remainingCents: number;
+  autoCredit: boolean;
+  /** the numbers of the client's invoices it was credited to */
+  appliedTo: string[];
+}
+
 export interface ChangeOrderPortalData {
   source: "local" | "cloud";
   /** local only: the change order on this device (the demo signs it through the store) */
@@ -44,6 +55,8 @@ export interface ChangeOrderPortalData {
   /** #3866 (spec 82 §14.3 Ф4, Ф5): the change order's own new invoice after the yes — what the page prints; `payToken`: the
    *  estimate's live link where it is paid, while it is owed. Absent: none (or an older server) */
   invoice?: { title: string; totalCents: number; dueDate?: string; paid: boolean; payToken?: string };
+  /** #3867 (spec 82 §15.7): a minus past what the client paid — the credit note: what is owed to them and what became of it */
+  creditNote?: PortalCreditNote;
   company: { name: string; phone?: string };
 }
 
@@ -85,7 +98,28 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
     signed: typeof r.signed === "boolean" ? r.signed : undefined,
     declinedAt: str(r.declined_at),
     ...invoiceFrom(r.invoice),
+    ...creditNoteFrom(r.credit_note),
     company: { name: str(company.name) ?? "", phone: str(company.phone) },
+  };
+}
+
+/** the server's `credit_note` → the page's (junk — none) */
+function creditNoteFrom(x: unknown): Pick<ChangeOrderPortalData, "creditNote"> {
+  if (!x || typeof x !== "object") return {};
+  const r = x as Record<string, unknown>;
+  const number = str(r.number);
+  if (!number || typeof r.amount_cents !== "number") return {};
+  const to = Array.isArray(r.applied_to) ? (r.applied_to as unknown[]).map(str).filter((v): v is string => !!v) : [];
+  return {
+    creditNote: {
+      number,
+      amountCents: num(r.amount_cents),
+      refundedCents: num(r.refunded_cents),
+      appliedCents: num(r.applied_cents),
+      remainingCents: num(r.remaining_cents),
+      autoCredit: r.auto_credit === true,
+      appliedTo: to,
+    },
   };
 }
 
@@ -134,6 +168,7 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
       : {}),
     declinedAt: co.declinedAt,
     ...localInvoice(db, co, est?.token),
+    ...localCreditNote(db, co),
     company,
   };
 }
@@ -162,4 +197,23 @@ export async function acceptChangeOrderPortal(token: string, svg: string, expect
 export async function declineChangeOrderPortal(token: string, reason?: string): Promise<void> {
   const { error } = await supabase.rpc("portal_decline_change_order", { p_token: token, p_reason: reason?.trim() || null });
   if (error) throw new Error(error.message);
+}
+
+/** the demo's: the change order's credit note, as the server's page tells it */
+function localCreditNote(db: DB, co: ChangeOrder): Pick<ChangeOrderPortalData, "creditNote"> {
+  if (co.status !== "approved") return {};
+  const n = (db.creditNotes ?? []).find((x) => x.changeOrderId === co.id);
+  if (!n) return {};
+  const to = [...new Set((db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id).map((a) => db.invoices.find((i) => i.id === a.invoiceId)?.number).filter((v): v is string => !!v))];
+  return {
+    creditNote: {
+      number: n.number,
+      amountCents: n.amountCents,
+      refundedCents: n.refundedCents,
+      appliedCents: n.appliedCents,
+      remainingCents: Math.max(0, n.amountCents - n.refundedCents - n.appliedCents),
+      autoCredit: n.autoCredit,
+      appliedTo: to,
+    },
+  };
 }

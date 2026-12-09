@@ -1549,3 +1549,17 @@ end;
 $$;
 revoke all on function public.portal_change_order(text) from public, anon, authenticated;
 grant execute on function public.portal_change_order(text) to anon, authenticated;
+
+-- ---- 13. The new screen /credit-note/[id] (wave 3): its static segment joins the words a client error report keeps (the list
+-- of 20261117940000 plus 'credit-note'; the guard apps/mobile/test/errorReport.test.ts). Same signature and revoke (rules 16, 18).
+create or replace function app.client_error_route_words()
+returns text[] language sql immutable set search_path = '' as $$
+  select array['+not-found', 'auth', 'callback', 'calls', 'catalog', 'change-order', 'checklist', 'checklists', 'client', 'clients',
+               'company', 'credit-note', 'delete-account', 'design-system', 'edit', 'estimate', 'estimates', 'expense', 'f', 'figures', 'files',
+               'finance', 'help', 'import', 'imports', 'inbox', 'intake', 'invite', 'invoice', 'job', 'jobs', 'lead', 'leads',
+               'legal', 'messages', 'module', 'modules', 'money', 'more', 'new', 'notifications', 'p', 'payments', 'plan',
+               'profile', 'property', 'purchase-order', 'purchase-orders', 'receipt', 'reports', 'schedule', 'search', 'settings',
+               'sign-in', 'signature', 'suppliers', 'tasks', 'team', 'templates', 'terms', 'today', 'trade', 'triage', 'visit',
+               'visits', 'customer', 'customers', 'index']
+$$;
+revoke all on function app.client_error_route_words() from public, anon, authenticated;

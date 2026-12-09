@@ -8,6 +8,8 @@
  */
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
+import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
+import { autoApplyOrder } from "@octo/estimating-engine";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
 import { motion } from "@octo/design-tokens";
@@ -462,6 +464,13 @@ interface StoreCtx {
   /** spec 35 §4г: the DEMO's apply of a client's advance to an invoice (features/payments/advance.ts applyAdvance — the
    *  database's rules); in the cloud the server applies (cloud/advance.ts), then refresh(). null — done, else our word. */
   applyAdvanceDemo: (advanceId: ID, invoiceId: ID) => AdvanceError | null;
+  /** #3867 (spec 82 §15.7): the DEMO's choice of a credit note — refund by a payment of its job, credit an invoice, or «в
+   *  следующий счёт» (the client's open invoices take it now, the next ones by themselves); in the cloud the server's doors
+   *  (cloud/creditNote.ts), then refresh(). No undo (the sheet confirms first, rule 5). null — done, else our word. */
+  creditNoteDemo: (
+    creditNoteId: ID,
+    c: { kind: "refund"; paymentId: ID; amountCents: number } | { kind: "apply"; invoiceId: ID; amountCents: number } | { kind: "auto" },
+  ) => CreditNoteError | null;
   /** progress (by stage) or final balance invoice for a job */
   /** #865: null — refused, nothing written or queued (above the contract: engine canIssue); the screen says so
    *  (inv.rej.overContract) and shows no «Отменить» */
@@ -2528,6 +2537,44 @@ export function StoreProvider({
         const r = applyRefund(dbRef.current, paymentId, amountCents, { mode: modeRef.current, appRole: role });
         if (!r.ok) return r.error;
         mutate("payment.refundDemo", (d) => ({ ...d, payments: r.payments, invoices: r.invoices, advances: r.advances }));   // no op: never sent anywhere
+        return null;
+      },
+      creditNoteDemo: (creditNoteId, c) => {
+        const who = { mode: modeRef.current, appRole: role };
+        const d0 = dbRef.current;
+        if (c.kind === "refund") {
+          const r = applyCreditRefund(d0, creditNoteId, c.paymentId, c.amountCents, who);
+          if (!r.ok) return r.error;
+          mutate("creditNote.refundDemo", (d) => ({ ...d, payments: r.payments, creditNotes: r.creditNotes }));   // no op
+          return null;
+        }
+        const at = new Date().toISOString();
+        if (c.kind === "apply") {
+          const r = applyCreditToInvoice(d0, creditNoteId, c.invoiceId, c.amountCents, who, uid(), at);
+          if (!r.ok) return r.error;
+          mutate("creditNote.applyDemo", (d) => ({ ...d, invoices: r.invoices, creditNotes: r.creditNotes, creditApplications: r.creditApplications }));
+          return null;
+        }
+        // «в следующий счёт»: the open invoices now (the same job, the same address, then any — the oldest first), the rest waits
+        const n0 = (d0.creditNotes ?? []).find((x) => x.id === creditNoteId);
+        if (!n0 || modeRef.current !== "demo" || !mayCredit(null, "demo", role)) return "not_allowed";
+        if (n0.status !== "open") return "credit_note_closed";
+        let cur = { invoices: d0.invoices, creditNotes: d0.creditNotes ?? [], creditApplications: d0.creditApplications ?? [] };
+        const props = new Map(d0.jobs.map((j) => [j.id, j.propertyId]));
+        const targets = creditApplyTargets({ ...d0, ...cur }, n0).map((x) => ({ id: x.invoice.id, jobId: x.invoice.jobId, propertyId: props.get(x.invoice.jobId) }));
+        for (const id of autoApplyOrder(targets, { jobId: n0.jobId, propertyId: n0.propertyId })) {
+          const n = cur.creditNotes.find((x) => x.id === creditNoteId)!;
+          const t = creditApplyTargets({ ...d0, ...cur }, n).find((x) => x.invoice.id === id);
+          if (!t || n.status !== "open") continue;
+          const r = applyCreditToInvoice({ ...d0, ...cur }, creditNoteId, id, t.maxCents, who, uid(), at);
+          if (r.ok) cur = { invoices: r.invoices, creditNotes: r.creditNotes, creditApplications: r.creditApplications };
+          else if (r.error === "not_allowed") return r.error;
+        }
+        mutate("creditNote.autoDemo", (d) => ({
+          ...d,
+          ...cur,
+          creditNotes: cur.creditNotes.map((x) => (x.id === creditNoteId ? { ...x, autoCredit: true } : x)),
+        }));
         return null;
       },
       applyAdvanceDemo: (advanceId, invoiceId) => {

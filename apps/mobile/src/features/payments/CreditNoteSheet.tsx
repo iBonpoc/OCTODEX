@@ -1,0 +1,284 @@
+/**
+ * «Вернуть или зачесть» — the office's choice of a credit note (spec 82 §15.7, #3867, decision #3855). One sheet, two steps,
+ * built of the shared parts only (rule 29): `Segmented` «Зачесть | Вернуть» (who may: «Зачесть» — owner/admin/office,
+ * «Вернуть» — owner/admin, as every refund), `ChoiceList` of where it goes (the client's open invoices and «в следующий счёт»;
+ * the job's payments — card •••• 4242 · cash · check · Zelle), `MoneyField` (in parts); then the confirmation — money that
+ * left or a credit cannot be taken back from the phone (rule 5: a confirmation, no «Вернуть» toast). The main way is «Зачесть»
+ * when the client has an open invoice, else «Вернуть». Offline — the actions are inactive with words why (rule 6; the doors
+ * are the server's only). The server decides; the sheet shows our words for its answer (cn.err.*).
+ */
+import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import { space } from "@octo/design-tokens";
+import type { CreditNote, DB, ID } from "@/data/types";
+import { useI18n, type DictKey } from "@/i18n";
+import { Labeled, MoneyField } from "@/features/fields";
+import { CREDIT_FINAL, creditApplyTargets, creditLeft, creditRefundSources, type CreditNoteError } from "./creditNote";
+import { newRefundKey, viaStripe } from "./refund";
+import { ChoiceList } from "@/ui/choiceList";
+import { Button, Segmented, StatusChip } from "@/ui/controls";
+import { T } from "@/ui/primitives";
+import { Sheet } from "@/ui/overlays";
+import { Card, RowView } from "@/ui/surfaces";
+
+export type CreditChoice =
+  | { kind: "refund"; paymentId: ID; amountCents: number; key: string; stripe: boolean }
+  | { kind: "apply"; invoiceId: ID; amountCents: number }
+  | { kind: "auto" };
+export type CreditAnswer = { ok: true; pending?: boolean } | { ok: false; error: CreditNoteError };
+
+const NEXT = "next";
+
+export function CreditNoteSheet({
+  visible,
+  onClose,
+  note,
+  db,
+  online,
+  canRefund,
+  canCredit,
+  send,
+  onDone,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  note: CreditNote;
+  db: Pick<DB, "payments" | "invoices" | "jobs"> & Pick<Partial<DB>, "pendingPayments">;
+  online: boolean;
+  canRefund: boolean;
+  canCredit: boolean;
+  send: (c: CreditChoice) => Promise<CreditAnswer>;
+  onDone: (c: CreditChoice, a: { pending?: boolean }) => void;
+}) {
+  const { t, money, day } = useI18n();
+  const left = creditLeft(note);
+  const targets = canCredit ? creditApplyTargets(db, note) : [];
+  const sources = canRefund ? creditRefundSources(db, note) : [];
+  const ways = [...(canCredit ? (["apply"] as const) : []), ...(canRefund && sources.length ? (["refund"] as const) : [])];
+  // the main way: «Зачесть» when the client has an open invoice (or no refund is possible), else «Вернуть» (§15.7)
+  const first = (): "apply" | "refund" => (targets.length || !ways.includes("refund") ? "apply" : "refund");
+  const [way, setWay] = useState<"apply" | "refund">(first);
+  const [target, setTarget] = useState<string>(targets[0]?.invoice.id ?? NEXT);
+  const [source, setSource] = useState<string | undefined>(sources[0]?.payment.id);
+  const [amount, setAmount] = useState(0);
+  const [badAmount, setBadAmount] = useState(false);
+  const [step, setStep] = useState<"form" | "confirm">("form");
+  const [key, setKey] = useState(newRefundKey);
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const [err, setErr] = useState<CreditNoteError | null>(null);
+
+  const maxOf = (w: "apply" | "refund", tg: string, src?: string) =>
+    w === "apply" ? (targets.find((x) => x.invoice.id === tg)?.maxCents ?? 0) : (sources.find((x) => x.payment.id === src)?.maxCents ?? 0);
+  // only when the sheet OPENS (a refresh while it is open must not reset the choice or the key — as RefundSheet)
+  const wasVisible = useRef(false);
+  useEffect(() => {
+    const opened = visible && !wasVisible.current;
+    wasVisible.current = visible;
+    if (opened) {
+      const w = first();
+      const tg = targets[0]?.invoice.id ?? NEXT;
+      const src = sources[0]?.payment.id;
+      setWay(w);
+      setTarget(tg);
+      setSource(src);
+      setAmount(maxOf(w, tg, src));
+      setBadAmount(false);
+      setStep("form");
+      setKey(newRefundKey());
+      setErr(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  const next = way === "apply" && target === NEXT;
+  const max = next ? left : maxOf(way, target, source);
+  const valid = next ? !note.autoCredit && left > 0 : amount > 0 && amount <= max && !badAmount;
+  const payment = sources.find((x) => x.payment.id === source)?.payment;
+  const invoice = targets.find((x) => x.invoice.id === target)?.invoice;
+  const choice = (): CreditChoice =>
+    next
+      ? { kind: "auto" }
+      : way === "apply"
+        ? { kind: "apply", invoiceId: target, amountCents: amount }
+        : { kind: "refund", paymentId: source!, amountCents: amount, key, stripe: !!payment && viaStripe(payment) };
+  const mainLabel = next
+    ? t("cn.do.next")
+    : way === "apply"
+      ? t("cn.do.apply", { amount: money(valid ? amount : 0), number: invoice?.number ?? "" })
+      : t("cn.do.refund", { amount: money(valid ? amount : 0) });
+
+  const confirm = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setErr(null);
+    const c = choice();
+    const r = await send(c);
+    sending.current = false;
+    setBusy(false);
+    if (r.ok) onDone(c, { pending: r.pending });
+    else {
+      setErr(r.error);
+      // a final «no»: nothing kept under this key — the next try is a new refund; anything else resumes the same one
+      if (CREDIT_FINAL.includes(r.error)) setKey(newRefundKey());
+    }
+  };
+
+  const payLabel = (id: string) => {
+    const p = sources.find((x) => x.payment.id === id)!.payment;
+    return [t(`pay.${p.method}` as DictKey), p.reference && p.reference !== "stripe-simulated" ? p.reference : undefined, day(p.at)].filter(Boolean).join(" · ");
+  };
+
+  return (
+    <Sheet
+      visible={visible}
+      canClose={!busy}
+      onClose={busy ? () => {} : onClose}
+      title={`${t("cn.title")} ${note.number}`}
+      dirty={false}
+    >
+      {step === "form" ? (
+        <View style={{ gap: space[3] }} testID="cn-form">
+          <Card>
+            <RowView style={{ justifyContent: "space-between" }}>
+              <T v="body" tone="mut">
+                {t("cn.left")}
+              </T>
+              <View testID="cn-left">
+                <T v="title" tabular>
+                  {money(left)}
+                </T>
+              </View>
+            </RowView>
+          </Card>
+          {ways.length > 1 ? (
+            <Segmented
+              testID="cn-way"
+              full
+              label={t("cn.wayLabel")}
+              value={way}
+              onChange={(w) => {
+                setWay(w);
+                setAmount(maxOf(w, target, source));
+                setErr(null);
+              }}
+              items={[
+                { key: "apply", label: t("cn.way.apply") },
+                { key: "refund", label: t("cn.way.refund") },
+              ]}
+            />
+          ) : null}
+          {way === "apply" ? (
+            <ChoiceList
+              testID="cn-target"
+              label={t("cn.targetLabel")}
+              value={target}
+              onChange={(k) => {
+                setTarget(k);
+                setAmount(maxOf("apply", k, source));
+              }}
+              items={[
+                ...targets.map((x) => ({
+                  key: x.invoice.id,
+                  title: [x.invoice.number, x.invoice.title].filter(Boolean).join(" · "),
+                  subtitle: t("cn.owes", { amount: money(x.maxCents) }),
+                  icon: "invoice" as const,
+                })),
+                // «Зачесть в следующий счёт»: the client's next sent invoice takes it by itself (credit_note_auto)
+                ...(!note.autoCredit ? [{ key: NEXT, title: t("cn.next"), subtitle: t("cn.nextSub"), icon: "repeat" as const }] : []),
+              ]}
+            />
+          ) : (
+            <ChoiceList
+              testID="cn-source"
+              label={t("cn.sourceLabel")}
+              value={source}
+              onChange={(k) => {
+                setSource(k);
+                setAmount(maxOf("refund", target, k));
+              }}
+              items={sources.map((x) => ({
+                key: x.payment.id,
+                title: payLabel(x.payment.id),
+                subtitle: t("cn.upTo", { amount: money(x.maxCents) }),
+                icon: viaStripe(x.payment) ? ("wallet" as const) : ("dollar" as const),
+              }))}
+            />
+          )}
+          {note.autoCredit && way === "apply" ? (
+            <View testID="cn-auto-on">
+              <T v="caption" tone="mut">
+                {t("cn.autoOn")}
+              </T>
+            </View>
+          ) : null}
+          {!next ? (
+            <Labeled label={t("cn.amount", { max: money(max) })}>
+              <MoneyField
+                cents={amount}
+                onBad={setBadAmount}
+                onChange={(c) => {
+                  setAmount(c);
+                  setKey(newRefundKey());
+                }}
+              />
+            </Labeled>
+          ) : null}
+          {!next && amount > max ? (
+            <View testID="cn-above" style={{ gap: space[1] }}>
+              <StatusChip status="warn" label={t("mny.refund.chip.warn")} />
+              <T v="caption">{t("cn.above", { max: money(max) })}</T>
+            </View>
+          ) : null}
+          {way === "refund" && payment && viaStripe(payment) ? (
+            <View testID="cn-fee">
+              <T v="caption" tone="mut">
+                {payment.feeCents ? t("mny.refund.feeStays", { fee: money(payment.feeCents) }) : t("mny.refund.feeStaysAny")}
+              </T>
+            </View>
+          ) : null}
+          {!online ? (
+            <View testID="cn-offline" style={{ gap: space[1] }}>
+              <StatusChip status="warn" label={t("mny.refund.chip.warn")} />
+              <T v="caption">{t("cn.err.offline")}</T>
+            </View>
+          ) : null}
+          <View testID="cn-next">
+            <Button label={mainLabel} full disabled={!valid || !online} onPress={() => setStep("confirm")} />
+          </View>
+        </View>
+      ) : (
+        <View style={{ gap: space[3] }} testID="cn-confirm">
+          <T v="title">
+            {next
+              ? t("cn.confirm.next")
+              : way === "apply"
+                ? t("cn.confirm.apply", { amount: money(amount), number: invoice?.number ?? "" })
+                : t("cn.confirm.refund", { amount: money(amount) })}
+          </T>
+          <T v="body" tone="mut">
+            {way === "refund" ? t("cn.irreversible.refund") : t("cn.irreversible.apply")}
+          </T>
+          {err ? (
+            <View testID="cn-error" style={{ gap: space[1] }}>
+              <StatusChip status="bad" label={t("mny.refund.chip.bad")} />
+              <T v="body">{t(`cn.err.${err}` as DictKey)}</T>
+            </View>
+          ) : null}
+          <View testID="cn-do">
+            <Button
+              label={busy ? t("mny.refund.busy") : mainLabel}
+              variant={way === "refund" ? "danger" : "primary"}
+              icon="check"
+              full
+              disabled={busy || !online}
+              onPress={confirm}
+            />
+          </View>
+          <Button label={t("mny.refund.back")} variant="secondary" full disabled={busy} onPress={() => setStep("form")} />
+        </View>
+      )}
+    </Sheet>
+  );
+}
