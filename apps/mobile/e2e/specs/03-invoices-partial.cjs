@@ -5,7 +5,7 @@ exports.run = async (h) => {
   await h.page.getByRole("button", { name: /Выставить остаток \$3,078\.00/ }).click(); await h.page.waitForTimeout(500);
   await h.expectText(/Выставлено \| \$3,420\.00/, "fully invoiced");
   await h.page.getByText(/Остаток по работе/).first().click(); await h.page.waitForTimeout(700);
-  // v2 (#2350): the invoice's sum once — `invoice-balance` (what is owed, then the total and what came in; paid in full — what came in)
+  // DS (#2350): the invoice's sum once — `invoice-balance` (what is owed, then the total and what came in; paid in full — what came in)
   const balance = async () => (await h.page.getByTestId("invoice-balance").locator("visible=true").first().innerText()).split("\n").join(" | ");
   const expectBalance = async (re, msg) => {
     let t = await balance();

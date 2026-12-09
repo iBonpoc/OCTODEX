@@ -108,7 +108,7 @@ export function VoidInvoiceMenu({ inv, items = [] }: { inv: Invoice; items?: Inv
 }
 
 /**
- * «Аннулировать…» for the Object template's «⋯» (prototype v2 #2350): the item (the director's only — red and last; with a payment
+ * «Аннулировать…» for the Object template's «⋯» (DS §12.11 #2350): the item (the director's only — red and last; with a payment
  * it is dimmed and says why, never a dead end), what picking it does, and the reason sheet (В1-5, unchanged rules). The template
  * asks «Аннулировать?» first for a red item; the sheet then takes the reason.
  */

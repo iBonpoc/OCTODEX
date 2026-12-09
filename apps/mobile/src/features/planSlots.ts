@@ -1,5 +1,5 @@
 /**
- * The Plan's day and «Сегодня у бригад» as visual v2 «время и интервал» draws them (docs/design/visual-v2.html; prototype audit 12
+ * The Plan's day and «Сегодня у бригад» as DS §12.12 «время и интервал» draws them (design/gorix-ds/GORIX-DS.md §12.12; prototype audit 12
  * §2.3). Pure; tested in test/planSlots.test.ts.
  * - plateHalves: «8:30 AM ▸ 12:30 PM», one «PM» when both halves share it («1:30 ▸ 2:30 PM») — the plate fits beside a pill.
  * - nearIndex: the nearest visit of today — the next not begun (else the running one); its plate takes the accent's tone.
@@ -20,7 +20,7 @@ export function plateHalves(from: string, to: string): [string, string] {
 
 export type SlotLike = { kind: string; start: string; end?: string; done: boolean };
 
-/** the index of today's nearest open visit (v2 макет 2: «8:30 ▸ 12:30» of the NEXT one, not of the late one already begun): the first
+/** the index of today's nearest open visit (DS макет 2: «8:30 ▸ 12:30» of the NEXT one, not of the late one already begun): the first
  *  not done that has not begun; none — the first not done whose end is still ahead; -1 — none */
 export function nearIndex(items: readonly SlotLike[], now: number): number {
   const open = (x: SlotLike) => x.kind === "visit" && !x.done;

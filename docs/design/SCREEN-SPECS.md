@@ -5,7 +5,7 @@
 Ответ на вопрос основателя (21.11.2026): «Все ли параметры ты записываешь — отступы, системы, цвета? Чтобы при вёрстке в приложении всё переносилось без ошибок». Раньше у исполнителя была только картинка макета. Теперь у каждого из шести утверждённых экранов есть таблица сверху вниз: какой блок, из какой детали `src/ui` и с какими пропсами, какие у неё токены (числа), откуда данные, что показать без данных, какие состояния и где единственная жёлтая заливка.
 
 **Как пользоваться**
-- Источники: макет — `docs/design/visual-v2.html`, раздел «Макеты 390 × 844, демо» (`#m-home`, `#m-plan`, `#m-client`, `#m-visit`, `#m-estimate`, `#m-money`). Детали — `design/gorix-ds/GORIX-DS.md` (шапка — §12.13, новые детали v2 — §12.14, состояния деталей — §12.15). Числа — `packages/design-tokens/src/index.ts`.
+- Источники: макет — `design/gorix-ds/GORIX-DS.md §12.12`, раздел «Макеты 390 × 844, демо» (`#m-home`, `#m-plan`, `#m-client`, `#m-visit`, `#m-estimate`, `#m-money`). Детали — `design/gorix-ds/GORIX-DS.md` (шапка — §12.13, новые детали v2 — §12.14, состояния деталей — §12.15). Числа — `packages/design-tokens/src/index.ts`.
 - Таблицы записаны **по фактическому коду** ветки `design/2344-direction` на 21.11.2026, не по памяти. Если код расходится с макетом, это отдельная строка «**расхождение:** …, причина: …». «Причина не записана» значит, что расхождение надо либо исправить, либо записать причину. Решает руководитель, вид — основатель.
 - Любая правка экрана обновляет его таблицу **в том же PR**. Если правка меняет вид, визуальный сторож краснеет, и эталон обновляется только с одобрения основателя (`docs/ai/CHECKS.md` §11).
 - Визуальный сторож — `npm run check:visual`. Он снимает все 6 экранов в обеих темах и сверяет с эталонами `apps/mobile/e2e/visual/ref/`. Порядок — в конце этого файла.
@@ -25,7 +25,7 @@
 
 ## Часть 1. Главная и План (день)
 
-Источник: код worktree `design-2344` (только чтение), макет `docs/design/visual-v2.html` (`#m-home`, `#m-home-light`, `#m-plan`), токены `packages/design-tokens/src/index.ts`.
+Источник: код worktree `design-2344` (только чтение), макет `design/gorix-ds/GORIX-DS.md §12.12` (`#m-home`, `#m-home-light`, `#m-plan`), токены `packages/design-tokens/src/index.ts`.
 Пути `src/…` = `apps/mobile/src/…`. Размеры T: `display` 30/600 · `title` 22/700 · `heading` 17/700 · `body` 15/500 · `button` 15/700 · `caption` 13/500 · `micro` 12/600 · `figure` 26/700 · `figureSm` 18/700 (`font.size`, `src/ui/primitives.tsx` веса по умолчанию; `w=` переопределяет вес).
 Общие состояния нажатия (`Press`, `src/ui/primitives.tsx`): pressed — масштаб `motion.pressScale` 0,95 за `motion.durPress` 80 мс (без анимации при «Уменьшить движение»); disabled — `component.dimOpacity` 0,45. Кнопка `Button` на телефоне — капсула `component.button.phone` 40 (на 820/1280 — `md` 36), текст `button` 15/700, значок `button.glyph` 18; `primary` = `c.acc` + `c.onAcc`, рамка `c.accEdge`; `secondary` = `c.surf2` + слова `c.accText`.
 Загрузка/ошибка/сеть: оба экрана читают только локальный стор `useStore()` (`src/data/store.tsx`); `store.loading` ни один из экранов не читает — своего состояния загрузки и ошибки загрузки нет. Без сети — общий `QueueLine` над таб-баром (его рисует `Screen`, `src/ui/surfaces.tsx`) и тост `offline.queued` у действий.
@@ -139,7 +139,7 @@
 
 ## Часть 2. Клиент (обзор) и Выезд (в работе)
 
-Источник: worktree `design-2344`, код `apps/mobile/src/**`, макет `docs/design/visual-v2.html` (`#m-client`, `#m-visit`), токены `packages/design-tokens/src/index.ts`, тема `themes.dark`.
+Источник: worktree `design-2344`, код `apps/mobile/src/**`, макет `design/gorix-ds/GORIX-DS.md §12.12` (`#m-client`, `#m-visit`), токены `packages/design-tokens/src/index.ts`, тема `themes.dark`.
 
 Числа токенов, на которые ссылаются таблицы:
 - `font.size`: display 30 · title 22 · heading 17 · body 15 · caption 13 · micro 12 (вес по умолчанию у `T`: display 600, title/heading 700, body 500, caption 500, micro 600 — `ui/primitives.tsx`).
@@ -261,7 +261,7 @@
 
 ## Часть 3. Смета (редактор) и Деньги
 
-Источник правды — код ветки `design-2344` (apps/mobile). Макет — `docs/design/visual-v2.html`, «Макеты 390 × 844, демо», `#m-estimate` (№5) и `#m-money` (№6).
+Источник правды — код ветки `design-2344` (apps/mobile). Макет — `design/gorix-ds/GORIX-DS.md §12.12`, «Макеты 390 × 844, демо», `#m-estimate` (№5) и `#m-money` (№6).
 Токены — `packages/design-tokens/src/index.ts`. Цвета ниже — тёмная тема `themes.dark` (`c.acc` #E2C15E, `c.onAcc` #1C1A12, `c.surf` #303237, `c.surf2` #3A3C42, `c.surf3` #44464D, `c.mut` #B3B6BE, `c.ink` #EEEFF1, `c.bd` rgba(255,255,255,.07), `c.hl` rgba(255,255,255,.05)).
 Варианты текста `T` (`font.size` + `defaultWeight` в `src/ui/primitives.tsx`): `display` 30/600 · `title` 22/700 · `heading` 17/700 · `body` 15/500 · `button` 15/700 · `caption` 13/500 · `micro` 12/600 · `figure` 26/700 · `figureSm` 18/700; `input` (поле) 16.
 

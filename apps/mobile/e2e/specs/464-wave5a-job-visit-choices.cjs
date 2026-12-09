@@ -16,7 +16,7 @@ exports.run = async (h) => {
 
   // — the job's history: the filter lane
   await h.go("/job/j1");
-  // v2: the job is the Object template — «Заметки» is a section of its strip
+  // DS: the job is the Object template — «Заметки» is a section of its strip
   await p.getByTestId("job-screen-sections-notes").locator("visible=true").first().click();
   await tid("job-history-filter").waitFor({ timeout: 8000 });
   h.expect((await old(tid("job-history-filter"))) === 0, "the history filter is no segments");

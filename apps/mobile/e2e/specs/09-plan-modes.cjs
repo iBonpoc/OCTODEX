@@ -34,7 +34,7 @@ exports.run = async (h) => {
   // the control for the tech's check below: the office does see colleagues' names on the Week's cards (same pattern)
   const techNames = db.members.filter((m) => m.id !== db.me && m.roles.includes("tech")).map((m) => m.name);
   let seen = 0;
-  // the row's «who» fact: «работа · Ivan Sokolov» or «работа · Ivan Sokolov, Dmitry Orlov» (v2 GroupRow of the Week)
+  // the row's «who» fact: «работа · Ivan Sokolov» or «работа · Ivan Sokolov, Dmitry Orlov» (DS GroupRow of the Week)
   // inside the Week's cards only (a «Мастер» filter chip names a person too)
   for (const name of techNames) seen += await p.getByTestId("plan-week-list").getByText(new RegExp(`(^|, | · )${name}(,|$| · )`)).locator("visible=true").count();
   h.expect(seen > 0, "the office sees the techs' names on the Week (the pattern below is not blind)");
@@ -47,7 +47,7 @@ exports.run = async (h) => {
   const cell = dayCell(today);
   h.expect(await cell.isVisible(), "month cell of today");
   await h.shot("plan-month");
-  // v2: the month head's arrows and «Сегодня» (plan-month-next / plan-month-today)
+  // DS: the month head's arrows and «Сегодня» (plan-month-next / plan-month-today)
   await p.getByTestId("plan-month-next").locator("visible=true").first().click();
   await p.getByTestId("plan-month-today").locator("visible=true").first().waitFor({ timeout: 3000 });
   await p.getByTestId("plan-month-today").locator("visible=true").first().click();

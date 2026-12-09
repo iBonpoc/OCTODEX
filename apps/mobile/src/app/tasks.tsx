@@ -23,7 +23,7 @@ const GROUP_LABEL: Record<TaskGroup, DictKey> = {
 };
 
 /**
- * Задачи — шаблон «Список» (prototype v2, wireframes-v2 №12, BUILD-SPEC §2.12, object-cards «Задача»): no «0 % готово», no status
+ * Задачи — шаблон «Список» (DS §12.11, design/gorix-ds/GORIX-DS.md §12.11 №12, BUILD-SPEC §2.12, object-cards «Задача»): no «0 % готово», no status
  * chips — groups «Просрочено · Сегодня · Завтра · Позже · Без срока» (an empty group is not drawn); a row: what to do, «10:00 · лид
  * Tom Becker · Alex», on the left the DoneCircle (a tap — done / back, with «Отменить»). A swipe right — «Готово» with «Отменить» (5 s);
  * the same on a long press and to VoiceOver. A tap opens the task's sheet (it saves by itself; «Вернуть в работу» there for a done one).

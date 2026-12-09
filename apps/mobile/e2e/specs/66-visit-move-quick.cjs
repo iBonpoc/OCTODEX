@@ -41,14 +41,14 @@ exports.run = async (h) => {
 
   // cancel with a reason → the job's history keeps it with the reason
   await h.go("/visit/e2e66");
-  // v2: «Отменить выезд» is the red item of the header's «⋯»
+  // DS: «Отменить выезд» is the red item of the header's «⋯»
   await visitAct(p, "visit-act-cancel");
   await p.waitForTimeout(400);
   await h.sheet().getByRole("radio", { name: "Клиент отменил" }).click(); // the reason — a row with a check (spec 56 wave 5б)
   await h.sheet().getByRole("button", { name: "Отменить выезд", exact: true }).last().click();
   await p.waitForTimeout(600);
   await h.go(`/job/${job.id}`);
-  // v2: the job's history is its section «Заметки»
+  // DS: the job's history is its section «Заметки»
   await objSection(p, "job-screen", "notes");
   await h.expectText(/Выезд отменён[\s\S]*Клиент отменил/, "the cancelled visit with its reason in the job's history");
   const d2 = await h.db();

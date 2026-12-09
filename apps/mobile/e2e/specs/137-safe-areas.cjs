@@ -203,7 +203,7 @@ exports.run = async (h) => {
     // the status bar backdrop (spec 32 §7): scrolled, the list passes under the clock on glass, not bare;
     // at the top of the scroll nothing is drawn there
     if (c.t > 0 && !wide) {
-      // v2: the clients are grouped rows, the list may not fill a tall phone — «Главная» always scrolls
+      // DS: the clients are grouped rows, the list may not fill a tall phone — «Главная» always scrolls
       await h.go("/");
       await insets(p, c);
       const backdrop = () => p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="status-backdrop"]')].find((x) => x.getBoundingClientRect().height > 0); return e ? e.getBoundingClientRect().height : 0; });
@@ -220,7 +220,7 @@ exports.run = async (h) => {
     // «＋» on «Главная»: the header's «＋» → its menu
     await h.go("/");
     await insets(p, c);
-    // v2: the «＋» is in the header on every width (today-create), its items open as a menu
+    // DS: the «＋» is in the header on every width (today-create), its items open as a menu
     const fab = p.getByTestId("today-create").locator("visible=true").first().getByRole("button").first();
     await fab.click();
     await h.sheet().locator('[data-testid^="fab-"]').first().waitFor({ timeout: 3000 });

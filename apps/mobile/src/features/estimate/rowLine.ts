@@ -1,5 +1,5 @@
 /**
- * The second line of a folded estimate row (visual v2 №5 «Смета, редактор»): «120 sq ft × $1.50», one of a thing — «1 ea» (the sum
+ * The second line of a folded estimate row (DS §12.12 №5 «Смета, редактор»): «120 sq ft × $1.50», one of a thing — «1 ea» (the sum
  * on the right says the price); a line the client may choose — «по желанию клиента · 1 room». Money in the engine's US format with
  * cents (`fmtUsd`, rule 7/8). Pure; unit-tested in test/rowLine.test.ts.
  */

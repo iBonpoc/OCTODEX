@@ -11,7 +11,7 @@ import { Empty } from "@/ui/surfaces";
 import { ListScreen } from "@/ui/templates";
 
 /**
- * «Деньги → Сметы» — the List template (prototype v2 #2350, LAYOUT-RULES §2–§3, BUILD-SPEC §2.9, wireframes-v2 №8).
+ * «Деньги → Сметы» — the List template (DS §12.11 #2350, LAYOUT-RULES §2–§3, BUILD-SPEC §2.9, design/gorix-ds/GORIX-DS.md §12.11 №8).
  * The screen's one job: see which estimates wait for me or for the client, and open the one needed.
  * «Деньги» · search icon · «＋» (new estimate / from a template) → «Сметы · Счета · Оплаты» one strip → one line of its sums (MoneyTotal, #2993) →
  * grouped rows 56 (initials, name, «работа · что с ней», the sum once). No main button: making a new one is «＋».

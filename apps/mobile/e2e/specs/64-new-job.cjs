@@ -56,7 +56,7 @@ exports.run = async (h) => {
   const v = db.visits.find((x) => x.jobId === job.id);
   h.expect(v && v.techId === "m-ivan" && minuteOf(v.start) === 13 * 60, `its visit, 1:00 PM of the company: ${v && v.start}`);
   h.expect(path(h) === `/job/${job.id}`, `opens the new job (${p.url()})`);
-  // v2 (#2350): the job's title is its name, its number in «⋯» (wireframe №6)
+  // DS (#2350): the job's title is its name, its number in «⋯» (wireframe №6)
   await p.getByTestId("job-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("screen-title").locator("visible=true").first().innerText()).includes("Downspout reattach"), "the job's header names it");
   const num = await objMoreText(p, "job-screen", "job-act-number");

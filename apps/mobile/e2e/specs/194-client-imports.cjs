@@ -15,7 +15,7 @@ exports.run = async (h) => {
   };
   await h.go("/clients");
   const before = (await h.db()).customers.length;
-  // v2 (#2350): «⋯» of the list's header opens its menu; the items by testID (rule 19)
+  // DS (#2350): «⋯» of the list's header opens its menu; the items by testID (rule 19)
   const more = async () => {
     await p.getByTestId("clients-more").locator("visible=true").first().getByRole("button").first().click();
     await p.getByTestId("menu-items").locator("visible=true").first().waitFor();

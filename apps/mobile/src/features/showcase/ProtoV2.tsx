@@ -1,5 +1,5 @@
 /**
- * Showcase section «Визуальный язык v2» (docs/design/visual-v2.html «Визуальный язык числами», founder 21.11): the layers (a card
+ * Showcase section «Визуальный язык v2» (design/gorix-ds/GORIX-DS.md §12.12 «Визуальный язык числами», founder 21.11): the layers (a card
  * `surf` with its top highlight → a cell `surf2` → the chosen `surf3`), the button pair (the filled yellow + the dark one with yellow
  * words + a round icon 40), the round buttons 40 / 32 / 44 with a caption, the segment 36 (neutral and the one yellow), the progress in
  * words, the checklist, the timer, the three figures, the tiles 2 and 3 in a row (one yellow), the rows «цифры справа», the time and the

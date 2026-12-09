@@ -46,7 +46,7 @@ import { tFor } from "@/i18n/translate";
 import { docMoney } from "@/features/docPdf";
 
 /**
- * «Счёт» — the Object template (prototype v2 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
+ * «Счёт» — the Object template (DS §12.11 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
  * The screen's one job: how much is owed — and get the money.
  * ObjectHeader (the client, «Счёт INV-0101 · работа ›», the status once) → IconRow: Оплата · Напомнить · Ссылка · PDF · Почта →
  * «К оплате» large, the sum once → the lines 40 → the payments (none — one quiet line) → «Автонапоминания» (prototype).

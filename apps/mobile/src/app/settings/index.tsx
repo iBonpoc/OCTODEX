@@ -123,7 +123,7 @@ export default function Settings() {
                 {t("brand.about.version", { v: Constants.expoConfig?.version ?? "1.0.0", b: BUILD || "dev" })}
               </T>
             </Press>
-            {/* the full version line (with the moment it was published) — it left the headers (visual-v2, rule 11) */}
+            {/* the full version line (with the moment it was published) — it left the headers (design/gorix-ds/GORIX-DS.md §12.12, rule 11) */}
             <VersionLine testID="about-version" />
           </View>
           <UpdateRow />

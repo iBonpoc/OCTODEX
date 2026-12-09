@@ -43,7 +43,7 @@ exports.run = async (h) => {
   h.expect((await vis("job-rel-new-estimate").count()) === 0, "a job with an estimate: no «Создать смету»");
   h.expect((await vis("job-money-no-estimate").count()) === 0, "a job with an estimate: no «Сметы нет»");
 
-  // 2) the lists. A client (v2): one «＋» in the header with a menu of «Работа» / «Смета» / «Задача» / … (`client-screen-create`);
+  // 2) the lists. A client (DS): one «＋» in the header with a menu of «Работа» / «Смета» / «Задача» / … (`client-screen-create`);
   // an address keeps the «＋» of its list
   const clientMenu = async (path) => {
     await h.go(path);

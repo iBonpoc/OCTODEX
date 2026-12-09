@@ -8,7 +8,7 @@ import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { useTheme } from "@/theme/ThemeProvider";
 import { SECTIONS } from "./registry";
 
-/** the tab bar's five, in order (visual-v2) — the set's first test */
+/** the tab bar's five, in order (design/gorix-ds/GORIX-DS.md §12.12) — the set's first test */
 const TABS: IconKey[] = ["home", "plan", "users", "money", "leads"];
 
 /** Значки (DS §18.1, #2350): the whole «Тонкие острые» set live — normal and selected (filled), two sizes, the status glyphs. */

@@ -90,11 +90,11 @@ export function clientCurrent(step: NextStep | null, estimates: Estimate[], jobs
   return { doc, jobs: jobs.filter((j) => j.status !== "done" && !j.cancelledAt) };
 }
 
-/* ---------- prototype v2 (client-card.html, BUILD-SPEC §2.4): the five sections, «Сейчас», the tiles, the main step ---------- */
+/* ---------- DS §12.11 (client-card.html, BUILD-SPEC §2.4): the five sections, «Сейчас», the tiles, the main step ---------- */
 
 /**
- * The client's sections (visual v2 «Клиент», #2350): Обзор · Работы · Сметы · Счета · Объекты · Журнал — one strip that scrolls
- * sideways. Contacts live in the header's «⌄» panel. «Сметы» and «Счета» are their own sections (v2), not chips inside «Работы».
+ * The client's sections (DS §12.12 «Клиент», #2350): Обзор · Работы · Сметы · Счета · Объекты · Журнал — one strip that scrolls
+ * sideways. Contacts live in the header's «⌄» panel. «Сметы» and «Счета» are their own sections (DS), not chips inside «Работы».
  */
 export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "visits" | "places" | "log";
 
@@ -108,7 +108,7 @@ export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "vi
 export function clientSectionKeys(role: Role, hasMoney: boolean, placeCount = 1): ClientSectionKey[] {
   const places: ClientSectionKey[] = placeCount > 0 ? ["places"] : [];
   if (role === "tech") return ["overview", "work", ...places, "log"];
-  // #2363 q76 (founder 21.11: «А, Выезды»): the office sees the client's visits as their own section after «Счета» (visual v2 макет 3)
+  // #2363 q76 (founder 21.11: «А, Выезды»): the office sees the client's visits as their own section after «Счета» (DS §12.12 макет 3)
   return ["overview", "work", "estimates", ...(hasMoney ? (["money"] as const) : []), "visits", ...places, "log"];
 }
 
@@ -143,7 +143,7 @@ export function clientSectionOf(v: unknown): ClientSectionKey {
 }
 
 /**
- * «Тройка цифр» of the «Сейчас» card (visual v2 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»): the job's contract, what
+ * «Тройка цифр» of the «Сейчас» card (DS §12.12 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»): the job's contract, what
  * is paid on it and what is left — by the engine's contract statement (rule 8) over the contract's own invoices (#2486: a
  * standalone or recurring one is outside it), the void invoices left out. A job without a sum — none.
  */
@@ -291,7 +291,7 @@ export function clientMainStep(o: { role: Role; state: ClientState; step: NextSt
 }
 
 /**
- * «Работа · 3 из 5 · 62 %» (visual v2 макеты 3–4, #2350 — progress in words, no bar): the items of the job's visits' checklists
+ * «Работа · 3 из 5 · 62 %» (DS §12.12 макеты 3–4, #2350 — progress in words, no bar): the items of the job's visits' checklists
  * ticked of all of them; a job with no checklist counts its visits closed of all. Nothing to count — null.
  */
 export function workProgress(visits: { checklist: { done?: boolean }[]; step: string; closed?: boolean }[]): { done: number; total: number; pct: number } | null {

@@ -15,7 +15,7 @@ exports.run = async (h) => {
   // a person's own language beats the company's: Tom Becker reads Russian
   const tom = db.leads.find((x) => x.name === "Tom Becker");
   await h.go(`/lead/${tom.id}`);
-  // v2 (#2350): the lead's «Контакт» group — its main person's row opens the people sheet
+  // DS (#2350): the lead's «Контакт» group — its main person's row opens the people sheet
   await p.getByTestId("lead-person-main").locator("visible=true").first().click();
   // «Язык · Любой ⌄» — a row with a menu (spec 56 §3а.3)
   await h.sheet().getByTestId("people-0-lang-button").click();

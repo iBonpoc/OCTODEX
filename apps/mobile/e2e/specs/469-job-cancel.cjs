@@ -23,7 +23,7 @@ exports.run = async (h) => {
   const paid = seed.jobs.find((j) => seed.invoices.some((i) => i.jobId === j.id && i.paidCents > 0));
   h.expect(!!paid, "the demo has a job with a payment");
   await h.go(`/job/${paid.id}`);
-  // v2: «Отменить работу…» is an item of the job's header «⋯» (job-screen-more)
+  // DS: «Отменить работу…» is an item of the job's header «⋯» (job-screen-more)
   await objMore(p, "job-screen", "job-act-cancel");
   await p.getByText("сначала оформите возврат").locator("visible=true").first().waitFor({ timeout: 5000 });
   h.expect((await h.db()).jobs.some((j) => j.id === paid.id), "a job with a payment stays");

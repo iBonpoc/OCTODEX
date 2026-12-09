@@ -96,7 +96,7 @@ describe("design system: components", () => {
     "modules/gutters/draw/DrawScreen.tsx": 2,
     "modules/gutters/draw/FracPicker.tsx": 1,
     "modules/gutters/settings/SettingsScreen.tsx": 1,
-    "nav/Fab.tsx": 2, // the header «＋» is the one header's HeaderButton now (visual-v2)
+    "nav/Fab.tsx": 2, // the header «＋» is the one header's HeaderButton now (design/gorix-ds/GORIX-DS.md §12.12)
     "nav/NavMenu.tsx": 2,
     "nav/SearchEntry.tsx": 1,
     "nav/SideNav.tsx": 2,
@@ -162,7 +162,7 @@ describe("design system: components", () => {
     "ui/controls.tsx": 7, // Button, IconButton, Toggle, Segmented, TagChip, TextField's action; + a style kept in a variable (#2022)
     "ui/filterBar.tsx": 4, // FilterBar (chip, «Фильтр», «Сброс»), FilterRow
     "ui/fracKeys.tsx": 1, // FracKeys — the key
-    "ui/headerIcon.tsx": 1, // HeaderButton — the one header's circle 40 («←», «×», search, the bell, «＋», «⋯»; visual-v2 «Единая шапка»)
+    "ui/headerIcon.tsx": 1, // HeaderButton — the one header's circle 40 («←», «×», search, the bell, «＋», «⋯»; design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»)
     "ui/listCard.tsx": 2, // ListCard, its open panel
     "ui/optionTile.tsx": 1, // OptionTile
     "ui/overlays.tsx": 2, // Menu row; LEGACY — the old unsaved question of Sheet, goes with #1996 (UnsavedAsk from Button); the toast's filled «Отменить» left with the v2 stack (#2214)

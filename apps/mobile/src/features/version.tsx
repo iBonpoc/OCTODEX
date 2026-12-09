@@ -24,7 +24,7 @@ export function useVersionLabel(): string {
 
 /**
  * The version line «GoRix v1.0.0 · 812 · 2026-11-20 08:02» (rule 11: the founder tells which build is open by it) — 12/600 `mut`.
- * Not over the headers any more (visual-v2 «Где строка версии и «Демо»»): at the bottom of the avatar's menu («Ещё») and in
+ * Not over the headers any more (design/gorix-ds/GORIX-DS.md §12.12 «Где строка версии и «Демо»»): at the bottom of the avatar's menu («Ещё») and in
  * «Настройки → О приложении». testID `version-line`.
  */
 export function VersionLine({ testID = "version-line" }: { testID?: string }) {

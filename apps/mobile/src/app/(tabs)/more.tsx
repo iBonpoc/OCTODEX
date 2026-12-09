@@ -146,7 +146,7 @@ export default function More() {
             </Card>
           </View>
         ))}
-        {/* the version line lives here, at the bottom of the avatar's menu (visual-v2 «Где строка версии и «Демо»», rule 11) */}
+        {/* the version line lives here, at the bottom of the avatar's menu (design/gorix-ds/GORIX-DS.md §12.12 «Где строка версии и «Демо»», rule 11) */}
         <VersionLine testID="more-version" />
       </View>
     </Screen>

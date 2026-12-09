@@ -15,7 +15,7 @@ const files = new Set(
 const menu = (r: Role) => menuGroups(r).flatMap((g) => g.items.map((i) => i.id));
 
 describe("bottom tabs: the same 5 for the office (13 v2 §2.1, variant Б); the tech — his own 4 (audit 12 §2.6)", () => {
-  it("Главная · План · Клиенты · Деньги · Лиды (prototype v2); search is not a tab, «Ещё» is the avatar", () => {
+  it("Главная · План · Клиенты · Деньги · Лиды (DS §12.11); search is not a tab, «Ещё» is the avatar", () => {
     for (const r of ROLES.filter((x) => x !== "tech")) expect(tabs(r).map((s) => s.id), r).toEqual(["home", "plan", "clients", "finance", "leads"]);
     expect(TAB_ORDER).toEqual(["home", "plan", "clients", "finance", "leads"]);
     expect(SECTIONS.some((s) => (s.id as string) === "search")).toBe(false);

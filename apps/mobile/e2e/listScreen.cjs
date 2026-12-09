@@ -1,5 +1,5 @@
 /**
- * The List template of prototype v2 (#2350, src/ui/templates/ListScreen) in a spec, by testID (CHECKS §9 №2/№26):
+ * The List template of DS §12.11 (#2350, src/ui/templates/ListScreen) in a spec, by testID (CHECKS §9 №2/№26):
  * - «＋» of the header: `<screen>-create` (MenuButton) — `listCreate(p, "clients", "clients-create-new")` presses the item;
  * - the chips strip: `<screen>-chips`, each chip a radio named by its words («Все 7») — `listChip(p, "clients", /^Все \d+$/)`;
  * - the rows: GroupRow with its own testID (`client-row-<id>`, `lead-row-<id>`) — `listRow(p, "client-row-c1")`.

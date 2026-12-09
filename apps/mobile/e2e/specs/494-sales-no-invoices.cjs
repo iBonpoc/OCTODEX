@@ -7,7 +7,7 @@
 exports.run = async (h) => {
   const p = h.page;
   const statement = () => p.getByTestId("statement-invoiced").locator("visible=true").first().waitFor();
-  // v2 (#2350): a job's lines (JobLinesBlock) are on its «Обзор» section (`job-screen-sections-overview`), the statement under «Счета»
+  // DS (#2350): a job's lines (JobLinesBlock) are on its «Обзор» section (`job-screen-sections-overview`), the statement under «Счета»
   const money = async () => {
     await p.getByTestId("job-screen-sections-overview").locator("visible=true").first().click();
     await p.getByText(/Позиций нет|Позиции/).locator("visible=true").first().waitFor();

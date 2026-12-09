@@ -11,7 +11,7 @@ exports.run = async (h) => {
   // DS §8.7а (#2454): the tax is set right in its row (setTax waits for the rate in the field)
   await require("../estimateTotals.cjs").setTax(h, "9.5");
   h.expect((await require("../estimateTotals.cjs").sumOf(h, "est-tax-row")) !== "—", "tax on the draft");
-  await p.getByTestId("ue-save").locator("visible=true").first().click(); await p.waitForTimeout(800); // v2: the bar's «Готово»
+  await p.getByTestId("ue-save").locator("visible=true").first().click(); await p.waitForTimeout(800); // DS: the bar's «Готово»
   let db = await h.db();
   const est = db.estimates.filter((e) => e.customerId === "c2" && e.doc).at(-1);
   h.expect(est && est.doc.settings.tax.enabled === true, "draft saved with tax");
@@ -30,7 +30,7 @@ exports.run = async (h) => {
   const off = p.getByTestId("est-tax-row-mode-off").locator("visible=true").first();
   h.expect((await on.getAttribute("aria-disabled")) === "true" && (await off.getAttribute("aria-checked")) === "true", "the tax switch of an exempt client is really disabled (read as such, off)");
   await h.shot("exempt");
-  await p.getByTestId("ue-save").locator("visible=true").first().click(); await p.waitForTimeout(800); // v2: the bar's «Готово»
+  await p.getByTestId("ue-save").locator("visible=true").first().click(); await p.waitForTimeout(800); // DS: the bar's «Готово»
   db = await h.db();
   const saved = db.estimates.find((e) => e.id === est.id);
   h.expect(saved.doc.settings.tax.enabled === false, "saved without tax");

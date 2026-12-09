@@ -38,7 +38,7 @@ exports.run = async (h) => {
   // the technician: «Лиды» in the menu → /leads
   await setRole(h, "tech");
   await h.go("/visits");
-  // v2: on the phone «Лиды» is the tech's bottom tab (sections.ts TAB_ORDER); 820/1280 — the side menu
+  // DS: on the phone «Лиды» is the tech's bottom tab (sections.ts TAB_ORDER); 820/1280 — the side menu
   let item;
   if (m.phone) item = p.getByTestId("tab-leads").locator("visible=true");
   else {
@@ -99,7 +99,7 @@ exports.run = async (h) => {
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
   });
   await h.go("/lead/l1");
-  // the card's section strip (v2 ObjectScreen): «Сметы»
+  // the card's section strip (DS ObjectScreen): «Сметы»
   await p.getByTestId("lead-screen-sections-estimates").locator("visible=true").first().click();
   const est = p.getByTestId("lead-estimate-e127").locator("visible=true");
   await est.first().waitFor({ timeout: 5000 });

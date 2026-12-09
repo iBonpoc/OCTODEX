@@ -1,10 +1,10 @@
 /**
  * The app's sections in a spec, at any width (docs/specs/13 v2 §2.1, §2.3, §2.5; variant Б):
- * phone — the «Ещё» screen behind the header's avatar (v2); 820 — ☰ on the side rail opens the full menu as a drawer;
+ * phone — the «Ещё» screen behind the header's avatar (DS); 820 — ☰ on the side rail opens the full menu as a drawer;
  * 1280 — ☰ on the rail opens the side menu in place (it stays open until ☰ again).
  */
 /**
- * The root header's avatar (v2: it opens «Ещё»; home-profile on «Главная», hdr-avatar on the other roots). The tab
+ * The root header's avatar (DS: it opens «Ещё»; home-profile on «Главная», hdr-avatar on the other roots). The tab
  * navigator keeps other screens mounted — with their own avatar on the same spot — so the one on top is the one the
  * point under it hits. Returns false when no avatar is on screen.
  */
@@ -45,7 +45,7 @@ exports.menuApi = (h) => {
         return;
       }
       if (phone) {
-        // v2: «Ещё» is the avatar of a root's header (home-profile on «Главная», hdr-avatar on the other roots);
+        // DS: «Ещё» is the avatar of a root's header (home-profile on «Главная», hdr-avatar on the other roots);
         // a section opened from «Ещё» (Jobs, My settings…): its «‹ Ещё»
         const back = p.getByTestId("back-more").locator("visible=true");
         if (await clickAvatar(p));

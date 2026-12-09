@@ -37,7 +37,7 @@ exports.run = async (h) => {
 
   // С1: on site — «Не отмечать» leaves the visit as it is
   await h.go("/visit/e2e-486-door");
-  // v2: «Клиента нет дома» is an item of the header's «⋯»
+  // DS: «Клиента нет дома» is an item of the header's «⋯»
   await visitAct(p, "visit-no-show");
   let sheet = h.sheet();
   await sheet.getByTestId("no-show-sheet").waitFor({ timeout: 5000 });
@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   h.expect((await h.db()).visits.some((v) => v.id === "e2e-486-door"), `С1 ${JSON.stringify(h.layout)}: «Не отмечать» — the visit stays`);
   // the sheet, a note, «Отметить»
-  // v2: «Клиента нет дома» is an item of the header's «⋯»
+  // DS: «Клиента нет дома» is an item of the header's «⋯»
   await visitAct(p, "visit-no-show");
   sheet = h.sheet();
   await sheet.getByTestId("no-show-sheet").waitFor({ timeout: 5000 });

@@ -2,7 +2,7 @@
  * e2e 308 — закреплённая панель сметы (РС-7c1, DS §8.9, #1169), every view; by testID (rule 19):
  * - a phone (390): the bar is pinned at the bottom (its one step in it), the content can be scrolled clear of it; from 820 there is no bar,
  *   the step stands in the column;
- * - never off (v2 #2350): with no line the step is «Добавить позицию» (it opens the price list); once there is a line the bar's main one
+ * - never off (DS #2350): with no line the step is «Добавить позицию» (it opens the price list); once there is a line the bar's main one
  *   is «Отправить» with «Готово» before it (#2935, «как у Джобер»; no send icon in the header), «⋯» has no send (#2403); «Отправить»
  *   with no client says what is missing and takes the page there;
  * - the hint goes when ITS thing is there: no client → «Выберите клиента», the client chosen → gone (the empty list is another hint);
@@ -21,14 +21,14 @@ exports.run = async (h) => {
   const phone = h.layout.width < 820;
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
-  // v2 #2350: the bar's one step — «Добавить позицию» while there is no line, «Готово» with lines; «Итого» beside it on a phone
+  // DS #2350: the bar's one step — «Добавить позицию» while there is no line, «Готово» with lines; «Итого» beside it on a phone
   await tid("est-bar-add").waitFor({ timeout: 5000 });
   const bar = p.getByTestId("est-bar-add-bar").locator("visible=true");
   if (phone) {
     await bar.first().waitFor({ timeout: 3000 });
     const bb = await bar.first().boundingBox();
     const vh = p.viewportSize().height;
-    // visual v2 №5: the bar is a card `cardGap` 8 over the bottom zone
+    // DS §12.12 №5: the bar is a card `cardGap` 8 over the bottom zone
     h.expect(vh - (bb.y + bb.height) >= 0 && vh - (bb.y + bb.height) < 12, `the bar is pinned at the bottom (${Math.round(bb.y + bb.height)} of ${vh})`);
     const sv = await tid("est-bar-add").boundingBox();
     h.expect(sv.y >= bb.y && sv.y + sv.height <= bb.y + bb.height + 1, "the step is in the bar");

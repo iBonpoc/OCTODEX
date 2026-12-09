@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const editor = () => p.getByTestId("chk-editor").last();
 
   await h.go("/job/j1");
-  await objSection(p, "job-screen", "visits"); // v2: the editor is under the job's «Выезды»
+  await objSection(p, "job-screen", "visits"); // DS: the editor is under the job's «Выезды»
   await editor().waitFor();
   await editor().getByText(/^Чек-лист выезда · /).waitFor();
   const before = (await visit("v1")).checklist.length;
@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await h.shot("edited");
 
   // the visit shows what the job card changed
-  // v2: the visit's checklist is its rows `chk-item-<item id>`
+  // DS: the visit's checklist is its rows `chk-item-<item id>`
   const ladder = v.checklist.find((c) => c.label === "Ladder on site");
   await h.go("/visit/v1");
   const item = p.getByTestId(`chk-item-${ladder.id}`).locator("visible=true").first();

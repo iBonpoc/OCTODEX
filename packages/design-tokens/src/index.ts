@@ -18,11 +18,11 @@ export const font = {
     semibold: "Manrope_600SemiBold",
     bold: "Manrope_700Bold",
   },
-  /** visual language v2 (docs/design/visual-v2.html «Визуальный язык числами», founder 21.11): the screen title 30/600, a tile's figure
+  /** visual language v2 (design/gorix-ds/GORIX-DS.md §12.12 «Визуальный язык числами», founder 21.11): the screen title 30/600, a tile's figure
    *  26/700 (two in a row) and `figureSm` 18/700 (three in a row), a card 17/700, text 15/500–600, the second line 13/500, a caption 12/600;
    *  not more than five sizes on one screen */
   size: { display: 30, title: 22, heading: 17, body: 15, button: 15, caption: 13, micro: 12, input: 16, figure: 26, figureSm: 18 },
-  /** letter spacing as a share of the size (em): the screen title −0.02 em, a figure −0.01 em (v2) */
+  /** letter spacing as a share of the size (em): the screen title −0.02 em, a figure −0.01 em (DS) */
   tracking: { display: -0.02, figure: -0.01 },
   lineHeight: { tight: 1.15, body: 1.45, snug: 1.35 },
   weight: { regular: "400", medium: "500", semibold: "600", bold: "700" },
@@ -37,7 +37,7 @@ export const font = {
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;
 /** half steps (foundation.css --space-hair / --space-tight): label↔value inside a tile, gap in a chip */
 export const spaceHalf = { hair: 2, tight: 6 } as const;
-/** the rhythm of a screen (visual v2, founder 21.11): the screen's side padding 16, between cards 8, inside a card 16 (its rows 12),
+/** the rhythm of a screen (DS §12.12, founder 21.11): the screen's side padding 16, between cards 8, inside a card 16 (its rows 12),
  *  between blocks 20, a block's title → its content 10 */
 export const rhythm = { screen: 16, cardGap: 8, cardPad: 16, rowGap: 12, blockGap: 20, headGap: 10 } as const;
 
@@ -191,7 +191,7 @@ export const gesture = {
 
 /* ---------- components.css ---------- */
 export const component = {
-  /** visual v2: the phone's capsule 40, the icon in it `glyph` 22 */
+  /** DS §12.12: the phone's capsule 40, the icon in it `glyph` 22 */
   button: { sm: 32, md: 36, phone: 40, hit: 44, glyph: 22 },
   field: { h: 40, phone: 44 },
   /** #3430 (founder 02.12, #3478 «подпись поля уезжает вверх»; «делаем 44», «смещение должно уходить за поле»): the label sits inside
@@ -199,7 +199,7 @@ export const component = {
    *  each side; the focus frame `focusW` wide (`ink`, not `acc`: `acc` on `in` is 1.27:1 in the light theme). The field keeps 44 / 40. */
   floatField: { labelScale: 0.75, notchPad: 4, focusW: 2 },
   chip: { h: 24, px: 10 },
-  /** visual v2: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
+  /** DS §12.12: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
   segmented: { h: 36, pad: 3 },
   /** DS §8.7а (founder 23.11, MAP §12 п.8): a totals row «Скидка / Налог / Депозит» — the value field right in the row, `fieldW` wide; the sum a right-aligned column `sumW` (the fields of the rows stand in one column) */
   modeRow: { fieldW: 96, sumW: 80, titleW: 112 },
@@ -340,16 +340,16 @@ export const component = {
   optionTile: { h: 76, maxW: 120 },
   valueIcon: 22,
   valueLabelMax: 110,
-  /* ---- prototype v2 (docs/design/BUILD-SPEC.md §1, BUILD-PLAN §1 поток А; approved by the lead №21, 21.11.2026) ---- */
+  /* ---- DS §12.11 (docs/design/BUILD-SPEC.md §1, BUILD-PLAN §1 поток А; approved by the lead №21, 21.11.2026) ---- */
   /** GroupedList / ListRow: a row from `h` 56 (initials 36 · title 15 · line 13); separators start `inset` 64 from the left (past the initials) */
   /** `timeW` — the hour column of a row («8:30», as in the Plan; GroupRow `lead={{ time }}`); `timeStackW` — the calendar's hour column
    *  («8:30 AM» by TimeStack lg, GroupRow `lead={{ time, stack }}`, План «День» / «Неделя»): 60 holds «12:30» 17/700 tabular (48) + 2 +
    *  the AM/PM column (7) with a margin (#3655, measured at 390). Both are MINIMUM widths: a larger system text grows the column (DS §4.3) */
   listRow: { h: 56, inset: 64, timeW: 52, timeStackW: 60 },
-  /** StatTile (visual v2): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 18 in a circle `icon` 28
+  /** StatTile (DS §12.12): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 18 in a circle `icon` 28
    *  top left, the word 12 over the figure, the unit 12 paler; one tile of a screen may be the yellow one */
   statTile: { h: 112, hSm: 92, icon: 28, glyph: 18 },
-  /** DayStrip (visual v2): pills 46 × 64 (radius 23), 7 fill the 358 row with `gap` 6; the day 12/600 over the number 17/700, the «есть выезды» dot `dot` 4 */
+  /** DayStrip (DS §12.12): pills 46 × 64 (radius 23), 7 fill the 358 row with `gap` 6; the day 12/600 over the number 17/700, the «есть выезды» dot `dot` 4 */
   dayPill: { w: 46, h: 64, dot: 4, gap: 6 },
   /** StatusPill: 24 high (`chip.h`), radius 12, the icon `icon` 16 and the word 13/600, padding `padL` 7 · `padR` 9; the badge that opens the
    *  status menu (`StatusMenu`, DS А10) — `hMenu` 32 high with a field's frame, so it reads as a thing to press */
@@ -358,9 +358,9 @@ export const component = {
    *  #3260): the circle `dot` 22 (empty — a `mut` ring `dash` 1.5, done — `ink` with the check `glyph` 14), the row `row` 44 (a gloved
    *  finger, rule 3); the progress bar `bar` 4 under «Сделано N из M» */
   checkList: { dot: 22, row: 44, dash: 1.5, glyph: 14, bar: 4 },
-  /** FigureRow «цифры справа» (visual v2): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 13, a value column `colW` 64 */
+  /** FigureRow «цифры справа» (DS §12.12): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 13, a value column `colW` 64 */
   figureRow: { h: 64, icon: 40, iconRadius: 13, colW: 64 },
-  /** TimeSlot (visual v2): the hour column `timeW` 44 (hour 15/700, duration 12), the interval plate `interval` 26 of two halves, the notch `notch` 8 */
+  /** TimeSlot (DS §12.12): the hour column `timeW` 44 (hour 15/700, duration 12), the interval plate `interval` 26 of two halves, the notch `notch` 8 */
   /** `meridiem` — «AM»/«PM» in the interval plate: two letters in a column beside the hour, the column as high as a digit
    *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 4.5;
    *  `meridiemShift` 1 — the column moved down so its top and bottom meet the digits' top and bottom (founder 02.12, #3234: «криво стоит,
@@ -371,9 +371,9 @@ export const component = {
   /** #2363 q72 (founder 21.11: вариант А): the estimate's «Итого» folds into a capsule on the right after scrolling down `down`
    *  24 pt; it opens again after scrolling up `up` 8 pt, at the very top, or by a tap */
   totalFold: { down: 24, up: 8 },
-  /** round buttons (visual v2): 40 in the header (on a `surf` card), `card` 32 inside a card, `quick` 44 in the quick-actions row with a 12 caption */
+  /** round buttons (DS §12.12): 40 in the header (on a `surf` card), `card` 32 inside a card, `quick` 44 in the quick-actions row with a 12 caption */
   roundButton: { header: 40, card: 32, quick: 44 },
-  /** the phone's tab bar (visual v2): 56 (`size.tabbarH`) + the bottom zone; the icon `icon` 22 over the word 12; the top `fade` 18 fades into `tab` */
+  /** the phone's tab bar (DS §12.12): 56 (`size.tabbarH`) + the bottom zone; the icon `icon` 22 over the word 12; the top `fade` 18 fades into `tab` */
   /** `badge` 18 — the red count on «Лиды» (founder 21.11, #2363 q78); its number `badgeText` 12 = `font.minSize` (GoRix этап 3: было 11, ниже минимума) */
   tabBar: { icon: 26, fade: 18, badge: 18, badgeText: 12 },
   /** app-only (#2214, DS §15.3б): the offline queue's thin line over the tab bar — its height (the hit area grows to 44 by Press) */
@@ -389,7 +389,7 @@ export const component = {
   /** the main button pinned at the bottom of an object / editor (MainStepBar, ActionBar): 44 full width (founder 21.11, #2350) */
   mainBar: 44,
   /**
-   * The one header (docs/design/visual-v2.html «Единая шапка», «Сворачивающаяся шапка»; app-only, not in the DS css yet).
+   * The one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка», «Сворачивающаяся шапка»; app-only, not in the DS css yet).
    * `row` — the icons row 48 under the status bar; `big` — the big block 64 (a 13 line + the 30 title, or «Имя | две строки»);
    * `bar` — the folded header, one line 52 (the editor's one line too); `circle` — the round header button 40 (`icon` 20, zone 44);
    * `sheetClose` — a sheet's «×» 32; `chevron` — the «⌄» 24 after a client's name; `avatarRing` — the root avatar's ring 1,5 (gap 2);
@@ -417,9 +417,9 @@ export const component = {
     foldScale: 0.57,
     /** the root avatar folded: 40 → 36 */
     avatarFold: 0.9,
-    /** the folded row's ground: the screen's `bg` at 92 % over a blur, and the hairline (v2 «свёрнутая строка» rgba … .92) */
+    /** the folded row's ground: the screen's `bg` at 92 % over a blur, and the hairline (DS «свёрнутая строка» rgba … .92) */
     plateAlpha: 0.92,
-    /** the bell's dot 8 (v2 «колокольчик (точка 8)»; the count is in its VoiceOver label) */
+    /** the bell's dot 8 (DS «колокольчик (точка 8)»; the count is in its VoiceOver label) */
     bellDot: 8,
     /**
      * `hold` — the big block stands still for the first pt of the scroll (root: 16 — «уезжает вверх на 48» over 16–64; object: 56 —
@@ -430,7 +430,7 @@ export const component = {
     object: { end: 112, actionsEnd: 48, actionsShift: 12, subFrom: 32, subEnd: 72, titleFrom: 56, titleFadeFrom: 80, parentFrom: 56, parentEnd: 80, miniFrom: 80, miniShift: 8, plateFrom: 96, plusFrom: 96, hold: 56, shiftX: 48 },
     flick: 1,
     slow: 0.25,
-    /** the web has no finger lifting: the scroll that stops this long (ms) between the ends is let go (v2 «Отпустил посередине») */
+    /** the web has no finger lifting: the scroll that stops this long (ms) between the ends is let go (DS «Отпустил посередине») */
     pauseMs: 120,
     /** the open contacts panel over a folded header closes when the page goes this far (pt) */
     panelCloseScroll: 8,
@@ -477,13 +477,13 @@ export interface ThemeColors {
   accEdge: string;
   /** palette A: the accent as text or a link on a card (the fill colour is too light for text on the light theme) */
   accText: string;
-  /** visual v2: the accent as a quiet tone (16 % / 30 %) — a chosen day, the nearest interval, a not-main yellow: never a second fill */
+  /** DS §12.12: the accent as a quiet tone (16 % / 30 %) — a chosen day, the nearest interval, a not-main yellow: never a second fill */
   tint: string;
   /** a stronger tone (the first half of the nearest interval) */
   tint2: string;
-  /** visual v2 layers: the chosen cell, one step over `surf2` (the cell) */
+  /** DS §12.12 layers: the chosen cell, one step over `surf2` (the cell) */
   surf3: string;
-  /** visual v2: the 1-pt highlight along the top of a card (no frames) */
+  /** DS §12.12: the 1-pt highlight along the top of a card (no frames) */
   hl: string;
   /** a quiet line drawn inside a card (the checklist's line, the vertical bar of a header) */
   off: string;
@@ -491,7 +491,7 @@ export interface ThemeColors {
   dash: string;
   /** the phone's tab bar ground (the bar fades into it from the top) */
   tab: string;
-  /** DS Б8 (v2, #2214): the toast plate — the inverse of the screen (light theme: dark plate; dark theme: a lifted plate), its words and its «Вернуть» */
+  /** DS Б8 (DS, #2214): the toast plate — the inverse of the screen (light theme: dark plate; dark theme: a lifted plate), its words and its «Вернуть» */
   toast: string;
   onToast: string;
   toastAction: string;
@@ -517,7 +517,7 @@ export interface ThemeColors {
   tape: { markFill: string; markText: string; value: string };
 }
 
-/** redesign #2348 (docs/archive/design-2026-11-21/2026-11-20-direction/06-decision.md): calm opaque surfaces, one cobalt accent,
+/** redesign #2348 (design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)): calm opaque surfaces, one cobalt accent,
  *  tonal status plates (fill = the plate, text = word and icon, on = text on the plate); the screen ground is a warm gradient (`ground`, founder 21.11) */
 export type AccentName = "yellow";
 /** founder 21.11.2026 (#2350, palette A, docs/design/palette.html): one muted yellow, the same in both themes */

@@ -34,7 +34,7 @@ type ViewTabsProps<K extends string> = {
   testID?: string;
   bleed?: number;
   fade?: string;
-  /** visual v2 «Клиент» (#2350, макет 3): `chips` — every pill a plate 32 on `surf`, the selected one light (`ink`) with `bg` words */
+  /** DS §12.12 «Клиент» (#2350, макет 3): `chips` — every pill a plate 32 on `surf`, the selected one light (`ink`) with `bg` words */
   look?: "plain" | "chips";
 };
 
@@ -236,7 +236,7 @@ export interface ViewStepsProps<K extends string> {
 
 /**
  * SectionStrip `steps` (BUILD-SPEC §1; the visit «В пути · На месте · Работа · Подпись · Оплата»): one row of pills `tab.h` 30 — a passed
- * step is «✓» and its word `ink`; the current one is the accent's TONE `tint` with `accText` words (visual v2: «остальное жёлтое —
+ * step is «✓» and its word `ink`; the current one is the accent's TONE `tint` with `accText` words (DS §12.12: «остальное жёлтое —
  * тон 16 %»; the visit's one yellow fill is its main button «Завершить»), its number and word semibold; the steps ahead — the number and the word `mut`. Not pressable: the step moves by the screen's main button. A row longer
  * than the screen scrolls sideways (the current step is in view at the start). VoiceOver reads the row as one: «Шаги выезда: На месте,
  * 2 / 5». `ViewTabs variant="steps"` is the same.

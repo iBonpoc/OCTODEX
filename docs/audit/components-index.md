@@ -40,5 +40,5 @@
 
 - [GORIX-DS.md](https://github.com/iBonpoc/OCTODEX/blob/main/design/gorix-ds/GORIX-DS.md) — единственные правила вида
 - [Отбор компонентов — документ](https://github.com/iBonpoc/OCTODEX/blob/main/docs/audit/2026-12-02-components-intake.md) — та же таблица 38 образцов, мнения ревьюеров дословно
-- [Опись ваших образцов 19.11–02.12](https://github.com/iBonpoc/OCTODEX/blob/main/docs/design/DS-V2-COMPLETENESS.md) — откуда каждый образец
+- [Опись ваших образцов 19.11–02.12](https://github.com/iBonpoc/OCTODEX/blob/main/design/gorix-ds/GORIX-DS.md §23а) — откуда каждый образец
 - [Этот список файлом](https://github.com/iBonpoc/OCTODEX/blob/main/docs/audit/components-index.md) — чтобы не потерялся

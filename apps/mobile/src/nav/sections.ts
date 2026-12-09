@@ -59,14 +59,14 @@ export const SECTIONS: readonly Section[] = [
   { id: "messages", label: "nav.messages", icon: "sms", group: "top" },
   // the tech sees his own leads — assigned to him or brought by him (13 §2.3, §4; canSeeLead and RLS leads_select);
   // a subcontractor does not (he never gets leads: features/leadAssignee.ts)
-  // prototype v2 (BUILD-PLAN §2 п.1): «Лиды» is the fifth tab
+  // DS §12.11 (BUILD-PLAN §2 п.1): «Лиды» is the fifth tab
   { id: "leads", label: "nav.leads", icon: "leads", group: "work", tab: true, roles: [...OFFICE, "tech"], noSub: true },
   { id: "jobs", label: "nav.jobs", icon: "wrench", group: "work" },
   { id: "clients", label: "nav.clients", icon: "users", group: "work", tab: true },
   // redesign #2348: «Деньги» — estimates, invoices, payments behind one tab (a segment switches them)
   // the tech has no «Деньги» tab (audit 12 §2.6): the company's money is the office's; his own estimates are a tile of «Ещё»
   { id: "finance", label: "nav.money", icon: "money", group: "docs", tab: true, phoneOnly: true, roles: OFFICE },
-  // prototype v2: search is an icon in the header (HeaderIcons, /search stays), not a tab
+  // DS §12.11: search is an icon in the header (HeaderIcons, /search stays), not a tab
   // «Звонки» is not a tab until the company has its own number (founder 06.11, variant Б; 13 v2 §2.1)
   { id: "calls", label: "nav.calls", icon: "phone", group: "work" },
   // wave 6 (20 §7): every role; the technician sees his own (RLS)
@@ -125,7 +125,7 @@ export const MODULE_TAB_REPLACES: SectionId = "plan";
 /** a bottom tab now: `modTab` — the company has a module's tab (moduleTabs), it stands where «План» was */
 const isTab = (s: Section, modTab: boolean) => !!s.tab && !(modTab && s.id === MODULE_TAB_REPLACES);
 
-/** the order of the bottom bar (prototype v2, BUILD-SPEC: Главная · План · Клиенты · Деньги · Лиды) */
+/** the order of the bottom bar (DS §12.11, BUILD-SPEC: Главная · План · Клиенты · Деньги · Лиды) */
 export const TAB_ORDER: readonly SectionId[] = ["home", "plan", "clients", "finance", "leads"];
 const tabRank = (id: SectionId) => TAB_ORDER.indexOf(id);
 

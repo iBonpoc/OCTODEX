@@ -2,7 +2,7 @@
  * e2e 428 — «Связано» is a group of rows (DS §7.5, rule 12; founder 27.11.2026, #3064 / #3065: no column or canvas of buttons;
  * before: chips, #1495 п.3), the director, every view, by testID: each parent of an invoice and of a receipt is a row of the group
  * «Связано» — a button (the whole row presses), its own words, no chip-button around it; the row still opens its parent.
- * (v2 #2350: the job's header names its client and address, so its «Связано» hides them — features/RelatedBlock `hide`.)
+ * (DS #2350: the job's header names its client and address, so its «Связано» hides them — features/RelatedBlock `hide`.)
  */
 exports.run = async (h) => {
   const p = h.page;

@@ -10,7 +10,7 @@
 const { expectOneAccent } = require("../accent.cjs");
 
 const SECTIONS = ["buttons", "selectors", "windows", "notices", "haptics"];
-// #2745: the token screens are rows again (they were folded into the «Графит» sheet by #2292), in the group «Токены»
+// #2745: the token screens are rows again (they were folded into one trial sheet by #2292), in the group «Токены»
 const TOKENS = ["base", "spacing", "motion"];
 
 exports.run = async (h) => {

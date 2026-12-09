@@ -1,6 +1,6 @@
 /**
  * e2e 436 — a secondary button is seen (#1728, DS §7.3 «Вторичная»), every view, by testID.
- * v2 (#2350, DS §12.12, controls.tsx Button): a secondary button has NO frame — it is told by its own cell (`surf2`) and its yellow
+ * DS (#2350, DS §12.12, controls.tsx Button): a secondary button has NO frame — it is told by its own cell (`surf2`) and its yellow
  * words (`accText`); WCAG 1.4.11 is met by the words: on the «Связано» chip (Button secondary sm) the words are ≥ 4.5:1 to the
  * chip's cell in both themes, and the cell is not the page colour (the chip is not a bare word on the screen).
  */
@@ -24,7 +24,7 @@ exports.run = async (h) => {
       return { cell: filled ? getComputedStyle(filled).backgroundColor : "", ink: word ? getComputedStyle(word).color : "", frame: !!framed, page: pg || getComputedStyle(document.body).backgroundColor };
     });
     h.expect(!!r.cell, `«${k}» chip has its own cell`);
-    h.expect(!r.frame, `«${k}» chip: no frame (v2)`);
+    h.expect(!r.frame, `«${k}» chip: no frame (DS)`);
     h.expect(r.cell !== r.page, `«${k}» chip's cell is not the page colour (${r.cell} / ${r.page})`);
     const cr = ratio(rgba(r.ink).slice(0, 3), rgba(r.cell).slice(0, 3));
     h.expect(cr >= 4.5, `«${k}» chip words contrast ${cr.toFixed(2)}:1 ≥ 4.5:1 (${r.ink} on ${r.cell})`);

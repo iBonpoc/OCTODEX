@@ -1,5 +1,5 @@
 /**
- * The groups of «Задачи» (prototype v2, wireframes-v2 №12, BUILD-SPEC §2.12): «Просрочено · Сегодня · Завтра · Позже · Без срока»
+ * The groups of «Задачи» (DS §12.11, design/gorix-ds/GORIX-DS.md §12.11 №12, BUILD-SPEC §2.12): «Просрочено · Сегодня · Завтра · Позже · Без срока»
  * instead of the status chips; the done ones are their own group, shown on demand. Days are the company's (П4b), not the phone's.
  * Pure: the zone and «now» are parameters.
  */

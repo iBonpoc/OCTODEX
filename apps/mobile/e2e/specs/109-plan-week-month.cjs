@@ -40,7 +40,7 @@ async function expectHoursFit(h, label) {
 
 exports.run = async (h) => {
   const p = h.page;
-  // the day (v2: the Week's pill `plan-strip-<k>` of the DayStrip, the Month's cell `plan-day-<k>`): its screen-reader label says
+  // the day (DS: the Week's pill `plan-strip-<k>` of the DayStrip, the Month's cell `plan-day-<k>`): its screen-reader label says
   // «В плане: N» (24 §B, review of #267)
   const dayCell = (k) => p.locator(`[data-testid="plan-strip-${k}"], [data-testid="plan-day-${k}"]`).locator("visible=true").first();
   const countOf = async (k) => Number((String(await dayCell(k).getAttribute("aria-label")).match(/В плане: (\d+)/) || [])[1]);
@@ -88,7 +88,7 @@ exports.run = async (h) => {
 
   // Ivan's plan: tomorrow is his day off — said in a word, no colour
   await planMaster(p, "Ivan");
-  // v2: the strip's pill «Пн / 23 / •» has no room for a word — the day off is said to a screen reader, no colour
+  // DS: the strip's pill «Пн / 23 / •» has no room for a word — the day off is said to a screen reader, no colour
   const tCell = p.getByTestId("plan-days").locator("visible=true").first().getByTestId(`plan-strip-${tomorrow}`);
   h.expect((await tCell.count()) === 1, "the strip has the day off");
   await h.shot("week-dayoff");
@@ -110,7 +110,7 @@ exports.run = async (h) => {
   await expectOneAccent(h, "the Month");
   await h.shot("month");
 
-  // v2: a day's «День ›» of the Week list → that Day (the strip's pill only picks the day)
+  // DS: a day's «День ›» of the Week list → that Day (the strip's pill only picks the day)
   await h.clickText("Неделя"); await p.waitForTimeout(300);
   await p.getByTestId(`plan-week-day-${today}`).locator("visible=true").first().click();
   await p.waitForTimeout(300);

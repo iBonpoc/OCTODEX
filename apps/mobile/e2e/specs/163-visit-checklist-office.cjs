@@ -19,7 +19,7 @@ exports.run = async (h) => {
   const editor = () => p.getByTestId("chk-editor").last();
 
   await h.go(`/visit/${ID}`);
-  // v2: the editor of the checklist is an item of the header's «⋯» («Изменить чек-лист», the office)
+  // DS: the editor of the checklist is an item of the header's «⋯» («Изменить чек-лист», the office)
   await visitAct(p, "visit-act-checklist");
   await editor().waitFor();
   h.expect((await visit()).checklist.length === 0, "the inspection came without items");
@@ -63,7 +63,7 @@ exports.run = async (h) => {
   await p.getByTestId("chk-edit-0").last().getByRole("button", { name: /^Ниже/ }).click();
   v = await until((x) => x.checklist[1].id === first);
   h.expect(v.checklist[1].id === first, "moved down");
-  // v2: the newest toast is on top of the stack; its «Отменить» works once armed
+  // DS: the newest toast is on top of the stack; its «Отменить» works once armed
   await pressUndo(p);
   v = await until((x) => x.checklist[0].id === first);
   h.expect(v.checklist[0].id === first, "«Отменить» brings the order back");
@@ -82,7 +82,7 @@ exports.run = async (h) => {
   await h.expectText(/Пункт убран/, "the toast");
   v = await until((x) => !x.checklist.some((c) => c.id === gone));
   h.expect(!v.checklist.some((c) => c.id === gone), "removed");
-  // v2: the newest toast is on top of the stack; its «Отменить» works once armed
+  // DS: the newest toast is on top of the stack; its «Отменить» works once armed
   await pressUndo(p);
   v = await until((x) => x.checklist.some((c) => c.id === gone));
   h.expect(v.checklist.length === 5 && v.checklist[1].id === gone, "«Отменить» brings it back");
@@ -115,7 +115,7 @@ exports.run = async (h) => {
     }
     await p.evaluate((r) => localStorage.setItem("octo.role.v1", JSON.stringify(r)), role);
     await h.go(`/visit/${ID}`);
-    // v2: the checklist cell of the work card («Чек-лист выезда · 0 из 5»)
+    // DS: the checklist cell of the work card («Чек-лист выезда · 0 из 5»)
     const cell = p.getByTestId("chk-left").locator("visible=true").first();
     await cell.waitFor();
     h.expect(/5 пунктов/.test(await cell.innerText()), `${role}: the checklist is read («5 пунктов», #2363 F38): ${await cell.innerText()}`);

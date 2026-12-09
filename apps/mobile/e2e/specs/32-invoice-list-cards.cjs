@@ -1,6 +1,6 @@
 const { ZONE, dueKey, todayKey } = require("../companyTime.cjs");
 /**
- * Invoices and expenses on the list rows, every view (3 widths × 2 themes). Invoices live on «Счета» (/invoice — prototype v2 #2350,
+ * Invoices and expenses on the list rows, every view (3 widths × 2 themes). Invoices live on «Счета» (/invoice — DS §12.11 #2350,
  * the List template: GroupRow `invoice-row-<id>` in groups), expenses on «Расходы» (/money) — sections of their own (spec 31 §7а).
  * - an overdue invoice: the client, the number, «−N дн» in its column, the amount to pay, in «Должны»; its long press (the swipe on
  *   a phone) holds «Принять оплату», which opens the invoice with the payment sheet;

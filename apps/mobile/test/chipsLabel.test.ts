@@ -56,7 +56,7 @@ describe("ChoiceChips name their field (#1095)", () => {
       const t = tag.replace(/\blabel:/g, "");
       // `label={undefined}` and `label=""` are not a name: the chips stay the old ones (ChoiceChips takes them as no label too)
       const named = /\blabel=/.test(t) && !/\blabel=\{\s*(undefined|null|"")\s*\}/.test(t) && !/\blabel=""/.test(t);
-      // `layout="strip"` (prototype v2) is the one sideways line too — ChoiceChips draws it as `nowrap` in its own ScrollView
+      // `layout="strip"` (DS §12.11) is the one sideways line too — ChoiceChips draws it as `nowrap` in its own ScrollView
       if (!named && !/\bnowrap\b|\blayout="strip"/.test(t)) legacy.push(`${relative(ROOT, f)}:${line}`);
       if (/\bnowrap\b/.test(t) && !nowrapChoice.includes(relative(ROOT, f))) nowrapChoice.push(relative(ROOT, f));
     }

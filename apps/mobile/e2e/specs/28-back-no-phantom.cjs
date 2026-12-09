@@ -16,7 +16,7 @@ exports.run = async (h) => {
   if (h.layout.width >= 1280) await p.getByTestId("list-panel-open").locator("visible=true").click();
   await p.waitForURL(/\/client\//);
   await h.expectText(/Клиент/, "client card open");
-  // v2: the phone has one «‹ Клиенты» and no trail; 820/1280 — the trail (its parent is the back)
+  // DS: the phone has one «‹ Клиенты» and no trail; 820/1280 — the trail (its parent is the back)
   const phone = h.layout.width < 820;
   const ups = () => p.getByRole("button", { name: "Назад: Клиенты" }).locator("visible=true");
   if (phone) h.expect((await ups().count()) === 1, `one «‹ Клиенты» while the card is open, the list under it has none (${await ups().count()})`);
