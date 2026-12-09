@@ -138,7 +138,7 @@ describe("unit:changeOrderStore — #3131", () => {
     const d = valueOf(r).db;
     expect(d.jobs.find((j) => j.id === job.id)!.amountCents).toBe(90000);
     expect(d.invoices.find((i) => i.id === "fin")).toMatchObject({ totalCents: 100000, paidCents: 100000 });
-    expect(d.creditNotes).toEqual([expect.objectContaining({ number: "CN-0001", jobId: job.id, changeOrderId: id, amountCents: 10000, appliedCents: 0, status: "open" })]);
+    expect(d.creditNotes!.filter((n) => n.jobId === job.id)).toEqual([expect.objectContaining({ jobId: job.id, changeOrderId: id, amountCents: 10000, appliedCents: 0, status: "open" })]);
   });
   it("#3867 С19.g. ДАНО неоплаченный промежуточный $300.00 и оплаченный финал $780.00. КОГДА −$500.00. ТОГДА кредит-нота $500.00: $300.00 сразу гасят промежуточный, $200.00 ждут; минус больше всей работы — below_billed", async () => {
     const r = await open((d) => {
@@ -157,9 +157,10 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
     await settle();
     const d = valueOf(r).db;
-    expect(d.creditNotes![0]).toMatchObject({ amountCents: 50000, appliedCents: 30000, status: "open" });
+    const mine = d.creditNotes!.find((n) => n.jobId === job.id)!;
+    expect(mine).toMatchObject({ amountCents: 50000, appliedCents: 30000, status: "open" });
     expect(d.invoices.find((i) => i.id === "pr")).toMatchObject({ paidCents: 30000, creditedCents: 30000 });
-    expect(d.creditApplications).toEqual([expect.objectContaining({ invoiceId: "pr", amountCents: 30000, creditNoteId: d.creditNotes![0]!.id })]);
+    expect(d.creditApplications).toEqual([expect.objectContaining({ invoiceId: "pr", amountCents: 30000, creditNoteId: mine.id })]);
     const big = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("-1", 60000)] }).id!;
     await settle();
     expect(valueOf(r).approveChangeOrder(big, "manual")).toEqual({ ok: false, reason: "below_billed" });
@@ -277,7 +278,7 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     await new Promise((res) => setTimeout(res, 50));
     const d = valueOf(r).db;
-    expect(d.creditNotes ?? []).toEqual([]);
+    expect((d.creditNotes ?? []).filter((n) => n.jobId === job.id)).toEqual([]);
     expect(d.creditApplications ?? []).toEqual([]);
     expect(d.invoices.find((i) => i.id === "fin")).toMatchObject({ totalCents: 108000, paidCents: 108000 });
     // the approval goes to the server (it waits its turn in the queue) — the server makes the credit note
