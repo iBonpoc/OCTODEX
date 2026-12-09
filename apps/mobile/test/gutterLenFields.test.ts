@@ -99,3 +99,19 @@ describe("the inches typed to the end go to the fraction", () => {
     for (const s of ["1", "", "12"]) expect(inchesDone(s), s).toBe(false);
   });
 });
+
+// #3920: a wrong input frames its own field (DS §11 п.2); a length out of range frames the whole row
+import { badFields } from "../src/modules/gutters/draw/lenFields";
+describe("the wrong field's frame (#3920)", () => {
+  it("names the field the error is in", () => {
+    expect(badFields("in12", "ftin")).toEqual(["in"]);
+    expect(badFields("frac", "in")).toEqual(["frac"]);
+    expect(badFields("cm100", "m")).toEqual(["cm"]);
+    expect(badFields("mm10", "cm")).toEqual(["mm"]);
+  });
+  it("a length out of range — every field of the unit; none — none", () => {
+    expect(badFields("len", "ftin")).toEqual(["ft", "in", "frac"]);
+    expect(badFields("len", "mm")).toEqual(["mm"]);
+    expect(badFields(null, "ftin")).toEqual([]);
+  });
+});
