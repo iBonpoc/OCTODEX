@@ -27,7 +27,7 @@ exports.run = async (h) => {
       const col = (n, a) => getComputedStyle(n)[a] || n.getAttribute(a);
       const texts = [...svg.querySelectorAll("text")].map((t) => {
         const r = t.getBoundingClientRect();
-        return { s: t.textContent, fill: col(t, "fill"), dx: r.x + r.width / 2 - (box.x + box.width / 2), font: t.getAttribute("font-family") || getComputedStyle(t).fontFamily };
+        return { s: t.textContent, fill: col(t, "fill"), dx: r.x + r.width / 2 - (box.x + box.width / 2), font: t.getAttribute("font-family") || getComputedStyle(t).fontFamily, l: r.left, r: r.right, t: r.top, b: r.bottom };
       });
       const red = [...svg.querySelectorAll("line,path,rect")].filter((n) => needle.includes(col(n, "stroke")) || needle.includes(col(n, "fill"))).length;
       return { texts, red };
@@ -53,6 +53,9 @@ exports.run = async (h) => {
     const t = red[0];
     h.expect(!!t && Math.abs(t.dx) <= 2, `${when}: the red label stands under the centre (off by ${t && t.dx.toFixed(1)} px)`);
     h.expect(!!t && /bold/i.test(t.font), `${when}: the red label is bold (${t && t.font})`);
+    // no other label touches it (design-review #3319: «1/16» touched «⅛»)
+    const touch = t ? r.texts.filter((o) => o !== t && o.l < t.r + 1 && o.r > t.l - 1 && o.t < t.b && o.b > t.t).map((o) => o.s) : [];
+    h.expect(touch.length === 0, `${when}: no label touches the red «${t && t.s}»: ${touch.join(", ")}`);
     return t ? t.s : "";
   };
   await check("on open");

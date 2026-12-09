@@ -195,6 +195,8 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   const cx = w / 2;
   const half = Math.ceil(cx / TICK) + 1;
   const drawn = [];
+  // a sixteenth's own label under the centre («3/16») is wider than a mark: the eighths beside it step aside, never touch it (design-review #3319)
+  const wide = !!scale(Math.round(at)).sub;
   for (let k = Math.max(0, Math.floor(at) - half); k <= Math.ceil(at) + half; k++) {
     const x = cx + (k - at) * TICK;
     const m = scale(k);
@@ -204,7 +206,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
     const near = Math.abs(k - at) * TICK < NEAR_PX;
     drawn.push(<Line key={`m${k}`} x1={x} y1={0} x2={x} y2={H * m.h} stroke={c.ink} strokeWidth={m.bold ? dt.runW / 2 : 1} />);
     // the fraction under its mark (a real tape: ⅛ ¼ ⅜ ½ ⅝ ¾ ⅞, ½ bigger)
-    if (m.frac && !on) {
+    if (m.frac && !on && !(wide && Math.abs(k - Math.round(at)) === 1)) {
       const fy = H * m.h + font.size.caption + spaceHalf.hair;
       drawn.push(
         <SvgText key={`f${k}`} x={x} y={fy} fontSize={m.big ? font.size.heading : font.size.caption} fontFamily={m.big ? font.families.bold : font.families.medium} fill={m.big && !near ? c.ink : c.mut} textAnchor="middle">
