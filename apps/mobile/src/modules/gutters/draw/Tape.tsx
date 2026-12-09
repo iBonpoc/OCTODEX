@@ -84,7 +84,14 @@ export const MM_SCALE: Scale = (k) =>
 export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null =>
   m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : m.sub ? { label: m.sub, at: "frac" } : null;
 
-export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short }: {
+/** the half-room a whole length under the centre needs («10 m 8 cm 5 mm» in `heading`): the tape's bottom labels stay out of it */
+const CENTRE_TEXT_CLEAR = TICK * 8;
+
+export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText }: {
+  /** the yellow pill of the value under the tape; the length window has none (#3319 v3: the value is in the fields and red under the centre) */
+  pill?: boolean;
+  /** the red label under the centre says this instead of the mark's own (the metric length window: the whole «10 m 8 cm 5 mm», #3319 v3) */
+  centreText?: string;
   /** a short window: the lower strip (`H_SHORT`) */
   short?: boolean;
   /** the value in marks (1/16″ or mm) */
@@ -214,7 +221,8 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
         </SvgText>,
       );
     }
-    if (m.text && !on) {
+    // the whole length under the centre (centreText): the bottom labels near it step aside (CENTRE_TEXT_CLEAR px each side)
+    if (m.text && !on && !(centreText && Math.abs(x - cx) < CENTRE_TEXT_CLEAR)) {
       drawn.push(
         <SvgText key={`t${k}`} x={x} y={H - space[2]} fontSize={m.bold ? font.size.title : font.size.heading} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={near ? c.mut : c.ink} textAnchor="middle">
           {m.text}
@@ -224,7 +232,8 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   }
   // the red bold number right under the centre (rule 2, the 5th exception — the tape only)
   const centre = Math.round(at);
-  const mid = centreLabel(scale(centre));
+  const own = centreLabel(scale(centre));
+  const mid = centreText ? { label: centreText, at: "text" as const } : own;
   if (mid) {
     const m = scale(centre);
     const x = cx + (centre - at) * TICK;
@@ -248,6 +257,8 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
         accessibilityRole="adjustable"
         accessibilityLabel={label}
         accessibilityValue={{ min: 1, max, now: v, text: readout }}
+        // the web: the value as `data-value` too (RN Web drops aria-valuetext; the length window has no pill to read it from, #3319)
+        {...({ dataSet: { value: readout } } as object)}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === "increment" ? 1 : -1)}
         onLayout={(e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))}
@@ -289,9 +300,11 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
           lower than a button (`controlSm`), no press, read as text (DS §3.4 п.2) */}
       <RowView style={{ alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
         <View testID={`${testID}-less`} style={{ opacity: v <= 1 ? OFF : 1 }}><IconButton icon="chevronLeft" label={stepLabels.less} onPress={v <= 1 ? undefined : () => nudge(-1)} /></View>
-        <View testID={`${testID}-value`} accessibilityRole="text" style={{ paddingHorizontal: space[3], minHeight: size.controlSm, borderRadius: radius.pill, backgroundColor: c.tape.markFill, alignItems: "center", justifyContent: "center" }}>
-          <T v="button" tabular style={{ color: c.tape.markText }}>{readout}</T>
-        </View>
+        {pill ? (
+          <View testID={`${testID}-value`} accessibilityRole="text" style={{ paddingHorizontal: space[3], minHeight: size.controlSm, borderRadius: radius.pill, backgroundColor: c.tape.markFill, alignItems: "center", justifyContent: "center" }}>
+            <T v="button" tabular style={{ color: c.tape.markText }}>{readout}</T>
+          </View>
+        ) : null}
         <View testID={`${testID}-more`} style={{ opacity: v >= max ? OFF : 1 }}><IconButton icon="chevronRight" label={stepLabels.more} onPress={v >= max ? undefined : () => nudge(1)} /></View>
       </RowView>
     </View>

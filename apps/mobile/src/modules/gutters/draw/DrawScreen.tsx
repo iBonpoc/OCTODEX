@@ -1068,6 +1068,8 @@ function DrawCanvas() {
     setQuickRun(null);
     if (!id || !cur.current.drawing.runs.some((r) => r.id === id)) return;
     const u = undo(hist, cur.current.drawing);
+    const h0 = hist;
+    const d0 = cur.current.drawing;
     // a new gutter goes; one that grew from its end goes back to its length before (not away — #479 with part 1)
     if (u && (!u.d.runs.some((r) => r.id === id) || quickGrew.current)) {
       setHist({ past: u.h.past, future: hist.future });
@@ -1075,6 +1077,8 @@ function DrawCanvas() {
     } else setDrawing(removeElement(cur.current.drawing, id));
     setSelected(null);
     later.current();
+    // #3881 (founder 09.12, А): a stray «Отменить» must not cost the gutter — «Gutter удалён · Вернуть» for 5 s (rule 5) puts it back as it was
+    if (!quickGrew.current) toast.show(t("mod.gutters.attr.len.runRemoved"), localUndo(() => { setHist(h0); setDrawing(d0); cur.current = { ...cur.current, drawing: d0 }; flush(); }));
   };
   const tape = m?.accuracy === "tape";
   const endRun = endSheet ? drawing.runs.find((r) => r.id === endSheet.id) : undefined;

@@ -98,8 +98,9 @@ exports.run = async (h) => {
   }
   // a wrong value does not close it
   await field("quick-length-in").fill("12");
-  await tid("quick-length-apply").getByRole("button").click();
+  // #3319: the wrong part is named at once and «Применить» waits
   await tid("quick-length-bad").waitFor({ timeout: 3000 });
+  h.expect(await tid("quick-length-apply").getByRole("button").isDisabled(), "«Применить» is dimmed while the inches are 12");
   h.expect((await tid("quick-length").count()) === 1, "a wrong value keeps the window");
   // «Применить» saves
   await field("quick-length-ft").fill("21");
