@@ -1,7 +1,7 @@
 /** unit:changeOrderSheet — the rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7): who writes, the lines, the step. */
 import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
-import { addLabel, canWriteChangeOrder, cardSteps, changeOrderWriter, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine, removeLimitCents, overRemoveLimit } from "../src/features/changeOrder/changeOrderSheetRule";
+import { addLabel, canWriteChangeOrder, cardSteps, changeOrderWriter, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, sheetWays, toChangeOrderLine, removeLimitCents, overRemoveLimit } from "../src/features/changeOrder/changeOrderSheetRule";
 import type { DB } from "../src/data/types";
 
 const NOW = Date.parse("2026-12-02T20:00:00Z");
@@ -71,6 +71,11 @@ describe("unit:changeOrderSheet", () => {
     expect(overRemoveLimit(-80000, 80000)).toBe(false);
     expect(overRemoveLimit(-80001, 80000)).toBe(true);
     expect(overRemoveLimit(45000, 0)).toBe(false);
+  });
+  it("#3853. способы в окне: офису и продажам — «Клиент согласился», «Подпись клиента», «Отправить ссылку клиенту»; мастеру — без ссылки (на странице суммы)", () => {
+    expect(sheetWays(sheetShowsMoney("director"))).toEqual(["manual", "on_site", "link"]);
+    expect(sheetWays(sheetShowsMoney("sales"))).toEqual(["manual", "on_site", "link"]);
+    expect(sheetWays(sheetShowsMoney("tech"))).toEqual(["manual", "on_site"]);
   });
   it("суммы в шторке видят офис и продажи (они продают), мастер — нет", () => {
     expect(sheetShowsMoney("director")).toBe(true);
