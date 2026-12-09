@@ -1,0 +1,140 @@
+/**
+ * #3220 (founder 30.11.2026, fast mode until the launch): every green push to main releases the database and the WEB app
+ * (gorix.expo.app — the founder looks in Safari); the phone update (EAS Update, channel preview — what the TestFlight build
+ * takes) goes out only as a batch: by hand (workflow_dispatch) and, #3906, once a day after the NIGHTLY full matrix — only when
+ * it is green and exactly the commit it checked (workflow_run.head_sha), only when the app changed since the last batch (tag
+ * `released-native`). The web never goes back: a nightly commit older than the live web goes to the phone only.
+ */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const rel = readFileSync(join(__dirname, "..", "..", "..", ".github", "workflows", "release.yml"), "utf8");
+const job = (name: string) => {
+  const m = rel.match(new RegExp(`^  ${name}:\\n([\\s\\S]*?)(?=^  [a-z0-9-]+:\\n|(?![\\s\\S]))`, "m"));
+  if (!m) throw new Error(`job ${name} not found in release.yml`);
+  return m[1];
+};
+const step = (j: string, name: string) => {
+  const i = j.indexOf(`- name: ${name}`);
+  if (i < 0) throw new Error(`step ${name} not found`);
+  const next = j.indexOf("\n      - ", i + 1);
+  return j.slice(i, next < 0 ? undefined : next);
+};
+
+describe("release.yml: the web app on every green push, the phone update in a TestFlight batch (#3220)", () => {
+  it("starts after Checks of main and by hand; no clock of its own (#3906: a clock sent a commit the nightly never saw)", () => {
+    expect(rel).toMatch(/workflow_run:\n\s+workflows: \[Checks\]/);
+    expect(rel).toMatch(/\n  workflow_dispatch:\n/);
+    expect(rel).not.toMatch(/^\s+schedule:/m);
+    expect(rel).not.toMatch(/- cron:/);
+  });
+  it("the phone update and its check run only in a batch; the web app, its tag and the database only with web=true", () => {
+    const p = job("publish");
+    expect(step(p, "Publish the Expo Go update (channel preview)")).toContain("if: needs.gate.outputs.native == 'true'");
+    expect(step(p, "Check that Expo serves the new update")).toContain("if: needs.gate.outputs.native == 'true'");
+    expect(step(p, "Mark this commit the last TestFlight batch (tag `released-native`)")).toContain("if: needs.gate.outputs.native == 'true'");
+    for (const s of ["Build the web app", "Deploy the web app (production)", "Mark this commit released (tag `released`)"])
+      expect(step(p, s)).toContain("if: needs.gate.outputs.web == 'true'");
+    expect(job("migrate")).toContain("if: needs.gate.outputs.go == 'true' && needs.gate.outputs.web == 'true'");
+    // a failed migration still stops the publish; skipped only in the phone-only batch
+    expect(p).toContain("needs.migrate.result == 'success' || (needs.migrate.result == 'skipped' && needs.gate.outputs.web != 'true')");
+  });
+  it("the database still goes before the app: publish needs migrate", () => {
+    expect(job("publish")).toMatch(/needs: \[gate, migrate\]/);
+  });
+});
+
+/**
+ * The gate itself, run for real (#3906): its script from release.yml in bash against a throwaway git repo with `origin/main`
+ * and the tags `released` / `released-native`. Commits: O (app, an old batch) → A (app) → B (app) → C (docs).
+ */
+const gateScript = () => {
+  const g = job("gate");
+  const m = g.match(/- id: g\n[\s\S]*?run: \|\n([\s\S]*)$/);
+  if (!m) throw new Error("the gate step g has no run block");
+  return m[1].split("\n").map((l) => l.replace(/^ {10}/, "")).join("\n");
+};
+const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+function repo() {
+  const d = mkdtempSync(join(tmpdir(), "gate-"));
+  git(d, "init", "-q", "-b", "work");
+  git(d, "config", "user.email", "t@t");
+  git(d, "config", "user.name", "t");
+  const commit = (file: string) => { writeFileSync(join(d, file), file + Math.random()); git(d, "add", "."); git(d, "commit", "-qm", file); return git(d, "rev-parse", "HEAD"); };
+  const O = commit("app-o.ts");
+  const A = commit("app-a.ts");
+  const B = commit("app-b.ts");
+  const C = commit("notes.md");
+  return { d, O, A, B, C };
+}
+type Ev = { event_name: "workflow_run" | "workflow_dispatch"; ev?: string; res?: string; head?: string };
+function runGate(d: string, main: string, tags: Record<string, string>, e: Ev) {
+  git(d, "update-ref", "refs/remotes/origin/main", main);
+  for (const [t, sha] of Object.entries(tags)) git(d, "tag", "-f", t, sha);
+  const vals: Record<string, string> = {
+    "github.event_name": e.event_name,
+    "github.event.workflow_run.head_sha": e.head ?? "",
+    "github.event.workflow_run.event": e.ev ?? "",
+    "github.event.workflow_run.conclusion": e.res ?? "",
+  };
+  const script = gateScript().replace(/\$\{\{ ([^}]+?) \}\}/g, (_, k: string) => {
+    if (!(k in vals)) throw new Error(`unknown expression ${k}`);
+    return vals[k];
+  });
+  const out = join(d, ".out");
+  writeFileSync(out, "");
+  const log = execFileSync("bash", ["-e", "-c", script], { cwd: d, encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: out, GH_REF: "refs/heads/main", GH_TOKEN: "x" } });
+  const o = Object.fromEntries(readFileSync(out, "utf8").trim().split("\n").filter(Boolean).map((l) => l.split("=") as [string, string]));
+  return { ...o, log };
+}
+
+describe("release.yml gate, run for real: the TestFlight batch = the commit the green nightly checked (#3906)", () => {
+  it("a green nightly on A while main is already at B: the phone gets A (not B), the web stays at B", () => {
+    const { d, O, A, B } = repo();
+    try {
+      const r = runGate(d, B, { released: B, "released-native": O }, { event_name: "workflow_run", ev: "schedule", res: "success", head: A });
+      expect(r).toMatchObject({ go: "true", sha: A, native: "true", web: "false" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  it("a red nightly sends nothing", () => {
+    const { d, B } = repo();
+    try {
+      expect(runGate(d, B, {}, { event_name: "workflow_run", ev: "schedule", res: "failure", head: B })).toMatchObject({ go: "false" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  it("a green nightly on the commit already out on the phone and the web: nothing goes", () => {
+    const { d, B } = repo();
+    try {
+      expect(runGate(d, B, { released: B, "released-native": B }, { event_name: "workflow_run", ev: "schedule", res: "success", head: B })).toMatchObject({ go: "false" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  it("a green nightly where only docs changed since the last batch: no phone update", () => {
+    const { d, B, C } = repo();
+    try {
+      const r = runGate(d, C, { released: C, "released-native": B }, { event_name: "workflow_run", ev: "schedule", res: "success", head: C });
+      expect(r).toMatchObject({ go: "false" });
+      expect(r.log).toContain("only docs since the last one");
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  it("a green nightly that also catches a missed web release: phone and web together", () => {
+    const { d, A, B } = repo();
+    try {
+      expect(runGate(d, B, { released: A, "released-native": A }, { event_name: "workflow_run", ev: "schedule", res: "success", head: B })).toMatchObject({ go: "true", sha: B, native: "true", web: "true" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  it("a green push of main: the web only, never the phone", () => {
+    const { d, A, B } = repo();
+    try {
+      expect(runGate(d, B, { released: A, "released-native": A }, { event_name: "workflow_run", ev: "push", res: "success", head: B })).toMatchObject({ go: "true", sha: B, native: "false", web: "true" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  it("by hand: the whole of current main, phone included", () => {
+    const { d, B } = repo();
+    try {
+      expect(runGate(d, B, { released: B, "released-native": B }, { event_name: "workflow_dispatch" })).toMatchObject({ go: "true", sha: B, native: "true", web: "true" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+});

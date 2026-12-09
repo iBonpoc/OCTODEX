@@ -4,6 +4,7 @@
  * mark goes, the others keep theirs. The phone's data holds a lead's measurement with three refused photos — refused with the file
  * here, too big with the file here, refused on another phone (no file here). Every view. Waits on what it checks; ids by testID.
  */
+const { showSection, enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 
 const KEY = "octo.db.v5";
@@ -24,8 +25,8 @@ exports.run = async (h) => {
     return reason.innerText();
   };
 
-  await h.go("/company/modules");
-  await vis("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
 
   // a lead's measurement with one run and three refused photos (seeded from a page without the app, CHECKS §9 №12)
@@ -45,6 +46,7 @@ exports.run = async (h) => {
 
   // ---- «Просмотр замера»: the strip says how many
   await h.go(`/module/gutters/view?m=${M}`);
+  await showSection(p, "view-photo-strip"); // #3028: on «Фото»
   await vis("view-photo-strip").waitFor({ timeout: 10000 });
   await vis("photo-upload-failed").waitFor({ timeout: 10000 });
   const note = await vis("photo-upload-failed").innerText();
@@ -75,6 +77,7 @@ exports.run = async (h) => {
 
   // a reload keeps the marks on this phone
   await h.go(`/module/gutters/view?m=${M}`);
+  await showSection(p, "view-photo-strip"); // #3028: on «Фото»
   await vis("photo-upload-failed").waitFor({ timeout: 10000 });
   h.expect((await vis("photo-upload-failed").innerText()).includes("Не загрузились в облако: 2"), "after a reload: still 2");
 };

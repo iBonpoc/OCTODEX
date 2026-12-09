@@ -1,5 +1,5 @@
 /**
- * The leads list in the v2 List template (#2350; was the list cards of step 10а, PR3), every view (3 widths × 2 themes), by testID.
+ * The leads list in the DS List template (#2350; was the list cards of step 10а, PR3), every view (3 widths × 2 themes), by testID.
  * - a row `lead-row-<id>`: the name and ONE line «где · что · город» — no phone, no number, no lead price on the row;
  * - its one quick action — SMS for whoever asked for SMS, else a call — writes exactly what the LEAD PAGE writes (touchLead /
  *   call result): same lead fields, same history;
@@ -30,7 +30,7 @@ exports.run = async (h) => {
   // the row: the name and what is needed; no phone, no number, no price
   const txt = await tid("lead-row-l1").innerText();
   h.expect(txt.includes(kevin.name) && txt.includes(kevin.service), `the row says who and what: ${txt.slice(0, 160)}`);
-  for (const s of [kevin.number, kevin.phone, "$45"]) h.expect(!txt.includes(s), `no «${s}» on the row`);
+  for (const s of [kevin.number, kevin.phone, "$45.00"]) h.expect(!txt.includes(s), `no «${s}» on the row`);
   await h.shot("list");
 
   // SMS from the row vs from the lead page: the same

@@ -4,6 +4,7 @@
  * starters → «Добавить» one: a company template with the module's mark and the module's item ids, the offer is gone.
  * Added, it applies to «работа» visits (#607). «Отменить» brings the offer back. Archived — still not offered again. Found by testID and the db.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { pickVisitDay, pickVisitStart } = require("../visitForm.cjs");
 exports.run = async (h) => {
   const p = h.page;
@@ -20,8 +21,8 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("chk-starter-gutters-pre").count()) === 0, "module off: no starters");
 
   // on: the three starters
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   for (let i = 0; i < 20 && !(await h.db()).company?.modules?.gutters?.enabled; i++) await p.waitForTimeout(150);
   await h.go("/company/checklists");
   await tid("chk-starter-gutters-pre").waitFor();
@@ -101,7 +102,7 @@ exports.run = async (h) => {
   await h.go("/inbox");
   const angela = (await h.db()).leads.find((x) => x.name === "Angela Rossi");
   await h.go(`/lead/${angela.id}`);
-  // v2 (#2350): «Записать на оценку» is an item of the lead's «＋» (ObjectScreen `create`), it opens the booking sheet
+  // DS (#2350): «Записать на оценку» is an item of the lead's «＋» (ObjectScreen `create`), it opens the booking sheet
   await tid("lead-screen-create").getByRole("button").first().click();
   await tid("lead-create-book").click();
   await h.sheet().getByRole("option", { name: "Ivan Sokolov" }).click();

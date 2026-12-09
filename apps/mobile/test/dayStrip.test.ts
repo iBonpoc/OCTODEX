@@ -19,7 +19,7 @@ describe("DayStrip (BUILD-SPEC §1, поток В)", () => {
     expect(d).toContain("2027-01-01");
     for (let i = 1; i < d.length; i++) expect(Date.parse(d[i]!) - Date.parse(d[i - 1]!)).toBe(86_400_000);
   });
-  it("scrolls so the picked day's week stands from the padding (v2 макет 2: Пн … Вс in one 390 row)", () => {
+  it("scrolls so the picked day's week stands from the padding (DS макет 2: Пн … Вс in one 390 row)", () => {
     expect(stripOffset(0, 390)).toBe(0);
     expect(stripOffset(6, 390)).toBe(0);
     const row = 7 * (component.dayPill.w + component.dayPill.gap);
@@ -27,7 +27,7 @@ describe("DayStrip (BUILD-SPEC §1, поток В)", () => {
     expect(stripOffset(11, 390)).toBe(row);
     expect(7 * component.dayPill.w + 6 * component.dayPill.gap).toBe(390 - 2 * space[4]);
   });
-  // visual v2 «Пилюли дней» (21.11): the picked day is the accent's tone with an accent frame, not a fill — the Plan's one fill is «День»
+  // DS §12.12 «Пилюли дней» (21.11): the picked day is the accent's tone with an accent frame, not a fill — the Plan's one fill is «День»
   it("the picked pill is the accent's tone with an accent frame and accText words; today's number accText; the others surf, no frame", () => {
     expect(pillLook(true, false)).toEqual({ fill: "tint", edge: "acc", num: "accText", head: "accText", bold: true });
     expect(pillLook(true, true).num).toBe("accText");

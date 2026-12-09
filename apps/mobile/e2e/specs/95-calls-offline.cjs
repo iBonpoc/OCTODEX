@@ -28,7 +28,10 @@ exports.run = async (h) => {
   await h.sheet().getByText("Поговорили", { exact: true }).last().click();
   await h.sheet().getByRole("button", { name: "Сохранить звонок" }).click(); await p.waitForTimeout(600);
   await h.expectText(/Без сети\. Сохранено, отправится позже/, "offline: the call is saved and queued");
-  await h.expectText(/Tom Becker.*Поговорили/, "the call is in the list at once");
+  // #3033: the outcome is the row's icon, its word the icon's label
+  const callRow = p.locator('[data-testid^="comms-"]').locator("visible=true").filter({ hasText: "Tom Becker" }).filter({ has: p.locator('[data-testid="row-status-icon"][aria-label="Поговорили"]') }).first();
+  await callRow.waitFor({ timeout: 8000 });
+  h.expect((await callRow.count()) === 1, "the call is in the list at once");
   const q1 = await queue(p);
   h.expect(q1.length === before + 1, `the call waits in the queue (${before} → ${q1.length})`);
   // «Отменить»: the call leaves the queue and the list (rule 5)
@@ -44,7 +47,7 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: "Сохранить звонок" }).click(); await p.waitForTimeout(600);
   h.expect((await queue(p)).length === before + 1, "saved again: in the queue");
 
-  // a task — v2 (#2350): «Задачи» is the List template, its «＋» a menu with «Новая задача» (`tasks-create-new`)
+  // a task — DS (#2350): «Задачи» is the List template, its «＋» a menu with «Новая задача» (`tasks-create-new`)
   await go("Задачи");
   await require("../listScreen.cjs").listCreate(p, "tasks", "tasks-create-new");
   await h.sheet().getByPlaceholder("Клиент, лид, работа или адрес").waitFor();

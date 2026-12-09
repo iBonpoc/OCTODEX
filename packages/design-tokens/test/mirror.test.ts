@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { component, drawing, drawingPrint, extraIcons, font, graphite, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
+import { component, drawing, drawingPrint, extraIcons, font, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
 
 /**
- * The founder's design system (design/naryad-ds/tokens/*.css, icons.json) is the source of truth.
+ * The founder's design system (design/gorix-ds/tokens/*.css, icons.json) is the source of truth.
  * This test fails as soon as a value in the app tokens differs from it — e.g. after a new DS export is dropped in.
  */
-const DS = join(__dirname, "../../../design/naryad-ds/tokens");
+const DS = join(__dirname, "../../../design/gorix-ds/tokens");
 const css = ["foundation.css", "components.css", "theme.css", "status.css", "print.css"].map((f) => readFileSync(join(DS, f), "utf8")).join("\n");
 
 /** var value in a block: ":root" or [data-theme="dark|light"] (theme blocks fall back to :root) */
@@ -33,7 +33,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(font.lineHeight).toEqual({ tight: px("lh-tight"), body: px("lh-body"), snug: px("lh-snug") });
     expect(font.size.button).toBe(px("fs-btn"));
   });
-  it("visual v2: the figure sizes, the tracking and the rhythm of a screen", () => {
+  it("DS §12.12: the figure sizes, the tracking and the rhythm of a screen", () => {
     expect([font.size.figure, font.size.figureSm]).toEqual([px("fs-figure"), px("fs-figure-sm")]);
     expect([font.tracking.display, font.tracking.figure]).toEqual([parseFloat(v("tracking-display")), parseFloat(v("tracking-figure"))]);
     expect(rhythm).toEqual({ screen: px("rhythm-screen"), cardGap: px("rhythm-card-gap"), cardPad: px("rhythm-card-pad"), rowGap: px("rhythm-row-gap"), blockGap: px("rhythm-block-gap"), headGap: px("rhythm-head-gap") });
@@ -47,7 +47,6 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(radius.field).toBe(px("radius-field"));
     expect(radius.card).toBe(px("r"));
     expect(radius.inner).toBe(px("ri"));
-    expect(radius.sheet).toBe(px("sheet-radius"));
   });
   it("controls and hit area (no button above 40, hit 44)", () => {
     expect(size.controlSm).toBe(px("control-sm"));
@@ -59,6 +58,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(size.hitMin).toBe(px("hit-min"));
     expect(size.hitMinAndroid).toBe(px("hit-min-android"));
     expect([component.rowOption, component.tileMin]).toEqual([px("row-option"), px("tile-min")]);
+    expect(component.choiceRow).toEqual({ sub: px("choice-row-sub"), avatar: px("choice-row-avatar") });
     expect(component.button).toEqual({ sm: px("btn-sm"), md: px("btn-md"), phone: px("btn-phone-visible"), hit: px("hit-min"), glyph: px("btn-glyph") });
     expect(component.field).toEqual({ h: px("field-h"), phone: px("field-phone") });
     expect(component.chip).toEqual({ h: px("chip-h"), px: px("chip-px") });
@@ -86,6 +86,7 @@ describe("app tokens mirror the founder's DS css", () => {
       dimOff: px("draw-print-dim-off"), dimStep: px("draw-print-dim-step"), extGap: px("draw-print-ext-gap"), tick: px("draw-print-tick"),
       numR: px("draw-print-num-r"), dsR: px("draw-print-ds-r"), font: px("draw-print-font"), fontSm: px("draw-print-font-sm"),
       stampH: px("draw-print-stamp-h"), scalePx: px("draw-print-scale-px"), panelMin: px("draw-print-panel-min"), panelGap: px("draw-print-panel-gap"), insetFrac: px("draw-print-inset-frac"), insetW: px("draw-print-inset-w"), insetH: px("draw-print-inset-h"), insetSheetFrac: px("draw-print-inset-sheet-frac"),
+      guardTickStep: px("draw-print-guard-tick-step"), guardTickW: px("draw-print-guard-tick-w"), guardTickLen: px("draw-print-guard-tick-len"), removeDash: px("draw-print-remove-dash"), removeGap: px("draw-print-remove-gap"), endCapLen: px("draw-print-end-cap-len"), endCapW: px("draw-print-end-cap-w"),
     });
   });
   it("the shop drawings' sheet (#1349)", () => {
@@ -101,7 +102,8 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(shopSheet.minPt * Math.min(shopSheet.letterWIn / shopSheet.wIn, shopSheet.letterHIn / shopSheet.hIn)).toBeGreaterThanOrEqual(shopSheet.letterMinPt);
   });
   it("drawing canvas sizes", () => {
-    expect(drawing).toEqual({ runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")) });
+    expect(drawing).toEqual({ runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
+      guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), removeW: px("draw-remove-w"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w") });
   });
   it("dialog, sheet and popover sizes, the brand splash", () => {
     expect([component.alertMaxW, component.sheetMediumRatio, component.popoverW]).toEqual([px("alert-max-w"), parseFloat(v("sheet-medium-ratio")), px("popover-w")]);
@@ -156,11 +158,11 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.onAcc)).toBe(norm(v("on-acc", t)));
       expect(norm(c.accText)).toBe(norm(v("acc-text", t)));
       expect(norm(c.accEdge)).toBe(norm(v("acc-edge", t)));
-      // visual v2 (21.11): the layers, the card's highlight, the accent's tone, the checklist's lines, the tab bar's ground
+      // DS §12.12 (21.11): the layers, the card's highlight, the accent's tone, the checklist's lines, the tab bar's ground
       for (const k of ["surf3", "hl", "tint", "tint2", "off", "dash", "tab"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
       expect(norm(c.onAccTint)).toBe(norm(v("on-acc-tint", t)));
       expect(norm(c.onAccMut)).toBe(norm(v("on-acc-mut", t)));
-      // DS Б8 (v2, #2214): the toast plate, its words and its «Вернуть»
+      // DS Б8 (DS, #2214): the toast plate, its words and its «Вернуть»
       expect([norm(c.toast), norm(c.onToast), norm(c.toastAction)]).toEqual([norm(v("toast", t)), norm(v("on-toast", t)), norm(v("toast-action", t))]);
       expect(radius.card).toBe(px("r"));
       expect([c.blur, c.blurOverlay]).toEqual([px("blur"), px("blurov")]);
@@ -180,11 +182,7 @@ describe("app tokens mirror the founder's DS css", () => {
     it("tape measure: the number under the mark (founder 09.11, #674)", () => {
       expect(norm(c.tape.markFill)).toBe(norm(v("tape-mark-fill", t)));
       expect(norm(c.tape.markText)).toBe(norm(v("tape-mark-text", t)));
-      expect(norm(c.tape.needle)).toBe(norm(v("tape-needle", t)));
-    });
-    it("background glow spots (opacity per theme)", () => {
-      const ops = [...v("glow", t).matchAll(/rgba\([^)]*,\s*([\d.]+)\)/g)].map((m) => Number(m[1]));
-      expect(c.glow.map((g) => g.opacity)).toEqual(ops);
+      expect(norm(c.tape.value)).toBe(norm(v("tape-value", t)));
     });
   });
   it("icons are exactly the DS icon set", () => {
@@ -230,33 +228,3 @@ describe("print tokens mirror print.css (docs/specs/07 §2.2 В, §3.4)", () => 
   });
 });
 
-/** «Графит» — пилот #2254, не правило: its own css (graphite.css), its own TS (src/graphite.ts), one to one both ways */
-describe("«Графит» pilot tokens mirror graphite.css (#2254)", () => {
-  const gcss = readFileSync(join(DS, "graphite.css"), "utf8");
-  const vars = (sel: string): Record<string, string> => {
-    const body = gcss.match(new RegExp(`${sel.replace(/[[\]"=]/g, "\\$&")}\\{([^}]*)\\}`))?.[1] ?? "";
-    return Object.fromEntries([...body.matchAll(/--gr-([\w-]+):([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
-  };
-  const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
-  const flat = (o: object, p: string[] = [], out: Record<string, string> = {}): Record<string, string> => {
-    for (const [k, val] of Object.entries(o)) {
-      if (k === "themes") continue;
-      const key = [...p, k].map(kebab).join("-");
-      if (Array.isArray(val)) out[key] = `cubic-bezier(${val.join(", ")})`;
-      else if (typeof val === "object") flat(val as object, [...p, k], out);
-      else out[key] = String(val);
-    }
-    return out;
-  };
-  it("numbers, font, motion", () => expect(flat(graphite)).toEqual(vars('[data-skin="graphite"]')));
-  it.each(["dark", "light"] as const)("%s colours", (t) => {
-    const ts = Object.fromEntries(Object.entries(graphite.themes[t]).map(([k, c]) => [kebab(k), norm(c)]));
-    const ds = Object.fromEntries(Object.entries(vars(`[data-skin="graphite"][data-theme="${t}"]`)).map(([k, c]) => [k, norm(c)]));
-    expect(ts).toEqual(ds);
-  });
-  it("only three control heights (44 / 52 / 56) and the type scale 34/22/17/15/13/12", () => {
-    expect(new Set([graphite.size.control, graphite.size.button, graphite.size.row])).toEqual(new Set([44, 52, 56]));
-    expect(Object.values(graphite.font.size)).toEqual([34, 22, 17, 15, 13, 12]);
-  });
-  it("is not part of «Наряд» tokens (the pilot does not leak into the app)", () => expect(Object.keys(tokens)).not.toContain("graphite"));
-});

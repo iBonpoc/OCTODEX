@@ -1,4 +1,5 @@
-import { View, ScrollView } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, View, ScrollView, type ScrollViewInstance, type ViewStyle } from "react-native";
 import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { component, radius, size, space } from "@octo/design-tokens";
@@ -11,11 +12,14 @@ import { Avatar } from "@/ui/controls";
 import { BrandMark } from "@/ui/brand";
 import { router } from "expo-router";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
+import { useFontScale } from "@/ui/fontScale";
+import { useScrollFade } from "@/ui/scrollFade";
 import { meIsSub, menuGroups, sectionHref, type SectionId } from "./sections";
 import { moduleTabs } from "@/modules/registry";
 import { GROUP_TITLE, useMenuCurrent, useNavMenu } from "./NavMenu";
 import { openSection } from "./go";
 import { isAppPath, sideNavWidth } from "./shell";
+import { longestWord, RAIL_LABEL_LINES, railLabelRoom, railLabelScale } from "./railLabel";
 import { useTabBarHidden } from "./tabBarHide";
 
 export { isAppPath };
@@ -39,6 +43,9 @@ export function SideNav() {
   const canSwitch = useCanSwitch();
   // a screen that needs the whole screen (useHideTabBar: the signature pad, a module's full-screen screens — a drawing canvas, #1426)
   const hidden = useTabBarHidden();
+  // the rail scrolls when the window is short: the edge with more past it fades (DS §5.3 п.7 «видно, что листается», the rule of Б1; #3578)
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const fade = useScrollFade(scrollRef, c.page);
   if (!wide || hidden || !isAppPath(path)) return null;
   const open = device === "desktop" && menu.sideOpen;
   const me = db.members.find((m) => m.id === db.me);
@@ -55,7 +62,15 @@ export function SideNav() {
       // the notch in landscape (docs/specs/32): the menu runs to the edge, its places keep clear of it
       style={{ width: sideNavWidth(device, menu.sideOpen, insets.left), borderRightWidth: component.hairline, borderRightColor: c.bd, backgroundColor: c.page, paddingTop: insets.top + space[3], paddingBottom: insets.bottom + space[3], paddingLeft: insets.left }}
     >
-      <ScrollView testID="side-scroll" contentContainerStyle={{ paddingHorizontal: space[2], gap: space[1], alignItems: open ? "stretch" : "center" }}>
+      <View style={{ flex: 1, position: "relative" }}>
+      <ScrollView
+        ref={scrollRef}
+        testID="side-scroll"
+        onLayout={fade.onLayout}
+        onContentSizeChange={fade.onContentSizeChange}
+        onScroll={fade.onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingHorizontal: space[2], gap: space[1], alignItems: open ? "stretch" : "center" }}>
         {/* GoRix on top (DS §18.2): the mark, no word; it opens «О приложении». The menu's «＋» is yellow — the dot is ink */}
         <Press onPress={() => router.push("/settings")} visibleHeight={size.iconLg} accessibilityRole="button" accessibilityLabel={t("brand.side.about")} testID="side-brand">
           <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[2] }}>
@@ -92,6 +107,8 @@ export function SideNav() {
           </View>
         ))}
       </ScrollView>
+      {fade.overlay}
+      </View>
       {/* spec 42 S34: two or more companies — «Компании» over the profile */}
       {canSwitch ? (
         <View style={{ paddingHorizontal: space[2], alignItems: open ? "stretch" : "center" }}>
@@ -188,10 +205,47 @@ function Item({
         <Icon name={icon} s={size.iconMd} color={c.ink} />
       </View>
       {showLabel ? (
-        <T v={open ? "body" : "micro"} w={selected || accent ? "semibold" : "medium"} numberOfLines={1} style={open ? { flex: 1 } : { maxWidth: component.navRail - space[2] }}>
-          {label}
-        </T>
+        open ? (
+          <T v="body" w={selected || accent ? "semibold" : "medium"} numberOfLines={1} style={{ flex: 1 }}>
+            {label}
+          </T>
+        ) : (
+          <RailLabel label={label} w={selected || accent ? "semibold" : "medium"} />
+        )
       ) : null}
     </Press>
+  );
+}
+
+/** the web: an unseen copy stays out of the page's text (innerText, copy-paste) — `visibility: hidden` keeps its size */
+const HIDDEN_COPY = (Platform.OS === "web" ? { visibility: "hidden" } : null) as ViewStyle | null;
+
+/**
+ * The rail's caption (#3011): two lines between words, centred; the longest word measured once, and when it is wider than the cell the
+ * caption is drawn smaller from its top centre (`railLabelScale`, down to `font.fitMinScale`) — a word is never broken, never «…»
+ */
+function RailLabel({ label, w }: { label: string; w: "semibold" | "medium" }) {
+  const [word, setWord] = useState(0);
+  const [h, setH] = useState(0);
+  const fontScale = useFontScale();
+  const longest = longestWord(label);
+  useEffect(() => setWord(0), [longest, fontScale]);
+  const s = railLabelScale(word);
+  return (
+    <View style={{ width: railLabelRoom, height: h ? h * s : undefined, overflow: "hidden", alignItems: "center" }}>
+      {/* the longest word in one line, unseen: its width decides the scale */}
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[{ position: "absolute", top: 0, left: 0, width: railLabelRoom * 20, opacity: 0, alignItems: "flex-start" }, HIDDEN_COPY]}>
+        <View onLayout={(e) => setWord(Math.ceil(e.nativeEvent.layout.width) + 1)}>
+          <T v="micro" w={w} numberOfLines={1}>
+            {longest}
+          </T>
+        </View>
+      </View>
+      <View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ width: railLabelRoom / s, transform: [{ scale: s }], transformOrigin: "top center" }}>
+        <T v="micro" w={w} numberOfLines={RAIL_LABEL_LINES} center>
+          {label}
+        </T>
+      </View>
+    </View>
   );
 }

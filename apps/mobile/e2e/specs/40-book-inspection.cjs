@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const visits0 = db.visits.length;
 
   await h.go(`/lead/${angela.id}`);
-  // v2: «Записать на оценку» is an item of the lead's «＋»
+  // DS: «Записать на оценку» is an item of the lead's «＋»
   await objCreate(p, "lead-screen", "lead-create-book");
   await h.sheet().getByRole("option", { name: "Ivan Sokolov" }).waitFor();
   await expectOneAccent(h, "the visit form", '[aria-modal="true"]');

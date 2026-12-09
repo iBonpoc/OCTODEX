@@ -39,7 +39,7 @@ export interface CalendarScreenProps {
   loads: Map<DayKey, DayLoad>;
   /** the day's title over its rows («Сегодня, 20 нояб.») */
   dayTitle?: string;
-  /** the 13 line over the 30 title (v2 макет 2: «Пт, 20 ноября · 6 выездов»); default `dayTitle` */
+  /** the 13 line over the 30 title (DS макет 2: «Пт, 20 ноября · 6 выездов»); default `dayTitle` */
   kicker?: string;
   /** «Не назначено · 2» — a row that opens the assigning */
   unassigned?: { label: string; onPress: () => void };
@@ -66,7 +66,7 @@ export function CalendarScreen(p: CalendarScreenProps) {
     monthView: p.view === "month",
     viewBody: p.body !== undefined && p.body !== null,
   });
-  // the screen: the views and the day pills are the strip that sticks under the folded header (v2: «У Плана под строкой прилипает
+  // the screen: the views and the day pills are the strip that sticks under the folded header (DS: «У Плана под строкой прилипает
   // сегмент 36 и пилюли»); the month head and the filters stay on the page above it
   const strip =
     layout.under.includes("views") || layout.under.includes("days") ? (
@@ -152,8 +152,8 @@ export function CalendarScreen(p: CalendarScreenProps) {
       head={{
         kind: "root",
         kicker: p.kicker ?? p.dayTitle,
-        // folded: the tab's name («План») in the row
-        mini: p.title,
+        // folded: the tab's name and the month («План · Ноябрь», DS §12.13 «Шапка», #2845 (а): the month stays the big title)
+        mini: `${p.title} · ${month.title}`,
         titlePress: { open: month.open, label: month.label, onPress: month.toggle, testID: `${p.testID}-month-title` },
         trailing: <MonthArrows testID={`${p.testID}-month`} head={month} />,
       }}

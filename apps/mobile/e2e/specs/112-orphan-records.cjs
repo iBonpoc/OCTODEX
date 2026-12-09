@@ -41,7 +41,7 @@ exports.run = async (h) => {
   await h.go("/triage");
   await p.getByText(new RegExp(`${LEAD}: ответственный не работает`)).locator("visible=true").first().click(); await p.waitForTimeout(700);
   h.expect(path(h) === "/lead/e2e-orph", `the card opens the lead (${p.url()})`);
-  // v2: «Кто ведёт» is a group of the lead's overview; its row `lead-assignee-row` opens the choice
+  // DS: «Кто ведёт» is a group of the lead's overview; its row `lead-assignee-row` opens the choice
   await p.getByTestId("lead-assignee-row").locator("visible=true").first().click();
   await h.sheet().getByRole("button", { name: me.name }).first().click();
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((l) => l.id === "e2e-orph")?.assigneeId === id, me.id, { timeout: 5000 });

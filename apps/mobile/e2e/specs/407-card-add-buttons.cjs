@@ -1,9 +1,9 @@
 /**
  * e2e 407 — a card has no «＋»; its own lists name their buttons (#1395, DS §5.3, §12.2), the director, every view, by testID:
- * - a client: v2 (#2350) its header «＋» holds «Работа» / «Смета», tied to the client;
+ * - a client: DS (#2350) its header «＋» holds «Работа» / «Смета», tied to the client;
  * - a property's «Работы» and «Сметы» lists: the same, tied to the client and the property;
  * - an empty list holds the same button; the technician and a «do not service» client get none (S4 / S5 / S17);
- * - nothing floats on a client, a property or a job (v2: an object's «＋» is its header's ObjectScreen create, not a FAB).
+ * - nothing floats on a client, a property or a job (DS: an object's «＋» is its header's ObjectScreen create, not a FAB).
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -11,7 +11,7 @@ exports.run = async (h) => {
   const anyFab = () => p.locator('[data-testid="fab"]:visible, [data-testid="fab-header"]:visible');
   const q = () => new URL(p.url());
 
-  // v2 (#2350, ObjectScreen): a client's new job / estimate is in its header «＋» (`client-screen-create` → `client-create-*`),
+  // DS (#2350, ObjectScreen): a client's new job / estimate is in its header «＋» (`client-screen-create` → `client-create-*`),
   // tied to the client; nothing floats
   const clientCreate = async (key) => {
     await vis("client-screen-create").first().waitFor({ timeout: 8000 });

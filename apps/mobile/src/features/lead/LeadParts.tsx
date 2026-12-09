@@ -20,12 +20,14 @@ import {
 } from "@/features/leads";
 import { SourceSheet, sourceKindLabel } from "./SourcePicker";
 import { InterestPicker, MissingBlock } from "./LeadSheets";
+import { SelectField } from "@/ui/selectField";
 import { Avatar, Button, ChoiceChips, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
+import { ChoiceList } from "@/ui/choiceList";
+import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, Empty, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
-import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { CardGrid, ListCard } from "@/ui/listCard";
+import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { mailtoHref, smsHref } from "@/features/contactLinks";
 import { dayAtHour } from "./bookRules";
 import { TaskSheet } from "@/features/tasks/TaskSheet";
@@ -78,7 +80,7 @@ export function ContactActions({ l, onCall }: { l: Lead; onCall: () => void }) {
 type EditKind = "contact" | "address" | "request" | "cost" | "source" | "assignee" | null;
 
 /**
- * The lead's overview (prototype v2, object-cards «Лид» → Обзор): what is missing for an estimate, «Что нужно» with the client's
+ * The lead's overview (DS §12.11, object-cards «Лид» → Обзор): what is missing for an estimate, «Что нужно» with the client's
  * own words, «Контакт» (people, phones, the address), «Кто ведёт» (who works it, the source and the lead's price — not to a tech),
  * the owner's gut feeling. Grouped rows (GroupedList); «Изменить ›» of a group opens its sheet; every edit has «Отменить».
  */
@@ -306,13 +308,18 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
       <Labeled label={t("lead.serviceText")}>
         <TextField type="text" value={d.service} onChangeText={(v) => set({ service: v })} placeholder={t("lead.servicePh")} />
       </Labeled>
-      <Labeled label={t("lead.when")}>
-        <ChoiceChips<Timeframe | "">
-          value={d.timeframe ?? ""}
-          onChange={(v) => set({ timeframe: v || undefined })}
-          items={[{ key: "", label: t("lead.any") }, ...TIMEFRAMES.map((k) => ({ key: k, label: t(`lead.tf.${k}` as DictKey) }))]}
+      {/* #2991 (founder 27.11: «полотна из чипов мне не нравится»; design-review): one row-menu with the label over it, as the
+          other fields of the sheet — «В этом месяце ⌄»; «К дате» opens the date field under it */}
+      <View testID="lead-when">
+        <SelectField<Timeframe | "any">
+          label={t("lead.when")}
+          labelAbove
+          value={d.timeframe ?? "any"}
+          onChange={(v) => set({ timeframe: v === "any" ? undefined : v })}
+          items={[{ key: "any", label: t("lead.any") }, ...TIMEFRAMES.map((k) => ({ key: k, label: t(`lead.tf.${k}` as DictKey) }))]}
+          testID="lead-when-field"
         />
-      </Labeled>
+      </View>
       {d.timeframe === "date" ? (
         <TextField type="date" value={d.timeframeDate} onChangeText={(v) => set({ timeframeDate: v })} placeholder="MM/DD/YYYY" label={t("lead.date")} icon="calendar" />
       ) : null}
@@ -386,12 +393,18 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
   const store = useStore();
   const { t } = useI18n();
   const saved = useSaved();
+  const form = useRequiredForm();
   const [close, setClose] = useState<"lost" | "declined">("lost");
-  const [reason, setReason] = useState<LostReason>("no_response");
+  // #3603 (DS §9в, А1в; «Одна ДС» №4 02.12): the reason is chosen in a ChoiceList, none chosen at first; the red button stays
+  // pressable and says what is missing under the group (§11 п.3); «своими словами» stands under the list only for «Другое» (§11 п.19)
+  const [reason, setReason] = useState<LostReason | null>(null);
   const [text, setText] = useState("");
   const list = reasonsFor(close);
-  const r = list.includes(reason) ? reason : list[0]!;
-  const ok = r !== "other" || text.trim().length > 2;
+  const r = reason && list.includes(reason) ? reason : null;
+  const missing = [
+    ...(r ? [] : [{ id: "closeReason", text: t("form.req.reason") }]),
+    ...(r === "other" && text.trim().length <= 2 ? [{ id: "closeReasonText", text: t("form.req.reasonText") }] : []),
+  ];
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.closeTitle")}>
       <Segmented
@@ -404,18 +417,32 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
         ]}
       />
       <T v="caption" tone="mut">{close === "lost" ? t("lead.lostHint") : t("lead.declinedHint")}</T>
-      <ChoiceChips<LostReason> value={r} onChange={setReason} items={list.map((x) => ({ key: x, label: t(`lead.reason.${x}` as DictKey) }))} />
-      {r === "other" ? <TextField type="note" value={text} onChangeText={setText} placeholder={t("lead.reasonText")} /> : null}
+      <Anchored field={form.field("closeReason")}>
+        <ChoiceList<LostReason>
+          testID="lead-close-reason"
+          label={t("lead.closeReason")}
+          value={r}
+          onChange={(k) => {
+            setReason(k);
+            form.field("closeReason").clear();
+          }}
+          items={list.map((x) => ({ key: x, title: t(`lead.reason.${x}` as DictKey) }))}
+        />
+      </Anchored>
+      {r === "other" ? <TextField type="note" value={text} onChangeText={setText} placeholder={t("lead.reasonText")} field={form.field("closeReasonText")} /> : null}
       <Button
         label={close === "lost" ? t("lead.markLost") : t("lead.markDeclined")}
         icon="close"
         variant="danger"
         full
-        disabled={!ok}
-        onPress={() => {
-          saved(store.closeLead(l.id, close, r, r === "other" ? text.trim() : undefined), t(close === "lost" ? "lead.lostToast" : "lead.declinedToast", { name: l.name }));
-          onClose();
-        }}
+        testID="lead-close-confirm"
+        onPress={() =>
+          form.submit(missing, () => {
+            if (!r) return;
+            saved(store.closeLead(l.id, close, r, r === "other" ? text.trim() : undefined), t(close === "lost" ? "lead.lostToast" : "lead.declinedToast", { name: l.name }));
+            onClose();
+          })
+        }
       />
     </Sheet>
   );
@@ -430,43 +457,43 @@ export function TasksBlock({ subjectType, subjectId }: { subjectType: Task["subj
   const [edit, setEdit] = useState<(Omit<Task, "id"> & { id?: string }) | null>(null);
   const open = openTasks(db, subjectId);
   const done = db.tasks.filter((x) => x.subjectId === subjectId && x.doneAt).sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? ""));
-  const card = (x: Task) => {
+  const toggle = (x: Task) => saved(store.saveTask({ ...x, doneAt: x.doneAt ? undefined : new Date().toISOString() }).undo, x.doneAt ? t("task.reopened") : t("task.doneToast"));
+  // rule 12 (#3519 В1), as «Задачи» (app/tasks.tsx): each task its own frame; the DoneCircle on the left closes / reopens it (undo in
+  // the toast), the row opens the form; a swipe right — «Готово» / «Вернуть»
+  const row = (x: Task) => {
     const who = db.members.find((m) => m.id === x.assigneeId);
-    const overdue = isOverdueTask(x);
     return (
-      // recipe E (06 §3), as the client's tasks (B1): the tick on the left closes / reopens the task (undo in the toast), the card opens the form
-      <ListCard
+      <GroupRow
         key={x.id}
-        density="compact"
         testID={`${subjectType}-task-${x.id}`}
-        lead={{
-          kind: "check",
-          on: !!x.doneAt,
-          label: x.doneAt ? t("task.undo") : t("task.done"),
-          onToggle: () => saved(store.saveTask({ ...x, doneAt: x.doneAt ? undefined : new Date().toISOString() }).undo, x.doneAt ? t("task.reopened") : t("task.doneToast")),
-        }}
+        lead={{ done: !!x.doneAt, onToggle: () => toggle(x), label: `${x.doneAt ? t("task.undo") : t("task.done")}: ${x.title}`, testID: `${subjectType}-task-check-${x.id}` }}
         title={x.title}
-        when={[x.dueAt ? `${day(x.dueAt)} ${time(x.dueAt)}` : t("task.noDate"), memberLabel(who, t)].filter(Boolean).join(" · ")}
-        signs={overdue ? [{ tone: "bad", label: t("task.overdue") }] : undefined}
+        subtitle={[x.dueAt ? `${day(x.dueAt)} ${time(x.dueAt)}` : t("task.noDate"), memberLabel(who, t)].filter(Boolean).join(" · ")}
+        // «Просрочено» in the line under the date, not alone at the top right (review of #3566)
+        status={isOverdueTask(x) ? { status: "bad", label: t("task.overdue") } : undefined}
+        statusBelow
+        swipe={{ left: [{ key: "done", label: t(x.doneAt ? "swipe.reopen" : "swipe.done"), icon: x.doneAt ? "undo" : "check", tone: x.doneAt ? undefined : "ok", full: true, onPress: () => toggle(x), testID: `${subjectType}-task-done-${x.id}` }] }}
+        wrap
         onPress={() => setEdit(x)}
       />
     );
   };
+  const onNew = () => setEdit({ subjectType, subjectId, title: "", assigneeId: db.me, dueAt: at(1, 9) });
+  // the screen is «Задачи» already: no second «Задачи» over the list — «Новая задача» stands at the group's right (as the lead's tasks)
   return (
-    <View style={{ gap: space[2] }}>
-      <SectionTitle
-        title={t("task.title")}
-        right={<Button label={t("task.new")} icon="plus" size="sm" variant="ghost" onPress={() => setEdit({ subjectType, subjectId, title: "", assigneeId: db.me, dueAt: at(1, 9) })} />}
-      />
-      {open.length ? <CardGrid>{open.map(card)}</CardGrid> : <T v="caption" tone="mut">{t("task.none")}</T>}
-      {done.length ? (
-        <>
-          <T v="micro" tone="mut" w="semibold">{t("task.doneList")}</T>
-          <CardGrid>{done.slice(0, 5).map(card)}</CardGrid>
-        </>
-      ) : null}
+    <>
+      <GroupedList>
+        {open.length ? (
+          <ListGroup separate all={{ label: t("task.new"), onPress: onNew, testID: `${subjectType}-task-new` }} testID={`${subjectType}-tasks-open`}>
+            {open.map(row)}
+          </ListGroup>
+        ) : (
+          <Empty icon="check" title={t("task.none")} action={<Button testID={`${subjectType}-task-new`} label={t("task.new")} icon="plus" variant="secondary" onPress={onNew} />} />
+        )}
+        <ListGroup separate title={t("task.doneList")} testID={`${subjectType}-tasks-done`}>{done.slice(0, 5).map(row)}</ListGroup>
+      </GroupedList>
       <TaskSheet value={edit} onClose={() => setEdit(null)} />
-    </View>
+    </>
   );
 }
 /** today of the company + n days at h:00 of its clock (П4b) */

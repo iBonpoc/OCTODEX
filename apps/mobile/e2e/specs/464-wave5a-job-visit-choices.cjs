@@ -16,7 +16,7 @@ exports.run = async (h) => {
 
   // — the job's history: the filter lane
   await h.go("/job/j1");
-  // v2: the job is the Object template — «Заметки» is a section of its strip
+  // DS: the job is the Object template — «Заметки» is a section of its strip
   await p.getByTestId("job-screen-sections-notes").locator("visible=true").first().click();
   await tid("job-history-filter").waitFor({ timeout: 8000 });
   h.expect((await old(tid("job-history-filter"))) === 0, "the history filter is no segments");
@@ -100,6 +100,6 @@ exports.run = async (h) => {
   const after = await h.db();
   const inv = after.invoices.filter((i) => i.jobId === job.id);
   const pays = after.payments.filter((x) => inv.some((i) => i.id === x.invoiceId));
-  h.expect(pays.length === 1 && pays[0].method === "zelle" && pays[0].amountCents === 42000, `one payment «zelle» of $420: ${JSON.stringify(pays.map((x) => [x.method, x.amountCents]))}`);
+  h.expect(pays.length === 1 && pays[0].method === "zelle" && pays[0].amountCents === 42000, `one payment «zelle» of $420.00: ${JSON.stringify(pays.map((x) => [x.method, x.amountCents]))}`);
   await h.shot("visit-paid");
 };

@@ -3,7 +3,7 @@ import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
 import { visitDueCents } from "@/features/visitDue";
-import { lateAfterOf } from "@/features/scheduleSettings";
+import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { daysSince, isAssigned, isOpenVisit, visitEnd } from "@/features/schedule";
 import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
@@ -17,7 +17,7 @@ import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { attentionHref, buildAttention } from "@/features/attention";
 import { waitParams } from "@/features/shortTime";
-import { startsIn, useAttentionNow, useEnRoute, useGreeting, useHomeHeader } from "@/features/AttentionCards";
+import { startsIn, useAttentionNow, useEnRoute, useHomeHeader } from "@/features/AttentionCards";
 import { todayVisits, visitStatus } from "@/features/visits";
 import { crewNow } from "@/features/crewList";
 import { roadShort, visitWho, waitShort } from "@/features/shortTime";
@@ -96,7 +96,7 @@ function Received({ period, idx }: { period: Period; idx: ReceivedIndex }) {
 const CREW_MAX = 6;
 
 /**
- * «Главная» of the office — template «Обзор» (BUILD-SPEC §2.1, wireframes v2 №1, LAYOUT-RULES §3).
+ * «Главная» of the office — template «Обзор» (BUILD-SPEC §2.1, DS §12.11 №1, LAYOUT-RULES §3).
  * Работа экрана: что мне делать сейчас — следующий выезд и что горит.
  * The greeting with search · bell · profile and «＋» → «Дальше» (the NowCard, the ONE main button: «В пути» on my own visit,
  * «Открыть выезд» on a crew's, the first verb of «Требует действия» when the day is over) → «Требует действия» (≤ 3, «Все ›»)
@@ -107,7 +107,6 @@ export default function Today() {
   useTick();
   const { t, time, day: dayOf, moneyWhole, tn, duration } = useI18n();
   const { db, role, rejectedOps, mode } = useStore();
-  const greeting = useGreeting();
   const header = useHomeHeader();
   const [period, setPeriod] = usePersistentState<Period>("octo.todayPeriod.v1", "today");
   const [details, setDetails] = usePersistentState<boolean>("octo.todayDetails.v1", false);
@@ -129,7 +128,8 @@ export default function Today() {
 
   // «Дальше»: the next visit of the day; the running ones are in «Сегодня у бригад»
   const day = todayVisits(db);
-  // a visit nobody started whose window is over is «Пропущен» (a row of «Сегодня у бригад»), never «Дальше» with «В пути»
+  // a visit nobody started whose window is over is «Опаздывает» / «Не состоялся» (a row of «Сегодня у бригад»), never the office's
+  // «Дальше» with «В пути» (the office reschedules it from the visit, #2799)
   const nowMs = Date.now();
   const { current, next } = crewNow(day.filter((x) => isOpenVisit(x) && !(x.step === "scheduled" && Date.parse(visitEnd(x)) <= nowMs)));
   const v: Visit | undefined = next ?? current;
@@ -150,13 +150,13 @@ export default function Today() {
     }
     const { customer, property, job } = visitContext(db, v);
     const running = v.step !== "scheduled";
-    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v));
+    const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, v), companyTz(db.company));
     const mine = isAssigned(v, db.me);
     // «мастер»: the assignee's first name; a sub — its company and «субподрядчик» (bug 20.11: «Valley · мастер»); nobody — «Не назначен»
     const who = visitWho(v, db.members, t);
     const tel = customer?.phone?.replace(/[^\d+]/g, "");
     const addr = property ? `${property.address}, ${property.city}` : undefined;
-    // visual v2 макет 1: «1420 Oak Grove Ave, Pasadena» — the street and the city, no state and zip in the card's one line
+    // DS §12.12 макет 1: «1420 Oak Grove Ave, Pasadena» — the street and the city, no state and zip in the card's one line
     const place = property ? [property.address, property.place?.city ?? property.city.split(",")[0]].filter(Boolean).join(", ") : undefined;
     const soon = running ? undefined : startsIn(v.start, Date.now(), t);
     // «8:30–12:30 PM»: one «PM» when both ends share it (planSlots.plateHalves)
@@ -173,7 +173,7 @@ export default function Today() {
       big: true,
       status: running || !soon ? (st.status === "neutral" ? undefined : { status: st.status, label: t(st.label) }) : undefined,
       title: customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name ?? "—",
-      // visual v2 «Дальше»: «работа · адрес» in one quiet line; the route is the dark button of the pair, not a link
+      // DS §12.12 «Дальше»: «работа · адрес» in one quiet line; the route is the dark button of the pair, not a link
       // v2 макет 1 «Bathroom remodel · 1420 Oak Grove Ave, Pasadena»: the job's name before its «: details», so the address fits the line
       // #2363 F22: the job and the address are two lines — the address is never cut in the middle of a word
       sub: [job?.title.split(":")[0]?.trim(), place].filter(Boolean).join("\n"),
@@ -197,13 +197,13 @@ export default function Today() {
     };
   })();
 
-  // «Сегодня у бригад» (v2 макет 1): a card per visit — the hour in the square 40, the client 15/700, «работа · мастер» 12, a pill on the
+  // «Сегодня у бригад» (DS макет 1): a card per visit — the hour in the square 40, the client 15/700, «работа · мастер» 12, a pill on the
   // right; a problem (late, missed, no tech) is a pill on its FIRST row only, the others say it as a quiet word (audit 12 §2.3)
   const crew = day.slice(0, CREW_MAX);
   const crewSt = crew.map((x) => {
     const free = !(x.assigneeIds ?? (x.techId ? [x.techId] : [])).some((id) => db.members.some((m) => m.id === id));
     if (free) return { status: "warn" as const, label: t("proto.home.noTech"), kind: null };
-    const st = visitStatus(x, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, x));
+    const st = visitStatus(x, db.members, Date.now(), lateAfterOf(db), visitDueCents(db, x), companyTz(db.company));
     const kind = st.label === "st.missed" ? ("missed" as const) : st.label === "late.enRoute" || st.label === "late.notLeft" ? ("late" as const) : null;
     // «Запланирован» says nothing more than its hour
     return x.step === "scheduled" && st.status === "neutral" ? undefined : { status: st.status, label: kind === "late" ? t("st.late") : t(st.label), kind };
@@ -215,7 +215,7 @@ export default function Today() {
     const name = customer?.name ?? db.leads.find((l) => l.id === x.leadId)?.name ?? "—";
     const techs = (x.assigneeIds ?? (x.techId ? [x.techId] : [])).map((id) => db.members.find((m) => m.id === id)?.name?.split(/\s+/)[0]).filter(Boolean).join(", ");
     const s = crewSt[i];
-    // #2363 F20/F24: a row of ONE group (rule 12); the line is «работа · мастер» only, the state is a one-word pill on every
+    // #3573 (rule 12, #3017; DS §5.5): a visit is a record — each its own frame (`separate`), as on the Plan; the line is «работа · мастер» only, the state is a one-word pill on every
     // row whose state says more than its hour — never glued into the line
     // the office's overview: every state beyond «Запланирован» is a pill («Идёт работа» says which crew works)
     const odd = !!s;
@@ -241,7 +241,7 @@ export default function Today() {
   return (
     <OverviewScreen
       testID="today"
-      title={greeting}
+      title={t("nav.home")}
       greeting={header.greeting}
       headerIcons={header.icons}
       create={header.create}
@@ -268,11 +268,11 @@ export default function Today() {
         <StatGrid testID="today-tiles">
           <StatTile testID="tile-leads" icon="leads" dense label={t("proto.home.tile.leads")} value={leadsWaiting.length} unit={longest ? t("px1.tile.leadsWait", { m: waitShort(longest, t) }) : undefined} onPress={() => router.push("/leads")} />
           <StatTile testID="tile-estimates" icon="doc" dense label={t("px1.tile.estimates")} value={estWaiting} unit={estDays ? t("px1.tile.estDays", { n: estDays }) : undefined} onPress={() => router.push("/estimates")} />
-          <StatTile testID="tile-owed" icon="dollar" dense label={t("proto.home.tile.owed")} value={moneyWhole(n.awaitingCents)} unit={aw.overdue ? t("px1.tile.overdue", { n: aw.overdue }) : undefined} unitTone="bad" onPress={() => router.push("/invoice?f=owed")} />
+          <StatTile testID="tile-owed" icon="dollar" dense label={t("proto.home.tile.owed")} value={moneyWhole(n.awaitingCents)} unit={aw.overdue ? tn("px1.tile.overdueN", aw.overdue) : undefined} unitTone="bad" onPress={() => router.push("/invoice?f=owed")} />
           <StatTile testID="tile-received" icon="trend" dense label={t("proto.home.tile.received")} value={moneyWhole(got.cents)} unit={got.count ? tn("px1.payN", got.count) : undefined} onPress={() => router.push("/figures/received?period=today")} />
         </StatGrid>
       </ListGroup>
-      <ListGroup title={t("proto.home.crews")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "crew-plan" }} testID="today-crews">
+      <ListGroup title={t("proto.home.crews")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "crew-plan" }} separate testID="today-crews">
         {crewRows}
       </ListGroup>
       {/* the chart and the funnel are details (П9): folded by default, the choice is kept */}

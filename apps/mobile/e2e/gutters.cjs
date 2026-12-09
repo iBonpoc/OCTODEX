@@ -1,4 +1,7 @@
 const { pressEscUntilClosed } = require("./sheet.cjs");
+const { settle, appReady } = require("./settle.cjs");
+/** the Gutters module's own page (#3314): its status and «Подключить» are only there */
+const MODULE_PAGE = "/company/modules/gutters";
 // Gutters canvas: right after a gutter is drawn the «Длина желоба» sheet opens (feet focused, the drawn length in the
 // fields). Tests that do not check the length press «Применить» — the drawn length stays («Отменить» takes the gutter away).
 async function skipLength(p) {
@@ -29,8 +32,11 @@ async function closeDsMenu(p) {
     return;
   }
   if ((p.viewportSize()?.width ?? 0) > 390) return;
-  // the window's own «Сохранить» (DS §7.3, #2412 PR3): what was picked in it stays; nothing picked — it just closes
-  await p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button").click();
+  // the window's own «Сохранить» (DS §7.3, #2412 PR3): what was picked in it stays; nothing picked — «Сохранить» is dimmed (#3830 п.2)
+  // and «Закрыть» closes it without asking
+  const save = p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button");
+  const off = (await save.getAttribute("aria-disabled", { timeout: 5000 })) === "true";
+  await (off ? p.getByTestId("attr-win-close").locator("visible=true").first().getByRole("button") : save).click();
   await panel.waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   await sheetGone(p);
 }
@@ -84,8 +90,26 @@ async function pressWhenStill(btn) {
 }
 
 // «Править чертёж» on the review → back on the canvas
+// «Править чертёж» (#2995): on the measurement's own screen it is in «⋯» (the object frame); the 1280 panel of «Замеры» keeps its button
+async function editDrawing(p) {
+  const btn = p.getByTestId("view-edit").locator("visible=true").first();
+  // the body's wrapper (a View around the Button) or, beside the step in «Сейчас» (founder 29.11), the button itself
+  if (await btn.count()) return pressWhenStill((await btn.getAttribute("role")) === "button" ? btn : btn.getByRole("button"));
+  await pressWhenStill(p.getByTestId("view-more").locator("visible=true").first().getByRole("button"));
+  await p.getByRole("menuitem", { name: "Править чертёж", exact: true }).click();
+}
+/** «Править чертёж» is offered (its button, or the item of «⋯» — the menu is opened and closed again) */
+async function canEditDrawing(p) {
+  if (await p.getByTestId("view-edit").locator("visible=true").count()) return true;
+  await pressWhenStill(p.getByTestId("view-more").locator("visible=true").first().getByRole("button"));
+  const item = p.getByRole("menuitem", { name: "Править чертёж", exact: true });
+  const has = await item.waitFor({ timeout: 3000 }).then(() => true, () => false);
+  await pressEscUntilClosed(p);
+  return has;
+}
+
 async function backToCanvas(p) {
-  await pressWhenStill(p.getByTestId("view-edit").locator("visible=true").first().getByRole("button"));
+  await editDrawing(p);
   await p.getByTestId("draw-surface").locator("visible=true").first().waitFor({ timeout: 8000 });
   await p.getByTestId("view-screen").locator("visible=true").first().waitFor({ state: "detached", timeout: 8000 });
 }
@@ -200,19 +224,74 @@ async function fitAll(p) {
 async function openAttrMore(p) {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
+  if (await tid("attr-ds-more").count()) await dsMore(p); // spec 72 §4: a downspout just set down — unfold its window first
   if (await tid("attr-more").count()) {
     await tid("attr-more-toggle").first().click();
     await tid("attr-more-open").first().waitFor({ timeout: 5000 });
   }
 }
 
-/** what a field shows (its button's text) */
+/**
+ * A field of tiles (the downspout's kind, the gutter's profile — founder 27.11, #2980 / #2986): no button, the tiles are `<id>-<key>`
+ * radios. The helpers below read and pick them the same way as a menu field.
+ */
+async function isTiles(p, id) {
+  return (await p.getByTestId(`${id}-button`).locator("visible=true").count()) === 0 && (await p.getByTestId(id).locator("visible=true").count()) > 0;
+}
+const tileSel = (id) => `[data-testid^="${id}-"][role="radio"]`;
+async function tileIds(p, id) {
+  return p.getByTestId(id).locator("visible=true").first().locator(tileSel(id)).evaluateAll((es) => es.map((e) => [e.getAttribute("data-testid"), e.getAttribute("aria-checked") === "true", e.getAttribute("aria-label") || e.innerText]));
+}
+
+/**
+ * #3051 (founder 27.11: «проверь, чтобы плитки были одинаковые»): the tiles of a field are one width and one height (±1 px), and
+ * none of their words is cut. Returns a line saying what is wrong, or "" when all is well.
+ */
+async function tilesEven(p, id) {
+  return p.getByTestId(id).locator("visible=true").first().evaluate((root, x) => {
+    const tiles = [...root.querySelectorAll(`[data-testid^="${x}-"][role="radio"]`)];
+    if (tiles.length < 2) return `${x}: ${tiles.length} tile(s)`;
+    const r = tiles.map((t) => t.getBoundingClientRect());
+    const w = r.map((b) => Math.round(b.width)), h = r.map((b) => Math.round(b.height));
+    const cut = tiles.filter((t) => [t, ...t.querySelectorAll("*")].some((n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1)).map((t) => t.getAttribute("data-testid"));
+    const bad = [];
+    if (Math.max(...w) - Math.min(...w) > 1) bad.push(`widths ${w.join("/")}`);
+    if (Math.max(...h) - Math.min(...h) > 1) bad.push(`heights ${h.join("/")}`);
+    if (new Set(r.map((b) => Math.round(b.top))).size > 1) bad.push("not one row");
+    if (cut.length) bad.push(`cut: ${cut.join(",")}`);
+    return bad.length ? `${x}: ${bad.join("; ")}` : "";
+  }, id);
+}
+
+/**
+ * #3051: two fields in one row (Размер · Цвет, Низ · Верх, Материал · Толщина) stand side by side on one line, neither runs over the
+ * other, and neither value is cut («…»). Returns a line saying what is wrong, or "".
+ */
+async function pairFits(p, a, b) {
+  return p.evaluate(([x, y]) => {
+    const btn = (id) => [...document.querySelectorAll(`[data-testid="${id}-button"]`)].find((e) => e.getClientRects().length > 0);
+    const A = btn(x), B = btn(y);
+    if (!A || !B) return `${x} · ${y}: a field is missing`;
+    const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+    const cut = (e) => [e, ...e.querySelectorAll("*")].some((n) => n.scrollWidth > n.clientWidth + 1);
+    const bad = [];
+    if (Math.abs(ra.top - rb.top) > 1) bad.push("not one line");
+    if (ra.right > rb.left + 0.5) bad.push("they overlap");
+    if (cut(A)) bad.push(`${x} cut («${A.innerText.trim()}»)`);
+    if (cut(B)) bad.push(`${y} cut («${B.innerText.trim()}»)`);
+    return bad.length ? `${x} · ${y}: ${bad.join("; ")}` : "";
+  }, [a, b]);
+}
+
+/** what a field shows (its button's text; a tile field — the chosen tile's name) */
 async function attrShown(p, id) {
+  if (await isTiles(p, id)) return ((await tileIds(p, id)).find((x) => x[1])?.[2] ?? "").replace(/\s+/g, " ").trim();
   return (await p.getByTestId(`${id}-button`).locator("visible=true").first().innerText()).trim();
 }
 
 /** the keys a field offers: opens its menu or list, reads the items, closes it (attrClose) */
 async function attrKeys(p, id) {
+  if (await isTiles(p, id)) return (await tileIds(p, id)).map((x) => x[0].slice(id.length + 1));
   const button = p.getByTestId(`${id}-button`).locator("visible=true").first();
   await button.scrollIntoViewIfNeeded();
   await button.click();
@@ -225,6 +304,10 @@ async function attrKeys(p, id) {
 
 /** the key a field's MENU marks as chosen (read as selected): opens it, reads, closes it (attrClose) */
 async function attrChosen(p, id) {
+  if (await isTiles(p, id)) {
+    const on = (await tileIds(p, id)).filter((x) => x[1]);
+    return on.length === 1 ? on[0][0].slice(id.length + 1) : null;
+  }
   const button = p.getByTestId(`${id}-button`).locator("visible=true").first();
   await button.scrollIntoViewIfNeeded();
   await button.click();
@@ -238,6 +321,7 @@ async function attrChosen(p, id) {
 
 /** the open menu or list of a field closed by Esc (again while it stays: an Esc in its first frames is lost), then gone */
 async function attrClose(p, id) {
+  if (await isTiles(p, id)) return; // tiles open nothing
   const picker = p.getByTestId(`${id}-picker`).locator("visible=true");
   // a list (the colour field's, G1 PR2) is a sheet of its own over the window's: never Esc (on 390 it may reach the window under it,
   // and its backdrop is still moving); a menu — Esc
@@ -261,6 +345,14 @@ async function attrShut(p, id) {
 
 /** pick `key` in a field: opens its menu or list, taps the item, waits until it is gone; returns the item's name */
 async function pickAttr(p, id, key) {
+  if (await isTiles(p, id)) {
+    const tile = p.getByTestId(id).locator("visible=true").first().locator(`[data-testid="${id}-${key}"]`);
+    await tile.scrollIntoViewIfNeeded();
+    const name = ((await tile.getAttribute("aria-label")) || (await tile.innerText())).replace(/\s+/g, " ").trim();
+    await tile.click();
+    await p.waitForFunction(([x, k]) => [...document.querySelectorAll(`[data-testid="${x}-${k}"]`)].some((e) => e.getClientRects().length > 0 && e.getAttribute("aria-checked") === "true"), [id, key], { timeout: 5000 });
+    return name;
+  }
   const button = p.getByTestId(`${id}-button`).locator("visible=true").first();
   await button.scrollIntoViewIfNeeded();
   await button.click();
@@ -276,14 +368,11 @@ async function pickAttr(p, id, key) {
 /** the open downspout's kind (its menu is open): a field on top (#2412 G1); `key` — rectPlain, rectRibbed, roundPlain, roundRibbed */
 async function pickDsKind(p, key) {
   await p.getByTestId("attr-panel").locator("visible=true").first().waitFor({ timeout: 5000 });
-  const name = await pickAttr(p, "attr-ds-kind", key);
-  await p.waitForFunction((n) => {
-    const b = [...document.querySelectorAll('[data-testid="attr-ds-kind-button"]')].find((e) => e.getClientRects().length > 0);
-    return !!b && b.innerText.trim() === n;
-  }, name, { timeout: 5000 });
+  if (await p.getByTestId("attr-ds-more").locator("visible=true").count()) await dsMore(p); // spec 72 §4: just set down — unfold first
+  await pickAttr(p, "attr-ds-kind", key); // tiles (#2980): pickAttr waits until the tile is checked
 }
 
-// «Отменить» of a toast (v2, #2086): the word ignores a tap until it is armed (`aria-busy` false, motion.toastArmMs after the toast
+// «Отменить» of a toast (DS, #2086): the word ignores a tap until it is armed (`aria-busy` false, motion.toastArmMs after the toast
 // showed) — waits for that, then presses. A stack of up to three toasts, the NEWEST ON TOP (first in the page; the old
 // `getByRole("button", { name: "Отменить" }).last()` took the oldest — «Уже не отменить» of another action). `text` — the newest toast
 // with that text; none — the newest one.
@@ -300,13 +389,113 @@ async function pressUndo(p, text) {
  * The gutter / downspout window's own buttons (DS §7.3, #2412 PR3): «Сохранить» keeps its edits (as one step of «Назад»),
  * «Закрыть» closes it (with edits it asks «Сохранить изменения?» first). Waits until the window — and on 390 its sheet — has left.
  */
+// «Закрыть | Сохранить» of the part's window (#3300). On 820/1280 the column on the right keeps the selected gutter's window while a
+// corner's or an end cap's window opens over it: the window opened last is the one to press.
 async function winSave(p) {
-  await p.getByTestId("attr-win-save").locator("visible=true").first().getByRole("button").click();
-  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 5000 });
+  let btn = p.getByTestId("attr-win-save").locator("visible=true").last().getByRole("button");
+  // #3830 п.2: with no edit «Сохранить» is dimmed — nothing to keep, the window's «Закрыть» closes it (it does not ask)
+  if ((await btn.getAttribute("aria-disabled", { timeout: 30000 })) === "true") btn = p.getByTestId("attr-win-close").locator("visible=true").last().getByRole("button");
+  const el = await btn.elementHandle({ timeout: 30000 });
+  await btn.click();
+  // the pressed window is gone
+  await p.waitForFunction((e) => !e.isConnected || e.getClientRects().length === 0, el, { timeout: 5000 });
   await sheetGone(p);
 }
 async function winClose(p) {
-  await p.getByTestId("attr-win-close").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("attr-win-close").locator("visible=true").last().getByRole("button").click();
 }
 
-module.exports = { winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands };
+// «Документы бригады» (#2989): the cut and the shop drawings left the card's «Документы» — they are in «⋯ → Документы бригады». `docsFor` makes
+// the button `id` reachable: the crew's ones — that sheet open; the card's own («Чертёж», «Заказ материалов») — that sheet closed
+const shownNow = (p, id) => p.evaluate((x) => [...document.querySelectorAll(`[data-testid="${x}"]`)].some((e) => e.getClientRects().length > 0), id);
+// #3028: the measurement's own screen has sections — «Документы» stand on «Сметы», the photos on «Фото», the drawing and the parts on «Обзор».
+// A section is opened when what is asked for is not on the screen (the 1280 panel has no sections: nothing to press there)
+async function showSection(p, id) {
+  // the screen may still be coming in: wait until the thing asked for or the measurement's frame is there
+  await p.waitForFunction((x) => [...document.querySelectorAll(`[data-testid="${x}"], [data-testid="view-head"], [data-testid="list-panel"]`)].some((e) => e.getClientRects().length > 0), id, { timeout: 8000 }).catch(() => {});
+  if (await shownNow(p, id)) return;
+  const name = /^view-(docs|doc-|pdf-|estimates)/.test(id) ? /^Сметы/ : /^view-photo/.test(id) ? /^Фото/ : /^view-hist/.test(id) ? /^История/ : /^Обзор/;
+  const tab = p.getByRole("tab", { name }).locator("visible=true").first();
+  // the bottom bar's tabs are tabs too: wait for the section's own one a moment (none on the 1280 panel — then nothing to press)
+  await tab.waitFor({ timeout: 4000 }).catch(() => {});
+  if (!(await tab.count())) return;
+  // a screen sliding in drops a press on a moving tab: pressed when it stands, once more if the section did not come
+  for (let i = 0; i < 3; i++) {
+    await stands(tab);
+    await tab.click();
+    const ok = await p.waitForFunction((x) => [...document.querySelectorAll(`[data-testid="${x}"]`)].some((e) => e.getClientRects().length > 0), id, { timeout: 2500 }).then(() => true, () => false);
+    if (ok) return;
+  }
+}
+async function docsFor(p, id) {
+  const crew = /^view-(pdf|doc)-(crew|shop)$/.test(id);
+  const open = await shownNow(p, "view-crew-docs");
+  if (crew && !open) {
+    await p.getByTestId("view-more").locator("visible=true").first().getByRole("button").click();
+    await p.getByRole("menuitem", { name: "Документы бригады", exact: true }).click();
+    await p.getByTestId("view-crew-docs").locator("visible=true").first().waitFor({ timeout: 5000 });
+  } else if (!crew && open) {
+    await pressEscUntilClosed(p);
+    await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="view-crew-docs"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
+  }
+  if (!crew) await showSection(p, id);
+}
+
+/** #3027: a lead with nothing open of its own — its «Готово» makes a NEW estimate (a lead with an open one gets the drawing in it, e2e 3027 B) */
+function freeLead(d) {
+  const free = (l) => !d.estimates.some((e) => e.status !== "declined" && ((e.leadId && e.leadId === l.id) || (l.propertyId && e.propertyId === l.propertyId)));
+  return d.leads.find((l) => free(l) && l.propertyId && !["won", "lost", "declined"].includes(l.status)) || d.leads.find((l) => free(l) && !["won", "lost", "declined"].includes(l.status));
+}
+
+/**
+ * #3027 (founder 26.11, #3047 А): after «Готово» the estimate comes by itself — its id, waited for in the phone's data; `edit` — then into
+ * the estimate's editor, where «Сделать смету» used to go.
+ */
+async function autoEstimateOf(p, mid, edit = true) {
+  const id = await p.waitForFunction((m) => {
+    const d = (JSON.parse(localStorage.getItem("octo.db.v5") || "null") || {}).db;
+    const e = (d?.estimates || []).find((x) => (x.doc?.options || []).some((o) => o.lines.some((l) => l.source && l.source.module === "gutters" && l.source.measurementId === m)));
+    return e ? e.id : null;
+  }, mid, { timeout: 8000 }).then((h) => h.jsonValue());
+  if (edit) {
+    await p.goto(new URL(`/estimate/new?id=${encodeURIComponent(id)}`, p.url()).toString());
+    await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  }
+  return id;
+}
+
+/**
+ * #3615: the demo opens with Gutters switched on (ModuleDef.demo; the runner's mark keeps it on for a gutter spec, without the example).
+ * On «Компания → Модули»: «Подключить» only while the module is not on yet (a spec that switched it off, a non-gutter spec) — both are fine.
+ */
+/**
+ * spec 72 §4 (#3300): a downspout just set down opens its height only, with «Ещё свойства ›» — the rest of its window one row away.
+ * Waits for the window and unfolds it (a window opened another way is whole already — nothing to press).
+ */
+async function dsMore(p) {
+  const more = p.getByTestId("attr-ds-more").locator("visible=true");
+  const kind = p.getByTestId("attr-ds-kind").locator("visible=true");
+  await p.waitForFunction(() => ["attr-ds-more", "attr-ds-kind"].some((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getClientRects().length > 0)), null, { timeout: 8000 });
+  if (await more.count()) await more.first().getByRole("button").click();
+  await kind.first().waitFor({ timeout: 5000 });
+}
+
+/**
+ * Gutters on in the demo company. The module's status and «Подключить» live on its own page `/company/modules/gutters` since #3314:
+ * the helper opens that page itself, so a spec that still goes to the old list `/company/modules` first (or anywhere) does not break
+ * (#3837 — the second red `main` of 03.12 from the same cause after #3832: 2988, 3300, then 3678, 3673, 3449). Waits like `h.go`.
+ */
+async function enableGutters(p) {
+  const here = new URL(p.url());
+  if (here.origin === "null") throw new Error("enableGutters: open the app first (h.go), the page is still blank");
+  if (here.pathname !== MODULE_PAGE) {
+    await p.goto(`${here.origin}${MODULE_PAGE}`);
+    await appReady(p);
+    await settle(p);
+  }
+  await p.getByTestId("module-gutters-status").locator("visible=true").first().waitFor({ timeout: 8000 });
+  const enable = p.getByTestId("module-gutters-enable").locator("visible=true");
+  if (await enable.count()) await enable.first().getByRole("button").click();
+}
+
+module.exports = { dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };

@@ -1,6 +1,6 @@
 /**
  * Chips of a choice never wrap (DS А2, #1095), every view:
- * - the showcase: three options — a segment, all radios on one line; six — a field with a menu, no radios;
+ * - the showcase (#3571, DS А1 / А2 / А1в): a view of three — a segment, all three tabs on one line; a value of six — a field with a menu, no chips;
  * - «Новый расход»: «Где купили», «Категория», «К какой работе» are fields with a menu (five options and more);
  *   a pick sets the value on the row.
  */
@@ -10,11 +10,11 @@ exports.run = async (h) => {
   await h.go("/settings/design-system/selectors");
   await vis("showcase-selectors").waitFor({ timeout: 5000 });
   const few = vis("showcase-choice-few");
-  const radios = few.getByRole("radio");
-  h.expect((await radios.count()) === 3, "three options: three radios");
-  const ys = await radios.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  const tabs = few.getByRole("tab");
+  h.expect((await tabs.count()) === 3, "a view of three: three segments");
+  const ys = await tabs.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   h.expect(ys.every((y) => y === ys[0]), `the segment is one line (${ys.join(",")})`);
-  h.expect((await vis("showcase-choice-many").getByRole("radio").count()) === 0, "six options: no chips");
+  h.expect((await p.getByTestId("showcase-selectors").locator("visible=true").first().getByRole("radio").count()) === 0, "no chips choose a value anywhere in «Селекторы»");
   h.expect((await vis("showcase-choice-many").getByRole("button").count()) === 1, "six options: one field");
 
   // under <ReadOnly> a field does not open (#1095 review: the settings only the director changes)

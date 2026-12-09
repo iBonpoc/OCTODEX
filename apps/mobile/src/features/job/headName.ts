@@ -1,5 +1,5 @@
 /**
- * The job's name in the one header (visual v2 «Bathroom remodel | vanity, toilet, tile», #2350): the big title is the name up to the
+ * The job's name in the one header (DS §12.12 «Bathroom remodel | vanity, toilet, tile», #2350): the big title is the name up to the
  * first «:» (or «, » / « — »), the rest is the line right of the rule — so a long name is not cut to «Bathroom remo…» at 390 and its
  * detail is still said once. A name without a mark stays whole. Pure; tested in test/jobHeadName.test.ts.
  */

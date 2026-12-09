@@ -6,16 +6,18 @@
  * - «Продажи», «Источник лида → выручка» open with their numbers;
  * - CSV — the owner only: the owner sees «Выгрузить CSV», the office opens reports without it; sales and tech — closed.
  */
-const whole = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const cents2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
-const money = (c) => (c % 100 === 0 ? whole.format(c / 100) : cents2.format(c / 100));
+// #2888: the app shows money always with cents (founder #2672)
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+const money = (c) => usd.format(c / 100);
 
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/reports");
   const db = await h.db();
   const cards = p.locator('[data-testid="list-card"]');
-  h.expect((await cards.count()) === 5, "five reports (the 5th — «По направлениям», e2e 159)");
+  // lists B (#2992): the index is rows of one group (`rpt-row-<id>`); a report's own page keeps its cards
+  const rows = p.locator('[data-testid^="rpt-row-"]').locator("visible=true");
+  h.expect((await rows.count()) === 5, "five reports (the 5th — «По направлениям», e2e 159)");
   for (const s of ["Кто должен", "Собрано за период", "Продажи", "Источник лида → выручка"]) h.expect((await h.text()).includes(s), `report «${s}»`);
   await h.shot("index");
 
@@ -23,7 +25,7 @@ exports.run = async (h) => {
   const owes = (i) => Math.max(0, i.totalCents - i.paidCents);
   const owed = db.invoices.filter((i) => owes(i) > 0);
   const total = owed.reduce((s, i) => s + owes(i), 0);
-  await cards.filter({ hasText: "Кто должен" }).first().click();
+  await rows.filter({ hasText: "Кто должен" }).first().click();
   await p.waitForTimeout(600);
   h.expect(/\/reports\/owed/.test(p.url()), "opens «Кто должен»");
   await h.go("/reports/owed"); // the stack keeps the index mounted: count cards on a fresh page

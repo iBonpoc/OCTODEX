@@ -10,7 +10,7 @@
  * Finds things by testID; waits on what it checks.
  */
 
-const { doubleTap, canvasAt } = require("../gutters.cjs");
+const { doubleTap, canvasAt, pickAttr, winSave, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -39,13 +39,9 @@ exports.run = async (h) => {
     await tid("quick-length-ft").locator("input").fill(String(ftv));
     await tid("quick-length-in").locator("input").fill(String(inv));
     if (eighths) {
-      // the fraction is set explicitly, whatever the drawn length had: «›» of the tape until the label shows it (at most a whole inch)
-      for (let i = 0; i < 16; i++) {
-        const shown = (await tid("quick-length-frac").innerText().catch(() => "")).trim();
-        if (shown.includes(eighths)) break;
-        await tid("quick-length-tape-more").getByRole("button").click();
-      }
-      await tid("quick-length-frac").filter({ hasText: eighths }).waitFor({ timeout: 3000 });
+      // the fraction typed by digits (#3319): «⅛» → «1/8»
+      const g = { "⅛": "1/8", "¼": "1/4", "⅜": "3/8", "½": "1/2", "⅝": "5/8", "¾": "3/4", "⅞": "7/8" };
+      await tid("quick-length-frac").locator("input").fill(g[eighths] ?? eighths);
     }
     await tid("quick-length-apply").getByRole("button").click();
     await waitFor(async () => (await tid("quick-length").count()) === 0, "the length sheet closes");
@@ -58,8 +54,8 @@ exports.run = async (h) => {
     return out;
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -83,27 +79,32 @@ exports.run = async (h) => {
   await tid("corner-sheet").waitFor({ timeout: 5000 });
   await tid("corner-cut").waitFor({ timeout: 3000 });
   h.expect(/90°/.test(await tid("corner-cut-angle").innerText()), "the angle: 90°");
-  // #1276: the kind is two pictures with their words; the drawing is above the table; the cut of each piece is written (90° → 45°)
+  // #1276: the kind is two pictures with their words; the cut of each piece is written (90° → 45°); #3300 design-review: «Раскрой» first,
+  // the folded sketch under it
   const kinds = tid("corner-kind").getByRole("radio");
   h.expect((await kinds.count()) === 2 && (await kinds.nth(0).locator("svg").count()) >= 1 && (await kinds.nth(1).locator("svg").count()) >= 1, "the kind: two pictures with their words");
+  // spec 72 §4.5 С9 (#3300): «Раскрой» open, the sketch folded — a tap on its section's title opens it
+  h.expect((await tid("corner-sketch").count()) === 0, "С9: the sketch is folded at first");
+  await tid("corner-sec-sketch").click();
+  await tid("corner-sketch").waitFor({ timeout: 3000 });
   const skBox = await tid("corner-sketch").boundingBox(), firstCard = await p.locator('[data-testid^="corner-cut-"]:visible:has([data-testid="cut-back"])').first().boundingBox();
-  h.expect(skBox.y + skBox.height <= firstCard.y + 1, "the corner's drawing is above the table");
+  h.expect(firstCard.y + firstCard.height <= skBox.y + 1, "«Раскрой» is above the corner's drawing (#3300: seen without scrolling)");
   h.expect((await tid("corner-sketch").locator("text").evaluateAll((ts) => ts.map((x) => (x.textContent || "").trim()))).includes("90°"), "the arc says 90°");
   h.expect((await p.locator('[data-testid="cut-miter"]:visible').allInnerTexts()).every((x) => x.trim() === "45°"), "the cut: 45° for each piece");
   const kind = (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim();
   const c0 = await cuts();
   h.expect(c0.length === 2, `two gutters in the cut (${c0.length})`);
-  const sign = kind === "наружный" ? 1 : -1;
+  const sign = kind === "Outside" ? 1 : -1;
   h.expect(c0.every((x) => Math.abs(x.front - x.back - sign * 5) < 0.01), `${kind}: the face ${sign > 0 ? "+" : "−"}5″ (${JSON.stringify(c0)})`);
   h.expect(c0.some((x) => x.back === 120) && c0.some((x) => x.back === 120.125), `along the wall: 10′ and 10′ ⅛″ (${JSON.stringify(c0)})`);
   await h.shot("cut");
 
   // the other kind → the face follows
-  await tid("corner-kind").getByRole("radio", { name: kind === "наружный" ? "внутренний" : "наружный", exact: true }).click();
+  await tid("corner-kind").getByRole("radio", { name: kind === "Outside" ? "Inside" : "Outside", exact: true }).click();
   // the sheet stays open after the choice (founder 09.11, версия 474): the choice shows, then the sheet is closed
-  const kind1 = kind === "наружный" ? "внутренний" : "наружный";
+  const kind1 = kind === "Outside" ? "Inside" : "Outside";
   await waitFor(async () => ((await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim() === kind1), `${kind1} picked`);
-  await p.getByRole("button", { name: /^(Закрыть|Close|Cerrar)$/ }).last().click({ position: { x: 10, y: 10 } });
+  await winSave(p); // the kind kept by «Сохранить» (DS §7.3, #3071)
   await waitFor(async () => (await tid("corner-sheet").count()) === 0, "the sheet closes");
   await canvasAt(p, corner.x + corner.width / 2, corner.y + corner.height / 2); // …and has gone off the canvas
   await doubleTap(p, corner.x + corner.width / 2, corner.y + corner.height / 2);
@@ -111,13 +112,21 @@ exports.run = async (h) => {
   const c1 = await cuts();
   h.expect(c1.every((x) => Math.abs(x.front - x.back + sign * 5) < 0.01), `the other kind: the face ${sign > 0 ? "−" : "+"}5″ (${JSON.stringify(c1)})`);
 
+  if (!(await tid("corner-sketch").count())) await tid("corner-sec-sketch").click(); // folded again in a window opened anew (spec 72 §4.5)
+  await tid("corner-sketch").waitFor({ timeout: 3000 });
   h.expect((await tid("corner-sketch").count()) === 1, "the corner's small drawing");
 
-  // the triangle: the two gutters (prefilled) and straight between their ends for 110°
+  // the triangle: the two gutters (prefilled) and straight between their ends for 110° — its section opened first (spec 72 §4.5)
+  if (!(await tid("tri-c").count())) await tid("corner-sec-tri").click();
+  await tid("tri-c").waitFor({ timeout: 3000 });
   const a = 120, bb = 120.125;
   const c = Math.sqrt(a * a + bb * bb - 2 * a * bb * Math.cos((110 * Math.PI) / 180));
   await tid("tri-c").locator("input").first().fill(String(Math.floor(c / 12)));
-  await tid("tri-c").locator("input").nth(1).fill(String(Math.round((c % 12) * 8) / 8));
+  // the inches whole, the fraction from its menu (#3071: fractions as in the length window, not «4.75»)
+  const e8 = Math.round((c % 12) * 8);
+  await tid("tri-c").locator("input").nth(1).fill(String(Math.floor(e8 / 8)));
+  if (e8 % 8) await pickAttr(p, "tri-c-frac", String((e8 % 8) * 2));
+  h.expect(!/\.\d/.test(await tid("tri-b").innerText()), `B prefilled with a fraction, no decimal inches (${(await tid("tri-b").innerText()).replace(/\s+/g, " ")})`);
   await tid("tri-count").getByRole("button").click();
   await waitFor(async () => /110/.test(await tid("corner-cut-angle").innerText()), "the corner is 110° now");
   h.expect(/110/.test(await tid("tri-result").innerText()), "the triangle says 110°");

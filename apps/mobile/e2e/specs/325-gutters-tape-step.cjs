@@ -3,7 +3,7 @@
  * a drag of one mark (16 px) is exactly 1/16″ more; a short drag (5 px — it was a whole mark before) moves nothing, the tape
  * settles back on its mark. Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength } = require("../gutters.cjs");
+const { skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -16,7 +16,7 @@ exports.run = async (h) => {
     await p.mouse.up();
   };
   /** the big value above the tape */
-  const value = async () => (await tid("quick-length-tape-value").innerText()).replace(/\s+/g, " ").trim();
+  const value = async () => (await tid("quick-length-tape").getAttribute("data-value")).replace(/\s+/g, " ").trim();
   /** a length as the tape writes it («25′ 6″», «25′ 6 3/8″», «7/16″») in sixteenths of an inch */
   const s16 = (t) => {
     const ft = Number((t.match(/(\d+)′/) || [0, 0])[1]);
@@ -35,8 +35,8 @@ exports.run = async (h) => {
     await p.mouse.up();
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });

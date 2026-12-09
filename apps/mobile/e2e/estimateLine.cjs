@@ -90,7 +90,7 @@ exports.toMiddle = async (h, loc) => {
 };
 
 /**
- * visual v2 №5 (#2344): a folded line has no «≡» and no «⋯». `grip` — what a line is taken by: its «≡» when it has one (a section,
+ * DS §12.12 №5 (#2344): a folded line has no «≡» and no «⋯». `grip` — what a line is taken by: its «≡» when it has one (a section,
  * the open line), else its body (a mouse drags it after a move of `gesture.dragStart`). `menu` — the line's actions: a long press of the line's
  * face — the open line's head or the folded row (a mouse; a finger's hold is the drag — e2e cannot show that, rule 27).
  */
@@ -141,13 +141,16 @@ exports.addSection = async (h) => {
 exports.addOption = async (h) => exports.editorMenu(h, "est-add-option");
 
 /**
- * «Отправить» of the builder (#2403, the button map): the bar's one step is «Готово»; sending is the round ➤ of the header
- * (`est-send-top`, drawn once the estimate has a line; «⋯» no longer holds it), by testID (rule 19).
+ * «Отправить» of the builder (#2935, «как у Джобер»): the main one of the bottom bar (`est-bar-send`, once the estimate has a line;
+ * «Готово» is the second beside it; the header and «⋯» hold no send), by testID (rule 19). The bar whole first (not the capsule).
  */
-exports.saveSend = async (h) => h.page.getByTestId("est-send-top").locator("visible=true").first().getByRole("button").click();
+exports.saveSend = async (h) => {
+  await exports.wholeBar(h);
+  await vis(h, '[data-testid="est-bar-send"]').first().click();
+};
 
 /**
- * An item of the builder header's «⋯» (`est-menu`, v2 #2350) by its testID: «Разложить по типам»
+ * An item of the builder header's «⋯» (`est-menu`, DS #2350) by its testID: «Разложить по типам»
  * (`est-group-by-kind`), «Позиции подробно» (`est-row-view`, a check item: a press flips «Кратко ↔ Подробно»), «Показать клиенту»
  * (`est-menu-client`). Waits for the menu to be gone (the item runs after it, menuPick).
  */

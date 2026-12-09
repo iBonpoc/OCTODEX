@@ -6,7 +6,7 @@ const { objMore } = require("../objectScreen.cjs");
  *   kind; «⊕ Добавить телефон» adds a row; «⊖» removes it (its undo toast over the sheet — the separate PR); «Сделать основным» moves a number up and
  *   the saved primary is the first one;
  * - the client form: «Источник» is a SelectField row; «Счета на другой адрес» shows and hides the address fields under it;
- * - the client card (v2): «Клиент · VIP» and the status — two lines right of the name, each one line; «⋯ → Контакты» opens the sheet.
+ * - the client card (DS): «Клиент · VIP» and the status — two lines right of the name, each one line; «⋯ → Контакты» opens the sheet.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -14,7 +14,7 @@ exports.run = async (h) => {
   const shown = (id, timeout = 4000) => p.waitForFunction((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout });
   const gone = (id) => p.waitForFunction((id) => ![...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout: 4000 });
 
-  // the card (v2 #2350, ObjectScreen): right of the name's rule two lines — «Клиент · VIP» (what it is and the first tag, never
+  // the card (DS #2350, ObjectScreen): right of the name's rule two lines — «Клиент · VIP» (what it is and the first tag, never
   // «VIP · Постоя…»; all the tags are in «⋯ → Метки») and under it the status «◷ Активный»; each line one line, never wrapped
   const lines = async () =>
     p.evaluate(() => {
@@ -26,7 +26,7 @@ exports.run = async (h) => {
   await h.go("/client/c1");
   await vis("client-header-status").waitFor({ timeout: 8000 });
   const one = await lines();
-  h.expect(one.n === 2 && /^Клиент · VIP$/.test(one.texts[0]) && /Активный/.test(one.texts[1]), `«Клиент · VIP» over «Активный» (${JSON.stringify(one)})`);
+  h.expect(one.n === 2 && /^VIP$/.test(one.texts[0]) && /Активный/.test(one.texts[1]), `«VIP» over «Активный» (#3023: no «Клиент» — «‹ Клиенты» says it) (${JSON.stringify(one)})`);
   h.expect(one.hs.every((x) => x <= 26), `each line is one line (${one.hs})`);
   // more tags than fit: the line still says the first one only, on one line
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
@@ -37,7 +37,7 @@ exports.run = async (h) => {
   await h.go("/client/c1");
   await vis("client-header-status").waitFor({ timeout: 8000 });
   const many = await lines();
-  h.expect(/^Клиент · VIP$/.test(many.texts[0]) && many.hs.every((x) => x <= 26), `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
+  h.expect(/^VIP$/.test(many.texts[0]) && many.hs.every((x) => x <= 26), `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
 
   // «⋯ → Контакты» opens the sheet; the panel says «Контакты · 2» with Tom
   h.expect(/Контакты · 2[\s\S]*Tom Mitchell/.test(await p.getByTestId("client-people").first().innerText()), "the panel's «Контакты · 2»");

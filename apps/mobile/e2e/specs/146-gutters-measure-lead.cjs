@@ -6,8 +6,11 @@
  * - a property → «Замер»: its own new measurement linked to it.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, pressWhenStill, savedOnce } = require("../gutters.cjs");
+const { skipLength, pressWhenStill, savedOnce, editDrawing, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
+
+// #3615: this spec starts with the module NOT switched on (it checks what is not there yet), then switches it on
+exports.moduleDemo = "off";
 
 exports.run = async (h) => {
   const p = h.page;
@@ -44,8 +47,8 @@ exports.run = async (h) => {
   h.expect((await measureBtn().count()) === 0, "off: no «Замер» on the lead");
 
   // on (the trial)
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
 
   await h.go(`/lead/${lead.id}`);
@@ -72,7 +75,7 @@ exports.run = async (h) => {
   await measureBtn().getByRole("button").click();
   await waitFor(() => /\/module\/gutters\/view/.test(p.url()) && idInUrl() === mid, "the same measurement's card");
   await tid("view-screen").waitFor({ timeout: 8000 });
-  await pressWhenStill(tid("view-edit").getByRole("button"));
+  await editDrawing(p); // #2995: in «⋯» on the card's own screen
   await waitFor(() => /\/module\/gutters\/draw/.test(p.url()) && idInUrl() === mid, "«Править чертёж» → its canvas");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await waitFor(async () => (await runs()) === 1, "with its drawing");

@@ -36,12 +36,12 @@ exports.run = async (h) => {
   await h.go(`/job/${job.id}`);
   // the next step of the card (LAYOUT-RULES §3): «Да, выполнена», its reason under it
   await p.getByTestId("job-next-close").locator("visible=true").first().waitFor({ timeout: 8000 });
-  // v2: the «Сейчас» card asks «Работа выполнена?» with «Да, выполнена» and «Нужен ещё выезд» beside it
+  // DS: the «Сейчас» card asks «Работа выполнена?» with «Да, выполнена» and «Нужен ещё выезд» beside it
   const now = async () => (await p.getByTestId("job-now").locator("visible=true").first().innerText()).replace(/\n/g, " | ");
   h.expect(/Работа выполнена\?/.test(await now()), `the office is asked on the job (${await now()})`);
   await h.shot("ask");
 
-  // «Нужен ещё выезд» (v2: the second step beside «Да, выполнена») → the visit form → the job stays in progress
+  // «Нужен ещё выезд» (DS: the second step beside «Да, выполнена») → the visit form → the job stays in progress
   const more = (id) => objMore(p, "job-screen", id);
   await p.getByTestId("job-next-more").locator("visible=true").first().click();
   await p.waitForURL(/\/job\/schedule/, { timeout: 5000 });
@@ -79,9 +79,9 @@ exports.run = async (h) => {
   await p.waitForFunction((jid) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.jobs ?? []).find((j) => j.id === jid)?.status === "done", job.id, { timeout: 5000 });
   db = await h.db();
   h.expect(db.jobs.find((j) => j.id === job.id).status === "done", "«Да, выполнена» → done");
-  // v2: the main step «Счёт на остаток», its reason the card's title; the contract $480 nothing of it paid
-  h.expect(/по договору ещё не выставлено/.test(await now()), `offer to invoice the balance (${await now()})`);
-  h.expect((await p.getByTestId("job-now-trio").locator("visible=true").first().innerText()).split("\n")[0] === "$480", "the contract to bill is $480");
+  // DS: the main step «Счёт на остаток», its reason the card's title; the contract $480 nothing of it paid
+  h.expect(/часть суммы ещё не выставлена/.test(await now()), `offer to invoice the balance (${await now()})`);
+  h.expect((await p.getByTestId("job-now-trio").locator("visible=true").first().innerText()).split("\n")[0] === "$480", "#3574: the trio is an overview — whole dollars, the contract to bill is $480");
   await h.shot("done");
   await p.getByTestId("job-next-rest").locator("visible=true").first().dblclick();
   await p.waitForFunction((jid) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.invoices ?? []).some((i) => i.jobId === jid), job.id);

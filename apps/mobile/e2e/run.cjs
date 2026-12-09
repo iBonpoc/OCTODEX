@@ -44,6 +44,7 @@ async function installClock(ctx, time) {
 const APP = path.join(__dirname, "..");
 const DIST = path.join(APP, "dist");
 const OUT = path.join(__dirname, "out");
+const { startTrace } = require("./traceOnFail.cjs");
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith("--"));
 const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.split("=")[1];
@@ -94,13 +95,22 @@ async function waitPastCompanyMidnight() {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: layout.width, height: layout.width === 390 ? 844 : 900 }, locale: "en-US", reducedMotion: "reduce" });
     await installClock(ctx);
+    // CHECKS §9 №87: the specs in E2E_TRACE_SPECS keep a Playwright trace of a failed run (e2e/traceOnFail.cjs)
+    const stopTrace = await startTrace(ctx, { file, layout, out: OUT });
+    let runFailed = false;
     await ctx.addInitScript((o) => {
+      // #3615: the demo opens with Gutters on and an example measurement (ModuleDef.demo). A gutter spec gets the module on WITHOUT the
+      // example (it counts the drawings it makes); any other spec — no module on, as the specs written before (the nav, «Модули»).
+      // `exports.moduleDemo`: "on" — as the site shows it (the example too), "example-off", "off" (141: the modules page from the start).
+      localStorage.setItem("octo.e2e.moduleDemo.v1", o.moduleDemo);
       if (localStorage.getItem("octo.lang.v1")) return;
       localStorage.setItem("octo.lang.v1", JSON.stringify(o.lang));
       localStorage.setItem("octo.role.v1", JSON.stringify(o.role));
       localStorage.setItem("octo.theme.v1", JSON.stringify(o.theme));
+      // «Режим разработчика» (#3379): the showcase is only in it; on for every spec, `exports.init = { devMode: false }` — off
+      localStorage.setItem("octo.devMode.v1", JSON.stringify(o.devMode));
       localStorage.setItem("octo.hints.v1", JSON.stringify(["today", "company", "clients", "estimate-builder", "inbox", "triage", "money", "jobs", "team", "catalog", "plan", "visits"]));
-    }, { lang: "ru", role: "director", theme: layout.theme, ...(spec.init || {}) });
+    }, { lang: "ru", role: "director", theme: layout.theme, moduleDemo: spec.moduleDemo || (/gutter/i.test(file) ? "example-off" : "off"), devMode: true, ...(spec.init || {}) });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
@@ -143,9 +153,11 @@ async function waitPastCompanyMidnight() {
       console.log(`✓ ${tag} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
     } catch (e) {
       failed++;
+      runFailed = true;
       await page.screenshot({ path: path.join(OUT, `${file}-${layout.width}-${layout.theme}-FAIL.png`) }).catch(() => {});
       console.log(`✗ ${tag}\n  ${String(e.message || e).split("\n").slice(0, 6).join("\n  ")}`);
     }
+    await stopTrace(runFailed);
     await ctx.close();
   }
   await browser.close();

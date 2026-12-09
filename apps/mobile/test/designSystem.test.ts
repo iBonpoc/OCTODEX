@@ -7,7 +7,7 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { V2_VARIANTS } from "../src/features/showcase/registry";
+import { PART_VARIANTS } from "../src/features/showcase/registry";
 
 const ROOT = join(__dirname, "..", "src");
 const files: string[] = [];
@@ -33,14 +33,6 @@ const rules: { name: string; re: RegExp }[] = [
 ];
 
 const outsideUi = code.filter((f) => !f.includes(`${join("src", "ui")}`));
-/**
- * «Графит» — пилот витрины #2254, НЕ ПРАВИЛО (условие аудита 1; DS §8.0 и §25): ONE named exception — its own folder may
- * have its own Text, Pressable, TextInput and Modal (the pilot does not touch src/ui). Every tokens-only rule below still
- * holds there, through the `graphite` tokens. Roll-back = delete the folder (and this line).
- */
-const PILOT_GRAPHITE = join("src", "features", "showcase", "graphite");
-const inPilot = (f: string) => f.includes(PILOT_GRAPHITE);
-const outsideUiAndPilot = outsideUi.filter((f) => !inPilot(f));
 
 /** #816 (C-08): the general rule lets a bare 0 and 1 through; the module's screens carry no such border — `component.hairline` */
 describe("design system: the module's hairline is a token", () => {
@@ -59,14 +51,14 @@ describe("design system: the module's hairline is a token", () => {
 
 describe("design system: components", () => {
   it("text only through <T> (no raw react-native Text outside src/ui)", () => {
-    const hits = outsideUiAndPilot.filter((f) => {
+    const hits = outsideUi.filter((f) => {
       const imp = readFileSync(f, "utf8").split("\n").find((l) => /from "react-native"/.test(l) && /\bText\b/.test(l) && !l.includes("ds-allow"));
       return !!imp;
     });
     expect(hits.map((f) => relative(ROOT, f))).toEqual([]);
   });
   it("taps only through Press / Button / IconButton / Card (44 pt hit area), no raw Pressable / Touchable* outside src/ui", () => {
-    const hits = outsideUiAndPilot.filter((f) =>
+    const hits = outsideUi.filter((f) =>
       readFileSync(f, "utf8")
         .split("\n")
         .some((l) => /from "react-native"/.test(l) && /\b(Pressable|TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback)\b/.test(l) && !l.includes("ds-allow")),
@@ -84,7 +76,7 @@ describe("design system: components", () => {
   const countIn = (src: string, re: RegExp) => (src.match(re) || []).length;
   it("rule 29: no own Modal outside src/ui (sheets and windows — Sheet / InputDialog of src/ui); the old ones only go down", () => {
     const now: Record<string, number> = {};
-    for (const f of outsideUiAndPilot) {
+    for (const f of outsideUi) {
       const src = readFileSync(f, "utf8");
       if (!/import\s*\{[^}]*\bModal\b[^}]*\}\s*from\s*"react-native"/.test(src)) continue;
       const n = countIn(src, /<Modal\b/g);
@@ -101,9 +93,7 @@ describe("design system: components", () => {
     "features/PhotoStrip.tsx": 2,
     "features/estimate/SwipeRow.tsx": 1,
     "features/showcase/Rows.tsx": 1,
-    "modules/gutters/draw/CornerSheet.tsx": 1,
     "modules/gutters/draw/DrawScreen.tsx": 2,
-    "modules/gutters/draw/FracPicker.tsx": 1,
     "modules/gutters/settings/SettingsScreen.tsx": 1,
     "nav/Fab.tsx": 2, // the header «＋» is the one header's HeaderButton now (visual-v2)
     "nav/NavMenu.tsx": 2,
@@ -167,6 +157,7 @@ describe("design system: components", () => {
   // or one more in a listed file, is an own button hidden in ui (as the old «Сохранить изменения?» of Sheet was, #1996).
   const UI_OWN_STYLED_PRESS: Record<string, number> = {
     "ui/dayStrip.tsx": 1, // DayCell — the weekday and the day pill (moved from features/PlanParts.tsx, BUILD-PLAN §1 поток В)
+    "ui/arcColorPicker.tsx": 1, // ArcColorPicker — the colour card on the arc (sample S20, #3218, DS §9б.6а)
     "ui/controls.tsx": 7, // Button, IconButton, Toggle, Segmented, TagChip, TextField's action; + a style kept in a variable (#2022)
     "ui/filterBar.tsx": 4, // FilterBar (chip, «Фильтр», «Сброс»), FilterRow
     "ui/fracKeys.tsx": 1, // FracKeys — the key
@@ -293,7 +284,7 @@ describe("design system: components", () => {
     for (const f of ["SortableList.tsx", "dnd.tsx"]) expect(readFileSync(join(ROOT, "features", f), "utf8")).toMatch(/[hH]oldConfig\(/);
   });
   it("text fields only through <TextField> (no raw TextInput outside src/ui)", () => {
-    const hits = outsideUiAndPilot.filter((f) =>
+    const hits = outsideUi.filter((f) =>
       readFileSync(f, "utf8")
         .split("\n")
         .some((l) => /from "react-native"/.test(l) && /\bTextInput\b/.test(l) && !l.includes("ds-allow")),
@@ -326,18 +317,9 @@ describe("design system: components", () => {
   });
 });
 
-describe("design system: «Графит» stays a pilot (#2254)", () => {
-  const REL = (f: string) => relative(ROOT, f).split("\\").join("/");
-  it("the `graphite` tokens are read only inside the pilot folder", () => {
-    const hits = code.filter((f) => !inPilot(f) && /\bgraphite(Themes)?\b[^\n]*from "@octo\/design-tokens"|from "@octo\/design-tokens"[^\n]*\bgraphite\b/.test(readFileSync(f, "utf8"))).map(REL);
-    expect(hits).toEqual([]);
-  });
-  it("the pilot folder is opened only by the showcase (its first screen and its section screen)", () => {
-    const hits = code.filter((f) => !inPilot(f) && /features\/showcase\/graphite\//.test(readFileSync(f, "utf8"))).map(REL);
-    expect(hits.sort()).toEqual(["app/settings/design-system/[section].tsx", "app/settings/design-system/index.tsx"]);
-  });
-  it("Jost is loaded only by the pilot (the app's start is not touched)", () => {
-    const hits = code.filter((f) => !inPilot(f) && /@expo-google-fonts\/jost/.test(readFileSync(f, "utf8"))).map(REL);
+describe("design system: one design system (#3241, CLAUDE.md rule 32)", () => {
+  it("no second token set, pilot folder or pilot font in src («Графит» removed 01.12.2026; archive branch archive/graphite-2026-12-01)", () => {
+    const hits = code.filter((f) => /\bgraphite(Themes)?\b[^\n]*from "@octo\/design-tokens"|features\/showcase\/graphite\/|@expo-google-fonts\/jost/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(hits).toEqual([]);
   });
 });
@@ -352,13 +334,47 @@ describe("design system: the showcase covers everything (#1093, Настройк
     }
     expect(missing, "add the component to a section of features/showcase/registry.ts and show it (same PR)").toEqual([]);
   });
+  // #3571 («Витрина — как есть»): the lists of the registry tell the truth both ways
+  const showcaseFiles = readdirSync(join(ROOT, "features", "showcase")).filter((x) => x.endsWith(".tsx")).map((f) => readFileSync(join(ROOT, "features", "showcase", f), "utf8"));
+  const drawn = (name: string) => showcaseFiles.some((src) => new RegExp(`<${name}\\b`).test(src));
+  /** the frame every sample stands in (text, card, row, title, the screen) — drawn everywhere, not a sample of itself */
+  const FRAME = new Set(["T", "Card", "RowView", "SectionTitle", "Divider", "Screen", "ListRow", "ListPanel"]);
+  it("a part on the pending list is not drawn by the showcase (it is shown — move it to its section)", async () => {
+    const { UI_PENDING } = await import("../src/features/showcase/registry");
+    expect(UI_PENDING.filter((n) => !FRAME.has(n) && drawn(n))).toEqual([]);
+  });
+  it("a part is in one list only: a section, pending, unused or not shown", async () => {
+    const { SECTIONS: S, UI_PENDING, UI_UNUSED, UI_NOT_SHOWN } = await import("../src/features/showcase/registry");
+    const all = [...S.flatMap((s) => s.components), ...UI_PENDING, ...Object.keys(UI_UNUSED), ...Object.keys(UI_NOT_SHOWN)];
+    expect(all.filter((n, i) => all.indexOf(n) !== i)).toEqual([]);
+  });
+  it("an unused part (UI_UNUSED) is used by no screen and drawn by no showcase sample", async () => {
+    const { UI_UNUSED } = await import("../src/features/showcase/registry");
+    const screens = code.filter((f) => !f.includes(join("src", "ui")) && !f.includes(join("features", "showcase"))).map((f) => readFileSync(f, "utf8"));
+    const uiSrc = readdirSync(join(ROOT, "ui")).filter((x) => /\.tsx?$/.test(x)).map((f) => readFileSync(join(ROOT, "ui", f), "utf8"));
+    for (const name of Object.keys(UI_UNUSED)) {
+      expect(uiSrc.some((s) => new RegExp(`^export (?:function|const) ${name}\\b`, "m").test(s)), `${name} is not in src/ui any more — take it off UI_UNUSED`).toBe(true);
+      expect(screens.some((s) => new RegExp(`<${name}\\b`).test(s)), `${name} is used by a screen now — show it in its section and take it off UI_UNUSED`).toBe(false);
+      expect(drawn(name), `${name} is on UI_UNUSED but the showcase draws it`).toBe(false);
+    }
+  });
+  it("a token marked «не используется» (UNUSED_TOKENS) is read by nothing outside the showcase", async () => {
+    const { UNUSED_TOKENS } = await import("../src/features/showcase/registry");
+    const { tokens } = await import("@octo/design-tokens");
+    const outside = code.filter((f) => !f.includes(join("features", "showcase"))).map((f) => readFileSync(f, "utf8"));
+    for (const path of Object.keys(UNUSED_TOKENS)) {
+      const [group, key] = path.split(".") as [string, string];
+      expect((tokens as Record<string, Record<string, unknown>>)[group]?.[key], `${path} is not a token any more`).not.toBeUndefined();
+      expect(outside.some((s) => new RegExp(`\\b${group}\\.${key}\\b`).test(s)), `${path} is used now — take the mark off (UNUSED_TOKENS)`).toBe(false);
+    }
+  });
   it("every group of `tokens` is drawn by a showcase section", async () => {
     const { tokens } = await import("@octo/design-tokens");
     const missing = Object.keys(tokens).filter((g) => !listed(g));
     expect(missing, "add the token group to a section of features/showcase/registry.ts").toEqual([]);
   });
-  it("every section points to a heading that exists in DESIGN-SYSTEM.md", () => {
-    const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "naryad-ds", "DESIGN-SYSTEM.md"), "utf8");
+  it("every section points to a heading that exists in GORIX-DS.md", () => {
+    const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
     const bad: string[] = [];
     for (const m of reg.matchAll(/ds: "§(\d+(?:\.\d+)?)"/g)) {
       const n = m[1]!;
@@ -368,16 +384,16 @@ describe("design system: the showcase covers everything (#1093, Настройк
   });
 });
 
-// #2350 (SCREEN-SPECS.md): every variant of the last v2 pass is written in DS §12.14 and drawn by the showcase
-describe("design system: the v2 variants are written and shown (DS §12.14)", () => {
-  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "naryad-ds", "DESIGN-SYSTEM.md"), "utf8");
+// #2350 (SCREEN-SPECS.md): every variant of the 21.11 pass is written in DS §12.14 and drawn by the showcase
+describe("design system: the variants of the parts are written and shown (DS §12.14)", () => {
+  const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
   const sec = ds.slice(ds.indexOf("### 12.14."), ds.indexOf("### 12.15."));
   it("DS §12.14 exists and comes before §12.15", () => expect(sec.length).toBeGreaterThan(1000));
-  it.each(V2_VARIANTS.map((v) => [`${v.part} ${v.prop}`, v] as const))("%s", (_, v) => {
+  it.each(PART_VARIANTS.map((v) => [`${v.part} ${v.prop}`, v] as const))("%s", (_, v) => {
     const src = readFileSync(join(ROOT, v.src), "utf8");
-    expect(new RegExp(`\\b${v.part}\\b`).test(src), `${v.part} is not in ${v.src} any more — update V2_VARIANTS`).toBe(true);
+    expect(new RegExp(`\\b${v.part}\\b`).test(src), `${v.part} is not in ${v.src} any more — update PART_VARIANTS`).toBe(true);
     expect(new RegExp(`\\b${v.prop}\\b`).test(src), `${v.part}: prop «${v.prop}» is not in ${v.src} any more`).toBe(true);
-    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in DESIGN-SYSTEM.md §12.14`).toBe(true);
+    expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in GORIX-DS.md §12.14`).toBe(true);
     if (v.shown) expect(readFileSync(join(ROOT, "features", "showcase", v.shown), "utf8").includes(v.use), `show ${v.part} ${v.use.trim()} in features/showcase/${v.shown}`).toBe(true);
     else expect(v.why ?? "", "a variant not in the showcase says where it is seen").not.toBe("");
   });
@@ -452,15 +468,10 @@ describe("design system: tokens only", () => {
   // <ListCard is red, a moved one must be struck off here.
   it("lists are ListGroup/GroupRow: ListCard only in the files not moved yet (the list only shrinks)", () => {
     const LISTCARD_LEFT = new Set([
-      "app/catalog/index.tsx", "app/client/import.tsx", "app/client/imports.tsx", "app/company/checklists.tsx",
-      "app/company/intake.tsx", "app/estimate/templates.tsx", "app/job/[id].tsx", "app/jobs.tsx", "app/messages/[key].tsx",
-      "app/money.tsx", "app/property/[id].tsx", "app/purchase-orders/index.tsx", "app/reports/[id].tsx",
-      "app/reports/index.tsx", "app/suppliers/[id].tsx", "app/suppliers/index.tsx", "app/team.tsx",
-      "features/AttentionCards.tsx", "features/ContractStatement.tsx", "features/JobOrdersBlock.tsx",
+      "app/client/import.tsx", "app/client/imports.tsx", "app/company/checklists.tsx", "app/company/intake.tsx", "app/estimate/templates.tsx", "app/messages/[key].tsx", "app/property/[id].tsx", "app/purchase-orders/index.tsx", "app/reports/[id].tsx", "app/suppliers/[id].tsx", "app/suppliers/index.tsx", "app/team.tsx", "features/JobOrdersBlock.tsx",
       "features/ServiceCategoryPicker.tsx", "features/client/ClientDuplicates.tsx", "features/client/PropertySections.tsx",
-      "features/comms/CommsScreen.tsx", "features/comms/MessagesScreen.tsx", "features/invoice/VoidInvoice.tsx",
-      "features/lead/LeadParts.tsx", "features/listCards.tsx", "features/notices.tsx", "features/payments/AdvancesBlock.tsx",
-      "modules/gutters/list/MeasurementsScreen.tsx", "modules/gutters/list/StartScreen.tsx",
+      "features/invoice/VoidInvoice.tsx",
+      "features/listCards.tsx", "features/payments/AdvancesBlock.tsx",
       "modules/gutters/prices/PricesScreen.tsx",
     ]);
     const using = outsideUi
@@ -476,8 +487,8 @@ describe("design system: tokens only", () => {
 
 describe("design system: the tape's yellow (founder 09.11, #674 — an exception to rule 2)", () => {
   it("`tape.*` only in the Gutters tape measure", () => {
-    // the red needle too (#2412, the 5th exception of rule 2): only the tape draws it
-    const hits = code.filter((f) => /\btape\.(markText|markFill|needle)\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
+    // the red number under the centre too (#3319, the 5th exception of rule 2): only the tape draws it
+    const hits = code.filter((f) => /\btape\.(markText|markFill|value)\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(hits).toEqual([join("modules", "gutters", "draw", "Tape.tsx")]);
   });
 });
@@ -658,5 +669,78 @@ describe("design system: no curve, animation time or layer written in place (Ш 
   it("DEBT has no line that is already paid", () => {
     const keys = new Set(left().map((h) => h.key));
     expect([...DEBT].filter((k) => !keys.has(k))).toEqual([]);
+  });
+});
+
+/**
+ * DS §7.5 (founder 27.11.2026, #3064, #3065): no column of buttons. In one JSX container (a card, a sheet, a block) at most one
+ * main and one second button: ≥ 3 `Button`s there is red — the sections are GroupRows «›» of a ListGroup, the rare actions «⋯».
+ * Counted as a button: `<Button>`, a `<View>`/fragment around one, `cond ? <Button/> : …`, `cond && <Button/>`; `<ButtonPair>` = 2;
+ * `.map(…)` returning a button = 3 (a column of them). The old places are listed by file with their number of such containers;
+ * the list only goes down (rule 29) — the waves of #3065 take them away.
+ */
+describe("design system: no column of buttons (DS §7.5, #3065)", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ts = require("typescript") as typeof import("typescript");
+  const BUTTON_COLUMNS_LEFT: Record<string, number> = {
+    "app/estimate/new.tsx": 1, // stays: founder 23.11 (audit MAP wave 1 п.6, picture n09) — the four ways to add, two pairs over the lines
+    "features/showcase/Buttons.tsx": 2, // stays: the «wrong» example of §7.5 on purpose; the two ButtonPair samples (row | column) side by side
+    "ui/confirmDialog.tsx": 2, // stays: a dialog may have three answers in a column (HIG Alerts; «Сохранить изменения?», DS §7.5)
+    "ui/dateField.tsx": 1, // the quick days «Сегодня · Завтра · Без даты» are a choice, not actions — goes when they become ChoiceChips
+  };
+  type N = import("typescript").Node;
+  const tagOf = (n: N) => (ts.isJsxElement(n) ? n.openingElement.tagName.getText() : ts.isJsxSelfClosingElement(n) ? n.tagName.getText() : null);
+  const kids = (n: N) => (ts.isJsxElement(n) || ts.isJsxFragment(n) ? n.children.filter((c) => !(ts.isJsxText(c) && !c.text.trim())) : []);
+  const btn = (n: N | undefined): number => {
+    if (!n) return 0;
+    if (ts.isParenthesizedExpression(n)) return btn(n.expression);
+    const t = tagOf(n);
+    if (t === "Button") return 1;
+    if (t === "ButtonPair") return 2;
+    if (t === "View" || ts.isJsxFragment(n)) { const k = kids(n); return k.length === 1 ? btn(k[0]) : 0; }
+    if (ts.isJsxExpression(n)) return btn(n.expression);
+    if (ts.isConditionalExpression(n)) return Math.max(btn(n.whenTrue), btn(n.whenFalse));
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return btn(n.right);
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "map") {
+      const fn = n.arguments[0];
+      if (fn && ts.isArrowFunction(fn)) {
+        let body: N | undefined = fn.body;
+        if (ts.isBlock(body)) body = body.statements.find(ts.isReturnStatement)?.expression;
+        return btn(body) ? 3 : 0;
+      }
+    }
+    return 0;
+  };
+  const columns = (file: string, src: string) => {
+    const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const at: number[] = [];
+    const visit = (n: N) => {
+      if ((ts.isJsxElement(n) || ts.isJsxFragment(n)) && kids(n).reduce((s, x) => s + btn(x), 0) >= 3) at.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return at;
+  };
+  it("no new container with ≥ 3 buttons; the old ones only go down", () => {
+    const now: Record<string, number[]> = {};
+    for (const f of code.filter((x) => x.endsWith(".tsx"))) {
+      const src = readFileSync(f, "utf8");
+      if (!/<Button/.test(src)) continue;
+      const at = columns(f, src);
+      if (at.length) now[relative(ROOT, f).split("\\").join("/")] = at;
+    }
+    const over = Object.entries(now).filter(([k, a]) => a.length > (BUTTON_COLUMNS_LEFT[k] ?? 0)).map(([k, a]) => `${k}: lines ${a.join(", ")} (${a.length} > ${BUTTON_COLUMNS_LEFT[k] ?? 0})`);
+    const less = Object.entries(BUTTON_COLUMNS_LEFT).filter(([k, n]) => (now[k]?.length ?? 0) < n).map(([k, n]) => `${k}: ${now[k]?.length ?? 0} < ${n} — lower the list`);
+    expect(over, `a column of buttons (DS §7.5): sections → GroupRow «›» in a ListGroup, rare → «⋯», at most one main + one second:\n${over.join("\n")}`).toEqual([]);
+    expect(less, less.join("\n")).toEqual([]);
+  });
+  it("the counter sees what it must (guards the guard)", () => {
+    const B = '<Button label="a" onPress={f} />';
+    expect(columns("a.tsx", `const x = <View>${B}${B}${B}</View>;`)).toHaveLength(1);
+    expect(columns("a.tsx", `const x = <Card><View testID="w">${B}</View>{ok ? ${B} : null}{on && ${B}}</Card>;`)).toHaveLength(1);
+    expect(columns("a.tsx", `const x = <View>{xs.map((a) => <View key={a}>${B}</View>)}</View>;`)).toHaveLength(1);
+    expect(columns("a.tsx", `const x = <View><ButtonPair main={m} second={s} />${B}</View>;`)).toHaveLength(1);
+    expect(columns("a.tsx", `const x = <View>${B}${B}<ListGroup><GroupRow title="a" /></ListGroup></View>;`)).toHaveLength(0);
+    expect(columns("a.tsx", `const x = <View><View>${B}<T>a</T></View>${B}</View>;`)).toHaveLength(0);
   });
 });

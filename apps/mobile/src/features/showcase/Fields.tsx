@@ -32,6 +32,12 @@ export function FieldsSection() {
   const [ft, setFt] = useState("12");
   const [inch, setInch] = useState("7 1/2");
   const [days, setDays] = useState(12);
+  const [fName, setFName] = useState("");
+  const [fTouched, setFTouched] = useState(false);
+  const [fEmail, setFEmail] = useState("");
+  const [fPhone, setFPhone] = useState("");
+  const [fPrice, setFPrice] = useState("");
+  const [fNote, setFNote] = useState("");
   const paste = async () => {
     const v = await Clipboard.getStringAsync().catch(() => "");
     if (v) setPhone(formatPhoneUS(v));
@@ -67,6 +73,15 @@ export function FieldsSection() {
         <FormMain testID="showcase-form-main">
           <Button label={t("ds.fields.formMainBtn")} full onPress={() => {}} />
         </FormMain>
+      </FieldGroup>
+      {/* #3430 (founder 02.12, #3478): the label inside the field goes up on focus / value — DS §11 п.5 */}
+      <FieldGroup title={t("ds.fields.float")} testID="showcase-float">
+        <T v="caption" tone="mut">{t("ds.fields.floatHint")}</T>
+        <TextField type="name" float value={fName} onChangeText={setFName} label={t("ds.fields.floatName")} placeholder="Linda Alvarez" testID="showcase-float-name" error={fName === "" && fTouched ? t("ds.fields.floatErr") : undefined} onBlurText={() => setFTouched(true)} />
+        <TextField type="email" float value={fEmail} onChangeText={setFEmail} label={t("ds.fields.floatEmail")} placeholder="linda@example.com" testID="showcase-float-email" />
+        <TextField type="phone" float value={fPhone} onChangeText={setFPhone} label={t("ds.fields.floatPhone")} placeholder="(555) 555-0100" icon="phone" testID="showcase-float-phone" action={fPhone ? { icon: "close", label: t("common.clear"), onPress: () => setFPhone(""), testID: "showcase-float-phone-clear" } : undefined} />
+        <TextField type="money" float value={fPrice} onChangeText={setFPrice} label={t("ds.fields.floatPrice")} prefix="$" testID="showcase-float-price" />
+        <TextField type="note" float value={fNote} onChangeText={setFNote} label={t("ds.fields.floatNote")} placeholder={t("ds.fields.floatNoteEx")} testID="showcase-float-note" />
       </FieldGroup>
       <FieldGroup title={t("ds.fields.title")}>
         <T v="caption" tone="mut">{t("ds.fields.hint")}</T>

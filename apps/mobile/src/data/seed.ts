@@ -2,6 +2,7 @@
  * Test data (placeholder prices — founder rule: real prices are never typed into seeds).
  * All times are relative to "now" so the demo always looks like a live day in Los Angeles.
  */
+import { withModuleDemos } from "@/modules/registry";
 import { JOB_TYPE_SEED_KEYS, MEMBER_PREFS_DEFAULT, type DB, type ChecklistItem, type ChecklistTemplate, type CatalogItem, type Company, type EstimateDoc, type JobType, type ServiceCategory, type Source, type Supplier, type Tag } from "./types";
 import { DEFAULT_SETTINGS, summarize } from "@/features/estimateDoc";
 import { addDays } from "@/features/calendar";
@@ -171,7 +172,8 @@ export const DEMO_COMPANY: Company = {
 /** `lang` — the app's language when the demo starts: the demo checklist template comes in it (#1223) */
 export function makeSeed(lang: Lang = "en"): DB {
   const tpl = demoTemplate(lang);
-  return {
+  // #3615: the modules the demo has switched on, each with its own example (ModuleDef.demo) — the core never knows what is in them
+  return withModuleDemos({
     me: "m-alex",
     sources: SEED_SOURCES,
     tags: SEED_TAGS,
@@ -302,6 +304,11 @@ export function makeSeed(lang: Lang = "en"): DB {
     catalog: SEED_CATALOG,
     suppliers: SEED_SUPPLIERS,
     // spec 37: one sent order of the bathroom job (test: names and counts only, no prices)
+    // #3131 В3б: one approved «Доп. работы» on a done job no spec reads (j4), so the layouts run opens its card (08-layouts);
+    // j4's sum already holds it (the server's contract_total_cents): its main part is the rest
+    changeOrders: [
+      { id: "co-demo-1", jobId: "j4", seq: 1, number: "CO-0001", lines: [{ id: "co-demo-1-l1", name: "Ceiling paint, 1 room", quantity: "1", unitPriceCents: 18000, taxable: true }], amountCents: 18000, taxCents: 0, status: "approved", approvalMethod: "manual" },
+    ],
     purchaseOrders: [
       {
         id: "po-demo-1", number: "PO-0001", supplierId: "sup-hd", jobId: "j1", status: "sent", revision: 1, fulfillment: "pickup", printPrices: false,
@@ -338,5 +345,5 @@ export function makeSeed(lang: Lang = "en"): DB {
       { id: "pay4", invoiceId: "i4", customerId: "c5", amountCents: 78000, method: "check", at: todayMinutesAgo(60), receiptNumber: "RCT-0104", reference: "Check #1042", receivedBy: "m-alex" },
       { id: "pay5", invoiceId: "i5", customerId: "c1", amountCents: 34200, method: "card", at: daysAgo(8), receiptNumber: "RCT-0102", receivedBy: "m-alex" },
     ],
-  };
+  });
 }

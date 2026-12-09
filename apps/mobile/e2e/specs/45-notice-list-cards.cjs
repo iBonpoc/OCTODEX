@@ -1,5 +1,5 @@
 /**
- * «Уведомления» as list cards (step 10а, PR9), every view (3 widths × 2 themes). Prototype v2 (#2350): «Главная» has no notices
+ * «Уведомления» as list cards (step 10а, PR9), every view (3 widths × 2 themes). DS §12.11 (#2350): «Главная» has no notices
  * block — they are behind the bell of its header (`home-bell`, the unread count `home-bell-badge`) on «Уведомления» (/notifications).
  * - an approved estimate: client, amount, «Одобрена», estimate number, «Запланировать работу» inside the card → scheduling;
  * - an opened estimate: «Открыта», no «Запланировать работу»; the card opens the estimate;
@@ -41,9 +41,14 @@ exports.run = async (h) => {
   await ok.scrollIntoViewIfNeeded();
   const okText = await ok.innerText();
   for (const s of [name(est), "$5,180", est.number].filter(Boolean)) h.expect(okText.includes(s), `approved card shows «${s}»: ${okText.slice(0, 200)}`);
-  h.expect(okText.includes("Запланировать работу"), "«Запланировать работу» is inside the card");
-  const viewText = await cards.filter({ hasText: "Открыта" }).first().innerText();
-  h.expect(viewText.includes(name(other)) && !viewText.includes("Запланировать работу"), `opened card: client, no «Запланировать работу»: ${viewText.slice(0, 160)}`);
+  // #3519 (rule 31): a sum on a list row is whole dollars
+  h.expect(!okText.includes("$5,180.00"), `the row's sum is whole dollars: ${okText.slice(0, 200)}`);
+  // #3519 (DS §5.5): the step that settles the notice is a WORD in its card (a button), the contact ways are icons
+  const plan = (card) => card.getByRole("button", { name: /^Запланировать работу/ });
+  h.expect((await plan(ok).count()) === 1 && okText.includes("Запланировать работу"), "«Запланировать работу» is a word inside the card");
+  const view = cards.filter({ hasText: "Открыта" }).first();
+  const viewText = await view.innerText();
+  h.expect(viewText.includes(name(other)) && (await plan(view).count()) === 0, `opened card: client, no «Запланировать работу»: ${viewText.slice(0, 160)}`);
   h.expect(!/…|\.\.\./.test(await p.locator("body").innerText()), "no «…» on the screen");
   await h.shot("notices");
 

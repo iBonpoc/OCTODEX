@@ -1,6 +1,7 @@
 /** The language of what goes to a client (founder's rule 05.11.2026, docs/specs/07 §2.1): person → client → lead → company → en. */
 import { describe, expect, it } from "vitest";
 import { docLanguageFor } from "../src/data/people";
+import { leadReplyDraft } from "../src/features/leads";
 import { tFor, translate } from "../src/i18n/translate";
 import { makeSeed } from "../src/data/seed";
 import type { DB, Lead } from "../src/data/types";
@@ -71,5 +72,21 @@ describe("every app language × every client language (founder's decision В11: 
       });
   it("the three texts really differ", () => {
     expect(new Set(CLIENT.map((l) => translate(l, KEY))).size).toBe(3);
+  });
+});
+
+describe("#3211 «Ответить» to a lead is in the client's language, not the app's (rule 7)", () => {
+  it("the app in Russian, the lead in English: the draft is English", () => {
+    const d = db();
+    d.company = { ...d.company!, docLanguage: "ru" };
+    d.leads = [lead({ language: "en" })];
+    expect(leadReplyDraft(d, "Lq")).toBe(translate("en", "inbox.autoReply"));
+    expect(leadReplyDraft(d, "Lq")).not.toBe(translate("ru", "inbox.autoReply"));
+  });
+  it("a Spanish lead gets Spanish; nothing known — the company's language", () => {
+    const d = db();
+    d.leads = [lead({ id: "Lq", language: "es" }), lead({ id: "Lz" })];
+    expect(leadReplyDraft(d, "Lq")).toBe(translate("es", "inbox.autoReply"));
+    expect(leadReplyDraft(d, "Lz")).toBe(translate("en", "inbox.autoReply"));
   });
 });

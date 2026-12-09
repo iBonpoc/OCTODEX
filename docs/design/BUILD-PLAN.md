@@ -1,11 +1,11 @@
 # План сборки живого прототипа GoRix по каркасам v2
 
-> **Материал, не правило** (решение основателя 26.11.2026, #2878; разбор #2847). Правила вида и поведения — только `design/naryad-ds/DESIGN-SYSTEM.md` и `CLAUDE.md`; где этот файл расходится с ними — прав DS. Правило, которое есть только здесь, сначала переносится в DS (§2.3).
+> **Материал, не правило** (решение основателя 26.11.2026, #2878; разбор #2847). Правила вида и поведения — только `design/gorix-ds/GORIX-DS.md` и `CLAUDE.md`; где этот файл расходится с ними — прав DS. Правило, которое есть только здесь, сначала переносится в DS (§2.3).
 
 > **Решение руководителя №21 (21.11):** кнопка — **40** (зона 44, главная внизу — 44): слово основателя 21.11 (#2350), уже в токенах. Где ниже в плане сказано «36» — читать «40». Правило 3 CLAUDE.md обновить при влитии (вопрос аудиту в #2337).
 
 Версия 1 · 20.11.2026 · ведущий верстальщик RN/Expo. Ветка `design-2344`, приложение `apps/mobile`.
-Основа: `wireframes-v2.html`, `object-cards.html`, `client-card.html`, `LAYOUT-RULES.md` (П1–П10, §2–§5), `review-2026-11-21/03-constructor.md` (API шаблонов, ≈69 ч), `10-hig-check.md`.
+Основа: `design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)`, `object-cards.html`, `client-card.html`, `LAYOUT-RULES.md` (П1–П10, §2–§5), `design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)` (API шаблонов, ≈69 ч), `10-hig-check.md`.
 Сверено с кодом: `src/ui/surfaces.tsx` (`Screen`, 998 строк), `src/nav/sections.ts`, `tabBarRule.ts`, `TabBar.tsx`, `Fab.tsx`, `HomeHeader.tsx`, `features/PlanParts.tsx`, `features/boards.tsx`, `features/showcase/registry.ts`.
 
 ## 0. Решения, принятые для прототипа (и что из них следует в коде)
@@ -31,7 +31,7 @@ type MoreAction   = MenuItem<string>[];                                         
 ```
 
 ### Поток А «Каркас» — единственный владелец конфликтных файлов (≈12 ч)
-Файлы: `packages/design-tokens/src/index.ts`, `design/naryad-ds/tokens/*.css`, `src/ui/surfaces.tsx`, `src/ui/templates/types.ts`, `src/features/showcase/registry.ts`, `design/naryad-ds/DESIGN-SYSTEM.md`, `test/designSystem.test.ts` (только списки исключений/ожидания).
+Файлы: `packages/design-tokens/src/index.ts`, `design/gorix-ds/tokens/*.css`, `src/ui/surfaces.tsx`, `src/ui/templates/types.ts`, `src/features/showcase/registry.ts`, `design/gorix-ds/GORIX-DS.md`, `test/designSystem.test.ts` (только списки исключений/ожидания).
 - Токены: `component.dayPill {w, h, dot}`, `component.iconRow {gap}`, `component.mainStep {reasonGap}`, `component.headerIcon` (круг значка шапки = `dockBtn`); зеркало в CSS до зелёного `mirror.test.ts`. Размер кнопки (03 §2.10: «40» в LAYOUT-RULES против правила 3 «36») — **в прототипе 36**, расхождение — вопросом в #2337.
 - `Screen`: (1) `fab` на телефоне рисуется в шапке (`placement="header"`), ветка `floatFab` остаётся мёртвой до удаления в волне 2; (2) новый проп `headerIcons?: IconAction[]` (поиск, колокольчик) слева от «＋»; (3) `footer` и `tabs/tabsMini` не трогаем — шаблоны их прокидывают.
 - Регистрация в витрине: потоки Б–Г присылают список экспортов и файл своего раздела; А вписывает их в `registry.ts` одним коммитом в конце волны («сборка волны 1», 1 ч).

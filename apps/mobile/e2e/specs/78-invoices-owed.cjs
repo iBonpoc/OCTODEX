@@ -1,16 +1,16 @@
 const { dueKey, todayKey } = require("../companyTime.cjs");
 /**
  * «Деньги → Счета», the one path to debts (wave 8, docs/specs/18-money-reports.md §7; 13 §3.15), every view (3 widths × 2 themes).
- * Prototype v2 (#2350, the List template, wave 3 Э5): grouped rows `invoice-row-<id>`, by testID:
+ * DS §12.11 (#2350, the List template, wave 3 Э5): grouped rows `invoice-row-<id>`, by testID:
  * - the default (`/invoice`, `?f=owed`): «Должны» (overdue, «−N дн» in its column) first, then «Ждут оплаты» — every invoice with a
  *   balance, once; the groups' sums are what each owes (the engine's balance), together = «Ждёт оплаты» + «Просрочено» tiles;
  * - «Оплачено за неделю · Все ›» → `?f=paid` — every paid invoice, the column «Оплачен», no «Принять оплату» swipe;
  * - `?customer=` = one client's debts («Должен» on the client): the client's name is the title, the sums are his;
  * - a row opens the invoice; the technician has no «Счета» list (he opens the invoice of his own job only).
  */
-const whole = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const cents2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
-const money = (c) => (c % 100 === 0 ? whole.format(c / 100) : cents2.format(c / 100));
+// #2888: the app shows money always with cents (founder #2672)
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+const money = (c) => usd.format(c / 100);
 const cents = (s) => Math.round(Number(s.replace(/[$,]/g, "")) * 100);
 
 exports.run = async (h) => {
@@ -84,7 +84,7 @@ exports.run = async (h) => {
   await vis(`invoice-row-${mine[0].id}`).first().click();
   // 1280: the panel beside the list first, «Открыть» — the invoice's own screen
   if (h.layout.width >= 1280) await vis("list-panel-open").first().click();
-  await p.waitForURL(new RegExp(`/invoice/${mine[0].id}$`), { timeout: 5000 });
+  await p.waitForURL(new RegExp(`/invoice/${mine[0].id}(\\?|$)`), { timeout: 5000 });
   h.expect(true, `a row opens the invoice (${p.url()})`);
 
   // technician: the list is closed (the route guard will close it too — «Каркас»)

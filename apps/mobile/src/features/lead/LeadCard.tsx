@@ -1,7 +1,7 @@
 /**
- * The lead — template «Объект» (prototype v2, object-cards «Лид», BUILD-SPEC §2.11, LAYOUT-RULES §3): the work of the screen is to
+ * The lead — template «Объект» (DS §12.11, object-cards «Лид», BUILD-SPEC §2.11, LAYOUT-RULES §3): the work of the screen is to
  * answer faster than the others and bring the lead to an estimate — or close it.
- * The same object system as the client (visual v2 «Объект», #2350): the header «Kevin Brooks | ◷ Новый»; QuickActions «Позвонить ·
+ * The same object system as the client (DS §12.12 «Объект», #2350): the header «Kevin Brooks | ◷ Новый»; QuickActions «Позвонить ·
  * SMS · Почта · Маршрут · Ответил в источнике» (a call always asks «Чем кончился?» after it, Р13); the «Сейчас» card — whose turn it is
  * in words and the ONE main step inside it (`leadStepOf`); the strip «Обзор · Переписка · Задачи · Сметы · Файлы». Nothing twice: the
  * address and the source are in «Контакт» / «Кто ведёт» only, the turn in the card only. The step order: «Ответить» →
@@ -118,9 +118,6 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     { icon: "sms", label: t("cc.sms"), a11y: `${t("cc.sms")} ${l.name}`, onPress: () => touch("sms", smsHref(l.phone)), disabled: !tel, reason: t("proto.leads.noPhone"), testID: "lead-sms" },
     { icon: "mail", label: t("proto.leads.mail"), a11y: `${t("lead.emailTo")} ${l.name}`, onPress: () => touch("email", mail), disabled: !mail, reason: t("proto.leads.noEmail"), testID: "lead-mail" },
     ...(addr ? [{ icon: "navigate" as const, label: t("client.route"), a11y: `${t("client.route")}: ${addr}`, onPress: () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {}), testID: "lead-route" }] : []),
-    ...(src?.kind === "marketplace"
-      ? [{ icon: "check" as const, label: t("proto.leads.answered"), a11y: t("lead.answeredIn", { source: src.name }), onPress: () => { touch("marketplace"); toast.show(q(t("proto.leads.answeredToast", { source: src.name }))); }, testID: "lead-answered" }]
-      : []),
   ];
 
   /* ---------- the one main step ---------- */
@@ -187,8 +184,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     }
   };
   const main = step ? mainOf(step) : undefined;
-  // «Потерян?» beside «Напомнить про смету» (object-cards: долго без ответа — вторая кнопка в ряд)
-  const second: MainAction | undefined = step === "remind" ? { testID: "lead-next-lost", label: t("proto.leads.lost"), onPress: () => setSheet("low") } : undefined;
+  // #2995 (crm + design review 27.11): the ONE step stands alone — «Потерян?» is in «⋯» (a rare, dangerous step)
+  const second: MainAction | undefined = undefined;
 
   /* ---------- «＋» and «⋯» ---------- */
   const open = isOpenLead(l);
@@ -208,9 +205,16 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     { key: "status", label: t("lead.status.title"), icon: "tag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
     ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
+    // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
+    ...(src?.kind === "marketplace" ? [{ key: "answered", label: t("proto.leads.answered"), icon: "check" as const, testID: "lead-answered" }] : []),
+    ...(step === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
     ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {
+    if (k === "answered" && src?.kind === "marketplace") {
+      touch("marketplace");
+      return toast.show(q(t("proto.leads.answeredToast", { source: src.name })));
+    }
     if (k === "unsnooze") return toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id));
     setSheet(k as SheetName);
   };
@@ -252,6 +256,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ) : (
       <View style={{ gap: space[6] }}>
         <LeadDups l={l} />
+        {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on. On top of «Обзор» (#2990, founder 27.11: a linked
+            measurement was two buttons under every event — not seen without scrolling) */}
+        <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
         <LeadOverview l={l} />
         <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
         <ListGroup title={t("lead.recent")} all={events.length > 3 ? { label: t("lead.recent.all"), onPress: () => onSection("history"), testID: "lead-recent-all" } : undefined} testID="lead-recent">
@@ -259,8 +266,6 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
             <GroupRow key={e.id} compact lead={{ icon: e.icon }} title={timelineText(e, t)} subtitle={`${day(e.at)} ${time(e.at)}`} testID={`lead-event-${e.id}`} />
           ))}
         </ListGroup>
-        {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on */}
-        <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
       </View>
     );
 
@@ -328,6 +333,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         header={{
           testID: "lead-header",
           title: l.name || "—",
+          // #3850: «LEA-0001» over the name — the number only, as the client (#3023: the kind word is not said twice — «‹ Лиды» says it)
+          record: l.number?.trim() || undefined,
           avatar: initials(l.name),
           status: { name: sv.status, label: statusLabel, onPress: () => setSheet("status") },
           labels: { expand: t("proto.client.expand"), collapse: t("proto.client.collapse"), more: (n) => t("cw4.moreTags", { n }) },
@@ -433,7 +440,7 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew }: { tasks: Task[]; visitsOf
         <Empty icon="check" title={t("task.none")} action={<Button testID="lead-task-new" label={t("task.new")} icon="plus" variant="secondary" onPress={onNew} />} />
       )}
       <ListGroup title={t("task.doneList")}>{done.map(row)}</ListGroup>
-      <ListGroup title={t("lead.visits")} testID="lead-visits">
+      <ListGroup separate title={t("lead.visits")} testID="lead-visits">
         {visitsOf.map((v) => {
           const tech = db.members.find((m) => m.id === v.techId);
           const nobody = !liveAssignees(v, db.members).length;
@@ -467,7 +474,7 @@ function LeadEstimatesList({ list, onNew }: { list: Estimate[]; onNew?: () => vo
     );
   return (
     <View testID="lead-estimates">
-      <ListGroup title={t("client.estimates")} all={onNew ? { label: t("lead.makeEstimateShort"), onPress: onNew, testID: "lead-new-estimate" } : undefined}>
+      <ListGroup separate title={t("client.estimates")} all={onNew ? { label: t("lead.makeEstimateShort"), onPress: onNew, testID: "lead-new-estimate" } : undefined}>
         {list.map((e) => (
           <GroupRow
             key={e.id}

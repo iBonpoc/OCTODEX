@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { component, graphite, print, themes, type ThemeName } from "../src/index";
+import { component, highContrast, print, themes, withHighContrast, type StatusName, type ThemeName } from "../src/index";
 
 /** WCAG 2.x contrast. Translucent colours are composited over the solid background first. */
 type RGBA = [number, number, number, number];
@@ -55,8 +55,9 @@ describe.each(names)("%s theme contrast (DS rule: text ≥ 4.5:1)", (name) => {
       expect(ratio(parse(c.ink), s)).toBeGreaterThanOrEqual(4.5);
       expect(ratio(parse(c.mut), s)).toBeGreaterThanOrEqual(4.5);
     });
+    // #3770: the header's status (HeadStatus) is the word in `status[x].text` straight on the screen and the card — neutral too
     it(`status text on ${sname}`, () => {
-      for (const st of ["ok", "info", "warn", "bad"] as const) {
+      for (const st of ["ok", "info", "warn", "bad", "neutral"] as const) {
         expect(ratio(parse(c.status[st].text), s), st).toBeGreaterThanOrEqual(4.5);
       }
     });
@@ -69,8 +70,8 @@ describe.each(names)("%s theme contrast (DS rule: text ≥ 4.5:1)", (name) => {
   });
 });
 
-/** visual v2 (docs/design/visual-v2.html, 21.11): the accent as text and as a tone, the layers, the tab bar */
-describe.each(names)("%s visual v2: accent text and tone, layers, tab bar (text ≥ 4.5:1, lines ≥ 3:1)", (name) => {
+/** DS §12.12 (design/gorix-ds/GORIX-DS.md §12.12, 21.11): the accent as text and as a tone, the layers, the tab bar */
+describe.each(names)("%s DS §12.12: accent text and tone, layers, tab bar (text ≥ 4.5:1, lines ≥ 3:1)", (name) => {
   const c = themes[name];
   const str = (x: RGBA) => `rgb(${x[0]},${x[1]},${x[2]})`;
   const card = over(c.surf, c.bg);
@@ -92,6 +93,7 @@ describe.each(names)("%s visual v2: accent text and tone, layers, tab bar (text 
   });
   it("the paler words on the yellow tile ≥ 4.5:1", () => expect(ratio(over(c.onAccMut, c.acc), parse(c.acc))).toBeGreaterThanOrEqual(4.5));
   it("the open checklist ring is seen on its cell (≥ 3:1)", () => expect(ratio(parse(c.dash), cell)).toBeGreaterThanOrEqual(3));
+  it("GoRix этап 3: the ring is seen on the chosen cell too (≥ 3:1; was 2.94 / 2.77)", () => expect(ratio(parse(c.dash), chosen)).toBeGreaterThanOrEqual(3));
   it("the layers go one way: bg → card → cell → chosen", () => {
     const l = [parse(c.bg), card, cell, chosen].map(lum);
     const up = name === "dark";
@@ -106,6 +108,19 @@ describe.each(names)("%s input frame (DS §8.1, #1594: ≥ 3:1 to the screen, WC
   it("the field frame stands out from the screen and from the field's own fill", () => {
     expect(ratio(over(c.bdField, c.bg), parse(c.bg))).toBeGreaterThanOrEqual(3);
     expect(ratio(over(c.bdField, c.bg), over(c.in, c.bg))).toBeGreaterThanOrEqual(2.5);
+  });
+  it("#3760: the error frame `status.bad.text` is seen ≥ 3:1 on the field's fill `in` and on the screen `bg` (`bad.fill` was ~1.3:1)", () => {
+    const field = over(c.in, c.bg);
+    expect(ratio(over(c.status.bad.text, c.bg), field)).toBeGreaterThanOrEqual(3);
+    expect(ratio(over(c.status.bad.text, c.bg), parse(c.bg))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe.each(names)("%s outline button edge (#2935 п.3: «Готово» on the estimate bar, WCAG 1.4.11)", (name) => {
+  const c = themes[name];
+  it("`dash` stands out ≥ 3:1 from the bar's cell `surf2` and from the screen", () => {
+    expect(ratio(parse(c.dash), parse(c.surf2))).toBeGreaterThanOrEqual(3);
+    expect(ratio(parse(c.dash), parse(c.bg))).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -153,7 +168,9 @@ describe.each(names)("%s drawing canvas (founder О3: storeys by colour + «эт
 describe.each(names)("%s tape measure (founder 09.11, #674: the number under the mark on a pill like the main button)", (name) => {
   const c = themes[name];
   it("the number on its pill ≥ 4.5:1", () => expect(ratio(parse(c.tape.markText), parse(c.tape.markFill))).toBeGreaterThanOrEqual(4.5));
-  it("the red needle ≥ 3:1 to the tape (#2412, the 5th exception of rule 2)", () => expect(ratio(parse(c.tape.needle), parse(c.ovSolid))).toBeGreaterThanOrEqual(3));
+  // the number under the centre, red and bold (#3319, the 5th exception of rule 2): text on the tape — 4.5:1, the theme's «bad» red
+  it("the red number under the centre ≥ 4.5:1 to the tape", () => expect(ratio(parse(c.tape.value), parse(c.ovSolid))).toBeGreaterThanOrEqual(4.5));
+  it("the red number is the theme's status red (`status.bad.text`)", () => expect(c.tape.value.toLowerCase()).toBe(c.status.bad.text.toLowerCase()));
   it("the pill is the main button's colours", () => {
     expect(c.tape.markFill.toLowerCase()).toBe(c.acc.toLowerCase());
     expect(c.tape.markText.toLowerCase()).toBe(c.onAcc.toLowerCase());
@@ -194,64 +211,55 @@ describe.each(names)("%s switch (DS §9 А5: knob ≥ 3:1 to its track, off / on
   it("on: knob onAcc to the yellow track", () => expect(ratio(parse(c.onAcc), parse(c.acc))).toBeGreaterThanOrEqual(3));
 });
 
-/**
- * «Графит» — пилот #2254 (handoff §2.1, §3 п.5): text ≥ 7, second text ≥ 4.5, UI parts ≥ 3 — measured on every stop of
- * the scene (top / middle / bottom), with the panel, the sheet and the liquid-glass fallback laid over it. Native iOS 26
- * glass is not computable here: its caption sits on `glDim` over the fallback fill (the floor below holds for it).
- */
-describe.each(names)("«Графит» %s contrast (#2254)", (name) => {
-  const g = graphite.themes[name];
-  const rgb = (x: RGBA) => `rgb(${x[0]},${x[1]},${x[2]})`;
-  const scene = [g.bg, g.bgMid, g.bgLow];
-  const on = (layer: string) => scene.map((s) => over(layer, s));
-  const grounds = { panel: on(g.panel), sheet: on(g.sheetBg), solid: [parse(g.panelSolid)] };
-  for (const [gname, list] of Object.entries(grounds)) {
-    it(`text ≥ 7, text2 ≥ 4.5, statuses ≥ 4.5 on ${gname}`, () => {
-      for (const s of list) {
-        expect(ratio(parse(g.text), s)).toBeGreaterThanOrEqual(7);
-        expect(ratio(parse(g.text2), s)).toBeGreaterThanOrEqual(4.5);
-        for (const st of ["ok", "info", "warn", "bad"] as const) expect(ratio(parse(g[st]), s), st).toBeGreaterThanOrEqual(4.5);
-      }
+
+/** GoRix этап 3 «Основа» (опись 26.11.2026; design-reviewer 27.11): «Повышение контраста» — слова ≥ 7:1, оттенок тот же */
+describe.each(names)("%s high contrast (iOS «Повышение контраста»)", (name) => {
+  const c = themes[name];
+  const h = withHighContrast(c, name);
+  const str = (x: RGBA) => `rgb(${x[0]},${x[1]},${x[2]})`;
+  const card = over(c.surf, c.bg);
+  const all = { bg: parse(c.bg), card, cell: over(c.surf2, str(card)), chosen: over(c.surf3, str(card)) };
+  // light: every surface; dark: the screen and the card (the dark theme already holds ~5–6:1 on the cells)
+  const grounds = name === "light" ? all : { bg: all.bg, card: all.card };
+  for (const [g, ground] of Object.entries(grounds)) {
+    it(`mut and status words ≥ 7:1 on ${g}`, () => {
+      expect(ratio(parse(h.mut), ground), "mut").toBeGreaterThanOrEqual(7);
+      for (const st of Object.keys(highContrast[name].status) as StatusName[]) expect(ratio(parse(h.status[st].text), ground), st).toBeGreaterThanOrEqual(7);
     });
   }
-  it("text2 on the glass nav (fallback fill + dim under the caption) ≥ 4.5", () => {
-    for (const s of scene) expect(ratio(parse(g.text2), over(g.glDim, rgb(over(g.gl, s))))).toBeGreaterThanOrEqual(4.5);
-  });
-  it("the field edge stands out from the panel ≥ 3", () => {
-    for (const p of grounds.panel) expect(ratio(over(g.fieldEdge, rgb(p)), p)).toBeGreaterThanOrEqual(3);
-  });
-  it("text on yellow, on the toast, on the selected pill, on the badge, on danger ≥ 7 / 4.5", () => {
-    expect(ratio(parse(g.onAcc), parse(g.acc))).toBeGreaterThanOrEqual(7);
-    expect(ratio(parse(g.onToast), parse(g.toast))).toBeGreaterThanOrEqual(7);
-    expect(ratio(parse(g.onSel), parse(g.sel))).toBeGreaterThanOrEqual(7);
-    expect(ratio(parse(g.onBadge), parse(g.badge))).toBeGreaterThanOrEqual(7);
-    expect(ratio(parse(g.onDan), parse(g.danBg))).toBeGreaterThanOrEqual(4.5);
-  });
-  it("the round button, variant 2 (#2292): the glyph on the chip ≥ 7, on the selected plate ≥ 7; the inverse main button ≥ 7", () => {
-    expect(ratio(parse(g.text), parse(g.chip))).toBeGreaterThanOrEqual(7);
-    expect(ratio(parse(g.onSel), parse(g.sel))).toBeGreaterThanOrEqual(7);
-    expect(ratio(parse(g.onBadge), parse(g.badge))).toBeGreaterThanOrEqual(7);
-  });
-  it("the yellow fill is one colour in both themes (only the main action and «＋»)", () => expect(g.acc).toBe("#FBFF00"));
-  it("status icons (`ic`) on the panel ≥ 3 (UI), the word (`-w`) ≥ 4.5 — the word never in `ic`", () => {
-    for (const s of on(g.panel))
-      for (const st of ["ok", "info", "warn", "bad"] as const) expect(ratio(parse(g[`${st}Ic`]), s), `${st}Ic`).toBeGreaterThanOrEqual(3);
-  });
-  it("the solid fallbacks (Reduce Transparency, v2 §3 п.5): text ≥ 7, text2 ≥ 4.5 on panelSolid and glSolid", () => {
-    for (const s of [g.panelSolid, g.glSolid]) {
-      expect(ratio(parse(g.text), parse(s))).toBeGreaterThanOrEqual(7);
-      expect(ratio(parse(g.text2), parse(s))).toBeGreaterThanOrEqual(4.5);
+  // GORIX-DS §3.1: the word on a status plate (`status.*.on` over `status.*.fill` on the card) — light ≥ 7:1; dark never weaker than plain
+  it("status words on their own plate (status.*.on over status.*.fill)", () => {
+    for (const st of ["ok", "info", "warn", "bad"] as const) {
+      const plate = over(c.status[st].fill, str(card));
+      const r = ratio(parse(h.status[st].on), plate);
+      if (name === "light") expect(r, st).toBeGreaterThanOrEqual(7);
+      else expect(r, st).toBeGreaterThanOrEqual(ratio(parse(c.status[st].on), plate) - 0.01);
     }
   });
-  /**
-   * handoff v2 §2.9 — the design chat's measure on the founder's choice (worst pixel under each glyph, 20 screens × 2 themes):
-   * text 8.27 / 7.80, text2 6.74 / 5.73, onAcc on yellow 18.86, the beam against the glass next to it 9.11 / 3.12 (light: thin
-   * margin, check on the device), the selected nav label 8.27 / 16.33. Here: the same pairs on the flat fills, never under the floors.
-   */
-  it("§2.9: the beam against the glass of the nav ≥ 3 (light #5F6100: #A9AC00 gave 1.88)", () => {
-    for (const s of scene) expect(ratio(parse(g.beam), over(g.gl, s))).toBeGreaterThanOrEqual(3);
+  it("never weaker than the plain theme, on every surface", () => {
+    for (const ground of Object.values(all)) {
+      expect(ratio(parse(h.mut), ground)).toBeGreaterThanOrEqual(ratio(parse(c.mut), ground) - 0.01);
+      for (const st of ["ok", "info", "warn", "bad", "neutral"] as const) expect(ratio(parse(h.status[st].text), ground), st).toBeGreaterThanOrEqual(ratio(parse(c.status[st].text), ground) - 0.01);
+    }
   });
-  it("§2.9: the selected nav label on the glass ≥ 7", () => {
-    for (const s of scene) expect(ratio(parse(g.text), over(g.glDim, rgb(over(g.gl, s))))).toBeGreaterThanOrEqual(7);
+  it("status words keep their hue — the tones stay apart (≥ 20° between neighbours — as far as the plain theme, design-reviewer 27.11)", () => {
+    const hue = (hex: string) => {
+      const [r, g, b] = parse(hex).slice(0, 3).map((v) => v / 255) as [number, number, number];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      if (!d) return 0;
+      const x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (x * 60 + 360) % 360;
+    };
+    for (const st of ["ok", "info", "warn", "bad"] as const) expect(Math.abs(hue(h.status[st].text) - hue(c.status[st].text)), st).toBeLessThanOrEqual(6);
+    const hs = (["bad", "warn", "ok", "info"] as const).map((st) => hue(h.status[st].text));
+    for (let i = 1; i < hs.length; i++) expect(hs[i]! - hs[i - 1]!, `${i}`).toBeGreaterThanOrEqual(20);
+  });
+  it("only words change: grounds, the accent, accText, ink and the plates stay", () => {
+    expect(h.bg).toBe(c.bg);
+    expect(h.surf).toBe(c.surf);
+    expect(h.acc).toBe(c.acc);
+    expect(h.accText).toBe(c.accText);
+    expect(h.ink).toBe(c.ink);
+    expect(h.status.bad.fill).toBe(c.status.bad.fill);
   });
 });

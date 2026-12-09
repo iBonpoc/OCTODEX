@@ -9,7 +9,7 @@ exports.run = async (h) => {
   for (const path of ["/today", "/clients", "/settings"]) {
     await h.go(path);
     await vis("demo-badge").waitFor({ timeout: 5000 });
-    // v2: a small «Демо» plate under the title; what it means is its button's name (VoiceOver), the tap opens sign-in
+    // DS: a small «Демо» plate under the title; what it means is its button's name (VoiceOver), the tap opens sign-in
     const text = await vis("demo-badge").innerText();
     const name = (await vis("demo-badge").getByRole("button").first().getAttribute("aria-label")) ?? "";
     h.expect(/^Демо$/.test(text.trim()) && /Демо · данные только на этом устройстве/.test(name), `${path}: the plate says it (${text.replace(/\n/g, " ")} | ${name})`);

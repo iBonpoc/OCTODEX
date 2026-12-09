@@ -9,7 +9,7 @@
  * - the toolbar dropped at the top → it stands at the top.
  * Finds things by testID / id; waits on what it checks.
  */
-const { pickDsKind, openProps, savedOnce, skipLength, sheetGone, openDsMenu, winSave } = require("../gutters.cjs");
+const { pickDsKind, openProps, savedOnce, skipLength, sheetGone, openDsMenu, winSave, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -37,8 +37,8 @@ exports.run = async (h) => {
     await p.waitForTimeout(400);
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -73,16 +73,16 @@ exports.run = async (h) => {
   await p.mouse.click(...(await centre(chip)));
   await tid("corner-sheet").waitFor({ timeout: 5000 });
   if (!(await tid("corner-splash").count())) {
-    await tid("corner-kind").getByRole("radio", { name: "внутренний", exact: true }).click();
+    await tid("corner-kind").getByRole("radio", { name: "Inside", exact: true }).click();
     // the sheet stays open after the kind (founder 09.11, #479): the inside corner's splash guard shows in it
     await waitFor(async () => (await tid("corner-sheet").count()) === 1 && (await tid("corner-splash").count()) === 1, "the sheet stays open, the splash guard there");
   }
   await waitFor(async () => (await svg().locator('[id^="splash-"]').count()) === 1, "an inside corner: the splash guard's mark");
-  await tid("corner-splash").getByRole("switch").click();
+  await tid("corner-splash").click(); // a ToggleRow: the row is the switch (#3066)
   await waitFor(async () => (await svg().locator('[id^="splash-"]').count()) === 0, "off: the mark is gone");
-  await tid("corner-splash").getByRole("switch").click();
+  await tid("corner-splash").click(); // a ToggleRow: the row is the switch (#3066)
   await waitFor(async () => (await svg().locator('[id^="splash-"]').count()) === 1, "on again: back");
-  await closeSheet();
+  await winSave(p); // the corner's window: «Сохранить» (DS §7.3, #3071)
 
   // a downspout; its fittings word → its menu; «Водосток» on it → its menu, no second one
   await tid("draw-tool-ds").getByRole("button").click();

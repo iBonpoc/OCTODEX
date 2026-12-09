@@ -18,7 +18,7 @@ import { placeActions } from "@/modules/registry";
 
 /**
  * «＋» of a screen (docs/specs/13 v2 §2.4, §2.5; 13а §9). The set comes from sections.ts (FAB_SETS) by screen and role.
- * Phone: a round button floating bottom-right (the main action, accent). 820/1280: a plain «＋» in the screen's header,
+ * Every width: a round «＋» in the screen's header (no floating «＋», DS §5.3, §12.11);
  * «＋ Создать» in the side menu opens the home set. One item = the button does it at once; more = a sheet.
  * Replaces the old QuickActions.
  */
@@ -119,15 +119,16 @@ export function Fab({ placement, bottom = 0, right = space[4], ...p }: FabProps 
   if (!items.length) return null;
   const one = items.length === 1 ? items[0]! : undefined;
   // a list's button names its object: «＋ Клиент», not «Создать» (DS §12.2, #1395); «Главная» keeps its own words
-  const label = LIST_FABS.includes(p.set) ? t(`fab.list.${p.set}` as DictKey) : one ? t(one.label) : t("nav.create");
+  // DS §12.13 «Шапка» (#2841, ревью design/crm): the «＋» has no word — its label is the action («Новый клиент»), not the object alone
+  const label = LIST_FABS.includes(p.set) ? t(`fab.a11y.${p.set}` as DictKey) : one ? t(one.label) : t("nav.create");
   const press = () => (one ? run(one) : setOpen(true));
   const sheet = one ? null : <FabSheet {...p} visible={open} onClose={() => setOpen(false)} />;
   if (placement === "header") {
-    // the founder 21.11 (#2350): «＋» in the header is an ICON — a tonal circle `headerIcon` 36 (zone 44), never the filled accent:
+    // the founder 21.11 (#2350): «＋» in the header is an ICON — a tonal circle `header.circle` 40 (zone 44), never the filled accent:
     // one filled accent on a screen, and it is the screen's main step, not «make a new one». Its words are the VoiceOver label.
     return (
       <>
-        {/* the one header's circle 40 (visual-v2 «Единая шапка»): «＋» looks as every other control of the row */}
+        {/* the one header's circle 40 (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): «＋» looks as every other control of the row */}
         <HeaderButton testID="fab-header" icon="plus" label={label} onPress={press} popup={!one} />
         {sheet}
       </>

@@ -1,5 +1,5 @@
 /**
- * Wave 2c-1б — variant Б of the navigation (founder 06.11; docs/specs/13 v2 §2.1, §2.3, §2.4, §2.5), prototype v2:
+ * Wave 2c-1б — variant Б of the navigation (founder 06.11; docs/specs/13 v2 §2.1, §2.3, §2.4, §2.5), DS §12.11:
  * - phone: 5 tabs Главная · План · Клиенты · Деньги · Лиды; no «Звонки» tab, no ☰ in the header; «Ещё» is the avatar;
  * - «Ещё»: the profile card with the connection status, then the rows of the sections by rights;
  *   a row opens its section, no tab is lit there (HIG), «‹ Ещё» comes back; Звонки and Сообщения are rows;

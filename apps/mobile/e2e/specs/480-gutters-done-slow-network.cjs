@@ -4,9 +4,13 @@
  * only after 30 s (the browser holds them — page.route, no sleeping), «Готово» opens «Просмотр замера» at once and the measurement is
  * in the phone's data. Finds things by testID and the store; waits on what it checks.
  */
-const { skipLength, savedOnce } = require("../gutters.cjs");
+const { skipLength, savedOnce, editDrawing, enableGutters } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const DB_KEY = "octo.db.v5";
+// С2 cuts the network itself (setOffline): a fetch the page makes in that moment (its timing is the browser's) is refused and logged
+// «Failed to load resource: net::ERR_INTERNET_DISCONNECTED» — that line is what С2 puts in, not a fault (#3814: the run counted it,
+// red on one view, green again). Only that exact line; any other console error still fails the spec
+exports.allowConsole = [/^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/];
 
 exports.run = async (h) => {
   const p = h.page;
@@ -33,8 +37,8 @@ exports.run = async (h) => {
 
   await h.go("/today");
   const lead = (await db()).leads.find((l) => l.propertyId) || (await db()).leads[0];
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, DB_KEY, { timeout: 8000 });
 
   // С1: every request answered only after 30 s (the browser holds it)
@@ -56,7 +60,7 @@ exports.run = async (h) => {
   // С2: no network at all
   // (the app is loaded: the network goes now, the canvas is opened inside the app — «Править чертёж»)
   await p.context().setOffline(true);
-  await tid("view-edit").first().getByRole("button").click();
+  await editDrawing(p); // #2995: in «⋯» on the card's own screen
   await draw(0.6);
   await doneWithin(2000, "С2: no network");
   // the phone's copy is written a moment after a change (or when the page is left): wait for it, not for a time

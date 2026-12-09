@@ -4,7 +4,7 @@
  * pulled; the toast «Отменить» puts everything back (the points, the marks). Every view. Finds things by testID / id;
  * waits on what it checks (no pauses).
  */
-const { doubleTap, skipLength, canvasAt } = require("../gutters.cjs");
+const { doubleTap, skipLength, canvasAt, enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -25,8 +25,8 @@ exports.run = async (h) => {
   const W = async (label, ...a) => { try { await p.waitForFunction(...a); } catch (e) { throw new Error(`stuck at ${label}: ${JSON.stringify(await rows())}`); } };
   const same = (u, v) => Math.abs(u[0] - v[0]) < 1.5 && Math.abs(u[1] - v[1]) < 1.5;
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -50,7 +50,7 @@ exports.run = async (h) => {
     await canvasAt(p, k.x + k.width / 2, k.y + k.height / 2);
     await doubleTap(p, k.x + k.width / 2, k.y + k.height / 2);
     await tid("corner-sheet").waitFor({ timeout: 5000 });
-    await tid("corner-split").getByRole("button").click();
+    await tid("corner-split").click(); // the action tile «Разъединить» (DS §9 А2б, #3066)
     await tid("corner-sheet").waitFor({ state: "detached", timeout: 5000 });
     await sheetGone(p);
     await p.waitForFunction(([k]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).filter((e) => e.attrs.openEnds).length === 2, [KEY], { timeout: 5000 });

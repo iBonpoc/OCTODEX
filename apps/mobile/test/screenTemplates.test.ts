@@ -28,10 +28,11 @@ describe("screen templates: one main button (BUILD-PLAN §1 Г)", () => {
   it("a second step is never a second main one: in an editor it stands beside it or goes into «⋯»; on an object always «⋯»", () => {
     expect(templateLayout("editor", { main, second }).bottom).toEqual(["second", "main"]);
     expect(templateLayout("editor", { main, second: longSecond }).bottom).toEqual(["main"]);
-    expect(templateLayout("editor", { main: { ...main, reason: "No signature" }, second }).bottom).toEqual(["main"]);
+    // #3348: the hint stands over the row — it no longer pushes the second one into «⋯»
+    expect(templateLayout("editor", { main: { ...main, reason: "No signature" }, second }).bottom).toEqual(["second", "main"]);
     expect(moreItems([], longSecond).map((i) => i.key)).toEqual([SECOND_KEY]);
     expect(moreItems([], second)).toEqual([]);
-    expect(moreItems([], second, undefined, false, "No signature").map((i) => i.key)).toEqual([SECOND_KEY]);
+    expect(moreItems([], second, undefined, false, "No signature")).toEqual([]);
     expect(moreItems([], second, undefined, true).map((i) => i.key)).toEqual([SECOND_KEY]);
     expect(templateLayout("object", { main, second }).under).not.toContain("second");
   });
@@ -98,6 +99,11 @@ describe("«⋯» and the rest", () => {
     expect(items.map((i) => i.key)).toEqual(["arch", SECOND_KEY, "del"]);
     expect(asksFirst(items.at(-1))).toBe(true);
     expect(asksFirst(items[0])).toBe(false);
+  });
+  it("a dangerous item that asks its own question (ownAsk) stays red and last, but is not asked twice (Gutters #3016)", () => {
+    const items = moreItems([{ key: "del", label: "Удалить замер", destructive: true, ownAsk: true }, { key: "arch", label: "Archive" }]);
+    expect(items.at(-1)).toMatchObject({ key: "del", destructive: true });
+    expect(asksFirst(items.at(-1))).toBe(false);
   });
   it("«Нужно внимание» shows at most three rows", () => {
     expect(attentionRows([1, 2, 3, 4, 5])).toEqual({ shown: [1, 2, 3], more: 2 });

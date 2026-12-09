@@ -3,7 +3,7 @@
  * - «Получено» card with columns: 7 for Сегодня (last 7 days) and Неделя (Mon…Sun), 4–6 weeks for Месяц;
  *   every track is the same height (the value line sits above it); the current column carries its value;
  *   «▲ $X к вчерашнему дню» against the same span; the empty state; the card reads as one button with the chart;
- * - v2 (#2350): the tiles 2×2 of «Требует действия» (leads · estimates / owed · received) side by side, the label on one line,
+ * - DS (#2350): the tiles 2×2 of «Требует действия» (leads · estimates / owed · received) side by side, the label on one line,
  *   nothing cut; they open their records (the old «Подписано» tile is the funnel's «Сметы подписаны» row — its sum is the row's
  *   quiet line); the period, «Получено» and the funnel are in the folded «Подробнее» (e2e/today.cjs);
  * - the funnel counts (leads and sent without money), no «Деньги получены» row (it was a repeat);
@@ -47,18 +47,18 @@ exports.run = async (h) => {
   }, { a: atMinute(today, 1), b: atMinute(addDays(today, -1), 1) });
   await h.go("/today");
   await todayUi.openDetails(p);
-  const card = p.getByRole("button", { name: /^Получено: \$1,000/ }).first();
+  const card = p.getByRole("button", { name: /^Получено: \$1,000(?![\d])/ } /* #3029: whole dollars on an overview, cents allowed in the label */).first();
   const cardLabel = (await card.getAttribute("aria-label")) ?? "";
-  h.expect(/▲ \$600 к вчерашнему дню/.test(cardLabel), `the change against yesterday, read with the card (${cardLabel})`);
-  h.expect(/Получено: .*\$400.*\$1,000/.test(cardLabel.split(". ").slice(1).join(". ")), `the chart is read with the card (${cardLabel})`);
-  await h.expectText(/▲ \$600 к вчерашнему дню/, "the change line on the card");
+  h.expect(/▲ \$600(\.00)? к вчерашнему дню/.test(cardLabel), `the change against yesterday, read with the card (${cardLabel})`);
+  h.expect(/Получено: .*\$400.*\$1,000(\.00)?(?!\d)/.test(cardLabel.split(". ").slice(1).join(". ")), `the chart is read with the card (${cardLabel})`);
+  await h.expectText(/▲ \$600(\.00)? к вчерашнему дню/, "the change line on the card");
   const curBar = await chart.locator('[data-testid="chart-bar-current"]').boundingBox();
   const bars = await chart.locator('[data-testid="chart-bar"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   h.expect(curBar && bars.length === 1 && Math.abs(bars[0] / curBar.height - 0.4) < 0.05, `yesterday's bar is 40 % of today's (${bars[0]} / ${curBar && curBar.height})`);
-  h.expect((await chart.innerText()).includes("$1,000"), "the current column carries its value");
+  h.expect(/\$1,000(?![\d,])/.test(await chart.innerText()), "the current column carries its value (#3029: whole dollars)");
   await h.shot("known-money");
   // today's money is the tile «Получено сегодня»: it opens its figure for today
-  h.expect(/\$1,000/.test((await vis(p, "tile-received").getAttribute("aria-label")) ?? ""), "the tile «Получено сегодня» says $1,000");
+  h.expect(/\$1,000(?![.\d,])/.test((await vis(p, "tile-received").getAttribute("aria-label")) ?? ""), "the tile «Получено сегодня» says $1,000 (#3029: whole dollars)");
   await vis(p, "tile-received").click();
   await p.waitForURL(/\/figures\/received\?period=today/);
 
@@ -116,7 +116,7 @@ exports.run = async (h) => {
   for (const key of ["leads", "sent", "signed"]) {
     const row = (await vis(p, `today-f-${key}`).innerText()).replace(/\n/g, " ");
     h.expect(/\d+\s*$/.test(row), `«${key}» ends with its count (${row})`);
-    // the signed row's quiet line carries the signed sum (v2: the old «Подписано» tile); leads and sent are counts only
+    // the signed row's quiet line carries the signed sum (DS: the old «Подписано» tile); leads and sent are counts only
     if (key !== "signed") h.expect(!/\$/.test(row), `«${key}» has no money (${row})`);
   }
   await expectOneAccent(h, "«Сегодня»");

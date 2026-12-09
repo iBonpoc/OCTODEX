@@ -1,3 +1,6 @@
+import { component, font, size, space } from "@octo/design-tokens";
+import { STAT_ONE_COLUMN_SCALE } from "./statTileLogic";
+
 /**
  * The geometry of a long menu (DS А2, #1164). Pure, so it is tested by its numbers: how high the list is, and where it
  * scrolls to so the chosen row is in view.
@@ -31,4 +34,50 @@ export function fitMenuPlace(o: { x: number; w: number; winW: number; minW: numb
  *  knows its words says `list` (a count of letters would flip with the language and the data) */
 export function opensList(items: { label?: string; leading?: unknown; subtitle?: string }[], maxItems: number): boolean {
   return items.length > maxItems || items.some((i) => !!i.leading || !!i.subtitle);
+}
+
+/**
+ * Review 27.11 (#2935 п.5): an action menu («⋯») is `menuW` wide, wider by its longest label up to `select.menuMaxW` — the words of
+ * an item stand on one line where they can (RU «Разложить по типам» wrapped at 240). The label's width is estimated as in `ButtonPair`
+ * (`pair.charEm` of the body size per character); the row's chrome — the sides `space[4]`, the check column and the icon `iconMd`, two gaps `space[2]`.
+ */
+export function actionMenuWidth(labels: readonly string[]): number {
+  const longest = Math.max(0, ...labels.map((l) => l.length));
+  const chrome = space[4] * 2 + size.iconMd * 2 + space[2] * 2;
+  const words = Math.ceil(longest * component.pair.charEm * font.size.body);
+  return Math.min(component.select.menuMaxW, Math.max(component.menuW, words + chrome));
+}
+
+/** the big system text (iOS Dynamic Type, Android font scale) from which a menu is a sheet-list (DS Б0 «Общие правила»; one number
+ *  with the stat tiles' one column and `StatusMenu`) */
+export const MENU_BIG_TEXT = STAT_ONE_COLUMN_SCALE;
+
+/** how a value field opens (DS §9б.1, А2, Б0; #3635): `menu` — at the field; `sheet` — a sheet-list `fit` (`ChoiceList`, a tap
+ *  chooses and closes); `picker` — the list with pictures, groups or the search (`PickerSheet`) */
+export type SelectWay = "menu" | "sheet" | "picker";
+
+/**
+ * One rule for every value menu (DS Б0 «Общие правила», А2, §9б.1 п.6; founder «да» 02.12.2026, #3429; #3635):
+ * - a menu holds at most `select.menuMaxItems` (6) items — every row seen whole (`menuMaxRows` 6,5);
+ * - more, or the big system text (`fontScale` ≥ 1,35) — the same items as a sheet-list `fit` with a check on the right;
+ * - from `select.searchFrom` (13) — the search on top (`large`); a picture, a sample, a line under the name, a group of its own
+ *   (`top`) or the place's `list` — the list that draws them (`PickerSheet`).
+ */
+export function selectWay(
+  items: readonly { label?: string; leading?: unknown; subtitle?: string; top?: boolean }[],
+  o: { fontScale?: number; list?: boolean; maxItems?: number } = {},
+): SelectWay {
+  const max = o.maxItems ?? component.select.menuMaxItems;
+  const rich = !!o.list || items.some((i) => !!i.leading || !!i.subtitle);
+  if (!rich && items.length <= max && (o.fontScale ?? 1) < MENU_BIG_TEXT) return "menu";
+  if (rich || items.length >= component.select.searchFrom || items.some((i) => !!i.top)) return "picker";
+  return "sheet";
+}
+
+/** where a sheet's body scrolls so the chosen row of a list is in its middle (the sheet opens at the chosen, as the menu did, А2):
+ *  the rows are of one height — the list's `listH` over `count`; `listY` — the list's place in the body; never past the ends */
+export function sheetRowScroll(o: { index: number; count: number; listY: number; listH: number; viewH: number; contentH: number }): number {
+  if (o.index < 0 || o.count <= 0) return 0;
+  const rowH = o.listH / o.count;
+  return menuScrollTo({ rowY: o.listY + o.index * rowH, rowH, viewH: o.viewH, contentH: o.contentH });
 }

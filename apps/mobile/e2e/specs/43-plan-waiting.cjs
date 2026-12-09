@@ -26,7 +26,7 @@ exports.run = async (h) => {
 
   // S9a: cancel the only visit of j2 → the job waits for a date
   await h.go("/visit/v2");
-  // v2: «Отменить выезд» is the red item of the header's «⋯»
+  // DS: «Отменить выезд» is the red item of the header's «⋯»
   await visitAct(p, "visit-act-cancel"); await p.waitForTimeout(400);
   await h.sheet().getByRole("radio", { name: "Мы отменили" }).click(); // the reason — a row with a check (spec 56 wave 5б)
   await h.sheet().getByRole("button", { name: "Отменить выезд", exact: true }).last().click(); await p.waitForTimeout(800);
@@ -47,10 +47,18 @@ exports.run = async (h) => {
   h.expect(/\/job\/schedule/.test(p.url()), `the form for the job opens (${p.url()})`);
   await p.getByTestId("vf-date-row-button").locator("visible=true").first().click(); // the day — DateField (spec 56 wave 5б)
   await p.getByTestId("vf-date-panel").locator("visible=true").first().waitFor({ timeout: 4000 });
-  await p.getByTestId("vf-date-day-next").locator("visible=true").first().click(); // «Следующий месяц»
   // next month of the company's calendar, the 15th (a day key: labelled in UTC, as the calendar does — П4b)
   const [ny, nm] = todayKey().split("-").map(Number);
   const nextKey = new Date(Date.UTC(ny, nm, 15)).toISOString().slice(0, 10);
+  // «Следующий месяц» until that month shows: the calendar opens on the month of the form's day, which on the last day of a
+  // month is already the next one (#3225: the nightly of 30.11 went red here — one blind «›» went to the month after)
+  const firstDay = () => p.evaluate(() => [...document.querySelectorAll('[data-testid^="vf-date-day-2"]')].find((e) => e.offsetParent !== null)?.getAttribute("data-testid") ?? "");
+  for (let i = 0; i < 2 && (await p.getByTestId(`vf-date-day-${nextKey}`).locator("visible=true").count()) === 0; i++) {
+    const was = await firstDay();
+    await p.getByTestId("vf-date-day-next").locator("visible=true").first().click();
+    // the grid turned to the next month (its first day changed)
+    await p.waitForFunction((w) => ([...document.querySelectorAll('[data-testid^="vf-date-day-2"]')].find((e) => e.offsetParent !== null)?.getAttribute("data-testid") ?? "") !== w, was, { timeout: 3000 });
+  }
   const label = new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${nextKey}T12:00:00Z`));
   const cell = p.getByTestId(`vf-date-day-${nextKey}`).locator("visible=true").first();
   h.expect((await cell.getAttribute("aria-label")) === label, `the day says its full date (${label})`);
@@ -68,7 +76,7 @@ exports.run = async (h) => {
   // «Мастер» in «Фильтры» (spec 31): Ivan → only his column, a chip «Мастер: Ivan Sokolov ✕»; ✕ → everyone
   await planMaster(p, "Ivan");
   h.expect((await planMasterChosen(p)) === "Мастер: Ivan Sokolov", "the chip says who is picked");
-  // the visits shown (v2 TimeSlot rows `plan-row-<id>`; 820 / 1280 — the board's cards by person)
+  // the visits shown (DS TimeSlot rows `plan-row-<id>`; 820 / 1280 — the board's cards by person)
   const shown = async () => {
     const d = await h.db();
     const rows = await p.locator('[data-testid^="plan-row-"]').locator("visible=true").evaluateAll((els) => els.map((e) => e.dataset.testid.slice(9)));
@@ -87,7 +95,7 @@ exports.run = async (h) => {
 
   // «+» → an inspection at a property; the form shows its address
   const visits0 = db.visits.length;
-  // the Plan's «＋» (v2: the header's menu) → «Выезд или осмотр»
+  // the Plan's «＋» (DS: the header's menu) → «Выезд или осмотр»
   await planCreate(p, "plan-create-visit"); await p.waitForTimeout(400);
   await h.expectText(/Что записать/, "the «+» sheet");
   await h.sheet().getByPlaceholder("Имя или адрес").fill(client.name.split(" ")[0]);

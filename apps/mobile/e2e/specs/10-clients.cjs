@@ -6,13 +6,13 @@ exports.run = async (h) => {
   await h.go("/clients");
   const before = await h.db();
   const active = before.customers.filter((c) => c.status !== "prospect").length;
-  // v2 (#2350): the chip «Все 7» — the word and its number
+  // DS (#2350): the chip «Все 7» — the word and its number
   await listChip(p, "clients", new RegExp(`^Все ${active}$`)).waitFor({ timeout: 5000 });
 
-  // Create is disabled until name + phone + address.
-  await listCreate(p, "clients", "clients-create-new"); // v2: «＋» of the list's header → «Новый клиент»
+  // #3348 (DS §11 п.3): «Создать клиента» is always on — an empty form only says what is missing (e2e 278 presses it).
+  await listCreate(p, "clients", "clients-create-new"); // DS: «＋» of the list's header → «Новый клиент»
   const create = p.getByTestId("client-save").locator("visible=true").last();
-  h.expect(await create.isDisabled(), "create disabled when empty");
+  h.expect(!(await create.isDisabled()), "create is on with an empty form");
   await p.getByPlaceholder("Имя", { exact: true }).last().fill("Tom Becker");
   await p.getByPlaceholder("(555) 555-0100").last().fill("(626) 555-0199");
   await p.getByPlaceholder("Улица, дом, офис").last().fill("77 Lake Ave");

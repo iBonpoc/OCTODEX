@@ -8,7 +8,7 @@
  * - the office reads the rules, cannot change them.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, openAttrMore, winSave } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave, enableGutters, canvasAt, doubleTap, dsMore } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
@@ -51,8 +51,8 @@ exports.run = async (h) => {
 
   await h.go("/today");
   await setRole(h, "director");
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
 
   // the rules
@@ -91,28 +91,39 @@ exports.run = async (h) => {
   await stroke([x0, y], [x1, y]);
   await stroke([x1, y], [x1, y + b.height * 0.3]);
   await waitFor(async () => (await svg().locator("line:not([id^=halo])").count()) === 2, "two runs");
-  // the new run is picked: its corner
-  await openAttrs();
-  await more();
-  await tid("attr-corner-0").waitFor({ timeout: 5000 });
-  h.expect((await attrChosen(p, "attr-corner-0")) === "default", "the corner follows the company («Как у компании»)");
-  const cut = await pickAttr(p, "attr-corner-0", "cut");
-  await waitFor(async () => (await attrShown(p, "attr-corner-0")) === cut, "this corner: field cut");
+  // the corner's way of making — in the corner's own window (spec 72 §4, #3300: it moved there from the gutter's «Ещё»)
+  const openCorner = async () => {
+    const c = await p.getByTestId("draw-svg").first().locator('[id^="c:"]').boundingBox();
+    await canvasAt(p, c.x + c.width / 2, c.y + c.height / 2);
+    await doubleTap(p, c.x + c.width / 2, c.y + c.height / 2);
+    await tid("corner-sheet").waitFor({ timeout: 5000 });
+    await tid("corner-method").waitFor({ timeout: 5000 });
+  };
+  await openCorner();
+  h.expect((await attrChosen(p, "corner-method")) === "default", "the corner follows the company («Как у компании»)");
+  const cut = await pickAttr(p, "corner-method", "cut");
+  await waitFor(async () => (await attrShown(p, "corner-method")) === cut, "this corner: field cut");
   await waitFor(async () => {
     const runs = (await stored()).filter((e) => e.kind === "run");
     return runs.length === 2 && runs.every((r) => r.attrs.cornerMethod && Object.values(r.attrs.cornerMethod).includes("cut"));
   }, "the store: both runs keep the corner's method");
   await h.shot("corner");
-  await closeAttrs();
+  await winSave(p); // the corner's window keeps it by «Сохранить» (DS §7.3)
 
   // a downspout: the rare fields
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click(b.x + b.width * 0.25, y + 3);
   await waitFor(async () => (await svg().locator("circle").count()) === 1, "a downspout");
   await openAttrs();
+  await dsMore(p); // spec 72 §4: set down — the height only, «Ещё свойства ›» unfolds the rest
   // the diverter belongs to a square corrugated downspout (NAMES-41): the window offers it only there
   await pickDsKind(p, "rectRibbed");
-  const leader = await pickAttr(p, "attr-head", "conductor"); // «Верх» is on top: a list
+  // «Верх» is on top: three short words — a menu at the field, not a big list (founder 27.11, #2982: «странный большой селектор»)
+  await tid("attr-head-button").click();
+  await p.getByRole("menu").locator('[data-testid="attr-head-conductor"]').locator("visible=true").waitFor({ timeout: 5000 });
+  h.expect((await tid("attr-head-picker").count()) === 0, "«Верх»: a menu, no list sheet");
+  await attrClose(p, "attr-head");
+  const leader = await pickAttr(p, "attr-head", "conductor");
   await more();
   await tid("attr-diverter").click(); // a ToggleRow: the row is the switch
   await waitFor(async () => {
@@ -126,11 +137,21 @@ exports.run = async (h) => {
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await waitFor(async () => (await svg().locator("circle").count()) === 1, "after a reload: the downspout");
-  const at = await svg().locator("circle").first().evaluate((c) => {
-    const r = c.getBoundingClientRect();
-    return [r.x + r.width / 2, r.y + r.height / 2];
-  });
   await tid("draw-tool-line").getByRole("button").click();
+  // #3809: after a reload the canvas still fits itself to the drawing (and on 820/1280 the column beside it lays out) — the mark's
+  // place read at once was where it no longer was, the tap missed. Its place is read once it stands still (two frames alike) and the
+  // canvas is under it
+  const markAt = () => svg().locator("circle").first().evaluate((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const frame = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  let at = await markAt();
+  await waitFor(async () => {
+    await frame();
+    const now = await markAt();
+    const still = Math.hypot(now[0] - at[0], now[1] - at[1]) < 0.5;
+    at = now;
+    return still;
+  }, "after a reload: the downspout's mark stands still");
+  await canvasAt(p, at[0], at[1]);
   await p.mouse.click(at[0], at[1]);
   await waitFor(async () => (await tid("draw-selected").count()) > 0, "the downspout picked");
   await openAttrs();
@@ -140,16 +161,13 @@ exports.run = async (h) => {
   // and the corner: pick the first run (its middle) — the corner kept its own method
   if (!wide) await closeAttrs();
   const mid = await svg().locator("line:not([id^=halo])").first().evaluate((l) => {
-    const r = l.ownerSVGElement.getBoundingClientRect();
+    // #2988: the sheet reaches `pad` past the canvas and its viewBox starts at −pad — the line's own screen matrix, not the sheet's corner
     const n = (k) => Number(l.getAttribute(k));
-    return [r.x + (n("x1") + n("x2")) / 2, r.y + (n("y1") + n("y2")) / 2];
+    const q = new DOMPoint((n("x1") + n("x2")) / 2, (n("y1") + n("y2")) / 2).matrixTransform(l.getScreenCTM());
+    return [q.x, q.y];
   });
-  await p.mouse.click(mid[0], mid[1]);
-  await waitFor(async () => /Gutter/.test((await tid("draw-selected").count()) ? await tid("draw-selected").innerText() : ""), "a run picked");
-  await openAttrs();
-  await more();
-  await tid("attr-corner-0").waitFor({ timeout: 5000 });
-  h.expect((await attrChosen(p, "attr-corner-0")) === "cut", "after a reload: the corner is field cut");
+  await openCorner();
+  h.expect((await attrChosen(p, "corner-method")) === "cut", "after a reload: the corner is field cut");
 
   // the office: read only (the role is switched on a plain page: the canvas page writes the app's state as it leaves)
   await h.go("/today");

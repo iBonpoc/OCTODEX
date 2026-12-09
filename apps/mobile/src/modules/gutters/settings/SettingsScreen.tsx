@@ -21,13 +21,15 @@ import { Button, ChoiceChips, IconButton, ReadOnly, StatusChip, Stepper, TextFie
 import { Icon, Press, T } from "@/ui/primitives";
 import { fillStyle } from "@/ui/fill";
 import { useTheme } from "@/theme/ThemeProvider";
-import { useToast } from "@/ui/overlays";
+import { Sheet, useToast } from "@/ui/overlays";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { SelectField } from "@/ui/selectField";
 import { Card, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, WALLS } from "../canvas/attrs";
 import { fmtLen, LEN_FORMATS } from "../canvas/format";
 import { useColorLabel } from "../draw/AttrPanel";
 import {
-  choicesFor, colorName, DEFAULT_OVERHANG_FT, notSavedKey, OVERHANG_FT, CORNER_METHODS, familyKits, GUARD_KINDS, JOINT_KINDS, SPIKE_SIZES, PALETTE_NAMES, MAX_PALETTE, MODULE_OFFER, PALETTES, readRules, readUse, RULE_NUMS, setPath, settingsFit, STICK_FT, toggleOffer, USE_NUMS,
+  choicesFor, colorName, DEFAULT_OVERHANG_FT, notSavedKey, OVERHANG_FT, CORNER_METHODS, familyKits, GUARD_KINDS, guardChoices, JOINT_KINDS, SPIKE_SIZES, PALETTE_NAMES, MAX_PALETTE, MODULE_OFFER, PALETTES, readRules, readUse, RULE_NUMS, setPath, settingsFit, STICK_FT, toggleOffer, USE_NUMS,
   type Choices, type OfferGroup,
 } from "../settings";
 
@@ -151,11 +153,14 @@ export default function GutterSettingsScreen() {
   const rules = useMemo(() => readRules(raw), [raw]);
   const use = useMemo(() => readUse(raw), [raw]);
   const [newColor, setNewColor] = useState("");
+  /** the guard kind whose window is open («Защита и демонтаж», spec 73 §4.4) */
+  const [guardOpen, setGuardOpen] = useState<string | null>(null);
+  const offered = useMemo(() => guardChoices(raw), [raw]);
   const access = moduleState(cm).access;
   const active = moduleUsable(access);
   const director = store.role === "director";
   const ro = !director || !active;
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules/gutters"));
 
   /**
    * A refusal (the last choice, too large, a colour twice, the palette full) is said under its own field: a toast would
@@ -184,6 +189,11 @@ export default function GutterSettingsScreen() {
   // the field's testID: «gset-ds-style» for dsStyle (the others are «gset-ds-<key>»)
   const setDs = (key: string, v: unknown) => put(`gset-ds-${key === "dsStyle" ? "style" : key}`, ["ds", key], v);
   const setPalette = (list: string[] | undefined) => put("gset-palette", ["palette"], list);
+  /** which whole palette the list is now (#3065): a supplier's, the module's own (none set), else the company's own list (no value) */
+  type PalKey = "berger" | "sp" | "module";
+  const same = (a: readonly string[] | undefined, b: readonly string[]) => !!a && a.length === b.length && a.every((x, i) => x === b[i]);
+  const settingsPalette = Array.isArray((raw as { palette?: unknown } | undefined)?.palette) ? ((raw as { palette: string[] }).palette) : undefined;
+  const palNow: PalKey | null = settingsPalette === undefined ? "module" : same(settingsPalette, PALETTES.berger) ? "berger" : same(settingsPalette, PALETTES.servicePartners) ? "sp" : null;
   const setRule = (key: string, v: unknown) => {
     // rule 16, step 1: write the old field too, so a phone with the old app does not buy differently: «без запаса» is the old `wastePct: 0`; on again — the old default 10 %
     if (key === "wasteFt") {
@@ -231,7 +241,7 @@ export default function GutterSettingsScreen() {
             testID="gset-locked"
             title={t(k("locked"))}
             hint={t(k("lockedHint"))}
-            action={director ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
+            action={director ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
           />
         ) : !director ? (
           <Banner tone="info" testID="gset-ro" title={t(k("askOwner"))} />
@@ -321,18 +331,20 @@ export default function GutterSettingsScreen() {
                   </View>
                 </RowView>
                 <FieldWarn at="gset-palette" />
+                {/* #3065 (founder #3064: «никаких столбиков кнопок»): the supplier's palette is one choice, not a row of three buttons */}
+                <SelectField<PalKey>
+                  label={t(k("palFrom"))}
+                  testID="gset-palette-from"
+                  value={palNow}
+                  placeholder={t(k("palOwn"))}
+                  items={[
+                    { key: "berger", label: t(k("palOf"), { name: PALETTE_NAMES.berger, n: PALETTES.berger.length }) },
+                    { key: "sp", label: t(k("palOf"), { name: PALETTE_NAMES.servicePartners, n: PALETTES.servicePartners.length }) },
+                    { key: "module", label: t(k("palModule")) },
+                  ]}
+                  onChange={(x) => setPalette(x === "berger" ? [...PALETTES.berger] : x === "sp" ? [...PALETTES.servicePartners] : undefined)}
+                />
                 <T v="caption" tone="mut">{t(k("paletteFrom"))}</T>
-                <RowView style={{ gap: space[2], flexWrap: "wrap" }}>
-                  <View testID="gset-palette-berger">
-                    <Button label={t(k("palOf"), { name: PALETTE_NAMES.berger, n: PALETTES.berger.length })} size="sm" variant="secondary" onPress={() => setPalette([...PALETTES.berger])} />
-                  </View>
-                  <View testID="gset-palette-sp">
-                    <Button label={t(k("palOf"), { name: PALETTE_NAMES.servicePartners, n: PALETTES.servicePartners.length })} size="sm" variant="secondary" onPress={() => setPalette([...PALETTES.servicePartners])} />
-                  </View>
-                  <View testID="gset-palette-module">
-                    <Button label={t(k("palModule"))} size="sm" variant="ghost" onPress={() => setPalette(undefined)} />
-                  </View>
-                </RowView>
               </>
             )}
           </Part>
@@ -469,11 +481,6 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("u.dsJoin"))} testID="gset-use-dsJoin">
               <ChoiceChips items={(["rivet", "screw"] as const).map((x) => ({ key: x, label: t(k(`u.join.${x}`)) }))} value={use.dsJoin} onChange={(x) => put("gset-use-dsJoin", ["use", "dsJoin"], x)} />
             </Field>
-            {GUARD_KINDS.map((g) => (
-              <Step key={g} testID={`gset-use-guard-${g}`}>
-                <Stepper label={t(k("u.guardPiece"), { what: t(k(`g.${g}`)) })} unit={t(k("ft"))} value={use.guardPieceFt[g]!} min={USE_NUMS.guardPieceFt.min} max={USE_NUMS.guardPieceFt.max} onChange={(v) => put(`gset-use-guard-${g}`, ["use", "guardPieceFt", g], v)} />
-              </Step>
-            ))}
             <Switch testID="gset-use-sealantColor" on={use.sealantByColor} onChange={(v) => put("gset-use-sealantColor", ["use", "sealantByColor"], v)} label={t(k("u.sealantColor"))} />
             {use.sealantByColor ? <T v="caption" tone="mut">{t(k("u.rebindHint"))}</T> : null}
             {/* spec П18.15: the supplier's fasteners — sizes only, never a brand; defaults «проверить» */}
@@ -492,6 +499,51 @@ export default function GutterSettingsScreen() {
             ))}
             <T v="caption" tone="mut">{t(k("u.fastenersHint"))}</T>
           </Part>
+
+          {/* spec 73 §4.4: guards and tear-off — the kinds as rows «›» (DS §7.5), each kind's window; the defaults of a new gutter */}
+          <Part title={t(k("guards"))} hint={t(k("guardsHint"))} testID="gset-guards">
+            <SelectField testID="gset-guards-new" label={t(k("g.forNew"))} value={use.guardNew}
+              items={[{ key: "none", label: t(k("g.none")), top: true }, ...offered.map((g) => ({ key: g, label: t(k(`g.${g}`)) }))]}
+              onChange={(g) => put("gset-guards-new", ["use", "guardNew"], g)} />
+            <FieldWarn at="gset-guards-new" />
+            <SelectField testID="gset-guards-work" label={t(k("g.workNew"))} value={use.workNew}
+              items={(["new", "replace"] as const).map((w) => ({ key: w, label: t(k(`w.${w}`)) }))}
+              onChange={(w) => put("gset-guards-work", ["use", "workNew"], w)} />
+            <FieldWarn at="gset-guards-work" />
+            <Switch testID="gset-guards-haul" on={use.haulLine} onChange={(v) => put("gset-guards-haul", ["use", "haulLine"], v)} label={t(k("g.haul"))} />
+            {use.haulLine ? null : <T v="caption" tone="mut">{t(k("g.haulOff"))}</T>}
+            <Switch testID="gset-guards-ask" on={use.askTearOff} onChange={(v) => put("gset-guards-ask", ["use", "askTearOff"], v)} label={t(k("g.ask"))} />
+            <ListGroup>
+              {GUARD_KINDS.map((g) => (
+                <GroupRow key={g} compact chevron title={t(k(`g.${g}`))} testID={`gset-guard-${g}`}
+                  subtitle={!offered.includes(g) ? t(k("g.offOne"))
+                    : [use.guardScrews[g]! > 0 ? t(k("g.kindLine"), { piece: use.guardPieceFt[g]!, screws: use.guardScrews[g]! }) : t(k("g.kindLineNo"), { piece: use.guardPieceFt[g]! }), ...(use.guardNew === g ? [t(k("g.isNew"))] : [])].join(" · ")}
+                  onPress={() => setGuardOpen(g)} />
+              ))}
+            </ListGroup>
+          </Part>
+          <Sheet visible={!!guardOpen} onClose={() => setGuardOpen(null)} title={guardOpen ? t(k(`g.${guardOpen}`)) : ""}>
+            {guardOpen ? (
+              <View style={{ gap: space[3] }} testID="gset-guard-sheet">
+                <ReadOnly value={ro}>
+                  <Switch testID="gset-guard-on" on={offered.includes(guardOpen)} label={t(k("g.on"))}
+                    onChange={(v) => {
+                      const off = v ? use.guardOff.filter((x) => x !== guardOpen) : [...use.guardOff, guardOpen];
+                      if (!v && offered.length <= 1) return setWarn({ at: "gset-guard-on", text: t(k("keepOne")) });
+                      put("gset-guard-on", ["use", "guardOff"], off);
+                      // the kind new gutters get goes off: they get none from now on — said, not silently (crm review №1)
+                      if (!v && use.guardNew === guardOpen) setWarn({ at: "gset-guard-on", text: t(k("g.newGoesNone")) });
+                    }} />
+                  <Step testID="gset-guard-piece">
+                    <Stepper label={t(k("g.piece"))} unit={t(k("ft"))} value={use.guardPieceFt[guardOpen]!} min={USE_NUMS.guardPieceFt.min} max={USE_NUMS.guardPieceFt.max} onChange={(v) => put("gset-guard-piece", ["use", "guardPieceFt", guardOpen], v)} />
+                  </Step>
+                  <Step testID="gset-guard-screws">
+                    <Stepper label={t(k("g.screws"))} value={use.guardScrews[guardOpen]!} min={USE_NUMS.guardScrews.min} max={USE_NUMS.guardScrews.max} onChange={(v) => put("gset-guard-screws", ["use", "guardScrews", guardOpen], v)} />
+                  </Step>
+                </ReadOnly>
+              </View>
+            ) : null}
+          </Sheet>
 
           {/* #1092: one format for every length — the drawing, the review, the documents, the parts */}
           <Part title={t(k("len"))} hint={t(k("lenHint"))} testID="gset-len">

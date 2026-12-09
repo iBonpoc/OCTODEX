@@ -30,7 +30,7 @@ exports.run = async (h) => {
   // the visit form takes the length from the settings and tells the client's window
   const angela = db.leads.find((x) => x.name === "Angela Rossi");
   await h.go(`/lead/${angela.id}`);
-  // v2: «Записать на оценку» is an item of the lead's «＋»
+  // DS: «Записать на оценку» is an item of the lead's «＋»
   await objCreate(p, "lead-screen", "lead-create-book");
   await h.sheet().getByText(/Длительность/).first().waitFor();
   const form = await h.sheet().innerText();

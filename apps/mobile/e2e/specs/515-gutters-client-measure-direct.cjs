@@ -8,6 +8,7 @@
  * Every URL the app goes through is recorded (pushState / replaceState / popstate), so a start screen that shows for one frame
  * and replaces itself is caught. Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 
 const DB_KEY = "octo.db.v5";
@@ -33,8 +34,8 @@ exports.run = async (h) => {
   const navs = () => p.evaluate(() => window.__nav.slice());
   const reset = () => p.evaluate(() => { window.__nav = []; });
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").waitFor({ timeout: 8000 });
   const d0 = await db();
   const placesOf = (c) => d0.properties.filter((q) => q.customerId === c.id);
@@ -43,20 +44,20 @@ exports.run = async (h) => {
 
   // one address → straight to its measurement; no start screen, «назад» → the client
   await h.go(`/client/${one.id}`);
-  await tid("module-gutters-measure").waitFor({ timeout: 8000 });
+  await tid("client-measure").waitFor({ timeout: 8000 });
   await reset();
-  await tid("module-gutters-measure").getByRole("button").click();
+  await tid("client-measure").click();
   await p.waitForURL((u) => u.pathname === "/module/gutters/draw" && u.searchParams.get("property") === placesOf(one)[0].id, { timeout: 8000 });
   const went = await navs();
   h.expect(!went.some((u) => u.startsWith(START)), `no start screen on the way (${went.join(" → ")})`);
   await h.shot("one-canvas");
   await p.goBack();
   await p.waitForURL((u) => u.pathname === `/client/${one.id}`, { timeout: 8000 });
-  await tid("module-gutters-measure").waitFor({ timeout: 8000 });
+  await tid("client-measure").waitFor({ timeout: 8000 });
 
   // several addresses → a sheet on the card, one transition. The demo has one address a client: the same client gets a second
   // one the way a person adds it (spec 27's «＋ Объект»)
-  // v2 (#2350): «＋ Объект» is an item of the header's «＋» (`client-screen-create` → `client-create-property`)
+  // DS (#2350): «＋ Объект» is an item of the header's «＋» (`client-screen-create` → `client-create-property`)
   await tid("client-screen-create").first().getByRole("button").first().click();
   await tid("client-create-property").first().click();
   await h.sheet().getByPlaceholder("Улица и дом", { exact: true }).fill("515 Second St");
@@ -69,9 +70,9 @@ exports.run = async (h) => {
     await p.waitForFunction(([k, id]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.properties || []).some((q) => q.customerId === id && q.address === "515 Second St"), [DB_KEY, one.id], { timeout: 8000 });
     const second = await added();
     await h.go(`/client/${many.id}`);
-    await tid("module-gutters-measure").waitFor({ timeout: 8000 });
+    await tid("client-measure").waitFor({ timeout: 8000 });
     await reset();
-    await tid("module-gutters-measure").getByRole("button").click();
+    await tid("client-measure").click();
     await tid(`module-gutters-measure-pick-${second.id}`).waitFor({ timeout: 8000 });
     h.expect(path() === `/client/${many.id}`, "the sheet opens on the client's card — no screen yet");
     await h.shot("pick");
@@ -89,9 +90,9 @@ exports.run = async (h) => {
   const none = d0.customers.find((c) => placesOf(c).length === 0 && c.status !== "archived" && !c.mergedIntoId);
   if (none) {
     await h.go(`/client/${none.id}`);
-    await tid("module-gutters-measure").waitFor({ timeout: 8000 });
+    await tid("client-measure").waitFor({ timeout: 8000 });
     await reset();
-    await tid("module-gutters-measure").getByRole("button").click();
+    await tid("client-measure").click();
     await tid("module-gutters-measure-note").waitFor({ timeout: 8000 });
     h.expect(path() === `/client/${none.id}` && !qp("property"), "the card stays");
     h.expect((await navs()).length === 0, "no transition");

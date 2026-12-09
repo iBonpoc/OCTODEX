@@ -3,7 +3,7 @@
  * the fraction by buttons: 12′ 7⅝″ and 12′ 7 11/16″ (the sixteenths behind «1/16»). Every view. Finds things by testID and roles;
  * waits on what it checks (no pauses).
  */
-const { skipLength } = require("../gutters.cjs");
+const { skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -27,59 +27,66 @@ exports.run = async (h) => {
     }
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
 
-  // 12′ 7⅝″: «12» → «Далее» → the inches have the focus → «7» → the cursor goes to the fraction by itself → ⅝ → «Применить»
+  // #3319: 12′ 7⅝″ — «12» → the return key (on the iPhone — «Далее» on our bar over the number pad) → the inches have the focus → «7» →
+  // the cursor goes to the fraction by itself → «5/8» typed → the return key there applies
   await stroke([b.x + b.width * 0.08, b.y + b.height * 0.3], [b.x + b.width * 0.4, b.y + b.height * 0.3]);
   await tid("quick-length").waitFor({ timeout: 5000 });
   await focused("quick-length-ft");
+  h.expect((await tid("quick-length-next").count()) === 0, "no «Далее» button in the row of fields (#3319)");
   await field("quick-length-ft").fill("12");
-  await tid("quick-length-next").getByRole("button").click();
+  await p.keyboard.press("Enter");
   await focused("quick-length-in");
   await p.keyboard.type("7");
-  // the inches are typed to the end: the fraction row is the active step — «Далее» is gone
-  await tid("quick-length-next").waitFor({ state: "detached", timeout: 5000 });
+  await focused("quick-length-frac");
   await h.shot("fraction");
-  await tid("quick-length-fracs").getByRole("radio", { name: "⅝", exact: true }).click();
-  await tid("quick-length-apply").getByRole("button").click();
-  await closed("after «Применить»");
+  await p.keyboard.type("5/8");
+  await p.keyboard.press("Enter");
+  await closed("after the return key in the fraction");
   await p.waitForFunction(([k]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && e.geom?.lengthIn === 151.625), [KEY], { timeout: 8000 });
   h.expect((await lengths()).includes(151.625), `12′ 7⅝″ = 151.625″ in the store (${JSON.stringify(await lengths())})`);
 
-  // 12′ 7 11/16″: the same chain; «1/16» opens the sixteenths, 11/16 is one of them
+  // 12′ 7 11/16″: the fraction typed with a backslash «11\16» — it becomes «11/16» when the field is left
   await stroke([b.x + b.width * 0.08, b.y + b.height * 0.5], [b.x + b.width * 0.4, b.y + b.height * 0.5]);
   await tid("quick-length").waitFor({ timeout: 5000 });
   await focused("quick-length-ft");
   await field("quick-length-ft").fill("12");
-  // «Далее» and the digits at once (no waiting for the focus): they go into the inches, never into the feet («127»)
-  await tid("quick-length-next").getByRole("button").click();
+  // the return key and the digits at once (no waiting for the focus): they go into the inches, never into the feet («127»)
+  await p.keyboard.press("Enter");
   await p.keyboard.type("7");
-  h.expect((await field("quick-length-ft").inputValue()) === "12" && (await field("quick-length-in").inputValue()) === "7", `the digits after «Далее» are the inches (ft ${await field("quick-length-ft").inputValue()}, in ${await field("quick-length-in").inputValue()})`);
-  await tid("quick-length-fracs-more").click();
-  await tid("quick-length-fracs-sixteenths").waitFor({ timeout: 5000 });
-  await tid("quick-length-fracs").getByRole("radio", { name: "11/16", exact: true }).click();
+  h.expect((await field("quick-length-ft").inputValue()) === "12" && (await field("quick-length-in").inputValue()) === "7", `the digits after the return key are the inches (ft ${await field("quick-length-ft").inputValue()}, in ${await field("quick-length-in").inputValue()})`);
+  await focused("quick-length-frac");
+  await p.keyboard.type("11\\16");
+  await field("quick-length-ft").focus();
+  await p.waitForFunction(() => document.querySelector('[data-testid="quick-length-frac"] input')?.value === "11/16", null, { timeout: 5000 });
   await tid("quick-length-apply").getByRole("button").click();
   await closed("after «Применить» (11/16)");
   await p.waitForFunction(([k]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && e.geom?.lengthIn === 151.6875), [KEY], { timeout: 8000 });
   h.expect((await lengths()).includes(151.6875), `12′ 7 11/16″ = 151.6875″ in the store (${JSON.stringify(await lengths())})`);
 
-  // the stage follows the focus: a tap on the inches directly is «inches» too («Далее» stays); 15″ is wrong at once; 0″ goes on to the fraction by itself
+  // 15″ is wrong at once and «Применить» waits; «3/17» is no fraction; 0″ goes on to the fraction by itself
   await stroke([b.x + b.width * 0.08, b.y + b.height * 0.7], [b.x + b.width * 0.4, b.y + b.height * 0.7]);
   await tid("quick-length").waitFor({ timeout: 5000 });
   await focused("quick-length-ft");
-  await field("quick-length-in").focus(); // a tap on the inches (the focus is what the stage follows)
+  await field("quick-length-in").focus();
   await focused("quick-length-in");
-  h.expect((await tid("quick-length-next").count()) === 1, "a tap on the inches: still «Далее» (the fraction is not the stage yet)");
   await p.keyboard.type("15");
   await tid("quick-length-bad").waitFor({ timeout: 5000 });
+  h.expect(await tid("quick-length-apply").getByRole("button").isDisabled(), "15″: «Применить» is dimmed");
   await p.keyboard.press("Backspace");
   await p.keyboard.press("Backspace");
   await p.keyboard.type("0");
-  await tid("quick-length-next").waitFor({ state: "detached", timeout: 5000 }); // 0″ needs no «Далее»: the fraction is the step
+  await focused("quick-length-frac"); // 0″ is complete: the fraction is the step
   await tid("quick-length-bad").waitFor({ state: "detached", timeout: 5000 });
+  await p.keyboard.type("3/17");
+  await field("quick-length-ft").focus();
+  await tid("quick-length-bad").waitFor({ timeout: 5000 });
+  h.expect(/1\/2|3\/16/.test(await tid("quick-length-bad").innerText()), "the warning names the fraction");
+  h.expect(await tid("quick-length-apply").getByRole("button").isDisabled(), "3/17: «Применить» is dimmed");
 };

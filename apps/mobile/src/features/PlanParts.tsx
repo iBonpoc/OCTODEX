@@ -9,7 +9,7 @@ import type { CalendarEvent, CalendarEventKind, DB, ID, Task, Visit } from "@/da
 import { findJob } from "@/data/jobs";
 import { visitPropertyId } from "@/data/selectors";
 import { todayKey, type DayKey } from "@/features/calendar";
-import { lateAfterOf, scheduleSettingsOf } from "@/features/scheduleSettings";
+import { lateAfterOf, scheduleSettingsOf, companyTz } from "@/features/scheduleSettings";
 import { visitStatus } from "@/features/visits";
 import { overlapSigns } from "@/features/listSigns";
 import { AssignSheet } from "@/features/sheets";
@@ -70,14 +70,14 @@ export function PlanRow({ x, onEvent, onAssign, onMove }: { x: PlanItem } & RowH
   // (a phone row has ~200 pt for the line: «работа · мастер» first, as in the wireframe v2 №2)
   void until;
   const span = x.allDay || x.at === "" ? when : null;
-  // the hour on the left (GroupRow `lead.time`: «9:00» big, «AM» small); «весь день» / a carried-over span — a calendar icon
-  const hm = span ? null : timeLead(time(x.start));
-  const lead: RowLead = hm ? { time: hm.top, sub: hm.bottom || undefined } : { icon: "calendar" };
+  // the hour on the left (GroupRow `lead.time` + `stack` — the calendar: «9:00» big, «AM» two small letters in a column beside it,
+  // #3653/#3655); «весь день» / a carried-over span — a calendar icon
+  const lead: RowLead = span ? { icon: "calendar" } : { time: time(x.start), stack: true };
   let row;
   if (x.kind === "visit") {
     const v = x.visit;
     const { client } = visitWho(db, v);
-    const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db)));
+    const st = withOverlap(db, v, visitStatus(v, db.members, Date.now(), lateAfterOf(db), undefined, companyTz(db.company)));
     const late = st.label === "late.enRoute" || st.label === "late.notLeft";
     const nobody = !liveAssignees(v, db.members).length;
     const work = findJob(db, v.jobId)?.title ?? (v.kind === "inspection" ? t("plan.kind.inspection") : t("plan.kind.job"));
@@ -124,7 +124,7 @@ export function PlanRow({ x, onEvent, onAssign, onMove }: { x: PlanItem } & RowH
 }
 
 /**
- * The Day on a phone as visual v2 «время и интервал» (docs/design/visual-v2.html, кадр 2): the day's title with its count «06»,
+ * The Day on a phone as DS §12.12 «время и интервал» (design/gorix-ds/GORIX-DS.md §12.12, кадр 2): the day's title with its count «06»,
  * one summary «3 опаздывают · 1 пропущен» instead of a pill on every row (audit 12 §2.3), then a TimeSlot per item — the hour column
  * 44 (the hour, the length), the interval plate «8:30 ▸ 12:30 PM» (the nearest visit of today in the accent's tone), the client and
  * «работа · мастер» in two lines. A problem is a pill on its first row only; the tech's initials stand where no pill is. «Назначить»
@@ -137,7 +137,7 @@ export function PlanDay({ items, day, title, testID }: { items: PlanItem[]; day:
   const rows = items.filter((x) => x.day === day);
   const now = Date.now();
   const near = day === todayKey() ? nearIndex(rows, now) : -1;
-  const st = rows.map((x) => (x.kind === "visit" ? withOverlap(db, x.visit, visitStatus(x.visit, db.members, now, lateAfterOf(db))) : x.kind === "task" && x.done ? { status: "ok" as const, label: "plan5.done" as const } : undefined));
+  const st = rows.map((x) => (x.kind === "visit" ? withOverlap(db, x.visit, visitStatus(x.visit, db.members, now, lateAfterOf(db), undefined, companyTz(db.company))) : x.kind === "task" && x.done ? { status: "ok" as const, label: "plan5.done" as const } : undefined));
   const shown = quietStatuses(st.map((s) => s?.status));
   const kinds = st.map((s) => (!s ? null : s.label === "st.missed" ? "missed" : s.label === "late.enRoute" || s.label === "late.notLeft" ? "late" : null));
   const sum = problemSummary(kinds);
@@ -267,6 +267,8 @@ export function WeekList({ days, items, h, onDay }: { days: DayKey[]; items: Pla
                 key={r.day}
                 title={`${r.day === today ? `${t("common.today")} · ` : ""}${dayOf(r.day)}`}
                 all={{ label: t("plan.day"), onPress: () => onDay(r.day), testID: `plan-week-day-${r.day}` }}
+                // #3573 (rule 12, DS §5.5; design-reviewer): a visit is a record — each its own frame, as the day and «Главная»
+                separate
               >
                 {r.items.map((x) => (
                   <PlanRow key={`${x.kind}:${x.id}:${r.day}`} x={x} {...h} />
@@ -460,7 +462,7 @@ export function MoveVisitSheet({ visit, onClose }: { visit?: Visit; onClose: () 
 }
 
 /**
- * «8:20 ●——» — the line «сейчас» of today's Day (v2 макет 2 `.now`): the time 12/700 `accText` in the hour column, a dot 8 and a
+ * «8:20 ●——» — the line «сейчас» of today's Day (DS макет 2 `.now`): the time 12/700 `accText` in the hour column, a dot 8 and a
  * hairline of the accent from the cards' edge to the screen's (85 %).
  */
 function NowLine({ label }: { label: string }) {

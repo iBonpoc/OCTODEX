@@ -1,11 +1,10 @@
 /**
  * OCTODEX design tokens (from the founder's "Naryad" design system) — single source of truth for the app (iOS, Android, tablet, web).
- * Mirrors design/naryad-ds/tokens/{foundation,components,theme,status}.css one to one.
+ * Mirrors design/gorix-ds/tokens/{foundation,components,theme,status}.css one to one.
  * Rule: no component may use a value that is not here. Change a token → it changes everywhere.
  */
 export * from "./icons";
 export { extraIcons } from "./extraIcons";
-export { graphite, graphiteThemes, type GraphiteColors, type Graphite } from "./graphite";
 
 /* ---------- foundation.css ---------- */
 export const font = {
@@ -19,11 +18,11 @@ export const font = {
     semibold: "Manrope_600SemiBold",
     bold: "Manrope_700Bold",
   },
-  /** visual language v2 (docs/design/visual-v2.html «Визуальный язык числами», founder 21.11): the screen title 30/600, a tile's figure
+  /** visual language v2 (design/gorix-ds/GORIX-DS.md §12.12 «Визуальный язык числами», founder 21.11): the screen title 30/600, a tile's figure
    *  26/700 (two in a row) and `figureSm` 18/700 (three in a row), a card 17/700, text 15/500–600, the second line 13/500, a caption 12/600;
    *  not more than five sizes on one screen */
   size: { display: 30, title: 22, heading: 17, body: 15, button: 15, caption: 13, micro: 12, input: 16, figure: 26, figureSm: 18 },
-  /** letter spacing as a share of the size (em): the screen title −0.02 em, a figure −0.01 em (v2) */
+  /** letter spacing as a share of the size (em): the screen title −0.02 em, a figure −0.01 em (DS) */
   tracking: { display: -0.02, figure: -0.01 },
   lineHeight: { tight: 1.15, body: 1.45, snug: 1.35 },
   weight: { regular: "400", medium: "500", semibold: "600", bold: "700" },
@@ -38,7 +37,7 @@ export const font = {
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;
 /** half steps (foundation.css --space-hair / --space-tight): label↔value inside a tile, gap in a chip */
 export const spaceHalf = { hair: 2, tight: 6 } as const;
-/** the rhythm of a screen (visual v2, founder 21.11): the screen's side padding 16, between cards 8, inside a card 16 (its rows 12),
+/** the rhythm of a screen (DS §12.12, founder 21.11): the screen's side padding 16, between cards 8, inside a card 16 (its rows 12),
  *  between blocks 20, a block's title → its content 10 */
 export const rhythm = { screen: 16, cardGap: 8, cardPad: 16, rowGap: 12, blockGap: 20, headGap: 10 } as const;
 
@@ -49,7 +48,6 @@ export const radius = {
   /** redesign #2348: calmer, iOS 26 inset-grouped */
   card: 22,
   inner: 14,
-  sheet: 28,
   tip: 8,
 } as const;
 
@@ -61,7 +59,6 @@ export const size = {
   /** Android touch target (Google Play / Material 48 dp) */
   hitMinAndroid: 48,
   /** visible button on a phone (--control-lg / --control-md-phone) */
-  /** redesign #2348: the phone's main / secondary button 50 (gloves, thumb; rule 3 — founder's decision pending) */
   /** founder 21.11 (#2350): «кнопку 50 я бы не делал» — compact 40, the touch zone stays 44 */
   controlLg: 40,
   controlMdPhone: 36,
@@ -69,7 +66,7 @@ export const size = {
   // #2350: основной размер значков 24 (основатель 21.11.2026: «измени на 24, не 22»); всё ×1,2 от прежних 12/16/20/24
   iconXs: 14,
   iconSm: 18,
-  iconMd: 24,
+  iconMd: 25,
   iconLg: 28,
   iconStroke: 1.75,
   statusbarH: 44,
@@ -193,14 +190,22 @@ export const gesture = {
 
 /* ---------- components.css ---------- */
 export const component = {
-  /** visual v2: the phone's capsule 40, the icon in it `glyph` 18 */
+  /** DS §12.12: the phone's capsule 40, the icon in it `glyph` 22 */
   button: { sm: 32, md: 36, phone: 40, hit: 44, glyph: 22 },
   field: { h: 40, phone: 44 },
+  /** #3430 (founder 02.12, #3478 «подпись поля уезжает вверх»; «делаем 44», «смещение должно уходить за поле»): the label sits inside
+   *  the field and, on focus / value, goes onto the frame's top line at `labelScale`; the frame is cut under it with `notchPad` of air
+   *  each side; the focus frame `focusW` wide (`ink`, not `acc`: `acc` on `in` is 1.27:1 in the light theme). The field keeps 44 / 40. */
+  floatField: { labelScale: 0.75, notchPad: 4, focusW: 2 },
   chip: { h: 24, px: 10 },
-  /** visual v2: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
+  /** DS §12.12: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
   segmented: { h: 36, pad: 3 },
   /** DS §8.7а (founder 23.11, MAP §12 п.8): a totals row «Скидка / Налог / Депозит» — the value field right in the row, `fieldW` wide; the sum a right-aligned column `sumW` (the fields of the rows stand in one column) */
   modeRow: { fieldW: 96, sumW: 80, titleW: 112 },
+  /** DS §8.7а (#2954, founder 26.11: «маленький переключатель… как тоггловый: процент влево, вправо доллар, по центру серый
+   *  выключенный»): the totals row's switch as a toggle — a track of `cell` per position, `h` high, the knob `knob`; the whole
+   *  toggle answers (each position a zone `cell` × 44); one line on 390: word (flex, ≥ `titleMinW`) · toggle · field `fieldNarrowW` · sum */
+  modeToggle: { cell: 30, h: 30, knob: 24, dot: 4, titleMinW: 64, fieldNarrowW: 80, sumMinW: 60 },
   /** a tab of a screen (pill); `fadeW` — the row of view tabs fades this wide at an edge that has more tabs past it (DS §9 А1п, #1343) */
   tab: { h: 30, fadeW: 32 },
   /** DS §9 А5 (spec 56 §3.3, wave 1а): the knob 18 (was 16), pad 2 inside the 1-px edge */
@@ -314,44 +319,62 @@ export const component = {
   /** a menu shows at most this many rows (the last one half — it scrolls); a longer list is a PickerSheet (DS А2, #1164) */
   menuMaxRows: 6.5,
   /** choosing a value (DS §9б, council 23.11.2026, #2412): the value menu is as wide as its words — `menuW`…`menuMaxW`, `menuGap` under
-   *  the field; a list (not a menu) opens past `menuMaxItems` items or a label longer than `menuMaxChars`, or when a row has a picture;
+   *  the field; a list (not a menu) opens past `menuMaxItems` items (6 — every row of a menu seen whole, DS Б0, #3635) or with the
+   *  big system text (`fontScale` ≥ 1,35), or for a label longer than `menuMaxChars`, or when a row has a picture;
    *  search from `searchFrom`; the picture of a part `thumb`; a colour's sample — `swatchField` in the field, `swatchRow` in the list */
-  select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 12, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
+  select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 6, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
+  /** arc colour picker (DS §9б.6а, sample S20, #3218; founder 02.12 #3555 «образцы большие… чтоб их сильнее было видно»; designer brainstorm
+   *  #3611): a card like a paper paint chip — the colour fills it, the name on a `strip.h` band at its foot; on a phone the card is `phoneShare`
+   *  of the width (not wider than `card.w`), `card.h` / `card.w` tall; the cards ride an arc `stepDeg` apart whose step is the card's width (`arcFor`), the side ones
+   *  shrink to `minScale` (on a phone they peek ≈ 30 at the edges: the arc length of a step ≈ the card). A tap on the centre card opens the full-screen sample. Snap — `motion.spring` */
+  arcPicker: { card: { w: 300, h: 375 }, phoneShare: 0.72, strip: { h: 64 }, stepDeg: 7, minScale: 0.85 },
   /** list cards (docs/specs/06-list-cards.md): option row in a picker sheet; narrowest figure tile */
   rowOption: 48,
+  /** a row of a choice window (DS §9в, #3388, #3429): `ChoiceRow` 48 (`rowOption`), with a subtitle `sub` 56; on the left an icon `iconMd` 25
+   *  or an avatar `avatar` 32 */
+  choiceRow: { sub: 56, avatar: 32 },
   tileMin: 78,
   /** choice controls (DS §9, spec 56 wave 1а): a tile of `OptionTile` (≈ 100 × 76, not wider than 120 — the row stays left on 1280, А2б); the «⊖» of a repeated value — visible 22,
    *  the zone 44 (А14а); its label button — not wider than 110 (the row on 390: ⊖ 36 + label 110 + 8 + field 204) */
   optionTile: { h: 76, maxW: 120 },
   valueIcon: 22,
   valueLabelMax: 110,
-  /* ---- prototype v2 (docs/design/BUILD-SPEC.md §1, BUILD-PLAN §1 поток А; approved by the lead №21, 21.11.2026) ---- */
+  /* ---- DS §12.11 (docs/design/BUILD-SPEC.md §1, BUILD-PLAN §1 поток А; approved by the lead №21, 21.11.2026) ---- */
   /** GroupedList / ListRow: a row from `h` 56 (initials 36 · title 15 · line 13); separators start `inset` 64 from the left (past the initials) */
-  /** `timeW` — the hour column of a row («8:30», as in the Plan; GroupRow `lead={{ time }}`) */
-  listRow: { h: 56, inset: 64, timeW: 52 },
-  /** StatTile (visual v2): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 15 in a circle `icon` 28
+  /** `timeW` — the hour column of a row («8:30», as in the Plan; GroupRow `lead={{ time }}`); `timeStackW` — the calendar's hour column
+   *  («8:30 AM» by TimeStack lg, GroupRow `lead={{ time, stack }}`, План «День» / «Неделя»): 60 holds «12:30» 17/700 tabular (48) + 2 +
+   *  the AM/PM column (7) with a margin (#3655, measured at 390). Both are MINIMUM widths: a larger system text grows the column (DS §4.3) */
+  listRow: { h: 56, inset: 64, timeW: 52, timeStackW: 60 },
+  /** StatTile (DS §12.12): two in a row `h` 112 (figure 26), three in a row `hSm` 92 (figure 18); the icon `glyph` 18 in a circle `icon` 28
    *  top left, the word 12 over the figure, the unit 12 paler; one tile of a screen may be the yellow one */
   statTile: { h: 112, hSm: 92, icon: 28, glyph: 18 },
-  /** DayStrip (visual v2): pills 46 × 64 (radius 23), 7 fill the 358 row with `gap` 6; the day 12/600 over the number 17/700, the «есть выезды» dot `dot` 4 */
+  /** DayStrip (DS §12.12): pills 46 × 64 (radius 23), 7 fill the 358 row with `gap` 6; the day 12/600 over the number 17/700, the «есть выезды» dot `dot` 4 */
   dayPill: { w: 46, h: 64, dot: 4, gap: 6 },
-  /** StatusPill (visual v2): 24 high (`chip.h`), radius 12, the icon `icon` 13 and the word 12/600, padding `padL` 7 · `padR` 9 */
-  statusPill: { icon: 16, padL: 7, padR: 9 },
-  /** CheckList (visual v2): the circle `dot` 20 (empty — a dashed `dash` 1.5 ring), a row `row` 34, one line `line` 1 on the left through the circles */
-  checkList: { dot: 20, row: 34, line: 1, dash: 1.5, glyph: 13 },
-  /** FigureRow «цифры справа» (visual v2): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 13, a value column `colW` 64 */
+  /** StatusPill: 24 high (`chip.h`), radius 12, the icon `icon` 16 and the word 13/600, padding `padL` 7 · `padR` 9; the badge that opens the
+   *  status menu (`StatusMenu`, DS А10) — `hMenu` 32 high with a field's frame, so it reads as a thing to press */
+  statusPill: { icon: 16, padL: 7, padR: 9, hMenu: 32 },
+  /** checklist with progress (DS §9 А4, sample S41 Task Progress Card, founder 02.12 #3480 «Сделано 3 из 7. Полоса прогресса.»; designer
+   *  #3260): the circle `dot` 22 (empty — a `mut` ring `dash` 1.5, done — `ink` with the check `glyph` 14), the row `row` 44 (a gloved
+   *  finger, rule 3); the progress bar `bar` 4 under «Сделано N из M» */
+  checkList: { dot: 22, row: 44, dash: 1.5, glyph: 14, bar: 4 },
+  /** FigureRow «цифры справа» (DS §12.12): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 13, a value column `colW` 64 */
   figureRow: { h: 64, icon: 40, iconRadius: 13, colW: 64 },
-  /** TimeSlot (visual v2): the hour column `timeW` 44 (hour 15/700, duration 12), the interval plate `interval` 26 of two halves, the notch `notch` 8 */
+  /** TimeSlot (DS §12.12): the hour column `timeW` 44 (hour 15/700, duration 12), the interval plate `interval` 26 of two halves, the notch `notch` 8 */
   /** `meridiem` — «AM»/«PM» in the interval plate: two letters in a column beside the hour, the column as high as a digit
-   *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 5 */
-  timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 5 },
+   *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 4.5;
+   *  `meridiemShift` 1 — the column moved down so its top and bottom meet the digits' top and bottom (founder 02.12, #3234: «криво стоит,
+   *  не в одной линии с цифрами… остаётся вертикально, но одного размера с цифрами»; measured on Manrope Bold 13: ±0.4 px);
+   *  `meridiemLg` 8 on `meridiemLineLg` 6, `meridiemShiftLg` 1 — the same column beside the big hour 17 of the calendar row's time lead (the Plan's
+   *  day and week), in proportion 17 / 13 (founder 02.12, #3653: «В календаре, да, должны быть, в столбик, AM, PM»; #3655) */
+  timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1, meridiemLg: 8, meridiemLineLg: 6, meridiemShiftLg: 1 },
   /** #2363 q72 (founder 21.11: вариант А): the estimate's «Итого» folds into a capsule on the right after scrolling down `down`
    *  24 pt; it opens again after scrolling up `up` 8 pt, at the very top, or by a tap */
   totalFold: { down: 24, up: 8 },
-  /** round buttons (visual v2): 40 in the header (on a `surf` card), `card` 32 inside a card, `quick` 44 in the quick-actions row with a 12 caption */
+  /** round buttons (DS §12.12): 40 in the header (on a `surf` card), `card` 32 inside a card, `quick` 44 in the quick-actions row with a 12 caption */
   roundButton: { header: 40, card: 32, quick: 44 },
-  /** the phone's tab bar (visual v2): 56 (`size.tabbarH`) + the bottom zone; the icon `icon` 22 over the word 12; the top `fade` 18 fades into `tab` */
-  /** `badge` 18 — the red count on «Лиды» (founder 21.11, #2363 q78), its number `badgeText` 11 */
-  tabBar: { icon: 26, fade: 18, badge: 18, badgeText: 11 },
+  /** the phone's tab bar (DS §12.12): 56 (`size.tabbarH`) + the bottom zone; the icon `icon` 22 over the word 12; the top `fade` 18 fades into `tab` */
+  /** `badge` 18 — the red count on «Лиды» (founder 21.11, #2363 q78); its number `badgeText` 12 = `font.minSize` (GoRix этап 3: было 11, ниже минимума) */
+  tabBar: { icon: 26, fade: 18, badge: 18, badgeText: 12 },
   /** app-only (#2214, DS §15.3б): the offline queue's thin line over the tab bar — its height (the hit area grows to 44 by Press) */
   queueLine: { h: 28 },
   /** QuickActions / IconRow: `row` — a circle 44 with a 12 label under it, the cell `labelW` 64, between cells `gap` 8; `inline` — a circle 36 (zone 44) in the address line */
@@ -362,12 +385,10 @@ export const component = {
   mainStep: { reasonGap: 4 },
   /** ObjectHeader: the folded header is not taller than `maxH` 104 (no status bar); after `collapseAt` 24 pt of scroll it shrinks to one line 44 */
   objectHeader: { maxH: 104, collapseAt: 24 },
-  /** HeaderActions (search, «＋», bell, «⋯»): a circle 36 without a fill, the zone 44 (BUILD-SPEC §1 HeaderActions) */
-  headerIcon: 36,
   /** the main button pinned at the bottom of an object / editor (MainStepBar, ActionBar): 44 full width (founder 21.11, #2350) */
   mainBar: 44,
   /**
-   * The one header (docs/design/visual-v2.html «Единая шапка», «Сворачивающаяся шапка»; app-only, not in the DS css yet).
+   * The one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка», «Сворачивающаяся шапка»; app-only, not in the DS css yet).
    * `row` — the icons row 48 under the status bar; `big` — the big block 64 (a 13 line + the 30 title, or «Имя | две строки»);
    * `bar` — the folded header, one line 52 (the editor's one line too); `circle` — the round header button 40 (`icon` 20, zone 44);
    * `sheetClose` — a sheet's «×» 32; `chevron` — the «⌄» 24 after a client's name; `avatarRing` — the root avatar's ring 1,5 (gap 2);
@@ -395,9 +416,9 @@ export const component = {
     foldScale: 0.57,
     /** the root avatar folded: 40 → 36 */
     avatarFold: 0.9,
-    /** the folded row's ground: the screen's `bg` at 92 % over a blur, and the hairline (v2 «свёрнутая строка» rgba … .92) */
+    /** the folded row's ground: the screen's `bg` at 92 % over a blur, and the hairline (DS «свёрнутая строка» rgba … .92) */
     plateAlpha: 0.92,
-    /** the bell's dot 8 (v2 «колокольчик (точка 8)»; the count is in its VoiceOver label) */
+    /** the bell's dot 8 (DS «колокольчик (точка 8)»; the count is in its VoiceOver label) */
     bellDot: 8,
     /**
      * `hold` — the big block stands still for the first pt of the scroll (root: 16 — «уезжает вверх на 48» over 16–64; object: 56 —
@@ -408,7 +429,7 @@ export const component = {
     object: { end: 112, actionsEnd: 48, actionsShift: 12, subFrom: 32, subEnd: 72, titleFrom: 56, titleFadeFrom: 80, parentFrom: 56, parentEnd: 80, miniFrom: 80, miniShift: 8, plateFrom: 96, plusFrom: 96, hold: 56, shiftX: 48 },
     flick: 1,
     slow: 0.25,
-    /** the web has no finger lifting: the scroll that stops this long (ms) between the ends is let go (v2 «Отпустил посередине») */
+    /** the web has no finger lifting: the scroll that stops this long (ms) between the ends is let go (DS «Отпустил посередине») */
     pauseMs: 120,
     /** the open contacts panel over a folded header closes when the page goes this far (pt) */
     panelCloseScroll: 8,
@@ -422,17 +443,6 @@ export const layout = { contentMax: 1200, formMax: 560, gridCols: { phone: 1, ta
 /* ---------- theme.css + status.css ---------- */
 export type ThemeName = "dark" | "light";
 export type StatusName = "ok" | "info" | "warn" | "bad" | "neutral";
-
-export interface GlowSpot {
-  /** position as fraction of the screen */
-  cx: number;
-  cy: number;
-  /** radius in px (ellipse rx/ry) */
-  rx: number;
-  ry: number;
-  color: string;
-  opacity: number;
-}
 
 /** the screen ground as a linear gradient (founder 21.11: «тёплый 100 %» in the accent picker); points are fractions of the screen */
 export interface GroundGradient {
@@ -466,13 +476,13 @@ export interface ThemeColors {
   accEdge: string;
   /** palette A: the accent as text or a link on a card (the fill colour is too light for text on the light theme) */
   accText: string;
-  /** visual v2: the accent as a quiet tone (16 % / 30 %) — a chosen day, the nearest interval, a not-main yellow: never a second fill */
+  /** DS §12.12: the accent as a quiet tone (16 % / 30 %) — a chosen day, the nearest interval, a not-main yellow: never a second fill */
   tint: string;
   /** a stronger tone (the first half of the nearest interval) */
   tint2: string;
-  /** visual v2 layers: the chosen cell, one step over `surf2` (the cell) */
+  /** DS §12.12 layers: the chosen cell, one step over `surf2` (the cell) */
   surf3: string;
-  /** visual v2: the 1-pt highlight along the top of a card (no frames) */
+  /** DS §12.12: the 1-pt highlight along the top of a card (no frames) */
   hl: string;
   /** a quiet line drawn inside a card (the checklist's line, the vertical bar of a header) */
   off: string;
@@ -480,7 +490,7 @@ export interface ThemeColors {
   dash: string;
   /** the phone's tab bar ground (the bar fades into it from the top) */
   tab: string;
-  /** DS Б8 (v2, #2214): the toast plate — the inverse of the screen (light theme: dark plate; dark theme: a lifted plate), its words and its «Вернуть» */
+  /** DS Б8 (DS, #2214): the toast plate — the inverse of the screen (light theme: dark plate; dark theme: a lifted plate), its words and its «Вернуть» */
   toast: string;
   onToast: string;
   toastAction: string;
@@ -492,7 +502,6 @@ export interface ThemeColors {
   blur: number;
   blurOverlay: number;
   blurTint: "dark" | "light";
-  glow: GlowSpot[];
   /** null — a flat `bg` */
   ground: GroundGradient | null;
   status: Record<StatusName, { fill: string; text: string; on: string }>;
@@ -501,12 +510,13 @@ export interface ThemeColors {
   drawing: { node: string; story: readonly [string, string, string, string] };
   /** a module's tape measure only (founder 09.11.2026, issue #674 — an exception to rule 2): the number
    *  or fraction under the tape's fixed mark stands on a pill of the main button's colours («как у нас кнопки»):
-   *  fill = acc, text = onAcc (≥ 4.5:1); nowhere else. `needle` — the red line the length is read at, full height with a notch
-   *  at both edges (founder 23.11.2026 «просто хочу красную», the 5th exception of rule 2, #2436/#2412); ≥ 3:1 to the tape */
-  tape: { markFill: string; markText: string; needle: string };
+   *  fill = acc, text = onAcc (≥ 4.5:1); nowhere else. `value` — the number or fraction right under the tape's centre, red and
+   *  bold (founder 01.12.2026, #3319: «не красная полосочка… значения просто краснели и становились жирными»; the 5th exception
+   *  of rule 2) = `status.bad.text` of the theme, ≥ 4.5:1 to the tape; no red line on the tape (was `needle`, 23.11, #2412) */
+  tape: { markFill: string; markText: string; value: string };
 }
 
-/** redesign #2348 (docs/design/2026-11-20-direction/06-decision.md): calm opaque surfaces, one cobalt accent,
+/** redesign #2348 (design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)): calm opaque surfaces, one cobalt accent,
  *  tonal status plates (fill = the plate, text = word and icon, on = text on the plate); the screen ground is a warm gradient (`ground`, founder 21.11) */
 export type AccentName = "yellow";
 /** founder 21.11.2026 (#2350, palette A, docs/design/palette.html): one muted yellow, the same in both themes */
@@ -557,7 +567,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     surf3: "#44464D",
     hl: "rgba(255,255,255,0.05)",
     off: "#4A4D54",
-    dash: "#8C9098",
+    dash: "#93979E", // GoRix этап 3 (опись 26.11): ≥ 3:1 и на выбранной ячейке surf3 (было 2.94)
     tab: "#1F2024",
     toast: "#44464D",
     onToast: "#EEEFF1",
@@ -569,7 +579,6 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "dark",
-    glow: [],
     // founder 21.11: «задний фон — градиент» → in the picker «Тёплый» 100 %: warm graphite at the top, deeper at the bottom (CSS 170°)
     ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#43392F" }, { offset: 0.55, color: "#26282C" }, { offset: 1, color: "#191A1D" }] },
     status: {
@@ -580,7 +589,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       neutral: { fill: "#3A3C42", text: "#B9BCC4", on: "#EEEFF1" },
     },
     drawing: { node: "#F4F5F7", story: ["#7FD4FF", "#FF8FD0", "#D59BFF", "#7CEBC6"] },
-    tape: { markFill: "#E2C15E", markText: "#1C1A12", needle: "#FF453A" },
+    tape: { markFill: "#E2C15E", markText: "#1C1A12", value: "#F09A90" },
   },
   light: {
     /** 60/30/10, soft grey — never pure white; founder 21.11: «очень белая, режет глаза» → toned down (bg lum 0.81 → 0.68), contrast checked */
@@ -607,7 +616,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     surf3: "#C4C5BF",
     hl: "rgba(255,255,255,0.50)",
     off: "#B7B8B2",
-    dash: "#6F7279",
+    dash: "#65686E", // GoRix этап 3: ≥ 3:1 и на surf3 (было 2.77)
     tab: "#E3E4DE",
     toast: "#26282C",
     onToast: "#EEEFF1",
@@ -619,7 +628,6 @@ export const themes: Record<ThemeName, ThemeColors> = {
     blur: 20,
     blurOverlay: 24,
     blurTint: "light",
-    glow: [],
     ground: { x1: 0.41, y1: 0, x2: 0.59, y2: 1, stops: [{ offset: 0, color: "#E1D9CA" }, { offset: 0.55, color: "#D6D7D1" }, { offset: 1, color: "#BBBCB6" }] },
     status: {
       ok: { fill: "#DCEBDF", text: "#1B6034", on: "#1B6034" },
@@ -629,13 +637,41 @@ export const themes: Record<ThemeName, ThemeColors> = {
       neutral: { fill: "#CDCEC8", text: "#3E4147", on: "#17181B" },
     },
     drawing: { node: "#111215", story: ["#0B6290", "#A0327A", "#7A3DB8", "#0B6E50"] },
-    tape: { markFill: "#E2C15E", markText: "#1C1A12", needle: "#D70015" },
+    tape: { markFill: "#E2C15E", markText: "#1C1A12", value: "#9A2C22" },
   },
 };
 
 /** Printed documents (estimate, invoice, receipt PDF): white paper, light-theme ink. Paper never follows the dark theme.
- *  Mirror of design/naryad-ds/tokens/print.css. Three document styles (docs/specs/07 §2.2 В, §3.4);
+ *  Mirror of design/gorix-ds/tokens/print.css. Three document styles (docs/specs/07 §2.2 В, §3.4);
  *  the brand band colour is the company's setting (brand.color), tokens hold only sizes and positions. */
+/**
+ * GoRix этап 3 «Основа» (опись 26.11.2026, работа на улице): «Повышение контраста» — iOS «Настройки → Универсальный доступ →
+ * Дисплей и размер текста → Повышение контраста» (darker system colors), Android «Текст с высоким контрастом», веб
+ * `prefers-contrast: more`. Включено в системе — серые слова и слова статусов берут эти цвета: тот же оттенок, только
+ * светлота (design-reviewer 27.11: оттенки статусов должны остаться различимы). Светлая тема — ≥ 7:1 на всех поверхностях
+ * (bg, surf, surf2, surf3) и на заливке статуса; тёмная — ≥ 7:1 на экране и карточке (bg, surf), где живут слова.
+ * Жёлтые слова (`accText`) и красный кружок «Лиды» (правило 2, исключение 4) режим не трогает. Обычный вид не меняется.
+ * Проверяет contrast.test.ts.
+ */
+export const highContrast: Record<ThemeName, { mut: string; status: Record<StatusName, string> }> = {
+  dark: {
+    mut: "#BDC0C7",
+    status: { ok: "#86D3A0", info: "#89CAD5", warn: "#E8B780", bad: "#F3AFA7", neutral: "#BDC0C7" },
+  },
+  light: {
+    mut: "#33353A",
+    status: { ok: "#113D21", info: "#093B45", warn: "#542B04", bad: "#641C16", neutral: "#33353A" },
+  },
+};
+
+/** the theme's colours with «Повышение контраста» laid over them (the status word and its word-on-plate both take it) */
+export function withHighContrast(c: ThemeColors, name: ThemeName): ThemeColors {
+  const h = highContrast[name];
+  const status = { ...c.status } as ThemeColors["status"];
+  for (const k of Object.keys(h.status) as StatusName[]) status[k] = { ...c.status[k], text: h.status[k], on: k === "neutral" ? c.status[k].on : h.status[k] };
+  return { ...c, mut: h.mut, status };
+}
+
 export type PrintStyleName = "classic" | "modern" | "compact";
 export interface PrintStyle {
   fontPt: { title: number; heading: number; body: number; small: number };
@@ -672,15 +708,19 @@ export const print = {
 } as const;
 
 /** Status glyph (DS: always icon + word): its own glyph in a circle (ok ✓, info i, warn △, bad ×, neutral — an empty circle; #2350). */
-/** sizes on the drawing canvas (design/naryad-ds/tokens/foundation.css --draw-*): line widths, a downspout, a node,
- *  the gap between a length label and its line; colours are themes[t].drawing */
-export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5 } as const;
+/** sizes on the drawing canvas (design/gorix-ds/tokens/foundation.css --draw-*): line widths, a downspout, a node,
+ *  the gap between a length label and its line; colours are themes[t].drawing;
+ *  a run's guard (a module's drawing, #3352): cross ticks of the line's own colour every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
+ *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick — no new colour (rule 2);
+ *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`) */
+export const drawing = { runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 6, guardTickW: 1.5, guardTickLen: 10, removeDash: 6, removeGap: 4, removeW: 2, endCapLen: 14, endCapW: 3 } as const;
 /** the drawing on paper (foundation.css --draw-print-*; a module's measurement sheet, its PDFs, the estimate's page, #739):
  *  sizes in sheet units — the sheet is `sheetW` wide and scales to the screen or the page; colours are `print`;
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;
  *  `panelMin`: a contour drawn smaller than this on the shared scale gets its own panel and scale (#1091), `panelGap`: between panels; `insetFrac`: a section drawn shorter than this part of the panel's width gets an enlarged inset (#1190), `insetW` × `insetH`: its frame, `insetSheetFrac`: at most this part of a narrow sheet's width (wider only for long words) */
 export const drawingPrint = {
   sheetW: 800, pageW: 420, margin: 24, runW: 2.5, thinW: 1, dimOff: 30, dimStep: 18, extGap: 4, tick: 5, numR: 10, dsR: 6, font: 13, fontSm: 11, stampH: 76, scalePx: 120, panelMin: 120, panelGap: 28, insetFrac: 0.1, insetW: 190, insetH: 96, insetSheetFrac: 0.5,
+  guardTickStep: 4, guardTickW: 0.75, guardTickLen: 6, removeDash: 4, removeGap: 3, endCapLen: 9, endCapW: 1.5,
 } as const;
 
 /**
@@ -715,5 +755,5 @@ export function statusGlyph(status: StatusName, draft?: boolean): "ok" | "info" 
 /** Estimate follow-up thresholds. Lead thresholds are company settings (apps/mobile/src/features/leadSettings.ts), not tokens. */
 export const timing = { estimateWarnDays: 2, estimateBadDays: 5 } as const;
 
-export const tokens = { font, space, spaceHalf, rhythm, radius, size, motion, z, component, breakpoint, layout, themes, statusIcon, timing, print, drawing, drawingPrint, shopSheet } as const;
+export const tokens = { font, space, spaceHalf, rhythm, radius, size, motion, z, component, breakpoint, layout, themes, highContrast, statusIcon, timing, print, drawing, drawingPrint, shopSheet } as const;
 export type Tokens = typeof tokens;

@@ -2,16 +2,23 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { space } from "@octo/design-tokens";
-import { parseMoneyToCents, parsePctToBps, parsePctToPpm, parseQty, ppmToPctText } from "@octo/estimating-engine";
+import { parsePctToPpm, parseQty, ppmToPctText } from "@octo/estimating-engine";
+import { needsResync, parseBps, parseBpsUpTo, parseCents, showSavedOnLeave, typedValue, type Parsed } from "@/ui/numberInput";
 import { useI18n } from "@/i18n";
-import { TextField } from "@/ui/controls";
+import { labelInside, registerFloatField, TextField } from "@/ui/controls";
 import { NumberBar } from "@/ui/numberField";
+import { withOptional } from "@/ui/floatLabelRule";
 import { T } from "@/ui/primitives";
 import { useFieldColumn } from "@/ui/surfaces";
 
-export function Labeled({ label, children, flex = 1 }: { label: string; children: ReactNode; flex?: number }) {
+export function Labeled({ label: word, children, flex = 1, optional }: { label: string; children: ReactNode; flex?: number; /** #3760 (DS §11 п.4): « · необязательно» after the label (`isOptionalField`) */ optional?: boolean }) {
   // in a column of fields (`FieldGroup`) the field takes its own height; in a row it shares the width (#1411)
   const column = useFieldColumn();
+  const { t } = useI18n();
+  const label = withOptional(word, optional, t("w3760.optional"));
+  // #3760 wave 1 (DS §11 п.5): one text field — its label goes inside it and moves up (the floating label); no caption over it
+  const inside = labelInside(label, children);
+  if (inside) return <View style={{ flex: column ? undefined : flex }}>{inside}</View>;
   return (
     <View style={{ flex: column ? undefined : flex, gap: space[1] }}>
       <T v="caption" tone="mut">
@@ -63,23 +70,59 @@ function useTotalBar(note: string | undefined) {
   return { accessoryID: on ? id : undefined, bar: on ? <NumberBar id={id} arrows={false} note={note} /> : null };
 }
 
-export function MoneyField({ cents, onChange, placeholder, big, label, testID, a11yLabel, unit, focusNow, onTyping, barNote }: { cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; testID?: string } & InRow) {
-  const f = useSynced(cents, centsToText, (s) => (s.trim() === "" ? 0 : parseMoneyToCents(s)), onChange);
+/**
+ * #869: a money or percent field reads the text the way NumberField does (DS А6.2, `ui/numberInput.ts`): «12,50» is 12.50 (an
+ * iPhone in a region with a decimal comma), «1,250.00» is 1250; «-5», «1e5», «abc» or a percent above the ceiling change
+ * nothing — the field says so under itself (in a totals row the field is too narrow: there it only keeps the saved value) and,
+ * left, shows the value that is saved again. An unfinished «12,» waits. Empty is 0.
+ */
+function useParsedNumber(value: number, toText: (v: number) => string, parse: (s: string) => Parsed<number>, onChange: (v: number) => void, onBad?: (bad: boolean) => void) {
+  const [text, setText] = useState(() => toText(value));
+  useEffect(() => {
+    // external change (catalog pick, undo) → show it; keep what the person is typing when it says the same value
+    if (needsResync(parse(text), value, 0)) setText(toText(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  const parsed = parse(text);
+  const bad = parsed.state === "bad";
+  // the screen must not act on the saved value while the field says it is wrong (a sheet's button goes off)
+  useEffect(() => {
+    onBad?.(bad);
+  }, [bad, onBad]);
+  return {
+    text,
+    bad,
+    /** leaving: a text that is not the value (bad, unfinished) shows the saved value again */
+    leave: () => {
+      if (showSavedOnLeave(parsed)) setText(toText(value));
+    },
+    set: (s: string) => {
+      setText(s);
+      const v = typedValue(parse(s));
+      if (v !== null) onChange(v);
+    },
+  };
+}
+
+export function MoneyField({ cents, onChange, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad }: { cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: (bad: boolean) => void } & InRow) {
+  const { t } = useI18n();
+  const f = useParsedNumber(cents, centsToText, parseCents, onChange, onBad);
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} big={big} prefix={big || unit ? "$" : undefined} label={label} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} onFocus={onTyping && (() => onTyping(true))} onBlurText={onTyping && (() => onTyping(false))} accessoryID={tb.accessoryID} />
+      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} error={f.bad && !unit ? t("num.bad.money") : undefined} onFocus={onTyping && (() => onTyping(true))} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} />
       {tb.bar}
     </>
   );
 }
 
-export function PctField({ bps, onChange, placeholder, a11yLabel, unit, focusNow, onTyping, barNote }: { bps: number; onChange: (b: number) => void; placeholder?: string } & InRow) {
-  const f = useSynced(bps, bpsToText, (s) => (s.trim() === "" ? 0 : parsePctToBps(s)), onChange);
+export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, unit, focusNow, onTyping, barNote, maxBps, onBad, testID }: { bps: number; onChange: (b: number) => void; placeholder?: string; testID?: string; /** #3760: the label inside the field (DS §11 п.5; `Labeled` sets both) */ label?: string; float?: boolean; /** #869: the ceiling (10000 = 100 %); above it is an error, not a cut */ maxBps?: number; /** #869: the text is not a percent now */ onBad?: (bad: boolean) => void } & InRow) {
+  const { t } = useI18n();
+  const f = useParsedNumber(bps, bpsToText, (s) => (maxBps === undefined ? parseBps(s) : parseBpsUpTo(s, maxBps)), onChange, onBad);
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} onFocus={onTyping && (() => onTyping(true))} onBlurText={onTyping && (() => onTyping(false))} accessoryID={tb.accessoryID} />
+      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? "0"} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} error={f.bad && !unit ? t("num.bad.percent") : undefined} onFocus={onTyping && (() => onTyping(true))} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} />
       {tb.bar}
     </>
   );
@@ -108,3 +151,6 @@ export function QtyField({ qty, onChange }: { qty: string; onChange: (q: string)
   const f = useSynced(qty, (q) => q, (s) => parseQty(s), onChange);
   return <TextField type="number" value={f.text} onChangeText={f.set} placeholder="1" />;
 }
+
+// #3760: a sum and a percent are one TextField inside — a caption over them goes inside the field (DS §11 п.5)
+registerFloatField(MoneyField, PctField);

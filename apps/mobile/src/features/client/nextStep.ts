@@ -6,7 +6,7 @@
  * the job's contract statement, the invoice's «Принять оплату»); no business rule is changed here.
  * Tested in test/clientNextStep.test.ts.
  */
-import { contractStatement } from "@octo/estimating-engine";
+import { contractStatement, D, dec } from "@octo/estimating-engine";
 import type { Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { contractInvoices, contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
@@ -90,23 +90,25 @@ export function clientCurrent(step: NextStep | null, estimates: Estimate[], jobs
   return { doc, jobs: jobs.filter((j) => j.status !== "done" && !j.cancelledAt) };
 }
 
-/* ---------- prototype v2 (client-card.html, BUILD-SPEC §2.4): the five sections, «Сейчас», the tiles, the main step ---------- */
+/* ---------- DS §12.11 (client-card.html, BUILD-SPEC §2.4): the five sections, «Сейчас», the tiles, the main step ---------- */
 
 /**
- * The client's sections (visual v2 «Клиент», #2350): Обзор · Работы · Сметы · Счета · Объекты · Журнал — one strip that scrolls
- * sideways. Contacts live in the header's «⌄» panel. «Сметы» and «Счета» are their own sections (v2), not chips inside «Работы».
+ * The client's sections (DS §12.12 «Клиент», #2350): Обзор · Работы · Сметы · Счета · Объекты · Журнал — one strip that scrolls
+ * sideways. Contacts live in the header's «⌄» panel. «Сметы» and «Счета» are their own sections (DS), not chips inside «Работы».
  */
 export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "visits" | "places" | "log";
 
 /**
  * The sections a role sees: the tech — Обзор · Выезды · (Объекты) · Журнал (no money, no estimates, canSeeClientMoney); the office and
  * sales — Обзор · Работы · Сметы · (Счета, once there is money: an invoice, a payment, an advance or something left to bill) ·
- * Выезды · (Объекты) · Журнал. «Объекты» only with two places or more: one address is the header's panel and «Маршрут» (nothing twice, #2350).
+ * Выезды · (Объекты) · Журнал. «Объекты» from ONE place (#3068, founder 27.11: «заходить в объекты и видеть объект 1, объект 2…»):
+ * the access, the people, the notes and the jobs of a place live there and nowhere else, so a client with one place keeps them
+ * (crm-review: one address only → no gate code anywhere); no place — no section.
  */
-export function clientSectionKeys(role: Role, hasMoney: boolean, manyPlaces = true): ClientSectionKey[] {
-  const places: ClientSectionKey[] = manyPlaces ? ["places"] : [];
+export function clientSectionKeys(role: Role, hasMoney: boolean, placeCount = 1): ClientSectionKey[] {
+  const places: ClientSectionKey[] = placeCount > 0 ? ["places"] : [];
   if (role === "tech") return ["overview", "work", ...places, "log"];
-  // #2363 q76 (founder 21.11: «А, Выезды»): the office sees the client's visits as their own section after «Счета» (visual v2 макет 3)
+  // #2363 q76 (founder 21.11: «А, Выезды»): the office sees the client's visits as their own section after «Счета» (DS §12.12 макет 3)
   return ["overview", "work", "estimates", ...(hasMoney ? (["money"] as const) : []), "visits", ...places, "log"];
 }
 
@@ -116,8 +118,10 @@ export function clientSectionOf(v: unknown): ClientSectionKey {
     case "work":
     case "jobs":
     case "leads":
-    case "visits":
       return "work";
+    // #2363 q76 made «Выезды» its own section: an address `?tab=visits` is that section, not «Работы» (#3060 п.3 — the chip opened «Работы»)
+    case "visits":
+      return "visits";
     case "estimates":
       return "estimates";
     case "money":
@@ -139,7 +143,7 @@ export function clientSectionOf(v: unknown): ClientSectionKey {
 }
 
 /**
- * «Тройка цифр» of the «Сейчас» card (visual v2 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»): the job's contract, what
+ * «Тройка цифр» of the «Сейчас» card (DS §12.12 «Клиент»: «Смета $3,420 · Оплачено $342 · Остаток $3,078»): the job's contract, what
  * is paid on it and what is left — by the engine's contract statement (rule 8) over the contract's own invoices (#2486: a
  * standalone or recurring one is outside it), the void invoices left out. A job without a sum — none.
  */
@@ -147,6 +151,19 @@ export function jobFigures(job: Job, invoices: Invoice[]): { contract: number; p
   if (job.amountCents <= 0) return null;
   const st = jobStatement(job, invoices);
   return { contract: st.contract, paid: st.paid, remaining: st.remaining };
+}
+
+/**
+ * The trio as an overview shows it — whole dollars (#3029), adding up (#3631): «Смета» and «Оплачено» rounded half up by the engine
+ * (rule 8), «Остаток» the difference of the two shown sums, so «$201 · $101 · $100», never «$201 · $101 · $101». Less than a dollar
+ * left keeps its own cents (never «$0» while something is owed). Only the showing: the statement itself stays in exact cents.
+ */
+export function wholeFigures(f: { contract: number; paid: number; remaining: number }): { contract: number; paid: number; remaining: number } {
+  const whole = (c: number) => (Math.abs(c) < 100 ? c : dec(c).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).mul(100).toNumber());
+  const contract = whole(f.contract);
+  const paid = whole(f.paid);
+  const remaining = f.remaining < 100 ? f.remaining : Math.max(0, contract - paid);
+  return { contract, paid, remaining };
 }
 
 /**
@@ -274,7 +291,7 @@ export function clientMainStep(o: { role: Role; state: ClientState; step: NextSt
 }
 
 /**
- * «Работа · 3 из 5 · 62 %» (visual v2 макеты 3–4, #2350 — progress in words, no bar): the items of the job's visits' checklists
+ * «Работа · 3 из 5 · 62 %» (DS §12.12 макеты 3–4, #2350 — progress in words, no bar): the items of the job's visits' checklists
  * ticked of all of them; a job with no checklist counts its visits closed of all. Nothing to count — null.
  */
 export function workProgress(visits: { checklist: { done?: boolean }[]; step: string; closed?: boolean }[]): { done: number; total: number; pct: number } | null {

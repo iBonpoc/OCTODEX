@@ -1,5 +1,5 @@
 /**
- * «Главная» v2 (#2350): the period switch, «Получено» and the funnel live in the folded «Подробнее» (`today-details`, the choice is
+ * «Главная» DS (#2350): the period switch, «Получено» and the funnel live in the folded «Подробнее» (`today-details`, the choice is
  * kept in `octo.todayDetails.v1`). openDetails(page) opens it when shut and waits for its body; the parts are found by testID:
  * the tabs `today-period-<today|week|month>`, the funnel rows `today-f-<leads|sent|signed>`, the columns `received-chart`.
  */

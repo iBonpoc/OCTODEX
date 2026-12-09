@@ -60,6 +60,8 @@ export function RefundSheet({
   const max = refundable(payment);
   const stripe = viaStripe(payment);
   const [amount, setAmount] = useState(max);
+  // #869: the field's text is not a sum — nothing is refunded on the sum that stood before
+  const [badAmount, setBadAmount] = useState(false);
   const [kind, setKind] = useState<RefundKind>("goodwill");
   const [reason, setReason] = useState("");
   const [step, setStep] = useState<"form" | "confirm">("form");
@@ -84,7 +86,7 @@ export function RefundSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
   const split = refundSplit(amount, invoice);
-  const valid = amount > 0 && amount <= max;
+  const valid = amount > 0 && amount <= max && !badAmount;
   const needReason = kind === "other" && !reason.trim();
 
   const confirm = async () => {
@@ -138,6 +140,7 @@ export function RefundSheet({
           <Labeled label={t("mny.refund.amount", { max: money(max) })}>
             <MoneyField
               cents={amount}
+              onBad={setBadAmount}
               onChange={(c) => {
                 setAmount(c);
                 setKey(newRefundKey());

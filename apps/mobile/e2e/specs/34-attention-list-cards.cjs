@@ -1,13 +1,14 @@
 const { dueKey, todayKey } = require("../companyTime.cjs");
 /**
- * «Требует внимания» (step 10а, PR7 → prototype v2 #2350 макет 1), every view (3 widths × 2 themes), by testID:
+ * «Требует внимания» (step 10а, PR7 → DS §12.11 #2350 макет 1), every view (3 widths × 2 themes), by testID:
  * - «Главная»: «Требует действия» is the 2 × 2 tiles; «Должны» (`tile-owed`) = what every owed invoice still owes, with the count
  *   of the overdue ones (by the company's day) — and it opens exactly those debts (`/invoice?f=owed`); «Лиды без ответа» opens the leads;
  *   «Все ›» (`home-attention-all`) opens «Разбор»;
  * - «Разбор»: the rest of the queue are cards that open their record;
  * - a technician never gets «Главная» of the office / «Разбор» (route guard → his visits, no tiles, no debts); no «…».
  */
-const whole = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+// #2888: the app shows money always with cents (founder #2672)
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
 
 exports.run = async (h) => {
   const p = h.page;
@@ -23,7 +24,9 @@ exports.run = async (h) => {
   const late = owed.filter((i) => dueKey(i.dueDate) < today);
   const sum = owed.reduce((s, i) => s + owes(i), 0);
   const tile = (await tid("tile-owed").innerText()).replace(/\n/g, " | ");
-  h.expect(tile.includes(whole.format(Math.round(sum / 100))), `«Должны» = ${whole.format(Math.round(sum / 100))}: ${tile}`);
+  // #3029/#3030: a tile is an overview — whole dollars (half up); the figure stands whole, not as a prefix of «$2,800.50»
+  const whole = (c) => (Math.abs(c) < 100 ? `$${(Math.abs(c) / 100).toFixed(2)}` : `$${Math.floor((Math.abs(Math.round(c)) + 50) / 100).toLocaleString("en-US")}`);
+  h.expect(new RegExp(`${whole(sum).replace(/[$.]/g, "\\$&")}(?![.\\d])`).test(tile), `«Должны» = ${whole(sum)}: ${tile}`);
   if (late.length) h.expect(new RegExp(`${late.length} просроч`).test(tile), `«${late.length} просроч.» on the tile: ${tile}`);
   h.expect(!/…|\.\.\./.test(await tid("today-attention").innerText()), "no «…» in «Требует действия»");
   await h.shot("today");
@@ -61,6 +64,6 @@ exports.run = async (h) => {
     await tid("visits").waitFor({ timeout: 8000 });
     const body = await shownText();
     h.expect((await shownCount('[data-testid="tile-owed"]')) === 0 && (await shownCount('[data-testid="today-tiles"]')) === 0, `tech: no office tiles after ${path}`);
-    h.expect(!/Должны/.test(body) && !body.includes(whole.format(Math.round(sum / 100))), `tech sees no debts after ${path}`);
+    h.expect(!/Должны/.test(body) && !body.includes(usd.format(sum / 100)), `tech sees no debts after ${path}`);
   }
 };

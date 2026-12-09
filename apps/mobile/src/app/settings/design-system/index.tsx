@@ -1,6 +1,5 @@
 import { View } from "react-native";
-import { Redirect, router } from "expo-router";
-import { useStore } from "@/data/store";
+import { router } from "expo-router";
 import { useI18n } from "@/i18n";
 import { Icon, T } from "@/ui/primitives";
 import { Card, Divider, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
@@ -8,9 +7,9 @@ import { space } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { ShowcaseThemeField } from "@/features/showcase/ThemeSwitch";
 import { canSeeShowcase } from "@/features/showcase/access";
+import { useDevMode } from "@/features/devMode";
+import { PageNotFound } from "@/ui/emptyStates";
 import { SCREENS } from "@/features/showcase/registry";
-import { useGraphiteFlag } from "@/features/showcase/graphite/flag";
-import { ToggleRow } from "@/ui/toggleRow";
 
 /**
  * «Дизайн-система» — the showcase (#1093, founder 11.11–12.11.2026): the first screen is the list of its sections,
@@ -25,10 +24,15 @@ const GROUPS: { id: "tokens" | "parts"; title: DictKey }[] = [
 
 export default function DesignSystemShowcase() {
   const { t } = useI18n();
-  const { mode, role } = useStore();
-  const [graphite, setGraphite] = useGraphiteFlag();
-  // the showcase is the company owner's (and the demo's): the Settings row is hidden for others, the address checks too
-  if (!canSeeShowcase(mode, role)) return <Redirect href="/settings" />;
+  const dev = useDevMode();
+  // only for developers (founder 02.12.2026, #3379): without the developer mode the address is «Страницы нет», as an unknown one
+  if (!dev.ready) return null;
+  if (!canSeeShowcase(dev.on))
+    return (
+      <Screen title={t("empty.page")}>
+        <PageNotFound titled={false} />
+      </Screen>
+    );
   return (
     <Screen title={t("ds.title")} back={() => (router.canGoBack() ? router.back() : router.replace("/settings"))}>
       <View testID="showcase-intro">
@@ -37,7 +41,7 @@ export default function DesignSystemShowcase() {
       <ShowcaseThemeField />
       {/* #2745 (founder 25.11, #2744): the tokens are rows again — a group of their own above the parts made of them */}
       {GROUPS.map((g) => {
-        const rows = SCREENS.filter((s) => !s.hidden && (!s.pilot || graphite) && (s.group === "tokens") === (g.id === "tokens"));
+        const rows = SCREENS.filter((s) => !s.hidden && (s.group === "tokens") === (g.id === "tokens"));
         return (
           <View key={g.id} style={{ gap: space[3] }}>
             <SectionTitle title={t(g.title)} />
@@ -60,10 +64,6 @@ export default function DesignSystemShowcase() {
           </View>
         );
       })}
-      {/* «Графит» — пилот #2254, не правило: off by default, this device only */}
-      <Card>
-        <ToggleRow testID="showcase-graphite-flag" label={t("ds.gr.flag")} caption={t("ds.gr.flagHint")} value={graphite} onChange={setGraphite} />
-      </Card>
     </Screen>
   );
 }

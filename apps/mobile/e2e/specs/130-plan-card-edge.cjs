@@ -1,7 +1,7 @@
 const { planShowDone } = require("../planFilters.cjs");
 const { addDays, atMinute, todayKey } = require("../companyTime.cjs");
 /**
- * «План» rows (v2 #2350: the Week's GroupRow `plan-row-<id>` — was the list card ListCard of step 10а), every view.
+ * «План» rows (DS #2350: the Week's GroupRow `plan-row-<id>` — was the list card ListCard of step 10а), every view.
  * - a visit: the hour on the left, the client is the title, the status a pill in words («Запланирован» says nothing);
  * - a visit nobody is on: the row's own «Назначить» (`plan-assign-<id>`) and «Не назначено · N» under the day → the sheet with
  *   «Завтра» and «Назначить» (`plan-unassigned-assign-<id>`);
@@ -44,7 +44,10 @@ exports.run = async (h) => {
   const site = rowOf("v130-site");
   await site.scrollIntoViewIfNeeded();
   const siteText = await flat(site);
-  for (const w of ["10:00", "PM", ids.site, "На месте"]) h.expect(siteText.includes(w), `the visit row shows «${w}»: ${JSON.stringify(ids)} ${siteText.slice(0, 300)}`);
+  for (const w of ["10:00", ids.site, "На месте"]) h.expect(siteText.includes(w), `the visit row shows «${w}»: ${JSON.stringify(ids)} ${siteText.slice(0, 300)}`);
+  // #3655: «PM» is two small letters in a column beside «10:00» (TimeStack) — the row says «10:00 PM» whole to a screen reader
+  const siteSaid = (await site.getAttribute("aria-label")) || "";
+  h.expect(/^10:00 PM, /.test(siteSaid), `the row says «10:00 PM» first: ${siteSaid}`);
   h.expect(!siteText.includes("…"), "no «…» on the row");
   h.expect(!/Накладка/.test(siteText), "the control is clean: no overlap sign");
 

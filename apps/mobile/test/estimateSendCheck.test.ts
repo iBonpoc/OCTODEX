@@ -105,6 +105,12 @@ describe("beforeSend (C5)", () => {
     const r = beforeSend(db, { customerId: "x", status: "draft", doc: d }, { force: true });
     expect(r.ok && r.resave?.settings.tax.enabled).toBe(false);
   });
+  it("#3058 / #3162: the sample price is said only before the first send — a draft that went out before is not stopped by it", () => {
+    const first = { customerId: "a", status: "draft" as const, doc: docOf([testPrice("tp")]) };
+    expect(beforeSend(db, first)).toMatchObject({ ok: false, reason: "lines", canForce: true });
+    expect(beforeSend(db, { ...first, lastSentAt: "2026-11-25T18:00:00.000Z" })).toEqual({ ok: true });
+    expect(beforeSend(db, { ...first, sentAt: "2026-11-25T18:00:00.000Z" })).toEqual({ ok: true });
+  });
   it("a clean estimate goes as before", () => {
     expect(beforeSend(db, { customerId: "a", status: "draft", doc: docOf([line("a"), line("m", { source: src() })]) })).toEqual({ ok: true });
     expect(beforeSend(db, { customerId: "a", status: "draft" })).toEqual({ ok: true });

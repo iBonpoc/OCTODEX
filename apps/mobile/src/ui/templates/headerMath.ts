@@ -1,5 +1,5 @@
 /**
- * The one header's motion, pure (docs/design/visual-v2.html «Сворачивающаяся шапка»; rule 27а — the math is tested, the phone is
+ * The one header's motion, pure (design/gorix-ds/GORIX-DS.md §12.12 «Сворачивающаяся шапка»; rule 27а — the math is tested, the phone is
  * not a browser). The scroll leads, not a timer: every look below is a function of the page's scroll `y` alone, so a finger that
  * stops halfway holds the header halfway, and a bounce above 0 is the open header. Only transform and opacity (LAYOUT-RULES §8 п.5).
  *
@@ -35,14 +35,33 @@ const lerp = (from: number, to: number, p: number) => {
 };
 
 /**
- * The one-line title's scale (v2: «сжимается до 22,5 по fitMinScale, потом «…»»): its natural width `nat` in the `room` it has —
+ * The one-line title's scale (DS: «сжимается до 22,5 по fitMinScale, потом «…»»): its natural width `nat` in the `room` it has —
  * 1 when it fits, down to `font.fitMinScale` (30 → 22,5); past that the caller cuts it with «…» at that scale. Not measured — 1.
  */
-export function fitScale(nat: number, room: number): number {
+export function fitScale(nat: number, room: number, min: number = font.fitMinScale): number {
   "worklet";
   if (!(nat > 0) || !(room > 0) || room >= nat - 0.5) return 1;
-  return Math.max(font.fitMinScale, room / nat);
+  return Math.max(min, room / nat);
 }
+
+/**
+ * #3697: a one-line fit's natural width belongs to the text (and the system text size) it was measured for. Read for another text it
+ * is 0 — «measure again» in the SAME drawing that shows the new words (the measuring layer is keyed by `fitKey` and remounts, so its
+ * layout comes again). A reset by an effect after the drawing missed it: the layer had already laid out the new words with no
+ * `onLayout` on it, nothing changed after the reset, and the text stayed in its measuring box («Итого $1,(» on 390).
+ */
+export type FitMeasure = { key: string; w: number };
+export const fitKey = (text: string, fontScale: number): string => `${fontScale}|${text}`;
+export function natFor(m: FitMeasure, key: string): number {
+  return m.key === key ? m.w : 0;
+}
+/** the box's width while it is (re)measured: the last measured width (the box never collapses to a space's width between two
+ *  sums — 308 caught «$123,456.78» in a 5-wide box), nothing at the first drawing */
+export const fitBoxWidth = (m: FitMeasure, nat: number): number | undefined => (nat > 0 ? nat : m.w > 0 ? m.w : undefined);
+/** the room the box had, read only for the width it was laid out at (`box`): a room measured for another width (the box while
+ *  re-measuring) would shrink the new words into the old box for a frame — unknown instead (scale 1, the box clips) */
+export type FitRoom = { box: number | undefined; w: number };
+export const roomFor = (r: FitRoom, box: number | undefined): number => (r.box === box ? r.w : 0);
 
 /** where the header is folded (pt of scroll); an editor never folds */
 export function foldEnd(kind: HeaderKind): number {
@@ -248,7 +267,7 @@ export function reducedFrame(kind: HeaderKind, p: number): HeaderFrame {
 }
 
 /**
- * The sticky strip under the pinned row (v2: the sections strip / the segment stick to the row's bottom): the scroll's own sticking
+ * The sticky strip under the pinned row (DS: the sections strip / the segment stick to the row's bottom): the scroll's own sticking
  * holds a strip at the page's top edge; the row covers the first `off` pt of it. From where the strip meets the row (`top − off`)
  * it goes down as the page goes up, so it stands still right under the row; from `top` on — `off` (the scroll holds it).
  * Not measured yet (`top` 0) or no row — no shift.

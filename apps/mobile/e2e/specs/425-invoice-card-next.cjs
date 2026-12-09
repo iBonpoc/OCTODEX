@@ -20,13 +20,13 @@ exports.run = async (h) => {
   h.expect(/Ждёт оплаты до /.test(await nextOf("/invoice/i2")), "i2: waiting until the due day");
   const empty = (await tid("invoice-no-receipts").innerText()).replace(/\s+/g, " ");
   h.expect(/Оплат пока нет/.test(empty), `i2: no receipts yet (${empty})`);
-  // v2: where a payment comes from is the main step right under the header, not a hint in the empty text
+  // DS: where a payment comes from is the main step right under the header, not a hint in the empty text
   h.expect(/Принять оплату/.test(await tid("invoice-take-payment").innerText()), "i2: «Принять оплату» is the main step");
   h.expect(/Оплачен полностью/.test(await nextOf("/invoice/i3")), "i3: paid in full");
 
   // the same word in the list of invoices
-  // v2 (#2350): the list's row says it in its «Срок» column — «Просрочен 9 дн», never a bare «Просрочено»
+  // lists B (#2992): the row says it under its sum — «Просрочен 9 дн» (status, icon + word), never a bare «Просрочено»
   await h.go("/invoice");
   const row = (await tid("invoice-row-i1").innerText()).replace(/\s+/g, " ");
-  h.expect(/Срок Просрочен 9 дн/.test(row) && !/Просрочено/.test(row), `the list of invoices: i1 is 9 days late (${row})`);
+  h.expect(/Просрочен 9 дн/.test(row) && !/Просрочено/.test(row), `the list of invoices: i1 is 9 days late (${row})`);
 };

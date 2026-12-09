@@ -46,7 +46,8 @@ exports.run = async (h) => {
   h.expect((await h.db()).visits.find((v) => v.id === "e2e-geo-off").step === "en_route", "flag off: the step goes as before");
 
   // the flag on, someone else's visit: the dispatcher taps «Я в пути» for the tech — not asked about themselves
-  await plant({ visits: [{ ...visit("e2e-geo-other"), techId: "someone-else", assigneeIds: ["someone-else"] }], loc: { allowed: true, on: false } });
+  // not late yet (in 30 min): late, the office's main step on a visit it is not on is «Перенести» (#2799, spec 68 С3)
+  await plant({ visits: [{ ...visit("e2e-geo-other"), techId: "someone-else", assigneeIds: ["someone-else"], start: new Date(Date.now() + 30 * 60_000).toISOString() }], loc: { allowed: true, on: false } });
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
   await h.go("/visit/e2e-geo-other");
   await visitStep(p, "en-route");
@@ -83,9 +84,10 @@ exports.run = async (h) => {
 
   // S15: «on site» clears «late» for the office
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
-  // v2: the office's «late» notices are the bell's «Уведомления»
+  // DS: the office's «late» notices are the bell's «Уведомления»
   await h.go("/notifications");
-  h.expect(!new RegExp(`${me.name} опаздывает на ${client.name}`).test(await h.text()), "on site: the office has no «late» for it");
+  // #3519: the notice's row says «tech → client» (the old sentence is the toast's)
+  h.expect(!(await h.text()).includes(`${me.name} → ${client.name}`), "on site: the office has no «late» for it");
 
   // answered once: the next «Я в пути» does not ask again
   await p.evaluate((v) => {

@@ -2,19 +2,19 @@
  * e2e 256 — a small contour next to a big one gets its own panel (#1091, founder 12.11: «всё сбито в кучу»). Every view.
  * A measurement of a 250′ 4″ gutter and a 34′ 5″ · 25′ 4″ · 13′ 5″ contour, put straight into the store:
  * - «Просмотр замера»: the sheet has two panels («Контур 1», «Контур 2»), each with its own scale, the numbers 1–4 once;
- * - «PDF бригаде»: the same sheet in the document — in the company's document language (en, rule 7, #2158): «Contour 1», «Contour 2»;
+ * - «PDF бригаде»: the same sheet in the document — in the language of the app of the one who opens it (#3524; ru here): «Контур 1», «Контур 2»;
  * - a measurement of one house stays one sheet: no panel titles.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { openView, stands } = require("../gutters.cjs");
+const { openView, stands, docsFor, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const place = st.db.properties[0];
@@ -42,6 +42,7 @@ exports.run = async (h) => {
   };
   const sheetText = () => tid("view-svg").innerText();
   const printed = async (id) => {
+    await docsFor(p, id); // #2989: the crew's documents are in «⋯ → Документы бригады»
     await p.evaluate(() => {
       window.__pdf = null;
       for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
@@ -75,8 +76,9 @@ exports.run = async (h) => {
   for (const n of ["250′ 4″", "34′ 5″", "25′ 4″", "13′ 5″"]) h.expect(s.includes(n), `the length ${n}`);
   await h.shot("panels");
   const pdf = await printed("view-pdf-crew");
-  h.expect(/Contour 1/.test(pdf) && /Contour 2/.test(pdf), "the crew's PDF has the two panels (en)");
-  h.expect(!/[А-Яа-яЁё]/.test(pdf.replace(/<style[\s\S]*?<\/style>/g, "")), "the crew's PDF has no Cyrillic");
+  // #3524: the crew's PDF in the language of this app (ru here)
+  h.expect(/Контур 1/.test(pdf) && /Контур 2/.test(pdf), "the crew's PDF has the two panels (in the app's language, #3524)");
+  h.expect(!/Contour \d/.test(pdf), "not in the company's document language (en)"); // i18n-old: ok — the company's words must be absent
 
   await view("e2e256-one");
   const one = await sheetText();

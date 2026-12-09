@@ -1,6 +1,6 @@
 /**
  * Wave 4b-1 «Не обслуживаем» (docs/specs/04 §12, PRD CUST-US-13): the director marks a client with a reason — nothing new
- * for them on the phone: no new estimate or job in the client's «＋» (v2 #2350; the task, note and property stay), no measure, not in the estimate's client picker, an old estimate is not sent again,
+ * for them on the phone: no new estimate or job in the client's «＋» (DS #2350; the task, note and property stay), no measure, not in the estimate's client picker, an old estimate is not sent again,
  * their lead offers only «Открыть клиента», and a new lead with their phone gets the red mark (it is still saved).
  * The server refuses the same (db T44). Plus the 4a leftover: an old taxed draft of a client who became «Без налога»
  * is sent without tax (re-saved before the send). Only the director and the office set or lift the mark: sales
@@ -11,7 +11,7 @@ exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;
   const S = "client-screen";
-  // v2 (#2350): what makes something new on the client is «＋» of its header (`client-screen-create`): its estimate and job items
+  // DS (#2350): what makes something new on the client is «＋» of its header (`client-screen-create`): its estimate and job items
   const plus = () => p.locator('[data-testid="fab"]:visible, [data-testid="fab-header"]:visible');
   const makes = async () => {
     await p.getByTestId(`${S}-create`).locator("visible=true").first().getByRole("button").first().click();
@@ -72,7 +72,7 @@ exports.run = async (h) => {
   // the mark is lifted: «Создать смету» is back
   await h.go("/client/c3");
   await status().click();
-  await h.sheet().getByRole("radio", { name: "Клиент" }).click();
+  await h.sheet().getByRole("radio", { name: "Активный", exact: true }).click();
   await sheetGone(p);
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === "c3")?.status === "active", null, { timeout: 5000 });
   h.expect((await makes()).estimate === 1, "«＋ → Смета» is back");
@@ -81,7 +81,7 @@ exports.run = async (h) => {
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("sales")));
   await h.go("/client/c3");
   await status().click();
-  await h.sheet().getByRole("radio", { name: "В архиве" }).waitFor({ timeout: 5000 });
+  await h.sheet().getByRole("radio", { name: "Неактивный", exact: true }).waitFor({ timeout: 5000 });
   h.expect((await h.sheet().getByRole("radio", { name: "Не обслуживаем" }).count()) === 0, "sales: no «Не обслуживаем» in the menu");
   await pressEscUntilClosed(p);
   // a client marked by the director: sales see the mark but cannot lift it
@@ -108,7 +108,7 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").addCatalog(h, "carpet", "Carpet removal", "100"); await require("../estimateLine.cjs").fold(h);
   // DS §8.7а (#2454): the tax is set right in its row
   await require("../estimateTotals.cjs").setTax(h, "9.5");
-  // v2: the builder's one step «Готово» saves the draft (`ue-save`)
+  // DS: the builder's one step «Готово» saves the draft (`ue-save`)
   await p.getByTestId("ue-save").locator("visible=true").first().click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.customerId === "c2" && e.doc && e.status === "draft" && e.doc.settings?.tax?.enabled), null, { timeout: 8000 });
   const est = (await h.db()).estimates.filter((e) => e.customerId === "c2" && e.doc).at(-1);
@@ -117,7 +117,7 @@ exports.run = async (h) => {
   await p.getByRole("switch", { name: "Без налога" }).click();
   await p.getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(600);
   await h.go(`/estimate/${est.id}`);
-  await p.getByTestId("est-send").locator("visible=true").first().click(); // v2: the estimate's main step «Отправить клиенту»
+  await p.getByTestId("est-send").locator("visible=true").first().click(); // DS: the estimate's main step «Отправить клиенту»
   await h.sheet().getByRole("button", { name: "Копировать ссылку" }).click(); await p.waitForTimeout(800);
   const sent = (await h.db()).estimates.find((e) => e.id === est.id);
   h.expect(sent.status === "sent", `the draft is sent (${sent.status})`);

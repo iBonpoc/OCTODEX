@@ -1,5 +1,5 @@
 /**
- * The client — template «Объект», by visual v2 «Объект — Клиент» (docs/design/visual-v2.html, #2350):
+ * The client — template «Объект», by DS §12.12 «Объект — Клиент» (design/gorix-ds/GORIX-DS.md §12.12, #2350):
  * the one header «Sarah Mitchell ⌄ | VIP · Постоянный / ◷ Активный» («⌄» or a swipe down opens the panel: contacts by person with
  * types and ★, addresses, facts, «✎ Изменить»); the quick actions — five icons 44 with their words «Позвонить · SMS · Маршрут · Почта ·
  * Замер»; the «Сейчас» card with its three figures and the ONE main step inside it (the chain «Новая смета → Отправить → Выставить
@@ -16,7 +16,7 @@ import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
 import type { Customer, CustomerStatus, Person, Property } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { canServe, clientStatusChip, noLateCallsNow, statusChoices, tagLabel, tagsOf } from "@/features/clients";
+import { archiveOwes, canArchive, canServe, clientStatusChip, noLateCallsNow, statusChoices, tagLabel, tagsOf } from "@/features/clients";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
@@ -24,9 +24,13 @@ import { callPlaceForClient } from "@/features/comms/comms";
 import { PeopleSheet, StatusSheet, TagsSheet } from "@/features/client/ClientSheets";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { clientSectionKeys, jobChain, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
+import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
+import { useModulePress } from "@/modules/ModulePlaces";
 import { ClientContacts } from "@/features/client/ClientContacts";
 import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
+import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
+import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { cleanPhone, mailtoHref } from "@/features/contactLinks";
 import { propertyMapQuery } from "@/features/properties";
 import { fabItems } from "@/nav/sections";
@@ -56,7 +60,7 @@ export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" 
 export function ClientObject({ c, section, onSection, back }: { c: Customer; section: ClientSectionKey; onSection: (k: ClientSectionKey) => void; back: () => void }) {
   const store = useStore();
   const { db, role } = store;
-  const { t } = useI18n();
+  const { t, money } = useI18n();
   const toast = useToast();
   const f = useClientFacts(c);
   const { r, office, status } = f;
@@ -67,6 +71,9 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   const [newProp, setNewProp] = useState<Property | null>(null);
+  // #3124 В1: «Обычный» (the card as it is) or «Линия работы» — one value on the device, switched in «⋯»
+  const [look, setLook] = useClientLook();
+  const [panel, setPanel] = useState<ClientLinePanel>(null);
   const [main] = peopleOf(c);
   const chip = clientStatusChip[status];
   const tags = tagsOf(db, c);
@@ -79,19 +86,26 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const call = () => tel && dial(tel, () => callDone());
   const sms = (p?: Person) => (tel || p ? setWriting({ owner: { type: "customer", id: c.id }, person: p ?? main }) : mail ? Linking.openURL(mail).catch(() => {}) : undefined);
   const route = (p: Property) => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(propertyMapQuery(p))}`).catch(() => {});
-  // the measure starts a new estimate for the client (where the module's drawing lives): the office's, when the client is served
-  const estimateHref = fabItems("client", role, { customerId: c.id }).find((i) => i.id === "estimate")?.href;
-  /** v2 «быстрые действия»: five icons 44 with their words; what cannot be done is dimmed with the reason (VoiceOver) */
+  // #2996: «Замер» is the measuring module's measurement (never a new estimate); no such module — no icon
+  // #3247: the icon presses the module's action as its row did (#2271): several addresses — their sheet on the card, none — a line
+  const measureAct = canServe(db, c.id) ? clientMeasureAction(db, role, clientPlaceCtx(db, c.id, r.leadIds, r.properties)) : undefined;
+  const measureActs = measureAct ? [measureAct] : [];
+  const measure = useModulePress(measureActs);
+  /** v2 «быстрые действия»: five icons 44 with their words — one order on every object (#2995): Позвонить · SMS · Почта · Маршрут · Замер;
+   *  what cannot be done is dimmed with the reason (VoiceOver) */
   const quick: IconRowItem[] = [
     { icon: "phone", label: t("client.call"), a11y: `${t("client.call")} ${c.name}`, onPress: call, testID: "client-call", disabled: !tel, reason: t("w2b.client.noPhone") },
     { icon: "message", label: t("cc.sms"), a11y: `${t("cc.sms")} ${c.name}`, onPress: () => sms(), testID: "client-write", disabled: !tel || !main, reason: t("w2b.client.noPhone") },
-    { icon: "route", label: t("client.route"), a11y: place ? `${t("client.route")}: ${place.address}` : t("client.route"), onPress: () => place && route(place), testID: "client-route", disabled: !place, reason: t("w2b.client.noPlace") },
     { icon: "mail", label: t("cl6.writeMail"), a11y: `${t("cl6.writeMail")} ${c.name}`, onPress: () => mail && Linking.openURL(mail).catch(() => {}), testID: "client-mail", disabled: !mail, reason: t("w2b.client.noMail") },
-    ...(estimateHref && canServe(db, c.id) ? [{ icon: "measure" as const, label: t("w2b.client.measure"), a11y: `${t("w2b.client.measure")}: ${c.name}`, onPress: () => router.push(estimateHref as Href), testID: "client-measure" }] : []),
+    { icon: "route", label: t("client.route"), a11y: place ? `${t("client.route")}: ${place.address}` : t("client.route"), onPress: () => place && route(place), testID: "client-route", disabled: !place, reason: t("w2b.client.noPlace") },
+    ...(measureAct ? [{ icon: "measure" as const, label: t("w2b.client.measure"), a11y: `${t("w2b.client.measure")}: ${c.name}`, onPress: () => measure.press(measureAct), testID: "client-measure" }] : []),
   ];
 
   /* ---------- status ---------- */
   const statusOptions = statusChoices(status, role);
+  // #3044: a client who owes is not made inactive — the office sees the sum, the others only that a balance is open
+  const owes = archiveOwes(db, c.id);
+  const archiveWhy = owes > 0 ? (office ? t("oc.client.archiveOwes", { amount: money(owes) }) : t("oc.client.archiveOwesNoSum")) : undefined;
   const chooseStatus = (st: CustomerStatus) => {
     setPicking(false);
     if (st === status) return;
@@ -149,33 +163,40 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     const item = made.find((i) => i.id === k);
     if (item?.href) return router.push(item.href as Href);
     if (k === "task") return setTaskEdit({ subjectType: "customer", subjectId: c.id, title: "", assigneeId: db.me });
-    if (k === "note") return onSection("log");
+    if (k === "note") return look === "line" ? setPanel("log") : onSection("log");
     if (k === "property") return setNewProp(newProperty(c.id));
   };
-  const more: MoreAction = office
-    ? [
-        { key: "edit", label: t("ue.edit"), icon: "pencil", testID: "client-act-edit" },
-        ...(statusOptions.length ? [{ key: "status", label: t("client.statusTitle"), icon: "tag" as const, testID: "client-act-status" }] : []),
-        { key: "tags", label: t("proto.client.tags"), icon: "tag", testID: "client-act-tags" },
-        { key: "people", label: t("client.people"), icon: "users", testID: "client-act-people" },
-      ]
-    : [];
+  const more: MoreAction = [
+    ...(office
+      ? [
+          { key: "edit", label: t("ue.edit"), icon: "pencil" as const, testID: "client-act-edit" },
+          ...(statusOptions.length ? [{ key: "status", label: t("client.statusTitle"), icon: "tag" as const, testID: "client-act-status" }] : []),
+          { key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" },
+          { key: "people", label: t("client.people"), icon: "users" as const, testID: "client-act-people" },
+        ]
+      : []),
+    ...(look === "line" ? [{ key: "history", label: t("line.history"), icon: "history" as const, testID: "client-act-history" }] : []),
+    ...lookItems(look, t, "client"),
+  ];
   const onMore = (k: string) => {
+    if (k === "look.plain" || k === "look.line") return setLook(k === "look.line" ? "line" : "plain");
+    if (k === "history") return setPanel("log");
     if (k === "edit") router.push(`/client/edit?id=${c.id}`);
     else if (k === "status") setPicking(true);
     else if (k === "tags" || k === "people") setSheet(k);
   };
 
   /* ---------- the strip ---------- */
-  const keys = clientSectionKeys(role, f.hasMoney, r.properties.length > 1);
-  const current: ClientSectionKey = keys.includes(section) ? section : "overview";
+  const keys = clientSectionKeys(role, f.hasMoney, r.properties.length);
+  // a tech has no «Выезды» of their own: an address `?tab=visits` opens «Работы», where the visits are (#3060 п.3)
+  const current: ClientSectionKey = keys.includes(section) ? section : section === "visits" && keys.includes("work") ? "work" : "overview";
   const workN = office ? r.jobs.length : f.visits.length;
   const sections = useMemo(
     () =>
       keys.map((k) => ({
         key: k,
         label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]),
-        // a number only where it means something (v2: «Работы 2 · Сметы 1 · Счета 2»)
+        // a number only where it means something (DS: «Работы 2 · Сметы 1 · Счета 2»)
         count: k === "work" ? workN || undefined : k === "estimates" ? r.estimates.length || undefined : k === "money" ? r.invoices.length || undefined : k === "visits" ? f.visits.length || undefined : k === "places" ? r.properties.length : undefined,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words of the strip
@@ -183,22 +204,24 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   );
 
   const body =
-    current === "work" ? (
+    look === "line" ? (
+      <ClientLine c={c} f={f} panel={panel} onPanel={setPanel} onRoute={route} />
+    ) : current === "work" ? (
       <ClientWork c={c} f={f} />
     ) : current === "estimates" ? (
       <ClientEstimates f={f} />
     ) : current === "money" ? (
       <ClientMoney c={c} f={f} />
     ) : current === "visits" ? (
-      <ClientVisits f={f} />
+      <ClientVisits f={f} customerId={c.id} />
     ) : current === "places" ? (
-      <ClientPlaces c={c} f={f} onRoute={route} />
+      <ClientPlaces c={c} f={f} onRoute={route} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} />
     ) : current === "log" ? (
       <ClientLog c={c} f={f} />
     ) : (
       <ClientOverview c={c} f={f} onSection={onSection} />
     );
-  // the header's status: «◷ Активный» (v2) — not «Клиент» on a client's own card; the others say their own word
+  // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   const statusWord = status === "active" ? t("w2b.client.active") : t(chip.l);
 
   return (
@@ -209,12 +232,15 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         header={{
           testID: "client-header",
           title: c.name,
+          // #3850: «CLT-0001» over the name — the number only: no kind word (#3023, founder: «дублируется слово клиент» — «‹ Клиенты» says it)
+          record: c.number?.trim() || undefined,
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
-          status: { name: chip.s, label: statusWord, icon: status === "active" ? "clock" : undefined, onPress: office && statusOptions.length ? () => setPicking(true) : undefined },
-          // the line right of the rule (v2 «Клиент · VIP», the founder 21.11 «нет разделения Клиент · VIP»): what it is and its first
+          // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
+          status: { name: chip.s, label: statusWord, onPress: office && statusOptions.length ? () => setPicking(true) : undefined },
+          // the line right of the rule (DS «Клиент · VIP», the founder 21.11 «нет разделения Клиент · VIP»): what it is and its first
           // tag — never «VIP · Постоя…»; all of them are in «⋯ Метки»
-          kindWord: t("client.card"),
+          // #3023 (founder: «дублируется слово клиент»): no kind word — «‹ Клиенты» says it; the first tag only
           meta: headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1),
           details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} />,
           // v2 «⌄ в свёрнутой»: the contacts, one row 48 each, over the page
@@ -224,8 +250,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           labels: { expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }), edit: t("ue.edit") },
         }}
         actions={quick}
-        now={<ClientNowCard f={f} main={mainStep} />}
-        sections={sections}
+        // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
+        // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
+        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientNowCard f={f} main={mainStep} /></>}
+        sections={look === "line" ? [] : sections}
         section={current}
         onSection={onSection}
         sectionsLabel={t("cl6.tabs")}
@@ -241,7 +269,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         visible={picking}
         onClose={() => setPicking(false)}
         title={t("client.statusTitle")}
-        options={statusOptions.map((x) => ({ key: x, tone: clientStatusChip[x].s, label: t(clientStatusChip[x].l), current: x === status, enabled: true, form: x === "do_not_service" }))}
+        options={statusOptions.map((x) => ({ key: x, tone: clientStatusChip[x].s, label: t(clientStatusChip[x].l), current: x === status, enabled: x !== "archived" || canArchive(db, c.id), reason: x === "archived" ? archiveWhy : undefined, form: x === "do_not_service", hint: t(`client.stHint.${x}` as DictKey) }))}
         onPick={(k) => chooseStatus(k as CustomerStatus)}
       />
       <PeopleSheet visible={sheet === "people"} customer={c} onClose={() => setSheet(null)} />

@@ -23,7 +23,7 @@ const GROUP_LABEL: Record<TaskGroup, DictKey> = {
 };
 
 /**
- * Задачи — шаблон «Список» (prototype v2, wireframes-v2 №12, BUILD-SPEC §2.12, object-cards «Задача»): no «0 % готово», no status
+ * Задачи — шаблон «Список» (DS §12.11, design/gorix-ds/GORIX-DS.md §12.11 №12, BUILD-SPEC §2.12, object-cards «Задача»): no «0 % готово», no status
  * chips — groups «Просрочено · Сегодня · Завтра · Позже · Без срока» (an empty group is not drawn); a row: what to do, «10:00 · лид
  * Tom Becker · Alex», on the left the DoneCircle (a tap — done / back, with «Отменить»). A swipe right — «Готово» with «Отменить» (5 s);
  * the same on a long press and to VoiceOver. A tap opens the task's sheet (it saves by itself; «Вернуть в работу» there for a done one).
@@ -56,13 +56,22 @@ export default function Tasks() {
     const g = by.today.includes(x) || by.tomorrow.includes(x) ? "near" : "far";
     // «10:00 · лид Tom Becker · Alex»: the hour when the group already says the day, else the day
     const at = when ? (x.allDay && x.startsAt ? day(x.startsAt) : g === "near" ? time(when) : `${day(when)} ${time(when)}`) : undefined;
+    const hourRight = !!at && g === "near" && !(x.allDay && x.startsAt);
     const subject = s.label ? `${t(SUBJECT_KIND[s.kind]).toLowerCase()} ${s.label}` : undefined;
     const who = memberName(db, x.assigneeId, t);
     return {
       key: x.id,
       testID: `task-${x.id}`,
       title: x.title,
-      subtitle: [at, subject, who].filter(Boolean).join(" · ") || undefined,
+      // lists B (#2992): today's and tomorrow's hour on the right (the group says the day); a far one keeps «день время» in the line
+      // #3018 (founder #3017): 2 — what it is tied to; 3 — when (if not on the right) · who
+      subtitle: subject,
+      extra: [hourRight ? undefined : at, who].filter(Boolean).join(" · ") || undefined,
+      value: hourRight ? at : undefined,
+      valueMark: hourRight,
+      valueTop: true,
+      // a task's name may take two lines (review: «Call Daniel about the estim…»)
+      wrap: true,
       // the DoneCircle on the left (the row's neighbour, not inside its press): a tap marks it done or brings it back, with «Отменить»
       lead: { done: !!x.doneAt, onToggle: () => toggle(x), label: `${t(x.doneAt ? "task.undo" : "w6.task.doneBtn")}: ${x.title}`, testID: `task-done-${x.id}` },
       // #2350: a swipe right marks it done (or brings a done one back) — the same toggle as the button, with «Отменить»
@@ -73,9 +82,12 @@ export default function Tasks() {
   return (
     <>
       <ListScreen<Task>
+        // #3018 (founder #3017): each task its own card
+        separate
         testID="tasks"
         title={t("task.title")}
-        count={openN}
+        // DS §12.13 «Шапка» (#2841, ревью design/crm): no number in the title, no chips — the count is the line under it
+        subtitle={t("task.openN", { n: openN })}
         create={{ a11y: t("task.new"), items: [{ key: "task", label: t("task.new"), icon: "check", testID: "tasks-create-new" }] }}
         onCreate={newTask}
         search={{ placeholder: t("w6.task.search"), value: q, onChange: setQ }}
@@ -89,9 +101,10 @@ export default function Tasks() {
         empty={
           <Empty
             icon="check"
-            title={t(q.trim() ? "w6.task.emptySearch" : "task.none")}
-            hint={q.trim() ? undefined : t("w6.task.emptyHint")}
-            action={q.trim() ? undefined : <Button testID="tasks-empty-new" label={t("task.new")} icon="plus" variant="secondary" onPress={newTask} />}
+            // a search that found nothing is the template's own «Ничего не нашлось по „…“» (#3561, listEmpty.ts): here — no search
+            title={t("task.none")}
+            hint={t("w6.task.emptyHint")}
+            action={<Button testID="tasks-empty-new" label={t("task.new")} icon="plus" variant="secondary" onPress={newTask} />}
           />
         }
       />

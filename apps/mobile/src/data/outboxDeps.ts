@@ -74,7 +74,7 @@ const none = () => [];
  * phone cannot tell — the confirmation says how many changes leave with it). Ids it only changes or refers to — not.
  */
 const CREATES: Creates = {
-  "visit.step": none, "photo.add": (o) => [o.id], "photo.remove": none, "photo.retry": none, "file.send": none, "visit.checklist": none, "visit.sign": none,
+  "visit.step": none, "photo.add": (o) => [o.id], "file.add": (o) => [o.id], "photo.remove": none, "photo.retry": none, "file.send": none, "visit.checklist": none, "visit.sign": none,
   "chk.item.set": none, "chk.item.add": (o) => [o.item.id], "chk.item.remove": none, "chk.item.edit": none, "chk.visit.review": none, "chk.visit.mins": none,
   "chk.template.save": (o) => [o.template.id], "est.template.save": (o) => [o.template.id], "company.visitSettings": none,
   "supplier.save": (o) => [o.supplier.id], "supplier.tax": none,
@@ -84,6 +84,8 @@ const CREATES: Creates = {
   "visit.notified": none, "visit.inspection": (o) => [o.visitId], "visit.cancel": none, "visit.noShow": none, "visit.reschedule": none,
   "lead.visit": (o) => [o.jobId, o.visitId], "lead.add": (o) => [o.id], "visit.assign": none,
   "estimate.add": (o) => [o.id, o.versionId, o.optionId], "estimate.send": none, "estimate.save": (o) => [o.id, o.versionId],
+  // «Доп. работы» (spec 82 §4.4): the save makes the change order (an upsert — UNSURE_KINDS); approve / delete wait for it
+  "co.save": (o) => [o.id], "co.approve": none, "co.delete": none, "co.send": none, "co.revoke": none, "co.decline": none,
   "estimate.approve": (o) => [o.jobId, o.invoiceId], "payment.record": (o) => [o.id], "invoice.issue": (o) => [o.id], "invoice.void": none, "job.cancel": none,
   "job.schedule": (o) => [o.visitId], "company.save": none, "license.save": (o) => [o.license.id], "license.remove": none,
   "contact.save": (o) => [o.contact.id], "contact.remove": none,
@@ -117,6 +119,7 @@ const CREATES: Creates = {
 export const UNSURE_KINDS: ReadonlySet<Op["k"]> = new Set<Op["k"]>([
   "source.save", "tag.save", "catalog.save", "contact.save", "license.save", "property.save", "task.save", "lead.contactSave",
   "customer.people", "lead.people", "estimate.save", "chk.template.save", "est.template.save", "supplier.save",
+  "co.save",
   // the deposit: the job and its deposit invoice are the signature's when they are on the phone already — only the payment
   // is the deposit's own then (review of #1061: «Отменить изменение…» took the job's and the invoice's later ops with it)
   "estimate.deposit",
@@ -145,6 +148,8 @@ function onPhone(db: object, id: string): boolean {
  */
 const ALWAYS_MADE: Partial<Record<Op["k"], (op: Op) => string>> = {
   "estimate.save": (op) => (op as Extract<Op, { k: "estimate.save" }>).id,
+  // its approval carries the change order's id: it goes and leaves with the save that wrote that content
+  "co.save": (op) => (op as Extract<Op, { k: "co.save" }>).id,
 };
 
 /** what an op of UNSURE_KINDS makes, by the phone's data before it (`before`); other kinds: undefined (by their kind) */

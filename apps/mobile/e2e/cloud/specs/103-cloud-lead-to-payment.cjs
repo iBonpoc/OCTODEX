@@ -42,7 +42,7 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
   await require("../../estimateLine.cjs").addCustom(h, LINE, PRICE);
   await require("../../estimateLine.cjs").saveSend(h);
   await p.waitForTimeout(700);
-  await p.getByTestId("send-copy").getByRole("button", { name: "Копировать ссылку" }).click();
+  await p.getByTestId("send-copy").click();
   await p.waitForTimeout(400);
   const [est] = await waitRows(
     admin,
@@ -126,7 +126,7 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
   const [y, m, d] = inv.due_date.split("-").map(Number);
   const dueLabel = new Intl.DateTimeFormat("ru", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(Date.UTC(y, m - 1, d, 12));
   // the visible line of THIS screen (hidden screens of the stack stay in the page and have their own «Срок …»)
-  // v2: the dates line lives in the header's «⌄» details (testID invoice-next): «Отправлен … · Срок …» — read by testID, not by words
+  // DS: the dates line lives in the header's «⌄» details (testID invoice-next): «Отправлен … · Срок …» — read by testID, not by words
   await p.getByTestId("invoice-head-toggle").locator("visible=true").last().click();
   const dueLine = (await p.getByTestId("invoice-next").last().textContent()) ?? "";
   h.expect(dueLine.includes(`Срок ${dueLabel}`), `the due day ${inv.due_date} = «${dueLabel}» on the invoice screen («${dueLine}»)`);

@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useI18n, type DictKey } from "@/i18n";
-import { Button, ChoiceChips, ReadOnly, Stepper, TextField } from "@/ui/controls";
+import { Button, IconButton, ReadOnly, Segmented, Stepper, TextField } from "@/ui/controls";
 import { component, space } from "@octo/design-tokens";
-import { Anchored, useRequiredForm } from "@/ui/requiredForm";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
+import { PickerSheet } from "@/ui/pickerSheet";
 import { ColorField } from "@/ui/colorField";
 import { T } from "@/ui/primitives";
 import { Card, FieldGroup, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { StatusNote } from "@/ui/statusNote";
 import { ViewTabs } from "@/ui/viewTabs";
+import { ScrollFadeRow } from "@/ui/scrollFade";
+import { useTheme } from "@/theme/ThemeProvider";
 
 const UNITS = ["ft", "in", "yd", "m", "cm", "mm"] as const;
 /** DS §9б: short words → the menu at the field; long names → the list («›»); a colour → the colour field (demo palette — data, not tokens) */
@@ -23,7 +26,10 @@ const PALETTE: { key: string; label: string; hex?: string }[] = [
   { key: "royal", label: "Royal Brown", hex: "#4A3226" },
   { key: "green", label: "Grecian Green", hex: "#4F6B52" },
 ];
+/** the sample row of keys: twelve different drawings (rule 32), wider than a phone row */
+const FADE_KEYS = ["home", "inbox", "phone", "mail", "camera", "calendar", "pin", "note", "user", "settings", "search", "star"] as const;
 const TWENTY = Array.from({ length: 20 }, (_, i) => `n${i + 1}`);
+/** DS А2 (#3429, «да» 02.12.2026): 2–6 — the menu at the field; 7 and more — the same items as a list sheet (А3) */
 const MANY = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12"] as const;
 type Unit = (typeof UNITS)[number];
 /** a client's eight tabs, with the counts of what waits (DS §9 А1п; the client card, #1343) */
@@ -39,7 +45,7 @@ const VTABS: [string, DictKey, number?][] = [
 ];
 type VTab = string;
 
-/** Selectors (DS §9): one of 5–12 in a form row — SelectField with the menu at the row. */
+/** Selectors (DS §9): one of 2–6 in a form row — SelectField with the menu at the row; 7 and more — a list sheet (А2). */
 export function SelectorsSection() {
   const { t } = useI18n();
   const s = SECTIONS.find((x) => x.id === "selectors")!;
@@ -51,11 +57,11 @@ export function SelectorsSection() {
   const [twenty, setTwenty] = useState<string | null>(null);
   const items = UNITS.map((u) => ({ key: u, label: u }));
   const [few, setFew] = useState<"a" | "b" | "c">("a");
+  const [one, setOne] = useState<Unit | null>("ft");
   const [short, setShort] = useState<string | null>("ds.pick.s1");
   const [longPick, setLongPick] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>("white");
   const [vtab, setVtab] = useState<VTab>("overview");
-  const [many, setMany] = useState<Unit>("ft");
   const [angle, setAngle] = useState<string | null>("75");
   const [count, setCount] = useState(2);
   // a required field (DS §11 п.3–4): the button is always on; pressed with the field empty it shows the error under it
@@ -63,6 +69,9 @@ export function SelectorsSection() {
   const [reqName, setReqName] = useState("");
   const [reqKind, setReqKind] = useState<"a" | "b" | null>(null);
   const [reqDone, setReqDone] = useState(false);
+  const { c } = useTheme();
+  const [pickOpen, setPickOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   return (
     <View testID="showcase-selectors" style={{ gap: space[3] }}>
       <SectionTitle title={`${t(s.title)} · ${s.ds}`} />
@@ -75,6 +84,46 @@ export function SelectorsSection() {
           <T v="caption">{t("ds.vtabs.picked", { name: t(VTABS.find(([k]) => k === vtab)![1]) })}</T>
         </View>
       </Card>
+      {/* DS «ScrollFade» horizontal (#3080): a row of chips wider than its place fades at the edge with more past it */}
+      <Card>
+        <T v="heading">{t("ds.sfade.title")}</T>
+        <T v="caption" tone="mut">{t("ds.sfade.hint")}</T>
+        <ScrollFadeRow ground={c.surf} testID="showcase-sfade-row">
+          {/* DS «Ряд вбок с затуханием»: keys with no chosen state (a choice of one value is Segmented or a menu, А1в) */}
+          <View style={{ flexDirection: "row", gap: space[2] }}>
+            {FADE_KEYS.map((k, i) => <IconButton key={k} icon={k} label={t("ds.sfade.key", { n: i + 1 })} onPress={() => {}} />)}
+          </View>
+        </ScrollFadeRow>
+      </Card>
+      {/* DS А3 «Выбор клиента» (#3247): the search pinned under the header, the actions over the list, «Недавние / Все», «недавний» */}
+      <Card>
+        <T v="heading">{t("ds.clientPick.title")}</T>
+        <T v="caption" tone="mut">{t("ds.clientPick.hint")}</T>
+        <View testID="showcase-client-pick-open" style={{ alignSelf: "flex-start" }}>
+          <Button label={t("ds.clientPick.open")} variant="secondary" icon="users" onPress={() => setPickOpen(true)} />
+        </View>
+        {picked ? <T v="caption">{t("ds.vtabs.picked", { name: picked })}</T> : null}
+        <PickerSheet<string>
+          visible={pickOpen}
+          title={t("ds.clientPick.sheet")}
+          testID="showcase-client-pick"
+          value={null}
+          actions={[
+            { key: "new", label: t("clients.new"), queryLabel: (q) => t("pick.newClientQ", { q }), icon: "users" },
+            { key: "lead", label: t("pick.newLead"), icon: "user" },
+            { key: "draft", label: t("pick.draft"), icon: "draft" },
+          ]}
+          onAction={(k, q) => setPicked(k === "new" && q ? t("pick.newClientQ", { q }) : k)}
+          items={[
+            { key: "dk", label: "David Kim", subtitle: `${t("pick.client")} · ${t("pick.recent")} · 4512 Ventura Canyon Ave`, recent: true, match: "(818) 555-0142" },
+            { key: "la", label: "Linda Alvarez", subtitle: `${t("pick.lead")} · ${t("pick.recent")} · 2207 Ocean Park Blvd`, recent: true, match: "(310) 555-0110" },
+            { key: "rc", label: "Robert Chen", subtitle: `${t("pick.client")} · 77 Elm Ave`, match: "Chen Roofing LLC (213) 555-0199" },
+            { key: "sm", label: "Sarah Mitchell", subtitle: `${t("pick.client")} · 118 Pine St`, match: "(818) 555-0177" },
+          ]}
+          onSelect={(k) => setPicked(k)}
+          onClose={() => setPickOpen(false)}
+        />
+      </Card>
       <Card>
         <T v="heading">{t("ds.select.title")}</T>
         <T v="caption" tone="mut">{t("ds.select.hint")}</T>
@@ -84,6 +133,7 @@ export function SelectorsSection() {
         <ReadOnly value>
           <SelectField testID="showcase-select-readonly" label={t("ds.select.readonly")} value="ft" items={items} onChange={() => {}} />
         </ReadOnly>
+        {/* А2: seven and more — the place opens the list (`list`), as DS says; the token `select.menuMaxItems` still lets 12 into a menu (#3571) */}
         <SelectField testID="showcase-select-long" label={t("ds.select.twelve")} value={long} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setLong} />
         <SelectField testID="showcase-select-tenth" label={t("ds.select.tenth")} value={tenth} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setTenth} />
         <SelectField testID="showcase-select-search" label={t("ds.select.twenty")} value={twenty} items={TWENTY.map((m) => ({ key: m, label: m }))} onChange={setTwenty} />
@@ -109,20 +159,21 @@ export function SelectorsSection() {
       <Card>
         <T v="heading">{t("ds.choice.title")}</T>
         <T v="caption" tone="mut">{t("ds.choice.hint")}</T>
-        <View testID="showcase-choice-few">
-          <ChoiceChips label={t("ds.choice.few")} value={few} onChange={setFew} items={[{ key: "a", label: t("ds.choice.a") }, { key: "b", label: t("ds.choice.b") }, { key: "c", label: t("ds.choice.c") }]} />
+        {/* А1: a view of a screen or a sheet, 2–3 — a segment; А2: a value of a form field — the field with a menu; А1в: chips never choose a value */}
+        <View testID="showcase-choice-few" style={{ gap: space[1] }}>
+          <T v="caption" tone="mut">{t("ds.choice.few")}</T>
+          <Segmented full label={t("ds.choice.few")} value={few} onChange={setFew} items={[{ key: "a", label: t("ds.choice.a") }, { key: "b", label: t("ds.choice.b") }, { key: "c", label: t("ds.choice.c") }]} />
         </View>
         <View testID="showcase-choice-many">
-          <ChoiceChips label={t("ds.choice.many")} value={many} onChange={setMany} items={items} />
+          <SelectField label={t("ds.choice.many")} value={one} items={items} onChange={setOne} />
         </View>
       </Card>
       <FieldGroup title={t("ds.req.title")}>
         <T v="caption" tone="mut">{t("ds.req.hint")}</T>
         <View testID="showcase-required">
           <TextField type="name" value={reqName} onChangeText={(v) => { setReqName(v); setReqDone(false); }} placeholder={t("ds.req.name")} label={t("ds.req.name")} field={form.field("name")} testID="showcase-required-name" />
-          <Anchored field={form.field("kind")}>
-            <ChoiceChips label={t("ds.req.kind")} value={reqKind ?? ""} onChange={(k) => { setReqKind(k as "a" | "b"); form.field("kind").clear(); }} items={[{ key: "a", label: t("ds.choice.a") }, { key: "b", label: t("ds.choice.b") }]} />
-          </Anchored>
+          {/* a required value is a field with a menu, not chips (А1в): its error stands under it, the scroll comes to it */}
+          <SelectField label={t("ds.req.kind")} value={reqKind} items={[{ key: "a" as const, label: t("ds.choice.a") }, { key: "b" as const, label: t("ds.choice.b") }]} onChange={setReqKind} field={form.field("kind")} />
           <Button
             label={t("ds.req.save")}
             testID="showcase-required-save"

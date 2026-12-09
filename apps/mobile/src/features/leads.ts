@@ -12,7 +12,9 @@ import { LEAD_SETTINGS_DEFAULT, type LeadSettings } from "./leadSettings";
 import { DECLINE_REASONS, LOST_REASONS, type Customer, type DB, type Lead, type LeadStatus, type Person, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
 import { memberName } from "./team";
 import type { DictKey } from "@/i18n";
-import { leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
+import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
+import { tFor } from "@/i18n/translate";
+import { sentOnceAt } from "@/features/estimateStatus";
 
 export const leadStatusView: Record<LeadStatus, { status: StatusName; label: DictKey }> = {
   new: { status: "info", label: "st.new" },
@@ -172,7 +174,8 @@ export function leadTurn(db: DB, l: Lead, st: LeadSettings = LEAD_SETTINGS_DEFAU
     const overdue = workDaysAfter(ended, st.inspectionNoEstimateDays, businessHoursOf(db.company), tz) <= now;
     return { kind: "step", dueAt: visit.start, status: overdue ? "bad" : "warn" };
   }
-  const sentAt = db.estimates.filter((e) => e.leadId === l.id && e.status === "sent" && e.sentAt).map((e) => e.sentAt!).sort().pop();
+  // #3059: an estimate edited after it went out (a draft again) — the client still has the sent one: the lead waits on it
+  const sentAt = db.estimates.filter((e) => e.leadId === l.id && (e.status === "sent" || (e.status === "draft" && !!e.lastSentAt))).map((e) => sentOnceAt(e)).filter((x): x is string => !!x).sort().pop();
   // we wrote last: the last thing we did was a message (SMS / email / marketplace / "I replied"), not a conversation
   const lastOut = db.activities
     .filter((a) => a.subjectType === "lead" && a.subjectId === l.id && ["call", "sms", "email", "marketplace", "reply"].includes(a.kind))
@@ -317,4 +320,12 @@ export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = "")
     out.push({ id: `vc-${v.id}`, at: v.cancelledAt, icon: "close", key: `tl.visitCancelled.${v.cancelReason}` as DictKey, params: v.cancelText ? { text: v.cancelText } : undefined });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/**
+ * The first words of «Ответить» to a lead (#3211, rule 7): what goes to the client is in the client's language — the lead's person,
+ * then the client, the lead, the company (`docLanguageFor`) — never the app's. The person writing may edit it before sending.
+ */
+export function leadReplyDraft(db: DB, leadId: string): string {
+  return tFor(docLanguageFor(db, { leadId }))("inbox.autoReply");
 }

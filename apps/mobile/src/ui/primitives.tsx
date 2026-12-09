@@ -10,7 +10,7 @@ export type TextVariant = Exclude<keyof typeof font.size, "input">;
 type Weight = keyof typeof font.families;
 type Tone = "ink" | "mut" | "onAcc" | StatusName;
 
-/** visual v2 (docs/design/visual-v2.html «Шрифт»): the title 30/600, a figure 26 · 18/700, a card 17/700, text 15/500, the second
+/** DS §12.12 (design/gorix-ds/GORIX-DS.md §12.12 «Шрифт»): the title 30/600, a figure 26 · 18/700, a card 17/700, text 15/500, the second
  *  line 13/500, a caption 12/600 */
 const defaultWeight: Record<TextVariant, Weight> = {
   display: "semibold",
@@ -23,7 +23,7 @@ const defaultWeight: Record<TextVariant, Weight> = {
   figure: "bold",
   figureSm: "bold",
 };
-/** the letter spacing of a size (v2: the title −0.02 em, a figure −0.01 em) */
+/** the letter spacing of a size (DS: the title −0.02 em, a figure −0.01 em) */
 const trackingOf = (v: TextVariant, fs: number) =>
   v === "display" ? fs * font.tracking.display : v === "figure" || v === "figureSm" || v === "title" ? fs * font.tracking.figure : undefined;
 
@@ -69,7 +69,7 @@ export function T({
           fontSize: fs,
           lineHeight: Math.round(fs * lh),
           color,
-          // v2: figures are tabular everywhere (a column of sums, a timer lines up); `tabular={false}` keeps the proportional ones
+          // DS: figures are tabular everywhere (a column of sums, a timer lines up); `tabular={false}` keeps the proportional ones
           fontVariant: tabular === false ? undefined : ["tabular-nums"],
           letterSpacing: trackingOf(v, fs),
           textAlign: center ? "center" : undefined,

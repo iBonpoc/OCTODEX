@@ -36,7 +36,7 @@ exports.run = async (h) => {
   await pressEscUntilClosed(p);
 
   await h.go("/job/j3");
-  // v2: the job's visits are its section «Выезды»
+  // DS: the job's visits are its section «Выезды»
   await objSection(p, "job-screen", "visits");
   await h.expectText(/Весь день/, "the job's visit card says «Весь день»");
   h.expect((await p.getByText(/12:00 AM/).locator("visible=true").count()) === 0, "no «12:00 AM» on the job");
@@ -48,7 +48,7 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(st));
   });
   await h.go("/job/j3");
-  // v2: the card «Ближайший выезд» under the job's header (job-now)
+  // DS: the card «Ближайший выезд» under the job's header (job-now)
   const now = p.getByTestId("job-now").locator("visible=true").first();
   await now.waitFor({ timeout: 8000 });
   const nextLine = (await now.innerText()).replace(/\s+/g, " ");
@@ -62,7 +62,7 @@ exports.run = async (h) => {
 
   // the Plan: «Весь день», no hour, not «опаздывает», no «Накладка»
   await h.go("/plan");
-  // v2: «Лента» is gone (День · Неделя · Месяц) — the all-day visit is a row of its day (TimeSlot `plan-row-<id>`)
+  // DS: «Лента» is gone (День · Неделя · Месяц) — the all-day visit is a row of its day (TimeSlot `plan-row-<id>`)
   if (h.layout.width >= 820) {
     // 820 / 1280: the day is the board by person; the visit is a row of the Week
     await h.seed("octo.planMode.v1", "week");
@@ -78,7 +78,7 @@ exports.run = async (h) => {
   await card.waitFor({ timeout: 5000 });
   const text = await card.innerText();
   h.expect(/Весь день/i.test(text), `the Plan row says «Весь день» (${text.replace(/\s+/g, " ").slice(0, 120)})`);
-  h.expect(!/12:00 AM/.test(text), "no «12:00 AM» on the Plan row");
+  h.expect(!/12:00\s*A\s*M/.test(text), "no «12:00 AM» on the Plan row");
   // «Весь день» once, whole — the hour column is empty, not the words cut in two
   h.expect((text.match(/Весь/gi) || []).length === 1, `«Весь день» once on the row (${text.replace(/\s+/g, " ").slice(0, 120)})`);
   h.expect(/Linda Alvarez/.test(text) && /Drywall/.test(text), `the row is Linda's job, the checks below are not blind (${text.replace(/\s+/g, " ").slice(0, 160)})`);

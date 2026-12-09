@@ -61,7 +61,7 @@
 | **Основа** — «цвета, шрифты, отступы, движение: из чего собрано всё» | Цвет и статусы · Текст · Отступы и размеры · Углы и фон карточек · Движение и жесты · Вибрация · Значки · Бренд · Печать сметы и счёта | §3, §4, §5, §6, §14, §15.6, §18, §19.1 |
 | **Детали** — «кнопки, поля, окна, строки: из чего собраны экраны» | Кнопки · Ввод (набираете с клавиатуры) · Выбор (нажимаете готовый вариант) · Окна и шторки · Уведомления и состояния экрана · Строки и карточки · Календарь и время · Шапки и шаблоны экранов | §7–§13, §15 |
 | **Модули** — «то, что есть только у отдельных направлений работ»; группа видна всегда, по строке на модуль | Gutters: чертёж, рулетка, цвет материала, рабочие чертежи и бланк раскроя (бригаде, правило 7). Модуль включён (`moduleActive(company, "gutters")`, `modules/registry.ts`, читает `Company.modules`, `types.ts:973`) — строка открывается; выключен — та же строка серой подписью «Выключен в настройках компании», не нажимается | §19а, §19.2, правило 2 искл. |
-| — | Пилот «Графит» — строкой внизу, как сейчас | §25 |
+| — | Пилот пробного вида — удалён (#3241, #3862) | — |
 
 Признак «Ввод» / «Выбор» — одной строкой в DS §21.0: **Ввод — человек набирает с клавиатуры** (`TextField`, `NumberField`, `DateField`, `PctUsdField`, `ModeRow`); **Выбор — выбирает готовое** (`SelectField`, `OptionRow`, `Toggle`, `Segmented`, `PickerSheet`). Деталь, которая не ввод и не выбор (`ActionRow`, `MetaLine`), — в «Строки и карточки». Ни одна деталь не стоит в двух строках.
 
@@ -75,7 +75,7 @@
 |---|---|
 | `themes` (кроме `*.tape`), `accents`, `statusIcon`, `timing`, `pastels` (tokens-color, tokens-motion, вне `tokens`) | Цвет и статусы (`timing` — пороги «смета ждёт N дн» → плашка warn/bad; `pastels` — образцом аватара) |
 | `font` (tokens-text) | Текст |
-| `space`, `spaceHalf`, `rhythm`, `size`, `breakpoint`, `layout` (tokens-layout, proto-v2) | Отступы и размеры (`breakpoint`, `layout` — образцом «Ширина», §4) |
+| `space`, `spaceHalf`, `rhythm`, `size`, `breakpoint`, `layout` (tokens-layout, parts-visual) | Отступы и размеры (`breakpoint`, `layout` — образцом «Ширина», §4) |
 | `radius`, `z` + стекло DS §6 (tokens-layout) | Углы и фон карточек (`z` — образцом «Слой», §4) |
 | `component.<деталь>.*` (tokens-layout) | на экране своей детали блоком «Размеры этой детали»; `component.select.swatch*` → Модули |
 | `motion`, `gesture` (tokens-motion, вне `tokens`) | Движение и жесты |
@@ -99,7 +99,7 @@
 | brand (5) | `BrandMark`, `BrandLogo`, `BrandLaunch`, `BrandWait`, `BrandIntro` → Бренд |
 | icons (1) | `Icon` → Значки |
 | proto-object (8) | `ObjectHeader`, `ObjectHeaderBar`, `MainStep`, `ViewSteps` → Шапки и шаблоны; `IconRow`, `SummaryLine`, `Collapsible`, `AccessNote` → Строки и карточки |
-| proto-v2 (12) | `CheckList`, `NumberTrio`, `ProgressWords`, `TonePill`, `FigureRow`, `CountPill`, `HatchPlate`, `ProgressBar` → Строки и карточки; `TimerLine`, `IntervalPlate`, `TimeSlot` → Календарь и время; `Segmented` → Выбор |
+| parts-visual (12) | `CheckList`, `NumberTrio`, `ProgressWords`, `TonePill`, `FigureRow`, `CountPill`, `HatchPlate`, `ProgressBar` → Строки и карточки; `TimerLine`, `IntervalPlate`, `TimeSlot` → Календарь и время; `Segmented` → Выбор |
 | proto-lists (18) | `GroupedList`, `ListGroup`, `GroupRow`, `GroupHead`, `GroupRowBody`, `GroupHairline`, `StatTile`, `StatGrid`, `StatusPill`, `NowCard` → Строки и карточки; `DayCell`, `WeekStrip`, `MonthHead`, `MonthArrows`, `MonthPick`, `DayStrip` → Календарь и время; `ButtonMenu` → Кнопки; `ModeRow` → Ввод |
 | proto-templates (26) | `OverviewScreen`, `ListScreen`, `ObjectScreen`, `EditorScreen`, `CalendarScreen`, `CreateButton`, `MoreButton`, `HeaderIcons`, `HeaderIcon`, `HeaderButton`, `HeaderBar`, `HeaderBig`, `HeaderAvatar`, `HeaderBack`, `HeaderClose`, `HeaderPlate`, `HeaderFade`, `HeaderScroll`, `HeaderStill`, `FitTitle`, `HeadStatus`, `DemoPlate`, `DemoDot`, `TemplateFrame` → Шапки и шаблоны; `ConfirmSheet`, `SheetHead` → Окна и шторки (шторка подтверждения и её шапка) |
 | haptics (0) | экран «Вибрация» — та же строка |
@@ -191,8 +191,8 @@
 | Волна | Что | Класс | Зона |
 |---|---|---|---|
 | Ж0 | Сторож: `ui/**` целиком, ровно один список (#2808) | К3 (проверки) | Проверки (`apps/mobile/test/**`) |
-| Ж0а | DS отдельным PR: §21.0 (правила §6, признак «Ввод/Выбор», `showcaseSlow`, «Модули», страница §9), журнал §24 — 1.47.0; источник страницы §9 — в `design/compare/index.html`, страница переименовывается в «GoRix: как есть | как будет»; свести расхождения DS ↔ токены: §4.1/§4.3 (`display` 28↔30, `micro` 11↔12, `input` 17↔16, `minSize` 11↔12, `maxScale` 1,6↔`labelMaxScale` 1,5), §7.1 «видимая ≤ 36» ↔ `component.button.phone` 40 и правило 3 (задача #2809) | документ | `design/naryad-ds/DESIGN-SYSTEM.md` |
-| Ж0б | Токен `motion.showcaseSlow` (CSS → `index.ts`, `mirror.test.ts`); функция контраста и список пар «текст ↔ фон» — в `packages/design-tokens` (одна для `contrast.test.ts` и витрины) | К2 | `packages/design-tokens`, `design/naryad-ds/tokens/*.css` (правило 1) |
+| Ж0а | DS отдельным PR: §21.0 (правила §6, признак «Ввод/Выбор», `showcaseSlow`, «Модули», страница §9), журнал §24 — 1.47.0; источник страницы §9 — в `design/compare/index.html`, страница переименовывается в «GoRix: как есть | как будет»; свести расхождения DS ↔ токены: §4.1/§4.3 (`display` 28↔30, `micro` 11↔12, `input` 17↔16, `minSize` 11↔12, `maxScale` 1,6↔`labelMaxScale` 1,5), §7.1 «видимая ≤ 36» ↔ `component.button.phone` 40 и правило 3 (задача #2809) | документ | `design/gorix-ds/GORIX-DS.md` |
+| Ж0б | Токен `motion.showcaseSlow` (CSS → `index.ts`, `mirror.test.ts`); функция контраста и список пар «текст ↔ фон» — в `packages/design-tokens` (одна для `contrast.test.ts` и витрины) | К2 | `packages/design-tokens`, `design/gorix-ds/tokens/*.css` (правило 1) |
 | Ж1 | Первый экран: группы заголовками, поиск, переезд по таблице §3 (константа «деталь → строка» + сторож); старые id экранов — найти в `e2e/specs`, `e2e/cloud` (правило 19), новые — в `SCREENS` спеки `08-layouts`; ширины 820/1280; ключи `ds.grp.*` | К2 | (г) Экраны: `src/app/settings/design-system/**`, `src/features/showcase/**`; `src/i18n/*` — блоком по сообщению |
 | Ж2 | Цвет и статусы, Текст; «где видно»: `scripts/tokenUsage.cjs`, `tokenUsage.gen.ts`, сторож ключей `tokenUsage.test.ts`, шаг сборщика в `checks.yml`/`release.yml` перед export/eas; сценарий: свежий клон → `npm run check` и `npx expo export` зелёные; ключи `ds.tok.*` цвета и текста | К2 | (г) Экраны + Проверки (сторож); `scripts/` — по сообщению руководителю |
 | Ж3 | Отступы и размеры (с образцом «Ширина»), Углы и фон карточек (с образцом «Слой»); `component.*` — на экраны деталей; ключи `ds.tok.*` | К2 | (г) Экраны |
@@ -228,5 +228,5 @@
 
 ## 10. Не трогаем
 
-- Пилот «Графит» (`showcase/graphite/**`) — судьбу решает основатель (#2529, #2681).
+- Пилот пробного вида (`showcase/graphite/**`) — удалён 01.12.2026 (#3241); материалы удалены (#3862), решения — DS §23а.
 - Сравнение «как есть | как будет» — только на веб-странице (§9, #2750), не в приложении.

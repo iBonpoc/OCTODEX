@@ -41,8 +41,22 @@ exports.run = async (h) => {
     h.expect((await visit()).step === step, `step ${step}`);
   };
 
+  // DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step's pair in the same order — in a row the second («Фото») on the
+  // LEFT, the main on the RIGHT; in a column the main on top. The layout is the pair's own (by words), read off its box
+  const pairOrder = async (mainId, what) => {
+    const pair = p.getByTestId("visit-step-pair").locator("visible=true").first();
+    await pair.waitFor();
+    const dir = await pair.evaluate((el) => getComputedStyle(el).flexDirection);
+    const cam = await p.getByTestId("visit-camera").locator("visible=true").first().boundingBox();
+    const main = await p.getByTestId(mainId).locator("visible=true").first().boundingBox();
+    h.expect(cam && main, `${what}: both buttons are shown`);
+    if (dir === "column") h.expect(main.y + main.height <= cam.y + 1, `${what} (column): the main on top: ${JSON.stringify({ cam, main })}`);
+    else h.expect(cam.x + cam.width <= main.x + 1 && Math.abs(cam.y - main.y) < main.height, `${what} (row): «Фото» left of the main: ${JSON.stringify({ cam, main })}`);
+  };
+
   // before work: no photo before — a warning, not a lock
-  // v2: the main step «Начать» of the work card (visit-main-work)
+  await pairOrder("visit-main-work", "«На месте»");
+  // DS: the main step «Начать» of the work card (visit-main-work)
   const next = p.getByTestId("visit-main-work").locator("visible=true").first();
   h.expect(await next.isEnabled(), "«Начать» is not locked without photos");
   await next.click();
@@ -79,10 +93,12 @@ exports.run = async (h) => {
   // the tick and the photo item are done: 2 of 4
   await p.waitForFunction((el) => /2 из 4/.test(el.innerText), await left.elementHandle(), { timeout: 3000 });
   await h.shot("work");
+  // #3609, DS §7.3 «Порядок в паре» (HIG): at work the same order as «На месте» — one ButtonPair
+  await pairOrder("visit-main-finish", "«Работа»");
 
   // the signature: «Walk through» open and one photo after short → «Не заполнено: 2»
   const draw = async () => {
-    // v2: «Завершить» turns the body to the signature pad (it stays while «Заполнить» keeps the visit at work)
+    // DS: «Завершить» turns the body to the signature pad (it stays while «Заполнить» keeps the visit at work)
     if ((await p.getByLabel(/расписывается/i).locator("visible=true").count()) === 0) await p.getByTestId("visit-main-finish").locator("visible=true").first().click();
     const pad = p.getByLabel(/расписывается/i).locator("visible=true").last();
     await pad.waitFor();

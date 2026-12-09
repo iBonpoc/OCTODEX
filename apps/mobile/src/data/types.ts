@@ -196,6 +196,9 @@ export interface Job {
   /** #2015 (spec 38 §12): a cancelled job (db.cancelledJobs) — why and when (server: jobs.cancel_reason / cancelled_at) */
   cancelReason?: string;
   cancelledAt?: string;
+  /** #3868 (spec 82 §14.2 Р5): the job is closed on the server (jobs.status = 'closed'), not only completed — the app shows both as
+   *  `done`, but a closed job takes no change orders (change_order_job_closed); a completed one does (#3860) */
+  closed?: boolean;
 }
 
 /** #2227: the supplier's data of one variant of an item (catalog_items.variant_skus); absent — the item's own */
@@ -705,6 +708,9 @@ export interface Estimate {
   totalCents: number;
   status: EstimateStatus;
   sentAt?: string;
+  /** #3058: when the last version that WENT to the client was sent — kept after an edit turns the estimate back into a draft (the server
+   *  keeps estimates.sent_version_id; the new version has no sent_at). App-only: the cloud reads it from the sent version, no column */
+  lastSentAt?: string;
   /** when this estimate was last SAVED by a phone: the document's own mark; for one saved before it existed — the time it was sent, else
    *  estimates.updated_at (that one moves with a client's view, so it is the last resort) */
   savedAt?: string;
@@ -987,7 +993,9 @@ export interface Company {
     /** #1304: the default «Terms & conditions» of a new estimate by the client's language — en is the fallback, es / ru optional */
     termsByLang?: Partial<Record<import("@/i18n/translate").DocLang, string>>;
   };
-  payment: { zelle?: string; checkPayableTo?: string };
+  /** invoiceDueDays (#3866, spec 82 §6, §14.3): «Срок оплаты счетов» — days from the invoice to its due date: 0 «при получении»
+   *  (absent — 0), 15, 30; server: companies.payment_settings.invoice_due_days. A change order's new invoice is due by it. */
+  payment: { zelle?: string; checkPayableTo?: string; invoiceDueDays?: number };
   licenses: CompanyLicense[];
   contacts: CompanyContact[];
   /** onboarding steps the owner chose to skip */
@@ -1030,6 +1038,57 @@ export interface Invoice {
   status?: "void";
   voidReason?: string;
   voidedAt?: string;
+}
+
+/** «Доп. работы» (spec 82, #3131): an extra estimate of a job — the signed estimate (the contract) never changes; an approved
+ *  change order changes the job's sum and the invoice. Server: public.change_orders; the amount is the server's count. */
+export interface ChangeOrderLine {
+  id: string;
+  name: string;
+  /** as typed (≤ 4 decimals; a number in a string, as estimate lines) */
+  quantity: string;
+  /** whole cents, may be < 0 (a removed item) */
+  unitPriceCents: number;
+  /** #3754: the unit as the client reads it («ea», «sq ft»); ≤ 16 characters, no control / zero-width / direction
+   *  characters (the server's change_order_bad_doc; coUnitOf cleans one taken from the catalog). Absent in old data. */
+  unit?: string;
+  taxable?: boolean;
+  isOptional?: boolean;
+  selected?: boolean;
+  clientVisible?: boolean;
+  /** only who sees costs (the server keeps it in change_order_line_costs, never in the document) */
+  unitCostCents?: number;
+}
+export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
+export interface ChangeOrder {
+  id: ID;
+  jobId: ID;
+  /** CO-0001 from the server; absent until the first save reaches it */
+  number?: string;
+  seq?: number;
+  reason?: string;
+  lines: ChangeOrderLine[];
+  /** with tax; < 0 for a credit */
+  amountCents: number;
+  taxCents: number;
+  status: ChangeOrderStatus;
+  /** how it was approved — never changed by a signature added later (the server keeps «manual», #3828) */
+  approvalMethod?: "manual" | "on_site" | "portal";
+  /** #3828: the client signed after the office's «yes» by their word (the server's signature row, change_order_approvals);
+   *  absent — not known to be signed (older records, a role that does not read the approvals): read through `coSignedVia` */
+  signed?: boolean;
+  /** where that signature was made: at the job (on_site) or on the client's page (portal, the demo) */
+  signedVia?: "on_site" | "portal";
+  approvedAt?: string;
+  /** declined (by the client on /p/ or by the office on the client's word; #3131 В2) — when and why, as the server keeps it */
+  declinedAt?: string;
+  declinedReason?: string;
+  /** the invoice the change order made (a final paid in full) — the visit's payment goes into it */
+  billedInvoiceId?: ID;
+  /** the server's row_version, from its last answer: sent with save / approve (spec 82 §4.4) */
+  rowVersion?: number;
+  /** made by this phone, its save still in the queue (the server's number not known yet) */
+  local?: boolean;
 }
 
 /** One payment = one receipt (number RCT-… assigned by the server; locally in demo). */
@@ -1088,6 +1147,8 @@ export interface QueuedAction {
   id: ID;
   label: string;
   at: string;
+  /** #786 Ф-1б: the photo whose file this action carries (data/photoQueue.ts). Optional: older saves have none (rule 16) */
+  photoId?: ID;
 }
 
 /** A direction of the business: a preset (seedKey, translated) or the company's own name. Never deleted, only archived. */
@@ -1215,6 +1276,8 @@ export interface DB {
   estimates: Estimate[];
   /** live invoices only (sent; a draft is not loaded): every sum reads these */
   invoices: Invoice[];
+  /** spec 82 (#3131): «Доп. работы» of the jobs this person sees (absent in old saved data → []) */
+  changeOrders?: ChangeOrder[];
   /** В1-5 (#1107): voided invoices — apart, so no sum, «к оплате», «собрано» or «Требует внимания» ever counts them;
    *  shown only as «Аннулирован» cards on the job's statement and the client's invoices (absent in old data → []) */
   voidInvoices?: Invoice[];

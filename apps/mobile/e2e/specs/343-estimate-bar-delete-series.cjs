@@ -1,6 +1,6 @@
 /**
  * e2e 343 — the estimate's action bar and a series of deletions (DS §8.9, §15.2, §8.3; #1307 part «в»), every view, by testID:
- * - 390 (v2 #2350): the pinned bar is ONE row — «Итого» on the left, the one step on the right, ≥ 40 high; «Сохранить и
+ * - 390 (DS #2350): the pinned bar is ONE row — «Итого» on the left, the one step on the right, ≥ 40 high; «Сохранить и
  *   отправить» is in «⋯» (the tech has none, «Отправит офис» stands); 820 / 1280: no bar, the step stands in the column;
  * - three lines deleted one after another: ONE toast «Удалено позиций: 3» (the count grows, the toast is not replaced);
  *   a price changed between the deletions stays after «Вернуть», and all three lines are back on their places; another
@@ -19,7 +19,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
 
-  // the bar (v2 #2350, the founder 21.11 «одна компактная строка»): ONE row — «Итого $…» on the left, the one step on the right
+  // the bar (DS #2350, the founder 21.11 «одна компактная строка»): ONE row — «Итого $…» on the left, the one step on the right
   // («Добавить позицию» while there is no line), the button at least 40 high; «Сохранить и отправить» is an item of «⋯», not in
   // the bar. From 820 there is no pinned bar: no «Итого» in it, the step stands in the column after the totals.
   if (phone) {
@@ -70,7 +70,7 @@ exports.run = async (h) => {
 
   // three deletions in a row, a price changed between them: one toast that counts
   const [x, y, keep, z] = before;
-  // (visual v2 №5: a folded row has no trash — a swipe on a phone, «⋯ → Удалить» of its menu on the web)
+  // (DS §12.12 №5: a folded row has no trash — a swipe on a phone, «⋯ → Удалить» of its menu on the web)
   const del = async (id) => {
     await line.menu(h, id);
     await tid(`est-act-delete-${id}`).click();
@@ -95,7 +95,7 @@ exports.run = async (h) => {
   h.expect(await line.undo(h), "«Вернуть» pressed");
   await p.waitForFunction((n) => document.querySelectorAll('[data-testid^="est-line-"]').length === n, before.length, { timeout: 3000 });
   h.expect((await lineIds()).join() === before.join(), "all three back, each on its place");
-  h.expect(/\$35\b/.test(await tid(`est-sum-${keep}`).innerText()), "the price changed between the deletions stays ($35)");
+  h.expect(/\$35\.00\b/.test(await tid(`est-sum-${keep}`).innerText()), "the price changed between the deletions stays ($35.00)");
 
   // another toast between two deletions ends the series: the next deletion is «Позиция удалена», not «Удалено позиций: 2»
   await del(x);
@@ -110,7 +110,7 @@ exports.run = async (h) => {
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
-  h.expect(!(await line.editorMenuHas(h, "ue-save-send")) && (await tid("est-send-top").count()) === 0, "the tech: no «Отправить»");
+  h.expect(!(await line.editorMenuHas(h, "ue-save-send")) && (await tid("est-bar-send").count()) === 0, "the tech: no «Отправить»");
   h.expect(/Отправит офис/.test(await tid("est-bar-office").innerText()), "the tech: «Отправит офис»");
   await h.shot("tech");
   await h.seed("octo.role.v1", "director");

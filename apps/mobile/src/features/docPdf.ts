@@ -9,11 +9,13 @@
  */
 import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
+import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { contractInvoices, isContractKind } from "@/features/contractKind";
+import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
-import { contractStatement, invoiceOwes } from "@octo/estimating-engine";
+import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import { licenseLine, type PortalData } from "@/cloud/portal";
-import type { DB, Invoice, Payment } from "@/data/types";
+import type { ChangeOrder, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { getZone, zonedFormat } from "@/features/zone";
@@ -25,10 +27,8 @@ export interface DocOpts {
 }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const usdCents = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-/** $ amounts, US format, the same for every client language */
-export const docMoney = (cents: number) => (cents % 100 === 0 ? usd.format(cents / 100) : usdCents.format(cents / 100));
+/** $ amounts, US format, the same for every client language, always with cents (#2672, #2888): the engine's `fmtUsd` */
+export const docMoney = (cents: number) => fmtUsd(cents);
 /**
  * 11/05/2026 — US numeric date, the same for every client language. A calendar day (YYYY-MM-DD) goes as it is;
  * a moment is shown on the company's day: its zone when given (E2b-2), else the app's company zone (zone.ts, П4b) —
@@ -116,6 +116,7 @@ ${contract ? `h2 { font-weight: 700; }
 .notice { font-size: ${P.contract.noticePt}pt; font-weight: 700; color: ${P.ink}; margin-top: ${s.sectionGapPt}pt; }
 .signoff { break-inside: avoid; page-break-inside: avoid; }` : ""}
 .ok { color: ${P.okText}; font-weight: 600; }
+.changed { font-weight: 600; }
 .sigs { display: flex; gap: 24pt; margin-top: ${s.sectionGapPt}pt; break-inside: avoid; }
 .sig { flex: 1; }
 .sig .line { border-bottom: 1px solid ${P.ink}; min-height: 40pt; display: flex; align-items: flex-end; }
@@ -148,11 +149,30 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   const jobInvoices = inv.jobId ? contractInvoices(db, inv.jobId) : [];
   const st = job ? contractStatement(job.amountCents, jobInvoices) : null;
   const prior = jobInvoices.filter((i) => i.id !== inv.id && (i.sentAt ?? "") <= (inv.sentAt ?? "~"));
+  // #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — instead of one
+  // «Договор» line, and «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent (§14.3 Ф3)
+  const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const partsHtml =
+    st && hasChangeOrderParts(parts)
+      ? parts
+          .map((p) =>
+            p.kind === "base"
+              ? `<tr class="d1"><td>${esc(p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber"))}</td><td class="r">${money(p.cents)}</td></tr>`
+              : `<tr class="d1"><td>${esc(t("inv.parts.co", { n: p.seq ?? "" }))}${p.number ? ` · ${esc(p.number)}` : ""}</td><td class="r">${signed(p.cents)}</td></tr>`,
+          )
+          .join("") + `<tr><td>${esc(t("inv.parts.total"))}: ${esc(job!.title)}</td><td class="r">${money(st.contract)}</td></tr>`
+      : "";
+  const changes = invoiceChanges(db, inv);
+  const changedHtml = changes.length
+    ? `<p class="changed">${changes.map((c) => esc(t("inv.parts.changed", { amount: signed(c.cents), n: c.seq ?? "" }))).join("<br>")}</p>`
+    : "";
   const body = `
 <p><b>${esc(t("portal.for"))}:</b> ${esc(cust?.name ?? "")}<br>${esc([prop?.address, prop?.city].filter(Boolean).join(", "))}</p>
 <h2>${esc(inv.title || t(kindKey(inv)))}</h2>
+${changedHtml}
 <table>
-${job && st && isContractKind(inv.kind) && inv.kind !== "deposit" ? `<tr><td>${esc(t("inv.contract"))}: ${esc(job.title)}</td><td class="r">${money(st.contract)}</td></tr>` : ""}
+${job && st && isContractKind(inv.kind) && inv.kind !== "deposit" ? (partsHtml || `<tr><td>${esc(t("inv.contract"))}: ${esc(job.title)}</td><td class="r">${money(st.contract)}</td></tr>`) : ""}
 ${inv.kind === "final" || inv.kind === undefined ? prior.map((i) => `<tr><td class="mut">${esc(t("inv.less"))} ${esc(i.number ?? "")} ${esc(i.title ?? "")}</td><td class="r mut">−${money(i.totalCents)}</td></tr>`).join("") : ""}
 <tr class="tot"><td>${esc(t("inv.amount"))}</td><td class="r">${money(inv.totalCents)}</td></tr>
 ${pays.map((p) => `<tr><td class="mut">${esc(t("inv.paymentOn", { date: day(p.at) }))} · ${esc(t(`pay.${p.method}` as DictKey))}${p.receiptNumber ? ` · ${esc(p.receiptNumber)}` : ""}</td><td class="r mut">−${money(p.amountCents)}</td></tr>`).join("")}
@@ -164,6 +184,56 @@ ${payInstructions(db, t)}`;
   return docPage({
     title,
     meta: [`${t("inv.date")}: ${day(inv.sentAt ?? inv.dueDate)}`, `${t("inv.due")}: ${day(inv.dueDate)}`],
+    footer: [title, company.name].filter(Boolean).join(" · "),
+    company,
+    body,
+    opts,
+  });
+}
+
+/**
+ * #3131 В3б (spec 82 §7, spec 75 §5): «Доп. работы №N к смете EST-…» — the client's copy, in THEIR language (rule 7): the
+ * lines (only the ones the client sees and, for an optional one, only when chosen), the tax and the total, how the client
+ * agreed («Согласовано устно: имя · дата» / the signature on site / by the link). The signed estimate is never changed: this is
+ * a document of its own, the second part of one contract.
+ */
+export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["company"], opts: DocOpts): string {
+  const t = tFor(opts.lang);
+  const money = docMoney;
+  const job = findJob(db, co.jobId);
+  const cust = db.customers.find((c) => c.id === job?.customerId);
+  const prop = db.properties.find((p) => p.id === job?.propertyId);
+  const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
+  const lines = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : money(c));
+  // #3820: what the client's page (/p/) prints, cleaned as the server does it (#3810) — an old reason may carry what it refuses now
+  const reason = co.reason ? coTextOf(co.reason).trim() : "";
+  const how =
+    co.status === "approved"
+      ? [
+          coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
+          co.approvedAt ? docDay(co.approvedAt) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+  const body = `
+<p><b>${esc(t("portal.for"))}:</b> ${esc(cust?.name ?? "")}<br>${esc([prop?.address, prop?.city].filter(Boolean).join(", "))}</p>
+<h2>${esc(job?.title ?? "")}</h2>
+${reason ? `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>` : ""}
+<table>
+<tr><th>${esc(t("chg.pdf.item"))}</th><th class="r">${esc(t("chg.pdf.qty"))}</th><th class="r">${esc(t("chg.pdf.price"))}</th><th class="r">${esc(t("chg.total"))}</th></tr>
+${lines.map((l) => `<tr><td>${esc(coNameOf(l.name))}</td><td class="r">${esc([l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" "))}</td><td class="r">${signed(l.unitPriceCents)}</td><td class="r">${signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))}</td></tr>`).join("")}
+</table>
+<table class="sums">
+${co.taxCents ? `<tr><td>${esc(t("job5.lines.subtotal"))}</td><td class="r">${signed(sumCents([co.amountCents, -co.taxCents]))}</td></tr><tr><td>${esc(t("chg.tax"))}</td><td class="r">${signed(co.taxCents)}</td></tr>` : ""}
+<tr class="tot"><td>${esc(t("chg.total"))}</td><td class="r">${signed(co.amountCents)}</td></tr>
+</table>
+${how ? `<p class="ok">✓ ${esc(how)}</p>` : ""}`;
+  const title = [t("chg.row", { n: co.seq ?? 1 }), est?.number ? t("chg.pdf.toEstimate", { n: est.number }) : null].filter(Boolean).join(" ");
+  return docPage({
+    title,
+    meta: [co.number ?? "", co.approvedAt ? `${t("inv.date")}: ${docDay(co.approvedAt)}` : ""].filter(Boolean),
     footer: [title, company.name].filter(Boolean).join(" · "),
     company,
     body,

@@ -1,4 +1,4 @@
-/** «Деньги» of prototype v2 (#2350): the four tiles and the invoice's one main step by its state (object-cards «Счёт»). */
+/** «Деньги» of DS §12.11 (#2350): the four tiles and the invoice's one main step by its state (object-cards «Счёт»). */
 import { afterEach, describe, expect, it } from "vitest";
 import type { DB, Invoice, Job, Payment } from "../src/data/types";
 import { setZone } from "../src/features/zone";

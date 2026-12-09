@@ -1,5 +1,5 @@
 /**
- * Wave 2c-1 of the app shell (docs/specs/13 v2 §2.2, §2.4, §2.5, §3.14; 13а §9), prototype v2 (BUILD-SPEC «Решения по
+ * Wave 2c-1 of the app shell (docs/specs/13 v2 §2.2, §2.4, §2.5, §3.14; 13а §9), DS §12.11 (BUILD-SPEC «Решения по
  * умолчанию»): «＋» is a circle in the header on every width and every screen — nothing floats; it opens a menu of its
  * items (`menu-items`, each by testID — rule 19).
  * - only what works: Главная — Лид · Клиент · Смета · Расход · Работа (tech: Лид · Расход); every «＋» is a neutral circle;

@@ -7,7 +7,7 @@ exports.run = async (h) => {
     await h.page.evaluate((r) => localStorage.setItem("octo.role.v1", JSON.stringify(r)), role);
     for (const p of ["/today", "/triage", "/leads", "/inbox", "/visits", "/plan", "/messages", "/calls", "/clients", "/more", "/jobs", "/estimates", "/money", "/team", "/catalog", "/company", "/settings"]) {
       await h.go(p);
-      // the one header on every screen (visual-v2 «Единая шапка»); the version line left the headers for «Ещё» and «О приложении»
+      // the one header on every screen (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»); the version line left the headers for «Ещё» and «О приложении»
       await h.page.getByTestId("screen-head").first().waitFor({ timeout: 8000 });
       h.expect((await h.page.getByTestId("screen-head").count()) > 0, `${role} ${p} renders with the one header`);
       // a screen this role may not open sends it home (route-guard, e2e 51)
@@ -23,7 +23,7 @@ exports.run = async (h) => {
   await h.expectText(/GoRix v1\.0\.0 · (\d+|dev)\b/, "«О приложении» has the version line");
   // Estimates and Invoices are sections of their own (spec 31 §7а): no switch on /leads
   await h.go("/estimates");
-  // v2: the estimates list is grouped (ListGroup) — a group's title carries its count
+  // DS: the estimates list is grouped (ListGroup) — a group's title carries its count
   const estGroup = h.page.locator('[data-testid^="est-list-group-"]:visible').first();
   await estGroup.waitFor({ timeout: 5000 });
   h.expect(/· \d+/.test(await estGroup.innerText()), "estimate groups with their count");

@@ -1,6 +1,6 @@
 /**
  * e2e 346 — «Варианты для клиента» (DS §8.10, spec 2026-11-12 §11.2.6, #1307 part «г»), every view, by testID:
- * - one option: no options card (v2), «Добавить вариант» in the menu of «слои»;
+ * - one option: no options card (DS), «Добавить вариант» in the menu of «слои»;
  * - «Вариант — копия»: a second option with the same list; a change in the copy does not reach the first;
  * - each option's total under the segments, live; a press on a total picks that option;
  * - «?» — five steps and «Общее для всех»;
@@ -24,7 +24,7 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
-  // one option (v2 #2350): nothing to choose — no options card; «Добавить вариант» is in the menu of «слои»
+  // one option (DS #2350): nothing to choose — no options card; «Добавить вариант» is in the menu of «слои»
   h.expect((await count('[data-testid="est-variants"]')) === 0, "one option: no options card");
   h.expect((await count('[data-testid^="est-var-total-"]')) === 0, "one option: no totals under segments");
   await line.addCustom(h, "Gutter clean (тестовые)", 100);
@@ -40,14 +40,14 @@ exports.run = async (h) => {
   h.expect((await count('[data-testid^="est-line-"]')) === 1, "the copy has the same one line");
   const [good, better] = await totalIds();
   h.expect(!!good && !!better, "two totals under the segments");
-  h.expect((await totals()).every((x) => /\$100\b/.test(x)), `both totals $100 (${await totals()})`);
+  h.expect((await totals()).every((x) => /\$100\.00\b/.test(x)), `both totals $100.00 (${await totals()})`);
   h.expect(/Вы правите «Better»/.test(await tid("est-variants").innerText()), "the copy «Better» is the one edited");
 
   // a change in the copy: its total changes while typing, the first stays
   await vis('[data-testid^="est-line-"]').first().click();
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("150");
-  await p.waitForFunction((id) => /\$150\b/.test(document.querySelector(`[data-testid="est-var-total-${id}"]`)?.textContent || ""), better, { timeout: 3000 });
-  h.expect(/\$100\b/.test(await tid(`est-var-total-${good}`).innerText()), "the first option's total stays $100");
+  await p.waitForFunction((id) => /\$150\.00\b/.test(document.querySelector(`[data-testid="est-var-total-${id}"]`)?.textContent || ""), better, { timeout: 3000 });
+  h.expect(/\$100\.00\b/.test(await tid(`est-var-total-${good}`).innerText()), "the first option's total stays $100.00");
   await line.fold(h);
   await h.shot("two");
 
@@ -55,7 +55,7 @@ exports.run = async (h) => {
   await tid(`est-var-total-${good}`).click();
   await p.waitForFunction(() => /Вы правите «Good»/.test(document.querySelector('[data-testid="est-variants"]')?.textContent || ""), null, { timeout: 3000 });
   const sum = await vis('[data-testid^="est-sum-"]').first().innerText();
-  h.expect(/\$100\b/.test(sum), `«Good» keeps $100 (${sum})`);
+  h.expect(/\$100\.00\b/.test(sum), `«Good» keeps $100.00 (${sum})`);
   h.expect((await count('[data-testid^="est-line-"]')) === 1, "«Good» has one line (the blank row did not stay)");
 
   // «?» — five steps and what is shared
@@ -120,7 +120,7 @@ exports.run = async (h) => {
   h.expect(await line.undo(h), "«Вернуть» pressed");
   await tid(`est-var-total-${better}`).waitFor({ timeout: 3000 });
   h.expect(JSON.stringify(await totalIds()) === JSON.stringify([good, better, third]), "back at its place");
-  h.expect(/\$150\b/.test(await tid(`est-var-total-${better}`).innerText()), "with its total");
+  h.expect(/\$150\.00\b/.test(await tid(`est-var-total-${better}`).innerText()), "with its total");
   h.expect((await count(`[data-testid="est-var-rec-${better}"]`)) === 1, "with its mark");
   await p.waitForFunction(() => /Вы правите «Premium»/.test(document.querySelector('[data-testid="est-variants"]')?.textContent || ""), null, { timeout: 3000 });
 };

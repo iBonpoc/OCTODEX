@@ -14,6 +14,7 @@ import { visitContext, visitPropertyId } from "@/data/selectors";
 import type { CancelReason, ID, Visit } from "@/data/types";
 import { CANCEL_REASONS } from "@/data/types";
 import { tFor } from "@/i18n/translate";
+import { withOptional } from "@/ui/floatLabelRule";
 import { useI18n, type DictKey } from "@/i18n";
 import { assigneesOf, atMinute, canPlan, visitWhen, wholeDay, canReschedule, dayVisits, formHours, formWarnings, freeSlots, jobRollsBack, leadRollsBack, SCHEDULE_DEFAULTS } from "@/features/schedule";
 import { nearestWindows } from "@/features/visitWindows";
@@ -25,12 +26,12 @@ import { SelectField } from "@/ui/selectField";
 import { addDays, isoDayKey, todayKey, type DayKey } from "@/features/calendar";
 import { formDayOffset } from "@/features/planFeed";
 import { minuteIn } from "@/features/zone";
-import { Button, ChoiceChips, IconButton, Stepper, TextField } from "@/ui/controls";
+import { Button, ChoiceChips, IconButton, Stepper, labelInside, TextField } from "@/ui/controls";
 import { OptionRows } from "@/ui/optionRow";
 import { ToggleRow } from "@/ui/toggleRow";
-import { T } from "@/ui/primitives";
+import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, Divider, RowView } from "@/ui/surfaces";
+import { Card, Divider, ListRow, RowView } from "@/ui/surfaces";
 import { mailtoHref, smsHref } from "@/features/contactLinks";
 import { memberName } from "@/features/team";
 import { cancelNotice } from "@/features/cancelNotify";
@@ -47,7 +48,12 @@ export const startMinutes = (slots: number[], chosen: number): number[] =>
 const dayAt = (offset: number) => addDays(todayKey(), offset);
 
 /** a labelled block that keeps its own height (Labeled grows with flex: 1 and collapses inside a wide screen) */
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label: word, children, optional }: { label: string; children: ReactNode; /** #3760 (DS §11 п.4): « · необязательно» */ optional?: boolean }) {
+  const { t } = useI18n();
+  const label = withOptional(word, optional, t("w3760.optional"));
+  // #3760 wave 1 (DS §11 п.5): one text field — the label inside its frame (the floating label); anything else — the caption above
+  const inside = labelInside(label, children);
+  if (inside) return inside;
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut">
@@ -151,7 +157,9 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
             }}
           />
         ) : null}
-        {planner && f.techIds.length === 0 ? <View testID="vf-tech-none"><T v="caption" tone="mut">{t("vf.dispatcherAssigns")}</T></View> : null}
+        {/* #3245 (founder 01.12 «можно сохранить без мастера… обдумай»): saving with nobody is allowed (Jobber, Housecall Pro: «Unassigned»),
+            but the form says where the visit goes — the card «Без мастера» of «Требует внимания» */}
+        {planner && f.techIds.length === 0 ? <View testID="vf-tech-none"><T v="caption" tone="mut">{t("v3245.noTech")}</T></View> : null}
       </Field>
       {f.allowAllDay ? (
         // on / off — a row with a switch (spec 56 §3 row 2: «Весь день»)
@@ -181,7 +189,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
       <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />
       </>)}
       {noteLabel ? (
-        <Field label={t("lead.book.note")}>
+        <Field label={t("lead.book.note")} optional>
           <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
         </Field>
       ) : null}
@@ -329,9 +337,12 @@ export function NotifySheet({ visitId, onClose }: { visitId: ID | null; onClose:
   return (
     <Sheet visible={!!v} onClose={onClose} title={t("vf.notify.title")}>
       <T v="body">{text}</T>
-      {sms ? <Button label={t("vf.notify.sms")} icon="sms" variant="secondary" full onPress={() => { Linking.openURL(sms).catch(() => {}); done(); }} /> : null}
-      {mail ? <Button label={t("vf.notify.email")} icon="mail" variant="secondary" full onPress={() => { Linking.openURL(mail).catch(() => {}); done(); }} /> : null}
-      <Button label={t("vf.notify.copy")} icon="copy" variant="secondary" full onPress={() => { Clipboard.setStringAsync(text).catch(() => {}); toast.show(t("vf.notify.copied")); done(); }} />
+      {/* DS §7.5 (#3065): the channel is a row of one choice (as the iOS share sheet), not a column of buttons; «Не сейчас» — the one quiet button */}
+      <View testID="vf-notify-channels">
+        {sms ? <ListRow title={t("vf.notify.sms")} left={<Icon name="sms" />} chevron={false} onPress={() => { Linking.openURL(sms).catch(() => {}); done(); }} /> : null}
+        {mail ? <ListRow title={t("vf.notify.email")} left={<Icon name="mail" />} chevron={false} onPress={() => { Linking.openURL(mail).catch(() => {}); done(); }} /> : null}
+        <ListRow title={t("vf.notify.copy")} left={<Icon name="copy" />} chevron={false} onPress={() => { Clipboard.setStringAsync(text).catch(() => {}); toast.show(t("vf.notify.copied")); done(); }} />
+      </View>
       <Button label={t("vf.notify.later")} variant="ghost" full onPress={onClose} />
     </Sheet>
   );
@@ -365,9 +376,12 @@ export function CancelNotifySheet({ visitId, onClose }: { visitId: ID | null; on
     <Sheet visible={!!n} onClose={onClose} title={t("visitP2.notify.title")}>
       <T v="body">{n.text}</T>
       {!sms && !mail ? <T v="caption" tone="mut">{t("visitP2.notify.noContact")}</T> : null}
-      {sms ? <Button label={t("vf.notify.sms")} icon="sms" variant="secondary" full onPress={() => open(sms, "sms")} /> : null}
-      {mail ? <Button label={t("vf.notify.email")} icon="mail" variant="secondary" full onPress={() => open(mail, "email")} /> : null}
-      <Button label={t("vf.notify.copy")} icon="copy" variant="secondary" full onPress={() => { Clipboard.setStringAsync(n.text).catch(() => {}); toast.show(t("vf.notify.copied")); onClose(); }} />
+      {/* DS §7.5 (#3065): the channel — rows of one choice, not a column of buttons */}
+      <View testID="vc-notify-channels">
+        {sms ? <ListRow title={t("vf.notify.sms")} left={<Icon name="sms" />} chevron={false} onPress={() => open(sms, "sms")} /> : null}
+        {mail ? <ListRow title={t("vf.notify.email")} left={<Icon name="mail" />} chevron={false} onPress={() => open(mail, "email")} /> : null}
+        <ListRow title={t("vf.notify.copy")} left={<Icon name="copy" />} chevron={false} onPress={() => { Clipboard.setStringAsync(n.text).catch(() => {}); toast.show(t("vf.notify.copied")); onClose(); }} />
+      </View>
       <Button label={t("vf.notify.later")} variant="ghost" full onPress={onClose} />
     </Sheet>
   );

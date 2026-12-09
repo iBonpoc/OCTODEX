@@ -150,7 +150,7 @@ function SwipeSample() {
             <T v="caption" tone="mut">120 LF × $8.50</T>
           </View>
         </SwipeRow>
-        {/* the row of a swiped list is opaque: its tone must be the card's (`surfSolid` = `surf` over `bg`) */}
+        {/* the row of a swiped list is opaque: its tone is the card's (`surfSolid` = `surf` over `bg`); the caption says what it is and where it is seen (#3571) */}
         <RowView>
           <Card style={{ flex: 1 }}>
             <T v="caption">{t("ds.rows.swipeToneCard")}</T>
@@ -159,6 +159,7 @@ function SwipeSample() {
             <T v="caption">{t("ds.rows.swipeToneSolid")}</T>
           </View>
         </RowView>
+        <T v="caption" tone="mut">{t("ds.rows.swipeToneHint")}</T>
         <View testID="showcase-swipe-last">
           <T v="caption">{last ? t("ds.hap.last", { name: last }) : t("ds.hap.none")}</T>
         </View>
@@ -256,6 +257,14 @@ export function RowsSection() {
           <T v="heading">{t("ds.rows.photoTile")}</T>
           <T v="caption" tone="mut">{t("ds.rows.photoTileHint")}</T>
           <PhotoStrip photos={[]} onAdd={() => {}} />
+        </View>
+      </Card>
+      <Card>
+        {/* #3076: the same thumbnails wrapped into rows — the client's «Фото и файлы» (DS §8.6а) */}
+        <View testID="showcase-rows-photoGrid" style={{ gap: space[1] }}>
+          <T v="heading">{t("c3076.ds.grid")}</T>
+          <T v="caption" tone="mut">{t("c3076.ds.gridHint")}</T>
+          <PhotoStrip grid photos={["g1", "g2", "g3", "g4", "g5", "g6"].map((id, i) => ({ id, kind: i < 3 ? "before" : "after" }))} />
         </View>
       </Card>
       <TaxSample />

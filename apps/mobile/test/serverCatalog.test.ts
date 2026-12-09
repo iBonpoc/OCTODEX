@@ -40,7 +40,11 @@ export interface Catalog {
 }
 
 /** functions anon may run on purpose: the client page /p/ (supabase/README «Универсальная смета») and the id default */
-export const ANON_OK = new Set(["portal_estimate", "portal_accept", "portal_pay_simulated", "uuid_generate_v7"]);
+export const ANON_OK = new Set([
+  "portal_estimate", "portal_accept", "portal_pay_simulated", "uuid_generate_v7",
+  // #3131 В1 (migration 20261117890000): the change order's client page — only by a live link (db T528–T549)
+  "portal_change_order", "portal_accept_change_order", "portal_decline_change_order",
+]);
 
 /** a call fits an overload: every key is a parameter, every parameter without a default is given */
 function fits(c: AppCall, f: CatFn): boolean {
@@ -64,8 +68,10 @@ export function checkCatalog(cat: Catalog, calls: AppCall[], tables: { t: string
       errs.push(`${c.where}: public.${c.fn}{${(c.keys ?? []).join(", ")}} fits no signature ${fs_.map((f) => `(${f.args})`).join(" | ")}`);
       continue;
     }
-    // erase-storage (50-3) calls only with the SERVICE key: its functions are granted to service_role, never to authenticated (rule 18; rights in T238)
-    const service = c.where.startsWith("supabase/functions/erase-storage/");
+    // erase-storage (50-3) calls only with the SERVICE key: its functions are granted to service_role, never to authenticated (rule 18; rights in T238);
+    // so do the Apple token functions of apple-token and delete-account step 2a (#3395; rights in T484)
+    const service =
+      c.where.startsWith("supabase/functions/erase-storage/") || (c.where.startsWith("supabase/functions/") && c.fn.startsWith("apple_"));
     if (!service && !fit.some((f) => f.authenticated)) errs.push(`${c.where}: public.${c.fn} has no EXECUTE for authenticated (rule 18)`);
   }
   for (const f of cat.functions)

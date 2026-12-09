@@ -58,9 +58,9 @@ describe("duration (DS §4.5)", () => {
 describe("money minus (DS §4.5)", () => {
   it("a negative amount: «−$78.50» with U+2212, never «-$78.50»", () => {
     expect(moneyText(-7850)).toBe("−$78.50");
-    expect(moneyText(-100)).toBe("−$1");
+    expect(moneyText(-100)).toBe("−$1.00");
     expect(moneyText(137510)).toBe("$1,375.10");
-    expect(moneyText(0)).toBe("$0");
+    expect(moneyText(0)).toBe("$0.00");
   });
   it("a negative percent: «−218.2», not «-218.2»", () => {
     expect(signedText(-218.2)).toBe("−218.2");
@@ -94,9 +94,9 @@ describe("dictionary nouns", () => {
     const t = (k: Parameters<typeof translate>[1]) => translate("ru", k);
     expect(invoiceTitle({ kind: "deposit", title: "Deposit" }, t)).toBe("Депозит");
     expect(invoiceTitle({ kind: "deposit", title: "Depósito" }, t)).toBe("Депозит");
-    expect(invoiceTitle({ kind: "final", title: "Final balance" }, t)).toBe("Остаток по договору");
+    expect(invoiceTitle({ kind: "final", title: "Final balance" }, t)).toBe("Остаток по работе");
     expect(invoiceTitle({ kind: "progress", title: "Rough-in" }, t)).toBe("Rough-in");
-    expect(invoiceTitle({ kind: "final", title: undefined }, t)).toBe("Остаток по договору");
+    expect(invoiceTitle({ kind: "final", title: undefined }, t)).toBe("Остаток по работе");
   });
   it("«Удалить учётную запись» (DS §12.8), the agreement «…и Политику конфиденциальности»", () => {
     expect(translate("ru", "acct.title")).toBe("Удалить учётную запись");

@@ -25,13 +25,13 @@ exports.run = async (h) => {
   const p = h.page;
   await h.go("/today");
   await expectOneAccent(h, "Today");
-  // v2 (#2350): the period, «Получено» and the funnel are in the folded «Подробнее»
+  // DS (#2350): the period, «Получено» and the funnel are in the folded «Подробнее»
   await today.openDetails(p);
   await h.expectText(/Воронка продаж/, "funnel card");
   // spec 24 A (founder 07.11): the funnel is counts; money received lives in «Получено» (the old «Деньги получены» row repeated it)
   for (const key of ["leads", "sent", "signed"]) h.expect(Number.isFinite(await funnelCount(p, key)), `funnel row ${key} shows a count`);
   h.expect(/^Получено: \$/.test((await p.getByRole("button", { name: /^Получено: \$/ }).first().getAttribute("aria-label")) ?? ""), "«Получено» card");
-  // what is owed is the «Должны» tile of «Требует действия» (v2: the sum of all open invoices; was «Счетов: N»)
+  // what is owed is the «Должны» tile of «Требует действия» (DS: the sum of all open invoices; was «Счетов: N»)
   const owed = await p.getByTestId("tile-owed").locator("visible=true").first().getAttribute("aria-label");
   h.expect(/\$[\d,]+/.test(owed ?? ""), `the owed tile shows the open invoices' sum (${owed})`);
 

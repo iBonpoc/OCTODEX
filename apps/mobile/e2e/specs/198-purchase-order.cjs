@@ -26,7 +26,7 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(s));
   });
   await h.go("/job/j2");
-  await objSection(p, "job-screen", "orders"); // v2: the orders are a section of the job
+  await objSection(p, "job-screen", "orders"); // DS: the orders are a section of the job
   await p.getByTestId("job-orders").locator("visible=true").first().waitFor({ timeout: 5000 });
   await tap("job-orders-make");
   await p.waitForURL(/\/purchase-order\//, { timeout: 5000 });
@@ -40,7 +40,7 @@ exports.run = async (h) => {
   await h.shot("draft");
   // a second tap opens the same draft, no double
   await h.go("/job/j2");
-  await objSection(p, "job-screen", "orders"); // v2: the orders are a section of the job
+  await objSection(p, "job-screen", "orders"); // DS: the orders are a section of the job
   await tap("job-orders-make");
   await p.waitForURL(new RegExp(`/purchase-order/${ord.id}`), { timeout: 5000 });
   db = await h.db();
@@ -71,7 +71,7 @@ exports.run = async (h) => {
 
   // the job and the list show it
   await h.go("/job/j2");
-  await objSection(p, "job-screen", "orders"); // v2: the orders are a section of the job
+  await objSection(p, "job-screen", "orders"); // DS: the orders are a section of the job
   h.expect(/Отправлен/.test(await p.getByTestId(`job-po-${ord.id}`).locator("visible=true").first().innerText()), "the job shows the sent order");
   await h.go("/purchase-orders");
   await p.getByTestId(`po-card-${ord.id}`).locator("visible=true").first().waitFor({ timeout: 5000 });
@@ -79,7 +79,9 @@ exports.run = async (h) => {
 
   // cancel asks first
   await h.go(`/purchase-order/${ord.id}`);
-  await tap("po-cancel");
+  // DS §7.5 (#3065): «Отменить заказ» lives in «⋯» of the header, not as a third button under the order
+  await tap("po-more");
+  await p.getByTestId("po-cancel").locator("visible=true").first().click();
   await tap("po-cancel-yes", h.sheet());
   db = await dbWhen((d) => d.purchaseOrders.find((o) => o.id === ord.id)?.status === "cancelled");
   h.expect(db.purchaseOrders.find((o) => o.id === ord.id).status === "cancelled", "cancelled after «Да, отменить»");

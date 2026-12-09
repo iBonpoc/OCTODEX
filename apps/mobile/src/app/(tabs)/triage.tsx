@@ -7,7 +7,7 @@ import { attentionHref, buildAttention, type AttentionItem } from "@/features/at
 import { canOpen } from "@/nav/roles";
 import { AttentionRows } from "@/features/AttentionCards";
 import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
-import { subjectOf } from "@/features/attentionPeople";
+import { subjectOf, withoutName } from "@/features/attentionPeople";
 import { telHref } from "@/features/contactLinks";
 import { AssignSheet, ReplySheet, useTick } from "@/features/sheets";
 import { Button, StatusChip } from "@/ui/controls";
@@ -24,7 +24,7 @@ import { waitParams } from "@/features/shortTime";
 /** Dispatcher home: one item at a time, most urgent first; resolve with one tap or snooze. */
 export default function Triage() {
   useTick();
-  const { t, money, dayOf, day } = useI18n();
+  const { t, moneyWhole, dayOf, day } = useI18n();
   const { db, role, rejectedOps, dismissRejected, online, reviewVisitMissed, mode, snoozeAttention } = useStore();
   const toast = useToast();
   const rejChoice = useRejectedEstimateChoice();
@@ -59,7 +59,7 @@ export default function Triage() {
   const actions = (it: AttentionItem) => {
     switch (it.kind) {
       case "lead":
-        return <Button label={t("inbox.reply")} icon="send" onPress={() => setReply(it.refId)} />;
+        return <Button label={t("inbox.reply")} icon="reply" onPress={() => setReply(it.refId)} />;
       case "leadIdle":
         return <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(`/lead/${it.refId}`)} />;
       case "leadOrphan":
@@ -75,7 +75,7 @@ export default function Triage() {
       case "visitNoShow":
         return <Button label={t("sch.title")} icon="calendar" onPress={() => router.push(attentionHref(it) as Href)} />;
       case "unassigned":
-        return <Button label={t("triage.assign")} icon="user" onPress={() => setAssign(it.refId)} />;
+        return <Button label={t("triage.assign")} icon="userCheck" onPress={() => setAssign(it.refId)} />;
       // a money change the server refused (docs/specs/23 §3): open the record it was about
       // and «Понятно» takes it away (docs/specs/23 §3; the toast's «Отменить» puts it back, rule 5)
       case "rejected": {
@@ -88,9 +88,7 @@ export default function Triage() {
           <>
             {/* #2715 Ж5: the main step is what to do with the edits (the estimate it opens is signed and has none of them) */}
             {rej && choose ? <Button testID={`rejected-choose-${rej.id}`} label={t("est.rej.choice.open")} onPress={() => void rejChoice.choose(rej)} /> : null}
-            {canOpen(role, attentionHref(it)) ? (
-              <Button label={t("sync.rejected.open")} icon="chevronRight" variant={choose ? "secondary" : undefined} onPress={() => router.push(attentionHref(it) as Href)} />
-            ) : null}
+            {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is the row «›» above (rejectedOpenRow), not a third button */}
             <Button
               label={t(kept ? "est.rej.choice.reset" : "sync.rejected.ok")}
               icon={kept ? "trash" : "check"}
@@ -136,7 +134,7 @@ export default function Triage() {
             <T v="title">{cur.name || t(cur.label, waitParams(cur.params, t))}</T>
           </View>
           <T v="body" tone="mut">
-            {cur.name ? t(cur.label, waitParams(cur.params, t)) : cur.kind === "rejected" ? `${t(cur.hint ?? "sync.rejected.hint")}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
+            {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t)), cur.name) : cur.kind === "rejected" ? `${t(cur.hint ?? "sync.rejected.hint")}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
           </T>
           {curWho ? (
             <T v="body" tone="mut">
@@ -145,8 +143,15 @@ export default function Triage() {
           ) : null}
           {cur.amountCents ? (
             <T v="heading" tabular>
-              {money(cur.amountCents)}
+              {/* #3574 (rule 31, DS §4.5): whole dollars on the overview; a refused change says both exact sums in its words */}
+              {moneyWhole(cur.amountCents)}
             </T>
+          ) : null}
+          {/* #3064/#3065 (DS §7.5): a refused change opens its record by a row «›», the buttons keep one main + «Сбросить» */}
+          {cur.kind === "rejected" && canOpen(role, attentionHref(cur)) ? (
+            <View testID={`rejected-open-${cur.refId}`}>
+              <ListRow title={t("sync.rejected.open")} onPress={() => router.push(attentionHref(cur) as Href)} />
+            </View>
           ) : null}
           <RowView style={{ flexWrap: "wrap" }}>
             {actions(cur)}
@@ -162,7 +167,7 @@ export default function Triage() {
       )}
       {all.length > 1 ? (
         <>
-          <SectionTitle title={t("today.attention")} />
+          <SectionTitle title={t("rw3519.more", { n: all.length - 1 })} />
           {/* the rest of the queue: one reason per card, each opens its record (spec 06: the triage queue stays «one at a time») */}
           <AttentionRows items={all.slice(1)} />
         </>

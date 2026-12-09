@@ -2,7 +2,8 @@
  * Required fields (DS §11 п.3–4, РС-2), every view: the main button is never off; pressing it on a wrong form puts the
  * error under every wrong required field, the first one is in view (the page is scrolled down first, so the scroll is
  * real), nothing is saved and the screen stays; a filled wrong value keeps its error until it is right.
- * Lead: phone, name (source has a default); expense: amount; supplier: name, email.
+ * Lead: phone, name (source has a default); client (#3348): name, phone or email, address; expense: amount; supplier: name, email.
+ * The editor's bar (#3348): the hint over the button, the button across the bar, 44 high; the last field clear of the bar.
  * The scroll for real (#1799): a short window, the page at its very bottom — after the main button the first wrong field's top
  * is in the window, in its upper half (the screen's own form calls its hook above <Screen>; the scroll comes to it from the field).
  */
@@ -15,6 +16,14 @@ exports.run = async (h) => {
     return !!b && b.y >= -1 && b.y + b.height <= vp().height + 1;
   };
   const input = (id) => vis(id).locator("input, textarea").first();
+  // #3163: «Сохранить» on a wrong form puts the focus into the first wrong field LATER (requiredForm: a timer, then the scroll,
+  // then the focus — DS §11 п.3–4). Typing into another field before it lands loses the text to that field (a `fill` is a focus
+  // and then an insert into whatever has the focus). Wait for the focus where the form puts it, then type.
+  const focusIn = (id) =>
+    p.waitForFunction((t) => {
+      const a = document.activeElement;
+      return !!a && [...document.querySelectorAll(`[data-testid="${t}"]`)].some((f) => f.offsetParent !== null && f.contains(a));
+    }, id, { timeout: 3000 });
 
   // ---- lead: phone and name wrong, the button is at the bottom, the phone is above it
   await h.go("/lead/new");
@@ -27,6 +36,8 @@ exports.run = async (h) => {
   await vis("field-phone-error").waitFor({ timeout: 3000 });
   await vis("field-name-error").waitFor({ timeout: 3000 });
   h.expect(/10 цифр/.test(await vis("field-phone-error").innerText()), "lead: the phone error says what to enter");
+  // the first wrong field (the phone) takes the focus — only then is it typed into (#3163)
+  await focusIn("field-phone");
   h.expect((await p.getByTestId("field-source-error").count()) === 0, "lead: the source has a default — no error");
   await p.waitForFunction(() => {
     const el = document.querySelector('[data-testid="field-phone"]');
@@ -40,6 +51,48 @@ exports.run = async (h) => {
   await input("field-phone").fill("5555550100");
   await p.getByTestId("field-phone-error").waitFor({ state: "detached", timeout: 3000 });
   h.expect((await vis("field-name-error").count()) === 1, "lead: the other error stays while the name is empty");
+  // #3348 (founder 02.12: «давай на всю длину и подсказку над ней»): the hint stands OVER the button, the button takes the bar's width
+  {
+    const [bar, btn, hint] = [await vis("lead-save-bar").boundingBox(), await vis("lead-save").boundingBox(), await vis("lead-save-reason").boundingBox()];
+    h.expect(hint.y + hint.height <= btn.y + 1, `lead: the hint is over the button (${Math.round(hint.y + hint.height)} / ${Math.round(btn.y)})`);
+    h.expect(btn.width >= bar.width - 2 * 16 - 1, `lead: the button is across the bar (${Math.round(btn.width)} of ${Math.round(bar.width)})`);
+    h.expect(Math.round(btn.height) >= 44, `lead: the bar's button is 44 high (${Math.round(btn.height)})`);
+  }
+
+  // ---- #3348: «Новый клиент» — the button is on with an empty form; a press puts the error under the name, the way to reach and
+  // the address, nothing is saved; the last field («Источник») scrolls clear of the bar
+  await h.go("/client/edit");
+  await vis("client-save").waitFor({ timeout: 5000 });
+  const cliBefore = ((await h.db()).customers ?? []).length;
+  const saveCli = vis("client-save");
+  h.expect(!(await saveCli.isDisabled()) && (await saveCli.getAttribute("aria-disabled")) !== "true", "client: the main button is on with an empty form");
+  if (h.layout.width < 820) {
+    await p.evaluate(() => { let e = document.querySelector('[data-testid="client-source"]'); while (e && !(e.scrollHeight > e.clientHeight + 4)) e = e.parentElement; if (e) e.scrollTop = e.scrollHeight; });
+    await p.waitForFunction(() => new Promise((r) => { let n = 0; const f = () => (++n > 12 ? r(true) : requestAnimationFrame(f)); f(); }), null, { timeout: 5000 });
+    const [src, bar] = [await vis("client-source").boundingBox(), await vis("client-save-bar").boundingBox()];
+    h.expect(src.y + src.height <= bar.y + 1, `client: «Источник» stands clear of the bar (${Math.round(src.y + src.height)} / ${Math.round(bar.y)})`);
+  }
+  await saveCli.click();
+  await vis("field-clientName-error").waitFor({ timeout: 3000 });
+  await vis("field-reach-error").waitFor({ timeout: 3000 });
+  await vis("field-address-error").waitFor({ timeout: 3000 });
+  await focusIn("field-clientName");
+  h.expect(await inView(vis("field-clientName")), "client: the first wrong field is in view");
+  h.expect(/\/client\/edit/.test(p.url()), "client: the screen stays");
+  h.expect((((await h.db()).customers ?? []).length) === cliBefore, "client: nothing saved");
+  await input("field-clientName").fill("Rita Required");
+  await p.getByTestId("field-clientName-error").waitFor({ state: "detached", timeout: 3000 });
+  h.expect((await vis("field-address-error").count()) === 1, "client: the address error stays while it is empty");
+  await h.shot("client-required");
+  // an existing client, «Счета на другой адрес» on with no street: the error under that street, nothing saved
+  await h.go("/client/edit?id=c2");
+  await vis("client-save").waitFor({ timeout: 5000 });
+  await p.getByRole("switch", { name: /^Счета на другой адрес/ }).locator("visible=true").first().click();
+  await vis("field-billing").waitFor({ timeout: 3000 });
+  await vis("client-save").click();
+  await vis("field-billing-error").waitFor({ timeout: 3000 });
+  h.expect(/Заполните адрес для счетов/.test(await vis("field-billing-error").innerText()), "client: the billing error says what to enter");
+  h.expect(!(await h.db()).customers.find((c) => c.id === "c2").billing, "client: no billing address saved");
 
   // ---- expense
   await h.go("/expense/new");
@@ -69,6 +122,9 @@ exports.run = async (h) => {
   await saveSup.click();
   await vis("field-name-error").waitFor({ timeout: 3000 });
   await vis("field-email-error").waitFor({ timeout: 3000 });
+  // the focus goes to the first wrong field (the name) after a timer: typed into the email before it lands, the text went to
+  // the name (#3163, main 6c443cfd @390 dark) — wait for it first
+  await focusIn("field-name");
   h.expect(/\/suppliers\/new/.test(p.url()), "supplier: the screen stays");
   h.expect((((await h.db()).suppliers ?? []).length) === supBefore, "supplier: nothing saved");
   // a symbol more, still wrong: the email error stays; right: it goes

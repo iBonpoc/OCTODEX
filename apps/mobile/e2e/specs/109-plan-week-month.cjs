@@ -8,13 +8,39 @@ const { addDays, atMinute, minuteOf, todayKey, weekday } = require("../companyTi
  * before and after our own rows, so the demo's own plan does not matter.
  */
 const { expectOneAccent } = require("../accent.cjs");
+const { useFontScale } = require("../fontScale.cjs");
 const ACC = "rgb(251, 255, 0)";
 // design-tokens ink: #F2F3F5 dark, #15161A light
 const INKS = ["rgb(242, 243, 245)", "rgb(21, 22, 26)"];
 
+/**
+ * #3655 (the bug «10:20 AM» cut to «10:…»; review of PR #3672: a larger system text ran the hour into the name): every hour of the
+ * Week's rows that is two digits («10:00 AM», «12:00 PM» — the widest) stands inside its column — the digits and the AM/PM column
+ * no wider than the column, nothing cut (scrollWidth ≤ clientWidth, no «…»), the column ending before the name begins.
+ */
+async function expectHoursFit(h, label) {
+  const cells = await h.page.getByTestId("plan-week-list").locator("visible=true").first().getByTestId("row-time").evaluateAll((els) =>
+    els.map((el) => {
+      const col = el.parentElement;
+      const body = col.nextElementSibling;
+      const r = el.getBoundingClientRect();
+      const c = col.getBoundingClientRect();
+      const cut = [el, ...el.querySelectorAll("*")].some((x) => x.scrollWidth > x.clientWidth + 1);
+      return { text: el.innerText.replace(/\s+/g, ""), w: r.width, right: r.right, colW: c.width, colRight: c.right, nameLeft: body ? body.getBoundingClientRect().left : Infinity, cut };
+    }),
+  );
+  const wide = cells.filter((x) => /^1[0-2]:/.test(x.text));
+  h.expect(wide.length > 0, `${label}: the Week has a «10:xx–12:xx» hour to measure (${cells.map((x) => x.text).join(", ")})`);
+  for (const x of wide) {
+    h.expect(x.w <= x.colW + 0.5 && x.right <= x.colRight + 0.5, `${label}: «${x.text}» is not wider than its column (${Math.round(x.w)} ≤ ${Math.round(x.colW)})`);
+    h.expect(!x.cut && !x.text.includes("…"), `${label}: «${x.text}» is not cut`);
+    h.expect(x.colRight <= x.nameLeft + 0.5, `${label}: the hour column ends before the name (${Math.round(x.colRight)} ≤ ${Math.round(x.nameLeft)})`);
+  }
+}
+
 exports.run = async (h) => {
   const p = h.page;
-  // the day (v2: the Week's pill `plan-strip-<k>` of the DayStrip, the Month's cell `plan-day-<k>`): its screen-reader label says
+  // the day (DS: the Week's pill `plan-strip-<k>` of the DayStrip, the Month's cell `plan-day-<k>`): its screen-reader label says
   // «В плане: N» (24 §B, review of #267)
   const dayCell = (k) => p.locator(`[data-testid="plan-strip-${k}"], [data-testid="plan-day-${k}"]`).locator("visible=true").first();
   const countOf = async (k) => Number((String(await dayCell(k).getAttribute("aria-label")).match(/В плане: (\d+)/) || [])[1]);
@@ -53,6 +79,7 @@ exports.run = async (h) => {
   await h.expectText(/T109 safety meeting/, "the event is in the Week's day");
   await expectOneAccent(h, "the Week");
   await h.shot("week");
+  await expectHoursFit(h, "the Week");
 
   // the same switch as the Feed: done ones counted when shown
   await planShowDone(p, true);
@@ -61,7 +88,7 @@ exports.run = async (h) => {
 
   // Ivan's plan: tomorrow is his day off — said in a word, no colour
   await planMaster(p, "Ivan");
-  // v2: the strip's pill «Пн / 23 / •» has no room for a word — the day off is said to a screen reader, no colour
+  // DS: the strip's pill «Пн / 23 / •» has no room for a word — the day off is said to a screen reader, no colour
   const tCell = p.getByTestId("plan-days").locator("visible=true").first().getByTestId(`plan-strip-${tomorrow}`);
   h.expect((await tCell.count()) === 1, "the strip has the day off");
   await h.shot("week-dayoff");
@@ -83,7 +110,7 @@ exports.run = async (h) => {
   await expectOneAccent(h, "the Month");
   await h.shot("month");
 
-  // v2: a day's «День ›» of the Week list → that Day (the strip's pill only picks the day)
+  // DS: a day's «День ›» of the Week list → that Day (the strip's pill only picks the day)
   await h.clickText("Неделя"); await p.waitForTimeout(300);
   await p.getByTestId(`plan-week-day-${today}`).locator("visible=true").first().click();
   await p.waitForTimeout(300);
@@ -129,5 +156,13 @@ exports.run = async (h) => {
   // v2 GroupRow of the Week: the hour, the client, «работа · мастер» — no job number (the visit holds it); nothing cut with «…»
   const feedText = await p.getByTestId("plan-week-list").locator("visible=true").first().innerText();
   h.expect(!feedText.includes("…"), "no «…» on the Week's rows");
+
+  // the bigger system text (DS §4.3, iOS Dynamic Type one step, `e2e/fontScale.cjs`): the hour column grows, it is not cut and does
+  // not run into the name (review of PR #3672)
+  await useFontScale(p, 1.25);
+  await h.go("/plan");
+  await p.getByTestId("plan-week-list").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await expectHoursFit(h, "the Week, bigger text");
+  await h.shot("week-big-text");
 
 };

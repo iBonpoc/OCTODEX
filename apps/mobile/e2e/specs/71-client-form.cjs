@@ -3,8 +3,16 @@
  * phones and emails (as iPhone «Контакты»); «Источник ⌄»; «Счета на другой адрес» (one per client, off = the property). Saved offline
  * with «Отменить»; the client card shows the new name and the billing row.
  */
+const { waited } = require("../sheet.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
+  // the save writes the store's state a moment later (CHECKS §9 №3/№15, #3779): wait for what is checked, never for seconds; the
+  // checks below then say what exactly is wrong if it never comes
+  const savedC2 = (ok) => p.waitForFunction((src) => {
+    const c = JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.customers?.find((x) => x.id === "c2");
+    return !!c && new Function("c", `return (${src})(c)`)(c);
+  }, ok.toString(), { timeout: 8000 });
   const field = (ph) => p.getByPlaceholder(ph, { exact: true }).last();
   await h.go("/clients");
   const db0 = await h.db();
@@ -17,13 +25,19 @@ exports.run = async (h) => {
   h.expect((await field("Фамилия").inputValue()) === "Kim", `last name from the name (${await field("Фамилия").inputValue()})`);
   await field("Если клиент — фирма").fill("Kim Remodeling");
 
-  // name is required: no first, last or company → save disabled
+  // name is required: no first, last or company → «Сохранить» stays on (DS §11 п.3, #3348); the hint over it and, once pressed,
+  // the error under the name say why; nothing is saved
   const save = p.getByRole("button", { name: "Сохранить", exact: true }).last();
+  const vis = (id) => p.getByTestId(id).locator("visible=true").first();
   await field("Имя").fill("");
   await field("Фамилия").fill("");
   await field("Если клиент — фирма").fill("");
-  h.expect(await save.isDisabled(), "save needs a name or a company");
-  await h.expectText(/Нужно имя или компания/, "the form says why");
+  h.expect(!(await save.isDisabled()), "save is on with no name");
+  h.expect(/Нужно имя или компания/.test(await vis("client-save-reason").innerText()), "the hint over the button says why");
+  await save.click();
+  await vis("field-clientName-error").waitFor({ timeout: 3000 });
+  h.expect(/Нужно имя или компания/.test(await vis("field-clientName-error").innerText()), "the error under the name says why");
+  h.expect(/\/client\/edit/.test(p.url()) && (await h.db()).customers.find((c) => c.id === "c2").name === "David Kim", "nothing saved, the form stays");
   await field("Имя").fill("David");
   await field("Фамилия").fill("Kim");
   await field("Если клиент — фирма").fill("Kim Remodeling");
@@ -39,13 +53,16 @@ exports.run = async (h) => {
   // billing: «Счета на другой адрес» — a switch, the address fields right under it
   await p.getByRole("switch", { name: /^Счета на другой адрес/ }).click();
   await p.waitForTimeout(200);
-  h.expect(await save.isDisabled(), "another address needs a street and a city");
+  // another address needs a street and a city: a press says so under the street (#3348)
+  await save.click();
+  await vis("field-billing-error").waitFor({ timeout: 3000 });
+  h.expect(/\/client\/edit/.test(p.url()), "another address needs a street and a city: the form stays");
   await field("Улица и дом").fill("PO Box 4512");
   await field("Город").fill("Sherman Oaks");
   await field("91103").fill("91413");
   await h.shot("form");
   await save.click();
-  await p.waitForTimeout(600);
+  h.expect(await waited(savedC2((c) => c.firstName === "David" && c.billing?.city === "Sherman Oaks")), "the client is saved");
 
   const db = await h.db();
   const c = db.customers.find((x) => x.id === "c2");
@@ -55,11 +72,12 @@ exports.run = async (h) => {
   h.expect(c.sourceId === "src-google", `source saved (${c.sourceId})`);
   h.expect(c.billing && c.billing.line1 === "PO Box 4512" && c.billing.city === "Sherman Oaks" && c.billing.zip === "91413", `billing saved: ${JSON.stringify(c.billing)}`);
 
-  // the card (v2: the header's panel) shows the billing address among its facts and the new phone among the contacts
+  // the card (DS: the header's panel) shows the billing address among its facts and the new phone among the contacts
   await h.go("/client/c2");
-  await p.getByTestId("client-facts").first().waitFor({ state: "attached", timeout: 8000 });
-  const rows = (await p.getByTestId("client-facts").first().innerText()).replace(/\s+/g, " ");
-  h.expect(/Адрес для счетов\s*PO Box 4512, Sherman Oaks, CA 91413/.test(rows), `billing row (${rows})`);
+  // #3023: «Для счетов» — the value, then its name under it
+  await p.getByTestId("client-for-invoices").first().waitFor({ state: "attached", timeout: 8000 });
+  const rows = (await p.getByTestId("client-for-invoices").first().innerText()).replace(/\s+/g, " ");
+  h.expect(/PO Box 4512, Sherman Oaks, CA 91413\s*Адрес для счетов/.test(rows), `billing row (${rows})`);
   h.expect(/\(818\) 555-0177/.test(await p.getByTestId("client-people").first().innerText()), "the new phone in the contacts");
 
   // «Без налога» (П-2a): a switch with the certificate; the card shows the label
@@ -67,18 +85,18 @@ exports.run = async (h) => {
   await p.getByRole("switch", { name: "Без налога" }).click();
   await field("Например, № сертификата перепродажи").fill("RC-4512");
   await p.getByRole("button", { name: "Сохранить", exact: true }).last().click();
-  await p.waitForTimeout(600);
+  h.expect(await waited(savedC2((c) => c.taxExempt === true && c.taxExemptNote === "RC-4512")), "«Без налога» is saved");
   const ce = (await h.db()).customers.find((x) => x.id === "c2");
   h.expect(ce.taxExempt === true && ce.taxExemptNote === "RC-4512", `tax exempt saved: ${JSON.stringify([ce.taxExempt, ce.taxExemptNote])}`);
   await h.go("/client/c2");
-  await p.getByTestId("client-facts").first().waitFor({ state: "attached", timeout: 8000 });
-  h.expect(/Налог\s*Без налога · RC-4512/.test(await p.getByTestId("client-facts").first().innerText()), "«Без налога» with the certificate on the card");
+  await p.getByTestId("client-for-invoices").first().waitFor({ state: "attached", timeout: 8000 });
+  h.expect(/Без налога · RC-4512\s*Налог/.test(await p.getByTestId("client-for-invoices").first().innerText()), "«Без налога» with the certificate on the card («Для счетов»)");
 
   // back to «same as the property»: billing cleared
   await h.go("/client/edit?id=c2");
   await p.getByRole("switch", { name: /^Счета на другой адрес/ }).click();
   await p.getByRole("button", { name: "Сохранить", exact: true }).last().click();
-  await p.waitForTimeout(600);
+  h.expect(await waited(savedC2((c) => !c.billing)), "billing cleared is saved");
   h.expect(!(await h.db()).customers.find((x) => x.id === "c2").billing, "billing cleared = the property address");
 
   // the form is the office's: the tech does not open it by address (the server refuses his update)

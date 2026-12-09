@@ -2,7 +2,7 @@
  * Wave 6-2 (docs/specs/20 §5, §8): «Позвонить» on a client asks «Чем кончился?» and writes the call on the client with
  * its person; it shows in «Звонки». The technician cannot write on a client (RLS): his «Записать звонок» offers only
  * his jobs and leads.
- * v2 (#2350): the client's quick actions «Позвонить · SMS · Маршрут · Почта» — «SMS» goes straight to the message (no choice
+ * DS (#2350): the client's quick actions «Позвонить · SMS · Маршрут · Почта» — «SMS» goes straight to the message (no choice
  * sheet any more: the email is its own «Почта»); «Почта» is dimmed for a client with no email.
  */
 exports.run = async (h) => {
@@ -21,7 +21,10 @@ exports.run = async (h) => {
   const a = db.activities.find((x) => x.kind === "call" && x.subjectType === "customer" && x.subjectId === "c1");
   h.expect(a && a.meta.outcome === "answered" && a.body === "Booked for Monday" && !!a.contactId, "the call is on the client, with the person and the note");
   await h.go("/calls");
-  await h.expectText(/Sarah Mitchell.*Поговорили/, "it is in «Звонки»");
+  // #3033: the outcome is the row's icon, its word is the icon's label
+  const callRow = p.locator('[data-testid^="comms-"]').locator("visible=true").filter({ hasText: "Sarah Mitchell" }).filter({ has: p.locator('[data-testid="row-status-icon"][aria-label="Поговорили"]') }).first();
+  await callRow.waitFor({ timeout: 8000 });
+  h.expect((await callRow.count()) === 1, "it is in «Звонки», «Поговорили»");
   await h.expectText(/Booked for Monday/, "with its note");
 
   // a client without people (an old one): the app makes up a «main» person — it is never sent as the call's person

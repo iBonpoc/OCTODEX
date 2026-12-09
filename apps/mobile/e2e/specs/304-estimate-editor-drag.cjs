@@ -84,7 +84,7 @@ exports.run = async (h) => {
   const lastKey = (await order()).filter((x) => x.startsWith("l:")).pop();
   await line.toMiddle(h, await line.grip(h, lastKey));
   const lb = await tid(`est-line-${lastKey.slice(2)}`).boundingBox();
-  // (v2 keeps a stack of toasts: older ones may still stand — «no toast» is «no NEW toast»)
+  // (DS keeps a stack of toasts: older ones may still stand — «no toast» is «no NEW toast»)
   const toasts0 = await p.getByTestId("toast-undo").count();
   await drag(`l:${lastKey.slice(2)}`, lb.y + lb.height / 2, { bar: false });
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="sort-bar"]').length === 0, null, { timeout: 3000 });

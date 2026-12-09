@@ -5,8 +5,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { component, space } from "@octo/design-tokens";
-import { buttonNeed, buttonPairLayout, fieldRowLayout } from "../src/ui/pairLayout";
+import { component, layout, space } from "@octo/design-tokens";
+import { buttonNeed, buttonPairLayout, fieldRowLayout, pairOrder, pairShell } from "../src/ui/pairLayout";
 
 const PHONE = 390 - space[4] * 2; // the content of a 390 phone (the screen's gutters)
 
@@ -19,10 +19,11 @@ describe("unit:pairLayout — two buttons", () => {
     expect(buttonPairLayout([{ label: "Save" }, { label: "Not now" }])).toBe("row");
     expect(buttonPairLayout([{ label: "Save" }, { label: "Not now" }], 0)).toBe("row");
   });
-  it("a label longer than pair.labelMax keeps the column, whatever the width", () => {
+  it("a label longer than pair.labelMax keeps the column at any width under layout.formMax (from it — by words, #2995)", () => {
     const long = "x".repeat(component.pair.labelMax + 1);
-    expect(buttonPairLayout([{ label: "Save" }, { label: long }], 2000)).toBe("column");
-    expect(buttonPairLayout([{ label: "x".repeat(component.pair.labelMax) }, { label: "Ok" }], 2000)).toBe("row");
+    expect(buttonPairLayout([{ label: "Save" }, { label: long }], layout.formMax - 1)).toBe("column");
+    expect(buttonPairLayout([{ label: "x".repeat(component.pair.labelMax) }, { label: "Ok" }], layout.formMax - 1)).toBe("row");
+    expect(buttonPairLayout([{ label: "Save" }, { label: long }], 2000)).toBe("words");
   });
   it("one, three or none — never a pair", () => {
     expect(buttonPairLayout([{ label: "Save" }], PHONE)).toBe("column");
@@ -71,5 +72,66 @@ describe("unit:pairLayout — the screens use the rule, not their own rows", () 
     const ev = src("features/EventForm.tsx");
     expect(ev).toMatch(/<DateField[\s\S]*beside=/);
     expect(ev).toMatch(/<ButtonPair/);
+  });
+});
+
+describe("a wide column: by words (#2995)", () => {
+  it("from layout.formMax the pair — and a single button — stand by their words, not stretched", () => {
+    expect(buttonPairLayout([{ label: "Напомнить про смету" }, { label: "Потерян?" }], 1144)).toBe("words");
+    expect(buttonPairLayout([{ label: "Начать выезд" }, { label: "В пути" }], 1136)).toBe("words");
+    expect(buttonPairLayout([{ label: "Выставить остаток $3,078.00", icon: true }], 1176)).toBe("words");
+  });
+  it("a phone keeps its halves or the column", () => {
+    expect(buttonPairLayout([{ label: "Начать выезд" }, { label: "В пути" }], 342)).toBe("row");
+    expect(buttonPairLayout([{ label: "Напомнить про смету" }, { label: "Потерян?" }], 342)).toBe("column");
+  });
+});
+
+describe("unit:pairLayout — #3151 a pair does not jump under the finger", () => {
+  it("before its width is measured the pair is not shown, takes no press and is hidden from VoiceOver/TalkBack", () => {
+    expect(pairShell(0)).toEqual({ opacity: 0, pointerEvents: "none", hidden: true });
+    expect(pairShell(undefined)).toEqual({ opacity: 0, pointerEvents: "none", hidden: true });
+  });
+  it("measured: shown and pressable, where it stays (the layout no longer changes on that width)", () => {
+    expect(pairShell(358)).toEqual({ hidden: false });
+    expect(pairShell(layout.formMax)).toEqual({ hidden: false });
+    // the case of #3151: unmeasured → «row» by the labels, measured on 820 → «words»
+    const two = [{ label: "Начать выезд", icon: true }, { label: "В пути", icon: true }];
+    expect(buttonPairLayout(two, 0)).toBe("row");
+    expect(buttonPairLayout(two, layout.formMax)).toBe("words");
+  });
+  it("ButtonPair itself takes the shell: touch, VoiceOver and the opacity all follow the measured width", () => {
+    const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+    expect(p).toMatch(/const shell = pairShell\(w\)/);
+    expect(p).toMatch(/pointerEvents=\{shell\.pointerEvents\}/);
+    expect(p).toMatch(/accessibilityElementsHidden=\{shell\.hidden\}/);
+    expect(p).toMatch(/importantForAccessibility=\{shell\.hidden \? "no-hide-descendants"/);
+    expect(p).toMatch(/opacity:\s*shell\.opacity/);
+    // the web measures before the first paint (useLayoutEffect), so the site never shows the hidden pair
+    expect(p).toMatch(/useLayoutEffect\(\(\) => \{\s*if \(Platform\.OS !== "web" \|\| w\) return;/);
+    expect(p).toMatch(/ref=\{box\}/);
+  });
+});
+
+describe("unit:pairLayout — #3647 the order in a pair (DS §7.3 «Порядок в паре», HIG «Alerts»; §7.4)", () => {
+  it("in a row — halves or by words — the second on the left, the main on the right (as ActionBar)", () => {
+    expect(pairOrder("row")).toEqual(["second", "main"]);
+    expect(pairOrder("words")).toEqual(["second", "main"]);
+  });
+  it("in the column the main is on top", () => {
+    expect(pairOrder("column")).toEqual(["main", "second"]);
+  });
+  it("two equals (both secondary — the estimate's 2 × 2, DS §8.2а) keep the reading order: main first", () => {
+    expect(pairOrder("row", true)).toEqual(["main", "second"]);
+    expect(pairOrder("words", true)).toEqual(["main", "second"]);
+    const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+    expect(p).toMatch(/const equal = !!second && \(main\.variant \?\? "primary"\) === \(second\.variant \?\? "secondary"\)/);
+  });
+  it("ButtonPair lays both row branches by pairOrder and keeps the round icon after them, at the row's end", () => {
+    const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+    const pair = p.slice(p.indexOf("export function ButtonPair"), p.indexOf("export function ButtonMenu"));
+    expect(pair).toMatch(/const mainFirst = pairOrder\(how, equal\)\[0\] === "main"/);
+    expect(pair).toMatch(/\{mainFirst \? byWords\.main : byWords\.second\}\s*\{mainFirst \? byWords\.second : byWords\.main\}\s*\{square\}/);
+    expect(pair).toMatch(/\{mainFirst \? halves\.main : halves\.second\}\s*\{mainFirst \? halves\.second : halves\.main\}\s*\{square\}/);
   });
 });

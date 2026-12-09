@@ -44,7 +44,7 @@ exports.run = async (h) => {
 
   // С2: sending an estimate — no license warning
   await h.go(`/estimate/${draft.id}`);
-  // v2: «Отправить» is the estimate's main step — the MainStep button itself (`est-send`)
+  // DS: «Отправить» is the estimate's main step — the MainStep button itself (`est-send`)
   await tid("est-send").click();
   await p.locator('[aria-modal="true"]').last().waitFor({ timeout: 8000 });
   const sheet = await p.locator('[aria-modal="true"]').last().innerText();
@@ -54,7 +54,7 @@ exports.run = async (h) => {
   // С3: a new property of a client starts in the company's state
   const cust = raw.db.customers[0];
   await h.go(`/client/${cust.id}`);
-  // v2: a new property is an item of the client's «＋» (`client-screen-create` → `client-create-property`)
+  // DS: a new property is an item of the client's «＋» (`client-screen-create` → `client-create-property`)
   await objCreate(p, "client-screen", "client-create-property");
   const state = p.locator('[aria-modal="true"]').last().getByRole("textbox", { name: "Штат" }).first();
   await state.waitFor({ timeout: 8000 });

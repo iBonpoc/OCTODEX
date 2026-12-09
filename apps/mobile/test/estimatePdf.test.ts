@@ -4,6 +4,8 @@
  * so for every app language × client language the document depends only on the client language.
  * Also: one header for estimate / invoice / receipt, no costs, own text goes as typed, two signatures, file name.
  */
+import { inkPaths } from "../src/features/signatureInk";
+import { component } from "@octo/design-tokens";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
@@ -115,7 +117,7 @@ describe("estimate PDF: in the client's language for every app language", () => 
     for (const client of DOC_LANGS) {
       const { db, e } = dbWith(client);
       const html = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: client });
-      expect(html).toContain("$240"); // 2 × $120
+      expect(html).toContain("$240.00"); // 2 × $120.00
       expect(html).toContain(docDay("2026-11-05T17:00:00Z"));
     }
     expect(docDay("2026-11-05T17:00:00Z")).toBe("11/05/2026");
@@ -148,17 +150,18 @@ describe("estimate PDF: in the client's language for every app language", () => 
     const signed = { ...e, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: wide, at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
     db.estimates = db.estimates.map((x) => (x.id === e.id ? signed : x));
     const html = estimateHtml(portalFromEstimate(db, signed, "Acme"), { lang: "en" });
-    const d = html.match(/<svg viewBox="0 0 400 160"[^>]*><path d="([^"]+)"/)![1]!;
-    const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    const svg = html.match(/<svg viewBox="0 0 400 160"[^>]*>(.*?)<\/svg>/)![1]!;
+    const ds = [...svg.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]!);
+    const nums = ds.join(" ").match(/-?\d+(\.\d+)?/g)!.map(Number);
     const xs = nums.filter((_, i) => i % 2 === 0);
     const ys = nums.filter((_, i) => i % 2 === 1);
     expect(Math.max(...xs)).toBeLessThanOrEqual(400);
     expect(Math.max(...ys)).toBeLessThanOrEqual(160);
-    // only the scale changes: every point is the original × one factor (no smoothing, no dropped points)
-    const orig = wide.match(/-?\d+(\.\d+)?/g)!.map(Number);
-    expect(nums).toHaveLength(orig.length);
-    const k = 400 / 690; // the widest point decides; one factor for both axes
-    nums.forEach((v, i) => expect(v).toBeCloseTo(orig[i]! * k, 1)); // rounded to 0.01 px
+    // the stored points are only scaled, evenly (one factor for both axes); the PDF draws them with the field's ink (#2215, founder
+    // 02.12: «подпись в пдф должна выглядеть так же, рисуется рукой») — exactly the paths `inkPaths` gives the scaled path
+    const k = 400 / 690;
+    const scaled = wide.replace(/-?\d+(\.\d+)?/g, (n) => String(Math.round(Number(n) * k * 100) / 100));
+    expect(ds).toEqual(inkPaths(scaled, component.signStroke).map((p) => p.d));
   });
 
   it("signed on site: the record says on whose device (security-check 05.11)", () => {
@@ -216,10 +219,10 @@ describe("estimate PDF: in the client's language for every app language", () => 
   it("unit prices can be hidden (company setting)", () => {
     const { db, e } = dbWith("en");
     const p = portalFromEstimate(db, e, "Acme");
-    expect(estimateHtml(p, { lang: "en" })).toContain("$120");
+    expect(estimateHtml(p, { lang: "en" })).toContain("$120.00");
     const hidden = estimateHtml(p, { lang: "en", showUnitPrices: false });
-    expect(hidden).not.toContain("$120");
-    expect(hidden).toContain("$240");
+    expect(hidden).not.toContain("$120.00");
+    expect(hidden).toContain("$240.00");
   });
 
   it("three print styles change the layout, not the content", () => {
@@ -282,11 +285,11 @@ describe("estimate PDF: sections for the client (РС-7b, §5)", () => {
     db.estimates = db.estimates.map((x) => (x.id === e.id ? e2 : x));
     return portalFromEstimate(db, e2, "Acme");
   };
-  it("PDF of an unsigned estimate (the company's own): every add-on is there, «(add-on) + $40», and none is in the total", () => {
+  it("PDF of an unsigned estimate (the company's own): every add-on is there, «(add-on) + $40.00», and none is in the total", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
     expect(h).toContain("Guards");
     expect(h).toContain("(add-on)");
-    expect(h).toContain(">+ $40<");
+    expect(h).toContain(">+ $40.00<");
     expect(h).toContain("$286.50"); // Roof's subtotal without the add-on
     expect(h).toContain("$336.50"); // the total: $286.50 + $50.00 — no add-on
     expect(h).not.toContain("$376.50");
@@ -294,12 +297,12 @@ describe("estimate PDF: sections for the client (РС-7b, §5)", () => {
   it("PDF of the client's page repeats their choice: the chosen add-on is in the lines and the total, like on the page", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en", choice: { optionId: "o1", addonIds: ["l3"] } });
     expect(h).toContain("Guards");
-    expect(h).not.toContain(">+ $40<");
+    expect(h).not.toContain(">+ $40.00<");
     expect(h).toContain("$326.50"); // Roof now: $286.50 + $40.00
     expect(h).toContain("$376.50"); // the total
     // another choice (none): the add-on is an offer again
     const none = estimateHtml(portal(sectioned("Roof")), { lang: "en", choice: { optionId: "o1", addonIds: [] } });
-    expect(none).toContain(">+ $40<");
+    expect(none).toContain(">+ $40.00<");
     expect(none).toContain("$336.50");
   });
   it("PDF of a signed estimate: only the signed choice — the chosen add-on in, the others not shown", () => {
@@ -416,7 +419,7 @@ describe("invoice of a cancelled job (wave 3a, findJob)", () => {
 });
 
 describe("#1219: a rate with three decimals on the client's document", () => {
-  it("8.875 % shows as «8.875%», the tax is $88.75 on $1000 (8.88 % would be $88.80)", () => {
+  it("8.875 % shows as «8.875%», the tax is $88.75 on $1000.00 (8.88 % would be $88.80)", () => {
     const { db, e } = dbWith("en");
     const ny = {
       ...doc,

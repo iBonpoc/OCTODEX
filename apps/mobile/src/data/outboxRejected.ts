@@ -20,7 +20,7 @@ export const REJECTED_KEEP_MS = 30 * 24 * 3600_000;
 
 /** module: a batch of an add-on module's changes the server refused because the module is not active (spec 33 П21.1);
  *  estimate: a send the server refused for a known reason (REJECT_REASONS) */
-export type RejectedWhat = "deposit" | "invoice" | "payment" | "expense" | "module" | "estimate" | "merge" | "price" | "supplier" | "job";
+export type RejectedWhat = "deposit" | "invoice" | "payment" | "expense" | "module" | "estimate" | "merge" | "price" | "supplier" | "job" | "client";
 /**
  * The server's refusals we can explain: its hint (a code we chose in a migration) → our own words. Only these: the
  * server's text is never shown (review #259). estimate_lines_mismatch — the lock check of a version (migration
@@ -37,6 +37,9 @@ export const REJECT_REASONS = {
   merge_already_merged: "clientDup.rej.merged",
   // an old phone's people / tags for a card merged meanwhile (save_customer_people, set_customer_tags)
   customer_merged: "clientDup.rej.cardMerged",
+  // #3162 (migration 20261117710000): a client who owes is not made inactive — the move the server refused (the phone thought he
+  // owed nothing: an invoice came from another phone meanwhile); the client is back «Активный», the card says why
+  client_owes: "clients.rej.owes",
   // spec 37 (migration 20261110090000): purchase orders
   po_receiving: "po.rej.receiving",
   po_cancelled: "po.rej.cancelled",
@@ -57,6 +60,16 @@ export const REJECT_REASONS = {
   job_done: "job.cancel.rej.done",
   // #1913 (migration 20261117210000): a price group has at most 200 items
   price_group_full: "price.group.rejFull",
+  // #3639 (migration 20261117820000): a tech's write on a property deleted meanwhile — said, never dropped silently (rule 6)
+  property_deleted: "sync.rej.propertyDeleted",
+  // «Доп. работы» (spec 82, #3131; migrations 20261117840000, 20261117860000)
+  change_order_conflict: "co.rej.conflict",
+  change_order_total_mismatch: "co.rej.totalMismatch",
+  change_order_below_billed: "co.rej.belowBilled",
+  change_order_locked: "co.rej.locked",
+  change_order_job_closed: "co.rej.jobClosed",
+  change_order_signature_required: "co.rej.signatureRequired",
+  change_order_bad_doc: "co.rej.badDoc",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
@@ -90,6 +103,12 @@ export interface RejectedOp {
   estimateEdit?: RejectedEstimateEdit;
 }
 
+/** «Доп. работы»: what the card says was not done, by the kind of the refused op (#3131) */
+const CO_REJ_TITLE = {
+  "co.save": "co.rej.title", "co.approve": "co.rej.approveTitle", "co.delete": "co.rej.deleteTitle",
+  "co.send": "co.rej.sendTitle", "co.revoke": "co.rej.revokeTitle", "co.decline": "co.rej.declineTitle",
+} as const;
+
 /**
  * a refused op → what to keep about it; null when it is not money. Whose: the op's owner, else the person signed in
  * when it was refused (an op of an older version has none — never «everybody's», review #263 №6)
@@ -119,9 +138,21 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   if (op.k === "estimate.reopen" && reason === "estimate_signed_meanwhile") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason };
   // a merge of two clients the phone showed as done (step 17 C3): never back silently — the kept card, and why
   if ((op.k === "customer.people" || op.k === "customer.tags") && reason === "customer_merged") return { ...base, what: "merge", href: `/client/${op.id}`, labelKey: "clientDup.rej.cardMergedTitle", reason };
+  // #3162: «Неактивный» refused — the client owes (an invoice from another phone meanwhile): never back to «Активный» silently
+  if (op.k === "customer.status" && reason === "client_owes") return { ...base, what: "client", href: `/client/${op.id}`, reason };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
+  // #3639: a tech's late estimate or measurement on a property deleted meanwhile (22023 property_deleted): a card says why
+  if ((op.k === "estimate.add" || op.k === "estimate.save") && reason === "property_deleted") return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "sync.rej.propertyDeletedTitle", reason };
+  if (op.k === "module.op" && reason === "property_deleted") return { ...base, what: "module", href: `/module/${op.module}/draw`, labelKey: "sync.rej.propertyDeletedTitle", reason };
+  // «Доп. работы» are money: any refusal is a card on the job, never dropped silently (rule 6); a known reason says why
+  // (a delete of a change order the server never had — 42501 «no such change order» — is gone already: no card)
+  if (op.k === "co.delete" && !reason) return null;
+  if (op.k === "co.save" || op.k === "co.approve" || op.k === "co.delete" || op.k === "co.send" || op.k === "co.revoke" || op.k === "co.decline") {
+    const labelKey = CO_REJ_TITLE[op.k];
+    return { ...base, what: "job", href: `/job/${op.jobId}`, labelKey, ...(reason ? { reason } : {}) };
+  }
   if (!isMoneyOp(item, MONEY_KINDS)) return null;
   switch (op.k) {
     case "estimate.deposit": return { ...base, what: "deposit", href: `/estimate/${op.id}`, amountCents: op.depositCents };

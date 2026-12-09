@@ -10,6 +10,7 @@
  * - мастер шторку не открывает.
  * Finds things by testID and the store; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const { undo } = require("../estimateLine.cjs");
 const KEY = "octo.db.v5";
@@ -35,8 +36,8 @@ exports.run = async (h) => {
   const tap = async (loc) => { taps++; await loc.click(); };
 
   await h.seed("octo.role.v1", "director");
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitDb((db) => !!db.company?.modules?.gutters?.enabled, "on");
   await h.go("/module/gutters/prices");
   await tid("gpr-screen").waitFor({ timeout: 5000 });

@@ -81,19 +81,32 @@ export function clientMoney(
  * `expectedCents` — the money in the tech's hand (what the phone showed): less than due → a partial payment of it; more
  * than due (or nothing due) → `overCents` > 0: the server refuses (never another amount silently, review #857 О1) and the
  * tech is told to hand the payment to the office.
+ * #3131 (spec 82 §5, S12d): the final paid in full — the oldest unpaid invoice of the job's approved change orders
+ * (`changeOrder: true`; `invoices` in the order they were made) takes the payment: `into = "co"`, `index` — its place in
+ * `invoices`. The server the same (record_visit_payment, migration 20261117840000, db test T505).
  */
 export function visitPayment(
   contractCents: number,
-  invoices: (InvoiceLike & { kind?: string })[],
+  invoices: (InvoiceLike & { kind?: string; changeOrder?: boolean })[],
   expectedCents?: number,
-): { amountCents: number; into: "final" | "new" | "none"; overCents: number } {
+): { amountCents: number; into: "final" | "new" | "co" | "none"; overCents: number; index?: number } {
   const live = invoices.filter((i) => !i.void);
   const fin = live.find((i) => i.kind === "final");
-  const due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live).toInvoice;
-  const into = due > 0 ? (fin ? "final" : "new") : "none";
-  if (expectedCents == null || expectedCents <= 0) return { amountCents: due, into, overCents: 0 };
-  if (expectedCents <= due) return { amountCents: expectedCents, into, overCents: 0 };
-  return { amountCents: 0, into, overCents: expectedCents - due };
+  let due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live).toInvoice;
+  let into: "final" | "new" | "co" | "none" = due > 0 ? (fin ? "final" : "new") : "none";
+  let index: number | undefined;
+  if (fin && due === 0) {
+    const at = invoices.findIndex((i) => i !== fin && !i.void && i.changeOrder === true && i.totalCents - i.paidCents > 0);
+    if (at >= 0) {
+      index = at;
+      due = invoices[at]!.totalCents - invoices[at]!.paidCents;
+      into = "co";
+    }
+  }
+  const at = index == null ? {} : { index };
+  if (expectedCents == null || expectedCents <= 0) return { amountCents: due, into, overCents: 0, ...at };
+  if (expectedCents <= due) return { amountCents: expectedCents, into, overCents: 0, ...at };
+  return { amountCents: 0, into, overCents: expectedCents - due, ...at };
 }
 
 /**
@@ -113,12 +126,17 @@ export function canIssue(contractCents: number, invoices: InvoiceLike[], amountC
  * Never below 0, never above the invoice or the tax still left. A contract with an invoice issued before the split (no tax
  * though its share is not 0): every invoice takes its own share, the last one too (no rest gathered into it). The server
  * counts the same (app.invoice_tax_split, migration 20261112060000); tests: engine contract.test.ts, db T196.
+ * #3851: «before the split» is told by the estimate itself (`base`: the contract and its tax without the approved change
+ * orders, server jobs.co_total_cents / co_tax_cents). An estimate without tax had invoices of tax 0 rightly: when the tax
+ * comes with a change order, the invoice that bills the rest takes it all (the change order's own tax), not a share.
+ * Without `base` — the contract itself (no change orders).
  */
 export function invoiceTaxShare(
   contractCents: number,
   contractTaxCents: number,
   invoices: (InvoiceLike & { taxCents?: number })[],
   amountCents: number,
+  base?: { contractCents: number; taxCents: number },
 ): number {
   if (!(contractCents > 0) || !(contractTaxCents > 0) || !(amountCents > 0)) return 0;
   const live = invoices.filter((i) => !i.void);
@@ -127,7 +145,10 @@ export function invoiceTaxShare(
   const prop = (cents: number) => roundCents(dec(cents).mul(contractTaxCents).div(contractCents));
   // an invoice issued before the split (#865) has no tax although its share is not 0: the rest of the tax is not this
   // invoice's — the one that bills the rest counts its own share only (director's decision 12.11, З4)
-  const before = live.some((i) => !((i.taxCents ?? 0) > 0) && prop(i.totalCents) > 0);
+  const baseCents = base ? base.contractCents : contractCents;
+  const baseTax = base ? base.taxCents : contractTaxCents;
+  const propBase = (cents: number) => (baseCents > 0 && baseTax > 0 ? roundCents(dec(cents).mul(baseTax).div(baseCents)) : 0);
+  const before = live.some((i) => !((i.taxCents ?? 0) > 0) && propBase(i.totalCents) > 0);
   const share = invoiced + amountCents >= contractCents && !before ? left : prop(amountCents);
   return Math.max(0, Math.min(share, left, amountCents));
 }

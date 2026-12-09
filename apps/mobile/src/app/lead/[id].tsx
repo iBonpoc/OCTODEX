@@ -7,7 +7,7 @@ import { Empty, Screen } from "@/ui/surfaces";
 import { NotFound } from "@/ui/emptyStates";
 
 /**
- * Лид — шаблон «Объект» (prototype v2, object-cards «Лид», BUILD-SPEC §2.11; the body — features/lead/LeadCard `LeadObject`).
+ * Лид — шаблон «Объект» (DS §12.11, object-cards «Лид», BUILD-SPEC §2.11; the body — features/lead/LeadCard `LeadObject`).
  * The open section is `/lead/<id>?tab=<history|tasks|estimates|files>`; «назад» leaves the lead, not the section.
  */
 export default function LeadScreen() {

@@ -5,7 +5,7 @@
  *   «Назад» brings the corner back.
  * No fixed pauses: it waits on what it checks.
  */
-const { doubleTap, skipLength, canvasAt } = require("../gutters.cjs");
+const { doubleTap, skipLength, canvasAt, enableGutters } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -27,8 +27,8 @@ exports.run = async (h) => {
     await item.waitFor({ state: "hidden", timeout: 3000 });
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction(() => /^Без срока/.test(([...document.querySelectorAll('[data-testid="module-gutters-status"]')].find((e) => e.getBoundingClientRect().height > 0)?.innerText ?? "").trim()), null, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -59,7 +59,7 @@ exports.run = async (h) => {
   await canvasAt(p, k.x + k.width / 2, k.y + k.height / 2);
   await doubleTap(p, k.x + k.width / 2, k.y + k.height / 2);
   await tid("corner-sheet").waitFor({ timeout: 5000 });
-  await tid("corner-split").getByRole("button").click();
+  await tid("corner-split").click(); // the action tile «Разъединить» (DS §9 А2б, #3066)
   await tid("corner-sheet").waitFor({ state: "detached", timeout: 5000 });
   await sheetGone(p);
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="c:"], svg [id^="c:"]').length === 0, null, { timeout: 5000 });

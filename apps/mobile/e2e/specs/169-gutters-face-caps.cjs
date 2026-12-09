@@ -8,7 +8,7 @@
  * - an inside corner says «отбойник» (a splash guard by itself).
  * Finds things by id / testID; waits on what it checks.
  */
-const { skipLength, pastDoubleTap } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, winSave, winClose, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -35,8 +35,8 @@ exports.run = async (h) => {
   };
   const chips = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -63,13 +63,17 @@ exports.run = async (h) => {
   await p.mouse.click(...capAt);
   await p.mouse.click(...capAt);
   await tid("end-sheet").waitFor({ timeout: 5000 });
+  // #3830 п.3: the window of the end — «Gutter end · L/R» in its head, cap or not
+  h.expect(/^Gutter end · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "#3830: the window's title «Gutter end · L/R»");
+  // #3830 п.1: no fields — an action sheet: the flip is done at once, the window closes, no «Сохранить»
+  // the side column (820/1280) keeps its own pair: the end cap's window adds none
+  h.expect((await tid("end-sheet").locator("xpath=ancestor::*[.//*[@data-testid='sheet-title']][1]").locator('[data-testid="attr-win-save"]').count()) === 0, "#3830: no «Сохранить» in the end cap's window");
   await tid("end-flip").click();
+  await waitFor(async () => (await tid("end-sheet").count()) === 0, "#3830: «Сменить сторону лица» closes the window at once");
   await waitFor(async () => {
     const c1 = await caps();
     return Object.keys(c0).every((k) => c1[k] && c1[k] !== c0[k]);
-  }, "«L ↔ R» in the end's sheet: both caps swap");
-  await p.getByRole("button", { name: /^(Закрыть|Close|Cerrar)$/ }).last().click({ position: { x: 10, y: 10 } });
-  await waitFor(async () => (await tid("end-sheet").count()) === 0, "the end sheet closes");
+  }, "«L ↔ R» from the end's sheet: both caps swap, kept with no «Сохранить»");
   await h.shot("caps");
 
   // a second gutter from the right end, turning down: a corner, two caps left (the free ends)
@@ -87,14 +91,14 @@ exports.run = async (h) => {
     return (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim();
   };
   const closeCorner = async () => {
-    await p.getByRole("button", { name: /^(Закрыть|Close|Cerrar)$/ }).last().click({ position: { x: 10, y: 10 } });
+    await winSave(p); // the corner's window keeps its edits by «Сохранить» (DS §7.3, #3071)
     await waitFor(async () => (await tid("corner-sheet").count()) === 0, "the sheet closes");
   };
   const capsBefore = await caps();
 
   // a tap on the corner → «Угол» → the other kind
   const k0 = await openCorner();
-  const other = k0 === "наружный" ? "внутренний" : "наружный";
+  const other = k0 === "Outside" ? "Inside" : "Outside";
   await tid("corner-kind").getByRole("radio", { name: other, exact: true }).click();
   // the sheet stays open after the choice (founder 09.11, версия 474): the choice shows, then the sheet is closed
   await waitFor(async () => ((await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim() === other), `${other} picked`);
@@ -105,4 +109,14 @@ exports.run = async (h) => {
   const capsAfter = await caps();
   h.expect(Object.keys(capsBefore).every((k) => capsAfter[k] && capsAfter[k] !== capsBefore[k]), "the caps swap with the corner");
   await h.shot("corner");
+
+  // one rule for the canvas' windows (DS §7.3, #3071): the corner's window is a draft — «Закрыть» with a change asks, «Не сохранять» takes it back
+  h.expect((await openCorner()) === other, "the corner's window again");
+  await tid("corner-kind").getByRole("radio", { name: k0, exact: true }).click();
+  await waitFor(async () => ((await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim() === k0), `${k0} picked (a draft)`);
+  await winClose(p);
+  await p.getByRole("button", { name: "Не сохранять" }).locator("visible=true").first().click();
+  await waitFor(async () => (await tid("corner-sheet").count()) === 0, "«Не сохранять»: the window closes");
+  h.expect((await openCorner()) === other, `«Не сохранять»: the corner is still ${other}`);
+  await closeCorner();
 };

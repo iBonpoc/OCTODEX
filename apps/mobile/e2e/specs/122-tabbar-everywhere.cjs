@@ -66,12 +66,17 @@ exports.run = async (h) => {
     v.checklist = [];
     await h.seed("octo.db.v5", raw);
     await h.go("/visit/v1");
-    // v2: the main step «Завершить» turns the body to the client's signature (visit/[id].tsx)
+    // DS: the main step «Завершить» turns the body to the client's signature (visit/[id].tsx)
     await p.getByTestId("visit-main-finish").locator("visible=true").first().click();
     await p.getByTestId("visit-signature").locator("visible=true").first().waitFor({ timeout: 5000 });
     const pad = p.getByTestId("signature-pad").locator("visible=true").first();
     h.expect((await pad.count()) === 1, "the visit v1 at «Работа» shows the signature pad");
     h.expect((await bars()) === 1, "the pad is there, nothing drawn yet: the bar stays (review #274)");
+    // #3131 (DS §11 п.3): «Подтвердить подпись» is never pale — pressed with no stroke, it shows what is missing and signs nothing
+    h.expect((await p.getByTestId("signature-clear").locator("visible=true").count()) === 0, "nothing drawn: no «Очистить» (it comes with the first stroke)");
+    await p.getByTestId("signature-confirm").locator("visible=true").first().click();
+    await p.getByTestId("signature-need").locator("visible=true").first().waitFor({ timeout: 3000 });
+    h.expect(/\/visit\//.test(new URL(p.url()).pathname), "no stroke: the visit is not signed, the pad stays");
     await pad.scrollIntoViewIfNeeded();
     const b = await pad.boundingBox();
     const draw = async () => {
@@ -83,6 +88,7 @@ exports.run = async (h) => {
     };
     await draw();
     h.expect((await bars()) === 0, "a signature being drawn: no bottom bar");
+    await p.getByTestId("signature-need").waitFor({ state: "detached", timeout: 3000 });
     await p.getByTestId("signature-clear").locator("visible=true").first().getByRole("button").click();
     await p.waitForTimeout(300);
     h.expect((await bars()) === 1, "cleared: the bar is back");

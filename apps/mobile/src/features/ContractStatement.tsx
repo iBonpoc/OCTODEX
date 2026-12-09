@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
+import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { progressAmount } from "@octo/estimating-engine";
@@ -15,7 +16,7 @@ import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
-import { CardGrid, ListCard } from "@/ui/listCard";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
 import { invoiceTitle } from "@/features/invoiceTitle";
 
@@ -53,6 +54,8 @@ export function ContractStatement({
   const [mode, setMode] = useState<"pct" | "fixed">("pct");
   const [bps, setBps] = useState(5000);
   const [cents, setCents] = useState(0);
+  // #869: the amount field says its text is not a sum or a percent — nothing is billed on the value that stood before
+  const [badAmount, setBadAmount] = useState(false);
   const [title, setTitle] = useState("");
   const [balanceSent, setBalanceSent] = useState(false);
   const job = db.jobs.find((j) => j.id === jobId);
@@ -63,6 +66,8 @@ export function ContractStatement({
   // kind are the job screen's «Счёт на остаток» (contractToInvoiceCents / restInvoiceKind): one final per job, an older
   // final with no kind counts as one
   const st = jobStatement(job, invoices);
+  const parts = contractParts(db, jobId);
+  const showParts = hasChangeOrderParts(parts);
   const hasFinal = st.restKind === "progress";
   const progress = mode === "pct" ? progressAmount(job.amountCents, st.invoiced, bps) : Math.min(cents, st.toInvoice);
   const q = (msg: string) => (store.online ? msg : t("offline.queued"));
@@ -77,14 +82,14 @@ export function ContractStatement({
 
   const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => setSheet(true) };
 
-  const row = (label: string, v: number, strong?: boolean, testID?: string) => (
+  const row = (label: string, v: number, strong?: boolean, testID?: string, signed?: boolean) => (
     <View testID={testID}>
     <RowView style={{ justifyContent: "space-between" }}>
       <T v={strong ? "heading" : "body"} tone={strong ? "ink" : "mut"}>
         {label}
       </T>
       <T v={strong ? "title" : "body"} tabular>
-        {money(v)}
+        {signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : money(v)}
       </T>
     </RowView>
     </View>
@@ -94,7 +99,18 @@ export function ContractStatement({
     <View style={{ gap: space[2] }}>
       <SectionTitle title={t("inv.statement")} />
       <Card>
-        {hideContract ? null : row(t("inv.contract"), st.contract)}
+        {/* #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — above the figures */}
+        {/* hidden with the sum (the job screen: its head says the sum, its «Сметы» lists the change orders — not twice) */}
+        {showParts && !hideContract
+          ? parts.map((p) => (
+              <View key={p.kind === "base" ? "base" : p.id}>
+                {p.kind === "base"
+                  ? row(p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber"), p.cents, false, "statement-part-base")
+                  : row(`${t("inv.parts.co", { n: p.seq ?? "" })}${p.number ? ` · ${p.number}` : ""}`, p.cents, false, `statement-part-co-${p.id}`, true)}
+              </View>
+            ))
+          : null}
+        {hideContract ? null : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
         {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
         {row(t("inv.paid"), st.paid)}
         <Divider />
@@ -106,25 +122,26 @@ export function ContractStatement({
         ) : null}
       </Card>
       {invoices.length ? (
-        <CardGrid>
+        // #3022: the contract's invoices — each its own frame, the lists' row (#3017): «Депозит INV-0105 / Срок … / $342.00 · ✓ Оплачено»
+        <ListGroup separate testID="statement-invoices">
           {invoices.map((i) => {
             const chip = invoiceChip(i);
             return (
-              // the contract's invoices (06 «Серия B», B4): what it is for, number · due · paid part, total on the right, status chip
-              <ListCard
+              <GroupRow
                 key={i.id}
-                density="compact"
                 testID={`statement-invoice-${i.id}`}
-                lead={{ kind: "icon", icon: "invoice" }}
+                lead={{ icon: "invoice" }}
                 title={invoiceTitle(i, t)}
-                when={[i.number, t("money.due", { date: day(i.dueDate) }), i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : undefined].filter(Boolean).join(" · ")}
+                titleNote={i.number || undefined}
+                subtitle={[t("money.due", { date: day(i.dueDate) }), i.paidCents > 0 && i.paidCents < i.totalCents ? t("inv.paidPart", { amount: money(i.paidCents) }) : undefined].filter(Boolean).join(" · ")}
+                figureRight
                 value={money(i.totalCents)}
-                status={{ tone: chip.s, label: t(chip.l, chip.p) }}
+                status={{ status: chip.s, label: t(chip.l, chip.p) }}
                 onPress={() => router.push(`/invoice/${i.id}`)}
               />
             );
           })}
-        </CardGrid>
+        </ListGroup>
       ) : null}
       <VoidInvoiceCards list={(db.voidInvoices ?? []).filter((i) => i.jobId === jobId)} testPrefix="statement" />
       {st.toInvoice > 0 && canBill(store.role) ? (
@@ -155,12 +172,13 @@ export function ContractStatement({
             full
             value={mode}
             onChange={setMode}
+            testID="statement-progress-mode"
             items={[
               { key: "pct", label: t("ue.depositPct") },
               { key: "fixed", label: t("ue.depositUsd") },
             ]}
           />
-          {mode === "pct" ? <PctField bps={bps} onChange={(b) => setBps(Math.min(b, 10000))} /> : <MoneyField cents={cents} onChange={setCents} />}
+          <View testID="statement-progress-amount">{mode === "pct" ? <PctField bps={bps} maxBps={10000} onChange={setBps} onBad={setBadAmount} testID="statement-progress-pct" /> : <MoneyField cents={cents} onChange={setCents} onBad={setBadAmount} testID="statement-progress-usd" />}</View>
           <TextField type="title" value={title} onChangeText={setTitle} placeholder={t("inv.progressTitle")} />
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="body" tone="mut">
@@ -175,7 +193,7 @@ export function ContractStatement({
             testID="statement-progress-issue"
             icon="check"
             full
-            disabled={progress <= 0}
+            disabled={progress <= 0 || badAmount}
             onPress={() => {
               issue("progress", progress, title.trim() ? `Progress: ${title.trim()}` : "Progress payment");
               setSheet(false);

@@ -10,7 +10,7 @@
  *   under a signed estimate can not be deleted (unit gutterLink.test.ts, db T161).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength } = require("../gutters.cjs");
+const { skipLength, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -37,8 +37,8 @@ exports.run = async (h) => {
   };
   const mOf = async (id) => ((await db()).moduleData?.gutters?.measurements || []).find((m) => m.id === id);
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   const d0 = await db();
   const lead = d0.leads.find((l) => !["won", "lost", "declined"].includes(l.status));
@@ -92,17 +92,20 @@ exports.run = async (h) => {
   await who("Отвязать (в черновики)");
   await waitFor(async () => { const m = await mOf(m2); return !!m && !m.leadId && !m.propertyId; }, "unlinked: a draft");
   await waitFor(async () => (await tid("draw-to-lead").count()) === 1, "«Привязать» again");
-  // its toast stands above what lies at the bottom of the canvas — the toolbar and the chips (#1819: it lay on the toolbar)
-  // (v2 #2211: a stack of up to three toasts, the newest on top — every one of them stands above; the lowest is checked)
+  // its toast stands above the toolbar (#1819: it lay on the toolbar); the chips are either clear of it or stepped aside under it —
+  // a toolbar at the bottom gives the chips' row to the toast (#3895, #3830 п.10: the chips unseen, their place kept)
+  // (DS #2211: a stack of up to three toasts, the newest on top — every one of them stands above; the lowest is checked)
   await tid("toast-text").first().waitFor({ timeout: 5000 });
   await p.waitForFunction(() => {
     const r = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getClientRects().length)?.getBoundingClientRect();
     const toast = [...document.querySelectorAll('[data-testid="toast-text"]')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).sort((a, b) => b.bottom - a.bottom)[0];
     const bar = r("draw-toolbar"), chip = r("draw-summary");
+    const block = [...document.querySelectorAll('[data-testid="draw-chips-block"]')].find((e) => e.getClientRects().length);
+    const aside = !!block && Number(getComputedStyle(block).opacity) === 0;
     if (!toast || !bar) return false;
     const pad = 4; // the toast's own pill is a little taller than its text
-    return toast.bottom + pad <= bar.top && (!chip || toast.bottom + pad <= chip.top || toast.top >= chip.bottom || chip.right <= toast.left || chip.left >= toast.right);
-  }, null, { timeout: 3000 }).catch(async () => h.expect(false, `the toast is above the toolbar and the chips (toast ${JSON.stringify(await tid("toast-text").last().boundingBox())}, toolbar ${JSON.stringify(await tid("draw-toolbar").boundingBox())})`));
+    return toast.bottom + pad <= bar.top && (!chip || aside || toast.bottom + pad <= chip.top || toast.top >= chip.bottom || chip.right <= toast.left || chip.left >= toast.right);
+  }, null, { timeout: 3000 }).catch(async () => h.expect(false, `the toast is above the toolbar, the chips clear of it or aside (toast ${JSON.stringify(await tid("toast-text").last().boundingBox())}, toolbar ${JSON.stringify(await tid("draw-toolbar").boundingBox())})`));
   // from 820 the side panel of properties stands at the right: the toast (its «Отменить» at its right end) is left of it (#1895)
   if ((await tid("draw-panel").count()) > 0) {
     const panel = await tid("draw-panel").boundingBox();

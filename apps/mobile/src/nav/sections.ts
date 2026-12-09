@@ -59,14 +59,14 @@ export const SECTIONS: readonly Section[] = [
   { id: "messages", label: "nav.messages", icon: "sms", group: "top" },
   // the tech sees his own leads — assigned to him or brought by him (13 §2.3, §4; canSeeLead and RLS leads_select);
   // a subcontractor does not (he never gets leads: features/leadAssignee.ts)
-  // prototype v2 (BUILD-PLAN §2 п.1): «Лиды» is the fifth tab
+  // DS §12.11 (BUILD-PLAN §2 п.1): «Лиды» is the fifth tab
   { id: "leads", label: "nav.leads", icon: "leads", group: "work", tab: true, roles: [...OFFICE, "tech"], noSub: true },
   { id: "jobs", label: "nav.jobs", icon: "wrench", group: "work" },
   { id: "clients", label: "nav.clients", icon: "users", group: "work", tab: true },
   // redesign #2348: «Деньги» — estimates, invoices, payments behind one tab (a segment switches them)
   // the tech has no «Деньги» tab (audit 12 §2.6): the company's money is the office's; his own estimates are a tile of «Ещё»
   { id: "finance", label: "nav.money", icon: "money", group: "docs", tab: true, phoneOnly: true, roles: OFFICE },
-  // prototype v2: search is an icon in the header (HeaderIcons, /search stays), not a tab
+  // DS §12.11: search is an icon in the header (HeaderIcons, /search stays), not a tab
   // «Звонки» is not a tab until the company has its own number (founder 06.11, variant Б; 13 v2 §2.1)
   { id: "calls", label: "nav.calls", icon: "phone", group: "work" },
   // wave 6 (20 §7): every role; the technician sees his own (RLS)
@@ -103,8 +103,8 @@ export function sectionHref(id: SectionId, role: Role): string {
       // a section of its own for every role (founder 07.11, spec 31 §7а); /leads holds the leads only
       return "/estimates";
     case "finance":
-      // visual v2 №6 (#2344): the tab opens its overview; the tech has no «Деньги» tab (his estimates are in «Ещё»)
-      return role === "tech" ? "/estimates" : "/finance";
+      // #3025: ONE «Деньги» — the tab opens the lists on «Счета» (the overview repeated «Главная»); the tech has no «Деньги» tab
+      return role === "tech" ? "/estimates" : "/invoice";
     case "invoices":
       // the one path to debts (18 §1): the list opens on «Не оплачен · Просрочен»
       return "/invoice";
@@ -125,7 +125,7 @@ export const MODULE_TAB_REPLACES: SectionId = "plan";
 /** a bottom tab now: `modTab` — the company has a module's tab (moduleTabs), it stands where «План» was */
 const isTab = (s: Section, modTab: boolean) => !!s.tab && !(modTab && s.id === MODULE_TAB_REPLACES);
 
-/** the order of the bottom bar (prototype v2, BUILD-SPEC: Главная · План · Клиенты · Деньги · Лиды) */
+/** the order of the bottom bar (DS §12.11, BUILD-SPEC: Главная · План · Клиенты · Деньги · Лиды) */
 export const TAB_ORDER: readonly SectionId[] = ["home", "plan", "clients", "finance", "leads"];
 const tabRank = (id: SectionId) => TAB_ORDER.indexOf(id);
 
@@ -195,8 +195,10 @@ export interface FabCtx {
   leadId?: string;
   /** the visit is an inspection (estimate from the visit) */
   inspection?: boolean;
+  /** #3131 (spec 82 §7): the screen can open «Доп. работы» for its job and this person may write them (the screen decides) */
+  changeOrder?: boolean;
 }
-export type FabId = "lead" | "client" | "job" | "estimate" | "expense" | "visit" | "planAdd" | "planEvent" | "planTimeOff" | "photo" | "task" | "call" | "message";
+export type FabId = "lead" | "client" | "job" | "estimate" | "expense" | "visit" | "planAdd" | "planEvent" | "planTimeOff" | "photo" | "task" | "call" | "message" | "changeOrder";
 export interface FabItem {
   /** `module.<key>.<id>` — an item an add-on module adds to «＋» (modules/registry.ts, place "home") */
   id: FabId | `module.${string}`;
@@ -206,7 +208,7 @@ export interface FabItem {
   hint?: DictKey;
   /** a screen to open; undefined = an action the screen or the «＋» itself does (`act`) */
   href?: string;
-  act?: "planAdd" | "planEvent" | "planTimeOff" | "photo" | "task" | "call" | "message";
+  act?: "planAdd" | "planEvent" | "planTimeOff" | "photo" | "task" | "call" | "message" | "changeOrder";
 }
 
 const TECH: readonly Role[] = ["tech"];
@@ -243,6 +245,8 @@ const FAB_LOOK: Record<FabId, { label: DictKey; icon: IconKey; hint?: DictKey }>
   task: { label: "task.new", icon: "check" },
   call: { label: "w6.call.title", icon: "phone" },
   message: { label: "w6.msg.new", icon: "sms" },
+  // #3131: «Доп. работы» to this job — the sheet of the job's screen (spec 75 §5); its hint parts it from «Новая смета»
+  changeOrder: { label: "chg.fab", icon: "hammer", hint: "chg.fabHint" },
 };
 
 const lead: FabDef = { id: "lead", href: () => "/lead/new" };
@@ -285,6 +289,8 @@ export const FAB_SETS: Record<FabSet, readonly FabDef[]> = {
   job: [
     { id: "visit", roles: PLANNERS, needs: (c) => !!c.jobId, href: (c) => `/job/schedule${q({ jobId: c.jobId })}` },
     estimate(OFFICE, (c) => !!c.customerId),
+    // #3131 (spec 82 §7, spec 74 п.5): «＋ → Доп. работы»; who may write them — the job's screen says (`changeOrder`), never loose
+    { id: "changeOrder", act: "changeOrder", needs: (c) => !!c.jobId && !!c.changeOrder },
     expense(TECH),
   ],
   visit: [
@@ -297,7 +303,7 @@ export const FAB_SETS: Record<FabSet, readonly FabDef[]> = {
 
 /**
  * Lists (DS §5.3, §12.2; founder 14.11, #1395 variant А): their «＋ <object>» is a secondary button in the screen's header on every width
- * (and the same button in an empty list); the floating yellow «＋» is «Главная»'s alone. Objects (client, job, visit) follow in the next groups.
+ * (and the same button in an empty list); there is no floating «＋» (DS §5.3). Objects (client, job, visit) follow in the next groups.
  */
 export const LIST_FABS: readonly FabSet[] = ["clients", "tasks", "plan", "calls", "messages"];
 

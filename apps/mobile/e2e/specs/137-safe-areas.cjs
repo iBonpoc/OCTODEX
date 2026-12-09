@@ -188,7 +188,8 @@ exports.run = async (h) => {
       // header snaps a small scroll back): on «Главная» the content's left is the first card's own button, wherever it stands
       // no double padding: after the side menu the content starts 16 from it, the notch is the menu's (useNavInsets)
       const cl = await contentLeft(p);
-      if (name === "Главная") cl.left = Math.min(cl.left, await p.evaluate(() => { const e = document.querySelector('[data-testid="home-main-en-route"]') || document.querySelector('[data-testid="home-main-open"]'); return e ? e.getBoundingClientRect().left : Infinity; }));
+      // #3803: since #3666 the pair stands «second left, main right» (DS §7.3) — the leftmost button of the card is «Маршрут» when it is there
+      if (name === "Главная") cl.left = Math.min(cl.left, await p.evaluate(() => { const els = [...document.querySelectorAll('[data-testid="home-main-en-route"], [data-testid="home-main-open"], [data-testid="home-route"]')].filter((e) => e.offsetParent !== null); return els.length ? Math.min(...els.map((e) => e.getBoundingClientRect().left)) : Infinity; }));
       // v2 «Главная» has no avatar from 820 (the profile is in the side menu): at 820 the leftmost button is the one inside the first card, 16 further
       const want = wide ? cl.nav + 16 + (name === "Главная" && c.w < 1280 ? 16 : 0) : Math.max(c.l, 16);
       if (wide && cl.nav === null) h.failures.push(`${c.name} ${name}: no side menu`);
@@ -202,7 +203,7 @@ exports.run = async (h) => {
     // the status bar backdrop (spec 32 §7): scrolled, the list passes under the clock on glass, not bare;
     // at the top of the scroll nothing is drawn there
     if (c.t > 0 && !wide) {
-      // v2: the clients are grouped rows, the list may not fill a tall phone — «Главная» always scrolls
+      // DS: the clients are grouped rows, the list may not fill a tall phone — «Главная» always scrolls
       await h.go("/");
       await insets(p, c);
       const backdrop = () => p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="status-backdrop"]')].find((x) => x.getBoundingClientRect().height > 0); return e ? e.getBoundingClientRect().height : 0; });
@@ -219,7 +220,7 @@ exports.run = async (h) => {
     // «＋» on «Главная»: the header's «＋» → its menu
     await h.go("/");
     await insets(p, c);
-    // v2: the «＋» is in the header on every width (today-create), its items open as a menu
+    // DS: the «＋» is in the header on every width (today-create), its items open as a menu
     const fab = p.getByTestId("today-create").locator("visible=true").first().getByRole("button").first();
     await fab.click();
     await h.sheet().locator('[data-testid^="fab-"]').first().waitFor({ timeout: 3000 });

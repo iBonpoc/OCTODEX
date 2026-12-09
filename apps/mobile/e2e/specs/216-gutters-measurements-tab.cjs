@@ -5,6 +5,10 @@
  *   pressed → the list, lit as the current one.
  * Finds things by testID; waits on what it checks.
  */
+const { enableGutters } = require("../gutters.cjs");
+// #3615: this spec starts with the module NOT switched on (it checks what is not there yet), then switches it on
+exports.moduleDemo = "off";
+
 exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;
@@ -20,13 +24,13 @@ exports.run = async (h) => {
   await tid(wide ? "side-nav" : "tab-bar").waitFor({ timeout: 8000 });
   h.expect((await item().count()) === 0, "off: no «Замеры»");
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await tid("module-gutters-status").filter({ hasText: /^Без срока/ }).waitFor({ timeout: 5000 });
   await h.go("/today");
   await waitFor(async () => (await item().count()) === 1, "on: «Замеры» is there");
   if (!wide) {
-    // v2 (#2350, TAB_ORDER): Главная · План · Клиенты · Деньги · Лиды — «Замеры» in the place of «План»
+    // DS (#2350, TAB_ORDER): Главная · План · Клиенты · Деньги · Лиды — «Замеры» in the place of «План»
     const ids = await tid("tab-bar").locator('[data-testid^="tab-"]').evaluateAll((xs) => xs.map((x) => x.getAttribute("data-testid")));
     h.expect(JSON.stringify(ids) === JSON.stringify(["tab-home", "tab-module-gutters-list", "tab-clients", "tab-finance", "tab-leads"]), `five tabs, «Замеры» in the place of «План» (${ids.join(", ")})`);
   }

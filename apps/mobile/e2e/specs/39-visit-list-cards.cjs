@@ -1,6 +1,6 @@
 const { dayKey, todayKey } = require("../companyTime.cjs");
 /**
- * Technician's «Мой день» (v2 #2350, the Overview template; was «Visits» on the list cards of step 10а), every view.
+ * Technician's «Мой день» (DS #2350, the Overview template; was «Visits» on the list cards of step 10а), every view.
  * - every visit of his today is said once: the next one is the card «Дальше» (`visits-next`), the rest of the day are rows
  *   (`visits-row`, GroupRow) — no visit twice (П7), none lost;
  * - the card «Дальше»: the hour, the client, «работа · адрес», the trio «на месте · чек-лист · что сделать», the ONE main step;

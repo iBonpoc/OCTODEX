@@ -26,20 +26,21 @@ import { breadcrumbs, collapseCrumbs, navContext, type Crumb, type Label } from 
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import { avoidBehavior, useKeyboardHeight } from "./keyboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { component, layout, motion, radius, rhythm, size, space, spaceHalf, z, type StatusName } from "@octo/design-tokens";
 import Animated, { Easing, FadeIn, FadeOut, cancelAnimation, runOnJS, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderParent, HeaderPlate, HeaderScroll, type HeadSpec } from "./templates/screenHeader";
 import { panelCloses, pauseTarget, settleTarget, stickShift, type HeaderKind } from "./templates/headerMath";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useStore } from "@/data/store";
-import { useI18n } from "@/i18n";
+import { useI18n, type DictKey } from "@/i18n";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { HelpButton, Menu, Scrim } from "./overlays";
 import type { IconAction } from "./templates/types";
+import { backLabel, type BackKind } from "./templates/templateRules";
 import { useHints } from "./hints";
 
-/* ---------- Background: --bg, or the ground gradient (--ground), + soft glows (--glow) ---------- */
+/* ---------- Background: --bg, or the ground gradient (--ground) ---------- */
 export function Background() {
   const { c, name } = useTheme();
   // #2363 (founder: «в открытой карточке клиента градиента нет»): every screen's own gradient id — on the web the screen under it
@@ -58,17 +59,8 @@ export function Background() {
               ))}
             </LinearGradient>
           ) : null}
-          {c.glow.map((g, i) => (
-            <RadialGradient key={i} id={`${gid}g${i}`} cx="50%" cy="50%" rx="50%" ry="50%">
-              <Stop offset="0" stopColor={g.color} stopOpacity={g.opacity} />
-              <Stop offset="0.6" stopColor={g.color} stopOpacity={0} />
-            </RadialGradient>
-          ))}
         </Defs>
         <Rect width={width} height={height} fill={c.ground ? `url(#${gid})` : c.bg} />
-        {c.glow.map((g, i) => (
-          <Ellipse key={i} cx={g.cx * width} cy={g.cy * height} rx={g.rx} ry={g.ry} fill={`url(#${gid}g${i})`} />
-        ))}
       </Svg>
     </View>
   );
@@ -95,7 +87,7 @@ export function Card({
   inner?: boolean;
 }) {
   const { c } = useTheme();
-  // visual v2 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
+  // DS §12.12 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
   const base: ViewStyle = {
     backgroundColor: inner ? c.surf2 : c.surf,
     borderWidth: 0,
@@ -326,11 +318,11 @@ export function Empty({ icon, title, hint, action, testID }: { icon: IconKey; ti
 
 /* ---------- Sync badge (DS rule 11: queue counter visible; 13 v2 §2.2, §2.6) ----------
  * Only while there is something to say: no network (warn) or the queue still going out (info). */
-export function SyncBadge({ compact }: { compact?: boolean }) {
+export function SyncBadge({ compact, noSync }: { compact?: boolean; /** the screen says the network itself (Home's `home-sync` icon, #3233): only «Не сохранено на устройстве» is left */ noSync?: boolean }) {
   const { notSavedOnDevice } = useStore();
   const { c } = useTheme();
   const { t } = useI18n();
-  const sync = <SyncChip compact={compact} />;
+  const sync = noSync ? null : <SyncChip compact={compact} />;
   if (!notSavedOnDevice) return sync;
   // the device refused a write (full storage, A-02): its own line next to «Не отправлено: N», never instead of it
   const label = t("storage.notSaved.badge");
@@ -502,7 +494,7 @@ const noFocusRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as V
  * screen to stop scrolling for the stroke. Outside a Screen it is a no-op.
  */
 /** the pinned bar (`footer`) stands only on a phone, and only where the route has no tab bar (NO_TAB_BAR — a form, an object of
- *  prototype v2), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
+ *  DS §12.11), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
 const footerShown = (wide: boolean, routeName: string) => !wide && !showsTabBar(routeName);
 export function useFooterShown(): boolean {
   const { wide } = useDevice();
@@ -511,6 +503,15 @@ export function useFooterShown(): boolean {
 
 const ScrollLockCtx = createContext<(locked: boolean) => void>(() => {});
 export const useScrollLock = () => useContext(ScrollLockCtx);
+
+const BACK_WORD: Record<BackKind, DictKey> = {
+  job: "job.card", estimate: "est.detail", invoice: "inv.title", client: "client.card", lead: "lead.card",
+  property: "prop.card", visit: "visit.title", receipt: "rcpt.title", order: "po.order",
+};
+function backWord(label: string, href: string, t: (k: DictKey) => string): string {
+  const b = backLabel(label, href);
+  return "label" in b ? b.label : t(BACK_WORD[b.kind]);
+}
 
 export function Screen({
   title,
@@ -532,6 +533,7 @@ export function Screen({
   headerIcons,
   titleHidden,
   home,
+  sync,
   footer,
   onScrollY,
   onLeave,
@@ -571,13 +573,15 @@ export function Screen({
   fabCtx?: FabCtx;
   /** «＋» items only this screen can do (Plan: its own «Записать в план» sheet) */
   fabOn?: Partial<Record<NonNullable<FabItem["act"]>, () => void>>;
-  /** prototype v2 (BUILD-PLAN §1 поток А): round icons of the header (search, the bell) — they stand left of «＋»; each names its object (`a11y`, П6) */
+  /** DS §12.11 (BUILD-PLAN §1 поток А): round icons of the header (search, the bell) — they stand left of «＋»; each names its object (`a11y`, П6) */
   headerIcons?: IconAction[];
-  /** prototype v2 (templates/ObjectScreen): the screen's own header shows the name (ObjectHeader) — the title is not drawn a second time (П7);
+  /** DS §12.11 (templates/ObjectScreen): the screen's own header shows the name (ObjectHeader) — the title is not drawn a second time (П7);
    *  `title` still names the screen (the mini header, the tests) */
   titleHidden?: boolean;
   /** «Главная» of a role: the bell, the sync badge and the profile on the right (13 v2 §2.2, §3.14) */
   home?: boolean;
+  /** false — the screen says the connection itself (the profile card of «Ещё», 13 §2.3): no second badge under the title (#3233) */
+  sync?: boolean;
   /** the pinned panel of the screen's main action (ui/actionBar.tsx, DS §8.9): phone — at the bottom over the content, which leaves room
    *  for it; hidden while the keyboard is up (the keys cover it, the field is what the person is in). From 820 the screen puts the same
    *  buttons in its own column. */
@@ -599,7 +603,7 @@ export function Screen({
   /** the screen's content, for the tests (a record that opened: its own testID, not its words — CHECKS §9 п.2) */
   testID?: string;
   /**
-   * The one header (templates/screenHeader.tsx, visual-v2 «Единая шапка»): root / object / editor and what each shows. Without it
+   * The one header (templates/screenHeader.tsx, design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): root / object / editor and what each shows. Without it
    * the Screen works the kind out: a parent (or «‹ Ещё») — an object; else a root. An editor says so (EditorScreen, the estimate).
    */
   head?: HeadSpec;
@@ -626,7 +630,8 @@ export function Screen({
   /** a ☰ root (Leads, Jobs, Catalog…, docs/specs/13а §3): a root like a tab — ☰, not the screen's own «back» */
   const menuRoot = !up && !!nav.section;
   const hasUp = !!(up || (back && !menuRoot));
-  const upLabel = up ? ("key" in up.label ? t(up.label.key) : up.label.text) : undefined;
+  // DS §12.13 «Шапка» (#2841): a parent's title longer than BACK_MAX is said by its kind word, never cut with «…»
+  const upLabel = up ? backWord("key" in up.label ? t(up.label.key) : up.label.text, up.href, t) : undefined;
   const trail = up ? breadcrumbs(pathname, params, store.db, store.role) : [];
   const go = goTo;
   const goUp = () => {
@@ -686,7 +691,7 @@ export function Screen({
       };
     }, [pathname]),
   );
-  /** prototype v2 (BUILD-SPEC «Решения по умолчанию», BUILD-PLAN §0): «＋» is in the header on every width and every screen — no floating «＋» */
+  /** DS §12.11 (BUILD-SPEC «Решения по умолчанию», BUILD-PLAN §0): «＋» is in the header on every width and every screen — no floating «＋» */
   const headerFab = fab ? <Fab placement="header" set={fab} ctx={fabCtx} on={fabOn} /> : null;
   /** the header's round icons (search, bell): left of «＋», «⋯» stays the last */
   const headerIconRow = headerIcons?.length
@@ -705,7 +710,7 @@ export function Screen({
                 <Icon name="chevronLeft" s={size.iconSm} color={c.ink} />
               </Press>
             ) : null}
-            {/* prototype v2 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
+            {/* DS §12.11 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
             {trail.length && wide ? (
               <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} />
             ) : (
@@ -759,7 +764,7 @@ export function Screen({
     setPanelOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  /* ---- the one header (templates/screenHeader.tsx, visual-v2 «Единая шапка»): one row of the same parts on every screen ---- */
+  /* ---- the one header (templates/screenHeader.tsx, design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): one row of the same parts on every screen ---- */
   const kind: HeaderKind = head?.kind ?? (hasUp || backMore ? "object" : "root");
   /** the row stands pinned over the page and folds as the page goes up; 820/1280 with a parent keep the pinned address bar */
   const overlay = scroll && !pinned;
@@ -797,7 +802,9 @@ export function Screen({
         {headerIconRow}
         {headerFab}
         {right}
-        {home ? headerIcons?.length ? <SyncBadge compact /> : <HomeHeader /> : null}
+        {/* #3233: with its own icons the Overview has the network icon (`home-sync`) — a second «Без сети · в очереди» chip went off the
+            right edge of 390; only «Не сохранено на устройстве» is left to say here */}
+        {home ? headerIcons?.length ? <SyncBadge compact noSync /> : <HomeHeader /> : null}
       </>
     ) : null;
   const bar = (
@@ -812,7 +819,7 @@ export function Screen({
           ? {
               open: panelOpen,
               label: panelOpen ? objHead.expand.collapseLabel : objHead.expand.expandLabel,
-              // folded (v2 «⌄ в свёрнутой»): the same panel over the page with a veil 50 %; while it is open the header holds
+              // folded (DS «⌄ в свёрнутой»): the same panel over the page with a veil 50 %; while it is open the header holds
               // still; a scroll of more than 8 or a tap on the veil closes it
               onPress: () => (panelOpen ? closePanel() : openPanel()),
             }
@@ -830,7 +837,7 @@ export function Screen({
         kind={kind === "root" ? "root" : "object"}
         title={title}
         titleRef={titleRef}
-        kicker={head?.kind === "root" ? head.kicker : undefined}
+        kicker={head?.kind === "root" || head?.kind === "object" ? head.kicker : undefined}
         titlePress={head?.kind === "root" ? head.titlePress : undefined}
         trailing={head?.kind === "root" ? head.trailing : undefined}
         sub={objHead?.sub}
@@ -841,21 +848,24 @@ export function Screen({
   const header = (
     // v2 макет 1: the big title → the first card ~12 (the block's own 4 + the column's gap 12); no margin of its own
     <View style={{ gap: space[2], marginBottom: kind === "editor" ? space[3] : 0 }}>
-      {/* no version line and no «Демо» strip over the header any more (v2 «Где строка версии и «Демо»»): the version is at the
+      {/* no version line and no «Демо» strip over the header any more (DS «Где строка версии и «Демо»»): the version is at the
           bottom of «Ещё» and in «Настройки → О приложении»; «Демо» is a plate in the header's smallest line */}
       {overlay || pinned ? null : bar}
       {/* the big block is the page's first part: its cut at the pinned row's bottom starts right where it stands (headerMath `bigClip`) */}
       {big}
       <UpdateBar />
       {subtitle && kind !== "editor" ? (
-        <T v="body" tone="mut">
-          {subtitle}
-        </T>
+        // the line under the title («Открытых: 5», Д-шапка-7): its own testID — the tests read it, not its words
+        <View testID={testID ? `${testID}-subtitle` : undefined}>
+          <T v="body" tone="mut">
+            {subtitle}
+          </T>
+        </View>
       ) : null}
       {/* spec 42 S34: the company's name ▾ (two or more companies); a company not loaded here yet, offline — what to do */}
       {home ? <CompanyLine /> : null}
       {home ? <CompanyWaiting /> : null}
-      {home ? null : <SyncBadge />}
+      {home || sync === false ? null : <SyncBadge />}
       {/* «Искать везде» on «Главная» (13 v2 §2.2) */}
       {/* redesign #2348: on a phone search is its own tab — the line stays on 820/1280 only */}
       {home && wide ? <SearchEntry /> : null}
@@ -1012,7 +1022,9 @@ export function Screen({
   // only when the chip changes: `tabs` is a new element on every render — on it, every re-render of a list (↓/↑ of the 1280 panel)
   // scrolled the page back up to the strip and cut the open row's scrollIntoView short (#2737)
   useEffect(() => {
-    if (tabs && offset.current > tabsY.current - stickOff) scrollRef.current?.scrollTo({ y: Math.max(0, tabsY.current - stickOff), animated: true });
+    // #3060 (founder: «Объекты нажимаются со второго раза»): a jump, not a glide — a finger on the new section during an animated scroll
+    // only stops the scroll on iPhone (the tap is eaten); the strip is at the top at once
+    if (tabs && offset.current > tabsY.current - stickOff) scrollRef.current?.scrollTo({ y: Math.max(0, tabsY.current - stickOff), animated: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabKey, !!tabs]);
   const column = { width: "100%" as const, maxWidth: layout.contentMax, alignSelf: "center" as const };
@@ -1067,7 +1079,7 @@ export function Screen({
   const jsScroll = useRef(onJsScroll);
   jsScroll.current = onJsScroll;
   const callJsScroll = useCallback((y: number, max: number) => jsScroll.current(y, max), []);
-  // let go between the open and the folded header: the page goes to the nearer end in `durBase` easeOut (v2 «Отпустил посередине»)
+  // let go between the open and the folded header: the page goes to the nearer end in `durBase` easeOut (DS «Отпустил посередине»)
   const snapY = useSharedValue(0);
   const snapping = useSharedValue(false);
   const settles = overlay && kind !== "editor";
@@ -1121,7 +1133,9 @@ export function Screen({
       <View style={{ flex: 1 }}>
         <Background />
         {pinned ? (
+          // 820/1280 with a parent: the pinned address bar IS the screen's one header (its row) — the same testID as HeaderBar's
           <View
+            testID="screen-head"
             onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
             style={{ paddingTop: navInsets.safeTop + space[3], paddingBottom: space[1], paddingLeft: navInsets.left, paddingRight: navInsets.right, gap: space[2], borderBottomWidth: component.hairline, borderBottomColor: c.bd }}
           >
@@ -1158,7 +1172,7 @@ export function Screen({
                 <ScreenScrollCtx.Provider value={screenScroll}>{content}</ScreenScrollCtx.Provider>
               </ScrollLockCtx.Provider>
               {tabs ? (
-                // the strip sticks right under the pinned row (v2: the sections strip / the segment stick to the row's bottom): from where
+                // the strip sticks right under the pinned row (DS: the sections strip / the segment stick to the row's bottom): from where
                 // it meets the row it goes down as the page goes up (transform only), until the scroll's own sticking holds it there
                 <Animated.View style={tabsShift}>
                 <View
@@ -1187,7 +1201,13 @@ export function Screen({
                 </View>
                 </Animated.View>
               ) : null}
-              {tabs ? <View style={[column, { gap: space[3], paddingTop: space[2], minHeight: winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff }]}>{below}</View> : null}
+              {/* #3154: the open tab gets the scroll lock too (a signature on the estimate's «Подпись» stops the page under the finger);
+                  its own provider, not one around all children — the sticky tabs stay child 1 (stickyHeaderIndices) */}
+              {tabs ? (
+                <ScrollLockCtx.Provider value={setScrollLocked}>
+                  <View style={[column, { gap: space[3], paddingTop: space[2], minHeight: winH - top - navInsets.bottom - (pinned ? barH : 0) - stickOff }]}>{below}</View>
+                </ScrollLockCtx.Provider>
+              ) : null}
             </Animated.ScrollView>
           </KeyboardAvoidingView>
         ) : (
@@ -1249,7 +1269,7 @@ export function Screen({
           >
             {footer}
             {/* under the home indicator the bar goes on in one fill (the glass has its own, the corners above stay round) */}
-            {/* an editor's low part is the floating card «Итого» (v2: 64, 16 from the edges, 8 over the home zone) — under it the
+            {/* an editor's low part is the floating card «Итого» (DS: 64, 16 from the edges, 8 over the home zone) — under it the
                 screen's own ground, no band; other bars go on in one fill under the home indicator */}
             {safe.bottom > 0 ? <View style={{ height: safe.bottom, backgroundColor: kind === "editor" ? undefined : c.ov }} /> : null}
           </View>

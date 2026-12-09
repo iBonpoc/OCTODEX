@@ -1,5 +1,5 @@
 /**
- * e2e 250 — #924 (DESIGN-SYSTEM Б1а): the length input is a small window pinned near the top, not a sheet, and the
+ * e2e 250 — #924 (GORIX-DS Б1а): the length input is a small window pinned near the top, not a sheet, and the
  * keyboard does not move it. Every view.
  * - 390 (both themes) and 375×667: it is a window (no sheet grabber), narrower than the screen, near the top; its
  *   place is the same before and after the focus and a typed number, and with the viewport shrunk by a keyboard's
@@ -7,6 +7,7 @@
  * - a tap outside and Esc = «Отменить» (the gutter just drawn goes); «Применить» saves; a wrong value does not close it;
  * - 820/1280: the length input is the centred sheet window as before.
  */
+const { enableGutters } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -33,8 +34,8 @@ exports.run = async (h) => {
     await item.waitFor({ state: "hidden", timeout: 3000 });
   };
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
@@ -97,8 +98,9 @@ exports.run = async (h) => {
   }
   // a wrong value does not close it
   await field("quick-length-in").fill("12");
-  await tid("quick-length-apply").getByRole("button").click();
+  // #3319: the wrong part is named at once and «Применить» waits
   await tid("quick-length-bad").waitFor({ timeout: 3000 });
+  h.expect(await tid("quick-length-apply").getByRole("button").isDisabled(), "«Применить» is dimmed while the inches are 12");
   h.expect((await tid("quick-length").count()) === 1, "a wrong value keeps the window");
   // «Применить» saves
   await field("quick-length-ft").fill("21");

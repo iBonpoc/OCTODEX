@@ -7,7 +7,7 @@
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/reports/owed");
-  // v2 (#2350): a phone — the header is the crumb (the title is the report, «‹» goes back to the list of reports); 820/1280 —
+  // DS (#2350): a phone — the header is the crumb (the title is the report, «‹» goes back to the list of reports); 820/1280 —
   // the trail «Где вы» over it, its last crumb the report
   await p.getByTestId("screen-title").locator("visible=true").first().waitFor({ timeout: 8000 });
   const trail = p.getByRole("toolbar", { name: "Где вы" }).locator("visible=true");

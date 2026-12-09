@@ -1,7 +1,7 @@
 /**
  * Lead card, wave L2 (docs/14-leads-spec.md §7.2–7.3): what is missing, interest, "what next?" → book an estimate visit with
  * date / time / tech (S4: no second client when the lead already has one), status sheet → snooze, "lost or wait?", tabs.
- * v2 (#2350, the Object template): the booking is «＋ → Записать на оценку» (`lead-create-book`), the status — the header's
+ * DS (#2350, the Object template): the booking is «＋ → Записать на оценку» (`lead-create-book`), the status — the header's
  * `lead-header-status`, the one main step of «Сейчас» `lead-next-<step>`, the sections `lead-screen-sections-<key>`; by testID.
  */
 // a working day (П4a: by default Mon–Sat, Sunday off = no slots); the form counts days on the company's calendar (П4b)
@@ -23,8 +23,10 @@ exports.run = async (h) => {
   h.expect(/^LEA-\d{4}$/.test(tom.number ?? ""), `the lead has its number (${tom.number})`);
   await h.expectText(/Чего не хватает для сметы/, "what is missing");
 
-  // interest: one tap
-  await p.getByRole("radio", { name: "Горячий" }).locator("visible=true").first().click();
+  // interest (#3576): the menu at the field — no chips; «Не задан» until chosen
+  h.expect((await p.getByRole("radio", { name: "Горячий" }).count()) === 0, "interest: no chips");
+  await tid("lead-interest-button").click();
+  await tid("lead-interest-hot").click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.name === "Tom Becker")?.interest === "hot", null, { timeout: 5000 });
 
   // the estimate first: it makes the prospect client + property (S3)

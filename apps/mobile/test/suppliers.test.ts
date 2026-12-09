@@ -155,9 +155,13 @@ describe("unit:suppliers — the server's rows on open (director's check of #459
 });
 
 describe("unit:suppliers — expense chips and server rows", () => {
-  it("the company's active suppliers first, then the usual, no doubles", () => {
+  it("#3231: the company's active suppliers first, then its past stores (newest first), no doubles, no built-in store names", () => {
     const db = { ...makeSeed(), suppliers: [sup({ name: "Home Depot" }), sup({ id: "s2", name: "Zed Lumber" }), sup({ id: "s3", name: "Old", active: false })] } as DB;
-    expect(expenseVendors(db, ["home depot", "Chevron"])).toEqual(["Home Depot", "Zed Lumber", "Chevron"]);
+    const x = (vendor: string, at: string) => ({ id: vendor + at, jobId: null, vendor, category: "materials", amountCents: 100, at, memberId: "m" });
+    const withPast = { ...db, expenses: [x("home depot", "2026-11-01T10:00:00Z"), x("Chevron", "2026-11-03T10:00:00Z"), x(" ", "2026-11-04T10:00:00Z"), x("Lowe's", "2026-11-02T10:00:00Z")] } as unknown as DB;
+    expect(expenseVendors(withPast)).toEqual(["Home Depot", "Zed Lumber", "Chevron", "Lowe's"]);
+    // a new company: no suppliers, no expenses — no stores to offer, nothing made up
+    expect(expenseVendors({ ...db, suppliers: [], expenses: [] } as DB)).toEqual([]);
   });
   it("a supplier there and back", () => {
     const x = sup({ phone: "555", terms: "net_30", taxBps: 1025, active: false });

@@ -4,6 +4,7 @@
  * price of the price list's item (placeholder) — not a number from the code; the starter is not offered again. Every view.
  * Finds things by testID and the saved data; waits on what it checks (no pauses).
  */
+const { enableGutters } = require("../gutters.cjs");
 const tidOf = (p) => (id) => p.getByTestId(id).locator("visible=true");
 
 exports.run = async (h) => {
@@ -13,8 +14,8 @@ exports.run = async (h) => {
   const waitDb = (fn, what, arg = null) => p.waitForFunction(([src, a]) => { const d = (JSON.parse(localStorage.getItem("octo.db.v5") || "null") || {}).db; return !!d && new Function("d", "a", `return (${src})(d, a)`)(d, a); }, [fn.toString(), arg], { timeout: 9000 }).catch(() => h.expect(false, what));
   const db = () => h.db();
 
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitDb((d) => !!d.company?.modules?.gutters?.enabled, "Gutters on");
 
   // #1336: an EMPTY price list — the starter is not added (every line would be $0 and unlinked, and it would never be offered again): the way is said

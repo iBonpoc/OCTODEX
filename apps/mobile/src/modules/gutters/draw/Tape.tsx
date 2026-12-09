@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { PanResponder, View, type LayoutChangeEvent } from "react-native";
-import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
+import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { component, drawing as dt, font, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { haptics } from "@/ui/haptics";
 import { pullAt, settleAt, tickDue } from "./tapeMath";
@@ -30,7 +30,7 @@ const KEEP_PER_MS = 0.996;
 const STOP = 0.002;
 /** a move shorter than this is a tap, not a drag (px) */
 const MOVE_PX = space[1];
-/** labels this close to the needle go pale: a mark and a half each side */
+/** labels this close to the centre go pale: a mark and a half each side — the red number under the centre reads at once */
 const NEAR_PX = TICK * 1.5 + spaceHalf.hair;
 /** a tap finds a number this many marks away at most */
 const NEAR = 4;
@@ -43,13 +43,22 @@ const OFF = 0.35;
 export const coastEnd = (at: number, speed: number) => (Math.abs(speed) < STOP ? at : at + speed / -Math.log(KEEP_PER_MS));
 
 /** one mark of a scale: its height (share of the tape), a number under it, bold */
-export interface Mark { h: number; text?: string; bold?: boolean; /** a fraction under a short mark (⅛ … ⅞), ½ bigger */ frac?: string; big?: boolean }
+export interface Mark {
+  h: number;
+  text?: string;
+  bold?: boolean;
+  /** a fraction under a short mark (⅛ … ⅞), ½ bigger */
+  frac?: string;
+  big?: boolean;
+  /** a mark too narrow for a label of its own (1/16″, 1 mm): its label only when it stands under the centre (#3319) */
+  sub?: string;
+}
 export type Scale = (k: number) => Mark;
 
 /** the fractions of an inch as a tape writes them: a glyph at an eighth (⅜); the sixteenths between carry none (too narrow) */
 const EIGHTH = ["", "⅛", "¼", "⅜", "½", "⅝", "¾", "⅞"];
 /** the short marks between two inches, 1/16″ apart: the half longest, then the quarters, the eighths, the sixteenths shortest */
-const short = (k: number): Mark => ({ h: k % 8 === 0 ? 0.36 : k % 4 === 0 ? 0.3 : k % 2 === 0 ? 0.24 : 0.16, ...(k % 2 === 0 ? { frac: EIGHTH[(k % 16) / 2], big: k % 16 === 8 } : {}) });
+const short = (k: number): Mark => ({ h: k % 8 === 0 ? 0.36 : k % 4 === 0 ? 0.3 : k % 2 === 0 ? 0.24 : 0.16, ...(k % 2 === 0 ? { frac: EIGHTH[(k % 16) / 2], big: k % 16 === 8 } : { sub: `${k % 16}/16` }) });
 /**
  * 1/16″ (founder 11.11): every inch with the whole length «25′ 6″» (founder 09.11: «на рулетке видно 25 фит 6 инчей,
  * потом тонкая настройка»), the feet bold «26′», the fractions between them shorter; a mark is 1/16″
@@ -64,9 +73,22 @@ export const SIXTEENTHS_SCALE: Scale = (k) =>
 export const SIXTEENTHS_SCALE_IN: Scale = (k) => (k % 16 === 0 ? { h: 0.45, text: k ? `${k / 16}″` : undefined, bold: k % 192 === 0 } : short(k));
 /** millimetres: every centimetre with the whole length «102 cm», every 10 cm bold «1.1 m», the millimetres between */
 export const MM_SCALE: Scale = (k) =>
-  k % 100 === 0 ? { h: 0.45, text: k ? `${k / 1000} m` : undefined, bold: true } : k % 10 === 0 ? { h: 0.45, text: `${k / 10} cm` } : { h: k % 5 === 0 ? 0.3 : 0.18 };
+  k % 100 === 0 ? { h: 0.45, text: k ? `${k / 1000} m` : undefined, bold: true } : k % 10 === 0 ? { h: 0.45, text: `${k / 10} cm` } : { h: k % 5 === 0 ? 0.3 : 0.18, sub: `${k} mm` };
 
-export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short }: {
+/**
+ * What stands under the tape's centre (founder 01.12.2026, #3319: «не красная полосочка… значения просто краснели и становились
+ * жирными»): the label of the mark there — the length at an inch, the fraction at an eighth, its own «3/16» or «1234 mm» at a mark
+ * too narrow for one — drawn red and bold (`tape.value`); where it is written: `frac` under the mark, `text` at the tape's foot.
+ * Null: a mark with nothing to say (0).
+ */
+export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null =>
+  m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : m.sub ? { label: m.sub, at: "frac" } : null;
+
+export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText }: {
+  /** the yellow pill of the value under the tape; the length window has none (#3319 v3: the value is in the fields and red under the centre) */
+  pill?: boolean;
+  /** the red label under the centre says this instead of the mark's own (the metric length window: the whole «10 m 8 cm 5 mm», #3319 v3) */
+  centreText?: string;
   /** a short window: the lower strip (`H_SHORT`) */
   short?: boolean;
   /** the value in marks (1/16″ or mm) */
@@ -177,16 +199,18 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   const cx = w / 2;
   const half = Math.ceil(cx / TICK) + 1;
   const drawn = [];
+  // a sixteenth's own label under the centre («3/16») is wider than a mark: the eighths beside it step aside, never touch it (design-review #3319)
+  const wide = !!scale(Math.round(at)).sub;
   for (let k = Math.max(0, Math.floor(at) - half); k <= Math.ceil(at) + half; k++) {
     const x = cx + (k - at) * TICK;
     const m = scale(k);
-    // the label under the needle steps aside (the value is on the pill under the tape), its neighbours go pale (`mut`):
-    // the red needle reads at once (founder 23.11.2026, #2412 — variant B of the council)
+    // the label under the centre is red and bold (`tape.value`, below), its neighbours go pale (`mut`): it reads at once,
+    // nothing is drawn over the tape (founder 01.12.2026, #3319; was a red line, #2412)
     const on = Math.abs(k - at) < 0.5;
     const near = Math.abs(k - at) * TICK < NEAR_PX;
     drawn.push(<Line key={`m${k}`} x1={x} y1={0} x2={x} y2={H * m.h} stroke={c.ink} strokeWidth={m.bold ? dt.runW / 2 : 1} />);
     // the fraction under its mark (a real tape: ⅛ ¼ ⅜ ½ ⅝ ¾ ⅞, ½ bigger)
-    if (m.frac && !on) {
+    if (m.frac && !on && !(wide && Math.abs(k - Math.round(at)) === 1)) {
       const fy = H * m.h + font.size.caption + spaceHalf.hair;
       drawn.push(
         <SvgText key={`f${k}`} x={x} y={fy} fontSize={m.big ? font.size.heading : font.size.caption} fontFamily={m.big ? font.families.bold : font.families.medium} fill={m.big && !near ? c.ink : c.mut} textAnchor="middle">
@@ -194,13 +218,29 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
         </SvgText>,
       );
     }
-    if (m.text && !on) {
+    // the whole length under the centre (centreText, metric): no side labels — cut at the edges and bigger than the value (design-review #3319 №3)
+    if (m.text && !on && !centreText) {
       drawn.push(
         <SvgText key={`t${k}`} x={x} y={H - space[2]} fontSize={m.bold ? font.size.title : font.size.heading} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={near ? c.mut : c.ink} textAnchor="middle">
           {m.text}
         </SvgText>,
       );
     }
+  }
+  // the red bold number right under the centre (rule 2, the 5th exception — the tape only)
+  const centre = Math.round(at);
+  const own = centreLabel(scale(centre));
+  const mid = centreText ? { label: centreText, at: "text" as const } : own;
+  if (mid) {
+    const m = scale(centre);
+    const x = cx + (centre - at) * TICK;
+    const y = mid.at === "text" ? H - space[2] : H * m.h + font.size.caption + spaceHalf.hair;
+    const fs = mid.at === "text" ? (m.bold ? font.size.title : font.size.heading) : m.big ? font.size.heading : font.size.caption;
+    drawn.push(
+      <SvgText key="centre" x={x} y={y} fontSize={fs} fontFamily={font.families.bold} fill={c.tape.value} textAnchor="middle">
+        {mid.label}
+      </SvgText>,
+    );
   }
   const nudge = (d: number) => {
     stop();
@@ -214,6 +254,8 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
         accessibilityRole="adjustable"
         accessibilityLabel={label}
         accessibilityValue={{ min: 1, max, now: v, text: readout }}
+        // the web: the value as `data-value` too (RN Web drops aria-valuetext; the length window has no pill to read it from, #3319)
+        {...({ dataSet: { value: readout } } as object)}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === "increment" ? 1 : -1)}
         onLayout={(e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))}
@@ -247,21 +289,19 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
             {drawn}
             {/* the tape runs into the dark at both sides (the sample's shade) */}
             <Rect x={0} y={0} width={w} height={H} fill={`url(#${testID}-fade)`} />
-            {/* the mark the length is read at */}
-            {/* as long as the shortest mark: the fraction and the length written under it stay readable */}
-            {/* the red needle (rule 2, 5th exception — the tape only): the whole height, a notch at both edges — seen over and under the finger */}
-            <Line x1={cx} y1={0} x2={cx} y2={H} stroke={c.tape.needle} strokeWidth={dt.runW / 2} />
-            <Path d={`M${cx - space[2]} 0L${cx + space[2]} 0L${cx} ${space[2]}Z`} fill={c.tape.needle} />
-            <Path d={`M${cx - space[2]} ${H}L${cx + space[2]} ${H}L${cx} ${H - space[2]}Z`} fill={c.tape.needle} />
           </Svg>
         ) : null}
       </View>
-      {/* the value on the yellow pill right under the needle (the one place of `tape.mark*`), the steps beside it */}
-      <RowView style={{ alignItems: "center", justifyContent: "center", gap: space[2] }}>
+      {/* the value on the yellow pill right under the centre (the one place of `tape.mark*`); the steps ‹ › at the tape's two ends, away from it
+          (design-review #3066 №17: «‹ 12′ 7″ ›» side by side read as three buttons next to «Применить»). The pill is a label, not a control:
+          lower than a button (`controlSm`), no press, read as text (DS §3.4 п.2) */}
+      <RowView style={{ alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
         <View testID={`${testID}-less`} style={{ opacity: v <= 1 ? OFF : 1 }}><IconButton icon="chevronLeft" label={stepLabels.less} onPress={v <= 1 ? undefined : () => nudge(-1)} /></View>
-        <View testID={`${testID}-value`} style={{ paddingHorizontal: space[4], minHeight: size.controlMd, borderRadius: radius.pill, backgroundColor: c.tape.markFill, alignItems: "center", justifyContent: "center" }}>
-          <T v="button" tabular style={{ color: c.tape.markText }}>{readout}</T>
-        </View>
+        {pill ? (
+          <View testID={`${testID}-value`} accessibilityRole="text" style={{ paddingHorizontal: space[3], minHeight: size.controlSm, borderRadius: radius.pill, backgroundColor: c.tape.markFill, alignItems: "center", justifyContent: "center" }}>
+            <T v="button" tabular style={{ color: c.tape.markText }}>{readout}</T>
+          </View>
+        ) : null}
         <View testID={`${testID}-more`} style={{ opacity: v >= max ? OFF : 1 }}><IconButton icon="chevronRight" label={stepLabels.more} onPress={v >= max ? undefined : () => nudge(1)} /></View>
       </RowView>
     </View>

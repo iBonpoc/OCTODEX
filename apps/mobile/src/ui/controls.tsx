@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldScroll, type FieldBinding } from "./requiredForm";
-import { Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -13,10 +13,13 @@ import Animated, {
 import { component, spaceHalf, font, motion, radius, space, statusGlyph, type StatusName, size as sizes } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
+import { accEdgeFrame } from "./accEdge";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
 import { focusPlan, lateSelectOk } from "./fieldFocus";
+import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
+import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
 
 /**
@@ -28,8 +31,14 @@ export { ReadOnly, useReadOnly } from "./readOnly";
 import { useReadOnly } from "./readOnly";
 export { fieldSpec, type FieldType } from "./fieldTypes";
 
+/** brand marks (#1822, DS §8.0): the brand's own colours, in files — never recoloured, never a set icon */
+const BRAND_MARKS = { google: require("../../assets/brand/google-g.png") } as const;
+
 /* ---------- Button (DS: visible ≤ 36, hit 44) ---------- */
-type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
+/** `outline` (review 27.11, #2935 п.3): no fill, a `hairline` edge in `dash` (≥ 3:1 on the bar's cell `surf2` and on the screen, contrast.test.ts),
+ *  `ink` words — the second step beside the yellow one where the ground is itself `surf2` (the estimate bar's «Готово» by «Отправить»):
+ *  a `secondary` there is the bar's own colour and reads as a bare word */
+type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 export function Button({
   label,
   onPress,
@@ -42,7 +51,16 @@ export function Button({
   accessibilityLabel,
   selected,
   testID,
+  grow,
+  mark,
+  oneLine,
 }: {
+  /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
+  mark?: "google";
+  /** the words on one line even in the bar size (44 high): the sign-in buttons stay one height with a large font (#1822, DS §8.0) */
+  oneLine?: boolean;
+  /** takes the rest of its row (`flex: 1` of the touch target): the main one of a two-line editor bar (round 2 М1) */
+  grow?: boolean;
   label: string;
   onPress?: () => void;
   variant?: BtnVariant;
@@ -57,11 +75,11 @@ export function Button({
   accessibilityLabel?: string;
   testID?: string;
 }) {
-  const { c } = useTheme();
+  const { c, highContrast } = useTheme();
   const { wide } = useDevice();
   const bar = size === "bar";
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
-  // visual v2 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
+  // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
   const bg =
     variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
@@ -72,6 +90,7 @@ export function Button({
       onPress={onPress}
       disabled={disabled}
       visibleHeight={h}
+      containerStyle={grow ? { flex: 1 } : undefined}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
@@ -82,15 +101,20 @@ export function Button({
           borderRadius: radius.pill,
           ...(bar ? { paddingVertical: space[1] } : null),
           backgroundColor: bg,
-          // v2: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label);
-          // #2363 F36: the yellow fill looks the same in both themes, the dark `accEdge` line in the light one is gone
-          borderWidth: 0,
-          borderColor: "transparent",
+          // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
+          // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
+          // #2363 F36: the yellow fill looks the same in both themes, the dark `accEdge` line in the light one is gone —
+          // except under the system's «Повышение контраста» (#2935 п.2): then the yellow fill gets its `accEdge` back
+          ...(variant === "primary"
+            ? accEdgeFrame(c, highContrast)
+            : variant === "outline"
+              ? { borderWidth: component.hairline, borderColor: c.dash }
+              : { borderWidth: 0, borderColor: "transparent" }),
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
           gap: space[2],
-          alignSelf: full ? "stretch" : "flex-start",
+          alignSelf: full || grow ? "stretch" : "flex-start",
         },
         style,
       ]}
@@ -100,8 +124,10 @@ export function Button({
         <View style={{ flexShrink: 0 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
+      ) : mark ? (
+        <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0 }} accessibilityIgnoresInvertColors />
       ) : null}
-      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar ? 2 : 1}>
+      <T v="button" style={bar ? { color: fg, flexShrink: 1, textAlign: "center" } : { color: fg }} numberOfLines={bar && !oneLine ? 2 : 1}>
         {label}
       </T>
     </Press>
@@ -126,11 +152,11 @@ export function IconButton({
   tone?: "acc" | "plain" | "bad";
   /** no plate: the icon alone, visible `valueIcon` 22, the box 44 × 44 (iOS Contacts' «⊖», DS §9 А14а) */
   bare?: boolean;
-  /** visual v2 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
+  /** DS §12.12 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
   size?: "card";
   testID?: string;
 }) {
-  const { c } = useTheme();
+  const { c, highContrast } = useTheme();
   const s = size === "card" ? component.roundButton.card : component.roundButton.header;
   if (bare)
     return (
@@ -162,9 +188,9 @@ export function IconButton({
         borderRadius: radius.pill,
         alignItems: "center",
         justifyContent: "center",
-        // v2: a round button is a cell on its card, no frame
+        // DS: a round button is a cell on its card, no frame
         backgroundColor: filled ? c.acc : c.surf2,
-        borderWidth: 0,
+        ...(filled ? accEdgeFrame(c, highContrast) : { borderWidth: 0 }),
         // a toggle: off — no plate, `mut` icon; on — «Заливка» (the same as a chosen chip or tab)
         ...(active === false ? { backgroundColor: "transparent", borderWidth: 0 } : null),
         ...(active && !filled ? fillStyle(c) : null),
@@ -292,7 +318,7 @@ export function Segmented<K extends string>({
   label?: string;
   /** with `full`: every segment the same width — a column under each lines up with it (the totals of the options, DS §8.10) */
   equal?: boolean;
-  /** visual v2: the chosen segment is the screen's ONE yellow fill (the Plan's «День»); without it the chosen is the neutral cell
+  /** DS §12.12: the chosen segment is the screen's ONE yellow fill (the Plan's «День»); without it the chosen is the neutral cell
    *  `surf3` — a screen has one yellow fill (oneAccent.test.ts counts it) */
   accent?: boolean;
   /** inside a card (a totals row, DS §8.7а): the track is `track` (the card's `surf` would hide it) and no segment is narrower than
@@ -342,7 +368,7 @@ export function Segmented<K extends string>({
   // on a card's `track` the neutral chosen is the card's own `surf` framed by `bdField` (≥ 3:1, WCAG 1.4.11) — `surf3` on `track`
   // read about 1:1 in the dark (design review of #2454)
   const chosenBg = accent ? c.acc : onCard ? c.surf : c.surf3;
-  // visual v2: a segment across the width shares it equally (a form's radio keeps its labels' widths, they give way instead)
+  // DS §12.12: a segment across the width shares it equally (a form's radio keeps its labels' widths, they give way instead)
   const same = equal || (full && !scroll && !radio);
   const chosenFg = accent ? c.onAcc : c.ink;
   const bar = (
@@ -353,7 +379,7 @@ export function Segmented<K extends string>({
         minHeight: h,
         padding: pad,
         borderRadius: radius.pill,
-        // visual v2 «Сегмент»: the track is a card (`surf` + the top highlight), 3 inside
+        // DS §12.12 «Сегмент»: the track is a card (`surf` + the top highlight), 3 inside
         backgroundColor: onCard ? c.track : c.surf,
         borderTopWidth: onCard ? 0 : component.hairline,
         borderTopColor: c.hl,
@@ -502,7 +528,7 @@ export function progressText(value: number, max: number, label?: string): string
   if (value === 0 && label) return label;
   return `${label ?? `${value} / ${max}`}\u00A0· ${pct}\u202F%`;
 }
-/** visual v2 «Прогресс»: only words and a number — «3 из 5 · 62 %» 15/700 on the right, what it is of («Работа», `caption`) 12/600 `mut` on the left */
+/** DS §12.12 «Прогресс»: only words and a number — «3 из 5 · 62 %» 15/700 on the right, what it is of («Работа», `caption`) 12/600 `mut` on the left */
 export function ProgressBar({ value, max, label, caption }: { value: number; max: number; label?: string; caption?: string }) {
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={caption} accessibilityValue={{ min: 0, max, now: value }} style={{ flexDirection: "row", alignItems: "baseline", justifyContent: caption ? "space-between" : "flex-start", gap: space[3] }}>
@@ -583,6 +609,8 @@ export function TextField({
   action,
   big,
   plate,
+  float,
+  invalid,
 }: {
   value: string;
   onChangeText: (s: string) => void;
@@ -609,7 +637,7 @@ export function TextField({
   onFocus?: () => void;
   /** a required field of a form (`useRequiredForm().field(id)`): its error, its place for the scroll, its focus */
   field?: FieldBinding;
-  /** «что вписать» under the field: alert + text, the frame `status.bad` (DS §11 п.2; the form gives it through `field`) */
+  /** «что вписать» under the field: alert + text, the frame `status.bad.text` (≥ 3:1, #3760; DS §11 п.2; the form gives it through `field`) */
   error?: string;
   testID?: string;
   /** the unit sign inside the field: «$» before the number, «%» / «ft» / «ea» after it (`mut`, DS А6.2) */
@@ -626,18 +654,27 @@ export function TextField({
    * a real 44 × 44 touch box (the web has no hitSlop), `label` for the screen reader and the web's hover hint (DS §11 п.18, #1411)
    */
   action?: FieldAction | FieldAction[];
-  /** visual v2 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
+  /** DS §12.12 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
    *  as a pinned button (`button.hit` 44 on every width) */
   big?: boolean;
-  /** visual v2 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
+  /** DS §12.12 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
    *  no frame (an error still draws the `status.bad` frame), its text 15/600 */
   plate?: boolean;
+  /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
+   *  (`placeholder`) shows only in a focused empty field; the focus frame `ink` 2; the field 44 phone / 40 wide */
+  float?: boolean;
+  /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
+   *  телефон или email» under the phones); the frame is on the field itself, not around its row */
+  invalid?: boolean;
 }) {
   const ro = useReadOnly();
   const { c } = useTheme();
   const { wide } = useDevice();
   const f = FIELD[type];
   const multi = multiline ?? f.multiline ?? false;
+  // #3430: the floating label — only with a label, never on the one big value of a sheet
+  const isFloat = !!float && !!label && !big;
+  const [focused, setFocused] = useState(false);
   const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
@@ -659,6 +696,7 @@ export function TextField({
     (input.current as unknown as { select?: () => void } | null)?.select?.();
   };
   const shownError = error ?? field?.error;
+  const badFrame = !!shownError || !!invalid;
   const tid = testID ?? field?.testID;
   useEffect(() => {
     if (!focusNow) return;
@@ -673,15 +711,43 @@ export function TextField({
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
   useFieldScroll(field);
+  // #3430: where the floating label stands; it moves by a transform (no layout jump), `durFast` easeOut, at once with reduced motion
+  const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
+  const up = labelUp(fState);
+  const reduce = useReducedMotion();
+  const padTop = multi ? space[2] : 0;
+  const rest = restTop(h, line, multi, padTop);
+  const lift = useSharedValue(up ? 1 : 0);
+  useEffect(() => {
+    lift.value = reduce ? (up ? 1 : 0) : withTiming(up ? 1 : 0, { duration: motion.durFast, easing: Easing.bezier(...motion.easeOut) });
+  }, [up, reduce, lift]);
+  // founder 02.12: «делаем 44», «смещение должно уходить за поле» — up, the label sits on the frame's top line, the frame cut under it
+  const iconShift = icon ? sizes.iconSm + space[2] : 0;
+  const upPose = labelPose(true, rest, line, iconShift);
+  const labelStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: upPose.x * lift.value },
+      { translateY: upPose.y * lift.value },
+      { scale: 1 + (upPose.scale - 1) * lift.value },
+    ],
+  }));
+  const focusFrame = isFloat && focused && !badFrame;
+  const fw = focusFrame ? component.floatField.focusW : 1;
+  const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
+  const [labelW, setLabelW] = useState(0);
+  const frameColor = badFrame ? c.status.bad.text : focusFrame ? c.ink : c.bdField;
   return (
-    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1] }}>
+    // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
+    // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
+    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0 }}>
     <View
       style={{
         minHeight: h,
         borderRadius: radius.field,
         borderWidth: 1,
-        borderColor: shownError ? c.status.bad.fill : plate ? "transparent" : c.bdField,
-        borderTopColor: shownError ? c.status.bad.fill : plate ? c.hl : c.bdField,
+        // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
+        borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
+        borderTopColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? c.hl : c.bdField,
         backgroundColor: plate ? c.surf : c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -690,7 +756,49 @@ export function TextField({
         paddingVertical: one ? Math.max(0, (h - line) / 2) : multi ? space[2] : 0,
         gap: space[2],
       }}
+      onLayout={isFloat ? (e: LayoutChangeEvent) => setFrameBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
     >
+      {isFloat && frameBox.w > 0 ? (
+        <Svg
+          pointerEvents="none"
+          width={frameBox.w}
+          height={frameBox.h}
+          style={{ position: "absolute", left: -1, top: -1 }}
+          testID={tid ? `${tid}-frame` : undefined}
+        >
+          <SvgPath
+            d={framePath(frameBox.w, frameBox.h, radius.field, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
+            stroke={frameColor}
+            strokeWidth={fw}
+            fill="none"
+          />
+        </Svg>
+      ) : null}
+      {isFloat ? (
+        <Animated.Text
+          testID={tid ? `${tid}-label` : undefined}
+          aria-hidden
+          numberOfLines={1}
+          pointerEvents="none"
+          onLayout={(e: LayoutChangeEvent) => setLabelW(e.nativeEvent.layout.width)}
+          style={[
+            {
+              position: "absolute",
+              left: space[3] + iconShift,
+              maxWidth: Math.max(0, frameBox.w - 2 * space[3] - iconShift),
+              top: rest - 1,
+              color: c.mut,
+              fontFamily: font.families.regular,
+              fontSize: font.size.input,
+              lineHeight: line,
+              transformOrigin: "left top",
+            },
+            labelStyle,
+          ]}
+        >
+          {label}
+        </Animated.Text>
+      ) : null}
       {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
       {prefix ? <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
       <TextInput
@@ -700,7 +808,8 @@ export function TextField({
         }}
         value={value}
         editable={!ro}
-        onFocus={selectOnFocus || onFocus ? () => {
+        onFocus={selectOnFocus || onFocus || isFloat ? () => {
+          if (isFloat) setFocused(true);
           onFocus?.();
           if (!selectOnFocus || ro) return;
           // all selected AT the focus (a digit typed at once replaces it), again a moment later (Safari's click, iOS) — but only while
@@ -713,7 +822,7 @@ export function TextField({
             if (lateSelectOk(typed.current, isFocused())) selectNow();
           }, 0);
         } : undefined}
-        onBlur={field || onBlurText ? () => { field?.blur(value); onBlurText?.(); } : undefined}
+        onBlur={field || onBlurText || isFloat ? () => { if (isFloat) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
         inputAccessoryViewID={accessoryID}
         aria-disabled={ro || undefined}
         // a key counts as typed even when it leaves the same text («1» over «1»: React sends no change then — code review of #2469)
@@ -729,7 +838,9 @@ export function TextField({
           onChangeText(nv);
         }}
         placeholder={placeholder}
-        placeholderTextColor={c.mut}
+        // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
+        // the attribute stays, so the field is still found by it
+        placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}
@@ -749,7 +860,7 @@ export function TextField({
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
         submitBehavior={multi ? "newline" : chain ? "submit" : "blurAndSubmit"}
         accessibilityLabel={a11yLabel ?? label ?? placeholder}
-        aria-invalid={shownError ? true : undefined}
+        aria-invalid={badFrame ? true : undefined}
         style={{
           flex: 1,
           // the browser's <input> keeps its own width (~20 characters) and pushed the unit out of a narrow frame (#1990);
@@ -803,6 +914,23 @@ export function TextField({
     ) : null}
     </View>
   );
+}
+
+/** #3760: the field components whose caption goes inside them (DS §11 п.5) — `TextField` and the fields built on it */
+const FLOAT_FIELDS = new Set<unknown>([TextField]);
+/** a field made of one `TextField` that takes `float` + `label` (`MoneyField`, `PctField` in features/fields) */
+export function registerFloatField(...fields: unknown[]) {
+  for (const f of fields) FLOAT_FIELDS.add(f);
+}
+
+/**
+ * #3760 wave 1 (founder decisions #3760 / #3761; DS §11 п.5): a form's caption over ONE text field goes into the field — the
+ * floating label (`float`). Returns the field with its label inside, or null: the caller then draws the caption above as before
+ * (chips, a select, a date, a stepper, a row, a field in a `View`, several children; `floatsInside`).
+ */
+export function labelInside(label: string, children: ReactNode): ReactElement | null {
+  if (!floatsInside(children, FLOAT_FIELDS)) return null;
+  return cloneElement(children as ReactElement<{ float?: boolean; label?: string }>, { float: true, label });
 }
 
 /* ---------- Stepper: − value + (buttons 36, hit 44) ---------- */

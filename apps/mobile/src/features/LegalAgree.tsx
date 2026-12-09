@@ -55,7 +55,7 @@ export function LegalAgree({
             height: component.checkbox.size,
             borderRadius: component.checkbox.radius,
             borderWidth: component.checkbox.border,
-            borderColor: on ? c.acc : error ? c.status.bad.fill : c.mut,
+            borderColor: on ? c.acc : error ? c.status.bad.text : c.mut, // #3772: the wrong frame is the error colour, as a wrong field (TextField invalid)
             backgroundColor: on ? c.acc : "transparent",
             alignItems: "center",
             justifyContent: "center",

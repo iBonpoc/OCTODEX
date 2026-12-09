@@ -1,7 +1,7 @@
 const { atMinute, todayKey } = require("../companyTime.cjs");
 const { accentCount } = require("../accent.cjs");
 /**
- * Rule 2 on the Plan's Day (director 07.11, step 10в): one yellow on the screen (v2: the picked day of the strip). «Назначить» under a visit nobody is on
+ * Rule 2 on the Plan's Day (director 07.11, step 10в): one yellow on the screen (DS: the picked day of the strip). «Назначить» under a visit nobody is on
  * is a secondary button: two such visits gave two (three with «＋») yellow buttons before. Every view (3 widths × 2 themes).
  */
 const ACC = "rgb(251, 255, 0)";
@@ -23,7 +23,7 @@ exports.run = async (h) => {
   // optional: the first-visit hint of the screen shows once per device — close it only when it is there (#800)
   if (await got.count()) { await got.first().click(); await p.waitForTimeout(300); }
 
-  // v2: the phone's Day has no button inside a row — «Не назначено · N» under the day opens the sheet whose rows carry «Назначить»;
+  // DS: the phone's Day has no button inside a row — «Не назначено · N» under the day opens the sheet whose rows carry «Назначить»;
   // 820 / 1280: the board by person with «Назначить» under each visit nobody is on
   const phone = h.layout.width < 820;
   await p.getByTestId("plan").locator("visible=true").first().waitFor();

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
-import { navContext } from "../src/nav/hierarchy";
+import { activeSection, navContext } from "../src/nav/hierarchy";
+import { tabOf } from "../src/nav/sections";
+import { litSection } from "../src/nav/tabBarRule";
 
 const db = makeSeed();
 const label = (c: ReturnType<typeof navContext>) => (c.up ? ("key" in c.up.label ? c.up.label.key : c.up.label.text) : null);
@@ -56,7 +58,7 @@ describe("navigation hierarchy: back = one level up", () => {
   });
   it("«Ещё» → Счета → Счёт: the list is a root; an invoice without a job goes up to the list", () => {
     expect(navContext("/invoice", { f: "owed" }, db, "director")).toEqual({ section: "invoices" });
-    // one client's debts (the client's «Должен», v2 #2350 — no chip ✕ under the row): «‹» goes back to that client
+    // one client's debts (the client's «Должен», DS #2350 — no chip ✕ under the row): «‹» goes back to that client
     const c0 = db.customers[0]!;
     expect(navContext("/invoice", { f: "owed", customer: c0.id }, db, "director")).toEqual({ section: "invoices", up: { href: `/client/${c0.id}`, label: { text: c0.name } } });
     expect(navContext("/invoice", { customer: "no-such-client" }, db, "director")).toEqual({ section: "invoices" });
@@ -149,5 +151,28 @@ describe("navigation hierarchy: back = one level up", () => {
     expect(navContext("/settings/design-system/buttons", {}, db, "director").kind).toBe("ds.scr.buttons");
     expect(navContext("/settings/design-system/selectors", {}, db, "director").kind).toBe("ds.sec.selectors");
     expect(navContext("/settings/design-system", {}, db, "director").kind).toBe("ds.title");
+  });
+});
+
+describe("#3228: «назад» — where you came from; «Ещё» and «Расходы» light the right tab", () => {
+  it("an invoice / estimate opened from its list (?from=list) goes back to that list, not to the job's title or the client", () => {
+    const inv = db.invoices[0]!;
+    expect(navContext(`/invoice/${inv.id}`, { from: "list" }, db, "director")).toMatchObject({ section: "invoices", kind: "inv.title", up: { href: "/invoice", label: { key: "nav.invoices" } } });
+    // the tech has no invoice list: his «up» stays his home
+    expect(navContext(`/invoice/${inv.id}`, { from: "list" }, db, "tech").up?.href).toBe("/visits");
+    const est = db.estimates.find((e) => e.customerId)!;
+    expect(navContext(`/estimate/${est.id}`, { from: "list" }, db, "director")).toMatchObject({ section: "estimates", up: { href: "/estimates", label: { key: "nav.estimates" } } });
+    // without the mark — the hierarchy as before
+    expect(navContext(`/estimate/${est.id}`, {}, db, "director").up?.href).not.toBe("/estimates");
+  });
+  it("«Ещё» (/more) is no place of «Главная»: activeSection says «more», tabOf lights none", () => {
+    for (const r of ["director", "dispatcher", "tech", "sales"] as const) {
+      expect(activeSection("/more", {}, db, r), r).toBe("more");
+      expect(tabOf(activeSection("/more", {}, db, r), r), r).toBeUndefined();
+    }
+  });
+  it("«Расходы» (/money) opened over «Ещё» lights «Деньги»", () => {
+    const own = activeSection("/money", {}, db, "director");
+    expect(tabOf(litSection("money", own, "more"), "director")).toBe("finance");
   });
 });

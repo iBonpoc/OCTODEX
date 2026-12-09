@@ -84,7 +84,8 @@ export default function More() {
   };
 
   return (
-    <Screen title={t("nav.more")}>
+    // #3233: the connection is said once — in the profile card, not a second time under the title
+    <Screen title={t("nav.more")} sync={false}>
       <View testID="more-screen" style={{ gap: space[4], width: "100%", maxWidth: wide ? component.menuListMax : undefined }}>
         {/* profile and the connection status (13 §2.3, like Jobber) */}
         <Card>
@@ -145,7 +146,7 @@ export default function More() {
             </Card>
           </View>
         ))}
-        {/* the version line lives here, at the bottom of the avatar's menu (visual-v2 «Где строка версии и «Демо»», rule 11) */}
+        {/* the version line lives here, at the bottom of the avatar's menu (design/gorix-ds/GORIX-DS.md §12.12 «Где строка версии и «Демо»», rule 11) */}
         <VersionLine testID="more-version" />
       </View>
     </Screen>

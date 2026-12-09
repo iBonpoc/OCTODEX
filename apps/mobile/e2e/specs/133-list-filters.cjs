@@ -1,7 +1,7 @@
 const { listSearch } = require("../listSearch.cjs");
 /**
  * Filters over the lists — one rule (docs/specs/31-list-filters.md, variant Б, step 10в), every view (3 widths × 2 themes).
- * Each PR of 10в adds its list to LISTS. Prototype v2 (#2350): the lists on the List template (src/ui/templates/ListScreen —
+ * Each PR of 10в adds its list to LISTS. DS §12.11 (#2350): the lists on the List template (src/ui/templates/ListScreen —
  * «Клиенты», «Лиды», «Сметы», «Счета», «Задачи», «Оплаты») have no FilterBar: the search is the header's icon `<screen>-search`
  * (the field `<screen>-search-field`, the focus in it), the sections are one segment `<screen>-chips`; they are checked in TEMPLATE —
  * the search narrows the rows to none (`<screen>-empty`), the field emptied gives every row back, the search is not kept. For every
@@ -13,9 +13,9 @@ const { listSearch } = require("../listSearch.cjs");
  */
 const LISTS = [
   // PR 5: «Каталог» (kinds, no sheet)
-  { path: "/catalog", search: "Поиск в каталоге" },
+  { path: "/catalog", search: "Поиск в каталоге", card: '[data-testid^="catalog-row-"]' },
   // PR 4: «Работы» — «Мастер» (people of the nearest open visit, «Не назначен») and «Направление» in the sheet
-  { path: "/jobs", search: "Клиент, адрес, работа, JOB", group: "Мастер" },
+  { path: "/jobs", search: "Клиент, адрес, работа, JOB", group: "Мастер", card: '[data-testid^="job-row-"]:not([data-testid^="job-row-call-"]):not([data-testid^="job-row-route-"])' }, // #3018: «Маршрут» on the row is not a row
   // «Звонки» (one rule, director 07.11): the outcomes are the lane, no sheet; three calls of our own (the demo has one, no outcome)
   {
     path: "/calls",

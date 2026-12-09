@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
+import { offerNewClient, splitTyped } from "@/features/estimate/newClientHandoff";
 import { useStore } from "@/data/store";
 import { companyState } from "@/features/companySetup";
 import type { BillingAddress, PhoneLabel } from "@/data/types";
@@ -22,17 +23,20 @@ import {
 } from "@/features/clientForm";
 import { TextField } from "@/ui/controls";
 import { MultiValueField } from "@/ui/multiValueField";
+import { isOptionalField } from "@/features/requiredFields";
 import { SelectField } from "@/ui/selectField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
 import { FieldRow } from "@/ui/pairs";
+import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { EditorScreen } from "@/ui/templates";
 
 /**
- * Новый / правка клиента — шаблон «Редактор» (prototype v2, wireframes-v2 «Новый клиент», LAYOUT-RULES §3): fields in groups with
+ * Новый / правка клиента — шаблон «Редактор» (DS §12.11, design/gorix-ds/GORIX-DS.md §12.11 «Новый клиент», LAYOUT-RULES §3): fields in groups with
  * their titles, labels over the fields, the name as a pair «Имя · Фамилия» in a row, the street and the city in a row; ONE step
- * «Создать клиента» / «Сохранить» pinned at the bottom (EditorScreen), held back with its reason until the form is enough;
+ * «Создать клиента» / «Сохранить» pinned at the bottom (EditorScreen), always active (DS §11 п.3, #3348): the hint over it says the
+ * first thing missing; a press with a missing field puts the error under every one and scrolls to the first (`useRequiredForm`);
  * «назад» with unsaved changes asks «Выйти без сохранения?» (rule 5). The rules of the form (features/clientForm) are only called.
  *
  * The client form (docs/specs/13-app-structure.md §3.3 «Изменить», wave 4; spec 56 §3а.5): first name, last name, company; the
@@ -40,23 +44,29 @@ import { EditorScreen } from "@/ui/templates";
  * «Без налога» and «Счета на другой адрес» — switches with their fields right under them (DS §11 п.19).
  * Without `id` — a new client entered by hand (repeat customer, neighbor, phone call); it is active at once.
  */
+/** #3760 (DS §11 п.4): a field of this form that is not in the registry of its required fields is optional — its label says so */
+const opt = (id?: string) => isOptionalField("client/edit.tsx", id);
+
 export default function EditClient() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  // `for` (#2887): opened from an estimate's client sheet — once made, the client goes back to that estimate
+  // `name`: what was typed in that sheet's search — a name goes to the name, digits to the phone (#2887, crm-reviewer №2)
+  const { id, for: forKey, name: typedName } = useLocalSearchParams<{ id?: string; for?: string; name?: string }>();
+  const typed = splitTyped(typedName);
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
   const creating = !id;
   const c = id ? store.db.customers.find((x) => x.id === id) : undefined;
   const p = id ? store.db.properties.find((x) => x.customerId === id) : undefined;
-  const [name, setName] = useState<NameParts>(c ? namePartsOf(c) : { first: "", last: "", company: "" });
+  const [name, setName] = useState<NameParts>(c ? namePartsOf(c) : { first: typed.first, last: typed.last, company: "" });
   // each line has its own key: a line keeps its field when one above it goes
   const seq = useRef(0);
   const line = (x: PhoneLine, k: string): PhoneLine & { k: string } => ({ ...x, k });
-  const [phones, setPhones] = useState<(PhoneLine & { k: string })[]>(() => (c && mainPhonesOf(c).length ? mainPhonesOf(c) : [{ number: "", label: "mobile" as const }]).map((x, i) => line(x, `p${i}`)));
-  const [emails, setEmails] = useState<{ k: string; address: string }[]>(() => (c && mainEmailsOf(c).length ? mainEmailsOf(c) : [""]).map((address, i) => ({ k: `e${i}`, address })));
+  const [phones, setPhones] = useState<(PhoneLine & { k: string })[]>(() => (c && mainPhonesOf(c).length ? mainPhonesOf(c) : [{ number: typed.phone, label: "mobile" as const }]).map((x, i) => line(x, `p${i}`)));
+  const [emails, setEmails] = useState<{ k: string; address: string }[]>(() => (c && mainEmailsOf(c).length ? mainEmailsOf(c) : [typed.email]).map((address, i) => ({ k: `e${i}`, address })));
   const nextKey = (pre: string) => `${pre}n${++seq.current}`;
   const [sourceOpen, setSourceOpen] = useState(false);
-  const [address, setAddress] = useState(p?.address ?? "");
+  const [address, setAddress] = useState(p?.address ?? (c ? "" : typed.street));
   const [city, setCity] = useState(p?.city ?? "");
   const [sourceId, setSourceId] = useState(c?.sourceId ?? store.db.sources.find((x) => x.active && x.name === "Referral")?.id ?? store.db.sources[0]?.id ?? "");
   const [billingOwn, setBillingOwn] = useState(!!c?.billing);
@@ -68,6 +78,7 @@ export default function EditClient() {
   const snap = JSON.stringify([name, phones.map((x) => [x.number, x.label]), emails.map((e) => e.address), address, city, sourceId, billingOwn, billing, taxExempt, taxNote]);
   const [first] = useState(snap);
   const dirty = snap !== first;
+  const form = useRequiredForm();
   // the form is the office's: the tech has no «Изменить» and the server refuses his customers update (customers_update)
   if (store.role === "tech" || (!creating && !c)) {
     return (
@@ -82,12 +93,18 @@ export default function EditClient() {
   const filled = phones.map((x) => x.number.trim()).filter(Boolean);
   const email = emails.map((e) => e.address.trim()).find(Boolean) ?? "";
   // a new client: a name and one way to reach them (13 §3.3) plus the address of the first property (addCustomer makes it);
-  // an existing one may have neither phone nor email (a business client)
-  const ok =
-    nameOk(name) &&
-    filled.every(phoneOk) &&
-    (!billingOwn || billingOk(billing)) &&
-    (!creating || ((filled.length > 0 || email.trim().includes("@")) && !!(address.trim() || city.trim())));
+  // an existing one may have neither phone nor email (a business client). Each problem stands under its field (DS §11 п.3, #3348)
+  const missing = [
+    ...(nameOk(name) ? [] : [{ id: "clientName", text: t("client.f.nameNeeded") }]),
+    ...(!filled.every(phoneOk)
+      ? [{ id: "reach", text: t("proto.client.form.phoneBad") }]
+      : creating && !(filled.length > 0 || email.trim().includes("@"))
+        ? [{ id: "reach", text: t("proto.client.form.reach") }]
+        : []),
+    ...(creating && !(address.trim() || city.trim()) ? [{ id: "address", text: t("proto.client.form.address") }] : []),
+    ...(!creating && billingOwn && !billingOk(billing) ? [{ id: "billing", text: t("proto.client.form.billing") }] : []),
+  ];
+  const reach = form.field("reach");
 
   const save = () => {
     const parts = { firstName: name.first, lastName: name.last, companyName: name.company };
@@ -101,8 +118,18 @@ export default function EditClient() {
         undos.push(store.saveCustomerPeople(r.id, withMainContactsAll(made, lines, emails.map((e) => e.address))));
       }
       // all or nothing (DS §15.2): the client and its name parts go back together, or neither
-      toast.show(store.online ? t("clients.created", { name: shown }) : t("offline.queued"), store.undoTogether(undos));
-      router.replace(`/client/${r.id}`);
+      // #2887: made from an estimate — back to it (it takes the client and its property). No «Вернуть» there (crm-reviewer №1):
+      // the estimate holds the client at once, and an undo would leave it on a client that is gone; a creation is not
+      // irreversible (rule 5) — the client is deleted from its card. With no estimate under the form — the client's card.
+      const toEstimate = !!forKey && router.canGoBack() && offerNewClient(forKey, { customerId: r.id, propertyId: r.propertyId });
+      const said = store.online ? t("clients.created", { name: shown }) : t("offline.queued");
+      if (toEstimate) {
+        toast.show(said);
+        router.back();
+      } else {
+        toast.show(said, store.undoTogether(undos));
+        router.replace(`/client/${r.id}`);
+      }
       return;
     }
     // «Без налога» (П-2a): only when it changed — a signed document never changes, new ones get the exempt profile
@@ -119,69 +146,66 @@ export default function EditClient() {
     back();
   };
 
-  // why the step is held back: the first thing missing (the button never just goes grey without a word)
-  const why = !nameOk(name)
-    ? t("client.f.nameNeeded")
-    : !filled.every(phoneOk)
-      ? t("proto.client.form.phoneBad")
-      : creating && !(filled.length > 0 || email.trim().includes("@"))
-        ? t("proto.client.form.reach")
-        : creating && !(address.trim() || city.trim())
-          ? t("proto.client.form.address")
-          : billingOwn && !billingOk(billing)
-            ? t("proto.client.form.billing")
-            : undefined;
   return (
     <EditorScreen
       testID="client-form"
       title={creating ? t("clients.new") : t("client.editTitle")}
       back={back}
       dirty={dirty}
-      save={{ testID: "client-save", label: creating ? t("clients.create") : t("ue.save"), disabled: !ok, reason: ok ? undefined : why, onPress: save }}
+      // the step stays pressable (DS §11 п.3): the first thing missing is said over it once something is typed; a press shows them all
+      save={{ testID: "client-save", label: creating ? t("clients.create") : t("ue.save"), reason: dirty ? missing[0]?.text : undefined, onPress: () => form.submit(missing, save) }}
     >
       <FieldGroup title={t("proto.client.form.who")}>
-        <FieldRow>
-          <Labeled label={t("client.f.first")}>
-            <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" />
-          </Labeled>
-          <Labeled label={t("client.f.last")}>
-            <TextField type="name" value={name.last} onChangeText={setPart("last")} placeholder={t("client.f.last")} />
-          </Labeled>
-        </FieldRow>
+        {/* #3772: «Имя», «Фамилия», «Компания» — each its own row, as iPhone «Контакты» (a half row cut «Фамилия · необяз…» at 390);
+            a name OR a company is required (one of two) — neither says «необязательно», the last name does */}
+        <Labeled label={t("client.f.first")}>
+          <TextField type="name" value={name.first} onChangeText={setPart("first")} placeholder={t("client.f.first")} icon="user" field={form.field("clientName")} />
+        </Labeled>
+        <Labeled label={t("client.f.last")} optional={opt()}>
+          <TextField type="name" value={name.last} onChangeText={(v) => { setPart("last")(v); form.field("clientName").clear(); }} placeholder={t("client.f.last")} />
+        </Labeled>
         <Labeled label={t("client.f.company")}>
-          <TextField type="text" value={name.company} onChangeText={setPart("company")} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
+          <TextField type="text" value={name.company} onChangeText={(v) => { setPart("company")(v); form.field("clientName").clear(); }} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
         </Labeled>
       </FieldGroup>
 
       <FieldGroup title={t("proto.client.form.reachTitle")}>
         {/* as iPhone «Контакты» (spec 56 §3а.5, DS §9 А14а): ⊖ removes (the form is saved or left as a whole — no toast here),
             the label is a menu, «Сделать основным» moves a number up; the first one is the primary */}
+        {/* #3760: the wrong frame is on the first phone's own field (as «Имя», «Улица»), not around the row; the words under the group */}
+        <Anchored field={reach} frame={false}>
         <MultiValueField<PhoneLabel>
           testID="client-phones"
+          invalid={!!reach.error}
           rows={phones.map((x) => ({ id: x.k, label: x.label, value: x.number }))}
           labels={(["mobile", "home", "work", "other"] as const).map((l) => ({ key: l, label: t(`phone.${l}`) }))}
           valueType="phone"
           noteFor={(_r, k) => (k === 0 && phones.length > 1 ? t("person.primary") : undefined)}
           placeholder="(555) 555-0100"
+          fieldLabel={t("co.phone")}
           addLabel={t("cw4.addPhone")}
           removeLabel={t("cw4.removePhone")}
           menuTitle={t("cw4.menu")}
-          onChange={(id, patch) => setPhones((xs) => xs.map((x) => (x.k === id ? { ...x, ...(patch.label ? { label: patch.label } : null), ...(patch.value !== undefined ? { number: patch.value } : null) } : x)))}
+          onChange={(id, patch) => { reach.clear(); setPhones((xs) => xs.map((x) => (x.k === id ? { ...x, ...(patch.label ? { label: patch.label } : null), ...(patch.value !== undefined ? { number: patch.value } : null) } : x))); }}
           onRemove={(id) => setPhones((xs) => xs.filter((x) => x.k !== id))}
           onAdd={() => setPhones((xs) => [...xs, line({ number: "", label: "mobile" }, nextKey("p"))])}
           actionsFor={(r, i) => (i > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => setPhones((xs) => [...xs.filter((x) => x.k === r.id), ...xs.filter((x) => x.k !== r.id)]) }] : [])}
         />
+        </Anchored>
+        {/* #3772: «телефон или email» — the wrong frame is on both: the first phone and the first email */}
         <MultiValueField<string>
           testID="client-emails"
+          invalid={!!reach.error}
           rows={emails.map((x) => ({ id: x.k, label: "", value: x.address }))}
           labels={[]}
           valueType="email"
           noteFor={(_r, k) => (k === 0 && emails.length > 1 ? t("person.primary") : undefined)}
           placeholder="client@example.com"
+          fieldLabel={t("co.email")}
           addLabel={t("cw4.addEmail")}
           removeLabel={t("cw4.removeEmail")}
           menuTitle={t("co.email")}
-          onChange={(id, patch) => setEmails((xs) => xs.map((x) => (x.k === id && patch.value !== undefined ? { ...x, address: patch.value } : x)))}
+          onChange={(id, patch) => { reach.clear(); setEmails((xs) => xs.map((x) => (x.k === id && patch.value !== undefined ? { ...x, address: patch.value } : x))); }}
           onRemove={(id) => setEmails((xs) => xs.filter((x) => x.k !== id))}
           onAdd={() => setEmails((xs) => [...xs, { k: nextKey("e"), address: "" }])}
           actionsFor={(r, i) => (i > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => setEmails((xs) => [...xs.filter((x) => x.k === r.id), ...xs.filter((x) => x.k !== r.id)]) }] : [])}
@@ -191,10 +215,11 @@ export default function EditClient() {
       {p || creating ? (
         <FieldGroup title={t("proto.client.form.addressTitle")}>
           <Labeled label={t("co.street")}>
-            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
+            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" field={creating ? form.field("address") : undefined} />
           </Labeled>
-          <Labeled label={t("co.city")}>
-            <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena, CA 91103" />
+          {/* #3772: the example is not shown in a field with a floating label (#3478) — the label says the format */}
+          <Labeled label={t("w3772.cityStateZip")} optional={opt()}>
+            <TextField type="city" value={city} onChangeText={(v) => { setCity(v); form.field("address").clear(); }} placeholder="Pasadena, CA 91103" />
           </Labeled>
         </FieldGroup>
       ) : null}
@@ -216,7 +241,7 @@ export default function EditClient() {
       {!creating ? (
         <FieldGroup>
           <ToggleRow testID="client-tax-exempt" label={t("client.f.taxExempt")} caption={t("client.f.taxExemptHint")} value={taxExempt} onChange={setTaxExempt}>
-            <Labeled label={t("client.f.taxExemptNote")}>
+            <Labeled label={t("client.f.taxExemptNote")} optional={opt()}>
               <TextField type="text" value={taxNote} onChangeText={setTaxNote} placeholder={t("client.f.taxExemptNoteHint")} label={t("client.f.taxExemptNote")} />
             </Labeled>
           </ToggleRow>
@@ -229,19 +254,19 @@ export default function EditClient() {
             <ToggleRow testID="client-billing-own" label={t("cw4.billingOther")} caption={billingOwn ? t("client.f.billingHint") : t("cw4.billingOff")} value={billingOwn} onChange={setBillingOwn}>
               <FieldGroup under>
                 <Labeled label={t("prop.street")}>
-                  <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} />
+                  <TextField type="street" value={billing.line1} onChangeText={setB("line1")} placeholder={t("prop.street")} icon="pin" label={`${t("client.row.billing")}: ${t("prop.street")}`} field={form.field("billing")} />
                 </Labeled>
-                <Labeled label={t("prop.unit")}>
+                <Labeled label={t("prop.unit")} optional={opt()}>
                   <TextField type="unit" value={billing.unit ?? ""} onChangeText={setB("unit")} placeholder={t("prop.unit")} />
                 </Labeled>
-                <Labeled label={t("co.city")}>
-                  <TextField type="city" value={billing.city} onChangeText={setB("city")} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} />
+                <Labeled label={t("co.city")} optional={opt("billing")}>
+                  <TextField type="city" value={billing.city} onChangeText={(v) => { setB("city")(v); form.field("billing").clear(); }} placeholder={t("co.city")} label={`${t("client.row.billing")}: ${t("co.city")}`} />
                 </Labeled>
                 <FieldRow>
-                  <Labeled label={t("co.state")}>
+                  <Labeled label={t("co.state")} optional={opt()}>
                     <TextField type="state" value={billing.state ?? ""} onChangeText={setB("state")} placeholder={companyState(store.db.company) || t("co.state")} label={t("co.state")} />
                   </Labeled>
-                  <Labeled label={t("lead.missing.zip")}>
+                  <Labeled label={t("lead.missing.zip")} optional={opt()}>
                     <TextField type="zip" value={billing.zip ?? ""} onChangeText={setB("zip")} placeholder="91103" label={t("lead.missing.zip")} />
                   </Labeled>
                 </FieldRow>

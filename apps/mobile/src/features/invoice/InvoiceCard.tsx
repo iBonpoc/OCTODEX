@@ -1,7 +1,9 @@
 import { APP_NAME } from "@/config/product";
+import { recordOver } from "@/ui/recordLine";
 import { findJob } from "@/data/jobs";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
+import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
 import { router } from "expo-router";
 import { canOpen } from "@/nav/roles";
 import { space } from "@octo/design-tokens";
@@ -39,9 +41,12 @@ import { paymentRight } from "@/features/moneyLists";
 import { StatusNote } from "@/ui/statusNote";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { useToast } from "@/ui/overlays";
+import { contractParts, hasChangeOrderParts, invoiceChanges, needsResend, showsContractParts } from "@/features/changeOrder/contractParts";
+import { tFor } from "@/i18n/translate";
+import { docMoney } from "@/features/docPdf";
 
 /**
- * «Счёт» — the Object template (prototype v2 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
+ * «Счёт» — the Object template (DS §12.11 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
  * The screen's one job: how much is owed — and get the money.
  * ObjectHeader (the client, «Счёт INV-0101 · работа ›», the status once) → IconRow: Оплата · Напомнить · Ссылка · PDF · Почта →
  * «К оплате» large, the sum once → the lines 40 → the payments (none — one quiet line) → «Автонапоминания» (prototype).
@@ -115,6 +120,27 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // #3852 (spec 82 §14.3 Ф3, §14.4): the job's sum in its parts, and what changed the invoice after it was sent. «Отправить
+  // заново» — while the client has not heard of a change (after the sending and the last message about it, `remindersOf`);
+  // the message is the client's language (rule 7) and is logged in their feed as a message about this invoice
+  const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
+  const showParts = hasChangeOrderParts(parts);
+  const changes = invoiceChanges(db, inv);
+  const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
+  const resend = () => {
+    const lt = tFor(lang);
+    const ch = cust?.phone ? "sms" : "email";
+    const sign = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
+    const changed = changes.map((c) => lt("inv.parts.changed", { amount: sign(c.cents), n: c.seq ?? "" })).join("; ");
+    const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
+    const full = link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
+    (ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, msg().subject, full)).catch(() => {});
+    // logged in the client's feed; no «Вернуть»: the message has already left by the phone's own app (rule 5, design review)
+    store.remindInvoice(inv.id, ch);
+    toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
+  };
+
   const next = invoiceNext(inv, lastReminder ? day(lastReminder.at) : undefined, day(inv.dueDate));
   const sent = inv.sentAt ? t("inv.sentOn", { date: day(inv.sentAt) }) : undefined;
   const reminded = lastReminder ? t("proto.money.reason.reminded", { date: day(lastReminder.at) }) : t("proto.money.reason.noReminder");
@@ -124,26 +150,40 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const who = cust?.name ?? "";
   const of = (what: string) => (who ? t("proto.money.actOf", { what, who }) : what);
   const payStep: MainAction = { label: t("proto.money.main.pay", { amount: money(payCents) }), onPress: takePay, reason, testID: "invoice-take-payment" };
-  const main: MainAction | undefined =
-    step === "send"
-      ? { label: t("proto.money.main.send"), onPress: send!, reason, testID: "invoice-send" }
-      : step === "remind"
-        ? { label: t("proto.money.main.remind"), onPress: () => setRemindOpen(true), reason, testID: "invoice-remind-main" }
-        : step === "pay"
-          ? payStep
-          : undefined;
-  const second: MainAction | undefined = (step === "send" || step === "remind") && canPay ? { label: t("proto.money.second.pay"), onPress: takePay, testID: "invoice-take-payment-second" } : undefined;
+  const sendStep: MainAction | undefined = step === "send" ? { label: t("proto.money.main.send"), onPress: send!, reason, testID: "invoice-send" } : undefined;
+  const remindStep: MainAction | undefined = canRemind ? { label: t("proto.money.main.remind"), onPress: () => setRemindOpen(true), reason, testID: "invoice-remind-main" } : undefined;
+  // #3012 (founder 27.11 «сделай как надо», вариант А): «Принять оплату» is THE step of an unpaid invoice whoever may take it;
+  // sending and the reminder go into «⋯» (they write to the client by their sheet / the phone's app — never by one tap here)
+  const main: MainAction | undefined = canPay ? { ...payStep, reason: step === "pay" ? reason : t("proto.money.reason.due", { date: day(inv.dueDate) }) } : (sendStep ?? remindStep);
+  const second: MainAction | undefined = canPay ? (sendStep ?? remindStep) : sendStep && remindStep ? remindStep : undefined;
 
-  // QuickActions — the icon and its word (П6), what the main step is not: Оплата · Напомнить · Ссылка · PDF · Почта (≤ 5)
+  // #3012: the row is the person's, as on every object card (#2995): Позвонить · SMS · Почта — the phone's own apps to the client;
+  // nothing here sends the invoice. A missing contact is left out. PDF, the link and «Напомнить» are in «⋯»
+  const tel = cleanPhone(cust?.phone);
+  const smsTo = smsHref(cust?.phone);
+  const mailTo = mailtoHref(cust?.email);
+  const openUrl = (u: string) => void Linking.openURL(u).catch(() => undefined);
   const actions: IconRowItem[] = [
-    // «Оплата» stays an icon while «Принять» is the second step (an object puts its second step into «⋯» — the money must not hide there)
-    ...(canPay && step !== "pay" ? [{ icon: "dollar" as const, label: t("proto.money.act.pay"), a11y: of(t("inv.takePayment")), onPress: takePay, testID: "invoice-act-pay" }] : []),
-    ...(canRemind && step !== "remind" ? [{ icon: "bell" as const, label: t("proto.money.act.remind"), a11y: of(t("mny.remind")), onPress: () => setRemindOpen(true), testID: "invoice-remind" }] : []),
-    ...(link ? [{ icon: "link" as const, label: t("proto.money.act.link"), a11y: of(t("ue.copyLink")), onPress: () => void copyText(link).then(() => toast.show(t("team.copied"))).catch(() => {}), testID: "invoice-act-copy" }] : []),
-    { icon: "invoice" as const, label: t("proto.money.act.pdf"), a11y: of(t("ue.pdf")), onPress: () => void pdf(), testID: "invoice-act-pdf" },
-    ...(balance > 0 && sendEmail ? [{ icon: "mail" as const, label: t("proto.money.act.mail"), a11y: of(t("ue.sendEmail")), onPress: sendEmail, testID: "invoice-act-email" }] : []),
-    ...(balance > 0 && sendSms && step !== "send" ? [{ icon: "sms" as const, label: t("proto.money.act.sms"), a11y: of(t("ue.sendSms")), onPress: sendSms, testID: "invoice-act-sms" }] : []),
-  ].slice(0, 5);
+    ...(tel ? [{ icon: "phone" as const, label: t("client.call"), a11y: `${t("client.call")} ${who}`, onPress: () => openUrl(`tel:${tel}`), testID: "invoice-call" }] : []),
+    ...(smsTo ? [{ icon: "sms" as const, label: t("cc.sms"), a11y: `${t("cc.sms")} ${who}`, onPress: () => openUrl(smsTo), testID: "invoice-client-sms" }] : []),
+    ...(mailTo ? [{ icon: "mail" as const, label: t("cl6.writeMail"), a11y: `${t("cl6.writeMail")} ${who}`, onPress: () => openUrl(mailTo), testID: "invoice-client-mail" }] : []),
+  ];
+  const moreList = [
+    ...(canRemind && second?.testID !== "invoice-remind-main" && main?.testID !== "invoice-remind-main" ? [{ key: "remind", label: t("mny.remind"), icon: "bell" as const, testID: "invoice-remind" }] : []),
+    ...(balance > 0 && sendSms && step !== "send" ? [{ key: "sms", label: t("ue.sendSms"), icon: "sms" as const, testID: "invoice-act-sms" }] : []),
+    ...(balance > 0 && sendEmail ? [{ key: "email", label: t("ue.sendEmail"), icon: "mail" as const, testID: "invoice-act-email" }] : []),
+    ...(link ? [{ key: "link", label: t("ue.copyLink"), icon: "link" as const, testID: "invoice-act-copy" }] : []),
+    { key: "pdf", label: t("ue.pdf"), icon: "invoice" as const, testID: "invoice-act-pdf" },
+    ...(voiding.item ? [voiding.item] : []),
+  ];
+  const onMore = (k: string) => {
+    if (k === "void") return voiding.pick();
+    if (k === "remind") return setRemindOpen(true);
+    if (k === "sms") return sendSms?.();
+    if (k === "email") return sendEmail?.();
+    if (k === "link" && link) return void copyText(link).then(() => toast.show(t("team.copied"))).catch(() => {});
+    if (k === "pdf") return void pdf();
+  };
 
   const number = inv.number ?? "";
   const statusLabel = t(chip.l, chip.p);
@@ -177,6 +217,44 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         ) : null}
         {howHint(false)}
       </Card>
+      {changes.length ? (
+        // #3852 (design review): the change, why it matters and «Отправить заново» — one message in one card (DS §17); once the
+        // client has been told, the change stays as a plain fact line, no status tone
+        <Card>
+          <View testID="invoice-changed" style={{ gap: space[2] }}>
+            {resendNow ? (
+              <StatusNote tone="info">{changes.map((c) => t("inv.parts.changed", { amount: signedMoney(c.cents), n: c.seq ?? "" })).join("\n")}</StatusNote>
+            ) : (
+              <T v="caption" tone="mut">
+                {changes.map((c) => t("inv.parts.changed", { amount: signedMoney(c.cents), n: c.seq ?? "" })).join("\n")}
+              </T>
+            )}
+            {resendNow ? (
+              // the payment stays THE step (#3012); «Отправить заново» is where the change is said, seen without «⋯» (spec 82 §14.3 Ф3)
+              <>
+                <T v="caption" tone="mut">
+                  {t("inv.parts.resendReason")}
+                </T>
+                <View testID="invoice-resend">
+                  <Button label={t("inv.parts.resend")} icon="send" variant="secondary" size="sm" onPress={resend} />
+                </View>
+              </>
+            ) : null}
+          </View>
+        </Card>
+      ) : null}
+      {showParts ? (
+        // the job's sum in its parts (an «итог», not a list of records: one frame, rule 12)
+        <ListGroup title={t("inv.parts.title")} testID="invoice-parts">
+          {parts.map((p) =>
+            p.kind === "base" ? (
+              <GroupRow key="base" compact testID="invoice-part-base" lead={{ icon: "estimate" }} title={p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")} value={money(p.cents)} />
+            ) : (
+              <GroupRow key={p.id} compact testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} subtitle={p.number} value={signedMoney(p.cents)} chevron onPress={() => router.push(`/change-order/${p.id}`)} />
+            ),
+          )}
+        </ListGroup>
+      ) : null}
       {pays.length ? (
         <ListGroup title={`${t("proto.money.payments")} · ${pays.length}`} testID="invoice-payments">
           {pays.map((p) => (
@@ -274,10 +352,12 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         back={back}
         header={{
           testID: "invoice-head",
-          title: who || `${t("inv.title")} ${number}`.trim(),
-          avatar: who ? initialsOf(who) : undefined,
+          // DS §12.13 «Шапка» (#2841, founder #2843 (а)): a document is named by its kind and number; who and what — the link under it
+          title: `${t("inv.title")} ${number}`.trim(),
+          // #3850: «Счёт INV-0004» names its kind itself — no line over it (recordOver)
+          record: recordOver(`${t("inv.title")} ${number}`.trim(), t("rec.kind.invoice"), number),
           status: { name: chip.s, label: statusLabel },
-          link: { label: [t("proto.money.invoiceOf", { num: number }).trim(), job?.title].filter(Boolean).join(" · "), onPress: () => (job ? router.push(`/job/${job.id}`) : undefined) },
+          link: { label: [who, job?.title].filter(Boolean).join(" · ") || t("proto.money.invoiceOf", { num: number }).trim(), onPress: () => (inv.customerId ? router.push(`/client/${inv.customerId}`) : job ? router.push(`/job/${job.id}`) : undefined) },
           // «⌄»: who and what it is tied to, and its dates — once, here (П7, П9)
           details: (
             <View style={{ gap: space[2] }}>
@@ -292,14 +372,18 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
         actions={actions}
+        // #2995 (layout review 27.11): «Просрочен…» was cut right of the rule on 390 — the status and the balance are one whole line
+        // under the name («Просрочен 9 дн · $1,840.00»), never cut
+        subtitle={balance > 0 ? money(balance) : money(inv.totalCents)}
+        statusLine
         main={main}
         second={second}
         sections={[]}
         section=""
         onSection={() => {}}
         sectionsLabel={t("proto.money.details")}
-        more={voiding.item ? [voiding.item] : []}
-        onMore={(k) => (k === "void" ? voiding.pick() : undefined)}
+        more={moreList}
+        onMore={onMore}
       >
         {body}
       </ObjectScreen>

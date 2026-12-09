@@ -16,10 +16,12 @@ import { PhotoStrip } from "@/features/PhotoStrip";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { DoneCircle } from "@/ui/doneCircle";
 import { ProgressWords } from "@/ui/figures";
+import { ChecklistProgress } from "@/ui/checklistProgress";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, ListRow, RowView } from "@/ui/surfaces";
+import { GroupRow } from "@/ui/groupedList";
 import { type GuardedUndo } from "@/data/undo";
 
 /** the checklist card of a visit at work (or an inspection on site) */
@@ -30,7 +32,7 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
   adding?: boolean;
   onAdded?: () => void;
   /**
-   * visual v2 макет 4 «Выезд»: the list as a cell inside the work card — «Чек-лист выезда · 2 из 5 · 40 %» in words, the circles
+   * DS §12.12 макет 4 «Выезд»: the list as a cell inside the work card — «Чек-лист выезда · 2 из 5 · 40 %» in words, the circles
    * joined by one line, `foot` (the timer) under a hairline; `folded` — the items hidden (the timer's «⌃»). No «Свой пункт» field
    * in the cell: while adding, the screen shows the plain card (a field never lies on a cell, DS §11 п.17)
    */
@@ -55,17 +57,14 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
   if (cell) {
     const doneN = v.checklist.filter((i) => itemDone(i, v.photos)).length;
     const all = v.checklist.length;
-    const ticks = v.checklist.every((i) => itemKind(i) !== "photo");
     return (
       <Card inner>
         <View testID="chk-left">
-          <ProgressWords caption={t("px2.cv.checklist")} value={all ? (doneN ? t("px2.cv.ofPct", { n: doneN, m: all, p: Math.round((doneN / all) * 100) }) : tn("r1.itemsN", all)) : undefined /* #2363 F38: not begun — «4 пункта» */} />
+          {/* the header with progress (DS §9 А4, S41, #3480): «Сделано 1 из 4» and the bar; not begun — «4 пункта» (#2363 F38) */}
+          {all ? <ChecklistProgress caption={t("px2.cv.checklist")} done={doneN} total={all} idle={tn("r1.itemsN", all)} /> : <ProgressWords caption={t("px2.cv.checklist")} />}
         </View>
         {folded ? null : (
           <View>
-            {ticks && all > 1 ? (
-              <View pointerEvents="none" style={{ position: "absolute", left: (component.checkList.dot - component.checkList.line) / 2, top: component.checkList.row / 2, bottom: component.checkList.row / 2, width: component.checkList.line, backgroundColor: c.off }} />
-            ) : null}
             {v.checklist.map((item) => (
               <ItemRow key={item.id} v={v} item={item} quiet />
             ))}
@@ -100,7 +99,7 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
   );
 }
 
-/** `quiet` — the cell of the work card (v2 макет 4): no «необязательный» line under an item, the rows stay 34 along the line */
+/** `quiet` — the cell of the work card (DS макет 4): no «необязательный» line under an item, the rows stay 34 along the line */
 function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: boolean }) {
   const store = useStore();
   const { t } = useI18n();
@@ -239,31 +238,21 @@ export function ChecklistEditor({ v, title }: { v: Visit; title?: string }) {
             {t("chk3.empty")}
           </T>
         ) : null}
+        {/* DS §7.5 (#3065): an item is a row — a tap opens «Изменить» (no «›»: the arrows hold the right end), the order is two small arrows on the right (≤ 2 actions);
+            not a row of three buttons «Выше · Ниже · Изменить» */}
         {v.checklist.map((item, i) => (
-          <View key={item.id} testID={`chk-edit-${i}`} style={{ gap: space[1] }}>
-            <RowView gap={space[2]}>
-              {itemKind(item) === "photo" ? (
-                <Icon name="camera" s={size.iconSm} />
-              ) : (
-                <T v="body" tone="mut">
-                  ○
-                </T>
-              )}
-              <T v="body" style={{ flex: 1 }}>
-                {item.label}
-              </T>
-            </RowView>
-            <T v="caption" tone="mut">
-              {[itemRequired(item) ? t("chk3.requiredShort") : t("chk3.optional"), item.templateName ? t("chk3.from", { name: item.templateName }) : null].filter(Boolean).join(" · ")}
-            </T>
-            <RowView gap={space[2]}>
-              <Button label={t("chk3.up")} size="sm" variant="ghost" disabled={i === 0} accessibilityLabel={`${t("chk3.up")} · ${item.label}`}
-                onPress={() => say(t("chk3.moved"), store.moveVisitItem(v.id, item.id, -1))} />
-              <Button label={t("chk3.down")} size="sm" variant="ghost" disabled={i === v.checklist.length - 1} accessibilityLabel={`${t("chk3.down")} · ${item.label}`}
-                onPress={() => say(t("chk3.moved"), store.moveVisitItem(v.id, item.id, 1))} />
-              <View style={{ flex: 1 }} />
-              <Button label={t("chk3.edit")} size="sm" variant="secondary" accessibilityLabel={`${t("chk3.edit")} · ${item.label}`} onPress={() => setEditing(item)} />
-            </RowView>
+          <View key={item.id} testID={`chk-edit-${i}`}>
+            <GroupRow
+              testID={`chk-edit-${i}-open`}
+              title={item.label}
+              subtitle={[itemRequired(item) ? t("chk3.requiredShort") : t("chk3.optional"), item.templateName ? t("chk3.from", { name: item.templateName }) : null].filter(Boolean).join(" · ")}
+              lead={itemKind(item) === "photo" ? { icon: "camera" } : undefined}
+              onPress={() => setEditing(item)}
+              actions={[
+                ...(i > 0 ? [{ icon: "chevronUp" as const, a11y: `${t("chk3.up")} · ${item.label}`, testID: `chk-edit-${i}-up`, onPress: () => say(t("chk3.moved"), store.moveVisitItem(v.id, item.id, -1)) }] : []),
+                ...(i < v.checklist.length - 1 ? [{ icon: "chevronDown" as const, a11y: `${t("chk3.down")} · ${item.label}`, testID: `chk-edit-${i}-down`, onPress: () => say(t("chk3.moved"), store.moveVisitItem(v.id, item.id, 1)) }] : []),
+              ]}
+            />
           </View>
         ))}
         <RowView>

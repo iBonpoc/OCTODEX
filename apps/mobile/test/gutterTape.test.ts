@@ -3,6 +3,8 @@
  * «шаг между метками больше, потому что тяжело попадать»): the marks are stretched (`component.tapeTick`), the tape settles on the nearest
  * mark, every mark crossed gives a tick in the hand (not a buzz on a flick).
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { component } from "@octo/design-tokens";
 import { settleAt, tickDue, TICK_GAP_MS } from "../src/modules/gutters/draw/tapeMath";
@@ -48,6 +50,35 @@ describe("the tape", () => {
     expect(coastEnd(100, 0.5)).toBeGreaterThan(100);
     expect(coastEnd(100, -0.5)).toBeLessThan(100);
     expect(coastEnd(100, 1) - 100).toBeGreaterThan(coastEnd(100, 0.5) - 100);
+  });
+});
+
+describe("no red line: the number under the centre is red and bold (founder 01.12.2026, #3319)", () => {
+  it("every mark has something to say under the centre: the length at an inch, the glyph at an eighth, «3/16» at a sixteenth", async () => {
+    const { SIXTEENTHS_SCALE: S, centreLabel } = await import("../src/modules/gutters/draw/Tape");
+    expect(centreLabel(S(25 * 192 + 6 * 16))).toEqual({ label: "25′ 6″", at: "text" });
+    expect(centreLabel(S(6))).toEqual({ label: "⅜", at: "frac" });
+    expect(centreLabel(S(3))).toEqual({ label: "3/16", at: "frac" });
+    expect(centreLabel(S(16 * 10 + 15))).toEqual({ label: "15/16", at: "frac" });
+    // a sixteenth carries its label only for the centre: drawn elsewhere, the eighths stay readable (16 px apart)
+    expect(S(3).frac).toBeUndefined();
+    for (let k = 1; k < 192 * 3; k++) expect(centreLabel(S(k)), `mark ${k}`).not.toBeNull();
+  });
+  it("inches alone and millimetres too: no mark between labels goes silent", async () => {
+    const { SIXTEENTHS_SCALE_IN, MM_SCALE, centreLabel } = await import("../src/modules/gutters/draw/Tape");
+    for (let k = 1; k < 400; k++) expect(centreLabel(SIXTEENTHS_SCALE_IN(k)), `in ${k}`).not.toBeNull();
+    for (let k = 1; k < 3000; k++) expect(centreLabel(MM_SCALE(k)), `mm ${k}`).not.toBeNull();
+    expect(centreLabel(MM_SCALE(1023))).toEqual({ label: "1023 mm", at: "frac" });
+    expect(centreLabel(MM_SCALE(1020))).toEqual({ label: "102 cm", at: "text" });
+  });
+  it("zero says nothing (the tape never settles below the first mark)", async () => {
+    const { SIXTEENTHS_SCALE, centreLabel } = await import("../src/modules/gutters/draw/Tape");
+    expect(centreLabel(SIXTEENTHS_SCALE(0))).toBeNull();
+  });
+  it("Tape.tsx draws no red line: the token `tape.needle` is gone, the number is `tape.value`", () => {
+    const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/Tape.tsx"), "utf8");
+    expect(src).not.toMatch(/tape\.needle/);
+    expect(src).toMatch(/fill=\{c\.tape\.value\}/);
   });
 });
 

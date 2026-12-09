@@ -32,7 +32,7 @@ type Mode = "day" | "week" | "month";
  * «План» on the template «Календарь» (LAYOUT-RULES §3, BUILD-SPEC §2.2, wave 3 Э2; founder 21.11): the header «План» with the
  * search and «Фильтры» as icons and «＋» as the header's menu (one filled accent on the screen — the picked day); the views
  * «День · Неделя · Месяц»; the strip of days (the month, «Сегодня», a dot = something in the day); then «Не назначено · N»,
- * the day's TimeSlots (visual v2 «время и интервал»: the hour column 44, the interval plate, the nearest one in the accent's tone,
+ * the day's TimeSlots (DS §12.12 «время и интервал»: the hour column 44, the interval plate, the nearest one in the accent's tone,
  * one summary of the late and missed — PlanParts PlanDay), «Без даты · N».
  * Week — the seven days, a group per day; Month — 6 × 7 cells, a cell → the Day. 820 / 1280: the Day is the board by person.
  */
@@ -115,7 +115,7 @@ export default function Plan() {
     ) : wide ? (
       <DayView date={date} visits={visitsOn(date)} who={whoNow} onAdd={planner ? () => addOn(date) : undefined} />
     ) : dayItems.length ? (
-      // the phone's Day — visual v2 «время и интервал»: the hour column, the interval plate, one summary (PlanParts PlanDay)
+      // the phone's Day — DS §12.12 «время и интервал»: the hour column, the interval plate, one summary (PlanParts PlanDay)
       <PlanDay testID="plan-items" items={items} day={date} title={dayTitle} />
     ) : null;
   const empty = (

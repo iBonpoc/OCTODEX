@@ -10,7 +10,7 @@
  * - the office and sales change prices; a tech reads only; the trial over: read only.
  * Finds things by testID and the store; waits on what it checks.
  */
-const { skipLength, viewTotal, pressUndo } = require("../gutters.cjs");
+const { skipLength, viewTotal, pressUndo, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
@@ -44,10 +44,10 @@ exports.run = async (h) => {
   await setRole(h, "director");
   // an own labor item without properties, to bind
   await editDb((d) => ({ ...d, catalog: [...d.catalog, { id: "own-install-4", kind: "labor", name: "Мой монтаж, 4 этаж", unit: "ft", priceCents: 700 }] }));
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await waitFor(async () => !!(await mod()).enabled, "on");
-  await tid("module-gutters-prices").getByRole("button").click();
+  await tid("module-gutters-prices").click();
   await p.waitForURL(/\/module\/gutters\/prices$/, { timeout: 5000 });
   await tid("gpr-screen").waitFor({ timeout: 5000 });
   h.expect((await tid("gpr-ro").count()) === 0 && (await tid("gpr-locked").count()) === 0, "the director in the trial changes them");
@@ -66,7 +66,7 @@ exports.run = async (h) => {
     return it && it.attributes && it.attributes.work === "install" && it.attributes.story === "4";
   }, "the own item has the part's properties");
   await card("found", "labor.install.story4").waitFor({ timeout: 5000 });
-  h.expect(/\$7(\.00)? \/ ft/.test(await card("found", "labor.install.story4").innerText()), "story 4: found, its own $7 / ft");
+  h.expect(/\$7(\.00)? \/ ft/.test(await card("found", "labor.install.story4").innerText()), "story 4: found, its own $7.00 / ft");
 
   // one row: a test item
   await card("miss", "labor.tile").click();

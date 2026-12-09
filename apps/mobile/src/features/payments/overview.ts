@@ -1,5 +1,5 @@
 /**
- * «Деньги» — the overview of the tab (visual-v2 «Макеты 390 × 844» №6, образец №3 «Overview»): the yellow tile «Должны · счета»
+ * «Деньги» — the overview of the tab (design/gorix-ds/GORIX-DS.md §12.12 «Макеты 390 × 844» №6, образец №3 «Overview»): the yellow tile «Должны · счета»
  * beside «Сметы открыты», three small ones «Сегодня · Расходы, нед. · Задатки», then «К оплате» (the live invoices, the nearest
  * due first) and «Оплачены сегодня». The lists themselves («Сметы · Счета · Оплаты») are behind «Все ›» and the tiles.
  * Pure; every sum through @octo/estimating-engine (rule 8), the days are the company's (zone / moneyLists), never the phone's.

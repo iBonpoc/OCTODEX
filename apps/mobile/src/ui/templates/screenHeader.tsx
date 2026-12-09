@@ -1,5 +1,5 @@
 /**
- * The one header (docs/design/visual-v2.html «Единая шапка» + «Сворачивающаяся шапка»; audit 12 §1 — 16 headers → one system):
+ * The one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка» + «Сворачивающаяся шапка»; audit 12 §1 — 16 headers → one system):
  * four kinds, the same parts in the same places on every screen.
  *
  * - **root** of a tab (Главная, План, Клиенты, Деньги, Лиды): the row 48 — the avatar 40 with its ring on the left (→ «Ещё»), ≤ 3
@@ -26,7 +26,7 @@ import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
-import { bigClip, fitScale, foldStage, headerFrame, reducedFrame, type HeaderFrame, type HeaderKind } from "./headerMath";
+import { bigClip, fitBoxWidth, fitKey, fitScale, foldStage, natFor, roomFor, headerFrame, reducedFrame, type FitMeasure, type FitRoom, type HeaderFrame, type HeaderKind } from "./headerMath";
 import { useFontScale } from "../fontScale";
 
 const H = component.header;
@@ -48,6 +48,9 @@ export type HeadSpec =
     }
   | {
       kind: "object";
+      /** #3850 (founder 03.12: «нигде не вижу что у меня открыто»): the record's kind and number over the name, 13/600 `mut` —
+       *  the same line as a root's kicker («Работа · JOB-0006»; no number yet — the kind word alone). DS §12.13 «Строка вида» */
+      kicker?: string;
       /** right of the rule: 15/600 and 13/500 (or a StatusPill) */
       sub?: { line1?: string; line2?: ReactNode };
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
@@ -236,7 +239,7 @@ function Chevron({ open, label, onPress, testID }: { open: boolean; label: strin
   const { c } = useTheme();
   return (
     <Press testID={testID} onPress={onPress} visibleHeight={H.chevron} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}>
-      {/* the circle 24 on the cell tone (v2 `.chev`); open — «⌃» */}
+      {/* the circle 24 on the cell tone (DS `.chev`); open — «⌃» */}
       <View style={{ width: H.chevron, height: H.chevron, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
         <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.ink} />
       </View>
@@ -359,7 +362,7 @@ export function HeaderBar({
   );
 }
 
-/** a root's small title «Сегодня, 20 нояб.»: what it is in `ink`, the date after the comma `mut` 600 (v2 frame 3) */
+/** a root's small title «Сегодня, 20 нояб.»: what it is in `ink`, the date after the comma `mut` 600 (DS frame 3) */
 function miniParts(kind: HeaderKind, mini: string): ReactNode {
   const at = kind === "root" ? mini.indexOf(", ") : -1;
   if (at <= 0) return mini;
@@ -395,23 +398,28 @@ export function HeaderPlate({ top, testID = "screen-head-plate" }: { top: number
 
 /* ---------- the big block ---------- */
 /**
- * The title on one line, the same on every platform (v2: «сжимается до 22,5 по fitMinScale, потом «…»»; no `adjustsFontSizeToFit`):
+ * The title on one line, the same on every platform (DS: «сжимается до 22,5 по fitMinScale, потом «…»»; no `adjustsFontSizeToFit`):
  * its natural width is measured once in a wide box, then it is drawn scaled by `fitScale` from its left (transform, as the fold's
  * scale) in the room it has; past `font.fitMinScale` it is cut with «…» at that scale. The room the title takes in the line is its
  * scaled width, so the «⌄» and the «?» stand right after it.
  */
 export function FitTitle({ text, track }: { text: string; track?: number }) {
-  const [nat, setNat] = useState(0);
-  const [room, setRoom] = useState(0);
+  const [measured, setMeasured] = useState<FitMeasure>({ key: "", w: 0 });
+  const [fit, setRoom] = useState<FitRoom>({ box: undefined, w: 0 });
   // measured again when the system text size changes while the screen is open (#2761: the old width put the name over the status)
+  // and when the words change — in the same drawing (#3697: the measuring layer is keyed, so its layout comes again); the box keeps
+  // its last width meanwhile, and its room counts only for the width it was laid out at
   const fontScale = useFontScale();
-  useEffect(() => setNat(0), [text, fontScale]);
+  const key = fitKey(text, fontScale);
+  const nat = natFor(measured, key);
+  const boxW = fitBoxWidth(measured, nat);
+  const room = roomFor(fit, boxW);
   const s = fitScale(nat, room);
   const measuring = nat <= 0;
   return (
     <View
-      onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
-      style={{ flexShrink: 1, minWidth: 0, width: measuring ? undefined : nat, maxWidth: "100%" }}
+      onLayout={(e) => setRoom({ box: boxW, w: e.nativeEvent.layout.width })}
+      style={{ flexShrink: 1, minWidth: 0, width: boxW, maxWidth: "100%" }}
     >
       {/* the line's height (a space: no second copy of the name for the tests and the screen reader) */}
       <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0 }}>
@@ -431,7 +439,7 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
           transformOrigin: "left center",
         }}
       >
-        <View onLayout={measuring ? (e) => setNat(Math.ceil(e.nativeEvent.layout.width) + 1) : undefined} style={{ maxWidth: "100%" }}>
+        <View key={key} onLayout={measuring ? (e) => setMeasured({ key, w: Math.ceil(e.nativeEvent.layout.width) + 1 }) : undefined} style={{ maxWidth: "100%" }}>
           <T v="display" w="semibold" numberOfLines={1} style={{ letterSpacing: track }}>
             {text}
           </T>
@@ -445,7 +453,7 @@ export function FitTitle({ text, track }: { text: string; track?: number }) {
  * The big block 64 under the row (root, object): it goes up with the page — a root's after its first 16, an object's name after 56
  * (`titleY`, the hold); the title shrinks from its left and fades, the 13 line / the two lines fade first. It is cut at the pinned
  * row's bottom (`bigClip`): the clip window stays at the row's bottom while the block inside goes up, so nothing of it is drawn
- * over «←», the avatar or the small title — it goes UNDER the row (v2 «уезжает под строку»). The title is the screen's heading
+ * over «←», the avatar or the small title — it goes UNDER the row (DS «уезжает под строку»). The title is the screen's heading
  * (`titleRef`, `screen-title`) — one line, `FitTitle`.
  */
 export function HeaderBig({
@@ -548,7 +556,18 @@ export function HeaderBig({
         </View>
       </View>
     ) : (
-      <View style={{ minHeight: H.big, flexDirection: "row", alignItems: "center", gap: space[3], paddingTop: spaceHalf.hair, paddingBottom: space[1] }}>
+      <View style={{ minHeight: H.big, justifyContent: "flex-end", paddingTop: spaceHalf.hair, paddingBottom: space[1] }}>
+        {/* #3850: «Работа · JOB-0006» over the name — a root's kicker line, fading as it does */}
+        {kicker ? (
+          <Animated.View style={kickLook}>
+            <View testID="screen-head-kicker">
+              <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
+                {kicker}
+              </T>
+            </View>
+          </Animated.View>
+        ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
         {/* the name keeps its room first (up to two thirds of the line); the two lines take what is left and cut with «…»;
             with no two lines the name has the whole line (e2e 457: «Настройки приложения» was cut at 66 % on 390) */}
         <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
@@ -576,6 +595,7 @@ export function HeaderBig({
             </View>
           </Animated.View>
         ) : null}
+        </View>
       </View>
     );
   // the window is taller than the block by the hold (and as much less below it): the held block is never cut at its own bottom
@@ -589,17 +609,22 @@ export function HeaderBig({
 }
 
 /**
- * The status as the second line right of the rule (v2 «Клиент · VIP / ◷ Активный»): the status's icon and its word, 13/500 `mut` —
- * no plate (rule 2: an icon and a word, never a colour alone). A tap — the office's StatusPicker.
+ * The status as the second line right of the rule (DS «Клиент · VIP / ◷ Активный»): the status's icon and its word, 13/500 in the
+ * status's tone `status[x].text` — the same colour as the record's badge in a list (#3770, the founder 03.12: «статусы покрасить
+ * надо везде»); no plate (rule 2: an icon and a word, never a colour alone). A tap — the office's status menu.
  */
 export function HeadStatus({ status, icon, label, draft, onPress, testID }: { status: StatusName; icon?: IconKey; label: string; draft?: boolean; onPress?: () => void; testID?: string }) {
   const { c } = useTheme();
+  // #3770: the status's own tone (as StatusPill in a list), not `mut` — the sum beside it stays quiet
+  const tone = c.status[status].text;
   const line = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], minWidth: 0 }}>
-      <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconXs} color={c.mut} />
-      <T v="caption" w="medium" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
+      <Icon name={icon ?? statusGlyph(status, draft)} s={size.iconXs} color={tone} />
+      <T v="caption" w="medium" numberOfLines={1} style={{ color: tone, flexShrink: 1 }}>
         {label}
       </T>
+      {/* #3023: a status that changes from here says so — «⌄» after its word (the founder did not see it could be changed) */}
+      {onPress ? <Icon name="chevronDown" s={size.iconXs} color={tone} /> : null}
     </View>
   );
   return onPress ? (
@@ -618,7 +643,7 @@ const noRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as ViewSt
 
 /* ---------- the sheet ---------- */
 /**
- * A sheet's head (v2 «Шторка»): the row 52 — the title 22/700 on the left (a 12 line under it), «×» 32 on the right; no «←», no
+ * A sheet's head (DS «Шторка»): the row 52 — the title 22/700 on the left (a 12 line under it), «×» 32 on the right; no «←», no
  * avatar (a sheet with a step back keeps its «‹» before the title). testIDs `sheet-title`, `sheet-close`.
  */
 export function SheetHead({ title, sub, onClose, closeLabel, back, after }: { title?: string; sub?: string; onClose: () => void; closeLabel: string; back?: { label: string; onPress: () => void }; /** right after the title («?» of the sheet, DS Б7) */ after?: ReactNode }) {

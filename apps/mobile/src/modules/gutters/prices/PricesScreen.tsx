@@ -2,8 +2,8 @@
  * «Компания → Модули → Gutters → Цены и прайс» (docs/specs/33-gutters-settings.md П22.10, M7d).
  * Labor prices (founder О4: labor on its own lines — install by storey, a downspout by storey, a cut corner, tear-off,
  * tile) and the parts of a job of the company's defaults, each found in the company's price list by its properties
- * (catalogMatch) — or «not in the price list» with «Создать» (a TEST price, rule 9) and «Привязать» (an item of the list
- * without properties). «Создать позиции сразу» makes all the missing ones: test prices, never twice (catalog.save
+ * (catalogMatch) — or «not in the price list» with «Создать» (a sample price, rule 9) and «Привязать» (an item of the list
+ * without properties). «Создать позиции сразу» makes all the missing ones: sample prices, never twice (catalog.save
  * onlyNew, fixed ids). A price is changed in a sheet (spec 53 §6.3: the card, then «Сохранить» — QuickPriceSheet of the core,
  * cost and markup as in the core's item editor); the full editor (/catalog/<id>) is one tap further.
  * The director and the office (catalog rights, staff) change them; only while the module is active (founder О2).
@@ -34,6 +34,9 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { seeCosts } from "@/features/access";
 import { groupPriceOf, transitionGroups, transitionWrites } from "./groups";
 import { TransitionSheet } from "./TransitionSheet";
+import { SupplierGroups } from "./SupplierGroups";
+import { groupItems, groupOf, groupSupplier, readSuppliers, withItemSupplier } from "./suppliers";
+import { canSeeSuppliers, supplierOf } from "@/features/suppliers";
 
 const k = (s: string) => `mod.gutters.pr.${s}` as DictKey;
 export default function GutterPricesScreen() {
@@ -50,7 +53,7 @@ export default function GutterPricesScreen() {
   const ro = !staff || !active;
   const catalog = store.db.catalog;
   const companyId = store.db.company?.id ?? "demo";
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules/gutters"));
 
   const labor = useMemo(() => laborRows(), []);
   const parts = useMemo(() => materialRows(raw), [raw]);
@@ -65,13 +68,28 @@ export default function GutterPricesScreen() {
 
   /** the item's name in the app's language at the moment it is made: company data from then on (the owner renames it) */
   const nameOf = (p: PartQty): string => partName(t, p);
-  const missing = useMemo(() => missingItems(companyId, [...labor, ...parts], catalog, nameOf), [companyId, labor, parts, catalog, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  // spec 51 §14 С4 (#3321): a new item takes the supplier its group has (the module's choice, else the one all its items have)
+  const supplierFor = useMemo(() => {
+    const chosen = readSuppliers(raw);
+    const items = groupItems(catalog);
+    return (p: PartQty) => {
+      const g = groupOf(p.section);
+      return g ? groupSupplier(items.get(g) ?? [], chosen[g]) : undefined;
+    };
+  }, [raw, catalog]);
+  const missing = useMemo(() => missingItems(companyId, [...labor, ...parts], catalog, nameOf, supplierFor), [companyId, labor, parts, catalog, t, supplierFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** ids made from this page and not taken back: a second press before the page redraws makes nothing and never puts
    *  an empty «Отменить» in place of the first one's (review M7d №2, rule 5) */
   const made = useRef(new Set<string>());
   const make = (items: CatalogItem[]) => {
-    const fresh = items.filter((it) => !made.current.has(it.id));
+    // С4: the supplier's link and name (its tax is not copied: the item's price as made); an archived or gone supplier — none
+    const fresh = items.filter((it) => !made.current.has(it.id)).map((it) => {
+      if (!it.supplierId) return it;
+      const s = supplierOf(store.db, it.supplierId);
+      const { supplierId: _gone, ...plain } = it;
+      return s?.active ? withItemSupplier(plain, s) : plain;
+    });
     if (!fresh.length) return;
     fresh.forEach((it) => made.current.add(it.id));
     const undo = store.saveCatalogItems(fresh, { onlyNew: true });
@@ -144,7 +162,7 @@ export default function GutterPricesScreen() {
         density={desktop ? "row" : "rich"}
         // «нет в прайсе» is said once, by the banner above with its number (#1426: 24 same chips were a wall); the card shows «—»
         edge={null}
-        // no «Создать с тестовой ценой» on every row (#1426, the director's look at the shots: the banner's «Создать позиции сразу»
+        // no «Создать» with a sample price on every row (#1426, the director's look at the shots: the banner's «Создать позиции сразу»
         // is the same action 24 times over); one row is made from its card: a tap opens the sheet with that action (DS Б9)
         onPress={ro ? undefined : () => setBindFor(row)}
       />
@@ -169,14 +187,14 @@ export default function GutterPricesScreen() {
       <View style={{ gap: space[4] }} testID="gpr-screen">
         <T v="body" tone="mut">{t(k("intro"))}</T>
         {/* the screen's state — ONE banner, the most urgent (DS Б9, §15.3; #1426): off → read only; not staff → ask; missing → the
-            number and «Создать позиции сразу»; all there → said once, with the test prices still to set */}
+            number and «Создать позиции сразу»; all there → said once, with the sample prices still to set */}
         {!active ? (
           <Banner
             tone="warn"
             testID="gpr-locked"
             title={t("mod.gutters.set.locked")}
             hint={t(k("lockedHint"))}
-            action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules") } : undefined}
+            action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
           />
         ) : !staff ? (
           <Banner tone="info" testID="gpr-ro" title={t(k("askOffice"))} />
@@ -193,6 +211,9 @@ export default function GutterPricesScreen() {
           <Banner tone="ok" testID="gpr-all-found" title={t(k("allFound"))} />
         )}
 
+        {/* spec 51 §14 (#3321): who supplies which group — above the prices: chosen before «Создать позиции сразу», the new items
+            get it (С4; design and CRM review of 51-4а); seen by who sees suppliers (owner, admin, office), changed by the owner and admin */}
+        {active && canSeeSuppliers(store.role) ? <SupplierGroups raw={raw} /> : null}
         <View style={{ gap: space[2] }} testID="gpr-labor">
           <T v="heading">{t(k("labor"))}</T>
           <T v="caption" tone="mut">{t(k("laborHint"))}</T>
@@ -203,6 +224,7 @@ export default function GutterPricesScreen() {
           <T v="caption" tone="mut">{t(k("partsHint"))}</T>
           {list(parts)}
         </View>
+
       </View>
 
       <TransitionSheet visible={pgOpen && canGroup && groups.length > 0} groups={groups} onClose={() => setPgOpen(false)} onDone={doGroups} />

@@ -3,13 +3,13 @@
  * By testID (rule 19): the caption is one line, centred, with room (≥ space[1]) between it and the frame; the icon is centred;
  * the tile keeps the thumbnail's width; the frame is the hairline. A large system font: the tile grows, the caption stays inside.
  */
-const { skipLength, closeDsMenu, openView } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, showSection, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  await h.go("/company/modules");
-  await tid("module-gutters-enable").getByRole("button").click();
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
   await p.waitForFunction(() => /^Без срока/.test(document.querySelector('[data-testid="module-gutters-status"]')?.textContent?.trim() ?? ""), null, { timeout: 8000 });
   await h.go("/module/gutters/draw");
   await tid("draw-surface").first().waitFor({ timeout: 8000 });
@@ -22,6 +22,8 @@ exports.run = async (h) => {
   await skipLength(p);
   await closeDsMenu(p).catch(() => {});
   await openView(p);
+  // #3028: the measurement's photos are its own section «Фото» (Обзор · Фото · Сметы · История)
+  await showSection(p, "view-photos");
 
   const tile = tid("photo-add").first();
   await tile.waitFor({ timeout: 5000 });

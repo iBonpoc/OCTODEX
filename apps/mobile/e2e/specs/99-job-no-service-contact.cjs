@@ -8,7 +8,7 @@ const { pressEscUntilClosed } = require("../sheet.cjs");
 const { objSection } = require("../objectScreen.cjs");
 exports.run = async (h) => {
   const p = h.page;
-  // v2 (#2350, the Object template): «＋» of the job's header (`job-screen-create`) makes its visit and estimate; the sections
+  // DS (#2350, the Object template): «＋» of the job's header (`job-screen-create`) makes its visit and estimate; the sections
   // strip `job-screen-sections-<key>`; the quick actions `job-call` / `job-write`
   const plusItems = async () => {
     const plus = p.getByTestId("job-screen-create").locator("visible=true");

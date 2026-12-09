@@ -18,7 +18,7 @@ describe("the «Демо» strip", () => {
     expect(demoBadgeTarget(true)).toBe("/auth/company");
     expect(demoBadgeTarget(false)).toBe("/auth/sign-in");
   });
-  it("every screen's header carries it in its smallest line (visual-v2): a root by the date, an object by the parent, an editor in its state", () => {
+  it("every screen's header carries it in its smallest line (design/gorix-ds/GORIX-DS.md §12.12): a root by the date, an object by the parent, an editor in its state", () => {
     const h = readFileSync(join(__dirname, "..", "src", "ui", "templates", "screenHeader.tsx"), "utf8");
     // the root's 13 line and the object's parent word each hold the plate; the editor's state line says the word; folded — the dot
     expect(h.match(/<DemoPlate \/>/g)?.length).toBe(2);

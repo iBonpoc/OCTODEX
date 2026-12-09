@@ -11,8 +11,8 @@ import { useToast } from "@/ui/overlays";
 
 /**
  * S20 reminders of an invoice, shared by the invoice's screen and «Деньги → Счета» (#2350): the text in the CLIENT's language
- * (rule 7), the phone's SMS / mail opened with it, the reminder logged in the client's feed with «Отменить» (rule 5).
- * `all` — «Напомнить всем · N»: each one logged (by SMS where there is a phone, else email) under one «Отменить»; the phone opens
+ * (rule 7), the phone's SMS / mail opened with it, the reminder logged in the client's feed (no «Вернуть»: the message has gone, rule 5, #3880).
+ * `all` — «Напомнить всем · N»: each one logged (by SMS where there is a phone, else email) under one «Вернуть»; the phone opens
  * no message for a batch — the server's automatic sending is a later step, the toast says «отмечены».
  */
 export function useInvoiceRemind() {
@@ -36,8 +36,10 @@ export function useInvoiceRemind() {
     if (!c || (ch === "sms" ? !c.phone : !c.email)) return;
     const m = text(inv);
     (ch === "sms" ? openSms(c.phone, m.text) : openEmail(c.email!, m.subject, m.text)).catch(() => {});
-    const undo = store.remindInvoice(inv.id, ch);
-    toast.show(store.online ? t("mny.remind.done") : t("offline.queued"), undo);
+    store.remindInvoice(inv.id, ch);
+    // #3880 (rule 5: a sending is not taken back): the message has left by the phone's own SMS / mail — no «Вернуть»; the
+    // batch below only marks (nothing sent by the phone) and keeps its «Вернуть»
+    toast.show(store.online ? t("mny.remind.done") : t("offline.queued"));
   };
   const all = (invs: Invoice[]) => {
     const undos = invs.map((i) => store.remindInvoice(i.id, customer(i)?.phone ? "sms" : "email"));

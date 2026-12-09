@@ -28,9 +28,9 @@ exports.run = async (h) => {
   await tid("catalog-kind-material").click();
   h.expect(/Материал/.test(await tid("catalog-kind-button").innerText()), "«Тип · Материал»");
   await tid("catalog-name").locator("input").first().fill("Hanger 463");
-  // the unit: a list, and «Своя…» puts a field under the row
+  // the unit: a list (the sheet), and «Своя…» puts a field under the row
   await tid("catalog-unit-button").click();
-  await tid("catalog-unit-__own__").click();
+  await tid("catalog-unit-picker-__own__").click(); // 8 units — the sheet-list, not a menu (DS Б0, #3635)
   await tid("catalog-unit-own").waitFor({ timeout: 4000 });
   await tid("catalog-unit-own").locator("input").first().fill("box");
   await tid("catalog-cost").locator("input").first().fill("4");
@@ -47,7 +47,7 @@ exports.run = async (h) => {
   h.expect(true, "a new item starts as «Материал» — the type chosen last");
   // a unit of the list
   await tid("catalog-unit-button").click();
-  await tid("catalog-unit-ft").click();
+  await tid("catalog-unit-picker-ft").click();
   h.expect(/ft/.test(await tid("catalog-unit-button").innerText()) && (await tid("catalog-unit-own").count()) === 0, "«Единица · ft», no own field");
 
   // — sales without our costs: the type of a counted material is read-only

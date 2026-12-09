@@ -189,7 +189,7 @@ export function MonthHead({ date, onPick, step = 7, testID = "plan-month" }: { d
 const PAST: DayKey = "2000-01-01";
 
 /**
- * The month head as the one header's big block (v2 макет 2 «План»: «Ноябрь ⌄» 30 — a button that opens the month in place — and
+ * The month head as the one header's big block (DS макет 2 «План»: «Ноябрь ⌄» 30 — a button that opens the month in place — and
  * the circles ‹ › 32 on the right; «Сегодня» before them when another day is picked). `useMonthHead` keeps its state; the screen
  * gives `title` / `toggle` to the header (`HeadSpec.titlePress`), `MonthArrows` to its `trailing`, `MonthPick` under it.
  * The same testIDs as MonthHead: `-title`, `-today`, `-prev`, `-next`, `-pick`.
@@ -239,7 +239,7 @@ export function MonthPick({ head, date, onPick, testID = "plan-month" }: { head:
 }
 
 /**
- * The days as pills «Пн / 23 / •» in one row that scrolls sideways (visual v2 «Пилюли дней»): 46 × 64, radius 23, the day
+ * The days as pills «Пн / 23 / •» in one row that scrolls sideways (DS §12.12 «Пилюли дней»): 46 × 64, radius 23, the day
  * 12/600 over the number 17/700; the picked day is the accent's tone `tint` with a 1.5 `acc` frame and `accText` words (not a fill),
  * today's number `accText`, a dot 4 — «есть выезды» (`warn` when a visit there has nobody on it). The picked pill stands in the middle of the row — on the first draw, on a pick and when
  * the days change (another view: the Week's seven, the Day's four weeks). `head` (default) — the MonthHead above it; the
