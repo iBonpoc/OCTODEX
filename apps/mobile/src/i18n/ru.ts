@@ -3980,8 +3980,6 @@ export const ru = {
   "mod.gutters.attr.ft": "фут",
   "mod.gutters.attr.in": "дюйм",
   "mod.gutters.attr.pull": "лента: тяните, длина под меткой",
-  "mod.gutters.attr.pullLess": "Короче на {step}",
-  "mod.gutters.attr.pullMore": "Длиннее на {step}",
   "mod.gutters.attr.lineLen": "линия · {len}",
   "mod.gutters.win.run": "Gutter {n}",
   "mod.gutters.win.ds": "Downspout {n}",

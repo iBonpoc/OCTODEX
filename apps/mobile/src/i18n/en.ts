@@ -3980,8 +3980,6 @@ export const en: Dict = {
   "mod.gutters.attr.ft": "ft",
   "mod.gutters.attr.in": "in",
   "mod.gutters.attr.pull": "drag the strip: the length is under the mark",
-  "mod.gutters.attr.pullLess": "Shorter by {step}",
-  "mod.gutters.attr.pullMore": "Longer by {step}",
   "mod.gutters.attr.lineLen": "line · {len}",
   "mod.gutters.win.run": "Gutter {n}",
   "mod.gutters.win.ds": "Downspout {n}",

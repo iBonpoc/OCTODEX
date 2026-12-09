@@ -1,103 +1,93 @@
 /**
- * A tape measure to pull (founder 09.11: «как рулетка, бегунком проматывать длину»; then his sample «tape pager»: drag
- * with inertia, it settles on the nearest mark under the line, arrows step one mark, the value big above). A strip of
- * marks under a fixed mark in the middle; the finger drags the tape, a flick keeps it running and slowing, then it
- * settles on a mark. The scale is given: 1/16″ marks (inches numbered, feet bold) or millimetres (centimetres numbered,
- * every 10 cm bold). Only the marks in sight are drawn (a 500′ tape is 48 000 marks). PanResponder: the same on the
- * phone, the tablet and the web; VoiceOver and the arrows step one mark. Our own code (the sample's has no licence).
+ * A tape measure to pull (founder 09.11: «как рулетка, бегунком проматывать длину»). #1562 (founder 09.12, leader smena 28): the whole
+ * inches are typed in the fields, the tape gives the fraction — a strip of ONE inch (one centimetre in metric) under a fixed centre: the
+ * finger drags it between two stops, 0 and 1″ (no flick, no run past the inch); every division labelled in digits (1/16 … 15/16, in two
+ * rows; millimetres 1 … 9); the division under the centre — a thin red line (the mark itself, nothing over the tape) and its label red
+ * and bold, the whole length red at the foot. A tap on a division — the tape glides to it. PanResponder: the same on the phone, the
+ * tablet and the web; VoiceOver and the keyboard step one mark. Our own code.
  */
 import { useEffect, useRef, useState } from "react";
 import { PanResponder, View, type LayoutChangeEvent } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
-import { component, drawing as dt, font, radius, size, space, spaceHalf } from "@octo/design-tokens";
+import { component, drawing as dt, font, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { haptics } from "@/ui/haptics";
-import { pullAt, settleAt, sideClear, textWidth, tickDue } from "./tapeMath";
+import { glideAt, pullIn, settleAt, sideClear, stopsOf, tapAt, textWidth, tickDue, tickFor, unitOf } from "./tapeMath";
 import { useTheme } from "@/theme/ThemeProvider";
-import { IconButton } from "@/ui/controls";
-import { T } from "@/ui/primitives";
-import { RowView } from "@/ui/surfaces";
 import { useSheetHold } from "@/ui/overlays";
 
-/** px per mark (1/16″ or 1 mm): room for a fraction under each eighth, and wide enough for a finger to hit a mark — the tape is stretched over a real one
- *  (founder 13.11, #1315: «шаг больше… чуть растянутая, ничего страшного»; the token `tapeTick`) */
+/** the least px per mark (1/16″ or 1 mm; the token `tapeTick`, founder 13.11 #1315): a wider tape spreads one unit over its width (`tickFor`) */
 const TICK = component.tapeTick;
-/** tall enough for the marks, the fractions under them and the length under the inch, readable (founder 09.11) */
+/** tall enough for the marks, the two rows of fractions and the length at the foot, readable (founder 09.11) */
 const H_FULL = size.hitMin * 3;
 /** a short window (a phone of 667 pt with the number keyboard up): the strip is a little lower so the window's buttons stay above the keyboard (#1345) */
 const H_SHORT = size.hitMin * 2.5;
-/** a flick: the share of speed kept per millisecond, and the speed (marks per ms) at which it settles */
-const KEEP_PER_MS = 0.996;
-const STOP = 0.002;
 /** #4033: the window gets the tape's value at most this often while the finger moves (ms); the red length under the centre moves at once */
 const SEND_MS = 120;
 /** a move shorter than this is a tap, not a drag (px) */
 const MOVE_PX = space[1];
-/** labels this close to the centre go pale: a mark and a half each side — the red number under the centre reads at once */
-const NEAR_PX = TICK * 1.5 + spaceHalf.hair;
-/** a tap finds a number this many marks away at most */
-const NEAR = 4;
 /** the share of the tape's width shaded at each side */
 const FADE = 0.2;
-/** an arrow with nowhere to go */
-const OFF = 0.35;
+/** the longest short mark (the half): the rows of labels start under it */
+const HALF_H = 0.36;
 
-/** where a flick ends (marks): from `at` with `speed` marks/ms, slowing by KEEP_PER_MS each ms — the whole path */
-export const coastEnd = (at: number, speed: number) => (Math.abs(speed) < STOP ? at : at + speed / -Math.log(KEEP_PER_MS));
-
-/** one mark of a scale: its height (share of the tape), a number under it, bold */
+/** one mark of a scale: its height (share of the tape), the whole length at it, bold */
 export interface Mark {
   h: number;
   text?: string;
   bold?: boolean;
-  /** a fraction under a short mark (⅛ … ⅞), ½ bigger */
+  /** the label of a division inside the unit, in digits (1/16 … 15/16, 1 … 9 mm), every one (#1562) */
   frac?: string;
+  /** its row under the marks: 0 — the eighths (and the millimetres), 1 — the sixteenths between them, so neighbours never touch at 390 */
+  row?: 0 | 1;
+  /** ½ bigger */
   big?: boolean;
-  /** a mark too narrow for a label of its own (1/16″, 1 mm): its label only when it stands under the centre (#3319) */
-  sub?: string;
 }
 export type Scale = (k: number) => Mark;
+/** the marks in one whole unit: 16 sixteenths of an inch, 10 millimetres of a centimetre */
+export const SPAN = { sixteenths: 16, mm: 10 } as const;
 
-/** the fractions of an inch at the eighths, in digits as the length window writes them («3/8», never «⅜» — one record in one window:
- *  #3918, founder 09.12 #3319 «Дробь вводится цифрами»); the sixteenths between carry none (too narrow) */
-const EIGHTH = ["", "1/8", "1/4", "3/8", "1/2", "5/8", "3/4", "7/8"];
-/** the short marks between two inches, 1/16″ apart: the half longest, then the quarters, the eighths, the sixteenths shortest */
-const short = (k: number): Mark => ({ h: k % 8 === 0 ? 0.36 : k % 4 === 0 ? 0.3 : k % 2 === 0 ? 0.24 : 0.16, ...(k % 2 === 0 ? { frac: EIGHTH[(k % 16) / 2], big: k % 16 === 8 } : { sub: `${k % 16}/16` }) });
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** a sixteenth in lowest terms, in digits as the length window writes them (#3918, founder 09.12 #3319 «Дробь вводится цифрами»): 2 → «1/8» */
+export const sixteenthLabel = (k16: number): string => {
+  const g = gcd(k16, 16);
+  return `${k16 / g}/${16 / g}`;
+};
+/** the short marks inside an inch, 1/16″ apart: the half longest, then the quarters, the eighths, the sixteenths shortest; each labelled */
+const short = (k: number): Mark => {
+  const j = k % 16;
+  return { h: j % 8 === 0 ? HALF_H : j % 4 === 0 ? 0.3 : j % 2 === 0 ? 0.24 : 0.16, frac: sixteenthLabel(j), row: j % 2 ? 1 : 0, big: j === 8 };
+};
 /**
- * 1/16″ (founder 11.11): every inch with the whole length «25′ 6″» (founder 09.11: «на рулетке видно 25 фит 6 инчей,
- * потом тонкая настройка»), the feet bold «26′», the fractions between them shorter; a mark is 1/16″
+ * 1/16″ (founder 11.11): every inch with the whole length «25′ 6″» (founder 09.11: «на рулетке видно 25 фит 6 инчей, потом тонкая
+ * настройка»), the feet bold «26′», the fractions between them shorter; a mark is 1/16″
  */
 export const SIXTEENTHS_SCALE: Scale = (k) =>
-  k % 192 === 0
-    ? { h: 0.45, text: k ? `${k / 192}′` : undefined, bold: true }
-    : k % 16 === 0
-      ? { h: 0.45, text: `${Math.floor(k / 192)}′ ${(k / 16) % 12}″` }
-      : short(k);
+  k % 192 === 0 ? { h: 0.45, text: k ? `${k / 192}′` : undefined, bold: true } : k % 16 === 0 ? { h: 0.45, text: `${Math.floor(k / 192)}′ ${(k / 16) % 12}″` } : short(k);
 /** inches alone: every inch numbered as it is (no feet) */
 export const SIXTEENTHS_SCALE_IN: Scale = (k) => (k % 16 === 0 ? { h: 0.45, text: k ? `${k / 16}″` : undefined, bold: k % 192 === 0 } : short(k));
-/** millimetres: every centimetre with the whole length «102 cm», every 10 cm bold «1.1 m», the millimetres between */
+/** millimetres: every centimetre with the whole length «102 cm», every 10 cm bold «1.1 m»; the millimetres between numbered 1 … 9 (#1562) */
 export const MM_SCALE: Scale = (k) =>
-  k % 100 === 0 ? { h: 0.45, text: k ? `${k / 1000} m` : undefined, bold: true } : k % 10 === 0 ? { h: 0.45, text: `${k / 10} cm` } : { h: k % 5 === 0 ? 0.3 : 0.18, sub: `${k} mm` };
+  k % 100 === 0
+    ? { h: 0.45, text: k ? `${k / 1000} m` : undefined, bold: true }
+    : k % 10 === 0
+      ? { h: 0.45, text: `${k / 10} cm` }
+      : { h: k % 5 === 0 ? 0.3 : 0.18, frac: String(k % 10), row: 0 };
 
 /**
- * What stands under the tape's centre (founder 01.12.2026, #3319: «не красная полосочка… значения просто краснели и становились
- * жирными»): the label of the mark there — the length at an inch, the fraction at an eighth, its own «3/16» or «1234 mm» at a mark
- * too narrow for one — drawn red and bold (`tape.value`); where it is written: `frac` under the mark, `text` at the tape's foot.
- * Null: a mark with nothing to say (0).
+ * What stands under the tape's centre (founder 01.12.2026, #3319: «значения просто краснели и становились жирными»): the label of the
+ * mark there — the length at a whole unit, the division's own («3/16», «7») between — drawn red and bold (`tape.value`); where it is
+ * written: `frac` in its row under the mark, `text` at the tape's foot. Null: a mark with nothing to say (0).
  */
-export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null =>
-  m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : m.sub ? { label: m.sub, at: "frac" } : null;
+export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null => (m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : null);
 
-export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText, centreTextOf, sides = false }: {
+export function Tape({ marks, onMarks, max, scale, span, readout, testID, label, short: low, centreTextOf, sides = false }: {
   /** #4033: the red length under the centre for a value in marks — the tape writes it itself while the finger moves (the window gets the
-   *  value at most every `SEND_MS` and at the end, not at every mark); over `centreText` */
+   *  value at most every `SEND_MS` and at the end, not at every mark) */
   centreTextOf?: (marks: number) => string;
-  /** #3916: with `centreText`, the whole lengths at their marks stay beside it (ft+in: «25′ 6″» at every inch, founder 09.11) — only one
-   *  that would touch the red length is left out; without — none (metric, design-review #3319 №3) */
+  /** #3916: the whole lengths at the unit's two ends stay beside the red length (ft+in: «25′ 6″», founder 09.11) — only one that would
+   *  touch it is left out; without — none (metric, design-review #3319 №3) */
   sides?: boolean;
-  /** the yellow pill of the value under the tape; the length window has none (#3319 v3: the value is in the fields and red under the centre) */
-  pill?: boolean;
-  /** the red label under the centre says this instead of the mark's own (the metric length window: the whole «10 m 8 cm 5 mm», #3319 v3) */
-  centreText?: string;
   /** a short window: the lower strip (`H_SHORT`) */
   short?: boolean;
   /** the value in marks (1/16″ or mm) */
@@ -105,39 +95,58 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   onMarks: (k: number) => void;
   max: number;
   scale: Scale;
-  /** the value as the contractor reads it, big above the tape */
+  /** the marks in one whole unit (`SPAN`): the tape moves inside it */
+  span: number;
+  /** the value as the contractor reads it (VoiceOver, `data-value` on the web) */
   readout: string;
   testID: string;
   label: string;
-  stepLabels: { less: string; more: string };
 }) {
   const { c } = useTheme();
-  const H = short ? H_SHORT : H_FULL;
+  const reduce = useReducedMotion();
+  const H = low ? H_SHORT : H_FULL;
   const [w, setW] = useState(0);
+  const tick = tickFor(w, span, TICK);
   const v = Math.round(marks);
   const now = useRef({ v, onMarks });
   now.current = { v, onMarks };
-  // #4030: the tape is not made anew when the unit changes (its first frame drew no numbers) — the handlers read the scale's end here
-  const maxRef = useRef(max);
-  maxRef.current = max;
+  // #4030: the tape is not made anew when the unit changes (its first frame drew no numbers) — the handlers read these here
+  const live = useRef({ max, span, tick, w });
+  live.current = { max, span, tick, w };
+  /**
+   * The unit the tape shows (its first mark): the one the value is in — kept while the tape itself moved the value (at the stop 1″ the
+   * value is the next whole inch, the strip stays where it is); a value from the fields or another unit puts the strip at its own unit.
+   */
+  const base = useRef(unitOf(v, span));
+  const mine = useRef<number | null>(null);
+  const seen = useRef({ v, span });
+  if (seen.current.v !== v || seen.current.span !== span) {
+    if (v !== mine.current || seen.current.span !== span) base.current = unitOf(v, span);
+    seen.current = { v, span };
+  }
   const start = useRef(0);
-  /** where the tape is while the finger holds it or it runs on (between marks, past the ends with give); null — at v */
+  /** where the tape is while the finger holds it or it glides (between marks); null — at v */
   const [pos, setPos] = useState<number | null>(null);
-  /** where the finger touched (to tell a tap on a number from a drag) */
+  const posRef = useRef<number | null>(null);
+  const place = (f: number | null) => {
+    posRef.current = f;
+    setPos(f);
+  };
+  /** where the finger touched (to tell a tap on a division from a drag) */
   const touch = useRef(0);
-  const fling = useRef<number | null>(null);
+  const anim = useRef<number | null>(null);
   const stop = () => {
-    if (fling.current !== null) cancelAnimationFrame(fling.current);
-    fling.current = null;
+    if (anim.current !== null) cancelAnimationFrame(anim.current);
+    anim.current = null;
   };
   useEffect(() => stop, []);
-  // #4030: another unit — another scale: a running flick and a half-sent value are dropped, the tape stands on the new value at once
+  // #4030: another unit — another scale: a running glide and a half-sent value are dropped, the tape stands on the new value at once
   useEffect(() => {
     stop();
     pending.current = null;
-    setPos(null);
+    place(null);
   }, [scale]); // eslint-disable-line react-hooks/exhaustive-deps -- the scale is a module constant per unit
-  /** when the last tick was given (ms): a mark crossed gives one, a flick over many does not buzz (#1315) */
+  /** when the last tick was given (ms): a mark crossed gives one (#1315) */
   const lastTick = useRef(0);
   /** #4033: the mark the tape stands on now (ahead of the window's value while the finger moves), what is still to send, when it was sent */
   const shown = useRef(v);
@@ -147,14 +156,15 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   const send = (n: number) => {
     pending.current = null;
     lastSent.current = Date.now();
+    mine.current = n;
     if (n !== now.current.v) now.current.onMarks(n);
   };
-  /** the value the tape stands on goes to the window now (the end of a drag or a flick, a step) */
+  /** the value the tape stands on goes to the window now (the end of a drag or a glide, a step) */
   const flush = () => {
     if (pending.current !== null) send(pending.current);
   };
   const set = (k: number, at_once = false) => {
-    const n = settleAt(k, maxRef.current);
+    const n = settleAt(k, live.current.max);
     if (n !== shown.current) {
       const t = Date.now();
       // every mark crossed is felt in the hand (DS §15.6: the value changes by steps → `selection`)
@@ -170,6 +180,35 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
     } else if (at_once) flush();
     return n;
   };
+  const stops = () => stopsOf(base.current, live.current.span, live.current.max);
+  /** a tap on a division: the tape glides to it (`motion.durBase`, eased out; reduce motion — at once) */
+  const glide = (to: number) => {
+    stop();
+    const from = posRef.current ?? shown.current;
+    if (reduce || from === to) {
+      set(to, true);
+      place(null);
+      return;
+    }
+    let t0: number | null = null;
+    const step = (t: number) => {
+      if (t0 === null) t0 = t;
+      const s = (t - t0) / motion.durBase;
+      if (s >= 1) {
+        anim.current = null;
+        set(to, true);
+        place(null);
+        return;
+      }
+      const f = glideAt(from, to, s);
+      place(f);
+      set(f);
+      anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+  const glideRef = useRef(glide);
+  glideRef.current = glide;
   // in a sheet: the tape keeps its finger — the sheet's swipe to close never takes it over (#714)
   const hold = useSheetHold();
   const pan = useRef(
@@ -180,178 +219,143 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
       onPanResponderGrant: (e) => {
         hold.current = true;
         stop();
-        start.current = now.current.v;
+        start.current = posRef.current ?? shown.current;
         touch.current = e.nativeEvent.locationX;
       },
-      // the tape moves with the finger: dragged left, more of it comes out
+      // the tape moves with the finger (dragged left, more of it comes out), held at the unit's two stops
       onPanResponderMove: (_, g) => {
-        const f = pullAt(start.current, g.dx, TICK, maxRef.current);
-        setPos(f);
+        const { lo, hi } = stops();
+        const f = pullIn(start.current, g.dx, live.current.tick, lo, hi);
+        place(f);
         set(f);
       },
-      // let go while moving: it runs on, slowing, and settles on the nearest mark (the sample's inertia)
       // taken away (iOS: a scroll view around takes the touch): the tape settles on the mark it shows, it never stays between two (#2414)
       onPanResponderTerminate: () => {
         hold.current = false;
-        flush();
-        setPos(null);
+        set(posRef.current ?? shown.current, true);
+        place(null);
       },
       onPanResponderRelease: (_, g) => {
         hold.current = false;
-        // a tap, not a drag: on a number — the tape comes to it (the sample's click on a page)
-        if (Math.abs(g.dx) < MOVE_PX) {
-          setPos(null);
-          const k = start.current + (touch.current - widthRef.current / 2) / TICK;
-          for (let d = 0; d <= NEAR; d++) for (const s of [Math.round(k) + d, Math.round(k) - d]) if (scaleRef.current(s).text) return set(s, true);
-          return;
-        }
-        let at = Math.min(maxRef.current, Math.max(1, start.current - g.dx / TICK));
-        let speed = -g.vx / TICK;
-        let last: number | null = null;
-        const step = (t: number) => {
-          const ms = last === null ? 0 : t - last;
-          last = t;
-          at += speed * ms;
-          speed *= Math.pow(KEEP_PER_MS, ms);
-          const n = set(at);
-          setPos(at);
-          if (Math.abs(speed) < STOP || n <= 1 || n >= maxRef.current) {
-            flush();
-            setPos(null);
-            return stop();
-          }
-          fling.current = requestAnimationFrame(step);
-        };
-        if (Math.abs(speed) >= STOP) {
-          set(at);
-          fling.current = requestAnimationFrame(step);
-        } else {
-          set(at, true);
-          setPos(null);
-        }
+        const { lo, hi } = stops();
+        // a tap, not a drag: on a division — the tape comes to it
+        if (Math.abs(g.dx) < MOVE_PX) return glideRef.current(tapAt(start.current, touch.current - live.current.w / 2, live.current.tick, lo, hi));
+        // let go: it stays on the nearest mark (no run on — the fraction is found by hand, #1562)
+        set(pullIn(start.current, g.dx, live.current.tick, lo, hi), true);
+        place(null);
       },
     }),
   ).current;
 
-  const widthRef = useRef(0);
-  widthRef.current = w;
-  const scaleRef = useRef(scale);
-  scaleRef.current = scale;
   const at = pos ?? v;
   const cx = w / 2;
-  // the red length's size, the larger one (it is `title` on a whole inch): a side label is measured against the widest it can be
+  const centre = Math.round(at);
+  // the red length's size, the larger one (it is `title` on a whole unit): a side label is measured against the widest it can be
   const centreFs = font.size.title;
-  const centreStr = centreTextOf ? centreTextOf(Math.round(at)) : centreText;
-  const half = Math.ceil(cx / TICK) + 1;
+  const centreStr = centreTextOf?.(centre);
+  // the rows of the divisions' labels: under the longest short mark, the second a little lower (#1562: every division labelled, two rows at 390)
+  const rowY = [H * HALF_H + font.size.heading + spaceHalf.hair, H * HALF_H + font.size.heading + font.size.caption + spaceHalf.tight + spaceHalf.hair];
+  const footY = H - space[2];
+  const near = tick * 1.5 + spaceHalf.hair;
   const drawn = [];
-  // a sixteenth's own label under the centre («3/16») is wider than a mark: the eighths beside it step aside, never touch it (design-review #3319)
-  const wide = !!scale(Math.round(at)).sub;
-  for (let k = Math.max(0, Math.floor(at) - half); k <= Math.ceil(at) + half; k++) {
-    const x = cx + (k - at) * TICK;
+  for (let k = Math.max(0, base.current); k <= Math.min(max, base.current + span); k++) {
+    const x = cx + (k - at) * tick;
+    if (x < -tick || x > w + tick) continue;
     const m = scale(k);
-    // the label under the centre is red and bold (`tape.value`, below), its neighbours go pale (`mut`): it reads at once,
-    // nothing is drawn over the tape (founder 01.12.2026, #3319; was a red line, #2412)
-    const on = Math.abs(k - at) < 0.5;
-    const near = Math.abs(k - at) * TICK < NEAR_PX;
-    drawn.push(<Line key={`m${k}`} x1={x} y1={0} x2={x} y2={H * m.h} stroke={c.ink} strokeWidth={m.bold ? dt.runW / 2 : 1} />);
-    // the fraction under its mark (a real tape: 1/8 1/4 3/8 1/2 … in digits, #3918; 1/2 bigger)
-    if (m.frac && !on && !(wide && Math.abs(k - Math.round(at)) === 1)) {
-      const fy = H * m.h + font.size.caption + spaceHalf.hair;
+    const on = k === centre;
+    const close = Math.abs(k - at) * tick < near;
+    // the division under the centre: its own mark red, thin as it is (founder 09.12: «тонкая красная линия по центру рулетки»; rule 2 — `tape.value`)
+    drawn.push(<Line key={`m${k}`} x1={x} y1={0} x2={x} y2={H * m.h} stroke={on ? c.tape.value : c.ink} strokeWidth={m.bold ? dt.runW / 2 : component.hairline} />);
+    if (m.frac) {
+      const fs = m.big ? font.size.heading : m.row ? font.size.micro : font.size.caption;
       drawn.push(
-        <SvgText key={`f${k}`} x={x} y={fy} fontSize={m.big ? font.size.heading : font.size.caption} fontFamily={m.big ? font.families.bold : font.families.medium} fill={m.big && !near ? c.ink : c.mut} textAnchor="middle">
+        <SvgText
+          key={`f${k}`}
+          x={x}
+          y={rowY[m.row ?? 0]}
+          fontSize={fs}
+          fontFamily={on || m.big ? font.families.bold : font.families.medium}
+          fill={on ? c.tape.value : close ? c.mut : m.big ? c.ink : c.mut}
+          textAnchor="middle"
+        >
           {m.frac}
         </SvgText>,
       );
     }
-    // the whole length under the centre (centreText): in metric no side labels — cut at the edges and bigger than the value (design-review
-    // #3319 №3); in ft+in (`sides`) they stay where they do not touch the red length (#3916)
+    // the whole lengths at the unit's ends (ft+in, `sides`): where they do not touch the red length under the centre (#3916)
     const fs = m.bold ? font.size.title : font.size.heading;
     const clear = !centreStr || (sides && m.text ? sideClear(x - cx, textWidth(centreStr, centreFs), textWidth(m.text, fs), space[2]) : false);
     if (m.text && !on && clear) {
       drawn.push(
-        <SvgText key={`t${k}`} x={x} y={H - space[2]} fontSize={fs} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={near ? c.mut : c.ink} textAnchor="middle">
+        <SvgText key={`t${k}`} x={x} y={footY} fontSize={fs} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={close ? c.mut : c.ink} textAnchor="middle">
           {m.text}
         </SvgText>,
       );
     }
   }
-  // the red bold number right under the centre (rule 2, the 5th exception — the tape only)
-  const centre = Math.round(at);
+  // the whole length red and bold at the foot, right under the centre (rule 2 — `tape.value`, the tape only)
   const own = centreLabel(scale(centre));
-  const mid = centreStr ? { label: centreStr, at: "text" as const } : own;
-  if (mid) {
+  const foot = centreStr ?? (own?.at === "text" ? own.label : undefined);
+  if (foot) {
     const m = scale(centre);
-    const x = cx + (centre - at) * TICK;
-    const y = mid.at === "text" ? H - space[2] : H * m.h + font.size.caption + spaceHalf.hair;
-    const fs = mid.at === "text" ? (m.bold ? font.size.title : font.size.heading) : m.big ? font.size.heading : font.size.caption;
     drawn.push(
-      <SvgText key="centre" x={x} y={y} fontSize={fs} fontFamily={font.families.bold} fill={c.tape.value} textAnchor="middle">
-        {mid.label}
+      <SvgText key="centre" x={cx} y={footY} fontSize={m.text && m.bold ? font.size.title : font.size.heading} fontFamily={font.families.bold} fill={c.tape.value} textAnchor="middle">
+        {foot}
       </SvgText>,
     );
   }
+  /** VoiceOver and the keyboard: one mark (ten with Page ↑ ↓), and they may leave the unit — the strip goes with the value */
   const nudge = (d: number) => {
     stop();
-    set(shown.current + d, true);
+    const n = settleAt(shown.current + d, max);
+    if (n < base.current || n > base.current + span) base.current = unitOf(n, span);
+    set(n, true);
+    place(null);
   };
   return (
-    <View style={{ gap: space[1] }}>
-      <View
-        testID={testID}
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={label}
-        accessibilityValue={{ min: 1, max, now: v, text: readout }}
-        // the web: the value as `data-value` too (RN Web drops aria-valuetext; the length window has no pill to read it from, #3319)
-        {...({ dataSet: { value: readout } } as object)}
-        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-        onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === "increment" ? 1 : -1)}
-        onLayout={(e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))}
-        // the keyboard on a computer (the sample's): ← → one mark, Page ↑ ↓ ten, Home / End the ends
-        focusable
-        {...({
-          tabIndex: 0,
-          onKeyDown: (e: { key: string; preventDefault: () => void }) => {
-            const by: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 };
-            if (by[e.key] !== undefined) nudge(by[e.key]!);
-            else if (e.key === "Home") nudge(1 - v);
-            else if (e.key === "End") nudge(max - v);
-            else return;
-            e.preventDefault();
-          },
-        } as object)}
-        // a drag with a mouse must not select the numbers (the web)
-        style={{ height: H, borderRadius: radius.field, overflow: "hidden", backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, ...({ userSelect: "none" } as object) }}
-        {...pan.panHandlers}
-      >
-        {w > 0 ? (
-          <Svg width={w} height={H} pointerEvents="none">
-            <Defs>
-              <LinearGradient id={`${testID}-fade`} x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={c.ov} stopOpacity={1} />
-                <Stop offset={FADE} stopColor={c.ov} stopOpacity={0} />
-                <Stop offset={1 - FADE} stopColor={c.ov} stopOpacity={0} />
-                <Stop offset="1" stopColor={c.ov} stopOpacity={1} />
-              </LinearGradient>
-            </Defs>
-            {drawn}
-            {/* the tape runs into the dark at both sides (the sample's shade) */}
-            <Rect x={0} y={0} width={w} height={H} fill={`url(#${testID}-fade)`} />
-          </Svg>
-        ) : null}
-      </View>
-      {/* the value on the yellow pill right under the centre (the one place of `tape.mark*`); the steps ‹ › at the tape's two ends, away from it
-          (design-review #3066 №17: «‹ 12′ 7″ ›» side by side read as three buttons next to «Применить»). The pill is a label, not a control:
-          lower than a button (`controlSm`), no press, read as text (DS §3.4 п.2) */}
-      <RowView style={{ alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
-        <View testID={`${testID}-less`} style={{ opacity: v <= 1 ? OFF : 1 }}><IconButton icon="chevronLeft" label={stepLabels.less} onPress={v <= 1 ? undefined : () => nudge(-1)} /></View>
-        {pill ? (
-          <View testID={`${testID}-value`} accessibilityRole="text" style={{ paddingHorizontal: space[3], minHeight: size.controlSm, borderRadius: radius.pill, backgroundColor: c.tape.markFill, alignItems: "center", justifyContent: "center" }}>
-            <T v="button" tabular style={{ color: c.tape.markText }}>{readout}</T>
-          </View>
-        ) : null}
-        <View testID={`${testID}-more`} style={{ opacity: v >= max ? OFF : 1 }}><IconButton icon="chevronRight" label={stepLabels.more} onPress={v >= max ? undefined : () => nudge(1)} /></View>
-      </RowView>
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 1, max, now: v, text: readout }}
+      // the web: the value as `data-value` too (RN Web drops aria-valuetext, #3319); `data-tick` — px per mark (it follows the width, #1562)
+      {...({ dataSet: { value: readout, tick } } as object)}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+      onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === "increment" ? 1 : -1)}
+      onLayout={(e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))}
+      // the keyboard on a computer: ← → one mark, Page ↑ ↓ ten, Home / End the ends
+      focusable
+      {...({
+        tabIndex: 0,
+        onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+          const by: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 };
+          if (by[e.key] !== undefined) nudge(by[e.key]!);
+          else if (e.key === "Home") nudge(1 - v);
+          else if (e.key === "End") nudge(max - v);
+          else return;
+          e.preventDefault();
+        },
+      } as object)}
+      // a drag with a mouse must not select the numbers (the web)
+      style={{ height: H, borderRadius: radius.field, overflow: "hidden", backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, ...({ userSelect: "none" } as object) }}
+      {...pan.panHandlers}
+    >
+      {w > 0 ? (
+        <Svg width={w} height={H} pointerEvents="none">
+          <Defs>
+            <LinearGradient id={`${testID}-fade`} x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor={c.ov} stopOpacity={1} />
+              <Stop offset={FADE} stopColor={c.ov} stopOpacity={0} />
+              <Stop offset={1 - FADE} stopColor={c.ov} stopOpacity={0} />
+              <Stop offset="1" stopColor={c.ov} stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
+          {drawn}
+          {/* the tape runs into the dark at both sides (the sample's shade) */}
+          <Rect x={0} y={0} width={w} height={H} fill={`url(#${testID}-fade)`} />
+        </Svg>
+      ) : null}
     </View>
   );
 }
