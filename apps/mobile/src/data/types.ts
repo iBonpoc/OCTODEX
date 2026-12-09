@@ -990,7 +990,9 @@ export interface Company {
     /** #1304: the default «Terms & conditions» of a new estimate by the client's language — en is the fallback, es / ru optional */
     termsByLang?: Partial<Record<import("@/i18n/translate").DocLang, string>>;
   };
-  payment: { zelle?: string; checkPayableTo?: string };
+  /** invoiceDueDays (#3866, spec 82 §6, §14.3): «Срок оплаты счетов» — days from the invoice to its due date: 0 «при получении»
+   *  (absent — 0), 15, 30; server: companies.payment_settings.invoice_due_days. A change order's new invoice is due by it. */
+  payment: { zelle?: string; checkPayableTo?: string; invoiceDueDays?: number };
   licenses: CompanyLicense[];
   contacts: CompanyContact[];
   /** onboarding steps the owner chose to skip */

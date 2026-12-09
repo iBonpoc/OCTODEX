@@ -20979,8 +20979,9 @@ select public.change_order_approve(tst.co_id('508', 'a2'), 'manual', null, false
 reset role;
 select billed_invoice_id as t505_co1 from public.change_orders where id = tst.co_id('508', 'a1') \gset
 select billed_invoice_id as t505_co2 from public.change_orders where id = tst.co_id('508', 'a2') \gset
-select tst.ok((select (kind, status, total_cents, title) = ('progress', 'sent', 45000::bigint, 'CO-0001') from public.invoices where id = :'t505_co1'),
-              'T505 С7а the change order''s own invoice: progress, sent, $450.00');
+-- #3866: titled «Extra work #1 to estimate EST-…» in the client's language (the company's en here), not «CO-0001»
+select tst.ok((select (kind, status, total_cents, title) = ('progress', 'sent', 45000::bigint, 'Extra work #1 to estimate ' || (select number from public.estimates where id = tst.co_id('508', '51'))) from public.invoices where id = :'t505_co1'),
+              'T505 С7а the change order''s own invoice: progress, sent, $450.00, «Extra work #1 to estimate EST-…»');
 select tst.ok((select (total_cents, revision, payment_status) = (108000::bigint, 1, 'paid') from public.invoices where id = :'t505_fin'),
               'T505 С7а the paid final is not changed');
 select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('508', '31')) = 163000, 'T505 the contract $1,630.00');
@@ -22411,4 +22412,121 @@ select tst.ok(has_function_privilege('authenticated', 'app.invoice_tax_split(uui
               'T592 app.invoice_tax_split: authenticated executes, anon does not (rule 18)');
 rollback;
 \echo 'T589–T592 the change order''s invoice carries its own tax when the estimate had none (#3851) ok'
+-- T595–T600 (#3865, #3866; spec 82 §14.3 Ф4, Ф5, С16, С17): a final the client is paying (in part, a payment on its way) or
+-- that is overdue is never grown — a new invoice of the change order: due the day of approval + the company's «Срок оплаты
+-- счетов», titled in the client's language, sent, its letter queued. Ф3 (sent, nothing paid, not overdue) grows as before.
+-- T595 (С16): the estimate $1,200.00, a final $1,080.00 paid $100.00; +$450.00 → the final as it was, a new invoice $450.00.
+begin;
+select tst.co_fix('595', true, 120000);
+select tst.co_inv('595', 'final', 108000, 10000) as t595_fin \gset
+select revision as t595_rev from public.invoices where id = :'t595_fin' \gset
+reset role; select tst.co_as('595', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('595', 'a1'), tst.co_id('595', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select tst.ok((public.change_order_approve(tst.co_id('595', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('595', 'a1')), tst.co_ver(tst.co_id('595', 'a1'))) ->> 'invoice') = 'new',
+              'T595 a final paid in part: the change order makes a new invoice');
+reset role;
+select tst.ok((select (total_cents, revision)::text from public.invoices where id = :'t595_fin') = '(108000,' || :'t595_rev' || ')',
+              'T595 the final paid $100.00 is not changed: $1,080.00, no new revision');
+select tst.ok((select (i.total_cents, i.status)::text from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id
+                where c.id = tst.co_id('595', 'a1')) = '(45000,sent)',
+              'T595 the new invoice $450.00, sent');
+select tst.ok((select contract_total_cents from public.jobs where id = tst.co_id('595', '31')) = 165000, 'T595 the job''s sum $1,650.00');
+rollback;
+-- T596 (С16, С21): a final not paid, its due date yesterday by the company's day (Los Angeles) — overdue: a new invoice; a
+-- final due today is not overdue — it grows (Ф3).
+begin;
+select tst.co_fix('596', true, 120000);
+update public.companies set timezone = 'America/Los_Angeles' where id = tst.co_id('596', '01');
+select tst.co_inv('596', 'final', 108000) as t596_fin \gset
+update public.invoices set due_date = (now() at time zone 'America/Los_Angeles')::date - 1 where id = :'t596_fin';
+select revision as t596_rev from public.invoices where id = :'t596_fin' \gset
+reset role; select tst.co_as('596', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('596', 'a1'), tst.co_id('596', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select tst.ok((public.change_order_approve(tst.co_id('596', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('596', 'a1')), tst.co_ver(tst.co_id('596', 'a1'))) ->> 'invoice') = 'new',
+              'T596 an overdue final: a new invoice, not «grown and overdue at once»');
+reset role;
+select tst.ok((select total_cents from public.invoices where id = :'t596_fin') = 108000, 'T596 the overdue final is not changed');
+update public.invoices set due_date = (now() at time zone 'America/Los_Angeles')::date where id = :'t596_fin';
+select tst.co_as('596', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('596', 'a2'), tst.co_id('596', '31'), tst.co_doc(tst.co_line('b', '1', 10000)), null, 10000);
+select tst.ok((public.change_order_approve(tst.co_id('596', 'a2'), 'manual', null, false, tst.co_amt(tst.co_id('596', 'a2')), tst.co_ver(tst.co_id('596', 'a2'))) ->> 'invoice') = 'final',
+              'T596 a final due today (the company''s day) is not overdue: it grows (Ф3)');
+reset role;
+select tst.ok((select (total_cents, revision)::text from public.invoices where id = :'t596_fin') = '(118000,' || (:'t596_rev'::int + 1) || ')', 'T596 Ф3: the same final $1,180.00, a new revision');
+rollback;
+-- T597 (С16): a final not paid, a payment on its way (ACH pending) — a new invoice; the final as it was.
+begin;
+select tst.co_fix('597', true, 120000);
+select tst.co_inv('597', 'final', 108000) as t597_fin \gset
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key)
+values (tst.co_id('597', '01'), :'t597_fin', tst.co_id('597', '21'), 'ach', 108000, 'pending', gen_random_uuid()::text);
+reset role; select tst.co_as('597', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('597', 'a1'), tst.co_id('597', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select tst.ok((public.change_order_approve(tst.co_id('597', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('597', 'a1')), tst.co_ver(tst.co_id('597', 'a1'))) ->> 'invoice') = 'new',
+              'T597 a payment on its way: a new invoice');
+reset role;
+select tst.ok((select total_cents from public.invoices where id = :'t597_fin') = 108000, 'T597 the final the client is paying is not changed');
+rollback;
+-- T598 (С17): the company's terms Net 15, the client speaks Spanish and has an email; the final paid in full → the new
+-- invoice is due the day of approval + 15, titled «Trabajo adicional n.º 1 del presupuesto EST-…», its letter queued in es.
+begin;
+select tst.co_fix('598', true, 120000);
+update public.companies set payment_settings = coalesce(payment_settings, '{}') || '{"invoice_due_days": 15}', timezone = 'America/Los_Angeles'
+ where id = tst.co_id('598', '01');
+insert into public.contacts (id, company_id, customer_id, name, email, preferred_language, is_primary)
+values (tst.co_id('598', '23'), tst.co_id('598', '01'), tst.co_id('598', '21'), 'T598 Client', 'client598@t.test', 'es', true);
+update public.customers set primary_contact_id = tst.co_id('598', '23') where id = tst.co_id('598', '21');
+select tst.co_inv('598', 'final', 120000, 120000) as t598_fin \gset
+reset role; select tst.co_as('598', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('598', 'a1'), tst.co_id('598', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select public.change_order_approve(tst.co_id('598', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('598', 'a1')), tst.co_ver(tst.co_id('598', 'a1')));
+reset role;
+select tst.ok((select i.due_date from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('598', 'a1'))
+              = (now() at time zone 'America/Los_Angeles')::date + 15,
+              'T598 Net 15: due the day of approval + 15 days');
+select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('598', 'a1'))
+              = 'Trabajo adicional n.º 1 del presupuesto ' || (select number from public.estimates where id = tst.co_id('598', '51')),
+              'T598 the title in the client''s language, not «CO-0001»');
+select tst.ok((select (o.kind, o.lang, o.status, o.estimate_id = tst.co_id('598', '51'))::text from public.email_outbox o
+                where o.change_order_id = tst.co_id('598', 'a1')
+                  and o.invoice_id = (select billed_invoice_id from public.change_orders where id = tst.co_id('598', 'a1')))
+              = '(change_order_invoice,es,queued,t)',
+              'T598 the client''s letter is queued, in Spanish');
+rollback;
+-- T599 (С17): no terms set — «при получении» (the same day); junk terms count as 0; a client without an email: the
+-- invoice is sent all the same, the letter skipped_no_email; the title in the company's language (en).
+begin;
+select tst.co_fix('599', true, 120000);
+update public.companies set payment_settings = coalesce(payment_settings, '{}') || '{"invoice_due_days": "soon"}', timezone = 'America/Los_Angeles'
+ where id = tst.co_id('599', '01');
+select tst.co_inv('599', 'final', 120000, 120000);
+reset role; select tst.co_as('599', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('599', 'a1'), tst.co_id('599', '31'), tst.co_doc(tst.co_line('a', '5', 9000)), null, 45000);
+select public.change_order_approve(tst.co_id('599', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('599', 'a1')), tst.co_ver(tst.co_id('599', 'a1')));
+reset role;
+select tst.ok((select (i.due_date = (now() at time zone 'America/Los_Angeles')::date, i.status, i.sent_at is not null,
+                       i.title = 'Extra work #1 to estimate ' || (select number from public.estimates where id = tst.co_id('599', '51')))::text
+                 from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('599', 'a1'))
+              = '(t,sent,t,t)',
+              'T599 junk terms: due the same day; sent; titled in English');
+select tst.ok((select status from public.email_outbox where change_order_id = tst.co_id('599', 'a1')) = 'skipped_no_email',
+              'T599 no email: the letter skipped_no_email, the approval stays');
+rollback;
+-- T600 (Р2 + Ф5): a job of its own lines (no estimate), the final paid in full: the new invoice «Extra work #1» (no
+-- estimate number), the outbox row without an estimate; the office sees the row, a tech does not (as the signed copy).
+begin;
+select tst.co_fix('600', false, 100000);
+select tst.co_inv('600', 'final', 100000, 100000);
+reset role; select tst.co_as('600', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('600', 'a1'), tst.co_id('600', '31'), tst.co_doc(tst.co_line('a', '1', 5000)), null, 5000);
+select public.change_order_approve(tst.co_id('600', 'a1'), 'manual', null, false, tst.co_amt(tst.co_id('600', 'a1')), tst.co_ver(tst.co_id('600', 'a1')));
+select tst.ok((select count(*) from public.email_outbox where change_order_id = tst.co_id('600', 'a1') and estimate_id is null) = 1,
+              'T600 the office sees the letter of a job without an estimate');
+reset role; select tst.co_as('600', '13'); set role authenticated;
+select tst.ok((select count(*) from public.email_outbox where change_order_id = tst.co_id('600', 'a1')) = 0, 'T600 a tech does not see the outbox');
+reset role;
+select tst.ok((select i.title from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('600', 'a1')) = 'Extra work #1',
+              'T600 a job without an estimate: «Extra work #1»');
+rollback;
+\echo 'T595–T600 a final paid in part, on its way or overdue is not grown; the new invoice by the company''s terms (#3865, #3866) ok'
 \echo 'ALL TESTS PASSED'

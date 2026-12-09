@@ -9,6 +9,13 @@ const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const opt = (v: unknown) => (v === null || v === undefined || v === "" ? undefined : String(v));
 const addr = (r: Row, p: string): Address => ({ line1: s(r[`${p}line1`]), city: s(r[`${p}city`]), state: s(r[`${p}state`]), zip: s(r[`${p}zip`]) });
 
+/** «Срок оплаты счетов» (#3866): whole days 0..90 (the server's own clamp in change_order_approve_as); junk — 0 */
+export const invoiceDueDaysOf = (v: unknown): number => {
+  const n = typeof v === "string" && /^\d{1,2}$/.test(v) ? Number(v) : v;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? Math.min(n, 90) : 0;
+};
+const dueDaysFrom = (v: unknown): { invoiceDueDays?: number } => (v === undefined || v === null ? {} : { invoiceDueDays: invoiceDueDaysOf(v) });
+
 export function companyFromDb(r: Row, ein: string | undefined, licenses: Row[], contacts: Row[]): Company {
   const brand = (r.brand ?? {}) as { logo?: string; color?: string };
   const contract = (r.contract_settings ?? {}) as { insurance?: Company["insurance"]; cancel_email?: string };
@@ -17,7 +24,7 @@ export function companyFromDb(r: Row, ein: string | undefined, licenses: Row[], 
   // old single text is the English one
   const byLang = termsByLangFrom(est.terms_by_lang);
   if (est.terms_by_lang === undefined && !byLang.en && typeof est.terms === "string" && est.terms.trim()) byLang.en = cleanTerms(est.terms)!.trim();
-  const pay = (r.payment_settings ?? {}) as { zelle?: string; check_payable_to?: string };
+  const pay = (r.payment_settings ?? {}) as { zelle?: string; check_payable_to?: string; invoice_due_days?: unknown };
   const onb = (r.onboarding_state ?? {}) as { skipped?: string[] };
   const mailing = addr(r, "mailing_address_");
   return {
@@ -44,7 +51,7 @@ export function companyFromDb(r: Row, ein: string | undefined, licenses: Row[], 
     scheduleSettings: (r.schedule_settings as Company["scheduleSettings"] | null) ?? undefined,
     businessHours: (r.business_hours as Company["businessHours"] | null) ?? undefined,
     estimate: { validDays: est.valid_days ?? 7, depositBps: est.deposit_bps === undefined ? 1000 : est.deposit_bps, terms: est.terms, termsByLang: byLang },
-    payment: { zelle: pay.zelle, checkPayableTo: pay.check_payable_to },
+    payment: { zelle: pay.zelle, checkPayableTo: pay.check_payable_to, ...dueDaysFrom(pay.invoice_due_days) },
     licenses: licenses.map(licenseFromDb),
     contacts: contacts.sort((a, b) => Number(a.position ?? 0) - Number(b.position ?? 0)).map(contactFromDb),
     skipped: onb.skipped ?? [],
@@ -96,7 +103,8 @@ export function companyToDb(c: Company, stored: Row, tzChanged?: boolean) {
     brand: { ...((stored.brand as Row) ?? {}), logo: c.brand.logo ?? null, color: c.brand.color ?? null },
     contract_settings: { ...((stored.contract_settings as Row) ?? {}), insurance: c.insurance, cancel_email: n(c.cancelEmail) },
     estimate_settings: { ...((stored.estimate_settings as Row) ?? {}), valid_days: c.estimate.validDays, deposit_bps: c.estimate.depositBps, ...termsToDb(c) },
-    payment_settings: { ...((stored.payment_settings as Row) ?? {}), zelle: n(c.payment.zelle), check_payable_to: n(c.payment.checkPayableTo) },
+    // #3866: the terms only when the phone knows them (an older build's op never resets another admin's choice)
+    payment_settings: { ...((stored.payment_settings as Row) ?? {}), zelle: n(c.payment.zelle), check_payable_to: n(c.payment.checkPayableTo), ...(c.payment.invoiceDueDays !== undefined ? { invoice_due_days: invoiceDueDaysOf(c.payment.invoiceDueDays) } : {}) },
     onboarding_state: { ...((stored.onboarding_state as Row) ?? {}), skipped: c.skipped },
     // whom new leads go to: not here — company.save sends it by its own request (assigneeToSend, Р-7)
     lead_settings: { ...((stored.lead_settings as Row) ?? {}), ...(c.leadSettings ?? {}) },

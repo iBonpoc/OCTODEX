@@ -26,7 +26,7 @@ import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
 import { leadCols, type LeadPatch } from "@/cloud/leadCols";
 import { canMakeEstimateAt, keepCosts, leadEstimatePropertyId, serverSaysCosts } from "@/features/access";
-import { changeOrderWriter } from "@/features/changeOrder/changeOrderSheetRule";
+import { changeOrderWriter, coBillInvoices } from "@/features/changeOrder/changeOrderSheetRule";
 import { signTotalFor } from "@/cloud/legacyTotals";
 import { leadStatusToDb } from "@/cloud/statusMap";
 
@@ -53,7 +53,7 @@ import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSpl
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrder as approveChangeOrderMoney, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
+  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -2619,7 +2619,8 @@ export function StoreProvider({
           const undo = mutate("co.approve", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, signed: true, signedVia: method === "portal" ? ("portal" as const) : ("on_site" as const) } : c)) }), signedOp);
           return { ok: true, undo };
         }
-        const invoices = contractInvoices(d0, job.id).map((i) => ({ ...i, kind: i.kind ?? "final" }));
+        // Ф4 (#3865): a payment on its way or an overdue final makes a new invoice, as the server (coBillInvoices)
+        const invoices = coBillInvoices(d0, job.id);
         const money = approveChangeOrderMoney(job.amountCents, invoices, co!.amountCents);
         if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();
@@ -2628,13 +2629,22 @@ export function StoreProvider({
         // the job's sum and its final at once (the engine's approveChangeOrder, the server's rule); a final paid in full —
         // the new invoice of the change order is the server's (its id comes with the next load)
         const approveOp = a.op;
+        // Ф4, Ф5 (#3866): the new invoice of the change order — the cloud's comes from the server (change_order_approve_as:
+        // due by the company's terms, titled in the client's language, sent); the demo has no server — the same here
+        const fresh: ReturnType<typeof coNewInvoice> | undefined =
+          money.bill.kind === "new" && modeRef.current !== "cloud"
+            ? coNewInvoice(d0, job, co!, money.bill.totalCents, companyToday(), at, uid())
+            : undefined;
         const undo = mutate(
           "co.approve",
           (d) => ({
             ...d,
-            changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, status: "approved" as const, approvalMethod: method, approvedAt: at } : c)),
+            changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, status: "approved" as const, approvalMethod: method, approvedAt: at, ...(fresh ? { billedInvoiceId: fresh.id } : {}) } : c)),
             jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
-            invoices: fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices,
+            invoices: [
+              ...(fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices),
+              ...(fresh ? [fresh] : []),
+            ],
           }),
           approveOp,
         );

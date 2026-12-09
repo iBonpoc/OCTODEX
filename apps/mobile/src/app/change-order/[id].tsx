@@ -20,7 +20,7 @@ import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
 import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
-import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
+import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
@@ -149,6 +149,9 @@ export default function ChangeOrderScreen() {
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const lang = tFor(docLanguageFor(db, { customerId: job.customerId }));
   const sub = sumCents([co.amountCents, -co.taxCents]);
+  // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
+  const newInvoice = co.status === "draft" || co.status === "sent" ? newInvoiceCents(db, job.id, co.amountCents) : null;
+  const yesNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
   return (
     <ObjectScreen
       testID="co-screen"
@@ -167,7 +170,7 @@ export default function ChangeOrderScreen() {
       statusLine
       // «Одна ДС» №4 (DS §1751 п.1, #2995): the sum first in the status line, as the invoice; the tech — no sum
       subtitle={[showMoney ? signed(co.amountCents) : null, co.number, how].filter(Boolean).join(" · ")}
-      main={main ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main" } : undefined}
+      main={main ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main", ...(yesNote && (main.key === "agree" || main.key === "sign") ? { reason: yesNote, note: true } : {}) } : undefined}
       sections={[]}
       section=""
       onSection={() => {}}

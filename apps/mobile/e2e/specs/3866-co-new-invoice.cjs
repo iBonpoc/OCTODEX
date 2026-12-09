@@ -1,0 +1,85 @@
+/**
+ * e2e 3866 — a change order's new invoice (#3865, #3866; spec 82 §14.3 Ф3, Ф4, С16, С17), every view, by testID:
+ * - «Настройки компании → Документы»: «Срок оплаты счетов» — «При получении» by default, «15 дней» chosen and saved;
+ * - demo j4 (opened again: «Завершена» is #3868), its final INV-0102 sent, not paid, not due yet (Ф3): the sheet's step says nothing of a new invoice (the
+ *   final grows);
+ * - the final paid $100.00 (Ф4): over «Добавить · +$X» the note «Новый счёт $X уйдёт клиенту» (rule 5: seen before the tap);
+ *   «Добавить» → the final as it was, a new invoice of the change order — sent, due today + 15 (the company's day), titled
+ *   «… #N …» in the client's language, never «CO-0001».
+ */
+const { sheetGone, waited } = require("../sheet.cjs");
+const { addDays, dayKey } = require("../companyTime.cjs");
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const kept = (fn, arg) => p.waitForFunction(fn, arg, { timeout: 4000 });
+
+  // С17: the company's terms
+  await h.go("/company/documents");
+  await tid("co-invoice-due-0").waitFor({ timeout: 8000 });
+  await h.shot("terms-default");
+  await tid("co-invoice-due-15").click();
+  await h.click("Сохранить");
+  h.expect(await waited(kept(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.company?.payment?.invoiceDueDays === 15)), "«Срок оплаты счетов» 15 дней is saved");
+
+  // the final of j4: not paid, not due yet (rule 19: a date the calendar never passes)
+  await h.seed("octo.e2e.noop", 1);
+  await p.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    raw.db.invoices = raw.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: 0, dueDate: "2999-12-31" } : i));
+    raw.db.payments = (raw.db.payments ?? []).filter((x) => x.invoiceId !== "i2");
+    // the demo's j4 is done: change orders there are #3868 — here an open job of the same final
+    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j4" ? { ...j, status: "scheduled" } : j));
+    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
+  });
+  const openSheet = async () => {
+    await h.go("/job/j4");
+    await tid("job-screen-create").waitFor({ timeout: 8000 });
+    await tid("job-screen-create").getByRole("button").first().click();
+    await tid("menu-items").waitFor({ timeout: 3000 });
+    await tid("job-create-changeOrder").click();
+    await tid("chg-sheet").waitFor({ timeout: 4000 });
+    await tid("chg-from-catalog").click();
+    await p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first().click();
+    await tid("chg-lines").waitFor({ timeout: 4000 });
+  };
+  // Ф3: the final grows — no new invoice to tell of
+  await openSheet();
+  const note0 = (await p.getByTestId("chg-add-reason").locator("visible=true").count()) ? await tid("chg-add-reason").innerText() : "";
+  h.expect(!/Новый счёт/.test(note0), `Ф3: no «Новый счёт» over the step (${note0})`);
+  await h.shot("f3-no-note");
+
+  // Ф4: the final paid $100.00
+  await h.seed("octo.e2e.noop", 1);
+  await p.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    raw.db.invoices = raw.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: 10000 } : i));
+    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
+  });
+  const db0 = await h.db();
+  const fin0 = db0.invoices.find((i) => i.id === "i2").totalCents;
+  const ids0 = (db0.changeOrders ?? []).map((c) => c.id);
+  await openSheet();
+  const note = await tid("chg-add-reason").innerText();
+  const label = await tid("chg-add").innerText();
+  const sum = (label.match(/\+(\$[\d,.]+)/) || [])[1];
+  h.expect(!!sum && note.includes(`Новый счёт ${sum} уйдёт клиенту`), `Ф4: «Новый счёт ${sum} уйдёт клиенту» over «${label}» (${note})`);
+  await h.shot("f4-note");
+  await tid("chg-add").click();
+  await sheetGone(p);
+  const approved = () => kept(([ids]) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => c.jobId === "j4" && c.status === "approved" && c.billedInvoiceId && !ids.includes(c.id)), [ids0]);
+  h.expect(await waited(approved()), "Ф4: approved, with its own invoice");
+  const db1 = await h.db();
+  const co = db1.changeOrders.find((c) => c.jobId === "j4" && !ids0.includes(c.id));
+  const inv = db1.invoices.find((i) => i.id === co.billedInvoiceId);
+  h.expect(db1.invoices.find((i) => i.id === "i2").totalCents === fin0, "С16: the final paid in part is not changed");
+  h.expect(inv && inv.totalCents === co.amountCents && !!inv.sentAt && inv.paidCents === 0, "С16: the new invoice of the change order, sent");
+  // the page's clock (E2E_NOW may move it), the company's day
+  const today = dayKey(await p.evaluate(() => Date.now()));
+  h.expect(inv.dueDate === addDays(today, 15), `С17: due the day of approval + 15 (${inv.dueDate})`);
+  h.expect(/(Extra work #|Доп\. работы №|Trabajo adicional n\.º )\d+/.test(inv.title) && !/CO-\d/.test(inv.title), `the title in the client's language (${inv.title})`);
+  await h.go(`/invoice/${inv.id}`);
+  h.expect(await waited(p.getByText(inv.title).locator("visible=true").first().waitFor({ timeout: 6000 })), "the new invoice opens with its title");
+  await h.shot("new-invoice");
+};

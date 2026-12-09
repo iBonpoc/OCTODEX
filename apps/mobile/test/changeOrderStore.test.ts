@@ -53,6 +53,8 @@ import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrderLine, DB } from "../src/data/types";
+import { companyToday } from "../src/features/zone";
+import { changeOrderInvoiceDue } from "@octo/estimating-engine";
 
 type Value = {
   db: DB; mode: string; role: string;
@@ -93,13 +95,14 @@ const open = async (mutateDb?: (d: DB) => DB) => {
 };
 
 const line = (q: string, cents: number): ChangeOrderLine => ({ id: `l${q}${cents}`, name: "Outlet install", quantity: q, unitPriceCents: cents });
-// a job of its own (no estimate, no tax), contract $1,200.00, a sent final $1,080.00 not paid
+// a job of its own (no estimate, no tax), contract $1,200.00, a sent final $1,080.00 not paid, not due yet (rule 19: never
+// a date the calendar passes — a past due date makes it overdue, spec 82 §14.3 Ф4)
 const withJob = (d: DB): DB => {
   const job = d.jobs[0]!;
   return {
     ...d,
     jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, estimateId: undefined, taxEnabled: false, amountCents: 120000 } : j)),
-    invoices: d.invoices.filter((i) => i.jobId !== job.id).concat([{ id: "fin", customerId: d.customers[0]!.id, jobId: job.id, kind: "final", title: "Final", totalCents: 108000, subtotalCents: 108000, taxCents: 0, paidCents: 0, dueDate: "2026-12-01", sentAt: "2026-11-01" } as never]),
+    invoices: d.invoices.filter((i) => i.jobId !== job.id).concat([{ id: "fin", customerId: d.customers[0]!.id, jobId: job.id, kind: "final", title: "Final", totalCents: 108000, subtotalCents: 108000, taxCents: 0, paidCents: 0, dueDate: "2999-12-31", sentAt: "2026-11-01" } as never]),
     payments: (d.payments ?? []).filter((p) => !d.invoices.some((i) => i.id === p.invoiceId && i.jobId === job.id)),
   };
 };
@@ -135,6 +138,59 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     expect(valueOf(r).db.jobs).toEqual(before.jobs);
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+  });
+  it("С16 (#3865). ДАНО итоговый $1,080.00 оплачен на $100.00. КОГДА одобрены доп. работы +$450.00. ТОГДА итоговый не изменился, заведён новый счёт $450.00 — отправлен, «Доп. работы №1»", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      return { ...x, invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 10000 } : i)) };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(108000);
+    expect(d.jobs.find((j) => j.id === job.id)!.amountCents).toBe(165000);
+    const co = d.changeOrders!.find((c) => c.id === id)!;
+    const fresh = d.invoices.find((i) => i.id === co.billedInvoiceId)!;
+    expect(fresh).toMatchObject({ jobId: job.id, kind: "progress", totalCents: 45000, paidCents: 0 });
+    expect(fresh.sentAt).toBeTruthy();
+    // the client's language (the demo's client — the company's en): «Extra work #N», never «CO-0001»; no estimate — no «to estimate»
+    expect(fresh.title).toMatch(/^Extra work #\d+$/);
+  });
+  it("С16 (#3865). ДАНО итоговый не оплачен, но просрочен. КОГДА +$450.00. ТОГДА итоговый не растёт (не «вырос и сразу просрочен»), новый счёт", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      return { ...x, invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, dueDate: "2000-01-01" } : i)) };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(108000);
+    expect(d.invoices.find((i) => i.id === d.changeOrders!.find((c) => c.id === id)!.billedInvoiceId)!.totalCents).toBe(45000);
+  });
+  it("С17 (#3866). ДАНО «Срок оплаты счетов» компании 15 дней, итоговый оплачен полностью. КОГДА +$450.00. ТОГДА срок нового счёта = день одобрения + 15", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      return {
+        ...x,
+        company: x.company ? { ...x.company, payment: { ...x.company.payment, invoiceDueDays: 15 } } : x.company,
+        invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 108000 } : i)),
+      };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    const fresh = d.invoices.find((i) => i.id === d.changeOrders!.find((c) => c.id === id)!.billedInvoiceId)!;
+    expect(fresh.dueDate).toBe(changeOrderInvoiceDue(companyToday(), 15));
+    expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(108000);
   });
   it("С15. ДАНО отправленные доп. работы в демо. КОГДА клиент подписал на /p/ (method portal). ТОГДА одобрены «по ссылке»; без подписи — отказ", async () => {
     const r = await open(withJob);
