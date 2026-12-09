@@ -42,8 +42,8 @@ exports.run = async (h) => {
     }, KEY);
   const field = (id) => tid(id).locator("input");
   /** the unit at the end of the number (#675): a tap → the menu at it → a unit; the menu goes, the field is there */
-  const pickUnit = async (name) => {
-    await tid("quick-length-unit").click();
+  const pickUnit = async (name, at = "quick-length") => {
+    await tid(`${at}-unit`).click();
     const item = p.getByRole("menuitem", { name, exact: true });
     await item.waitFor({ timeout: 3000 });
     await item.click();
@@ -217,19 +217,26 @@ exports.run = async (h) => {
     const tapLabel = async (text) => {
       const box = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: text }).first().boundingBox();
       await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await waitFor(async () => /\d/.test(await field("attr-length-ft").inputValue().catch(() => "")), `the column holds the length of «${text}»`);
+      await waitFor(async () => /\d/.test(await field("attr-length-in").inputValue().catch(() => "")), `the column holds the length of «${text}»`);
       await settle(p);
       h.expect((await tid("quick-length").count()) === 0, `«${text}» tapped: no length window over the column`);
     };
     await tapLabel("21′ 8″");
-    h.expect((await field("attr-length-ft").inputValue()) === "21" && (await field("attr-length-in").inputValue()) === "8", "the column: 21 ft 8 in");
-    // mm in the column: 1000 → 39⅜″; 3000 → 118⅛″ (the sixteenth nearest 118.11″)
-    await tid("attr-length-unit-mm").click();
+    // #3919 + #3913: «дюймы» picked in the window above — the column opens in them too (one unit on the canvas)
+    h.expect((await tid("attr-length-ft").count()) === 0 && (await field("attr-length-in").inputValue()) === "260", "the column: 260 in, in the unit picked in the window");
+    await pickUnit("фут + дюйм", "attr-length");
+    await waitFor(async () => (await field("attr-length-ft").inputValue().catch(() => "")) === "21" && (await field("attr-length-in").inputValue()) === "8", "the column in ft+in: 21 ft 8 in");
+    // #3913: the column is the length window's body — the unit's menu at the title, the tape with its value red under the centre, no yellow pill
+    h.expect((await tid("attr-length-tape").count()) === 1 && (await tid("attr-length-tape-value").count()) === 0, "the column: the tape, no yellow pill");
+    h.expect((await tid("attr-length-frac").count()) === 1, "the column: the fraction typed by digits, as in the window");
+    // mm in the column: 1000 → 39⅜″; 3000 → 118⅛″ (the sixteenth nearest 118.11″); the tape steps by 1 mm there
+    await pickUnit("мм", "attr-length");
+    h.expect((await tid("attr-length-tape").count()) === 1, "the column in mm: the tape in mm");
     await field("attr-length-mm").fill("1000");
     await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 39.375), "the column: 1000 mm → 39⅜″");
     await field("attr-length-mm").fill("3000");
     await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 118.125), "the column: 3000 mm → 118⅛″");
-    await tid("attr-length-unit-ftin").click();
+    await pickUnit("фут + дюйм", "attr-length");
     await tapLabel("9′ 10⅛″");
     h.expect((await runs()).length === 4 && (await runs()).some((r) => r.geom?.lengthIn === 118.125), "a label tapped changes nothing");
   }
