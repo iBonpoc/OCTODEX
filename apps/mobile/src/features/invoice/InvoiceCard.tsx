@@ -280,7 +280,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       )}
       {canRemind ? (
         <Card>
-          <ToggleRow testID="invoice-auto-remind" label={t("proto.money.autoRemind")} caption={t("proto.money.autoRemindCaption")} value={auto} onChange={setAuto} />
+          <ToggleRow variant="row" testID="invoice-auto-remind" label={t("proto.money.autoRemind")} caption={t("proto.money.autoRemindCaption")} value={auto} onChange={setAuto} />
         </Card>
       ) : null}
     </GroupedList>
