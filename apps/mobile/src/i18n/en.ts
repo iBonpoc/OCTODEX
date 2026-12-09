@@ -3093,13 +3093,13 @@ export const en: Dict = {
   "ds.scr.rows": "Estimate rows and lists",
   "ds.scr.rowsHint": "Dragging — feel it; the «Photo» tile, tax, an estimate row, the swipe.",
   "ds.where.rows": "Settings → Design system → Estimate rows and lists",
-  // DS §12.11 showcase (BUILD-PLAN §1 поток А)
+  // prototype v2 showcase (BUILD-PLAN §1 поток А)
   "ds.scr.proto": "Screen parts",
   "ds.scr.protoHint": "Object header, quick actions, main step, summary and disclosure; list rows, week, tiles",
   "ds.where.proto": "Settings → Design system → Screen parts",
   "ds.sec.protoObject": "Object: header and actions",
   "ds.sec.protoLists": "List and calendar",
-  // visual language v2 showcase (design/gorix-ds/GORIX-DS.md §12.12, 21.11)
+  // visual language v2 showcase (docs/design/visual-v2.html, 21.11)
   "ds.sec.protoV2": "Visual language",
   "ds.v2.enRoute": "On my way",
   "ds.v2.finish": "Finish",
@@ -3158,7 +3158,7 @@ export const en: Dict = {
   "ds.proto.debt": "Owes",
   "ds.proto.lastVisit": "Last visit",
   "ds.proto.pressed": "(showcase) {x}",
-  // DS §12.11: screen templates (BUILD-PLAN §1 поток Г)
+  // prototype v2: screen templates (BUILD-PLAN §1 поток Г)
   "tpl.more": "More actions",
   "tpl.confirmTitle": "{x}?",
   "tpl.confirmText": "This cannot be undone.",

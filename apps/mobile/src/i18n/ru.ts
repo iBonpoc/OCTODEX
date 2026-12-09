@@ -3092,13 +3092,13 @@ export const ru = {
   "ds.scr.rows": "Строки и списки сметы",
   "ds.scr.rowsHint": "Перетаскивание — почувствовать; плитка «Фото», налог, строка сметы, смахивание.",
   "ds.where.rows": "Настройки → Дизайн-система → Строки и списки сметы",
-  // DS §12.11 showcase (BUILD-PLAN §1 поток А)
+  // prototype v2 showcase (BUILD-PLAN §1 поток А)
   "ds.scr.proto": "Детали экранов",
   "ds.scr.protoHint": "Шапка объекта, быстрые действия, главный шаг, сводка и раскрытие; строки списка, неделя, плитки",
   "ds.where.proto": "Настройки → Дизайн-система → Детали экранов",
   "ds.sec.protoObject": "Объект: шапка и действия",
   "ds.sec.protoLists": "Список и календарь",
-  // visual language v2 showcase (design/gorix-ds/GORIX-DS.md §12.12, 21.11)
+  // visual language v2 showcase (docs/design/visual-v2.html, 21.11)
   "ds.sec.protoV2": "Визуальный язык",
   "ds.v2.enRoute": "В пути",
   "ds.v2.finish": "Завершить",
@@ -3157,7 +3157,7 @@ export const ru = {
   "ds.proto.debt": "Долг",
   "ds.proto.lastVisit": "Последний визит",
   "ds.proto.pressed": "(витрина) {x}",
-  // DS §12.11: screen templates (BUILD-PLAN §1 поток Г)
+  // prototype v2: screen templates (BUILD-PLAN §1 поток Г)
   "tpl.more": "Ещё действия",
   "tpl.confirmTitle": "{x}?",
   "tpl.confirmText": "Это нельзя отменить.",
