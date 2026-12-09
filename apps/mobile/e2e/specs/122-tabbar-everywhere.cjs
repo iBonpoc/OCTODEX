@@ -33,7 +33,7 @@ exports.run = async (h) => {
     await p.waitForTimeout(700);
     h.expect(/^\/client\//.test(new URL(p.url()).pathname), `a client card from the tab (${p.url()})`);
     h.expect((await bars()) === 1, "the card opened from the tab has the bar");
-    await p.getByRole("tab", { name: "План", exact: true }).click();
+    await p.getByRole("tab", { name: "Календарь", exact: true }).click();
     await p.waitForTimeout(700);
     h.expect(new URL(p.url()).pathname === "/plan", `the tab from the card → /plan (${p.url()})`);
     const after1 = await len();
@@ -42,7 +42,7 @@ exports.run = async (h) => {
       await p.waitForTimeout(500);
       await p.locator('[data-testid^="client-row-c"]:not([data-testid^="client-row-call-"]):visible').first().click();
       await p.waitForTimeout(600);
-      await p.getByRole("tab", { name: "План", exact: true }).click();
+      await p.getByRole("tab", { name: "Календарь", exact: true }).click();
       await p.waitForTimeout(600);
     }
     h.expect((await len()) <= after1 + 4, `the history does not grow without limit (${after1} → ${await len()})`);

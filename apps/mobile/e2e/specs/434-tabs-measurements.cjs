@@ -22,7 +22,7 @@ exports.run = async (h) => {
   h.expect(/Демо · данные только на этом устройстве/.test(demo ?? ""), `the demo mark says «на этом устройстве» (${demo})`);
   if (wide) {
     await tid("side-nav").first().waitFor({ timeout: 8000 });
-    h.expect((await tid("side-plan").count()) === 1, "off: «План» in the side menu");
+    h.expect((await tid("side-plan").count()) === 1, "off: «Календарь» in the side menu");
     h.expect(/^Сообщения$/.test((await tid("side-messages").first().innerText()).trim()), "the side menu says «Сообщения»");
   } else {
     await tid("tab-bar").first().waitFor({ timeout: 8000 });
@@ -32,7 +32,7 @@ exports.run = async (h) => {
     await tid("home-profile").first().click();
     await tid("more-group-work").first().waitFor({ timeout: 8000 });
     h.expect(/^Сообщения$/m.test((await tid("more-messages").first().innerText()).trim()), "«Ещё» says «Сообщения»");
-    h.expect((await tid("more-plan").count()) === 0, "off: no «План» tile in «Ещё» (it is a tab)");
+    h.expect((await tid("more-plan").count()) === 0, "off: no «Календарь» tile in «Ещё» (it is a tab)");
   }
 
   await h.go("/company/modules/gutters");
@@ -41,14 +41,14 @@ exports.run = async (h) => {
   await h.go("/today");
   if (wide) {
     await tid("side-module-gutters-list").first().waitFor({ timeout: 8000 }); // on: «Gutters» in the side menu
-    h.expect((await tid("side-plan").count()) === 1, "on: «План» stays in the side menu");
+    h.expect((await tid("side-plan").count()) === 1, "on: «Календарь» stays in the side menu");
     await h.shot("side");
     return;
   }
   await tid("tab-module-gutters-list").first().waitFor({ timeout: 8000 }); // on: the module's tab
   h.expect((await tid("tab-module-gutters-list").first().innerText()).trim() === "Gutters", "the module's tab is named «Gutters» (not «Замеры»)");
   const on = await tabIds();
-  h.expect(JSON.stringify(on) === JSON.stringify(["tab-home", "tab-module-gutters-list", "tab-clients", "tab-finance", "tab-leads"]), `on: five tabs, «Gutters» in the place of «План» (${on.join(", ")})`);
+  h.expect(JSON.stringify(on) === JSON.stringify(["tab-home", "tab-module-gutters-list", "tab-clients", "tab-finance", "tab-leads"]), `on: five tabs, «Gutters» in the place of «Календарь» (${on.join(", ")})`);
   await h.shot("tabs");
   // «План» went to «Ещё» (the avatar): its tile opens the Plan; no tab claims it (no «Ещё» tab in v2 — none is lit)
   await tid("home-profile").first().click();
