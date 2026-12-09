@@ -102,9 +102,9 @@ exports.run = async (h) => {
     return { left: w.right <= m.left, sameRow: Math.abs((w.top + w.bottom) / 2 - (m.top + m.bottom) / 2) < 8 };
   });
   h.expect(days && days.left && days.sameRow, `all day: «Дней» on the left of its stepper (${JSON.stringify(days)})`);
-  await h.sheet().getByText("Со временем", { exact: true }).locator("visible=true").first().click();
+  await h.sheet().getByRole("switch", { name: "Весь день" }).locator("visible=true").first().click(); // #3940: off = with a time
   await vis("ev-start").waitFor({ timeout: 3000 });
-  h.expect((await h.sheet().getByText("Кто", { exact: true }).locator("visible=true").count()) === 1, "«Кто» over the chips stays a caption");
+  h.expect((await h.sheet().getByText("Кто", { exact: true }).locator("visible=true").count()) === 1, "«Кто» is said once (the people field)");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click();
   await vis("ev-title-error").waitFor({ timeout: 3000 });
   // the focus moved to the empty name: wait until its label has gone up onto the frame's top line

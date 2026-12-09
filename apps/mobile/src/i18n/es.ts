@@ -6087,6 +6087,7 @@ export const es: Dict = {
   "ds.cw.crewSmall": "Equipo de 4 — menú junto al campo",
   "ds.cw.crewBig": "Equipo de 20 — hoja con búsqueda",
   "ds.cw.crewMany": "Varias de 20 — hoja con marcas",
+  "ds.cw.whoAll": "Un evento: «Toda la empresa» como primera fila, con su propio icono (formulario de evento, #3940)",
   "ds.cw.crew": "Cuadrilla",
   "ds.cw.statusTitle": "StatusMenu — estado en la insignia",
   "ds.cw.statusHint": "El estado se ve con icono y palabra. La insignia con «⌄» abre un menú: verbos, sin marcas. Sin «›» — el estado cambia al instante, aviso «Deshacer». «›» — se abre el siguiente paso. Lo peligroso — al final, en rojo. El paso principal es el botón de abajo, no está en el menú.",
