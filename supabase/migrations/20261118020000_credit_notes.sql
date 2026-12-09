@@ -5,7 +5,7 @@
 -- (owner/admin/office), in parts and mixed. Paid invoices never change (§14.5).
 --
 -- Rule 16, step 1 only — additions: two tables, refunds.credit_note_id, invoices.credited_cents, 'credit_note' in the
--- numbering's and three in the notifications' kinds (lists only grow); every other function is create or replace with its
+-- numbering's kinds (the list only grows); every other function is create or replace with its
 -- signature kept (old builds call the same doors). The old code change_order_below_billed stays — for a minus larger than
 -- the whole job (the contract below 0).
 -- Rule 18: the new public functions — revoke all from public, anon (and authenticated where only service_role calls);
@@ -28,20 +28,19 @@
 -- * public.credit_note_apply, public.credit_note_auto, app.credit_autoapply (t44 on invoices: an invoice sent takes the
 --   client's «credit the next» notes — the same job first, then the same address, then any; the oldest note first).
 -- * a refund by a credit note failed (app.refund_unwind / stripe_refund_settle set it failed or canceled): t45 on refunds
---   gives its part back to the credit note (open again) and tells the office (credit_note.refund_failed); refund_unwind
+--   gives its part back to the credit note (open again); refund_unwind
 --   itself is not changed — the trigger sees every way a refund fails.
 -- * an invoice voided with credits (tg_invoice_guard: a credit is not money; t43): the credits are voided, the credit note
 --   is open again.
 -- Tests: core_rls.sql T602–T616 (С19a, С19c–С19m); upgrade/20261118020000_* (С19i); engine creditNote.test.ts.
 
--- ---- 0. The kinds (shared lists: only additions) --------------------------------------------------------------------
+-- The office's notices (credit_note.created / applied / refund_failed: their icons and words are the app's — wave 3,
+-- spec 82 §15.7) are not written yet: «Требует внимания» reads the open credit notes themselves (wave 2).
+
+-- ---- 0. The kind of number (a shared list: only an addition) --------------------------------------------------------------------
 alter table app.company_numbering drop constraint if exists company_numbering_doc_type_check;
 alter table app.company_numbering add constraint company_numbering_doc_type_check
   check (doc_type in ('estimate', 'job', 'invoice', 'receipt', 'purchase_order', 'change_order', 'lead', 'customer', 'credit_note'));
-alter table public.notifications drop constraint if exists notifications_kind_check;
-alter table public.notifications add constraint notifications_kind_check
-  check (kind in ('estimate.viewed', 'estimate.client_signed', 'estimate.approved', 'deposit.paid', 'invoice.paid',
-                  'credit_note.created', 'credit_note.applied', 'credit_note.refund_failed'));
 
 -- ---- 1. The credit note and its credits ----------------------------------------------------------------------------
 create table public.credit_notes (
@@ -684,7 +683,7 @@ create trigger t43_credit_void after update of status on public.invoices
   for each row when (new.status = 'void' and old.status <> 'void') execute function app.tg_credit_void();
 
 -- t44: an invoice sent (born sent, or a draft sent now) takes the client's «credit the next» notes, the oldest first;
--- the office is told «Зачтено $X в INV-…». The recalc mark of the caller is kept (record_visit_payment, the approval).
+-- the recalc mark of the caller is kept (record_visit_payment, the approval).
 create or replace function app.tg_credit_autoapply()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare n public.credit_notes; v_take bigint; v_mark text := current_setting('app.invoice_recalc', true);
@@ -700,9 +699,6 @@ begin
     v_take := least(n.amount_cents - n.refunded_cents - n.applied_cents, app.credit_invoice_owes(new.id));
     exit when v_take <= 0;
     perform app.credit_apply_row(n.id, new.id, v_take, null);
-    insert into public.notifications (company_id, kind, job_id, invoice_id, payload)
-    values (n.company_id, 'credit_note.applied', new.job_id, new.id,
-            jsonb_build_object('credit_note_id', n.id, 'number', n.number, 'amount_cents', v_take, 'invoice', new.number));
   end loop;
   perform set_config('app.invoice_recalc', coalesce(v_mark, ''), true);
   return null;
@@ -713,20 +709,13 @@ create trigger t44_credit_autoapply after insert or update of status on public.i
   for each row when (new.status = 'sent') execute function app.tg_credit_autoapply();
 
 -- t45: a refund by a credit note changed (born, failed, canceled, tied by stripe-refund): the credit note's sums again; a
--- failed one is open again and the office is told «Возврат CN-… не прошёл» (С19k). refund_unwind is not changed: every way
+-- failed one is open again (С19k). refund_unwind is not changed: every way
 -- a refund fails (stripe_refund_settle, the webhook, the Edge Function's sweep) ends in this row's status.
 create or replace function app.tg_credit_refund()
 returns trigger language plpgsql security definer set search_path = '' as $$
-declare n public.credit_notes;
 begin
   if new.credit_note_id is null then return null; end if;
-  n := app.credit_note_sync(new.credit_note_id);
-  if tg_op = 'UPDATE' and new.status in ('failed', 'canceled') and old.status not in ('failed', 'canceled') then
-    insert into public.notifications (company_id, kind, job_id, payload)
-    values (n.company_id, 'credit_note.refund_failed', n.job_id,
-            jsonb_build_object('credit_note_id', n.id, 'number', n.number, 'amount_cents', new.amount_cents,
-                               'remaining_cents', n.amount_cents - n.refunded_cents - n.applied_cents));
-  end if;
+  perform app.credit_note_sync(new.credit_note_id);
   return null;
 end;
 $$;
@@ -1044,13 +1033,6 @@ begin
       end if;
     end loop;
     select * into cn from public.credit_notes where id = cn.id;
-    if cn.status = 'open' then
-      insert into public.notifications (company_id, kind, job_id, payload)
-      values (cn.company_id, 'credit_note.created', cn.job_id,
-              jsonb_build_object('credit_note_id', cn.id, 'number', cn.number, 'amount_cents', cn.amount_cents,
-                                 'remaining_cents', cn.amount_cents - cn.refunded_cents - cn.applied_cents,
-                                 'customer', (select c.display_name from public.customers c where c.id = cn.customer_id)));
-    end if;
   end if;
 
   return jsonb_build_object('status', 'approved', 'id', co.id, 'number', co.number, 'contract_total_cents', j.contract_total_cents,
