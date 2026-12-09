@@ -847,6 +847,7 @@ export const en: Dict = {
   "ue.nOptions": "Options: {n}",
   "ue.lines": "Lines: {n}",
   "portal.estimate": "Estimate",
+  "portal.document": "Document",
   "portal.for": "For",
   "portal.date": "Date",
   "portal.choose": "Choose an option",
