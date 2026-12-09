@@ -154,3 +154,16 @@ export function lenText(inches: number, unit: LenUnit, w?: MetricWords): string 
  * a first digit 2–9 can not be followed by another (inches are under 12), «0» is complete, «1» waits for 10/11; two digits are complete.
  */
 export const inchesDone = (text: string): boolean => /^[02-9]$/.test(text) || /^1[01]$/.test(text);
+
+/**
+ * #3920: the fields a wrong input is in — they get the red frame (DS §11 п.2), the words stand under the row. A length out of range
+ * («len») is the whole row's: every field of the unit.
+ */
+export function badFields(bad: LenBad, unit: LenUnit): readonly LenField[] {
+  if (bad === null) return [];
+  if (bad === "in12") return ["in"];
+  if (bad === "frac") return ["frac"];
+  if (bad === "cm100") return ["cm"];
+  if (bad === "mm10") return ["mm"];
+  return FIELDS_OF[unit];
+}

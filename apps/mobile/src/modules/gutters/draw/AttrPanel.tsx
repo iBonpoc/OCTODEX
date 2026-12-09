@@ -11,12 +11,13 @@ import { sizeText } from "../sizeText";
 import { Children, useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { NumberBar } from "@/ui/numberField";
-import { FIELDS_OF, ftInText, inchesDone, isMetric, lenText, lenVals, marksOf, normFrac, readVals, valsMm, valsOfMarks, type LenField, type LenVals } from "./lenFields";
+import { badFields, FIELDS_OF, ftInText, inchesDone, isMetric, lenText, lenVals, marksOf, normFrac, readVals, valsMm, valsOfMarks, type LenField, type LenVals } from "./lenFields";
 import { measureAfterKeyboard } from "./afterKeyboard";
-import { component, size as sizes, space } from "@octo/design-tokens";
+import { component, font, size as sizes, space } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { useI18n } from "@/i18n";
 import { Button, Segmented, StatusChip, Stepper, TextField } from "@/ui/controls";
+import { FieldError } from "@/ui/requiredForm";
 import { Collapsible } from "@/ui/collapsible";
 import type { PickerItem } from "@/ui/pickerSheet";
 import { SelectField } from "@/ui/selectField";
@@ -337,6 +338,7 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
           onBlurText={frac ? () => { setVals((v) => ({ ...v, frac: normFrac(v.frac ?? "") })); setFracLeft(true); } : undefined}
           onSubmit={() => next(f)}
           focusNow={focusN[f]}
+          invalid={!!hint && badFields(hint, unit).includes(f)}
           autoFocus={f === fields[0]}
           selectOnFocus
           chain={f !== fields[fields.length - 1]}
@@ -359,8 +361,14 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
         <View testID="quick-length-fields">
           <RowView style={{ gap: space[1], alignItems: "flex-end", flexWrap: "wrap" }}>{fields.map((f) => field(f))}</RowView>
         </View>
-        {unit === "in" && read.len !== null ? <View testID="quick-length-in-eq"><T v="caption" tone="mut">{t(k("len.inEq"), { len: ftInText(read.len) })}</T></View> : null}
-        {hint ? <View testID="quick-length-bad"><StatusChip status="warn" label={t(k(`len.bad.${hint}`))} soft /></View> : null}
+        {/* #3920: one line kept under the fields — the wrong input's words (the field itself framed red) or «= 13′ 3 1/2″»; nothing jumps */}
+        <View style={{ minHeight: Math.round(font.size.caption * font.lineHeight.body), justifyContent: "center" }}>
+          {hint ? (
+            <View testID="quick-length-bad"><FieldError text={t(k(`len.bad.${hint}`))} /></View>
+          ) : unit === "in" && read.len !== null ? (
+            <View testID="quick-length-in-eq"><T v="caption" tone="mut">{t(k("len.inEq"), { len: ftInText(read.len) })}</T></View>
+          ) : null}
+        </View>
         <TapeStrip
           key={unit}
           marks={marks}
