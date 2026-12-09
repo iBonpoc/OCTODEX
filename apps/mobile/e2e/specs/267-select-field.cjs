@@ -84,4 +84,5 @@ exports.run = async (h) => {
   await p.getByTestId("showcase-select-long-picker").locator("visible=true").waitFor({ state: "detached", timeout: 3000 });
   await p.waitForFunction(() => /a12/.test(document.querySelector('[data-testid="showcase-select-long"]')?.textContent ?? ""), null, { timeout: 3000 });
   await p.setViewportSize(vp);
+
 };
