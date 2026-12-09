@@ -6125,6 +6125,8 @@ export const ru = {
   "chg.fabHint": "Добавить к этой работе: строки, согласие клиента",
   // #3760 wave 1 — the word after the label of an optional field (DS §11 п.4)
   "w3760.optional": "необязательно",
+  // #3772 (fields wave 2): the city field says its format — the example is not shown under a floating label
+  "w3772.cityStateZip": "Город, штат, ZIP",
   "chg.title": "Доп. работы",
   "chg.add": "Добавить",
   "chg.signAdd": "Подписать и добавить",

@@ -1709,7 +1709,7 @@ function RevealOnTick({ tick, target }: { tick: number; target: React.RefObject<
 /** the lines' frame: no card of its own — the rows draw their group's card (`groupLook`); a missing list is framed in `bad` */
 function ListFrame({ empty, missing, children }: { empty: boolean; missing: boolean; children: ReactNode }) {
   const { c } = useTheme();
-  return <View style={{ gap: 0, ...(empty ? { display: "none" } : null), ...(missing ? { borderWidth: component.hairline, borderColor: c.status.bad.fill, borderRadius: radius.card } : null) }}>{children}</View>;
+  return <View style={{ gap: 0, ...(empty ? { display: "none" } : null), ...(missing ? { borderWidth: component.hairline, borderColor: c.status.bad.text, borderRadius: radius.card } : null) }}>{children}</View>; // #3772: the missing frame is the error colour, as a wrong field
 }
 
 /** #2387: a line of a group takes the group card's edge (ui/groupedList) — its ground and the corners of the first and the last line */

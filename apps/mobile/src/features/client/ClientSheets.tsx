@@ -103,6 +103,7 @@ export function PeopleEditSheet({
         valueType="phone"
         noteFor={(_r, k) => (k === 0 && p.phones.length > 1 ? t("person.primary") : undefined)}
         placeholder={t("person.phone")}
+        fieldLabel={t("co.phone")}
         addLabel={t("cw4.addPhone")}
         removeLabel={t("cw4.removePhone")}
         menuTitle={t("cw4.menu")}
@@ -120,6 +121,7 @@ export function PeopleEditSheet({
         valueType="email"
         noteFor={(_r, k) => (k === 0 && p.emails.length > 1 ? t("person.primary") : undefined)}
         placeholder={t("person.email")}
+        fieldLabel={t("co.email")}
         addLabel={t("cw4.addEmail")}
         removeLabel={t("cw4.removeEmail")}
         menuTitle={t("person.email")}
