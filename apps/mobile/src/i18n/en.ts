@@ -6081,6 +6081,7 @@ export const en: Dict = {
   "ds.cw.crewSmall": "Team of 4 — menu at the field",
   "ds.cw.crewBig": "Team of 20 — sheet with search",
   "ds.cw.crewMany": "Several of 20 — sheet with checks",
+  "ds.cw.whoAll": "An event: «Whole company» as the first row — with its own icon (the event form, #3940)",
   "ds.cw.crew": "Crew",
   "ds.cw.statusTitle": "StatusMenu — status at the badge",
   "ds.cw.statusHint": "The status shows as an icon and a word. A badge with “⌄” opens a menu: verbs, no checks. No “›” — the status changes at once, toast “Undo”. “›” — the next step opens. Dangerous — last, in red. The main step is the button at the bottom, not in the menu.",

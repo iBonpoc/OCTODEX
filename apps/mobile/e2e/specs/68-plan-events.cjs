@@ -78,9 +78,9 @@ exports.run = async (h) => {
   const off2 = db.calendarEvents.find((e) => e.id === off.id);
   h.expect(off2.title === "T68 vacation" && off2.startsAt === off.startsAt && off2.endsAt === off.endsAt, `the same two days, a new name (${JSON.stringify(off2)})`);
 
-  // «Со временем»: a day off at 9:00 for 60 min
+  // «Весь день» off (with a time): a day off at 9:00 for 60 min
   await p.getByText(/T68 vacation/).first().click(); await p.waitForTimeout(400);
-  await h.sheet().getByRole("radio", { name: "Со временем", exact: true }).click(); await p.waitForTimeout(200);
+  await h.sheet().getByRole("switch", { name: "Весь день" }).click(); // #3940: «Весь день» off = with a time await p.waitForTimeout(200);
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(500);
   db = await h.db();
   const off3 = db.calendarEvents.find((e) => e.id === off.id);
