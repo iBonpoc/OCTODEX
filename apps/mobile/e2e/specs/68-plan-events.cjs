@@ -47,7 +47,10 @@ exports.run = async (h) => {
   await openAdd(h, "plan-create-time-off");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click();
   await h.expectText(/Выберите, чей это выходной/, "a day off needs a person — said after a try");
-  await h.sheet().getByRole("radio", { name: "Ivan Sokolov", exact: true }).click(); await p.waitForTimeout(200);
+  // #3940: «Кто» is a people field — open it and pick Ivan
+  const ivan = (await h.db()).members.find((m) => m.name === "Ivan Sokolov").id;
+  await h.sheet().getByTestId("ev-who-button").click();
+  await p.locator(`[data-testid="ev-who-${ivan}"], [data-testid="ev-who-picker-${ivan}"]`).locator("visible=true").first().click(); await p.waitForTimeout(200);
   await h.sheet().getByRole("button", { name: "Дней +1", exact: true }).click(); await p.waitForTimeout(200);
   await h.shot("timeoff-form");
   await expectOneAccent(h, "the day-off form, all day", '[aria-modal="true"]');
