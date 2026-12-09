@@ -74,8 +74,6 @@
 | `c.drawing.story.1` | `#A0327A` | `#FF8FD0` |
 | `c.drawing.story.2` | `#7A3DB8` | `#D59BFF` |
 | `c.drawing.story.3` | `#0B6E50` | `#7CEBC6` |
-| `c.tape.markFill` | `#E2C15E` | `#E2C15E` |
-| `c.tape.markText` | `#1C1A12` | `#1C1A12` |
 | `c.tape.value` | `#9A2C22` | `#F09A90` |
 
 ## Повышение контраста (`highContrast`) — когда в системе включено «Повышение контраста»

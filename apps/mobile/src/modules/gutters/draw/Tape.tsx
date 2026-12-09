@@ -14,7 +14,6 @@ import { haptics } from "@/ui/haptics";
 import { pullAt, settleAt, sideClear, textWidth, tickDue } from "./tapeMath";
 import { useTheme } from "@/theme/ThemeProvider";
 import { IconButton } from "@/ui/controls";
-import { T } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
 import { useSheetHold } from "@/ui/overlays";
 
@@ -85,12 +84,10 @@ export const MM_SCALE: Scale = (k) =>
 export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null =>
   m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : m.sub ? { label: m.sub, at: "frac" } : null;
 
-export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText, sides = false }: {
+export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, centreText, sides = false }: {
   /** #3916: with `centreText`, the whole lengths at their marks stay beside it (ft+in: «25′ 6″» at every inch, founder 09.11) — only one
    *  that would touch the red length is left out; without — none (metric, design-review #3319 №3) */
   sides?: boolean;
-  /** the yellow pill of the value under the tape; the length window has none (#3319 v3: the value is in the fields and red under the centre) */
-  pill?: boolean;
   /** the red label under the centre says this instead of the mark's own (the metric length window: the whole «10 m 8 cm 5 mm», #3319 v3) */
   centreText?: string;
   /** a short window: the lower strip (`H_SHORT`) */
@@ -100,7 +97,7 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   onMarks: (k: number) => void;
   max: number;
   scale: Scale;
-  /** the value as the contractor reads it, big above the tape */
+  /** the value as a screen reader says it (`accessibilityValue`, `data-value` on the web) */
   readout: string;
   testID: string;
   label: string;
@@ -301,16 +298,10 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
           </Svg>
         ) : null}
       </View>
-      {/* the value on the yellow pill right under the centre (the one place of `tape.mark*`); the steps ‹ › at the tape's two ends, away from it
-          (design-review #3066 №17: «‹ 12′ 7″ ›» side by side read as three buttons next to «Применить»). The pill is a label, not a control:
-          lower than a button (`controlSm`), no press, read as text (DS §3.4 п.2) */}
+      {/* the steps ‹ › at the tape's two ends (design-review #3066 №17); no yellow pill between them — the value is in the fields and red
+          under the centre (#3319 v3; the pill and its tokens `tape.mark*` are gone, #3913) */}
       <RowView style={{ alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
         <View testID={`${testID}-less`} style={{ opacity: v <= 1 ? OFF : 1 }}><IconButton icon="chevronLeft" label={stepLabels.less} onPress={v <= 1 ? undefined : () => nudge(-1)} /></View>
-        {pill ? (
-          <View testID={`${testID}-value`} accessibilityRole="text" style={{ paddingHorizontal: space[3], minHeight: size.controlSm, borderRadius: radius.pill, backgroundColor: c.tape.markFill, alignItems: "center", justifyContent: "center" }}>
-            <T v="button" tabular style={{ color: c.tape.markText }}>{readout}</T>
-          </View>
-        ) : null}
         <View testID={`${testID}-more`} style={{ opacity: v >= max ? OFF : 1 }}><IconButton icon="chevronRight" label={stepLabels.more} onPress={v >= max ? undefined : () => nudge(1)} /></View>
       </RowView>
     </View>

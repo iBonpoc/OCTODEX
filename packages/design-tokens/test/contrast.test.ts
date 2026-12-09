@@ -165,16 +165,11 @@ describe.each(names)("%s drawing canvas (founder О3: storeys by colour + «эт
   });
 });
 
-describe.each(names)("%s tape measure (founder 09.11, #674: the number under the mark on a pill like the main button)", (name) => {
+describe.each(names)("%s tape measure (#3319: the number under the centre red and bold; no yellow pill since #3913)", (name) => {
   const c = themes[name];
-  it("the number on its pill ≥ 4.5:1", () => expect(ratio(parse(c.tape.markText), parse(c.tape.markFill))).toBeGreaterThanOrEqual(4.5));
   // the number under the centre, red and bold (#3319, the 5th exception of rule 2): text on the tape — 4.5:1, the theme's «bad» red
   it("the red number under the centre ≥ 4.5:1 to the tape", () => expect(ratio(parse(c.tape.value), parse(c.ovSolid))).toBeGreaterThanOrEqual(4.5));
   it("the red number is the theme's status red (`status.bad.text`)", () => expect(c.tape.value.toLowerCase()).toBe(c.status.bad.text.toLowerCase()));
-  it("the pill is the main button's colours", () => {
-    expect(c.tape.markFill.toLowerCase()).toBe(c.acc.toLowerCase());
-    expect(c.tape.markText.toLowerCase()).toBe(c.onAcc.toLowerCase());
-  });
 });
 
 describe("print contrast on paper (documents for the client: text ≥ 4.5:1)", () => {
