@@ -15,7 +15,7 @@ index 5ee28a52a..ac4a9f1e5 100644
 @@ -635,7 +637,7 @@ export function Sheet({
                ) : null}
                {title || onBack ? (
-                 // the one header's sheet kind (visual-v2 «Шторка»): the title 22/700 on the left, «×» 32 on the right
+                 // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
 -                <SheetHead title={title} onClose={() => requestClose()} closeLabel={t("common.close")} back={onBack ? { label: t("common.back"), onPress: onBack } : undefined} />
 +                <SheetHead hideClose={hideClose} title={title} onClose={() => requestClose()} closeLabel={t("common.close")} back={onBack ? { label: t("common.back"), onPress: onBack } : undefined} />
                ) : (

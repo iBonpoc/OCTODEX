@@ -76,8 +76,8 @@ const SECTION_LABEL: Record<Section, DictKey> = {
 };
 
 /**
- * Работа — the «Объект» template (BUILD-SPEC §2.5, object-cards.html «Работа», wireframes-v2 №6).
- * Screen's job: what is with the job and its next step — the same object system as the client (visual v2 «Объект», #2350):
+ * Работа — the «Объект» template (BUILD-SPEC §2.5, object-cards.html «Работа», design/gorix-ds/GORIX-DS.md §12.11 №6).
+ * Screen's job: what is with the job and its next step — the same object system as the client (DS §12.12 «Объект», #2350):
  * the one header «Bathroom remodel | ◷ Запланирована» («Клиент ›» only when «‹» does not already name him) → QuickActions row
  * «Позвонить · SMS · Маршрут · Фото» → the «Сейчас» card: the next visit and who, the address small (→ «Маршрут»), the three
  * figures «Смета · Оплачено · Остаток» (the office) and the ONE main step inside by the state table (§2.5; the technician on his
@@ -302,7 +302,7 @@ export default function JobScreen() {
 
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
-  /* ---------- «Сейчас»: the next visit, the address small, the figures, the one step inside (v2 «Объект») ---------- */
+  /* ---------- «Сейчас»: the next visit, the address small, the figures, the one step inside (DS «Объект») ---------- */
   const exact = showMoney ? jobFigures(j, invoices) : null;
   // the trio in whole dollars adds up (#3631): «Остаток» is the difference of the shown sums
   const figs = exact ? wholeFigures(exact) : null;

@@ -1,7 +1,7 @@
 const { todayKey, dayKey } = require("../companyTime.cjs");
 /**
  * Seam S12 ↔ S15 (wave 8): a payment recorded on an owed invoice shows up in «Оплаты» today, and when it pays the invoice in full
- * the invoice leaves the debts and the debts go down by exactly that amount. Prototype v2 (#2350): by testID — the invoice's main
+ * the invoice leaves the debts and the debts go down by exactly that amount. DS §12.11 (#2350): by testID — the invoice's main
  * step `invoice-take-payment`, the rows `invoice-row-<id>` / `payment-row-<id>`, the tiles «Ждёт оплаты» + «Просрочено».
  */
 // #3029/#3030 (founder 27.11): a list row is an overview — whole dollars (`whole`); `money` with cents — for the documents

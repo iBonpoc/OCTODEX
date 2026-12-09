@@ -33,7 +33,7 @@ import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { EditorScreen } from "@/ui/templates";
 
 /**
- * Новый / правка клиента — шаблон «Редактор» (prototype v2, wireframes-v2 «Новый клиент», LAYOUT-RULES §3): fields in groups with
+ * Новый / правка клиента — шаблон «Редактор» (DS §12.11, design/gorix-ds/GORIX-DS.md §12.11 «Новый клиент», LAYOUT-RULES §3): fields in groups with
  * their titles, labels over the fields, the name as a pair «Имя · Фамилия» in a row, the street and the city in a row; ONE step
  * «Создать клиента» / «Сохранить» pinned at the bottom (EditorScreen), always active (DS §11 п.3, #3348): the hint over it says the
  * first thing missing; a press with a missing field puts the error under every one and scrolls to the first (`useRequiredForm`);

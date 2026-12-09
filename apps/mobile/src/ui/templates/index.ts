@@ -1,4 +1,4 @@
-/** The five screen templates of prototype v2 (BUILD-PLAN §1 поток Г) and their shared types. */
+/** The five screen templates of DS §12.11 (BUILD-PLAN §1 поток Г) and their shared types. */
 export * from "./types";
 export { OverviewScreen, type OverviewScreenProps } from "./OverviewScreen";
 export { ListScreen, type ListScreenProps } from "./ListScreen";

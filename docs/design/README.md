@@ -15,14 +15,14 @@
 |---|---|
 | `BUILD-PLAN.md` | План сборки живого прототипа GoRix по каркасам v2 |
 | `BUILD-SPEC.md` | Спецификация вёрстки прототипа GoRix |
-| `DS-V2-COMPLETENESS.md` | ДС v2 — полнота, оверлеи, утечки (аудит 21.11.2026) |
+| `design/gorix-ds/GORIX-DS.md §23а` | ДС v2 — полнота, оверлеи, утечки (аудит 21.11.2026) |
 | `LAYOUT-RULES.md` | Правила вёрстки GoRix |
 | `README.md` | Материалы дизайна (`docs/design/`) — оглавление раздела |
 | `SCREEN-SPECS.md` | Спецификация экранов v2 — что именно стоит на каждом экране |
 | `palette-contrast.md` | Палитра GoRix — проверка контраста (WCAG 2.x) |
 
-Исследование и дебаты выбора направления 20.11 (`2026-11-20-direction/`) и 12 ревью каркасов 21.11 (`review-2026-11-21/`) — в архиве `../archive/design-2026-11-21/` с 02.12.2026 (#3382).
+Исследование и дебаты выбора направления 20.11 (`2026-11-20-direction/`) и 12 ревью каркасов 21.11 (`review-2026-11-21/`) — в архиве `design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)` с 02.12.2026 (#3382).
 
-Старые каркасы и макеты 20–21.11 (`SCREENS.md`, `wireframes.html`, `wireframes-v2.html`, `visual-v1.html`, `accent-options.html`, `accent-picker.html`) — в архиве `../archive/design-2026-11-21/` с 02.12.2026 (#3382); заменены `GORIX-DS.md` и `visual-v2.html`.
+Старые каркасы и макеты 20–21.11 (`SCREENS.md`, `wireframes.html`, `design/gorix-ds/GORIX-DS.md §12.11`, `visual-v1.html`, `accent-options.html`, `accent-picker.html`) — в архиве `design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)` с 02.12.2026 (#3382); заменены `GORIX-DS.md` и `design/gorix-ds/GORIX-DS.md §12.12`.
 
-Страницы `*.html` (`accent-options`, `accent-picker`, `client-card`, `object-cards`, `palette`, `visual-v1`, `visual-v2`, `wireframes`, `wireframes-v2`) — пробные макеты для выбора вида; открываются в браузере.
+Страницы `*.html` (`accent-options`, `accent-picker`, `client-card`, `object-cards`, `palette`, `visual-v1`, `design/gorix-ds/GORIX-DS.md §12.12`, `wireframes`, `design/gorix-ds/GORIX-DS.md §12.11`) — пробные макеты для выбора вида; открываются в браузере.

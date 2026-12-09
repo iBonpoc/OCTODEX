@@ -22,7 +22,7 @@ exports.run = async (h) => {
   };
   const { sheetGone } = require("../sheet.cjs");
   const openMenu = async () => {
-    await tid("est-list-create").getByRole("button").click(); // v2: the header's «＋» (ListScreen `create`)
+    await tid("est-list-create").getByRole("button").click(); // DS: the header's «＋» (ListScreen `create`)
     await tid("est-list-add-template").click();
   };
 

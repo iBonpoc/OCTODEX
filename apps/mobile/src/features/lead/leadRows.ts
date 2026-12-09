@@ -1,5 +1,5 @@
 /**
- * The words of a lead in the prototype v2 list and object (wireframes-v2 №16, object-cards «Лид»): pure, no React.
+ * The words of a lead in the DS §12.11 list and object (design/gorix-ds/GORIX-DS.md §12.11 №16, object-cards «Лид»): pure, no React.
  * - `fmtWait` — «12 мин», «3 ч», «2 дн» (`waitShort`);
  * - `leadWaitLabel` — how long the client waits for our reply, the StatusPill on the right of the row («12 мин»), null when it is not our reply;
  * - `leadRowLine` — the one line under the name: «где он сейчас · что нужно · город» (a new lead — only «что · город»: the pill says the wait).
@@ -20,7 +20,7 @@ export function leadWaitLabel(turn: LeadTurn, t: Tr): string | null {
 }
 
 /**
- * Where the wait stands in the row (wireframes-v2 №16 «сколько минут без ответа — первым словом строки»; audit 2.3 «плашка — только
+ * Where the wait stands in the row (design/gorix-ds/GORIX-DS.md §12.11 №16 «сколько минут без ответа — первым словом строки»; audit 2.3 «плашка — только
  * где горит»): late (`bad`) — a StatusPill on the right; in time — the first word of the line, no pill (the name keeps its room at 390).
  */
 export function leadWaitPlace(turn: LeadTurn): "pill" | "line" | null {

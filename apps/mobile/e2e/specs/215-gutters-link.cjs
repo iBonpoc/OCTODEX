@@ -94,7 +94,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("draw-to-lead").count()) === 1, "«Привязать» again");
   // its toast stands above the toolbar (#1819: it lay on the toolbar); the chips are either clear of it or stepped aside under it —
   // a toolbar at the bottom gives the chips' row to the toast (#3895, #3830 п.10: the chips unseen, their place kept)
-  // (v2 #2211: a stack of up to three toasts, the newest on top — every one of them stands above; the lowest is checked)
+  // (DS #2211: a stack of up to three toasts, the newest on top — every one of them stands above; the lowest is checked)
   await tid("toast-text").first().waitFor({ timeout: 5000 });
   await p.waitForFunction(() => {
     const r = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getClientRects().length)?.getBoundingClientRect();

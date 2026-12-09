@@ -96,7 +96,7 @@ function Received({ period, idx }: { period: Period; idx: ReceivedIndex }) {
 const CREW_MAX = 6;
 
 /**
- * «Главная» of the office — template «Обзор» (BUILD-SPEC §2.1, wireframes v2 №1, LAYOUT-RULES §3).
+ * «Главная» of the office — template «Обзор» (BUILD-SPEC §2.1, DS §12.11 №1, LAYOUT-RULES §3).
  * Работа экрана: что мне делать сейчас — следующий выезд и что горит.
  * The greeting with search · bell · profile and «＋» → «Дальше» (the NowCard, the ONE main button: «В пути» on my own visit,
  * «Открыть выезд» on a crew's, the first verb of «Требует действия» when the day is over) → «Требует действия» (≤ 3, «Все ›»)
@@ -156,7 +156,7 @@ export default function Today() {
     const who = visitWho(v, db.members, t);
     const tel = customer?.phone?.replace(/[^\d+]/g, "");
     const addr = property ? `${property.address}, ${property.city}` : undefined;
-    // visual v2 макет 1: «1420 Oak Grove Ave, Pasadena» — the street and the city, no state and zip in the card's one line
+    // DS §12.12 макет 1: «1420 Oak Grove Ave, Pasadena» — the street and the city, no state and zip in the card's one line
     const place = property ? [property.address, property.place?.city ?? property.city.split(",")[0]].filter(Boolean).join(", ") : undefined;
     const soon = running ? undefined : startsIn(v.start, Date.now(), t);
     // «8:30–12:30 PM»: one «PM» when both ends share it (planSlots.plateHalves)
@@ -173,7 +173,7 @@ export default function Today() {
       big: true,
       status: running || !soon ? (st.status === "neutral" ? undefined : { status: st.status, label: t(st.label) }) : undefined,
       title: customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name ?? "—",
-      // visual v2 «Дальше»: «работа · адрес» in one quiet line; the route is the dark button of the pair, not a link
+      // DS §12.12 «Дальше»: «работа · адрес» in one quiet line; the route is the dark button of the pair, not a link
       // v2 макет 1 «Bathroom remodel · 1420 Oak Grove Ave, Pasadena»: the job's name before its «: details», so the address fits the line
       // #2363 F22: the job and the address are two lines — the address is never cut in the middle of a word
       sub: [job?.title.split(":")[0]?.trim(), place].filter(Boolean).join("\n"),
@@ -197,7 +197,7 @@ export default function Today() {
     };
   })();
 
-  // «Сегодня у бригад» (v2 макет 1): a card per visit — the hour in the square 40, the client 15/700, «работа · мастер» 12, a pill on the
+  // «Сегодня у бригад» (DS макет 1): a card per visit — the hour in the square 40, the client 15/700, «работа · мастер» 12, a pill on the
   // right; a problem (late, missed, no tech) is a pill on its FIRST row only, the others say it as a quiet word (audit 12 §2.3)
   const crew = day.slice(0, CREW_MAX);
   const crewSt = crew.map((x) => {

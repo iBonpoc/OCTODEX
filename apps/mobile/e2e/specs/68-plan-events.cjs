@@ -2,7 +2,7 @@ const { addDays, atMinute, dayKey, todayKey, weekday } = require("../companyTime
 const { pressUndo } = require("../gutters.cjs");
 /**
  * Wave 5 «План» — events and days off (docs/specs/13-app-structure.md §3.2, §2.4; docs/specs/03 §11 PR-B).
- * The office: «＋» of the Plan → «Событие»: a named event of the whole company at a time → in the Week (v2: «Лента» is gone,
+ * The office: «＋» of the Plan → «Событие»: a named event of the whole company at a time → in the Week (DS: «Лента» is gone,
  * its items are the Week's) and in the data;
  * «Выходной»: «Сохранить» with no person says «Выберите, чей это выходной» (#2220: nothing before a try); two days «Весь день» → on both days of the Feed. A card opens
  * the form again: a new name saves on the same event; «Удалить» → «Отменить» brings it back (rule 5). A tech has no «＋» and
@@ -10,7 +10,7 @@ const { pressUndo } = require("../gutters.cjs");
  */
 const { expectOneAccent } = require("../accent.cjs");
 
-// v2: «＋» of the Plan's header (`plan-create`) → «Событие» / «Выходной» opens its form at once
+// DS: «＋» of the Plan's header (`plan-create`) → «Событие» / «Выходной» opens its form at once
 const openAdd = async (h, item) => {
   const p = h.page;
   await p.getByTestId("plan-create").locator("visible=true").first().getByRole("button").first().click();

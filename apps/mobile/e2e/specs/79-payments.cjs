@@ -1,6 +1,6 @@
 const { dayKey, todayKey } = require("../companyTime.cjs");
 /**
- * «Деньги → Оплаты» (wave 8, 13 §3.15; prototype v2 #2350 — the List template), every view: a row per payment, grouped by the
+ * «Деньги → Оплаты» (wave 8, 13 §3.15; DS §12.11 #2350 — the List template), every view: a row per payment, grouped by the
  * company's days «Сегодня · На этой неделе · В этом месяце · Раньше», each group with its sum (the groups are the periods: v2 has no
  * period or method filter to set — BUILD-SPEC §2.9); the sums of the groups are all the payments; a row → receipt → invoice.
  * Sales and the technician have no «Оплаты» (13 §4).

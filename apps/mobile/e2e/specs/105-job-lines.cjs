@@ -8,7 +8,7 @@ const { objSection } = require("../objectScreen.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const job = async () => (await h.db()).jobs.find((j) => j.id === "j3");
-  // v2 (#2350): the job's own lines are on its «Обзор» (JobLinesBlock: «＋ Позиция» `job-lines-add`, the total `job-lines-total`)
+  // DS (#2350): the job's own lines are on its «Обзор» (JobLinesBlock: «＋ Позиция» `job-lines-add`, the total `job-lines-total`)
   const money = () => objSection(p, "job-screen", "overview");
   const total = async () => (await p.getByTestId("job-lines-total").locator("visible=true").first().innerText()).replace(/\n/g, " ");
   const addLine = async (name, qty, price) => {

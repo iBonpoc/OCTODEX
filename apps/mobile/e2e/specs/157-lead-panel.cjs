@@ -2,7 +2,7 @@
  * «Лиды» with the open card beside the list on 1280 (docs/specs/06-list-cards.md «Панель 1280 — Лиды»; nav/listPanel.ts).
  * 1280: a tap opens the lead on the right, the list stays; `/leads?open=<id>`; ↓/↑ — the next / previous lead in the
  * order on screen, Esc closes; the address is replaced, not pushed; out of the filter — the panel stays;
- * «Открыть» — the lead's own screen. The panel draws the lead's own content (v2 #2350: «Сейчас», the sections, the open section):
+ * «Открыть» — the lead's own screen. The panel draws the lead's own content (DS #2350: «Сейчас», the sections, the open section):
  * the technician sees no lead cost and no estimate sums (role check). Rows are v2 GroupRows `lead-row-<id>`.
  * 390/820: no panel — a tap opens the lead's screen, and a link with ?open= goes to that screen.
  */

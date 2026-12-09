@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await h.expectText(/will sign the contract; your copy will appear here/, "client page: awaiting the company (client's language)");
   await h.go("/estimate/e6");
   await h.expectText(/Ждёт вашей подписи/, "the app: awaiting your signature");
-  // v2 (#2350): the summary is in the section «Подпись компании» (the main step «Подписать договор» opens it); «change it» is in «⋯»
+  // DS (#2350): the summary is in the section «Подпись компании» (the main step «Подписать договор» opens it); «change it» is in «⋯»
   await require("../estimateMenu.cjs").countersignPad(h.page);
   await h.expectText(/итог \$772\.36/, "summary: the total the client signed");
   h.expect(await estHas(h.page, "reopen"), "director sees «change it»");
@@ -133,7 +133,7 @@ exports.run = async (h) => {
   await h.go("/triage");
   await h.expectText(/клиент подписал — подпишите договор/, "attention: sign the contract");
   await h.go("/estimate/e35s");
-  // v2 (#2350): with a saved signature the main step «Подписать договор» signs with it at once
+  // DS (#2350): with a saved signature the main step «Подписать договор» signs with it at once
   await h.page.getByTestId("est-countersign-main").locator("visible=true").first().click(); await h.page.waitForTimeout(800);
   db = await h.db();
   const signed = db.estimates.find((e) => e.id === "e35s");

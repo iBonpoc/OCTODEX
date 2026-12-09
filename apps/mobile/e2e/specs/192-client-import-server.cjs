@@ -12,7 +12,7 @@ const N = 600;
 const head = "Name,Phone,Email,Address,City";
 const lines = [];
 for (let i = 0; i < N - 3; i++) lines.push(`Imp ${String(i).padStart(3, "0")},(909) 192-${String(i).padStart(4, "0")},,${i + 1} Import Way,Pasadena`);
-lines.push("Sarah Twin,(626) 555-0142,,,"); // Sarah Mitchell's phone — skipped, a client already // i18n-old: ok — demo data, not the removed «Графит» sample
+lines.push("Sarah Twin,(626) 555-0142,,,"); // Sarah Mitchell's phone — skipped, a client already // i18n-old: ok — demo data, not the removed trial look
 lines.push("Imp Again,(909) 192-0000,,,"); // the first row's phone — a repeat in the file
 lines.push("=Tenant Oak,(909) 192-9999,,1420 Oak Grove Avenue,Pasadena 91103"); // only Sarah's address — added, possible duplicate
 const CSV = [head, ...lines].join("\r\n");
@@ -26,7 +26,7 @@ exports.run = async (h) => {
   };
   await h.go("/clients");
   const before = (await h.db()).customers.length;
-  // v2 (#2350): «⋯» of the list's header (`clients-more`) → «Импорт из CSV» (`clients-more-import`)
+  // DS (#2350): «⋯» of the list's header (`clients-more`) → «Импорт из CSV» (`clients-more-import`)
   await p.getByTestId("clients-more").locator("visible=true").first().getByRole("button").first().click();
   await p.getByTestId("clients-more-import").locator("visible=true").first().click();
   await p.waitForURL(/\/client\/import/, { timeout: 5000 });

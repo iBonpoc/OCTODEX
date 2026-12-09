@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const tasks = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.tasks || []).length, KEY);
 
   await h.go("/tasks");
-  // v2: «＋» of the List template's header
+  // DS: «＋» of the List template's header
   await listCreate(p, "tasks", "tasks-create-new");
   await tid("task-save").waitFor({ timeout: 5000 });
   const before = await tasks();

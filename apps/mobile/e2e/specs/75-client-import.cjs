@@ -19,7 +19,7 @@ exports.run = async (h) => {
   const p = h.page;
   await h.go("/clients");
   const before = (await h.db()).customers.length;
-  // v2 (#2350): «⋯» of the list's header (`clients-more`) → «Импорт из CSV» (`clients-more-import`)
+  // DS (#2350): «⋯» of the list's header (`clients-more`) → «Импорт из CSV» (`clients-more-import`)
   await p.getByTestId("clients-more").locator("visible=true").first().getByRole("button").first().click();
   await p.getByTestId("clients-more-import").locator("visible=true").first().click();
   await p.waitForURL(/\/client\/import/, { timeout: 5000 });
@@ -79,7 +79,7 @@ exports.run = async (h) => {
   // in-app navigation keeps the offline switch (a page load would reset it): settings → back → the Clients tab
   if (!wide) { await p.getByTestId("back-more").locator("visible=true").first().click(); await p.waitForTimeout(600); }
   await p.getByTestId(wide ? "side-clients" : "tab-clients").locator("visible=true").first().click(); await p.waitForTimeout(600);
-  // v2 (#2350): «⋯» of the list's header (`clients-more`) → «Импорт из CSV» (`clients-more-import`)
+  // DS (#2350): «⋯» of the list's header (`clients-more`) → «Импорт из CSV» (`clients-more-import`)
   await p.getByTestId("clients-more").locator("visible=true").first().getByRole("button").first().click();
   await p.getByTestId("clients-more-import").locator("visible=true").first().click();
   await p.waitForURL(/\/client\/import/, { timeout: 5000 });

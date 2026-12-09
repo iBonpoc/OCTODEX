@@ -84,7 +84,7 @@ exports.run = async (h) => {
 
   // S15: «on site» clears «late» for the office
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
-  // v2: the office's «late» notices are the bell's «Уведомления»
+  // DS: the office's «late» notices are the bell's «Уведомления»
   await h.go("/notifications");
   // #3519: the notice's row says «tech → client» (the old sentence is the toast's)
   h.expect(!(await h.text()).includes(`${me.name} → ${client.name}`), "on site: the office has no «late» for it");

@@ -25,7 +25,7 @@ exports.run = async (h) => {
   const W = h.layout.width;
   for (const path of FORMS) {
     await h.go(path);
-    // the form column of `<Screen form>`: it carries the screen's own testID (EditorScreen gives one, v2 #2350) or `form-column`;
+    // the form column of `<Screen form>`: it carries the screen's own testID (EditorScreen gives one, DS #2350) or `form-column`;
     // found by what it is — the visible column capped at `layout.formMax` (560)
     await p.waitForFunction(() => [...document.querySelectorAll("div")].some((d) => d.style.maxWidth === "560px" && d.offsetParent !== null), null, { timeout: 8000 });
     const box = await p.evaluate(() => {

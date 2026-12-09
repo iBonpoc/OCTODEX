@@ -23,7 +23,7 @@ exports.run = async (h) => {
 
   await setRole(h, "director");
   await h.go(`/job/${job.id}`);
-  // v2 (#2350): the job's number is in «⋯» (wireframe №6 «номер JOB — в ⋯»), the title is the job's name
+  // DS (#2350): the job's number is in «⋯» (wireframe №6 «номер JOB — в ⋯»), the title is the job's name
   const num = await objMoreText(p, "job-screen", "job-act-number");
   h.expect(new RegExp(`Работа ${job.number}`).test(num), `«⋯» names «Работа ${job.number}» (${num})`);
   for (const key of ["overview", "visits", "estimates", "invoices", "expenses", "photos", "notes"]) h.expect((await p.getByTestId(`job-screen-sections-${key}`).locator("visible=true").count()) === 1, `section «${key}» in the line`);

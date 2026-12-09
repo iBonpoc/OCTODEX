@@ -1,5 +1,5 @@
 /**
- * NowCard (visual v2, Главная): «Сейчас» or «Дальше» — the one visit / step that matters now.
+ * NowCard (DS §12.12, Главная): «Сейчас» or «Дальше» — the one visit / step that matters now.
  * A card (`surf`, `radius.card`, the top highlight — no accent frame, v2: the yellow is the button). On top 12 «ДАЛЬШЕ · 8:30–12:30» and
  * on the right «через 10 мин» or a StatusPill; below the name 17, «работа · мастер» 13, the address as a link (→ the maps);
  * `trio` — «тройка цифр» (NumberTrio); `progress` — «Работа · 3 из 5 · 62 %» in words (no bar). On the Overviews the pair (`ButtonPair`): the filled `main` («В пути»), the
@@ -22,10 +22,10 @@ export interface NowCardProps {
   kicker: string;
   /** «через 10 мин» on the right (or `status`) */
   when?: string;
-  /** visual v2 Главная (макет 1): «через 10 мин» as an info pill (◷) right after the kicker; `window` — «8:30–12:30» 13 `mut` on the right */
+  /** DS §12.12 Главная (макет 1): «через 10 мин» as an info pill (◷) right after the kicker; `window` — «8:30–12:30» 13 `mut` on the right */
   soon?: string;
   window?: string;
-  /** visual v2 Главная: the name 22/700 and the card's v2 rhythm (name +10, progress +12, trio +12, the pair +14) */
+  /** DS §12.12 Главная: the name 22/700 and the card's v2 rhythm (name +10, progress +12, trio +12, the pair +14) */
   big?: boolean;
   /** the icon of the filled `main` («✓ В пути») */
   mainIcon?: IconKey;
@@ -42,7 +42,7 @@ export interface NowCardProps {
   second?: MainAction & { icon?: IconKey };
   /** a round icon at the end of the pair («Позвонить») */
   icon?: IconAction;
-  /** «тройка цифр» under the lines (v2 Главная: «4 ч на месте · 0 из 4 чек-лист · Alex мастер») */
+  /** «тройка цифр» under the lines (DS Главная: «4 ч на месте · 0 из 4 чек-лист · Alex мастер») */
   trio?: readonly [{ value: string; label: string }, { value: string; label: string }, { value: string; label: string }];
   /** «Работа · 3 из 5 · 62 %» */
   progress?: { caption: string; value: number; max: number; label?: string };
@@ -52,7 +52,7 @@ export interface NowCardProps {
   empty?: string;
   testID?: string;
   /**
-   * visual v2 макет 3 «Клиент»: no kicker line — the title 15/600 with the StatusPill on its own line («Bathroom remodel ✓ Смета
+   * DS §12.12 макет 3 «Клиент»: no kicker line — the title 15/600 with the StatusPill on its own line («Bathroom remodel ✓ Смета
    * принята»); `kicker` is then only read by VoiceOver
    */
   bare?: boolean;
@@ -152,7 +152,7 @@ export function NowCard({ kicker, when, soon, window: span, big, mainIcon, statu
               </>
             )}
             {main && !second && !icon ? (
-              // inside an object (visual v2 «Клиент»): the step's button by its words, its reason beside it (≤ 2 lines) — never across a 1280 card
+              // inside an object (DS §12.12 «Клиент»): the step's button by its words, its reason beside it (≤ 2 lines) — never across a 1280 card
               <RowView style={{ marginTop: space[1] }}>
                 <Button label={main.label} onPress={main.onPress} disabled={main.disabled} testID={main.testID} variant={main.outline ? "secondary" : "primary"} />
                 {main.reason ? (

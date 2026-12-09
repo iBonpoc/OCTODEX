@@ -1,5 +1,5 @@
 /**
- * The pastel of a person's initials (visual v2 «Смета, редактор» №5: «LA» on peach): one of palette A's four, chosen by the name
+ * The pastel of a person's initials (DS §12.12 «Смета, редактор» №5: «LA» on peach): one of palette A's four, chosen by the name
  * so the same client always has the same one. Pure; unit-tested in test/pastelOf.test.ts.
  */
 import type { PastelName } from "@octo/design-tokens";

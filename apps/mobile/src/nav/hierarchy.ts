@@ -89,7 +89,7 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
     }
     case "invoice": {
       // «Ещё» → Счета: the list is a root, the end of the chain «Счета › Счёт»
-      // one client's debts (`/invoice?customer=<id>` — the client's «Должен»): «‹» goes back to that client (v2 has no chip ✕)
+      // one client's debts (`/invoice?customer=<id>` — the client's «Должен»): «‹» goes back to that client (DS has no chip ✕)
       if (!id) {
         const cid = one(params.customer);
         return cid && client(cid) ? { section: "invoices", up: toClient(cid) } : { section: "invoices" };

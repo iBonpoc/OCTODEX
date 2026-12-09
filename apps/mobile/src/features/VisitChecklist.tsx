@@ -32,7 +32,7 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
   adding?: boolean;
   onAdded?: () => void;
   /**
-   * visual v2 макет 4 «Выезд»: the list as a cell inside the work card — «Чек-лист выезда · 2 из 5 · 40 %» in words, the circles
+   * DS §12.12 макет 4 «Выезд»: the list as a cell inside the work card — «Чек-лист выезда · 2 из 5 · 40 %» in words, the circles
    * joined by one line, `foot` (the timer) under a hairline; `folded` — the items hidden (the timer's «⌃»). No «Свой пункт» field
    * in the cell: while adding, the screen shows the plain card (a field never lies on a cell, DS §11 п.17)
    */
@@ -99,7 +99,7 @@ export function ChecklistCard({ v, missing, adding = true, onAdded, cell, foot, 
   );
 }
 
-/** `quiet` — the cell of the work card (v2 макет 4): no «необязательный» line under an item, the rows stay 34 along the line */
+/** `quiet` — the cell of the work card (DS макет 4): no «необязательный» line under an item, the rows stay 34 along the line */
 function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: boolean }) {
   const store = useStore();
   const { t } = useI18n();

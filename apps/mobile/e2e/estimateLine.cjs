@@ -90,7 +90,7 @@ exports.toMiddle = async (h, loc) => {
 };
 
 /**
- * visual v2 №5 (#2344): a folded line has no «≡» and no «⋯». `grip` — what a line is taken by: its «≡» when it has one (a section,
+ * DS §12.12 №5 (#2344): a folded line has no «≡» and no «⋯». `grip` — what a line is taken by: its «≡» when it has one (a section,
  * the open line), else its body (a mouse drags it after a move of `gesture.dragStart`). `menu` — the line's actions: a long press of the line's
  * face — the open line's head or the folded row (a mouse; a finger's hold is the drag — e2e cannot show that, rule 27).
  */
@@ -150,7 +150,7 @@ exports.saveSend = async (h) => {
 };
 
 /**
- * An item of the builder header's «⋯» (`est-menu`, v2 #2350) by its testID: «Разложить по типам»
+ * An item of the builder header's «⋯» (`est-menu`, DS #2350) by its testID: «Разложить по типам»
  * (`est-group-by-kind`), «Позиции подробно» (`est-row-view`, a check item: a press flips «Кратко ↔ Подробно»), «Показать клиенту»
  * (`est-menu-client`). Waits for the menu to be gone (the item runs after it, menuPick).
  */

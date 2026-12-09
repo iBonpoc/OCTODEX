@@ -17,7 +17,7 @@ const HREF: Record<MoneyTab, "/estimates" | "/invoice" | "/payments"> = {
 };
 
 /**
- * «Деньги» (redesign #2348, decision 20.11 п.2; prototype v2 #2350): one tab, its parts «Сметы · Счета · Оплаты» — the chips strip
+ * «Деньги» (redesign #2348, decision 20.11 п.2; DS §12.11 #2350): one tab, its parts «Сметы · Счета · Оплаты» — the chips strip
  * of the List template (ListScreen `chips`, one row, never a second line). A part the role may not see is not offered (tech —
  * estimates only, so no strip at all; sales — no payments). Switching replaces the screen (a tab, not a step deeper: no «back»).
  */

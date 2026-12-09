@@ -38,7 +38,7 @@ exports.run = async (h) => {
     return [b.x + b.width / 2, b.y + 4];
   };
   const openContact = async () => {
-    // v2: the lead's contact row opens «Контакты клиента»
+    // DS: the lead's contact row opens «Контакты клиента»
     await p.getByTestId("lead-person-main").locator("visible=true").first().click();
     await body().waitFor({ timeout: 3000 });
     await p.waitForTimeout(400); // the slide-in ends (a drag during it moves a sheet that is still coming)

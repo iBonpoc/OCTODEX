@@ -737,7 +737,7 @@ export const en: Dict = {
   "account.demo": "Demo mode: test data, stored only on this device.",
   "demo.badge": "Demo · data stays on this device only",
   "demo.badgeAction": "Sign in or create a company",
-  // the one header (visual-v2 «Единая шапка»): the «Демо» plate word, the folded Home title, the version line
+  // the one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): the «Демо» plate word, the folded Home title, the version line
   "hdr.demo": "Demo",
   "hdr.contactsHide": "Hide contacts",
   "hdr.today": "Today, {d}",
@@ -2082,7 +2082,7 @@ export const en: Dict = {
   "mny.refund.pending": "Refund of {amount} on its way",
   "mny.refund.demo": "Demo: the refund is kept on this device only",
   "mny.refund.review": "Check",
-  // prototype v2 «Деньги», Счёт, приём оплаты (#2350, волна 3 Э5)
+  // DS §12.11 «Деньги», Счёт, приём оплаты (#2350, волна 3 Э5)
   "proto.money.tile.waiting": "Awaiting payment",
   "proto.money.tile.overdue": "Overdue",
   "proto.money.tile.received": "Received",
@@ -2152,7 +2152,7 @@ export const en: Dict = {
   "w2m.due.late": "Overdue {d} d",
   "w2m.due.in": "{d} d",
   "w2m.due.today": "today",
-  // визуал v2, Смета-редактор и Деньги (#2344, px3)
+  // DS §12.12, Смета-редактор и Деньги (#2344, px3)
   "px3.money.owed": "Owed · invoices",
   "px3.money.overdue.one": "{n} overdue",
   "px3.money.overdue.few": "{n} overdue",
@@ -2342,7 +2342,7 @@ export const en: Dict = {
   // job card #1474: the main step and the «⋯» items — verbs (DS Б4)
   "job3.main.start": "Start visit",
   "job3.main.pay": "Take payment",
-  // prototype v2 wave 3 Э4: job and visit (BUILD-SPEC §2.5–2.6)
+  // DS §12.11 wave 3 Э4: job and visit (BUILD-SPEC §2.5–2.6)
   "proto.job.sections": "Job sections",
   "proto.job.expand": "Expand",
   "proto.job.collapse": "Collapse",
@@ -5557,7 +5557,7 @@ export const en: Dict = {
   "job6.why.pay": "The client owes {amount}",
   "job6.noInvoices": "No invoices yet",
   "job6.noPhotos": "No photos yet — they're taken on the visit",
-  // prototype v2 — client (wave 3, Э3)
+  // DS §12.11 — client (wave 3, Э3)
   "proto.client.access": "Access",
   "proto.client.active": "Active",
   "proto.client.addresses": "Addresses",
@@ -5650,7 +5650,7 @@ export const en: Dict = {
   "proto.client.lateDays": "{d}d",
   "proto.client.remindEstimate": "Remind about the estimate",
   "proto.client.remindWhy": "Estimate {n} is with the client — no answer yet",
-  // prototype v2 «Лиды», Лид, «Задачи», «Поиск» (#2350, волна 3 Э7)
+  // DS §12.11 «Лиды», Лид, «Задачи», «Поиск» (#2350, волна 3 Э7)
   "proto.leads.answered": "Replied",
   "proto.leads.answeredToast": "Marked: replied in {source}",
   "proto.leads.createFor": "Create for {name}",
@@ -5725,7 +5725,7 @@ export const en: Dict = {
   "proto.est.sentNote": "Already sent — send again after edits",
   "proto.est.draftBack": "An unsaved draft continued",
   "proto.est.titleLabel": "Title",
-  // w2b — wave 2 «Клиенты · Клиент · Работа · Лиды · Объект» (visual v2, #2350)
+  // w2b — wave 2 «Клиенты · Клиент · Работа · Лиды · Объект» (DS §12.12, #2350)
   "w2b.client.active": "Active",
   "w2b.client.measure": "Measure",
   "w2b.client.noMail": "No email — add one in «Edit»",
@@ -5743,7 +5743,7 @@ export const en: Dict = {
   "w2b.job.rest": "Invoice the rest",
   "w2b.job.next": "Next visit",
   "w2b.job.contract": "Total",
-  // wave 2A (Home, Plan, Visit — visual v2, audit 12)
+  // wave 2A (Home, Plan, Visit — DS §12.12, audit 12)
   "w2a.windows": "Nearest free windows",
   "w2a.lateN.one": "{n} running late",
   "w2a.lateN.few": "{n} running late",
@@ -5782,7 +5782,7 @@ export const en: Dict = {
   "ds.note.queueHint": "While something waits to be sent or there is no network — a thin line over the tabs: an icon and a word. A tap opens the list.",
   "ds.note.sign": "Pen signature",
   "ds.note.signHint": "The stroke is smoothed and thicker when drawn slowly; every point is kept. «Undo stroke» removes the last one.",
-  // px1 — Главная и План один в один с visual-v2 макеты 1 и 2 (21.11)
+  // px1 — Главная и План один в один с design/gorix-ds/GORIX-DS.md §12.12 макеты 1 и 2 (21.11)
   "px1.now": "Now",
   "px1.work": "Work",
   "px1.onRoad": "on the road",
@@ -5809,7 +5809,7 @@ export const en: Dict = {
   "px1.visitsN.many": "{n} visits",
   "px1.visitsN.other": "{n} visits",
   "px1.plan.nowA11y": "Now {time}",
-  // px2.cv — visual v2 макеты 3–4 «Клиент» / «Выезд» (#2350)
+  // px2.cv — DS §12.12 макеты 3–4 «Клиент» / «Выезд» (#2350)
   "px2.cv.accepted": "Estimate accepted",
   "px2.cv.kind": "Client",
   "px2.cv.estimate": "Estimate",

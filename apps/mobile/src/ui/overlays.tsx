@@ -871,7 +871,7 @@ export function Sheet({
                 />
               ) : null}
               {title || onBack ? (
-                // the one header's sheet kind (visual-v2 «Шторка»): the title 22/700 on the left, «×» 32 on the right
+                // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
                 <SheetHead title={title} onClose={() => requestClose()} closeLabel={t("common.close")} back={onBack ? { label: t("common.back"), onPress: onBack } : undefined} after={hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
               ) : (
                 <View style={{ height: space[2] }} />
@@ -1105,7 +1105,7 @@ const ToastCtx = createContext<ToastApi | null>(null);
 /** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
 const ToastShownCtx = createContext(false);
 
-/** VoiceOver / TalkBack on: the toasts lose their clock (v2 §2.8) */
+/** VoiceOver / TalkBack on: the toasts lose their clock (DS §2.8) */
 function useScreenReader(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -1237,7 +1237,7 @@ function ToastStackView({
   );
 }
 
-/** One toast of the stack (v2: a solid plate `toast`, radius `inner`, `body` 500, «Вернуть» a word in `toastAction`; no ring) */
+/** One toast of the stack (DS: a solid plate `toast`, radius `inner`, `body` 500, «Вернуть» a word in `toastAction`; no ring) */
 function OneToast({
   item,
   onDone,
@@ -1317,7 +1317,7 @@ function OneToast({
   );
 }
 
-/** «Отменить» — a word in `toastAction` on the plate (v2: no countdown ring — «полос и колец прогресса нет»), hit area 44 */
+/** «Отменить» — a word in `toastAction` on the plate (DS: no countdown ring — «полос и колец прогресса нет»), hit area 44 */
 function UndoButton({ onPress, shownAt }: { onPress: () => void; shownAt: number }) {
   const { c } = useTheme();
   const { t } = useI18n();

@@ -736,7 +736,7 @@ export const ru = {
   "account.demo": "Демо-режим: данные тестовые и хранятся только на этом устройстве.",
   "demo.badge": "Демо · данные только на этом устройстве",
   "demo.badgeAction": "Войти или создать компанию",
-  // the one header (visual-v2 «Единая шапка»): the «Демо» plate word, the folded Home title, the version line
+  // the one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): the «Демо» plate word, the folded Home title, the version line
   "hdr.demo": "Демо",
   "hdr.contactsHide": "Скрыть контакты",
   "hdr.today": "Сегодня, {d}",
@@ -2081,7 +2081,7 @@ export const ru = {
   "mny.refund.pending": "Возврат {amount} в пути",
   "mny.refund.demo": "Демо: возврат записан только на этом устройстве",
   "mny.refund.review": "Проверить",
-  // prototype v2 «Деньги», Счёт, приём оплаты (#2350, волна 3 Э5)
+  // DS §12.11 «Деньги», Счёт, приём оплаты (#2350, волна 3 Э5)
   "proto.money.tile.waiting": "Ждёт оплаты",
   "proto.money.tile.overdue": "Просрочено",
   "proto.money.tile.received": "Получено",
@@ -2151,7 +2151,7 @@ export const ru = {
   "w2m.due.late": "Просрочен {d} дн",
   "w2m.due.in": "{d} дн",
   "w2m.due.today": "сегодня",
-  // визуал v2, Смета-редактор и Деньги (#2344, px3)
+  // DS §12.12, Смета-редактор и Деньги (#2344, px3)
   "px3.money.owed": "Должны · счета",
   "px3.money.overdue.one": "{n} просрочен",
   "px3.money.overdue.few": "{n} просрочены",
@@ -2341,7 +2341,7 @@ export const ru = {
   // job card #1474: the main step and the «⋯» items — verbs (DS Б4)
   "job3.main.start": "Начать выезд",
   "job3.main.pay": "Принять оплату",
-  // prototype v2 wave 3 Э4: job and visit (BUILD-SPEC §2.5–2.6)
+  // DS §12.11 wave 3 Э4: job and visit (BUILD-SPEC §2.5–2.6)
   "proto.job.sections": "Разделы работы",
   "proto.job.expand": "Раскрыть",
   "proto.job.collapse": "Свернуть",
@@ -5557,7 +5557,7 @@ export const ru = {
   "job6.why.pay": "Клиент должен {amount}",
   "job6.noInvoices": "Счетов пока нет",
   "job6.noPhotos": "Фото пока нет — их снимают на выезде",
-  // prototype v2 — client (wave 3, Э3)
+  // DS §12.11 — client (wave 3, Э3)
   "proto.client.access": "Доступ",
   "proto.client.active": "Активные",
   "proto.client.addresses": "Адреса",
@@ -5650,7 +5650,7 @@ export const ru = {
   "proto.client.lateDays": "{d} дн",
   "proto.client.remindEstimate": "Напомнить про смету",
   "proto.client.remindWhy": "Смета {n} у клиента — он ещё не ответил",
-  // prototype v2 «Лиды», Лид, «Задачи», «Поиск» (#2350, волна 3 Э7)
+  // DS §12.11 «Лиды», Лид, «Задачи», «Поиск» (#2350, волна 3 Э7)
   "proto.leads.answered": "Ответил",
   "proto.leads.answeredToast": "Отмечено: ответили в {source}",
   "proto.leads.createFor": "Создать для {name}",
@@ -5725,7 +5725,7 @@ export const ru = {
   "proto.est.sentNote": "Уже отправлена — после правок отправьте снова",
   "proto.est.draftBack": "Продолжен несохранённый черновик",
   "proto.est.titleLabel": "Название",
-  // w2b — wave 2 «Клиенты · Клиент · Работа · Лиды · Объект» (visual v2, #2350)
+  // w2b — wave 2 «Клиенты · Клиент · Работа · Лиды · Объект» (DS §12.12, #2350)
   "w2b.client.active": "Активный",
   "w2b.client.measure": "Замер",
   "w2b.client.noMail": "Почты нет — добавьте в «Изменить»",
@@ -5743,7 +5743,7 @@ export const ru = {
   "w2b.job.rest": "Счёт на остаток",
   "w2b.job.next": "Ближайший выезд",
   "w2b.job.contract": "Сумма",
-  // wave 2A (Главная, План, Выезд — visual v2, audit 12)
+  // wave 2A (Главная, План, Выезд — DS §12.12, audit 12)
   "w2a.windows": "Ближайшие свободные окна",
   "w2a.lateN.one": "{n} опаздывает",
   "w2a.lateN.few": "{n} опаздывают",
@@ -5782,7 +5782,7 @@ export const ru = {
   "ds.note.queueHint": "Пока что-то ждёт отправки или нет сети — тонкая строка над вкладками: значок и слово. Нажатие открывает список.",
   "ds.note.sign": "Подпись пером",
   "ds.note.signHint": "Штрих сглажен и толще, когда ведёте медленно; хранится каждая точка. «Отменить штрих» убирает последний.",
-  // px2.cv — visual v2 макеты 3–4 «Клиент» / «Выезд» (#2350)
+  // px2.cv — DS §12.12 макеты 3–4 «Клиент» / «Выезд» (#2350)
   "px2.cv.accepted": "Смета принята",
   "px2.cv.kind": "Клиент",
   "px2.cv.estimate": "Смета",
@@ -5811,7 +5811,7 @@ export const ru = {
   "px2.cv.call": "Позвонить",
   "px2.cv.sms": "SMS",
   "px2.cv.route": "Маршрут",
-  // px1 — Главная и План один в один с visual-v2 макеты 1 и 2 (21.11)
+  // px1 — Главная и План один в один с design/gorix-ds/GORIX-DS.md §12.12 макеты 1 и 2 (21.11)
   "px1.now": "Сейчас",
   "px1.work": "Работа",
   "px1.onRoad": "в дороге",

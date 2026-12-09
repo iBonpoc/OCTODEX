@@ -6,7 +6,7 @@ const { objMore } = require("../objectScreen.cjs");
  *   kind; «⊕ Добавить телефон» adds a row; «⊖» removes it (its undo toast over the sheet — the separate PR); «Сделать основным» moves a number up and
  *   the saved primary is the first one;
  * - the client form: «Источник» is a SelectField row; «Счета на другой адрес» shows and hides the address fields under it;
- * - the client card (v2): «Клиент · VIP» and the status — two lines right of the name, each one line; «⋯ → Контакты» opens the sheet.
+ * - the client card (DS): «Клиент · VIP» and the status — two lines right of the name, each one line; «⋯ → Контакты» opens the sheet.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -14,7 +14,7 @@ exports.run = async (h) => {
   const shown = (id, timeout = 4000) => p.waitForFunction((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout });
   const gone = (id) => p.waitForFunction((id) => ![...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout: 4000 });
 
-  // the card (v2 #2350, ObjectScreen): right of the name's rule two lines — «Клиент · VIP» (what it is and the first tag, never
+  // the card (DS #2350, ObjectScreen): right of the name's rule two lines — «Клиент · VIP» (what it is and the first tag, never
   // «VIP · Постоя…»; all the tags are in «⋯ → Метки») and under it the status «◷ Активный»; each line one line, never wrapped
   const lines = async () =>
     p.evaluate(() => {

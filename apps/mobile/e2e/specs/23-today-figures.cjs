@@ -4,7 +4,7 @@ const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
 
 exports.run = async (h) => {
   const p = h.page;
-  // v2 (#2350): the period and the funnel are in the folded «Подробнее» (`today-details`, e2e/today.cjs)
+  // DS (#2350): the period and the funnel are in the folded «Подробнее» (`today-details`, e2e/today.cjs)
   for (const [key, period] of [["month", "Месяц"], ["today", "Сегодня"]]) {
     for (const [row, label] of [["leads", "Новые лиды"], ["sent", "Сметы отправлены"], ["signed", "Сметы подписаны"]]) {
       await h.go("/today");
@@ -24,7 +24,7 @@ exports.run = async (h) => {
       await p.waitForURL(/\/today/);
     }
   }
-  // money tile: «Должны» (v2 tile `tile-owed`) is the one path to debts (18 §1): the invoices list on what is owed, the same sum
+  // money tile: «Должны» (DS tile `tile-owed`) is the one path to debts (18 §1): the invoices list on what is owed, the same sum
   await h.go("/today");
   const tile = vis(p, "tile-owed");
   const owed = ((await tile.getAttribute("aria-label")) ?? "").match(/\$[\d,]+/)?.[0];

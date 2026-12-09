@@ -1,4 +1,4 @@
-/** The lead's words in the prototype v2 list and object (features/lead/leadRows.ts, #2350 волна 3 Э7). */
+/** The lead's words in the DS §12.11 list and object (features/lead/leadRows.ts, #2350 волна 3 Э7). */
 import { describe, expect, it } from "vitest";
 import type { Lead } from "../src/data/types";
 import type { LeadTurn } from "../src/features/leads";
@@ -71,7 +71,7 @@ describe("the one main step (object-cards «Порядок главной»)", (
   });
 });
 
-describe("the wait in the row (wireframes-v2 №16, audit 2.3)", () => {
+describe("the wait in the row (design/gorix-ds/GORIX-DS.md §12.11 №16, audit 2.3)", () => {
   it("in time — the first word of the line; late — the pill; not our reply — nowhere", () => {
     expect(leadWaitPlace({ kind: "reply", minutes: 4, attempts: 0, status: "info" })).toBe("line");
     expect(leadWaitPlace({ kind: "reply", minutes: 22, attempts: 0, status: "bad" })).toBe("pill");
