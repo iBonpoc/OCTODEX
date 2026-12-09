@@ -28,7 +28,7 @@ import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, IconButton, StatusChip, Toggle } from "@/ui/controls";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
-import { HelpButton, Menu, Sheet, useToast } from "@/ui/overlays";
+import { HelpButton, Menu, Sheet, useToast, useToastShown } from "@/ui/overlays";
 import { EmptyHelp, helpText } from "./EmptyHelp";
 import { Banner } from "@/ui/banner";
 import { ListRow, RowView } from "@/ui/surfaces";
@@ -69,6 +69,7 @@ import { makeSaver } from "../canvas/draftStore";
 import { onAppLeave } from "@/data/appActive";
 import { LinkSheet } from "./LinkSheet";
 import { summaryOf } from "./summary";
+import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
 import { autoFitView, buildScene, fitView, manyStories, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
@@ -1442,10 +1443,9 @@ function DrawCanvas() {
   // the toast stands above what lies at the bottom of the canvas — the hints, the chips and the toolbar (#1819: «Замер удалён ·
   // Отменить» lay on the toolbar); the same lane the pinned action bar gives (ui/footerInset), gone with the screen
   const [barH, setBarH] = useState(0);
-  useEffect(() => {
-    setFooterInset(barH);
-    return () => setFooterInset(0);
-  }, [barH]);
+  /** the hints and the summary chips' block (bottom column, toolbar at the bottom): a toast takes its place (#3895) */
+  const [sumH, setSumH] = useState(0);
+  const toastOn = useToastShown();
   // from 820 the side panel of properties stands at the right over the whole height: the toast is centred in the canvas, not on it (#1895)
   useEffect(() => {
     setToastRight(panelSide);
@@ -1476,6 +1476,14 @@ function DrawCanvas() {
   const side = !flat && (at === "left" || at === "right");
   /** the toolbar beside the chip, not under it: on a side, or the phone on its side (#1630) */
   const row = side || flat;
+  // #3895 (#3830 п.10, design-reviewer + crm-reviewer 09.12): while a toast is on, it stands where the chips stand — the chips step aside
+  // (unseen, untouchable, their place kept: the drawing's fit never moves), back with no animation when it goes; a toolbar at a side
+  // keeps the old lane (the chips stand beside it, not under the toast)
+  const chipsAside = toastOn && !row && sumH > 0;
+  useEffect(() => {
+    setFooterInset(chipsAside ? toastLane(barH, sumH, space[2]) : barH);
+    return () => setFooterInset(0);
+  }, [barH, sumH, chipsAside]);
   /** in that row the toolbar is at the left edge (the left side; lying, unless put on the right) */
   const toolsFirst = at === "left" || (flat && at !== "right");
 
@@ -1781,7 +1789,17 @@ function DrawCanvas() {
             or when the phone lies on its side — the chip coming and going never moves it under the finger */}
         <View pointerEvents="box-none" style={row ? { flexDirection: "row", alignItems: "flex-end", gap: space[2] } : { gap: space[2] }}>
         {row && toolsFirst ? tools : null}
-        <View pointerEvents="box-none" onLayout={onLay("sumY", (l) => l.y)} style={row ? { flex: 1, alignItems: toolsFirst ? "flex-end" : "flex-start", gap: space[2] } : { gap: space[2] }}>
+        <View
+          testID="draw-chips-block"
+          pointerEvents={chipsAside ? "none" : "box-none"}
+          accessibilityElementsHidden={chipsAside}
+          importantForAccessibility={chipsAside ? "no-hide-descendants" : "auto"}
+          onLayout={(e) => {
+            onLay("sumY", (l) => l.y)(e);
+            setSumH(Math.round(e.nativeEvent.layout.height));
+          }}
+          style={[row ? { flex: 1, alignItems: toolsFirst ? "flex-end" : "flex-start", gap: space[2] } : { gap: space[2] }, chipsAside ? { opacity: 0 } : null]}
+        >
         {gripping ? (
           <View pointerEvents="none" testID="draw-grip-hint" style={{ alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
             <T v="caption" w="semibold" center>{t("mod.gutters.draw.gripHint")}</T>
