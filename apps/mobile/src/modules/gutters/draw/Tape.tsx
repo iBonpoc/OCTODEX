@@ -11,7 +11,7 @@ import { PanResponder, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { component, drawing as dt, font, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { haptics } from "@/ui/haptics";
-import { pullAt, settleAt, tickDue } from "./tapeMath";
+import { pullAt, settleAt, sideClear, textWidth, tickDue } from "./tapeMath";
 import { useTheme } from "@/theme/ThemeProvider";
 import { IconButton } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -84,7 +84,10 @@ export const MM_SCALE: Scale = (k) =>
 export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null =>
   m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : m.sub ? { label: m.sub, at: "frac" } : null;
 
-export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText }: {
+export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText, sides = false }: {
+  /** #3916: with `centreText`, the whole lengths at their marks stay beside it (ft+in: «25′ 6″» at every inch, founder 09.11) — only one
+   *  that would touch the red length is left out; without — none (metric, design-review #3319 №3) */
+  sides?: boolean;
   /** the yellow pill of the value under the tape; the length window has none (#3319 v3: the value is in the fields and red under the centre) */
   pill?: boolean;
   /** the red label under the centre says this instead of the mark's own (the metric length window: the whole «10 m 8 cm 5 mm», #3319 v3) */
@@ -197,6 +200,8 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   scaleRef.current = scale;
   const at = pos ?? v;
   const cx = w / 2;
+  // the red length's size, the larger one (it is `title` on a whole inch): a side label is measured against the widest it can be
+  const centreFs = font.size.title;
   const half = Math.ceil(cx / TICK) + 1;
   const drawn = [];
   // a sixteenth's own label under the centre («3/16») is wider than a mark: the eighths beside it step aside, never touch it (design-review #3319)
@@ -218,10 +223,13 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
         </SvgText>,
       );
     }
-    // the whole length under the centre (centreText, metric): no side labels — cut at the edges and bigger than the value (design-review #3319 №3)
-    if (m.text && !on && !centreText) {
+    // the whole length under the centre (centreText): in metric no side labels — cut at the edges and bigger than the value (design-review
+    // #3319 №3); in ft+in (`sides`) they stay where they do not touch the red length (#3916)
+    const fs = m.bold ? font.size.title : font.size.heading;
+    const clear = !centreText || (sides && m.text ? sideClear(x - cx, textWidth(centreText, centreFs), textWidth(m.text, fs), space[2]) : false);
+    if (m.text && !on && clear) {
       drawn.push(
-        <SvgText key={`t${k}`} x={x} y={H - space[2]} fontSize={m.bold ? font.size.title : font.size.heading} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={near ? c.mut : c.ink} textAnchor="middle">
+        <SvgText key={`t${k}`} x={x} y={H - space[2]} fontSize={fs} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={near ? c.mut : c.ink} textAnchor="middle">
           {m.text}
         </SvgText>,
       );

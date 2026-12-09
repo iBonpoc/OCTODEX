@@ -20,6 +20,14 @@ exports.run = async (h) => {
   await rows.first().waitFor({ timeout: 8000 });
   const focus = (await next.count()) && (await p.getByTestId("home-main-en-route").or(p.getByTestId("home-main-continue")).locator("visible=true").count()) ? 1 : 0;
   h.expect((await rows.count()) + focus === mine.length, `every visit once: the card «Дальше» (${focus}) and the rows (${await rows.count()}) = ${mine.length}`);
+  // rule 12 (#3017; DS §5.5, #3780): «Ещё сегодня» — each visit in its own frame, the next row starts below a gap (one card: ~0–1 px)
+  const rn = await rows.count();
+  const rb = [];
+  for (let i = 0; i < rn; i++) rb.push(await rows.nth(i).boundingBox());
+  for (let i = 1; i < rn; i++) {
+    const gap = rb[i].y - (rb[i - 1].y + rb[i - 1].height);
+    h.expect(gap >= 4, `«Ещё сегодня»: visit ${i + 1} in its own frame — a gap of ${gap.toFixed(1)} px`);
+  }
 
   // the card «Дальше»: the hour, the client, the work and the address, the trio, the main step
   if (focus) {
