@@ -1,7 +1,7 @@
 /** Contract $3,420 (deposit $342 paid): bill balance, pay $1,000 + overpay attempt + rest; receipts; progress invoice. */
 exports.run = async (h) => {
   await h.go("/estimate/e5");
-  await h.expectText(/Договор \| \$3,420\.00 \| Выставлено \| \$342\.00 \| Оплачено \| \$342\.00 \| Осталось получить \| \$3,078\.00/, "statement before");
+  await h.expectText(/Сумма работы \| \$3,420\.00 \| Выставлено \| \$342\.00 \| Оплачено \| \$342\.00 \| Осталось получить \| \$3,078\.00/, "statement before");
   await h.page.getByRole("button", { name: /Выставить остаток \$3,078\.00/ }).click(); await h.page.waitForTimeout(500);
   await h.expectText(/Выставлено \| \$3,420\.00/, "fully invoiced");
   await h.page.getByText(/Остаток по работе/).first().click(); await h.page.waitForTimeout(700);
