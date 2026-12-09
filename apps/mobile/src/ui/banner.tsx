@@ -1,33 +1,40 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
-import { component, radius, size, space, statusIcon, type StatusName } from "@octo/design-tokens";
+import { component, radius, size, space, statusIcon } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "./controls";
+import { Menu } from "./overlays";
 import { Icon, T } from "./primitives";
-import { closable, sayChangeBy, spoken, titleChanged, type BannerTone } from "./bannerRules";
+import { bannerLayout, closable, sayChangeBy, spoken, titleChanged, type BannerSlot, type BannerTone } from "./bannerRules";
 
 /**
  * A screen's state (DS Б9, §15.3; #957, #1426): «Модуль не подключён — только просмотр», «Нет в прайсе: 24». Not the result
  * of an action (that is a toast) and not a chip on every card: one state — one banner, under the header, over the content.
  * The tone's icon + the words (rule 2), a title, an optional hint, at most one action (secondary); «✕» only on `info`.
+ * `compact` (#4028): one line 44 — the icon, the title cut with «…», the words at the right; the hint is said, not shown.
+ * `dismiss` (#4028): a warn put away by a decision («Так задумано») that the caller remembers on the object — not a «✕».
  * The order of urgency across banners (Н-62) is not here yet: a screen shows the one it needs.
  */
+type Act = { label: string; onPress: () => void };
 type BannerBase = {
   title: string;
   hint?: string;
   /** the one thing to do about it */
-  action?: { label: string; onPress: () => void };
+  action?: Act;
+  /** one line 44 (§15.3): over a canvas or a busy screen, where the full two-line banner is too big */
+  compact?: boolean;
   testID?: string;
 };
-/** only an info banner may be closed (§15.3): the type says it — `onClose` on a warn banner does not compile */
+/** only an info banner may be closed; only info and warn may be put away by a decision (§15.3): the type says it */
 export type BannerProps = BannerBase &
   (
-    | { tone: "info"; onClose?: () => void; /** the «✕»'s name for the screen reader; «Скрыть» by default */ closeLabel?: string }
-    | { tone: Exclude<BannerTone, "info">; onClose?: never; closeLabel?: never }
+    | { tone: "info"; onClose?: () => void; /** the «✕»'s name for the screen reader; «Скрыть» by default */ closeLabel?: string; dismiss?: Act }
+    | { tone: "warn"; onClose?: never; closeLabel?: never; /** «Так задумано»: the caller remembers it on the object */ dismiss?: Act }
+    | { tone: Exclude<BannerTone, "info" | "warn">; onClose?: never; closeLabel?: never; dismiss?: never }
   );
 
-export function Banner({ tone, title, hint, action, onClose, closeLabel, testID }: BannerProps) {
+export function Banner({ tone, title, hint, action, compact = false, dismiss, onClose, closeLabel, testID }: BannerProps) {
   const { c } = useTheme();
   const { device } = useDevice();
   const { t } = useI18n();
@@ -41,10 +48,28 @@ export function Banner({ tone, title, hint, action, onClose, closeLabel, testID 
     said.current = title;
     if (sayChangeBy(Platform.OS) === "announce") AccessibilityInfo.announceForAccessibility(spoken(toneWord, title));
   }, [title, toneWord]);
-  const btn = action ? (
-    <View testID={testID ? `${testID}-action` : undefined} style={side ? undefined : { alignSelf: "flex-start" }}>
-      {/* rule 3: 36 on the phone, 28 from 820 */}
-      <Button label={action.label} variant="secondary" size={side ? "sm" : "phone"} onPress={action.onPress} />
+  const place = bannerLayout({ compact, side, action: !!action, dismiss: !!dismiss });
+  const acts: Record<BannerSlot, Act | undefined> = { action, dismiss };
+  // the action — secondary in the full banner, a bare word in the compact one (a filled button would make the line 2 high);
+  // the decision is never filled: it is the quieter of the two (rule 3: 36 on the phone, 28 from 820)
+  const word = (k: BannerSlot) => {
+    const a = acts[k]!;
+    return (
+      <View key={k} testID={testID ? `${testID}-${k}` : undefined} style={side || compact ? undefined : { alignSelf: "flex-start" }}>
+        <Button label={a.label} variant={k === "action" && !compact ? "secondary" : "ghost"} size={side ? "sm" : "phone"} onPress={a.onPress} />
+      </View>
+    );
+  };
+  const words = place.inline.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>{place.inline.map(word)}</View> : null;
+  // a word kept in the layout but clipped to a hairline: what the screen reader says and the eye does not need
+  const unseen = (s: string) => (
+    <View style={{ position: "absolute", width: component.hairline, height: component.hairline, overflow: "hidden" }}>
+      <T v="caption">{s}</T>
+    </View>
+  );
+  const close = closable(tone, onClose) ? (
+    <View testID={testID ? `${testID}-close` : undefined} style={side || compact ? { alignSelf: "center" } : undefined}>
+      <IconButton icon="close" tone="plain" label={closeLabel ?? t("ui.banner.close")} onPress={onClose} />
     </View>
   ) : null;
   return (
@@ -54,9 +79,9 @@ export function Banner({ tone, title, hint, action, onClose, closeLabel, testID 
       accessibilityLiveRegion="polite"
       style={{
         flexDirection: "row",
-        alignItems: "flex-start",
-        gap: space[3],
-        padding: space[3],
+        alignItems: compact ? "center" : "flex-start",
+        gap: compact ? space[2] : space[3],
+        ...(compact ? { minHeight: size.hitMin, paddingLeft: space[3], paddingRight: space[1] } : { padding: space[3] }),
         borderRadius: radius.inner,
         borderWidth: component.hairline,
         borderColor: c.status[tone].fill,
@@ -67,26 +92,40 @@ export function Banner({ tone, title, hint, action, onClose, closeLabel, testID 
         <Icon name={statusIcon[tone]} s={size.iconMd} color={c.status[tone].text} />
       </View>
       <View style={{ flex: 1, gap: space[1] }}>
-        {/* the tone's word for the screen reader only: kept in the layout but clipped to a hairline */}
-        <View style={{ position: "absolute", width: component.hairline, height: component.hairline, overflow: "hidden" }}>
-          <T v="caption">{toneWord}</T>
-        </View>
-        <T v="body" w="semibold">
+        {unseen(toneWord)}
+        <T v="body" w="semibold" numberOfLines={compact ? 1 : undefined}>
           {title}
         </T>
-        {hint ? (
+        {hint && compact ? unseen(hint) : null}
+        {hint && !compact ? (
           <T v="caption" tone="mut">
             {hint}
           </T>
         ) : null}
-        {btn && !side ? <View style={{ paddingTop: space[1] }}>{btn}</View> : null}
+        {words && place.under ? <View style={{ paddingTop: space[1] }}>{words}</View> : null}
       </View>
-      {btn && side ? <View style={{ alignSelf: "center" }}>{btn}</View> : null}
-      {closable(tone, onClose) ? (
-        <View testID={testID ? `${testID}-close` : undefined} style={side ? { alignSelf: "center" } : undefined}>
-          <IconButton icon="close" tone="plain" label={closeLabel ?? t("ui.banner.close")} onPress={onClose} />
-        </View>
-      ) : null}
+      {words && !place.under ? <View style={{ alignSelf: "center" }}>{words}</View> : null}
+      {place.menu.length ? <BannerMore acts={place.menu.map((k) => ({ key: k, ...acts[k]! }))} testID={testID} /> : null}
+      {close}
+    </View>
+  );
+}
+
+/** «⋯» of a compact banner on the phone: the decision that does not fit next to the action (§15.3) */
+function BannerMore({ acts, testID }: { acts: (Act & { key: BannerSlot })[]; testID?: string }) {
+  const { t } = useI18n();
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const [at, setAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  return (
+    <View ref={ref} collapsable={false} testID={testID ? `${testID}-more` : undefined} style={{ alignSelf: "center" }}>
+      <IconButton icon="more" tone="plain" label={t("ui.banner.more")} onPress={() => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h }))} />
+      <Menu
+        visible={!!at}
+        anchor={at}
+        items={acts.map((a) => ({ key: a.key, label: a.label, testID: testID ? `${testID}-${a.key}` : undefined }))}
+        onSelect={(k) => acts.find((a) => a.key === k)?.onPress()}
+        onClose={() => setAt(null)}
+      />
     </View>
   );
 }

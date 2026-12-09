@@ -32,6 +32,7 @@ export function NoticesSection() {
   const [undone, setUndone] = useState(0);
   const [pressed, setPressed] = useState<string | null>(null);
   const [infoShown, setInfoShown] = useState(true);
+  const [compactShown, setCompactShown] = useState(true);
   // leaving the screen puts the network back — only if this screen changed it (the demo queue must not be reset otherwise)
   useEffect(() => () => { if (was.current !== null) void setOnline(was.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -71,6 +72,25 @@ export function NoticesSection() {
           <T v="heading">{t("ds.banner.title")}</T>
           <T v="caption" tone="mut">{t("ds.banner.hint")}</T>
           <Banner tone="warn" testID="showcase-banner-warn" title={t("ds.banner.warnTitle")} hint={t("ds.banner.warnHint")} action={{ label: t("ds.banner.warnBtn"), onPress: () => setPressed(t("ds.banner.warnBtn")) }} />
+          {/* #4028 (§15.3): one line 44 over a busy screen; the warn is put away by a decision («Так задумано»), on the phone in «⋯» */}
+          {compactShown ? (
+            <Banner
+              tone="warn"
+              compact
+              testID="showcase-banner-compact"
+              title={t("ds.banner.compactTitle")}
+              hint={t("ds.banner.compactHint")}
+              action={{ label: t("ds.banner.compactBtn"), onPress: () => setPressed(t("ds.banner.compactBtn")) }}
+              dismiss={{ label: t("ds.banner.dismiss"), onPress: () => setCompactShown(false) }}
+            />
+          ) : (
+            <View testID="showcase-banner-dismissed" style={{ gap: space[2] }}>
+              <T v="caption" tone="mut">{t("ds.banner.dismissed")}</T>
+              <View style={{ alignSelf: "flex-start" }}>
+                <Button label={t("ds.banner.show")} variant="secondary" onPress={() => setCompactShown(true)} />
+              </View>
+            </View>
+          )}
           {/* #1912 (DS §15.3а): the strip a ready over-the-air update (the web: another build of the site, #3227) shows under every header */}
           <Banner tone="info" testID="showcase-update-bar" title={t("upd.ready.title")} hint={t("upd.ready.hint")} action={{ label: t("upd.apply"), onPress: () => setPressed(t("upd.apply")) }} onClose={() => setPressed("✕")} />
           <Banner tone="info" testID="showcase-update-applying" title={t("upd.applying")} />
