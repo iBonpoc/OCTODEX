@@ -5,7 +5,7 @@
  *   «дублируется слово клиент»); no number — no line;
  * - the documents, вариант B (founder 09.12.2026, #3892, #3975): big — what it is about, the kind and number over it: the estimate
  *   «Смета · EST-…» over the work's title, the invoice «Счёт · INV-…» over the client, the visit «Выезд» over its day;
- *   «Доп. работы №N» still names its kind itself — no line;
+ *   the extra work «Доп. работы №N · CO-…» over its reason;
  * - the line goes with the parent's word as the page goes up (folded — not seen).
  */
 exports.run = async (h) => {
@@ -63,8 +63,30 @@ exports.run = async (h) => {
   h.expect((await line()) === "Выезд", `the visit: «Выезд» over it (${await line()})`);
   h.expect(!/Выезд/.test(await name()), `the visit: the day big, the kind not twice (${await name()})`);
   await h.shot("visit");
+  // the extra work (#3975, руководитель смены 26 — one rule for every document): its reason big, «Доп. работы №1 · CO-…» over it
+  const co = (await h.db()).changeOrders.find((x) => x.id === "co-demo-1");
   await open("/change-order/co-demo-1", "co-screen");
-  h.expect((await kicker().count()) === 0, "«Доп. работы №1»: no line over it");
+  const coWord = `Доп. работы №${co.seq ?? 1}`;
+  if (co.reason?.trim()) {
+    h.expect((await line()) === [coWord, co.number].filter(Boolean).join(" · "), `the extra work: «${coWord} · ${co.number}» over it (${await line()})`);
+    h.expect(!/Доп\. работы/.test(await name()), `the extra work: its reason big (${await name()})`);
+  } else h.expect((await name()).startsWith(coWord), `the extra work without a reason: «${coWord}» big (${await name()})`);
+  await h.shot("co");
+  // the credit note and the receipt: the client big, «Кредит-нота · CN-…» / «Квитанция · RCT-…» over it
+  const db2 = await h.db();
+  const cn = db2.creditNotes.find((x) => x.number && x.customerId);
+  if (cn) {
+    await open(`/credit-note/${cn.id}`, "cn-screen");
+    const cw = db2.customers.find((x) => x.id === cn.customerId).name;
+    h.expect((await line()) === `Кредит-нота · ${cn.number}`, `the credit note: «Кредит-нота · ${cn.number}» over it (${await line()})`);
+    h.expect((await name()).startsWith(cw.slice(0, 8)), `the credit note: the client big (${await name()})`);
+  }
+  const pay = db2.payments.find((x) => x.receiptNumber && x.customerId);
+  await open(`/receipt/${pay.id}`, "rcpt-more");
+  const pw = db2.customers.find((x) => x.id === pay.customerId).name;
+  h.expect((await line()) === `Квитанция · ${pay.receiptNumber}`, `the receipt: «Квитанция · ${pay.receiptNumber}» over it (${await line()})`);
+  h.expect((await name()).startsWith(pw.slice(0, 8)), `the receipt: the client big (${await name()})`);
+  await h.shot("receipt");
 
   // folded: the line is gone with the parent's word
   await open("/job/j1", "job-screen");

@@ -353,11 +353,12 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         header={{
           testID: "invoice-head",
           // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — who it is for (the client), «Счёт · INV-0004» in
-          // the small line over it; no client — «Счёт» big. The link under it — the work, else the client's card
+          // the small line over it; no client — «Счёт» big
           title: who || t("inv.title"),
           record: who ? recordLine(t("rec.kind.invoice"), number) : number || undefined,
           status: { name: chip.s, label: statusLabel },
-          link: job ? { label: job.title, onPress: () => router.push(`/job/${job.id}`) } : { label: who || t("proto.money.invoiceOf", { num: number }).trim(), onPress: () => (inv.customerId ? router.push(`/client/${inv.customerId}`) : undefined) },
+          // #3975 (crm review): «‹» already goes to the work — the link opens the client (history, other invoices); no client — the work
+          link: inv.customerId && who ? { label: t("lead.openClient"), onPress: () => router.push(`/client/${inv.customerId}`) } : job ? { label: job.title, onPress: () => router.push(`/job/${job.id}`) } : { label: t("proto.money.invoiceOf", { num: number }).trim(), onPress: () => undefined },
           // «⌄»: who and what it is tied to, and its dates — once, here (П7, П9)
           details: (
             <View style={{ gap: space[2] }}>

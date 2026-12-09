@@ -513,13 +513,16 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           title: e.title || t("est.detail"),
           record: e.number ? recordLine(t("rec.kind.estimate"), e.number) : e.title ? t("rec.kind.estimate") : undefined,
           status: { name: st.s, label: t(st.l), draft: st.d },
-          amount: money(e.totalCents),
           // «Linda Alvarez › · задаток $77.24» (object-cards): who, and what is taken before the work — once
           link: customer ? { label: [customer.name, e.depositCents ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : ""].filter(Boolean).join(" · "), onPress: () => router.push(`/client/${customer.id}`) } : undefined,
           details,
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
         actions={iconActions}
+        // #3975 (design review): the work's title takes the whole width — the status and the sum one whole line under it
+        // («ⓘ Отправлена · $772.36»), as the invoice (#2995); a column right of the rule cut the title to a third
+        subtitle={money(e.totalCents)}
+        statusLine
         main={main}
         second={second}
         sections={sections}

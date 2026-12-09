@@ -47,8 +47,16 @@ describe("#2841 titles", () => {
     expect(est).toMatch(/title: e\.title \|\| t\("est\.detail"\),/);
     expect(est).toMatch(/record: e\.number \? recordLine\(t\("rec\.kind\.estimate"\), e\.number\)/);
   });
-  it("the other documents are still named by their kind and number (#2843 (а))", () => {
-    expect(read("src/app/receipt/[id].tsx")).toMatch(/t\("rcpt\.title"\)\} \$\{p\.receiptNumber\}/);
+  it("вариант B for every document (#3975): the receipt and the credit note — the client big; the extra work — its reason", () => {
+    const r = read("src/app/receipt/[id].tsx");
+    expect(r).toMatch(/title=\{cust\?\.name \|\| t\("rcpt\.title"\)\}/);
+    expect(r).toMatch(/kicker: cust\?\.name \? recordLine\(t\("rcpt\.title"\), p\.receiptNumber\)/);
+    const cn = read("src/app/credit-note/[id].tsx");
+    expect(cn).toMatch(/title: cust\?\.name \|\| t\("cn\.title"\),/);
+    expect(cn).toMatch(/record: cust\?\.name \? recordLine\(t\("cn\.title"\), n\.number\)/);
+    const co = read("src/app/change-order/[id].tsx");
+    expect(co).toMatch(/title: co\.reason\?\.trim\(\) \|\| title,/);
+    expect(co).toMatch(/record: co\.reason\?\.trim\(\) \? recordLine\(title, co\.number\)/);
   });
   it("no word button in a header: «＋» is a round HeaderButton", () => {
     for (const f of ["src/app/catalog/index.tsx", "src/app/purchase-orders/index.tsx", "src/app/money.tsx", "src/app/suppliers/index.tsx"]) {
