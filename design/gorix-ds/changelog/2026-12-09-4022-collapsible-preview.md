@@ -1,3 +1,3 @@
 ### 1.6x.0 — 2026-12-09 (номер — при влитии) (Collapsible: миниатюра справа; #4022, «Одна ДС» №9)
-- §12 Collapsible: новый проп `preview` — миниатюра 64 × 40 справа в строке заголовка (страница чертежа в смете, Gutters #4022); нажатие по ней раскрывает часть. Новый токен `component.collapsible.preview` { w: 64, h: 40 } (`index.ts`, `tokens.css`, `tokens.md`). Тест `collapsiblePreview.test.ts`.
+- §12 Collapsible: новый проп `preview` — миниатюра 64 × 40 справа в строке заголовка (страница чертежа в смете, модуль; #4022); нажатие по ней раскрывает часть. Новый токен `component.collapsible.preview` { w: 64, h: 40 } (`index.ts`, `tokens.css`, `tokens.md`). Тест `collapsiblePreview.test.ts`.
 - Витрина: «Части» → объект — третий образец «Подробнее» с миниатюрой.

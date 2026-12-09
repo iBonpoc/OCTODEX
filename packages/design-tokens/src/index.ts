@@ -324,7 +324,7 @@ export const component = {
    *  search from `searchFrom`; the picture of a part `thumb`; a colour's sample — `swatchField` in the field, `swatchRow` in the list */
   select: { menuMaxW: 280, menuGap: 6, menuMaxItems: 6, menuMaxChars: 22, searchFrom: 13, thumb: 40, swatchField: 18, swatchRow: 24 },
   /** a part that opens under its heading (`Collapsible`, DS §12): the picture at the heading's right — a page of the drawing in an
-   *  estimate (#4022, Gutters) — `preview.w` × `preview.h`; the tap on it opens the part like the heading */
+   *  estimate (#4022, a module) — `preview.w` × `preview.h`; the tap on it opens the part like the heading */
   collapsible: { preview: { w: 64, h: 40 } },
   /** arc colour picker (DS §9б.6а, sample S20, #3218; founder 02.12 #3555 «образцы большие… чтоб их сильнее было видно»; designer brainstorm
    *  #3611): a card like a paper paint chip — the colour fills it, the name on a `strip.h` band at its foot; on a phone the card is `phoneShare`

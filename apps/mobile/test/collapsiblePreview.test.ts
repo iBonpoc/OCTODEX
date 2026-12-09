@@ -1,5 +1,5 @@
 /**
- * #4022 (Gutters: pages of the drawing in an estimate fold): `Collapsible` takes a `preview` — a picture at the heading's right,
+ * #4022 (a module: pages of the drawing in an estimate fold): `Collapsible` takes a `preview` — a picture at the heading's right,
  * `component.collapsible.preview` 64 × 40. It is part of the heading (the tap opens the part; no button of its own for VoiceOver),
  * the showcase shows it (Части → объект), DS §12 names it.
  */
