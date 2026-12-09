@@ -54,7 +54,7 @@ exports.run = async (h, { seed }) => {
 
   // «Главная»: in «Требует внимания» too
   await h.go("/today");
-  // v2 (#2350): the Home's «Требует действия» is tiles; a refused change keeps its own row above them (testID, rule 19)
+  // DS (#2350): the Home's «Требует действия» is tiles; a refused change keeps its own row above them (testID, rule 19)
   const homeRow = p.getByTestId("home-rej-q-rej").locator("visible=true").first();
   await homeRow.waitFor({ timeout: 10000 });
   h.expect(/Расход не записан на сервере/.test(await homeRow.innerText()), "«Главная»: the refused expense has its row");

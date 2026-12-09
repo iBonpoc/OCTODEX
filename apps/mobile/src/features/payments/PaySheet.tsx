@@ -28,7 +28,7 @@ const WAY_LABEL: Record<Exclude<Way, "tap">, DictKey> = { cash: "pay.cash", chec
 const QUICK_LABEL: Record<QuickKey, DictKey> = { all: "w2m.pay.all", half: "w2m.pay.half", deposit: "w2m.pay.deposit" };
 
 /**
- * «Принять оплату» — the sheet (visual v2 «Шторка», BUILD-SPEC §2.10, wireframes-v2 №11; ideas #2217, #2212).
+ * «Принять оплату» — the sheet (DS §12.12 «Шторка», BUILD-SPEC §2.10, design/gorix-ds/GORIX-DS.md §12.11 №11; ideas #2217, #2212).
  * Step 1, the sum: the one value large (22/700 tabular, the system number keyboard — no keyboard of our own), under it the quick
  * amounts «Весь остаток · Половина · Задаток» in one row; the way (Tap to Pay first); the number only for a check or Zelle; ONE
  * button with the sum. Step 2, the receipt — at once, in the same sheet (#2212): «Оплата записана», the sum, the way · number · day,

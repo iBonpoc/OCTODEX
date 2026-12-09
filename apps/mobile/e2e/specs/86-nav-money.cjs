@@ -20,13 +20,13 @@ exports.run = async (h) => {
   await setRole(h, "director");
   await h.go("/today");
 
-  // v2: the list opens with what is owed first — the overdue group, then the waiting one
+  // DS: the list opens with what is owed first — the overdue group, then the waiting one
   const owedFirst = async (what) => {
     await p.getByTestId("invoice-list-group-overdue").locator("visible=true").first().waitFor({ timeout: 5000 });
     const groups = await p.locator('[data-testid^="invoice-list-group-"]:visible').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
     h.expect(groups[0] === "invoice-list-group-overdue", `${what}: the overdue group first (${groups.join(", ")})`);
   };
-  // Главная → the «Должны» tile (v2 «Требует действия») → the invoices list on what is owed
+  // Главная → the «Должны» tile (DS «Требует действия») → the invoices list on what is owed
   await p.getByTestId("tile-owed").locator("visible=true").first().click();
   await p.waitForURL(/\/invoice/, { timeout: 5000 });
   h.expect(path(h) === "/invoice" && p.url().includes("f=owed"), `«Должны» → /invoice?f=owed (${p.url()})`);
@@ -56,7 +56,7 @@ exports.run = async (h) => {
   const db = await h.db();
   const cust = db.customers.find((c) => c.status === "active") ?? db.customers[0];
   await h.go(`/client/${cust.id}`);
-  // v2: the client's header «＋» menu → «Работа без сметы» (client-create-job)
+  // DS: the client's header «＋» menu → «Работа без сметы» (client-create-job)
   await p.getByTestId("client-screen-create").locator("visible=true").first().click();
   await p.locator('[data-testid="menu-items"] [data-testid="client-create-job"]').locator("visible=true").first().click();
   await p.waitForURL(/\/job\/new/, { timeout: 5000 });

@@ -13,7 +13,7 @@ const { skipLength, pressWhenStill, editDrawing, enableGutters } = require("../g
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  // v2 (#2350): the home «＋» is the header's CreateButton (`today-create`, every width), its items `fab-<id>` in the menu
+  // DS (#2350): the home «＋» is the header's CreateButton (`today-create`, every width), its items `fab-<id>` in the menu
   const plus = () => tid("today-create").getByRole("button");
   const lines = () => p.getByTestId("draw-svg").first().locator("line:not([id^=halo])").count();
   const cards = () => p.locator('[data-testid^="measurement-"]:visible');

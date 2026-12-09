@@ -73,7 +73,7 @@ exports.run = async (h) => {
   if (!wide) await walk("/today", "director");
   if (!wide) {
     // the same stack and the screen's own «‹ Ещё» (goTo): a section from «Ещё» → back to «Ещё» (#286; before: dead).
-    // v2: «Лиды» is a tab — «Сообщения» is the tab screen that opens from «Ещё» (from=more)
+    // DS: «Лиды» is a tab — «Сообщения» is the tab screen that opens from «Ещё» (from=more)
     const db = await h.db();
     await h.go(`/client/${db.customers[0].id}`);
     await p.getByRole("tab", { name: "Главная", exact: true }).click();

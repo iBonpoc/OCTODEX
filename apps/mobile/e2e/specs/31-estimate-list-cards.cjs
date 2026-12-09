@@ -1,6 +1,6 @@
 /**
  * Estimates list on the new list cards (step 10а, PR4), every view (3 widths × 2 themes).
- * - row (v2, grouped): client, what is with it now · work, amount;
+ * - row (DS, grouped): client, what is with it now · work, amount;
  * - «waiting for your signature» (awaiting_countersign) is in «Open» under «Needs action» (it was only in «All» before);
  * - several options and not signed → «from $X»;
  * - status chip is read only (no hand moves for an estimate).

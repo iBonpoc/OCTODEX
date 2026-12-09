@@ -25,7 +25,7 @@ import { Empty } from "@/ui/surfaces";
 import type { SwipeAction } from "@/ui/swipeRow";
 import { ListScreen } from "@/ui/templates";
 
-/** one strip (wireframes-v2 «Лиды»): the open ones, then by the funnel, the snoozed, the archive; «Мои» only for a team */
+/** one strip (design/gorix-ds/GORIX-DS.md §12.11 «Лиды»): the open ones, then by the funnel, the snoozed, the archive; «Мои» only for a team */
 type Chip = "open" | "mine" | "new" | "replied" | "booked" | "estimate" | "snoozed" | "archive";
 const CHIP_LABEL: Record<Chip, DictKey> = {
   open: "proto.leads.f.open",
@@ -43,7 +43,7 @@ const OLD: Record<string, Chip> = { waiting: "new", won: "archive", closed: "arc
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
 
 /**
- * Лиды — шаблон «Список» (prototype v2, wireframes-v2 №16, BUILD-SPEC §2.11, object-cards «Лид»): the title with the count,
+ * Лиды — шаблон «Список» (DS §12.11, design/gorix-ds/GORIX-DS.md §12.11 №16, BUILD-SPEC §2.11, object-cards «Лид»): the title with the count,
  * search an icon of the header, the funnel one strip «Все · Новые · Ответили · Записаны · Смета · Отложенные · Архив», rows 56
  * in two groups «Нужно действие» / «В работе»: initials, the name, «что · город» (or where it stands), on the right how long the
  * client waits (StatusPill «! 12 мин») and a call or SMS icon (SMS for whoever asked for SMS). A swipe right calls (then «Чем кончился?»),

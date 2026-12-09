@@ -70,7 +70,7 @@ describe("ChoiceChips / MultiChips layout=\"strip\" (BUILD-SPEC §1)", () => {
   });
 });
 
-describe("StatusPill (visual v2 «Плашка статуса», 21.11)", () => {
+describe("StatusPill (DS §12.12 «Плашка статуса», 21.11)", () => {
   it("icon 13 and word 13 (`caption`) semibold on the quiet status fill, 24 high, padding 7 · 9", () => {
     const s = src("statusPill.tsx");
     expect(s).toMatch(/statusGlyph\(status, draft\)/);

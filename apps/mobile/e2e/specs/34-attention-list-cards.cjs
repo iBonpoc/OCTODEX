@@ -1,6 +1,6 @@
 const { dueKey, todayKey } = require("../companyTime.cjs");
 /**
- * «Требует внимания» (step 10а, PR7 → prototype v2 #2350 макет 1), every view (3 widths × 2 themes), by testID:
+ * «Требует внимания» (step 10а, PR7 → DS §12.11 #2350 макет 1), every view (3 widths × 2 themes), by testID:
  * - «Главная»: «Требует действия» is the 2 × 2 tiles; «Должны» (`tile-owed`) = what every owed invoice still owes, with the count
  *   of the overdue ones (by the company's day) — and it opens exactly those debts (`/invoice?f=owed`); «Лиды без ответа» opens the leads;
  *   «Все ›» (`home-attention-all`) opens «Разбор»;

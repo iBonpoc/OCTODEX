@@ -150,7 +150,7 @@ exports.run = async (h) => {
 
   // — the cancel reasons: rows with a check (radio), the text without «✓ »
   await h.go(`/visit/${made.id}`);
-  // v2: «Отменить выезд» is the red item of the header's «⋯»
+  // DS: «Отменить выезд» is the red item of the header's «⋯»
   await visitAct(p, "visit-act-cancel");
   await tid("vc-reason").waitFor({ timeout: 5000 });
   const sheet = h.sheet();

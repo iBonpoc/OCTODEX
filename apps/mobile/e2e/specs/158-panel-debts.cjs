@@ -107,7 +107,7 @@ exports.run = async (h) => {
   const card = await panel(h).locator('[data-testid^="client-property-"]').locator("visible=true").first().boundingBox().catch(() => null);
   const box = await panel(h).boundingBox();
   if (card && box) h.expect(card.width > box.width * 0.7, `one column in the panel (card ${Math.round(card.width)} of ${Math.round(box.width)})`);
-  // v2: the panel is the client's Обзор (`client-overview`); a section of his is his own screen (its tiles and «Все ›» open it), not a tab inside 360
+  // DS: the panel is the client's Обзор (`client-overview`); a section of his is his own screen (its tiles and «Все ›» open it), not a tab inside 360
   await panel(h).getByTestId("client-overview").locator("visible=true").first().waitFor({ timeout: 4000 });
   h.expect((await panel(h).getByTestId("list-panel-outside").count()) === 0, "in the list: no «not in the list» mark");
 

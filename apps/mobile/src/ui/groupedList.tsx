@@ -1,7 +1,7 @@
 /**
  * GroupedList / ListGroup / GroupRow (BUILD-SPEC §1 «GroupedList / ListRow 56»): grouped rows, as in iOS Contacts —
  * the prototype's lists (decision of the lead №21, 21.11: rule 12 «списки карточками» is waived for the prototype).
- * - ListGroup (visual v2): the title 17/700, on the right «Все ›» 13/600 `mut`; the group is a `surf` card, `radius.card`,
+ * - ListGroup (DS §12.12): the title 17/700, on the right «Все ›» 13/600 `mut`; the group is a `surf` card, `radius.card`,
  *   hairlines `bd` inset by `listRow.inset` 64 (past the initials). An empty group is not drawn.
  * - GroupRow: from `listRow.h` 56 (compact — `rowCompact` 40): initials 36 or a type icon · the title 15 semibold and a line
  *   13 `mut` · on the right a sum 15, a StatusPill or small quick actions (36, the zone 44). Pressed — `surf2`.
@@ -24,7 +24,7 @@ import { SwipeRow, type SwipeAction } from "./swipeRow";
 import type { IconAction } from "./templates/types";
 import { rowActions, rowSaid } from "./groupedListLogic";
 
-/** A column of groups, `rhythm.blockGap` 20 apart (visual v2 «Поля и ритм»). */
+/** A column of groups, `rhythm.blockGap` 20 apart (DS §12.12 «Поля и ритм»). */
 export function GroupedList({ children, testID }: { children: ReactNode; testID?: string }) {
   return (
     <View style={{ gap: rhythm.blockGap }} testID={testID}>
@@ -43,7 +43,7 @@ export function ListGroup({ title, count, all, children, inset = component.listR
   title?: string;
   /** #2363 F08: the number of the group beside its title — the same CountPill as «Позиции 7» and «Выезды сегодня 6» */
   count?: number;
-  /** visual v2 Главная (макет 1): the block's children stand as their own cards `rhythm.cardGap` 8 apart (tiles, FigureRows) — no
+  /** DS §12.12 Главная (макет 1): the block's children stand as their own cards `rhythm.cardGap` 8 apart (tiles, FigureRows) — no
    *  card around them, no hairlines */
   bare?: boolean;
   /** founder 27.11 (#3017, on the stand): each row is its OWN card `rhythm.cardGap` apart — no one card round the group, no hairlines */
@@ -86,7 +86,7 @@ export function ListGroup({ title, count, all, children, inset = component.listR
 }
 
 /**
- * The title of a group (visual v2 «Заголовок блока»): 17/700 `ink` and its CountPill 8 apart; on the right «Все ›», a figure
+ * The title of a group (DS §12.12 «Заголовок блока»): 17/700 `ink` and its CountPill 8 apart; on the right «Все ›», a figure
  * (`value` 17/700 tabular — an estimate group's sum) and quiet actions (`actions` — bare icons 36, the zone 44, in a column of their
  * own so a group's «⋯» stands over its rows' trash). `fold` makes the title a button that folds the group («˅»/«›» before the
  * word, `aria-expanded`). One title for every group of the app: Главная, Деньги, a client, an estimate's groups (#2387).
@@ -207,7 +207,7 @@ export interface GroupRowProps {
   lead?: RowLead;
   /** a sum on the right (15, tabular) */
   value?: string;
-  /** visual v2 «цифры справа» (FigureRow): columns «word 12 / value 15» on the right instead of a bare `value` — «Срок Просрочен 9 дн ·
+  /** DS §12.12 «цифры справа» (FigureRow): columns «word 12 / value 15» on the right instead of a bare `value` — «Срок Просрочен 9 дн ·
    *  Сумма $1,840»; each but the last at least `figureRow.colW` wide (a floor, not a fixed width: a wide word «Просрочен 9 дн» widens its column, never overlaps the line — the subtitle shrinks and is cut with «…») */
   cols?: FigureCol[];
   /** a StatusPill on the right */

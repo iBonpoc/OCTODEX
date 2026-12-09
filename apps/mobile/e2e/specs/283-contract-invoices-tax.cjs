@@ -17,7 +17,7 @@ exports.run = async (h) => {
   await h.seed("octo.db.v5", raw);
   await h.go("/job/j3");
   await p.getByTestId("job-screen-sections-invoices").locator("visible=true").click();
-  // v2 (#2350): the contract is the first figure of the «Сейчас» card's trio (said once — LAYOUT-RULES П7)
+  // DS (#2350): the contract is the first figure of the «Сейчас» card's trio (said once — LAYOUT-RULES П7)
   const trio = (await p.getByTestId("job-now-trio").locator("visible=true").first().innerText()).split("\n");
   h.expect(trio[0] === "$510", `#3574 whole dollars on the overview: the contract with its tax, the first figure of the job's «Сейчас» (${trio.join(" | ")})`);
 

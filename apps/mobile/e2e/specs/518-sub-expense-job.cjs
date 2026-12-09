@@ -30,7 +30,7 @@ exports.run = async (h) => {
   await h.shot("sub-no-job");
 
   // the home «＋»: no «Создать расход» (left with one item — «Лид» — the «＋» opens it straight away, no sheet)
-  // v2 (#2350): «＋» is the header's menu (`visits-create`; its items `fab-…`); with one item it opens it straight away
+  // DS (#2350): «＋» is the header's menu (`visits-create`; its items `fab-…`); with one item it opens it straight away
   const plus = async () => {
     await h.go("/visits");
     await p.getByTestId("visits-create").locator("visible=true").first().getByRole("button").first().click();

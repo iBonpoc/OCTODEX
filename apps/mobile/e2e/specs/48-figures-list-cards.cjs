@@ -1,6 +1,6 @@
 /**
  * Lists behind the «Сегодня» figures on the same cards as the main lists (step 10а, PR10b), every view (3 widths × 2 themes).
- * - «Ждёт оплаты»: every invoice is the one in «Деньги» (same client, number, amount; as many) — v2 (#2350) «Деньги» has rows;
+ * - «Ждёт оплаты»: every invoice is the one in «Деньги» (same client, number, amount; as many) — DS (#2350) «Деньги» has rows;
  * - «Подписано»: every estimate is in «Сметы» (same client and amount);
  * - «Получено»: a payment card shows «+$…» and opens the receipt; «Новые лиды»: a lead card opens the lead;
  * - no «…»; edges aligned.
@@ -19,7 +19,7 @@ exports.run = async (h) => {
   h.expect(!/…|\.\.\./.test(await p.locator("body").innerText()), "no «…» on the screen");
   await checkCardAlignment(h, { reference: (pg) => pg.locator('[data-testid="list-card"]').first(), min: 1 });
   await h.shot("awaiting");
-  // «Счета» is the one invoices list (spec 31 §7а). v2 (#2350): «Деньги» lists rows (GroupRow `invoice-row-*`), the figure screens
+  // «Счета» is the one invoices list (spec 31 §7а). DS (#2350): «Деньги» lists rows (GroupRow `invoice-row-*`), the figure screens
   // keep their cards (LISTCARD_LEFT) — the same invoice is there with the same client, number and amount, and nothing more or less
   // #3029/#3030: the lists show whole dollars, a figures page may keep cents — compare the amounts as whole dollars
   const dollars = (a) => (a ? `$${Math.floor((Math.round(Number(a.replace(/[$,]/g, "")) * 100) + 50) / 100).toLocaleString("en-US")}` : "");

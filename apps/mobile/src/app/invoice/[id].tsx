@@ -9,7 +9,7 @@ import { initialsOf } from "@/features/invoice/moneySummary";
 import { ObjectScreen } from "@/ui/templates";
 
 /**
- * «Счёт» — the Object template (prototype v2 #2350; body — features/invoice/InvoiceCard `InvoiceObject`): how much is owed and
+ * «Счёт» — the Object template (DS §12.11 #2350; body — features/invoice/InvoiceCard `InvoiceObject`): how much is owed and
  * the one next step pinned at the bottom. A voided invoice opens too (В1-5) — marked, with its reason, no step at all.
  * `?pay=1` (the list's swipe «Принять оплату») opens the payment sheet on arrival.
  */

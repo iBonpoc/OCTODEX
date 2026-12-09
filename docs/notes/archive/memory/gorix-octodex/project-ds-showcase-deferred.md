@@ -8,7 +8,7 @@ metadata:
   modified: 2026-11-23T09:13:01.728Z
 ---
 
-Аудит витрины «Дизайн-система» и «Графита» сделан 23.11.2026 и отложен. Основатель сказал: «отложим на потом… главное, что ты записал». Всё лежит в `~/GoRix/notes/review-v2/ds-showcase/`: proposal.md (черновик 3), compare/index.json (сравнение «Сейчас | Графит | Прототип v2»), graphite-carryover.md, overlap.md, mapping.md. Памятка — side-session-notes/…/HANDOVER-ds-showcase.md.
+Аудит витрины «Дизайн-система» и «Графита» сделан 23.11.2026 и отложен. Основатель сказал: «отложим на потом… главное, что ты записал». Всё лежит в `~/GoRix/notes/review-v2/ds-showcase/`: proposal.md (черновик 3), compare/index.json (сравнение «Сейчас | Графит | Прототип v2»), design/gorix-ds/GORIX-DS.md §23а (#3862), overlap.md, mapping.md. Памятка — side-session-notes/…/HANDOVER-ds-showcase.md.
 
 **Why:** основатель боится потерять работу «Графита» и пока не выбрал, что оставить.
 

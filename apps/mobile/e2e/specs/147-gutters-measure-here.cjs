@@ -16,7 +16,7 @@ exports.moduleDemo = "off";
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  // v2 (#2350): the home «＋» is the header's CreateButton (`today-create`, every width), its items `fab-<id>` in the menu
+  // DS (#2350): the home «＋» is the header's CreateButton (`today-create`, every width), its items `fab-<id>` in the menu
   const plus = () => tid("today-create").getByRole("button");
   const waitFor = async (ok, what, tries = 40) => {
     let v = await ok();

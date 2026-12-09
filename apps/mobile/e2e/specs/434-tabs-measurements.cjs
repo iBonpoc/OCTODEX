@@ -2,12 +2,12 @@
  * e2e 434 — the module's tab «Gutters» in the place of «План» (founder 16.11, #1487: «давай план уберём и сделаем замеры»;
  * the tab is named by the module, not translated — «Gutters», founder 16.11; DS §5.3, 1.15.7),
  * the director, every view, by testID:
- * - the module off: the phone's five tabs are Главная · План · Клиенты · Деньги · Лиды (v2 #2350, TAB_ORDER; «Ещё» is the
+ * - the module off: the phone's five tabs are Главная · План · Клиенты · Деньги · Лиды (DS #2350, TAB_ORDER; «Ещё» is the
  *   avatar of the header, not a tab); no «План» tile in «Ещё»;
  * - Gutters on: still five tabs — Главная · Gutters · Клиенты · Деньги · Лиды; «План» is a tile in «Ещё» and opens the Plan;
  *   on 820/1280 the side menu keeps «План» and has «Gutters»;
  * - one word for the messages: «Ещё» and the side menu both say «Сообщения» (no «Чаты» anywhere);
- * - the demo mark says «на этом устройстве» (v2: the plate «Демо» in the header, the whole words are its VoiceOver label).
+ * - the demo mark says «на этом устройстве» (DS: the plate «Демо» in the header, the whole words are its VoiceOver label).
  */
 const { enableGutters } = require("../gutters.cjs");
 exports.run = async (h) => {
@@ -28,7 +28,7 @@ exports.run = async (h) => {
     await tid("tab-bar").first().waitFor({ timeout: 8000 });
     const off = await tabIds();
     h.expect(JSON.stringify(off) === JSON.stringify(["tab-home", "tab-plan", "tab-clients", "tab-finance", "tab-leads"]), `off: the five tabs (${off.join(", ")})`);
-    // «Ещё» — the avatar of the home header (v2)
+    // «Ещё» — the avatar of the home header (DS)
     await tid("home-profile").first().click();
     await tid("more-group-work").first().waitFor({ timeout: 8000 });
     h.expect(/^Сообщения$/m.test((await tid("more-messages").first().innerText()).trim()), "«Ещё» says «Сообщения»");

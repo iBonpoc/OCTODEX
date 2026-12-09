@@ -71,7 +71,7 @@ exports.run = async (h) => {
   await tid("ue-save").waitFor({ timeout: 8000 });
   h.expect((await tid("est-start").count()) === 0, "a template given: no «С чего начать?»");
   // the folded rows say «$150 × 1 ea» in «Подробно» (DS §8.3, #1307 «а»; «Кратко» shows only the sum) — read them by testID
-  // v2 (#2350): «Подробно» is a check item of the builder header's «⋯» (a press flips «Кратко ↔ Подробно»)
+  // DS (#2350): «Подробно» is a check item of the builder header's «⋯» (a press flips «Кратко ↔ Подробно»)
   await require("../estimateLine.cjs").editorMenu(h, "est-row-view");
   await p.locator('[data-testid^="est-times-"]').first().waitFor({ timeout: 5000 });
   const times = (await p.locator('[data-testid^="est-times-"]').locator("visible=true").allInnerTexts()).join(" | ");

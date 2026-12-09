@@ -1,5 +1,5 @@
 /**
- * e2e 188 — «Лиды и клиенты» №13, долги 1, 2 и фото лида. Every view. v2 (#2350): the lead is the Object template, its section
+ * e2e 188 — «Лиды и клиенты» №13, долги 1, 2 и фото лида. Every view. DS (#2350): the lead is the Object template, its section
  * is in the address (`/lead/<id>?tab=files`), and «Лиды» has no 1280 panel (a row and a link open the lead's screen).
  * - the sections strip scrolls sideways where it does not fit: the open section «Файлы» (the last pill) is scrolled into view on
  *   its own — not left past the edge of the line (ViewTabs: «the selected pill comes to the middle»);

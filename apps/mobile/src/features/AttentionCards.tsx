@@ -1,5 +1,5 @@
 /**
- * «Требует внимания»: «people» rows 56 for the Overviews (prototype v2, template OverviewScreen) and one-reason cards for
+ * «Требует внимания»: «people» rows 56 for the Overviews (DS §12.11, template OverviewScreen) and one-reason cards for
  * the «Triage» queue (docs/specs/06-list-cards.md). Also the shared parts of the two Overviews — the header icons, «＋», the
  * greeting and «В пути» (today.tsx — the office's «Главная», visits.tsx — the tech's «Мой день»). Reasons come from attention.ts (shared, read only); grouping — attentionPeople.
  * Verbs only for reasons that have an existing action (reply, assign, call, schedule); every row opens its own record.
@@ -205,7 +205,7 @@ export function useHomeHeader() {
     initials: initials(me?.name ?? "") || "·",
     text: useGreeting(),
     date: headDay(todayKey(), lang), // #2363 F27: «Пт, 20 ноября» — one date line with the Plan
-    // the folded header's small title (visual-v2 «Корень вкладки — Главная», кадр 3): «Сегодня, 20 нояб.»
+    // the folded header's small title (design/gorix-ds/GORIX-DS.md §12.12 «Корень вкладки — Главная», кадр 3): «Сегодня, 20 нояб.»
     mini: t("hdr.today", { d: formatDayKey(todayKey(), { day: "numeric", month: "short" }, loc) }),
     // 820/1280: the profile is at the bottom of the side menu — the avatar there is not a second door
     onAvatar: wide ? undefined : () => router.push("/more"),

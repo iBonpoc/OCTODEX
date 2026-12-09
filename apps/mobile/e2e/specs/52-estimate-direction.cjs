@@ -17,7 +17,7 @@ async function patchEstimate(h, id, patch) {
 }
 
 const { estDetails } = require("../estimateMenu.cjs");
-// v2 (#2350): «Направление» is in the panel of the header's ⌄ — opened before the row is pressed or looked for
+// DS (#2350): «Направление» is in the panel of the header's ⌄ — opened before the row is pressed or looked for
 const dirButton = (h) => h.page.getByRole("button", { name: "Направление" });
 
 exports.run = async (h) => {

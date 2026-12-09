@@ -1,5 +1,5 @@
 /**
- * The visit screen (v2 #2350, the Object template, src/app/visit/[id].tsx) in a spec.
+ * The visit screen (DS #2350, the Object template, src/app/visit/[id].tsx) in a spec.
  * The ONE main step is a button in the work card with its own testID: `visit-main-en-route` (В пути) → `visit-main-on-site`
  * (На месте) → `visit-main-work` (Начать) → `visit-main-finish` (Завершить → the signature pad) → `visit-record-payment`
  * (Принять · $X) / `visit-close` (Закрыть выезд) / `visit-hand-off` (Передать офису); `visit-main-done` (an inspection on site),
@@ -34,7 +34,7 @@ async function visitAct(p, id) {
   await vis(p, id).click();
   // the item runs once the menu is gone (menuPick)
   await p.getByTestId("menu-items").locator("visible=true").first().waitFor({ state: "hidden", timeout: 3000 });
-  // a dangerous item (red, `destructive`) asks first — the template's confirm sheet (v2 MoreButton)
+  // a dangerous item (red, `destructive`) asks first — the template's confirm sheet (DS MoreButton)
   if (DANGEROUS.has(id)) await vis(p, "tpl-confirm-yes").click();
 }
 const DANGEROUS = new Set(["visit-act-cancel"]);

@@ -1,5 +1,5 @@
 /**
- * The Object template of prototype v2 (#2350, src/ui/templates/ObjectScreen) in a spec, by testID (CHECKS §9 №2/№26):
+ * The Object template of DS §12.11 (#2350, src/ui/templates/ObjectScreen) in a spec, by testID (CHECKS §9 №2/№26):
  * - the sections' line: `<screen>-sections-<key>` (ViewTabs) — `objSection(p, "job-screen", "invoices")`;
  * - «⋯» of the header: `<screen>-more` (MenuButton; its items in `menu-items`, each by its own testID) —
  *   `objMore(p, screen, itemId)` presses the item (a red item asks first in the template's sheet — `tpl-confirm-yes`, pressed

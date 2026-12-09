@@ -33,7 +33,7 @@ export interface ListScreenProps<T> {
   /** `open` — the field always stands open under the title, focused on entry (the Search screen); then no search icon in the header */
   search: { placeholder: string; value: string; onChange: (s: string) => void; open?: boolean };
   chips?: { items: { key: string; label: string }[]; value: string; onChange: (k: string) => void };
-  /** visual v2: the parts of a tab («Сметы · Счета · Оплаты» of «Деньги») — a Segmented 36 across the width, not a chips strip;
+  /** DS §12.12: the parts of a tab («Сметы · Счета · Оплаты» of «Деньги») — a Segmented 36 across the width, not a chips strip;
    *  for a few parts that always fit (≤ 3) — a long list of filters stays chips */
   chipsAs?: "segment";
   /** the filter bar (FilterBar) under the chips */
@@ -93,7 +93,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
       {filters}
     </View>
   );
-  // the screen: the chips are the strip that sticks under the folded header (v2 «полоса разделов / сегмент прилипает»)
+  // the screen: the chips are the strip that sticks under the folded header (DS «полоса разделов / сегмент прилипает»)
   const body = layout.body.includes("empty") ? (
     <View testID={`${p.testID}-empty`}>
       {emptyKind === "search" ? (

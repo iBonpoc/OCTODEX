@@ -1,7 +1,7 @@
 /**
- * e2e 385 — the client's card in the v2 Object template (#2350; was PR-3 #1416, #1343), Sarah Mitchell (c1) as the director,
+ * e2e 385 — the client's card in the DS Object template (#2350; was PR-3 #1416, #1343), Sarah Mitchell (c1) as the director,
  * every view, by testID:
- * - the sections strip «chips» (v2 макет 3): every pill has its plate, the selected one its own (lighter) fill;
+ * - the sections strip «chips» (DS макет 3): every pill has its plate, the selected one its own (lighter) fill;
  * - scrolled down, the strip sticks to the top under the one header's row, and the header folds: «＋» leaves the row and its items
  *   go to the top of «⋯» (ObjectScreen `ObjectRight`); another section keeps the strip stuck (no jump back to the page's top);
  * - «Журнал»: no filter strip under the sections (#2350 «не больше одного ряда чипов»);

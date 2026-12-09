@@ -1,4 +1,4 @@
-/** Prototype v2 of the client card (docs/design/client-card.html, BUILD-SPEC §2.4): sections, «Сейчас», tiles, the main step. */
+/** DS §12.11 of the client card (docs/design/client-card.html, BUILD-SPEC §2.4): sections, «Сейчас», tiles, the main step. */
 import { describe, expect, it } from "vitest";
 import type { Estimate, Invoice, Job } from "../src/data/types";
 import {
@@ -21,7 +21,7 @@ const inv = (id: string, o: Partial<Invoice> = {}): Invoice => ({ id, customerId
 const visit = (id: string, o: Partial<NowVisit> = {}): NowVisit => ({ id, jobId: "j1", start: "2026-11-20T16:30:00Z", durationMin: 240, step: "scheduled", techId: "u1", ...o });
 const none = { jobs: [] as Job[], visits: [] as NowVisit[], invoices: [] as Invoice[], estimates: [] as Estimate[], leads: [], today: "2026-11-20" };
 
-describe("sections: one strip «Обзор · Работы · Сметы · Счета · Объекты · Журнал» (visual v2, #2350)", () => {
+describe("sections: one strip «Обзор · Работы · Сметы · Счета · Объекты · Журнал» (DS §12.12, #2350)", () => {
   it("the office: Обзор · Работы · Сметы · Счета · Объекты · Журнал; no money yet — no «Счета»", () => {
     expect(clientSectionKeys("director", true)).toEqual(["overview", "work", "estimates", "money", "visits", "places", "log"]);
     expect(clientSectionKeys("dispatcher", false)).toEqual(["overview", "work", "estimates", "visits", "places", "log"]);
@@ -53,7 +53,7 @@ describe("sections: one strip «Обзор · Работы · Сметы · Сч
   });
 });
 
-describe("the «Сейчас» card's three figures (visual v2: Смета · Оплачено · Остаток)", () => {
+describe("the «Сейчас» card's three figures (DS §12.12: Смета · Оплачено · Остаток)", () => {
   it("the contract, what is paid on it, what is left — the void invoices left out", () => {
     const j = job("j1", { amountCents: 342_000 });
     const paid = inv("dep", { totalCents: 34_200, paidCents: 34_200 });

@@ -1,6 +1,6 @@
 /**
- * e2e 426 — the invoice on a desktop (#1495 Б, DS §12.3 «Десктоп»; v2 #2350), the director, every view, by testID.
- * v2: the invoice is the Object template — ONE column on every width (no side column of its own: the template has none); what the
+ * e2e 426 — the invoice on a desktop (#1495 Б, DS §12.3 «Десктоп»; DS #2350), the director, every view, by testID.
+ * DS: the invoice is the Object template — ONE column on every width (no side column of its own: the template has none); what the
  * side column was for stays true: on 1280 the summary («К оплате» and the sum) and the way to take the money are in the first screen,
  * not under the receipts; a paid invoice has no payment button.
  */

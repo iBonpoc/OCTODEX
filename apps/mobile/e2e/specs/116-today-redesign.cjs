@@ -3,7 +3,7 @@
  * - «Получено» card with columns: 7 for Сегодня (last 7 days) and Неделя (Mon…Sun), 4–6 weeks for Месяц;
  *   every track is the same height (the value line sits above it); the current column carries its value;
  *   «▲ $X к вчерашнему дню» against the same span; the empty state; the card reads as one button with the chart;
- * - v2 (#2350): the tiles 2×2 of «Требует действия» (leads · estimates / owed · received) side by side, the label on one line,
+ * - DS (#2350): the tiles 2×2 of «Требует действия» (leads · estimates / owed · received) side by side, the label on one line,
  *   nothing cut; they open their records (the old «Подписано» tile is the funnel's «Сметы подписаны» row — its sum is the row's
  *   quiet line); the period, «Получено» and the funnel are in the folded «Подробнее» (e2e/today.cjs);
  * - the funnel counts (leads and sent without money), no «Деньги получены» row (it was a repeat);
@@ -116,7 +116,7 @@ exports.run = async (h) => {
   for (const key of ["leads", "sent", "signed"]) {
     const row = (await vis(p, `today-f-${key}`).innerText()).replace(/\n/g, " ");
     h.expect(/\d+\s*$/.test(row), `«${key}» ends with its count (${row})`);
-    // the signed row's quiet line carries the signed sum (v2: the old «Подписано» tile); leads and sent are counts only
+    // the signed row's quiet line carries the signed sum (DS: the old «Подписано» tile); leads and sent are counts only
     if (key !== "signed") h.expect(!/\$/.test(row), `«${key}» has no money (${row})`);
   }
   await expectOneAccent(h, "«Сегодня»");

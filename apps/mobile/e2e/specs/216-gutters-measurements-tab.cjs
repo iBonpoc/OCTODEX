@@ -30,7 +30,7 @@ exports.run = async (h) => {
   await h.go("/today");
   await waitFor(async () => (await item().count()) === 1, "on: «Замеры» is there");
   if (!wide) {
-    // v2 (#2350, TAB_ORDER): Главная · План · Клиенты · Деньги · Лиды — «Замеры» in the place of «План»
+    // DS (#2350, TAB_ORDER): Главная · План · Клиенты · Деньги · Лиды — «Замеры» in the place of «План»
     const ids = await tid("tab-bar").locator('[data-testid^="tab-"]').evaluateAll((xs) => xs.map((x) => x.getAttribute("data-testid")));
     h.expect(JSON.stringify(ids) === JSON.stringify(["tab-home", "tab-module-gutters-list", "tab-clients", "tab-finance", "tab-leads"]), `five tabs, «Замеры» in the place of «План» (${ids.join(", ")})`);
   }

@@ -24,7 +24,7 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(s));
   });
   await h.go("/job/j1");
-  await objSection(p, "job-screen", "orders"); // v2: the orders are a section of the job
+  await objSection(p, "job-screen", "orders"); // DS: the orders are a section of the job
   await p.getByTestId("job-po-po-demo-1").locator("visible=true").first().click();
   await p.waitForURL(/\/purchase-order\/po-demo-1/, { timeout: 5000 });
   h.expect(/Забрать: Home Depot/.test(await p.getByTestId("po-where").locator("visible=true").first().innerText()), "where to pick it up");

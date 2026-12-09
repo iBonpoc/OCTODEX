@@ -44,7 +44,7 @@ exports.run = async (h) => {
   await line.fold(h);
   await line.addCustom(h, "Downspout (тестовые)", 50);
 
-  // «Кратко» by default (visual v2 №5): the name, «3 ea × $10.00» under it, the sum — not «Подробно»'s «$10.00 × 3 ea»; no profit or cost
+  // «Кратко» by default (DS §12.12 №5): the name, «3 ea × $10.00» under it, the sum — not «Подробно»'s «$10.00 × 3 ea»; no profit or cost
   const folded = await tid(`est-line-${a}`).innerText();
   const briefTimes = await tid(`est-times-${a}`).innerText();
   h.expect(/Gutter clean/.test(folded) && /\$30\.00\b/.test(folded) && /^3 ea × \$10\.00$/.test(briefTimes.trim()), `«Кратко»: the name, «3 ea × $10.00» and the sum (${folded.replace(/\n/g, " ")})`);
@@ -73,7 +73,7 @@ exports.run = async (h) => {
   await vis(`[data-testid="est-qty-${a}"] input`).first().fill("3");
   await line.fold(h);
 
-  // a folded row (visual v2 №5: no trash on it — a swipe on a phone, its menu on the web): «Удалить» — gone at once, «Вернуть» brings it back
+  // a folded row (DS §12.12 №5: no trash on it — a swipe on a phone, its menu on the web): «Удалить» — gone at once, «Вернуть» brings it back
   await line.menu(h, b);
   await tid(`est-act-delete-${b}`).click();
   await p.waitForFunction((id) => !document.querySelector(`[data-testid="est-line-${id}"]`), b, { timeout: 3000 });

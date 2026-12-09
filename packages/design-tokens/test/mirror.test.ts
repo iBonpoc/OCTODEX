@@ -33,7 +33,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(font.lineHeight).toEqual({ tight: px("lh-tight"), body: px("lh-body"), snug: px("lh-snug") });
     expect(font.size.button).toBe(px("fs-btn"));
   });
-  it("visual v2: the figure sizes, the tracking and the rhythm of a screen", () => {
+  it("DS §12.12: the figure sizes, the tracking and the rhythm of a screen", () => {
     expect([font.size.figure, font.size.figureSm]).toEqual([px("fs-figure"), px("fs-figure-sm")]);
     expect([font.tracking.display, font.tracking.figure]).toEqual([parseFloat(v("tracking-display")), parseFloat(v("tracking-figure"))]);
     expect(rhythm).toEqual({ screen: px("rhythm-screen"), cardGap: px("rhythm-card-gap"), cardPad: px("rhythm-card-pad"), rowGap: px("rhythm-row-gap"), blockGap: px("rhythm-block-gap"), headGap: px("rhythm-head-gap") });
@@ -158,11 +158,11 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.onAcc)).toBe(norm(v("on-acc", t)));
       expect(norm(c.accText)).toBe(norm(v("acc-text", t)));
       expect(norm(c.accEdge)).toBe(norm(v("acc-edge", t)));
-      // visual v2 (21.11): the layers, the card's highlight, the accent's tone, the checklist's lines, the tab bar's ground
+      // DS §12.12 (21.11): the layers, the card's highlight, the accent's tone, the checklist's lines, the tab bar's ground
       for (const k of ["surf3", "hl", "tint", "tint2", "off", "dash", "tab"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
       expect(norm(c.onAccTint)).toBe(norm(v("on-acc-tint", t)));
       expect(norm(c.onAccMut)).toBe(norm(v("on-acc-mut", t)));
-      // DS Б8 (v2, #2214): the toast plate, its words and its «Вернуть»
+      // DS Б8 (DS, #2214): the toast plate, its words and its «Вернуть»
       expect([norm(c.toast), norm(c.onToast), norm(c.toastAction)]).toEqual([norm(v("toast", t)), norm(v("on-toast", t)), norm(v("toast-action", t))]);
       expect(radius.card).toBe(px("r"));
       expect([c.blur, c.blurOverlay]).toEqual([px("blur"), px("blurov")]);

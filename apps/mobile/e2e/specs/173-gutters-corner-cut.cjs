@@ -39,13 +39,9 @@ exports.run = async (h) => {
     await tid("quick-length-ft").locator("input").fill(String(ftv));
     await tid("quick-length-in").locator("input").fill(String(inv));
     if (eighths) {
-      // the fraction is set explicitly, whatever the drawn length had: «›» of the tape until the label shows it (at most a whole inch)
-      for (let i = 0; i < 16; i++) {
-        const shown = (await tid("quick-length-frac").innerText().catch(() => "")).trim();
-        if (shown.includes(eighths)) break;
-        await tid("quick-length-tape-more").getByRole("button").click();
-      }
-      await tid("quick-length-frac").filter({ hasText: eighths }).waitFor({ timeout: 3000 });
+      // the fraction typed by digits (#3319): «⅛» → «1/8»
+      const g = { "⅛": "1/8", "¼": "1/4", "⅜": "3/8", "½": "1/2", "⅝": "5/8", "¾": "3/4", "⅞": "7/8" };
+      await tid("quick-length-frac").locator("input").fill(g[eighths] ?? eighths);
     }
     await tid("quick-length-apply").getByRole("button").click();
     await waitFor(async () => (await tid("quick-length").count()) === 0, "the length sheet closes");

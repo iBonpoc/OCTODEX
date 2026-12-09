@@ -33,14 +33,14 @@ export interface ObjectHeaderProps {
   record?: string;
   /** the tags after the status: «VIP · Regular» */
   meta?: MetaPart[];
-  /** what the object is, first on the line right of the rule (v2 «Клиент · VIP») */
+  /** what the object is, first on the line right of the rule (DS «Клиент · VIP») */
   kindWord?: string;
-  /** the contacts panel over the page when «⌄» is pressed in the folded row (v2 «⌄ в свёрнутой»: 4 rows 48); `details` by default */
+  /** the contacts panel over the page when «⌄» is pressed in the folded row (DS «⌄ в свёрнутой»: 4 rows 48); `details` by default */
   contacts?: ReactNode;
   /** the sum at the end of the meta line («$1,840») */
   amount?: string;
   /** StatusPill; `onPress` — the office's StatusPicker */
-  status?: { name: StatusName; label: string; /** grey «draft» — the dashed ring */ draft?: boolean; onPress?: () => void; /** the icon of the status line instead of the status's own (v2 «◷ Активный») */ icon?: IconKey };
+  status?: { name: StatusName; label: string; /** grey «draft» — the dashed ring */ draft?: boolean; onPress?: () => void; /** the icon of the status line instead of the status's own (DS «◷ Активный») */ icon?: IconKey };
   /** the address line 13 `accText` «›» — opens the route in the platform's maps (#2353); hidden while the panel is open */
   address?: { text: string; onPress: () => void };
   /** «Клиент ›» — the parent object */
@@ -66,13 +66,13 @@ export interface ObjectHeaderProps {
 }
 
 /**
- * The object's lines for the one header's big block (v2 «Объект»): right of the rule — what it is, the tags and the sum 15/600
+ * The object's lines for the one header's big block (DS «Объект»): right of the rule — what it is, the tags and the sum 15/600
  * («Клиент · VIP»), under them the status 13/500 «◷ Активный» — its icon and word, no plate (the office's StatusPicker on a tap). testIDs `<testID>-status`, `<testID>-meta`.
  */
 export function objectHeadSub(p: ObjectHeaderProps): { line1?: string; line2?: ReactNode } {
   const id = (part: string) => `${p.testID}-${part}`;
   const line1 = [p.kindWord, ...(p.meta ?? []).map((m) => m.label), p.amount].filter(Boolean).join(" · ") || undefined;
-  // v2: «◷ Активный» 13/500 — the status's icon and word, no plate
+  // DS: «◷ Активный» 13/500 — the status's icon and word, no plate
   const line2 = p.status ? <HeadStatus testID={id("status")} status={p.status.name} draft={p.status.draft} icon={p.status.icon} label={p.status.label} onPress={p.status.onPress} /> : undefined;
   return { line1, line2 };
 }

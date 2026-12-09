@@ -64,7 +64,7 @@ const haptic = () => haptics.medium();
 type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute";
 
 /**
- * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», wireframes-v2 №7; Jobber's visit:
+ * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», design/gorix-ds/GORIX-DS.md §12.11 №7; Jobber's visit:
  * call, SMS, route on top; access first; checklist, line items, time). Screen's job: drive the visit by its steps with one hand.
  * ObjectHeader (the client; «StatusPill · when · due»; «работа ›»; the address › — the platform's maps) → AccessNote first →
  * QuickActions «Позвонить · SMS · Маршрут · Камера» → the steps strip → the one list «Что сделать» + checklist → «Фото до» →
@@ -447,7 +447,7 @@ export default function VisitScreen() {
     </Card>
   );
 
-  // the job's last expense (v2 «Материалы / ABC Supply · вчера / Сумма $884»): the sum to who may see the money or who paid it
+  // the job's last expense (DS «Материалы / ABC Supply · вчера / Сумма $884»): the sum to who may see the money or who paid it
   const spent = job ? db.expenses.filter((x) => x.jobId === job.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
 
   return (
@@ -470,7 +470,7 @@ export default function VisitScreen() {
       >
         {consent.sheet}
 
-        {/* «Позиции · 7 / по смете EST-0004 ›» and «Материалы / ABC Supply · вчера / Сумма $884» (v2 rows «цифры справа») */}
+        {/* «Позиции · 7 / по смете EST-0004 ›» and «Материалы / ABC Supply · вчера / Сумма $884» (DS rows «цифры справа») */}
         {job ? (
           <View testID="visit-facts" style={{ gap: space[2] }}>
             <FigureRow

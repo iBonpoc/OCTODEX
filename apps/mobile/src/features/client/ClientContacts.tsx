@@ -1,5 +1,5 @@
 /**
- * The client's contacts panel of the one header's «⌄» (docs/design/visual-v2.html «⌄ в свёрнутой»: «Панель контактов 4 × 48 поверх
+ * The client's contacts panel of the one header's «⌄» (design/gorix-ds/GORIX-DS.md §12.12 «⌄ в свёрнутой»: «Панель контактов 4 × 48 поверх
  * контента»): one row 48 each — the client's phones (call · SMS), his mail, the first address (route), then the other people
  * («Tom Mitchell · супруг · (626) 555-0144», call). Rows of the one list (`GroupRow`), nothing of its own; the sheets and the
  * rest of «Сведения» stay in the panel that opens in place (`ClientDetails`).

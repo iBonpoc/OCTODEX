@@ -34,7 +34,7 @@ export interface ObjectScreenProps<S extends string> {
    *  the top of both sections is the same, nothing under the strip moves when the section changes */
   mainBelowSections?: boolean;
   /**
-   * visual v2 «Клиент» (#2350, the lead №21: «кнопка следующего шага — в карточке „Сейчас“ вверху»): the object's «Сейчас» card under
+   * DS §12.12 «Клиент» (#2350, the lead №21: «кнопка следующего шага — в карточке „Сейчас“ вверху»): the object's «Сейчас» card under
    * the quick actions, before the sections — the screen puts its main step INSIDE it (then `main` is not given: never two steps)
    */
   now?: ReactNode;
@@ -47,10 +47,10 @@ export interface ObjectScreenProps<S extends string> {
   onSection: (k: S) => void;
   /** what the strip is of — read with the group («Разделы клиента») */
   sectionsLabel: string;
-  /** the strip's look: visual v2 макет 3 «Клиент» — `chips` (a plate on every pill, the selected one light) */
+  /** the strip's look: DS §12.12 макет 3 «Клиент» — `chips` (a plate on every pill, the selected one light) */
   sectionsLook?: "plain" | "chips";
   /**
-   * the two lines right of the rule, when the screen says them itself (visual v2 макет 3 «Клиент · VIP / ◷ Активный», макет 4
+   * the two lines right of the rule, when the screen says them itself (DS §12.12 макет 3 «Клиент · VIP / ◷ Активный», макет 4
    * «Sarah Mitchell / 8:30–12:30 · Alex»): a string `line2` is the quiet 13 line — no plate; default — `objectHeadSub(header)`
    */
   sub?: { line1?: string; line2?: ReactNode };
@@ -173,7 +173,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
 }
 
 /**
- * «＋» · «⋯» of the object's row: once the header has folded (v2 «С 112 — строка «← Sarah Mitchell ⌄ · ⋯», «＋» уходит в «⋯»»)
+ * «＋» · «⋯» of the object's row: once the header has folded (DS «С 112 — строка «← Sarah Mitchell ⌄ · ⋯», «＋» уходит в «⋯»»)
  * the «＋» items move to the top of «⋯» and the «＋» circle leaves the row.
  */
 function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: CreateAction; onCreate?: (k: string) => void; items: MoreAction; onMore: (k: string) => void; testID: string }) {

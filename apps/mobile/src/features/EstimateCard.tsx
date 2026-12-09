@@ -324,7 +324,7 @@ type EstSection = "doc" | "sign";
 type EstMore = EstAction | "signHere" | "reopen" | "decline" | "copyLink" | "changeOrder";
 
 /**
- * «Смета — просмотр» — the Object template (prototype v2 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.8, object-cards «Смета»).
+ * «Смета — просмотр» — the Object template (DS §12.11 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.8, object-cards «Смета»).
  * The screen's one job: bring the estimate to a signature and a deposit — «Отправить → Подписать → Задаток».
  * ObjectHeader («EST-0006 · название», «статус · сумма · задаток» once, the client ›; ⌄ — the address, the facts, the margin, the
  * direction) → IconRow: SMS · Почта · Ссылка · PDF · Изменить → ONE main step by the state (a 40 button by its words, the reason
