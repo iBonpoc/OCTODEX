@@ -58,7 +58,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
       />
       <T v="caption" tone="mut">{t("mod.gutters.draw.cornerNote")}</T>
       {/* the splash guard of an inside corner, right under its kind (reviews #3066: it goes into the estimate — not below the fold): a ToggleRow (DS А5) */}
-      {f.kind === "in" ? <ToggleRow testID="corner-splash" label={t("mod.gutters.draw.splash")} value={splashOn} onChange={onSplash} /> : null}
+      {f.kind === "in" ? <ToggleRow variant="row" testID="corner-splash" label={t("mod.gutters.draw.splash")} value={splashOn} onChange={onSplash} /> : null}
       {method}
       {/* spec 72 §4.5 (#3300, founder 01.12: «чертежи, которые раскрываются… однотипные»): the sketch, «Раскрой» and «Угол по замеру» —
           sections of one make (Collapsible, DS §19а): «Раскрой» first and open (design-review #3300: seen without scrolling on 390), the sketch

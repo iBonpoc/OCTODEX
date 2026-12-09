@@ -87,7 +87,7 @@ export default function Settings() {
       <SectionTitle title={t("pref7b.plan")} />
       <Card>
         {/* #3576 (DS А5): on / off is one switch, applied at once — not two buttons «Скрыть / Показывать» */}
-        <ToggleRow testID="settings-show-done" label={t("plan5.showDone")} caption={t("pref7b.showDoneHint")} value={showDone} onChange={setShowDone} />
+        <ToggleRow variant="row" testID="settings-show-done" label={t("plan5.showDone")} caption={t("pref7b.showDoneHint")} value={showDone} onChange={setShowDone} />
       </Card>
       {/* wave 7б-2: location during visits — only when the company allows it (docs/specs/03 §12) */}
       <LocationSetting />
@@ -159,7 +159,7 @@ export default function Settings() {
         <>
           <SectionTitle title={t("devmode.section")} />
           <Card>
-            <ToggleRow testID="settings-dev-mode" label={t("devmode.title")} caption={t("devmode.hint")} value={dev.on} onChange={(on) => {
+            <ToggleRow variant="row" testID="settings-dev-mode" label={t("devmode.title")} caption={t("devmode.hint")} value={dev.on} onChange={(on) => {
               dev.set(on);
               toast.show(t(on ? "devmode.on" : "devmode.off"), localUndo(() => dev.set(!on)));
             }} />

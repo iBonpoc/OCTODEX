@@ -93,6 +93,14 @@ exports.run = async (h) => {
   await vis("showcase-toggle-row").getByText("Счета на другой адрес", { exact: true }).click();
   await attr("showcase-toggle-row", "aria-checked", "true");
   await vis("showcase-toggle-row-street").waitFor({ timeout: 3000 });
+  // #3970 (DS §11 п.17а): in a form the row stands in the field's frame; in a group card (`variant="row"`) — no frame of its own
+  const frameOf = (id) => p.evaluate((tid) => {
+    const el = [...document.querySelectorAll(`[data-testid="${tid}"]`)].find((n) => n.offsetParent !== null);
+    const w = el && el.parentElement ? getComputedStyle(el.parentElement).borderTopWidth : "none";
+    return parseFloat(w) || 0;
+  }, id);
+  h.expect((await frameOf("showcase-toggle-allday")) >= 1, `ToggleRow in a form: the field's frame (${await frameOf("showcase-toggle-allday")})`);
+  h.expect((await frameOf("showcase-toggle-group")) === 0, `ToggleRow in a group card: no frame (${await frameOf("showcase-toggle-group")})`);
   const trow = await box("showcase-toggle-row");
   h.expect(trow.height >= 44, `ToggleRow: the row ≥ 44 (${trow.height})`);
   h.expect((await vis("showcase-toggle-row").getAttribute("role")) === "switch", "ToggleRow: the row is the switch");
@@ -153,6 +161,9 @@ exports.run = async (h) => {
     const b = await box(`showcase-frac-keys-${k}`);
     tops.push(Math.round(b.y));
     h.expect((await vis(`showcase-frac-keys-${k}`).getAttribute("role")) === "button", `FracKeys: «${k}» is a button`);
+    // #3974 (founder 09.12: «пусть будет цифрами»): the key says its fraction in digits — «3/8», never «⅜»; whole, not «…»
+    const said = (await vis(`showcase-frac-keys-${k}`).innerText()).trim();
+    h.expect(said === k.replace("-", "/"), `FracKeys: «${k.replace("-", "/")}» in digits (${said})`);
   }
   h.expect(new Set(tops).size === 1, `FracKeys: one line at ${h.layout.width} (tops ${tops.join(", ")})`);
   await vis("showcase-frac-keys-5-8").click();

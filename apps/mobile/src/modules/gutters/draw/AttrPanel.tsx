@@ -2,43 +2,36 @@
  * The attribute panel of the canvas (docs/specs/33-gutters-screens.md П21.8 M5c): what the picked run or downspout
  * is made of. One component: on 390 it sits in the core's Sheet, on 820/1280 it is the column on the right of the
  * canvas. Every choice is one edit of the drawing at once (the canvas's «Назад» takes it back, saved 1 s later) —
- * no «Save» button, like the storey. The tape: feet + inches, «Применить» → confidence `taped` (icon + word, rule 2).
+ * no «Save» button, like the storey. The length: the length window's body (`LengthBody.tsx`, #3913) — a length by hand → confidence `taped`.
  * A colour is its name with its sample in the one colour field (DS §9б.6, rule 2 3rd exception). The lists are what the company installs and its palette (settings, M7b);
  * an element's own value the company no longer offers stays as one more chip «нет в списке» (spec 33 П22.2 №7).
  */
 import { ButtonPair } from "@/ui/pairs";
 import { sizeText } from "../sizeText";
-import { Children, useEffect, useRef, useState } from "react";
-import { Keyboard, Platform, ScrollView, useWindowDimensions, View } from "react-native";
-import { NumberBar } from "@/ui/numberField";
-import { badFields, FIELDS_OF, ftInText, inchesDone, isMetric, lenText, lenVals, marksOf, normFrac, readVals, valsMm, valsOfMarks, type LenField, type LenVals } from "./lenFields";
-import { measureAfterKeyboard } from "./afterKeyboard";
-import { component, font, size as sizes, space } from "@octo/design-tokens";
+import { Children, useEffect, useState } from "react";
+import { ScrollView, View } from "react-native";
+import { component, space } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { useI18n } from "@/i18n";
-import { Button, Segmented, StatusChip, Stepper, TextField } from "@/ui/controls";
-import { FieldError } from "@/ui/requiredForm";
+import { StatusChip, Stepper, TextField } from "@/ui/controls";
 import { Collapsible } from "@/ui/collapsible";
 import type { PickerItem } from "@/ui/pickerSheet";
 import { SelectField } from "@/ui/selectField";
 import { ColorField } from "@/ui/colorField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { OptionTiles } from "@/ui/optionTile";
-import { Icon, Press, T } from "@/ui/primitives";
-import { useTheme } from "@/theme/ThemeProvider";
-import { Menu, useSheetClose } from "@/ui/overlays";
-import { Card, Divider, ListRow, RowView } from "@/ui/surfaces";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, DS_SHAPES, smallerSizes, boughtElbowCounts, dsStoryPatch, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, MAX_RUN_IN, tapeIn, unitFields, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { T } from "@/ui/primitives";
+import { useSheetClose } from "@/ui/overlays";
+import { ListRow, RowView } from "@/ui/surfaces";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
 import { dsMoreSet, dsRareShown } from "./attrShown";
 import { holdForOwnBad, markOwnBad } from "./ownBad";
 import { dsOwnFt } from "./dsOwnFt";
 import { readOwnDsSize, readOwnRunSize } from "../canvas/ownSize";
-import { FRAC_SLOT } from "./fracSlot";
-import { feetResetsRest, mmDraft, tapeDraft } from "./lengthEntry";
-import { MM_SCALE, SIXTEENTHS_SCALE, SIXTEENTHS_SCALE_IN, Tape as TapeStrip } from "./Tape";
-import { DENOM, fmtLen, fracLabel, LEN_UNITS, MM_PER_IN, type LenFormat, type LenUnit } from "../canvas/format";
+import { ColumnLength } from "./LengthBody";
+import { DENOM, fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import { storyOf } from "../canvas/scene";
 import { dsLengthLine } from "../canvas/dsLength";
 import type { GutterRulesOverride } from "@octo/estimating-engine";
@@ -56,349 +49,6 @@ const elbow = (s: string) => (/^\d+$/.test(s) ? `${s}°` : s);
 export function useColorLabel() {
   const { t } = useI18n();
   return (c: string) => ((COLORS as readonly string[]).includes(c) ? t(k(`c.${c}`)) : c);
-}
-
-function Field({ label, children, testID }: { label: string; children: React.ReactNode; testID?: string }) {
-  return (
-    <View style={{ gap: space[2] }} testID={testID}>
-      <T v="caption" tone="mut" w="semibold">{label}</T>
-      {children}
-    </View>
-  );
-}
-
-/**
- * The fraction typed by the tape, beside the inches: ⅜, 3/16 (nothing at 0). Its place is always the widest fraction's
- * (`FRAC_SLOT`, unseen): the row keeps its size as the tape runs — it wrapped on 11/16 and back, and the tape and «Применить»
- * jumped under the finger (#2414).
- */
-function FracText({ value, testID }: { value: number; testID: string }) {
-  return (
-    <View>
-      <View style={{ opacity: 0 }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...({ "aria-hidden": true } as object)}><T v="heading" w="semibold" tabular>{FRAC_SLOT}</T></View>
-      {value ? <View testID={testID} style={{ position: "absolute", top: 0, bottom: 0, left: 0, justifyContent: "center" }}><T v="heading" w="semibold" tabular>{fracLabel(value)}</T></View> : null}
-    </View>
-  );
-}
-/**
- * A tape to pull (founder 09.11: «как рулетка, бегунком проматывать длину»): it shows the length in the fields and sets
- * them — feet, inches and sixteenths — as it is dragged, to 1/16″.
- */
-/** a phone window shorter than this: the strip of the tape is lower and the fraction row's padding goes (the buttons stay above the number keyboard, #1345) */
-const SHORT_WINDOW = 700;
-function Pull({ ft, inc, e16, onPull, testID }: { ft: string; inc: string; e16: number; onPull: (x: { ft: number; inch: number; sixteenths: number }) => void; testID: string }) {
-  const { t } = useI18n();
-  const short = useWindowDimensions().height < SHORT_WINDOW;
-  const typed = tapeIn(ft, inc, e16);
-  const last = useRef(typed ?? 12);
-  if (typed !== null) last.current = typed;
-  return (
-    <TapeStrip
-      marks={Math.round(last.current * DENOM)}
-      max={Math.round(MAX_RUN_IN * DENOM)}
-      scale={SIXTEENTHS_SCALE}
-      readout={fmtLen(last.current, "ftin")}
-      onMarks={(m) => onPull(split(m / DENOM))}
-      testID={testID}
-      short={short}
-      label={t(k("pull"))}
-      stepLabels={{ less: t(k("pullLess"), { step: "1/16″" }), more: t(k("pullMore"), { step: "1/16″" }) }}
-    />
-  );
-}
-const split = (n: number) => {
-  const e = Math.round(n * DENOM);
-  return { ft: Math.floor(e / 192), inch: Math.floor((e % 192) / 16), sixteenths: e % 16 };
-};
-
-/** the tape: feet and inches; every change goes in at once (v43: no «Применить» — the window's «Сохранить» keeps it), «По рисунку» puts the drawn one back */
-function Tape({ run, onLength, fmt = "ftin" }: { run: DrawnRun; onLength: (lengthIn: number | null) => void; /** the company's format of lengths: the unit the window starts in */ fmt?: LenFormat }) {
-  const { t } = useI18n();
-  const cur = run.lengthIn ?? drawnLengthIn(run);
-  // the fields show the length as it is, to the sixteenth: feet, inches and sixteenths
-  const f0 = unitFields(cur, "ftin");
-  const [ft, setFt] = useState(f0.ft);
-  const [inc, setInc] = useState(f0.inc);
-  const [e16, setE16] = useState(f0.e16);
-  const [bad, setBad] = useState(false);
-  // «футы | мм» (v43): feet · inches · fraction, or one number in millimetres (the tape strip is inches only)
-  const [unit, setUnit] = useState<"ftin" | "mm">(fmt === "mm" || fmt === "cm" || fmt === "m" ? "mm" : "ftin");
-  const [mm, setMm] = useState(unitFields(cur, "mm").one);
-  const own = useRef<number | null>(null); // the length this tape just wrote: the fields already show it (retyping must not rewrite them)
-  // another run picked, «Назад», or a dragged end: the fields show the length it has now
-  const lastRun = useRef(run.id);
-  useEffect(() => {
-    if (lastRun.current !== run.id) { lastRun.current = run.id; own.current = null; } // another gutter: its fields, even at the same length
-    if (own.current === cur) return;
-    own.current = null;
-    const x = unitFields(cur, "ftin");
-    setFt(x.ft);
-    setInc(x.inc);
-    setE16(x.e16);
-    setMm(unitFields(cur, "mm").one);
-    setBad(false);
-  }, [run.id, cur]);
-  const pickUnit = (u: "ftin" | "mm") => {
-    // the fields are rewritten from the length the run has (a half-typed or wrong one is dropped, its warning with it)
-    const x = unitFields(cur, "ftin");
-    setFt(x.ft); setInc(x.inc); setE16(x.e16); setMm(unitFields(cur, "mm").one); setBad(false);
-    setUnit(u);
-  };
-  const putMm = (text: string) => {
-    setMm(text);
-    const d = mmDraft(text, cur);
-    setBad(d.bad);
-    if (d.len !== null && !d.same) { own.current = d.len; onLength(d.len); }
-  };
-  const put = (nft: string, ninc: string, ne16: number) => {
-    setFt(nft);
-    setInc(ninc);
-    setE16(ne16);
-    const d = tapeDraft(nft, ninc, ne16, cur);
-    setBad(d.bad);
-    if (d.len !== null && !d.same) {
-      own.current = d.len;
-      onLength(d.len);
-    }
-  };
-  const taped = run.lengthIn !== undefined;
-  return (
-    <Field label={t(k("length"))} testID="attr-length">
-      <Segmented full equal radio label={t(k("unitTitle"))} testID="attr-length-unit" items={[{ key: "ftin", label: t(k("unit.ftin")) }, { key: "mm", label: t(k("unit.mm")) }]} value={unit} onChange={pickUnit} />
-      {unit === "mm" ? (
-        <>
-          <View testID="attr-length-mm"><TextField type="number" value={mm} onChangeText={putMm} suffix={t(k("unit.mm"))} label={t(k("lengthMm"))} /></View>
-          <T v="caption" tone="mut">{t(k("tapeInchesOnly"))}</T>
-        </>
-      ) : (
-      <>
-      <RowView style={{ gap: space[2], flexWrap: "wrap", alignItems: "center" }}>
-        <View style={{ width: component.qtyFieldW }} testID="attr-length-ft">
-          <TextField type="integer" value={ft} onChangeText={(v) => put(v, inc, e16)} label={t(k("ft"))} />
-        </View>
-        <T v="body" tone="mut">{t(k("ft"))}</T>
-        <View style={{ width: component.qtyFieldW }} testID="attr-length-in">
-          <TextField type="number" value={inc} onChangeText={(v) => put(ft, v, e16)} label={t(k("in"))} />
-        </View>
-        <FracText value={e16} testID="attr-length-frac" />
-        <T v="body" tone="mut">{t(k("in"))}</T>
-      </RowView>
-      <Pull ft={ft} inc={inc} e16={e16} onPull={(x) => put(String(x.ft), String(x.inch), x.sixteenths)} testID="attr-length-tape" />
-      </>
-      )}
-      {taped ? <View testID="attr-length-reset"><Button label={t(k("reset"))} size="sm" variant="ghost" onPress={() => onLength(null)} /></View> : null}
-      {bad ? <View testID="attr-length-bad"><StatusChip status="warn" label={t(k(unit === "mm" ? "badLengthMm" : "badLength"))} soft /></View> : null}
-    </Field>
-  );
-}
-
-
-/**
- * The unit at the end of the number (founder 09.11, #675: «нажать на этот дюйм — выпадает окно: метры, сантиметры,
- * миллиметры… не сверху, а в конце числового поля»): the unit's word with a small arrow; a tap opens the units at it.
- */
-function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit) => void; testID: string }) {
-  const { t } = useI18n();
-  const { c } = useTheme();
-  const ref = useRef<React.ComponentRef<typeof View>>(null);
-  const waiting = useRef(false);
-  const [at, setAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  // by the title (#3071) it names the whole unit — «фут + дюйм ⌄» is the unit's choice, never read as the inches' label (#3078, design review №12)
-  const word = t(k(`unit.${unit}`)); // «дюймы», as in the menu (design-review #3319 №6)
-  return (
-    <>
-      <View ref={ref} collapsable={false}>
-        <Press
-          testID={testID}
-          onPress={() => {
-            // one wait at a time: a second tap while the keyboard is going down adds no second listener
-            if (waiting.current) return;
-            waiting.current = true;
-            measureAfterKeyboard(
-              { isVisible: () => Keyboard.isVisible(), dismiss: () => Keyboard.dismiss(), onHidden: (fn) => { const s = Keyboard.addListener("keyboardDidHide", fn); return () => s.remove(); } },
-              () => {
-                waiting.current = false;
-                ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h }));
-              },
-              (fn, ms) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); },
-            );
-          }}
-          visibleHeight={sizes.hitMin}
-          accessibilityRole="button"
-          accessibilityLabel={t(k("unitPick"), { u: t(k(`unit.${unit}`)) })}
-          accessibilityState={{ expanded: !!at }}
-          style={{ minHeight: sizes.hitMin, minWidth: sizes.hitMin, justifyContent: "center", flexDirection: "row", alignItems: "center", gap: space[1] }}
-        >
-          <T v="body" w="semibold">{word}</T>
-          <Icon name="chevronDown" s={sizes.iconSm} color={c.mut} />
-        </Press>
-      </View>
-      <Menu
-        visible={!!at}
-        anchor={at}
-        title={t(k("unitTitle"))}
-        items={LEN_UNITS.map((u) => ({ key: u, label: t(k(`unit.${u}`)), selected: u === unit }))}
-        onSelect={onUnit}
-        onClose={() => setAt(null)}
-      />
-    </>
-  );
-}
-
-/**
- * Right after a gutter is drawn (founder 08.11, 09.11) and a length label tapped: its length by hand. #3319 (founder 09.12 «да» by the
- * mock-up v3; #3881–#3883; spec 72 §4.3, DS §19а п.6, А6.3): the fields of the unit picked (ft · in · fraction; in · fraction; m · cm · mm;
- * cm · mm; mm), the fraction typed by digits, the focus in the first field with its number selected, «Далее» on our bar above the iPhone
- * number pad, the last field's return key applies. A wrong part is named under the fields and «Применить» waits. Kept in inches to 1/16″.
- * «Отменить» (or a tap outside) takes a new gutter away — the screen shows «Gutter удалён · Вернуть» (#3881).
- */
-export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped, onUnit }: { /** #3919: the unit picked in this window — the canvas opens its next length windows in it */ onUnit?: (u: LenUnit) => void; /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
-  const { t } = useI18n();
-  const short = useWindowDimensions().height < SHORT_WINDOW;
-  const drawn = start ?? drawnLengthIn(run);
-  const [unit, setUnit] = useState<LenUnit>(fmt);
-  const [vals, setVals] = useState<LenVals>(() => lenVals(drawn, fmt));
-  // the length in hand, exact (#922): what the fields show until one is edited; a unit picked shows THIS length
-  const canon = useRef(drawn);
-  const edited = useRef(false);
-  // the inches or the fraction set by hand in this window: the feet never wipe them (#2434)
-  const restTouched = useRef(false);
-  // the fraction's warning waits until the field is left (a half-typed «3/1» is on its way to «3/16»)
-  const [fracLeft, setFracLeft] = useState(false);
-  const [focusN, setFocusN] = useState<Partial<Record<LenField, number>>>({});
-  const [at, setAt] = useState<LenField>(FIELDS_OF[fmt][0]);
-  const fields = FIELDS_OF[unit];
-  const read = readVals(vals, unit);
-  const hint = read.bad && (read.bad !== "frac" || fracLeft) ? read.bad : null;
-  const len = edited.current ? read.len : canon.current;
-  const lastLen = useRef(drawn);
-  if (len !== null) lastLen.current = len;
-  // #3929: a unit picked after typing moves the typed length into `canon` — it is still the one typed, not the drawn one
-  const typedNow = edited.current ? read.len : canon.current !== drawn ? canon.current : null;
-  useEffect(() => { onTyped?.(typedNow); }, [typedNow]); // eslint-disable-line react-hooks/exhaustive-deps -- reports the value only
-  const focus = (f: LenField) => setFocusN((n) => ({ ...n, [f]: (n[f] ?? 0) + 1 }));
-  const set = (patch: LenVals) => {
-    edited.current = true;
-    setVals((v) => ({ ...v, ...patch }));
-  };
-  const pickUnit = (u: LenUnit) => {
-    // an edited length is read first; a half-typed or wrong one gives the length in hand back
-    const n = (edited.current ? read.len : canon.current) ?? canon.current;
-    if (edited.current) restTouched.current = true;
-    canon.current = n;
-    edited.current = false;
-    setFracLeft(false);
-    setUnit(u);
-    onUnit?.(u);
-    setVals(lenVals(n, u));
-    setAt(FIELDS_OF[u][0]);
-    focus(FIELDS_OF[u][0]);
-  };
-  const keep = () => {
-    if (read.bad && edited.current) {
-      setFracLeft(true);
-      return false;
-    }
-    const n = edited.current ? read.len : canon.current;
-    if (n === null) return false;
-    if (n !== drawn) onLength(n);
-    return true;
-  };
-  const apply = () => {
-    if (keep()) onDone();
-  };
-  const next = (f: LenField) => {
-    const i = fields.indexOf(f);
-    if (i < 0 || i === fields.length - 1) return apply();
-    focus(fields[i + 1]);
-  };
-  const last = at === fields[fields.length - 1];
-  const barID = `qlen-${run.id.replace(/[^a-zA-Z0-9]/g, "")}`;
-  const mw = { m: t(k("unit.m")), cm: t(k("unit.cm")), mm: t(k("unit.mm")) };
-  const word = (f: LenField) => t(k(f === "ft" ? "ft" : f === "in" ? "in" : f === "frac" ? "frac" : `unit.${f}`));
-  const field = (f: LenField) => {
-    const frac = f === "frac";
-    return (
-      // the mock-up v3: the label above, the fields share the row equally (one field — the row's width up to two fields')
-      <View key={f} style={fields.length === 1 ? { width: component.qtyFieldW * 2, gap: space[1] } : { flex: 1, minWidth: 0, gap: space[1] }} testID={`quick-length-${f}`}>
-        <T v="caption" tone="mut">{word(f)}</T>
-        <TextField
-          type={frac ? "fraction" : "integer"}
-          value={vals[f] ?? ""}
-          label={word(f)}
-          onChangeText={(v) => {
-            if (f === "ft" && feetResetsRest({ firstOpen: start === undefined, restTouched: restTouched.current })) set({ ft: v, in: "0", frac: "" });
-            else set({ [f]: v });
-            if (f !== "ft") restTouched.current = true;
-            if (frac) setFracLeft(false);
-            // ft+in: the inches typed to the end — the cursor goes to the fraction by itself (crm-review 09.12)
-            if (unit === "ftin" && f === "in" && inchesDone(v)) focus("frac");
-          }}
-          onFocus={() => setAt(f)}
-          onBlurText={frac ? () => { setVals((v) => ({ ...v, frac: normFrac(v.frac ?? "") })); setFracLeft(true); } : undefined}
-          onSubmit={() => next(f)}
-          focusNow={focusN[f]}
-          invalid={!!hint && badFields(hint, unit).includes(f)}
-          autoFocus={f === fields[0]}
-          selectOnFocus
-          chain={f !== fields[fields.length - 1]}
-          accessoryID={!frac && Platform.OS === "ios" ? barID : undefined}
-        />
-      </View>
-    );
-  };
-  const metric = isMetric(unit);
-  const marks = metric && edited.current && Number.isFinite(valsMm(vals, unit)) && read.len !== null ? valsMm(vals, unit) : marksOf(lastLen.current, unit);
-  return (
-    // the body scrolls, the buttons stay under it in view (the input window gives it its room — InputWindow `scroll={false}`)
-    <View testID="quick-length" style={{ gap: space[3], flexShrink: 1 }}>
-      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
-        {/* the unit — a menu of five by the title (#3319 v2: no segment; the fields' row keeps its room) */}
-        <RowView style={{ gap: space[2], alignItems: "center", justifyContent: "space-between" }}>
-          <T v="heading" w="semibold" style={{ flexShrink: 1 }}>{t(k("quickTitle"))}</T>
-          <UnitPick unit={unit} onUnit={pickUnit} testID="quick-length-unit" />
-        </RowView>
-        <View testID="quick-length-fields">
-          <RowView style={{ gap: space[1], alignItems: "flex-end", flexWrap: "wrap" }}>{fields.map((f) => field(f))}</RowView>
-        </View>
-        {/* #3920: one line kept under the fields — the wrong input's words (the field itself framed red) or «= 13′ 3 1/2″»; nothing jumps */}
-        <View style={{ minHeight: Math.round(font.size.caption * font.lineHeight.body), justifyContent: "center" }}>
-          {hint ? (
-            <View testID="quick-length-bad"><FieldError text={t(k(`len.bad.${hint}`))} /></View>
-          ) : unit === "in" && read.len !== null ? (
-            <View testID="quick-length-in-eq"><T v="caption" tone="mut">{t(k("len.inEq"), { len: ftInText(read.len) })}</T></View>
-          ) : null}
-        </View>
-        <TapeStrip
-          key={unit}
-          marks={marks}
-          max={metric ? Math.floor(MAX_RUN_IN * MM_PER_IN) : Math.round(MAX_RUN_IN * DENOM)}
-          scale={metric ? MM_SCALE : unit === "in" ? SIXTEENTHS_SCALE_IN : SIXTEENTHS_SCALE}
-          readout={lenText(lastLen.current, unit, mw)}
-          onMarks={(m) => { edited.current = true; restTouched.current = true; setFracLeft(false); setVals(valsOfMarks(m, unit)); }}
-          pill={false}
-          centreText={lenText(lastLen.current, unit, mw)}
-          sides={!metric}
-          testID="quick-length-tape"
-          short={short}
-          label={t(k("pull"))}
-          stepLabels={{ less: t(k("pullLess"), { step: metric ? "1 mm" : "1/16″" }), more: t(k("pullMore"), { step: metric ? "1 mm" : "1/16″" }) }}
-        />
-        {/* «По рисунку» in the unit picked — metric in m/cm/mm, never feet (#3883); with «Ещё свойства ›» one group of rows (rule 12, design-review №7) */}
-        <Card style={{ paddingVertical: 0, gap: 0 }}>
-          <View testID="quick-length-drawn"><ListRow title={t(k("drawnLabel"))} right={<T v="body" tabular>{lenText(drawn, unit, mw)}</T>} /></View>
-          {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away; a wrong entry — the hint shows (crm-review №7) */}
-          {onMore ? <><Divider /><View testID="quick-length-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={() => { if (keep()) onMore(); }} /></View></> : null}
-        </Card>
-      </ScrollView>
-      <RowView style={{ gap: space[2], justifyContent: "space-between" }}>
-        <View testID="quick-length-cancel"><Button label={t(k("quickCancel"))} variant="ghost" onPress={onCancel} /></View>
-        <View testID="quick-length-apply"><Button label={t(k("apply"))} onPress={apply} disabled={!!read.bad && edited.current} /></View>
-      </RowView>
-      {/* the iPhone number pad has no return key: our bar above it (DS А6.2) — «Далее» to the next field, «Готово» at the last */}
-      {Platform.OS === "ios" ? <NumberBar id={barID} arrows={false} action={last ? undefined : { label: t(k("next")), onPress: () => next(at) }} /> : null}
-    </View>
-  );
 }
 
 /**
@@ -517,8 +167,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title,
-}: { /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit,
+}: { /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -530,7 +180,7 @@ export function RunAttrsView({
       {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
       {/* the length of the line in the company's format (and in feet when it is another): the window's title no longer carries it (v43: «линия · 3,810 мм · 12′ 6″») */}
       {forNew ? null : <View testID="attr-line-len"><T v="caption" tone="mut">{t(k("lineLen"), { len: lineLenText(run.lengthIn ?? drawnLengthIn(run), ch.lenFormat) })}</T></View>}
-      {forNew ? null : <Tape run={run} onLength={onLength} fmt={ch.lenFormat} />}
+      {forNew ? null : <ColumnLength run={run} onLength={onLength} fmt={ch.lenFormat} unit={lenUnit} onUnit={onLenUnit} />}
       {/* the profile by its cross-section (#2986): tiles, the names of the supplier's chart; first —
           the sizes offered follow it, and under «Размер» it fell under the window's buttons (crm + design review #3007) */}
       <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={a.profile} onChange={(profile) => onAttrs({ profile })} />
@@ -839,8 +489,8 @@ function DsRare({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAt
   return (
     <>
       {shown.reducer ? <Choice label={t(k("reducer"))} testID="attr-reducer" items={[{ key: "", label: t(k("reducerNone")), top: true }, ...smaller.map((s) => ({ key: s, label: dsSize(s) }))]} value={to} onChange={(to) => onAttrs({ reducers: to ? [{ to, qty: 1 }] : undefined })} /> : null}
-      {shown.diverter ? <ToggleRow testID="attr-diverter" value={!!ds.diverter} onChange={(v) => onAttrs({ diverter: v || undefined })} label={t(k("diverter"))} /> : null}
-      {shown.outletScreen ? <ToggleRow testID="attr-outlet-screen" value={!!ds.outletScreen} onChange={(v) => onAttrs({ outletScreen: v || undefined })} label={t(k("outletScreen"))} /> : null}
+      {shown.diverter ? <ToggleRow variant="row" testID="attr-diverter" value={!!ds.diverter} onChange={(v) => onAttrs({ diverter: v || undefined })} label={t(k("diverter"))} /> : null}
+      {shown.outletScreen ? <ToggleRow variant="row" testID="attr-outlet-screen" value={!!ds.outletScreen} onChange={(v) => onAttrs({ outletScreen: v || undefined })} label={t(k("outletScreen"))} /> : null}
     </>
   );
 }
