@@ -63,7 +63,7 @@ export function ToggleRow({
             } as object)
           : null)}
         // #3970: in a form — the field's frame around the row (the frame is a View: the Press stays a switch, not a button)
-        style={framed ? { borderRadius: radius.field, borderWidth: 1, borderColor: c.bdField, backgroundColor: c.in, paddingHorizontal: space[3] } : undefined}
+        style={framed ? { borderRadius: radius.field, borderWidth: 1, borderColor: c.bdField, backgroundColor: c.in } : undefined}
       >
         <Press
           testID={testID}
@@ -80,7 +80,9 @@ export function ToggleRow({
             flexDirection: "row",
             alignItems: "center",
             gap: space[3],
-            paddingVertical: space[1],
+            // framed: the padding is the Press's own — the whole frame presses (design-reviewer #3970); a caption gets space[2] above and below
+            paddingVertical: framed && caption ? space[2] : space[1],
+            ...(framed ? { paddingHorizontal: space[3] } : null),
           }}
         >
           <View style={{ flex: 1 }}>
