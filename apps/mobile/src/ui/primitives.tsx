@@ -1,5 +1,5 @@
 import { type ReactNode, useId } from "react";
-import { Pressable, Text, type PressableProps, type StyleProp, type TextStyle, type ViewStyle, type Insets } from "react-native";
+import { Platform, Pressable, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle, type Insets } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import Svg, { Defs, G, Mask, Path } from "react-native-svg";
 import { component, extraIcons, font, iconLayers, icons, iconMeta, motion, size, type IconLayers, type StatusName } from "@octo/design-tokens";
@@ -134,6 +134,17 @@ export function hitSlopFor(visible: number): Insets {
   return { top: pad, bottom: pad, left: pad, right: pad };
 }
 
+/**
+ * #3902 (rule 3): the web (react-native-web) ignores `hitSlop`, so a small control (the «?» 18, a chip 24) was pressable only by
+ * its visible box. On the web `Press` draws the same slop as a transparent layer under its content, out by this many px on every
+ * side — the zone is 44 like on the phone, the look does not change. Null — nothing to add (the control is already 44 or more).
+ */
+export function webHitPad(visibleHeight: number | undefined): number | null {
+  if (!visibleHeight) return null;
+  const pad = hitSlopFor(visibleHeight).top ?? 0;
+  return pad > 0 ? pad : null;
+}
+
 export function Press({
   children,
   style,
@@ -152,6 +163,7 @@ export function Press({
   const reduce = useReducedMotion();
   const s = useSharedValue(1);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  const webPad = Platform.OS === "web" ? webHitPad(visibleHeight) : null;
   return (
     <Pressable
       {...rest}
@@ -167,6 +179,7 @@ export function Press({
         rest.onPressOut?.(e);
       }}
     >
+      {webPad ? <View testID="press-hit-zone" style={{ position: "absolute", top: -webPad, bottom: -webPad, left: -webPad, right: -webPad }} /> : null}
       <Animated.View style={[a, style, disabled ? { opacity: component.dimOpacity } : null]}>{children}</Animated.View>
     </Pressable>
   );
