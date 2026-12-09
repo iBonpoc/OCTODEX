@@ -71,16 +71,20 @@ export function mmParts(mm: number, unit: "m" | "cm" | "mm"): LenVals {
   return { m: String(Math.floor(n / 1000)), cm: String(Math.floor((n % 1000) / 10)), mm: String(n % 10) };
 }
 
+/** the words of the metric units: the app's language (design-review #3319 №1, rule 7 — «10 м 8 см 5 мм» beside the fields «м · см · мм»); Latin by default */
+export type MetricWords = { m: string; cm: string; mm: string };
+const LATIN: MetricWords = { m: "m", cm: "cm", mm: "mm" };
+
 /** a metric length as the fields show it, en-US numbers (rule 7): «10 m 8 cm 5 mm», «10 cm 5 mm», «7,290 mm»; a part at 0 is left out */
-export function fmtMetric(mm: number, unit: "m" | "cm" | "mm"): string {
+export function fmtMetric(mm: number, unit: "m" | "cm" | "mm", w: MetricWords = LATIN): string {
   const p = mmParts(mm, unit);
   const n = (v?: string) => Number(v ?? 0);
   const us = (v: number) => v.toLocaleString("en-US");
-  if (unit === "mm") return `${us(n(p.mm))} mm`;
+  if (unit === "mm") return `${us(n(p.mm))} ${w.mm}`;
   const out: string[] = [];
-  if (unit === "m" && n(p.m)) out.push(`${us(n(p.m))} m`);
-  if (n(p.cm)) out.push(`${us(n(p.cm))} cm`);
-  if (n(p.mm) || !out.length) out.push(`${n(p.mm)} mm`);
+  if (unit === "m" && n(p.m)) out.push(`${us(n(p.m))} ${w.m}`);
+  if (n(p.cm)) out.push(`${us(n(p.cm))} ${w.cm}`);
+  if (n(p.mm) || !out.length) out.push(`${n(p.mm)} ${w.mm}`);
   return out.join(" ");
 }
 
@@ -134,8 +138,8 @@ export const marksOf = (inches: number, unit: LenUnit): number => (isMetric(unit
 /** the fields of the tape's marks */
 export const valsOfMarks = (m: number, unit: LenUnit): LenVals => (isMetric(unit) ? mmParts(m, unit) : lenVals(m / DENOM, unit));
 /** what the length in the fields says under the tape and in «По рисунку»: the unit picked — metric in m/cm/mm, never feet (#3883) */
-export function lenText(inches: number, unit: LenUnit): string {
-  if (isMetric(unit)) return fmtMetric(inches * MM_PER_IN, unit);
+export function lenText(inches: number, unit: LenUnit, w?: MetricWords): string {
+  if (isMetric(unit)) return fmtMetric(inches * MM_PER_IN, unit, w);
   if (unit === "in") {
     const e = Math.max(0, Math.round(inches * DENOM));
     const f = fracText(e % DENOM);

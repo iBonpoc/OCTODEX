@@ -84,9 +84,6 @@ export const MM_SCALE: Scale = (k) =>
 export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null =>
   m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : m.sub ? { label: m.sub, at: "frac" } : null;
 
-/** the half-room a whole length under the centre needs («10 m 8 cm 5 mm» in `heading`): the tape's bottom labels stay out of it */
-const CENTRE_TEXT_CLEAR = TICK * 8;
-
 export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, pill = true, centreText }: {
   /** the yellow pill of the value under the tape; the length window has none (#3319 v3: the value is in the fields and red under the centre) */
   pill?: boolean;
@@ -221,8 +218,8 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
         </SvgText>,
       );
     }
-    // the whole length under the centre (centreText): the bottom labels near it step aside (CENTRE_TEXT_CLEAR px each side)
-    if (m.text && !on && !(centreText && Math.abs(x - cx) < CENTRE_TEXT_CLEAR)) {
+    // the whole length under the centre (centreText, metric): no side labels — cut at the edges and bigger than the value (design-review #3319 №3)
+    if (m.text && !on && !centreText) {
       drawn.push(
         <SvgText key={`t${k}`} x={x} y={H - space[2]} fontSize={m.bold ? font.size.title : font.size.heading} fontFamily={m.bold ? font.families.bold : font.families.medium} fill={near ? c.mut : c.ink} textAnchor="middle">
           {m.text}

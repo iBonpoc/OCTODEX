@@ -70,16 +70,12 @@ exports.run = async (h) => {
 
   await h.shot("open");
 
-  // one mark (16 px) to the left: 1/16″ more — the centre stands on another mark, its label red; an odd sixteenth says «n/16»
-  const tb = await tid("quick-length-tape").boundingBox();
-  const cx = tb.x + tb.width / 2, cy = tb.y + tb.height / 2;
+  // one mark: 1/16″ more — the centre stands on another mark, its label red; an odd sixteenth says «n/16»
   const before = await check("before the pull");
   const labels = [before];
   for (let i = 0; i < 2; i++) {
-    await p.mouse.move(cx, cy);
-    await p.mouse.down();
-    for (let j = 1; j <= 4; j++) await p.mouse.move(cx - 4 * j, cy);
-    await p.mouse.up();
+    // exactly one mark (1/16″): the step «›» — a mouse drag runs on by its speed, 1 to 5 marks by the view (1280 gave ¼ → ½)
+    await tid("quick-length-tape-more").getByRole("button").click();
     await p.waitForFunction(
       ([w, prev]) => [...document.querySelectorAll('[data-testid="quick-length-tape"] svg text')].some((t) => getComputedStyle(t).fill === w && t.textContent !== prev),
       [want, labels[labels.length - 1]],
@@ -93,6 +89,8 @@ exports.run = async (h) => {
 
   // С7б (#3881, А): «Отменить» takes the new gutter away — «Gutter удалён · Вернуть» for 5 s; «Вернуть» puts it back
   const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length, KEY);
+  // a length typed before the window went (crm-review №1): «Вернуть» brings the gutter back WITH it — 30′ (the inches touched by the tape stay), nothing typed is lost
+  await tid("quick-length-ft").locator("input").fill("30");
   await tid("quick-length-cancel").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "detached", timeout: 5000 });
   const undo = p.getByRole("button", { name: "Вернуть" }).locator("visible=true").first();
@@ -103,4 +101,5 @@ exports.run = async (h) => {
   await undo.click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 1, KEY, { timeout: 5000 }).catch(async () => { throw new Error(`С7б: «Вернуть» did not bring it back (${await runs()})`); });
   h.expect((await runs()) === 1, "«Вернуть»: the gutter is back");
+  await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && !e.deletedAt && Math.floor((e.geom?.lengthIn ?? 0) / 12) === 30), KEY, { timeout: 5000 }).catch(async () => { throw new Error("С7б: «Вернуть» lost the typed 30′: " + JSON.stringify(await p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run").map((e) => [e.deletedAt || "live", e.geom?.lengthIn]), KEY))); });
 };

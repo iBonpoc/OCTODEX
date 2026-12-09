@@ -82,6 +82,8 @@ describe("«По рисунку» and the tape say the unit picked — metric ne
     expect(lenText(159.5, "ftin")).toBe("13′ 3 1/2″");
     expect(fmtMetric(2000, "m")).toBe("2 m");
     expect(fmtMetric(0, "cm")).toBe("0 mm");
+    // the app's words (design-review №1): «10 м 8 см 5 мм» beside the fields «м · см · мм»
+    expect(lenText(10085 / 25.4, "m", { m: "м", cm: "см", mm: "мм" })).toBe("10 м 8 см 5 мм");
   });
   it("the tape steps by 1 mm in metric, by 1/16″ otherwise; its marks give the fields", () => {
     expect(marksOf(1, "mm")).toBe(25);

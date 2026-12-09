@@ -47,14 +47,14 @@ exports.run = async (h) => {
   const vals = async (ids) => (await Promise.all(ids.map((i) => field(`quick-length-${i}`).inputValue()))).join("|");
   await pickUnit("м");
   await waitFor(async () => (await vals(["m", "cm", "mm"])) === "12|52|2", "41′ 1″ in metres: 12 m 52 cm 2 mm");
-  h.expect(/12 m 52 cm 2 mm/.test(await tid("quick-length-tape").getAttribute("data-value")), "the tape says it in metres, not in feet");
+  h.expect(/12 м 52 см 2 мм/.test(await tid("quick-length-tape").getAttribute("data-value")), "the tape says it in metres, not in feet");
   await pickUnit("фут + дюйм");
   await waitFor(async () => (await field("quick-length-ft").inputValue()) === "41" && (await field("quick-length-in").inputValue()) === "1", "…and back: 41′ 1″");
   await pickUnit("см");
   await waitFor(async () => (await vals(["cm", "mm"])) === "1252|2", "in centimetres: 1252 cm 2 mm");
   await pickUnit("мм");
   await waitFor(async () => (await vals(["mm"])) === "12522", "in millimetres: one field, 12522");
-  h.expect(/По рисунку\s*[\d,]+ mm/.test(await tid("quick-length-drawn").innerText()), "«По рисунку» in mm, not in feet (#3883)");
+  h.expect(/По рисунку\s*[\d,]+ мм/.test(await tid("quick-length-drawn").innerText()), "«По рисунку» in mm, not in feet (#3883)");
   await pickUnit("дюймы");
   await waitFor(async () => (await vals(["in", "frac"])) === "493|", "in inches: 493");
   await waitFor(async () => /= 41′ 1″/.test(await tid("quick-length-in-eq").innerText()), "under the inches: = 41′ 1″");

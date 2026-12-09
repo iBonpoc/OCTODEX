@@ -26,7 +26,7 @@ import { OptionTiles } from "@/ui/optionTile";
 import { Icon, Press, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Menu, useSheetClose } from "@/ui/overlays";
-import { ListRow, RowView } from "@/ui/surfaces";
+import { Card, Divider, ListRow, RowView } from "@/ui/surfaces";
 import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, DS_SHAPES, smallerSizes, boughtElbowCounts, dsStoryPatch, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, MAX_RUN_IN, tapeIn, unitFields, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
@@ -203,7 +203,7 @@ function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit
   const waiting = useRef(false);
   const [at, setAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   // by the title (#3071) it names the whole unit — «фут + дюйм ⌄» is the unit's choice, never read as the inches' label (#3078, design review №12)
-  const word = unit === "in" ? t(k("in")) : t(k(`unit.${unit}`));
+  const word = t(k(`unit.${unit}`)); // «дюймы», as in the menu (design-review #3319 №6)
   return (
     <>
       <View ref={ref} collapsable={false}>
@@ -226,7 +226,7 @@ function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit
           accessibilityRole="button"
           accessibilityLabel={t(k("unitPick"), { u: t(k(`unit.${unit}`)) })}
           accessibilityState={{ expanded: !!at }}
-          style={{ minHeight: sizes.hitMin, flexDirection: "row", alignItems: "center", gap: space[1] }}
+          style={{ minHeight: sizes.hitMin, minWidth: sizes.hitMin, justifyContent: "center", flexDirection: "row", alignItems: "center", gap: space[1] }}
         >
           <T v="body" w="semibold">{word}</T>
           <Icon name="chevronDown" s={sizes.iconSm} color={c.mut} />
@@ -251,7 +251,7 @@ function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit
  * number pad, the last field's return key applies. A wrong part is named under the fields and «Применить» waits. Kept in inches to 1/16″.
  * «Отменить» (or a tap outside) takes a new gutter away — the screen shows «Gutter удалён · Вернуть» (#3881).
  */
-export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "ftin", onMore }: { /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
+export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped }: { /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
   const { t } = useI18n();
   const short = useWindowDimensions().height < SHORT_WINDOW;
   const drawn = start ?? drawnLengthIn(run);
@@ -272,6 +272,8 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
   const len = edited.current ? read.len : canon.current;
   const lastLen = useRef(drawn);
   if (len !== null) lastLen.current = len;
+  const typedNow = edited.current ? read.len : null;
+  useEffect(() => { onTyped?.(typedNow); }, [typedNow]); // eslint-disable-line react-hooks/exhaustive-deps -- reports the value only
   const focus = (f: LenField) => setFocusN((n) => ({ ...n, [f]: (n[f] ?? 0) + 1 }));
   const set = (patch: LenVals) => {
     edited.current = true;
@@ -309,6 +311,7 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
   };
   const last = at === fields[fields.length - 1];
   const barID = `qlen-${run.id.replace(/[^a-zA-Z0-9]/g, "")}`;
+  const mw = { m: t(k("unit.m")), cm: t(k("unit.cm")), mm: t(k("unit.mm")) };
   const word = (f: LenField) => t(k(f === "ft" ? "ft" : f === "in" ? "in" : f === "frac" ? "frac" : `unit.${f}`));
   const field = (f: LenField) => {
     const frac = f === "frac";
@@ -361,19 +364,21 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
           marks={marks}
           max={metric ? Math.floor(MAX_RUN_IN * MM_PER_IN) : Math.round(MAX_RUN_IN * DENOM)}
           scale={metric ? MM_SCALE : unit === "in" ? SIXTEENTHS_SCALE_IN : SIXTEENTHS_SCALE}
-          readout={lenText(lastLen.current, unit)}
+          readout={lenText(lastLen.current, unit, mw)}
           onMarks={(m) => { edited.current = true; restTouched.current = true; setFracLeft(false); setVals(valsOfMarks(m, unit)); }}
           pill={false}
-          centreText={metric ? lenText(lastLen.current, unit) : undefined}
+          centreText={metric ? lenText(lastLen.current, unit, mw) : undefined}
           testID="quick-length-tape"
           short={short}
           label={t(k("pull"))}
           stepLabels={{ less: t(k("pullLess"), { step: metric ? "1 mm" : "1/16″" }), more: t(k("pullMore"), { step: metric ? "1 mm" : "1/16″" }) }}
         />
-        {/* «По рисунку» in the unit picked — metric in m/cm/mm, never feet (#3883) */}
-        <View testID="quick-length-drawn"><ListRow title={t(k("drawnLabel"))} right={<T v="body" tabular>{lenText(drawn, unit)}</T>} /></View>
-        {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away */}
-        {onMore ? <View testID="quick-length-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={read.bad && edited.current ? undefined : () => { if (keep()) onMore(); }} /></View> : null}
+        {/* «По рисунку» in the unit picked — metric in m/cm/mm, never feet (#3883); with «Ещё свойства ›» one group of rows (rule 12, design-review №7) */}
+        <Card style={{ paddingVertical: 0, gap: 0 }}>
+          <View testID="quick-length-drawn"><ListRow title={t(k("drawnLabel"))} right={<T v="body" tabular>{lenText(drawn, unit, mw)}</T>} /></View>
+          {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away; a wrong entry — the hint shows (crm-review №7) */}
+          {onMore ? <><Divider /><View testID="quick-length-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={() => { if (keep()) onMore(); }} /></View></> : null}
+        </Card>
       </ScrollView>
       <RowView style={{ gap: space[2], justifyContent: "space-between" }}>
         <View testID="quick-length-cancel"><Button label={t(k("quickCancel"))} variant="ghost" onPress={onCancel} /></View>
