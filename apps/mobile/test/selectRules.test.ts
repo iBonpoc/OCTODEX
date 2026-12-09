@@ -2,7 +2,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { component } from "@octo/design-tokens";
-import { fitMenuPlace, opensList } from "../src/ui/menuLayout";
+import { fitMenuPlace, selectWay } from "../src/ui/menuLayout";
+import { choiceGroups } from "../src/ui/choiceRowRule";
 
 const S = component.select;
 
@@ -27,14 +28,14 @@ describe("value menu place (fitMenuPlace)", () => {
 });
 
 // DS §9б.1 п.6: more than 6 (#3635), a picture or a line under the name → a list, not a menu; long names — the place says `list`
-describe("menu or list (opensList)", () => {
+describe("menu or list (selectWay; the dead `opensList` removed, #3780)", () => {
   const short = ["Ничего", "Splash Blocks", "Flex-A-Spout", "В землю", "На нижнюю крышу"].map((label) => ({ label }));
-  it("5 short words — the menu («Низ»)", () => expect(opensList(short, S.menuMaxItems)).toBe(false));
+  it("5 short words — the menu («Низ»)", () => expect(selectWay(short)).toBe("menu"));
   it("a long name alone does not flip it (the language and the data would): the place's `list` does", () =>
-    expect(opensList([{ label: "Sq. Side Fasten / Wire Downspout Hooks" }], S.menuMaxItems)).toBe(false));
-  it("a picture or a sample — the list (colour, parts)", () => expect(opensList([{ label: "Black", leading: { icon: "image" } }], S.menuMaxItems)).toBe(true));
-  it("a line under the name — the list", () => expect(opensList([{ label: "Royal", subtitle: "K 18" }], S.menuMaxItems)).toBe(true));
-  it("13 short ones — the list", () => expect(opensList(Array.from({ length: 13 }, (_, i) => ({ label: `${i}` })), S.menuMaxItems)).toBe(true));
+    expect(selectWay([{ label: "Sq. Side Fasten / Wire Downspout Hooks" }])).toBe("menu"));
+  it("a picture or a sample — the list (colour, parts)", () => expect(selectWay([{ label: "Black", leading: { icon: "image" } }])).not.toBe("menu"));
+  it("a line under the name — the list", () => expect(selectWay([{ label: "Royal", subtitle: "K 18" }])).not.toBe("menu"));
+  it("13 short ones — the list", () => expect(selectWay(Array.from({ length: 13 }, (_, i) => ({ label: `${i}` })))).not.toBe("menu"));
   it("SelectField: a field with `onOpen` keeps its own sheet and ⌄; `list` forces the list", () => {
     const f = readFileSync(join(__dirname, "..", "src", "ui", "selectField.tsx"), "utf8");
     // #3635: the rule is `selectWay` (menuRows.test.ts) — `onOpen` keeps the field's own sheet, `list` goes into the rule
@@ -52,5 +53,18 @@ describe("colour samples only in ColorField", () => {
     // `{ swatch: x }`, `{ swatch }`, `{ "swatch": x }` — any object with a sample
     const hits = files.filter((f) => /\{\s*"?swatch"?\s*[:},]/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(hits.sort()).toEqual(["ui/colorField.tsx", "ui/pickerSheet.tsx"]);
+  });
+});
+
+// #3780 (design-review #3694): «Своя…» — its own card after the values, still one radiogroup
+describe("ChoiceList groups (choiceGroups)", () => {
+  it("no `group` — one card", () => expect(choiceGroups<{ k: number; group?: boolean }>([{ k: 1 }, { k: 2 }]).length).toBe(1));
+  it("«Своя…» marked `group` — a second card of its own", () =>
+    expect(choiceGroups<{ k: string; group?: boolean }>([{ k: "ea" }, { k: "ft" }, { k: "own", group: true }]).map((g) => g.length)).toEqual([2, 1]));
+  it("`group` on the first item does not make an empty card", () => expect(choiceGroups<{ k: number; group?: boolean }>([{ k: 1, group: true }, { k: 2 }]).map((g) => g.length)).toEqual([2]));
+  it("SelectField: «Своя…» (`own`) last, after a line, with the pencil — in the menu and in the sheet-list", () => {
+    const f = readFileSync(join(__dirname, "..", "src", "ui", "selectField.tsx"), "utf8");
+    expect(f).toMatch(/i\.own \? "pencil"/);
+    expect(f).toMatch(/\.\.\.items\.filter\(\(i\) => i\.own && !i\.top\)\]/);
   });
 });
