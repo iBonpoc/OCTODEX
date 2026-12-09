@@ -93,7 +93,8 @@ async function waitPastCompanyMidnight() {
     const tag = `${file} @${layout.width} ${layout.theme}`;
     const t0 = Date.now();
     const errors = [];
-    const ctx = await browser.newContext({ viewport: { width: layout.width, height: layout.width === 390 ? 844 : 900 }, locale: "en-US", reducedMotion: "reduce" });
+    // #3928: `exports.motion = true` — the spec runs with the animations on (as on the site and the phone); every other spec — reduced
+    const ctx = await browser.newContext({ viewport: { width: layout.width, height: layout.width === 390 ? 844 : 900 }, locale: "en-US", reducedMotion: spec.motion ? "no-preference" : "reduce" });
     await installClock(ctx);
     // CHECKS §9 №87: the specs in E2E_TRACE_SPECS keep a Playwright trace of a failed run (e2e/traceOnFail.cjs)
     const stopTrace = await startTrace(ctx, { file, layout, out: OUT });
