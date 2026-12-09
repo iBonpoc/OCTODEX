@@ -20,11 +20,11 @@ import { T } from "@/ui/primitives";
 import { Empty, FieldGroup } from "@/ui/surfaces";
 import { CalendarScreen, EditorScreen, ListScreen, ModulePage, ObjectScreen, OverviewScreen } from "@/ui/templates";
 
-/** demo people and sums (not UI words) */
+/** demo people and sums (not UI words); a list row — whole dollars (rule 31, #3029) */
 const DEMO = [
-  { id: "dk", name: "David Kim", initials: "DK", line: "Siding · 1420 Oak St", sum: "$1,240.00", group: "a" },
-  { id: "mr", name: "Maria Rodriguez", initials: "MR", line: "Roof repair · 88 Pine Ave", sum: "$3,860.00", group: "a" },
-  { id: "jl", name: "James Lee", initials: "JL", line: "Inspection · 7 Elm Ct", sum: "$0.00", group: "b" },
+  { id: "dk", name: "David Kim", initials: "DK", line: "Siding · 1420 Oak St", sum: "$1,240", group: "a" },
+  { id: "mr", name: "Maria Rodriguez", initials: "MR", line: "Roof repair · 88 Pine Ave", sum: "$3,860", group: "a" },
+  { id: "jl", name: "James Lee", initials: "JL", line: "Inspection · 7 Elm Ct", sum: "$0", group: "b" },
 ];
 
 function Heading({ title, hint }: { title: string; hint: string }) {

@@ -185,12 +185,11 @@ export default function Today() {
         road !== null ? { value: road, label: t("px1.onRoad") } : due > 0 ? { value: moneyWhole(due), label: t("px1.due") } : { value: t("w2a.ofN", { a: v.checklist.filter((x) => x.done).length, b: v.checklist.length }), label: t("w2a.checklist") },
         { value: who.value, label: who.label },
       ],
-      // my own visit not started — «✓ В пути» (the same step as on the visit); a crew's or a running one — open it
+      // my own visit not started — «В пути» (the same step and look as on the visit: no icon, a ✓ would say «done», #3780); a crew's or a running one — open it
       main:
         !running && mine
           ? { label: t("proto.visit.enRoute"), onPress: enRoute.go, testID: "home-main-en-route" }
           : { label: t("todayR.openVisit"), onPress: () => router.push(`/visit/${v.id}`), testID: "home-main-open" },
-      mainIcon: !running && mine ? "check" : undefined,
       // the pair is the driver's: «В пути» · «Маршрут» · «☎» on my own visit; a crew's one only opens
       second: addr && !running && mine ? { label: t("proto.visit.route"), icon: "route", onPress: () => void Linking.openURL(mapsUrl(addr, Platform.OS)).catch(() => {}), testID: "home-route" } : undefined,
       icon: tel && !running && mine ? { icon: "phone", a11y: `${t("proto.visit.call")} ${customer?.name ?? ""}`, onPress: () => void Linking.openURL(`tel:${tel}`).catch(() => {}), testID: "home-call" } : undefined,

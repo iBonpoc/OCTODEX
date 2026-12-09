@@ -38,7 +38,8 @@ export default function CompanyScreen() {
           </View>
           <StatusChip status={p.done === p.total ? "ok" : "warn"} label={t("co.progress", { done: p.done, total: p.total })} />
         </RowView>
-        {p.next && !ro ? <Button label={t("co.continue")} icon="chevronRight" onPress={() => router.push(`/company/${p.next}?wizard=1`)} /> : null}
+        {/* #3780 пачка 5: a chevron «›» stands at the END of a row that opens something (DS §8), never before a button's word — the word alone */}
+        {p.next && !ro ? <Button label={t("co.continue")} onPress={() => router.push(`/company/${p.next}?wizard=1`)} /> : null}
         {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
       </Card>
       <View style={{ gap: space[2] }}>
