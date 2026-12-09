@@ -6189,4 +6189,15 @@ export const en: Dict = {
   "chg.err.signature_required": "The client’s signature is needed",
   "chg.err.job_closed": "The job is closed — no extra work can be added",
   "chg.err.below_billed": "The job total would drop below what is invoiced",
+  // #3852 (spec 82 §14.4)
+  "inv.parts.title": "What the job total is made of",
+  "inv.parts.estimate": "Estimate {n}",
+  "inv.parts.estimateNoNumber": "Estimate",
+  "inv.parts.co": "Change order #{n}",
+  "inv.parts.total": "Estimate + change orders",
+  "inv.parts.changed": "Changed: {amount} (Change order #{n})",
+  "inv.parts.resend": "Send again",
+  "inv.parts.resendReason": "The amount changed after it was sent — the client saw the old one",
+  "inv.parts.resent": "Sent again",
+  "inv.parts.resendText": "Invoice {number} from {company} has changed: {changes}. Amount due {amount}.",
 };

@@ -11,6 +11,7 @@ import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { contractInvoices, isContractKind } from "@/features/contractKind";
+import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import { licenseLine, type PortalData } from "@/cloud/portal";
@@ -115,6 +116,7 @@ ${contract ? `h2 { font-weight: 700; }
 .notice { font-size: ${P.contract.noticePt}pt; font-weight: 700; color: ${P.ink}; margin-top: ${s.sectionGapPt}pt; }
 .signoff { break-inside: avoid; page-break-inside: avoid; }` : ""}
 .ok { color: ${P.okText}; font-weight: 600; }
+.changed { font-weight: 600; }
 .sigs { display: flex; gap: 24pt; margin-top: ${s.sectionGapPt}pt; break-inside: avoid; }
 .sig { flex: 1; }
 .sig .line { border-bottom: 1px solid ${P.ink}; min-height: 40pt; display: flex; align-items: flex-end; }
@@ -147,11 +149,30 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   const jobInvoices = inv.jobId ? contractInvoices(db, inv.jobId) : [];
   const st = job ? contractStatement(job.amountCents, jobInvoices) : null;
   const prior = jobInvoices.filter((i) => i.id !== inv.id && (i.sentAt ?? "") <= (inv.sentAt ?? "~"));
+  // #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — instead of one
+  // «Договор» line, and «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent (§14.3 Ф3)
+  const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const partsHtml =
+    st && hasChangeOrderParts(parts)
+      ? parts
+          .map((p) =>
+            p.kind === "base"
+              ? `<tr class="d1"><td>${esc(p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber"))}</td><td class="r">${money(p.cents)}</td></tr>`
+              : `<tr class="d1"><td>${esc(t("inv.parts.co", { n: p.seq ?? "" }))}${p.number ? ` · ${esc(p.number)}` : ""}</td><td class="r">${signed(p.cents)}</td></tr>`,
+          )
+          .join("") + `<tr><td>${esc(t("inv.parts.total"))}: ${esc(job!.title)}</td><td class="r">${money(st.contract)}</td></tr>`
+      : "";
+  const changes = invoiceChanges(db, inv);
+  const changedHtml = changes.length
+    ? `<p class="changed">${changes.map((c) => esc(t("inv.parts.changed", { amount: signed(c.cents), n: c.seq ?? "" }))).join("<br>")}</p>`
+    : "";
   const body = `
 <p><b>${esc(t("portal.for"))}:</b> ${esc(cust?.name ?? "")}<br>${esc([prop?.address, prop?.city].filter(Boolean).join(", "))}</p>
 <h2>${esc(inv.title || t(kindKey(inv)))}</h2>
+${changedHtml}
 <table>
-${job && st && isContractKind(inv.kind) && inv.kind !== "deposit" ? `<tr><td>${esc(t("inv.contract"))}: ${esc(job.title)}</td><td class="r">${money(st.contract)}</td></tr>` : ""}
+${job && st && isContractKind(inv.kind) && inv.kind !== "deposit" ? (partsHtml || `<tr><td>${esc(t("inv.contract"))}: ${esc(job.title)}</td><td class="r">${money(st.contract)}</td></tr>`) : ""}
 ${inv.kind === "final" || inv.kind === undefined ? prior.map((i) => `<tr><td class="mut">${esc(t("inv.less"))} ${esc(i.number ?? "")} ${esc(i.title ?? "")}</td><td class="r mut">−${money(i.totalCents)}</td></tr>`).join("") : ""}
 <tr class="tot"><td>${esc(t("inv.amount"))}</td><td class="r">${money(inv.totalCents)}</td></tr>
 ${pays.map((p) => `<tr><td class="mut">${esc(t("inv.paymentOn", { date: day(p.at) }))} · ${esc(t(`pay.${p.method}` as DictKey))}${p.receiptNumber ? ` · ${esc(p.receiptNumber)}` : ""}</td><td class="r mut">−${money(p.amountCents)}</td></tr>`).join("")}

@@ -22,6 +22,7 @@ import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, CardList, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
+import { PortalContractParts } from "@/features/changeOrder/PortalContractParts";
 
 /**
  * Client page: opened from the SMS / email link in a phone browser, no app and no sign-in.
@@ -257,6 +258,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
               )}
             </Card>
           ) : null}
+          {approved && data.contract ? <PortalContractParts contract={data.contract} estimateNumber={data.number} /> : null}
           {approved && data.invoices.length ? (
             <>
               <SectionTitle title={t("portal.invoices")} />
