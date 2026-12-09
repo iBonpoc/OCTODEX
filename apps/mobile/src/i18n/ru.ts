@@ -846,6 +846,7 @@ export const ru = {
   "ue.nOptions": "Вариантов: {n}",
   "ue.lines": "Строк: {n}",
   "portal.estimate": "Смета",
+  "portal.document": "Документ",
   "portal.for": "Для",
   "portal.date": "Дата",
   "portal.choose": "Выберите вариант",
