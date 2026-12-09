@@ -124,6 +124,11 @@ describe("app tokens mirror the founder's DS css", () => {
     const m = v("shadow-sm").match(/^0 (\d+)px (\d+)px rgba\(0,\s*0,\s*0,\s*([.\d]+)\)$/)!;
     expect(component.shadowSm).toMatchObject({ offsetY: Number(m[1]), radius: Number(m[2]), opacity: Number(m[3]) }); // elevation — Android only, app-only
   });
+  it("reduced motion keeps --dur-fast for the dissolve (DS §14.5, Н-30, #943): only the longer moves go to 0", () => {
+    const block = css.match(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{:root\{([^}]*)\}\}/)![1]!;
+    expect(block).not.toMatch(/--dur-fast/);
+    expect(block).toMatch(/--dur-base:0ms/);
+  });
   it("motion", () => {
     expect([motion.durFast, motion.durBase, motion.durSlow, motion.durChart, motion.longPressMs]).toEqual([px("dur-fast"), px("dur-base"), px("dur-slow"), px("dur-chart"), px("long-press-ms")]);
     const bez = (n: string) => v(n).match(/cubic-bezier\(([^)]+)\)/)![1]!.split(",").map(Number);

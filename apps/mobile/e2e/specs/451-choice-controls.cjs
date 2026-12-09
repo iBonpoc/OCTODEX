@@ -161,6 +161,9 @@ exports.run = async (h) => {
     const b = await box(`showcase-frac-keys-${k}`);
     tops.push(Math.round(b.y));
     h.expect((await vis(`showcase-frac-keys-${k}`).getAttribute("role")) === "button", `FracKeys: «${k}» is a button`);
+    // #3974 (founder 09.12: «пусть будет цифрами»): the key says its fraction in digits — «3/8», never «⅜»; whole, not «…»
+    const said = (await vis(`showcase-frac-keys-${k}`).innerText()).trim();
+    h.expect(said === k.replace("-", "/"), `FracKeys: «${k.replace("-", "/")}» in digits (${said})`);
   }
   h.expect(new Set(tops).size === 1, `FracKeys: one line at ${h.layout.width} (tops ${tops.join(", ")})`);
   await vis("showcase-frac-keys-5-8").click();
