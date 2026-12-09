@@ -35,6 +35,9 @@ exports.run = async (h) => {
   h.expect((await startShown()) !== was, "2 the switch shows / hides «Начало»");
   if (!(await startShown())) await sw.click();
   await tid("ev-start-button").first().waitFor({ timeout: 3000 });
+  // DS §9б.2: the window has a row (day · start) — «Кто» is captioned above its field, not inside the frame
+  const inside = await tid("ev-who-button").first().innerText();
+  h.expect(!/Кто/.test(inside), `1 with a time «Кто» stands above the field (${inside})`);
   await h.shot("form");
 
   // saved as that person's event

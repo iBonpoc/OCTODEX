@@ -136,6 +136,8 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
           <PeopleField<ID>
             testID="ev-who"
             label={t("plan5.ev.who")}
+            // DS §9б.2 «одно окно — один вид поля»: with a time the window has a row (day · start) — every label above, «Кто» too
+            labelAbove={!allDay}
             people={people.map((m) => ({ key: m.id, name: m.name }))}
             none={kind === "event" ? t("plan5.company") : undefined}
             noneIcon={kind === "event" ? "users" : undefined}
