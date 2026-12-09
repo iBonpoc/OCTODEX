@@ -122,7 +122,10 @@ exports.run = async (h) => {
   await doubleTap(p, capAt[0], capAt[1]);
   await tid("end-sheet").waitFor({ timeout: 5000 });
   h.expect(/^Gutter end · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "#3830 п.3: «Gutter end · L/R» in the head");
-  h.expect((await tid("attr-win-save").count()) === 0 && (await tid("attr-win-close").count()) === 0, "#3830 п.1: no «Закрыть | Сохранить» in the end cap's window");
+  // the side column (820/1280) keeps its own pair: the end cap's window adds none
+  const endWin = tid("end-sheet").locator("xpath=ancestor::*[.//*[@data-testid='sheet-title']][1]");
+  h.expect((await endWin.count()) === 1 && (await endWin.locator('[data-testid="sheet-title"]').count()) === 1, "the end cap's window is found (the check below is not empty)");
+  h.expect((await endWin.locator('[data-testid="attr-win-save"], [data-testid="attr-win-close"]').count()) === 0, "#3830 п.1: no «Закрыть | Сохранить» in the end cap's window");
   const top = async (id) => (await tid(id).boundingBox()).y;
   h.expect((await top("end-flip")) < (await top("end-cap-off")), "С8: the face's row stands above «Удалить End Cap»");
   h.expect((await tid("end-cap-on").count()) === 0, "С8: a cap on the end — no «Поставить End Cap»");

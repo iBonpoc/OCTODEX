@@ -66,7 +66,8 @@ exports.run = async (h) => {
   // #3830 п.3: the window of the end — «Gutter end · L/R» in its head, cap or not
   h.expect(/^Gutter end · [LR]$/.test((await tid("sheet-title").innerText()).trim()), "#3830: the window's title «Gutter end · L/R»");
   // #3830 п.1: no fields — an action sheet: the flip is done at once, the window closes, no «Сохранить»
-  h.expect((await tid("attr-win-save").count()) === 0, "#3830: no «Сохранить» in the end cap's window");
+  // the side column (820/1280) keeps its own pair: the end cap's window adds none
+  h.expect((await tid("end-sheet").locator("xpath=ancestor::*[.//*[@data-testid='sheet-title']][1]").locator('[data-testid="attr-win-save"]').count()) === 0, "#3830: no «Сохранить» in the end cap's window");
   await tid("end-flip").click();
   await waitFor(async () => (await tid("end-sheet").count()) === 0, "#3830: «Сменить сторону лица» closes the window at once");
   await waitFor(async () => {
