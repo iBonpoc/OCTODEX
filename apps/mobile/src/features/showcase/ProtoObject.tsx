@@ -168,7 +168,8 @@ export function ProtoObject() {
       <View style={{ gap: space[2] }} testID="showcase-bar-hint">
         <T v="heading">{t("ds.proto.barHint")}</T>
         <MainStep placement="bar" main={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.saveReason")), reason: t("ds.tpl.saveReason"), testID: "showcase-main-hint" }} />
-        {/* #3878 (DS Б1 «Клавиатура»): tap the field — while the keyboard is up the hint over the button is not drawn */}
+        {/* #3878 (DS Б1 «Клавиатура»): «what will happen» (`note`) steps aside while the keyboard is up; «why early» (above) stays */}
+        <MainStep placement="bar" main={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.save")), reason: t("ds.proto.barNote"), note: true, testID: "showcase-main-note" }} />
         <T v="caption" tone="mut">
           {t("ds.proto.barHintKb")}
         </T>

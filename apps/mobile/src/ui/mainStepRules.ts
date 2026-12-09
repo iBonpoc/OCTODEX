@@ -66,10 +66,11 @@ export function stackedBar(m: { row: number; right: number; need: number }, was 
 }
 
 /**
- * #3878 (DS Б1 «Клавиатура»): the hint over the pinned bottom button (`bar`) is not drawn while the keyboard is up — the person is
- * typing, the hint ate ~95 of ~540 px left (design review of #3875). Kept when the button is off (`disabled`: the hint is the only
- * «why») and while the step is loading (the spinner or «Не получилось»). `top` (in the content) — always.
+ * #3878 (DS Б1 «Клавиатура»; руководитель смены 22 по ревью design-reviewer): while the keyboard is up the pinned bar (`bar`) keeps
+ * the hint that says WHY the step is early (the default — a grey or a not-ready button without its «why» is worse than the room it
+ * takes) and drops only a hint that says what WILL happen (`note`), the person is typing. The loading line (spinner, «Не получилось»)
+ * always stays; `top` (in the content) — always.
  */
-export function barReasonShown(p: { placement: "top" | "bar"; keyboard: boolean; disabled?: boolean; busy?: boolean }): boolean {
-  return p.placement !== "bar" || !p.keyboard || !!p.disabled || !!p.busy;
+export function barReasonShown(p: { placement: "top" | "bar"; keyboard: boolean; note?: boolean; busy?: boolean }): boolean {
+  return p.placement !== "bar" || !p.keyboard || !p.note || !!p.busy;
 }

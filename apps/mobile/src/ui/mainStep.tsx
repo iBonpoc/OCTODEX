@@ -94,9 +94,9 @@ export function MainStep({
   // #3348 (founder 02.12: «давай на всю длину и подсказку над ней»; 25.11, #2526): the bar's main button is 44 across the whole bar,
   // the hint over it; only the estimate's bar with its total keeps the buttons by their words on the right of «Итого»
   const wholeBar = placement === "bar" && layout !== "total";
-  // #3878: the bar's hint steps aside while the keyboard is up (DS Б1 «Клавиатура»; barReasonShown)
+  // #3878: a «what will happen» hint (`note`) steps aside while the keyboard is up; «why early» stays (DS Б1 «Клавиатура»)
   const keyboard = useKeyboardHeight() > 0;
-  const showReason = barReasonShown({ placement, keyboard, disabled: main.disabled, busy: phase === "spinner" || phase === "failed" });
+  const showReason = barReasonShown({ placement, keyboard, note: main.note, busy: phase === "spinner" || phase === "failed" });
   const reasonText = phase === "failed" ? failedLabel : main.reason;
   const reason =
     showReason && (reasonText || phase === "spinner") ? (

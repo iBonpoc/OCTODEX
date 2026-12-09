@@ -91,11 +91,14 @@ describe("the two-line bar holds (hysteresis)", () => {
 });
 
 describe("barReasonShown (#3878, DS Б1 «Клавиатура»)", () => {
-  it("the bar's hint hides while the keyboard is up; kept when the button is off or the step is loading; `top` always", () => {
+  it("with the keyboard up the bar keeps «why early» (default) and drops only «what will happen» (`note`); loading and `top` — always", () => {
+    // «why early» — kept, keyboard or not
     expect(barReasonShown({ placement: "bar", keyboard: false })).toBe(true);
-    expect(barReasonShown({ placement: "bar", keyboard: true })).toBe(false);
-    expect(barReasonShown({ placement: "bar", keyboard: true, disabled: true })).toBe(true);
-    expect(barReasonShown({ placement: "bar", keyboard: true, busy: true })).toBe(true);
-    expect(barReasonShown({ placement: "top", keyboard: true })).toBe(true);
+    expect(barReasonShown({ placement: "bar", keyboard: true })).toBe(true);
+    // «what will happen» — only without the keyboard
+    expect(barReasonShown({ placement: "bar", keyboard: false, note: true })).toBe(true);
+    expect(barReasonShown({ placement: "bar", keyboard: true, note: true })).toBe(false);
+    expect(barReasonShown({ placement: "bar", keyboard: true, note: true, busy: true })).toBe(true);
+    expect(barReasonShown({ placement: "top", keyboard: true, note: true })).toBe(true);
   });
 });

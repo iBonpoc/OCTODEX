@@ -5,8 +5,9 @@
  * by hand (the app reads it, `ui/keyboard.ts`). The job's «＋ → Доп. работы», «Новая позиция»: its name field takes the focus; the
  * keyboard up — the sheet (its header, the field being typed in and the pinned «Добавить») stays inside what the keyboard leaves;
  * Safari pans the view — the sheet follows it; the keyboard down — the sheet is back at the window's bottom.
- * #3878 (DS Б1 «Клавиатура»): while the keyboard is up the hint over «Добавить» («Добавьте строку…») is not drawn — it is back
- * when the keyboard goes down.
+ * #3878 (DS Б1 «Клавиатура»; the lead's ruling on the design review): with the keyboard up the bar keeps a «why early» hint
+ * («Добавьте строку…» over «Добавить») and drops only a «what will happen» one (`note`) — both checked on the showcase («Объект»):
+ * the upper bar keeps «Сначала введите имя», the lower one loses «Клиент получит ссылку на подпись» until the keyboard goes down.
  * Rule 27: a browser's keyboard is not the iPhone's — the TestFlight batch checks the real one.
  */
 exports.run = async (h) => {
@@ -79,8 +80,8 @@ exports.run = async (h) => {
   // the keyboard up (a phone's: about 300 of the 844)
   await p.evaluate(() => window.__kb(300));
   await settled("keyboard up", "keyboard");
-  // #3878: the bar's hint steps aside while typing (the new line has no name yet — the hint would say «Добавьте строку…»)
-  h.expect(await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="chg-add-reason"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 2000 }).then(() => true, () => false), "keyboard up: no hint over «Добавить»");
+  // #3878: «why early» stays with the keyboard up (the new line has no name yet — «Добавьте строку…»)
+  h.expect(await tid("chg-add-reason").isVisible(), "keyboard up: the «why early» hint over «Добавить» stays");
   // Safari pans the visual viewport down (the founder's «блок опускается вниз»): the sheet stays with what is seen
   await p.evaluate(() => window.__kb(300, 120));
   await settled("Safari panned the view");
@@ -88,9 +89,22 @@ exports.run = async (h) => {
   // the keyboard down: the sheet is back at the bottom of the window
   await p.evaluate(() => window.__kb(0, 0));
   await frame();
-  h.expect(await tid("chg-add-reason").waitFor({ timeout: 2000 }).then(() => true, () => false), "keyboard down: the hint over «Добавить» is back");
+  h.expect(await tid("chg-add-reason").isVisible(), "keyboard down: the hint over «Добавить» is there");
   const vh = p.viewportSize().height;
   const pb = await tid("sheet-panel").boundingBox();
   if (h.layout.width < 820) h.expect(Math.abs(pb.y + pb.height - vh) <= 1, `no keyboard: the phone sheet stands on the window's bottom (${Math.round(pb.y + pb.height)} of ${vh})`);
   else h.expect(pb.y >= 0 && pb.y + pb.height <= vh + 1, "no keyboard: the centred window is whole in view");
+
+  // #3878 — both kinds on the showcase («Объект»): «why early» stays, «what will happen» (`note`) steps aside while the keyboard is up
+  await h.go("/settings/design-system/proto");
+  const shown = (id) => p.evaluate((x) => [...document.querySelectorAll(`[data-testid="${x}"]`)].some((e) => e.getBoundingClientRect().height > 0), id);
+  await tid("showcase-main-note-reason").waitFor({ timeout: 8000 });
+  h.expect(await shown("showcase-main-hint-reason"), "showcase, no keyboard: «why early» is there");
+  await p.evaluate(() => window.__kb(300));
+  h.expect(await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="showcase-main-note-reason"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 2000 }).then(() => true, () => false), "showcase, keyboard up: the «what will happen» hint steps aside");
+  h.expect(await shown("showcase-main-hint-reason"), "showcase, keyboard up: the «why early» hint stays");
+  await tid("showcase-bar-hint").scrollIntoViewIfNeeded();
+  await h.shot("showcase-keyboard");
+  await p.evaluate(() => window.__kb(0, 0));
+  h.expect(await tid("showcase-main-note-reason").waitFor({ timeout: 2000 }).then(() => true, () => false), "showcase, keyboard down: the «what will happen» hint is back");
 };
