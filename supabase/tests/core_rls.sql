@@ -22754,6 +22754,9 @@ select tst.co_inv('604', 'final', 100000, 100000);
 reset role; select tst.co_as('604', '12'); set role authenticated;
 select tst.cn_approve('604', 'a1', -20000) ->> 'credit_note_id' as t603b_cn \gset
 select tst.ok((public.credit_note_auto(:'t603b_cn', true) ->> 'applied_cents') = '0', 'T603 «Зачесть в следующий» with no open invoice: waits');
+select public.credit_note_auto(:'t603b_cn', true);
+select tst.ok((select count(*) = 1 from public.email_outbox where credit_note_id = :'t603b_cn' and kind = 'credit_note'),
+              'T603 wave 3: a second «on» that changed nothing writes no second letter (security-check Ж1)');
 reset role;
 -- another job of the same address with a sent invoice made AFTER a standalone one: the same address comes first
 insert into public.jobs (id, company_id, title, customer_id, property_id, status, contract_total_cents) values

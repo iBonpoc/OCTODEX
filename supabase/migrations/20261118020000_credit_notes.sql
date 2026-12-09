@@ -107,7 +107,7 @@ revoke all on public.credit_applications from public, anon, authenticated;
 create policy credit_notes_select on public.credit_notes for select to authenticated
   using (app.has_role(company_id, array['owner', 'admin', 'office'])
          or (app.has_role(company_id, array['sales'])
-             and exists (select 1 from public.jobs j where j.id = job_id and j.company_id = company_id and j.estimate_id is not null
+             and exists (select 1 from public.jobs j where j.id = credit_notes.job_id and j.company_id = credit_notes.company_id and j.estimate_id is not null
                                                      and app.sales_deal_estimate(j.estimate_id))));
 create policy credit_applications_select on public.credit_applications for select to authenticated
   using (app.has_role(company_id, array['owner', 'admin', 'office'])
@@ -588,8 +588,10 @@ declare
   n      public.credit_notes;
   r      public.refunds;
   v_out  jsonb;
+  v_new  boolean;
 begin
   r := app.refund_by_key(p_user_id, p_payment_id, p_key);
+  v_new := r.id is null;   -- a replay of the same key (a double tap, the Edge's retry) writes no second letter (security-check Ж1)
   if r.id is not null then
     if r.credit_note_id is distinct from p_credit_note_id then raise exception 'key used' using errcode = '23505'; end if;
   else
@@ -612,7 +614,7 @@ begin
   v_out := v_out || (select jsonb_build_object('tax_cents', x.tax_cents, 'net_cents', x.net_cents)
                        from public.refunds x where x.id = (v_out ->> 'id')::uuid);
   n := app.credit_note_sync(n.id);
-  perform app.credit_note_mail(n.id, p_user_id);
+  if v_new then perform app.credit_note_mail(n.id, p_user_id); end if;
   return v_out || jsonb_build_object('credit_note', app.credit_note_json(n));
 end;
 $$;
@@ -711,8 +713,9 @@ begin
   if p_on then v_sum := app.credit_note_autoapply(n.id); end if;
   update public.credit_notes set auto_credit = p_on, updated_at = now(), row_version = row_version + 1
    where id = n.id and auto_credit is distinct from p_on;
-  -- the client: «Будет зачтено в следующий счёт» (or what it took now)
-  if p_on then perform app.credit_note_mail(n.id, v_user); end if;
+  -- the client: «Будет зачтено в следующий счёт» (or what it took now) — once: a second «on» that changed nothing writes none
+  -- (security-check Ж1)
+  if p_on and (found or v_sum > 0) then perform app.credit_note_mail(n.id, v_user); end if;
   select * into n from public.credit_notes where id = n.id;
   return jsonb_build_object('applied_cents', v_sum, 'credit_note', app.credit_note_json(n));
 end;
@@ -1394,9 +1397,11 @@ revoke all on function app.change_order_approve_as(uuid, text, text, boolean, bi
 
 -- ---- 11. The office's notices and the client's letter (wave 3, spec 82 §15.7) --------------------------------------------
 alter table public.notifications drop constraint if exists notifications_kind_check;
+-- not valid, then validate: no long exclusive lock on a big table (security-check Ж4)
 alter table public.notifications add constraint notifications_kind_check
   check (kind in ('estimate.viewed', 'estimate.client_signed', 'estimate.approved', 'deposit.paid', 'invoice.paid',
-                  'credit_note.created', 'credit_note.applied', 'credit_note.refund_failed'));
+                  'credit_note.created', 'credit_note.applied', 'credit_note.refund_failed')) not valid;
+alter table public.notifications validate constraint notifications_kind_check;
 
 -- one notice of a credit note: the client's name, the sum, its number (and the invoice's), the note's id in the payload —
 -- the office side reads it (notifications_select: owner/admin/office; a tech never)
@@ -1423,12 +1428,15 @@ alter table public.email_outbox add constraint email_outbox_credit_note_fk forei
 -- rule16: small (email_outbox is a short queue — a few rows a day per company)
 create index if not exists email_outbox_credit_note_idx on public.email_outbox (company_id, credit_note_id) where credit_note_id is not null;
 alter table public.email_outbox drop constraint if exists email_outbox_kind_check;
-alter table public.email_outbox add constraint email_outbox_kind_check check (kind in ('signed_copy', 'change_order_invoice', 'credit_note'));
+alter table public.email_outbox add constraint email_outbox_kind_check check (kind in ('signed_copy', 'change_order_invoice', 'credit_note')) not valid;
+alter table public.email_outbox validate constraint email_outbox_kind_check;
 alter table public.email_outbox drop constraint if exists email_outbox_subject_check;
 alter table public.email_outbox add constraint email_outbox_subject_check
-  check (estimate_id is not null or invoice_id is not null or credit_note_id is not null);
+  check (estimate_id is not null or invoice_id is not null or credit_note_id is not null) not valid;
+alter table public.email_outbox validate constraint email_outbox_subject_check;
 alter table public.email_outbox add constraint email_outbox_credit_note_kind_check
-  check (kind <> 'credit_note' or (credit_note_id is not null and estimate_id is null and invoice_id is null));
+  check (kind <> 'credit_note' or (credit_note_id is not null and estimate_id is null and invoice_id is null)) not valid;
+alter table public.email_outbox validate constraint email_outbox_credit_note_kind_check;
 
 -- the letter in the client's language (rule 7: the person → the company's documents → en); never rolls the choice back
 create or replace function app.credit_note_mail(p_cn uuid, p_by uuid)
