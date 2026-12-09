@@ -232,6 +232,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         header={{
           testID: "client-header",
           title: c.name,
+          // #3850: «CLT-0001» over the name — the number only: no kind word (#3023, founder: «дублируется слово клиент» — «‹ Клиенты» says it)
+          record: c.number?.trim() || undefined,
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)

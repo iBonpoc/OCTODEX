@@ -6119,6 +6119,12 @@ export const ru = {
   "chg.qty": "Кол-во",
   "chg.estimatePlus": "Смета + доп.",
   "chg.row": "Доп. работы №{n}",
+  // #3850: the record's kind over its name (DS §12.13 «Строка вида»)
+  "rec.kind.job": "Работа",
+  "rec.kind.estimate": "Смета",
+  "rec.kind.invoice": "Счёт",
+  "rec.kind.visit": "Выезд",
+  "rec.kind.co": "Доп. работы",
   // #3849: «Доп. работы» on the job's «Обзор»
   "chg.ov.add": "Доп. работы",
   "chg.ov.notSent": "Черновик: {n}",

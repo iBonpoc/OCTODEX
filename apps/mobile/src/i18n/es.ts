@@ -6118,6 +6118,12 @@ export const es: Dict = {
   "chg.qty": "Cant.",
   "chg.estimatePlus": "Presup. + adic.",
   "chg.row": "Trabajo adicional n.º {n}",
+  // #3850: the record's kind over its name (DS §12.13 «Строка вида»)
+  "rec.kind.job": "Trabajo",
+  "rec.kind.estimate": "Presupuesto",
+  "rec.kind.invoice": "Factura",
+  "rec.kind.visit": "Visita",
+  "rec.kind.co": "Trabajo adicional",
   // #3849: «Доп. работы» on the job's «Обзор»
   "chg.ov.add": "Trabajo adicional",
   "chg.ov.notSent": "Borrador: {n}",

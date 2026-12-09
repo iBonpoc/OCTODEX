@@ -151,6 +151,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // v2 «Объект»: the name 30 | the rule | two lines; a client's «⌄» (the header has a panel) after the name
   const head = {
     kind: "object" as const,
+    kicker: p.header.record,
     sub: p.subtitle !== undefined ? undefined : p.sub ?? objectHeadSub(p.header),
     expand: p.header.details
       ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
@@ -201,7 +202,7 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
 function ObjectPreview<S extends string>(p: ObjectScreenProps<S>) {
   const { right, tabs, top, head, under } = useObjectParts(p);
   return (
-    <TemplateFrame testID={p.testID} kind="object" title={p.header.title} sub={head.sub} back={p.back} right={right}>
+    <TemplateFrame testID={p.testID} kind="object" title={p.header.title} kicker={p.header.record} sub={head.sub} back={p.back} right={right}>
       {top}
       {tabs}
       {under}
