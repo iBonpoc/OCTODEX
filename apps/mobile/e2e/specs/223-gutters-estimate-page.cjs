@@ -107,11 +107,13 @@ exports.run = async (h) => {
   // #4022 (founder 09.12): the page is folded — its title and a small picture; a tap opens the sheet in place
   const fold = tid(`doc-page-gutters:${mid}-toggle`);
   await fold.waitFor({ timeout: 3000 });
+  h.expect((await fold.getAttribute("aria-expanded")) !== "true", "the heading says folded (aria-expanded)");
   h.expect((await tid(`doc-page-gutters:${mid}-toggle-body`).count()) === 0, "the drawing's page is folded at first: no sheet under the title (#4022)");
   h.expect((await tid(`doc-page-gutters:${mid}-toggle-preview`).locator("line").count()) > 4, "folded: a small picture of the sheet beside the title");
   await fold.click();
   const body = tid(`doc-page-gutters:${mid}-toggle-body`);
   await body.waitFor({ timeout: 3000 });
+  await waitFor(async () => (await fold.getAttribute("aria-expanded")) === "true", "a tap opens the page — the heading says expanded");
   h.expect((await body.locator("line").count()) > 4, "the sheet is drawn");
   await onPage.scrollIntoViewIfNeeded();
   await h.shot("client-page");
