@@ -3143,6 +3143,8 @@ export const en: Dict = {
   "ds.proto.top": "Main step in the content",
   "ds.proto.pair": "«Second + main»",
   "ds.proto.barHint": "«Main with the hint above it» (full width)",
+  "ds.proto.barHintKb": "While the keyboard is up, the hint above the button is hidden (kept for a disabled button and while loading). Tap the field to try.",
+  "ds.proto.barHintKbField": "A field for the keyboard",
   "ds.proto.barPlain": "«Main without a hint» (full width)",
   "ds.proto.totalBar": "«Total + button»",
   "ds.proto.issue": "Send invoice",

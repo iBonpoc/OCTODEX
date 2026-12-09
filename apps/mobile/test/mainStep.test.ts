@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { component, font, motion, space } from "@octo/design-tokens";
-import { loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed } from "../src/ui/mainStepRules";
+import { barReasonShown, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed } from "../src/ui/mainStepRules";
 
 describe("mainStepLayout", () => {
   it("one main button", () => expect(mainStepLayout({})).toEqual({ layout: "single", secondInMore: false }));
@@ -87,5 +87,15 @@ describe("the two-line bar holds (hysteresis)", () => {
     expect(stackedBar(short, true)).toBe(true);
     expect(stackedBar(short, false)).toBe(false);
     expect(stackedBar({ row: 0, right: 0, need: 0 }, true)).toBe(true);
+  });
+});
+
+describe("barReasonShown (#3878, DS Б1 «Клавиатура»)", () => {
+  it("the bar's hint hides while the keyboard is up; kept when the button is off or the step is loading; `top` always", () => {
+    expect(barReasonShown({ placement: "bar", keyboard: false })).toBe(true);
+    expect(barReasonShown({ placement: "bar", keyboard: true })).toBe(false);
+    expect(barReasonShown({ placement: "bar", keyboard: true, disabled: true })).toBe(true);
+    expect(barReasonShown({ placement: "bar", keyboard: true, busy: true })).toBe(true);
+    expect(barReasonShown({ placement: "top", keyboard: true })).toBe(true);
   });
 });

@@ -3143,6 +3143,8 @@ export const es: Dict = {
   "ds.proto.top": "Paso principal en el contenido",
   "ds.proto.pair": "«Segundo + principal»",
   "ds.proto.barHint": "«Principal con la pista encima» (ancho completo)",
+  "ds.proto.barHintKb": "Mientras el teclado está abierto, la pista sobre el botón no se muestra (se mantiene con el botón desactivado y al cargar). Toque el campo para probar.",
+  "ds.proto.barHintKbField": "Un campo para el teclado",
   "ds.proto.barPlain": "«Principal sin pista» (ancho completo)",
   "ds.proto.totalBar": "«Total + botón»",
   "ds.proto.issue": "Enviar factura",

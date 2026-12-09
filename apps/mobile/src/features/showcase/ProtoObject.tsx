@@ -11,7 +11,7 @@ import { useSharedValue } from "react-native-reanimated";
 import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { NO_UNDO } from "@/data/undo";
-import { Button } from "@/ui/controls";
+import { Button, TextField } from "@/ui/controls";
 import { AccessNote } from "@/ui/accessNote";
 import { Collapsible } from "@/ui/collapsible";
 import { IconRow, type IconRowItem } from "@/ui/iconRow";
@@ -36,6 +36,7 @@ export function ProtoObject() {
   const [totalOpen, setTotalOpen] = useState(false);
   const scrollY = useSharedValue(0);
   const [compact, setCompact] = useState(false);
+  const [kbDemo, setKbDemo] = useState("");
   const flip = () => {
     const next = !compact;
     setCompact(next);
@@ -167,6 +168,11 @@ export function ProtoObject() {
       <View style={{ gap: space[2] }} testID="showcase-bar-hint">
         <T v="heading">{t("ds.proto.barHint")}</T>
         <MainStep placement="bar" main={{ label: t("ds.tpl.save"), onPress: said(t("ds.tpl.saveReason")), reason: t("ds.tpl.saveReason"), testID: "showcase-main-hint" }} />
+        {/* #3878 (DS Б1 «Клавиатура»): tap the field — while the keyboard is up the hint over the button is not drawn */}
+        <T v="caption" tone="mut">
+          {t("ds.proto.barHintKb")}
+        </T>
+        <TextField type="text" value={kbDemo} onChangeText={setKbDemo} placeholder={t("ds.proto.barHintKbField")} testID="showcase-bar-hint-field" />
       </View>
       <View style={{ gap: space[2] }} testID="showcase-bar-plain">
         <T v="heading">{t("ds.proto.barPlain")}</T>

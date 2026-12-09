@@ -64,3 +64,12 @@ export function stackedBar(m: { row: number; right: number; need: number }, was 
   if (!(m.row > 0 && m.right > 0 && m.need > 0)) return false;
   return m.need + space[3] + m.right > m.row;
 }
+
+/**
+ * #3878 (DS Б1 «Клавиатура»): the hint over the pinned bottom button (`bar`) is not drawn while the keyboard is up — the person is
+ * typing, the hint ate ~95 of ~540 px left (design review of #3875). Kept when the button is off (`disabled`: the hint is the only
+ * «why») and while the step is loading (the spinner or «Не получилось»). `top` (in the content) — always.
+ */
+export function barReasonShown(p: { placement: "top" | "bar"; keyboard: boolean; disabled?: boolean; busy?: boolean }): boolean {
+  return p.placement !== "bar" || !p.keyboard || !!p.disabled || !!p.busy;
+}

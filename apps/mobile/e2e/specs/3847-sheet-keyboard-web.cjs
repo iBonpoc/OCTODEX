@@ -5,6 +5,8 @@
  * by hand (the app reads it, `ui/keyboard.ts`). The job's «＋ → Доп. работы», «Новая позиция»: its name field takes the focus; the
  * keyboard up — the sheet (its header, the field being typed in and the pinned «Добавить») stays inside what the keyboard leaves;
  * Safari pans the view — the sheet follows it; the keyboard down — the sheet is back at the window's bottom.
+ * #3878 (DS Б1 «Клавиатура»): while the keyboard is up the hint over «Добавить» («Добавьте строку…») is not drawn — it is back
+ * when the keyboard goes down.
  * Rule 27: a browser's keyboard is not the iPhone's — the TestFlight batch checks the real one.
  */
 exports.run = async (h) => {
@@ -77,6 +79,8 @@ exports.run = async (h) => {
   // the keyboard up (a phone's: about 300 of the 844)
   await p.evaluate(() => window.__kb(300));
   await settled("keyboard up", "keyboard");
+  // #3878: the bar's hint steps aside while typing (the new line has no name yet — the hint would say «Добавьте строку…»)
+  h.expect(await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="chg-add-reason"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 2000 }).then(() => true, () => false), "keyboard up: no hint over «Добавить»");
   // Safari pans the visual viewport down (the founder's «блок опускается вниз»): the sheet stays with what is seen
   await p.evaluate(() => window.__kb(300, 120));
   await settled("Safari panned the view");
@@ -84,6 +88,7 @@ exports.run = async (h) => {
   // the keyboard down: the sheet is back at the bottom of the window
   await p.evaluate(() => window.__kb(0, 0));
   await frame();
+  h.expect(await tid("chg-add-reason").waitFor({ timeout: 2000 }).then(() => true, () => false), "keyboard down: the hint over «Добавить» is back");
   const vh = p.viewportSize().height;
   const pb = await tid("sheet-panel").boundingBox();
   if (h.layout.width < 820) h.expect(Math.abs(pb.y + pb.height - vh) <= 1, `no keyboard: the phone sheet stands on the window's bottom (${Math.round(pb.y + pb.height)} of ${vh})`);
