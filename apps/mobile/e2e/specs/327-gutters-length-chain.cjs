@@ -76,8 +76,14 @@ exports.run = async (h) => {
   await focused("quick-length-ft");
   await field("quick-length-in").focus();
   await focused("quick-length-in");
+  // #3920: the tape's place before any warning — a warning never moves it
+  const tapeY = async () => (await tid("quick-length-tape").boundingBox()).y;
+  const y0 = await tapeY();
   await p.keyboard.type("15");
   await tid("quick-length-bad").waitFor({ timeout: 5000 });
+  const inv = (id) => field(id).getAttribute("aria-invalid");
+  h.expect((await inv("quick-length-in")) === "true" && (await inv("quick-length-ft")) !== "true", "#3920: 15″ — the inches field framed as wrong, the feet not");
+  h.expect(Math.abs((await tapeY()) - y0) < 1, `#3920: the warning does not move the tape (${y0} → ${await tapeY()})`);
   h.expect(await tid("quick-length-apply").getByRole("button").isDisabled(), "15″: «Применить» is dimmed");
   await p.keyboard.press("Backspace");
   await p.keyboard.press("Backspace");
@@ -88,5 +94,6 @@ exports.run = async (h) => {
   await field("quick-length-ft").focus();
   await tid("quick-length-bad").waitFor({ timeout: 5000 });
   h.expect(/1\/2|3\/16/.test(await tid("quick-length-bad").innerText()), "the warning names the fraction");
+  h.expect((await inv("quick-length-frac")) === "true", "#3920: 3/17 — the fraction field framed as wrong");
   h.expect(await tid("quick-length-apply").getByRole("button").isDisabled(), "3/17: «Применить» is dimmed");
 };
