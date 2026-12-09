@@ -850,7 +850,8 @@ export function AttrBody({ children, inSheet }: { children: React.ReactNode; inS
 
 /**
  * «Закрыть | Сохранить» at the bottom of a gutter's / downspout's window (DS §7.3, Б1 table; founder 16.11, #1857; mock v43): one row,
- * half the width each, 44 visible (`Button size="bar"`, as the action bar); no ✕ on top. In the sheet (390) «Закрыть» goes the sheet's own
+ * half the width each, 44 visible (`Button size="bar"`, as the action bar). In the sheet (390) the head keeps its ✕ too (#3890: both on purpose —
+ * ✕ the shared sheet head, «Закрыть» under the thumb; one way out, one question); «Закрыть» goes the sheet's own
  * way out — with unsaved edits it asks «Сохранить изменения?» first (`useSheetClose`); in the side column (820/1280) — `onClose`.
  */
 export function WinButtons({ onClose, onSave, dirty = true }: { onClose: () => void; onSave: () => void; /** an edit in the window: without one «Сохранить» stays in its place, dimmed and not pressable (#3830 п.2) */ dirty?: boolean }) {
