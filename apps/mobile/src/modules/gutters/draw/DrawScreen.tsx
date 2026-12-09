@@ -46,6 +46,7 @@ import { adopt, dsFor, likeElement, newDirty, patchDs, patchRun, pruneStored, re
 import { ToggleRow } from "@/ui/toggleRow";
 import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
+import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
 import { type Lift, liftTarget, addDownspout, cornerTick, drawSnap, drawTick, pullTick, withoutDs, alongAxis, endAt, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
@@ -313,6 +314,13 @@ function DrawCanvas() {
   const [checksOpen, setChecksOpen] = useState(false);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
+  /** the gutters whose face was just flipped from the end cap's window (#3830 п.4): lit for `blinkSteps × blinkStepMs` (0.5 s) */
+  const [faceFlash, setFaceFlash] = useState<readonly string[] | null>(null);
+  useEffect(() => {
+    if (!faceFlash) return;
+    const id = setTimeout(() => setFaceFlash(null), motion.blinkSteps * motion.blinkStepMs);
+    return () => clearTimeout(id);
+  }, [faceFlash]);
   // the last tap on the canvas: a second one on the same object inside `motion.doubleTapMs` is a double tap (spec 33 §3); a single tap never waits for it
   const lastTap = useRef<LastTap | null>(null);
   // the window a double tap is about to open (`afterTap`): gone with the screen and with the tool
@@ -919,11 +927,12 @@ function DrawCanvas() {
             // only the angle between the walls, «135°» (founder 12.11, #1275): no «наруж./внутр./эркер» on the canvas; the kind and the guard are in the corner's sheet
             cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`,
             faceOff: dt.runW * 2,
+            flashFace: faceFlash,
             dimDs: dim ? fresh : null,
             layers,
           })
         : null,
-    [drawing, view, size, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted],
+    [drawing, view, size, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash],
   );
   sceneRef.current = scene;
 
@@ -1219,6 +1228,19 @@ function DrawCanvas() {
   };
   /** «Удалить End Cap» / «Поставить End Cap» of the end cap's window (#3443, spec 72 §4.4): an action, as the corner's «Разъединить» —
    *  what the window changed before it stays (DS §7.3), the window closes, the toast «Вернуть» 5 s puts the cap back as it was (rule 5) */
+  /** «Сменить сторону лица» of the end cap's window (#3830 п.1, both reviewers 09.12): an action at once, as «Удалить End Cap» — the window
+   *  has no fields, so no draft and no «Сохранить»: the window closes, the line's new face side is lit, the toast says the side, «Вернуть» 5 s */
+  const flipNow = (id: string, end: 0 | 1) => {
+    setEndSheet(null);
+    const before = cur.current.drawing;
+    const next = flipFace(before, id);
+    if (next === before) return;
+    commit(next, before);
+    const run = next.runs.find((r) => r.id === id);
+    setFaceFlash(flippedRuns(before.runs, next.runs, houseSides(before), houseSides(next)));
+    const side = run ? capSide(end, houseSides(next)(run)) : "L";
+    toast.show(t("mod.gutters.draw.faceFlipped", { s: side }), localUndo(() => { const now = cur.current.drawing; commit(flipFace(now, id), now, true); }));
+  };
   const capNow = (id: string, end: 0 | 1, off: boolean) => {
     if (winRef.current) saveWin();
     setEndSheet(null);
@@ -1868,12 +1890,12 @@ function DrawCanvas() {
           {newSheet ? (
             <>
               <AttrBody>{newBody()}</AttrBody>
-              <WinButtons onClose={() => void closeNewPanel()} onSave={saveNew} />
+              <WinButtons onClose={() => void closeNewPanel()} onSave={saveNew} dirty={newEdited} />
             </>
           ) : attrs ? (
             <>
               <AttrBody>{attrs}</AttrBody>
-              <WinButtons onClose={() => void closePanel()} onSave={() => { saveObj(); setSelected(null); }} />
+              <WinButtons onClose={() => void closePanel()} onSave={() => { saveObj(); setSelected(null); }} dirty={winEdited || alsoNew} />
             </>
           ) : (
             <View style={{ flex: 1, gap: space[4] }}>
@@ -1891,7 +1913,7 @@ function DrawCanvas() {
         onClose={() => { discardWin(); setSheet(false); }}
         dirty={winEdited}
         onSave={() => { saveObj(); setSheet(false); }}
-        footer={<WinButtons onClose={() => { discardWin(); setSheet(false); }} onSave={() => { saveObj(); setSheet(false); }} />}
+        footer={<WinButtons onClose={() => { discardWin(); setSheet(false); }} onSave={() => { saveObj(); setSheet(false); }} dirty={winEdited || alsoNew} />}
       >
         <AttrBody inSheet>{attrs}</AttrBody>
       </Sheet>
@@ -1901,7 +1923,7 @@ function DrawCanvas() {
         onClose={closeNew}
         dirty={newEdited}
         onSave={saveNew}
-        footer={<WinButtons onClose={closeNew} onSave={saveNew} />}
+        footer={<WinButtons onClose={closeNew} onSave={saveNew} dirty={newEdited} />}
       >
         <AttrBody inSheet>{newBody()}</AttrBody>
       </Sheet>
@@ -1937,22 +1959,20 @@ function DrawCanvas() {
       <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { setSelected(id); setSheet(true); } }}>
         {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
       </InputWindow>
-      {/* «End Cap · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
-      {/* spec 72 §4.4 (#3300): the end cap's window is a part's window — its title in the head, a draft, «Закрыть | Сохранить» (DS §7.3) */}
+      {/* «Gutter end · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
+      {/* #3830 (design-reviewer + crm-reviewer 09.12): no fields, only actions — an action sheet: each row done at once with «Вернуть»,
+          no draft and no «Закрыть | Сохранить» below; closed by ✕ or a swipe (DS §7.3, the exception of a window without fields) */}
       <Sheet
         title={endTitle}
         visible={canSave && !!endRun}
-        onClose={() => { discardWin(); setEndSheet(null); }}
-        dirty={winEdited}
-        onSave={() => { saveWin(); setEndSheet(null); }}
-        footer={<WinButtons onClose={() => { discardWin(); setEndSheet(null); }} onSave={() => { saveWin(); setEndSheet(null); }} />}
+        onClose={() => setEndSheet(null)}
       >
         {endRun && endSheet ? (
           <EndSheet
             capOff={!!endRun.noCap?.[endSheet.end]}
             side={capSide(endSheet.end, houseSides(drawing)(endRun))}
             onCap={(off) => capNow(endSheet.id, endSheet.end, off)}
-            onFlip={() => winCommit(flipFace(cur.current.drawing, endSheet.id))}
+            onFlip={() => flipNow(endSheet.id, endSheet.end)}
           />
         ) : null}
       </Sheet>
@@ -1964,7 +1984,7 @@ function DrawCanvas() {
         height="medium"
         dirty={winEdited}
         onSave={() => { saveWin(); setCornerSheet(null); }}
-        footer={<WinButtons onClose={() => { discardWin(); setCornerSheet(null); }} onSave={() => { saveWin(); setCornerSheet(null); }} />}
+        footer={<WinButtons onClose={() => { discardWin(); setCornerSheet(null); }} onSave={() => { saveWin(); setCornerSheet(null); }} dirty={winEdited} />}
       >
         {corner ? (
           <CornerSheet
