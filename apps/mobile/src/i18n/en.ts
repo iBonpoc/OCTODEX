@@ -6118,6 +6118,11 @@ export const en: Dict = {
   "chg.qty": "Qty",
   "chg.estimatePlus": "Est. + extra",
   "chg.row": "Extra work #{n}",
+  // #3849: «Доп. работы» on the job's «Обзор»
+  "chg.ov.add": "Extra work",
+  "chg.ov.notSent": "Draft: {n}",
+  "chg.ov.waiting": "Sent, awaiting reply: {n}",
+  "chg.ov.all": "All extra work · {n}",
   "chg.st.draft": "Draft",
   "chg.st.sent": "Sent",
   "chg.st.approved": "Approved",
