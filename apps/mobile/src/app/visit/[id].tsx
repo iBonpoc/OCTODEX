@@ -1,5 +1,4 @@
 import { ModulePlaces } from "@/modules/ModulePlaces";
-import { recordOver } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
 import { signedAction } from "@/features/visitSignedAction";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
@@ -54,8 +53,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen, type MainAction } from "@/ui/templates";
 import { canSeeVisit } from "@/features/access";
-import { isoDayKey, todayKey } from "@/features/calendar";
-import { visitHeadLine, visitHeadTitle } from "@/ui/templates/templateRules";
+import { capFirst, visitHeadLine } from "@/ui/templates/templateRules";
 import { plateHalves } from "@/features/planSlots";
 import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
@@ -370,13 +368,13 @@ export default function VisitScreen() {
   const whoLine = customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name ?? day(v.start);
   const header = {
     testID: "visit-head",
-    // DS §12.13 «Шапка» (#2841, ревью design/crm): the visit is named by its day — «Выезд · Fri, Nov 6» (the app's day format)
-    title: visitHeadTitle(t("visit.title"), day(v.start)),
-    // #3850: «Выезд · Fri, Nov 6» names its kind itself — no line over it (recordOver)
-    record: recordOver(visitHeadTitle(t("visit.title"), day(v.start)), t("rec.kind.visit")),
+    // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — the day («Fri, Nov 6», the app's day format),
+    // «Выезд» in the small line over it
+    title: capFirst(day(v.start)),
+    record: t("rec.kind.visit"),
     meta: [{ id: "client", label: whoLine }],
     status: { name: st.status, label: stWord },
-    amount: v.step === "signed" && due > 0 ? money(due) : isoDayKey(v.start) === todayKey() ? undefined : day(v.start),
+    amount: v.step === "signed" && due > 0 ? money(due) : undefined,
     labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n: number) => t("proto.job.moreN", { n }) },
   };
   // under the name, a whole line (no column right of the rule, no «…»): «8:30–12:30 · Alex · Sarah Mitchell»; the sum on the payment step

@@ -156,9 +156,9 @@ export function backLabel(label: string, href: string | undefined): { label: str
   return k ? { kind: k } : { label };
 }
 
-/** DS §12.13 «Шапка» (#2841, ревью design/crm): a visit is named by its day — «Выезд · Fri, Nov 6» (the app's day, i18n `day`) */
-export function visitHeadTitle(kindWord: string, dayText: string): string {
-  return `${kindWord} · ${dayText}`;
+/** a title that starts a line starts with a capital (#3975: the visit's day big — «Ср, 9 дек.», not «ср, 9 дек.»; ru/es weekdays are lowercase) */
+export function capFirst(text: string): string {
+  return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
 }
 /** the whole line under an object's name: what is known, joined by « · » («8:30–12:30 · Alex · Sarah Mitchell») — never cut */
 export function visitHeadLine(parts: (string | undefined | null | false)[]): string {

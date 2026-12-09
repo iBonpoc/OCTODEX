@@ -1,5 +1,5 @@
 import { APP_NAME } from "@/config/product";
-import { recordOver } from "@/ui/recordLine";
+import { recordLine } from "@/ui/recordLine";
 import { findJob } from "@/data/jobs";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
@@ -352,12 +352,12 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         back={back}
         header={{
           testID: "invoice-head",
-          // DS §12.13 «Шапка» (#2841, founder #2843 (а)): a document is named by its kind and number; who and what — the link under it
-          title: `${t("inv.title")} ${number}`.trim(),
-          // #3850: «Счёт INV-0004» names its kind itself — no line over it (recordOver)
-          record: recordOver(`${t("inv.title")} ${number}`.trim(), t("rec.kind.invoice"), number),
+          // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — who it is for (the client), «Счёт · INV-0004» in
+          // the small line over it; no client — «Счёт» big. The link under it — the work, else the client's card
+          title: who || t("inv.title"),
+          record: who ? recordLine(t("rec.kind.invoice"), number) : number || undefined,
           status: { name: chip.s, label: statusLabel },
-          link: { label: [who, job?.title].filter(Boolean).join(" · ") || t("proto.money.invoiceOf", { num: number }).trim(), onPress: () => (inv.customerId ? router.push(`/client/${inv.customerId}`) : job ? router.push(`/job/${job.id}`) : undefined) },
+          link: job ? { label: job.title, onPress: () => router.push(`/job/${job.id}`) } : { label: who || t("proto.money.invoiceOf", { num: number }).trim(), onPress: () => (inv.customerId ? router.push(`/client/${inv.customerId}`) : undefined) },
           // «⌄»: who and what it is tied to, and its dates — once, here (П7, П9)
           details: (
             <View style={{ gap: space[2] }}>
