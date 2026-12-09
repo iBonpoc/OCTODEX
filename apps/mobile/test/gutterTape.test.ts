@@ -119,3 +119,22 @@ describe("a tick for every mark crossed, not a buzz (#1315)", () => {
     expect(ticks).toBeLessThan(20);
   });
 });
+
+// #3916: the red whole length under the centre in ft+in; the whole lengths at their inches («25′ 6″», founder 09.11) stay beside it
+// only where they do not touch it
+import { sideClear, textWidth } from "../src/modules/gutters/draw/tapeMath";
+describe("a side label beside the red whole length (#3916)", () => {
+  const red = textWidth("25′ 6 3/8″", 20);
+  const side = textWidth("25′ 6″", 20);
+  it("a longer text is wider", () => expect(textWidth("25′ 6 3/8″", 20)).toBeGreaterThan(textWidth("25′ 6″", 20)));
+  it("the inch next to the centre (6 px off, at 3/8 short of it) is left out", () => expect(sideClear(6 * 16, red, side, 8)).toBe(false));
+  it("a far inch stays, on either side", () => {
+    expect(sideClear(300, red, side, 8)).toBe(true);
+    expect(sideClear(-300, red, side, 8)).toBe(true);
+  });
+  it("exactly touching (no gap) is left out; the gap counts", () => {
+    const touch = (red + side) / 2;
+    expect(sideClear(touch, red, side, 8)).toBe(false);
+    expect(sideClear(touch + 8, red, side, 8)).toBe(true);
+  });
+});

@@ -50,6 +50,7 @@ export function SelectorsSection() {
   const { t } = useI18n();
   const s = SECTIONS.find((x) => x.id === "selectors")!;
   const [unit, setUnit] = useState<Unit | null>("ft");
+  const [ownUnit, setOwnUnit] = useState<string>("ea");
   const [none, setNone] = useState<Unit | null>(null);
   const [err, setErr] = useState<Unit | null>(null);
   const [long, setLong] = useState<(typeof MANY)[number] | null>(null);
@@ -133,7 +134,9 @@ export function SelectorsSection() {
         <ReadOnly value>
           <SelectField testID="showcase-select-readonly" label={t("ds.select.readonly")} value="ft" items={items} onChange={() => {}} />
         </ReadOnly>
-        {/* А2: seven and more — the place opens the list (`list`), as DS says; the token `select.menuMaxItems` still lets 12 into a menu (#3571) */}
+        {/* §9б.2 (#3780): «Своя…» — last, its own group after a line, with the pencil; 8 values — the sheet-list */}
+        <SelectField testID="showcase-select-own" label={t("ds.select.own")} value={ownUnit} items={[...items.map((i) => ({ key: i.key as string, label: i.label })), { key: "__own__", label: t("est.row.unitOwn"), own: true }]} onChange={setOwnUnit} />
+        {/* А2: seven and more — the sheet-list (`select.menuMaxItems` 6, #3635) */}
         <SelectField testID="showcase-select-long" label={t("ds.select.twelve")} value={long} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setLong} />
         <SelectField testID="showcase-select-tenth" label={t("ds.select.tenth")} value={tenth} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setTenth} />
         <SelectField testID="showcase-select-search" label={t("ds.select.twenty")} value={twenty} items={TWENTY.map((m) => ({ key: m, label: m }))} onChange={setTwenty} />
