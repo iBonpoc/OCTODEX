@@ -37,7 +37,7 @@ exports.run = async (h) => {
   const gone = () => p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   /** «Сохранить» of the window «Новые …» (#2987: the only way its change is kept) */
   const closeNew = async () => {
-    await tid("attr-win-save").getByRole("button").click();
+    await winSave(p); // no edit: «Сохранить» is dimmed and the helper closes by «Закрыть» (#3830 п.2)
     await gone();
     await sheetGone(p);
   };

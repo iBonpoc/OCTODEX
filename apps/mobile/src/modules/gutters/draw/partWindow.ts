@@ -30,8 +30,8 @@ export type PartWindow = {
   floor: boolean;
   /** «Как в настройках компании» (only the window for new parts) */
   reset: boolean;
-  /** the buttons below */
-  buttons: "closeSave" | "cancelApply";
+  /** the buttons below; `none` — the end cap's window: no fields, only actions done at once with «Вернуть» (an action sheet, #3830) */
+  buttons: "closeSave" | "cancelApply" | "none";
 };
 
 /** the parts a tool can draw — the corner and the end cap come with a gutter, they have no tool and no «Для новых …» window */
@@ -56,7 +56,7 @@ export function partWindowFor(kind: PartKind, entry: PartEntry, at: { n?: number
     more: e === "drawn",
     floor: e !== "tool" && TOOL_PARTS.includes(kind),
     reset: e === "tool",
-    buttons: e === "drawn" && kind === "run" ? "cancelApply" : "closeSave",
+    buttons: kind === "end" ? "none" : e === "drawn" && kind === "run" ? "cancelApply" : "closeSave",
   };
 }
 

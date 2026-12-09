@@ -88,5 +88,8 @@ exports.run = async (h) => {
   const db6 = await h.db();
   const total = db6.jobs.find((j) => j.id === "e2e-j6").amountCents;
   h.expect((await tid("portal-part-total").innerText()).includes(`$${(total / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`), "/p/: the total is the job's sum");
+  // #3880: the estimate's big total is «Estimate total» here — not read as the job's sum next to «Estimate + change orders»
+  h.expect((await p.getByText("Estimate total", { exact: true }).locator("visible=true").count()) === 1, "/p/: the estimate's total reads «Estimate total»");
+  h.expect((await p.getByText("Total", { exact: true }).locator("visible=true").count()) === 0, "/p/: no bare «Total» next to the job's parts");
   await h.shot("portal");
 };

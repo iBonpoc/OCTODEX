@@ -17,3 +17,12 @@ export function endCapAction(capOff: boolean): EndCapAction {
 export function capAfterFlip(side: "L" | "R"): "L" | "R" {
   return side === "L" ? "R" : "L";
 }
+
+/**
+ * The gutters whose face side the flip changed (#3830 п.4): the whole line turns with one gutter, and its face line is lit for a
+ * moment so the eye finds the new side. `side` reads a gutter's side in a drawing (`houseSides(d)`).
+ */
+export function flippedRuns<R extends { id: string }>(before: readonly R[], after: readonly R[], sideBefore: (r: R) => "L" | "R", sideAfter: (r: R) => "L" | "R"): string[] {
+  const was = new Map(before.map((r) => [r.id, sideBefore(r)]));
+  return after.filter((r) => was.has(r.id) && was.get(r.id) !== sideAfter(r)).map((r) => r.id);
+}
