@@ -24,6 +24,10 @@ export interface JobInvoiceLike {
   void?: boolean;
   /** a draft is not billed yet (the floor counts sent invoices only, as app.invoice_tax_split) */
   draft?: boolean;
+  /** a payment on its way (ACH, a card — payments.status = pending): the client is paying it (spec 82 §14.3 Ф4) */
+  processing?: boolean;
+  /** its due date is past (the company's day; spec 82 §14.3 Ф4, С21) */
+  overdue?: boolean;
 }
 
 /** the kinds that bill the contract (a standalone invoice is outside it, decision 12.11) */
@@ -63,22 +67,22 @@ export type ChangeOrderApproval =
   | {
       ok: true;
       contractCents: number;
-      /** what happens to the bills: the unpaid final takes the new rest; a final paid in full — a new invoice for the
-       *  rest (progress); no final — nothing (the next invoice bills the new contract) */
+      /** what happens to the bills (spec 82 §14.3): the final grows only when the client has paid nothing on it and it is
+       *  not overdue (Ф3, Ф6); a final paid in part, with a payment on its way, overdue (Ф4) or paid in full (Ф5) — a new
+       *  invoice of the change order's amount; no final — nothing (the next invoice bills the new contract; Ф1, Ф2) */
       bill: { kind: "final"; totalCents: number } | { kind: "new"; totalCents: number } | { kind: "none" };
     };
 
 /**
  * May a change order of `amountCents` be approved on a contract of `contractCents` (already holding the approved ones),
- * and what becomes of the job's invoices (spec 82 §4.3, S11c). The final changes BY the change order (the client sees
- * «изменён: ±$X»), never by the rest of the contract not billed yet:
- *  - an unpaid (or partly paid) final: + the change order; a negative one takes from the final first (never below what is
- *    paid on it), the rest from what is not billed yet;
- *  - a final paid in full is never changed: a positive change order is billed by a new invoice of its amount; a negative
- *    one takes from what is not billed yet;
- *  - a draft final (not sent yet, the client has not seen it) takes the change order the same way — never «paid in full»,
- *    never a new invoice (the server's change_order_approve does the same; review of PR-2a п.2);
- *  - no final: nothing changes (the next invoice bills the new contract).
+ * and what becomes of the job's invoices (spec 82 §14.3, S11c; the server's change_order_approve keeps the same rule):
+ *  - Ф3: a sent final not paid at all, no payment on its way, not overdue: + the change order (the same invoice);
+ *  - Ф6: a draft final (the client has not seen it) takes the change order the same way;
+ *  - Ф4: a final paid in part, with a payment on its way, or overdue — a positive change order never goes into it: a new
+ *    invoice of its amount; a negative one takes from the final (never below what is paid on it), the rest from what is not
+ *    billed yet;
+ *  - Ф5: a final paid in full is never changed: a positive one — a new invoice; a negative one — from what is not billed;
+ *  - Ф1, Ф2: no final — nothing changes (the next invoice bills the new contract).
  * Below the floor (changeOrderFloorCents) — refused; a draft invoice holds no floor (it is not billed yet).
  */
 export function approveChangeOrder(contractCents: number, invoices: readonly JobInvoiceLike[], amountCents: number): ChangeOrderApproval {
@@ -90,9 +94,25 @@ export function approveChangeOrder(contractCents: number, invoices: readonly Job
   const fin = invoices.find((i) => !i.void && i.kind === "final");
   if (!fin || amountCents === 0) return { ok: true, contractCents: next, bill: { kind: "none" } };
   const paid = Math.min(fin.paidCents, fin.totalCents);
-  if (!fin.draft && paid >= fin.totalCents) {
-    return { ok: true, contractCents: next, bill: amountCents > 0 ? { kind: "new", totalCents: amountCents } : { kind: "none" } };
+  const paidInFull = !fin.draft && paid >= fin.totalCents;
+  if (amountCents > 0) {
+    // Ф4, Ф5: the client is paying it (in part, on its way) or it is late — never grown; a new invoice of the change order
+    const touched = !fin.draft && (paidInFull || paid > 0 || fin.processing === true || fin.overdue === true);
+    if (touched) return { ok: true, contractCents: next, bill: { kind: "new", totalCents: amountCents } };
+    return { ok: true, contractCents: next, bill: { kind: "final", totalCents: fin.totalCents + amountCents } };
   }
-  const finTotal = amountCents > 0 ? fin.totalCents + amountCents : Math.max(paid, fin.totalCents + amountCents);
-  return { ok: true, contractCents: next, bill: { kind: "final", totalCents: finTotal } };
+  if (paidInFull) return { ok: true, contractCents: next, bill: { kind: "none" } };
+  return { ok: true, contractCents: next, bill: { kind: "final", totalCents: Math.max(paid, fin.totalCents + amountCents) } };
+}
+
+/**
+ * The due date of a change order's new invoice (spec 82 §14.3 Ф4, Ф5, С17): the day it was approved (the company's day,
+ * YYYY-MM-DD) + the company's «Срок оплаты счетов» in days (0 — «при получении»). Calendar days, no time zone inside.
+ */
+export function changeOrderInvoiceDue(approvedDay: string, termsDays: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(approvedDay)) throw new RangeError("change order: a day is YYYY-MM-DD");
+  const days = Number.isInteger(termsDays) && termsDays > 0 ? termsDays : 0;
+  const [y, m, d] = approvedDay.split("-").map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, m - 1, d + days));
+  return t.toISOString().slice(0, 10);
 }

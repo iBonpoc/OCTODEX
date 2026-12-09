@@ -2,6 +2,7 @@
 import { describe, it, expect } from "vitest";
 import {
   approveChangeOrder,
+  changeOrderInvoiceDue,
   changeOrderFloorCents,
   changeOrderTotals,
   jobContractCents,
@@ -170,5 +171,48 @@ describe("mirror of the database tests (supabase/tests/core_rls.sql): the same n
     const t8875 = { mode: "added_on_top" as const, enabled: true, rateBps: 888, ratePpm: 88750 };
     expect(changeOrderTotals([{ name: "a", quantity: 1, unitPriceCents: 10000, taxable: true }], t8875)).toMatchObject({ tax: 888, total: 10888 });
     expect(changeOrderTotals([{ name: "a", quantity: -1, unitPriceCents: 10000, taxable: true }], t8875)).toMatchObject({ tax: -888, total: -10888 });
+  });
+});
+
+describe("spec 82 §14.3 Ф4, Ф5 (#3865, #3866): the final the client is paying or that is late is never grown", () => {
+  const deposit = { kind: "deposit", totalCents: 12000, paidCents: 12000 };
+  it("С16: a final $1,080 paid $100 — +$450: the final stays, a new invoice $450", () => {
+    const fin = { kind: "final", totalCents: 108000, paidCents: 10000 };
+    expect(approveChangeOrder(120000, [deposit, fin], 45000)).toEqual({ ok: true, contractCents: 165000, bill: { kind: "new", totalCents: 45000 } });
+  });
+  it("С16: a final with a payment on its way (ACH) — a new invoice", () => {
+    const fin = { kind: "final", totalCents: 108000, paidCents: 0, processing: true };
+    expect(approveChangeOrder(120000, [deposit, fin], 45000)).toMatchObject({ bill: { kind: "new", totalCents: 45000 } });
+  });
+  it("С16: an overdue final not paid at all — a new invoice (not «grown and overdue at once»)", () => {
+    const fin = { kind: "final", totalCents: 108000, paidCents: 0, overdue: true };
+    expect(approveChangeOrder(120000, [deposit, fin], 45000)).toMatchObject({ bill: { kind: "new", totalCents: 45000 } });
+  });
+  it("Ф3 stays: sent, not paid, not overdue, nothing on its way — the same final grows", () => {
+    const fin = { kind: "final", totalCents: 108000, paidCents: 0, overdue: false, processing: false };
+    expect(approveChangeOrder(120000, [deposit, fin], 45000)).toMatchObject({ bill: { kind: "final", totalCents: 153000 } });
+  });
+  it("Ф6 stays: a draft final grows even when its date is past (the client has not seen it)", () => {
+    const fin = { kind: "final", totalCents: 108000, paidCents: 0, draft: true, overdue: true };
+    expect(approveChangeOrder(120000, [deposit, fin], 45000)).toMatchObject({ bill: { kind: "final", totalCents: 153000 } });
+  });
+  it("С20 (Ф4 minus): an overdue final paid $100 shrinks by −$200, never below its payment", () => {
+    const fin = { kind: "final", totalCents: 108000, paidCents: 10000, overdue: true };
+    expect(approveChangeOrder(120000, [deposit, fin], -20000)).toEqual({ ok: true, contractCents: 100000, bill: { kind: "final", totalCents: 88000 } });
+  });
+});
+
+describe("the new invoice's due date (С17, #3866)", () => {
+  it("Net 15 from the day of approval", () => {
+    expect(changeOrderInvoiceDue("2026-12-09", 15)).toBe("2026-12-24");
+  });
+  it("«при получении» (0) — the same day; across a month and a year", () => {
+    expect(changeOrderInvoiceDue("2026-12-09", 0)).toBe("2026-12-09");
+    expect(changeOrderInvoiceDue("2026-12-20", 30)).toBe("2027-01-19");
+    expect(changeOrderInvoiceDue("2028-02-20", 15)).toBe("2028-03-06");
+  });
+  it("junk terms count as 0; a bad day throws", () => {
+    expect(changeOrderInvoiceDue("2026-12-09", -3)).toBe("2026-12-09");
+    expect(() => changeOrderInvoiceDue("12/09/2026", 15)).toThrow(RangeError);
   });
 });

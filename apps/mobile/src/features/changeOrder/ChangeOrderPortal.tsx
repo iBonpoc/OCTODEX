@@ -6,6 +6,7 @@
  */
 import { useRef, useState } from "react";
 import { View } from "react-native";
+import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
@@ -166,6 +167,28 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
           <Card status="neutral">
             <StatusChip status="neutral" label={t("chg.p.declinedTitle")} />
             {data.declinedAt ? <T v="body">{t("chg.p.declinedOn", { date: day(data.declinedAt) })}</T> : null}
+          </Card>
+        </View>
+      ) : null}
+      {/* #3866 (spec 82 §14.3 Ф4, Ф5): the yes made a new invoice — sent to the client at once; here it is, with its payment */}
+      {approved && data.invoice ? (
+        <View testID="cop-invoice">
+          <Card>
+            <T v="caption" tone="mut">{t("chg.p.invoice")}</T>
+            <RowView style={{ justifyContent: "space-between" }}>
+              <T v="body" w="semibold">{data.invoice.title}</T>
+              <T v="title" tabular>{money(data.invoice.totalCents)}</T>
+            </RowView>
+            {data.invoice.paid ? (
+              <StatusChip status="ok" label={t("chg.p.invoicePaid")} />
+            ) : data.invoice.dueDate ? (
+              <T v="body">{t("chg.p.invoiceDue", { date: day(data.invoice.dueDate) })}</T>
+            ) : null}
+            {data.invoice.payToken ? (
+              <View testID="cop-invoice-pay">
+                <Button label={t("chg.p.invoicePay")} onPress={() => router.push(`/p/${data.invoice!.payToken}`)} />
+              </View>
+            ) : null}
           </Card>
         </View>
       ) : null}

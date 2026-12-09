@@ -38,7 +38,7 @@ function Heading({ title, hint }: { title: string; hint: string }) {
   );
 }
 
-export function ProtoTemplates() {
+export function PartsTemplates() {
   const { t } = useI18n();
   const toast = useToast();
   const said = (x: string) => () => toast.show(t("ds.proto.pressed", { x }), NO_UNDO);
@@ -61,7 +61,7 @@ export function ProtoTemplates() {
   const found = DEMO.filter((d) => d.name.toLowerCase().includes(query.toLowerCase()));
   const row = (d: (typeof DEMO)[number]) => ({ key: d.id, title: d.name, subtitle: d.line, lead: { initials: d.initials }, value: d.sum, onPress: said(d.name), testID: `tpl-demo-row-${d.id}` });
   return (
-    <View style={{ gap: space[6] }} testID="showcase-proto-templates">
+    <View style={{ gap: space[6] }} testID="showcase-parts-templates">
       <Heading title={t("ds.tpl.overview")} hint={t("ds.tpl.overviewHint")} />
       <OverviewScreen
         preview
@@ -124,7 +124,7 @@ export function ProtoTemplates() {
       <ListScreen
         preview
         testID="tpl-list-seg"
-        title={t("ds.v2.owed")}
+        title={t("ds.vis.owed")}
         search={{ placeholder: t("ds.tpl.searchClients"), value: query, onChange: setQuery }}
         chips={{ items: [{ key: "all", label: t("ds.tpl.chipAll") }, { key: "debt", label: t("ds.proto.owes") }, { key: "new", label: t("ds.tpl.chipNew") }], value: chip === "vip" ? "all" : chip, onChange: setChip }}
         chipsAs="segment"

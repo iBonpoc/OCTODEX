@@ -41,6 +41,9 @@ export interface ChangeOrderPortalData {
   approvalMethod?: "verbal" | "on_site" | "portal";
   signed?: boolean;
   declinedAt?: string;
+  /** #3866 (spec 82 §14.3 Ф4, Ф5): the change order's own new invoice after the yes — what the page prints; `payToken`: the
+   *  estimate's live link where it is paid, while it is owed. Absent: none (or an older server) */
+  invoice?: { title: string; totalCents: number; dueDate?: string; paid: boolean; payToken?: string };
   company: { name: string; phone?: string };
 }
 
@@ -81,8 +84,19 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
     approvalMethod: r.approval_method === "manual" || r.approval_method === "verbal" ? "verbal" : r.approval_method === "on_site" || r.approval_method === "portal" ? r.approval_method : undefined,
     signed: typeof r.signed === "boolean" ? r.signed : undefined,
     declinedAt: str(r.declined_at),
+    ...invoiceFrom(r.invoice),
     company: { name: str(company.name) ?? "", phone: str(company.phone) },
   };
+}
+
+/** the server's `invoice` → the page's (junk — none: the page never prints what it does not know) */
+function invoiceFrom(x: unknown): Pick<ChangeOrderPortalData, "invoice"> {
+  if (!x || typeof x !== "object") return {};
+  const r = x as Record<string, unknown>;
+  const title = str(r.title);
+  if (!title || typeof r.total_cents !== "number") return {};
+  const token = str(r.pay_token);
+  return { invoice: { title, totalCents: num(r.total_cents), dueDate: str(r.due_date), paid: r.paid === true, ...(token && /^[A-Za-z0-9_-]{20,128}$/.test(token) ? { payToken: token } : {}) } };
 }
 
 /**
@@ -119,8 +133,18 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
       ? { approvalMethod: co.approvalMethod === "manual" || !co.approvalMethod ? ("verbal" as const) : co.approvalMethod, signed: !!coSignedVia(co) }
       : {}),
     declinedAt: co.declinedAt,
+    ...localInvoice(db, co, est?.token),
     company,
   };
+}
+
+/** the demo's: the change order's own new invoice (a progress one it billed — not the final it grew), as the server */
+function localInvoice(db: DB, co: ChangeOrder, estToken: string | undefined): Pick<ChangeOrderPortalData, "invoice"> {
+  if (co.status !== "approved" || !co.billedInvoiceId) return {};
+  const i = db.invoices.find((x) => x.id === co.billedInvoiceId && x.kind === "progress");
+  if (!i || !i.title) return {};
+  const paid = i.paidCents >= i.totalCents;
+  return { invoice: { title: i.title, totalCents: i.totalCents, dueDate: i.dueDate, paid, ...(!paid && estToken ? { payToken: estToken } : {}) } };
 }
 
 export async function fetchChangeOrderPortal(token: string): Promise<ChangeOrderPortalData | null> {

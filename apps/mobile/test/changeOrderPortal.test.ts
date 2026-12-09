@@ -83,3 +83,29 @@ describe("unit:changeOrderPortal", () => {
     expect(p.lines[0]).toMatchObject({ name: "Fascia board", unit: "ft" });
   });
 });
+
+describe("unit:changeOrderPortal — #3866 the new invoice on the page", () => {
+  const tok = "a".repeat(32);
+  it("сервер: счёт доп. работ — название, сумма, срок, ссылка на оплату; мусорный токен и мусорный счёт не берутся", () => {
+    const base = { status: "approved", lines: [], amount_cents: 45000, tax_cents: 0, doc_language: "en", company: { name: "Acme" } };
+    expect(fromServer({ ...base, invoice: { title: "Extra work #1 to estimate EST-0012", total_cents: 45000, due_date: "2026-12-24", paid: false, pay_token: tok } })!.invoice)
+      .toEqual({ title: "Extra work #1 to estimate EST-0012", totalCents: 45000, dueDate: "2026-12-24", paid: false, payToken: tok });
+    expect(fromServer({ ...base, invoice: { title: "X", total_cents: 100, paid: false, pay_token: "../evil" } })!.invoice).toEqual({ title: "X", totalCents: 100, paid: false });
+    expect(fromServer({ ...base, invoice: { total_cents: 100 } })!.invoice).toBeUndefined();
+    expect(fromServer({ ...base, invoice: null })!.invoice).toBeUndefined();
+  });
+  it("демо: одобренные доп. работы со своим счётом — счёт и ссылка сметы; оплаченный — без ссылки; рост итогового — не «свой» счёт", () => {
+    const d = (paid: number, kind = "progress") => {
+      const x = db({ coStatus: "approved", how: "manual" }) as unknown as Record<string, unknown>;
+      (x.estimates as Record<string, unknown>[])[0]!.token = tok;
+      (x.changeOrders as Record<string, unknown>[])[0]!.billedInvoiceId = "i9";
+      x.invoices = [{ id: "i9", jobId: "j", kind, title: "Trabajo adicional n.º 2 del presupuesto EST-0012", totalCents: 13500, paidCents: paid, dueDate: "2026-12-24" }];
+      return x as unknown as DB;
+    };
+    expect(localChangeOrderPortal(d(0), `${DEMO_CO_PREFIX}co1`, "Acme", true)!.invoice).toEqual({ title: "Trabajo adicional n.º 2 del presupuesto EST-0012", totalCents: 13500, dueDate: "2026-12-24", paid: false, payToken: tok });
+    const paid = localChangeOrderPortal(d(13500), `${DEMO_CO_PREFIX}co1`, "Acme", true)!.invoice!;
+    expect(paid.paid).toBe(true);
+    expect(paid).not.toHaveProperty("payToken");
+    expect(localChangeOrderPortal(d(0, "final"), `${DEMO_CO_PREFIX}co1`, "Acme", true)!.invoice).toBeUndefined();
+  });
+});

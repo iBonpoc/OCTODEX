@@ -5,7 +5,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
 import { T } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
-import { SECTIONS, type ShowcaseSection } from "./registry";
+import { SECTIONS, UNUSED_TOKENS, type ShowcaseSection } from "./registry";
 
 /** a value that is a colour: hex or rgb(a) */
 const isColor = (v: unknown): v is string => typeof v === "string" && /^(#|rgba?\()/.test(v);
@@ -38,6 +38,7 @@ function groupRows(group: string, themeName: string): [string, string | number][
 
 function Sample({ group, path, value }: { group: string; path: string; value: string | number }) {
   const { c } = useTheme();
+  const { t } = useI18n();
   const box = space[6];
   let sample: ReactNode = <View style={{ width: box }} />;
   if (isColor(value)) {
@@ -59,6 +60,12 @@ function Sample({ group, path, value }: { group: string; path: string; value: st
           <T v="caption" tone="mut">{`${group}.${path}`}</T>
         </View>
         {long ? <T v="caption" tabular>{shown}</T> : null}
+        {/* #3571: a token no screen reads says so (registry UNUSED_TOKENS) — the showcase is «как есть» */}
+        {UNUSED_TOKENS[`${group}.${path}`] ? (
+          <View testID={`token-unused-${group}.${path}`}>
+            <T v="caption" tone="mut">{t("ds.tokenUnused")}</T>
+          </View>
+        ) : null}
       </View>
       {long ? null : <T v="caption" tabular>{shown}</T>}
     </RowView>
