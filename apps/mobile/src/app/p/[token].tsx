@@ -241,7 +241,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
         <Empty icon="pencil" title={t("portal.draft")} />
       ) : (
         <>
-          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={addons} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} />
+          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={addons} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
           {approved ? (
             <Card status="ok">

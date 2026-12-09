@@ -80,7 +80,7 @@ exports.run = async (h) => {
   db = await h.db();
   h.expect(db.jobs.find((j) => j.id === job.id).status === "done", "«Да, выполнена» → done");
   // v2: the main step «Счёт на остаток», its reason the card's title; the contract $480 nothing of it paid
-  h.expect(/по договору ещё не выставлено/.test(await now()), `offer to invoice the balance (${await now()})`);
+  h.expect(/часть суммы ещё не выставлена/.test(await now()), `offer to invoice the balance (${await now()})`);
   h.expect((await p.getByTestId("job-now-trio").locator("visible=true").first().innerText()).split("\n")[0] === "$480", "#3574: the trio is an overview — whole dollars, the contract to bill is $480");
   await h.shot("done");
   await p.getByTestId("job-next-rest").locator("visible=true").first().dblclick();
