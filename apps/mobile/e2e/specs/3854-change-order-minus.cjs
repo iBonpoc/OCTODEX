@@ -2,8 +2,9 @@
  * e2e 3854 — «Доп. работы» on a minus (#3854; spec 82 §14.3 Ф1, Ф7), every view, by testID:
  * - the office: «Убрать из работ» adds a line that opens on its name; its price is typed as it is, the sum goes with a minus
  *   («−$X» on the line and in its open «Сумма», «Убрать · −$X» on the step); the step approves it — the job's sum drops by it;
- * - past the limit (the job's sum down to what is billed: demo j1 — $3,420.00 with a paid deposit $342.00) the lines get the red frame and
- *   the error under them names the limit («Убрать можно не больше $3,078.00 …»), nothing is saved, the typed lines stay;
+ * - more than the whole job (demo j1 — $3,420.00) the lines get the red frame and the error under them names the job's sum
+ *   («Нельзя убрать больше суммы работы — $3,420.00»), nothing is saved, the typed lines stay (#3867: past what is billed —
+ *   a credit note, e2e 3867-credit-note);
  * - the tech (no sums) has no «Убрать из работ».
  */
 const { sheetGone, waited } = require("../sheet.cjs");
@@ -50,17 +51,18 @@ exports.run = async (h) => {
   const after = (await h.db()).jobs.find((j) => j.id === "j1").amountCents;
   h.expect(after === before + co.amountCents && after < before, `the job's sum dropped by it (${before} → ${after})`);
 
-  // past the limit: said under the lines with the sum it may be; nothing saved, the lines stay
+  // more than the whole job: said under the lines with the job's sum; nothing saved, the lines stay (#3867: past what is
+  // billed is a credit note now — e2e 3867-credit-note)
   await openSheet();
   const n1 = ((await h.db()).changeOrders ?? []).length;
   const db1 = await h.db();
-  const limit = db1.jobs.find((j) => j.id === "j1").amountCents - db1.invoices.filter((i) => i.jobId === "j1" && i.kind !== "standalone" && i.kind !== "recurring").reduce((s, i) => s + (i.kind === "final" ? Math.min(i.paidCents, i.totalCents) : i.totalCents), 0);
+  const jobCents = db1.jobs.find((j) => j.id === "j1").amountCents;
   const big = await removeLine("Cancel the whole remodel", "99999");
   await tid("chg-add").click();
-  h.expect(await waited(tid("field-chg-limit-error").waitFor({ timeout: 3000 })), "past the limit: the error under the lines");
+  h.expect(await waited(tid("field-chg-limit-error").waitFor({ timeout: 3000 })), "more than the whole job: the error under the lines");
   const err = await tid("field-chg-limit-error").innerText();
-  const max = `$${(limit / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
-  h.expect(err.includes("Убрать можно не больше") && err.includes(max), `the error names the limit ${max} (${err})`);
+  const jobMax = `$${(jobCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+  h.expect(err.includes("больше суммы работы") && err.includes(jobMax), `the error names the job's sum ${jobMax} (${err})`);
   h.expect(((await h.db()).changeOrders ?? []).length === n1, "past the limit: nothing is saved");
   h.expect(await tid(`est-line-${big}`).isVisible(), "past the limit: the typed line stays");
   await h.shot("over-limit");

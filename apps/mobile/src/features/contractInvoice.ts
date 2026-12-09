@@ -9,7 +9,7 @@ import type { DB, ID, Invoice, Job, Role } from "@/data/types";
 import { optionTotals, withAddons } from "@/features/estimateDoc";
 import { linesOf, totalOf } from "@/features/jobLines";
 
-type D = Pick<DB, "estimates" | "jobLines" | "invoices"> & Pick<Partial<DB>, "changeOrders">;
+type D = Pick<DB, "estimates" | "jobLines" | "invoices"> & Pick<Partial<DB>, "changeOrders" | "creditNotes">;
 type ContractJob = Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">;
 
 /**
@@ -46,7 +46,7 @@ export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amount
 }
 
 export { contractInvoices, isContractKind } from "@/features/contractKind";
-import { contractInvoices } from "@/features/contractKind";
+import { contractInvoices, jobCreditCents } from "@/features/contractKind";
 
 /**
  * #2061 (the lead 18.11): a job has at most one live final invoice — the server's unique index
@@ -59,7 +59,7 @@ export const secondFinal = (d: Pick<DB, "invoices">, jobId: ID, kind: "progress"
 /** a new invoice of `amountCents` on the job: refused (null) above the contract; else its subtotal and tax */
 export function contractInvoice(d: D, job: ContractJob, amountCents: number): { subtotalCents: number; taxCents: number } | null {
   const live = contractInvoices(d, job.id).map((i) => ({ totalCents: i.totalCents, paidCents: i.paidCents, taxCents: i.taxCents }));
-  if (!canIssue(job.amountCents, live, amountCents)) return null;
+  if (!canIssue(job.amountCents, live, amountCents, jobCreditCents(d, job.id))) return null;
   const { tax, base } = contractTaxParts(d, job);
   const taxCents = invoiceTaxShare(job.amountCents, tax, live, amountCents, base);
   return { subtotalCents: amountCents - taxCents, taxCents };

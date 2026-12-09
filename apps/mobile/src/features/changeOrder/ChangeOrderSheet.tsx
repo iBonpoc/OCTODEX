@@ -51,6 +51,7 @@ export function ChangeOrderSheet({
   clientName,
   customerId,
   showMoney,
+  onCreditNote,
 }: {
   jobId: ID;
   visible: boolean;
@@ -61,6 +62,8 @@ export function ChangeOrderSheet({
   customerId?: ID;
   /** who sees the sums: the tech does not (spec 82 §7) */
   showMoney: boolean;
+  /** #3867 (crm review п.1): a minus approved past what is billed — the job opens the credit note's choice once the toast is gone */
+  onCreditNote?: (changeOrderId: ID) => void;
 }) {
   const store = useStore();
   const { db } = store;
@@ -87,10 +90,14 @@ export function ChangeOrderSheet({
   // over the step before the tap («что будет», MainAction.note); the tech sees no sums — the words without one
   const newInvoice = ready && way !== "link" ? newInvoiceCents(db, jobId, amountCents) : null;
   const newInvoiceNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
-  // #3854 (spec 82 §14.3 Ф7): a minus takes off no more than is not billed yet — said under the lines before anything is
-  // saved, with the sum it may be (the typed lines stay); past it — a credit note, #3867
+  // #3867 (spec 82 §15.7): a minus past what is not billed and unpaid is no longer refused — the rest is a credit note, said
+  // over the step before the tap (who sees sums: «Сверх выставленного $X — кредит-нота…»; the tech: «Офис вернёт или зачтёт
+  // разницу»). Only a minus larger than the whole job is refused (the server's below_billed) — said under the lines, as before
   const limit = removeLimitCents(db, jobId);
-  const over = overRemoveLimit(amountCents, limit);
+  const credit = ready && overRemoveLimit(amountCents, limit) ? -amountCents - limit : 0;
+  const jobCents = db.jobs.find((j) => j.id === jobId)?.amountCents ?? 0;
+  const over = amountCents < 0 && -amountCents > jobCents;
+  const creditNote = credit > 0 && !over ? (showMoney ? t("chg.creditNote", { amount: money(credit) }) : t("chg.creditNoteNoSum")) : undefined;
   // DS §11 п.3: the main button is always on — pressed with no line it says so under «Из каталога», scrolls there, vibrates
   const linesField = form.field("chg-lines");
   // the limit is said on the lines themselves (their frame, the error under them), not on «Из каталога» (design review)
@@ -101,10 +108,7 @@ export function ChangeOrderSheet({
       ? [
           {
             id: "chg-limit",
-            text:
-              limit > 0
-                ? t("chg.removeMax", { max: money(limit) })
-                : t("chg.removeNone"),
+            text: showMoney ? t("chg.removeAboveJob", { max: money(jobCents) }) : t("chg.removeAboveJobNoSum"),
           },
         ]
       : [];
@@ -165,6 +169,7 @@ export function ChangeOrderSheet({
       store.online ? t("chg.added") : t("offline.queued"),
       store.undoTogether([saved.undo, ok.undo]),
     );
+    if (credit > 0 && showMoney) onCreditNote?.(saved.id);
     close();
   };
 
@@ -196,8 +201,8 @@ export function ChangeOrderSheet({
             money,
           ),
           onPress: () => form.submit(problems, () => add()),
-          reason: ready ? newInvoiceNote : t("chg.needLine"),
-          note: ready && newInvoiceNote ? true : undefined,
+          reason: ready ? (newInvoiceNote ?? creditNote) : t("chg.needLine"),
+          note: ready && (newInvoiceNote || creditNote) ? true : undefined,
           testID: "chg-add",
         }}
       />
@@ -394,6 +399,14 @@ export function ChangeOrderSheet({
                 <View testID="chg-new-invoice">
                   <T v="caption" tone="mut">
                     {tFor(docLanguageFor(db, { customerId }))("chg.newInvoiceClient", { amount: money(newInvoice) })}
+                  </T>
+                </View>
+              ) : null}
+              {/* #3867: the client signs a minus past what they paid — told in THEIR language what is owed back to them */}
+              {creditNote ? (
+                <View testID="chg-credit-note">
+                  <T v="caption" tone="mut">
+                    {tFor(docLanguageFor(db, { customerId }))("chg.creditNoteClient", { amount: money(credit) })}
                   </T>
                 </View>
               ) : null}

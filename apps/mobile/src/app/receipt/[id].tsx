@@ -11,7 +11,7 @@ import { advanceApply } from "@/cloud/advance";
 import { applicable, mayApplyAdvance } from "@/features/payments/advance";
 import { AdvanceSheet } from "@/features/payments/AdvanceSheet";
 import { canSeePayments } from "@/features/moneyLists";
-import { mayRefund, refundable, viaStripe } from "@/features/payments/refund";
+import { creditNoteHolds, mayRefund, refundable, viaStripe } from "@/features/payments/refund";
 import { RefundSheet } from "@/features/payments/RefundSheet";
 import { useI18n, type DictKey } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
@@ -57,6 +57,9 @@ export default function ReceiptScreen() {
   const cust = db.customers.find((c) => c.id === p.customerId);
   const company = companyForPortal(db, store.companyName ?? APP_NAME);
   const canRefund = mayRefund(auth.company?.role, store.mode, store.role) && refundable(p) > 0;
+  // #3867 (spec 82 §15.7): the job has an open credit note — the money goes back through it (never twice; the server's
+  // refund_credit_note_open): «Вернуть» opens the credit note
+  const openNote = inv && creditNoteHolds(db, inv.jobId) ? (db.creditNotes ?? []).find((n) => n.jobId === inv.jobId && n.status === "open") : undefined;
   // the client's PDF and message know payments of invoices; an advance goes as one without an invoice (no invoice lines)
   const asPayment = { ...p, invoiceId: p.invoiceId ?? "" };
   const html = () => receiptHtml(db, asPayment, company, { lang: docLanguageFor(db, { customerId: p.customerId }) });
@@ -94,7 +97,11 @@ export default function ReceiptScreen() {
     ...(sms ? [{ key: "sms", label: t("ue.sendSms"), icon: "message" as const, testID: "rcpt-act-sms" }] : []),
     ...(email ? [{ key: "email", label: t("ue.sendEmail"), icon: "send" as const, testID: "rcpt-act-email" }] : []),
     // money back: the entry only — the sheet asks how much and why, and confirms (rule 5, unchanged)
-    ...(canRefund ? [{ key: "refund", label: t("mny.refund.menu"), icon: "undo" as const, destructive: true, testID: "rcpt-refund" }] : []),
+    ...(canRefund
+      ? [openNote
+          ? { key: "credit", label: t("cn.refundVia", { number: openNote.number }), icon: "undo" as const, testID: "rcpt-refund-cn" }
+          : { key: "refund", label: t("mny.refund.menu"), icon: "undo" as const, destructive: true, testID: "rcpt-refund" }]
+      : []),
   ];
   const more = (
     <View ref={moreRef} collapsable={false} testID="rcpt-more">
@@ -187,6 +194,7 @@ export default function ReceiptScreen() {
           else if (k === "sms") sms?.();
           else if (k === "email") email?.();
           else if (k === "refund") setRefund(true);
+          else if (k === "credit" && openNote) router.push(`/credit-note/${openNote.id}`);
         }}
         onClose={() => setMoreAt(null)}
       />

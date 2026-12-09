@@ -21,6 +21,13 @@ export function noticeText(n: Notice, { t, money, time }: Fmt): string {
       return t("notice.invoicePaid", { name: n.customer, amount: money(n.totalCents ?? 0) });
     case "estimate.viewed":
       return t("notice.viewed", { name: n.customer });
+    // #3867 (spec 82 §15.7)
+    case "credit_note.created":
+      return t("cn.notice.created", { name: n.customer, number: n.number ?? "", amount: money(n.totalCents ?? 0) });
+    case "credit_note.applied":
+      return t("cn.notice.applied", { name: n.customer, number: n.number ?? "", amount: money(n.totalCents ?? 0), invoice: n.invoiceNumber ?? "" });
+    case "credit_note.refund_failed":
+      return t("cn.notice.refundFailed", { name: n.customer, number: n.number ?? "", amount: money(n.totalCents ?? 0) });
   }
 }
 
@@ -31,4 +38,8 @@ export const NOTICE_ICON: Record<Notice["kind"], IconKey> = {
   "deposit.paid": "wallet",
   "invoice.paid": "wallet",
   "visit.late": "clock",
+  // #3867: a credit to choose · credited by itself · a refund that did not go through
+  "credit_note.created": "receipt",
+  "credit_note.applied": "check",
+  "credit_note.refund_failed": "alert",
 };

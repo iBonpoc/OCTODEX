@@ -78,8 +78,31 @@ export function useNoticeCard() {
       </View>
     );
   };
+  // #3867 (spec 82 §15.7): a credit note's notice — what happened and to whom, its number and day, the sum, the status (icon + word)
+  const creditCard = (n: Notice) => {
+    const head = { "credit_note.created": "cn.head.created", "credit_note.applied": "cn.head.applied", "credit_note.refund_failed": "cn.head.refundFailed" } as const;
+    const chip = { "credit_note.created": { status: "warn", label: t("cn.st.waiting") }, "credit_note.applied": { status: "ok", label: t("cn.st.applied") }, "credit_note.refund_failed": { status: "bad", label: t("cn.st.refundFailed") } } as const;
+    const kind = n.kind as keyof typeof head;
+    const name = n.customer || "—";
+    return (
+      <View key={n.id} testID="notice-card">
+        <GroupRow
+          title={t(head[kind], { name })}
+          wrap
+          lines={[{ text: [n.number, n.invoiceNumber, day(n.at)].filter(Boolean).join(" · ") }]}
+          lead={{ icon: NOTICE_ICON[n.kind] }}
+          value={n.totalCents ? moneyWhole(n.totalCents) : undefined}
+          status={chip[kind]}
+          statusBelow
+          chevron={!!noticeHref(n)}
+          onPress={go(n)}
+        />
+      </View>
+    );
+  };
   return (n: Notice) => {
     if (n.kind === "visit.late") return lateCard(n);
+    if (n.kind === "credit_note.created" || n.kind === "credit_note.applied" || n.kind === "credit_note.refund_failed") return creditCard(n);
     const est = n.estimateId ? db.estimates.find((e) => e.id === n.estimateId) : undefined;
     const c = est ? db.customers.find((x) => x.id === est.customerId) : undefined;
     const prop = est ? db.properties.find((x) => x.id === est.propertyId) : undefined;
