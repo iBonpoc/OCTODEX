@@ -31,7 +31,7 @@ exports.run = async (h) => {
         return { s: t.textContent, fill: col(t, "fill"), dx: r.x + r.width / 2 - (box.x + box.width / 2), font: t.getAttribute("font-family") || getComputedStyle(t).fontFamily, l: r.left, r: r.right, t: r.top, b: r.bottom };
       });
       const red = [...svg.querySelectorAll("line,path,rect")].filter((n) => needle.includes(col(n, "stroke")) || needle.includes(col(n, "fill"))).length;
-      return { texts, red };
+      return { texts, red, box: { l: box.left, r: box.right } };
     }, NEEDLE);
 
   await h.go("/company/modules/gutters");
@@ -57,6 +57,8 @@ exports.run = async (h) => {
     // no other label touches it (design-review #3319: «1/16» touched «⅛»)
     const touch = t ? r.texts.filter((o) => o !== t && o.l < t.r + 1 && o.r > t.l - 1 && o.t < t.b && o.b > t.t).map((o) => o.s) : [];
     h.expect(touch.length === 0, `${when}: no label touches the red «${t && t.s}»: ${touch.join(", ")}`);
+    // #3916: the whole length, never cut by the tape's edges
+    h.expect(!!t && t.l >= r.box.l && t.r <= r.box.r, `${when}: the red «${t && t.s}» stands inside the tape (${t && t.l.toFixed(0)}–${t && t.r.toFixed(0)} in ${r.box.l.toFixed(0)}–${r.box.r.toFixed(0)})`);
     return t ? t.s : "";
   };
   await check("on open");
@@ -84,8 +86,31 @@ exports.run = async (h) => {
     await settle(p); // the tape glides to its mark: measure where it stops (off by 2.2 px mid-glide under load)
     labels.push(await check(`after pull ${i + 1}`));
   }
-  h.expect(labels.some((s) => /^\d+\/16$/.test(s)), `an odd sixteenth under the centre gets its own red «n/16»: ${labels.join(" → ")}`);
+  // #3916: under the centre the WHOLE length in red in every unit (ft+in too) — an odd sixteenth ends it: «15′ 4 1/16″»
+  h.expect(labels.every((s) => /^\d+′ \d+( \d+\/\d+)?″$/.test(s)), `the red label is the whole length (ft′ in″): ${labels.join(" → ")}`);
+  h.expect(labels.some((s) => / \d+\/16″$/.test(s)), `an odd sixteenth under the centre ends the red length «… n/16″»: ${labels.join(" → ")}`);
   await h.shot("pulled");
+
+  // #3916: the longest length fits the tape on every view (390 too) — 99′ 11 15/16″, and in inches
+  const pick = async (name) => {
+    await tid("quick-length-unit").click();
+    const item = p.getByRole("menuitem", { name, exact: true });
+    await item.waitFor({ timeout: 3000 });
+    await item.click();
+    await item.waitFor({ state: "hidden", timeout: 3000 });
+  };
+  for (const [f, v] of [["ft", "99"], ["in", "11"], ["frac", "15/16"]]) await tid(`quick-length-${f}`).locator("input").fill(v);
+  await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="quick-length-tape"] svg text')].some((t) => getComputedStyle(t).fill === w && t.textContent === "99′ 11 15/16″"), want, { timeout: 3000 });
+  await settle(p);
+  h.expect((await check("99′ 11 15/16″")) === "99′ 11 15/16″", "the longest ft+in length under the centre");
+  await pick("дюймы");
+  await tid("quick-length-in").waitFor({ timeout: 3000 });
+  await settle(p);
+  const inches = await check("in inches");
+  h.expect(/^1199 15\/16″$/.test(inches), `in inches the whole length in red: «${inches}»`);
+  await h.shot("longest-inches");
+  await pick("фут + дюйм");
+  await tid("quick-length-ft").waitFor({ timeout: 3000 });
 
   // С7б (#3881, А): «Отменить» takes the new gutter away — «Gutter удалён · Вернуть» for 5 s; «Вернуть» puts it back
   const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length, KEY);
