@@ -93,3 +93,10 @@ export function choiceRole(kind: ChoiceRowKind, multiple?: boolean): "radio" | "
 export function choiceSaid(title: string, subtitle?: string, value?: string): string {
   return [title, subtitle, value].filter(Boolean).join(", ");
 }
+
+/** the cards of a `ChoiceList`: a new one from each item marked `group` (the first item always opens the first card) */
+export function choiceGroups<T extends { group?: boolean }>(items: T[]): T[][] {
+  const out: T[][] = [];
+  items.forEach((it, i) => (i === 0 || !it.group ? (out[out.length - 1] ?? (out[0] = [])).push(it) : out.push([it])));
+  return out;
+}

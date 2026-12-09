@@ -44,7 +44,7 @@ export function PartsVisual() {
         <ProgressBar caption={t("ds.vis.work")} value={3} max={5} label={t("ds.vis.ofN", { a: 3, b: 5 })} />
         <ButtonPair
           testID="showcase-vis-pair"
-          main={{ label: t("ds.vis.enRoute"), icon: "check", onPress: said(t("ds.vis.enRoute")) }}
+          main={{ label: t("ds.vis.enRoute"), onPress: said(t("ds.vis.enRoute")) }}
           second={{ label: t("ds.proto.route"), icon: "route", onPress: said(t("ds.proto.route")) }}
           icon={{ icon: "phone", a11y: t("ds.proto.call"), onPress: said(t("ds.proto.call")), testID: "showcase-vis-pair-icon" }}
         />
@@ -80,6 +80,8 @@ export function PartsVisual() {
           main={{ label: t("ds.vis.finish"), icon: "check", onPress: said(t("ds.vis.finish")) }}
           second={{ label: t("ds.proto.photo"), icon: "camera", onPress: said(t("ds.proto.photo")) }}
           icon={{ icon: "note", a11y: t("ds.proto.edit"), onPress: said(t("ds.proto.edit")), testID: "showcase-vis-pair2-icon" }}
+          testID="showcase-vis-pair2"
+          ids={{ main: "showcase-vis-pair2-main", second: "showcase-vis-pair2-second" }}
         />
       </Card>
       {/* the tiles: two in a row (one yellow) and three in a row */}
@@ -120,7 +122,7 @@ export function PartsVisual() {
         sub="Kitchen faucet · 4512 Ventura Blvd"
         progress={{ caption: t("ds.vis.work"), value: 0, max: 4, label: t("ds.vis.ofN", { a: 0, b: 4 }) }}
         trio={[{ value: t("ds.vis.hours", { n: 2 }), label: t("ds.vis.onSite") }, { value: "$1,840", label: t("ds.vis.sum") }, { value: "Alex", label: t("ds.vis.tech") }]}
-        main={{ label: t("ds.vis.enRoute"), onPress: said(t("ds.vis.enRoute")), testID: "showcase-vis-now-big-main" }}
+        main={{ label: t("ds.vis.finish"), onPress: said(t("ds.vis.finish")), testID: "showcase-vis-now-big-main" }}
         mainIcon="check"
         second={{ label: t("ds.proto.route"), icon: "route", onPress: said(t("ds.proto.route")), testID: "showcase-vis-now-big-second" }}
         icon={{ icon: "phone", a11y: t("ds.proto.call"), onPress: said(t("ds.proto.call")), testID: "showcase-vis-now-big-call" }}
