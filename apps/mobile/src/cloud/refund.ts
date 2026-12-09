@@ -14,6 +14,8 @@ export interface RefundAsk {
   reasonKind: RefundKind;
   reason: string | null;
   key: string;
+  /** #3867: a refund by a credit note (stripe-refund → credit_note_stripe_refund_open) */
+  creditNoteId?: string;
 }
 export type RefundAnswer =
   | { ok: true; status: "succeeded" | "pending" | "failed" | "canceled"; taxCents: number; netCents: number }

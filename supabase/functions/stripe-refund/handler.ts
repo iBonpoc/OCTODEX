@@ -74,6 +74,8 @@ export interface RefundBody {
   reasonKind: "rescission" | "cancellation" | "goodwill" | "other";
   reason: string | null;
   key: string;
+  /** #3867 (spec 82 §15): a refund by a credit note — public.credit_note_stripe_refund_open instead of stripe_refund_open */
+  creditNoteId?: string;
 }
 
 // #1605: the app's own sites (production and the PR previews, as lead-intake's SITE_ORIGIN) and a developer's local
@@ -96,7 +98,11 @@ const RE = /^(re|pyr)_[A-Za-z0-9]{1,64}$/;
 export const STALE_S = 120;
 const KINDS = ["rescission", "cancellation", "goodwill", "other"] as const;
 /** the database's refusals the person can act on (raise exception '<word>') */
-export const REFUSALS = ["refund_above_available", "refund_disputed", "refund_in_progress", "refund_not_refundable", "refund_not_stripe"] as const;
+export const REFUSALS = [
+  "refund_above_available", "refund_disputed", "refund_in_progress", "refund_not_refundable", "refund_not_stripe",
+  // #3867: the credit note's own words (credit_note_stripe_refund_open) and the guard of an ordinary refund past it
+  "refund_credit_note_open", "credit_note_closed", "credit_note_above_remaining", "credit_note_other_job",
+] as const;
 const json = (status: number, body: unknown): Res => ({ status, body: JSON.stringify(body), headers: { ...CORS, "Content-Type": "application/json" } });
 
 export function parseBody(raw: string): RefundBody | null {
@@ -108,7 +114,8 @@ export function parseBody(raw: string): RefundBody | null {
   }
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
-  if (Object.keys(o).some((k) => !["paymentId", "amountCents", "reasonKind", "reason", "key"].includes(k))) return null;
+  if (Object.keys(o).some((k) => !["paymentId", "amountCents", "reasonKind", "reason", "key", "creditNoteId"].includes(k))) return null;
+  if (o.creditNoteId !== undefined && (typeof o.creditNoteId !== "string" || !UUID.test(o.creditNoteId))) return null;
   if (typeof o.paymentId !== "string" || !UUID.test(o.paymentId)) return null;
   if (typeof o.amountCents !== "number" || !Number.isSafeInteger(o.amountCents) || o.amountCents <= 0) return null;
   if (typeof o.reasonKind !== "string" || !(KINDS as readonly string[]).includes(o.reasonKind)) return null;
@@ -120,6 +127,7 @@ export function parseBody(raw: string): RefundBody | null {
     reasonKind: o.reasonKind as RefundBody["reasonKind"],
     reason: typeof o.reason === "string" && o.reason.trim() ? o.reason.trim() : null,
     key: o.key,
+    ...(typeof o.creditNoteId === "string" ? { creditNoteId: o.creditNoteId.toLowerCase() } : {}),
   };
 }
 

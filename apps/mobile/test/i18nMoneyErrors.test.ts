@@ -10,11 +10,17 @@ import { es } from "../src/i18n/es";
 import { ru, type DictKey } from "../src/i18n/ru";
 import type { AdvanceError } from "../src/features/payments/advance";
 import type { RefundError } from "../src/features/payments/refund";
+import type { CreditNoteError } from "../src/features/payments/creditNote";
 
 const REFUND: Record<RefundError, true> = {
   refund_above_available: true, refund_disputed: true, refund_in_progress: true, refund_not_refundable: true, refund_not_stripe: true,
   refund_through_stripe: true, stripe_refused: true, retry_later: true, not_allowed: true, company_closed: true, not_configured: true,
-  live_refused: true, offline: true, failed: true,
+  live_refused: true, offline: true, failed: true, refund_credit_note_open: true,
+};
+const CREDIT: Record<CreditNoteError, true> = {
+  credit_note_closed: true, credit_note_above_remaining: true, credit_note_other_client: true, credit_note_other_job: true,
+  credit_note_invoice_not_open: true, refund_above_available: true, refund_through_stripe: true, not_allowed: true,
+  company_closed: true, retry_later: true, failed: true,
 };
 const ADVANCE: Record<AdvanceError, true> = {
   advance_other_client: true, advance_invoice_not_open: true, advance_not_applicable: true, advance_disputed: true,
@@ -24,6 +30,7 @@ const ADVANCE: Record<AdvanceError, true> = {
 const keys = [
   ...Object.keys(REFUND).map((w) => `mny.refund.err.${w}`),
   ...Object.keys(ADVANCE).map((w) => `mny.adv.err.${w}`),
+  ...Object.keys(CREDIT).map((w) => `cn.err.${w}`),
 ] as DictKey[];
 const DICTS = { ru, en, es } as Record<string, Record<string, string>>;
 

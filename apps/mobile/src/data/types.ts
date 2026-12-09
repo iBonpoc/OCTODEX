@@ -1019,7 +1019,10 @@ export interface Invoice {
   customerId: ID;
   jobId: ID;
   totalCents: number;
+  /** what pays it: money + credits of credit notes (#3867: «закрыт», not «деньги получены» — #3937) */
   paidCents: number;
+  /** of paidCents — credited by credit notes (server: invoices.credited_cents; absent → 0) */
+  creditedCents?: number;
   dueDate: string;
   paidAt?: string;
   method?: PaymentMethod;
@@ -1060,6 +1063,41 @@ export interface ChangeOrderLine {
   unitCostCents?: number;
 }
 export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
+
+/** «Кредит-нота» (spec 82 §15, #3867, decision #3855): a change order that took more than was left to bill and unpaid on the
+ *  final leaves a credit note of the rest; the office refunds it (owner/admin) or credits it to the client's invoices
+ *  (owner/admin/office), in parts. Server: public.credit_notes (read by the office side; a tech reads none) — written only by
+ *  the server's doors (online), never queued. `open` while anything is left (the engine's creditNoteRemaining). */
+export type CreditNoteStatus = "open" | "closed";
+export interface CreditNote {
+  id: ID;
+  /** CN-0001 from the server (the demo numbers its own) */
+  number: string;
+  customerId: ID;
+  jobId: ID;
+  propertyId?: ID;
+  changeOrderId: ID;
+  /** the credit (with tax), whole cents, > 0 */
+  amountCents: number;
+  taxCents: number;
+  /** refunded (done or on its way) and credited to invoices — the rest waits for the office's choice */
+  refundedCents: number;
+  appliedCents: number;
+  /** «Зачесть в следующий счёт»: the client's next sent invoice takes it by itself */
+  autoCredit: boolean;
+  status: CreditNoteStatus;
+  createdAt: string;
+}
+/** one credit of a credit note to an invoice (public.credit_applications; a voided one is not loaded) */
+export interface CreditApplication {
+  id: ID;
+  creditNoteId: ID;
+  invoiceId: ID;
+  amountCents: number;
+  createdAt: string;
+  /** null — by itself (the approval's step 3а, «в следующий») */
+  createdBy?: ID;
+}
 export interface ChangeOrder {
   id: ID;
   jobId: ID;
@@ -1278,6 +1316,9 @@ export interface DB {
   invoices: Invoice[];
   /** spec 82 (#3131): «Доп. работы» of the jobs this person sees (absent in old saved data → []) */
   changeOrders?: ChangeOrder[];
+  /** spec 82 §15 (#3867): the credit notes and their live credits — the office side only (absent in old data → []) */
+  creditNotes?: CreditNote[];
+  creditApplications?: CreditApplication[];
   /** В1-5 (#1107): voided invoices — apart, so no sum, «к оплате», «собрано» or «Требует внимания» ever counts them;
    *  shown only as «Аннулирован» cards on the job's statement and the client's invoices (absent in old data → []) */
   voidInvoices?: Invoice[];

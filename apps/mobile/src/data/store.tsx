@@ -51,7 +51,7 @@ import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, ty
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
-import { acceptPayment, approveChangeOrder as approveChangeOrderMoney, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
+import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
 import {
   changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
@@ -144,6 +144,8 @@ import {
   type FileItem,
   type ChangeOrder,
   type ChangeOrderLine,
+  type CreditApplication,
+  type CreditNote,
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
@@ -2620,10 +2622,40 @@ export function StoreProvider({
           return { ok: true, undo };
         }
         // Ф4 (#3865): a payment on its way or an overdue final makes a new invoice, as the server (coBillInvoices)
-        const invoices = coBillInvoices(d0, job.id);
-        const money = approveChangeOrderMoney(job.amountCents, invoices, co!.amountCents);
+        // #3867 (spec 82 §15): a minus beyond what is left to bill and unpaid on the final is a credit note, never refused (only
+        // a minus larger than the whole job is — below_billed, as the server); a payment on its way is not credited (pendingCents)
+        const invoices = coBillInvoices(d0, job.id).map((i) => ({
+          ...i,
+          pendingCents: sumCents((d0.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
+        }));
+        const priorCredit = sumCents((d0.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => n.amountCents));
+        const money = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
         if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();
+        // the credit note: the cloud's is the server's (change_order_approve_as — it comes with the next load); the demo makes
+        // its own the same way (CN-000N of the demo's notes), and it pays the job's unpaid invoices at once (step 3а)
+        const cn: CreditNote | undefined =
+          money.creditCents > 0 && modeRef.current !== "cloud"
+            ? {
+                id: uid(),
+                number: `CN-${String((d0.creditNotes ?? []).length + 1).padStart(4, "0")}`,
+                customerId: job.customerId ?? "",
+                jobId: job.id,
+                ...(job.propertyId ? { propertyId: job.propertyId } : {}),
+                changeOrderId: co!.id,
+                amountCents: money.creditCents,
+                taxCents: creditNoteTaxCents(money.creditCents, co!.amountCents, co!.taxCents),
+                refundedCents: 0,
+                appliedCents: sumCents(money.autoApplied.map((a) => a.cents)),
+                autoCredit: false,
+                status: sumCents(money.autoApplied.map((a) => a.cents)) < money.creditCents ? "open" : "closed",
+                createdAt: at,
+              }
+            : undefined;
+        const credits: CreditApplication[] = cn
+          ? money.autoApplied.map((a) => ({ id: uid(), creditNoteId: cn.id, invoiceId: invoices[a.index]!.id, amountCents: a.cents, createdAt: at }))
+          : [];
+        const creditOf = (invoiceId: ID) => sumCents(credits.filter((c) => c.invoiceId === invoiceId).map((c) => c.amountCents));
         const fin = money.bill.kind === "final" ? invoices.find((i) => i.kind === "final") : undefined;
         const finTotal = money.bill.kind === "final" ? money.bill.totalCents : undefined;
         // the job's sum and its final at once (the engine's approveChangeOrder, the server's rule); a final paid in full —
@@ -2642,9 +2674,12 @@ export function StoreProvider({
             changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, status: "approved" as const, approvalMethod: method, approvedAt: at, ...(fresh ? { billedInvoiceId: fresh.id } : {}) } : c)),
             jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
             invoices: [
-              ...(fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices),
+              ...(fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices).map((i) =>
+                creditOf(i.id) > 0 ? { ...i, paidCents: i.paidCents + creditOf(i.id), creditedCents: (i.creditedCents ?? 0) + creditOf(i.id) } : i,
+              ),
               ...(fresh ? [fresh] : []),
             ],
+            ...(cn ? { creditNotes: [...(d.creditNotes ?? []), cn], creditApplications: [...(d.creditApplications ?? []), ...credits] } : {}),
           }),
           approveOp,
         );

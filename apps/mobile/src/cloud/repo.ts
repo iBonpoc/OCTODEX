@@ -7,7 +7,7 @@ import { normalizeDoc } from "@/features/estimateDoc";
 import { companyFromDb } from "./companyMap";
 import { checklistOf, isMissingTable, itemsByVisit, photoMinsFromDb, templateFromDb, visitSettingsFromDb } from "./checklistMap";
 import { companyModulesFromRows, loadModuleData, withoutTerm } from "@/modules/registry";
-import { customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatus, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
+import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatus, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
 import { peopleByCustomer } from "@/data/people";
 import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
 import type { DbRole } from "./auth";
@@ -17,7 +17,7 @@ import { visitPayment } from "@octo/estimating-engine";
 import { historyFromRow, supplierFromRow } from "@/features/suppliers";
 import { isContractKind } from "@/features/contractInvoice";
 import { posFromRows } from "@/features/purchaseOrderRows";
-import type { ChangeOrder, CostHistoryEntry, Photo, PriceHistoryEntry } from "@/data/types";
+import type { ChangeOrder, CostHistoryEntry, CreditApplication, CreditNote, Photo, PriceHistoryEntry } from "@/data/types";
 import { priceHistoryFromRow } from "@/features/catalogCard";
 import { roleSeesCosts } from "@/features/access";
 import { noticeRead } from "./noticeRead";
@@ -125,6 +125,34 @@ const key = (...cols: string[]): Order[] => cols.map((col) => ({ col }));
 /** the change_orders columns the phone reads — every one changeOrderFromRow maps (test: changeOrderRow «every column it maps is read») */
 export const CHANGE_ORDER_COLS =
   "id, job_id, number, seq, reason, doc, amount_cents, tax_cents, status, approval_method, approved_at, declined_at, declined_reason, billed_invoice_id, row_version";
+/** spec 82 §15 (#3867): the credit_notes / credit_applications columns the phone reads — every one the mappers below map */
+export const CREDIT_NOTE_COLS =
+  "id, number, customer_id, job_id, property_id, change_order_id, amount_cents, tax_cents, refunded_cents, applied_cents, auto_credit, status, created_at";
+export const CREDIT_APPLICATION_COLS = "id, credit_note_id, invoice_id, amount_cents, created_at, created_by";
+/** a credit_notes row → the phone's CreditNote (a status the phone does not know reads as its sums say) */
+export const creditNoteFromRow = (r: Row): CreditNote => ({
+  id: s(r.id),
+  number: s(r.number),
+  customerId: s(r.customer_id),
+  jobId: s(r.job_id),
+  ...(r.property_id ? { propertyId: s(r.property_id) } : {}),
+  changeOrderId: s(r.change_order_id),
+  amountCents: n(r.amount_cents),
+  taxCents: n(r.tax_cents),
+  refundedCents: n(r.refunded_cents),
+  appliedCents: n(r.applied_cents),
+  autoCredit: r.auto_credit === true,
+  status: creditNoteStatus[s(r.status)] ?? (n(r.amount_cents) - n(r.refunded_cents) - n(r.applied_cents) > 0 ? "open" : "closed"),
+  createdAt: s(r.created_at),
+});
+export const creditApplicationFromRow = (r: Row): CreditApplication => ({
+  id: s(r.id),
+  creditNoteId: s(r.credit_note_id),
+  invoiceId: s(r.invoice_id),
+  amountCents: n(r.amount_cents),
+  createdAt: s(r.created_at),
+  ...(r.created_by ? { createdBy: s(r.created_by) } : {}),
+});
 /** #3828: the signatures on change orders — `change_order_approvals` rows (decision approved, signature_svg not null) read as
  *  change_order_id + channel only (never the signature, the name or the IP); RLS shows them to the office only — for other
  *  roles the read is empty (not an error, nothing queued) */
@@ -303,6 +331,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       if (isMissingTable(e)) return [] as Row[];
       throw e;
     });
+  // spec 82 §15 (#3867, migration 20261118020000): the credit notes and their live credits — the office side by RLS (a tech
+  // reads none). A server before the migration has no table: none on the phone
+  const [cnRows, caRows] = await Promise.all([
+    every<Row>("credit_notes", CREDIT_NOTE_COLS).catch(orNoTable),
+    pages<Row>(() => supabase.from("credit_applications").select(CREDIT_APPLICATION_COLS).eq("company_id", companyId).is("voided_at", null), byId).catch(orNoTable),
+  ]);
   const coBilled = new Set(coRows.filter((r) => r.status === "approved" && r.billed_invoice_id).map((r) => s(r.billed_invoice_id)));
   // the office's costs of the lines (change_order_line_costs, only who sees costs — RLS): never lost on the phone, so a save
   // of the editor sends them back as they are (review of PR-B п.13)
@@ -613,6 +647,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       jobId: s(i.job_id),
       totalCents: n(i.total_cents),
       paidCents: n(i.paid_cents),
+      ...(n(i.credited_cents) > 0 ? { creditedCents: n(i.credited_cents) } : {}),
       // no due date = due on receipt: from the day it was sent
       dueDate: s(i.due_date) || s(i.sent_at) || s(i.created_at),
       paidAt: n(i.paid_cents) >= n(i.total_cents) && lastPayment.get(s(i.id)) ? s(lastPayment.get(s(i.id))?.received_at) : undefined,
@@ -878,6 +913,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     suppliers: (supplierRows ?? []).map(supplierFromRow),
     purchaseOrders: poRead ? posFromRows(poRead[0], poRead[1], poRead[2]) : [],
     changeOrders: coRows.map((r) => changeOrderFromRow(r, coCosts, coSigs)),
+    creditNotes: cnRows.map(creditNoteFromRow),
+    creditApplications: caRows.map(creditApplicationFromRow),
     ...(poRead ? {} : { purchaseOrdersLegacy: true }),
     costHistory: [],
     ...(supplierRows ? {} : { suppliersLegacy: true }),

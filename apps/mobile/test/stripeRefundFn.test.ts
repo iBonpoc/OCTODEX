@@ -91,6 +91,22 @@ describe("unit:stripeRefundFn — who and what", () => {
     }
     expect((await handleRefund(req(), deps({ open: new DbError("XX000", "boom") }).d)).status).toBe(500);
   });
+  it("#3867: a refund by a credit note — its id goes to the door; its refusals are the person's words", async () => {
+    const CN = "41330000-0000-4000-8000-0000000000aa";
+    expect(parseBody(JSON.stringify({ ...BODY, creditNoteId: CN.toUpperCase() }))).toMatchObject({ creditNoteId: CN });
+    expect(parseBody(JSON.stringify({ ...BODY, creditNoteId: "x" }))).toBeNull();
+    expect(parseBody(JSON.stringify(BODY))).not.toHaveProperty("creditNoteId");
+    let seen: unknown;
+    const x = deps({ over: { open: async (_u, b) => ((seen = b.creditNoteId), opened()) } });
+    await handleRefund(req({ body: { ...BODY, creditNoteId: CN } }), x.d);
+    expect(seen).toBe(CN);
+    for (const w of ["refund_credit_note_open", "credit_note_closed", "credit_note_above_remaining", "credit_note_other_job"]) {
+      const y = deps({ open: new DbError("23514", w) });
+      const r = await handleRefund(req(), y.d);
+      expect([r.status, parse(r).error]).toEqual([200, w]);
+      expect(y.calls).toHaveLength(0);
+    }
+  });
 });
 
 describe("unit:stripeRefundFn — Stripe", () => {
