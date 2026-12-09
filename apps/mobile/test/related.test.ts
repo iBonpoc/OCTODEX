@@ -153,3 +153,12 @@ describe("lateSms: «Мастер опаздывает» to the client in the cl
     expect(lateSms(d, "c3")).not.toMatch(/\d:\d\d/);
   });
 });
+
+/** #3786 (DS §18 «Смыслы не делят значок»): the client's property is `property` (a house with a pin), `pin` is an address only */
+describe("#3786 the property's icon", () => {
+  it("«Связано» and the search's «Объекты» group draw the property, not the address pin", () => {
+    const read = (f: string) => require("node:fs").readFileSync(require("node:path").join(__dirname, "..", f), "utf8") as string;
+    expect(read("src/features/RelatedBlock.tsx")).toMatch(/property: "property"/);
+    expect(read("src/app/search.tsx")).toMatch(/kind: "w6\.task\.kind\.property", icon: "property"/);
+  });
+});
