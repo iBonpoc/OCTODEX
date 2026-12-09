@@ -310,8 +310,8 @@ function LineRowView(p: LineRowProps) {
       </SwipeRow>
     );
   }
-  const unitItems = [...UNITS, ...(l.unit && !(UNITS as readonly string[]).includes(l.unit) ? [l.unit] : [])].map((u) => ({ key: u as string, label: u }));
-  unitItems.push({ key: OWN, label: t("est.row.unitOwn") });
+  const unitItems = [...UNITS, ...(l.unit && !(UNITS as readonly string[]).includes(l.unit) ? [l.unit] : [])].map((u): { key: string; label: string; own?: boolean } => ({ key: u as string, label: u }));
+  unitItems.push({ key: OWN, label: t("est.row.unitOwn"), own: true });
   return (
     // #2421/#2426 (founder 23.11: «ничего мне не дёргается»; the accepted picture n10): the open line's head IS its folded face — the
     // name, «кол-во × цена» and the sum stay where they stood, the trash and «≡» in their column; no «˄ Свернуть» row. A tap on the

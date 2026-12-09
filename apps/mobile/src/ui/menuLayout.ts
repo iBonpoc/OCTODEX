@@ -30,12 +30,6 @@ export function fitMenuPlace(o: { x: number; w: number; winW: number; minW: numb
   return { left: Math.max(o.edgeL, Math.min(o.x, o.winW - o.edgeR - o.maxW)), minWidth: o.minW, maxWidth: o.maxW };
 }
 
-/** more than `maxItems`, a picture or a line under the name make a list, not a menu (DS §9б.1 п.6); long names — the place that
- *  knows its words says `list` (a count of letters would flip with the language and the data) */
-export function opensList(items: { label?: string; leading?: unknown; subtitle?: string }[], maxItems: number): boolean {
-  return items.length > maxItems || items.some((i) => !!i.leading || !!i.subtitle);
-}
-
 /**
  * Review 27.11 (#2935 п.5): an action menu («⋯») is `menuW` wide, wider by its longest label up to `select.menuMaxW` — the words of
  * an item stand on one line where they can (RU «Разложить по типам» wrapped at 240). The label's width is estimated as in `ButtonPair`
