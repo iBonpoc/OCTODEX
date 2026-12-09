@@ -167,6 +167,7 @@ export function NowCard({ kicker, when, soon, window: span, big, mainIcon, statu
                   main={{ label: main.label, onPress: main.onPress, disabled: main.disabled, testID: main.testID, variant: main.outline ? "secondary" : "primary", icon: mainIcon }}
                   second={second ? { label: second.label, onPress: second.onPress, disabled: second.disabled, testID: second.testID, icon: second.icon, variant: "secondary" } : null}
                   icon={icon}
+                  equal={!!main.outline && !!second}
                 />
                 {main.reason ? (
                   <T v="caption" tone="mut" numberOfLines={1}>

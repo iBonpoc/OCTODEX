@@ -250,6 +250,7 @@ export function ObjectHeader(p: ObjectHeaderProps) {
               <ButtonPair
                 main={{ testID: id("collapse"), label: p.labels.collapse, icon: "chevronUp", variant: "secondary", onPress: () => setOpen(false) }}
                 second={p.onEdit && p.labels.edit ? { testID: id("edit"), label: p.labels.edit, icon: "pencil", variant: "secondary", onPress: p.onEdit } : null}
+                equal
               />
             </View>
           </Animated.View>
