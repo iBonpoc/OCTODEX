@@ -41,7 +41,7 @@ exports.run = async (h) => {
   // the visit card opens; up is the Plan (an inspection has no job)
   await h.go(`/visit/${v.id}`);
   await h.expectText(/Angela Rossi/, "the inspection card shows the client");
-  await h.expectText(/План/, "up to the Plan");
+  await h.expectText(/Календарь/, "up to the Plan");
 
   // S10: on site the inspection ends with "Done" — no work, signature or payment
   await visitStep(p, "en-route");

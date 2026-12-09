@@ -22,7 +22,7 @@ exports.run = async (h) => {
   await h.go("/today");
 
   if (!wide) {
-    for (const name of ["Главная", "План", "Клиенты", "Деньги", "Лиды"]) h.expect((await p.getByRole("tab", { name, exact: true }).count()) === 1, `tab «${name}»`);
+    for (const name of ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"]) h.expect((await p.getByRole("tab", { name, exact: true }).count()) === 1, `tab «${name}»`);
     for (const name of ["Звонки", "Сообщения", "Ещё"]) h.expect((await p.getByRole("tab", { name, exact: true }).count()) === 0, `no «${name}» tab`);
     h.expect((await p.getByRole("button", { name: "Меню", exact: true }).count()) === 0, "no ☰ in the header");
     await p.getByTestId("home-profile").locator("visible=true").first().click();
