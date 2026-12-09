@@ -1,5 +1,10 @@
 /** unit:contractParts — #3131 В3б (spec 82 §5, spec 75 §5): the contract as «Основная работа» + «Доп. работы №N», adding up to the job's sum. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
+import { contractFromRaw } from "../src/cloud/portal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, needsResend, showsContractParts } from "../src/features/changeOrder/contractParts";
 import type { DB } from "../src/data/types";
 
@@ -76,6 +81,29 @@ describe("unit:invoiceChanges", () => {
     expect(needsResend([], 153_000, undefined)).toBe(false);
   });
   it("части показываются у итогового и этапа, не у депозита и отдельного", () => {
-    expect([undefined, "final", "progress", "deposit", "standalone", "recurring"].map((kind) => showsContractParts({ kind: kind as never }))).toEqual([true, true, true, false, false, false]);
+    expect([undefined, "final", "progress", "deposit", "standalone", "recurring"].map((kind) => showsContractParts(d([]), { id: "i", kind: kind as never }))).toEqual([true, true, true, false, false, false]);
+  });
+  it("ревью #3852 п.3: счёт, который доп. работы завели себе (Ф4/Ф5, `progress`), — без частей всей работы", () => {
+    expect(showsContractParts(d([co("c1", { amountCents: 45_000, billedInvoiceId: "own" })]), { id: "own", kind: "progress" })).toBe(false);
+  });
+  it("ревью #3852 п.2: итоговый оплачен полностью ДО одобрения (одобрили на этом телефоне, billedInvoiceId ещё не пришёл) — не «Изменён»", () => {
+    const c = [co("c1", { amountCents: 45_000, approvedAt: "2026-12-03T18:00:00.000Z" })];
+    expect(invoiceChanges(d(c), { ...inv, paidAt: "2026-12-02T18:00:00.000Z" })).toEqual([]);
+    // оплачен ПОСЛЕ изменения — изменение было, пометка остаётся фактом
+    expect(invoiceChanges(d(c), { ...inv, paidAt: "2026-12-04T18:00:00.000Z" })).toHaveLength(1);
+  });
+});
+
+/** unit:portalContract — #3852: /p/ reads the server's contract_total / change_orders (20261117970000); a bad answer never crashes */
+describe("unit:portalContract", () => {
+  it("сумма работы и одобренные доп. работы — по номеру", () => {
+    expect(contractFromRaw({ contract_total: 165000, change_orders: [{ seq: 1, number: "CO-0001", cents: 45000 }] })).toEqual({ totalCents: 165000, changeOrders: [{ seq: 1, number: "CO-0001", cents: 45000 }] });
+  });
+  it("нет работы, нет доп. работ, не массив, строка без суммы — частей нет / строка пропущена", () => {
+    expect(contractFromRaw({ contract_total: null, change_orders: [{ seq: 1, cents: 1 }] })).toBeUndefined();
+    expect(contractFromRaw({ contract_total: 100, change_orders: [] })).toBeUndefined();
+    expect(contractFromRaw({ contract_total: 100, change_orders: "x" as never })).toBeUndefined();
+    expect(contractFromRaw({ contract_total: 100, change_orders: null })).toBeUndefined();
+    expect(contractFromRaw({ contract_total: 100, change_orders: [{ seq: 1 } as never, { seq: 2, cents: 5 }] })).toEqual({ totalCents: 100, changeOrders: [{ seq: 2, number: undefined, cents: 5 }] });
   });
 });

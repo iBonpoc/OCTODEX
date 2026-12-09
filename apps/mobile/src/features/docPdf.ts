@@ -151,7 +151,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   const prior = jobInvoices.filter((i) => i.id !== inv.id && (i.sentAt ?? "") <= (inv.sentAt ?? "~"));
   // #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — instead of one
   // «Договор» line, and «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent (§14.3 Ф3)
-  const parts = job && showsContractParts(inv) ? contractParts(db, job.id) : [];
+  const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
   const partsHtml =
     st && hasChangeOrderParts(parts)

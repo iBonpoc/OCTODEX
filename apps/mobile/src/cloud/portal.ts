@@ -87,7 +87,7 @@ type Raw = {
 };
 
 /** #3852: only a job with an approved change order shows its parts; a bad row (no sum) is left out, never a crash */
-function contractFromRaw(r: Raw): PortalData["contract"] {
+export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders">): PortalData["contract"] {
   const cos = Array.isArray(r.change_orders) ? r.change_orders.filter((c) => c && Number.isFinite(Number(c.cents))) : [];
   if (r.contract_total == null || !Number.isFinite(Number(r.contract_total)) || !cos.length) return undefined;
   return { totalCents: Number(r.contract_total), changeOrders: cos.map((c) => ({ seq: c.seq == null ? undefined : Number(c.seq), number: c.number ?? undefined, cents: Number(c.cents) })) };

@@ -27,7 +27,10 @@ export const hasChangeOrderParts = (parts: readonly ContractPart[]) => parts.som
 
 /** the parts are shown on an invoice counted from the job's sum (a final or a stage — never a deposit, a standalone or a
  *  recurring one: they are not «из чего сумма работы»), and only when the job has an approved change order (spec 82 §14.4) */
-export const showsContractParts = (inv: Pick<Invoice, "kind">) => inv.kind === undefined || inv.kind === "final" || inv.kind === "progress";
+export const showsContractParts = (d: Pick<DB, "changeOrders">, inv: Pick<Invoice, "id" | "kind">) =>
+  (inv.kind === undefined || inv.kind === "final" || inv.kind === "progress") &&
+  // the invoice a change order made for itself (Ф4/Ф5, a `progress` on the server) is that change order's, not the job's sum
+  !(d.changeOrders ?? []).some((c) => c.billedInvoiceId === inv.id);
 
 export type InvoiceChange = { id: ID; seq?: number; number?: string; cents: number; approvedAt: string };
 
@@ -37,11 +40,14 @@ export type InvoiceChange = { id: ID; seq?: number; number?: string; cents: numb
  * was sent (its sum was already in it), one that made its own invoice (`billedInvoiceId` — Ф4/Ф5), an invoice not counted
  * from the job's sum. Oldest first. Pure: test/contractParts.test.ts.
  */
-export function invoiceChanges(d: Pick<DB, "changeOrders">, inv: Pick<Invoice, "id" | "jobId" | "kind" | "sentAt">): InvoiceChange[] {
+export function invoiceChanges(d: Pick<DB, "changeOrders">, inv: Pick<Invoice, "id" | "jobId" | "kind" | "sentAt" | "paidAt">): InvoiceChange[] {
   if (!inv.jobId || !inv.sentAt || !(inv.kind === undefined || inv.kind === "final")) return [];
   const sent = Date.parse(inv.sentAt);
+  // paid in full before the approval: «оплаченные не меняются никогда» (§14.3) — the money went to a new invoice, even while
+  // the phone does not know it yet (an approval on this phone: `billedInvoiceId` is the server's)
+  const paid = inv.paidAt ? Date.parse(inv.paidAt) : Infinity;
   return (d.changeOrders ?? [])
-    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !c.billedInvoiceId && !!c.approvedAt && Date.parse(c.approvedAt) > sent && c.amountCents !== 0)
+    .filter((c) => c.jobId === inv.jobId && c.status === "approved" && !c.billedInvoiceId && !!c.approvedAt && Date.parse(c.approvedAt) > sent && Date.parse(c.approvedAt) < paid && c.amountCents !== 0)
     .sort((a, b) => a.approvedAt!.localeCompare(b.approvedAt!) || (a.seq ?? Infinity) - (b.seq ?? Infinity))
     .map((c) => ({ id: c.id, seq: c.seq, number: c.number, cents: c.amountCents, approvedAt: c.approvedAt! }));
 }
