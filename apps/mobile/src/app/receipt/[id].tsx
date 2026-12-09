@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { recordLine } from "@/ui/recordLine";
 import { useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -115,8 +116,10 @@ export default function ReceiptScreen() {
   const barMain = !wide ? mainBtn(true) : null;
   return (
     <Screen
-      // DS §12.13 «Шапка» (#2841, #2843 (а)): a document — its kind and number, like the estimate and the invoice (FitTitle shrinks to 0,75)
-      title={p.receiptNumber ? `${t("rcpt.title")} ${p.receiptNumber}` : t("rcpt.title")}
+      // DS §12.13 Д-шапка-8, вариант B (#3892, #3975): big — who paid (the client), «Квитанция · RCT-0102» in the line over it;
+      // no client — «Квитанция» big, the number over it
+      title={cust?.name || t("rcpt.title")}
+      head={{ kind: "object", kicker: cust?.name ? recordLine(t("rcpt.title"), p.receiptNumber) : p.receiptNumber || undefined }}
       back={back}
       right={more}
       footer={barMain ? <ActionBar testID="rcpt-actionbar" main={barMain} second={secondBtn(true) ?? undefined} /> : undefined}

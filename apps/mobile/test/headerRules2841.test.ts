@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BACK_MAX, backLabel, visitHeadLine, visitHeadTitle } from "../src/ui/templates/templateRules";
+import { BACK_MAX, backLabel, capFirst, visitHeadLine } from "../src/ui/templates/templateRules";
 import { propertyHead } from "../src/features/properties";
 import type { Property } from "../src/data/types";
 import { ru } from "../src/i18n/ru";
@@ -39,10 +39,24 @@ describe("#2841 titles", () => {
     expect(s).toMatch(/const title = p\.title;/);
     expect(s).not.toMatch(/count\?: number/);
   });
-  it("a document is named by its kind and number (#2843 (а))", () => {
-    expect(read("src/features/invoice/InvoiceCard.tsx")).toMatch(/title: `\$\{t\("inv\.title"\)\} \$\{number\}`/);
-    expect(read("src/features/EstimateCard.tsx")).toMatch(/t\("est\.detail"\)\} \$\{e\.number\}/);
-    expect(read("src/app/receipt/[id].tsx")).toMatch(/t\("rcpt\.title"\)\} \$\{p\.receiptNumber\}/);
+  it("вариант B (#3975): the estimate — the work big, «Смета · EST-…» over it; the invoice — the client big, «Счёт · INV-…» over it", () => {
+    const inv = read("src/features/invoice/InvoiceCard.tsx");
+    expect(inv).toMatch(/title: who \|\| t\("inv\.title"\),/);
+    expect(inv).toMatch(/record: who \? recordLine\(t\("rec\.kind\.invoice"\), number\)/);
+    const est = read("src/features/EstimateCard.tsx");
+    expect(est).toMatch(/title: e\.title \|\| t\("est\.detail"\),/);
+    expect(est).toMatch(/record: e\.number \? recordLine\(t\("rec\.kind\.estimate"\), e\.number\)/);
+  });
+  it("вариант B for every document (#3975): the receipt and the credit note — the client big; the extra work — its reason", () => {
+    const r = read("src/app/receipt/[id].tsx");
+    expect(r).toMatch(/title=\{cust\?\.name \|\| t\("rcpt\.title"\)\}/);
+    expect(r).toMatch(/kicker: cust\?\.name \? recordLine\(t\("rcpt\.title"\), p\.receiptNumber\)/);
+    const cn = read("src/app/credit-note/[id].tsx");
+    expect(cn).toMatch(/title: cust\?\.name \|\| t\("cn\.title"\),/);
+    expect(cn).toMatch(/record: cust\?\.name \? recordLine\(t\("cn\.title"\), n\.number\)/);
+    const co = read("src/app/change-order/[id].tsx");
+    expect(co).toMatch(/title: co\.reason\?\.trim\(\) \|\| title,/);
+    expect(co).toMatch(/record: co\.reason\?\.trim\(\) \? recordLine\(title, co\.number\)/);
   });
   it("no word button in a header: «＋» is a round HeaderButton", () => {
     for (const f of ["src/app/catalog/index.tsx", "src/app/purchase-orders/index.tsx", "src/app/money.tsx", "src/app/suppliers/index.tsx"]) {
@@ -75,12 +89,15 @@ describe("#2841 object headers (review design/crm)", () => {
     expect(s).toMatch(/subtitle=\{propertyHead\(p\)\.subtitle\}/);
     expect(s).not.toMatch(/head=\{\{ kind: "object", sub:/);
   });
-  it("a visit: «Выезд · <day>»; the hours, the tech and the client a whole line under it", () => {
-    expect(visitHeadTitle("Выезд", "Fri, Nov 6")).toBe("Выезд · Fri, Nov 6");
+  it("a visit (вариант B, #3975): the day big, «Выезд» in the line over it; the hours, the tech and the client a whole line under it", () => {
     expect(visitHeadLine(["8:30–12:30", "Alex", "Sarah Mitchell", undefined])).toBe("8:30–12:30 · Alex · Sarah Mitchell");
     expect(visitHeadLine(["8:30–12:30", undefined, "Sarah Mitchell"])).toBe("8:30–12:30 · Sarah Mitchell");
     const s = read("src/app/visit/[id].tsx");
-    expect(s).toMatch(/title: visitHeadTitle\(t\("visit\.title"\), day\(v\.start\)\)/);
+    expect(capFirst("ср, 9 дек.")).toBe("Ср, 9 дек.");
+    expect(capFirst("Wed, Dec 9")).toBe("Wed, Dec 9");
+    expect(capFirst("")).toBe("");
+    expect(s).toMatch(/title: capFirst\(day\(v\.start\)\),/);
+    expect(s).toMatch(/record: t\("rec\.kind\.visit"\),/);
     expect(s).toMatch(/subtitle=\{headLine\}/);
     expect(s).not.toMatch(/sub=\{headSub\}/);
   });
