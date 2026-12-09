@@ -427,6 +427,7 @@ export default function VisitScreen() {
             main={{ label: step.label, variant: step.outline ? "secondary" : undefined, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
             second={photoStep && !signing ? { label: v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore"), onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
             icon={noteSquare}
+            equal={!!step.outline && !!(photoStep && !signing)}
             testID="visit-step-pair"
           />
           {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}

@@ -1,8 +1,9 @@
 import { Children, type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
+import { space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { ChoiceRow } from "./choiceRow";
-import { choiceHairlineInset, choiceLeadSlot } from "./choiceRowRule";
+import { choiceGroups, choiceHairlineInset, choiceLeadSlot } from "./choiceRowRule";
 import type { IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
 import { rovingKeyDown } from "./rovingKeys";
@@ -41,6 +42,9 @@ export interface ChoiceItem<K extends string> {
   iconLarge?: boolean;
   /** a person: the initials in an avatar 32 instead of an icon */
   avatar?: string;
+  /** the first row of its own card under the others, as `ActionList` groups (`space[4]`): «Своя…» after the values (DS §9б.2, #3780) —
+   *  still one radiogroup, one roving focus */
+  group?: boolean;
 }
 
 /**
@@ -74,7 +78,6 @@ export function ChoiceList<K extends string>(
     }
   };
   const leads = items.map((i) => (i.avatar ? { avatar: i.avatar } : i.icon ? { icon: i.icon, large: i.iconLarge } : undefined));
-  const slot = choiceLeadSlot(leads);
   const group = props.multiple ? ({ role: "listbox", "aria-multiselectable": true } as object) : ({ accessibilityRole: "radiogroup" } as object);
   const web = Platform.OS === "web";
   return (
@@ -86,23 +89,34 @@ export function ChoiceList<K extends string>(
         ? ({ onKeyDown: (e: Parameters<typeof rovingKeyDown>[0]) => rovingKeyDown(e, '[role="radio"],[role="option"]', (i) => items[i] && !disabled && !ro && choose(items[i]!.key)) } as object)
         : null)}
     >
-      <ChoiceGroup leadSlot={slot}>
-        {items.map((it, i) => (
-          <ChoiceRow
-            key={it.key}
-            kind="choice"
-            testID={testID ? `${testID}-${it.key}` : undefined}
-            title={it.title}
-            subtitle={it.subtitle}
-            lead={leads[i]}
-            leadSlot={slot}
-            selected={isOn(it.key)}
-            multiple={props.multiple}
-            disabled={disabled}
-            onPress={() => choose(it.key)}
-          />
-        ))}
-      </ChoiceGroup>
+      <View style={{ gap: space[4] }}>
+        {choiceGroups(items).map((g) => {
+          // each card keeps its own column for icons: «Своя…» with the pencil does not push the values of the card above
+          const gSlot = choiceLeadSlot(g.map((it) => leads[items.indexOf(it)]));
+          return (
+          <ChoiceGroup key={g[0]!.key} leadSlot={gSlot}>
+            {g.map((it) => {
+              const i = items.indexOf(it);
+              return (
+                <ChoiceRow
+                  key={it.key}
+                  kind="choice"
+                  testID={testID ? `${testID}-${it.key}` : undefined}
+                  title={it.title}
+                  subtitle={it.subtitle}
+                  lead={leads[i]}
+                  leadSlot={gSlot}
+                  selected={isOn(it.key)}
+                  multiple={props.multiple}
+                  disabled={disabled}
+                  onPress={() => choose(it.key)}
+                />
+              );
+            })}
+          </ChoiceGroup>
+          );
+        })}
+      </View>
     </View>
   );
 }
