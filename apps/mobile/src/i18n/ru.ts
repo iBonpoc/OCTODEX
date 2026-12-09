@@ -2211,6 +2211,7 @@ export const ru = {
   "cn.err.company_closed": "Компания закрыта",
   "cn.err.retry_later": "Нет ответа сервера — попробуйте ещё раз",
   "cn.err.failed": "Ещё не сделано. Нажмите ещё раз через минуту",
+  "cn.err.offline": "Нужна сеть: вернуть и зачесть можно только онлайн",
   "mny.refund.err.refund_disputed": "По оплате открыт спор — возврат невозможен",
   "mny.refund.err.refund_in_progress": "Другой возврат этой оплаты ещё в пути — попробуйте через пару минут",
   "mny.refund.err.refund_not_refundable": "Эту оплату вернуть нельзя",

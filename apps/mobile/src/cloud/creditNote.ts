@@ -22,7 +22,12 @@ const fail = (error: { code?: string; message?: string } | null): CreditNoteAnsw
   return { ok: false, error: creditNoteError(error.message) };
 };
 
-export async function creditNoteRefund(a: { creditNoteId: string; paymentId: string; amountCents: number; reason: string | null; key: string }): Promise<CreditNoteAnswer> {
+/** rule 6: the doors are the server's only — without the network the person is told «нужна сеть» at once, nothing is sent
+ *  and nothing is queued (spec 82 §15.7: offline the actions are inactive) */
+const OFFLINE: CreditNoteAnswer = { ok: false, error: "offline" };
+
+export async function creditNoteRefund(a: { creditNoteId: string; paymentId: string; amountCents: number; reason: string | null; key: string; online: boolean }): Promise<CreditNoteAnswer> {
+  if (!a.online) return OFFLINE;
   try {
     const { data, error } = await supabase.rpc("credit_note_refund", {
       p_credit_note_id: a.creditNoteId, p_payment_id: a.paymentId, p_amount_cents: a.amountCents, p_reason: a.reason, p_key: a.key,
@@ -35,11 +40,13 @@ export async function creditNoteRefund(a: { creditNoteId: string; paymentId: str
 }
 
 /** a card / ACH payment Stripe took: through stripe-refund (the note's sums come with the next load) */
-export async function creditNoteRefundStripe(a: { creditNoteId: string; paymentId: string; amountCents: number; reason: string | null; key: string }) {
+export async function creditNoteRefundStripe(a: { creditNoteId: string; paymentId: string; amountCents: number; reason: string | null; key: string; online: boolean }) {
+  if (!a.online) return { ok: false as const, error: "offline" as const };
   return refundStripe({ paymentId: a.paymentId, amountCents: a.amountCents, reasonKind: "other", reason: a.reason, key: a.key, creditNoteId: a.creditNoteId });
 }
 
-export async function creditNoteApply(a: { creditNoteId: string; invoiceId: string; amountCents: number }): Promise<CreditNoteAnswer> {
+export async function creditNoteApply(a: { creditNoteId: string; invoiceId: string; amountCents: number; online: boolean }): Promise<CreditNoteAnswer> {
+  if (!a.online) return OFFLINE;
   try {
     const { data, error } = await supabase.rpc("credit_note_apply", { p_credit_note_id: a.creditNoteId, p_invoice_id: a.invoiceId, p_amount_cents: a.amountCents });
     if (error) return fail(error);
@@ -49,7 +56,8 @@ export async function creditNoteApply(a: { creditNoteId: string; invoiceId: stri
   }
 }
 
-export async function creditNoteAuto(a: { creditNoteId: string; on: boolean }): Promise<CreditNoteAnswer> {
+export async function creditNoteAuto(a: { creditNoteId: string; on: boolean; online: boolean }): Promise<CreditNoteAnswer> {
+  if (!a.online) return OFFLINE;
   try {
     const { data, error } = await supabase.rpc("credit_note_auto", { p_credit_note_id: a.creditNoteId, p_on: a.on });
     if (error) return fail(error);

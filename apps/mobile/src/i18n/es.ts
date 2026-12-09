@@ -2212,6 +2212,7 @@ export const es: Dict = {
   "cn.err.company_closed": "La empresa está cerrada",
   "cn.err.retry_later": "Sin respuesta del servidor: inténtelo de nuevo",
   "cn.err.failed": "Aún no está hecho. Toque de nuevo en un minuto",
+  "cn.err.offline": "Se necesita conexión: reembolsar y aplicar crédito solo funcionan en línea",
   "mny.refund.err.refund_disputed": "El pago está en disputa: no se puede reembolsar",
   "mny.refund.err.refund_in_progress": "Otro reembolso de este pago está en camino; inténtelo en un par de minutos",
   "mny.refund.err.refund_not_refundable": "Este pago no se puede reembolsar",

@@ -20,7 +20,7 @@ const REFUND: Record<RefundError, true> = {
 const CREDIT: Record<CreditNoteError, true> = {
   credit_note_closed: true, credit_note_above_remaining: true, credit_note_other_client: true, credit_note_other_job: true,
   credit_note_invoice_not_open: true, refund_above_available: true, refund_through_stripe: true, not_allowed: true,
-  company_closed: true, retry_later: true, failed: true,
+  company_closed: true, retry_later: true, offline: true, failed: true,
 };
 const ADVANCE: Record<AdvanceError, true> = {
   advance_other_client: true, advance_invoice_not_open: true, advance_not_applicable: true, advance_disputed: true,

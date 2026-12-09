@@ -11,7 +11,7 @@ import { mayRefund, refundable } from "./refund";
 export type CreditNoteError =
   | "credit_note_closed" | "credit_note_above_remaining" | "credit_note_other_client" | "credit_note_other_job"
   | "credit_note_invoice_not_open" | "refund_above_available" | "refund_through_stripe" | "not_allowed" | "company_closed"
-  | "retry_later" | "failed";
+  | "retry_later" | "offline" | "failed";
 const KNOWN: CreditNoteError[] = [
   "credit_note_closed", "credit_note_above_remaining", "credit_note_other_client", "credit_note_other_job",
   "credit_note_invoice_not_open", "refund_above_available", "refund_through_stripe",

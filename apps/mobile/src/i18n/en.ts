@@ -2212,6 +2212,7 @@ export const en: Dict = {
   "cn.err.company_closed": "The company is closed",
   "cn.err.retry_later": "No answer from the server — please try again",
   "cn.err.failed": "Not done yet. Tap again in a minute",
+  "cn.err.offline": "A connection is needed: refund and credit work online only",
   "mny.refund.err.refund_disputed": "The payment is disputed — it can't be refunded",
   "mny.refund.err.refund_in_progress": "Another refund of this payment is on its way — try again in a couple of minutes",
   "mny.refund.err.refund_not_refundable": "This payment cannot be refunded",

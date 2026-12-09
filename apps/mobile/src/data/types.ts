@@ -1068,7 +1068,8 @@ export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
  *  final leaves a credit note of the rest; the office refunds it (owner/admin) or credits it to the client's invoices
  *  (owner/admin/office), in parts. Server: public.credit_notes (read by the office side; a tech reads none) — written only by
  *  the server's doors (online), never queued. `open` while anything is left (the engine's creditNoteRemaining). */
-export type CreditNoteStatus = "open" | "closed";
+export const CREDIT_NOTE_STATUSES = ["open", "closed"] as const;
+export type CreditNoteStatus = (typeof CREDIT_NOTE_STATUSES)[number];
 export interface CreditNote {
   id: ID;
   /** CN-0001 from the server (the demo numbers its own) */
