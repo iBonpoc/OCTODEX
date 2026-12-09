@@ -3346,6 +3346,9 @@ export const en: Dict = {
   // «Developer mode» (#3379): 7 taps on the build number in About — the design showcase for developers only
   "devmode.on": "Developer mode is on",
   "devmode.off": "Developer mode is off",
+  "devmode.section": "For developers",
+  "devmode.title": "Developer mode",
+  "devmode.hint": "The design system showcase. Off — this group goes; 7 taps on the build number in «About» bring it back",
   "haptics.title": "Haptics",
   "haptics.hint": "A short tap when you save, drag or tick something. This setting is for this device; you can also turn haptics off in your phone settings.",
   "pref7b.plan": "Plan",

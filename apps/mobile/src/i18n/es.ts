@@ -3346,6 +3346,9 @@ export const es: Dict = {
   // «Modo de desarrollador» (#3379): 7 toques en el número de compilación
   "devmode.on": "Modo de desarrollador activado",
   "devmode.off": "Modo de desarrollador desactivado",
+  "devmode.section": "Para desarrolladores",
+  "devmode.title": "Modo de desarrollador",
+  "devmode.hint": "El catálogo del sistema de diseño. Apagado: el grupo desaparece; 7 toques en el número de compilación en «Acerca de» lo devuelven",
   "haptics.title": "Vibración",
   "haptics.hint": "Un toque breve al guardar, arrastrar o marcar. Este ajuste es de este dispositivo; también puedes desactivar la vibración en los ajustes del teléfono.",
   "pref7b.plan": "Plan",

@@ -13,7 +13,6 @@ import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardGrid, ListCard } from "@/ui/listCard";
-import { RowView } from "@/ui/surfaces";
 
 /**
  * «Возможный дубль» on the client card (docs/specs/04 §13): every other live client with the same phone, email or address —
@@ -104,24 +103,31 @@ function MergeSheet({ here, other, onClose, visible, onExited }: { here: Custome
           {/* #3647, DS §7.3/§7.4: a confirm pair of a sheet — `ButtonPair`: «Отмена» on the left, the danger on the right (column — on top) */}
           <ButtonPair main={{ label: t("clientDup.confirmYes"), icon: "check", variant: "danger", onPress: merge }} second={{ label: t("common.cancel"), variant: "secondary", onPress: () => setAsking(false) }} />
         </>
-      ) : canMergeClients(role) ? (
-        <Button label={t("clientDup.merge")} icon="check" onPress={() => setAsking(true)} />
       ) : (
-        <T v="caption" tone="mut">
-          {t("clientDup.onlyOwner")}
-        </T>
+        <>
+          {/* #3780 пачка 5 (DS §7.3): the decision is ONE pair — «Не дубль» (second) on the left, «Слить» (main) on the right; who may
+              not merge reads why. «Открыть …» is a way to look, not a decision: a quiet button under the pair. ✕ of the sheet closes. */}
+          {(() => {
+            const merge = canMergeClients(role) ? { label: t("clientDup.merge"), icon: "check" as const, onPress: () => setAsking(true) } : null;
+            const not = canMarkNotDuplicate(role) ? { label: t("clientDup.notDup"), variant: "secondary" as const, onPress: notDup } : null;
+            const main = merge ?? not;
+            return main ? <ButtonPair main={main} second={merge ? not : null} /> : null;
+          })()}
+          {canMergeClients(role) ? null : (
+            <T v="caption" tone="mut">
+              {t("clientDup.onlyOwner")}
+            </T>
+          )}
+          <Button
+            label={t("clientDup.open", { name: other.name })}
+            variant="ghost"
+            onPress={() => {
+              onClose();
+              router.push(`/client/${other.id}`);
+            }}
+          />
+        </>
       )}
-      <RowView style={{ flexWrap: "wrap" }}>
-        {canMarkNotDuplicate(role) ? <Button label={t("clientDup.notDup")} variant="secondary" onPress={notDup} /> : null}
-        <Button
-          label={t("clientDup.open", { name: other.name })}
-          variant="ghost"
-          onPress={() => {
-            onClose();
-            router.push(`/client/${other.id}`);
-          }}
-        />
-      </RowView>
     </Sheet>
   );
 }
