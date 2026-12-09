@@ -5,9 +5,10 @@ import { component, motion, radius, rhythm, size, space } from "@octo/design-tok
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "./controls";
 import { Icon, Press, T } from "./primitives";
-import { foldMotion, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed, type FoldFrom } from "./mainStepRules";
+import { barReasonShown, foldMotion, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed, type FoldFrom } from "./mainStepRules";
 import { fitBoxWidth, fitKey, fitScale, natFor, roomFor, type FitMeasure, type FitRoom } from "./templates/headerMath";
 import { useFontScale } from "./fontScale";
+import { useKeyboardHeight } from "./keyboard";
 import type { MainAction } from "./templates/types";
 
 /** «Итого ˅ $1,240.00» on the left of the bar: it opens the tax and the deposit (the screen's sheet or its Collapsible) */
@@ -93,9 +94,12 @@ export function MainStep({
   // #3348 (founder 02.12: «давай на всю длину и подсказку над ней»; 25.11, #2526): the bar's main button is 44 across the whole bar,
   // the hint over it; only the estimate's bar with its total keeps the buttons by their words on the right of «Итого»
   const wholeBar = placement === "bar" && layout !== "total";
+  // #3878: a «what will happen» hint (`note`) steps aside while the keyboard is up; «why early» stays (DS Б1 «Клавиатура»)
+  const keyboard = useKeyboardHeight() > 0;
+  const showReason = barReasonShown({ placement, keyboard, note: main.note, busy: phase === "spinner" || phase === "failed" });
   const reasonText = phase === "failed" ? failedLabel : main.reason;
   const reason =
-    reasonText || phase === "spinner" ? (
+    showReason && (reasonText || phase === "spinner") ? (
       <View testID={`${base}-reason`} style={{ flexDirection: "row", alignItems: "center", justifyContent: wholeBar ? "center" : undefined, gap: space[2], marginTop: placement === "top" ? component.mainStep.reasonGap : 0 }}>
         {phase === "spinner" ? <ActivityIndicator color={c.mut} /> : null}
         {reasonText ? (
