@@ -76,6 +76,13 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim() === other, `${other} picked`);
   await waitFor(async () => !(await saveOff()), "#3830 п.2: after an edit «Сохранить» can be pressed");
   await h.shot("corner");
+  // #3890: on the phone the sheet's ✕ is the same way out as «Закрыть» — with an edit it asks the same question; «Продолжить правку» keeps the window
+  if (!wide) {
+    await tid("sheet-close").last().click();
+    await p.getByText("Сохранить изменения?").locator("visible=true").first().waitFor({ timeout: 3000 });
+    await p.getByRole("button", { name: "Продолжить правку" }).locator("visible=true").first().click();
+    await waitFor(async () => (await p.getByText("Сохранить изменения?").locator("visible=true").count()) === 0 && (await tid("corner-sheet").count()) > 0, "#3890: ✕ asked; «Продолжить правку» keeps the corner's window");
+  }
   await winClose(p);
   await p.getByText("Сохранить изменения?").locator("visible=true").first().waitFor({ timeout: 3000 });
   h.expect(true, "С4: «Закрыть» after an edit asks");
