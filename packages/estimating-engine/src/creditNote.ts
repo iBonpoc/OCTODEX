@@ -16,7 +16,7 @@ export interface CreditNoteLike {
   appliedCents: number;
 }
 
-/** The tax inside a credit note of `creditCents` (С19h): the change order's tax in proportion, half up (the rounding of
+/** The tax inside a credit note of `creditCents` (С19.h): the change order's tax in proportion, half up (the rounding of
  *  refundAllocation and app.refund_tax_part); a change order of no tax — 0; never more than the credit note. */
 export function creditNoteTaxCents(creditCents: number, coAmountCents: number, coTaxCents: number): number {
   if (!(creditCents > 0) || !(coAmountCents < 0) || !(coTaxCents < 0)) return 0;
@@ -29,13 +29,13 @@ export function creditNoteRemaining(cn: CreditNoteLike): { remainingCents: numbe
   return { remainingCents, status: remainingCents > 0 ? "open" : "closed" };
 }
 
-/** The most a refund by the credit note may give back (С19b, С19g): what is left of it, what the payment can still give
+/** The most a refund by the credit note may give back (С19.b, С19.g): what is left of it, what the payment can still give
  *  back (refund_available), and what the job received net — never more than any of them, never below 0. */
 export function creditRefundLimit(remainingCents: number, refundAvailableCents: number, jobReceivedNetCents: number): number {
   return Math.max(0, Math.min(remainingCents, refundAvailableCents, jobReceivedNetCents));
 }
 
-/** The most a credit may pay of an invoice (С19c): what is left of the credit note and what the invoice still owes. */
+/** The most a credit may pay of an invoice (С19.c): what is left of the credit note and what the invoice still owes. */
 export function creditApplyLimit(remainingCents: number, invoiceOwesCents: number): number {
   return Math.max(0, Math.min(remainingCents, invoiceOwesCents));
 }
@@ -47,7 +47,7 @@ export interface CreditTargetLike {
 }
 
 /**
- * The order the credit pays the client's invoices by itself (§15.5 credit_note_auto, С19c): first the invoices of the same
+ * The order the credit pays the client's invoices by itself (§15.5 credit_note_auto, С19.c): first the invoices of the same
  * job, then of the same address, then any; within each, in the order given (the oldest first). Returns the ids.
  */
 export function autoApplyOrder(invoices: readonly CreditTargetLike[], of: { jobId?: string | null; propertyId?: string | null }): string[] {

@@ -1,4 +1,4 @@
--- #3867 (С19i) on a database with data: a job of its own lines, its final $1,000.00 sent and paid; a change order of −$200.00
+-- #3867 (С19.i) on a database with data: a job of its own lines, its final $1,000.00 sent and paid; a change order of −$200.00
 -- saved by an old build and waiting in its queue (before this migration the approval was change_order_below_billed)
 insert into public.companies (id, name) values ('c8670000-0000-4000-8000-0000000000c1', 'T3867 upgrade co');
 insert into auth.users (id, email) values ('c8670000-0000-4000-8000-0000000000a1', 'up3867@t.test');

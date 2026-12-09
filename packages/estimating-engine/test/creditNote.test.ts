@@ -1,6 +1,7 @@
 /** The credit note — «Кредит-нота» (spec 82 §15, #3867). Scenario numbers are the spec's §15.9; the db tests T602–T616 the same. */
 import { describe, it, expect } from "vitest";
 import { approveChangeOrder, approveChangeOrderCredit } from "../src/changeOrder.js";
+import { canIssue, contractStatement, visitPayment } from "../src/contract.js";
 import {
   autoApplyOrder,
   creditApplyLimit,
@@ -11,20 +12,20 @@ import {
 } from "../src/creditNote.js";
 
 describe("approveChangeOrderCredit — the minus after payment", () => {
-  it("С19a: final $1,000.00 paid, nothing unbilled; −$200.00 → the final unchanged, contract $800.00, CN $200.00", () => {
+  it("С19.a: final $1,000.00 paid, nothing unbilled; −$200.00 → the final unchanged, contract $800.00, CN $200.00", () => {
     const r = approveChangeOrderCredit(100000, [{ kind: "final", totalCents: 100000, paidCents: 100000 }], -20000);
     expect(r).toEqual({ ok: true, contractCents: 80000, bill: { kind: "none" }, creditCents: 20000, autoApplied: [] });
     // before the credit note the same change order was refused
     expect(approveChangeOrder(100000, [{ kind: "final", totalCents: 100000, paidCents: 100000 }], -20000).ok).toBe(false);
   });
-  it("С19d: unbilled $100 + unpaid part of the final $50, −$300 → (1) $100, (2) $50, (3) CN $150", () => {
+  it("С19.d: unbilled $100 + unpaid part of the final $50, −$300 → (1) $100, (2) $50, (3) CN $150", () => {
     // contract $1,100; the final $1,000 of which $950 paid
     const r = approveChangeOrderCredit(110000, [{ kind: "final", totalCents: 100000, paidCents: 95000 }], -30000);
     expect(r.ok && r.creditCents).toBe(15000);
     expect(r.ok && r.bill).toEqual({ kind: "final", totalCents: 95000 });
     expect(r.ok && r.contractCents).toBe(80000);
   });
-  it("С19g: unpaid sent progress $300 + paid final; −$500 → CN $500: $300 pay the progress at once, $200 wait", () => {
+  it("С19.g: unpaid sent progress $300 + paid final; −$500 → CN $500: $300 pay the progress at once, $200 wait", () => {
     const inv = [
       { kind: "progress", totalCents: 30000, paidCents: 0 },
       { kind: "final", totalCents: 70000, paidCents: 70000 },
@@ -51,7 +52,7 @@ describe("approveChangeOrderCredit — the minus after payment", () => {
     expect(r.ok && r.creditCents).toBe(60000);
     expect(r.ok && r.autoApplied).toEqual([{ index: 1, cents: 5000 }, { index: 5, cents: 30000 }]);
   });
-  it("С19l: a job of only a paid deposit $500, contract $1,200, −$900 → CN $200 (the $700 unbilled first)", () => {
+  it("С19.l: a job of only a paid deposit $500, contract $1,200, −$900 → CN $200 (the $700 unbilled first)", () => {
     const r = approveChangeOrderCredit(120000, [{ kind: "deposit", totalCents: 50000, paidCents: 50000 }], -90000);
     expect(r.ok && r.creditCents).toBe(20000);
     expect(r.ok && r.contractCents).toBe(30000);
@@ -87,14 +88,14 @@ describe("approveChangeOrderCredit — the minus after payment", () => {
 });
 
 describe("credit note money", () => {
-  it("С19h: −$216.00 with tax −$16.00 wholly in the CN → tax $16.00; a part — in proportion, half up", () => {
+  it("С19.h: −$216.00 with tax −$16.00 wholly in the CN → tax $16.00; a part — in proportion, half up", () => {
     expect(creditNoteTaxCents(21600, -21600, -1600)).toBe(1600);
     expect(creditNoteTaxCents(10000, -21600, -1600)).toBe(741); // 10000 × 16 / 216 = 740.74 → 741
     expect(creditNoteTaxCents(1, -300, -100)).toBe(0); // 0.33 → 0
     expect(creditNoteTaxCents(10000, -21600, 0)).toBe(0);
     expect(creditNoteTaxCents(0, -21600, -1600)).toBe(0);
   });
-  it("С19c, С19e: never more than what is left, what the invoice owes, what the payment and the job can give back", () => {
+  it("С19.c, С19.e: never more than what is left, what the invoice owes, what the payment and the job can give back", () => {
     expect(creditApplyLimit(20000, 50000)).toBe(20000);
     expect(creditApplyLimit(20000, 5000)).toBe(5000);
     expect(creditApplyLimit(0, 5000)).toBe(0);
@@ -108,7 +109,7 @@ describe("credit note money", () => {
       minusCents: -20000, refundedCents: 5000, appliedCents: 10000, waitingCents: 5000,
     });
   });
-  it("С19c: the credit goes first to the same job, then the same address, then any — the oldest first", () => {
+  it("С19.c: the credit goes first to the same job, then the same address, then any — the oldest first", () => {
     const inv = [
       { id: "a", jobId: "j2", propertyId: "p2" },
       { id: "b", jobId: "j3", propertyId: "p1" },
@@ -118,5 +119,17 @@ describe("credit note money", () => {
     ];
     expect(autoApplyOrder(inv, { jobId: "j1", propertyId: "p1" })).toEqual(["c", "e", "b", "a", "d"]);
     expect(autoApplyOrder(inv, {})).toEqual(["a", "b", "c", "d", "e"]);
+  });
+});
+
+describe("what is left to bill after a credit note (the server's app.job_contract_billed)", () => {
+  it("С19.l on: a deposit $500 paid, CN $200, the sum $300; +$400 → $700: $400 left to bill, not $200", () => {
+    const inv = [{ kind: "deposit", totalCents: 50000, paidCents: 50000 }];
+    expect(contractStatement(70000, inv, 20000).toInvoice).toBe(40000);
+    expect(contractStatement(70000, inv).toInvoice).toBe(20000); // without the note — the bug the review found
+    expect(canIssue(70000, inv, 40000, 20000)).toBe(true);
+    expect(canIssue(70000, inv, 40001, 20000)).toBe(false);
+    expect(canIssue(30000, inv, 1, 20000)).toBe(false); // the final after the minus alone: still none
+    expect(visitPayment(70000, inv, undefined, 20000)).toMatchObject({ amountCents: 40000, into: "new" });
   });
 });

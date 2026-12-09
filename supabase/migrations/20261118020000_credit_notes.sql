@@ -32,7 +32,7 @@
 --   itself is not changed — the trigger sees every way a refund fails.
 -- * an invoice voided with credits (tg_invoice_guard: a credit is not money; t43): the credits are voided, the credit note
 --   is open again.
--- Tests: core_rls.sql T602–T616 (С19a, С19c–С19m); upgrade/20261118020000_* (С19i); engine creditNote.test.ts.
+-- Tests: core_rls.sql T602–T616 (С19.a, С19.c–С19.m); upgrade/20261118020000_* (С19.i); engine creditNote.test.ts.
 
 -- The office's notices (credit_note.created / applied / refund_failed: their icons and words are the app's — wave 3,
 -- spec 82 §15.7) are not written yet: «Требует внимания» reads the open credit notes themselves (wave 2).
@@ -115,9 +115,11 @@ create trigger t90_audit after insert or update on public.credit_applications
   for each row execute function app.tg_audit();
 
 -- the refund that gives a credit note back; the credits of an invoice
-alter table public.refunds add column credit_note_id uuid references public.credit_notes (id);
+alter table public.refunds add column credit_note_id uuid;
+alter table public.refunds add constraint refunds_credit_note_fk
+  foreign key (company_id, credit_note_id) references public.credit_notes (company_id, id);
 -- rule16: small (refunds is a short table: a few rows a month per company; a new column, all null)
-create index refunds_credit_note_idx on public.refunds (credit_note_id) where credit_note_id is not null;
+create index refunds_credit_note_idx on public.refunds (company_id, credit_note_id) where credit_note_id is not null;
 grant select (credit_note_id) on public.refunds to authenticated;
 alter table public.invoices add column credited_cents bigint not null default 0 check (credited_cents >= 0);
 
@@ -155,26 +157,27 @@ revoke all on function app.credit_invoice_owes(uuid) from public, anon, authenti
 -- one credit: the row, the credit note's sums, the invoice's payment (its recalc mark)
 create or replace function app.credit_apply_row(p_cn uuid, p_invoice uuid, p_amount bigint, p_by uuid)
 returns public.credit_applications language plpgsql security definer set search_path = '' as $$
-declare a public.credit_applications;
+declare a public.credit_applications; v_mark text := current_setting('app.invoice_recalc', true);
 begin
   insert into public.credit_applications (company_id, credit_note_id, invoice_id, amount_cents, created_by)
   select n.company_id, n.id, p_invoice, p_amount, p_by from public.credit_notes n where n.id = p_cn
   returning * into a;
   perform app.credit_note_sync(p_cn);
   perform app.recalc_invoice_payment(p_invoice);
+  perform set_config('app.invoice_recalc', coalesce(v_mark, ''), true);   -- the caller's mark kept
   return a;
 end;
 $$;
 revoke all on function app.credit_apply_row(uuid, uuid, bigint, uuid) from public, anon, authenticated;
 
 -- the credit note of a change order in an answer of the approval (none — null, 0)
-create or replace function app.credit_note_of_change_order(p_co uuid)
+create or replace function app.credit_note_of_change_order(p_co uuid, p_sees boolean)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce((select jsonb_build_object('credit_note_id', n.id, 'credit_cents', n.amount_cents)
-                     from public.credit_notes n where n.change_order_id = p_co),
+                     from public.credit_notes n where n.change_order_id = p_co and p_sees),
                   jsonb_build_object('credit_note_id', null, 'credit_cents', 0));
 $$;
-revoke all on function app.credit_note_of_change_order(uuid) from public, anon, authenticated;
+revoke all on function app.credit_note_of_change_order(uuid, boolean) from public, anon, authenticated;
 
 -- the answer of a door: the credit note as the office sees it
 create or replace function app.credit_note_json(n public.credit_notes)
@@ -269,7 +272,12 @@ begin
     end if;
     -- #3867: a credit is no money — an invoice paid only by a credit note is voided, the credit goes back to the
     -- credit note (t43_credit_void)
-    if old.paid_cents - old.credited_cents <> 0 or exists (
+    if old.paid_cents - old.credited_cents <> 0
+       -- a credit of the invoice's own job's credit note is the minus itself (step 3а: the job's bill went down): voiding
+       -- the invoice would give the credit back as money the client never paid — refused, as a payment
+       or exists (select 1 from public.credit_applications a join public.credit_notes n on n.id = a.credit_note_id
+                   where a.invoice_id = old.id and a.voided_at is null and n.job_id = old.job_id)
+       or exists (
          select 1 from public.payments p
          where p.invoice_id = old.id and p.status in ('pending', 'succeeded', 'partially_refunded')
            and p.amount_cents - p.refunded_cents > 0) then
@@ -287,29 +295,24 @@ end;
 $$;
 revoke all on function app.tg_invoice_guard() from public, anon, authenticated;
 
--- ---- 3. The floor of a job without an estimate (create or replace of 20261112235500's) -------------------------------
--- #3867: contract + Σ its credit notes ≥ what is billed. Only the approval makes a credit note — inside it the job's sum
--- may go below what is billed by exactly that note; nobody else may (С19l).
-create or replace function app.tg_job_total_floor()
-returns trigger language plpgsql security definer set search_path = '' as $$
-declare v_invoiced bigint;
-begin
-  if new.estimate_id is not null or new.contract_total_cents >= old.contract_total_cents then return new; end if;
-  -- #1193 п.1: the contract's own invoices only — a standalone invoice (extra work) is outside the contract
-  v_invoiced := app.job_contract_billed(new.company_id, new.id)
-                - coalesce((select sum(n.amount_cents) from public.credit_notes n
-                             where n.company_id = new.company_id and n.job_id = new.id), 0);
-  if new.contract_total_cents < v_invoiced then
-    raise exception 'the job total cannot go below what is invoiced' using errcode = 'check_violation';
-  end if;
-  return new;
-end;
+-- ---- 3. What a contract has billed (create or replace of 20261112235500's): net of its credit notes --------------------
+-- #3867: a credit note bills the job back. Every reader of app.job_contract_billed counts it so: the floor of a job without
+-- an estimate (tg_job_total_floor — contract + Σ credit notes ≥ billed: only the approval makes a credit note, so inside it
+-- the job's sum goes below the invoices by exactly that note, nobody else may; С19.l) and what a visit bills of the rest
+-- (record_visit_payment). The same signature, security invoker as before (only definer functions call it).
+create or replace function app.job_contract_billed(p_company uuid, p_job uuid)
+returns bigint language sql stable security invoker set search_path = '' as $$
+  select (coalesce((select sum(i.total_cents) from public.invoices i
+                     where i.company_id = p_company and i.job_id = p_job and i.kind in ('deposit', 'progress', 'final')
+                       and i.status = 'sent' and i.deleted_at is null), 0)
+          - coalesce((select sum(n.amount_cents) from public.credit_notes n
+                       where n.company_id = p_company and n.job_id = p_job), 0))::bigint
 $$;
-revoke all on function app.tg_job_total_floor() from public, anon, authenticated;
+revoke all on function app.job_contract_billed(uuid, uuid) from public, anon, authenticated;
 
 -- ---- 3а. The contract's invoices (create or replace of 20261118000000's): the credit notes count as billed back ---------
 -- A plus after a credit note (a new invoice of it, a draft final grown) is checked against what is billed − the credit
--- notes; a final after a credit note that took the job below what is billed is still refused (С19l).
+-- notes; a final after a credit note that took the job below what is billed is still refused (С19.l).
 create or replace function app.invoice_tax_split(p_company uuid, p_job uuid, p_invoice uuid, p_total bigint)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare j public.jobs; v_inv bigint; v_tax bigint; v_ctax bigint; v_left bigint; v_share bigint; v_before boolean;
@@ -411,7 +414,7 @@ revoke all on function app.recalc_invoice_payment(uuid) from public, anon, authe
 -- ---- 5. Refund doors: no ordinary refund past an open credit note (create or replace of 20261109050000's) -----------
 -- A new refund (p_amount given: refund_record, the limit step of stripe_refund_open) of a payment of a job that has an open
 -- credit note is refused — refund_credit_note_open — unless it is that job's credit note's own door (its mark): the money
--- would go back twice (§15.3 п.4, С19j). A resumed Stripe refund (p_amount null) is as before.
+-- would go back twice (§15.3 п.4, С19.j). A resumed Stripe refund (p_amount null) is as before.
 create or replace function app.refund_guard(p_user uuid, p_payment_id uuid, p_amount bigint, p_kind text, p_reason text, p_key text)
 returns public.payments language plpgsql security definer set search_path = '' as $$
 declare p public.payments; v_job uuid;
@@ -464,6 +467,15 @@ create or replace function app.credit_refund_check(p_user uuid, p_cn uuid, p_pay
 returns public.credit_notes language plpgsql security definer set search_path = '' as $$
 declare n public.credit_notes; p public.payments; v_job uuid; v_net bigint;
 begin
+  -- one order of locks everywhere: the payment, its invoice, then the credit note (as a payment's own triggers and the
+  -- credits: invoice → credit note) — no deadlock between a refund and a credit of the same moment
+  select * into n from public.credit_notes where id = p_cn;
+  if n.id is null or not app.refund_role_ok(p_user, n.company_id) then
+    raise exception 'only owner/admin can refund' using errcode = '42501';
+  end if;
+  perform 1 from public.payments x where x.id = p_payment and x.company_id = n.company_id for update;
+  perform 1 from public.invoices i where i.id = (select x.invoice_id from public.payments x where x.id = p_payment and x.company_id = n.company_id)
+     for update;
   select * into n from public.credit_notes where id = p_cn for update;
   if n.id is null or not app.refund_role_ok(p_user, n.company_id) then
     raise exception 'only owner/admin can refund' using errcode = '42501';
@@ -490,6 +502,19 @@ end;
 $$;
 revoke all on function app.credit_refund_check(uuid, uuid, uuid, bigint) from public, anon, authenticated;
 
+-- the tax of a refund by a credit note: its share of the note's tax counted on the sum refunded so far, less what the
+-- earlier refunds took — so the refunds' taxes add up to the note's tax, never off by a cent of rounding (half up)
+create or replace function app.credit_refund_tax(p_cn uuid, p_amount bigint)
+returns bigint language sql stable security definer set search_path = '' as $$
+  select greatest(0, least(p_amount,
+           floor((x.done + p_amount)::numeric * n.tax_cents / n.amount_cents + 0.5)::bigint - x.tax_done))
+    from public.credit_notes n,
+         lateral (select coalesce(sum(r.amount_cents), 0) as done, coalesce(sum(r.tax_cents), 0) as tax_done
+                    from public.refunds r where r.credit_note_id = n.id and r.status in ('pending', 'succeeded')) x
+   where n.id = p_cn;
+$$;
+revoke all on function app.credit_refund_tax(uuid, bigint) from public, anon, authenticated;
+
 -- ---- 6. The office's doors ---------------------------------------------------------------------------------------
 -- «Вернуть» by cash, check, Zelle, financing, other, a card of the contractor's own terminal: a record, succeeded at once.
 -- Owner/admin (as every refund, spec 35 §4в). The tax of the refund — the credit note's, in proportion. A Stripe payment —
@@ -506,6 +531,8 @@ declare
 begin
   r := app.refund_by_key(v_user, p_payment_id, p_key);
   if r.id is not null then
+    -- the same refund again — still only to an owner/admin of the company (security-check М1), of this credit note
+    if not app.refund_role_ok(v_user, r.company_id) then raise exception 'only owner/admin can refund' using errcode = '42501'; end if;
     if r.credit_note_id is distinct from p_credit_note_id then raise exception 'key used' using errcode = '23505'; end if;
     return app.refund_json(r) || jsonb_build_object('credit_note', app.credit_note_json((select x from public.credit_notes x where x.id = r.credit_note_id)));
   end if;
@@ -515,12 +542,13 @@ begin
   perform set_config('app.credit_note_refund', '', true);
   r := app.refund_by_key(v_user, p_payment_id, p_key);   -- a double tap that waited for the lock: the same refund
   if r.id is not null then
+    if r.credit_note_id is distinct from n.id then raise exception 'key used' using errcode = '23505'; end if;
     return app.refund_json(r) || jsonb_build_object('credit_note', app.credit_note_json(n));
   end if;
   if app.refund_is_stripe(p) then
     raise exception 'refund_through_stripe' using errcode = 'check_violation';
   end if;
-  v_tax := least(p_amount_cents, floor(p_amount_cents::numeric * n.tax_cents / n.amount_cents + 0.5)::bigint);
+  v_tax := app.credit_refund_tax(n.id, p_amount_cents);
   insert into public.refunds (company_id, payment_id, amount_cents, reason_kind, reason, status, idempotency_key, created_by,
                               method, tax_cents, net_cents, credit_note_id)
   values (p.company_id, p.id, p_amount_cents, 'other', nullif(btrim(p_reason), ''), 'succeeded', app.refund_key(p.company_id, p_key),
@@ -561,9 +589,13 @@ begin
   select * into n from public.credit_notes where id = p_credit_note_id;
   update public.refunds
      set credit_note_id = n.id,
-         tax_cents = least(amount_cents, floor(amount_cents::numeric * n.tax_cents / n.amount_cents + 0.5)::bigint),
-         net_cents = amount_cents - least(amount_cents, floor(amount_cents::numeric * n.tax_cents / n.amount_cents + 0.5)::bigint)
+         tax_cents = app.credit_refund_tax(n.id, amount_cents),
+         net_cents = amount_cents - app.credit_refund_tax(n.id, amount_cents)
    where id = (v_out ->> 'id')::uuid and credit_note_id is null;
+  -- the key's refund is this credit note's (another note's or an ordinary one with the same key — refused, security-check М2)
+  if (select x.credit_note_id from public.refunds x where x.id = (v_out ->> 'id')::uuid) is distinct from n.id then
+    raise exception 'key used' using errcode = '23505';
+  end if;
   n := app.credit_note_sync(n.id);
   return v_out || jsonb_build_object('credit_note', app.credit_note_json(n));
 end;
@@ -614,6 +646,11 @@ create or replace function app.credit_note_autoapply(p_cn uuid)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare n public.credit_notes; r record; v_take bigint; v_sum bigint := 0;
 begin
+  -- the candidates locked first (invoice → credit note, one order everywhere)
+  perform 1 from public.invoices i
+   where (i.company_id, i.customer_id) = (select x.company_id, x.customer_id from public.credit_notes x where x.id = p_cn)
+     and i.status = 'sent' and i.deleted_at is null and i.paid_cents < i.total_cents
+   order by i.id for update;
   for r in select i.id
              from public.invoices i left join public.jobs j on j.id = i.job_id
             where (i.company_id, i.customer_id) = (select x.company_id, x.customer_id from public.credit_notes x where x.id = p_cn)
@@ -650,13 +687,13 @@ begin
     raise exception 'credit note: no such credit note' using errcode = '42501';
   end if;
   if p_on is null then raise exception 'credit note: on or off' using errcode = '22023'; end if;
-  select * into n from public.credit_notes where id = p_credit_note_id for update;
   if p_on and n.status <> 'open' then
     raise exception 'credit_note_closed' using errcode = 'check_violation';
   end if;
+  -- the credits first (they lock the invoices, then the note), the switch after
+  if p_on then v_sum := app.credit_note_autoapply(n.id); end if;
   update public.credit_notes set auto_credit = p_on, updated_at = now(), row_version = row_version + 1
    where id = n.id and auto_credit is distinct from p_on;
-  if p_on then v_sum := app.credit_note_autoapply(n.id); end if;
   select * into n from public.credit_notes where id = n.id;
   return jsonb_build_object('applied_cents', v_sum, 'credit_note', app.credit_note_json(n));
 end;
@@ -664,8 +701,66 @@ $$;
 revoke all on function public.credit_note_auto(uuid, boolean) from public, anon;
 grant execute on function public.credit_note_auto(uuid, boolean) to authenticated;
 
+-- ---- 6а. Money before a credit (create or replace of 20261112120000's) -----------------------------------------------
+-- A credit never takes the place of money: a payment above the invoice's balance because a credit note paid part of it (the
+-- next invoice sent took a «credit the next» note — the visit's final, an offline send and pay; a card payment on its way
+-- while the office credited) voids the invoice's credits, the newest first, as much as the payment needs; each credit note
+-- is open again with that sum (to refund or credit elsewhere). A payment above the money alone is refused as before.
+create or replace function app.tg_payment_not_above_balance()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_total bigint; v_paid bigint; v_credited bigint; v_need bigint; v_mark text; r record;
+begin
+  if new.invoice_id is null or new.status not in ('pending', 'succeeded') then
+    return new;
+  end if;
+  -- only someone who may read this invoice (as invoices_select): the office side of the company; a tech only on a job of
+  -- his (record_visit_payment pays for him there). Anyone else — another company, a tech of another job — learns nothing
+  -- and takes no lock: the RLS check refuses the row after this trigger. The job id is read without a lock: the answer
+  -- is yes or no, and the tech knows his jobs.
+  if auth.uid() is not null
+     and not app.is_staff(new.company_id)
+     and not (app.has_role(new.company_id, array['tech'])
+              and app.is_job_assignee((select i.job_id from public.invoices i where i.id = new.invoice_id and i.company_id = new.company_id))) then
+    return new;
+  end if;
+  -- only an invoice of the payment's own company (a mismatched pair is refused by the foreign key after this trigger)
+  select total_cents, paid_cents, credited_cents into v_total, v_paid, v_credited from public.invoices
+   where id = new.invoice_id and company_id = new.company_id for update;
+  if not found then return new; end if;
+  -- #3867: the credits give way to the money (never more than they are: an overpayment is refused below as before)
+  if new.amount_cents > v_total - v_paid and v_credited > 0 and new.amount_cents <= v_total - (v_paid - v_credited) then
+    v_need := new.amount_cents - (v_total - v_paid);
+    for r in select a.id, a.credit_note_id, a.amount_cents from public.credit_applications a
+              where a.invoice_id = new.invoice_id and a.voided_at is null
+              order by a.created_at desc, a.id desc loop
+      exit when v_need <= 0;
+      if r.amount_cents <= v_need then
+        update public.credit_applications set voided_at = now(), voided_by = auth.uid() where id = r.id;
+      else
+        -- a part: the credit is voided and its rest credited again (a credit row is never edited: QuickBooks' trail)
+        update public.credit_applications set voided_at = now(), voided_by = auth.uid() where id = r.id;
+        insert into public.credit_applications (company_id, credit_note_id, invoice_id, amount_cents, created_by)
+        select a.company_id, a.credit_note_id, a.invoice_id, r.amount_cents - v_need, a.created_by
+          from public.credit_applications a where a.id = r.id;
+      end if;
+      v_need := v_need - r.amount_cents;
+      perform app.credit_note_sync(r.credit_note_id);
+    end loop;
+    v_mark := current_setting('app.invoice_recalc', true);   -- the caller's recalc mark (record_visit_payment) is kept
+    perform app.recalc_invoice_payment(new.invoice_id);
+    perform set_config('app.invoice_recalc', coalesce(v_mark, ''), true);
+    select total_cents, paid_cents into v_total, v_paid from public.invoices where id = new.invoice_id;
+  end if;
+  if new.amount_cents > v_total - v_paid then
+    raise exception 'payment exceeds invoice balance (overpayment)' using errcode = 'check_violation', hint = 'payment_above_balance';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function app.tg_payment_not_above_balance() from public, anon, authenticated;
+
 -- ---- 7. Triggers ----------------------------------------------------------------------------------------------------
--- t43: an invoice voided — its live credits are voided, each credit note open again with their sum (С19m)
+-- t43: an invoice voided — its live credits are voided, each credit note open again with their sum (С19.m)
 create or replace function app.tg_credit_void()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare r record;
@@ -709,7 +804,7 @@ create trigger t44_credit_autoapply after insert or update of status on public.i
   for each row when (new.status = 'sent') execute function app.tg_credit_autoapply();
 
 -- t45: a refund by a credit note changed (born, failed, canceled, tied by stripe-refund): the credit note's sums again; a
--- failed one is open again (С19k). refund_unwind is not changed: every way
+-- failed one is open again (С19.k). refund_unwind is not changed: every way
 -- a refund fails (stripe_refund_settle, the webhook, the Edge Function's sweep) ends in this row's status.
 create or replace function app.tg_credit_refund()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -819,12 +914,12 @@ begin
               jsonb_build_object('change_order_id', co.id, 'number', co.number, 'amount_cents', co.amount_cents));
       return jsonb_build_object('status', 'replay', 'id', co.id, 'number', co.number, 'contract_total_cents', j.contract_total_cents,
                                 'invoice_id', co.billed_invoice_id, 'signature_added', true)
-                              || app.credit_note_of_change_order(co.id);
+                              || app.credit_note_of_change_order(co.id, not p_portal and app.is_staff(co.company_id));
     end if;
     return jsonb_build_object('status', 'replay', 'id', co.id, 'number', co.number, 'contract_total_cents', j.contract_total_cents,
                               'invoice_id', co.billed_invoice_id,
                               'already_signed', p_method in ('on_site', 'portal'))
-                              || app.credit_note_of_change_order(co.id);
+                              || app.credit_note_of_change_order(co.id, not p_portal and app.is_staff(co.company_id));
   end if;
   if co.deleted_at is not null then
     raise exception 'change order: no such change order' using errcode = '42501';
@@ -858,7 +953,11 @@ begin
   perform 1 from public.invoices i where i.company_id = j.company_id and i.job_id = j.id order by i.id for update;
   v_contract := coalesce(j.contract_total_cents, 0);
   v_next := v_contract + co.amount_cents;
-  select coalesce(sum(case when i.kind = 'final' then least(i.paid_cents, i.total_cents) else i.total_cents end), 0)
+  -- #3867: a payment on its way (ACH) of the final holds the floor too — its money, if it comes, is the credit note's
+  select coalesce(sum(case when i.kind = 'final'
+                           then least(i.paid_cents + coalesce((select sum(p.amount_cents) from public.payments p
+                                                                where p.invoice_id = i.id and p.status = 'pending'), 0), i.total_cents)
+                           else i.total_cents end), 0)
     into v_floor
     from public.invoices i
    where i.company_id = j.company_id and i.job_id = j.id and i.kind in ('deposit', 'progress', 'final')
@@ -892,7 +991,10 @@ begin
       v_kind := 'new';
     else
       v_fin_total := case when co.amount_cents > 0 then fin.total_cents + co.amount_cents
-                          else greatest(v_paid, fin.total_cents + co.amount_cents) end;
+                          -- #3867: never below what is paid and on its way (the rest is the credit note)
+                          else greatest(least(fin.total_cents, v_paid + coalesce((select sum(p.amount_cents) from public.payments p
+                                                                                   where p.invoice_id = fin.id and p.status = 'pending'), 0)),
+                                        fin.total_cents + co.amount_cents) end;
       v_kind := 'final';
       v_invoice := fin.id;
       v_fin_old_total := fin.total_cents;
@@ -1037,7 +1139,9 @@ begin
 
   return jsonb_build_object('status', 'approved', 'id', co.id, 'number', co.number, 'contract_total_cents', j.contract_total_cents,
                             'invoice', v_kind, 'invoice_id', v_invoice,
-                            'credit_note_id', cn.id, 'credit_cents', v_credit);
+                            -- the sums only to the office side (spec §15.5: a tech never sees them; the client — on /p/, wave 3)
+                            'credit_note_id', case when not p_portal and app.is_staff(co.company_id) then cn.id end,
+                            'credit_cents', case when not p_portal and app.is_staff(co.company_id) then v_credit else 0 end);
 end;
 $$;
 revoke all on function app.change_order_approve_as(uuid, text, text, boolean, bigint, bigint, text) from public, anon, authenticated;

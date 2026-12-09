@@ -24,15 +24,18 @@ export interface ContractStatement {
   remaining: number;
 }
 
-export function contractStatement(contractCents: number, invoices: InvoiceLike[]): ContractStatement {
+/** `creditNotesCents` (#3867, spec 82 §15): Σ the job's credit notes — they bill the job back, so what is left to bill is
+ *  counted net of them (the server's app.job_contract_billed the same). */
+export function contractStatement(contractCents: number, invoices: InvoiceLike[], creditNotesCents = 0): ContractStatement {
   const live = invoices.filter((i) => !i.void);
   const invoiced = live.reduce((s, i) => s + i.totalCents, 0);
+  const billedNet = invoiced - Math.max(0, creditNotesCents);
   const paid = live.reduce((s, i) => s + Math.min(i.paidCents, i.totalCents), 0);
   return {
     contract: contractCents,
     invoiced,
     paid,
-    toInvoice: Math.max(0, contractCents - invoiced),
+    toInvoice: Math.max(0, contractCents - billedNet),
     due: Math.max(0, invoiced - paid),
     remaining: Math.max(0, contractCents - paid),
   };
@@ -89,10 +92,11 @@ export function visitPayment(
   contractCents: number,
   invoices: (InvoiceLike & { kind?: string; changeOrder?: boolean })[],
   expectedCents?: number,
+  creditNotesCents = 0,
 ): { amountCents: number; into: "final" | "new" | "co" | "none"; overCents: number; index?: number } {
   const live = invoices.filter((i) => !i.void);
   const fin = live.find((i) => i.kind === "final");
-  let due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live).toInvoice;
+  let due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live, creditNotesCents).toInvoice;
   let into: "final" | "new" | "co" | "none" = due > 0 ? (fin ? "final" : "new") : "none";
   let index: number | undefined;
   if (fin && due === 0) {
@@ -113,9 +117,10 @@ export function visitPayment(
  * #865 (X-03): may an invoice of `amountCents` be issued on this contract — Σ live invoices (void ones do not count) plus
  * it never more than the contract. The server refuses the same from В1-4б (hint invoice_over_contract, with voiding #1107).
  */
-export function canIssue(contractCents: number, invoices: InvoiceLike[], amountCents: number): boolean {
+export function canIssue(contractCents: number, invoices: InvoiceLike[], amountCents: number, creditNotesCents = 0): boolean {
   if (!(amountCents > 0)) return false;
-  const invoiced = invoices.filter((i) => !i.void).reduce((s, i) => s + i.totalCents, 0);
+  // #3867: the job's credit notes bill it back (app.invoice_tax_split the same)
+  const invoiced = invoices.filter((i) => !i.void).reduce((s, i) => s + i.totalCents, 0) - Math.max(0, creditNotesCents);
   return invoiced + amountCents <= contractCents;
 }
 

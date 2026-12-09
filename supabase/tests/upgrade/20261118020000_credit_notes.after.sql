@@ -1,4 +1,4 @@
--- #3867 (С19i): the old rows as they were (credited 0, the paid final paid); the old build's queued approval of the minus
+-- #3867 (С19.i): the old rows as they were (credited 0, the paid final paid); the old build's queued approval of the minus
 -- passes now (the same door, the same arguments) — a credit note, and the paid final is not «opened»
 do $$
 declare r jsonb;
