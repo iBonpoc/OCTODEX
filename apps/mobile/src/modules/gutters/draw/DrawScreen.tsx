@@ -1063,11 +1063,13 @@ function DrawCanvas() {
   const quick = quickRun ? drawing.runs.find((r) => r.id === quickRun) : undefined;
   const editRun = lenEdit ? drawing.runs.find((r) => r.id === lenEdit) : undefined;
   /** «Отменить» or a tap outside the length sheet (founder 09.11): the gutter just drawn goes — no step left to undo */
+  const quickTyped = useRef<number | null>(null);
   const cancelQuick = () => {
     const id = quickRun;
     setQuickRun(null);
     if (!id || !cur.current.drawing.runs.some((r) => r.id === id)) return;
     const u = undo(hist, cur.current.drawing);
+    const d0 = cur.current.drawing;
     // a new gutter goes; one that grew from its end goes back to its length before (not away — #479 with part 1)
     if (u && (!u.d.runs.some((r) => r.id === id) || quickGrew.current)) {
       setHist({ past: u.h.past, future: hist.future });
@@ -1075,6 +1077,11 @@ function DrawCanvas() {
     } else setDrawing(removeElement(cur.current.drawing, id));
     setSelected(null);
     later.current();
+    // #3881 (founder 09.12, А): a stray «Отменить» must not cost the gutter — «Gutter удалён · Вернуть» for 5 s (rule 5) puts it back as it was
+    // a length typed and good when the window went (a tap outside, crm-review №1): «Вернуть» brings the gutter back WITH it, nothing typed is lost
+    const typed = quickTyped.current;
+    quickTyped.current = null;
+    if (!quickGrew.current) toast.show(t("mod.gutters.attr.len.runRemoved"), localUndo(() => commit(typed !== null ? setLength(d0, id, typed) : d0, cur.current.drawing, true)));
   };
   const tape = m?.accuracy === "tape";
   const endRun = endSheet ? drawing.runs.find((r) => r.id === endSheet.id) : undefined;
@@ -1975,7 +1982,7 @@ function DrawCanvas() {
       </InputWindow>
       {/* «Ещё свойства ›» (spec 72 С3): the gutter's whole window opens once the length window has gone — never two at once (#743) */}
       <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { setSelected(id); setSheet(true); } }}>
-        {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
+        {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onTyped={(n) => { quickTyped.current = n; }} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
       </InputWindow>
       {/* «Gutter end · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
       {/* #3830 (design-reviewer + crm-reviewer 09.12): no fields, only actions — an action sheet: each row done at once with «Вернуть»,
