@@ -5,7 +5,7 @@
 > **Решение руководителя №21 (21.11):** кнопка — **40** (зона 44, главная внизу — 44): слово основателя 21.11 (#2350), уже в токенах. Где ниже в плане сказано «36» — читать «40». Правило 3 CLAUDE.md обновить при влитии (вопрос аудиту в #2337).
 
 Версия 1 · 20.11.2026 · ведущий верстальщик RN/Expo. Ветка `design-2344`, приложение `apps/mobile`.
-Основа: `../archive/design-2026-11-21/wireframes-v2.html`, `object-cards.html`, `client-card.html`, `LAYOUT-RULES.md` (П1–П10, §2–§5), `../archive/design-2026-11-21/review-2026-11-21/03-constructor.md` (API шаблонов, ≈69 ч), `10-hig-check.md`.
+Основа: `design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)`, `object-cards.html`, `client-card.html`, `LAYOUT-RULES.md` (П1–П10, §2–§5), `design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)` (API шаблонов, ≈69 ч), `10-hig-check.md`.
 Сверено с кодом: `src/ui/surfaces.tsx` (`Screen`, 998 строк), `src/nav/sections.ts`, `tabBarRule.ts`, `TabBar.tsx`, `Fab.tsx`, `HomeHeader.tsx`, `features/PlanParts.tsx`, `features/boards.tsx`, `features/showcase/registry.ts`.
 
 ## 0. Решения, принятые для прототипа (и что из них следует в коде)

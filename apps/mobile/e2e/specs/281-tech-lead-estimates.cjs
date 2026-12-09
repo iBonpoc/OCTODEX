@@ -6,7 +6,7 @@
  * «＋ Смета», and the builder says the office makes it — «Сохранить» stays active and, pressed, says so and saves
  * nothing. The office sees and adds as before.
  * The demo seed, changed from a page without the app (h.seed): the tech's lead l4 at p7 (no visit of his there) with an
- * estimate made by another (e-281); the card's section «Сметы» is opened by its tab (v2 ObjectScreen, `lead-screen-sections-estimates`).
+ * estimate made by another (e-281); the card's section «Сметы» is opened by its tab (DS ObjectScreen, `lead-screen-sections-estimates`).
  */
 exports.run = async (h) => {
   const p = h.page;

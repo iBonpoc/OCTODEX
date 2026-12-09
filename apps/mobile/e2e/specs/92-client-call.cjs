@@ -2,7 +2,7 @@
  * Wave 6-2 (docs/specs/20 §5, §8): «Позвонить» on a client asks «Чем кончился?» and writes the call on the client with
  * its person; it shows in «Звонки». The technician cannot write on a client (RLS): his «Записать звонок» offers only
  * his jobs and leads.
- * v2 (#2350): the client's quick actions «Позвонить · SMS · Маршрут · Почта» — «SMS» goes straight to the message (no choice
+ * DS (#2350): the client's quick actions «Позвонить · SMS · Маршрут · Почта» — «SMS» goes straight to the message (no choice
  * sheet any more: the email is its own «Почта»); «Почта» is dimmed for a client with no email.
  */
 exports.run = async (h) => {

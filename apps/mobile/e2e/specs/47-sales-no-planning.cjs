@@ -12,7 +12,7 @@ exports.run = async (h) => {
   await h.expectText(/Продажи|Лиды/, "sales lands on Sales");
 
   const vis = (id) => p.getByTestId(id).locator("visible=true");
-  // a visit card: «Когда и кто» without the planning steps (v2 #2350: the office's are rows `vw-reschedule` / `vw-assign` and
+  // a visit card: «Когда и кто» without the planning steps (DS #2350: the office's are rows `vw-reschedule` / `vw-assign` and
   // the «⋯» of the visit; sales gets none of them)
   await h.go("/visit/v1");
   await vis("visit-screen").first().waitFor({ timeout: 8000 });
@@ -32,7 +32,7 @@ exports.run = async (h) => {
   await h.go("/plan");
   h.expect((await p.getByRole("button", { name: "Назначить", exact: true }).count()) === 0, "sales: no assigning in the Plan");
 
-  // booking an inspection: no people to pick, the visit goes to the office (v2: the lead's «＋» → «Записать на оценку»)
+  // booking an inspection: no people to pick, the visit goes to the office (DS: the lead's «＋» → «Записать на оценку»)
   let db = await h.db();
   const angela = db.leads.find((x) => x.name === "Angela Rossi");
   await h.go(`/lead/${angela.id}`);

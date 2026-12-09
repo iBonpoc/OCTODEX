@@ -25,7 +25,7 @@ describe("«Заливка» of the chosen (#1306)", () => {
     expect(flat).toMatch(/backgroundColor: c\.surf\b/); // palette A (#2350): `surf` — see «the fill is seen in both themes»
     expect(flat).not.toMatch(/shadow|elevation/);
   });
-  // visual v2 (docs/design/visual-v2.html, founder 21.11) changed two of these: the tab bar's active tab is the yellow icon and
+  // DS §12.12 (design/gorix-ds/GORIX-DS.md §12.12, founder 21.11) changed two of these: the tab bar's active tab is the yellow icon and
   // word with NO fill under it; the segment's chosen one is the chosen cell `surf3` — or, with `accent`, the screen's one yellow
   it("v2: the tab bar has no fill under the active tab; the segment's slider is surf3 or (accent) the yellow, no shadow", () => {
     const bar = src("nav/TabBar.tsx");

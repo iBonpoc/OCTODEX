@@ -1,6 +1,6 @@
 const { dayKey, todayKey } = require("../companyTime.cjs");
 /**
- * «Сегодня у бригад» on «Главная» (step 10а, PR10a → prototype v2 #2350 макет 1), every view (3 widths × 2 themes), by testID:
+ * «Сегодня у бригад» on «Главная» (step 10а, PR10a → DS §12.11 #2350 макет 1), every view (3 widths × 2 themes), by testID:
  * - a row per visit of the company's today (`crew-row`, at most 6): the client, «работа · мастера» (every assignee through
  *   assigneeIds, #105 — their first names), the visit's state in words when it says more than its hour («Идёт работа»);
  * - the row opens its visit; «План ›» (`crew-plan`) opens the Plan; no «…».

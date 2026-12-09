@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gesture, motion } from "@octo/design-tokens";
 import { createDragEnd, holdStill, longPressMenu, showsHandle } from "../src/features/estimate/rowGesture";
 
-describe("rowGesture — a folded line of the estimate (visual v2 №5)", () => {
+describe("rowGesture — a folded line of the estimate (DS §12.12 №5)", () => {
   const base = { canceled: false, ty: 0, fine: false, key: "l:a", open: false };
   it("a finger's hold let go where it was taken opens the menu", () => {
     expect(holdStill(base)).toBe(true);

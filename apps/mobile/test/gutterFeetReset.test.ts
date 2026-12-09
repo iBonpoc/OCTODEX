@@ -53,8 +53,9 @@ describe("unitPickStep: what a unit pick does to the window", () => {
 // the window really uses them (one minimal check; the behaviour — e2e 525)
 describe("QuickLength uses the rules", () => {
   const src = readFileSync(new URL("../src/modules/gutters/draw/AttrPanel.tsx", import.meta.url), "utf8");
-  it("the pick and the feet go through lengthEntry", () => {
-    expect(src).toContain("unitPickStep(");
+  it("the feet go through lengthEntry, the fields through lenFields (#3319)", () => {
     expect(src).toContain("feetResetsRest(");
+    expect(src).toContain("readVals(");
+    expect(src).toContain("lenVals(");
   });
 });

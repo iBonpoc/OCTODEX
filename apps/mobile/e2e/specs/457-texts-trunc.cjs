@@ -73,7 +73,7 @@ exports.run = async (h) => {
   // 084: the settings title, and the trail back to them from a showcase section
   await h.go("/settings");
   await whole("screen-title", undefined, "084 settings title");
-  // v2 (#2350): a phone has one «‹ Родитель» (`hdr-parent`, the words beside «‹»); the trail «⌂ › … ›» is from 820 (`crumb-*`)
+  // DS (#2350): a phone has one «‹ Родитель» (`hdr-parent`, the words beside «‹»); the trail «⌂ › … ›» is from 820 (`crumb-*`)
   if (h.layout.width >= 820) {
     await h.go("/settings/design-system/base");
     await whole("crumb-/settings", "Настройки", "084 the trail «Настройки»");

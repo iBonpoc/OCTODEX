@@ -9,7 +9,7 @@ import { Button } from "@/ui/controls";
 import { Empty, Screen } from "@/ui/surfaces";
 
 /**
- * Клиент — шаблон «Объект» (prototype v2, docs/design/client-card.html; the body — features/client/ClientCard `ClientObject`).
+ * Клиент — шаблон «Объект» (DS §12.11, docs/design/client-card.html; the body — features/client/ClientCard `ClientObject`).
  * The open section is `/client/<id>?tab=<work|money|places|log>`; an old address of the 11 sections (`?tab=estimates`, `?s=notes`)
  * opens the section that holds it now (`clientSectionOf`).
  */

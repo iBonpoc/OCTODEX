@@ -1,5 +1,5 @@
 /**
- * The leads list in the v2 List template (#2350; was the list cards of step 10а, PR3), every view (3 widths × 2 themes), by testID.
+ * The leads list in the DS List template (#2350; was the list cards of step 10а, PR3), every view (3 widths × 2 themes), by testID.
  * - a row `lead-row-<id>`: the name and ONE line «где · что · город» — no phone, no number, no lead price on the row;
  * - its one quick action — SMS for whoever asked for SMS, else a call — writes exactly what the LEAD PAGE writes (touchLead /
  *   call result): same lead fields, same history;

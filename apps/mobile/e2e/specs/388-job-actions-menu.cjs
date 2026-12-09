@@ -1,12 +1,12 @@
 /**
  * e2e 388 — the job's card: one next step and «⋯» instead of a row of five pills (#1474, as the estimate #1412, the invoice and
- * the receipt; DS §7.3, Б4, §12.3), as the director, every view, by testID. Prototype v2 (#2350, the Object template):
+ * the receipt; DS §7.3, Б4, §12.3), as the director, every view, by testID. DS §12.11 (#2350, the Object template):
  * - a job with an open visit of mine: «Начать выезд» is the one main step of the «Сейчас» card above the sections' line, «В пути»
  *   beside it (the second step); «Оплата», «Файл», «Завершить» are not on the page — they are in «⋯», as verbs, with the job's number
  *   first and «Отменить работу…» red and last;
  * - «⋯» is the last on the right of the header (DS §12.2: «＋» · «⋯»); «＋» makes what is made from the job («Создать смету»);
  * - the head: Позвонить · SMS · Маршрут · Фото are icons in one row (`job-screen-actions`), each a 44 tap zone;
- * - «Заметки» holds the note field (v2: «Добавить заметку…» left «⋯» — the section is one tap on the line);
+ * - «Заметки» holds the note field (DS: «Добавить заметку…» left «⋯» — the section is one tap on the line);
  * - the technician keeps «В пути» in sight beside the main step and not in «⋯»;
  * - a job with no open visit and an owed invoice: the main step is «Принять оплату», it opens that invoice, and «⋯» has no second «Оплата».
  */

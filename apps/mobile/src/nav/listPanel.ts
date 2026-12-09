@@ -22,7 +22,7 @@ export function usePanelKeys(on: boolean, act: (k: "up" | "down" | "close") => v
       const onKey = (e: KeyboardEvent) => {
         const el = document.activeElement as HTMLElement | null;
         const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
-        // the list's rows: the old ListCard, or the v2 ListScreen's GroupRows (`<screen>-groups`, #2350) — not the panel's own groups
+        // the list's rows: the old ListCard, or the DS ListScreen's GroupRows (`<screen>-groups`, #2350) — not the panel's own groups
         const onList = !el || el === document.body || !!el.closest('[data-testid="list-card"]') || (!!el.closest('[data-testid$="-groups"]') && !el.closest('[data-testid="list-panel"]'));
         const k = panelKey(e, { typing, modal: !!document.querySelector('[aria-modal="true"]'), onList });
         if (!k) return;

@@ -128,7 +128,7 @@ export function Fab({ placement, bottom = 0, right = space[4], ...p }: FabProps 
     // one filled accent on a screen, and it is the screen's main step, not «make a new one». Its words are the VoiceOver label.
     return (
       <>
-        {/* the one header's circle 40 (visual-v2 «Единая шапка»): «＋» looks as every other control of the row */}
+        {/* the one header's circle 40 (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): «＋» looks as every other control of the row */}
         <HeaderButton testID="fab-header" icon="plus" label={label} onPress={press} popup={!one} />
         {sheet}
       </>

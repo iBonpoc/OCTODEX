@@ -1,5 +1,5 @@
 /**
- * «Принять оплату» — the amount (#2217, visual v2 «Шторка»): the rules of the sheet's sum, pure (test/payAmount.test.ts).
+ * «Принять оплату» — the amount (#2217, DS §12.12 «Шторка»): the rules of the sheet's sum, pure (test/payAmount.test.ts).
  * The sum is typed on the system number keyboard (decimal-pad: no keyboard of our own), shown large in tabular figures, and set in
  * one tap by the quick amounts «Весь остаток · Половина · Задаток». Every figure goes through the engine (rule 8): parsing, the half,
  * the cap at the balance, the US format.

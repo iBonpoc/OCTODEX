@@ -83,8 +83,19 @@ describe("#3760 optional fields say so (DS §11 п.4)", () => {
   });
   it("«Новый клиент» marks its optional fields, not the required ones; the descriptions and notes of the sheets too", () => {
     const s = readFileSync(join(__dirname, "../src/app/client/edit.tsx"), "utf8");
-    for (const k of ["client.f.last", "client.f.company", "client.f.taxExemptNote", "prop.unit", "co.state", "lead.missing.zip"]) expect(s, k).toMatch(new RegExp(`label=\\{t\\("${k.replace(/\./g, "\\.")}"\\)\\} optional=\\{opt\\(\\)\\}`));
+    for (const k of ["client.f.last", "client.f.taxExemptNote", "prop.unit", "co.state", "lead.missing.zip"]) expect(s, k).toMatch(new RegExp(`label=\\{t\\("${k.replace(/\./g, "\\.")}"\\)\\} optional=\\{opt\\(\\)\\}`));
     expect(s).not.toMatch(/client\.f\.first"\)\} optional/);
+    // #3772 (variant A): a name OR a company — one of two is required, so neither says «необязательно»; each its own row (no cut half row)
+    expect(s).not.toMatch(/client\.f\.company"\)\} optional/);
+    expect(s).not.toMatch(/<FieldRow>\s*<Labeled label=\{t\("client\.f\.first"\)\}/);
+    // #3772: «телефон или email» — the wrong frame on both lists; the city says its format (no example under a floating label)
+    expect(s).toMatch(/testID="client-emails"\s*invalid=\{!!reach\.error\}/);
+    expect(s).toMatch(/label=\{t\("w3772\.cityStateZip"\)\}/);
+    const sheets = readFileSync(join(__dirname, "../src/features/client/ClientSheets.tsx"), "utf8");
+    expect(sheets).toMatch(/fieldLabel=\{t\("co\.phone"\)\}/);
+    expect(sheets).toMatch(/fieldLabel=\{t\("co\.email"\)\}/);
+    expect(readFileSync(join(__dirname, "../src/features/LegalAgree.tsx"), "utf8")).not.toMatch(/error \? c\.status\.bad\.fill/);
+    expect(readFileSync(join(__dirname, "../src/app/estimate/new.tsx"), "utf8")).not.toMatch(/missing \? \{ borderWidth: component\.hairline, borderColor: c\.status\.bad\.fill/);
     expect(s).not.toMatch(/co\.street"\)\} optional/);
     for (const [p, k] of [["src/features/EventForm.tsx", "plan5.ev.description"], ["src/features/tasks/TaskSheet.tsx", "plan5.ev.description"], ["src/features/comms/CallSheet.tsx", "w6.call.note"], ["src/features/VisitForm.tsx", "lead.book.note"]]) {
       expect(readFileSync(join(__dirname, "..", p), "utf8"), p).toContain(`<Field label={t("${k}")} optional>`);

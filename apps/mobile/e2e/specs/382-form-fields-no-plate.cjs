@@ -15,7 +15,7 @@ exports.run = async (h) => {
 
   const box = (id) => tid(id).boundingBox();
   const fields = await box("new-lead-fields");
-  // v2 (#2350, EditorScreen): «Сохранить лид» sits at the right of the bottom bar; the bar spans the column — the fields match it
+  // DS (#2350, EditorScreen): «Сохранить лид» sits at the right of the bottom bar; the bar spans the column — the fields match it
   const save = await box("lead-save-bar");
   h.expect(fields && save && (await box("lead-save")), "the fields and «Сохранить лид» are there");
   h.expect(Math.abs(fields.x - save.x) <= 1 && Math.abs(fields.width - save.width) <= 1, `the fields span the column like the main button's bar (fields ${fields.x}/${fields.width}, bar ${save.x}/${save.width})`);

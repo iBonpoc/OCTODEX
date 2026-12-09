@@ -47,8 +47,9 @@ exports.run = async (h) => {
   h.expect(above === 1, `one «Имя» on the screen — the field's own label (${above})`);
   // DS §11 п.4: an optional field says so in its label (no examples now), a required one does not
   h.expect((await p.getByText("Фамилия · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Фамилия · необязательно»");
-  h.expect((await p.getByText("Компания · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Компания · необязательно»");
-  h.expect((await p.getByText("Город · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Город · необязательно»");
+  // #3772: a name OR a company (one of two) — «Компания» does not say «необязательно»; the city says its format
+  h.expect((await p.getByText("Компания · необязательно", { exact: true }).locator("visible=true").count()) === 0, "no «Компания · необязательно» (one of two with «Имя»)");
+  h.expect((await p.getByText("Город, штат, ZIP · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Город, штат, ZIP · необязательно»");
   h.expect((await vis("field-clientName-label").innerText()).trim() === "Имя", "the required «Имя» has no «необязательно»");
   // a try with an empty form: the error frame reads (bad.text, not bad.fill)
   await vis("client-save").click();

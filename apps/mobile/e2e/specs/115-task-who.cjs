@@ -7,7 +7,7 @@ const { listCreate } = require("../listScreen.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const wide = h.layout.width > 390;
-  // v2: «＋» of the List template's header
+  // DS: «＋» of the List template's header
   const plus = () => listCreate(p, "tasks", "tasks-create-new");
   await h.go("/today");
   const d = await h.db();

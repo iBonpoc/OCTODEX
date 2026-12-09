@@ -28,7 +28,7 @@ const WHEN: When[] = ["today", "week", "month", "earlier"];
 const WHEN_TITLE: Record<When, DictKey> = { today: "proto.money.g.today", week: "proto.money.g.week", month: "proto.money.g.month", earlier: "proto.money.g.earlier" };
 
 /**
- * «Деньги → Оплаты» — the List template (prototype v2 #2350, BUILD-SPEC §2.9): what came in, each with its receipt.
+ * «Деньги → Оплаты» — the List template (DS §12.11 #2350, BUILD-SPEC §2.9): what came in, each with its receipt.
  * Payment → receipt → invoice → job → client. Owner, admin, office only (13 §4).
  * «Деньги» · search · «＋» → «Сметы · Счета · Оплаты» → one line «Получено» (MoneyTotal, #2993) → groups by the company's days «Сегодня · На этой неделе ·
  * В этом месяце · Раньше» with their sums (no period filter to set: the groups are the periods) → rows 56: initials, the client,

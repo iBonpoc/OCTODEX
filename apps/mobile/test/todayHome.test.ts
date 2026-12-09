@@ -1,5 +1,5 @@
 /**
- * Prototype v2, wave 3 Э1 (BUILD-PLAN §3): «Главная» of the office (today.tsx) and «Мой день» of the tech (visits.tsx) are the
+ * DS §12.11, wave 3 Э1 (BUILD-PLAN §3): «Главная» of the office (today.tsx) and «Мой день» of the tech (visits.tsx) are the
  * template «Обзор» (BUILD-SPEC §2.1, §2.14; LAYOUT-RULES §3). Guards on the source: the template, one main step in the NowCard,
  * «Требует действия» through the template (≤ 3), the tiles on pastels, nothing own; the proto.home.* words in all three languages.
  */
@@ -30,7 +30,7 @@ describe("the two Overviews are the template «Обзор»", () => {
     it(`${name}: nothing own — no Button, Press, Card or ListCard on the screen; rows are GroupRow / FigureRow, tiles StatTile`, () => {
       expect(s).not.toMatch(/<(Button|Press|ListCard|CardGrid)\b/);
       expect(s).toMatch(/<(GroupRow|FigureRow)\b/);
-      // visual v2 (21.11): a tile carries an icon, no pastel
+      // DS §12.12 (21.11): a tile carries an icon, no pastel
       expect(s).toMatch(/<StatTile\b[^>]*icon=/);
       expect(s).not.toMatch(/pastel=/);
     });
@@ -38,7 +38,7 @@ describe("the two Overviews are the template «Обзор»", () => {
       expect(s).not.toMatch(/react-native-reanimated/);
     });
   }
-  it("the office (v2 макет 1): «Требует действия» is the 2 × 2 tiles under the block's title, «Все ›» opens Triage; the crews are rows of one group (rule 12, #2363 F20)", () => {
+  it("the office (DS макет 1): «Требует действия» is the 2 × 2 tiles under the block's title, «Все ›» opens Triage; the crews are rows of one group (rule 12, #2363 F20)", () => {
     expect(today).toMatch(/<ListGroup title=\{t\("todayR\.action"\)\} all=\{\{.*\/triage.*\bbare\b/);
     expect(today).toMatch(/<ListGroup title=\{t\("proto\.home\.crews"\)\}/);
     expect(today).not.toMatch(/<ListGroup title=\{t\("proto\.home\.crews"\)\}.*\bbare\b/);

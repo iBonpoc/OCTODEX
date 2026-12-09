@@ -47,7 +47,7 @@ exports.run = async (h) => {
   await h.sheet().getByRole("button", { name: "Сохранить звонок" }).click(); await p.waitForTimeout(600);
   h.expect((await queue(p)).length === before + 1, "saved again: in the queue");
 
-  // a task — v2 (#2350): «Задачи» is the List template, its «＋» a menu with «Новая задача» (`tasks-create-new`)
+  // a task — DS (#2350): «Задачи» is the List template, its «＋» a menu with «Новая задача» (`tasks-create-new`)
   await go("Задачи");
   await require("../listScreen.cjs").listCreate(p, "tasks", "tasks-create-new");
   await h.sheet().getByPlaceholder("Клиент, лид, работа или адрес").waitFor();

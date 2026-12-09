@@ -18,7 +18,7 @@ export interface MainStepTotal {
   onPress?: () => void;
   open?: boolean;
   testID?: string;
-  /** visual v2 №5: a quiet word after the sum, 12 `mut` («налог $14.52») */
+  /** DS §12.12 №5: a quiet word after the sum, 12 `mut` («налог $14.52») */
   sub?: string;
 }
 
@@ -182,7 +182,7 @@ export function MainStep({
   let left: ReactNode = reason;
   if (layout === "pair" && second) left = <Button testID={second.testID} label={second.label} onPress={second.onPress} disabled={second.disabled} variant="secondary" />;
   if (layout === "total" && total) left = <TotalPart total={total} onNeed={(need) => setRoom((f) => (f.need === need ? f : { ...f, need }))} />;
-  // visual v2 «Редактор» (макет 5, образец №5 «Approximate amount 640 · Schedule»): the bottom is a card `figureRow.h` 64, radius 22,
+  // DS §12.12 «Редактор» (макет 5, образец №5 «Approximate amount 640 · Schedule»): the bottom is a card `figureRow.h` 64, radius 22,
   // 16 from the sides (the Screen's footer) and `cardGap` 8 over the bottom zone, on the cell `surf2` with the card's shadow — what the step
   // is about on the left, the button 40 by its words on the right
   return (

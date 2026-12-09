@@ -93,7 +93,7 @@ export interface LineRowProps {
   /** the swipe hint of the first estimates plays on this row (DS §8.11): the screen gives it to the first line only */
   swipeHint?: boolean;
   onSwipeHintPlayed?: () => void;
-  /** visual v2 №5: the screen asks the folded row to open its menu (a finger's hold let go in place, SortableList onHoldStill);
+  /** DS §12.12 №5: the screen asks the folded row to open its menu (a finger's hold let go in place, SortableList onHoldStill);
    *  each new number opens it once */
   menuAsk?: number;
   /** #2424: `false` — the list draws the hidden line's dashed frame around the whole row with its «≡» (`SortableList rowFrame`) */
@@ -282,7 +282,7 @@ function LineRowView(p: LineRowProps) {
     );
     // the row's other actions are in «⋯» (and, on a phone, the swipe): no trash or buttons standing on every row (direction 20.11,
     // the founder's «простыня, на которой 44 кнопки»); «⋯» is the bare glyph, the handle «≡» the list draws after it
-    // visual v2 №5 (#2344): no «⋯» and no «≡» on a folded row — its actions are the swipe (a phone), a hold let go in place (a
+    // DS §12.12 №5 (#2344): no «⋯» and no «≡» on a folded row — its actions are the swipe (a phone), a hold let go in place (a
     // finger), a long press (a mouse) and the screen reader's actions; the open line has the same face on top (#2421)
     const row = (
       <View ref={rowRef} collapsable={false}>

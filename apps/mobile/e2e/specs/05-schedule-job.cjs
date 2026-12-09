@@ -44,7 +44,7 @@ exports.run = async (h) => {
   await h.go(`/visit/${v.id}`);
   await h.expectText(/Заметка мастеру[\s\S]*Gate code at the office/, "the note is on the visit card");
   await h.go("/plan");
-  // v2 (#2350): the arrows of the Plan step a week — the day is picked from the month under «Ноябрь ⌄»
+  // DS (#2350): the arrows of the Plan step a week — the day is picked from the month under «Ноябрь ⌄»
   const day = addDays(todayKey(), dayOffset);
   await h.page.getByTestId("plan-month-title").locator("visible=true").first().click();
   await h.page.getByTestId(`plan-month-pick-${day}`).locator("visible=true").first().click();

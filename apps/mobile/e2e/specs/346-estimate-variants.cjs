@@ -1,6 +1,6 @@
 /**
  * e2e 346 — «Варианты для клиента» (DS §8.10, spec 2026-11-12 §11.2.6, #1307 part «г»), every view, by testID:
- * - one option: no options card (v2), «Добавить вариант» in the menu of «слои»;
+ * - one option: no options card (DS), «Добавить вариант» in the menu of «слои»;
  * - «Вариант — копия»: a second option with the same list; a change in the copy does not reach the first;
  * - each option's total under the segments, live; a press on a total picks that option;
  * - «?» — five steps and «Общее для всех»;
@@ -24,7 +24,7 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-add-new").waitFor({ timeout: 8000 });
-  // one option (v2 #2350): nothing to choose — no options card; «Добавить вариант» is in the menu of «слои»
+  // one option (DS #2350): nothing to choose — no options card; «Добавить вариант» is in the menu of «слои»
   h.expect((await count('[data-testid="est-variants"]')) === 0, "one option: no options card");
   h.expect((await count('[data-testid^="est-var-total-"]')) === 0, "one option: no totals under segments");
   await line.addCustom(h, "Gutter clean (тестовые)", 100);

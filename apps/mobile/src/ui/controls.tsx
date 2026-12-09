@@ -79,7 +79,7 @@ export function Button({
   const { wide } = useDevice();
   const bar = size === "bar";
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
-  // visual v2 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
+  // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
   const bg =
     variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
@@ -101,7 +101,7 @@ export function Button({
           borderRadius: radius.pill,
           ...(bar ? { paddingVertical: space[1] } : null),
           backgroundColor: bg,
-          // v2: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
+          // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
           // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
           // #2363 F36: the yellow fill looks the same in both themes, the dark `accEdge` line in the light one is gone —
           // except under the system's «Повышение контраста» (#2935 п.2): then the yellow fill gets its `accEdge` back
@@ -152,7 +152,7 @@ export function IconButton({
   tone?: "acc" | "plain" | "bad";
   /** no plate: the icon alone, visible `valueIcon` 22, the box 44 × 44 (iOS Contacts' «⊖», DS §9 А14а) */
   bare?: boolean;
-  /** visual v2 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
+  /** DS §12.12 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
   size?: "card";
   testID?: string;
 }) {
@@ -188,7 +188,7 @@ export function IconButton({
         borderRadius: radius.pill,
         alignItems: "center",
         justifyContent: "center",
-        // v2: a round button is a cell on its card, no frame
+        // DS: a round button is a cell on its card, no frame
         backgroundColor: filled ? c.acc : c.surf2,
         ...(filled ? accEdgeFrame(c, highContrast) : { borderWidth: 0 }),
         // a toggle: off — no plate, `mut` icon; on — «Заливка» (the same as a chosen chip or tab)
@@ -318,7 +318,7 @@ export function Segmented<K extends string>({
   label?: string;
   /** with `full`: every segment the same width — a column under each lines up with it (the totals of the options, DS §8.10) */
   equal?: boolean;
-  /** visual v2: the chosen segment is the screen's ONE yellow fill (the Plan's «День»); without it the chosen is the neutral cell
+  /** DS §12.12: the chosen segment is the screen's ONE yellow fill (the Plan's «День»); without it the chosen is the neutral cell
    *  `surf3` — a screen has one yellow fill (oneAccent.test.ts counts it) */
   accent?: boolean;
   /** inside a card (a totals row, DS §8.7а): the track is `track` (the card's `surf` would hide it) and no segment is narrower than
@@ -368,7 +368,7 @@ export function Segmented<K extends string>({
   // on a card's `track` the neutral chosen is the card's own `surf` framed by `bdField` (≥ 3:1, WCAG 1.4.11) — `surf3` on `track`
   // read about 1:1 in the dark (design review of #2454)
   const chosenBg = accent ? c.acc : onCard ? c.surf : c.surf3;
-  // visual v2: a segment across the width shares it equally (a form's radio keeps its labels' widths, they give way instead)
+  // DS §12.12: a segment across the width shares it equally (a form's radio keeps its labels' widths, they give way instead)
   const same = equal || (full && !scroll && !radio);
   const chosenFg = accent ? c.onAcc : c.ink;
   const bar = (
@@ -379,7 +379,7 @@ export function Segmented<K extends string>({
         minHeight: h,
         padding: pad,
         borderRadius: radius.pill,
-        // visual v2 «Сегмент»: the track is a card (`surf` + the top highlight), 3 inside
+        // DS §12.12 «Сегмент»: the track is a card (`surf` + the top highlight), 3 inside
         backgroundColor: onCard ? c.track : c.surf,
         borderTopWidth: onCard ? 0 : component.hairline,
         borderTopColor: c.hl,
@@ -528,7 +528,7 @@ export function progressText(value: number, max: number, label?: string): string
   if (value === 0 && label) return label;
   return `${label ?? `${value} / ${max}`}\u00A0· ${pct}\u202F%`;
 }
-/** visual v2 «Прогресс»: only words and a number — «3 из 5 · 62 %» 15/700 on the right, what it is of («Работа», `caption`) 12/600 `mut` on the left */
+/** DS §12.12 «Прогресс»: only words and a number — «3 из 5 · 62 %» 15/700 on the right, what it is of («Работа», `caption`) 12/600 `mut` on the left */
 export function ProgressBar({ value, max, label, caption }: { value: number; max: number; label?: string; caption?: string }) {
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={caption} accessibilityValue={{ min: 0, max, now: value }} style={{ flexDirection: "row", alignItems: "baseline", justifyContent: caption ? "space-between" : "flex-start", gap: space[3] }}>
@@ -654,10 +654,10 @@ export function TextField({
    * a real 44 × 44 touch box (the web has no hitSlop), `label` for the screen reader and the web's hover hint (DS §11 п.18, #1411)
    */
   action?: FieldAction | FieldAction[];
-  /** visual v2 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
+  /** DS §12.12 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
    *  as a pinned button (`button.hit` 44 on every width) */
   big?: boolean;
-  /** visual v2 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
+  /** DS §12.12 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
    *  no frame (an error still draws the `status.bad` frame), its text 15/600 */
   plate?: boolean;
   /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example

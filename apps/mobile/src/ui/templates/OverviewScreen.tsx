@@ -22,7 +22,7 @@ import type { CreateAction, IconAction, MoreAction } from "./types";
 export interface OverviewScreenProps {
   /** the screen's name (the tests, VoiceOver, the tab) and its 30 title («Главная»), with or without `greeting` */
   title: string;
-  /** the root header of a role's «Главная» (v2 «Корень вкладки»): the avatar on the left (→ «Ещё»), the 13 line «дата · Доброе утро,
+  /** the root header of a role's «Главная» (DS «Корень вкладки»): the avatar on the left (→ «Ещё»), the 13 line «дата · Доброе утро,
    *  Алекс» over the 30 title «Главная» (`overviewHead`, #2922); folded — «Сегодня, 20 нояб.» (`mini`, DS §12.13) */
   greeting?: { initials: string; text?: string; date: string; mini?: string; onAvatar?: () => void; avatarLabel: string };
   /** a role's «Главная» (default): the company line «Компания ▾» and its «not loaded yet» under the head, the sync badge; `false` — not */
@@ -59,7 +59,7 @@ export function OverviewScreen(p: OverviewScreenProps) {
   const head = overviewHead(p.title, g);
   const avatar = g ? (g.onAvatar ? { initials: g.initials, onPress: g.onAvatar, label: g.avatarLabel, testID: "home-profile" } : null) : undefined;
   const body = (
-    // visual v2 «Поля и ритм»: between blocks 20
+    // DS §12.12 «Поля и ритм»: between blocks 20
     <View style={{ gap: rhythm.blockGap }}>
       {p.next ? (
         <NowCard {...p.next} main={layout.body.includes("main") ? p.next.main : undefined} testID={`${p.testID}-next`} />

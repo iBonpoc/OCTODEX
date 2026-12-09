@@ -55,7 +55,7 @@ exports.run = async (h) => {
   const v0 = db.visits.find((v) => v.techId === db.me && v.step === "scheduled" && !v.photos.length);
   h.expect(!!v0, "a visit of mine without photos");
   await h.go(`/visit/${v0.id}`);
-  // v2: the visit's main step is a button of the work card, by its testID
+  // DS: the visit's main step is a button of the work card, by its testID
   await visitStep(p, "en-route");
   await visitStep(p, "on-site");
   const add = p.getByRole("button", { name: "Добавить фото" }).locator("visible=true").first();
@@ -81,7 +81,7 @@ exports.run = async (h) => {
   h.expect(k2.type === "image/jpeg", `a PNG is kept as a JPEG (${k2.type})`);
 
   // 3) «Создать» → «Фото»: the same
-  // v2: «＋» of the header → «Фото» opens the step's photos in a sheet
+  // DS: «＋» of the header → «Фото» opens the step's photos in a sheet
   const [ch3] = await visitCameraAdd(p);
   await ch3.setFiles({ name: "big2.jpg", mimeType: "image/jpeg", buffer: big });
   await photosSaved(v0.id, 3);

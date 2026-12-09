@@ -68,7 +68,7 @@ exports.run = async (h) => {
 
   // S16, lead side: choose the direction on the lead
   await h.go("/inbox");
-  // v2 (#2350): the leads' rows `lead-row-<id>` open the lead's screen
+  // DS (#2350): the leads' rows `lead-row-<id>` open the lead's screen
   await p.getByTestId("lead-row-l1").locator("visible=true").first().click();
   // 1280: the panel beside the list first, «Открыть» — the lead's screen
   if (h.layout.width >= 1280) await p.getByTestId("list-panel-open").locator("visible=true").first().click();
@@ -86,7 +86,7 @@ exports.run = async (h) => {
   await require("../objectScreen.cjs").objSection(p, "lead-screen", "estimates");
   await p.getByTestId("lead-new-estimate").locator("visible=true").first().click();
   await require("../estimateLine.cjs").addCustom(h, "Wash the driveway", "350");
-  // v2: the builder's one step «Готово» saves (`ue-save`)
+  // DS: the builder's one step «Готово» saves (`ue-save`)
   await p.getByTestId("ue-save").locator("visible=true").first().click();
   await p.waitForFunction((lid) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.leadId === lid && e.doc), lead.id, { timeout: 8000 });
   db = await h.db();

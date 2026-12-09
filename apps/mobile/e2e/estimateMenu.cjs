@@ -3,14 +3,14 @@
  * the menu, not on the page. `estMore(p)` — the card is up (its «⋯» is there); `estAct(p, key)` opens «⋯» and presses the item
  * (`edit` | `client` (a row icon) | `template` | `pdf` | `revoke`); `estHas(p, key)` — the item is in the menu (it opens and closes «⋯»).
  * The main button «Отправить клиенту» stays on the page (`est-send`: the pinned bar on a phone, the top of the content from 820).
- * Prototype v2 (#2350): the estimate is the Object template — its «⋯» is the header's `estimate-screen-more`, and «PDF», «Изменить»,
+ * DS §12.11 (#2350): the estimate is the Object template — its «⋯» is the header's `estimate-screen-more`, and «PDF», «Изменить»,
  * «SMS», «Почта», «Ссылка» are icons of the row under the header (`est-act-pdf`, `est-act-edit`…), not menu items: `estAct`
  * presses the icon when it is on the page, else opens «⋯»; a dangerous item (`revoke`) is confirmed in the template's sheet.
  */
 const { pressEscUntilClosed } = require("./sheet.cjs");
 
 const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
-// the «⋯» of the estimate: the header's (v2 Object template) or the old card's
+// the «⋯» of the estimate: the header's (DS Object template) or the old card's
 const more = (p) => p.locator('[data-testid="estimate-screen-more"], [data-testid="est-more"]').locator("visible=true").first();
 
 async function estMore(p, timeout = 8000) {
@@ -34,7 +34,7 @@ async function estAct(p, key) {
   await vis(p, `est-act-${key}`).click();
   // the item runs once the menu is gone (menuPick)
   await p.getByTestId("menu-items").locator("visible=true").first().waitFor({ state: "hidden", timeout: 3000 });
-  // a dangerous item («Отозвать ссылку», red, last) asks first — the template's confirm sheet (v2 MoreButton)
+  // a dangerous item («Отозвать ссылку», red, last) asks first — the template's confirm sheet (DS MoreButton)
   if (DANGEROUS.has(key)) await vis(p, "tpl-confirm-yes").click();
 }
 const DANGEROUS = new Set(["revoke"]);
@@ -49,7 +49,7 @@ async function estHas(p, key) {
 }
 
 /**
- * The employee's pad on the estimate (v2 #2350): it lives in the section «Подпись» — opened by the main step «Подписать договор»
+ * The employee's pad on the estimate (DS #2350): it lives in the section «Подпись» — opened by the main step «Подписать договор»
  * (`est-countersign-main`) when the pad is not on the page yet. Returns the pad.
  */
 async function countersignPad(p, timeout = 8000) {
@@ -64,7 +64,7 @@ async function countersignPad(p, timeout = 8000) {
 }
 
 /**
- * The header's ⌄ (v2 ObjectHeader): the address, the facts, the margin and «Направление» live in its panel — `estDetails(p)` opens it
+ * The header's ⌄ (DS ObjectHeader): the address, the facts, the margin and «Направление» live in its panel — `estDetails(p)` opens it
  * when it is closed (`estimate-head-toggle`) and waits until it reads open.
  */
 async function estDetails(p, timeout = 8000) {

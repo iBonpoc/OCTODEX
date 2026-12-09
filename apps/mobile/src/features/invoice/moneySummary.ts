@@ -1,5 +1,5 @@
 /**
- * «Деньги» of prototype v2 (#2350, BUILD-SPEC §2.9, §2.10, §2.13; DESIGN.md «плитки 2×2 с пастелью»): the four tiles over the
+ * «Деньги» of DS §12.11 (#2350, BUILD-SPEC §2.9, §2.10, §2.13; DESIGN.md «плитки 2×2 с пастелью»): the four tiles over the
  * three lists — «Ждёт оплаты · Просрочено · Получено · Ещё выставить» — and the main step of an invoice by its state.
  * Pure; every sum goes through @octo/estimating-engine (rule 8), days are the company's (moneyLists / zone), never the phone's.
  * Unit-tested in test/moneySummary.test.ts.

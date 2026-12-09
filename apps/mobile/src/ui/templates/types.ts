@@ -1,5 +1,5 @@
 /**
- * Shared types of the prototype v2 templates and their parts (docs/design/BUILD-PLAN.md §1, wave 1, поток А).
+ * Shared types of the DS §12.11 templates and their parts (docs/design/BUILD-PLAN.md §1, wave 1, поток А).
  * ObjectHeader, IconRow, MainStep (поток Б), DayStrip (поток В) and the five screen templates (поток Г) take these.
  */
 import type { MenuItem } from "../overlays";

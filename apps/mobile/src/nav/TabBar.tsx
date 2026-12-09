@@ -24,10 +24,10 @@ import { buildAttention } from "@/features/attention";
 import { badgeText } from "@/ui/headerIconRules";
 
 /**
- * Phone: a bar across the bottom (56 + the safe area, visual v2 «Панель вкладок»), the 5 tabs of docs/specs/13 §2.1 — the same
+ * Phone: a bar across the bottom (56 + the safe area, DS §12.12 «Панель вкладок»), the 5 tabs of docs/specs/13 §2.1 — the same
  * for every role. Tablet/desktop: none — the side menu (SideNav, 13 §2.5) takes its place.
  * The active tab: the icon 22 and the word 12 in `accText`, no fill (v2; the floating glass pill with a yellow fill is gone).
- * Prototype v2: Главная · План · Клиенты · Деньги · Лиды; a section of «Ещё» (the avatar) lights none.
+ * DS §12.11: Главная · План · Клиенты · Деньги · Лиды; a section of «Ещё» (the avatar) lights none.
  */
 export function TabBar() {
   const store = useStore();
@@ -44,7 +44,7 @@ export function TabBar() {
   const [ask, setAsk] = useState<Href | null>(null);
   // the lit tab is the one the card was opened from (audit 12 §1); a search lights none (tabBarRule litSection)
   const own = litSection(tabRouteKey(segments.join("/")), activeSection(pathname, params, store.db, store.role), tabUnder(root));
-  // prototype v2: the money lists light «Деньги», a lead lights «Лиды»; a section of «Ещё» (the avatar) lights no tab;
+  // DS §12.11: the money lists light «Деньги», a lead lights «Лиды»; a section of «Ещё» (the avatar) lights no tab;
   // with a module's tab «План» is not a tab (#1487): the Plan opened from «Ещё» lights none
   const sec = tabOf(own, store.role, moduleTabs(store.db.company, store.role).length > 0, meIsSub(store.db));
   // every phone screen but forms, the signature, sign-in, /p and the legal texts (docs/specs/28)
@@ -103,7 +103,7 @@ function NavPill({ current: sectionNow, onGo, onGoHref, path }: { current: Secti
   const kb = useKeyboardHeight();
   // the core's tabs; a usable module's section (place «tab», founder 09.11 «Замеры») takes the place of «План», which goes
   // to «Ещё» — five tabs, not six (founder 16.11, #1487; DS §5.3)
-  // prototype v2 (BUILD-PLAN §2 п.2): a module's own tab stands where «План» was — only with the module on
+  // DS §12.11 (BUILD-PLAN §2 п.2): a module's own tab stands where «План» was — only with the module on
   const mods = moduleTabs(db.company, role);
   const core = tabs(role, mods.length > 0, meIsSub(db));
   type Item = { id: string; label: string; icon: (typeof core)[number]["icon"]; onPress: () => void };
@@ -121,7 +121,7 @@ function NavPill({ current: sectionNow, onGo, onGoHref, path }: { current: Secti
 
   const fade = component.tabBar.fade;
   return (
-    // visual v2 «Панель вкладок»: a bar across the width, 56 + the bottom zone, on the `tab` ground that the content fades into
+    // DS §12.12 «Панель вкладок»: a bar across the width, 56 + the bottom zone, on the `tab` ground that the content fades into
     // from the top; the icon 22 over the word 12; the active tab — the icon and the word in `accText`, NO fill under it
     <View
       pointerEvents="box-none"

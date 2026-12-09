@@ -151,12 +151,12 @@
 | `docs/audit/2026-11-11-screen-templates.md` | УСТАРЕЛ/ЗАМЕНЁН | 2026-11-10 | 143 | черновик шаблонов экранов 11.11; вид — только `GORIX-DS.md` (правило 32), шаблоны экранов — правило 29 |
 | `docs/design/BUILD-PLAN.md` | УСТАРЕЛ/ЗАМЕНЁН | 2026-12-02 | 103 | план сборки «живого прототипа по каркасам v2» (ветка design-2344, 20.11); заменён планом перестройки #2893 и `GORIX-DS.md` |
 | `docs/inputs/gpt-octo-brief-2026-11-02.md` | УСТАРЕЛ/ЗАМЕНЁН | 2026-11-03 | 743 | «рабочая гипотеза, не утверждено» (02.11); заменён `02-product-vision.md` и PRD |
-| `docs/notes/review-v2/ds-showcase/graphite-carryover.md` | УСТАРЕЛ/ЗАМЕНЁН | 2026-11-24 | 102 | перенос «Графита»; закрыто #3241 |
+| `design/gorix-ds/GORIX-DS.md §23а (#3862)` | УСТАРЕЛ/ЗАМЕНЁН | 2026-11-24 | 102 | перенос «Графита»; закрыто #3241 |
 | `docs/notes/review-v2/ds-showcase/proposal.md` | УСТАРЕЛ/ЗАМЕНЁН | 2026-11-24 | 136 | сравнение DS и «Графит»; закрыто #3241 |
 | `docs/prototypes/list-cards.html` | УСТАРЕЛ/ЗАМЕНЁН | 2026-11-05 | 1051 | макет карточек списков 05.11; списки теперь по правилу 12 (ListGroup, 26.11) |
 | `docs/specs/06-list-cards.md` | УСТАРЕЛ/ЗАМЕНЁН | 2026-12-02 | 375 | карточки списков 05.11; вид заменён правилом 12 (ListGroup, #3017/#3103) и DS §5.5 — сам помечен «в части вида — материал» |
-| `docs/specs/66-ds-founder-choice.md` | УСТАРЕЛ/ЗАМЕНЁН | 2026-12-02 | 133 | выбор между дизайн-системой и «Графитом» (23 упоминания «Графит»); закрыт решением #3241 — одна система |
-| `docs/ai/HANDOVER-2026-11-22-design-v2.md` | ДУБЛЬ | 2026-11-24 | 132 | ранняя версия docs/notes/review-v2/HANDOVER-design-v2.md (вердикт описи 25.11 — дубль) |
+| `design/gorix-ds/GORIX-DS.md §23а` | УСТАРЕЛ/ЗАМЕНЁН | 2026-12-02 | 133 | выбор между дизайн-системой и «Графитом» (23 упоминания «Графит»); закрыт решением #3241 — одна система |
+| `design/gorix-ds/GORIX-DS.md §23а (памятка удалена, #3862)` | ДУБЛЬ | 2026-11-24 | 132 | ранняя версия docs/notes/review-v2/HANDOVER-design-v2.md (вердикт описи 25.11 — дубль) |
 | `docs/notes/mac-2026-11-25/side-session-notes/HANDOVER-2412-design.md` | ДУБЛЬ | 2026-11-25 | 61 | точная копия docs/notes/review-v2/q10-gutters-menu/v3/HANDOVER.md |
 | `docs/notes/mac-2026-11-25/side-session-notes/HANDOVER-estimate-round3.md` | ДУБЛЬ | 2026-11-25 | 23 | точная копия docs/notes/review-v2/HANDOVER-estimate-round3.md |
 | `docs/notes/memory/gorix/feedback-founder-time-la.md` | ДУБЛЬ | 2026-11-24 | 9 | копия docs/notes/memory/gorix-octodex/feedback-founder-time-la.md |
@@ -223,16 +223,16 @@
 **Шаг 3. В архив (переезд без правки текста, около 300 файлов).**
 - `docs/ai/`: 7 памяток `HANDOVER-*`, `LOG.md`, `BOARD-archive.md`, `OLD-PR-TRIAGE-*`, `TEST-LIST-*`, `MAC-ENV-*` → `docs/archive/ai/`. Опись 25.11 требует сначала выписать из них уроки (`2026-11-25-board-lessons.md`, #2716); если выписка ещё не сделана — сначала она.
 - `docs/notes/mac-2026-11-25/` (81), `docs/notes/memory/` (41), исторические папки `docs/notes/review-v2/` (`q2`–`q9`, `round1`, `round2`, `raw-*.json`, `blue-depth`, `ds-showcase`, `k1-2381-*`, памятки — около 120 файлов) → `docs/notes/archive/`.
-- `docs/design/2026-11-20-direction/`, `docs/design/review-2026-11-21/`, `docs/design/BUILD-PLAN.md`, `SCREENS.md`, `wireframes*.html`, `visual-v1.html`, `accent-*.html`, `palette.html`, `object-cards.html`, `client-card.html` → `docs/archive/design-2026-11-21/`. В `docs/design/` остаются только файлы, на которые ссылается DS: `LAYOUT-RULES.md`, `SCREEN-SPECS.md`, `BUILD-SPEC.md`, `DS-V2-COMPLETENESS.md`, `visual-v2.html`. Их правила лучше перенести в `GORIX-DS.md`, а потом и их — в архив.
+- `docs/design/2026-11-20-direction/`, `docs/design/review-2026-11-21/`, `docs/design/BUILD-PLAN.md`, `SCREENS.md`, `wireframes*.html`, `visual-v1.html`, `accent-*.html`, `palette.html`, `object-cards.html`, `client-card.html` → `design/gorix-ds/GORIX-DS.md §23а (материалы 20–21.11 удалены, #3862)`. В `docs/design/` остаются только файлы, на которые ссылается DS: `LAYOUT-RULES.md`, `SCREEN-SPECS.md`, `BUILD-SPEC.md`, `design/gorix-ds/GORIX-DS.md §23а`, `design/gorix-ds/GORIX-DS.md §12.12`. Их правила лучше перенести в `GORIX-DS.md`, а потом и их — в архив.
 - `docs/audit/` старше 18.11 (полный аудит 11.11, `main-path*`, `estimate-editor*`, `screen-templates`, `decisions` 12.11, `db-2026-11-06`, `unslop`, `estimate-tokens-*`, `audit-handover`, `17-screens`, `18-roles`, `18-wide`) → `docs/audit/archive/`. Это снимки на дату, они остаются как история.
 - `design/review/` → `design/archive/styles-2026-11-03/review/`: это разбор тех же 12 стилевых прототипов.
 - `docs/03-prd/mvp-scope.md`, `00-decisions-for-founder.md`, `docs/inputs/gpt-octo-brief-2026-11-02.md`, `external-crm-entities-gap-analysis.md`, старые прототипы `docs/prototypes/` (`list-cards`, `list-filters`, `gutters-plan`, `gutters-windows`, `gutters-prices`, `doc-actions`, `price-update`, `gutters-ref`) → `docs/archive/`.
-- Спеки `06-list-cards.md` и `66-ds-founder-choice.md` → `docs/archive/` с шапкой «заменено правилом 12 / решением #3241» (так уже сделано со спекой 63).
+- Спеки `06-list-cards.md` и `design/gorix-ds/GORIX-DS.md §23а` → `docs/archive/` с шапкой «заменено правилом 12 / решением #3241» (так уже сделано со спекой 63).
 
 **Шаг 4. Дубли — удалить один экземпляр (нужно слово основателя, вопрос #2680).**
 - `docs/notes/memory/gorix/` — 10 файлов, точные копии `gorix-octodex/`.
 - `docs/notes/mac-2026-11-25/side-session-notes/HANDOVER-estimate-round3.md` и `HANDOVER-2412-design.md` — точные копии файлов в `review-v2/`.
-- `docs/ai/HANDOVER-2026-11-22-design-v2.md` — ранняя версия `docs/notes/review-v2/HANDOVER-design-v2.md`.
+- `design/gorix-ds/GORIX-DS.md §23а (памятка удалена, #3862)` — ранняя версия `docs/notes/review-v2/HANDOVER-design-v2.md`.
 Если удалять не хотят — пусть переезжают в архив вместе с папкой (шаг 3).
 
 **Шаг 5. Сироты.** 14 файлов (раздел 5а): `apps/mobile/AGENTS.md` (шаблон Expo от 03.11, его никто не читает), 11 «советов» и ревью в `review-v2/`, два макета. Оставить в архиве вместе с папками (шаг 3). `AGENTS.md` удалить по слову основателя или привязать: сослаться на него из `CLAUDE.md` или перенести в `.claude/rules/native.md` то, что в нём ещё нужно.
@@ -370,7 +370,7 @@
 | `docs/ai/DIRECTOR-START.md` | правило | 2026-11-14 | 2026-12-02 | 7 | 69 | 6 |
 | `docs/ai/DIRECTOR.md` | правило | 2026-11-04 | 2026-12-02 | 43 | 212 | 22 |
 | `docs/ai/HANDOVER-2026-11-21-leader21.md` | история | 2026-11-21 | 2026-11-21 | 1 | 74 | 14 |
-| `docs/ai/HANDOVER-2026-11-22-design-v2.md` | дубль | 2026-11-21 | 2026-11-24 | 2 | 132 | 3 |
+| `design/gorix-ds/GORIX-DS.md §23а (памятка удалена, #3862)` | дубль | 2026-11-21 | 2026-11-24 | 2 | 132 | 3 |
 | `docs/ai/HANDOVER-2026-11-22-leader22.md` | история | 2026-11-22 | 2026-11-22 | 1 | 78 | 11 |
 | `docs/ai/HANDOVER-2026-11-23-leader23.md` | история | 2026-11-22 | 2026-11-22 | 1 | 39 | 10 |
 | `docs/ai/HANDOVER-2026-11-24-leader24.md` | история | 2026-11-24 | 2026-11-24 | 1 | 80 | 12 |
@@ -391,7 +391,7 @@
 | `docs/archive/06-architecture.md` | история | 2026-11-03 | 2026-11-26 | 4 | 391 | 6 |
 | `docs/archive/09-design-system.md` | история | 2026-11-02 | 2026-12-02 | 10 | 104 | 15 |
 | `docs/archive/16-audit-2026-11-04.md` | история | 2026-11-04 | 2026-11-26 | 5 | 75 | 6 |
-| `docs/archive/63-graphite-inventory.md` | история | 2026-11-20 | 2026-12-02 | 4 | 451 | 5 |
+| `design/gorix-ds/GORIX-DS.md §23а` | история | 2026-11-20 | 2026-12-02 | 4 | 451 | 5 |
 | `docs/archive/README.md` | история | 2026-11-26 | 2026-12-02 | 5 | 16 | 4 |
 | `docs/archive/design-DESIGN-yaml-2026-11-21.md` | история | 2026-11-21 | 2026-12-02 | 3 | 77 | 1 |
 | `docs/audit/2026-11-11-agent-playbook.md` | устарел | 2026-11-10 | 2026-11-10 | 1 | 188 | 4 |
@@ -455,7 +455,7 @@
 | `docs/design/2026-11-20-direction/06-decision.md` | история | 2026-11-21 | 2026-11-21 | 1 | 19 | 10 |
 | `docs/design/BUILD-PLAN.md` | устарел | 2026-11-21 | 2026-12-02 | 3 | 103 | 8 |
 | `docs/design/BUILD-SPEC.md` | живой | 2026-11-21 | 2026-12-02 | 3 | 224 | 10 |
-| `docs/design/DS-V2-COMPLETENESS.md` | живой | 2026-11-21 | 2026-12-02 | 6 | 516 | 14 |
+| `design/gorix-ds/GORIX-DS.md §23а` | живой | 2026-11-21 | 2026-12-02 | 6 | 516 | 14 |
 | `docs/design/LAYOUT-RULES.md` | живой | 2026-11-21 | 2026-12-02 | 4 | 133 | 23 |
 | `docs/design/README.md` | живой | 2026-11-25 | 2026-12-02 | 3 | 44 | 3 |
 | `docs/design/SCREEN-SPECS.md` | живой | 2026-11-21 | 2026-12-02 | 4 | 434 | 11 |
@@ -480,8 +480,8 @@
 | `docs/design/review-2026-11-21/12-prototype-audit.md` | история | 2026-11-21 | 2026-11-21 | 1 | 123 | 2 |
 | `docs/design/review-2026-11-21/report.html` | история | 2026-11-21 | 2026-11-21 | 1 | 124 | 6 |
 | `docs/design/visual-v1.html` | история | 2026-11-21 | 2026-11-21 | 1 | 470 | 1 |
-| `docs/design/visual-v2.html` | живой | 2026-11-21 | 2026-11-21 | 1 | 709 | 33 |
-| `docs/design/wireframes-v2.html` | история | 2026-11-21 | 2026-11-21 | 1 | 948 | 5 |
+| `design/gorix-ds/GORIX-DS.md §12.12` | живой | 2026-11-21 | 2026-11-21 | 1 | 709 | 33 |
+| `design/gorix-ds/GORIX-DS.md §12.11` | история | 2026-11-21 | 2026-11-21 | 1 | 948 | 5 |
 | `docs/design/wireframes.html` | история | 2026-11-21 | 2026-11-21 | 1 | 559 | 9 |
 | `docs/guides/README.md` | правило | 2026-11-25 | 2026-11-25 | 1 | 11 | 0 |
 | `docs/guides/apple-google-setup.md` | живой | 2026-11-18 | 2026-11-18 | 1 | 91 | 3 |
@@ -556,33 +556,33 @@
 | `docs/notes/mac-2026-11-25/flows/pr2339-back-gesture-signature.md` | история | 2026-11-25 | 2026-11-25 | 1 | 6 | 1 |
 | `docs/notes/mac-2026-11-25/flows/t1a-zamer-1-address.md` | история | 2026-11-25 | 2026-11-25 | 1 | 8 | 1 |
 | `docs/notes/mac-2026-11-25/flows/t1ab-zamer-calibration-main.md` | история | 2026-11-25 | 2026-11-25 | 1 | 7 | 1 |
-| `docs/notes/mac-2026-11-25/review-v2/blue-depth/prototype.html` | история | 2026-11-25 | 2026-11-25 | 1 | 562 | 0 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/brand.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/buttons.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/choose.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/colors.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/datetime.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/dev.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/fields.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/figures.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/gestures.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/graphite.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/haptics.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/header.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/icons.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/lists.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/menu.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 26 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/motion.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/notices.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/sheets.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/spacing.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/statuses.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/text.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/tpl-calendar.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/tpl-editor.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/tpl-list.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/tpl-object.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
-| `docs/notes/mac-2026-11-25/review-v2/ds-showcase/mock/tpl-overview.html` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 562 | 0 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 26 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а (материалы удалены, #3862)` | история | 2026-11-25 | 2026-11-25 | 1 | 0 | 2 |
 | `docs/notes/mac-2026-11-25/shots/calibration.md` | история | 2026-11-25 | 2026-11-25 | 1 | 40 | 3 |
 | `docs/notes/mac-2026-11-25/shots/pr2196/spec.json` | история | 2026-11-25 | 2026-11-25 | 1 | 17 | 0 |
 | `docs/notes/mac-2026-11-25/shots/pr2260/spec.json` | история | 2026-11-25 | 2026-11-25 | 1 | 21 | 0 |
@@ -670,7 +670,7 @@
 | `docs/notes/review-v2/ds-showcase/council-ds-designer.md` | история | 2026-11-24 | 2026-11-24 | 1 | 98 | 2 |
 | `docs/notes/review-v2/ds-showcase/council-ios-dev.md` | история | 2026-11-24 | 2026-11-24 | 1 | 87 | 2 |
 | `docs/notes/review-v2/ds-showcase/council-newcomer.md` | история | 2026-11-24 | 2026-11-24 | 1 | 65 | 2 |
-| `docs/notes/review-v2/ds-showcase/graphite-carryover.md` | устарел | 2026-11-24 | 2026-11-24 | 1 | 102 | 11 |
+| `design/gorix-ds/GORIX-DS.md §23а (#3862)` | устарел | 2026-11-24 | 2026-11-24 | 1 | 102 | 11 |
 | `docs/notes/review-v2/ds-showcase/index.json` | история | 2026-11-24 | 2026-11-24 | 1 | 57 | 1 |
 | `docs/notes/review-v2/ds-showcase/inventory.md` | история | 2026-11-24 | 2026-11-24 | 1 | 158 | 1 |
 | `docs/notes/review-v2/ds-showcase/mapping.md` | история | 2026-11-24 | 2026-11-24 | 1 | 349 | 4 |
@@ -889,7 +889,7 @@
 | `docs/specs/59-store-build-wave1.md` | правило | 2026-11-17 | 2026-11-17 | 1 | 88 | 2 |
 | `docs/specs/61-gutters-prices.md` | правило | 2026-11-17 | 2026-11-19 | 2 | 95 | 3 |
 | `docs/specs/62-subscription-apple.md` | правило | 2026-11-18 | 2026-11-18 | 3 | 456 | 2 |
-| `docs/specs/66-ds-founder-choice.md` | устарел | 2026-11-25 | 2026-12-02 | 2 | 133 | 2 |
+| `design/gorix-ds/GORIX-DS.md §23а` | устарел | 2026-11-25 | 2026-12-02 | 2 | 133 | 2 |
 | `docs/specs/67-gutters-flow.md` | правило | 2026-11-25 | 2026-12-02 | 19 | 222 | 3 |
 | `docs/specs/68-lists-objects.md` | правило | 2026-11-25 | 2026-11-27 | 8 | 327 | 1 |
 | `docs/specs/69-showcase-live.md` | правило | 2026-11-26 | 2026-12-02 | 5 | 232 | 1 |

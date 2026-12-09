@@ -16,7 +16,7 @@ exports.run = async (h) => {
     await p.mouse.up();
   };
   /** the big value above the tape */
-  const value = async () => (await tid("quick-length-tape-value").innerText()).replace(/\s+/g, " ").trim();
+  const value = async () => (await tid("quick-length-tape").getAttribute("data-value")).replace(/\s+/g, " ").trim();
   /** a length as the tape writes it («25′ 6″», «25′ 6 3/8″», «7/16″») in sixteenths of an inch */
   const s16 = (t) => {
     const ft = Number((t.match(/(\d+)′/) || [0, 0])[1]);
