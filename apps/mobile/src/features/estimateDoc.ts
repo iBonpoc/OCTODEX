@@ -319,15 +319,24 @@ export function shownQty(q: CustomLine["quantity"]): string {
 /** a length in feet as a US contractor writes it on the drawing, to 1/16″: 40.4167 → «40′ 5″», 8.7656 → «8′ 9 3/16″»,
  *  0.75 → «9″», 12 → «12′» (founder 11.11, G-15, #1733: «показывать как на чертеже, без округления; допустимо до 1/16″»).
  *  The same notation as the drawing of a trade module; the core does not import a module, so it has its own. */
-const EIGHTHS = ["", "⅛", "¼", "⅜", "½", "⅝", "¾", "⅞"] as const;
+/** a fraction of an inch in sixteenths (1–15), in digits and lowest terms: 4 → «1/4», 6 → «3/8», 3 → «3/16» (DS §11 п.20, #3974) */
+function fracDigits(k16: number): string {
+  let n = k16;
+  let d = 16;
+  while (n % 2 === 0 && d > 1) {
+    n /= 2;
+    d /= 2;
+  }
+  return `${n}/${d}`;
+}
 export function feetInches(feet: number): string {
   const e = Math.max(0, Math.round(feet * 12 * 16));
   const n = Math.floor(e / 16);
   const k = e % 16;
   const ft = Math.floor(n / 12);
   const i = n % 12;
-  const frac = k % 2 === 0 ? (EIGHTHS[k / 2] ?? "") : `${k}/16`;
-  const ins = !i && !k ? "" : !frac ? String(i) : !i ? frac : frac.length === 1 ? `${i}${frac}` : `${i} ${frac}`;
+  const frac = k ? fracDigits(k) : "";
+  const ins = !i && !k ? "" : !frac ? String(i) : !i ? frac : `${i} ${frac}`;
   if (ft === 0) return `${ins || "0"}″`;
   return ins ? `${ft}′ ${ins}″` : `${ft}′`;
 }
