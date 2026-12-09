@@ -157,7 +157,7 @@ export default function CreditNoteScreen() {
             </T>
           </View>
         </RowView>
-        {n.status === "open" ? (
+        {n.status === "open" && (n.autoCredit || age > 0) ? (
           <View testID="cn-age">
             <T v="caption" tone="mut">
               {n.autoCredit ? t("cn.autoOn") : t("cn.age", { n: age })}
