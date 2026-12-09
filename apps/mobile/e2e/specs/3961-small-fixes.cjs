@@ -1,5 +1,5 @@
 /**
- * e2e 3780-small — пачка 5 разбора #3780 (мелкие по экранам). Every view. Found by testID / role.
+ * e2e 3961-small — пачка 5 разбора #3780 (мелкие по экранам). Every view. Found by testID / role.
  * 1. «Настройки»: in the developer mode its own group at the bottom — a visible switch «Режим разработчика» and «Дизайн-система»
  *    (#3707); the switch off — the group and the row go, «Вернуть» brings them back.
  * 2. «Дубль клиента»: the decision is one pair — «Не дубль» on the left, «Слить» on the right (DS §7.3); «Открыть …» under it.
