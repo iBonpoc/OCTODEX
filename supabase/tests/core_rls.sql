@@ -101,6 +101,11 @@ $$;
 create function tst.today(p_company uuid default 'ca000000-0000-0000-0000-000000000000') returns date language sql stable security definer set search_path = '' as $$
   select (now() at time zone c.timezone)::date from public.companies c where c.id = p_company;
 $$;
+-- noon of the company's day + p_days (#3912, CHECKS §9 п.7): a visit «today / tomorrow / in 3 days» that does not slide
+-- across the company's midnight with the real clock (now() + N days at 23:59:50 LA is «tomorrow» a few seconds later)
+create function tst.noon(p_days int default 0, p_company uuid default 'ca000000-0000-0000-0000-000000000000') returns timestamptz language sql stable security definer set search_path = '' as $$
+  select ((tst.today(p_company) + p_days) + time '12:00') at time zone c.timezone from public.companies c where c.id = p_company;
+$$;
 -- the client link of an estimate: since 20261110030000 the links live in app.estimate_tokens (spec 35 §4е), never in the row
 create function tst.set_token(p_id uuid, p_token text) returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -1196,7 +1201,8 @@ begin
     insert into public.properties (id, company_id, customer_id, address_line1, address_city, stories) values (v_p, 'ca000000-0000-0000-0000-000000000000', v_c, k || ' Gate St', 'Pasadena', 1);
     insert into public.property_secrets (company_id, property_id, gate_code) values ('ca000000-0000-0000-0000-000000000000', v_p, '#' || k || '42');
     insert into public.jobs (id, company_id, title, customer_id, property_id, status) values (v_j, 'ca000000-0000-0000-0000-000000000000', 'Gate job ' || k, v_c, v_p, 'draft'); update public.jobs set status = 'scheduled' where id = v_j;
-    insert into public.visits (id, company_id, job_id, starts_at) values (v_v, 'ca000000-0000-0000-0000-000000000000', v_j, now() + (plan[k][1] || ' days')::interval);
+    -- noon of the company's day (#3912): never now(), which crosses the company's midnight while the run goes
+    insert into public.visits (id, company_id, job_id, starts_at) values (v_v, 'ca000000-0000-0000-0000-000000000000', v_j, tst.noon(plan[k][1]::int));
     insert into public.visit_assignees (company_id, visit_id, user_id) values ('ca000000-0000-0000-0000-000000000000', v_v, 'a0000000-0000-0000-0000-000000000003');
     if plan[k][2] = 'cancelled' then perform public.cancel_visit(v_v, 'we_cancelled'); end if;
   end loop;
@@ -1281,8 +1287,10 @@ update public.visits set status = 'en_route' where id = 'f2000000-0000-4000-8000
 select tst.ok((select status from public.visits where id = 'f2000000-0000-4000-8000-000000000001') = 'en_route', 'tech: "on my way" still works');
 -- a server job (no user) may move a visit: the guard is only for people
 :as_super
+-- (#3912: compared with its own time before, never with now() — the clock is not the test's)
+select starts_at as t20_v3_at from public.visits where id = 'f2000000-0000-4000-8000-000000000003' \gset
 update public.visits set starts_at = starts_at + interval '1 hour' where id = 'f2000000-0000-4000-8000-000000000003';
-select tst.ok((select count(*) from public.visits where id = 'f2000000-0000-4000-8000-000000000003' and starts_at > now() + interval '3 days') = 1, 'no user (server, cron): the visit moves');
+select tst.ok((select count(*) from public.visits where id = 'f2000000-0000-4000-8000-000000000003' and starts_at = :'t20_v3_at'::timestamptz + interval '1 hour') = 1, 'no user (server, cron): the visit moves');
 -- sales read a code as a tech does, on the visit day of their own (Р-3, 20261117568000; T434): not a tech's visit in 3 days
 reset role; set request.jwt.claim.sub = 'a0000000-0000-0000-0000-000000000005'; set role authenticated;
 select tst.ok(tst.cnt($q$select 1 from public.property_secrets where property_id = 'd2000000-0000-4000-8000-000000000003'$q$) = 0, 'sales: no code of a visit that is not theirs');
@@ -18531,7 +18539,7 @@ begin
       insert into public.leads (id, company_id, source_id, contact_name, phone, customer_id, property_id)
       values (v_l, 'ca000000-0000-0000-0000-000000000000', v_src, 'T434 Lead ' || k, '(818) 555-434' || k, v_c, v_p);
       insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at)
-      values (v_v, 'ca000000-0000-0000-0000-000000000000', v_l, v_p, 'inspection', now() + (plan[k][1] || ' days')::interval);
+      values (v_v, 'ca000000-0000-0000-0000-000000000000', v_l, v_p, 'inspection', tst.noon(plan[k][1]::int));
       insert into public.visit_assignees (company_id, visit_id, user_id) values ('ca000000-0000-0000-0000-000000000000', v_v, 'a0000000-0000-0000-0000-000000000005');
       if plan[k][2] = 'c' then perform public.cancel_visit(v_v, 'we_cancelled'); end if;
     end if;
@@ -18556,7 +18564,11 @@ select tst.ok(tst.cnt($q$select 1 from public.property_secrets where property_id
 select tst.ok(tst.cnt($q$select 1 from public.property_secrets where property_id = 'd4340000-0000-4000-8000-000000000001'$q$) = 0, 'T434 sales: a removed code — no, even on the visit day');
 select tst.ok(not app.can_see_gate_code('d4340000-0000-4000-8000-000000000004') and app.can_see_gate_code('d4340000-0000-4000-8000-000000000002'),
   'T434 app.can_see_gate_code: sales by the visit window');
--- the code of another property: the tech's rule is unchanged (T20: his visit today)
+-- the code of another property: the tech's rule is unchanged (T20: his visit today). T20 made that visit long before
+-- this line — the company's day may have turned since (#3912: red at 08:00 UTC): the owner puts it on today's noon again
+-- (rolled back with T434)
+:as_owner_a
+update public.visits set starts_at = tst.noon(0) where id = 'f2000000-0000-4000-8000-000000000001';
 :as_tech_a
 select tst.ok(tst.cnt($q$select 1 from public.property_secrets where property_id = 'd2000000-0000-4000-8000-000000000001'$q$) = 1, 'T434 the tech: his visit today → the code, as before');
 select tst.ok(tst.cnt($q$select 1 from public.property_secrets where property_id::text like 'd4340000%'$q$) = 0, 'T434 the tech: not the codes of sales'' inspections');
