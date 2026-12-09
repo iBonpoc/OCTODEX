@@ -7,7 +7,7 @@ import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./m
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
-import { avoidBehavior } from "./keyboard";
+import { avoidBehavior, useWebKeyboardBox } from "./keyboard";
 import { GestureDetector, GestureHandlerRootView, GestureStateManager, State, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import { menuPick } from "./menuPick";
 import { exitDuration, scrimLevel, swipeCloses, swipeStart, swipeStep, type SwipeState } from "./sheetSwipe";
@@ -398,7 +398,11 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const { t } = useI18n();
-  const { height: winH } = useWindowDimensions();
+  const { height: windowH } = useWindowDimensions();
+  // #3847: a phone browser's keyboard shrinks (and Safari pans) the visual viewport only — the sheet takes what it leaves
+  // (KeyboardAvoidingView does nothing on the web); native: null, KeyboardAvoidingView does it
+  const kb = useWebKeyboardBox(visible);
+  const winH = kb ? kb.height : windowH;
   // the help page (DS Б1): the content stays mounted under it (its state is kept), its scroll is given back on «‹»
   const [helpPage, setHelpPage] = useState<HelpPage>(helpClosed);
   const bodyRef = useRef<ScrollViewInstance>(null);
@@ -784,6 +788,16 @@ export function Sheet({
   const scrimFollow = useAnimatedStyle(() => {
     return { opacity: fade.value * scrimLevel(drag.value, sheetH.value || winH) };
   });
+  // #3847 (web): the keyboard came up or Safari panned — the field being typed in is brought back into the sheet's body
+  useEffect(() => {
+    if (!kb || typeof document === "undefined") return;
+    const id = requestAnimationFrame(() => {
+      const el = document.activeElement as HTMLElement | null;
+      const root = rootRef.current as unknown as HTMLElement | null;
+      if (el && root instanceof Element && root.contains(el)) el.scrollIntoView?.({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [kb]);
   const fullH = winH - insets.top - space[2];
   const maxH = full || height === "large" ? fullH : height === "medium" ? winH * component.sheetMediumRatio : winH * component.sheetHeightRatio;
   return (
@@ -799,7 +813,9 @@ export function Sheet({
         // 820/1280: the centred sheet keeps clear of the home indicator too (docs/specs/32) — without one, as before;
         // the phone sheet runs to the edge
         // 820/1280: the window never comes closer than space[8] to the window's top and bottom (DS Б1); its body scrolls inside
-        style={{ flex: 1, justifyContent: wide ? "center" : "flex-end", alignItems: "center", paddingTop: insets.top + (wide ? space[8] : space[2]), paddingBottom: wide ? insets.bottom + space[8] : 0 }}
+        style={[{ flex: 1, justifyContent: wide ? "center" : "flex-end", alignItems: "center", paddingTop: insets.top + (wide ? space[8] : space[2]), paddingBottom: wide ? insets.bottom + space[8] : 0 },
+          // #3847 (web): the keyboard is up — the layer is the part of the window the keys leave, wherever Safari has panned it
+          kb ? { position: "absolute", left: 0, right: 0, top: kb.top, height: kb.height, flex: 0, paddingBottom: wide ? space[8] : 0 } : null]}
       >
         <Animated.View
           entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
@@ -836,7 +852,8 @@ export function Sheet({
               borderBottomRightRadius: wide ? component.sheetRadius : 0,
               padding: space[4],
               paddingTop: wide ? space[4] : 0,
-              paddingBottom: wide ? space[4] : insets.bottom + space[4],
+              // the keyboard up (web, #3847): no home indicator under the sheet — the keys are there
+              paddingBottom: wide ? space[4] : (kb ? 0 : insets.bottom) + space[4],
               // the phone sheet is as wide as the screen: in landscape its rows keep clear of the notch (docs/specs/32)
               paddingLeft: wide ? space[4] : Math.max(insets.left, space[4]),
               paddingRight: wide ? space[4] : Math.max(insets.right, space[4]),

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { Keyboard, Platform } from "react-native";
+import { keyboardBox, type KeyboardBox } from "./keyboardRule";
+
+export type { KeyboardBox };
 
 /** Height of the on-screen keyboard (0 when hidden). iOS reports before the animation, Android after. */
 export function useKeyboardHeight(): number {
@@ -31,6 +34,28 @@ export function useKeyboardHeight(): number {
     };
   }, []);
   return h;
+}
+
+export function useWebKeyboardBox(active = true): KeyboardBox | null {
+  const [box, setBox] = useState<KeyboardBox | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== "web" || !active) return;
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    const on = () => {
+      const b = keyboardBox(window.innerHeight, vv);
+      setBox((o) => (o?.top === b?.top && o?.height === b?.height ? o : b));
+    };
+    vv.addEventListener("resize", on);
+    vv.addEventListener("scroll", on);
+    on();
+    return () => {
+      vv.removeEventListener("resize", on);
+      vv.removeEventListener("scroll", on);
+      setBox(null);
+    };
+  }, [active]);
+  return box;
 }
 
 /** KeyboardAvoidingView behaviour per platform (iOS pads, Android shrinks). */
