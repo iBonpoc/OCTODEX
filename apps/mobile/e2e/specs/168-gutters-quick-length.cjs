@@ -114,11 +114,14 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "3/8", "the tape pulled six marks (three eighths): ⅜");
   h.expect((await field("quick-length-ft").inputValue()) === ft0 && (await field("quick-length-in").inputValue()) === in0, "the feet and inches stay");
   await h.shot("tape");
-  // the arrows step one mark (1/16″): ⅜ → 7/16 → ⅜; the big value above follows
-  await tid("quick-length-tape-more").getByRole("button").click();
+  // #3917: no arrows ‹ › under the tape (mock-up v3) — one mark (1/16″) is a key on the tape (VoiceOver: «adjustable», increment/decrement);
+  // ⅜ → 7/16 → ⅜; the big value above follows
+  h.expect((await tid("quick-length-tape-more").count()) === 0 && (await tid("quick-length-tape-less").count()) === 0, "no arrows under the tape (#3917)");
+  await tid("quick-length-tape").focus();
+  await p.keyboard.press("ArrowRight");
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "7/16", "→ one mark longer: 7/16");
   h.expect(/6 7\/16″/.test(await tid("quick-length-tape").getAttribute("data-value")), "the big value says 6 7/16″");
-  await tid("quick-length-tape-less").getByRole("button").click();
+  await p.keyboard.press("ArrowLeft");
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "3/8", "← one mark shorter: ⅜");
   // the tape says the whole length at every inch: «25′ 6″», «25′ 7″» … (founder 09.11)
   const marks = await tid("quick-length-tape").locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
@@ -188,8 +191,9 @@ exports.run = async (h) => {
     await pickUnit("мм");
     await field("quick-length-mm").fill("1000");
     // the metric tape: millimetre marks — two marks longer, 1002 mm in the field; back
-    await tid("quick-length-tape-more").getByRole("button").click();
-    await tid("quick-length-tape-more").getByRole("button").click();
+    await tid("quick-length-tape").focus();
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("ArrowRight");
     await waitFor(async () => (await field("quick-length-mm").inputValue()) === "1002", "the mm tape: two marks → 1002 mm");
     h.expect(/1,002 мм/.test(await tid("quick-length-tape").getAttribute("data-value")), "the big value says 1,002 mm");
     await field("quick-length-mm").fill("1000");

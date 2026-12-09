@@ -211,13 +211,11 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID }: { e: LenEntry; i
         scale={metric ? MM_SCALE : unit === "in" ? SIXTEENTHS_SCALE_IN : SIXTEENTHS_SCALE}
         readout={text}
         onMarks={e.pull}
-        pill={false}
         centreText={text}
         sides={!metric}
         testID={`${id}-tape`}
         short={short}
         label={t(k("pull"))}
-        stepLabels={{ less: t(k("pullLess"), { step: metric ? "1 mm" : "1/16″" }), more: t(k("pullMore"), { step: metric ? "1 mm" : "1/16″" }) }}
       />
     </>
   );
