@@ -17,6 +17,7 @@ import { Card, Divider, Empty, FieldGroup, ListRow, RowView, SectionTitle } from
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { StatusNote } from "@/ui/statusNote";
 import { OptionRows } from "@/ui/optionRow";
+import { SelectField } from "@/ui/selectField";
 
 /** «Без направления» in the list */
 const NONE = "__none";
@@ -46,7 +47,22 @@ export function ServiceCategoryRow({
   const Box = bare ? View : Card;
   return (
     <Box>
-      <ListRow title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : () => setOpen(true)} />
+      {bare ? (
+        // #3985 (design review #3970): in a form the direction is a field among fields — the menu field in its frame, «›» opens the
+        // list below (DS §9б.2 `opens="list"`); a record's card keeps its row
+        <SelectField<string>
+          testID="dir-field"
+          label={t("dir.title")}
+          items={[{ key: (value as string) ?? NONE, label }]}
+          value={(value as string) ?? NONE}
+          onChange={() => {}}
+          onOpen={() => setOpen(true)}
+          opens="list"
+          disabled={fixed}
+        />
+      ) : (
+        <ListRow title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : () => setOpen(true)} />
+      )}
       <Sheet visible={open} onClose={() => setOpen(false)} title={t("dir.title")}>
         {/* the sheet's one question — rows, a tap picks and closes, `CheckMark` at the chosen (spec 56 §3 row 5) */}
         <OptionRows<string>
