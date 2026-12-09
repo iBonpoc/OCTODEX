@@ -272,7 +272,8 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
   const len = edited.current ? read.len : canon.current;
   const lastLen = useRef(drawn);
   if (len !== null) lastLen.current = len;
-  const typedNow = edited.current ? read.len : null;
+  // #3929: a unit picked after typing moves the typed length into `canon` — it is still the one typed, not the drawn one
+  const typedNow = edited.current ? read.len : canon.current !== drawn ? canon.current : null;
   useEffect(() => { onTyped?.(typedNow); }, [typedNow]); // eslint-disable-line react-hooks/exhaustive-deps -- reports the value only
   const focus = (f: LenField) => setFocusN((n) => ({ ...n, [f]: (n[f] ?? 0) + 1 }));
   const set = (patch: LenVals) => {

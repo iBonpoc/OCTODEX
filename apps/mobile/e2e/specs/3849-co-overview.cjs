@@ -6,7 +6,8 @@
  *   «Черновик: 1 · Отправлены, ждут ответа: 1» apart; a row opens the change order's card;
  * - the job's «Смета + доп.» is said once — in «Сейчас», never in the section;
  * - the tech: the same rows (he finds his own — «Сметы» is hidden from him), no «$» anywhere in the section;
- * - a done job (j4, the demo's approved change order): the row is there, no button to add (Р4 waits for #3868).
+ * - a completed job (j4, the demo's approved change order): the row is there and the button to add too (#3868, decision #3860);
+ *   a closed one (the server's jobs.status 'closed', Job.closed): the row, no button to add (change_order_job_closed).
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 
@@ -71,9 +72,19 @@ exports.run = async (h) => {
   await h.shot("tech");
   await h.seed("octo.role.v1", "director");
 
-  // a done job: the row, no button to add
+  // a completed job (#3868, decision #3860): the row and the button to add
   await h.go("/job/j4");
   await tid("job-ov-co").waitFor({ timeout: 8000 });
-  h.expect((await count("job-ov-co-co-demo-1")) === 1, "done job: its change order on «Обзор»");
-  h.expect((await count("job-ov-co-more")) + (await count("job-ov-co-add")) === 0, "done job: no button to add");
+  h.expect((await count("job-ov-co-co-demo-1")) === 1, "completed job: its change order on «Обзор»");
+  h.expect((await count("job-ov-co-more")) + (await count("job-ov-co-add")) === 1, "completed job: the button to add is there (#3868)");
+  // a closed one (the server's 'closed'): the row, no button to add (change_order_job_closed)
+  {
+    const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j4" ? { ...j, closed: true } : j));
+    await h.seed(KEY, raw);
+  }
+  await h.go("/job/j4");
+  await tid("job-ov-co").waitFor({ timeout: 8000 });
+  h.expect((await count("job-ov-co-co-demo-1")) === 1, "closed job: its change order on «Обзор»");
+  h.expect((await count("job-ov-co-more")) + (await count("job-ov-co-add")) === 0, "closed job: no button to add");
 };
