@@ -22804,6 +22804,15 @@ reset role; select tst.co_as('621', '12'); set role authenticated;
 select tst.ok((tst.cn_approve('621', 'a1', -30000) ->> 'credit_cents') = '30000', 'T604 an ACH on its way: the $300.00 is a credit note');
 reset role;
 select tst.ok((select total_cents = 100000 from public.invoices where id = :'t604p_fin'), 'T604 … the final stays $1,000.00');
+-- nothing received yet: the note is no money to give back (security-check Ж-а: never above the job's overpayment)
+insert into public.payments (company_id, invoice_id, customer_id, method, amount_cents, status, idempotency_key) values
+  (tst.co_id('621', '01'), (select id from public.invoices where job_id = tst.co_id('621', '31') and kind = 'final'), tst.co_id('621', '21'), 'cash', 1, 'succeeded', 'k-t604-cent');
+select tst.co_as('621', '11'); set role authenticated;
+select tst.fails_like(format($q$select public.credit_note_refund(%L, %L, 1, 'x', 'key-t604-0001')$q$,
+                             (select id from public.credit_notes where job_id = tst.co_id('621', '31')),
+                             (select id from public.payments where idempotency_key = 'k-t604-cent')),
+                      '%refund_above_available%', 'T604 the ACH not come yet: no refund by the note (the job is not overpaid)');
+reset role;
 rollback;
 \echo 'T604 С19.d the order of the minus: unbilled, the final''s unpaid part, the credit note ok'
 
@@ -22858,6 +22867,11 @@ reset role; select tst.co_as('608', '12'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.credit_note_refund(%L, %L, 1000, 'x', 'key-t606-0001')$q$, :'t606_cn', tst.cn_pay(:'t606_fin'))) = '42501 ',
               'T606 the office does not refund (owner/admin only, spec 35 §4в)');
 select tst.ok((public.credit_note_apply(:'t606_cn', tst.co_id('608', 'b1'), 1000) ->> 'applied_cents') = '1000', 'T606 the office credits');
+reset role; select tst.co_as('608', '15'); set role authenticated;
+select tst.ok((select count(*) = 1 from public.credit_notes where id = :'t606_cn'), 'T606 sales of the deal sees its credit note');
+reset role; select tst.co_as('608', '16'); set role authenticated;
+select tst.ok((select count(*) = 0 from public.credit_notes) and (select count(*) = 0 from public.credit_applications),
+              'T606 sales not of the deal sees none (as invoices, decision #2075 — security-check Б1)');
 reset role; select tst.co_as('602', '11'); set role authenticated;
 select tst.ok((select count(*) = 0 from public.credit_notes where id = :'t606_cn'), 'T606 another company''s owner sees nothing');
 select tst.ok(tst.co_err(format($q$select public.credit_note_apply(%L, %L, 1000)$q$, :'t606_cn', tst.co_id('608', 'b1'))) = '42501 ', 'T606 … and credits nothing');
@@ -23137,6 +23151,20 @@ update public.companies set closed_at = now() where id = tst.co_id('619', '01');
 set local session_replication_role = origin;
 select tst.co_as('619', '11'); set role authenticated;
 select tst.ok(tst.co_err(format($q$select public.credit_note_auto(%L, true)$q$, :'t616_cn')) = '42501 ', 'T616 a closed company: no door');
+reset role;
+rollback;
+-- #3933: the merge of two clients takes the credit notes to the kept card — «Зачесть» into its invoices works after it
+begin;
+select tst.co_fix('622', true, 100000);
+select tst.co_inv('622', 'final', 100000, 100000);
+insert into public.customers (id, company_id, display_name) values (tst.co_id('622', 'c1'), tst.co_id('622', '01'), 'T622 Kept');
+insert into public.invoices (id, company_id, customer_id, kind, status, subtotal_cents, total_cents, sent_at) values
+  (tst.co_id('622', 'b1'), tst.co_id('622', '01'), tst.co_id('622', 'c1'), 'standalone', 'sent', 50000, 50000, now());
+reset role; select tst.co_as('622', '11'); set role authenticated;
+select tst.cn_approve('622', 'a1', -20000) ->> 'credit_note_id' as t616m_cn \gset
+select public.merge_customers(tst.co_id('622', 'c1'), tst.co_id('622', '21'));
+select tst.ok((select customer_id = tst.co_id('622', 'c1') from public.credit_notes where id = :'t616m_cn'), 'T616 #3933 the merge moves the credit note');
+select tst.ok((public.credit_note_apply(:'t616m_cn', tst.co_id('622', 'b1'), 20000) ->> 'applied_cents') = '20000', 'T616 … and «Зачесть» into the kept card''s invoice works');
 reset role;
 rollback;
 \echo 'T616 the credit note''s job, a closed company ok'

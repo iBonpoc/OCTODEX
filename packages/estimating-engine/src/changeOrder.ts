@@ -28,6 +28,9 @@ export interface JobInvoiceLike {
   processing?: boolean;
   /** its due date is past (the company's day; spec 82 §14.3 Ф4, С21) */
   overdue?: boolean;
+  /** #3867: the sum of its payments on their way — a final holds them (its floor and its shrink: the server's
+   *  change_order_approve_as); a deposit / progress invoice is never credited past them (step 3а) */
+  pendingCents?: number;
 }
 
 /** the kinds that bill the contract (a standalone invoice is outside it, decision 12.11) */
@@ -59,7 +62,7 @@ const billing = (invoices: readonly JobInvoiceLike[]) =>
  * does not hold the floor.
  */
 export function changeOrderFloorCents(invoices: readonly JobInvoiceLike[]): number {
-  return billing(invoices).reduce((s, i) => s + (i.kind === "final" ? Math.min(i.paidCents, i.totalCents) : i.totalCents), 0);
+  return billing(invoices).reduce((s, i) => s + (i.kind === "final" ? Math.min(i.paidCents + Math.max(0, i.pendingCents ?? 0), i.totalCents) : i.totalCents), 0);
 }
 
 export type ChangeOrderApproval =
@@ -107,7 +110,9 @@ function changeOrderBill(invoices: readonly JobInvoiceLike[], amountCents: numbe
     return { kind: "final", totalCents: fin.totalCents + amountCents };
   }
   if (paidInFull) return { kind: "none" };
-  return { kind: "final", totalCents: Math.max(paid, fin.totalCents + amountCents) };
+  // never below what is paid and on its way (#3867: the rest is the credit note — the server the same)
+  const held = Math.min(fin.totalCents, paid + Math.max(0, fin.pendingCents ?? 0));
+  return { kind: "final", totalCents: Math.max(held, fin.totalCents + amountCents) };
 }
 
 export type ChangeOrderBill = { kind: "final"; totalCents: number } | { kind: "new"; totalCents: number } | { kind: "none" };

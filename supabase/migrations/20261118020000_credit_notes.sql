@@ -100,9 +100,16 @@ alter table public.credit_applications enable row level security;
 alter table public.credit_applications force row level security;
 revoke all on public.credit_notes from public, anon, authenticated;
 revoke all on public.credit_applications from public, anon, authenticated;
--- the office side reads (owner, admin, office, sales); a tech never sees the sums (§15.5); written by the functions only
-create policy credit_notes_select on public.credit_notes for select to authenticated using (app.is_staff(company_id));
-create policy credit_applications_select on public.credit_applications for select to authenticated using (app.is_staff(company_id));
+-- the office reads all; sales only of a job of their deal (as invoices_select, decision #2075 — security-check Б1); a tech
+-- never sees the sums (§15.5); written by the functions only
+create policy credit_notes_select on public.credit_notes for select to authenticated
+  using (app.has_role(company_id, array['owner', 'admin', 'office'])
+         or (app.has_role(company_id, array['sales'])
+             and exists (select 1 from public.jobs j where j.id = job_id and j.company_id = company_id and j.estimate_id is not null
+                                                     and app.sales_deal_estimate(j.estimate_id))));
+create policy credit_applications_select on public.credit_applications for select to authenticated
+  using (app.has_role(company_id, array['owner', 'admin', 'office'])
+         or (app.has_role(company_id, array['sales']) and app.sales_deal_invoice(invoice_id)));
 grant select on public.credit_notes, public.credit_applications to authenticated;
 
 create trigger t11_company_id_immutable before update on public.credit_notes
@@ -494,7 +501,9 @@ begin
   select coalesce(sum(x.amount_cents - x.refunded_cents), 0) into v_net
     from public.payments x join public.invoices i on i.id = x.invoice_id
    where i.company_id = n.company_id and i.job_id = n.job_id and x.status in ('succeeded', 'partially_refunded', 'refunded');
-  if p_amount > v_net then
+  -- never more than the job's overpayment: what it received net above its sum now (a payment on its way that failed, a
+  -- credit note that is not yet money — security-check Ж-а)
+  if p_amount > v_net or p_amount > v_net - coalesce((select j.contract_total_cents from public.jobs j where j.id = n.job_id), 0) then
     raise exception 'refund_above_available' using errcode = 'check_violation';
   end if;
   return n;
@@ -728,7 +737,8 @@ begin
    where id = new.invoice_id and company_id = new.company_id for update;
   if not found then return new; end if;
   -- #3867: the credits give way to the money (never more than they are: an overpayment is refused below as before)
-  if new.amount_cents > v_total - v_paid and v_credited > 0 and new.amount_cents <= v_total - (v_paid - v_credited) then
+  -- only money that came (succeeded): a payment on its way never takes a credit's place (it may fail — security-check Ж-в)
+  if new.status = 'succeeded' and new.amount_cents > v_total - v_paid and v_credited > 0 and new.amount_cents <= v_total - (v_paid - v_credited) then
     v_need := new.amount_cents - (v_total - v_paid);
     for r in select a.id, a.credit_note_id, a.amount_cents from public.credit_applications a
               where a.invoice_id = new.invoice_id and a.voided_at is null
@@ -800,8 +810,10 @@ begin
 end;
 $$;
 revoke all on function app.tg_credit_autoapply() from public, anon, authenticated;
-create trigger t44_credit_autoapply after insert or update of status on public.invoices
+create trigger t44_credit_autoapply after insert on public.invoices
   for each row when (new.status = 'sent') execute function app.tg_credit_autoapply();
+create trigger t44_credit_autoapply_sent after update of status on public.invoices
+  for each row when (new.status = 'sent' and old.status is distinct from 'sent') execute function app.tg_credit_autoapply();
 
 -- t45: a refund by a credit note changed (born, failed, canceled, tied by stripe-refund): the credit note's sums again; a
 -- failed one is open again (С19.k). refund_unwind is not changed: every way
@@ -810,6 +822,8 @@ create or replace function app.tg_credit_refund()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.credit_note_id is null then return null; end if;
+  -- one order of locks: the payment's invoice, then the note (security-check Ж-г)
+  perform 1 from public.invoices i where i.id = (select p.invoice_id from public.payments p where p.id = new.payment_id) for update;
   perform app.credit_note_sync(new.credit_note_id);
   return null;
 end;
@@ -817,6 +831,215 @@ $$;
 revoke all on function app.tg_credit_refund() from public, anon, authenticated;
 create trigger t45_credit_refund after insert or update of status, credit_note_id on public.refunds
   for each row execute function app.tg_credit_refund();
+
+-- ---- 7а. The merge of two clients (create or replace of 20261109120000's; #3933): the credit notes go to the kept card -----
+create or replace function public.merge_customers(p_keep uuid, p_drop uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  a public.customers;
+  b public.customers;
+  r record;
+  v_run uuid;
+  v_target uuid;
+  v_primary uuid;
+  v_pos int;
+  v_now timestamptz := now();
+  v_moved jsonb := '{}';
+  v_ids uuid[];
+  v_people uuid[] := '{}';
+  v_inflight boolean;
+begin
+  if p_keep is null or p_drop is null or p_keep = p_drop then
+    raise exception 'merge_same_client' using errcode = '22023';
+  end if;
+  -- another company's client, an unknown one, or not owner / admin: the same refusal (nothing is told about the rows);
+  -- checked before any lock, so a stranger cannot hold or time another company's rows
+  select * into a from public.customers where id = p_keep;
+  select * into b from public.customers where id = p_drop;
+  if a.id is null or b.id is null or a.company_id <> b.company_id
+     or not app.has_role(a.company_id, array['owner', 'admin']) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  -- both rows locked in one order: two merges of the same pair never interleave; then read again
+  perform 1 from public.customers where id in (p_keep, p_drop) order by id for update;
+  select * into a from public.customers where id = p_keep;
+  select * into b from public.customers where id = p_drop;
+  -- a repeat of the same merge (the queue sent it twice): nothing more to do
+  if b.merged_into_customer_id = a.id then
+    return jsonb_build_object('kept', a.id, 'merged', b.id, 'repeat', true);
+  end if;
+  if a.merged_into_customer_id is not null or b.merged_into_customer_id is not null
+     or a.deleted_at is not null or b.deleted_at is not null then
+    raise exception 'merge_already_merged' using errcode = '22023', hint = 'merge_already_merged';
+  end if;
+  -- money on its way (a card or bank payment, a refund): merge after it settles
+  -- an attempt left open on the page (the client opened /p/ and went away) blocks only for a day; a bank payment
+  -- on its way (processing) and a pending payment block until they settle
+  select exists (select 1 from public.payment_attempts x where x.customer_id = b.id
+                  and (x.status = 'processing' or (x.status = 'open' and x.updated_at > now() - interval '1 day')))
+      or exists (select 1 from public.payments x where x.customer_id = b.id and x.status = 'pending')
+    into v_inflight;
+  if not v_inflight and to_regclass('public.refunds') is not null then
+    execute 'select exists (select 1 from public.refunds f join public.payments p on p.id = f.payment_id
+                             where p.customer_id = $1 and f.status = ''pending'')' into v_inflight using b.id;
+  end if;
+  if v_inflight then
+    -- 22023 + hint (not 55000: PostgREST answers that with 500, and the phone would retry it as «the server is down»)
+    raise exception 'merge_payment_in_flight' using errcode = '22023', hint = 'merge_payment_in_flight';
+  end if;
+
+  insert into app.customer_merge_runs (drop_id, keep_id) values (b.id, a.id) returning id into v_run;
+  perform set_config('app.merging_customer', v_run::text, true);
+
+  /* people: the same person (a shared phone or email) becomes one, the others join the kept client */
+  v_primary := a.primary_contact_id;
+  if v_primary is null then
+    select id into v_primary from public.contacts where customer_id = a.id and is_primary and deleted_at is null;
+  end if;
+  for r in select * from public.contacts where customer_id = b.id and deleted_at is null order by is_primary desc, created_at, id loop
+    v_target := null;
+    select c.id into v_target
+      from public.contacts c
+     where c.customer_id = a.id and c.deleted_at is null
+       and (exists (select 1 from app.contact_phone_keys(c.id) x(k) join app.contact_phone_keys(r.id) y(k) on x.k = y.k where x.k is not null)
+            or exists (select 1 from app.contact_email_keys(c.id) x(k) join app.contact_email_keys(r.id) y(k) on x.k = y.k where x.k is not null))
+     order by c.is_primary desc, c.created_at
+     limit 1;
+    if v_target is not null then
+      -- a person known only by its own columns (made before C1) first gets them as rows, so new rows do not hide them
+      insert into public.contact_phones (company_id, contact_id, number, label, is_primary, position)
+      select c.company_id, c.id, trim(c.phone), 'mobile', true, 0 from public.contacts c
+       where c.id in (v_target, r.id) and coalesce(trim(c.phone), '') <> ''
+         and not exists (select 1 from public.contact_phones p where p.contact_id = c.id and p.deleted_at is null);
+      insert into public.contact_emails (company_id, contact_id, address, is_primary, position)
+      select c.company_id, c.id, trim(c.email), true, 0 from public.contacts c
+       where c.id in (v_target, r.id) and position('@' in coalesce(c.email, '')) > 1
+         and not exists (select 1 from public.contact_emails e where e.contact_id = c.id and e.deleted_at is null);
+      select coalesce(max(position) + 1, 0) into v_pos from public.contact_phones where contact_id = v_target and deleted_at is null;
+      insert into public.contact_phones (company_id, contact_id, number, label, is_primary, position)
+      select a.company_id, v_target, p.number, p.label,
+             not exists (select 1 from public.contact_phones x where x.contact_id = v_target and x.is_primary and x.deleted_at is null) and p.is_primary,
+             v_pos + p.position
+        from public.contact_phones p
+       where p.contact_id = r.id and p.deleted_at is null
+         and app.phone_key(p.number) is not null
+         and app.phone_key(p.number) not in (select k from app.contact_phone_keys(v_target) t(k) where k is not null);
+      select coalesce(max(position) + 1, 0) into v_pos from public.contact_emails where contact_id = v_target and deleted_at is null;
+      insert into public.contact_emails (company_id, contact_id, address, is_primary, position)
+      select a.company_id, v_target, e.address,
+             not exists (select 1 from public.contact_emails x where x.contact_id = v_target and x.is_primary and x.deleted_at is null) and e.is_primary,
+             v_pos + e.position
+        from public.contact_emails e
+       where e.contact_id = r.id and e.deleted_at is null
+         and lower(trim(e.address)) not in (select k from app.contact_email_keys(v_target) t(k) where k is not null);
+      -- the person's refusals and language are never lost (TCPA / CAN-SPAM, rule 7): the strict side wins
+      update public.contacts t set
+        sms_consent_status = case when 'opted_out' in (t.sms_consent_status, r.sms_consent_status) then 'opted_out'
+                                  when 'pending_revocation_review' in (t.sms_consent_status, r.sms_consent_status) then 'pending_revocation_review'
+                                  when t.sms_consent_status = 'unknown' then r.sms_consent_status else t.sms_consent_status end,
+        sms_opted_out_at = least(t.sms_opted_out_at, r.sms_opted_out_at),
+        email_unsubscribed_at = least(t.email_unsubscribed_at, r.email_unsubscribed_at),
+        preferred_language = coalesce(t.preferred_language, r.preferred_language)
+       where t.id = v_target;
+      update public.contact_phones set deleted_at = v_now where contact_id = r.id and deleted_at is null;
+      update public.contact_emails set deleted_at = v_now where contact_id = r.id and deleted_at is null;
+      update public.contacts set deleted_at = v_now, is_primary = false where id = r.id;
+      update public.activities set contact_id = v_target where contact_id = r.id;
+      update public.properties set contact_ids = array(select distinct case when x = r.id then v_target else x end from unnest(contact_ids) x)
+       where company_id = a.company_id and r.id = any (contact_ids);
+    else
+      update public.contacts
+         set customer_id = a.id,
+             is_primary = (v_primary is null),
+             role = case when r.role = 'main' and v_primary is not null then 'other' else r.role end
+       where id = r.id;
+      if v_primary is null then
+        v_primary := r.id;
+      end if;
+    end if;
+    v_people := v_people || r.id;
+  end loop;
+  v_moved := v_moved || jsonb_build_object('contacts', to_jsonb(v_people));
+
+  /* everything else that belongs to the client: the same rows, the kept client (numbers and amounts stay) */
+  with m as (update public.properties set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('properties', to_jsonb(v_ids));
+  with m as (update public.leads set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('leads', to_jsonb(v_ids));
+  with m as (update public.leads set referred_by_customer_id = a.id where referred_by_customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('leads_referred', to_jsonb(v_ids));
+  with m as (update public.estimates set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('estimates', to_jsonb(v_ids));
+  with m as (update public.jobs set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('jobs', to_jsonb(v_ids));
+  with m as (update public.invoices set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('invoices', to_jsonb(v_ids));
+  with m as (update public.payments set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('payments', to_jsonb(v_ids));
+  -- #3867, #3933: the client's credit notes go with their jobs and invoices (credit and «в следующий» find the kept card)
+  with m as (update public.credit_notes set customer_id = a.id, updated_at = now(), row_version = row_version + 1 where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('credit_notes', to_jsonb(v_ids));
+  with m as (update public.payment_attempts set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('payment_attempts', to_jsonb(v_ids));
+  with m as (update public.expenses set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('expenses', to_jsonb(v_ids));
+  with m as (update public.files set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('files', to_jsonb(v_ids));
+  with m as (update public.lead_sources set customer_id = a.id where customer_id = b.id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('lead_sources', to_jsonb(v_ids));
+  -- the client's history, notes and tasks (status_events are append-only history of B itself: they stay)
+  with m as (update public.activities set subject_id = a.id where subject_type = 'customer' and subject_id = b.id and company_id = a.company_id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('activities', to_jsonb(v_ids));
+  with m as (update public.notes set subject_id = a.id where subject_type = 'customer' and subject_id = b.id and company_id = a.company_id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('notes', to_jsonb(v_ids));
+  with m as (update public.tasks set subject_id = a.id where subject_type = 'customer' and subject_id = b.id and company_id = a.company_id returning id)
+  select coalesce(array_agg(id), '{}') into v_ids from m;  v_moved := v_moved || jsonb_build_object('tasks', to_jsonb(v_ids));
+  -- tags: both sets; own fields: B's value only where the kept one has none (a value never moves to another record)
+  insert into public.customer_tags (company_id, customer_id, tag_id)
+  select company_id, a.id, tag_id from public.customer_tags where customer_id = b.id
+  on conflict do nothing;
+  insert into public.custom_field_values (company_id, field_id, entity_id, value)
+  select v.company_id, v.field_id, a.id, v.value from public.custom_field_values v
+    join public.custom_fields f on f.id = v.field_id and f.entity = 'customer' and f.archived_at is null
+   where v.entity_id = b.id and v.deleted_at is null
+     and not exists (select 1 from public.custom_field_values w where w.field_id = v.field_id and w.entity_id = a.id and w.deleted_at is null);
+
+  /* the kept card: its own values stay, the empty ones come from the second; «do not service» of either stays */
+  update public.customers set
+    first_name = coalesce(nullif(first_name, ''), b.first_name),
+    last_name = coalesce(nullif(last_name, ''), b.last_name),
+    company_name = coalesce(nullif(company_name, ''), b.company_name),
+    billing_address_line1 = coalesce(billing_address_line1, b.billing_address_line1),
+    billing_address_line2 = case when billing_address_line1 is null then b.billing_address_line2 else billing_address_line2 end,
+    billing_address_unit = case when billing_address_line1 is null then b.billing_address_unit else billing_address_unit end,
+    billing_address_city = case when billing_address_line1 is null then b.billing_address_city else billing_address_city end,
+    billing_address_state = case when billing_address_line1 is null then b.billing_address_state else billing_address_state end,
+    billing_address_zip = case when billing_address_line1 is null then b.billing_address_zip else billing_address_zip end,
+    lead_source_id = coalesce(lead_source_id, b.lead_source_id),
+    notes = case when coalesce(b.notes, '') = '' then notes when coalesce(notes, '') = '' then b.notes else notes || E'\n' || b.notes end,
+    tags = array(select distinct x from unnest(tags || b.tags) x),
+    -- «no sales tax» if either card had it (the certificate came with the other card); its note goes with it
+    tax_exempt = tax_exempt or b.tax_exempt,
+    tax_exempt_note = case when tax_exempt then tax_exempt_note when b.tax_exempt then b.tax_exempt_note else tax_exempt_note end,
+    primary_contact_id = coalesce(primary_contact_id, v_primary),
+    status = case when b.status = 'do_not_service' and status <> 'do_not_service' then 'do_not_service'
+                  when status = 'archived' and b.status <> 'archived' then 'active' else status end,
+    do_not_service_reason = case when status = 'do_not_service' then do_not_service_reason
+                                 when b.status = 'do_not_service' then b.do_not_service_reason else do_not_service_reason end,
+    not_duplicate_ids = array(select distinct x from unnest(not_duplicate_ids || b.not_duplicate_ids) x where x not in (a.id, b.id))
+   where id = a.id;
+  update public.customers set status = 'archived', do_not_service_reason = null, merged_into_customer_id = a.id where id = b.id;
+
+  insert into public.audit_log (company_id, actor_type, actor_id, entity_type, entity_id, action, before, after)
+  values (a.company_id, 'user', auth.uid(), 'customers', b.id, 'merge', to_jsonb(b) || jsonb_build_object('kept', to_jsonb(a)),
+          jsonb_build_object('kept_id', a.id, 'moved', v_moved));
+  delete from app.customer_merge_runs where id = v_run;
+  perform set_config('app.merging_customer', '', true);
+  return jsonb_build_object('kept', a.id, 'merged', b.id, 'repeat', false);
+end;
+$$;
+revoke all on function public.merge_customers(uuid, uuid) from public, anon;
+grant execute on function public.merge_customers(uuid, uuid) to authenticated;
 
 -- ---- 8. The approval (the body of 20261118010000; changes marked #3867) -----------------------------------------------
 create or replace function app.change_order_approve_as(p_id uuid, p_method text, p_signature_svg text, p_consent boolean,
@@ -1111,7 +1334,7 @@ begin
           jsonb_build_object('change_order_id', co.id, 'number', co.number, 'amount_cents', co.amount_cents, 'method', p_method,
                              'invoice_id', v_invoice, 'invoice', v_kind, 'mail', v_mail,
                              'invoice_revision', case when v_kind = 'final' then fin.revision end,
-                             'credit_note_id', cn.id, 'credit_cents', v_credit));
+                             'credit_note_id', cn.id));   -- no sum: a tech reads the job's journal (security-check Ж-б)
 
   -- 9) the final's payment status last (it sets and resets the recalc flag itself)
   if v_kind = 'final' then perform app.recalc_invoice_payment(fin.id); end if;

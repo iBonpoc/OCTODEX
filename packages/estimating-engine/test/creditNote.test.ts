@@ -81,6 +81,13 @@ describe("approveChangeOrderCredit — the minus after payment", () => {
     const fourth = approveChangeOrderCredit(150000, billed, -30000, 12000);
     expect(fourth.ok && [fourth.creditCents, fourth.autoApplied]).toEqual([30000, [{ index: 2, cents: 10000 }]]);
   });
+  it("a payment on its way on the final holds it (db T604 ACH): −$300.00 → the final stays $1,000.00, CN $300.00", () => {
+    const r = approveChangeOrderCredit(100000, [{ kind: "final", totalCents: 100000, paidCents: 0, pendingCents: 100000 }], -30000);
+    expect(r.ok && [r.creditCents, r.bill]).toEqual([30000, { kind: "final", totalCents: 100000 }]);
+    // part on its way: $600 paid + $400 on its way of $1,000 — the same
+    const p = approveChangeOrderCredit(100000, [{ kind: "final", totalCents: 100000, paidCents: 60000, pendingCents: 40000 }], -30000);
+    expect(p.ok && p.creditCents).toBe(30000);
+  });
   it("a positive change order never makes a credit note", () => {
     const r = approveChangeOrderCredit(100000, [{ kind: "final", totalCents: 100000, paidCents: 100000 }], 20000);
     expect(r).toEqual({ ok: true, contractCents: 120000, bill: { kind: "new", totalCents: 20000 }, creditCents: 0, autoApplied: [] });
