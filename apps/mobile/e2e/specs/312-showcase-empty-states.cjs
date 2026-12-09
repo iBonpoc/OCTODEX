@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await vis("showcase-banner-dismissed").waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("showcase-banner-compact").locator("visible=true").count()) === 0, "put away by the decision");
   // rule 5: the decision is taken back by the toast «Вернуть»
-  await vis("toast-undo").click();
+  h.expect(await require("../estimateLine.cjs").undo(h), "the toast «Вернуть» answers (after toastArmMs)");
   await compact.waitFor({ timeout: 3000 });
   await h.shot("banners");
   await vis("showcase-state-page-home").getByRole("button").click();
