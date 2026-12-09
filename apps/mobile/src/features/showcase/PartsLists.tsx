@@ -23,11 +23,11 @@ import { StatusPill } from "@/ui/statusPill";
 import { useToast } from "@/ui/overlays";
 import { NO_UNDO } from "@/data/undo";
 
-/** demo people of the samples (not UI words) */
+/** demo people of the samples (not UI words); a list row — whole dollars (rule 31, #3029) */
 const DEMO = [
-  { id: "dk", name: "David Kim", initials: "DK", line: "Siding · 1420 Oak St", cents: "$1,240.00", st: "sent" as const },
-  { id: "mr", name: "Maria Rodriguez", initials: "MR", line: "Roof repair · 88 Pine Ave", cents: "$3,860.00", st: "paid" as const },
-  { id: "jl", name: "James Lee", initials: "JL", line: "Inspection · 7 Elm Ct", cents: "$0.00", st: "overdue" as const },
+  { id: "dk", name: "David Kim", initials: "DK", line: "Siding · 1420 Oak St", cents: "$1,240", st: "sent" as const },
+  { id: "mr", name: "Maria Rodriguez", initials: "MR", line: "Roof repair · 88 Pine Ave", cents: "$3,860", st: "paid" as const },
+  { id: "jl", name: "James Lee", initials: "JL", line: "Inspection · 7 Elm Ct", cents: "$0", st: "overdue" as const },
 ];
 const TONE: Record<(typeof DEMO)[number]["st"], StatusName> = { sent: "info", paid: "ok", overdue: "bad" };
 

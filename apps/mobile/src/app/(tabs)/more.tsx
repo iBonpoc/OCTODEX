@@ -71,7 +71,10 @@ export default function More() {
         </T>
         {n && count ? (
           n.bad ? (
-            <StatusChip status="bad" label={count} soft />
+            // #3780 пачка 5: StatusChip keeps `alignSelf: flex-start` (a column puts it on the left); in this row it is centred, not on the divider
+            <View testID={`more-${s.id}-overdue`} style={{ alignSelf: "center" }}>
+              <StatusChip status="bad" label={count} soft />
+            </View>
           ) : (
             <T v="caption" tone="mut" tabular>
               {count}
