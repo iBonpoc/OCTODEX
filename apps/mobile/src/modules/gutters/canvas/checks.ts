@@ -204,12 +204,15 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   return out.filter((h) => ok.has(h.key) === kept);
 }
 
+/** what «Так задумано» keeps: a hint, or the canvas's warning of a chain short of downspouts (#4028, `ShortChain`) */
+export type OkPlace = Pick<DrawingHint, "key" | "holder" | "downspoutId">;
+
 /**
  * «Так задумано»: the hint's key kept on the gutter (or the downspout) it names — the drawing carries it (rule 16: a new optional
  * field; an old phone copies the run whole and keeps it). On the hint's `holder` (the chain's head); a downspout off every gutter
  * keeps it itself.
  */
-export function markOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: DrawingHint): D {
+export function markOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: OkPlace): D {
   const add = (list: readonly string[] | undefined) => [...(list ?? []), h.key];
   // already kept: the same drawing back — no empty step of «Назад», no second toast (code review 79-2 №3)
   const has = h.holder ? d.runs.find((r) => r.id === h.holder)?.attrs.checkOk?.includes(h.key) : d.downspouts.find((x) => x.id === h.downspoutId)?.checkOk?.includes(h.key);
@@ -223,7 +226,7 @@ export function markOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: 
 }
 
 /** «Вернуть» a kept hint (from the toast or the folded group): its key off the gutter or the downspout that keeps it */
-export function unmarkOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: DrawingHint): D {
+export function unmarkOk<D extends Pick<Drawing, "runs" | "downspouts">>(d: D, h: OkPlace): D {
   const has = h.holder ? d.runs.find((r) => r.id === h.holder)?.attrs.checkOk?.includes(h.key) : d.downspouts.find((x) => x.id === h.downspoutId)?.checkOk?.includes(h.key);
   if (!has) return d;
   const off = (list: readonly string[] | undefined) => (list ?? []).filter((k) => k !== h.key);
