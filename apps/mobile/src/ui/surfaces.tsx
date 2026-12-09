@@ -5,8 +5,7 @@ import { ScreenScrollCtx, type ScreenScroll } from "./requiredForm";
 import { HeaderIcon } from "./headerIcon";
 import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { router, useFocusEffect, useLocalSearchParams, useRoute } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
 import { goTo } from "@/nav/go";
@@ -199,22 +198,12 @@ export function FieldGroup({
 }) {
   // a group without a title keeps the same room above it as a title would (`SectionTitle` stands `space[3]` lower): groups stay apart;
   // flexShrink 0: the screen's column never squeezes the group
-  // #3772 п.2: a wrong first field is scrolled to with this title in sight — the fields learn the group from here
-  const node = useRef<ComponentRef<typeof View>>(null);
-  const head = useRef(0);
-  const anchor = useMemo<GroupAnchor>(() => ({ node, head }), []);
   return (
     <FieldColumnCtx.Provider value>
-      <FieldGroupAnchorCtx.Provider value={anchor}>
-        <View ref={node} collapsable={false} testID={testID} style={{ gap: space[3], marginTop: title || under ? 0 : space[3], flexShrink: 0 }}>
-          {title ? (
-            <View onLayout={(e) => void (head.current = e.nativeEvent.layout.height + space[3])}>
-              <SectionTitle title={title} right={right} />
-            </View>
-          ) : null}
-          {children}
-        </View>
-      </FieldGroupAnchorCtx.Provider>
+      <View testID={testID} style={{ gap: space[3], marginTop: title || under ? 0 : space[3], flexShrink: 0 }}>
+        {title ? <SectionTitle title={title} right={right} /> : null}
+        {children}
+      </View>
     </FieldColumnCtx.Provider>
   );
 }

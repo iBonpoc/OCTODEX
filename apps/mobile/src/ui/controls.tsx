@@ -1,5 +1,5 @@
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
+import { useFieldScroll, type FieldBinding } from "./requiredForm";
 import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -711,7 +711,6 @@ export function TextField({
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
   useFieldScroll(field);
-  useFieldGroup(field);
   // #3430: where the floating label stands; it moves by a transform (no layout jump), `durFast` easeOut, at once with reduced motion
   const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
   const up = labelUp(fState);
