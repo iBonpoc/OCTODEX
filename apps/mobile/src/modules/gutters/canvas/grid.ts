@@ -6,8 +6,13 @@
  * from the live view (`GridLayer`, useAnimatedProps on the UI thread). Every function here is a worklet: they run there.
  */
 
-/** a grid cell, inches: 1 ft, 5 ft, 10 ft, 50 ft, 100 ft, 500 ft — the smallest not finer than `minPx` on the screen (the 1″ and 6″ steps of #1405 were reverted with it, #1443) */
-export const GRID_STEPS_IN = [12, 60, 120, 600, 1200, 6000] as const;
+/**
+ * a grid cell, inches: 1 ft, 5 ft, 25 ft, 125 ft, 625 ft — the smallest not finer than `minPx` on the screen (the 1″ and 6″ steps
+ * of #1405 were reverted with it, #1443). Every step is ×5 the one before (#1477 п.2, design-reviewer of #1476: the old row
+ * 1 → 5 → 10 → 50 → 100 → 500 went ×5, ×2 by turns, so at a ×2 change the major lines were not the next step's and half of the
+ * marks went away): every 5th line is a major one, and the major lines are exactly the next step's lines.
+ */
+export const GRID_STEPS_IN = [12, 60, 300, 1500, 7500] as const;
 
 /** the most lines of a grid (both ways) on the screen: denser than this has no grid (#1281: a pinch far out made millions of lines) */
 export const MAX_GRID_LINES = 240;

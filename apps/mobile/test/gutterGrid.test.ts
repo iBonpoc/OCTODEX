@@ -85,8 +85,26 @@ describe("the steps: 1 ft at the nearest scale, only coarser outwards (the 1″ 
     for (let i = 1; i < GRID_STEPS_IN.length; i++) expect(GRID_STEPS_IN[i]!).toBeGreaterThan(GRID_STEPS_IN[i - 1]!);
     expect(gridStepIn(2, 24)).toBe(12);
     expect(gridStepIn(1, 24)).toBe(60);
-    expect(gridStepIn(1e-6, 24)).toBe(6000);
+    expect(gridStepIn(1e-6, 24)).toBe(7500);
     expect(lines(gridPaths(2, 0, vp.h, vp.w, vp.h, 24))).toBeGreaterThan(10);
+  });
+});
+
+describe("#1477 п.2: the steps go ×5 — the major lines of a step are the next step's lines, no mark goes away at a change", () => {
+  it("every step is 5 times the one before (1 → 5 → 25 → 125 → 625 ft)", () => {
+    expect([...GRID_STEPS_IN]).toEqual([12, 60, 300, 1500, 7500]);
+    for (let i = 1; i < GRID_STEPS_IN.length; i++) expect(GRID_STEPS_IN[i]! / GRID_STEPS_IN[i - 1]!).toBe(5);
+  });
+  it("at every change of the step the major lines before are all the lines after (same view)", () => {
+    const xs = (d: string) => (d.match(/M(-?[\d.]+) 0V/g) ?? []).map((m) => m.slice(1, -3)).sort();
+    for (let i = 0; i + 1 < GRID_STEPS_IN.length; i++) {
+      const k = 24 / GRID_STEPS_IN[i]!; // the fine step just wide enough
+      const fine = gridPaths(k, 13, vp.h, vp.w * 10, vp.h, 24, GRID_STEPS_IN[i]!);
+      const coarse = gridPaths(k, 13, vp.h, vp.w * 10, vp.h, 24, GRID_STEPS_IN[i + 1]!);
+      const all = [...xs(coarse.minor), ...xs(coarse.major)].sort();
+      expect(all.length).toBeGreaterThan(0);
+      expect(xs(fine.major)).toEqual(all);
+    }
   });
 });
 
@@ -115,9 +133,9 @@ describe("#1477: a margin at a step's threshold — a hand shaking there does no
     st = gridStepHyst(0.36, minPx, st);
     expect(st).toBe(60); // 21.6 px: within the margin
     st = gridStepHyst(0.3, minPx, st);
-    expect(st).toBe(120); // 18 px < 24 / 1.25: the coarser one
+    expect(st).toBe(300); // 18 px < 24 / 1.25: the coarser one (×5, #1477 п.2)
     st = gridStepHyst(0.45, minPx, st);
-    expect(st).toBe(120); // 60″ would be 27 px: not yet 24 · 1.25
+    expect(st).toBe(300); // 60″ would be 27 px: not yet 24 · 1.25
     st = gridStepHyst(0.5, minPx, st);
     expect(st).toBe(60); // 30 px = 24 · 1.25: back
     expect(GRID_HYST).toBe(1.25);
@@ -128,7 +146,7 @@ describe("#1477: a margin at a step's threshold — a hand shaking there does no
   });
   it("the layer's step is the one gridPaths draws", () => {
     expect(gridPaths(0.36, 0, 844, 390, 844, minPx, 60).stepIn).toBe(60);
-    expect(gridPaths(0.36, 0, 844, 390, 844, minPx).stepIn).toBe(120);
+    expect(gridPaths(0.36, 0, 844, 390, 844, minPx).stepIn).toBe(300);
   });
 });
 

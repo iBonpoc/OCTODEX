@@ -30,6 +30,7 @@ import { Button, ChoiceChips, IconButton, StatusChip, Toggle } from "@/ui/contro
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { HelpButton, Menu, Sheet, useToast, useToastShown } from "@/ui/overlays";
 import { EmptyHelp, helpText } from "./EmptyHelp";
+import { finePointer } from "@/ui/pointer";
 import { Banner } from "@/ui/banner";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
@@ -1617,7 +1618,9 @@ function DrawCanvas() {
     movedHint.current = true;
     setHint("move");
   }, [selected, canSave, drawing.runs]);
-  const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(`mod.gutters.draw.hint.${hint}`) : null;
+  // a mouse draws «мышью», not «пальцем» (#2195 п.3): the pointer of the web page, a phone and a tablet app are fingers
+  const fine = useMemo(() => finePointer(), []);
+  const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(hint === "line" && fine ? "mod.gutters.draw.hint.lineMouse" : `mod.gutters.draw.hint.${hint}`) : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
   // #4028: from the drawing as the finger left it (spec 79 С7), and «Так задумано» ones left out (`shortChains`)
   const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn) : []), [canSave, autoDs, settled]);
@@ -1733,7 +1736,7 @@ function DrawCanvas() {
             {/* «?» beside the name (DS §12.2): the same steps as on the empty canvas, any time (#2186) */}
             {/* a gap of a whole step from the name button: their touch zones (44) never overlap (rule 3; second design review) */}
             <View style={{ marginLeft: space[3] }}>
-              <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t)} testID="draw-help" />
+              <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t, fine)} testID="draw-help" />
             </View>
             {/* no cloud when all is saved and sent: only «on the phone» (not sent yet / no connection), a tap says it in words (#507 → #1274) */}
             {canSave && !flat && (mark === "sending" || mark === "phone") ? (
@@ -1810,9 +1813,11 @@ function DrawCanvas() {
       </View>
 
       {!drawing.runs.length && !ghost ? (
-        <View pointerEvents="none" style={{ position: "absolute", left: space[6], right: space[6] + panelSide, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }} testID="draw-empty">
-          {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas */}
-          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} />
+        <View pointerEvents="none" style={{ position: "absolute", left: space[6] + covers.l, right: space[6] + panelSide + covers.r, top: covers.t + space[2], bottom: covers.b + space[2], alignItems: "center", justifyContent: "center" }} testID="draw-empty">
+          {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas.
+              Between the header and the bottom column (#2195 п.5: on its side the card ran over the toolbar); a phone on its side —
+              the steps in two columns, so the card fits the low canvas */}
+          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} fine={fine} cols={flat ? 2 : 1} />
         </View>
       ) : null}
       {/* the live length beside the line being drawn (founder 09.11, #689), not at the top of the screen */}

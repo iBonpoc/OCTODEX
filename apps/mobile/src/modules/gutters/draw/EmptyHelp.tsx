@@ -7,44 +7,40 @@
  * the drawing (DS §6.4, §19а: the grid must not show through the words — second design review of #2186; `Card`'s `surf` let it).
  */
 import { View } from "react-native";
-import { component, radius, space } from "@octo/design-tokens";
+import { component, layout, radius, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { useI18n, type DictKey } from "@/i18n";
+import { useI18n } from "@/i18n";
+import { finePointer } from "@/ui/pointer";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
+import { HELP_STEPS, k, stepKey } from "./helpSteps";
 
-const k = (s: string) => `mod.gutters.draw.help.${s}` as DictKey;
-/** the steps, in the order of the work; a gutter's and a downspout's picture is the toolbar's own (design review #2186:
- *  the person looks for the same picture below — DS §19а, the tool's icon is the chosen profile / kind) */
-export const HELP_STEPS: { key: string; icon: IconKey | "tool:line" | "tool:ds" }[] = [
-  { key: "line", icon: "tool:line" },
-  { key: "ds", icon: "tool:ds" },
-  { key: "len", icon: "pencil" },
-  { key: "zoom", icon: "search" },
-];
-
-/** the steps as one text — the «?» sheet's (HelpButton takes a text) */
-export const helpText = (t: (k: DictKey) => string) => HELP_STEPS.map((s, i) => `${i + 1}. ${t(k(s.key))}`).join("\n");
+export { HELP_STEPS, helpText, stepKey } from "./helpSteps";
 
 /** the card on the empty canvas: never takes a touch — drawing starts through it */
-export function EmptyHelp({ lineIcon, dsIcon }: { lineIcon: IconKey; dsIcon: IconKey }) {
+export function EmptyHelp({ lineIcon, dsIcon, fine = finePointer(), cols = 1 }: { lineIcon: IconKey; dsIcon: IconKey; /** a mouse: its own words (#2195 п.3) */ fine?: boolean; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2 }) {
   const { t } = useI18n();
   const { c } = useTheme();
+  const two = cols === 2;
   return (
-    <View pointerEvents="none" testID="draw-empty-help" style={{ width: "100%", maxWidth: component.modalW }}>
-      <View style={{ gap: space[3], padding: space[4], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
-        <T v="heading" w="semibold">{t(k("title"))}</T>
+    <View pointerEvents="none" testID="draw-empty-help" style={{ width: "100%", maxWidth: two ? layout.formMax : component.modalW }}>
+      <View style={{ gap: space[3], padding: space[4], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, ...(two ? { flexDirection: "row", flexWrap: "wrap", columnGap: space[4] } : null) }}>
+        <View style={two ? { width: "100%" } : undefined}>
+          <T v="heading" w="semibold">{t(k("title"))}</T>
+        </View>
         {HELP_STEPS.map((s) => (
-          <View key={s.key} testID={`draw-help-${s.key}`}>
+          <View key={s.key} testID={`draw-help-${s.key}`} style={two ? { flexBasis: "40%", flexGrow: 1, minWidth: 0 } : undefined}>
             <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
               <Icon name={s.icon === "tool:line" ? lineIcon : s.icon === "tool:ds" ? dsIcon : s.icon} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <T v="body">{t(k(s.key))}</T>
+                <T v="body">{t(stepKey(s.key, fine))}</T>
               </View>
             </RowView>
           </View>
         ))}
-        <T v="caption" tone="mut">{t(k("more"))}</T>
+        <View style={two ? { width: "100%" } : undefined}>
+          <T v="caption" tone="mut">{t(k("more"))}</T>
+        </View>
       </View>
     </View>
   );
