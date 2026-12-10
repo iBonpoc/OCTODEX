@@ -21,6 +21,7 @@ export function HeadSummary({
   main,
   second,
   filledBelow,
+  layoutLabels,
   testID,
 }: {
   label?: string;
@@ -29,6 +30,8 @@ export function HeadSummary({
   main?: Step | null;
   second?: Step | null;
   filledBelow?: boolean;
+  /** the second step's other labels in this place (`ButtonPair layoutLabels`): the pair keeps one layout when its second changes */
+  layoutLabels?: string[];
   testID: string;
 }) {
   const parts = headSummaryParts({ figure, main, second, filledBelow });
@@ -58,6 +61,7 @@ export function HeadSummary({
         {main ? (
           <ButtonPair
             fill
+            layoutLabels={layoutLabels?.map(stepWords)}
             main={{ label: stepWords(main.label), onPress: main.onPress, icon: main.icon, variant: parts.mainVariant, testID: main.testID }}
             second={second ? { label: stepWords(second.label), onPress: second.onPress, icon: second.icon, variant: "secondary", testID: second.testID } : null}
           />

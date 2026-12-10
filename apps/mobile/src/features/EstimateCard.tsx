@@ -40,11 +40,15 @@ import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
 import { GroupHead } from "@/ui/groupedList";
-import type { IconRowItem } from "@/ui/iconRow";
+import { ContactRow } from "@/ui/contactRow";
+import { HeadSummary } from "@/ui/headSummary";
+import { clientListAddress } from "@/features/clientListAddress";
+import { initialsOf } from "@/features/invoice/moneySummary";
+import { canOpen } from "@/nav/roles";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { estimateRemind } from "@/features/estimateRemind";
 import { leadSettingsOf } from "@/features/leadSettings";
-import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
+import { mailtoHref } from "@/features/contactLinks";
 
 
 /** under the estimate's title (its screen and the panel on 1280): «client · address, city» */
@@ -349,7 +353,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const sections: { key: EstSection; label: string }[] = signHere || countersign ? [{ key: "doc", label: t("proto.est.sec.doc") }, { key: "sign", label: t(countersign ? "proto.est.sec.countersign" : "proto.est.sec.sign") }] : [];
   const onSign = sections.length > 0 && section === "sign";
   const toSchedule = e.status === "approved" && !!job && visits.length === 0 && planner;
-  const sentOn = e.sentAt ? t("proto.est.reason.sentOn", { date: day(e.sentAt) }) : undefined;
+  // the fact after the status «Отправлена» — never the word twice (#4074, design review #4066)
+  const sentOn = e.sentAt ? t("est.head.sentOn", { date: day(e.sentAt) }) : undefined;
   // #2997, спека 68 В8 (в): «Напомнить» видна всегда; до срока компании (remindDays) — тихая, со счётом дней; срок прошёл — главная
   const remind = estimateRemind(e, leadSettingsOf(db.company).remindDays);
   const sentReason = !remind
@@ -359,15 +364,16 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       : e.viewedAt
         ? t("proto.est.reason.viewed", { date: day(e.viewedAt) })
         : remind.days === 0
-          ? t("oc.est.sentToday")
-          : t("oc.est.sentAgo", { n: remind.days });
+          ? t("est.head.sentToday")
+          : t("est.head.sentAgo", { n: remind.days });
 
   // ONE main step by the state (object-cards «Смета»), always under the header (спека 68 В1 (а), #2997): it stands on both
   // sections, so the strip under it never moves; in «Подпись на месте» the signature's own button is the yellow one — the step is quiet there
   const mainOf = (): MainAction | undefined =>
     canSend
       ? e.status === "sent"
-        ? { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: sentReason, outline: !remind?.overdue, testID: "est-send" }
+        ? // #4019 (DS §12.13.0 «Шаги по типам»): the sent estimate's main step is «Напомнить» — filled; the days are the head's fact
+          { label: t("proto.est.main.remind"), onPress: () => setSendOpen(true), reason: sentReason, testID: "est-send" }
         : draftWentOut(e)
           ? // #3160: it went out before and was edited — the client has the older version (the chip: «Изменена после отправки»)
             { label: t(draftSendKey(e)), onPress: () => setSendOpen(true), reason: t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }), testID: "est-send" }
@@ -389,28 +395,40 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" }
           : undefined;
   const step = mainOf();
-  const main: MainAction | undefined = step && onSign ? { ...step, outline: true } : step;
+  // #4015 PR 5: on «Подпись компании» the pad's own «Подписать договор» is the step — the summary does not say it a second time
+  // (on 1280 the two stood one beside the other); its cell leads back to «Смета», so the pair keeps its height
+  const main: MainAction | undefined =
+    onSign && countersign && step?.testID === "est-countersign-main" ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : step;
   // a second step goes into «⋯» on an object: «Подписать здесь» — the client is beside you
   const signSecond: MainAction | undefined = signHere && !onSign && canCountersign(db, db.me) ? { label: t("proto.est.second.signHere"), onPress: () => setSection("sign"), testID: "est-sign-here" } : undefined;
-  const second = signSecond;
+  // #4015 PR 5: on «Подпись на месте» the pair keeps its two cells (on 390 a column — one leaving would move the strip by a row,
+  // #2363): the second there leads back to «Смета»
+  const second: MainAction | undefined = signSecond ?? (onSign && signHere && canCountersign(db, db.me) ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : undefined);
 
   const who = customer?.name ?? "";
   const of = (what: string) => (who ? t("proto.money.actOf", { what, who }) : what);
-  // #2995 / #2997 (design + crm review 27.11): the row is the same on every object — the person first: Позвонить · SMS · Почта, then
-  // the estimate's PDF (shown to the client on site). A missing contact is left out, not dimmed. Nothing here sends the estimate:
-  // SMS and Почта open the phone's own app to the client; sending is the main step and its sheet. «Изменить», «Показать клиенту» — in «⋯»
-  const tel = cleanPhone(customer?.phone);
-  const sms = smsHref(customer?.phone);
+  // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name (the work is the big title) and the address; ☎ · SMS · маршрут;
+  // the tap opens the client (it was the row of icons «Позвонить · SMS · Почта · PDF» and «Клиент › · задаток» under the name).
+  // The e-mail and the PDF are in «⋯»; nothing here sends the estimate — sending is the summary's step and its sheet
   const mail = mailtoHref(customer?.email);
   const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
-  const iconActions: IconRowItem[] = [
-    ...(tel ? [{ icon: "phone" as const, label: t("client.call"), a11y: `${t("client.call")} ${who}`, onPress: () => open(`tel:${tel}`), testID: "est-call" }] : []),
-    ...(sms ? [{ icon: "sms" as const, label: t("cc.sms"), a11y: `${t("cc.sms")} ${who}`, onPress: () => open(sms), testID: "est-client-sms" }] : []),
-    ...(mail ? [{ icon: "mail" as const, label: t("cl6.writeMail"), a11y: `${t("cl6.writeMail")} ${who}`, onPress: () => open(mail), testID: "est-client-mail" }] : []),
-    ...(universal ? [{ icon: "invoice" as const, label: t("proto.money.act.pdf"), a11y: of(t("ue.pdf")), onPress: () => pdf(), testID: "est-act-pdf" }] : []),
-  ];
+  const addr = customer ? clientListAddress(customer.billing, db.properties.filter((p) => p.customerId === customer.id), (n) => t("lst.moreN", { n })) : undefined;
+  const contact = customer ? (
+    <ContactRow
+      testID="est-contact"
+      // DS §12.13.0 п.3: the name — the big title is the work, not the person (the invoice shows the phone: its big title is the client)
+      title={who || customer.phone}
+      subtitle={addr}
+      initials={initialsOf(who)}
+      kind="document"
+      contact={{ phone: customer.phone, email: customer.email, addr }}
+      onOpen={canOpen(store.role, `/client/${customer.id}`) ? () => router.push(`/client/${customer.id}`) : undefined}
+    />
+  ) : null;
   const moreList: MoreAction = [
-    ...actions.filter((x) => x.key !== "pdf").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
+    ...actions.map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
+    // DS §12.13.0 part 3: the e-mail is not in the head — the phone's own mail app to the client, from «⋯»
+    ...(mail ? [{ key: "mailClient", label: t("cl6.writeMail"), icon: "mail" as const, testID: "est-client-mail" }] : []),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
     ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, testID: "est-act-copy-link" }] : []),
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
@@ -426,6 +444,10 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       if (job) router.push(`/job/${job.id}?co=1`);
       return;
     }
+    if (k === "mailClient") {
+      if (mail) open(mail);
+      return;
+    }
     if (key === "copyLink") {
       if (e.token) copyText(clientLink(e.token)).then(() => toast.show(t("ue.linkCopied")), () => toast.show(t("est.menu.copyLinkFail")));
       return;
@@ -433,22 +455,11 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     act(key);
   };
 
-  const address = [property?.address, property?.city].filter(Boolean).join(", ");
   const details = (
     <View style={{ gap: space[2] }}>
       {/* the work's title: the line under the name keeps only who and the deposit — never cut (#2997) */}
       {e.number && e.title ? <T v="body">{e.title}</T> : null}
-      {address ? (
-        <T v="caption" tone="mut">
-          {address}
-        </T>
-      ) : null}
-      {/* the deposit and «отправлена» are said once already (the client line, the reason under the step): only the options here */}
-      {universal && (e.doc?.options.length ?? 0) > 1 ? (
-        <T v="caption" tone="mut">
-          {t("ue.nOptions", { n: e.doc!.options.length })}
-        </T>
-      ) : null}
+      {/* the address, the deposit and the options are said once already (the contact row, the summary) */}
       {margin?.kind === "pct" ? (
         <View testID="est-margin">
           <T v="caption" tone="mut">
@@ -464,6 +475,24 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       {/* T2 (S16): the direction of the business; read-only once the client signed — the job keeps its own */}
       <ServiceCategoryRow value={e.serviceCategoryId} readOnly={!canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
     </View>
+  );
+
+  // DS §12.13.0 part 4 (#4015 PR 5): the total once (it stood in the line under the name), under it the deposit and the options; the
+  // steps as a pair — the second on the left («Подписать здесь»), the main on the right; in «Подпись на месте» the signature's own
+  // button is the yellow one, the head's main is quiet (`filledBelow`)
+  const options = universal ? (e.doc?.options.length ?? 0) : 0;
+  const summary = (
+    <HeadSummary
+      testID="est-summary"
+      label={t("ue.total")}
+      figure={money(e.totalCents)}
+      note={[e.depositCents ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
+      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
+      second={second ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
+      filledBelow={onSign}
+      // the second is «Подписать здесь» on «Смета» and «Смета» on «Подпись на месте»: one layout for both, the strip stands still
+      layoutLabels={signHere ? [t("proto.est.second.signHere"), t("proto.est.sec.doc")] : undefined}
+    />
   );
 
   const doc = e.doc;
@@ -513,18 +542,16 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           title: e.title || t("est.detail"),
           record: e.number ? recordLine(t("rec.kind.estimate"), e.number) : e.title ? t("rec.kind.estimate") : undefined,
           status: { name: st.s, label: t(st.l), draft: st.d },
-          // «Linda Alvarez › · задаток $77.24» (object-cards): who, and what is taken before the work — once
-          link: customer ? { label: [customer.name, e.depositCents ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : ""].filter(Boolean).join(" · "), onPress: () => router.push(`/client/${customer.id}`) } : undefined,
           details,
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
-        actions={iconActions}
-        // #3975 (design review): the work's title takes the whole width — the status and the sum one whole line under it
-        // («ⓘ Отправлена · $772.36»), as the invoice (#2995); a column right of the rule cut the title to a third
-        subtitle={money(e.totalCents)}
+        // DS §12.13.0 part 2 (#4015 PR 5): the status and ONE fact of what next under the work's title («ⓘ Отправлена · Нет ответа
+        // 5 дн») — what stood as the reason under the step; the sum moved to the summary (it was said here and on the step)
+        // no step (signed and planned, declined): the day it was signed — the status always stands as one line under the title
+        subtitle={step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
         statusLine
-        main={main}
-        second={second}
+        contact={contact}
+        summary={summary}
         sections={sections}
         section={section}
         onSection={setSection}

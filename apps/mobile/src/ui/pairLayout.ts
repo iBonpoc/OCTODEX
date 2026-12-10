@@ -31,6 +31,16 @@ export function buttonPairLayout(buttons: readonly { label: string; icon?: boole
 }
 
 /**
+ * #4015 PR 5: the labels a pair is laid out by — the second's own, or the longest of the place's possible seconds (`layoutLabels`),
+ * so a pair whose second changes with the place («Подписать здесь» ↔ «Смета») keeps one layout and nothing under it moves.
+ */
+export function pairLabels<B extends { label: string }>(buttons: readonly B[], layoutLabels?: readonly string[]): B[] {
+  if (!layoutLabels?.length || buttons.length < 2) return [...buttons];
+  const widest = [buttons[1].label, ...layoutLabels].reduce((a, b) => (b.length > a.length ? b : a));
+  return buttons.map((b, i) => (i === 1 ? { ...b, label: widest } : b));
+}
+
+/**
  * #3647, DS §7.3 «Порядок в паре» (HIG «Alerts») and §7.4: in a row (halves or by words) the `second` stands on the LEFT and the
  * `main` on the RIGHT — as ActionBar, the thumb's side; in the column the `main` is on top. The round icon (`ButtonPair icon`) is
  * always at the row's end, after the `main`. Two equals (`equal`: both of one variant, e.g. the 2 × 2 «＋ Позиция · ＋ Раздел» /
