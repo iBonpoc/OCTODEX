@@ -21,6 +21,7 @@ import { noteQuestionCancelled, registerDirtySheet } from "./dirtySheets";
 import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -362,9 +363,13 @@ export function Sheet({
   height: heightNow = "fit",
   onBack: onBackNow,
   help: helpNow,
+  onPanelTop,
 }: {
   visible: boolean;
   onClose: () => void;
+  /** #1989: where the panel's top stands in the window (px), each time it is laid out — a screen under the sheet keeps what it edits
+   *  above it. The layout's own place: the slide-in and the drag (transforms) are not in it */
+  onPanelTop?: (y: number) => void;
   title?: string;
   children: ReactNode;
   /** the pinned bottom bar (DS Б1): the main action, always in view above the keyboard; the body scrolls above it */
@@ -844,6 +849,7 @@ export function Sheet({
           testID="sheet-panel"
           onLayout={(e) => {
             sheetH.value = e.nativeEvent.layout.height;
+            onPanelTop?.(panelTopInWindow(e.nativeEvent.layout.y, kb));
           }}
           style={[{ width: wide ? component.modalW + space[8] * 2 : "100%", maxWidth: "100%", maxHeight: wide ? "100%" : maxH }, // medium / large: the height the sheet wants, but it gives way when the keyboard takes room (the header never leaves the screen)
             !wide && height !== "fit" ? { flexBasis: maxH, flexShrink: 1 } : null, follow]}
