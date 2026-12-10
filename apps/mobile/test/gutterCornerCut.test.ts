@@ -62,12 +62,12 @@ describe("the cut of a corner", () => {
 });
 
 describe("the tape to 1/16″", () => {
-  it("8′ 9¼″ typed: 105.25″; shown back the same", () => {
+  it("8′ 9 1/4″ typed: 105.25″; shown back the same", () => {
     expect(tapeIn("8", "9", 4)).toBe(105.25);
     expect(tapeIn("8", "9", 3)).toBe(105.1875);
-    expect(ftIn(105.25)).toBe("8′ 9¼″");
-    expect(ftIn(96.5)).toBe("8′ ½″");
-    expect(ftIn(0.375)).toBe("⅜″");
+    expect(ftIn(105.25)).toBe("8′ 9 1/4″");
+    expect(ftIn(96.5)).toBe("8′ 1/2″");
+    expect(ftIn(0.375)).toBe("3/8″");
     expect(ftIn(120)).toBe("10′");
   });
   it("a decimal inch is kept to 1/16″; feet stay whole", () => {
@@ -83,7 +83,7 @@ describe("the tape to 1/16″", () => {
 });
 
 describe("the angle from a triangle measured on site (founder 08.11)", () => {
-  it("3-4-5 → 90°; end to end of 16′ and 12′ 6⅜″ at 90° → 90°", () => {
+  it("3-4-5 → 90°; end to end of 16′ and 12′ 6 3/8″ at 90° → 90°", () => {
     expect(angleFromTriangle(36, 48, 60)).toBe(90);
     const a = 192, b = 150.375;
     expect(angleFromTriangle(a, b, Math.hypot(a, b))).toBe(90);
@@ -126,8 +126,8 @@ describe("the angle from a triangle measured on site (founder 08.11)", () => {
 describe("part 1 of 09.11: units, the splash guard, the toolbar on top", () => {
   it("a length shown in ft+in, inches or mm; kept in inches", () => {
     expect(fmtLen(260)).toBe("21′ 8″");
-    expect(fmtLen(306.5, "in")).toBe("306½″");
-    expect(fmtLen(0.5, "in")).toBe("½″");
+    expect(fmtLen(306.5, "in")).toBe("306 1/2″");
+    expect(fmtLen(0.5, "in")).toBe("1/2″");
     expect(fmtLen(39.375, "mm")).toBe("1,000 mm");
     // metres and centimetres too (founder 09.11)
     expect(fmtLen(118.125, "m")).toBe("3 m");

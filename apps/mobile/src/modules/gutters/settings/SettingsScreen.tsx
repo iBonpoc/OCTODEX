@@ -33,7 +33,7 @@ import {
   type Choices, type OfferGroup,
 } from "../settings";
 
-/** the sample under the choice: 73′ 2½″ */
+/** the sample under the choice: 73′ 2 1/2″ */
 const LEN_SAMPLE_IN = 73 * 12 + 2.5;
 const a = (s: string) => `mod.gutters.attr.${s}` as DictKey;
 const k = (s: string) => `mod.gutters.set.${s}` as DictKey;

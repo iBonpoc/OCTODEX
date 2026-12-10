@@ -1,0 +1,49 @@
+/**
+ * #4015 PR 1 — the one head of every object screen (DS §12.13): the rules of its new parts. ContactRow (part 3): call · SMS · route,
+ * e-mail never in the head; a document without a phone has no circles, a person gets «Добавить телефон». HeadSummary (part 4): the
+ * sum once, the steps as a pair, one yellow on the screen, the button never repeats the sum.
+ */
+import { describe, expect, it } from "vitest";
+import { contactRowActions } from "../src/ui/contactRowRule";
+import { headSummaryParts, stepWords } from "../src/ui/headSummaryRule";
+
+const full = { phone: "+1 818 555 0187", email: "d@kim.us", addr: "4512 Ventura Canyon Ave, Sherman Oaks" };
+const kinds = (r: { actions: { kind: string }[] }) => r.actions.map((a) => a.kind);
+
+describe("ContactRow rule (DS §12.13 часть 3)", () => {
+  it("a document: call and SMS — no route unless asked, never e-mail", () => {
+    expect(kinds(contactRowActions(full, "ios", { kind: "document" }))).toEqual(["call", "sms"]);
+    expect(kinds(contactRowActions(full, "ios", { kind: "document", route: true }))).toEqual(["call", "sms", "map"]);
+  });
+  it("a person: call · SMS · route, in that order", () => {
+    expect(kinds(contactRowActions(full, "android", { kind: "person" }))).toEqual(["call", "sms", "map"]);
+  });
+  it("no phone: a document has no circles; a person gets «Добавить телефон»", () => {
+    const none = { addr: full.addr };
+    expect(contactRowActions(none, "ios", { kind: "document" })).toEqual({ actions: [], addPhone: false });
+    const p = contactRowActions(none, "ios", { kind: "person" });
+    expect(kinds(p)).toEqual(["map"]);
+    expect(p.addPhone).toBe(true);
+  });
+});
+
+describe("HeadSummary rule (DS §12.13 часть 4)", () => {
+  const step = { label: "Take payment", onPress: () => {}, testID: "x" };
+  it("nothing to show — no card", () => {
+    expect(headSummaryParts({}).shown).toBe(false);
+  });
+  it("one step alone, a pair with a second", () => {
+    expect(headSummaryParts({ main: step }).steps).toBe("one");
+    expect(headSummaryParts({ main: step, second: step }).steps).toBe("pair");
+    expect(headSummaryParts({ figure: "$1,840.00" })).toMatchObject({ shown: true, figure: true, steps: "none" });
+  });
+  it("one yellow: a filled button lower on the screen makes the head's main quiet", () => {
+    expect(headSummaryParts({ main: step }).mainVariant).toBe("primary");
+    expect(headSummaryParts({ main: step, filledBelow: true }).mainVariant).toBe("secondary");
+  });
+  it("the button never repeats the sum", () => {
+    expect(stepWords("Take payment · $1,840.00")).toBe("Take payment");
+    expect(stepWords("Принять оплату · $3,078")).toBe("Принять оплату");
+    expect(stepWords("Send reminder")).toBe("Send reminder");
+  });
+});
