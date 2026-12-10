@@ -76,16 +76,24 @@ const qtyText = (x: ShopCtx, p: PartQty) => {
   if (p.unit === "ft") return lenText(n * 12, x.fmt);
   return `${Math.round(n * 100) / 100} ${x.t(`mod.gutters.view.u.${p.unit}`)}`;
 };
+/** a cap that fits either end (half-round, box: the engine gives it no hand, #1374 п.2) — the plan's tags of ITS caps: the
+ *  free ends of the gutters of this stock (a value the gutter does not set is the engine's default and does not split it) */
+const STOCK = ["profile", "size", "material", "gauge", "color"] as const;
+function capTags(m: ShopModel, p: PartQty): string {
+  const mine = (s: ShopSeg) => STOCK.every((k) => p.attrs[k] === undefined || s.run.attrs[k] === undefined || String(s.run.attrs[k]) === p.attrs[k]);
+  const tags = new Set(m.chains.flatMap((c) => c.segs.filter(mine).flatMap((s) => s.ends.filter((e) => e.kind === "cap").map((e) => e.tag!))));
+  return [...tags].sort().join(", ");
+}
 function partRow(x: ShopCtx, m: ShopModel, p: PartQty): MatRow {
   const { t, rules: r } = x, part = partOf(p), { color, ...rest } = p.attrs;
-  const tag = part === "end_cap" ? (p.attrs.side === "L" ? "A" : p.attrs.side === "R" ? "B" : "") : "";
+  const tag = part === "end_cap" ? (p.attrs.side === "L" ? "A" : p.attrs.side === "R" ? "B" : p.attrs.side ? "" : capTags(m, p)) : "";
   // the stock a coil (or its sections) is bought for: the gutters of THIS kind — the engine's own «gutter.<stock>» length,
   // not the whole measurement (two kinds of gutter are two coils, each with its own waste, #1355); none found — all of it
   const stock = p.key.slice(p.key.indexOf(".") + 1);
   const own = x.parts.find((q) => q.key === `gutter.${stock}`);
   const total = own && Number.isFinite(Number(own.qty)) ? Number(own.qty) * 12 : m.chains.reduce((n, c) => n + c.totalIn, 0);
   const basis =
-    part === "end_cap" && tag ? sw(t, "b.planTag", { tag })
+    part === "end_cap" && tag ? sw(t, tag.includes(",") ? "b.planTags" : "b.planTag", { tag })
     : part === "coil" ? sw(t, r.wasteFt > 0 ? "b.coil" : "b.coilNone", { len: lenText(total, x.fmt), ft: r.wasteFt })
     : part === "gutter" ? sw(t, "b.sum")
     : part === "hanger" ? sw(t, r.hangerExtra ? "b.hangerEnds" : "b.hanger", { n: r.hangerSpacingIn })
@@ -112,10 +120,13 @@ export function orderRows(x: ShopCtx, m: ShopModel): MatRow[] {
   return materials(x).filter((p) => p.use !== "estimate").map((p) => partRow(x, m, p));
 }
 
+/** the plan's tag in its ring; a cap without a hand has two («A, B», #1374 п.2) — two rings side by side, as on the plan
+ *  (0.34 apart: the second ends at 0.68 of the column, before the item's 0.72) */
 const tagMark = (tag: string) => (p: Part, cx: number, cy: number) => {
-  if (!tag) return;
-  p.circle([cx, cy], 0.15);
-  p.text(tag, cx, cy, TH.sm, { anchor: "c", bold: true, pad: 0 });
+  tag.split(", ").filter(Boolean).forEach((one, i) => {
+    p.circle([cx + i * 0.34, cy], 0.15);
+    p.text(one, cx + i * 0.34, cy, TH.sm, { anchor: "c", bold: true, pad: 0 });
+  });
 };
 const MAT_COLS: Col[] = [{ x: X0, w: 0.6 }, { x: X0 + 0.72, w: 4.15 }, { x: 5.75, w: 1.35 }, { x: 8.2, w: 1.0, align: "r", bold: true }, { x: 8.4, w: X1 - 8.4 }];
 const matHead = (t: Tr) => [SW(t, "h.tag"), SW(t, "h.item"), SW(t, "h.color"), SW(t, "h.qty"), SW(t, "h.basis")];
