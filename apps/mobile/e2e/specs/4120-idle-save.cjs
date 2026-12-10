@@ -21,7 +21,7 @@ exports.run = async (h) => {
     });
   const waitLook = async (ok, what) => {
     let v = await look();
-    for (let i = 0; i < 60 && !ok(v); i++) { await p.waitForTimeout(50); v = await look(); }
+    for (let i = 0; i < 360 && !ok(v); i++) { await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r()))); v = await look(); }
     h.expect(ok(v), `${what} (${JSON.stringify(v)})`);
   };
   await h.go("/settings/design-system/windows");
