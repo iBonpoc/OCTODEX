@@ -21,7 +21,7 @@ exports.run = async (h) => {
   h.expect(!!after.lastSentAt, `the moment it went out is kept (lastSentAt ${after.lastSentAt})`);
 
   await h.go("/estimate/e6");
-  await tid("estimate-head").waitFor({ timeout: 8000 });
+  await tid("estimate-screen-subtitle").waitFor({ timeout: 8000 });
   const head = await tid("estimate-screen").innerText();
   h.expect(/Изменена после отправки/.test(head), "the header says «Изменена после отправки»");
   // #3160: the card's main step says the same as the chip and the editor

@@ -397,7 +397,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const main: MainAction | undefined = step;
   // a second step goes into «⋯» on an object: «Подписать здесь» — the client is beside you
   const signSecond: MainAction | undefined = signHere && !onSign && canCountersign(db, db.me) ? { label: t("proto.est.second.signHere"), onPress: () => setSection("sign"), testID: "est-sign-here" } : undefined;
-  const second = signSecond;
+  // #4015 PR 5: on «Подпись на месте» the pair keeps its two cells (on 390 a column — one leaving would move the strip by a row,
+  // #2363): the second there leads back to «Смета»
+  const second: MainAction | undefined = signSecond ?? (onSign && signHere && canCountersign(db, db.me) ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : undefined);
 
   const who = customer?.name ?? "";
   const of = (what: string) => (who ? t("proto.money.actOf", { what, who }) : what);
