@@ -1,0 +1,64 @@
+import { Platform } from "react-native";
+import { useI18n } from "@/i18n";
+import { GroupRow, ListGroup } from "./groupedList";
+import { openContact } from "./listCard";
+import type { Contact, OS } from "./listCardLayout";
+import type { IconAction } from "./templates/types";
+import { contactRowActions, type ContactRowKind } from "./contactRowRule";
+
+/**
+ * ContactRow — part 3 of the one head of every object screen (DS §12.13, #4015): the person as one row in its own card — initials,
+ * the name (or the phone, when the name is already the screen's big title) and a quiet line (the address), «›» — the tap opens the
+ * person (client / lead); on the right the ways to reach them as round icons 36 with the zone 44, in the one order call · SMS · route
+ * (`contactRowActions`). Replaces «Open client ›» and the loose call/SMS circles. Built from `ListGroup` + `GroupRow`: nothing of its own.
+ * testIDs: `<testID>` (the row), `<testID>-call`, `-sms`, `-map`, `-add-phone`.
+ */
+export function ContactRow({
+  title,
+  subtitle,
+  initials,
+  contact,
+  kind,
+  route,
+  onOpen,
+  onAddPhone,
+  testID,
+}: {
+  title: string;
+  subtitle?: string;
+  initials?: string;
+  contact: Contact;
+  kind: ContactRowKind;
+  /** a document whose place matters (a job): the route circle too */
+  route?: boolean;
+  /** the row opens the person */
+  onOpen?: () => void;
+  /** a person with no phone: the quiet «Добавить телефон» circle */
+  onAddPhone?: () => void;
+  testID: string;
+}) {
+  const { t } = useI18n();
+  const { actions, addPhone } = contactRowActions(contact, Platform.OS as OS, { kind, route });
+  const word = { call: t("client.call"), sms: t("cc.sms"), map: t("client.route"), email: "" } as const;
+  const icons: IconAction[] = actions.map((a) => ({
+    icon: a.kind === "map" ? "route" : a.icon,
+    a11y: `${word[a.kind]}: ${a.value}`,
+    onPress: () => openContact(a),
+    testID: `${testID}-${a.kind}`,
+  }));
+  if (addPhone && onAddPhone) icons.unshift({ icon: "phone", a11y: t("cw4.addPhone"), onPress: onAddPhone, testID: `${testID}-add-phone` });
+  return (
+    <ListGroup>
+      <GroupRow
+        testID={testID}
+        title={title}
+        subtitle={subtitle}
+        addressLine={!!subtitle}
+        lead={initials ? { initials } : { icon: "user" }}
+        onPress={onOpen}
+        chevron={!!onOpen && !icons.length}
+        actions={icons}
+      />
+    </ListGroup>
+  );
+}
