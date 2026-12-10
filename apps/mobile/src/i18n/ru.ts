@@ -3039,6 +3039,8 @@ export const ru = {
   "ds.btn.iconButton": "Позвонить",
   "ds.btn.iconButtonActive": "Избранное",
   "ds.btn.toggle": "Нажмите: включена / выключена",
+  "ds.btn.iconTurn": "Компас, значок повёрнут",
+  "ds.btn.iconTurnNote": "iconTurn — значок повёрнут на угол вида (компас холста Gutters). Нажмите: 36° / 0°",
   "ds.btn.fabNote": "«＋» в шапке на всех ширинах: круг {h} без слова",
   "empty.filter": "В этом отборе пусто",
   "empty.filterReset": "Сбросить фильтр",

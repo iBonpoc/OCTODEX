@@ -3,6 +3,7 @@ import { cloneElement, createContext, useContext, useEffect, useRef, useState, t
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
+  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -144,6 +145,7 @@ export function IconButton({
   bare,
   size,
   testID,
+  iconTurn,
 }: {
   icon: IconKey;
   onPress?: () => void;
@@ -156,6 +158,9 @@ export function IconButton({
   /** DS §12.12 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
   size?: "card";
   testID?: string;
+  /** the icon turned by this angle (radians, clockwise on the screen), live on the UI thread — the compass of the Gutters canvas: its
+   *  needle points to the drawing's north while the view turns (#4101, DS §9 «IconButton»). None — the icon stands upright, as always */
+  iconTurn?: SharedValue<number>;
 }) {
   const { c, highContrast } = useTheme();
   const s = size === "card" ? component.roundButton.card : component.roundButton.header;
@@ -197,9 +202,21 @@ export function IconButton({
         ...(active && !filled ? fillStyle(c) : null),
       }}
     >
-      <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+      {iconTurn ? (
+        <TurnedIcon turn={iconTurn}>
+          <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+        </TurnedIcon>
+      ) : (
+        <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+      )}
     </Press>
   );
+}
+
+/** `IconButton iconTurn`: the icon turned live (a shared value — no re-render while the fingers turn the view) */
+function TurnedIcon({ turn, children }: { turn: SharedValue<number>; children: ReactNode }) {
+  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}rad` }] }));
+  return <Animated.View style={st}>{children}</Animated.View>;
 }
 
 /* ---------- StatusChip (DS: color = status, always icon + word) ---------- */
