@@ -4,7 +4,7 @@
  * so swapping it changes one file. Plan coordinates are integer inches, x east, y north (geometry.ts).
  */
 import { drawing as DT, font } from "@octo/design-tokens";
-import { dsCode } from "./attrs";
+import { dsCode, type ElbowRules } from "./attrs";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "./format";
 import { labelWidth, layoutLabels, type LabelWant, type PlacedLabel } from "./labels";
@@ -68,12 +68,22 @@ export function zoomLimits(pts: readonly P[], vp: { w: number; h: number }, marg
   return { kMin: Math.min(Math.max(kFit / ZOOM_OUT, Number.EPSILON), kMax), kMax };
 }
 
-/** the view with its scale inside the limits, the centre of the viewport staying where it is (a defence at the commit; the pinch stops softly before) */
-export function clampView(v: View, lim: ZoomLimits, vp: { w: number; h: number }): View {
-  const k = Math.min(lim.kMax, Math.max(lim.kMin, v.k));
-  if (k === v.k || !Number.isFinite(k)) return k === v.k ? v : { ...v, k: Number.isFinite(k) ? k : lim.kMin };
-  const r = k / v.k;
+/**
+ * the view with its scale inside the limits, the centre of the viewport staying where it is (a defence at the commit; the pinch stops softly before).
+ * `was` — the scale before the gesture (#1290 п.5): a view already past a limit (the fitted view of a tiny drawing is nearer than kMax)
+ * stays as it was under a pan, and a pinch only never goes further past it — the commit never zooms out on its own.
+ * A broken view (#1290 п.4: NaN, Infinity, a scale ≤ 0) comes back whole: the scale at the farthest limit, a broken shift at the centre.
+ */
+export function clampView(v: View, lim: ZoomLimits, vp: { w: number; h: number }, was?: number): View {
   const cx = vp.w / 2, cy = vp.h / 2;
+  const ok = (n: number) => Number.isFinite(n);
+  if (!(v.k > 0) || !ok(v.k) || !ok(v.ox) || !ok(v.oy)) return { k: v.k > 0 && ok(v.k) ? Math.min(lim.kMax, Math.max(lim.kMin, v.k)) : lim.kMin, ox: ok(v.ox) ? v.ox : cx, oy: ok(v.oy) ? v.oy : cy };
+  const sure = was !== undefined && was > 0 && ok(was);
+  const hi = sure && was > lim.kMax ? was : lim.kMax;
+  const lo = sure && was < lim.kMin ? was : lim.kMin;
+  const k = Math.min(hi, Math.max(lo, v.k));
+  if (k === v.k) return v;
+  const r = k / v.k;
   return { k, ox: cx - (cx - v.ox) * r, oy: cy - (cy - v.oy) * r };
 }
 
@@ -130,6 +140,8 @@ export interface SceneOpts {
   lift?: import("./edit").Lift | null;
   /** the radius of a downspout's mark: its label stays off it (П20.8) */
   dsPad?: number;
+  /** #1974, #2664: the company's defaults of the fittings — the word over a mark («AA») counts its bends, as the estimate does */
+  elbowRules?: ElbowRules;
   /** text of a downspout label and a storey label (i18n: «DS 3», «эт 2») */
   dsText: (n: number) => string;
   storyText: (n: Story) => string;
@@ -282,7 +294,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   // over the mark: its fittings in one word («AABO⁴», founder 08.11); the number is inside the mark
   const dsById = new Map(d.downspouts.map((x) => [x.id, x]));
   ds.forEach((s) => {
-    const code = dsCode(dsById.get(s.id)!);
+    const code = dsCode(dsById.get(s.id)!, o.elbowRules);
     if (code) add(`ds:${s.id}`, s.at, s.at, code, "ds", s.selected ? 1e6 : -1, o.dsPad, s.selected); // the picked one's word stays, as its length does
   });
   if (o.cornerText) for (const k of corners) {

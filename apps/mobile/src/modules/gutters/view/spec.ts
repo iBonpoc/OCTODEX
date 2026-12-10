@@ -101,7 +101,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       story,
       shape: String(s.shape),
       size: String(s.size),
-      elbows: Object.entries(elbowCounts(s)).filter(([, q]) => q > 0).map(([style, qty]) => ({ style, qty })),
+      elbows: Object.entries(elbowCounts(s, rules)).filter(([, q]) => q > 0).map(([style, qty]) => ({ style, qty })),
       offsets: (s.offsets ?? defaultOffsetsFor({ shape: s.shape === "round" ? "round" : "rect" }, rules)).filter((o) => Number.isFinite(o.qty) && o.qty > 0).map((o) => ({ lengthIn: o.lengthIn, qty: o.qty })),
       ...(bendOf(s) === "field" ? { bent: true as const } : {}),
       ...(s.dsStyle ? { dsStyle: String(s.dsStyle) } : {}),

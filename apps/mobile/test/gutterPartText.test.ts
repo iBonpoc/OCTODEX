@@ -35,7 +35,7 @@ describe("parts for a person (#1090)", () => {
     const en = tFor("en");
     expect(partQty(en, p("73.16666666666667", "ft"))).toBe("73′ 2″");
     expect(partQty(en, p("10", "ft"))).toBe("10′");
-    expect(partQty(en, p("11.875", "ft"))).toBe("11′ 10½″");
+    expect(partQty(en, p("11.875", "ft"))).toBe("11′ 10 1/2″");
     expect(partQty(tFor("ru"), p("73.16666666666667", "ft"))).toBe("73′ 2″");
   });
   it("a count is whole or to two places, with its unit word in the document's language", () => {
@@ -59,7 +59,7 @@ describe("parts for a person (#1090)", () => {
     expect(names.join("|")).toMatch(/Pop Rivet/);
     expect(names.join("|")).toMatch(/Touch Up Paint/);
     expect(names.join("|")).toMatch(/(^|\|)Coil /);
-    expect(names.join("|")).toMatch(/11⅞″|11′ 10[⅞½]″|11′ 7⅞″|0′|11′/);
+    expect(names.join("|")).toMatch(/11 7\/8″|11′ 10 (7\/8|1\/2)″|11′ 7 7\/8″|0′|11′/);
     expect(partName(tFor("ru"), parts.find((q) => q.attrs.part === "touch_up_paint")!)).toContain("Touch Up Paint") // #1800: the supplier's name, the same in Russian;
     expect(partName(tFor("es"), parts.find((q) => q.attrs.part === "touch_up_paint")!)).toContain("Pintura");
   });

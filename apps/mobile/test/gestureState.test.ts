@@ -252,8 +252,13 @@ describe("#1281 — the limits of the scale: a soft stop, a tick at the limit, t
   it("back from the limit the edge is free again; no limit given (the bench): the scale is free", () => {
     const st = idleState();
     for (const f of frames(40, 1.2)) pinchFrame(st, f, lim);
+    // #1290 п.3: the fingers went far past the limit (1.2⁴⁰), the squeeze is of THEIR scale — half back is still past it
     pinchFrame(st, { scaleChange: 0.5, numberOfPointers: 2, focalX: 0, focalY: 0 }, lim);
+    expect(st.edge).toBe(1);
+    // the fingers back inside the limit (by more than EDGE_FREE): the edge is free
+    pinchFrame(st, { scaleChange: (lim.hi * 0.9) / st.R!, numberOfPointers: 2, focalX: 0, focalY: 0 }, lim);
     expect(st.edge).toBe(0);
+    expect(st.S).toBeCloseTo(lim.hi * 0.9, 6);
     const free = idleState();
     for (const f of frames(40, 1.2)) pinchFrame(free, f);
     expect(free.S).toBeGreaterThan(1000);

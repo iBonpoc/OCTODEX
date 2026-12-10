@@ -28,6 +28,10 @@ export interface LiveState extends Tf {
   /** the pinch is at a limit of the scale: −1 the farthest, 1 the nearest, 0 free (the tick is made when it becomes nonzero). It frees
    *  only when the scale is back inside by EDGE_FREE (a hysteresis): a hand shaking at the limit ticks once, not on every frame (#1403) */
   edge: -1 | 0 | 1;
+  /** the scale the fingers ask for, before the soft stop squeezes it (#1290 п.3): past a limit the squeeze is taken from THIS, not from
+   *  the squeezed S of the frame before — else every frame squeezed the squeezed one and the give was ~1 %, not OVERSHOOT. Inside the
+   *  limits it is S itself (taken again at every frame there); absent (an old caller, a bench) — S */
+  R?: number;
 }
 /** how far inside a limit (a share of it) the scale must come back before the next tick (founder 14.11: «тик нравится» — one) */
 export const EDGE_FREE = 0.02;
@@ -37,7 +41,7 @@ export interface ScaleLimit { lo: number; hi: number }
 /** how far past a limit the live scale may go (a soft stop, as in Photos): a share of the limit; the commit goes back to the limit */
 export const OVERSHOOT = 0.05;
 
-export const idleState = (): LiveState => ({ S: 1, Tx: 0, Ty: 0, seg: false, nPinch: 0, nPan: 0, edge: 0 });
+export const idleState = (): LiveState => ({ S: 1, Tx: 0, Ty: 0, seg: false, nPinch: 0, nPan: 0, edge: 0, R: 1 });
 
 /** a copy of the transform. A WORKLET like its callers: a plain function cannot be called on the UI thread of a phone (the app went down on every pinch, #1390) */
 function tf(st: Tf): Tf {
@@ -63,10 +67,16 @@ export function pinchFrame(st: LiveState, e: { scaleChange: number; numberOfPoin
   if (e.numberOfPointers < 2) return closeSegment(st);
   st.seg = true;
   if (jump) return null; // the first frame after the count changed: its delta is the jump
+  // a broken frame (#1290 п.4: NaN, Infinity, ≤ 0 — a web event with no distance) is skipped: one wrong frame would leave the view NaN
+  if (!(e.scaleChange > 0) || !Number.isFinite(e.scaleChange) || !Number.isFinite(e.focalX) || !Number.isFinite(e.focalY)) return null;
   let k = e.scaleChange;
   if (lim) {
-    // a soft stop at the limit of the scale: up to OVERSHOOT past it the scale gives way (the further, the less), no further
-    const target = st.S * k;
+    // a soft stop at the limit of the scale: up to OVERSHOOT past it the scale gives way (the further, the less), no further.
+    // The fingers' own scale goes on past the limit (R); the squeeze is of it — so going back starts where the fingers are, no jump
+    const inside = st.S >= lim.lo && st.S <= lim.hi;
+    const raw = inside || !(st.R !== undefined && st.R > 0 && Number.isFinite(st.R)) ? st.S : st.R;
+    const target = raw * k;
+    st.R = target;
     const room = target > lim.hi ? Math.min(lim.hi * (1 + OVERSHOOT), lim.hi * (1 + (target / lim.hi - 1) * 0.3)) : target < lim.lo ? Math.max(lim.lo / (1 + OVERSHOOT), lim.lo * (1 - (1 - target / lim.lo) * 0.3)) : target;
     if (target > lim.hi) st.edge = 1;
     else if (target < lim.lo) st.edge = -1;
@@ -89,6 +99,7 @@ export function panFrame(st: LiveState, e: { changeX: number; changeY: number; n
   if (e.numberOfPointers < need) return closeSegment(st);
   st.seg = true;
   if (jump) return null;
+  if (!Number.isFinite(e.changeX) || !Number.isFinite(e.changeY)) return null; // a broken frame is skipped (#1290 п.4)
   st.Tx += e.changeX;
   st.Ty += e.changeY;
   return null;

@@ -14,6 +14,8 @@ export type Pt = [number, number];
 export type H = [number, number, number, number, number, number, number, number, number];
 
 const EPS = 1e-9;
+/** the least turn at a corner of the sheet (the sine, ≈ 0.6°; #3796): less is three corners on one line, whatever the units of the corners */
+export const MIN_TURN = 0.01;
 
 /** solve A·x = b (n×n) by Gaussian elimination with partial pivoting; singular — null */
 function solve(A: number[][], b: number[]): number[] | null {
@@ -47,8 +49,12 @@ export function quadTurn(q: readonly [Pt, Pt, Pt, Pt]): 1 | -1 | 0 {
   if (!q.every(finite)) return 0;
   let sign = 0;
   for (let i = 0; i < 4; i++) {
-    const c = cross3(q[i]!, q[(i + 1) % 4]!, q[(i + 2) % 4]!);
-    if (Math.abs(c) < EPS) return 0;
+    const a = q[i]!, b = q[(i + 1) % 4]!, d = q[(i + 2) % 4]!;
+    const c = cross3(a, b, d);
+    // the turn at b, by its angle and not in pixels (#3796): |a→b × b→d| / (|a→b|·|b→d|) is the sine of the turn — the same for corners
+    // in photo pixels and in 0..1; a turn under MIN_TURN is a straight line, two corners in one place have no turn at all
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(d[0] - b[0], d[1] - b[1]);
+    if (!(len > 0) || Math.abs(c) < MIN_TURN * len) return 0;
     const s = c > 0 ? 1 : -1;
     if (sign && s !== sign) return 0;
     sign = s;
@@ -103,7 +109,7 @@ export function invert(h: H): H | null {
 /**
  * Standard sheets, width × height in inches (portrait); a landscape shot is the same sheet turned. Some share one proportion (A4 / A3 /
  * A1 — √2; ARCH C / ARCH E — 4:3): for the underlay that is the same thing — the size comes from the calibration, not from the paper —
- * so the nearest of them is offered and the others are named in `alike`. Coordinates are pixels of the photo (EPS is absolute).
+ * so the nearest of them is offered and the others are named in `alike`. Coordinates in any unit: photo pixels or 0..1 (the checks are by angle and ratio, #3796).
  */
 export const PAPERS = {
   letter: [8.5, 11],
@@ -129,7 +135,9 @@ const ratioOf = (k: Paper) => PAPERS[k][1] / PAPERS[k][0];
  * about the proportion and even about which side is longer (§3 №6, §5.1 п.2), so the person can change the paper and turn the sheet
  * (`straighten` takes both). `alike` — the papers of the same proportion as the one offered.
  */
-export function nearestPaper(c: readonly [Pt, Pt, Pt, Pt]): { paper: Paper; landscape: boolean; alike: Paper[] } {
+export function nearestPaper(c: readonly [Pt, Pt, Pt, Pt]): { paper: Paper; landscape: boolean; alike: Paper[] } | null {
+  // corners that are not a sheet (crossed, three on a line, two in one place) offer no paper — not «Letter» by default (#3796)
+  if (!quadTurn(c)) return null;
   const w = (dist(c[0], c[1]) + dist(c[3], c[2])) / 2;
   const hgt = (dist(c[0], c[3]) + dist(c[1], c[2])) / 2;
   const landscape = w > hgt;

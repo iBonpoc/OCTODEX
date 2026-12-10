@@ -9,6 +9,8 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { confirmQueue } from "./confirmQueue";
+import { NestRadius } from "./nestedRadius";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { Modal, Platform, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, Keyframe, useReducedMotion } from "react-native-reanimated";
 import { component, motion, radius, space } from "@octo/design-tokens";
@@ -60,7 +62,8 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
             {...(Platform.OS === "web" ? ({ role: "alertdialog", "aria-modal": true, "aria-labelledby": titleId, ...(ask.text ? { "aria-describedby": textId } : {}) } as object) : {})}
             style={{ width: w }}
           >
-            <Glass strong style={{ borderRadius: radius.card, padding: space[5], gap: space[4] }}>
+            <Glass strong style={{ borderRadius: NEST_OUTERS.dialog.r, padding: NEST_OUTERS.dialog.pad, gap: space[4] }}>
+              <NestRadius r={NEST_OUTERS.dialog.r} pad={NEST_OUTERS.dialog.pad}>
               <View style={{ gap: space[2] }}>
                 <T v="heading" {...({ nativeID: titleId } as object)}>
                   {ask.title}
@@ -78,6 +81,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
                   </View>
                 ))}
               </View>
+              </NestRadius>
             </Glass>
           </Animated.View>
         ) : null}

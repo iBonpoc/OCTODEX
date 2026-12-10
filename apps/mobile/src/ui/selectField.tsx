@@ -1,3 +1,4 @@
+import { useNestedRadius } from "./nestedRadius";
 import { useRef, useState } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { View } from "react-native";
@@ -81,6 +82,7 @@ export function SelectField<K extends string>({
   /** a word after the value that never gives way («+2» after the names of `PeopleField multiple`): the value is cut first */
   more?: string;
 }) {
+  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { t } = useI18n();
   const ro = useReadOnly();
@@ -142,7 +144,7 @@ export function SelectField<K extends string>({
             alignItems: "center",
             gap: space[2],
             paddingHorizontal: space[3],
-            borderRadius: radius.field,
+            borderRadius: nestField,
             borderWidth: component.hairline,
             borderColor: shownError ? c.status.bad.text : c.bdField,
             backgroundColor: c.in,

@@ -8,7 +8,7 @@
  */
 import { ButtonPair } from "@/ui/pairs";
 import { sizeText } from "../sizeText";
-import { Children, useEffect, useState } from "react";
+import { Children, useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
@@ -23,7 +23,7 @@ import { OptionTiles } from "@/ui/optionTile";
 import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
 import { dsMoreSet, dsRareShown } from "./attrShown";
@@ -34,7 +34,7 @@ import { ColumnLength } from "./LengthBody";
 import { DENOM, fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import { storyOf } from "../canvas/scene";
 import { dsLengthLine } from "../canvas/dsLength";
-import type { GutterRulesOverride } from "@octo/estimating-engine";
+import { resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
 import { ELBOW_ANGLES, offsetRest, offsetRow, offsetsPatch, offsetStylesOf, rectElbowAngle, rectElbowPatch, roundElbow, roundElbowPatch, roundElbowRest, type OffsetStyle } from "../canvas/fittingRows";
 import { drawnLengthIn, type CornerChoice, type DrawnDownspout, type DrawnRun, type FoundCorner } from "../geometry";
 
@@ -220,9 +220,9 @@ function CountRow({ label, testID, valueTestID, items, value, onValue, qty, onQt
 const angleItems = (cur: string): PickerItem<string>[] => withCurrent(ELBOW_ANGLES.map(String), cur).map((a) => ({ key: a, label: elbow(a) }));
 
 /** a rect elbow A / B: the count and the angle */
-function RectElbow({ ds, style, onAttrs }: { ds: DrawnDownspout; style: string; onAttrs: (p: Partial<DsAttrs>) => void }) {
+function RectElbow({ ds, style, onAttrs, rules }: { ds: DrawnDownspout; style: string; onAttrs: (p: Partial<DsAttrs>) => void; rules: ElbowRules }) {
   const { t } = useI18n();
-  const qty = boughtElbowCounts(ds)[style] ?? 0;
+  const qty = boughtElbowCounts(ds, rules)[style] ?? 0;
   const own = rectElbowAngle(ds, style);
   const [pend, setPend] = useState(own); // the angle picked at 0 waits for the first «+»
   useEffect(() => { if (qty > 0) setPend(own); }, [qty, own]); // what is written is what waits when the count comes back to 0
@@ -231,27 +231,27 @@ function RectElbow({ ds, style, onAttrs }: { ds: DrawnDownspout; style: string; 
     <CountRow
       label={t(k("elbowRow"), { s: style })} testID={`attr-elbow-${style}`} valueTestID={`attr-elbow-${style}-angle`}
       items={angleItems(String(angle))} value={String(angle)}
-      onValue={(v) => (qty > 0 ? onAttrs(rectElbowPatch(ds, style, qty, Number(v))) : setPend(Number(v)))}
-      qty={qty} onQty={(n) => onAttrs(rectElbowPatch(ds, style, n, angle))} max={12}
+      onValue={(v) => (qty > 0 ? onAttrs(rectElbowPatch(ds, style, qty, Number(v), rules)) : setPend(Number(v)))}
+      qty={qty} onQty={(n) => onAttrs(rectElbowPatch(ds, style, n, angle, rules))} max={12}
     />
   );
 }
 
 /** a round downspout's one elbow row: the angle is its style */
-function RoundElbow({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void }) {
+function RoundElbow({ ds, onAttrs, rules }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; rules: ElbowRules }) {
   const { t } = useI18n();
-  const cur = roundElbow(ds);
+  const cur = roundElbow(ds, rules);
   const [pend, setPend] = useState(cur.style);
   useEffect(() => { if (cur.qty > 0) setPend(cur.style); }, [cur.qty, cur.style]);
   const style = cur.qty > 0 ? cur.style : pend;
-  const rest = roundElbowRest(ds);
+  const rest = roundElbowRest(ds, rules);
   return (
     <>
       <CountRow
         label={t(k("elbowRowRound"))} testID="attr-elbow-round" valueTestID="attr-elbow-round-angle"
         items={angleItems(style)} value={style}
-        onValue={(v) => (cur.qty > 0 ? onAttrs(roundElbowPatch(ds, { style: v })) : setPend(v))}
-        qty={cur.qty} onQty={(n) => onAttrs(roundElbowPatch(ds, { style, qty: n }))} max={12}
+        onValue={(v) => (cur.qty > 0 ? onAttrs(roundElbowPatch(ds, { style: v }, rules)) : setPend(v))}
+        qty={cur.qty} onQty={(n) => onAttrs(roundElbowPatch(ds, { style, qty: n }, rules))} max={12}
       />
       {/* an old drawing may carry other angles: the row does not rewrite them, it says them (rule 16) */}
       {rest.length ? <View testID="attr-elbow-rest"><T v="caption" tone="mut">{t(k("fittingRest"), { list: rest.map((e) => `${elbow(e.style)} × ${e.qty}`).join(", ") })}</T></View> : null}
@@ -260,10 +260,10 @@ function RoundElbow({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<
 }
 
 /** elbows (founder 08.11, v43): a row for every style of the shape — rect «Elbow A», «Elbow B» with an angle each, round one row */
-function Elbows({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void }) {
+function Elbows({ ds, onAttrs, rules }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; rules: ElbowRules }) {
   return (
     <View testID="attr-elbow-qty" style={{ gap: space[2] }}>
-      {ds.shape === "round" ? <RoundElbow ds={ds} onAttrs={onAttrs} /> : ELBOW_STYLES.rect.map((style) => <RectElbow key={style} ds={ds} style={style} onAttrs={onAttrs} />)}
+      {ds.shape === "round" ? <RoundElbow ds={ds} onAttrs={onAttrs} rules={rules} /> : ELBOW_STYLES.rect.map((style) => <RectElbow key={style} ds={ds} style={style} onAttrs={onAttrs} rules={rules} />)}
     </View>
   );
 }
@@ -301,6 +301,8 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
   const head = ds.head ?? (ds.funnel ? "funnel" : "none");
   const runStory = storyOf(run?.story);
   const ln = dsLengthLine(ds, runStory, rulesOver);
+  // #1974, #2664: the rows say the company's defaults (its bends, its round elbow and offset), as the estimate counts
+  const elbowRules = useMemo(() => resolveGutterRules(rulesOver), [rulesOver]);
   // the height by the storey is said in the empty field («По этажу: 10»), not on a line of its own under it (review #3090: two «высоты» in a row);
   // the line stays only where something has to be done — a pipe onto the lower roof has no height by the storey
   const auto = forNew || ln.stories === 0 ? t(k("heightAuto")) : t(k("heightAutoFt"), { ft: ln.ft });
@@ -327,8 +329,8 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
           empty, it says the height by the storey; the line for a lower roof asks for «Своя высота» */}
       <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} />
       {forNew || ln.own || ln.stories !== 0 ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
-      <Elbows ds={ds} onAttrs={onAttrs} />
-      <Offsets ds={ds} onAttrs={onAttrs} />
+      <Elbows ds={ds} onAttrs={onAttrs} rules={elbowRules} />
+      <Offsets ds={ds} onAttrs={onAttrs} rules={elbowRules} />
       {/* Низ · Верх: two short menus in one row (#3015) */}
       <FieldRow>
       <Choice label={t(k("bottom"))} testID="attr-bottom" offered={ch.offer.bottoms} items={bottoms.map((b) => ({ key: b, label: t(k(`b.${b}`)), top: b === "none" }))} value={ds.bottom.kind} onChange={(kind) => onAttrs({ bottom: { ...ds.bottom, kind } })} />
@@ -421,9 +423,9 @@ function DsLength({ ds, onAttrs, auto }: { ds: DrawnDownspout; onAttrs: (p: Part
 const offsetOwnIn = (v: string): number | null => { const n = Math.round(Number(v) * DENOM) / DENOM; return v.trim() !== "" && n > 0 && n <= 24 ? n : null; };
 
 /** an offset row A / B (v43): the count and the length — 1″ · 2″ · 4″ or its own (a custom part; the engine marks lengths it does not stock) */
-function OffsetRow({ ds, style, onAttrs }: { ds: DrawnDownspout; style: OffsetStyle; onAttrs: (p: Partial<DsAttrs>) => void }) {
+function OffsetRow({ ds, style, onAttrs, rules }: { ds: DrawnDownspout; style: OffsetStyle; onAttrs: (p: Partial<DsAttrs>) => void; rules: ElbowRules }) {
   const { t } = useI18n();
-  const row = offsetRow(ds, style);
+  const row = offsetRow(ds, style, rules);
   const std = (OFFSETS_IN as readonly number[]).includes(row.lengthIn);
   const [pend, setPend] = useState(row.lengthIn); // the length picked at 0 waits for the first «+»
   useEffect(() => { if (row.qty > 0) setPend(row.lengthIn); }, [row.qty, row.lengthIn]);
@@ -431,9 +433,9 @@ function OffsetRow({ ds, style, onAttrs }: { ds: DrawnDownspout; style: OffsetSt
   const [ownOpen, setOwnOpen] = useState(!std);
   const [ownBad, setOwnBad] = useState(false);
   useOwnBad(`attr-offset${style === "A" ? "" : `-${style}`}-own`, ownOpen && offsetOwnIn(own) === null, () => setOwnBad(true));
-  const rest = offsetRest(ds, style); // the other lengths of an old drawing: not rewritten (rule 16)
+  const rest = offsetRest(ds, style, rules); // the other lengths of an old drawing: not rewritten (rule 16)
   const len = row.qty > 0 ? row.lengthIn : pend;
-  const put = (lengthIn: number) => (row.qty > 0 ? onAttrs(offsetsPatch(ds, style, { lengthIn })) : setPend(lengthIn));
+  const put = (lengthIn: number) => (row.qty > 0 ? onAttrs(offsetsPatch(ds, style, { lengthIn }, rules)) : setPend(lengthIn));
   const sfx = style === "A" ? "" : `-${style}`; // the A row (the only one of a round downspout) keeps the ids it always had
   const label = ds.shape === "round" ? t(k("offsetRowRound")) : t(k("offsetRow"), { s: style });
   return (
@@ -447,7 +449,7 @@ function OffsetRow({ ds, style, onAttrs }: { ds: DrawnDownspout; style: OffsetSt
           setOwnOpen(false);
           put(Number(v));
         }}
-        qty={row.qty} onQty={(qty) => onAttrs(offsetsPatch(ds, style, { qty, lengthIn: len }))} max={8}
+        qty={row.qty} onQty={(qty) => onAttrs(offsetsPatch(ds, style, { qty, lengthIn: len }, rules))} max={8}
       />
       {ownOpen ? (
         <View style={{ gap: space[1] }}>
@@ -464,10 +466,10 @@ function OffsetRow({ ds, style, onAttrs }: { ds: DrawnDownspout; style: OffsetSt
 }
 
 /** Offsets (founder 09.11, v43): a rect downspout has «Offset A» and «Offset B» rows, a round one a single «Offset» row */
-function Offsets({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void }) {
+function Offsets({ ds, onAttrs, rules }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; rules: ElbowRules }) {
   return (
     <View testID="attr-offsets" style={{ gap: space[2] }}>
-      {offsetStylesOf(ds.shape).map((style) => <OffsetRow key={style} ds={ds} style={style} onAttrs={onAttrs} />)}
+      {offsetStylesOf(ds.shape).map((style) => <OffsetRow key={style} ds={ds} style={style} onAttrs={onAttrs} rules={rules} />)}
     </View>
   );
 }
@@ -489,8 +491,8 @@ function DsRare({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAt
   return (
     <>
       {shown.reducer ? <Choice label={t(k("reducer"))} testID="attr-reducer" items={[{ key: "", label: t(k("reducerNone")), top: true }, ...smaller.map((s) => ({ key: s, label: dsSize(s) }))]} value={to} onChange={(to) => onAttrs({ reducers: to ? [{ to, qty: 1 }] : undefined })} /> : null}
-      {shown.diverter ? <ToggleRow variant="row" testID="attr-diverter" value={!!ds.diverter} onChange={(v) => onAttrs({ diverter: v || undefined })} label={t(k("diverter"))} /> : null}
-      {shown.outletScreen ? <ToggleRow variant="row" testID="attr-outlet-screen" value={!!ds.outletScreen} onChange={(v) => onAttrs({ outletScreen: v || undefined })} label={t(k("outletScreen"))} /> : null}
+      {shown.diverter ? <ToggleRow testID="attr-diverter" value={!!ds.diverter} onChange={(v) => onAttrs({ diverter: v || undefined })} label={t(k("diverter"))} /> : null}
+      {shown.outletScreen ? <ToggleRow testID="attr-outlet-screen" value={!!ds.outletScreen} onChange={(v) => onAttrs({ outletScreen: v || undefined })} label={t(k("outletScreen"))} /> : null}
     </>
   );
 }

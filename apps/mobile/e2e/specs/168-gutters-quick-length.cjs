@@ -100,10 +100,10 @@ exports.run = async (h) => {
     const cx = tb.x + tb.width / 2, cy = tb.y + tb.height / 2;
     await p.mouse.move(cx, cy);
     await p.mouse.down();
-    // one mark (1/16″) is 16 px (`tape-tick`, #1315): an eighth — 32 px, room for its fraction
-    for (let i = 1; i <= 6; i++) await p.mouse.move(cx - (marks * 16 * i) / 6, cy);
-    // the finger stops, then lifts: no flick (a flick runs on — the founder's sample; that is the arrows' and the unit's job)
-    await p.mouse.move(cx - marks * 16, cy);
+    // one mark (1/16″): `data-tick` px — one inch fills the tape (#1562), never under the token 16 (#1315)
+    const tick = Number(await tid("quick-length-tape").getAttribute("data-tick"));
+    for (let i = 1; i <= 6; i++) await p.mouse.move(cx - (marks * tick * i) / 6, cy);
+    await p.mouse.move(cx - marks * tick, cy);
     await p.waitForTimeout(200);
     await p.mouse.up();
   };
@@ -114,33 +114,39 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "3/8", "the tape pulled six marks (three eighths): ⅜");
   h.expect((await field("quick-length-ft").inputValue()) === ft0 && (await field("quick-length-in").inputValue()) === in0, "the feet and inches stay");
   await h.shot("tape");
-  // the arrows step one mark (1/16″): ⅜ → 7/16 → ⅜; the big value above follows
-  await tid("quick-length-tape-more").getByRole("button").click();
+  // the arrow keys on the tape step one mark (1/16″): ⅜ → 7/16 → ⅜ (no arrow buttons under it, #3917)
+  h.expect((await tid("quick-length-tape-more").count()) === 0 && (await tid("quick-length-tape-less").count()) === 0, "no arrows under the tape (#3917)");
+  const key = async (k) => {
+    await tid("quick-length-tape").focus();
+    await p.keyboard.press(k);
+  };
+  await key("ArrowRight");
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "7/16", "→ one mark longer: 7/16");
   h.expect(/6 7\/16″/.test(await tid("quick-length-tape").getAttribute("data-value")), "the big value says 6 7/16″");
-  await tid("quick-length-tape-less").getByRole("button").click();
+  await key("ArrowLeft");
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "3/8", "← one mark shorter: ⅜");
   // the tape says the whole length at every inch: «25′ 6″», «25′ 7″» … (founder 09.11)
   const marks = await tid("quick-length-tape").locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
-  // (the marks are 16 px apart, #1315: ±175 px of a phone-wide tape show the inches around the value — 25′ 6″ and 25′ 7″ — not a third one)
+  // (#1562: the tape shows one inch — its two ends, 25′ 6″ and 25′ 7″, not a third one)
   h.expect(marks.length >= 4, `the tape draws its marks (${marks.length})`);
   // #3916: the inch the red whole length «25′ 6 3/8″» would touch is said by it (the red length starts with it); the next one stands as its own
   h.expect(marks.includes("25′ 7″") && marks.some((m) => m === "25′ 6″" || m.startsWith("25′ 6 ")), `the whole length at each inch (${marks.join(" | ")})`);
-  // a tap on a number: the tape comes to it — the whole inch, no eighths (the sample's click on a page)
-  const seven = await tid("quick-length-tape").locator("text").filter({ hasText: /^25′ 7″$/ }).first().boundingBox();
-  await p.mouse.click(seven.x + seven.width / 2, seven.y + seven.height / 2);
-  await waitFor(async () => (await field("quick-length-in").inputValue()) === "7" && (await tid("quick-length-frac").locator("input").inputValue()) === "", "a tap on «25′ 7″»: 7″, no eighths");
-  // the keyboard on a computer: → three times → 3/16
+  // a tap on a division: the tape glides to it (#1562: every division labelled) — «1/2» → 6 1/2″
+  const half = await tid("quick-length-tape").locator("text").filter({ hasText: /^1\/2$/ }).first().boundingBox();
+  await p.mouse.click(half.x + half.width / 2, half.y + half.height / 2);
+  await waitFor(async () => (await field("quick-length-in").inputValue()) === "6" && (await tid("quick-length-frac").locator("input").inputValue()) === "1/2", "a tap on «1/2»: 6 1/2″");
+  // the keyboard on a computer: → three times → 11/16
   await tid("quick-length-tape").focus();
   for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowRight");
-  await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "3/16", "→ → →: 7 3/16″");
-  // a whole inch more: sixteen marks
+  await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "11/16", "→ → →: 6 11/16″");
+  // sixteen marks pulled from 6 11/16″: the tape stops at the inch's end — 7″, not 7 11/16″ (#1562: «упоры в 0 и 1″»)
   const in1 = Number(await field("quick-length-in").inputValue());
   await pull(16);
-  await waitFor(async () => (await field("quick-length-in").inputValue()) === String((in1 + 1) % 12), "sixteen marks more: an inch more");
+  await waitFor(async () => (await field("quick-length-in").inputValue()) === String((in1 + 1) % 12) && (await tid("quick-length-frac").locator("input").inputValue()) === "", "sixteen marks more: stopped at the next whole inch");
 
   // 25′ 6 3/16″ → «Применить»
   await field("quick-length-in").fill("6");
+  await field("quick-length-frac").fill("3/16");
   await tid("quick-length-apply").getByRole("button").click();
   await waitFor(async () => (await tid("quick-length").count()) === 0, "the sheet is gone after «Применить»");
   await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 306.1875), "the run is 306 3/16″ by tape in the store: " + JSON.stringify((await runs()).map((r) => r.geom?.lengthIn)));
@@ -188,15 +194,15 @@ exports.run = async (h) => {
     await pickUnit("мм");
     await field("quick-length-mm").fill("1000");
     // the metric tape: millimetre marks — two marks longer, 1002 mm in the field; back
-    await tid("quick-length-tape-more").getByRole("button").click();
-    await tid("quick-length-tape-more").getByRole("button").click();
+    await key("ArrowRight");
+    await key("ArrowRight");
     await waitFor(async () => (await field("quick-length-mm").inputValue()) === "1002", "the mm tape: two marks → 1002 mm");
     h.expect(/1,002 мм/.test(await tid("quick-length-tape").getAttribute("data-value")), "the big value says 1,002 mm");
     await field("quick-length-mm").fill("1000");
     await tid("quick-length-apply").getByRole("button").click();
     await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 39.375), "1000 mm → 39⅜″");
     // metres too (founder 09.11): 3 m → 118⅛″
-    const lab3 = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: "3′ 3⅜″" }).first().boundingBox();
+    const lab3 = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: "3′ 3 3/8″" }).first().boundingBox();
     await p.mouse.click(lab3.x + lab3.width / 2, lab3.y + lab3.height / 2);
     await tid("quick-length").waitFor({ timeout: 5000 });
     await pickUnit("м");
@@ -206,7 +212,7 @@ exports.run = async (h) => {
     await tid("quick-length-apply").getByRole("button").click();
     await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 118.125), "3 m → 118⅛″");
     // the label again, «Отменить» there changes nothing
-    const lab2 = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: "9′ 10⅛″" }).first().boundingBox();
+    const lab2 = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: "9′ 10 1/8″" }).first().boundingBox();
     await p.mouse.click(lab2.x + lab2.width / 2, lab2.y + lab2.height / 2);
     await tid("quick-length").waitFor({ timeout: 5000 });
     await tid("quick-length-cancel").getByRole("button").click();
@@ -237,7 +243,7 @@ exports.run = async (h) => {
     await field("attr-length-mm").fill("3000");
     await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 118.125), "the column: 3000 mm → 118⅛″");
     await pickUnit("фут + дюйм", "attr-length");
-    await tapLabel("9′ 10⅛″");
+    await tapLabel("9′ 10 1/8″");
     h.expect((await runs()).length === 4 && (await runs()).some((r) => r.geom?.lengthIn === 118.125), "a label tapped changes nothing");
   }
 

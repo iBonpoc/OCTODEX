@@ -74,8 +74,6 @@
 | `c.drawing.story.1` | `#A0327A` | `#FF8FD0` |
 | `c.drawing.story.2` | `#7A3DB8` | `#D59BFF` |
 | `c.drawing.story.3` | `#0B6E50` | `#7CEBC6` |
-| `c.tape.markFill` | `#E2C15E` | `#E2C15E` |
-| `c.tape.markText` | `#1C1A12` | `#1C1A12` |
 | `c.tape.value` | `#9A2C22` | `#F09A90` |
 
 ## Повышение контраста (`highContrast`) — когда в системе включено «Повышение контраста»
@@ -161,6 +159,7 @@
 | `radius.card` | 22 |
 | `radius.inner` | 14 |
 | `radius.tip` | 8 |
+| `radius.nestMin` | 4 |
 
 ## Размеры (`size`)
 
@@ -462,7 +461,7 @@
 | `component.checkList.bar` | 4 |
 | `component.figureRow.h` | 64 |
 | `component.figureRow.icon` | 40 |
-| `component.figureRow.iconRadius` | 13 |
+| `component.figureRow.iconRadius` | 10 |
 | `component.figureRow.colW` | 64 |
 | `component.timeSlot.timeW` | 44 |
 | `component.timeSlot.interval` | 26 |

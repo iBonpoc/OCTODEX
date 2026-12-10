@@ -1,4 +1,6 @@
 import { useQueueLineHeight } from "./queueLineHeight";
+import { NestRadius, useOuterNest } from "./nestedRadius";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { BlurView } from "expo-blur";
 import { UpdateBar } from "@/features/UpdateBar";
 import { ScreenScrollCtx, type ScreenScroll } from "./requiredForm";
@@ -90,6 +92,10 @@ export function Card({
   inner?: boolean;
 }) {
   const { c } = useTheme();
+  // DS §6.1а (#4045): a card inside another surface rounds by that one's nested radius; its nested ones — by its radius − its padding
+  const outer = useOuterNest();
+  const own = inner ? NEST_OUTERS.cardInner : NEST_OUTERS.card;
+  const r = outer ?? own.r;
   // DS §12.12 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
   const base: ViewStyle = {
     backgroundColor: inner ? c.surf2 : c.surf,
@@ -97,8 +103,8 @@ export function Card({
     borderTopWidth: inner ? 0 : component.hairline,
     borderColor: "transparent",
     borderTopColor: inner ? "transparent" : c.hl,
-    borderRadius: inner ? radius.inner : radius.card,
-    padding: inner ? space[3] : rhythm.cardPad,
+    borderRadius: r,
+    padding: own.pad,
     gap: space[2],
     overflow: "hidden",
     shadowColor: c.shadow.color,
@@ -114,13 +120,13 @@ export function Card({
     return (
       <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[base, style]} containerStyle={containerStyle}>
         {edge}
-        {children}
+        <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad}>{children}</NestRadius>
       </Press>
     );
   return (
     <View style={[base, style]}>
       {edge}
-      {children}
+      <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad}>{children}</NestRadius>
     </View>
   );
 }
