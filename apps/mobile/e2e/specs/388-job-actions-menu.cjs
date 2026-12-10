@@ -38,7 +38,11 @@ exports.run = async (h) => {
   // above the tabs: the same step on every tab
   const tabs = await tid("job-screen-sections-overview").boundingBox();
   const main = await tid("job-next-start").boundingBox();
-  h.expect(tabs && main.y < tabs.y, "the main step stands above the sections' line");
+  if (h.layout.width >= 1280) {
+    // 1280: the step is in the right column (with the client's row over it, #4114 п.1) — beside the sections, not above them
+    const side = await tid("job-screen-side").boundingBox();
+    h.expect(side && main.x >= side.x - 1 && main.x + main.width <= side.x + side.width + 1, "1280: the main step stands in the right column");
+  } else h.expect(tabs && main.y < tabs.y, "the main step stands above the sections' line");
   // #2995 (crm + design review 27.11): ONE button — no «В пути» beside it; «Сообщить «В пути»» lives in «⋯» (checked below)
   h.expect((await p.getByTestId("job-next-enroute").locator("visible=true").count()) === 0, "no second button «В пути» beside the main step");
   const more = await tid("job-screen-more").boundingBox();

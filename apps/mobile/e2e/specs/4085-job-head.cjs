@@ -54,6 +54,10 @@ exports.run = async (h) => {
   if (w >= 1280) {
     const side = await tid("job-screen-side").boundingBox();
     h.expect(sum.x >= side.x - 1 && sum.x + sum.width <= side.x + side.width + 1, "1280: the summary is in the right column");
+    // #4114 п.1 (DS §12.12 «Десктоп»): the client's row moved to the right column too, over the summary — not on the left
+    const row = await tid("job-contact").boundingBox();
+    h.expect(row && row.x >= side.x - 1 && row.x + row.width <= side.x + side.width + 1 && row.y < sum.y, `1280: the client's row in the right column, over the summary (${JSON.stringify(row)})`);
+    h.expect((await p.getByTestId("job-contact").locator("visible=true").count()) === 1, "1280: the client's row once");
   } else {
     const row = await tid("job-contact").boundingBox();
     h.expect(row.y < sum.y, `${w}: the client's row, then the summary`);
