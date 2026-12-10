@@ -1,7 +1,7 @@
 /**
  * «Как рисовать» — how the canvas is used (founder 18.11, #2186: «когда я открываю чертеж, то обязательно на пустом экране
  * должна быть инструкция, как пользоваться чертежом»). Four steps, a picture and a line each: draw a gutter, put a
- * downspout on it, the length, two fingers to zoom and move. On an empty canvas it stands in the middle and lets every
+ * downspout on it, the length, two fingers to zoom and move (the tablet app: a 5th — its trackpad or mouse, #4097). On an empty canvas it stands in the middle and lets every
  * touch through (the first stroke draws at once); gone after the first line; the same steps under «?» in the header.
  * Built of src/ui (RowView, Icon, T) on the canvas's own plate — `ov` with a hairline, as the hints and the summary chip over
  * the drawing (DS §6.4, §19а: the grid must not show through the words — second design review of #2186; `Card`'s `surf` let it).
@@ -13,12 +13,12 @@ import { useI18n } from "@/i18n";
 import { finePointer } from "@/ui/pointer";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
-import { HELP_STEPS, k, stepKey } from "./helpSteps";
+import { helpDevice, k, stepKey, stepsFor, type HelpDevice } from "./helpSteps";
 
-export { HELP_STEPS, helpText, stepKey } from "./helpSteps";
+export { HELP_STEPS, helpDevice, helpText, stepKey } from "./helpSteps";
 
 /** the card on the empty canvas: never takes a touch — drawing starts through it */
-export function EmptyHelp({ lineIcon, dsIcon, fine = finePointer(), cols = 1, bare = false }: { lineIcon: IconKey; dsIcon: IconKey; /** a mouse: its own words (#2195 п.3) */ fine?: boolean; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2; /** in the side panel (820/1280, #2195 п.4): the panel is its plate — no plate, no frame of its own */ bare?: boolean }) {
+export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w: 0, h: 0, fine: finePointer() }), cols = 1, bare = false }: { lineIcon: IconKey; dsIcon: IconKey; /** whose words: a phone, the tablet app (one step more — its trackpad or mouse, #4097), a computer's mouse (#2195 п.3) */ device?: HelpDevice; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2; /** in the side panel (820/1280, #2195 п.4): the panel is its plate — no plate, no frame of its own */ bare?: boolean }) {
   const { t } = useI18n();
   const { c } = useTheme();
   const two = cols === 2;
@@ -28,12 +28,12 @@ export function EmptyHelp({ lineIcon, dsIcon, fine = finePointer(), cols = 1, ba
         <View style={two ? { width: "100%" } : undefined}>
           <T v={bare ? "title" : "heading"} w="semibold">{t(k("title"))}</T>
         </View>
-        {HELP_STEPS.map((s) => (
+        {stepsFor(device).map((s) => (
           <View key={s.key} testID={`draw-help-${s.key}`} style={two ? { flexBasis: "40%", flexGrow: 1, minWidth: 0 } : undefined}>
             <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
               <Icon name={s.icon === "tool:line" ? lineIcon : s.icon === "tool:ds" ? dsIcon : s.icon} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <T v="body">{t(stepKey(s.key, fine))}</T>
+                <T v="body">{t(stepKey(s.key, device))}</T>
               </View>
             </RowView>
           </View>
