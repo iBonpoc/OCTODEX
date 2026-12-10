@@ -37,6 +37,9 @@ exports.run = async (h) => {
     const card = await box("invoice-auto-remind");
     h.expect(Math.abs(right(contactEnd) - right(card)) <= 1, `${w}: the person's row ends where the cards do (${right(contactEnd)} vs ${right(card)})`);
     h.expect(Math.abs(right(sum) - right(card)) <= 1, `${w}: the summary ends where the cards do (${right(sum)} vs ${right(card)})`);
+    // DS §12.13.0 п.4 (#4020): the step pair is the whole width of the summary — «Принять оплату» ends at its right edge (never «by words»)
+    const pb0 = await payBox();
+    h.expect(!!pb0 && Math.abs(right(pb0) - right(sum)) <= 1, `${w}: the pair is the whole width (${pb0 ? right(pb0) : "none"} vs ${right(sum)})`);
     h.expect(sum.y > contact.y, `${w}: the summary stands under the person's row`);
     await h.shot("one-column");
     return;
