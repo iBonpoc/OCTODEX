@@ -45,8 +45,11 @@ exports.run = async (h) => {
   while (!(await measure()) && Date.now() - t0 < 5000) await p.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true))));
   h.expect(await measure(), `on its side the card is clear of the header and the toolbar (${JSON.stringify(boxes)})`);
   await h.shot("side");
+  // back to the run's view on a fresh page: a resize back re-lays the screen (side nav, panel) for a while, and a stroke in the
+  // middle of it misses (820/1280 under load) — the page loaded at its own size has nothing left to move
   await p.setViewportSize(vp0);
-  await p.waitForFunction((w) => { const e = document.querySelector('[data-testid="draw-surface"]'); return !!e && e.getBoundingClientRect().width <= w; }, vp0.width, { timeout: 5000 });
+  await h.go("/module/gutters/draw");
+  await tid("draw-empty-help").waitFor({ timeout: 8000 });
 
   // the first stroke right through the card's middle: it draws, the card goes
   const box = await tid("draw-empty-help").boundingBox();
