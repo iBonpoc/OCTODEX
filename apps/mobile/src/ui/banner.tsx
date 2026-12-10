@@ -1,3 +1,4 @@
+import { useNestedRadius } from "./nestedRadius";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
 import {
@@ -75,6 +76,7 @@ export function Banner({
   closeLabel,
   testID,
 }: BannerProps) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { device } = useDevice();
   const { t } = useI18n();
@@ -157,7 +159,7 @@ export function Banner({
           paddingRight: space[1],
         }
       : { padding: space[3] }),
-    borderRadius: radius.inner,
+    borderRadius: nestInner,
     borderWidth: component.hairline,
     borderColor: c.status[tone].fill,
     backgroundColor: c.surf,

@@ -8,6 +8,7 @@
  *   interval plate 26 «8:30 ▸ 12:30» of two halves; the nearest one in the accent's TONE (`tint`/`tint2` + `accText`), never a fill.
  * All figures are tabular (T draws them so).
  */
+import { useNestedRadius } from "./nestedRadius";
 import { type ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { Line } from "react-native-svg";
@@ -64,9 +65,10 @@ export function ProgressWords({ caption, value, testID }: { caption: string; val
   );
 }
 function TrioCell({ f }: { f: Fig }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   return (
-    <View accessible accessibilityLabel={`${f.value} ${f.label}`} style={{ flex: 1, minWidth: 0, backgroundColor: c.surf2, borderRadius: radius.inner, paddingVertical: space[2], paddingHorizontal: space[2], alignItems: "center" }}>
+    <View accessible accessibilityLabel={`${f.value} ${f.label}`} style={{ flex: 1, minWidth: 0, backgroundColor: c.surf2, borderRadius: nestInner, paddingVertical: space[2], paddingHorizontal: space[2], alignItems: "center" }}>
       <T v="heading" numberOfLines={1}>
         {f.value}
       </T>
@@ -337,10 +339,11 @@ export function TimeSlot({ hour, length, from, to, near, title, line, status, ri
  * word 12/600 `mut` in the middle — the time on the road, not a progress.
  */
 export function HatchPlate({ label, testID }: { label: string; testID?: string }) {
+  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const step = HATCH.period * Math.SQRT2;
   return (
-    <View testID={testID} accessibilityRole="text" accessibilityLabel={label} style={{ height: HATCH.h, borderRadius: radius.field, overflow: "hidden", borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
+    <View testID={testID} accessibilityRole="text" accessibilityLabel={label} style={{ height: HATCH.h, borderRadius: nestField, overflow: "hidden", borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
       <Svg style={{ position: "absolute", left: 0, top: 0 }} width="100%" height={HATCH.h}>
         {Array.from({ length: HATCH.count }, (_, i) => (
           <Line key={i} x1={i * step} y1={HATCH.h + HATCH.band} x2={i * step + HATCH.h + 2 * HATCH.band} y2={-HATCH.band} stroke={c.surf2} strokeWidth={HATCH.band} />

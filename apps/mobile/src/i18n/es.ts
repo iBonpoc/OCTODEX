@@ -6347,4 +6347,9 @@ export const es: Dict = {
   "inv.parts.resendReason": "El importe cambió después del envío; el cliente vio el anterior",
   "inv.parts.resent": "Enviada de nuevo",
   "inv.parts.resendText": "La factura {number} de {company} se modificó: {changes}. Importe a pagar {amount}.",
+  // #4045 — витрина: вложенные скругления
+  "c4045.ds.nest": "Esquinas anidadas",
+  "c4045.ds.nestHint": "Esquina interior = exterior − margen, al menos 4: en una tarjeta 22 − 16 = 6, en una hoja 24 − 16 = 8, en un registro de lista 14 − 12 → 4. Cápsulas y círculos no siguen la regla.",
+  "c4045.ds.nestInner": "Una celda en una tarjeta — esquina 6",
+  "c4045.ds.nestDeep": "Dentro de la celda — esquina 4",
 };
