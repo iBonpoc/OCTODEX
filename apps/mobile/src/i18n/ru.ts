@@ -5999,6 +5999,10 @@ export const ru = {
   // #2997 открытые карточки (oc.*): отсчёт «Напомнить» у отправленной сметы (спека 68 В8 (в))
   "oc.est.sentToday": "Отправлена сегодня · не подписана",
   "oc.est.sentAgo": "Отправлена {n} дн. назад · не подписана",
+  // #4015 PR 5: the estimate head's fact after its status «Отправлена» — the word not said twice
+  "est.head.sentToday": "сегодня · не подписана",
+  "est.head.sentAgo": "{n} дн. назад · не подписана",
+  "est.head.sentOn": "{date} · не подписана",
   "oc.est.noAnswer": "Без ответа · {n} дн. · не подписана",
   "oc.est.changedAfterSend": "Изменена после отправки",
   "oc.client.forInvoices": "Для счетов",
