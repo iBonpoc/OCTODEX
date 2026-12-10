@@ -47,7 +47,7 @@ exports.run = async (h) => {
   const pay = await tid("invoice-take-payment").boundingBox();
   const bal = await tid("invoice-balance").boundingBox();
   const row = await tid("invoice-contact").boundingBox();
-  // 390 / 820: the summary under the client's row; 1280: in the right column beside it (DS §12.13.0 «Ширины», #4015, spec 4015)
+  // 390 / 820: the summary under the client's row; 1280: in the right column beside it (DS §12.13.0 «Ширины», #4015, spec 4064)
   const order = h.layout.width >= 1280 ? bal.x > row.x + row.width : row.y < bal.y;
   h.expect(order && pay.y > bal.y && pay.y < bal.y + bal.height, `the client's row, then the summary with the step in it (row ${Math.round(row.x)},${Math.round(row.y)}; summary ${Math.round(bal.x)},${Math.round(bal.y)}; step ${Math.round(pay.y)})`);
   await tid("invoice-remind-main").waitFor({ timeout: 3000 });

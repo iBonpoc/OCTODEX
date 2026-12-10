@@ -1,5 +1,5 @@
 /**
- * e2e 4015 — an object's columns (DS §12.13.0 «Ширины», #4015; templates/ObjectScreen + objectColumns), the director, every view,
+ * e2e 4064 — an object's columns (DS §12.13.0 «Ширины», #4015; templates/ObjectScreen + objectColumns), the director, every view,
  * by testID. The invoice is the first screen with the summary slot:
  * - 1280: the summary (`invoice-balance`) stands in the right column `invoice-screen-side`, `layout.sidePanel` 360 wide, and only
  *   there (not repeated on the left); «Принять оплату» is in the first screen and stays seen after the body scrolls to its end;
