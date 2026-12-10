@@ -103,13 +103,12 @@ const MULTI_TAP_MS = motion.durSlow * 2;
 const SAVE_AFTER_MS = 1000;
 const EMPTY: Drawing = { runs: [], downspouts: [] };
 
-/** the name in the header (#1274): a button that SHRINKS — a long name is cut (not linked yet — «Привязать», DS §19а, #1665: whole at 390) with «…» in its own width, never under the icons beside it */
-function NameButton({ icon, label, a11y, onPress, filled }: { icon?: IconKey; label: string; /** read aloud instead of the shown words (the short «Привязать» says the whole «…к лиду или клиенту», #4095) */ a11y?: string; onPress: () => void; filled?: boolean }) {
+/** the name in the header (#1274): a button that SHRINKS; no icon, and without its plate the right padding is a small step (#4112, design-reviewer: +28 px for the name at 390 — the edge is not seen, the touch zone stays) — a long name is cut (not linked yet — «Привязать», DS §19а, #1665: whole at 390) with «…» in its own width, never under the icons beside it */
+function NameButton({ label, a11y, onPress, filled }: { label: string; /** read aloud instead of the shown words (the short «Привязать» says the whole «…к лиду или клиенту», #4095) */ a11y?: string; onPress: () => void; filled?: boolean }) {
   const { c } = useTheme();
   return (
     <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y ?? label} visibleHeight={component.button.phone} containerStyle={{ flexShrink: 1, minWidth: 0 }}
-      style={{ height: component.button.phone, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: filled ? c.surf2 : "transparent", borderWidth: filled ? 1 : 0, borderColor: c.bd }}>
-      {icon ? <Icon name={icon} s={sizes.iconSm} color={c.ink} /> : null}
+      style={{ height: component.button.phone, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1], paddingLeft: space[3], paddingRight: filled ? space[3] : space[1], borderRadius: radius.pill, backgroundColor: filled ? c.surf2 : "transparent", borderWidth: filled ? 1 : 0, borderColor: c.bd }}>
       <T v="button" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{label}</T>
     </Press>
   );
@@ -1780,7 +1779,7 @@ function DrawCanvas() {
               // #4095 (spec 33 П45, draw/headTitle.ts): a lead — its name; a client's address — the street, the city, else the client's
               // name; never an empty pin
               <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
-                <NameButton icon={head.icon} label={head.label} onPress={() => router.push(head.href as never)} />
+                <NameButton label={head.label} a11y={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} onPress={() => router.push(head.href as never)} />
               </View>
             ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>

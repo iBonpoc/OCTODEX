@@ -3985,6 +3985,10 @@ export const ru = {
   "mod.gutters.link.done": "Замер привязан: {who}",
   "mod.gutters.draw.toLead": "Привязать",
   "mod.gutters.draw.toLeadFull": "Привязать к лиду или клиенту",
+  // #4112: the name in the drawing's header, read aloud — a lead and a client without an address look the same
+  "mod.gutters.draw.head.lead": "Лид: {name}",
+  "mod.gutters.draw.head.client": "Клиент: {name}",
+  "mod.gutters.draw.head.address": "Адрес: {name}",
   "mod.gutters.draw.selRun": "Gutter · {len} · эт {n}",
   "mod.gutters.draw.selDsKind": "Downspout · {kind} · {size} · эт {n}",
   "mod.gutters.draw.selRunOne": "Gutter · {len}",
