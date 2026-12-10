@@ -4,7 +4,10 @@
  * - an empty canvas: «Как рисовать» — four steps (a gutter, a downspout, the length, two fingers); the first stroke draws
  *   THROUGH it (the card takes no touch);
  * - after the first line the card is gone;
- * - «?» in the header shows the same steps any time.
+ * - «?» in the header shows the same steps any time;
+ * - #2195 п.3: the browser of the runner has a mouse (a fine pointer): the steps say «мышью», no «пальцем» / «двумя пальцами»,
+ *   and the 4th step says where the whole drawing is («⋯ → Весь рисунок») — a mouse cannot zoom the canvas;
+ * - #2195 п.5: a phone on its side (667×375): the card stands clear of the header and the toolbar.
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, sheetGone, canvasAt, enableGutters } = require("../gutters.cjs");
@@ -23,8 +26,27 @@ exports.run = async (h) => {
   await tid("draw-empty-help").waitFor({ timeout: 5000 });
   for (const s of ["line", "ds", "len", "zoom"]) h.expect((await tid(`draw-help-${s}`).count()) === 1, `the step «${s}» is there`);
   const card = await tid("draw-empty-help").innerText();
-  h.expect(/Как рисовать/.test(card) && /downspout/i.test(card) && /Двумя пальцами/.test(card), `the steps in words (${card.slice(0, 120)})`);
+  const mouseWords = (txt) => /Как рисовать/.test(txt) && /downspout/i.test(txt) && /проведите мышью/.test(txt) && /Весь рисунок/.test(txt) && !/пальц/i.test(txt);
+  h.expect(mouseWords(card), `the steps in words, for a mouse (${card.slice(0, 160)})`);
   await h.shot("empty");
+
+  // #2195 п.5: a phone on its side — the card does not run over the header or the toolbar (then back to the view of the run)
+  const vp0 = p.viewportSize();
+  await p.setViewportSize({ width: 667, height: 375 });
+  const clear = (a, b) => !a || !b || a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  let boxes = {};
+  const measure = async () => {
+    const r = await tid("draw-surface").boundingBox();
+    if (!r || Math.round(r.width) !== 667) return false;
+    boxes = { card: await tid("draw-empty-help").boundingBox(), back: await tid("draw-back").boundingBox(), bar: await tid("draw-toolbar").boundingBox() };
+    return !!boxes.card && clear(boxes.card, boxes.back) && clear(boxes.card, boxes.bar);
+  };
+  const t0 = Date.now();
+  while (!(await measure()) && Date.now() - t0 < 5000) await p.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true))));
+  h.expect(await measure(), `on its side the card is clear of the header and the toolbar (${JSON.stringify(boxes)})`);
+  await h.shot("side");
+  await p.setViewportSize(vp0);
+  await p.waitForFunction((w) => { const e = document.querySelector('[data-testid="draw-surface"]'); return !!e && e.getBoundingClientRect().width <= w; }, vp0.width, { timeout: 5000 });
 
   // the first stroke right through the card's middle: it draws, the card goes
   const box = await tid("draw-empty-help").boundingBox();
@@ -50,6 +72,7 @@ exports.run = async (h) => {
   const sheet = p.locator('[aria-modal="true"]').last();
   await sheet.waitFor({ timeout: 5000 });
   const said = await sheet.innerText();
-  h.expect(/Как рисовать/.test(said) && /downspout/i.test(said) && /Двумя пальцами/.test(said), `«?»: the same steps (${said.slice(0, 160)})`);
+  h.expect(mouseWords(said), `«?»: the same steps, for a mouse (${said.slice(0, 160)})`);
+  await p.waitForFunction(() => !/пальц/i.test(document.body.innerText), null, { timeout: 5000 }).catch(() => h.expect(false, "no «пальцем» anywhere on the canvas for a mouse"));
   await h.shot("help");
 };
