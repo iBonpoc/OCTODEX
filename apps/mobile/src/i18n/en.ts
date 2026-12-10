@@ -3040,6 +3040,8 @@ export const en: Dict = {
   "ds.btn.iconButton": "Call",
   "ds.btn.iconButtonActive": "Favourite",
   "ds.btn.toggle": "Press: on / off",
+  "ds.btn.iconTurn": "Compass, the icon turned",
+  "ds.btn.iconTurnNote": "iconTurn — the icon turned by the view's angle (a drawing's compass). Press: 36° / 0°",
   "ds.btn.fabNote": "«＋» in the header at every width: a {h} circle, no word",
   "empty.filter": "Nothing in this filter",
   "empty.filterReset": "Reset filter",

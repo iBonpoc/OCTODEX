@@ -1,6 +1,7 @@
 import { socialButtons } from "@/cloud/socialAuth";
 import { SocialButtons } from "@/features/SocialButtons";
 import { useState } from "react";
+import { useSharedValue } from "react-native-reanimated";
 import { Platform, View } from "react-native";
 import { component, motion, size, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
@@ -38,6 +39,8 @@ export function ButtonsSection() {
   const s = SECTIONS.find((x) => x.id === "buttons")!;
   const [n, setN] = useState(0);
   const [active, setActive] = useState(false);
+  // `iconTurn` (#4101): a compass — the icon turned live; a press turns it 36° and back
+  const turn = useSharedValue(Math.PI / 5);
   const [barOpen, setBarOpen] = useState(false);
   const { money } = useI18n();
   const sampleTotals = computeCustomOption(SAMPLE, SAMPLE_SETTINGS);
@@ -150,6 +153,10 @@ export function ButtonsSection() {
           <View testID="showcase-btn-iconbutton-active" style={{ gap: space[1], flex: 1 }}>
             <IconButton icon="star" label={t("ds.btn.iconButtonActive")} active={active} onPress={() => { setActive((v) => !v); press(); }} />
             <T v="caption" tone="mut">{t("ds.btn.toggle")}</T>
+          </View>
+          <View testID="showcase-btn-iconturn" style={{ gap: space[1], flex: 1 }}>
+            <IconButton icon="compass" iconTurn={turn} label={t("ds.btn.iconTurn")} onPress={() => { turn.value = turn.value ? 0 : Math.PI / 5; press(); }} />
+            <T v="caption" tone="mut">{t("ds.btn.iconTurnNote")}</T>
           </View>
         </RowView>
         {sample("fab", t("ds.btn.fabNote", { h: component.header.circle }), <Fab placement="header" set="home" />)}
