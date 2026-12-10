@@ -1,5 +1,5 @@
 /**
- * e2e 4015 — a page that scrolls less than the header's fold (#4015 PR 2; DS §12.12): the estimate e5 scrolled 83 < 112 and the header
+ * e2e 4043 — a page that scrolls less than the header's fold (#4015 PR 2; DS §12.12): the estimate e5 scrolled 83 < 112 and the header
  * stayed half folded (the settle went to 112, the page stopped at 83). Now the page gets room at its bottom up to the fold (as iOS large
  * titles): it scrolls at least 112, and a let-go between the ends leaves the header open (0) or folded (112) — never between.
  * 390 is checked; 820/1280 only open the page. The wheel, as a person scrolls on the web.
