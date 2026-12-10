@@ -1,3 +1,4 @@
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { useRef, useState } from "react";
 import { Image, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -471,6 +472,7 @@ function LicensesEditor() {
 }
 
 function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>) => void }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const ro = useReadOnly();
   const { t } = useI18n();
   const toast = useToast();
@@ -501,7 +503,7 @@ function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>
     <>
       <FieldGroup title={t("co.logo")} testID="co-group-logo">
         {draft.brand.logo ? (
-          <Image testID="co-logo-image" source={{ uri: draft.brand.logo }} resizeMode="contain" style={{ width: component.logo, height: component.logo, borderRadius: radius.inner }} accessibilityLabel={t("co.logo")} />
+          <Image testID="co-logo-image" source={{ uri: draft.brand.logo }} resizeMode="contain" style={{ width: component.logo, height: component.logo, borderRadius: nestInner }} accessibilityLabel={t("co.logo")} />
         ) : (
           <T v="caption" tone="mut">
             {t("co.noLogo")}

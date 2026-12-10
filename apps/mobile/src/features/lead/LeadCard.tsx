@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
@@ -494,6 +495,7 @@ function LeadEstimatesList({ list, onNew }: { list: Estimate[]; onNew?: () => vo
 
 /** «Файлы»: the photos taken on the lead's visits */
 function LeadFiles({ photos }: { photos: Photo[] }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { t } = useI18n();
   const { c } = useTheme();
   if (!photos.length)
@@ -506,7 +508,7 @@ function LeadFiles({ photos }: { photos: Photo[] }) {
     <View testID="lead-files">
       <Grid>
         {photos.map((p) => (
-          <View key={p.id} testID={`lead-photo-${p.id}`} style={{ height: component.mediaH, borderRadius: radius.inner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+          <View key={p.id} testID={`lead-photo-${p.id}`} style={{ height: component.mediaH, borderRadius: nestInner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
             {/* a dead `blob:` of a page that is gone (web, after a reload) is the picture sign, never loaded (features/photoUri) */}
             {liveUri(p.uri) ? <Image source={{ uri: liveUri(p.uri) }} style={{ width: "100%", height: "100%" }} /> : <Icon name="image" s={size.iconLg} color={c.mut} />}
           </View>
