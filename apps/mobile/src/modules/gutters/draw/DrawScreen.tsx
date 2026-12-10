@@ -1812,7 +1812,7 @@ function DrawCanvas() {
         {at === "top" && !flat ? <View pointerEvents="box-none" style={{ alignItems: grow ? "stretch" : "center" }}>{tools}</View> : null}
       </View>
 
-      {!drawing.runs.length && !ghost ? (
+      {!drawing.runs.length && !ghost && !wide ? (
         <View pointerEvents="none" style={{ position: "absolute", left: space[6] + covers.l, right: space[6] + panelSide + covers.r, top: covers.t + space[2], bottom: covers.b + space[2], alignItems: "center", justifyContent: "center" }} testID="draw-empty">
           {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas.
               Between the header and the bottom column (#2195 п.5: on its side the card ran over the toolbar); a phone on its side —
@@ -1977,9 +1977,17 @@ function DrawCanvas() {
           ) : (
             <View style={{ flex: 1, gap: space[4] }}>
               {mPhotos}
-              <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "center" }}>
-                <T tone="mut" center>{t("mod.gutters.attr.none")}</T>
-              </View>
+              {!drawing.runs.length && !ghost ? (
+                // #2195 п.4 (design review of #2186): from 820 an empty canvas stays clean — «Как рисовать» stands in the panel,
+                // where the properties will be (as Freeform keeps its canvas empty); after the first line — the panel's own words
+                <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "center" }}>
+                  <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} fine={fine} bare />
+                </View>
+              ) : (
+                <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "center" }}>
+                  <T tone="mut" center>{t("mod.gutters.attr.none")}</T>
+                </View>
+              )}
             </View>
           )}
         </View>

@@ -18,13 +18,13 @@ import { HELP_STEPS, k, stepKey } from "./helpSteps";
 export { HELP_STEPS, helpText, stepKey } from "./helpSteps";
 
 /** the card on the empty canvas: never takes a touch — drawing starts through it */
-export function EmptyHelp({ lineIcon, dsIcon, fine = finePointer(), cols = 1 }: { lineIcon: IconKey; dsIcon: IconKey; /** a mouse: its own words (#2195 п.3) */ fine?: boolean; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2 }) {
+export function EmptyHelp({ lineIcon, dsIcon, fine = finePointer(), cols = 1, bare = false }: { lineIcon: IconKey; dsIcon: IconKey; /** a mouse: its own words (#2195 п.3) */ fine?: boolean; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2; /** in the side panel (820/1280, #2195 п.4): the panel is its plate — no plate, no frame of its own */ bare?: boolean }) {
   const { t } = useI18n();
   const { c } = useTheme();
   const two = cols === 2;
   return (
     <View pointerEvents="none" testID="draw-empty-help" style={{ width: "100%", maxWidth: two ? layout.formMax : component.modalW }}>
-      <View style={{ gap: space[3], padding: space[4], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, ...(two ? { flexDirection: "row", flexWrap: "wrap", columnGap: space[4] } : null) }}>
+      <View style={{ gap: space[3], ...(bare ? null : { padding: space[4], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }), ...(two ? { flexDirection: "row", flexWrap: "wrap", columnGap: space[4] } : null) }}>
         <View style={two ? { width: "100%" } : undefined}>
           <T v="heading" w="semibold">{t(k("title"))}</T>
         </View>
