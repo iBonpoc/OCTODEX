@@ -1798,7 +1798,8 @@ function DrawCanvas() {
             ) : (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
             )}
-            {/* «?» beside the name (DS §12.2): the same steps as on the empty canvas, any time (#2186) */}
+            {/* «?» beside the name (DS §12.2): the same steps as on the empty canvas, any time (#2186); by the words — the mark 18,
+                not the round 40: at 390 the circle cut the client's name and «Привязать» (DS Б7 «место → размер», #4139) */}
             {/* a gap of a whole step from the name button: their touch zones (44) never overlap (rule 3; second design review) */}
             <View style={{ marginLeft: space[3] }}>
               <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t, helpDev)} testID="draw-help" />

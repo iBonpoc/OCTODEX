@@ -28,6 +28,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { router, type Href } from "expo-router";
 import { Icon, Press, T, type IconKey } from "./primitives";
+import { IconButton } from "./controls";
 import type { GuardedUndo } from "@/data/undo";
 import { SheetHead } from "./templates/screenHeader";
 
@@ -1074,7 +1075,12 @@ function HelpLink({ to, onPress, testID }: { to: { href: Href; label?: string };
   );
 }
 
-export function HelpButton({ title, text, to, onPress, testID }: { title: string; text?: string; to?: { href: Href; label?: string }; onPress?: () => void; testID?: string }) {
+/**
+ * «?» (DS Б7 «место → размер», #4124): by the words (a large title, a row, a field, a card, a sheet's head) — the mark 18 / 11, zone 44;
+ * `place="header"` — in a row of the header's round buttons («‹» · «?» · «⋯»): the round button 40 like its neighbours (rule 3)
+ */
+export function HelpButton({ title, text, to, onPress, testID, place }: { title: string; text?: string; to?: { href: Href; label?: string }; onPress?: () => void; testID?: string; place?: "header" }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const leaving = useRef(false);
   // the way is taken after the sheet has gone (onExited), never while it slides out: a Modal closing under a new screen
@@ -1090,7 +1096,11 @@ export function HelpButton({ title, text, to, onPress, testID }: { title: string
   };
   return (
     <>
-      <HelpMark title={title} onPress={onPress ?? (() => setOpen(true))} testID={testID} />
+      {place === "header" ? (
+        <IconButton icon="help" label={`${t("common.help")}: ${title}`} onPress={onPress ?? (() => setOpen(true))} testID={testID} />
+      ) : (
+        <HelpMark title={title} onPress={onPress ?? (() => setOpen(true))} testID={testID} />
+      )}
       <Sheet visible={open} onClose={() => setOpen(false)} onExited={exited} title={title}>
         <T v="body">{text}</T>
         {to ? <HelpLink to={to} onPress={go} testID={testID ? `${testID}-to` : undefined} /> : null}
