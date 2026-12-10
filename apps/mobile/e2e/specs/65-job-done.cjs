@@ -37,7 +37,8 @@ exports.run = async (h) => {
   // the next step of the card (LAYOUT-RULES §3): «Да, выполнена», its reason under it
   await p.getByTestId("job-next-close").locator("visible=true").first().waitFor({ timeout: 8000 });
   // DS: the «Сейчас» card asks «Работа выполнена?» with «Да, выполнена» and «Нужен ещё выезд» beside it
-  const now = async () => (await p.getByTestId("job-now").locator("visible=true").first().innerText()).replace(/\n/g, " | ");
+  // #4015 PR 6 (DS §12.13.0): why this step is the fact under the name, the step itself — the summary `job-now`
+  const now = async () => (await Promise.all(["job-screen-subtitle", "job-now"].map((id) => p.getByTestId(id).locator("visible=true").first().innerText()))).join(" | ").replace(/\n/g, " | ");
   h.expect(/Работа выполнена\?/.test(await now()), `the office is asked on the job (${await now()})`);
   await h.shot("ask");
 
@@ -81,7 +82,7 @@ exports.run = async (h) => {
   h.expect(db.jobs.find((j) => j.id === job.id).status === "done", "«Да, выполнена» → done");
   // DS: the main step «Счёт на остаток», its reason the card's title; the contract $480 nothing of it paid
   h.expect(/часть суммы ещё не выставлена/.test(await now()), `offer to invoice the balance (${await now()})`);
-  h.expect((await p.getByTestId("job-now-trio").locator("visible=true").first().innerText()).split("\n")[0] === "$480", "#3574: the trio is an overview — whole dollars, the contract to bill is $480");
+  h.expect((await p.getByTestId("job-now-figure").locator("visible=true").first().innerText()).trim() === "$480", "#3574: the summary is an overview — whole dollars, the contract to bill is $480");
   await h.shot("done");
   await p.getByTestId("job-next-rest").locator("visible=true").first().dblclick();
   await p.waitForFunction((jid) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.invoices ?? []).some((i) => i.jobId === jid), job.id);

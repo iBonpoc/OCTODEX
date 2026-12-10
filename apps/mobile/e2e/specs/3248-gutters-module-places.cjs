@@ -2,10 +2,11 @@
  * e2e 3248 — Gutters on its new places (#3247, founder 01.12; spec 71 §4.2, §4.4). Every view; testID.
  * С1 ДАНО Gutters включён; КОГДА открыть «Компания → Модули»; ТОГДА строка «Gutters» со своим значком; на её странице группы
  *    «Работа» (Замеры, Холст замера) и «Настройки» (Настройки, Цены и прайс).
- * С2 ДАНО работа без сметы и без замера; КОГДА нажать «Замер» в ряду значков работы; ТОГДА холст нового замера по её адресу;
+ * С2 ДАНО работа без сметы и без замера; КОГДА нажать «＋ → Замер» работы (#4015 PR 6: из ряда значков — в «＋»); ТОГДА холст нового замера по её адресу;
  *    замер нарисован — тот же «Замер» открывает его с «Документами бригады» сразу.
  */
 const { skipLength, enableGutters } = require("../gutters.cjs");
+const { objCreate } = require("../objectScreen.cjs");
 const KEY = "octo.db.v5";
 exports.run = async (h) => {
   const p = h.page;
@@ -33,9 +34,9 @@ exports.run = async (h) => {
   const job = db.jobs.find((j) => !j.estimateId && j.propertyId && !ms.some((m) => m.propertyId === j.propertyId));
   h.expect(!!job, "the demo has a job without an estimate and without a measurement at its address");
   await h.go(`/job/${job.id}`);
-  await tid("module-gutters-measure").waitFor({ timeout: 8000 });
+  await tid("job-screen-create").first().waitFor({ timeout: 8000 });
   await h.shot("job");
-  await tid("module-gutters-measure").click();
+  await objCreate(p, "job-screen", "module-gutters-measure");
   await p.waitForURL((u) => u.pathname.endsWith("/module/gutters/draw") && u.searchParams.get("property") === job.propertyId, { timeout: 8000 });
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
@@ -47,7 +48,7 @@ exports.run = async (h) => {
   await skipLength(p);
   await p.waitForFunction(([k, pid]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements ?? []).some((m) => m.propertyId === pid), [KEY, job.propertyId], { timeout: 8000 });
   await h.go(`/job/${job.id}`);
-  await tid("module-gutters-measure").click();
+  await objCreate(p, "job-screen", "module-gutters-measure");
   await p.waitForURL(/\/module\/gutters\/view\?.*crew=1/, { timeout: 8000 });
   await tid("view-crew-docs").waitFor({ timeout: 8000 });
   await h.shot("crew");

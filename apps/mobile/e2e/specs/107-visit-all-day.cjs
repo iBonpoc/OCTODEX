@@ -48,8 +48,8 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(st));
   });
   await h.go("/job/j3");
-  // DS: the card «Ближайший выезд» under the job's header (job-now)
-  const now = p.getByTestId("job-now").locator("visible=true").first();
+  // DS §12.13.0 part 2 (#4015 PR 6): «Ближайший выезд» is the one fact under the job's name
+  const now = p.getByTestId("job-screen-subtitle").locator("visible=true").first();
   await now.waitFor({ timeout: 8000 });
   const nextLine = (await now.innerText()).replace(/\s+/g, " ");
   h.expect(/Ближайший выезд/i.test(nextLine) && /Весь день/i.test(nextLine) && !/12:00 AM/.test(nextLine), `«Ближайший выезд» says «Весь день» (${nextLine})`);

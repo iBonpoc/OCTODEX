@@ -344,8 +344,9 @@ export default function JobScreen() {
     c || tel || addr ? (
       <ContactRow
         testID="job-contact"
-        title={who || addr}
-        subtitle={who ? addr || undefined : undefined}
+        // the street only (review #4085: «4512 Vent…, CA 91423» — the middle cut lost the street the crew needs); the city is the route's
+        title={who || p?.address || addr}
+        subtitle={who ? p?.address || addr || undefined : undefined}
         initials={who ? initialsOf(who) : undefined}
         kind="document"
         route
@@ -386,7 +387,9 @@ export default function JobScreen() {
   );
   // DS §12.13.0 part 2: the status and ONE fact of what next — the next visit and who, or why this step; without the sums (the tech)
   // the title's tail stands before it (with them it is the summary's «what it is», as the invoice's)
-  const fact = [figs ? undefined : headRest, next ? t("proto.job.nextVisit", { when: nextWhen, who: nextWho }) : step?.main.reason].filter(Boolean).join(" · ") || undefined;
+  // the visit's day and time never break inside (review #4085: «11:00 / PM» on 390) — the line wraps between its parts
+  const keep = (x: string) => x.replace(/ /g, "\u00a0");
+  const fact = [figs ? undefined : headRest, next ? t("proto.job.nextVisit", { when: keep(nextWhen), who: nextWho }) : step?.main.reason].filter(Boolean).join(" · ") || undefined;
 
   /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
   // «Доп. работы №N · CO-0001 · статус · +$X» — the money only for who sees it (the tech: number, status and word, §14.5)

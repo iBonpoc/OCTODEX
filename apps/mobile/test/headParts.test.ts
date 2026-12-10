@@ -36,6 +36,9 @@ describe("HeadSummary rule (DS §12.13 часть 4)", () => {
     expect(headSummaryParts({ main: step }).steps).toBe("one");
     expect(headSummaryParts({ main: step, second: step }).steps).toBe("pair");
     expect(headSummaryParts({ figure: "$1,840.00" })).toMatchObject({ shown: true, figure: true, steps: "none" });
+    // #4015 PR 6 (design + crm review): the card only round the figure — a step alone (the technician on a job) stands without it
+    expect(headSummaryParts({ figure: "$1,840.00", main: step }).plate).toBe(true);
+    expect(headSummaryParts({ main: step }).plate).toBe(false);
   });
   it("one yellow: a filled button lower on the screen makes the head's main quiet", () => {
     expect(headSummaryParts({ main: step }).mainVariant).toBe("primary");
