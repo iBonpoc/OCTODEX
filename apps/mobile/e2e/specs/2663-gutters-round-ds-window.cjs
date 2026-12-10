@@ -71,8 +71,13 @@ exports.run = async (h) => {
   await h.seed(KEY, st);
   await h.go(`/module/gutters/draw?m=${encodeURIComponent(d.measurementId)}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  // its window: the downspout picked, a second tap (the canvas's double tap, spec 33 §3)
-  await openProps(p);
+  // its window: on the phone the downspout picked and a second tap (the canvas's double tap, spec 33 §3); from 820 the column beside
+  // the canvas is always there — one tap on the mark shows the downspout in it
+  if (h.layout.width > 390) {
+    const mark = (await p.getByTestId("draw-svg").first().locator("circle").evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
+    await tid("draw-tool-line").getByRole("button").click();
+    await p.mouse.click(mark[0], mark[1]);
+  } else await openProps(p);
   await dsMore(p);
   await tid("attr-elbow-rest").waitFor({ timeout: 5000 });
   h.expect(/90°/.test(await tid("attr-elbow-rest").innerText()) && /× 2/.test(await tid("attr-elbow-rest").innerText()), `the other angle is said: ${await tid("attr-elbow-rest").innerText()}`);
