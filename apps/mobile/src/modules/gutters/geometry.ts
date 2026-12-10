@@ -472,7 +472,14 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
     const splashGuard = choice.splashGuard ?? (f.kind === "in" && !splashOff(d, f) ? true : undefined);
     return { id: f.id, kind: f.kind, method: choice.method, ...(splashGuard !== undefined ? { splashGuard } : {}), profile, size, material, gauge, finish, color, story };
   });
-  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map(({ atIn: _at, auto: _auto, checkOk: _ok, ...x }) => x);
+  // #4164 (founder 10.12: «переходники… такого же цвета, как и даунспот»): an extension at the foot of a painted downspout is its colour —
+  // the engine reads the bottom's own colour (elbows and offsets take the downspout's); the drawing never set it, so the order said a
+  // colourless extension. A mill downspout and a splash block / drain (concrete, pipe) get none
+  const footColor = (x: DrawnDownspout): MeasuredDownspout["bottom"] => {
+    const painted = x.finish ? x.finish === "painted" : !!x.color;
+    return x.bottom?.kind === "extension" && painted && x.color && !x.bottom.color ? { ...x.bottom, color: x.color } : x.bottom;
+  };
+  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map(({ atIn: _at, auto: _auto, checkOk: _ok, ...x }) => ({ ...x, bottom: footColor(x as DrawnDownspout) }));
   return { runs, corners, downspouts };
 }
 
