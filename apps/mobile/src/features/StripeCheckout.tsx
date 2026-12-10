@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
-import { font, radius, space } from "@octo/design-tokens";
+import { font, nestedRadius, space } from "@octo/design-tokens";
 import { useI18n, type DictKey } from "@/i18n";
 import { startOnlinePay } from "@/cloud/portal";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -9,6 +9,8 @@ import { T } from "@/ui/primitives";
 import { Card, RowView } from "@/ui/surfaces";
 import { loadStripeJs, type StripeLike } from "./stripeJs";
 import { StatusNote } from "@/ui/statusNote";
+import { useOuterNest } from "@/ui/nestedRadius";
+import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 
 export type OnlineOutcome = "succeeded" | "processing";
 type Phase = "loading" | "ready" | "paying" | "error";
@@ -51,6 +53,9 @@ export function StripeCheckout({
 }) {
   const { t, money, lang } = useI18n();
   const { c, name } = useTheme();
+  // DS §6.1а (#4045 п.24): Stripe's fields stand in this Card (22, padding 16) — they round by it, 22 − 16 = 6, not `radius.field` 12;
+  // a Card inside another surface rounds by that one's nested radius (as `Card` itself does)
+  const fieldR = nestedRadius(useOuterNest() ?? NEST_OUTERS.card.r, NEST_OUTERS.card.pad);
   const host = useRef<HTMLElement | null>(null);   // on the web a View is a <div>
   const session = useRef<{ stripe: StripeLike; elements: ReturnType<StripeLike["elements"]> } | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -87,7 +92,7 @@ export function StripeCheckout({
         // the form looks like the page: the theme, its ink and radius (rule 1 — token values only)
         appearance: {
           theme: name === "dark" ? "night" : "stripe",
-          variables: { colorPrimary: c.ink, colorText: c.ink, colorBackground: c.bg, colorDanger: c.status.bad.fill, borderRadius: `${radius.field}px`, fontFamily: font.family },
+          variables: { colorPrimary: c.ink, colorText: c.ink, colorBackground: c.bg, colorDanger: c.status.bad.fill, borderRadius: `${fieldR}px`, fontFamily: font.family },
         },
       });
       const el = elements.create("payment", { layout: "tabs", paymentMethodOrder: r.methods });
