@@ -9,6 +9,7 @@ import type { EstimateDoc } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDoc";
+import { totalShown } from "./estimate/noPrice";
 import { clientRows } from "./clientLayout";
 import { DocPagesView } from "./DocPagesView";
 import { StatusChip, Toggle } from "@/ui/controls";
@@ -24,6 +25,7 @@ export function EstimateView({
   readOnly,
   terms,
   totalLabel,
+  noPriceMarks,
 }: {
   doc: EstimateDoc;
   optionId: string;
@@ -37,6 +39,10 @@ export function EstimateView({
   /** #3880: the word of the big total — «Estimate total» on the client's page once the job has change orders, so the
    *  estimate's total is not read as the job's (the parts below end with «Estimate + change orders»); default «Total» */
   totalLabel?: string;
+  /** #4134: the office's own view of a draft — the ids of the lines without a price (`noPriceIds` of the stored document:
+   *  `clientDoc` drops the marks): such a line says «Без цены» (not $0.00, DS §12 #3072) and the total «Без цены» / «без цены: N —
+   *  не в сумме» (DS §8). Never on the client's page: such an estimate never reaches the client (П23.9) */
+  noPriceMarks?: ReadonlySet<string>;
 }) {
   const { t, money } = useI18n();
   const { c } = useTheme();
@@ -47,6 +53,9 @@ export function EstimateView({
   const rows = clientRows(option, doc.settings, t, "all");
   const s = doc.settings;
   const many = doc.options.length > 1;
+  const counted = act.filter((l) => !l.optional || l.selected);
+  const shown = noPriceMarks?.size ? totalShown({ totalCents: tot.total, noPrice: counted.filter((l) => noPriceMarks.has(l.id)).length, lines: counted.length }) : null;
+  const noPriceLine = (l: (typeof act)[number]) => !!noPriceMarks?.has(l.id);
 
   return (
     <View style={{ gap: space[3] }}>
@@ -126,12 +135,20 @@ export function EstimateView({
                   <T v="caption" tone="mut" tabular>
                     {l.optional ? `${t("portal.addons")} · ` : ""}
                     {/* a length in feet as on the drawing — «40′ 5″ × $12.00/ft» (#1733) */}
-                    {shownQtyUnit(l.quantity, l.unit)} × {money(l.unitPriceCents)}{isFeetUnit(l.unit) ? `/${l.unit}` : ""}
+                    {noPriceLine(l) ? shownQtyUnit(l.quantity, l.unit) : <>{shownQtyUnit(l.quantity, l.unit)} × {money(l.unitPriceCents)}{isFeetUnit(l.unit) ? `/${l.unit}` : ""}</>}
                   </T>
                 </View>
-                <T v="body" tabular>
-                  {l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0)}
-                </T>
+                {noPriceLine(l) ? (
+                  <View testID={`est-client-line-${l.id}-noprice`}>
+                    <T v="caption" tone="mut">
+                      {t("est.np.line")}
+                    </T>
+                  </View>
+                ) : (
+                  <T v="body" tabular>
+                    {l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0)}
+                  </T>
+                )}
                 {l.optional ? (
                   readOnly || !onAddons ? (
                     l.selected ? <StatusChip status="ok" label={t("est.chosen")} /> : null
@@ -146,17 +163,30 @@ export function EstimateView({
         {/* a kind's group (no sections) ended with a divider; a section ends with its subtotal and its own divider */}
         {rows.at(-1)?.type === "subtotal" || rows.length === 0 ? null : <Divider />}
 
-        <Line label={t("ue.subtotal")} v={money(tot.subtotal)} />
+        {shown?.kind === "noPrice" ? null : <Line label={t("ue.subtotal")} v={money(tot.subtotal)} />}
         {tot.discount ? <Line label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
         {tot.tax ? <Line label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
         <RowView style={{ justifyContent: "space-between" }}>
           <T v="title">{totalLabel ?? t("ue.total")}</T>
           <View testID="est-client-total">
-            <T v="display" tabular>
-              {money(tot.total)}
-            </T>
+            {shown?.kind === "noPrice" ? (
+              <T v="title" tone="mut">
+                {t("est.np.total")}
+              </T>
+            ) : (
+              <T v="display" tabular>
+                {money(tot.total)}
+              </T>
+            )}
           </View>
         </RowView>
+        {shown?.kind === "sum" && shown.noPrice > 0 ? (
+          <View testID="est-client-total-noprice" style={{ alignItems: "flex-end" }}>
+            <T v="caption" tone="mut">
+              {t("est.np.part", { n: shown.noPrice })}
+            </T>
+          </View>
+        ) : null}
         {tot.deposit ? <Line label={t("portal.depositDue")} v={money(tot.deposit)} /> : null}
       </Card>
       {/* #1304: Notes and Terms under their headings, in the body font — the client reads them before signing */}

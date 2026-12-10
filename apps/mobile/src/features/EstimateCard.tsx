@@ -42,6 +42,8 @@ import { ActionList, type ActionItem } from "@/ui/actionList";
 import { GroupHead } from "@/ui/groupedList";
 import { ContactRow } from "@/ui/contactRow";
 import { HeadSummary } from "@/ui/headSummary";
+import { Banner } from "@/ui/banner";
+import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
 import { clientListAddress } from "@/features/clientListAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { canOpen } from "@/nav/roles";
@@ -481,14 +483,21 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // steps as a pair — the second on the left («Подписать здесь»), the main on the right; in «Подпись на месте» the signature's own
   // button is the yellow one, the head's main is quiet (`filledBelow`)
   const options = universal ? (e.doc?.options.length ?? 0) : 0;
+  // #4134 (DS §8 «Строки без цены», §12.13.0 ч.4; design- and crm-reviewer, variant В): lines without a price — «Без цены» instead
+  // of $0.00 (the shown option's lines), the send and the on-site signing greyed in place (they are forbidden, П23.9) and one banner
+  // under the summary with the way out; the sums stay the engine's (`e.totalCents`, the $0 lines add nothing)
+  const np = universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
+  const held = !!np && np.all > 0;
+  const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
+  const heldStep = (id: string) => held && (id === "est-send" || id === "est-sign-here");
   const summary = (
     <HeadSummary
       testID="est-summary"
       label={t("ue.total")}
-      figure={money(e.totalCents)}
-      note={[e.depositCents ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
-      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
-      second={second ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
+      figure={shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents)}
+      note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, e.depositCents && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
+      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID, disabled: heldStep(main.testID) } : null}
+      second={second ? { label: second.label, onPress: second.onPress, testID: second.testID, disabled: heldStep(second.testID) } : null}
       filledBelow={onSign}
       // the second is «Подписать здесь» on «Смета» and «Смета» on «Подпись на месте»: one layout for both, the strip stands still
       layoutLabels={signHere ? [t("proto.est.second.signHere"), t("proto.est.sec.doc")] : undefined}
@@ -506,7 +515,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       </>
     );
     // signed by the client: what they chose; unsigned: the document as the client will read it (no hidden $0 lines, no costs)
-    return <EstimateView doc={clientDoc(doc)} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} readOnly terms={clientTerms(db, e)} />;
+    return <EstimateView doc={clientDoc(doc)} optionId={a?.optionId ?? mainOption(doc).id} addonIds={a?.addonIds ?? []} readOnly terms={clientTerms(db, e)} noPriceMarks={held ? noPriceIds(doc) : undefined} />;
   })();
   // #2363 (founder 21.11: «кнопка „Отправить клиенту“ сдвигает контент»): with the «Смета · Подпись на месте» strip the step lived
   // ABOVE the strip and left on «Подпись» — the strip and all under it jumped 79 pt. Now the step is the first thing of «Смета»
@@ -551,7 +560,23 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         subtitle={step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
         statusLine
         contact={contact}
-        summary={summary}
+        summary={
+          held ? (
+            <View style={{ gap: space[3] }}>
+              {summary}
+              {/* one banner on the screen (Б9), right under the summary, before the sections; who edits the estimate (not the technician:
+                  he sets no prices, as on the measurement card) — the way to the editor (not the module's prices: the draft is not repriced
+                  by itself — crm-reviewer); the rest — info, the office sets them */}
+              {canEdit && store.role !== "tech" ? (
+                <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("est.np.action"), onPress: () => router.push(`/estimate/new?id=${e.id}`) }} />
+              ) : (
+                <Banner tone="info" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.tech")} />
+              )}
+            </View>
+          ) : (
+            summary
+          )
+        }
         sections={sections}
         section={section}
         onSection={setSection}

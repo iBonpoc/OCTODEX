@@ -1,0 +1,79 @@
+/**
+ * e2e 4134 — an estimate whose lines have no price (an estimate from a measurement with an empty price list; DS §8 «Строки без
+ * цены», §12 #3072, §12.13.0 ч.4; design- and crm-reviewer, variant В). Every view.
+ * - С1 no line has a price: the summary says «Без цены» (not $0.00); one banner under the summary «Без цены в смете: 3» with
+ *   «Поставить цены» → the editor; «Отправить клиенту» and «Подписать здесь» stand greyed in place; each line says «Без цены»
+ *   and its quantity, without «× $0.00»; the document's total «Без цены»;
+ * - С2 some lines without a price: the engine's total and «без цены: 1 — не в сумме» under it (the summary and the document);
+ * - С3 the technician: the banner is info «Цены ставит офис», no action.
+ * The core reads only the source flags — the estimates are seeded, no module needed. By testID; waits on what it checks.
+ */
+const DB_KEY = "octo.db.v5";
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true");
+  const off = (id) => tid(id).first().evaluate((el) => !!(el.closest('[aria-disabled="true"]') || el.querySelector('[aria-disabled="true"]')));
+
+  await h.go("/today");
+  await p.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k));
+    const base = s.db.estimates.find((e) => e.doc && e.customerId);
+    const src = (x) => ({ module: "gutters", key: `k.${Math.random()}`, ...x });
+    const line = (lid, name, x) => ({ id: lid, group: "material", name, quantity: "10", unit: "ft", unitPriceCents: 500, ...x });
+    const np = (lid, name, x) => line(lid, name, { unitPriceCents: 0, source: src({ noPrice: true }), ...x });
+    const mk = (id, number, lines, total) => {
+      const doc = JSON.parse(JSON.stringify(base.doc));
+      doc.options = [{ ...doc.options[0], lines }];
+      s.db.estimates.push({ ...base, id, number, status: "draft", token: undefined, sentAt: undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined, depositPaidAt: undefined, depositCents: 0, totalCents: total, doc });
+    };
+    mk("e-4134-all", "EST-4134", [np("a1", "Gutter 5in K"), np("a2", "Downspout 3x4"), np("a3", "End cap", { quantity: "4", unit: "ea" })], 0);
+    mk("e-4134-part", "EST-4135", [line("b1", "Gutter 5in K", { unitPriceCents: 900 }), np("b2", "Downspout 3x4"), line("b3", "End cap", { quantity: "4", unit: "ea", unitPriceCents: 1200 })], 13800);
+    localStorage.setItem(k, JSON.stringify(s));
+  }, DB_KEY);
+
+  // С1: nothing priced
+  await h.go("/estimate/e-4134-all");
+  await tid("est-noprice").first().waitFor({ timeout: 8000 });
+  const banner = await tid("est-noprice").first().innerText();
+  h.expect(/Без цены в смете: 3/.test(banner), `С1 the banner counts 3 lines (${banner})`);
+  h.expect((await tid("est-noprice").count()) === 1, "С1 one banner on the screen");
+  const sum = await tid("est-summary").first().innerText();
+  h.expect(/Без цены/.test(sum) && !/\$0\.00/.test(sum), `С1 the summary: «Без цены», not $0.00 (${sum})`);
+  // the banner stands under the summary
+  const sb = await tid("est-summary").first().boundingBox();
+  const bb = await tid("est-noprice").first().boundingBox();
+  h.expect(sb && bb && bb.y >= sb.y + sb.height - 1, "С1 the banner is under the summary");
+  h.expect(await off("est-send"), "С1 «Отправить клиенту» is greyed");
+  if ((await tid("est-sign-here").count()) > 0) h.expect(await off("est-sign-here"), "С1 «Подписать здесь» is greyed");
+  for (const id of ["a1", "a2", "a3"]) {
+    h.expect((await tid(`est-client-line-${id}-noprice`).count()) === 1, `С1 the line ${id} says «Без цены»`);
+    const txt = await tid(`est-client-line-${id}`).first().innerText();
+    h.expect(!/\$0\.00/.test(txt), `С1 no $0.00 in the line ${id} (${txt})`);
+  }
+  h.expect(/Без цены/.test(await tid("est-client-total").first().innerText()), "С1 the document's total says «Без цены»");
+  await h.shot("all");
+  // the way out: the editor
+  await tid("est-noprice").first().getByRole("button").click();
+  await p.waitForURL(/\/estimate\/new\?id=e-4134-all/, { timeout: 8000 });
+
+  // С2: one line of three without a price
+  await h.go("/estimate/e-4134-part");
+  await tid("est-noprice").first().waitFor({ timeout: 8000 });
+  h.expect(/Без цены в смете: 1/.test(await tid("est-noprice").first().innerText()), "С2 the banner counts 1 line");
+  const sum2 = await tid("est-summary").first().innerText();
+  h.expect(/\$138\.00/.test(sum2) && /без цены: 1 — не в сумме/.test(sum2), `С2 the summary: the sum and «без цены: 1 — не в сумме» (${sum2})`);
+  h.expect((await tid("est-client-total-noprice").count()) === 1, "С2 the document's total says what is not in it");
+  h.expect((await tid("est-client-line-b2-noprice").count()) === 1 && (await tid("est-client-line-b1-noprice").count()) === 0, "С2 only the line without a price says so");
+  h.expect(await off("est-send"), "С2 «Отправить клиенту» is greyed");
+  await h.shot("part");
+
+  // С3: the technician — info, no action
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/estimate/e-4134-all");
+  await tid("est-noprice").first().waitFor({ timeout: 8000 });
+  const tech = await tid("est-noprice").first().innerText();
+  h.expect(/Цены ставит офис/.test(tech), `С3 the technician: «Цены ставит офис» (${tech})`);
+  h.expect((await tid("est-noprice").first().getByRole("button").count()) === 0, "С3 no action for the technician");
+  await h.seed("octo.role.v1", "director");
+};
