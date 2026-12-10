@@ -76,6 +76,8 @@ exports.run = async (h) => {
   // #3459 / #4143 (variant B): the director is warned once, at the top right under «Сейчас» (before the sections), with «Открыть цены»
   const warn = tid("view-noprice").first();
   h.expect(/Без цены в смете: \d+/.test(await warn.innerText()), "#3459 the warning «Без цены в смете: N»");
+  // #4171: the hint is true — an estimate with a line «нет цены» is never sent (П23.9), it does not «go out without them»
+  h.expect(/Смету нельзя отправить, пока у них нет цены/.test(await warn.innerText()) && !/выйдет без них/.test(await warn.innerText()), `#4171 «Смету нельзя отправить, пока у них нет цены» (${await warn.innerText()})`);
   h.expect((await warn.getByRole("button").count()) >= 1, "#3459 «Открыть цены» for the director");
   h.expect((await tid("view-noprice").count()) === 1, "#4143 one warning on the screen (DS Б9), not a second one in the total's card");
   const nowBox = await tid("view-now").first().boundingBox();
@@ -116,10 +118,11 @@ exports.run = async (h) => {
   await pressWhenStill(tid("view-details").getByRole("button"));
   await tid("view-run-1").waitFor({ timeout: 5000 });
   h.expect((await tid("view-total").count()) === 0 && (await tid("view-test-prices").count()) === 0, "a technician sees no total");
-  // #3459: the technician is told the office sets the prices — no «Цены» (he cannot change them); one banner at a time (DS Б9)
+  // #3459: the technician is told the office sets the prices — no «Цены» (he cannot change them); one banner at a time (DS Б9);
+  // #4171: and that the estimate can not be sent until then (never «it goes out without them»)
   h.expect((await tid("view-checks").count()) === 0, "the check is real: no checks banner in its place");
   await tid("view-noprice").waitFor({ timeout: 5000 });
-  h.expect(/Цены ставит офис/.test(await tid("view-noprice").innerText()), `#3459 a technician: «Цены ставит офис» (${await tid("view-noprice").innerText()})`);
+  h.expect(/пока офис не поставит цены/.test(await tid("view-noprice").innerText()), `#3459/#4171 a technician: «Смету не отправить, пока офис не поставит цены» (${await tid("view-noprice").innerText()})`);
   h.expect((await tid("view-noprice").getByRole("button").count()) === 0, "#3459 a technician: no «Открыть цены»");
   await h.shot("tech-noprice");
   h.expect((await p.locator('[data-testid^="view-action-"]').locator("visible=true").count()) === 0, "a technician: no estimate action");
