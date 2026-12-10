@@ -70,6 +70,8 @@ exports.run = async (h) => {
   await p.goto(url);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await shows(tid("draw-place"), client.name, "С3 no street, no city: the header names the client");
+  // design review #4095 п.6: the name button's words are never empty (the empty pin was a button without words)
+  for (const id of ["draw-place", "draw-lead", "draw-to-lead"]) for (const t of await tid(id).allInnerTexts()) h.expect(t.trim().length > 0, `${id}: never empty words`);
   h.expect((await tid("draw-place").innerText()).trim() === client.name, `С3 the name, nothing else («${(await tid("draw-place").innerText()).trim()}»)`);
   await h.shot("client-name");
 };
