@@ -161,6 +161,7 @@
 | `radius.card` | 22 |
 | `radius.inner` | 14 |
 | `radius.tip` | 8 |
+| `radius.nestMin` | 4 |
 
 ## Размеры (`size`)
 
@@ -462,7 +463,7 @@
 | `component.checkList.bar` | 4 |
 | `component.figureRow.h` | 64 |
 | `component.figureRow.icon` | 40 |
-| `component.figureRow.iconRadius` | 13 |
+| `component.figureRow.iconRadius` | 10 |
 | `component.figureRow.colW` | 64 |
 | `component.timeSlot.timeW` | 44 |
 | `component.timeSlot.interval` | 26 |

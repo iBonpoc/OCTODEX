@@ -49,7 +49,16 @@ export const radius = {
   card: 22,
   inner: 14,
   tip: 8,
+  /** DS §6.1а (#4045): a nested corner is never sharper than this — the formula's floor (the shift lead, 10.12.2026) */
+  nestMin: 4,
 } as const;
+
+/** DS §6.1а (founder 10.12.2026, #4044, #4045; craft.gustavofior.com/nested-border-radius): a surface inside another one rounds
+ *  by the outer radius minus the gap between their edges (the padding + the outer frame), not under `radius.nestMin`.
+ *  Capsules and circles (`radius.pill`, h / 2) are not under it: they have no corner. */
+export function nestedRadius(outer: number, pad: number, border = 0): number {
+  return Math.max(radius.nestMin, outer - pad - border);
+}
 
 export const size = {
   controlSm: 28,
@@ -360,8 +369,8 @@ export const component = {
    *  #3260): the circle `dot` 22 (empty — a `mut` ring `dash` 1.5, done — `ink` with the check `glyph` 14), the row `row` 44 (a gloved
    *  finger, rule 3); the progress bar `bar` 4 under «Сделано N из M» */
   checkList: { dot: 22, row: 44, dash: 1.5, glyph: 14, bar: 4 },
-  /** FigureRow «цифры справа» (DS §12.12): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 13, a value column `colW` 64 */
-  figureRow: { h: 64, icon: 40, iconRadius: 13, colW: 64 },
+  /** FigureRow «цифры справа» (DS §12.12): a card from `h` 64, the icon square `icon` 40 with radius `iconRadius` 10 (DS §6.1а: the card 22 − its 12 to the square; was 13, #4045), a value column `colW` 64 */
+  figureRow: { h: 64, icon: 40, iconRadius: 10, colW: 64 },
   /** TimeSlot (DS §12.12): the hour column `timeW` 44 (hour 15/700, duration 12), the interval plate `interval` 26 of two halves, the notch `notch` 8 */
   /** `meridiem` — «AM»/«PM» in the interval plate: two letters in a column beside the hour, the column as high as a digit
    *  (founder 21.11, #2363: «вместе высотой как цифра», each letter ≈ half a digit) — the letter `meridiem` 6 on a line `meridiemLine` 4.5;

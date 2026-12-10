@@ -1,3 +1,4 @@
+import { useNestedRadius } from "./nestedRadius";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { AccessibilityInfo, Platform, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
@@ -213,13 +214,14 @@ export function useFieldGroup(field?: FieldBinding) {
 
 export function Anchored({ field, children, frame = true }: { field: FieldBinding; children: ReactNode; /** #3760: false — the control paints the
  *  wrong frame on its own field (`TextField invalid`), not around the whole group (a row of phones: picker + field + «＋») */ frame?: boolean }) {
+  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   useFieldScroll(field);
   useFieldGroup(field);
   return (
     <View ref={field.anchorRef} collapsable={false} testID={field.testID} style={{ gap: space[1] }}>
       {/* the frame of a wrong field is `status.bad.text` (Р10 п.2; ≥ 3:1, #3760), as on a text field */}
-      <View style={{ borderRadius: radius.field, borderWidth: field.error && frame ? 1 : 0, borderColor: c.status.bad.text }}>{children}</View>
+      <View style={{ borderRadius: nestField, borderWidth: field.error && frame ? 1 : 0, borderColor: c.status.bad.text }}>{children}</View>
       <FieldError text={field.error} testID={`${field.testID}-error`} />
     </View>
   );

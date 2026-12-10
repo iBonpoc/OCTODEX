@@ -1,3 +1,4 @@
+import { useNestedRadius } from "./nestedRadius";
 import { View } from "react-native";
 import { radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -27,6 +28,7 @@ export function AccessNote({ label, text, code, codeWord, locked, pinned, testID
   pinned?: string;
   testID?: string;
 }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   if (!accessNoteShown({ text, code, locked, pinned })) return null;
   const tone = c.status.warn;
@@ -35,7 +37,7 @@ export function AccessNote({ label, text, code, codeWord, locked, pinned, testID
       testID={testID}
       accessible
       accessibilityLabel={accessNoteSaid(label, { text, code, locked, pinned }, codeWord)}
-      style={{ backgroundColor: tone.fill, borderRadius: radius.inner, padding: space[3], gap: space[2] }}
+      style={{ backgroundColor: tone.fill, borderRadius: nestInner, padding: space[3], gap: space[2] }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
         <Icon name="key" s={size.iconMd} color={tone.text} />

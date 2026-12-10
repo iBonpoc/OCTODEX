@@ -6349,4 +6349,9 @@ export const en: Dict = {
   "inv.parts.resendReason": "The amount changed after it was sent — the client saw the old one",
   "inv.parts.resent": "Sent again",
   "inv.parts.resendText": "Invoice {number} from {company} has changed: {changes}. Amount due {amount}.",
+  // #4045 — витрина: вложенные скругления
+  "c4045.ds.nest": "Nested corners",
+  "c4045.ds.nestHint": "Inner corner = outer − gap, at least 4: in a card 22 − 16 = 6, in a sheet 24 − 16 = 8, in a list record 14 − 12 → 4. Capsules and circles are not under the rule.",
+  "c4045.ds.nestInner": "A cell in a card — corner 6",
+  "c4045.ds.nestDeep": "Inside the cell — corner 4",
 };
