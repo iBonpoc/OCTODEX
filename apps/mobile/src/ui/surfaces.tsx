@@ -9,9 +9,10 @@ import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
-import { router, useFocusEffect, useLocalSearchParams, useRoute } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
 import { goTo } from "@/nav/go";
+import { historyLabel, prevKey, rememberScreen, shownScreen, type StackLike } from "@/nav/backTarget";
 import { rememberFocus, takeFocus } from "@/nav/focusMemory";
 import { isTabScreen } from "@/nav/roles";
 import { BackSwipe } from "@/nav/BackSwipeView";
@@ -423,7 +424,7 @@ export function useNavInsets(path?: string) {
  * Phone: more than 3 levels fold into "⌂ › … › Parent"; "…" opens the hidden levels as a menu.
  * The parent keeps the "Back to …" name (screen readers, the e2e runs).
  */
-function Breadcrumbs({ trail, current, go }: { trail: Crumb[]; current?: string; go: (href: string) => void }) {
+function Breadcrumbs({ trail, current, go, parentIsBack = true }: { trail: Crumb[]; current?: string; go: (href: string) => void; /** false when «‹» goes by history (#4015 PR 3): the trail is a map then, its parent is «Перейти: …» — one «Назад» on the screen */ parentIsBack?: boolean }) {
   const { c } = useTheme();
   const { t } = useI18n();
   const { wide } = useDevice();
@@ -443,7 +444,7 @@ function Breadcrumbs({ trail, current, go }: { trail: Crumb[]; current?: string;
         onPress={() => go(cr.href)}
         visibleHeight={component.dockBtn}
         accessibilityRole="button"
-        accessibilityLabel={isParent ? t("nav.backTo", { to: name }) : t("nav.goTo", { to: name })}
+        accessibilityLabel={isParent && parentIsBack ? t("nav.backTo", { to: name }) : t("nav.goTo", { to: name })}
         containerStyle={{ flexShrink: 1, minWidth: 0 }}
       >
         <RowView gap={space[1]} style={{ height: component.dockBtn, maxWidth: component.crumbMax }}>
@@ -562,6 +563,7 @@ export function Screen({
   onScrollY,
   onLeave,
   aside,
+  side,
   headerLead,
   testID,
   form,
@@ -624,6 +626,12 @@ export function Screen({
   headerLead?: ReactNode;
   /** 1280: the open card beside the list (ui/listPanel.tsx, spec 06 «Панель 1280»): the list scrolls on its own, the panel on the right */
   aside?: ReactNode;
+  /**
+   * DS §12.13.0 «Ширины» (#4015): an object's right column on 1280 — `layout.sidePanel` 360, a hairline on the left like the list
+   * panel, its own scroll (always seen while the body scrolls), its top on the content's first line. The template asks for it
+   * (`objectColumns`), a screen never does.
+   */
+  side?: { node: ReactNode; testID: string };
   /** the screen's content, for the tests (a record that opened: its own testID, not its words — CHECKS §9 п.2) */
   testID?: string;
   /**
@@ -655,11 +663,28 @@ export function Screen({
   const menuRoot = !up && !!nav.section;
   const hasUp = !!(up || (back && !menuRoot));
   // DS §12.13 «Шапка» (#2841): a parent's title longer than BACK_MAX is said by its kind word, never cut with «…»
-  const upLabel = up ? backWord("key" in up.label ? t(up.label.key) : up.label.text, up.href, t) : undefined;
+  // «‹» goes where you came from (DS §12.13 п.1, #4015 PR 3): the screen under this one in the app's stack; none (a link, a
+  // notification, a reload) — one level up (hierarchy.ts), as before. The screen says its title for the one that comes back to it.
+  const routeKey = useRoute().key;
+  useEffect(() => rememberScreen(routeKey, { title, path: pathname }), [routeKey, title, pathname]);
+  const navigation = useNavigation() as unknown as { getState?: () => StackLike; goBack?: () => void };
+  // read as the screen renders: the stack under a screen does not change while it is shown; a title the screen under says later
+  // (a name that loads) reaches this label on its next render — the way back itself (goBack) is always the live one
+  const prev = up ? prevKey(navigation.getState?.(), routeKey) : null;
+  const came = prev ? historyLabel(shownScreen(prev)) : null;
+  const upLabel = came
+    ? "label" in came
+      ? came.label
+      : "kind" in came
+        ? t(BACK_WORD[came.kind])
+        : undefined
+    : up
+      ? backWord("key" in up.label ? t(up.label.key) : up.label.text, up.href, t)
+      : undefined;
   const trail = up ? breadcrumbs(pathname, params, store.db, store.role) : [];
   const go = goTo;
   const goUp = () => {
-    const proceed = () => (up ? go(up.href) : back?.());
+    const proceed = () => (prev && navigation.goBack ? navigation.goBack() : up ? go(up.href) : back?.());
     if (onLeave) onLeave(proceed);
     else proceed();
   };
@@ -723,6 +748,7 @@ export function Screen({
     : null;
   const addressRow = hasUp ? (
           <RowView style={{ justifyContent: "space-between", minHeight: size.hitMin, gap: space[2] }}>
+            {/* from 820 the round «‹» goes the same way as the phone's — by history when there is one (#4015 PR 3) */}
             {pinned && up ? (
               <Press
                 onPress={goUp}
@@ -736,7 +762,7 @@ export function Screen({
             ) : null}
             {/* DS §12.11 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
             {trail.length && wide ? (
-              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} />
+              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} parentIsBack={!prev} />
             ) : (
               <Press
                 onPress={goUp}
@@ -1292,6 +1318,11 @@ export function Screen({
           </View>
         ) : null}
         </View>
+        {side ? (
+          <View testID={side.testID} style={{ width: layout.sidePanel, borderLeftWidth: component.hairline, borderLeftColor: c.bd }}>
+            <ScrollView contentContainerStyle={{ paddingTop: top, paddingHorizontal: space[4], paddingBottom: navInsets.bottom + space[4], gap: space[3] }}>{side.node}</ScrollView>
+          </View>
+        ) : null}
         {aside}
         </View>
         {/* the status bar backdrop: the same glass as the bars (--ov + blur), only while something is under the clock */}

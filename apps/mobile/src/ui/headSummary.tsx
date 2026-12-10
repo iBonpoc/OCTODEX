@@ -57,6 +57,7 @@ export function HeadSummary({
         ) : null}
         {main ? (
           <ButtonPair
+            fill
             main={{ label: stepWords(main.label), onPress: main.onPress, icon: main.icon, variant: parts.mainVariant, testID: main.testID }}
             second={second ? { label: stepWords(second.label), onPress: second.onPress, icon: second.icon, variant: "secondary", testID: second.testID } : null}
           />

@@ -19,9 +19,10 @@ import { Card, Screen, useFooterShown } from "../surfaces";
 import { ViewTabs } from "../viewTabs";
 import { T } from "../primitives";
 import { CreateButton, MoreButton, TemplateFrame } from "./parts";
-import { SECOND_KEY, moreItems, templateLayout } from "./templateRules";
+import { SECOND_KEY, moreItems, objectColumns, templateLayout } from "./templateRules";
 import type { CreateAction, MainAction, MoreAction } from "./types";
 import { HeaderFade, useHeaderStage } from "./screenHeader";
+import { useDevice } from "@/theme/ThemeProvider";
 
 export interface ObjectScreenProps<S extends string> {
   header: ObjectHeaderProps;
@@ -96,6 +97,9 @@ function useHeaderOpen(h: ObjectHeaderProps) {
 
 function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const [open, setOpen] = useHeaderOpen(p.header);
+  // 1280: the summary moves to the right column and is not repeated on the left (DS §12.13.0 «Ширины», #4015)
+  const { device } = useDevice();
+  const aside = objectColumns(device, { summary: !!p.summary, framed: !!p.preview }) === "aside";
   const layout = templateLayout("object", { back: true, create: !!p.create, more: true, main: p.main, second: p.second, total: p.total, sections: p.sections.length > 0 });
   const items = useMemo(() => moreItems(p.more, p.second, p.total, true), [p.more, p.second, p.total]);
   const onMore = (k: string) => (k === SECOND_KEY ? p.second?.onPress() : p.onMore(k));
@@ -160,10 +164,11 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
         ) : null}
         {p.lead ? <HeaderFade>{p.lead}</HeaderFade> : null}
       </View>
-      {/* 820/1280: the head's row and summary keep a form's width (DS §12.13.0 «Ширины»: шапка ≤ 560) */}
-      {p.contact ? <View style={{ maxWidth: screenLayout.formMax }}>{p.contact}</View> : null}
+      {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their
+          right edges are one line on 820 (a form's 560 stayed only for the quick actions row above) */}
+      {p.contact ?? null}
       {p.now ?? null}
-      {p.summary ? <View style={{ maxWidth: screenLayout.formMax }}>{p.summary}</View> : below || underStrip ? null : step}
+      {p.summary ? (aside ? null : p.summary) : below || underStrip ? null : step}
     </View>
   );
   // v2 «Объект»: the name 30 | the rule | two lines; a client's «⌄» (the header has a panel) after the name
@@ -176,7 +181,8 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       : undefined,
   };
   const bar = below && p.main ? <MainStep placement="bar" main={p.main} /> : null;
-  return { right, tabs, top, head, under: (underStrip ? step : null) as ReactNode, bar };
+  const side = aside ? { node: p.summary, testID: `${p.testID}-side` } : undefined;
+  return { right, tabs, top, head, under: (underStrip ? step : null) as ReactNode, bar, side };
 }
 
 /**
@@ -197,10 +203,11 @@ function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: Cre
 }
 
 function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
-  const { right, tabs, top, head, under, bar } = useObjectParts(p);
+  const { right, tabs, top, head, under, bar, side } = useObjectParts(p);
   return (
     <Screen
       footer={bar ?? undefined}
+      side={side}
       testID={p.testID}
       title={p.header.title}
       subtitle={p.statusLine && p.header.status ? undefined : p.subtitle}

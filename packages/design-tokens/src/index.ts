@@ -450,7 +450,8 @@ export const component = {
 
 /* ---------- breakpoints (HANDOFF: 390 / 820 / 1280) ---------- */
 export const breakpoint = { phone: 0, tablet: 820, desktop: 1280 } as const;
-export const layout = { contentMax: 1200, formMax: 560, gridCols: { phone: 1, tablet: 2, desktop: 3 } } as const;
+/** sidePanel — the right column of a card on 1280 and the list panel (DS §5.2 Н-16; = component.panelW) */
+export const layout = { contentMax: 1200, formMax: 560, sidePanel: 360, gridCols: { phone: 1, tablet: 2, desktop: 3 } } as const;
 
 /* ---------- theme.css + status.css ---------- */
 export type ThemeName = "dark" | "light";
