@@ -2,7 +2,8 @@
  * e2e 386 — the invoice's head as every object's (DS §12.13.0, #4015 PR 4; was #3012/#2995 «a row of icons»), an owed invoice of a
  * client with a phone and an email, as the director, every view, by testID:
  * - the client's row (`ContactRow`): ☎ · SMS round icons with VoiceOver labels; the e-mail is not in the head (sending is in «⋯»);
- * - the summary under it: «К оплате» and the sum once, then the pair «Напомнить» · «Принять оплату» — the button never names the sum;
+ * - the summary under it: «К оплате» and the sum once, then the pair «Напомнить» · «Принять оплату» (the column on 390, main on top)
+ *   — the button never names the sum;
  * - «⋯»: Отправить по SMS / Email, ссылка, PDF — and «Аннулировать…» red and last; «Напомнить» is the pair's, not «⋯»'s;
  * - «Напомнить» of the pair opens its sheet.
  */
@@ -49,7 +50,10 @@ exports.run = async (h) => {
   h.expect(row.y < bal.y && pay.y > bal.y && pay.y < bal.y + bal.height, `the client's row, then the summary with the step in it (${Math.round(row.y)} < ${Math.round(bal.y)} < ${Math.round(pay.y)})`);
   await tid("invoice-remind-main").waitFor({ timeout: 3000 });
   const rem = await tid("invoice-remind-main").boundingBox();
-  h.expect(Math.abs(rem.y - pay.y) <= 2 && rem.x < pay.x, "«Напомнить» stands left of «Принять оплату» in one pair");
+  // the pair's own rule (ButtonPair, DS §7.3–§7.4): in a row «Напомнить» left of «Принять оплату»; labels too long for halves
+  // (390) — the column, the main on top
+  const inRow = Math.abs(rem.y - pay.y) <= 2;
+  h.expect(inRow ? rem.x < pay.x : pay.y < rem.y, `the pair: ${inRow ? "«Напомнить» left of «Принять оплату»" : "«Принять оплату» over «Напомнить»"}`);
   await h.shot("card");
 
   // «⋯»: the document's actions; «Аннулировать…» red and the last
