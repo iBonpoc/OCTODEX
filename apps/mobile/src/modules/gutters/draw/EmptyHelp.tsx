@@ -13,6 +13,7 @@ import { useI18n } from "@/i18n";
 import { finePointer } from "@/ui/pointer";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { helpDevice, k, stepKey, stepsFor, type HelpDevice } from "./helpSteps";
 
 export { HELP_STEPS, helpDevice, helpText, stepKey } from "./helpSteps";
@@ -22,9 +23,11 @@ export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w
   const { t } = useI18n();
   const { c } = useTheme();
   const two = cols === 2;
+  // the plate lies on the canvas — the screen's ground, its own `radius.card`; inside an outer it rounds by its pair (DS §6.1а, #4098)
+  const r = useNestedRadius(radius.card);
   return (
     <View pointerEvents="none" testID="draw-empty-help" style={{ width: "100%", maxWidth: two ? layout.formMax : component.modalW }}>
-      <View style={{ gap: space[3], ...(bare ? null : { padding: space[4], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }), ...(two ? { flexDirection: "row", flexWrap: "wrap", columnGap: space[4] } : null) }}>
+      <View style={{ gap: space[3], ...(bare ? null : { padding: space[4], borderRadius: r, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }), ...(two ? { flexDirection: "row", flexWrap: "wrap", columnGap: space[4] } : null) }}>
         <View style={two ? { width: "100%" } : undefined}>
           <T v={bare ? "title" : "heading"} w="semibold">{t(k("title"))}</T>
         </View>
