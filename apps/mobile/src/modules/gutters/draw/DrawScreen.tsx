@@ -50,7 +50,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -639,8 +639,15 @@ function DrawCanvas() {
         const sel = cur.current.selected;
         const ring = endHere.id === sel || (!!corner && corner.runs.some((x) => x.id === sel));
         if (held || (ring && tl !== "line") || tl === "ds") {
-          // a joint of three ends is not moved (spec П35): say why, once, instead of doing nothing
+          // a joint of three ends moves WHOLE (#4096, founder #4092; spec 33 П35 — it was «стык из трёх концов не двигается»)
           if (corner && !cornerMovable(d, corner.id)) {
+            const here = d.runs.find((r) => r.id === endHere.id);
+            if (jointEnds(d, corner.at, here).length >= 3) {
+              dragRef.current = { kind: "joint", at: corner.at, before: d, from: p0, held: [], tol: snapIn() };
+              setSelected(endHere.id);
+              takeTick({ kind: "joint", id: endHere.id, at: corner.at }); // picked up (already, if the hold ran out first: #1272)
+              return;
+            }
             haptics.warning();
             toast.show(t("mod.gutters.draw.hint.threeEnds"));
             return;
@@ -719,6 +726,17 @@ function DrawCanvas() {
           g.onEnd = mv.end ?? null;
         }
       }
+      else if (g.kind === "joint") {
+        // the joint follows the finger by its move from the touch (never jumps to it): every end at it, every far end stays (#4096)
+        const mv = moveJoint(g.before, g.at, [g.at[0] + p[0] - g.from[0], g.at[1] + p[1] - g.from[1]], g.held, g.tol);
+        // none: a side too short or inside out, or onto another gutter's end — the last frame stays
+        if (mv) {
+          setDrawing(mv.drawing);
+          // a tick on entering a magnet (a side onto its own direction or a step of 45°), as the corner's (DS §15.6)
+          if (mv.keys.some((k, i) => k !== false && k !== (g.held[i] ?? false))) haptics.selection();
+          g.held = mv.keys;
+        }
+      }
       else if (g.kind === "pull") {
         // the end follows the finger (by its move from the touch): along its own line it stays straight and only grows or shrinks,
         // across it swings round the other end, held at 45° steps (#818, П30) — no corridor, no tool to switch to
@@ -757,7 +775,7 @@ function DrawCanvas() {
       // #1258: a line ends by the decision its last tick was made by (the key with its hysteresis), not by a second rule of its own
       const endKey = g.kind === "line" ? drawSnap(d, g.a, plan(...pt(e)), tolIn(), undefined, lineSnap.current) : undefined;
       const next = finishStroke(g, d, plan(...pt(e)), tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) }, endKey);
-      if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner") {
+      if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner" || g.kind === "joint") {
         if (e.canceled) setDrawing(g.before);
         else {
           commit(next, g.before);
@@ -1101,6 +1119,11 @@ function DrawCanvas() {
   const corner = cornerSheet ? cornersNow.find((f) => f.id === cornerSheet) : undefined;
   const cornerTitle = corner ? partTitleText(t, partWindowFor("corner", "part", { n: cornersNow.indexOf(corner) + 1 })!) : undefined;
   const cut = corner ? cornerCut(drawing, corner) : null;
+  /** the corner is a joint of three ends or more (#4096): each gutter at it, by its number — the window's «Отсоединить Gutter N» */
+  const cornerJoint = corner ? (() => {
+    const ends = jointEnds(drawing, corner.at, drawing.runs.find((r) => r.id === corner.runs[0].id));
+    return ends.length >= 3 ? ends.map((x) => ({ ...x, n: drawing.runs.findIndex((r) => r.id === x.id) + 1 })) : undefined;
+  })() : undefined;
   const cornerKind = (kind: "in" | "out") => {
     // the sheet stays open (founder 09.11: a tap closed it) — the kind switches, the cut below follows
     if (!corner || corner.kind === kind || corner.kind === "bay") return;
@@ -1244,6 +1267,18 @@ function DrawCanvas() {
     if (next === before) return;
     commit(next, before);
     toast.show(t("mod.gutters.draw.cornerSplit.done"), localUndo(() => commit(before, cur.current.drawing, true))); // put back as it was: no recount (#1264)
+  };
+  /** «Отсоединить Gutter N» of a joint of three (#4096, spec 33 П35): that gutter's end leaves the joint and is set back along it; the
+   *  window closes (an action, as «Разъединить»: what it changed before stays, DS §7.3), the toast «Вернуть» 5 s puts it back (rule 5) */
+  const detachAt = (id: string, end: 0 | 1) => {
+    if (winRef.current) saveWin();
+    const before = cur.current.drawing;
+    setCornerSheet(null);
+    setPickedCorner(null);
+    const next = detachFromJoint(before, id, end, tolIn());
+    if (next === before) return;
+    commit(next, before);
+    toast.show(t("mod.gutters.draw.jointDetached", { n: before.runs.findIndex((r) => r.id === id) + 1 }), localUndo(() => commit(before, cur.current.drawing, true)));
   };
   /** «Удалить End Cap» / «Поставить End Cap» of the end cap's window (#3443, spec 72 §4.4): an action, as the corner's «Разъединить» —
    *  what the window changed before it stays (DS §7.3), the window closes, the toast «Вернуть» 5 s puts the cap back as it was (rule 5) */
@@ -2093,6 +2128,8 @@ function DrawCanvas() {
             onSplit={() => splitAt(corner.id)}
             onAngle={(deg) => winCommit(setCornerAngle(cur.current.drawing, corner, deg))}
             method={<CornerMethodPick c={cornerMethodOf(corner)} onCorner={onCorner} />}
+            joint={cornerJoint}
+            onDetach={detachAt}
           />
         ) : null}
       </Sheet>

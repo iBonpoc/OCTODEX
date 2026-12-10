@@ -1,6 +1,6 @@
 /**
  * e2e 297 — #818 review (spec 33 П35): an end taken by a long press and led onto ANOTHER gutter's end sticks to it exactly; released
- * there the gutters meet — a corner; a joint of three ends is not moved (a long press says why). Every view. Finds things by
+ * there the gutters meet — a corner; a joint of three ends moves whole by a long press (#4096; it was «not moved»). Every view. Finds things by
  * testID / id / stored elements; waits on what it checks (no pauses).
  */
 const { skipLength, enableGutters } = require("../gutters.cjs");
@@ -62,17 +62,22 @@ exports.run = async (h) => {
   const ends = g.flatMap((r) => [r.a, r.b]);
   h.expect(ends.some((q, i) => ends.some((o, j) => j !== i && share(o, q))), `released on B's end: the gutters meet (${JSON.stringify(g)})`);
 
-  // a third gutter from the joint → three ends: a long press on it does not move it, and says why
+  // a third gutter from the joint → three ends: a long press takes the joint WHOLE (#4096, spec 33 П35; it was «не двигается»)
   const joint = (await center('[id^="c:"]'))[0];
   await stroke(joint, [joint[0] + 90, joint[1] + 60]); // a third gutter FROM the joint: three ends meet there
   await waitRuns(3);
-  const still = JSON.stringify((await runs()).map((r) => [r.a, r.b])); // the drawing before the press
+  const before = (await runs()).map((r) => [r.a, r.b]);
   await p.mouse.move(joint[0], joint[1]);
   await p.mouse.down();
   await hold();
-  await p.mouse.move(joint[0] + 50, joint[1] + 2, { steps: 8 }); // the press takes effect when the finger starts to move
-  await tid("toast-text").waitFor({ timeout: 5000 });
-  h.expect(/Стык из трёх концов/.test(await tid("toast-text").innerText()), "the toast says why: a joint of three ends");
+  await p.mouse.move(joint[0] + 50, joint[1] + 2, { steps: 8 });
   await p.mouse.up();
-  h.expect(JSON.stringify((await runs()).map((r) => [r.a, r.b])) === still, "nothing moved");
+  // the drawing is stored once the finger lifts: wait on what is checked (the stored ends moved)
+  await p.waitForFunction(([k, was]) => JSON.stringify(((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).map((e) => [e.geom.a, e.geom.b])) !== was, [KEY, JSON.stringify(before)], { timeout: 8000 });
+  const after = await runs();
+  const pts = after.flatMap((r) => [r.a, r.b]);
+  const shared = pts.filter((q) => pts.filter((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) < 1.5).length >= 3);
+  h.expect(shared.length >= 3, `the joint moved whole: three ends still meet (${JSON.stringify(after.map((r) => [r.a, r.b]))})`);
+  h.expect(JSON.stringify(after.map((r) => [r.a, r.b])) !== JSON.stringify(before), "the joint moved");
+  h.expect((await tid("toast-text").filter({ hasText: /Стык из трёх концов не двигается/ }).count()) === 0, "no «не двигается» any more");
 };
