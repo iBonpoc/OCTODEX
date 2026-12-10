@@ -1,5 +1,5 @@
 /**
- * e2e 4113 — #4096 (founder #4092: «я соединил 3 желоба… у меня получился такой как бы Y… я не могу двигать угол… разъединить эти
+ * e2e 4118 — #4096 (founder #4092: «я соединил 3 желоба… у меня получился такой как бы Y… я не могу двигать угол… разъединить эти
  * гаттерсы я не могу»; spec 33 П35, variant А of the lead). Every view.
  * - С1 a Y — three gutters meet at one point; a long press on the joint and a move: the joint moves WHOLE — the three ends meet at the new
  *   point, each far end stays; no «не двигается»;
