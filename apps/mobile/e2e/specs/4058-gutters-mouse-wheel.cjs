@@ -2,6 +2,7 @@
  * e2e 4058 — the canvas with a mouse and a trackpad on the web (#4058; lead 10.12.2026, variant «б», as Figma). Every view (the runner is a mouse).
  * Ctrl + the wheel (a trackpad pinch comes as the same) — zoom about the cursor; the wheel (two fingers on a trackpad) — the drawing moves;
  * the middle button, and Space + the left one, drag the drawing and draw nothing. Before: the wheel changed nothing (only «⋯ → Весь рисунок»).
+ * Scenarios of spec 33 П40: С1 (Ctrl + the wheel), С2 (the wheel), С3 (the middle button), С4 (Space + the left button).
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
 const { skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");

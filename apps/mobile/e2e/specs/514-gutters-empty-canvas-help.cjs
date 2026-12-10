@@ -6,7 +6,7 @@
  * - after the first line the card is gone;
  * - «?» in the header shows the same steps any time;
  * - #2195 п.3: the browser of the runner has a mouse (a fine pointer): the steps say «мышью», no «пальцем» / «двумя пальцами»,
- *   and the 4th step says how the wheel moves and zooms the canvas («Колесо — двигать чертёж; Ctrl или ⌘ + колесо — приблизить», #4058);
+ *   and the 4th step says how the wheel moves and zooms the canvas («Ctrl/⌘ + колесо — приблизить», #4058; одной строкой — боком плашка не налезает на панель);
  * - #2195 п.5: a phone on its side (667×375): the card stands clear of the header and the toolbar;
  * - #2195 п.4: from 820 the steps stand in the side panel, the canvas is clean; after the first line the panel says how to pick.
  * Finds things by testID; waits on what it checks.
@@ -28,7 +28,7 @@ exports.run = async (h) => {
   await tid("draw-empty-help").waitFor({ timeout: 5000 });
   for (const s of ["line", "ds", "len", "zoom"]) h.expect((await tid(`draw-help-${s}`).count()) === 1, `the step «${s}» is there`);
   const card = await tid("draw-empty-help").innerText();
-  const mouseWords = (txt) => /Как рисовать/.test(txt) && /downspout/i.test(txt) && /проведите мышью/.test(txt) && /Ctrl или ⌘\s\+\sколесо/.test(txt) && !/пальц/i.test(txt);
+  const mouseWords = (txt) => /Как рисовать/.test(txt) && /downspout/i.test(txt) && /проведите мышью/.test(txt) && /Ctrl\/⌘\s\+\sколесо/.test(txt) && !/пальц/i.test(txt);
   h.expect(mouseWords(card), `the steps in words, for a mouse (${card.slice(0, 160)})`);
   await h.shot("empty");
 
