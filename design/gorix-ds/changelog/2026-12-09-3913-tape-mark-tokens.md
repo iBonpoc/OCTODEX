@@ -1,0 +1,4 @@
+### 1.6x.0 — 2026-12-09 (номер — при влитии) (рулетка Gutters без жёлтой плашки: токены `tape.markFill`/`tape.markText` удалены; #3913 часть Б, Gutters №8)
+- §3.4 п.2 — исключение правила 2 «плашка под числом ленты» снято: после #4005 (#3913 часть А) плашку не рисовал никто; `Tape.tsx` без проп `pill`. Токены `tape.markFill`/`tape.markText` удалены из `packages/design-tokens`, `tokens.css`, `tokens.md`, `theme.css`; сторожа `mirror`/`contrast` — без них; `designSystem.test.ts` — «`tape.value` only in the tape» и «no yellow pill under the tape». Согласовано с «Одной ДС» №8 (09.12). Строка правила 2 в `CLAUDE.md` — руководитель отдельным PR.
+- §19а п.6 — «без жёлтой плашки» без ссылки на проп.
+- Витрина: без изменений (токены `tape.*` в витрине не показаны поимённо; список токенов строится из `packages/design-tokens`, удалённые ушли сами).

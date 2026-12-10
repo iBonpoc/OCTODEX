@@ -157,6 +157,7 @@ describe("design system: components", () => {
   // or one more in a listed file, is an own button hidden in ui (as the old «Сохранить изменения?» of Sheet was, #1996).
   const UI_OWN_STYLED_PRESS: Record<string, number> = {
     "ui/dayStrip.tsx": 1, // DayCell — the weekday and the day pill (moved from features/PlanParts.tsx, BUILD-PLAN §1 поток В)
+    "ui/banner.tsx": 1, // Banner — its compact line on the phone is pressed as the action (DS §15.3, #4028: a word next to the title cut it)
     "ui/arcColorPicker.tsx": 1, // ArcColorPicker — the colour card on the arc (sample S20, #3218, DS §9б.6а)
     "ui/controls.tsx": 7, // Button, IconButton, Toggle, Segmented, TagChip, TextField's action; + a style kept in a variable (#2022)
     "ui/filterBar.tsx": 4, // FilterBar (chip, «Фильтр», «Сброс»), FilterRow
@@ -485,11 +486,14 @@ describe("design system: tokens only", () => {
   });
 });
 
-describe("design system: the tape's yellow (founder 09.11, #674 — an exception to rule 2)", () => {
-  it("`tape.*` only in the Gutters tape measure", () => {
-    // the red number under the centre too (#3319, the 5th exception of rule 2): only the tape draws it
-    const hits = code.filter((f) => /\btape\.(markText|markFill|value)\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
+describe("design system: the tape's red number (#3319 — the 5th exception to rule 2)", () => {
+  it("`tape.value` only in the Gutters tape measure", () => {
+    const hits = code.filter((f) => /\btape\.value\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(hits).toEqual([join("modules", "gutters", "draw", "Tape.tsx")]);
+  });
+  it("no yellow pill under the tape any more (#3913: `tape.markFill`/`markText` are gone)", () => {
+    const hits = code.filter((f) => /\btape\.mark(Text|Fill)\b|\bpill=\{/.test(readFileSync(f, "utf8")) && /modules[\\/]gutters/.test(f)).map((f) => relative(ROOT, f));
+    expect(hits).toEqual([]);
   });
 });
 

@@ -331,7 +331,7 @@ describe("#1570 — a chain short of downspouts (founder 14.11: «удалил �
     const gone = d.downspouts.find((s) => s.runId === "a")!;
     const after = commitAuto(removeElement(d, gone.id), d, false, O);
     expect(after.downspouts.some((s) => s.runId === "a")).toBe(false); // the program does not put it back by itself
-    expect(shortChains(after, AUTO_DS_SPACING_IN)).toEqual([{ runIds: ["a"], need: 1, have: 0 }]);
+    expect(shortChains(after, AUTO_DS_SPACING_IN)).toEqual([{ runIds: ["a"], need: 1, have: 0, key: "ds_short:a:1", holder: "a" }]);
   });
   it("one by hand counts: a downspout put by hand on the short chain ends the shortage", () => {
     const d = two();
@@ -356,7 +356,7 @@ describe("#1570 — a chain short of downspouts (founder 14.11: «удалил �
   it("a long chain: 130 ft needs 4 — with 3 it is short by one", () => {
     const d = auto({ runs: [run("a", [0, 0], [1560, 0])], downspouts: [] }, none);
     const after = commitAuto(removeElement(d, d.downspouts[1]!.id), d, false, O);
-    expect(shortChains(after, AUTO_DS_SPACING_IN)).toEqual([{ runIds: ["a"], need: 4, have: 3 }]);
+    expect(shortChains(after, AUTO_DS_SPACING_IN)).toEqual([{ runIds: ["a"], need: 4, have: 3, key: "ds_short:a:4", holder: "a" }]);
   });
 });
 
@@ -367,7 +367,7 @@ describe("#1570 code-reviewer: «Поставить водосток» works wha
     const hand = { ...d0, downspouts: [ds("h", "a", 100)] };
     const after = commitAuto(removeElement(hand, "h"), hand, false, O);
     expect(offOf(after, "a")).toBe(0); // nothing counted: it was not automatic
-    expect(shortChains(after, AUTO_DS_SPACING_IN)).toEqual([{ runIds: ["a"], need: 1, have: 0 }]);
+    expect(shortChains(after, AUTO_DS_SPACING_IN)).toEqual([{ runIds: ["a"], need: 1, have: 0, key: "ds_short:a:1", holder: "a" }]);
     const back = refillChain(after, ["a"], O);
     expect(back).not.toBe(after);
     expect(shortChains(back, AUTO_DS_SPACING_IN)).toEqual([]);
@@ -388,10 +388,42 @@ describe("#1570 code-reviewer: «Поставить водосток» works wha
     expect(d.downspouts).toHaveLength(2);
     const gone = d.downspouts.find((s) => s.runId === "b")!;
     const after = commitAuto(removeElement(d, gone.id), d, false, O);
-    expect(shortChains(after, AUTO_DS_SPACING_IN)).toEqual([{ runIds: ["b"], need: 1, have: 0 }]);
+    expect(shortChains(after, AUTO_DS_SPACING_IN)).toEqual([{ runIds: ["b"], need: 1, have: 0, key: "ds_short:b:1", holder: "b" }]);
   });
   it("a gutter of no length is never short (nothing to drain)", () => {
     const z = { runs: [run("z", [10, 10], [10, 10], { dsAuto: true } as never)], downspouts: [] };
     expect(shortChains(z, AUTO_DS_SPACING_IN)).toEqual([]);
+  });
+});
+
+// #4028 (founder 09.12: «может быть, там старый даунспот… или не нужно его ставить»; #4035: «сверху, но не на 2 строчки»)
+import { markOk, unmarkOk } from "../src/modules/gutters/canvas/checks";
+describe("#4028 — «Так задумано» on a chain short of downspouts", () => {
+  const short1 = () => {
+    const d = auto({ runs: [run("a", [0, 0], [240, 0]), run("c", [0, 600], [240, 600])], downspouts: [] }, none);
+    return commitAuto(removeElement(d, d.downspouts.find((s) => s.runId === "a")!.id), d, false, O);
+  };
+  it("kept on the chain's head: the warning is not said again; the other chain is not touched", () => {
+    const d = short1();
+    const [s] = shortChains(d, AUTO_DS_SPACING_IN);
+    const kept = markOk(d, s!);
+    expect(kept.runs.find((r) => r.id === "a")!.attrs.checkOk).toEqual(["ds_short:a:1"]);
+    expect(kept.runs.find((r) => r.id === "c")).toBe(d.runs.find((r) => r.id === "c"));
+    expect(shortChains(kept, AUTO_DS_SPACING_IN)).toEqual([]);
+    expect(markOk(kept, s!)).toBe(kept); // twice: the same drawing (no empty step of «Назад»)
+  });
+  it("«Вернуть»: the key off — the warning is back", () => {
+    const d = short1();
+    const [s] = shortChains(d, AUTO_DS_SPACING_IN);
+    expect(shortChains(unmarkOk(markOk(d, s!), s!), AUTO_DS_SPACING_IN)).toEqual([s]);
+  });
+  it("a chain that grew to need more is a new place: the warning comes back", () => {
+    const d = short1();
+    const [s] = shortChains(d, AUTO_DS_SPACING_IN);
+    const kept = markOk(d, s!);
+    const longer = { ...kept, runs: kept.runs.map((r) => (r.id === "a" ? { ...r, b: [1560, 0] as [number, number] } : r)) };
+    const again = shortChains(longer, AUTO_DS_SPACING_IN);
+    expect(again).toHaveLength(1);
+    expect(again[0]!.key).not.toBe(s!.key);
   });
 });

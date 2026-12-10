@@ -12,9 +12,6 @@ import { settleAt, tickDue, TICK_GAP_MS } from "../src/modules/gutters/draw/tape
 vi.mock("react-native", () => ({ PanResponder: { create: () => ({ panHandlers: {} }) }, View: () => null }));
 vi.mock("react-native-svg", () => ({ default: () => null, Line: () => null, Path: () => null, Text: () => null }));
 vi.mock("@/theme/ThemeProvider", () => ({ useTheme: () => ({ c: {} }) }));
-vi.mock("@/ui/controls", () => ({ IconButton: () => null }));
-vi.mock("@/ui/primitives", () => ({ T: () => null }));
-vi.mock("@/ui/surfaces", () => ({ RowView: () => null }));
 vi.mock("@/ui/overlays", () => ({ useSheetHold: () => ({ current: false }) }));
 vi.mock("react-native-reanimated", () => ({ useReducedMotion: () => false }));
 vi.mock("@/ui/haptics", () => ({ haptics: { selection: () => {} } }));

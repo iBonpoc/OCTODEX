@@ -32,7 +32,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { component, layout, motion, radius, rhythm, size, space, spaceHalf, z, type StatusName } from "@octo/design-tokens";
 import Animated, { Easing, FadeIn, FadeOut, cancelAnimation, runOnJS, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderParent, HeaderPlate, HeaderScroll, type HeadSpec } from "./templates/screenHeader";
-import { panelCloses, pauseTarget, settleTarget, stickShift, type HeaderKind } from "./templates/headerMath";
+import { foldRoom, panelCloses, pauseTarget, settleTarget, stickShift, type HeaderKind } from "./templates/headerMath";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
@@ -523,6 +523,12 @@ const BACK_WORD: Record<BackKind, DictKey> = {
 function backWord(label: string, href: string, t: (k: DictKey) => string): string {
   const b = backLabel(label, href);
   return "label" in b ? b.label : t(BACK_WORD[b.kind]);
+}
+
+/** how far the page scrolls at all (#4015: a settle never goes past it); unknown sizes (the web may not report them) — no limit */
+function scrollMax(e: { contentSize?: { height: number }; layoutMeasurement?: { height: number } }): number {
+  "worklet";
+  return e.contentSize?.height && e.layoutMeasurement?.height ? e.contentSize.height - e.layoutMeasurement.height : Infinity;
 }
 
 export function Screen({
@@ -1079,7 +1085,7 @@ export function Screen({
         // only a scroll a person made (the wheel, a finger, the keys): a script's `scrollTo` / `scrollIntoView` (e2e) never moves on
         if (Date.now() - userScrollAt.current > component.header.pauseMs * 4) return;
         const at = realTop() ?? offset.current;
-        const to = pauseTarget(kind, at);
+        const to = pauseTarget(kind, at, max);
         if (to === null || Math.abs(to - at) < 1) return;
         scrollRef.current?.scrollTo({ y: to, animated: !reduce });
       }, component.header.pauseMs);
@@ -1097,6 +1103,19 @@ export function Screen({
   const snapY = useSharedValue(0);
   const snapping = useSharedValue(false);
   const settles = overlay && kind !== "editor";
+  // a page that scrolls, but less than the header's fold, gets room at its bottom up to the fold (#4015, as iOS large titles):
+  // the header then folds whole and never stays half folded; a page that does not scroll stays as it was
+  const [foldPad, setFoldPad] = useState(0);
+  const foldPadNow = useRef(0);
+  const fitFold = () => {
+    const r = settles && !kb ? foldRoom(kind, contentH.current, viewH.current, foldPadNow.current) : 0;
+    if (r === foldPadNow.current) return;
+    foldPadNow.current = r;
+    setFoldPad(r);
+  };  // the keyboard takes the room back (its own bottom); it gone — the room is fitted again
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(fitFold, [kb, settles]);
+
   const ease = Easing.bezier(...motion.easeOut);
   useAnimatedReaction(
     () => snapY.value,
@@ -1119,7 +1138,7 @@ export function Screen({
         // a slow finger lets go: settle now; a fling runs on (its momentum's end settles)
         const v = e.velocity?.y ?? 0;
         if (!settles || Math.abs(v) >= component.header.slow) return;
-        const to = settleTarget(kind, e.contentOffset.y, 0);
+        const to = settleTarget(kind, e.contentOffset.y, 0, scrollMax(e));
         if (to === null) return;
         snapping.value = true;
         snapY.value = e.contentOffset.y;
@@ -1129,7 +1148,7 @@ export function Screen({
       },
       onMomentumEnd: (e) => {
         if (!settles) return;
-        const to = settleTarget(kind, e.contentOffset.y, 0);
+        const to = settleTarget(kind, e.contentOffset.y, 0, scrollMax(e));
         if (to === null) return;
         snapping.value = true;
         snapY.value = e.contentOffset.y;
@@ -1164,7 +1183,7 @@ export function Screen({
             <Animated.ScrollView
               ref={setScrollRef}
               scrollEnabled={!scrollLocked}
-              contentContainerStyle={{ paddingTop: top, paddingBottom: kb ? space[6] : scrollBottom(navInsets.bottom + (footerOn ? footH : 0), navInsets.wide, safe.bottom), paddingLeft: navInsets.left, paddingRight: navInsets.right }}
+              contentContainerStyle={{ paddingTop: top, paddingBottom: kb ? space[6] : scrollBottom(navInsets.bottom + (footerOn ? footH : 0), navInsets.wide, safe.bottom) + foldPad, paddingLeft: navInsets.left, paddingRight: navInsets.right }}
               keyboardShouldPersistTaps="handled"
               // react-native-web closes the field on ANY scroll event with "on-drag" (even the browser's own scroll to a field that takes the
               // focus, or ours to a heading): a field closed after 0–1 letters (#1241). The web has no finger dragging a keyboard away.
@@ -1172,8 +1191,14 @@ export function Screen({
               automaticallyAdjustKeyboardInsets
               stickyHeaderIndices={tabs ? [1] : undefined}
               scrollEventThrottle={16}
-              onContentSizeChange={(_w, h) => (contentH.current = h)}
-              onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
+              onContentSizeChange={(_w, h) => {
+                contentH.current = h;
+                fitFold();
+              }}
+              onLayout={(e) => {
+                viewH.current = e.nativeEvent.layout.height;
+                fitFold();
+              }}
               onScrollBeginDrag={() => {
                 // a finger takes the page: a settle on its way stops where it is
                 cancelAnimation(snapY);
