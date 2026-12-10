@@ -3828,7 +3828,7 @@ export const ru = {
   "mod.gutters.draw.help.len": "Длину можно поменять: нажмите на число у линии",
   "mod.gutters.draw.help.zoom": "Двумя пальцами — приблизить и двигать чертёж",
   "mod.gutters.draw.help.lineMouse": "Первый значок на панели — gutter: проведите мышью по сетке, отпустите и введите длину",
-  "mod.gutters.draw.help.zoomMouse": "Весь чертёж — ⋯ → Весь рисунок",
+  "mod.gutters.draw.help.zoomMouse": "Ctrl/⌘ + колесо — приблизить",
   "mod.gutters.draw.help.more": "Держите значок на панели — появится подпись. Эти шаги — под «?» вверху",
   "mod.gutters.draw.help.q": "Как рисовать",
   "mod.gutters.draw.line": "Gutter",
@@ -5999,6 +5999,10 @@ export const ru = {
   // #2997 открытые карточки (oc.*): отсчёт «Напомнить» у отправленной сметы (спека 68 В8 (в))
   "oc.est.sentToday": "Отправлена сегодня · не подписана",
   "oc.est.sentAgo": "Отправлена {n} дн. назад · не подписана",
+  // #4015 PR 5: the estimate head's fact after its status «Отправлена» — the word not said twice
+  "est.head.sentToday": "сегодня · не подписана",
+  "est.head.sentAgo": "{n} дн. назад · не подписана",
+  "est.head.sentOn": "{date} · не подписана",
   "oc.est.noAnswer": "Без ответа · {n} дн. · не подписана",
   "oc.est.changedAfterSend": "Изменена после отправки",
   "oc.client.forInvoices": "Для счетов",

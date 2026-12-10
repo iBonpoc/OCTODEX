@@ -1,7 +1,7 @@
 /**
  * #2195 п.3 (design review of #2186): «Как рисовать» and the line's hint in the words of the pointer. A finger (a phone, a tablet
  * app) — «пальцем», «двумя пальцами» as before; a mouse (the web page with a fine pointer) — «мышью», and the 4th step says where
- * the whole drawing is («⋯ → Весь рисунок»): a mouse cannot zoom the canvas yet (#4058).
+ * the canvas moves and zooms with the wheel (#4058: the wheel moves, Ctrl / ⌘ + the wheel zooms; before it, «⋯ → Весь рисунок»).
  */
 import { describe, expect, it } from "vitest";
 import { en } from "../src/i18n/en";
@@ -18,12 +18,12 @@ describe("#2195 п.3: the steps in the words of the pointer", () => {
     expect(txt).toMatch(/Двумя пальцами/);
     expect(txt).not.toMatch(/мыш/);
   });
-  it("a mouse: «мышью», no «пальц», the whole drawing under «⋯» — in every language, under the menu's own name", () => {
+  it("a mouse: «мышью», no «пальц», the wheel moves and Ctrl / ⌘ + the wheel zooms (#4058) — in every language", () => {
     const txt = helpText(tr(ru) as never, true);
     expect(txt).toMatch(/проведите мышью/);
     expect(txt).not.toMatch(/пальц/i);
     for (const d of [ru, en, es] as Record<string, string>[]) {
-      expect(d[stepKey("zoom", true)]).toContain(d["mod.gutters.draw.fit"]!);
+      expect(d[stepKey("zoom", true)]).toMatch(/^Ctrl\/⌘\s\+\s/);
       expect(d["mod.gutters.draw.hint.lineMouse"]).toBeTruthy();
     }
     expect(helpText(tr(en) as never, true)).not.toMatch(/finger/i);
