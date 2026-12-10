@@ -98,7 +98,6 @@ describe("nested corners: the whole app (#4098)", () => {
     "ui/figures.tsx": 2, // outer: the FigureRow card (114) and the TimeSlot card (290)
     "ui/templates/parts.tsx": 1, // outer: the template's framed preview
     "ui/statTile.tsx": 1, // outer: the tile
-    "ui/objectHeader.tsx": 1, // outer: the head's panel on the ground
     "ui/mainStep.tsx": 1, // outer: the step's card
     "ui/filterBar.tsx": 1, // exception 3: the search field on the ground (1280 row)
     "ui/dashedFrame.tsx": 1, // exception 2: the dashed frame round a line — at a middle line not at the group's corner
@@ -129,6 +128,9 @@ describe("nested corners: the whole app (#4098)", () => {
     expect(read("ui/listCard.tsx")).toMatch(/const timeR = useNestedRadius\(radius\.field\)/);
     expect(read("ui/toggleRow.tsx")).toMatch(/const frameR = useNestedRadius\(radius\.field\)/);
     expect(read("features/DocPagesView.tsx")).toMatch(/useNestedRadius\(radius\.tip\)/);
+  });
+  it("#4045 п.9: the «⌄» panel of ObjectHeader is an outer — it hands its nested ones the card's pair (22 − 16 = 6)", () => {
+    expect(read("ui/objectHeader.tsx")).toMatch(/<NestRadius r=\{NEST_OUTERS\.card\.r\} pad=\{NEST_OUTERS\.card\.pad\}>\s*\{p\.details\}/);
   });
   it("the portal's company logo rounds by the card's pair (in a Card, 22 − 16 = 6)", () => {
     expect(read("app/p/[token].tsx")).toMatch(/nestedRadius\(NEST_OUTERS\.card\.r, NEST_OUTERS\.card\.pad\)/);
