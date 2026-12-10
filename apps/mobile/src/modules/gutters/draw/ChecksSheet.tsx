@@ -77,8 +77,9 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
             left={<Icon name="warn" s={sizes.iconMd} color={c.status.warn.text} />}
             title={x.title}
             subtitle={x.where}
-            // #4028: «Нет downspo…» was cut beside the button on 390 — the finding takes two lines, never cut in the middle of a word
-            lines={2}
+            // #4028, #4149: «Нет downspo…» was cut beside the button on 390 — two lines were not enough either («…воде некуд…»): the
+            // finding wraps whole, as many lines as it needs (e2e 3449 checks it is never cut)
+            lines={0}
             onPress={() => onGo(h)}
             right={<View testID={act.testID}><Button label={act.label} variant="secondary" size="sm" onPress={act.onPress} /></View>}
           />
@@ -115,7 +116,7 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
               ) : (
                 <Card>
                   <View testID="draw-check-price">
-                    <ListRow left={<Icon name="warn" s={sizes.iconMd} color={c.status.warn.text} />} title={t("mod.gutters.view.noPriceTitle", { n: noPrice })} subtitle={t(k("priceHint"))} lines={2} onPress={onPrices} />
+                    <ListRow left={<Icon name="warn" s={sizes.iconMd} color={c.status.warn.text} />} title={t("mod.gutters.view.noPriceTitle", { n: noPrice })} subtitle={t(k("priceHint"))} lines={0} onPress={onPrices} />
                   </View>
                 </Card>
               )}
