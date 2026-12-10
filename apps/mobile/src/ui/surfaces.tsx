@@ -525,6 +525,12 @@ function backWord(label: string, href: string, t: (k: DictKey) => string): strin
   return "label" in b ? b.label : t(BACK_WORD[b.kind]);
 }
 
+/** how far the page scrolls at all (#4015: a settle never goes past it); unknown sizes (the web may not report them) — no limit */
+function scrollMax(e: { contentSize?: { height: number }; layoutMeasurement?: { height: number } }): number {
+  "worklet";
+  return e.contentSize?.height && e.layoutMeasurement?.height ? e.contentSize.height - e.layoutMeasurement.height : Infinity;
+}
+
 export function Screen({
   title,
   help,
@@ -1079,7 +1085,7 @@ export function Screen({
         // only a scroll a person made (the wheel, a finger, the keys): a script's `scrollTo` / `scrollIntoView` (e2e) never moves on
         if (Date.now() - userScrollAt.current > component.header.pauseMs * 4) return;
         const at = realTop() ?? offset.current;
-        const to = pauseTarget(kind, at);
+        const to = pauseTarget(kind, at, max);
         if (to === null || Math.abs(to - at) < 1) return;
         scrollRef.current?.scrollTo({ y: to, animated: !reduce });
       }, component.header.pauseMs);
@@ -1119,7 +1125,7 @@ export function Screen({
         // a slow finger lets go: settle now; a fling runs on (its momentum's end settles)
         const v = e.velocity?.y ?? 0;
         if (!settles || Math.abs(v) >= component.header.slow) return;
-        const to = settleTarget(kind, e.contentOffset.y, 0);
+        const to = settleTarget(kind, e.contentOffset.y, 0, scrollMax(e));
         if (to === null) return;
         snapping.value = true;
         snapY.value = e.contentOffset.y;
@@ -1129,7 +1135,7 @@ export function Screen({
       },
       onMomentumEnd: (e) => {
         if (!settles) return;
-        const to = settleTarget(kind, e.contentOffset.y, 0);
+        const to = settleTarget(kind, e.contentOffset.y, 0, scrollMax(e));
         if (to === null) return;
         snapping.value = true;
         snapY.value = e.contentOffset.y;
