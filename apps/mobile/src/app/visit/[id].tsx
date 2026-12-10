@@ -349,10 +349,18 @@ export default function VisitScreen() {
   const going = v.step === "on_site" || v.step === "working";
   // DS §12.13.0 (#4015 PR 7а): the status is the head's line under the day; the person — the contact row with its circles; here only
   // the access («⚿ Код 4512 · собака»): the tech needs it at the gate, and it opens the access sheet
+  // the whole note, never cut (crm review #4090: «…call befor…» on 390 — the tech must read «call before entering» at the gate): the
+  // shared `AccessNote` (the note in lines, the code apart), not a one-line pill
   const lead = accessWord ? (
-    <RowView gap={space[2]} style={{ minHeight: size.hitMin }}>
-      <TonePill testID="visit-access-pill" tone="neutral" icon="key" label={accessWord} onPress={() => setAccessOpen(true)} />
-    </RowView>
+    <AccessNote
+      testID="visit-access-head"
+      label={t("job3.access")}
+      text={accessText || undefined}
+      code={property?.gateCode && gateOk ? property.gateCode : undefined}
+      codeWord={t("prop.gate")}
+      locked={property?.gateCode && !gateOk ? t("proto.job.gateLater") : undefined}
+      pinned={!accessText && !property?.gateCode ? pinned[0]?.body.split("\n")[0] : undefined}
+    />
   ) : undefined;
   // DS §12.13.0 part 3: the client (or the lead) as one row — the name, the street; ☎ · SMS · route; the tap opens them. The visit
   // writes the contact down itself (the call's outcome on the visit, the SMS in the client's language) — `onContact`, as the job
