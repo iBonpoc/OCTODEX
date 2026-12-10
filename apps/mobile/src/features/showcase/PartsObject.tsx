@@ -102,6 +102,16 @@ export function PartsObject() {
         contact={{ phone: "(818) 555-0187", addr: "4512 Ventura Canyon Ave, Sherman Oaks" }}
         onOpen={said(NAME)}
       />
+      {/* #4141: a long street beside three circles (call · SMS · route) — a second line, not «…» */}
+      <ContactRow
+        testID="showcase-contact-row-long"
+        title="Kevin Brooks"
+        subtitle="12345 West Sunset Boulevard, Los Angeles"
+        initials="KB"
+        kind="person"
+        contact={{ phone: "(310) 555-0142", addr: "12345 West Sunset Boulevard, Los Angeles" }}
+        onOpen={said("Kevin Brooks")}
+      />
       <HeadSummary
         testID="showcase-head-summary"
         label={t("visit.amountDue")}
