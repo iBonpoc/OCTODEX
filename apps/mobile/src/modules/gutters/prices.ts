@@ -83,6 +83,12 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
  * but their item without colour is never «painted»: the company's plain «Sealant» item is that one item, no second one is made
  */
 export const FINISHLESS_PARTS: ReadonlySet<string> = new Set(["sealant", "touch_up_paint"]);
+/**
+ * #4164: parts the engine never writes a finish for (a downspout's extension: its colour is the downspout's — `toMeasurement`). Their
+ * item without colour is one item for every colour as it is (no «painted» asked or added: the company's item made by «Создать позиции»
+ * has no finish); an item a person marked «mill» is never a coloured one's. Not FINISHLESS_PARTS: no price groups of their own
+ */
+export const NO_FINISH_ATTR_PARTS: ReadonlySet<string> = new Set(["extension"]);
 /** the property of a Gutters item's variant (the core never names it: registry variantWord) */
 export const VARIANT_ATTR = "color";
 
@@ -118,7 +124,8 @@ function oneForAll(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "ki
 /** #2227: the part as its one item for every colour sees it: no colour, «painted» when it had a colour and no finish */
 export function colourlessPart<P extends Pick<PartQty, "key" | "kind" | "attrs" | "unit">>(p: P): P {
   const { color, ...attrs } = p.attrs;
-  const finishless = FINISHLESS_PARTS.has(matchAttrs(p).part ?? "");
+  const part = matchAttrs(p).part ?? "";
+  const finishless = FINISHLESS_PARTS.has(part) || NO_FINISH_ATTR_PARTS.has(part);
   return { ...p, attrs: color?.trim() && !attrs.finish && !finishless ? { ...attrs, finish: "painted" } : attrs };
 }
 
@@ -149,7 +156,9 @@ export function findPriced(catalog: readonly CatalogItem[], p: Pick<PartQty, "ke
   const g = FINISHLESS_PARTS.has(want.part ?? "") ? priceGroupKey({ unit: p.unit, attributes: want }) : undefined;
   const inGroupFirst = (a: CatalogItem, b: CatalogItem) => (g ? Number(b.attributes?.priceGroup === g) - Number(a.attributes?.priceGroup === g) : 0);
   // #2262: a part without a finish (sealant, paint) takes its item without colour as it is — there is no «mill» one to keep apart
-  const painted = (it: CatalogItem) => !!want.finish || FINISHLESS_PARTS.has(want.part ?? "") || it.attributes?.finish?.trim().toLowerCase() === "painted";
+  const itFinish = (it: CatalogItem) => it.attributes?.finish?.trim().toLowerCase();
+  // #4164: an extension's item without a finish, or a «painted» one — never one a person marked «mill»
+  const painted = (it: CatalogItem) => !!want.finish || FINISHLESS_PARTS.has(want.part ?? "") || itFinish(it) === "painted" || (NO_FINISH_ATTR_PARTS.has(want.part ?? "") && !itFinish(it));
   for (const { w, pool } of steps) {
     const own = catalogMatch(pool, w)[0];
     const { color: _c, ...plain } = w;
