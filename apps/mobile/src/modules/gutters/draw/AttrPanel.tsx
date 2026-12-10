@@ -532,7 +532,7 @@ export function WinButtons({ onClose, onSave, dirty = true }: { onClose: () => v
       ids={{ second: "attr-win-close", main: "attr-win-save" }}
       second={{ label: t(k("close")), variant: "secondary", size: "bar", onPress: sheetClose ?? onClose }}
       // nothing changed yet: «Сохранить» is dimmed in its place (the row never jumps), «Закрыть» is the next step (#3830 п.2, both reviewers 09.12)
-      main={{ label: t(k("save")), size: "bar", disabled: !dirty, onPress: () => { if (!holdForOwnBad()) onSave(); } }}
+      main={{ label: t(k("save")), size: "bar", idle: !dirty, onPress: () => { if (!holdForOwnBad()) onSave(); } }}
     />
   );
 }
