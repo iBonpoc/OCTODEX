@@ -13,7 +13,7 @@ import { canvasUnsaved, unsentAfter } from "./unsent";
 import { registerDirtySheet } from "@/ui/dirtySheets";
 import { sizeText } from "../sizeText";
 import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
-import { useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { Dimensions, Platform, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { Redirect, router, Stack, useLocalSearchParams, type Href } from "expo-router";
 import * as Crypto from "expo-crypto";
 import Svg, { Line } from "react-native-svg";
@@ -30,7 +30,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, IconButton, StatusChip, Toggle } from "@/ui/controls";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { HelpButton, Menu, Sheet, useToast, useToastShown } from "@/ui/overlays";
-import { EmptyHelp, helpText } from "./EmptyHelp";
+import { EmptyHelp, helpDevice, helpText } from "./EmptyHelp";
 import { finePointer } from "@/ui/pointer";
 import { Banner } from "@/ui/banner";
 import { ListRow, RowView } from "@/ui/surfaces";
@@ -1621,6 +1621,8 @@ function DrawCanvas() {
   }, [selected, canSave, drawing.runs]);
   // a mouse draws «мышью», not «пальцем» (#2195 п.3): the pointer of the web page, a phone and a tablet app are fingers
   const fine = useMemo(() => finePointer(), []);
+  // «Как рисовать» speaks to the device (#4097): a phone — fingers only; the tablet app — fingers and its trackpad or mouse; a computer — the mouse
+  const helpDev = useMemo(() => { const sc = Dimensions.get("screen"); return helpDevice({ os: Platform.OS, isPad: (Platform as { isPad?: boolean }).isPad, w: sc.width, h: sc.height, fine }); }, [fine]);
   const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(hint === "line" && fine ? "mod.gutters.draw.hint.lineMouse" : `mod.gutters.draw.hint.${hint}`) : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
   // #4028: from the drawing as the finger left it (spec 79 С7), and «Так задумано» ones left out (`shortChains`)
@@ -1739,7 +1741,7 @@ function DrawCanvas() {
             {/* «?» beside the name (DS §12.2): the same steps as on the empty canvas, any time (#2186) */}
             {/* a gap of a whole step from the name button: their touch zones (44) never overlap (rule 3; second design review) */}
             <View style={{ marginLeft: space[3] }}>
-              <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t, fine)} testID="draw-help" />
+              <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t, helpDev)} testID="draw-help" />
             </View>
             {/* no cloud when all is saved and sent: only «on the phone» (not sent yet / no connection), a tap says it in words (#507 → #1274) */}
             {canSave && !flat && (mark === "sending" || mark === "phone") ? (
@@ -1820,7 +1822,7 @@ function DrawCanvas() {
           {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas.
               Between the header and the bottom column (#2195 п.5: on its side the card ran over the toolbar); a phone on its side —
               the steps in two columns, so the card fits the low canvas */}
-          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} fine={fine} cols={flat ? 2 : 1} />
+          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} cols={flat ? 2 : 1} />
         </View>
       ) : null}
       {/* the live length beside the line being drawn (founder 09.11, #689), not at the top of the screen */}
@@ -1987,7 +1989,7 @@ function DrawCanvas() {
                 // where the properties will be (as Freeform keeps its canvas empty); after the first line — the panel's own words
                 // at the top of the panel, as the properties will stand (an inspector reads from the top; design review of #2195 п.4)
                 <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "flex-start" }}>
-                  <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} fine={fine} bare />
+                  <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} bare />
                 </View>
               ) : (
                 <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "center" }}>
