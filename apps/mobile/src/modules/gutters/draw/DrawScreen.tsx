@@ -76,7 +76,7 @@ import { summaryOf } from "./summary";
 import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
-import { autoFitView, buildScene, fitView, manyStories, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
+import { autoFitView, buildScene, fitView, manyStories, showPlace, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
 import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
@@ -452,14 +452,16 @@ function DrawCanvas() {
   // «вписать» keeps the drawing clear of what lies over the canvas (#1667): the header on top, the toolbar and the summary
   // chips at the bottom, the toolbar at a side — measured below (`covers`), plus the old margin
   const coverRef = useRef<Insets>({ t: 0, r: 0, b: 0, l: 0 });
-  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => {
+  /** the free space of the canvas: what lies over it (the header, the toolbar, the chips) and the room for the labels */
+  const freeInsets = useCallback((): Insets => {
     const c = coverRef.current;
     // the old margin (room for the length labels beside a line) and one step more where something lies over the canvas, so a
     // label never touches the header, the toolbar or the chips (#1667 design review: it was 6–9 px off the toolbar)
     const g = space[8];
     const e = (x: number) => (x > 0 ? x + space[4] : 0);
-    return fitView(d.runs.flatMap((r) => [r.a, r.b]), s, { t: e(c.t) + g, r: e(c.r) + g, b: e(c.b) + g, l: e(c.l) + g });
+    return { t: e(c.t) + g, r: e(c.r) + g, b: e(c.b) + g, l: e(c.l) + g };
   }, []);
+  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => fitView(d.runs.flatMap((r) => [r.a, r.b]), s, freeInsets()), [freeInsets]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -2098,6 +2100,18 @@ function DrawCanvas() {
         onGo={(h: DrawingHint) => {
           setChecksOpen(false);
           if (h.runIds[0]) setSelected(h.runIds[0]);
+          // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the place is brought into sight — its gutters (two almost-meeting
+          // ends: those ends) — at the person's scale; already seen — nothing moves
+          const d = cur.current.drawing;
+          const runOf = (id: string) => d.runs.find((r) => r.id === id);
+          const pts: P[] = h.code === "near_corner" && h.ends
+            ? h.runIds.slice(0, 2).flatMap((id, i) => { const r = runOf(id); return r ? [h.ends![i] ? r.b : r.a] : []; })
+            : h.runIds.flatMap((id) => { const r = runOf(id); return r ? [r.a, r.b] : []; });
+          const v = cur.current.view;
+          if (v && pts.length && cur.current.size.w) {
+            const next = showPlace(v, pts, cur.current.size, freeInsets());
+            if (next !== v) onTouchView(next);
+          }
         }}
         // «Так задумано»: kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
         onKeep={(h: DrawingHint) => {

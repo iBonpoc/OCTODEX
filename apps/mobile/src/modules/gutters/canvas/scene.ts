@@ -340,3 +340,19 @@ export function trimFace(face: [[number, number], [number, number]], capA: boole
   const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
   return [capA ? [a[0] + ux * g, a[1] + uy * g] : a, capB ? [b[0] - ux * g, b[1] - uy * g] : b];
 }
+
+/**
+ * #4162 (founder 10.12: «должно подсветить мне гаттерс… Мне ж чертёж весь придется искать?»): the view that shows a place of the
+ * drawing — a hint of «Проверка чертежа». The place already in the free space (the viewport less what lies over it) — the view as it
+ * is (nothing jumps); else the place centred at the person's scale; a place bigger than the free space at that scale — the fit of it.
+ */
+export function showPlace(view: View, pts: readonly P[], vp: { w: number; h: number }, m: Insets): View {
+  if (!pts.length) return view;
+  const s = pts.map((p) => toScreen(view, p));
+  const l = m.l, r = vp.w - m.r, t = m.t, b = vp.h - m.b;
+  const xs = s.map((q) => q[0]), ys = s.map((q) => q[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  if (x0 >= l && x1 <= r && y0 >= t && y1 <= b) return view;
+  if (x1 - x0 > r - l || y1 - y0 > b - t) return fitView(pts, vp, m);
+  return { k: view.k, ox: view.ox + (l + r) / 2 - (x0 + x1) / 2, oy: view.oy + (t + b) / 2 - (y0 + y1) / 2 };
+}

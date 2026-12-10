@@ -62,10 +62,35 @@ exports.run = async (h) => {
   await row.waitFor({ timeout: 5000 });
   h.expect(/Нет downspout/.test(await row.innerText()) && /Gutter 2 · 30′/.test(await row.innerText()), "the finding and where it is");
   await h.shot("sheet");
+  // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the drawing moved far off by the wheel (#4058: the wheel pans) — the press
+  // on the row brings the place back into sight
+  await pressEscUntilClosed(p);
+  const surf = await tid("draw-surface").first().boundingBox();
+  const seenLines = () => p.getByTestId("draw-svg").first().locator("line:not([id^=halo])").evaluateAll((ls, b) => ls.filter((l) => {
+    const r = l.getBoundingClientRect();
+    return r.right > b.x && r.left < b.x + b.width && r.bottom > b.y && r.top < b.y + b.height;
+  }).length, surf);
+  const lineAt = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] line:not([id^=halo])')].map((l) => `${l.getAttribute("x1")},${l.getAttribute("y1")}`).join("|"));
+  const before = await lineAt();
+  await p.mouse.move(surf.x + surf.width / 2, surf.y + surf.height / 2);
+  for (let i = 0; i < 6; i++) await p.mouse.wheel(0, 900);
+  // the wheel's quiet moment passed and the view is committed: the lines are drawn at new coordinates (not only moved by the live transform)
+  await p.waitForFunction((was) => [...document.querySelectorAll('[data-testid="draw-svg"] line:not([id^=halo])')].map((l) => `${l.getAttribute("x1")},${l.getAttribute("y1")}`).join("|") !== was, before, { timeout: 5000 });
+  await p.waitForFunction((b) => ![...document.querySelectorAll('[data-testid="draw-svg"] line:not([id^=halo])')].some((l) => {
+    const r = l.getBoundingClientRect();
+    return r.width + r.height > 0 && r.right > b.x && r.left < b.x + b.width && r.bottom > b.y && r.top < b.y + b.height;
+  }), surf, { timeout: 5000 });
+  h.expect((await seenLines()) === 0, "#4162 set-up: the drawing is off the screen");
+  await openSheet();
   // the text, not the button on the right (on 390 the middle of the row is the button)
   await row.click({ position: { x: 40, y: 12 } });
   await sheetGone(p);
   await tid("draw-selected").waitFor({ timeout: 5000 });
+  const back = await p.waitForFunction((b) => [...document.querySelectorAll('[data-testid="draw-svg"] line:not([id^=halo])')].some((l) => {
+    const r = l.getBoundingClientRect();
+    return r.width + r.height > 0 && r.right > b.x && r.left < b.x + b.width && r.bottom > b.y && r.top < b.y + b.height;
+  }), surf, { timeout: 5000 }).then(() => true, () => false);
+  h.expect(back, "#4162 the press on the hint brought its gutter into sight");
 
   // С5: «Так задумано» → the folded group; «Вернуть» on the toast brings it back at once
   await openSheet();
