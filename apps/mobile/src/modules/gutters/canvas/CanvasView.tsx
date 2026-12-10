@@ -9,11 +9,14 @@ import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "re
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from "react-native-gesture-handler";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { clampView, type View as PlanView, type ZoomLimits } from "./scene";
-import { commitRef, endGesture, IDENTITY, panFrame, pinchFrame, rebase, stepOf, type LiveState, type SentSettle, type Tf } from "./gestureState";
+import { commitRef, endGesture, IDENTITY, panFrame, pinchFrame, rebase, stepOf, trackpadFrame, type LiveState, type SentSettle, type Tf } from "./gestureState";
 import { panIn, pinchIn, turnStep } from "./outerTurn";
 import { endRot, idleRot, rotFrame, type RotState } from "./viewRotate";
 import { WHEEL_IDLE_MS, type WheelStep } from "./wheel";
 import { useWebCanvasMouse, type CanvasMouse } from "./webMouse";
+
+/** #4065: an iPad's trackpad and mouse reach the canvas's own gestures (iOS only: the web has the wheel of #4058, Android — later) */
+const TRACKPAD = Platform.OS === "ios";
 
 /** the live part of the transform: shift, scale about a focal point (screen px of the canvas) */
 export interface Live {
@@ -151,11 +154,13 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
   const panConfig = useMemo(
     () => ({
       minPointers: panPointers,
+      // an iPad's trackpad (two fingers) and mouse wheel move the canvas (#4065); the web has its own wheel (#4058)
+      enableTrackpadTwoFingerGesture: TRACKPAD,
       onUpdate: (e: Parameters<typeof panFrame>[1]) => {
         "worklet";
         const st = state();
         // the layer may be turned (#2988): the shift goes into its own (unturned) frame
-        put(st, panFrame(st, panIn(r.value, e), panPointers));
+        put(st, panFrame(st, panIn(r.value, trackpadFrame(e, panPointers, TRACKPAD)), panPointers));
       },
       onDeactivate: end,
     }),
@@ -167,7 +172,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
       onUpdate: (e: Parameters<typeof pinchFrame>[1]) => {
         "worklet";
         const st = state();
-        put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, e), kMax.value > 0 && vk.value > 0 ? { lo: kMin.value / vk.value, hi: kMax.value / vk.value } : undefined));
+        put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, trackpadFrame(e, 2, TRACKPAD)), kMax.value > 0 && vk.value > 0 ? { lo: kMin.value / vk.value, hi: kMax.value / vk.value } : undefined));
       },
       onDeactivate: end,
     }),
