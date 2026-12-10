@@ -114,6 +114,11 @@ export function WindowsSection() {
           <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.long")}</T>
           <HelpButton title={t("ds.help.long")} text={t("ds.help.longText")} testID="showcase-help-long" />
         </RowView>
+        {/* #4124 «место → размер»: in a row of the header's round buttons «?» is the round button 40 (`place="header"`) */}
+        <RowView style={{ gap: space[2], alignItems: "center" }}>
+          <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.setting")}</T>
+          <HelpButton place="header" title={t("ds.help.setting")} text={t("ds.help.settingText")} to={{ href: "/company" }} testID="showcase-help-header" />
+        </RowView>
         <T v="caption" tone="mut">{t("ds.help.hint")}</T>
         </View>
       </Card>
