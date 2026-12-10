@@ -27,6 +27,10 @@ export function pickScale(wIn: number, hIn: number) {
   return SCALES.find((s) => wIn / s.k + 2 * ROOM <= AREA.x1 - AREA.x0 && hIn / s.k + 2 * ROOM <= AREA.y1 - AREA.y0) ?? SCALES[SCALES.length - 1]!;
 }
 
+/** a tag's leader, inches: near first; the far ring only when every near spot is taken (a leader may not cross a line, #1374 п.3) */
+const NEAR = [0.65, 0.9, 1.15], FAR = [1.4, 1.7];
+/** how far a tag's leader keeps from an outlet's square, inches */
+const OUTLET_CLEAR = 0.04;
 function* around(pref: Pt, dists: number[]): Generator<Pt> {
   for (const a of [0, 22.5, -22.5, 45, -45, 67.5, -67.5, 90, -90, 112.5, -112.5, 135, -135, 157.5, -157.5, 180])
     for (const d of dists) yield V.mul(turn(norm(pref), a), d);
@@ -87,7 +91,9 @@ export function planSheet(x: ShopCtx, m: ShopModel, story: number, no: { sheet: 
   for (const d of dsHere) {
     s.draw(`${d.tag} outlet`, (p) => {
       const { c } = outletAt(d), h = 0.055;
-      p.rect(c[0] - h, c[1] - h, c[0] + h, c[1] + h, { lw: LW.ttlb, fill: "paper", ghost: true });
+      p.rect(c[0] - h, c[1] - h, c[0] + h, c[1] + h, { lw: LW.ttlb, fill: "paper", ghost: true })
+        // a leader keeps clear of it by a margin: one grazing its corner still reads as pointing at it (#1374 п.3)
+        .mark([[c[0] - h - OUTLET_CLEAR, c[1] - h - OUTLET_CLEAR], [c[0] + h + OUTLET_CLEAR, c[1] - h - OUTLET_CLEAR], [c[0] + h + OUTLET_CLEAR, c[1] + h + OUTLET_CLEAR], [c[0] - h - OUTLET_CLEAR, c[1] + h + OUTLET_CLEAR]], `${d.tag} tag`);
       p.line([c[0] - h, c[1] - h], [c[0] + h, c[1] + h], { ghost: true }).line([c[0] - h, c[1] + h], [c[0] + h, c[1] - h], { ghost: true });
     });
   }
@@ -117,18 +123,18 @@ export function planSheet(x: ShopCtx, m: ShopModel, story: number, no: { sheet: 
     const { g, i, c } = outletAt(d);
     const toMid = norm(V.sub(V.lerp(g.back[i]!, g.back[i + 1]!, 0.5), c));
     const r = Math.max(0.2, textW(d.tag, TH.sm, true) / 2 + 0.05);
-    s.place(`${d.tag} tag`, [...around(V.add(V.mul(g.fn[i]!, -0.9), V.mul(toMid, 0.4)), [0.65, 0.9, 1.15])].map((o) => (p: Part) => {
+    s.place(`${d.tag} tag`, [...around(V.add(V.mul(g.fn[i]!, -0.9), V.mul(toMid, 0.4)), NEAR), ...around(V.add(V.mul(g.fn[i]!, -0.9), V.mul(toMid, 0.4)), FAR)].map((o) => (p: Part) => {
       const tc = V.add(c, o), v = norm(o);
-      p.line(V.add(c, V.mul(v, 0.08)), V.sub(tc, V.mul(v, r * 0.87)));
+      p.line(V.add(c, V.mul(v, 0.08)), V.sub(tc, V.mul(v, r * 0.87)), { leader: true });
       p.solid(ngon(tc, r, 6, 30));
       p.text(d.tag, tc[0], tc[1], TH.sm, { anchor: "c", bold: true, pad: 0 });
     }));
   }
   // ---- tags of end caps and miters
   const tagAt = (what: string, at: Pt, key: string, pref: Pt) =>
-    s.place(what, [...around(pref, [0.65, 0.85, 1.05])].map((o) => (p: Part) => {
+    s.place(what, [...around(pref, [0.65, 0.85, 1.05]), ...around(pref, FAR)].map((o) => (p: Part) => {
       const tc = V.add(at, o), v = norm(o), r = 0.16;
-      p.line(V.add(at, V.mul(v, 0.04)), V.sub(tc, V.mul(v, r)));
+      p.line(V.add(at, V.mul(v, 0.04)), V.sub(tc, V.mul(v, r)), { leader: true });
       p.circle(tc, r);
       p.text(key, tc[0], tc[1], TH.body, { anchor: "c", bold: true, pad: 0 });
     }));
