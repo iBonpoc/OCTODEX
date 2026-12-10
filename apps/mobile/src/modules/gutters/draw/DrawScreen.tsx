@@ -50,7 +50,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -103,13 +103,12 @@ const MULTI_TAP_MS = motion.durSlow * 2;
 const SAVE_AFTER_MS = 1000;
 const EMPTY: Drawing = { runs: [], downspouts: [] };
 
-/** the name in the header (#1274): a button that SHRINKS — a long name is cut (not linked yet — «Привязать», DS §19а, #1665: whole at 390) with «…» in its own width, never under the icons beside it */
-function NameButton({ icon, label, a11y, onPress, filled }: { icon?: IconKey; label: string; /** read aloud instead of the shown words (the short «Привязать» says the whole «…к лиду или клиенту», #4095) */ a11y?: string; onPress: () => void; filled?: boolean }) {
+/** the name in the header (#1274): a button that SHRINKS; no icon, and without its plate the right padding is a small step (#4112, design-reviewer: +28 px for the name at 390 — the edge is not seen, the touch zone stays) — a long name is cut (not linked yet — «Привязать», DS §19а, #1665: whole at 390) with «…» in its own width, never under the icons beside it */
+function NameButton({ label, a11y, onPress, filled }: { label: string; /** read aloud instead of the shown words (the short «Привязать» says the whole «…к лиду или клиенту», #4095) */ a11y?: string; onPress: () => void; filled?: boolean }) {
   const { c } = useTheme();
   return (
     <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y ?? label} visibleHeight={component.button.phone} containerStyle={{ flexShrink: 1, minWidth: 0 }}
-      style={{ height: component.button.phone, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: filled ? c.surf2 : "transparent", borderWidth: filled ? 1 : 0, borderColor: c.bd }}>
-      {icon ? <Icon name={icon} s={sizes.iconSm} color={c.ink} /> : null}
+      style={{ height: component.button.phone, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1], paddingLeft: space[3], paddingRight: filled ? space[3] : space[1], borderRadius: radius.pill, backgroundColor: filled ? c.surf2 : "transparent", borderWidth: filled ? 1 : 0, borderColor: c.bd }}>
       <T v="button" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{label}</T>
     </Press>
   );
@@ -666,6 +665,14 @@ function DrawCanvas() {
           }
         }
       }
+      // the middle of a gutter held (#4099, founder 10.12: «его можно приподнять и перетащить»): the whole gutter moves, with any tool;
+      // a joined end takes its neighbours along (a corner, a joint of three), their far ends stay (spec 33 П35)
+      if (held && h?.kind === "run" && cur.current.canSave) {
+        dragRef.current = { kind: "run", id: h.id, before: d, from: p0, held: false, tol: snapIn() };
+        setSelected(h.id);
+        takeTick({ kind: "run", id: h.id }); // picked up (already, if the hold ran out first: #1272)
+        return;
+      }
       // a downspout under the finger slides along its run (founder 08.11), whatever the tool
       if (h?.kind === "ds" && cur.current.canSave) {
         dragRef.current = { kind: "ds", id: h.id, before: d };
@@ -737,6 +744,16 @@ function DrawCanvas() {
           g.held = mv.keys;
         }
       }
+      else if (g.kind === "run") {
+        // the gutter follows the finger by its move from the touch (never jumps to it), held on a step of 45° (#4099)
+        const mv = moveRun(g.before, g.id, [p[0] - g.from[0], p[1] - g.from[1]], g.held, g.tol);
+        // none: a neighbour too short or turned over, a corner laid flat, an end onto another gutter's end — the last frame stays
+        if (mv) {
+          setDrawing(mv.drawing);
+          if (mv.key !== false && mv.key !== g.held) haptics.selection(); // a tick on entering a magnet (DS §15.6)
+          g.held = mv.key;
+        }
+      }
       else if (g.kind === "pull") {
         // the end follows the finger (by its move from the touch): along its own line it stays straight and only grows or shrinks,
         // across it swings round the other end, held at 45° steps (#818, П30) — no corridor, no tool to switch to
@@ -775,7 +792,7 @@ function DrawCanvas() {
       // #1258: a line ends by the decision its last tick was made by (the key with its hysteresis), not by a second rule of its own
       const endKey = g.kind === "line" ? drawSnap(d, g.a, plan(...pt(e)), tolIn(), undefined, lineSnap.current) : undefined;
       const next = finishStroke(g, d, plan(...pt(e)), tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) }, endKey);
-      if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner" || g.kind === "joint") {
+      if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner" || g.kind === "joint" || g.kind === "run") {
         if (e.canceled) setDrawing(g.before);
         else {
           commit(next, g.before);
@@ -1762,7 +1779,7 @@ function DrawCanvas() {
               // #4095 (spec 33 П45, draw/headTitle.ts): a lead — its name; a client's address — the street, the city, else the client's
               // name; never an empty pin
               <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
-                <NameButton icon={head.icon} label={head.label} onPress={() => router.push(head.href as never)} />
+                <NameButton label={head.label} a11y={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} onPress={() => router.push(head.href as never)} />
               </View>
             ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>

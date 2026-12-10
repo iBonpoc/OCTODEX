@@ -3985,6 +3985,10 @@ export const en: Dict = {
   "mod.gutters.link.done": "Measurement linked: {who}",
   "mod.gutters.draw.toLead": "Link",
   "mod.gutters.draw.toLeadFull": "Link to a lead or client",
+  // #4112: the name in the drawing's header, read aloud — a lead and a client without an address look the same
+  "mod.gutters.draw.head.lead": "Lead: {name}",
+  "mod.gutters.draw.head.client": "Client: {name}",
+  "mod.gutters.draw.head.address": "Address: {name}",
   "mod.gutters.draw.selRun": "Gutter · {len} · st {n}",
   "mod.gutters.draw.selDsKind": "Downspout · {kind} · {size} · st {n}",
   "mod.gutters.draw.selRunOne": "Gutter · {len}",

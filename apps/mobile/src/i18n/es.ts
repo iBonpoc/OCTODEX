@@ -3985,6 +3985,10 @@ export const es: Dict = {
   "mod.gutters.link.done": "Medición vinculada: {who}",
   "mod.gutters.draw.toLead": "Vincular",
   "mod.gutters.draw.toLeadFull": "Vincular a un prospecto o cliente",
+  // #4112: the name in the drawing's header, read aloud — a lead and a client without an address look the same
+  "mod.gutters.draw.head.lead": "Prospecto: {name}",
+  "mod.gutters.draw.head.client": "Cliente: {name}",
+  "mod.gutters.draw.head.address": "Dirección: {name}",
   "mod.gutters.draw.selRun": "Gutter · {len} · p {n}",
   "mod.gutters.draw.selDsKind": "Bajante · {kind} · {size} · p {n}",
   "mod.gutters.draw.selRunOne": "Gutter · {len}",
