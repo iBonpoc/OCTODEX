@@ -2,7 +2,8 @@
  * e2e 4141 — the contact row's street is never cut with «…»: when it does not fit it takes a second line, never a third (DS §12.13.0
  * ч.3; #4141: the job's row at 1280 stands beside three circles — «2207 Ocean P…» 107 of 132 px). Every view.
  * - the job JOB-0003: the street «2207 Ocean Park Blvd» whole — not clamped, at most 2 lines;
- * - the showcase's long street «12345 West Sunset Boulevard» beside three circles: whole, at most 2 lines.
+ * - the showcase's long name and long street «12345 West Sunset Boulevard» beside three circles: the street whole on at most 2
+ *   lines, the name one line (3 lines at most, DS §8).
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -26,5 +27,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => document.fonts.status === "loaded");
   const long = await street("showcase-contact-row-long", "12345 West Sunset Boulevard");
   h.expect(long && !long.cut && long.lines <= 2, `the showcase: a long street whole, at most 2 lines (${JSON.stringify(long)})`);
+  const name = await street("showcase-contact-row-long", "Alexandria Montgomery-Whitfield");
+  h.expect(name && name.lines === 1, `the showcase: the name stays one line (${JSON.stringify(name)})`);
   h.expect((await p.getByTestId("showcase-contact-row-long-map").locator("visible=true").count()) === 1, "the long row has its route circle (three circles)");
 };

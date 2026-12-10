@@ -56,8 +56,9 @@ export function ContactRow({
         testID={testID}
         title={title}
         subtitle={contactStreet(subtitle)}
-        // #4141: the street is never cut — a long one (or a job's row beside three circles at 1280) takes a second line, never a third
-        wrap
+        // #4141: the street is never cut — a long one (or a job's row beside three circles at 1280) takes a second line, never a third;
+        // the name stays one line: 3 lines at most (DS §8 «имя 1 + подзаголовок 2»)
+        subtitleLines={2}
         lead={initials ? { initials } : { icon: "user" }}
         onPress={onOpen}
         chevron={!!onOpen && !icons.length}
