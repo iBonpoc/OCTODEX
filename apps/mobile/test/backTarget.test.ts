@@ -9,20 +9,26 @@ const stack = (routes: { key: string; name: string; state?: StackLike }[], index
 
 describe("the screen under this one", () => {
   it("the one right under the top; the bottom of the stack has none (a link, a reload)", () => {
-    expect(prevKey(stack([{ key: "a", name: "invoice/index" }, { key: "b", name: "invoice/[id]" }]))).toBe("a");
-    expect(prevKey(stack([{ key: "b", name: "invoice/[id]" }]))).toBeNull();
-    expect(prevKey(stack([]))).toBeNull();
-    expect(prevKey(undefined)).toBeNull();
+    expect(prevKey(stack([{ key: "a", name: "invoice/index" }, { key: "b", name: "invoice/[id]" }]), "b")).toBe("a");
+    expect(prevKey(stack([{ key: "b", name: "invoice/[id]" }]), "b")).toBeNull();
+    expect(prevKey(stack([]), "b")).toBeNull();
+    expect(prevKey(undefined, "b")).toBeNull();
+    expect(prevKey(stack([{ key: "a", name: "x" }]), "zz")).toBeNull(); // not in this stack
   });
   it("the tabs under the cards — the tab that was open there", () => {
     const tabs: StackLike = { type: "tab", index: 1, routes: [{ key: "home-1", name: "today" }, { key: "clients-1", name: "clients" }] };
-    expect(prevKey(stack([{ key: "t", name: "(tabs)", state: tabs }, { key: "c", name: "client/[id]" }]))).toBe("clients-1");
+    expect(prevKey(stack([{ key: "t", name: "(tabs)", state: tabs }, { key: "c", name: "client/[id]" }]), "c")).toBe("clients-1");
+    // the tabs not shown yet: their own key — nothing was said there, the label is «Назад»
+    expect(prevKey(stack([{ key: "t", name: "(tabs)" }, { key: "c", name: "client/[id]" }]), "c")).toBe("t");
   });
   it("a tab navigator is no history of screens: null (the hierarchy)", () => {
-    expect(prevKey({ type: "tab", index: 1, routes: [{ key: "a", name: "today" }, { key: "b", name: "clients" }] })).toBeNull();
+    expect(prevKey({ type: "tab", index: 1, routes: [{ key: "a", name: "today" }, { key: "b", name: "clients" }] }, "b")).toBeNull();
   });
-  it("index, not the length: a stack going back still knows its top", () => {
-    expect(prevKey(stack([{ key: "a", name: "x" }, { key: "b", name: "y" }, { key: "c", name: "z" }], 1))).toBe("a");
+  it("counted from the screen itself, not the top: a screen under another names the one under IT, never itself (code review)", () => {
+    const s3 = stack([{ key: "a", name: "x" }, { key: "b", name: "y" }, { key: "c", name: "z" }]);
+    expect(prevKey(s3, "c")).toBe("b");
+    expect(prevKey(s3, "b")).toBe("a"); // was "b" itself when counted from the top
+    expect(prevKey(s3, "a")).toBeNull();
   });
 });
 

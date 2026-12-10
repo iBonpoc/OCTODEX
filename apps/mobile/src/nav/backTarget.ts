@@ -14,13 +14,15 @@ export type StackLike = { type?: string; index?: number; routes?: readonly { key
 export type ShownScreen = { title: string; path: string };
 
 /**
- * The key of the screen right under the one on top of this stack, or null (the bottom, not a stack). The tabs under the cards
- * are the tab that was open there.
+ * The key of the screen right under THIS one (`own` — its route key) in its stack, or null (the bottom, not a stack, not found).
+ * Counted from the screen itself, not from the top: a screen under another one (its header is seen during a swipe back) names the
+ * screen under IT, never itself (code review of #4015 PR 3). The tabs under the cards are the tab that was open there; tabs not
+ * yet shown — the tabs' own key (nothing said there: «Назад»).
  */
-export function prevKey(state: StackLike): string | null {
+export function prevKey(state: StackLike, own: string): string | null {
   if (!state || state.type !== "stack") return null;
   const routes = state.routes ?? [];
-  const at = state.index ?? routes.length - 1;
+  const at = routes.findIndex((r) => r.key === own);
   if (at < 1) return null;
   const prev = routes[at - 1]!;
   if (prev.name === "(tabs)") {

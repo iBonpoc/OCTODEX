@@ -649,7 +649,9 @@ export function Screen({
   const routeKey = useRoute().key;
   useEffect(() => rememberScreen(routeKey, { title, path: pathname }), [routeKey, title, pathname]);
   const navigation = useNavigation() as unknown as { getState?: () => StackLike; goBack?: () => void };
-  const prev = up ? prevKey(navigation.getState?.()) : null;
+  // read as the screen renders: the stack under a screen does not change while it is shown; a title the screen under says later
+  // (a name that loads) reaches this label on its next render — the way back itself (goBack) is always the live one
+  const prev = up ? prevKey(navigation.getState?.(), routeKey) : null;
   const came = prev ? historyLabel(shownScreen(prev)) : null;
   const upLabel = came
     ? "label" in came
