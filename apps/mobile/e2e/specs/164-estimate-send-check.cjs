@@ -9,6 +9,7 @@
  * - the client page (/p/) has neither the quantity-0 line nor any of the module's words.
  * The core reads only the source flags — the estimate is seeded, no module needed. By testID; waits on what it checks.
  */
+const { stands } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const EID = "e-e2e-164";
 
@@ -67,6 +68,9 @@ exports.run = async (h) => {
   await tid("est-price-l-np").locator("input").fill("12");
   await tid("est-collapse-l-np").getByRole("button").click();
   await waitFor(async () => (await tid("est-price-l-np").count()) === 0, "the row closed");
+  // #4082 (CHECKS §9 №128, №11): the folded row scrolls the page — «Готово» slides in; a press on its tail is eaten by the scroll
+  // (no save at all, trace 48170745267). Press it once it stands
+  await stands(tid("ue-save").first());
   await tid("ue-save").first().click();
   await waitFor(async () => (await est())?.doc?.options?.[0]?.lines?.find((l) => l.id === "l-np")?.unitPriceCents === 1200, "the price is saved");
   await p.waitForURL(new RegExp(`/estimate/${EID}`), { timeout: 8000 });
