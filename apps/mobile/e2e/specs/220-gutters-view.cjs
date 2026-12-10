@@ -2,7 +2,7 @@
  * e2e 220 — «Просмотр замера» (основатель 09.11, #698 #699 #700 #707; docs/specs/33-gutters-canvas.md П20.25). Every view.
  * - the canvas has no total and no estimate button under the drawing (#700); «Готово» at the top → the review;
  * - the review: the drawing whole; under «Подробно» (П25.3 Б7) the gutters by number (along the wall / along the face, storey, size), the corner
- *   with its cut, the downspout, the parts; the total — the estimate's from the same parts (#4133: no item → not in the sum, counted); «Замер примерный — перед резкой
+ *   with its cut, the downspout, the parts; the total — the estimate's from the same parts (#4133: no item → not in the sum); #3459 the warning «Без цены в смете: N» with «Открыть цены»; «Замер примерный — перед резкой
  *   промерьте» (the drawing is rough);
  * - nobody linked → the one main action is «Привязать к клиенту или лиду» (#699);
  * - the drawing on the review is only to look at: a tap on it changes nothing in the store;
@@ -74,7 +74,9 @@ exports.run = async (h) => {
   // sample rates while the estimate came out $0.00)
   const total = Number((await tid("view-total").innerText()).replace(/[^\d.]/g, ""));
   h.expect(total === 0, `the total is the estimate's: the demo list has no Gutters items → $0.00 (${total})`);
-  h.expect(/\d+/.test(await tid("view-total-noprice").innerText()), "«без цены: N» beside the total");
+  // #3459 (variant B): the director is warned in the total's card, with «Цены» (those who change prices)
+  h.expect(/Без цены в смете: \d+/.test(await tid("view-noprice").innerText()), "#3459 the warning «Без цены в смете: N» in the total's card");
+  h.expect((await tid("view-noprice").getByRole("button").count()) >= 1, "#3459 «Открыть цены» for the director");
   h.expect((await tid("view-test-prices").count()) === 0, "no «test prices» mark on the view (#1873, rule 9)"); // i18n-old: ok — the old mark must be gone
   // #768, #1764 (founder 16.11: «этой надписи не должно быть»): nothing about how it was measured
   h.expect((await tid("view-rough").count()) === 0 && !/промер|перемер|можно резать/.test(await tid("view-screen").innerText()), "no «measure before cutting» note");
@@ -110,6 +112,12 @@ exports.run = async (h) => {
   await pressWhenStill(tid("view-details").getByRole("button"));
   await tid("view-run-1").waitFor({ timeout: 5000 });
   h.expect((await tid("view-total").count()) === 0 && (await tid("view-test-prices").count()) === 0, "a technician sees no total");
+  // #3459: the technician is told the office sets the prices — no «Цены» (he cannot change them); one banner at a time (DS Б9)
+  h.expect((await tid("view-checks").count()) === 0, "the check is real: no checks banner in its place");
+  await tid("view-noprice").waitFor({ timeout: 5000 });
+  h.expect(/Цены ставит офис/.test(await tid("view-noprice").innerText()), `#3459 a technician: «Цены ставит офис» (${await tid("view-noprice").innerText()})`);
+  h.expect((await tid("view-noprice").getByRole("button").count()) === 0, "#3459 a technician: no «Открыть цены»");
+  await h.shot("tech-noprice");
   h.expect((await p.locator('[data-testid^="view-action-"]').locator("visible=true").count()) === 0, "a technician: no estimate action");
   h.expect(await canEditDrawing(p), "a technician can go back to the drawing (#2995: «⋯ → Править чертёж»)");
   await h.shot("view-tech");
