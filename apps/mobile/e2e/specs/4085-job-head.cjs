@@ -11,8 +11,6 @@
 const { atMinute, todayKey } = require("../companyTime.cjs");
 const { objCreate } = require("../objectScreen.cjs");
 
-const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
-
 exports.run = async (h) => {
   const p = h.page;
   const w = h.layout.width;
@@ -22,13 +20,13 @@ exports.run = async (h) => {
   await h.go("/visits");
   const db = await h.db();
   const job = db.jobs.find((j) => j.id === "j2");
-  await p.evaluate((v) => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.visits = [...raw.db.visits.filter((x) => x.jobId !== v.jobId), v];
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  }, { id: "e2e4085", jobId: job.id, propertyId: job.propertyId, kind: "install", techId: db.me, assigneeIds: [db.me], start: atMinute(todayKey(), 23 * 60), durationMin: 60, step: "scheduled", scope: [], checklist: [], photos: [], amountDueCents: 0 });
+  // the director's visit today on j2 — written from a page without the app (`h.seed`, CHECKS §9 №12)
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  const v = { id: "e2e4085", jobId: job.id, propertyId: job.propertyId, kind: "install", techId: db.me, assigneeIds: [db.me], start: atMinute(todayKey(), 23 * 60), durationMin: 60, step: "scheduled", scope: [], checklist: [], photos: [], amountDueCents: 0 };
+  raw.db.visits = [...raw.db.visits.filter((x) => x.jobId !== v.jobId), v];
+  await h.seed("octo.db.v5", raw);
 
-  await setRole(h, "director");
+  await h.seed("octo.role.v1", "director");
   await h.go(`/job/${job.id}`);
   await tid("job-screen").waitFor({ timeout: 8000 });
   await tid("job-now").waitFor({ timeout: 5000 });
@@ -65,7 +63,7 @@ exports.run = async (h) => {
   await p.waitForURL(/\/visit\/e2e4085/, { timeout: 8000 });
 
   // the technician: the same head, no sum — only the step
-  await setRole(h, "tech");
+  await h.seed("octo.role.v1", "tech");
   await h.go(`/job/${job.id}`);
   await tid("job-now").waitFor({ timeout: 8000 });
   h.expect((await visCount("job-now-figure")) === 0, `${w}: tech — no sum in the summary`);
