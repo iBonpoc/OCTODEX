@@ -96,20 +96,24 @@ export const panBy = (v: View, dx: number, dy: number): View => ({ k: v.k, ox: v
  * The picked thing seen above the window (#1989; spec 33 П41): on the phone the window of a gutter or a downspout covers the lower part
  * of the canvas, and the gutter being edited was often under it. `pts` — its points on the canvas (the scene's px, the inner frame of a
  * turned layer), `th` — the turn of the layer about `c` (П39), `band` — the canvas's free stripe between the header and the window (its
- * own px, on the screen). Seen in the stripe (with `margin` for its length label) — the same view, nothing moves; else the least shift
- * up or down that brings it in; taller than the stripe — its middle in the middle. The scale is never touched; only up and down.
+ * own px, on the screen). Seen in the stripe (with `margin`: above — its length label, below — a finger's target off the window,
+ * design-review #1989) — the same view, nothing moves; else the least shift
+ * up or down that brings it in; taller than the stripe — its top at the stripe's top (the label clear of the header; the window may
+ * cover its lower part). The scale is never touched; only up and down.
  */
-export function revealView(v: View, pts: readonly (readonly [number, number])[], th: number, c: { x: number; y: number }, band: { top: number; bottom: number }, margin: number): View {
+export function revealView(v: View, pts: readonly (readonly [number, number])[], th: number, c: { x: number; y: number }, band: { top: number; bottom: number }, margin: number | { top: number; bottom: number }): View {
+  const mt = typeof margin === "number" ? margin : margin.top;
+  const mb = typeof margin === "number" ? margin : margin.bottom;
   if (!pts.length || !(band.bottom > band.top)) return v;
   let lo = Infinity, hi = -Infinity;
   for (const p of pts) {
     const y = th === 0 ? p[1] : toOuter(th, c.x, c.y, p[0], p[1]).y;
-    lo = Math.min(lo, y - margin);
-    hi = Math.max(hi, y + margin);
+    lo = Math.min(lo, y - mt);
+    hi = Math.max(hi, y + mb);
   }
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return v;
   let dy = 0;
-  if (hi - lo > band.bottom - band.top) dy = (band.top + band.bottom) / 2 - (lo + hi) / 2;
+  if (hi - lo > band.bottom - band.top) dy = band.top - lo; // it does not fit: the top first — its label never goes under the header
   else if (hi > band.bottom) dy = band.bottom - hi;
   else if (lo < band.top) dy = band.top - lo;
   if (Math.abs(dy) < 0.5) return v;

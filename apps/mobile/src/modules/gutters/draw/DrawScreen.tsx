@@ -1674,7 +1674,7 @@ function DrawCanvas() {
    * #1989: on the phone the window of the picked gutter / downspout / corner covers the lower part of the canvas — the canvas moves up or
    * down (never the scale) so the picked thing stands above the window (canvas/scene.ts revealView). The window says where its panel's top
    * stands (Sheet `onPanelTop`, #4069); the stripe between the header and that top is where the thing must be seen. Wider (820/1280) the
-   * properties are in the side panel and nothing moves.
+   * properties are in the side panel and nothing moves. The window closed — the canvas goes back, unless the person moved it meanwhile.
    */
   const revealNow = useRef<(sheetTopInWindow: number) => void>(() => {});
   revealNow.current = (top) => {
@@ -1686,9 +1686,22 @@ function DrawCanvas() {
       return s ? [s.at] : [];
     })();
     const band = { top: lay.current.header + space[2], bottom: top - canvasAt.current[1] - space[2] };
-    const next = revealView(view, pts, turned(turnRad) ? turnRad : 0, { x: size.w / 2, y: size.h / 2 }, band, sizes.hitMin / 2);
-    if (next !== view) onTouchView(next); // the view is the person's from now: it never fits itself back over the window
+    // above: the length label and `space[2]` of air under the header; below: a finger's whole target off the window (design-review #1989)
+    const next = revealView(view, pts, turned(turnRad) ? turnRad : 0, { x: size.w / 2, y: size.h / 2 }, band, { top: sizes.hitMin / 2 + space[2], bottom: sizes.hitMin });
+    if (next === view) return;
+    revealed.current = { before: revealed.current?.before ?? view, after: next };
+    onTouchView(next); // the view is the person's from now: it never fits itself back over the window
   };
+  /** the view before the window moved the canvas, and the one it moved to: the window closed and nothing else moved it — it goes back */
+  const revealed = useRef<{ before: PlanView; after: PlanView } | null>(null);
+  const anySheet = !wide && ((sheet && !!attrs) || !!newSheet);
+  useEffect(() => {
+    if (anySheet) return;
+    const r = revealed.current;
+    revealed.current = null;
+    if (r && view === r.after) setView(r.before);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anySheet]);
   const onPanelTop = useCallback((y: number) => revealNow.current(y), []);
   const gBo = gB ? outerPt(gB) : null;
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */

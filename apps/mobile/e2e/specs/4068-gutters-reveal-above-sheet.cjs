@@ -1,7 +1,7 @@
 /**
  * e2e 4068 — #1989 (spec 33 П41): on the phone the window of the picked gutter covered it. A gutter low on the canvas; its window opens —
- * the canvas moves up and the gutter stands above the window's top (its size is the same); the window closes — the gutter stays where
- * it is (no jump back). Wider (820/1280) the properties are in the side panel: picking the gutter moves nothing. Every view.
+ * the canvas moves up and the gutter stands above the window's top (its size is the same); the window closes — the canvas goes back
+ * (design-review #1989). Wider (820/1280) the properties are in the side panel: picking the gutter moves nothing. Every view.
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
 const { skipLength, canvasAt, enableGutters, openProps, winClose } = require("../gutters.cjs");
@@ -64,7 +64,7 @@ exports.run = async (h) => {
     await winClose(p);
     await until(async () => (await tid("attr-panel").count()) === 0, "the window is closed");
     const l2 = await still("after the window");
-    h.expect(Math.abs(l2.y - l1.y) < 1, `the window closed: the gutter stays where it was moved (${Math.round(l1.y)} → ${Math.round(l2.y)})`);
+    h.expect(Math.abs(l2.y - l0.y) < 1, `the window closed: the canvas went back, the gutter where it was (${Math.round(l0.y)} → ${Math.round(l1.y)} → ${Math.round(l2.y)})`);
   } else {
     // wider: picking it shows the side panel; the canvas does not move
     await p.mouse.click(l0.x + l0.w * 0.6, l0.y);
