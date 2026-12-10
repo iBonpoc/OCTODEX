@@ -3828,7 +3828,7 @@ export const en: Dict = {
   "mod.gutters.draw.help.len": "To change a length, tap the number by the line",
   "mod.gutters.draw.help.zoom": "Two fingers — zoom and move the drawing",
   "mod.gutters.draw.help.lineMouse": "The first icon on the toolbar is a gutter: drag the mouse across the grid, let go and enter its length",
-  "mod.gutters.draw.help.zoomMouse": "Wheel or two fingers — move the drawing, Space + drag — too; Ctrl or ⌘ + wheel — zoom",
+  "mod.gutters.draw.help.zoomMouse": "Wheel or trackpad — move the drawing, Space + drag — too; Ctrl or ⌘ + wheel — zoom",
   "mod.gutters.draw.help.more": "Hold an icon on the toolbar to see its name. These steps are under «?» at the top",
   "mod.gutters.draw.help.q": "How to draw",
   "mod.gutters.draw.line": "Gutter",
