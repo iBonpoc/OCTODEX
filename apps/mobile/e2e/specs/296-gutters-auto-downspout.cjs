@@ -28,6 +28,18 @@ exports.run = async (h) => {
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
+  // the money below needs a price list (#4133: the card's total is the estimate's own lines — the demo has no Gutters items, so $0 is
+  // right there): the prices screen makes the missing items, then each gets a real price (as spec 152) — the total stays under check
+  await h.go("/module/gutters/prices");
+  await tid("gpr-screen").waitFor({ timeout: 8000 });
+  const gutterItems = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).filter((x) => x.attributes && Object.keys(x.attributes).length).length, KEY);
+  await tid("gpr-missing-n-action").getByRole("button").click();
+  await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).filter((x) => x.attributes && Object.keys(x.attributes).length).length > 10, KEY, { timeout: 8000 });
+  h.expect((await gutterItems()) > 10, "the Gutters items are made");
+  // written from a page without the app (h.seed — CHECKS §9 №12): the app would write its own copy over it on pagehide
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  st.db.catalog = st.db.catalog.map((x) => (x.attributes && Object.keys(x.attributes).length ? { ...x, placeholder: false, priceCents: x.priceCents || 100 } : x));
+  await h.seed(KEY, st);
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
