@@ -1,8 +1,9 @@
 /**
  * e2e 3319 — founder 01.12.2026 (#3319): «не красная полосочка… значения сверху просто чтобы они краснели и становились жирными;
- * мы ничего на рулетку не дорисовываем». The tape after drawing a gutter: no red line over it (nothing stroked in the red), and
- * one label under the centre — red (`tape.value` = the theme's `status.bad.text`) and bold; a pull of one mark (1/16″) gives the
- * odd sixteenth its own red label («n/16»). Every view. Finds things by testID; waits on what it checks (no pauses).
+ * мы ничего на рулетку не дорисовываем»); #1562 (founder 09.12: «тонкая красная линия по центру рулетки»): the division under the
+ * centre is its own mark drawn red, thin — nothing laid over the tape, nothing in the old needle's red; its label and the whole length
+ * at the foot red (`tape.value` = the theme's `status.bad.text`) and bold; a step of one mark (1/16″) gives the odd sixteenth its own red
+ * label («n/16»). Every view. Finds things by testID; waits on what it checks (no pauses).
  */
 const { enableGutters } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
@@ -20,9 +21,9 @@ exports.run = async (h) => {
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
     await p.mouse.up();
   };
-  /** what the tape draws: the red texts (content, x against the centre, bold) and anything stroked in the old red */
+  /** what the tape draws: the texts (content, colour, x against the centre, bold), anything in the old red, the lines in `tape.value` */
   const read = () =>
-    tid("quick-length-tape").evaluate((el, needle) => {
+    tid("quick-length-tape").evaluate((el, [needle, value]) => {
       const svg = el.querySelector("svg");
       const box = svg.getBoundingClientRect();
       const col = (n, a) => getComputedStyle(n)[a] || n.getAttribute(a);
@@ -31,8 +32,12 @@ exports.run = async (h) => {
         return { s: t.textContent, fill: col(t, "fill"), dx: r.x + r.width / 2 - (box.x + box.width / 2), font: t.getAttribute("font-family") || getComputedStyle(t).fontFamily, l: r.left, r: r.right, t: r.top, b: r.bottom };
       });
       const red = [...svg.querySelectorAll("line,path,rect")].filter((n) => needle.includes(col(n, "stroke")) || needle.includes(col(n, "fill"))).length;
-      return { texts, red, box: { l: box.left, r: box.right } };
-    }, NEEDLE);
+      const marks = [...svg.querySelectorAll("line")].filter((n) => col(n, "stroke") === value).map((n) => {
+        const r = n.getBoundingClientRect();
+        return { dx: r.x + r.width / 2 - (box.x + box.width / 2), w: Number(n.getAttribute("stroke-width")) };
+      });
+      return { texts, red, marks, box: { l: box.left, r: box.right } };
+    }, [NEEDLE, VALUE[h.layout.theme]]);
 
   await h.go("/company/modules/gutters");
   await enableGutters(p);
@@ -48,15 +53,20 @@ exports.run = async (h) => {
   const want = VALUE[h.layout.theme];
   const check = async (when) => {
     const r = await read();
-    h.expect(r.red === 0, `${when}: no red line on the tape (${r.red} shapes in the old needle's red)`);
+    h.expect(r.red === 0, `${when}: nothing in the old needle's red (${r.red} shapes)`);
+    // #1562: one thin red line — the division under the centre, its own mark
+    h.expect(r.marks.length === 1 && Math.abs(r.marks[0].dx) <= 2 && r.marks[0].w <= 2, `${when}: one thin red mark at the centre: ${JSON.stringify(r.marks)}`);
     const red = r.texts.filter((t) => t.fill === want);
-    h.expect(red.length === 1, `${when}: one red label (${want}) — got ${red.length}: ${red.map((t) => t.s).join(", ")}`);
-    const t = red[0];
-    h.expect(!!t && Math.abs(t.dx) <= 2, `${when}: the red label stands under the centre (off by ${t && t.dx.toFixed(1)} px)`);
-    h.expect(!!t && /bold/i.test(t.font), `${when}: the red label is bold (${t && t.font})`);
-    // no other label touches it (design-review #3319: «1/16» touched «⅛»)
-    const touch = t ? r.texts.filter((o) => o !== t && o.l < t.r + 1 && o.r > t.l - 1 && o.t < t.b && o.b > t.t).map((o) => o.s) : [];
-    h.expect(touch.length === 0, `${when}: no label touches the red «${t && t.s}»: ${touch.join(", ")}`);
+    // the whole length at the foot (the lowest red text); the division's own label above it on a fraction
+    const t = red.slice().sort((a, b) => b.b - a.b)[0];
+    h.expect(red.length >= 1 && red.length <= 2, `${when}: the red labels are the length and at most the division's own (${want}) — got ${red.length}: ${red.map((o) => o.s).join(", ")}`);
+    for (const o of red) {
+      h.expect(Math.abs(o.dx) <= 2, `${when}: the red «${o.s}» stands under the centre (off by ${o.dx.toFixed(1)} px)`);
+      h.expect(/bold/i.test(o.font), `${when}: the red «${o.s}» is bold (${o.font})`);
+      // no other label touches it (design-review #3319: «1/16» touched «⅛»)
+      const touch = r.texts.filter((x) => x !== o && x.l < o.r + 1 && x.r > o.l - 1 && x.t < o.b && x.b > o.t).map((x) => x.s);
+      h.expect(touch.length === 0, `${when}: no label touches the red «${o.s}»: ${touch.join(", ")}`);
+    }
     // #3916: the whole length, never cut by the tape's edges
     h.expect(!!t && t.l >= r.box.l && t.r <= r.box.r, `${when}: the red «${t && t.s}» stands inside the tape (${t && t.l.toFixed(0)}–${t && t.r.toFixed(0)} in ${r.box.l.toFixed(0)}–${r.box.r.toFixed(0)})`);
     return t ? t.s : "";
@@ -80,7 +90,7 @@ exports.run = async (h) => {
   const before = await check("before the pull");
   const labels = [before];
   for (let i = 0; i < 2; i++) {
-    // exactly one mark (1/16″): the key → on the tape (#3917: no arrows) — a mouse drag runs on by its speed, 1 to 5 marks by the view
+    // exactly one mark (1/16″): the arrow key on the tape (no arrows under it, #3917)
     await tid("quick-length-tape").focus();
     await p.keyboard.press("ArrowRight");
     await p.waitForFunction(
@@ -104,6 +114,15 @@ exports.run = async (h) => {
     await item.click();
     await item.waitFor({ state: "hidden", timeout: 3000 });
   };
+  // #1562: the inch in the middle (1/2 under the centre) — every division of it labelled, the sixteenths too, in digits
+  await tid("quick-length-frac").locator("input").fill("1/2");
+  await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="quick-length-tape"] svg text')].some((t) => getComputedStyle(t).fill === w && t.textContent === "1/2"), want, { timeout: 3000 });
+  await settle(p);
+  const all = (await read()).texts.map((t) => t.s);
+  const want16 = ["1/16", "1/8", "3/16", "1/4", "5/16", "3/8", "7/16", "1/2", "9/16", "5/8", "11/16", "3/4", "13/16", "7/8", "15/16"];
+  h.expect(want16.every((f) => all.includes(f)), `every division of the inch labelled: ${all.join(" | ")}`);
+  await check("at 1/2");
+  await h.shot("inch");
   for (const [f, v] of [["ft", "99"], ["in", "11"], ["frac", "15/16"]]) await tid(`quick-length-${f}`).locator("input").fill(v);
   await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="quick-length-tape"] svg text')].some((t) => getComputedStyle(t).fill === w && t.textContent === "99′ 11 15/16″"), want, { timeout: 3000 });
   await settle(p);

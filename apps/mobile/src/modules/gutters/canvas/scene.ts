@@ -4,7 +4,7 @@
  * so swapping it changes one file. Plan coordinates are integer inches, x east, y north (geometry.ts).
  */
 import { drawing as DT, font } from "@octo/design-tokens";
-import { dsCode } from "./attrs";
+import { dsCode, type ElbowRules } from "./attrs";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "./format";
 import { labelWidth, layoutLabels, type LabelWant, type PlacedLabel } from "./labels";
@@ -130,6 +130,8 @@ export interface SceneOpts {
   lift?: import("./edit").Lift | null;
   /** the radius of a downspout's mark: its label stays off it (П20.8) */
   dsPad?: number;
+  /** #1974, #2664: the company's defaults of the fittings — the word over a mark («AA») counts its bends, as the estimate does */
+  elbowRules?: ElbowRules;
   /** text of a downspout label and a storey label (i18n: «DS 3», «эт 2») */
   dsText: (n: number) => string;
   storyText: (n: Story) => string;
@@ -282,7 +284,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   // over the mark: its fittings in one word («AABO⁴», founder 08.11); the number is inside the mark
   const dsById = new Map(d.downspouts.map((x) => [x.id, x]));
   ds.forEach((s) => {
-    const code = dsCode(dsById.get(s.id)!);
+    const code = dsCode(dsById.get(s.id)!, o.elbowRules);
     if (code) add(`ds:${s.id}`, s.at, s.at, code, "ds", s.selected ? 1e6 : -1, o.dsPad, s.selected); // the picked one's word stays, as its length does
   });
   if (o.cornerText) for (const k of corners) {

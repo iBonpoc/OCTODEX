@@ -19,7 +19,7 @@ import { Card, Divider, ListRow, RowView } from "@/ui/surfaces";
 import { badFields, FIELDS_OF, ftInText, inchesDone, isMetric, lenText, lenVals, marksOf, normFrac, readVals, valsMm, valsOfMarks, type LenField, type LenVals } from "./lenFields";
 import { measureAfterKeyboard } from "./afterKeyboard";
 import { feetResetsRest } from "./lengthEntry";
-import { MM_SCALE, SIXTEENTHS_SCALE, SIXTEENTHS_SCALE_IN, Tape as TapeStrip } from "./Tape";
+import { MM_SCALE, SIXTEENTHS_SCALE, SIXTEENTHS_SCALE_IN, SPAN, Tape as TapeStrip } from "./Tape";
 import { MAX_RUN_IN } from "../canvas/attrs";
 import { DENOM, LEN_UNITS, MM_PER_IN, type LenFormat, type LenUnit } from "../canvas/format";
 import { drawnLengthIn, type DrawnRun } from "../geometry";
@@ -205,13 +205,13 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID }: { e: LenEntry; i
         ) : null}
       </View>
       <TapeStrip
-        key={unit}
         marks={e.marks}
         max={metric ? Math.floor(MAX_RUN_IN * MM_PER_IN) : Math.round(MAX_RUN_IN * DENOM)}
         scale={metric ? MM_SCALE : unit === "in" ? SIXTEENTHS_SCALE_IN : SIXTEENTHS_SCALE}
+        span={metric ? SPAN.mm : SPAN.sixteenths}
         readout={text}
         onMarks={e.pull}
-        centreText={text}
+        centreTextOf={(m) => lenText(metric ? m / MM_PER_IN : m / DENOM, unit, mw)}
         sides={!metric}
         testID={`${id}-tape`}
         short={short}

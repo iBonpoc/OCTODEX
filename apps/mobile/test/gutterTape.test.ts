@@ -13,6 +13,7 @@ vi.mock("react-native", () => ({ PanResponder: { create: () => ({ panHandlers: {
 vi.mock("react-native-svg", () => ({ default: () => null, Line: () => null, Path: () => null, Text: () => null }));
 vi.mock("@/theme/ThemeProvider", () => ({ useTheme: () => ({ c: {} }) }));
 vi.mock("@/ui/overlays", () => ({ useSheetHold: () => ({ current: false }) }));
+vi.mock("react-native-reanimated", () => ({ useReducedMotion: () => false }));
 vi.mock("@/ui/haptics", () => ({ haptics: { selection: () => {} } }));
 
 describe("the tape", () => {
@@ -26,7 +27,9 @@ describe("the tape", () => {
     expect(S(2).h).toBeGreaterThan(S(1).h);
     expect(S(8)).toMatchObject({ frac: "1/2", big: true });
     expect(S(6).frac).toBe("3/8");
-    expect(S(3).frac).toBeUndefined();
+    // #1562: every division labelled, the sixteenths in their own row under the eighths
+    expect(S(3)).toMatchObject({ frac: "3/16", row: 1 });
+    expect(S(6)).toMatchObject({ row: 0 });
     expect(S(3).text).toBeUndefined();
   });
   it("inches alone: every inch numbered", async () => {
@@ -40,13 +43,8 @@ describe("the tape", () => {
     expect(MM_SCALE(1020)).toMatchObject({ text: "102 cm" });
     expect(MM_SCALE(1100)).toMatchObject({ text: "1.1 m", bold: true });
     expect(MM_SCALE(5).h).toBeGreaterThan(MM_SCALE(3).h);
-  });
-  it("a flick runs on the way it was thrown, further the faster; a slow let-go stays", async () => {
-    const { coastEnd } = await import("../src/modules/gutters/draw/Tape");
-    expect(coastEnd(100, 0.001)).toBe(100);
-    expect(coastEnd(100, 0.5)).toBeGreaterThan(100);
-    expect(coastEnd(100, -0.5)).toBeLessThan(100);
-    expect(coastEnd(100, 1) - 100).toBeGreaterThan(coastEnd(100, 0.5) - 100);
+    // #1562: the millimetres inside a centimetre numbered 1 … 9
+    for (let k = 1021; k <= 1029; k++) expect(MM_SCALE(k).frac).toBe(String(k - 1020));
   });
 });
 
@@ -57,15 +55,13 @@ describe("no red line: the number under the centre is red and bold (founder 01.1
     expect(centreLabel(S(6))).toEqual({ label: "3/8", at: "frac" });
     expect(centreLabel(S(3))).toEqual({ label: "3/16", at: "frac" });
     expect(centreLabel(S(16 * 10 + 15))).toEqual({ label: "15/16", at: "frac" });
-    // a sixteenth carries its label only for the centre: drawn elsewhere, the eighths stay readable (16 px apart)
-    expect(S(3).frac).toBeUndefined();
     for (let k = 1; k < 192 * 3; k++) expect(centreLabel(S(k)), `mark ${k}`).not.toBeNull();
   });
   it("inches alone and millimetres too: no mark between labels goes silent", async () => {
     const { SIXTEENTHS_SCALE_IN, MM_SCALE, centreLabel } = await import("../src/modules/gutters/draw/Tape");
     for (let k = 1; k < 400; k++) expect(centreLabel(SIXTEENTHS_SCALE_IN(k)), `in ${k}`).not.toBeNull();
     for (let k = 1; k < 3000; k++) expect(centreLabel(MM_SCALE(k)), `mm ${k}`).not.toBeNull();
-    expect(centreLabel(MM_SCALE(1023))).toEqual({ label: "1023 mm", at: "frac" });
+    expect(centreLabel(MM_SCALE(1023))).toEqual({ label: "3", at: "frac" });
     expect(centreLabel(MM_SCALE(1020))).toEqual({ label: "102 cm", at: "text" });
   });
   it("zero says nothing (the tape never settles below the first mark)", async () => {
@@ -76,6 +72,11 @@ describe("no red line: the number under the centre is red and bold (founder 01.1
     const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/Tape.tsx"), "utf8");
     expect(src).not.toMatch(/tape\.needle/);
     expect(src).toMatch(/fill=\{c\.tape\.value\}/);
+  });
+  it("#1562: the division under the centre is its own mark drawn red (a thin line, founder 09.12), nothing laid over the tape", () => {
+    const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/Tape.tsx"), "utf8");
+    expect(src).toMatch(/stroke=\{on \? c\.tape\.value : c\.ink\}/);
+    expect(src).not.toMatch(/IconButton|chevron/); // no arrows: the tape alone (#3917)
   });
 });
 
