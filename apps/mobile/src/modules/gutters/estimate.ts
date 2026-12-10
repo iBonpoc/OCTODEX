@@ -179,6 +179,19 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
   };
   const mine = (l: ModuleLine): l is ModuleLine & { source: LineSource } => isOurs(l) && !other(l);
   const seen = new Set<string>();
+  // #4164: an extension's line written before it had the downspout's colour (its key without `color=`) is the same part as the ONE new
+  // line whose key is it plus a colour — its person's changes carry over, no second line. Two colours or more: nothing is guessed (a
+  // changed quantity on one colour would bill the rest twice) — the old line goes as any part gone from the measurement
+  const colouredOf = (key: string): (ModuleLine & { source: LineSource }) | undefined => {
+    const parts = key.split("|");
+    if (parts[0] !== "ea" || !parts.includes("part=extension") || parts.some((s) => s.startsWith("color="))) return undefined;
+    const hits = [...nextByKey.values()].filter((n) => {
+      const ps = n.source.key.split("|");
+      const colours = ps.filter((s) => s.startsWith("color="));
+      return colours.length === 1 && ps.filter((s) => !s.startsWith("color=")).join("|") === key;
+    });
+    return hits.length === 1 && !nextByKey.has(key) && !seen.has(hits[0]!.source.key) ? hits[0] : undefined;
+  };
   const out: ModuleLine[] = [];
   for (const l of old) {
     if (!mine(l)) {
@@ -191,11 +204,13 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
       out.push(engineNow ? { ...l, source: { ...l.source, engineVersion: engineNow } } : l);
       continue;
     }
-    const n = nextByKey.get(l.source.key);
+    const n = nextByKey.get(l.source.key) ?? colouredOf(l.source.key);
+    if (n) seen.add(n.source!.key);
     if (!n) {
       if (touched(l)) out.push({ ...l, source: { ...l.source, gone: true, ...(engineNow ? { engineVersion: engineNow } : {}) } });
       continue;
     }
+    // the old key too (#4164): a copy of this line after it is the person's, as above
     seen.add(l.source.key);
     const ch = handChanges(l);
     const { gone: _g, keepName: _k, ...src } = n.source!;
