@@ -3828,7 +3828,7 @@ export const es: Dict = {
   "mod.gutters.draw.help.len": "Para cambiar un largo, toque el número junto a la línea",
   "mod.gutters.draw.help.zoom": "Con dos dedos: acercar y mover el dibujo",
   "mod.gutters.draw.help.lineMouse": "El primer icono de la barra es el gutter: arrastre el ratón por la cuadrícula, suelte e ingrese el largo",
-  "mod.gutters.draw.help.zoomMouse": "Rueda — mover el dibujo; Ctrl o ⌘ + rueda — acercar",
+  "mod.gutters.draw.help.zoomMouse": "Rueda — mover el dibujo; Ctrl o ⌘ + rueda — acercar",
   "mod.gutters.draw.help.more": "Mantenga pulsado un icono de la barra para ver su nombre. Estos pasos están en «?» arriba",
   "mod.gutters.draw.help.q": "Cómo dibujar",
   "mod.gutters.draw.line": "Gutter",

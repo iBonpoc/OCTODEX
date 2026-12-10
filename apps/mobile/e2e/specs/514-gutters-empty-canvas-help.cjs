@@ -28,7 +28,7 @@ exports.run = async (h) => {
   await tid("draw-empty-help").waitFor({ timeout: 5000 });
   for (const s of ["line", "ds", "len", "zoom"]) h.expect((await tid(`draw-help-${s}`).count()) === 1, `the step «${s}» is there`);
   const card = await tid("draw-empty-help").innerText();
-  const mouseWords = (txt) => /Как рисовать/.test(txt) && /downspout/i.test(txt) && /проведите мышью/.test(txt) && /Ctrl или ⌘ \+ колесо/.test(txt) && !/пальц/i.test(txt);
+  const mouseWords = (txt) => /Как рисовать/.test(txt) && /downspout/i.test(txt) && /проведите мышью/.test(txt) && /Ctrl или ⌘\s\+\sколесо/.test(txt) && !/пальц/i.test(txt);
   h.expect(mouseWords(card), `the steps in words, for a mouse (${card.slice(0, 160)})`);
   await h.shot("empty");
 

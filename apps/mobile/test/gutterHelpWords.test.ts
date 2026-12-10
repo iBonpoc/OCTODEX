@@ -23,7 +23,7 @@ describe("#2195 п.3: the steps in the words of the pointer", () => {
     expect(txt).toMatch(/проведите мышью/);
     expect(txt).not.toMatch(/пальц/i);
     for (const d of [ru, en, es] as Record<string, string>[]) {
-      expect(d[stepKey("zoom", true)]).toMatch(/Ctrl .*⌘ \+/);
+      expect(d[stepKey("zoom", true)]).toMatch(/Ctrl .*⌘\s\+\s/);
       expect(d["mod.gutters.draw.hint.lineMouse"]).toBeTruthy();
     }
     expect(helpText(tr(en) as never, true)).not.toMatch(/finger/i);
