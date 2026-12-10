@@ -35,7 +35,8 @@ exports.run = async (h) => {
   await at(new RegExp(`^/invoice/${id}$`), "the invoice opened");
   h.expect((await back("Деньги").count()) === 1, "on the invoice «‹ Деньги» (the list's screen title) — where it came from");
   // → its client
-  await p.getByTestId("invoice-head-link").locator("visible=true").first().click();
+  // #4054: the invoice names its client in the contact row (`invoice-contact`): a tap on the row (not its circles) opens the client
+  await p.getByTestId("invoice-contact").locator("visible=true").first().click({ position: { x: 40, y: 20 } });
   await at(/^\/client\//, "the client opened");
   const client = path();
   await back("Счёт").waitFor({ timeout: 5000 });
@@ -51,7 +52,8 @@ exports.run = async (h) => {
   await p.locator(`[data-testid="invoice-row-${id}"]`).locator("visible=true").first().click();
   await openFull();
   await at(new RegExp(`^/invoice/${id}$`), "the invoice again");
-  await p.getByTestId("invoice-head-link").locator("visible=true").first().click();
+  // #4054: the invoice names its client in the contact row (`invoice-contact`): a tap on the row (not its circles) opens the client
+  await p.getByTestId("invoice-contact").locator("visible=true").first().click({ position: { x: 40, y: 20 } });
   await at(/^\/client\//, "the client again");
   await back("Счёт").waitFor({ timeout: 5000 });
   await escOnPage(p);
