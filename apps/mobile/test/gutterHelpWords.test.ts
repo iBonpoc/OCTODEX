@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
 import { ru } from "../src/i18n/ru";
-import { helpText, stepKey } from "../src/modules/gutters/draw/helpSteps";
+import { icons } from "@octo/design-tokens";
+import { HELP_STEPS, helpText, stepKey } from "../src/modules/gutters/draw/helpSteps";
 
 const tr = (d: Record<string, string>) => (k: string) => d[k] ?? `<${k}>`;
 
@@ -32,5 +33,18 @@ describe("#2195 п.3: the steps in the words of the pointer", () => {
   it("only the drawing and the zoom steps change; the downspout and the length are the same for both", () => {
     for (const s of ["ds", "len"]) expect(stepKey(s, true)).toBe(stepKey(s, false));
     for (const s of ["line", "zoom"]) expect(stepKey(s, true)).not.toBe(stepKey(s, false));
+  });
+});
+
+describe("#2195 п.6: the zoom step has its own picture", () => {
+  it("not the magnifier (read as «search») and not «Открыть» (`expand`); the drawing is like no other in the set", () => {
+    const zoom = HELP_STEPS.find((s) => s.key === "zoom")!;
+    expect(zoom.icon).toBe("pinch");
+    const all = icons as Record<string, string>;
+    const same = Object.keys(all).filter((k) => k !== "pinch" && all[k] === all.pinch);
+    expect(same).toEqual([]);
+    // the steps of «Как рисовать» — each its own picture (rule 32)
+    const named = HELP_STEPS.map((s) => s.icon).filter((i) => !i.startsWith("tool:"));
+    expect(new Set(named.map((i) => all[i])).size).toBe(named.length);
   });
 });

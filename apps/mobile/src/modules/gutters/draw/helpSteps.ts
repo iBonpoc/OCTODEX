@@ -9,7 +9,7 @@ export const HELP_STEPS: { key: string; icon: IconKey | "tool:line" | "tool:ds" 
   { key: "line", icon: "tool:line" },
   { key: "ds", icon: "tool:ds" },
   { key: "len", icon: "pencil" },
-  { key: "zoom", icon: "search" },
+  { key: "zoom", icon: "pinch" }, // #2195 п.6: not the magnifier (read as «search»); `pinch` — two fingertips spread apart, one icon for a finger and a mouse (design review)
 ];
 
 /**
