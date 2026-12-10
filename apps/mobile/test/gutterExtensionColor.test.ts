@@ -134,6 +134,37 @@ describe("unit:gutterExtensionColor — the extension is the downspout's colour 
     const plain = resyncLines(lines(oldPs, [extItem()], "8"), lines(ps, [extItem()]), () => false, [extItem()]);
     expect(extLines(plain).reduce((s, l) => s + Number(l.quantity), 0)).toBe(3);
   });
+  it("С4: a «gone» line is never given a colour at a later update (review №1): two colours, then the brown one is taken off", () => {
+    const runs = [run("r1", 0), run("r2", 240)];
+    const two = [ds({}, "d1", "r1"), ds({ color: "white" }, "d2", "r2"), ds({ color: "white" }, "d3", "r2")];
+    const oldPs = parts(drawing(two, runs)).map((p) => (p.attrs.part === "extension" ? { ...p, attrs: (({ color: _c, ...a }) => a)(p.attrs) } : p));
+    const old = lines(oldPs, [extItem()], "8").map((l) => (l.source?.key.includes("part=extension") ? { ...l, quantity: "4" } : l));
+    const first = resyncLines(old, lines(parts(drawing(two, runs)), [extItem()]), () => false, [extItem()]);
+    const whiteOnly = [ds({ color: "white" }, "d2", "r2"), ds({ color: "white" }, "d3", "r2")];
+    const second = extLines(resyncLines(first, lines(parts(drawing(whiteOnly, runs)), [extItem()]), () => false, [extItem()]));
+    // the gone 4 stays gone (sending stops), the white line is 2 — never 4 + 2 without a mark
+    expect(second.filter((l) => !l.source!.gone).map((l) => [l.source!.variant?.value, l.quantity])).toEqual([["white", "2"]]);
+    expect(second.filter((l) => l.source!.gone).map((l) => l.quantity)).toEqual(["4"]);
+  });
+  it("С4: a mill and a white downspout of one size (review №2): a changed old line is not the mill line's — it goes «gone», and stays so", () => {
+    const runs = [run("r1", 0), run("r2", 240)];
+    const dss = [ds({ color: undefined, finish: "mill" }, "d1", "r1"), ds({ color: "white" }, "d2", "r2")];
+    const ps = parts(drawing(dss, runs));
+    const oldPs = ps.map((p) => (p.attrs.part === "extension" ? { ...p, attrs: (({ color: _c, ...a }) => a)(p.attrs) } : p));
+    const old = lines(oldPs, [extItem()], "8").map((l) => (l.source?.key.includes("part=extension") ? { ...l, quantity: "3" } : l));
+    expect(extLines(old).map((l) => l.quantity)).toEqual(["3"]);
+    const out = extLines(resyncLines(old, lines(ps, [extItem()]), () => false, [extItem()]));
+    expect(out.filter((l) => l.source!.gone).map((l) => l.quantity)).toEqual(["3"]);
+    expect(out.filter((l) => !l.source!.gone).map((l) => [l.source!.variant?.value ?? "mill", l.quantity]).sort()).toEqual([["mill", "1"], ["white", "1"]]);
+    // the white downspout taken off later: the gone line still never joins the mill one (3 + 1)
+    const again = extLines(resyncLines(resyncLines(old, lines(ps, [extItem()]), () => false, [extItem()]), lines(parts(drawing([dss[0]!], runs)), [extItem()]), () => false, [extItem()]));
+    expect(again.filter((l) => !l.source!.gone).map((l) => l.quantity)).toEqual(["1"]);
+    expect(again.filter((l) => l.source!.gone).map((l) => l.quantity)).toEqual(["3"]);
+    // unchanged by hand: the mill line keeps the old line's id, no mark
+    const plain = extLines(resyncLines(lines(oldPs, [extItem()], "8"), lines(ps, [extItem()]), () => false, [extItem()]));
+    expect(plain.some((l) => l.source!.gone)).toBe(false);
+    expect(plain.reduce((s, l) => s + Number(l.quantity), 0)).toBe(2);
+  });
   it("С4: a person's own line on the extension item holds every colour back, as before", () => {
     const own = { id: "own", name: "My extension", group: "material", quantity: "1", unit: "ea", unitPriceCents: 900, catalogItemId: "ext" } as ModuleLine;
     const old = [own, ...before([extItem()], [ds()]).filter((l) => !l.source?.key.includes("part=extension"))];

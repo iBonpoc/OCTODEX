@@ -182,16 +182,30 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
   // #4164: an extension's line written before it had the downspout's colour (its key without `color=`) is the same part as the ONE new
   // line whose key is it plus a colour — its person's changes carry over, no second line. Two colours or more: nothing is guessed (a
   // changed quantity on one colour would bill the rest twice) — the old line goes as any part gone from the measurement
-  const colouredOf = (key: string): (ModuleLine & { source: LineSource }) | undefined => {
-    const parts = key.split("|");
-    if (parts[0] !== "ea" || !parts.includes("part=extension") || parts.some((s) => s.startsWith("color="))) return undefined;
-    const hits = [...nextByKey.values()].filter((n) => {
-      const ps = n.source.key.split("|");
-      const colours = ps.filter((s) => s.startsWith("color="));
-      return colours.length === 1 && ps.filter((s) => !s.startsWith("color=")).join("|") === key;
-    });
-    return hits.length === 1 && !nextByKey.has(key) && !seen.has(hits[0]!.source.key) ? hits[0] : undefined;
+  // the keys the estimate's own module lines hold already: a coloured new line one of them is is never another line's (review №1)
+  const oldKeys = new Set(old.filter(mine).map((l) => l.source.key));
+  const liveKeys = new Set(old.filter(mine).filter((l) => !l.source.gone).map((l) => l.source.key));
+  const extBase = (key: string) => {
+    const ps = key.split("|");
+    return ps[0] === "ea" && ps.includes("part=extension") && !ps.some((s) => s.startsWith("color=")) ? key : undefined;
   };
+  /** the new extension lines whose key is `key` plus one colour */
+  const colouredOfBase = (key: string) =>
+    [...nextByKey.values()].filter((n) => {
+      const ps = n.source.key.split("|");
+      return ps.filter((s) => s.startsWith("color=")).length === 1 && ps.filter((s) => !s.startsWith("color=")).join("|") === key;
+    });
+  const colouredOf = (l: ModuleLine & { source: LineSource }): (ModuleLine & { source: LineSource }) | undefined => {
+    const key = extBase(l.source.key);
+    // a line already «gone» is the person's to look at: it is never given a colour later (review №1)
+    if (!key || l.source.gone || nextByKey.has(key)) return undefined;
+    const hits = colouredOfBase(key);
+    return hits.length === 1 && !oldKeys.has(hits[0]!.source.key) && !seen.has(hits[0]!.source.key) ? hits[0] : undefined;
+  };
+  // review №2: a line written before #4164 (parts version < 9) whose extensions were of a mill AND a coloured downspout: its quantity
+  // counted them all. Changed by hand, it can not be split — it goes as when two colours meet (kept «gone»), never billed again
+  const before4164 = (v?: string) => !v || !/^\d+$/.test(v) || Number(v) < 9;
+  const splitByColour = (l: ModuleLine & { source: LineSource }) => !!extBase(l.source.key) && before4164(l.source.engineVersion) && colouredOfBase(l.source.key).length > 0;
   const out: ModuleLine[] = [];
   for (const l of old) {
     if (!mine(l)) {
@@ -204,10 +218,19 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
       out.push(engineNow ? { ...l, source: { ...l.source, engineVersion: engineNow } } : l);
       continue;
     }
-    const n = nextByKey.get(l.source.key) ?? colouredOf(l.source.key);
+    // #4164: a line kept «gone» while a live line of the same part is in the estimate stays «gone» (it would bill the part twice)
+    if (l.source.gone && liveKeys.has(l.source.key)) {
+      out.push(l);
+      continue;
+    }
+    const exact = nextByKey.get(l.source.key);
+    const split = !!exact && splitByColour(l) && handChanges(l).qty;
+    const n = split ? undefined : exact ?? colouredOf(l);
     if (n) seen.add(n.source!.key);
     if (!n) {
-      if (touched(l)) out.push({ ...l, source: { ...l.source, gone: true, ...(engineNow ? { engineVersion: engineNow } : {}) } });
+      // a split line keeps its old version: at the next update it is still not the mill line's (it counted the coloured ones too)
+      if (split) out.push({ ...l, source: { ...l.source, gone: true } });
+      else if (touched(l)) out.push({ ...l, source: { ...l.source, gone: true, ...(engineNow ? { engineVersion: engineNow } : {}) } });
       continue;
     }
     // the old key too (#4164): a copy of this line after it is the person's, as above
