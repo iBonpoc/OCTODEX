@@ -5998,6 +5998,10 @@ export const es: Dict = {
   "k1.wait": "Los datos aún se cargan: los cambios siguen en el teléfono",
   "oc.est.sentToday": "Enviado hoy · sin firmar",
   "oc.est.sentAgo": "Enviado hace {n} d · sin firmar",
+  // #4015 PR 5: the estimate head's fact after its status «Отправлена» — the word not said twice
+  "est.head.sentToday": "hoy · sin firmar",
+  "est.head.sentAgo": "hace {n} d · sin firmar",
+  "est.head.sentOn": "{date} · sin firmar",
   "oc.est.noAnswer": "Sin respuesta · {n} d · sin firmar",
   "oc.est.changedAfterSend": "Cambiado tras el envío",
   "oc.client.forInvoices": "Para facturas",
