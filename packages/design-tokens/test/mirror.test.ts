@@ -184,9 +184,7 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.drawing.node)).toBe(norm(v("draw-node", t)));
       c.drawing.story.forEach((s, i) => expect(norm(s), `story${i + 1}`).toBe(norm(v(`draw-story${i + 1}`, t))));
     });
-    it("tape measure: the number under the mark (founder 09.11, #674)", () => {
-      expect(norm(c.tape.markFill)).toBe(norm(v("tape-mark-fill", t)));
-      expect(norm(c.tape.markText)).toBe(norm(v("tape-mark-text", t)));
+    it("tape measure: the red number under the centre (#3319)", () => {
       expect(norm(c.tape.value)).toBe(norm(v("tape-value", t)));
     });
   });

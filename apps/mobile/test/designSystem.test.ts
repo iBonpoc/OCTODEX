@@ -486,11 +486,14 @@ describe("design system: tokens only", () => {
   });
 });
 
-describe("design system: the tape's yellow (founder 09.11, #674 — an exception to rule 2)", () => {
-  it("`tape.*` only in the Gutters tape measure", () => {
-    // the red number under the centre too (#3319, the 5th exception of rule 2): only the tape draws it
-    const hits = code.filter((f) => /\btape\.(markText|markFill|value)\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
+describe("design system: the tape's red number (#3319 — the 5th exception to rule 2)", () => {
+  it("`tape.value` only in the Gutters tape measure", () => {
+    const hits = code.filter((f) => /\btape\.value\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(hits).toEqual([join("modules", "gutters", "draw", "Tape.tsx")]);
+  });
+  it("no yellow pill under the tape any more (#3913: `tape.markFill`/`markText` are gone)", () => {
+    const hits = code.filter((f) => /\btape\.mark(Text|Fill)\b|\bpill=\{/.test(readFileSync(f, "utf8")) && /modules[\\/]gutters/.test(f)).map((f) => relative(ROOT, f));
+    expect(hits).toEqual([]);
   });
 });
 
