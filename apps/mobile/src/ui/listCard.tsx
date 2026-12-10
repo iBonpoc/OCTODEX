@@ -18,7 +18,7 @@ import { outerPressRole } from "./groupedListLogic";
 import { progressText } from "./controls";
 import { Menu, Sheet } from "./overlays";
 import { SelectedCheck } from "./selectedCheck";
-import { NestRadius } from "./nestedRadius";
+import { NestRadius, useNestedRadius } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
 import {
   FACT_ICON, FACT_MAX_LINES, contactActions, edgeTone, layoutFacts, rowColumns, touchPad,
@@ -109,6 +109,8 @@ export type CardLead =
 
 function Lead({ lead, small }: { lead: CardLead; small: boolean }) {
   const { c } = useTheme();
+  // #4098: the time column lies in the record — the record's pair (14 − 12 → the floor 4); outside a record — its own field radius
+  const timeR = useNestedRadius(radius.field);
   const s = small ? component.avatar.sm : component.avatar.md;
   const round: ViewStyle = { width: s, height: s, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" };
   switch (lead.kind) {
@@ -126,7 +128,7 @@ function Lead({ lead, small }: { lead: CardLead; small: boolean }) {
       );
     case "time":
       return (
-        <View style={{ width: size.hitMin, paddingVertical: space[1], borderRadius: radius.field, backgroundColor: c.in, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center" }}>
+        <View style={{ width: size.hitMin, paddingVertical: space[1], borderRadius: timeR, backgroundColor: c.in, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center" }}>
           <Txt v="caption" w="semibold" color={c.ink} tabular>{lead.top}</Txt>
           <Txt v="caption" w="semibold" color={c.mut}>{lead.bottom}</Txt>
         </View>
