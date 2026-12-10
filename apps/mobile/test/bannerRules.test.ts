@@ -4,7 +4,7 @@
  * show; the tone is said as a word before the title; the «✕» only on an info banner — at run time and in the props' type.
  */
 import { describe, expect, it } from "vitest";
-import { closable, sayChangeBy, spoken, titleChanged } from "../src/ui/bannerRules";
+import { bannerLayout, closable, dismissible, sayChangeBy, spoken, titleChanged } from "../src/ui/bannerRules";
 import type { BannerProps } from "../src/ui/banner";
 
 describe("Banner: how a change is said", () => {
@@ -33,5 +33,33 @@ describe("Banner: the «✕» only on info (§15.3)", () => {
     // @ts-expect-error — a warn banner cannot be closed
     const bad: BannerProps = { tone: "warn", title: "x", onClose: () => {} };
     expect([ok.tone, bad.tone]).toEqual(["info", "warn"]);
+  });
+});
+
+describe("Banner: put away by a decision, the compact line (§15.3, #4028)", () => {
+  it("only info and warn may be put away by a decision; ok goes by itself, bad stays until fixed", () => {
+    expect(dismissible("info")).toBe(true);
+    expect(dismissible("warn")).toBe(true);
+    expect(dismissible("ok")).toBe(false);
+    expect(dismissible("bad")).toBe(false);
+  });
+  it("the props' type: «Так задумано» on warn compiles, on bad does not; warn still has no «✕»", () => {
+    const warn: BannerProps = { tone: "warn", title: "x", compact: true, dismiss: { label: "Так задумано", onPress: () => {} } };
+    // @ts-expect-error — a bad banner is fixed, not put away
+    const bad: BannerProps = { tone: "bad", title: "x", dismiss: { label: "Так задумано", onPress: () => {} } };
+    expect([warn.tone, bad.tone]).toEqual(["warn", "bad"]);
+  });
+  it("the full banner: words under the text on the phone, at the right from 820; nothing to say — nothing under", () => {
+    expect(bannerLayout({ compact: false, side: false, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: true, rowAction: false });
+    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: false, rowAction: false });
+    expect(bannerLayout({ compact: false, side: false, action: false, dismiss: false }).under).toBe(false);
+  });
+  it("compact on the phone: no word next to the title (it was cut to «Нет фото до н…», design review) — all in «⋯», the line is the action", () => {
+    expect(bannerLayout({ compact: true, side: false, action: true, dismiss: true })).toEqual({ inline: [], menu: ["action", "dismiss"], under: false, rowAction: true });
+    expect(bannerLayout({ compact: true, side: false, action: false, dismiss: true })).toEqual({ inline: [], menu: ["dismiss"], under: false, rowAction: false });
+    expect(bannerLayout({ compact: true, side: false, action: false, dismiss: false })).toEqual({ inline: [], menu: [], under: false, rowAction: false });
+  });
+  it("compact from 820: both words right after the title", () => {
+    expect(bannerLayout({ compact: true, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: false, rowAction: false });
   });
 });

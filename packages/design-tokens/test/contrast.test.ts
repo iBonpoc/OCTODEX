@@ -109,6 +109,11 @@ describe.each(names)("%s input frame (DS §8.1, #1594: ≥ 3:1 to the screen, WC
     expect(ratio(over(c.bdField, c.bg), parse(c.bg))).toBeGreaterThanOrEqual(3);
     expect(ratio(over(c.bdField, c.bg), over(c.in, c.bg))).toBeGreaterThanOrEqual(2.5);
   });
+  it("#3970: a switch in a form stands in the field's frame — the off knob `ink` on its track over the field `in` ≥ 3:1 (WCAG 1.4.11)", () => {
+    const field = over(c.in, c.bg);
+    const track = over(c.track, `rgb(${field.join(",")})`);
+    expect(ratio(parse(c.ink), track)).toBeGreaterThanOrEqual(3);
+  });
   it("#3760: the error frame `status.bad.text` is seen ≥ 3:1 on the field's fill `in` and on the screen `bg` (`bad.fill` was ~1.3:1)", () => {
     const field = over(c.in, c.bg);
     expect(ratio(over(c.status.bad.text, c.bg), field)).toBeGreaterThanOrEqual(3);

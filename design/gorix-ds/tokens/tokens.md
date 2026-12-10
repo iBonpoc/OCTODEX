@@ -421,6 +421,8 @@
 | `component.select.thumb` | 40 |
 | `component.select.swatchField` | 18 |
 | `component.select.swatchRow` | 24 |
+| `component.collapsible.preview.w` | 64 |
+| `component.collapsible.preview.h` | 40 |
 | `component.arcPicker.card.w` | 300 |
 | `component.arcPicker.card.h` | 375 |
 | `component.arcPicker.phoneShare` | 0.72 |
