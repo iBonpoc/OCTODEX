@@ -42,7 +42,7 @@ export interface Mark {
   h: number;
   text?: string;
   bold?: boolean;
-  /** a fraction under a short mark (⅛ … ⅞), ½ bigger */
+  /** a fraction under a short mark (1/8 … 7/8), 1/2 bigger */
   frac?: string;
   big?: boolean;
   /** a mark too narrow for a label of its own (1/16″, 1 mm): its label only when it stands under the centre (#3319) */

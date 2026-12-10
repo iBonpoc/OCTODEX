@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-type Issue = { labels: string[] } | null;
+type Issue = { labels: string[]; milestone?: string | null } | null;
 const { decide, referencedIssues, docsOnly, CONTAINERS } = require("../../../scripts/rule22.cjs") as {
   decide: (a: { body: string; prLabels: string[]; files: string[]; getIssue: (n: number) => Promise<Issue>; getParent: (n: number) => Promise<number | null> }) => Promise<{ ok: boolean; skip?: string; message?: string }>;
   referencedIssues: (b: string) => number[];
@@ -12,7 +12,7 @@ const { decide, referencedIssues, docsOnly, CONTAINERS } = require("../../../scr
   CONTAINERS: number[];
 };
 
-const issues: Record<number, { labels: string[]; parent?: number }> = {
+const issues: Record<number, { labels: string[]; parent?: number; milestone?: string }> = {
   451: { labels: ["до-1.0"], parent: 772 }, // a task in epic Э3
   902: { labels: ["до-1.0"], parent: 772 },
   900: { labels: ["до-1.0"], parent: 901 }, // a sub-task of a task
@@ -29,8 +29,11 @@ const issues: Record<number, { labels: string[]; parent?: number }> = {
   1903: { labels: ["до-1.0"], parent: 1542 }, // stage 1
   1904: { labels: ["до-1.0"], parent: 1341 }, // Э5 continued
   1905: { labels: ["после-1.0"], parent: 1880 }, // no label: red even in a stage container
+  3976: { labels: [], milestone: "Запуск 1.0" }, // #4004: in the milestone, no label, no container (#3986 got stuck on it)
+  3977: { labels: ["после-1.0"], milestone: "Запуск 1.0" }, // in the milestone, not in a container
+  3979: { labels: [], milestone: "После запуска" }, // another milestone does not count
 };
-const getIssue = async (n: number) => (issues[n] ? { labels: issues[n].labels } : null);
+const getIssue = async (n: number) => (issues[n] ? { labels: issues[n].labels, milestone: issues[n].milestone ?? null } : null);
 const getParent = async (n: number) => issues[n]?.parent ?? null;
 const run = (body: string, o: { prLabels?: string[]; files?: string[] } = {}) => decide({ body, prLabels: o.prLabels ?? [], files: o.files ?? ["apps/mobile/src/x.ts"], getIssue, getParent });
 
@@ -85,6 +88,13 @@ describe("rule 22 guard", () => {
   it("a stage container itself, or a task in it without the label, is red", async () => {
     for (const n of [1878, 1542, 1905]) expect((await run(`Closes #${n}`)).ok, `#${n}`).toBe(false);
   });
+  it("#4004: a task in the milestone «Запуск 1.0» is green without the label and a container; another milestone is not", async () => {
+    for (const n of [3976, 3977]) expect((await run(`Closes #${n}`)).ok, `#${n}`).toBe(true);
+    expect((await run("Refs #3979")).ok).toBe(false);
+    expect((await run("Closes #50")).ok).toBe(false); // no milestone, no container: still red
+  });
+  it("#4004: the CLI passes the milestone title to the check", () =>
+    expect(readFileSync(new URL("../../../scripts/rule22.cjs", import.meta.url), "utf8")).toMatch(/milestone: i\.milestone\?\.title/));
   it("the label «починка-main» skips the check", async () => expect((await run("", { prLabels: ["починка-main"] })).skip).toContain("починка-main"));
   // a PR of 500+ files makes `gh api --paginate` print > 1 MB: without maxBuffer execFileSync dies with ENOBUFS (PR #2349)
   it("the gh call has a big maxBuffer (a 500-file PR is more than the 1 MB default)", () =>

@@ -73,7 +73,7 @@ describe("#1766 #1800 a part's name — the supplier's, the same in Russian — 
   });
   it("the twins have their own names: the coil, the left and right end caps (with the gutter's style), the sections", () => {
     const ru = tFor("ru");
-    expect(partView(ru, parts.find((p) => p.attrs.buy === "coil")!).title).toMatch(/^Coil \d+′? ?\d*[⅛¼⅜½⅝¾⅞]?″$/);
+    expect(partView(ru, parts.find((p) => p.attrs.buy === "coil")!).title).toMatch(/^Coil \d+′? ?\d*( ?\d+\/\d+)?″$/);
     const caps = parts.filter((p) => p.attrs.part === "end_cap").map((p) => partView(ru, p, "ftin", { side: true }).title);
     expect(caps.sort()).toEqual(["5″ K-Style End Cap – Left", "5″ K-Style End Cap – Right"]);
     // the estimate and the price list have one item for both: no side in the line's name
