@@ -117,7 +117,7 @@ describe("nested corners: the whole app (#4098)", () => {
     "app/expense/new.tsx": 1, // exception 3: the receipt photo on the ground (the form has no card, DS §11 п.17)
   };
   // the module's own list (DS §6.1а; the Gutters chat takes them, #4098): only shrinks
-  const MODULE_LEFT: Record<string, number> = { "modules/gutters/draw/DrawScreen.tsx": 6, "modules/gutters/draw/EmptyHelp.tsx": 1 };
+  const MODULE_LEFT: Record<string, number> = { "modules/gutters/draw/DrawScreen.tsx": 6 };
   const files = ["app", "features", "ui", "nav", "modules"].flatMap(walk);
   it("no fixed corner outside the named places", () => {
     const over = files.map((f) => [f, fixedIn(f), ALLOWED[f] ?? MODULE_LEFT[f] ?? 0] as const).filter(([, n, max]) => n > max);
