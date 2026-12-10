@@ -53,7 +53,7 @@ exports.run = async (h) => {
   // «Поставить»: the downspout is back (automatic), the warning is gone — on the phone a press on the one-line banner, from 820 its word (#4028)
   if ((await tid("draw-ds-short-more").count()) > 0) await warn.click();
   else await tid("draw-ds-short-action").getByRole("button").click();
-  await dsCount(1, "«Поставить downspout» puts the downspout back");
+  await dsCount(1, "«Поставить» puts the downspout back");
   await p.getByTestId("draw-ds-short").first().waitFor({ state: "detached", timeout: 5000 });
   const back = (await els()).find((e) => e.kind === "downspout");
   h.expect(back.attrs.auto === true, "the downspout put back is automatic (the same rule)");
