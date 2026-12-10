@@ -91,3 +91,49 @@ describe("addedLines", () => {
     expect(addedLines("@@ -3,0 +4,2 @@\n+a\n+b\n@@ -9 +11 @@\n-x\n+y\n@@ -20,2 +22,0 @@\n-z\n-w")).toEqual([4, 5, 11]);
   });
 });
+
+// #4071: the guard runs in `npm run check` with the branch's base on origin/main (three times red only on CI: CHECKS §9 №90, №110, №157)
+describe("scenario guard in npm run check (#4071)", () => {
+  const { readFileSync, mkdtempSync, writeFileSync, mkdirSync } = require("node:fs") as typeof import("node:fs");
+  const { join } = require("node:path") as typeof import("node:path");
+  const { tmpdir } = require("node:os") as typeof import("node:os");
+  const { execFileSync, spawnSync } = require("node:child_process") as typeof import("node:child_process");
+  const ROOT = join(__dirname, "..", "..", "..");
+  const LOCAL = join(ROOT, "scripts", "scenarioLocal.cjs");
+  const run = (cwd: string) => spawnSync(process.execPath, [LOCAL], { cwd, encoding: "utf8", env: { ...process.env, SCENARIO_CWD: cwd, BASE_SHA: "" } });
+  const repo = () => {
+    const d = mkdtempSync(join(tmpdir(), "scn-"));
+    const g = (...a: string[]) => execFileSync("git", a, { cwd: d, stdio: "ignore" });
+    g("init", "-q", "-b", "main");
+    g("config", "user.email", "t@t");
+    g("config", "user.name", "t");
+    mkdirSync(join(d, "docs", "specs"), { recursive: true });
+    writeFileSync(join(d, "docs", "specs", "33-x.md"), OLD);
+    g("add", ".");
+    g("commit", "-qm", "base");
+    return { d, g };
+  };
+
+  it("`check` in the root package.json calls `check:scenarios`, and that runs scenarioLocal.cjs", () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> };
+    expect(pkg.scripts.check).toMatch(/npm run check:scenarios/);
+    expect(pkg.scripts["check:scenarios"]).toBe("node scripts/scenarioLocal.cjs");
+  });
+  it("no origin/main — a loud warning and exit 0 (never a silent pass)", () => {
+    const { d } = repo();
+    const r = run(d);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/сторож сценариев пропущен: нет origin\/main/);
+  });
+  it("with origin/main: a new section without scenarios is red, with С1 — ok", () => {
+    const { d, g } = repo();
+    g("update-ref", "refs/remotes/origin/main", "HEAD");
+    writeFileSync(join(d, "docs", "specs", "33-x.md"), `${OLD}\n## 2. New\nno scenarios here\n`);
+    g("commit", "-qam", "bad");
+    expect(run(d).status).toBe(1);
+    writeFileSync(join(d, "docs", "specs", "33-x.md"), `${OLD}\n## 2. New\n${SC}\n`);
+    g("commit", "-qam", "good");
+    const ok = run(d);
+    expect([ok.status, ok.stdout.includes("ok: сценарии С1")]).toEqual([0, true]);
+  });
+});
