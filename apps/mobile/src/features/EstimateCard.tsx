@@ -485,6 +485,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
       second={second ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
       filledBelow={onSign}
+      // the second is «Подписать здесь» on «Смета» and «Смета» on «Подпись на месте»: one layout for both, the strip stands still
+      layoutLabels={signHere ? [t("proto.est.second.signHere"), t("proto.est.sec.doc")] : undefined}
     />
   );
 
@@ -540,7 +542,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         }}
         // DS §12.13.0 part 2 (#4015 PR 5): the status and ONE fact of what next under the work's title («ⓘ Отправлена · Нет ответа
         // 5 дн») — what stood as the reason under the step; the sum moved to the summary (it was said here and on the step)
-        subtitle={step?.reason}
+        // no step (signed and planned, declined): the day it was signed — the status always stands as one line under the title
+        subtitle={step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
         statusLine
         contact={contact}
         summary={summary}

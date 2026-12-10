@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { component, layout, space } from "@octo/design-tokens";
-import { buttonNeed, buttonPairLayout, fieldRowLayout, pairOrder, pairShell } from "../src/ui/pairLayout";
+import { buttonNeed, buttonPairLayout, fieldRowLayout, pairLabels, pairOrder, pairShell } from "../src/ui/pairLayout";
 
 const PHONE = 390 - space[4] * 2; // the content of a 390 phone (the screen's gutters)
 
@@ -153,5 +153,21 @@ describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () =
     expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(2);
     expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
     expect(read("app/visit/[id].tsx")).toMatch(/equal=\{!!step\.outline/);
+  });
+});
+
+// #4015 PR 5: a pair whose second changes with the place keeps one layout (the estimate's «Подписать здесь» ↔ «Смета»)
+describe("pairLabels (#4015 PR 5)", () => {
+  const sign = [{ label: "Напомнить" }, { label: "Смета" }];
+  it("the second stands in for the longest of the place's seconds", () => {
+    expect(pairLabels(sign, ["Подписать здесь", "Смета"])[1].label).toBe("Подписать здесь");
+  });
+  it("both sections — the same layout at 390 (a card's inner width)", () => {
+    const doc = [{ label: "Напомнить" }, { label: "Подписать здесь" }];
+    const opts = ["Подписать здесь", "Смета"];
+    expect(buttonPairLayout(pairLabels(sign, opts), 326, { fill: true })).toBe(buttonPairLayout(pairLabels(doc, opts), 326, { fill: true }));
+  });
+  it("no other labels — as given", () => {
+    expect(pairLabels(sign)).toEqual(sign);
   });
 });
