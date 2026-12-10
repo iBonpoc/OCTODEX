@@ -59,7 +59,7 @@ exports.run = async (h) => {
   // technician: no «Напомнить»
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go(`/invoice/${inv.id}`);
-  // the row of icons is there (PDF at least; «⋯» is the director's only — #2350)
-  await p.getByTestId("invoice-screen-actions").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // the summary is there (the sum once; #4015 PR 4 — the head has no row of icons any more)
+  await p.getByTestId("invoice-balance").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await invRemindCount(p)) === 0, "tech: no «Напомнить» (neither the main step nor the icon)");
 };
