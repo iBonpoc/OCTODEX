@@ -4727,6 +4727,7 @@ export const ru = {
   "mod.gutters.shop.dsNote": "Offset — отрезок downspout между верхними elbows (от gutter к стене). Места по эскизу — сверить на объекте.",
   "mod.gutters.shop.miterRow": "угол {deg}° ({kind}) — режется на месте",
   "mod.gutters.shop.b.planTag": "Метка {tag} на плане",
+  "mod.gutters.shop.b.planTags": "Метки {tag} на плане",
   "mod.gutters.shop.b.cut": "Рез {deg}° с каждой стороны",
   "mod.gutters.shop.b.coil": "{len} + {ft} ft запас на вид gutter",
   "mod.gutters.shop.b.coilNone": "{len}, без запаса",

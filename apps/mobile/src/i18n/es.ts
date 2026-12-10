@@ -4727,6 +4727,7 @@ export const es: Dict = {
   "mod.gutters.shop.dsNote": "Desvío = tramo de bajante entre los codos superiores (del gutter a la pared). Ubicaciones según croquis: verificar en obra.",
   "mod.gutters.shop.miterRow": "inglete {kind} {deg}° — cortado en obra",
   "mod.gutters.shop.b.planTag": "Marca {tag} del plano",
+  "mod.gutters.shop.b.planTags": "Marcas {tag} del plano",
   "mod.gutters.shop.b.cut": "Corte de {deg}° por lado",
   "mod.gutters.shop.b.coil": "{len} + {ft} pies de merma por tipo de gutter",
   "mod.gutters.shop.b.coilNone": "{len}, sin merma",
