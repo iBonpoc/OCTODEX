@@ -30,3 +30,11 @@ export function headSummaryParts(p: { figure?: string; main?: SummaryStep | null
 
 /** the figure is a sum without its cents on a button: the button says only the step («Принять оплату», not «· $1,840.00») */
 export const stepWords = (label: string) => label.replace(/\s*·\s*[$€£][\d,.\s]+$/, "").trim();
+
+/**
+ * #4114 п.2 (DS §12.13.0 ч.4, design-review 10.12): from 820 (`wide`) a step without the sum's card is not wider than a form
+ * (`formMax`), on the left edge; inside the card the card bounds the row; on the phone — the whole width (`undefined`).
+ */
+export function summaryPairMax(o: { wide: boolean; plate: boolean; formMax: number }): number | undefined {
+  return o.wide && !o.plate ? o.formMax : undefined;
+}

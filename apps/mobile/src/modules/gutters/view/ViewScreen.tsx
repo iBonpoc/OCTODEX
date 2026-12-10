@@ -47,6 +47,7 @@ import { NowCard } from "@/ui/nowCard";
 import { MeasurePhotos } from "../draw/Photos";
 import { toMeasurement } from "../geometry";
 import { measurementTotal } from "../estimate";
+import { noPriceBanner } from "./noPriceBanner";
 import { dsLine, PART_WORDS, partName, partQty, partView, sizeText } from "../prices";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { LinkSheet } from "../draw/LinkSheet";
@@ -119,6 +120,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
   const preview = useMemo(() => (parts.length ? measurementTotal(parts, store.db.catalog) : null), [parts, store.db.catalog]); // #4133: the estimate's own lines, never sample rates
   const money$ = canSeeClientMoney(store.role);
+  const priceBanner = noPriceBanner(store.role, preview?.noPrice ?? 0); // #3459
   const action = m ? estimateAction(store.db, m, drawing.runs.length > 0) : ({ kind: "none" } as const);
   const estimates = m ? store.db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, m.id)))) : [];
   const [linkOpen, setLinkOpen] = useState(false);
@@ -364,6 +366,11 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           // «Показать» (design review 79-2 №4): the canvas with «Проверка чертежа» open, not a bare canvas; one finding — said here already
           <Banner tone="warn" testID="view-checks" title={t("mod.gutters.check.viewRow", { n: hints.length })} hint={hints.length === 1 ? hintText(t, hints[0]!, drawing, fmt).title : undefined} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.check.show"), onPress: showChecks } : undefined} />
         ) : null}
+        {/* #3459: the technician has no sum on the card — he is told only that the office sets the prices (no «Цены»: he cannot change
+            them); one banner at a time (DS Б9): after the question and the checks */}
+        {priceBanner?.tone === "info" && !(ask && (action.kind === "make" || action.kind === "update")) && !hints.length ? (
+          <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
+        ) : null}
         {/* the drawing whole — to look at only: no gestures, nothing to tap */}
         <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
           {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
@@ -464,9 +471,13 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
               <T v="caption" tone="mut">{t("mod.gutters.draw.moneyCaption")}</T>
               <T v="heading" w="bold" tabular>{money(preview.totalCents)}</T>
             </View>
-            <T v="micro" tone="mut">{t("mod.gutters.draw.totalNote")}</T>
-            {/* #4133: a part with no price in the list is not in the sum — said beside it, never a sample rate instead */}
-            {preview.noPrice ? <View testID="view-total-noprice"><T v="micro" tone="mut">{t("mod.gutters.view.noPriceN", { n: preview.noPrice })}</T></View> : null}
+            {/* #3459 (design review): «Примерно… по прайсу компании» argued with $0.00 and the warning — not shown while lines have no price */}
+            {priceBanner?.tone === "warn" ? null : <T v="micro" tone="mut">{t("mod.gutters.draw.totalNote")}</T>}
+            {/* #4133: a line with no price is not in the sum. #3459 (variant B): the estimate comes out without those lines — said where the sum is, before «Открыть смету»; «Цены» to the
+                module's prices for those who change them (view/noPriceBanner.ts) */}
+            {priceBanner?.tone === "warn" ? (
+              <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={{ label: t("mod.gutters.pr.open"), onPress: () => router.push("/module/gutters/prices" as Href) }} />
+            ) : null}
           </Card>
         ) : null}
 

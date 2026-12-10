@@ -199,9 +199,10 @@ export function WindowsSection() {
         onClose={() => { setEdited(false); close(); }}
         dirty={edited}
         onSave={() => { setEdited(false); close(); }}
-        footer={<CloseSaveRow onSave={() => { setEdited(false); close(); }} />}
+        footer={<CloseSaveRow dirty={edited} onSave={() => { setEdited(false); close(); }} />}
       >
         <T v="body">{t("ds.sheet.closeSaveBody")}</T>
+        {/* #4120: «Сохранить» stays grey (`idle`) until an edit (DS §7.4) */}
         <ToggleRow testID="showcase-close-save-edit" value={edited} onChange={setEdited} label={t("ds.sheet.closeSaveEdit")} />
       </Sheet>
       <Sheet visible={open === "fit"} onClose={close} title={t("ds.sheet.fit")}>
@@ -264,7 +265,7 @@ export function WindowsSection() {
 }
 
 /** the row of a sheet with «Закрыть | Сохранить» (DS §7.3): «Закрыть» asks the sheet to close its own way (the question when `dirty`) */
-function CloseSaveRow({ onSave }: { onSave: () => void }) {
+function CloseSaveRow({ onSave, dirty }: { onSave: () => void; dirty: boolean }) {
   const { t } = useI18n();
   const sheetClose = useSheetClose();
   return (
@@ -273,7 +274,7 @@ function CloseSaveRow({ onSave }: { onSave: () => void }) {
         <Button label={t("ds.sheet.close")} variant="secondary" size="bar" full onPress={() => sheetClose?.()} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Button label={t("ds.sheet.save")} size="bar" full onPress={onSave} />
+        <Button testID="showcase-close-save-save" label={t("ds.sheet.save")} size="bar" full idle={!dirty} onPress={onSave} />
       </View>
     </View>
   );

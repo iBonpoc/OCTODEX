@@ -48,6 +48,7 @@ export function Button({
   size,
   icon,
   disabled,
+  idle,
   full,
   style,
   accessibilityLabel,
@@ -72,6 +73,8 @@ export function Button({
   size?: "sm" | "md" | "phone" | "bar";
   icon?: IconKey;
   disabled?: boolean;
+  /** nothing to do yet (DS §7.4, #4120): not pressable and grey (`surf2`, `mut`) — not the yellow dimmed; e.g. «Сохранить» before an edit */
+  idle?: boolean;
   full?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
@@ -83,14 +86,20 @@ export function Button({
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
-  const bg =
-    variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
-  const fg = variant === "primary" ? c.onAcc : variant === "secondary" ? c.accText : variant === "danger" ? c.status.bad.on : c.ink;
+  // DS §7.4 (#4120): the main one with nothing to do yet (`idle`, «Сохранить» before an edit) is the cell `surf2` with `mut` words in
+  // both themes — the yellow under `dimOpacity` read as off in the light theme and as on (a dull gold) in the dark one. A main one
+  // switched off while busy (sending) keeps its yellow — only `idle` greys it
+  const off = !!idle && variant === "primary";
+  const bg = off
+    ? c.surf2
+    : variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
+  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? c.accText : variant === "danger" ? c.status.bad.on : c.ink;
   return (
     <Press
       testID={testID}
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || idle}
+      undimmed={off}
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : undefined}
       accessibilityRole="button"
@@ -107,7 +116,7 @@ export function Button({
           // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
           // #2363 F36: the yellow fill looks the same in both themes, the dark `accEdge` line in the light one is gone —
           // except under the system's «Повышение контраста» (#2935 п.2): then the yellow fill gets its `accEdge` back
-          ...(variant === "primary"
+          ...(variant === "primary" && !off
             ? accEdgeFrame(c, highContrast)
             : variant === "outline"
               ? { borderWidth: component.hairline, borderColor: c.dash }
