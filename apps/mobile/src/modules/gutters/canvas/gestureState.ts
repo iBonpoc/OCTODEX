@@ -91,6 +91,16 @@ export function pinchFrame(st: LiveState, e: { scaleChange: number; numberOfPoin
   return null;
 }
 
+/**
+ * #4065 (spec 33 П42): an iPad with a trackpad or a mouse — iOS sends two fingers on the trackpad, its pinch and the mouse wheel to the
+ * canvas's gestures with NO touches (numberOfPointers 0; pointerType then reads TOUCH: there is no touch to ask). A frame with no touches,
+ * where it is on (`on`: iOS only — the web's wheel is #4058's own), counts as `need` fingers; a finger's frame is as before.
+ */
+export function trackpadFrame<E extends { numberOfPointers: number }>(e: E, need: number, on: boolean): E {
+  "worklet";
+  return on && e.numberOfPointers === 0 ? { ...e, numberOfPointers: need } : e;
+}
+
 /** one frame of the pan: the fingers' centre moves (`need` fingers or more: 2 where one finger draws, 1 on a canvas that only looks) */
 export function panFrame(st: LiveState, e: { changeX: number; changeY: number; numberOfPointers: number }, need: number): Tf | null {
   "worklet";
