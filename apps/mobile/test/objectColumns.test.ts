@@ -21,3 +21,13 @@ describe("objectColumns (#4015)", () => {
     expect(layout.sidePanel).toBe(component.panelW);
   });
 });
+
+// #4114 п.1 (DS §12.12 «Десктоп»): in the two columns the right one holds the client's row over the summary; the left has no row then
+describe("ObjectScreen: the client's row moves to the right column (#4114)", () => {
+  it("the side node is the contact, then the summary; the left top drops the contact when aside", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../src/ui/templates/ObjectScreen.tsx", import.meta.url), "utf8");
+    expect(src).toMatch(/node: <>\{p\.contact \?\? null\}\{p\.summary\}<\/>/);
+    expect(src).toMatch(/\{aside \? null : p\.contact \?\? null\}/);
+  });
+});
