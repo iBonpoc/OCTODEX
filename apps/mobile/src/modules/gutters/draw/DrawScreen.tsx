@@ -23,6 +23,7 @@ import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture 
 import { computeGutterParts, resolveGutterRules } from "@octo/estimating-engine";
 import { breakpoint, component, drawing as dt, motion, radius, size as sizes, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
+import { propertyTitle } from "@/features/properties";
 import { useI18n } from "@/i18n";
 import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -1756,7 +1757,7 @@ function DrawCanvas() {
             ) : addr ? (
               // linked to a client's address (LinkSheet): that address, it opens the property
               <View testID="draw-place" style={{ flexShrink: 1 }}>
-                <NameButton icon="pin" label={addr.address} onPress={() => router.push(`/property/${addr.id}`)} />
+                <NameButton icon="pin" label={propertyTitle(addr)} onPress={() => router.push(`/property/${addr.id}`)} />
               </View>
             ) : inStore && !leadId && !inStore.propertyId ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
