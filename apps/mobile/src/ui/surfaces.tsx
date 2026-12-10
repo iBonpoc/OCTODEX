@@ -418,7 +418,7 @@ export function useNavInsets(path?: string) {
  * Phone: more than 3 levels fold into "⌂ › … › Parent"; "…" opens the hidden levels as a menu.
  * The parent keeps the "Back to …" name (screen readers, the e2e runs).
  */
-function Breadcrumbs({ trail, current, go }: { trail: Crumb[]; current?: string; go: (href: string) => void }) {
+function Breadcrumbs({ trail, current, go, parentIsBack = true }: { trail: Crumb[]; current?: string; go: (href: string) => void; /** false when «‹» goes by history (#4015 PR 3): the trail is a map then, its parent is «Перейти: …» — one «Назад» on the screen */ parentIsBack?: boolean }) {
   const { c } = useTheme();
   const { t } = useI18n();
   const { wide } = useDevice();
@@ -438,7 +438,7 @@ function Breadcrumbs({ trail, current, go }: { trail: Crumb[]; current?: string;
         onPress={() => go(cr.href)}
         visibleHeight={component.dockBtn}
         accessibilityRole="button"
-        accessibilityLabel={isParent ? t("nav.backTo", { to: name }) : t("nav.goTo", { to: name })}
+        accessibilityLabel={isParent && parentIsBack ? t("nav.backTo", { to: name }) : t("nav.goTo", { to: name })}
         containerStyle={{ flexShrink: 1, minWidth: 0 }}
       >
         <RowView gap={space[1]} style={{ height: component.dockBtn, maxWidth: component.crumbMax }}>
@@ -729,8 +729,8 @@ export function Screen({
     : null;
   const addressRow = hasUp ? (
           <RowView style={{ justifyContent: "space-between", minHeight: size.hitMin, gap: space[2] }}>
-            {/* with history the one «‹ <where you came from>» stands alone on every width — no trail, no second «‹» (#4015 PR 3, #3228) */}
-            {pinned && up && !prev ? (
+            {/* from 820 the round «‹» goes the same way as the phone's — by history when there is one (#4015 PR 3) */}
+            {pinned && up ? (
               <Press
                 onPress={goUp}
                 visibleHeight={component.button.md}
@@ -742,8 +742,8 @@ export function Screen({
               </Press>
             ) : null}
             {/* DS §12.11 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
-            {trail.length && wide && !prev ? (
-              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} />
+            {trail.length && wide ? (
+              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} parentIsBack={!prev} />
             ) : (
               <Press
                 onPress={goUp}
