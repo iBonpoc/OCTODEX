@@ -1,5 +1,5 @@
 /**
- * e2e 4102 — #4094 (founder, #4092; spec 33 П41): the window of a line never moves the drawing. «Чертёж не должен смещаться, когда
+ * e2e 4104 — #4094 (founder, #4092; spec 33 П41): the window of a line never moves the drawing. «Чертёж не должен смещаться, когда
  * открывается окно… появилось окно, потом оно закрылось, и я глазами остался там же, где я и был». #4068 moved the canvas up so the
  * picked gutter stood above the window — gone. A gutter low on the canvas (where the window comes up on the phone); its window opens —
  * the gutter stays where it was, the same size; the window closes — still there. Wider (820/1280) the properties are in the side panel:
