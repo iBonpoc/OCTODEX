@@ -3040,6 +3040,8 @@ export const es: Dict = {
   "ds.btn.iconButton": "Llamar",
   "ds.btn.iconButtonActive": "Favorito",
   "ds.btn.toggle": "Pulsa: activado / desactivado",
+  "ds.btn.iconTurn": "Brújula, icono girado",
+  "ds.btn.iconTurnNote": "iconTurn — el icono girado según el ángulo de la vista (brújula de un dibujo). Pulsa: 36° / 0°",
   "ds.btn.fabNote": "«＋» en el encabezado en todos los anchos: un círculo de {h}, sin palabra",
   "empty.filter": "Nada en este filtro",
   "empty.filterReset": "Restablecer filtro",
