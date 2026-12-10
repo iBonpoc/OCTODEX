@@ -4540,7 +4540,7 @@ export const es: Dict = {
   "mod.gutters.attr.wk.pipe_cleat_masonry": "Pipe cleat + anchors",
   "mod.gutters.attr.none": "Toque un gutter o un bajante para ver sus detalles aquí",
   "mod.gutters.photo.measurement": "Fotos de la medición",
-  "mod.gutters.photo.element": "Fotos de esta parte",
+  "mod.gutters.photo.element": "Fotos para la cuadrilla",
   "mod.gutters.photo.open": "Fotos",
   // M8b (spec 33 П23.8): «Смета» from the measurement
   "mod.gutters.est.make": "Hacer presupuesto",
