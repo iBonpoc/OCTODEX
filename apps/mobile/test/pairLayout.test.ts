@@ -24,6 +24,10 @@ describe("unit:pairLayout — two buttons", () => {
     expect(buttonPairLayout([{ label: "Save" }, { label: long }], layout.formMax - 1)).toBe("column");
     expect(buttonPairLayout([{ label: "x".repeat(component.pair.labelMax) }, { label: "Ok" }], layout.formMax - 1)).toBe("row");
     expect(buttonPairLayout([{ label: "Save" }, { label: long }], 2000)).toBe("words");
+    // #4015 / DS §12.13.0 п.4: the summary's pair is the whole width on 820 too — halves, never «by words»
+    expect(buttonPairLayout([{ label: "Напомнить" }, { label: "Принять оплату" }], 684, { fill: true })).toBe("row");
+    expect(buttonPairLayout([{ label: "Напомнить" }, { label: "Принять оплату" }], 684)).toBe("words");
+    expect(buttonPairLayout([{ label: "Напомнить" }], 684, { fill: true })).toBe("column");
   });
   it("one, three or none — never a pair", () => {
     expect(buttonPairLayout([{ label: "Save" }], PHONE)).toBe("column");

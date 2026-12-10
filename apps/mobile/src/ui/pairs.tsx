@@ -17,7 +17,10 @@ type ButtonProps = ComponentProps<typeof Button>;
  * («☎», «✎»). A long label or a narrow screen — the column, `main` on top (the icon then at the end of the second's row). One button
  * (no `second`) — the whole width. The screen does not choose: the rule is here.
  */
-export function ButtonPair({ main, second, icon, equal = false, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
+export function ButtonPair({ main, second, icon, equal = false, fill = false, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
+  /** the whole width on any width — halves (or the column when the labels do not fit them), never «by words» from 560 (DS §12.13.0
+   *  п.4 «парой во всю ширину», #4020: the object's summary) */
+  fill?: boolean;
   /** two equal ones, no preferred (two «secondary», an outline main): the reading order stays (pairOrder, DS §7.4). Said by the place,
    *  not guessed from the variants (#3780, code-review #3666: a NowCard with an outline main would flip) */
   equal?: boolean;
@@ -26,7 +29,7 @@ export function ButtonPair({ main, second, icon, equal = false, testID, ids }: {
   const both = second ? [main, second] : [main];
   // the round icon takes its 40 and a gap out of the row first
   const reserve = icon ? component.roundButton.header + space[2] : 0;
-  const how = buttonPairLayout(both.map((b) => ({ label: b.label, icon: !!b.icon })), w ? w - reserve : w);
+  const how = buttonPairLayout(both.map((b) => ({ label: b.label, icon: !!b.icon })), w ? w - reserve : w, { fill });
   // the web knows the width before the first paint: measured there, the pair is never hidden (and a press never waits for it)
   const box = useRef<ComponentRef<typeof View>>(null);
   useLayoutEffect(() => {
