@@ -38,7 +38,9 @@ export function EmptyHelp({ lineIcon, dsIcon, fine = finePointer(), cols = 1 }: 
             </RowView>
           </View>
         ))}
-        {two ? null : <T v="caption" tone="mut">{t(k("more"))}</T>}
+        <View style={two ? { width: "100%" } : undefined}>
+          <T v="caption" tone="mut">{t(k("more"))}</T>
+        </View>
       </View>
     </View>
   );
