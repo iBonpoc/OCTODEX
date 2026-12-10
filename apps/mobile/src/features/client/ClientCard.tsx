@@ -10,13 +10,13 @@
  * Built on `ObjectScreen` (src/ui/templates) — nothing of its own. Business rules are only called.
  */
 import { useMemo, useState } from "react";
-import { Linking } from "react-native";
+import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
 import type { Customer, CustomerStatus, Person, Property } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { archiveOwes, canArchive, canServe, clientStatusChip, noLateCallsNow, statusChoices, tagLabel, tagsOf } from "@/features/clients";
+import { archiveOwes, canArchive, canSeeClientMoney, canServe, clientStatusChip, noLateCallsNow, statusChoices, tagLabel, tagsOf } from "@/features/clients";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
@@ -27,7 +27,7 @@ import { clientSectionKeys, jobChain, type ClientMainStep, type ClientSectionKey
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { ClientContacts } from "@/features/client/ClientContacts";
-import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
+import { ClientEstimates, ClientLog, ClientMoney, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
@@ -35,9 +35,15 @@ import { cleanPhone, mailtoHref } from "@/features/contactLinks";
 import { propertyMapQuery } from "@/features/properties";
 import { fabItems } from "@/nav/sections";
 import { StatusPicker } from "@/ui/listCard";
+import { space } from "@octo/design-tokens";
+import { T } from "@/ui/primitives";
+import { ContactRow } from "@/ui/contactRow";
+import type { ContactAction } from "@/ui/listCardLayout";
+import { HeadSummary } from "@/ui/headSummary";
+import { Sheet } from "@/ui/overlays";
+import { clientContactLine, clientHeadFigure } from "@/features/client/clientHead";
 import { useToast } from "@/ui/overlays";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
-import type { IconRowItem } from "@/ui/iconRow";
 
 const SECTION_LABEL: Record<ClientSectionKey, DictKey> = {
   overview: "client.tab.overview",
@@ -60,13 +66,13 @@ export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" 
 export function ClientObject({ c, section, onSection, back }: { c: Customer; section: ClientSectionKey; onSection: (k: ClientSectionKey) => void; back: () => void }) {
   const store = useStore();
   const { db, role } = store;
-  const { t, money } = useI18n();
+  const { t, money, moneyWhole } = useI18n();
   const toast = useToast();
   const f = useClientFacts(c);
   const { r, office, status } = f;
   const dial = useDialThenAsk();
   const [picking, setPicking] = useState(false);
-  const [sheet, setSheet] = useState<null | "tags" | "status" | "people">(null);
+  const [sheet, setSheet] = useState<null | "tags" | "status" | "people" | "contacts">(null);
   const [calling, setCalling] = useState<CallPreset | null>(null);
   const [writing, setWriting] = useState<MessagePreset | null>(null);
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
@@ -91,15 +97,23 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const measureAct = canServe(db, c.id) ? clientMeasureAction(db, role, clientPlaceCtx(db, c.id, r.leadIds, r.properties)) : undefined;
   const measureActs = measureAct ? [measureAct] : [];
   const measure = useModulePress(measureActs);
-  /** v2 «быстрые действия»: five icons 44 with their words — one order on every object (#2995): Позвонить · SMS · Почта · Маршрут · Замер;
-   *  what cannot be done is dimmed with the reason (VoiceOver) */
-  const quick: IconRowItem[] = [
-    { icon: "phone", label: t("client.call"), a11y: `${t("client.call")} ${c.name}`, onPress: call, testID: "client-call", disabled: !tel, reason: t("w2b.client.noPhone") },
-    { icon: "message", label: t("cc.sms"), a11y: `${t("cc.sms")} ${c.name}`, onPress: () => sms(), testID: "client-write", disabled: !tel || !main, reason: t("w2b.client.noPhone") },
-    { icon: "mail", label: t("cl6.writeMail"), a11y: `${t("cl6.writeMail")} ${c.name}`, onPress: () => mail && Linking.openURL(mail).catch(() => {}), testID: "client-mail", disabled: !mail, reason: t("w2b.client.noMail") },
-    { icon: "route", label: t("client.route"), a11y: place ? `${t("client.route")}: ${place.address}` : t("client.route"), onPress: () => place && route(place), testID: "client-route", disabled: !place, reason: t("w2b.client.noPlace") },
-    ...(measureAct ? [{ icon: "measure" as const, label: t("w2b.client.measure"), a11y: `${t("w2b.client.measure")}: ${c.name}`, onPress: () => measure.press(measureAct), testID: "client-measure" }] : []),
-  ];
+  // DS §12.13.0 part 3 (#4015 PR 8): no row of quick icons — ☎ · SMS · route are the contact row's circles, «Почта» is in «⋯»,
+  // «Замер» in «＋» (as the job, #4085). The row's tap opens the contacts by person (the «⌄» panel is gone, part 2)
+  const line = clientContactLine({ phone: c.phone?.trim() || undefined, email: c.email?.trim() || undefined, address: place?.address });
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : place ? route(place) : undefined);
+  const contact = line ? (
+    <ContactRow
+      testID="client-contact"
+      title={line.title}
+      subtitle={line.subtitle}
+      kind="person"
+      route
+      contact={{ phone: tel || undefined, addr: place ? propertyMapQuery(place) : undefined }}
+      onContact={onContact}
+      onOpen={() => setSheet("contacts")}
+      onAddPhone={office ? () => router.push(`/client/edit?id=${c.id}`) : undefined}
+    />
+  ) : null;
 
   /* ---------- status ---------- */
   const statusOptions = statusChoices(status, role);
@@ -145,21 +159,55 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         }
       })();
 
+  // DS §12.13.0 part 4: the sum only when the client owes (whole dollars, an overview), its quiet line — why this step; the step
+  // the whole width; no debt — the step alone, no card. The «Сейчас» card stands in «Обзор» now, without the step (nothing twice)
+  const owesNow = clientHeadFigure(archiveOwes(db, c.id), canSeeClientMoney(role));
+  const summary =
+    mainStep || owesNow !== undefined ? (
+      <HeadSummary
+        testID="client-summary"
+        label={owesNow !== undefined ? t("client.owes") : undefined}
+        figure={owesNow !== undefined ? moneyWhole(owesNow) : undefined}
+        note={owesNow !== undefined ? mainStep?.reason : undefined}
+        main={mainStep ? { label: mainStep.label, outline: mainStep.outline, onPress: mainStep.onPress, testID: mainStep.testID } : null}
+      />
+    ) : null;
+  // without a sum the step's reason stands under it as a quiet line (the «Сейчас» card that said it is in «Обзор» now)
+  const stepWhy = owesNow === undefined && mainStep?.reason ? mainStep.reason : undefined;
+  const head4 =
+    summary && stepWhy ? (
+      <View style={{ gap: space[1] }}>
+        {summary}
+        <View testID="client-summary-why">
+          <T v="caption" tone="mut" numberOfLines={2}>
+            {stepWhy}
+          </T>
+        </View>
+      </View>
+    ) : (
+      summary
+    );
+
   /* ---------- «＋» and «⋯» ---------- */
   // «Не обслуживаем» (04 §12): no new estimate or job for the client — «＋» keeps the task, the note and the property
   const made = canServe(db, c.id) ? fabItems("client", role, { customerId: c.id }) : [];
+  const measureItem = measureAct ? [{ key: "measure", label: t("w2b.client.measure"), icon: "measure" as const, testID: "client-create-measure" }] : [];
   const create = office
     ? {
         a11y: t("proto.client.createFor", { name: c.name }),
         items: [
           ...made.map((i) => ({ key: i.id, label: t(i.label), icon: i.icon, testID: `client-create-${i.id}` })),
+          ...measureItem,
           { key: "task", label: t("task.new"), icon: "check" as const, testID: "client-create-task" },
           { key: "note", label: t("proto.client.note"), icon: "note" as const, testID: "client-create-note" },
           { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
         ],
       }
-    : undefined;
+    : measureAct
+      ? { a11y: t("proto.client.createFor", { name: c.name }), items: measureItem }
+      : undefined;
   const onCreate = (k: string) => {
+    if (k === "measure" && measureAct) return measure.press(measureAct);
     const item = made.find((i) => i.id === k);
     if (item?.href) return router.push(item.href as Href);
     if (k === "task") return setTaskEdit({ subjectType: "customer", subjectId: c.id, title: "", assigneeId: db.me });
@@ -175,12 +223,14 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           { key: "people", label: t("client.people"), icon: "users" as const, testID: "client-act-people" },
         ]
       : []),
+    ...(mail ? [{ key: "mail", label: t("cl6.writeMail"), icon: "mail" as const, testID: "client-act-mail" }] : []),
     ...(look === "line" ? [{ key: "history", label: t("line.history"), icon: "history" as const, testID: "client-act-history" }] : []),
     ...lookItems(look, t, "client"),
   ];
   const onMore = (k: string) => {
     if (k === "look.plain" || k === "look.line") return setLook(k === "look.line" ? "line" : "plain");
     if (k === "history") return setPanel("log");
+    if (k === "mail") return mail && Linking.openURL(mail).catch(() => {});
     if (k === "edit") router.push(`/client/edit?id=${c.id}`);
     else if (k === "status") setPicking(true);
     else if (k === "tags" || k === "people") setSheet(k);
@@ -219,11 +269,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     ) : current === "log" ? (
       <ClientLog c={c} f={f} />
     ) : (
-      <ClientOverview c={c} f={f} onSection={onSection} />
+      <ClientOverview c={c} f={f} onSection={onSection} withNow />
     );
   // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   const statusWord = status === "active" ? t("w2b.client.active") : t(chip.l);
 
+  // DS §12.13.0 part 2: one line under the name — the status (its colour, pressed — the choice) · the first tag; no column right
+  const tagLine = headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1)[0]?.label;
   return (
     <>
       <ObjectScreen<ClientSectionKey>
@@ -241,18 +293,18 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           // the line right of the rule (DS «Клиент · VIP», the founder 21.11 «нет разделения Клиент · VIP»): what it is and its first
           // tag — never «VIP · Постоя…»; all of them are in «⋯ Метки»
           // #3023 (founder: «дублируется слово клиент»): no kind word — «‹ Клиенты» says it; the first tag only
-          meta: headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1),
-          details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} />,
-          // v2 «⌄ в свёрнутой»: the contacts, one row 48 each, over the page
-          contacts: <ClientContacts c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} />,
           onEdit: office ? () => router.push(`/client/edit?id=${c.id}`) : undefined,
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
           labels: { expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }), edit: t("ue.edit") },
         }}
-        actions={quick}
+        subtitle={tagLine}
+        statusLine
+        contact={contact}
+        summary={head4}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
         // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
-        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientNowCard f={f} main={mainStep} /></>}
+        // the module's measuring sheet (opened from «＋ → Замер»); the «Сейчас» card is in «Обзор» now (#4015 PR 8)
+        now={measureAct ? <>{measure.ui}</> : undefined}
         sections={look === "line" ? [] : sections}
         section={current}
         onSection={onSection}
@@ -272,6 +324,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         options={statusOptions.map((x) => ({ key: x, tone: clientStatusChip[x].s, label: t(clientStatusChip[x].l), current: x === status, enabled: x !== "archived" || canArchive(db, c.id), reason: x === "archived" ? archiveWhy : undefined, form: x === "do_not_service", hint: t(`client.stHint.${x}` as DictKey) }))}
         onPick={(k) => chooseStatus(k as CustomerStatus)}
       />
+      {/* the contact row's tap: every person's phones, the mail, the addresses (it was the «⌄» panel under the name, #4015 PR 8) */}
+      <Sheet visible={sheet === "contacts"} onClose={() => setSheet(null)} title={t("hdr.contacts")}>
+        <ClientContacts c={c} f={f} onCall={(p) => { setSheet(null); callDone(p); }} onSms={(p) => { setSheet(null); sms(p); }} onRoute={route} />
+      </Sheet>
       <PeopleSheet visible={sheet === "people"} customer={c} onClose={() => setSheet(null)} />
       <TagsSheet visible={sheet === "tags"} customer={c} onClose={() => setSheet(null)} />
       <StatusSheet visible={sheet === "status"} customer={c} preset="do_not_service" onClose={() => setSheet(null)} />

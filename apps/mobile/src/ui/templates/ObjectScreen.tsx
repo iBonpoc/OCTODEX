@@ -147,6 +147,9 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
         </T>
       </View>
     </View>
+  ) : p.statusLine && p.header.status ? (
+    // #4015 PR 8: the status alone under the name (a client without tags) — the line, not the column right of the rule
+    <View testID={`${p.testID}-subtitle`}>{objectHeadSub(p.header).line2}</View>
   ) : null;
   const top = (
     <View style={{ gap: space[4] }}>
@@ -177,7 +180,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const head = {
     kind: "object" as const,
     kicker: p.header.record,
-    sub: p.subtitle !== undefined ? undefined : p.sub ?? objectHeadSub(p.header),
+    sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? objectHeadSub(p.header),
     expand: p.header.details
       ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
       : undefined,
