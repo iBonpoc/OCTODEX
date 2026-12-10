@@ -394,7 +394,10 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           ? { label: t("sch.title"), onPress: () => router.push(`/job/schedule?jobId=${job!.id}`), reason: t("ue.toSchedule"), testID: "est-schedule-main" }
           : undefined;
   const step = mainOf();
-  const main: MainAction | undefined = step;
+  // #4015 PR 5: on «Подпись компании» the pad's own «Подписать договор» is the step — the summary does not say it a second time
+  // (on 1280 the two stood one beside the other); its cell leads back to «Смета», so the pair keeps its height
+  const main: MainAction | undefined =
+    onSign && countersign && step?.testID === "est-countersign-main" ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : step;
   // a second step goes into «⋯» on an object: «Подписать здесь» — the client is beside you
   const signSecond: MainAction | undefined = signHere && !onSign && canCountersign(db, db.me) ? { label: t("proto.est.second.signHere"), onPress: () => setSection("sign"), testID: "est-sign-here" } : undefined;
   // #4015 PR 5: on «Подпись на месте» the pair keeps its two cells (on 390 a column — one leaving would move the strip by a row,
@@ -403,7 +406,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
 
   const who = customer?.name ?? "";
   const of = (what: string) => (who ? t("proto.money.actOf", { what, who }) : what);
-  // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the phone (the work is the big title) and the address; ☎ · SMS · маршрут;
+  // DS §12.13.0 part 3 (#4015 PR 5): the client as one row — the name (the work is the big title) and the address; ☎ · SMS · маршрут;
   // the tap opens the client (it was the row of icons «Позвонить · SMS · Почта · PDF» and «Клиент › · задаток» under the name).
   // The e-mail and the PDF are in «⋯»; nothing here sends the estimate — sending is the summary's step and its sheet
   const mail = mailtoHref(customer?.email);
@@ -412,7 +415,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const contact = customer ? (
     <ContactRow
       testID="est-contact"
-      title={customer.phone || who}
+      // DS §12.13.0 п.3: the name — the big title is the work, not the person (the invoice shows the phone: its big title is the client)
+      title={who || customer.phone}
       subtitle={addr}
       initials={initialsOf(who)}
       kind="document"
