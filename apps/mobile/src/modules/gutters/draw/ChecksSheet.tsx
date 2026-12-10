@@ -6,12 +6,15 @@
  * (design review 79-2 №1: an action said and not reachable is no action);
  * the hint goes to the folded group «Отмечено так задуманным · N» at the bottom, from where it comes back the same way.
  * Never blocking: nothing here stops the estimate.
+ * #3459 PR2b (spec 79 §5.4, design-reviewer 10.12 — variant A2): lines of the estimate with no price are an item of their own group
+ * «Цены» above «Чертёж» — no «Так задумано» (a price is no hint to keep), a press opens the module's prices. Only for those who change
+ * prices (`canvasNoPrice`).
  */
 import { Platform, View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useI18n, type DictKey } from "@/i18n";
 import { Collapsible } from "@/ui/collapsible";
-import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet } from "@/ui/overlays";
 import { Icon, T } from "@/ui/primitives";
 import { Button } from "@/ui/controls";
@@ -39,8 +42,12 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
   return { title, where };
 }
 
-export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onGo, onKeep, onBack }: {
+export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, onClose, onGo, onKeep, onBack, onPrices }: {
   visible: boolean;
+  /** lines of the estimate with no price (0 — no group «Цены») */
+  noPrice?: number;
+  /** the price item pressed: the module's prices */
+  onPrices?: () => void;
   hints: DrawingHint[];
   kept: DrawingHint[];
   drawing: Pick<Drawing, "runs">;
@@ -95,6 +102,27 @@ export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onGo,
   return (
     <Sheet visible={visible} onClose={onClose} title={t(k("title"))}>
       <View style={{ gap: space[3] }} testID="draw-checks-sheet">
+        {/* the price item looks as the hints next to it on this view (a GroupRow on a phone, the warn ListRow in a Card on the web and
+            820 / 1280), with no «Так задумано»; one group head for both (DS §12.12 «Заголовок блока») */}
+        {noPrice > 0 ? (
+          <>
+            <GroupHead title={t(k("prices"))} />
+            <View testID="draw-check-prices">
+              {swipe ? (
+                <ListGroup>
+                  <GroupRow testID="draw-check-price" lead={{ icon: "warn" }} title={t("mod.gutters.view.noPriceTitle", { n: noPrice })} wrap chevron subtitle={t(k("priceHint"))} onPress={onPrices} />
+                </ListGroup>
+              ) : (
+                <Card>
+                  <View testID="draw-check-price">
+                    <ListRow left={<Icon name="warn" s={sizes.iconMd} color={c.status.warn.text} />} title={t("mod.gutters.view.noPriceTitle", { n: noPrice })} subtitle={t(k("priceHint"))} lines={2} onPress={onPrices} />
+                  </View>
+                </Card>
+              )}
+            </View>
+            <GroupHead title={t(k("drawing"))} />
+          </>
+        ) : null}
         <T v="caption" tone="mut">{t(k(swipe ? "hint" : "hintWeb"))}</T>
         {hints.length ? list(hints, false) : <T v="body" tone="mut">{t(k("none"))}</T>}
         {kept.length ? (

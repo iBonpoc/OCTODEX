@@ -4250,8 +4250,8 @@ export const ru = {
   // spec 79 (#3449): the drawing's checks
   "mod.gutters.check.row": "Проверить: {n}",
   "mod.gutters.check.title": "Проверка чертежа",
-  "mod.gutters.check.hint": "Подсказки не мешают работе. Смахните строку влево — «Так задумано».",
-  "mod.gutters.check.hintWeb": "Подсказки не мешают работе. «Так задумано» убирает подсказку в «Отмечено».",
+  "mod.gutters.check.hint": "Подсказки чертежа не мешают работе. Смахните строку влево — «Так задумано».",
+  "mod.gutters.check.hintWeb": "Подсказки чертежа не мешают работе. «Так задумано» убирает подсказку в «Отмечено».",
   "mod.gutters.check.none": "Всё в порядке",
   "mod.gutters.check.no_ds": "Нет downspout — воде некуда уйти",
   "mod.gutters.check.far_ds": "Вода идёт {len} до downspout — перепад {drop}. Добавить downspout?",
@@ -4265,6 +4265,10 @@ export const ru = {
   "mod.gutters.check.okDone": "Отмечено: так задумано",
   "mod.gutters.check.viewRow": "Проверка чертежа: {n}",
   "mod.gutters.check.show": "Показать",
+  // #3459 PR2b (spec 79 §5.4): the group «Цены» in «Проверка чертежа»
+  "mod.gutters.check.prices": "Цены",
+  "mod.gutters.check.drawing": "Чертёж",
+  "mod.gutters.check.priceHint": "Смета выйдет без них — поставьте цены",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Поставщики по группам",
   "mod.gutters.sup.hint": "У каждой группы деталей — свой поставщик: «Заказ поставщику» из работы делит материалы по ним. Новые позиции группы получают его сразу.",

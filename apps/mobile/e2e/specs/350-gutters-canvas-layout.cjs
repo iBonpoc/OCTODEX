@@ -101,7 +101,9 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   // the mark speaks about what this screen saved: one more gutter, then the queue (not empty) shows
   const b2 = await p.getByTestId("draw-surface").boundingBox();
-  await stroke([b2.x + b2.width * 0.1, b2.y + b2.height * 0.85], [b2.x + b2.width * 0.35, b2.y + b2.height * 0.85]);
+  // on the empty canvas above the summary plate: with the demo's empty price list the plate has «Проверить» too (#3459 PR2b) — a stroke at
+  // 85 % began on its «›» and opened the measurement's card
+  await stroke([b2.x + b2.width * 0.1, b2.y + b2.height * 0.65], [b2.x + b2.width * 0.35, b2.y + b2.height * 0.65]);
   await tid("draw-local").waitFor({ timeout: 8000 });
   h.expect((await tid("draw-local").getByRole("button").getAttribute("aria-label")).length > 1, "the mark has its name for the screen reader");
   await h.shot("local");

@@ -473,10 +473,11 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
             </View>
             {/* #3459 (design review): «Примерно… по прайсу компании» argued with $0.00 and the warning — not shown while lines have no price */}
             {priceBanner?.tone === "warn" ? null : <T v="micro" tone="mut">{t("mod.gutters.draw.totalNote")}</T>}
-            {/* #4133: a line with no price is not in the sum. #3459 (variant B): the estimate comes out without those lines — said where the sum is, before «Открыть смету»; «Цены» to the
+            {/* #3459 PR2b: «Открыть цены» only while the module is on, as «Показать» of the checks (the prices are read-only when it is off).
+                #4133: a line with no price is not in the sum. #3459 (variant B): the estimate comes out without those lines — said where the sum is, before «Открыть смету»; «Цены» to the
                 module's prices for those who change them (view/noPriceBanner.ts) */}
             {priceBanner?.tone === "warn" ? (
-              <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={{ label: t("mod.gutters.pr.open"), onPress: () => router.push("/module/gutters/prices" as Href) }} />
+              <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.pr.open"), onPress: () => router.push("/module/gutters/prices" as Href) } : undefined} />
             ) : null}
           </Card>
         ) : null}

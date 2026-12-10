@@ -89,6 +89,8 @@ import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff,
 import { localUndo, type GuardedUndo } from "@/data/undo";
 import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
+import { canvasNoPrice, checksCount } from "./checksPrice";
+import { measurementTotal } from "../estimate";
 
 type Tool = "line" | "ds";
 /** a finger's reach on the glass, whatever the zoom: half the 44 pt touch target */
@@ -1663,7 +1665,12 @@ function DrawCanvas() {
   const runPerDsFt = useMemo(() => readRules(settings).runPerDsFt, [settings]);
   const hints = useMemo(() => shownHints(settled, runPerDsFt), [settled, runPerDsFt]);
   const keptHints = useMemo(() => drawingChecks(settled, runPerDsFt, true), [settled, runPerDsFt]);
-  const showChecks = canSave && !gripping && !ghost && hints.length > 0;
+  // #3459 PR2b (spec 79 §5.4): lines of the estimate with no price in the company's list — an item of «Проверить», for those who change
+  // prices only (the card's rule); counted from the settled drawing too (С7)
+  const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
+  const noPrice = useMemo(() => canvasNoPrice(store.role, settledParts.length ? measurementTotal(settledParts, store.db.catalog).noPrice : 0), [store.role, settledParts, store.db.catalog]);
+  const checksN = checksCount(hints.length, noPrice);
+  const showChecks = canSave && !gripping && !ghost && checksN > 0;
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
   // an end and a corner are taken, with any tool (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
@@ -1987,9 +1994,9 @@ function DrawCanvas() {
             ) : null}
             {/* spec 79 §5.2–5.3 (#3449): «Проверить: N» — the warn icon and the word (rule 2), the whole row a press; N = 0 — no row */}
             {showChecks ? (
-              <Press testID="draw-checks" onPress={() => setChecksOpen(true)} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.row", { n: hints.length })} style={summary && (!flat || summary.kind === "selected") ? { ...SUMMARY_ROW, borderTopWidth: component.hairline, borderTopColor: c.bd } : SUMMARY_ROW}>
+              <Press testID="draw-checks" onPress={() => setChecksOpen(true)} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.row", { n: checksN })} style={summary && (!flat || summary.kind === "selected") ? { ...SUMMARY_ROW, borderTopWidth: component.hairline, borderTopColor: c.bd } : SUMMARY_ROW}>
                 <Icon name="warn" s={sizes.iconSm} color={c.status.warn.text} />
-                <T v="caption" w="semibold" tone="warn">{t("mod.gutters.check.row", { n: hints.length })}</T>
+                <T v="caption" w="semibold" tone="warn">{t("mod.gutters.check.row", { n: checksN })}</T>
               </Press>
             ) : null}
             </View>
@@ -2078,6 +2085,12 @@ function DrawCanvas() {
         visible={checksOpen}
         hints={hints}
         kept={keptHints}
+        noPrice={noPrice}
+        // «Цены»: the module's prices; back on the canvas the count is the store's again (the drawing is already in it — rule 6)
+        onPrices={() => {
+          setChecksOpen(false);
+          router.push("/module/gutters/prices" as Href);
+        }}
         drawing={drawing}
         fmt={ch.lenFormat}
         onClose={() => setChecksOpen(false)}

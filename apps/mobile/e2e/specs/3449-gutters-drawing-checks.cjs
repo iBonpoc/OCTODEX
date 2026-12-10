@@ -6,6 +6,9 @@
  * - С5: «Так задумано» (the web: the row's button; a phone: a swipe) → in «Отмечено так задуманным»; «Вернуть» on the toast brings it
  *   back; kept again — after a reload it stays kept (the drawing carries it), «Показать снова» brings it back;
  * - the measurement's review: «Проверка чертежа: 1», the finding, «Показать» → the canvas with the sheet open.
+ * - #3459 PR2b (spec 79 §5.4): the demo's price list has no Gutters items, so «Проверить» counts one more — the price item: С8 its
+ *   group «Цены» (no «Так задумано»), a press opens the module's prices and «Назад» comes back to the same drawing; С9 the technician
+ *   has no price item.
  * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
  */
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
@@ -43,7 +46,8 @@ exports.run = async (h) => {
   // С1: the plate says it — a word with the warn icon, no popup
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 8000 });
+  // С8: the drawing's hint and the price item — one count
+  await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 8000 });
   h.expect((await tid("draw-summary-box").count()) === 1, "one plate of two rows, not a second plate (DS №4)");
   h.expect((await tid("draw-checks-sheet").count()) === 0, "nothing popped up by itself (#1856)");
   await h.shot("plate");
@@ -69,15 +73,17 @@ exports.run = async (h) => {
   await tid("draw-checks-kept").filter({ hasText: /Отмечено так задуманным/ }).waitFor({ timeout: 5000 });
   // the toast stands over the canvas: the sheet goes first
   await pressEscUntilClosed(p);
-  await p.waitForFunction(() => !document.querySelector('[data-testid="draw-checks"]'), null, { timeout: 5000 });
-  h.expect(await undo(h), "«Вернуть» on the toast");
+  // kept: only the price item is left (it has no «Так задумано»)
   await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 5000 });
+  h.expect(await undo(h), "«Вернуть» on the toast");
+  await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 5000 });
   // kept again: no «Проверить»; after a reload still kept (the drawing carries it — rule 6)
   await openSheet();
   await tid(`draw-check-ok-${HINT}`).getByRole("button").click();
   await tid("draw-checks-kept").waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
-  await p.waitForFunction(() => !document.querySelector('[data-testid="draw-checks"]'), null, { timeout: 5000 });
+  // kept: only the price item is left (it has no «Так задумано»)
+  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 5000 });
   await h.go(`/module/gutters/draw?m=${M}&checks=1`);
   await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
   await tid("draw-checks-kept").waitFor({ timeout: 5000 });
@@ -89,7 +95,22 @@ exports.run = async (h) => {
   await tid(`draw-check-back-${HINT}`).getByRole("button").click();
   await tid(`draw-check-ok-${HINT}`).waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
-  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 5000 });
+  await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 5000 });
+
+  // С8: the group «Цены» — the price item, no «Так задумано»; a press → the module's prices; «Назад» → the same drawing, the same count
+  await openSheet();
+  const price = tid("draw-check-price").first();
+  await price.waitFor({ timeout: 5000 });
+  h.expect(/Без цены в смете: \d+/.test(await price.innerText()), "the price item says how many lines have no price");
+  h.expect((await tid("draw-check-prices").filter({ hasText: "Так задумано" }).count()) === 0, "no «Так задумано» at the price item");
+  await h.shot("price");
+  await price.click();
+  await sheetGone(p);
+  await p.waitForURL(/\/module\/gutters\/prices/, { timeout: 8000 });
+  await p.goBack();
+  await p.waitForURL(new RegExp(`draw\\?m=${M}`), { timeout: 8000 });
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 8000 });
 
   // the review before the estimate: one line with the finding, «Показать» → the canvas with the sheet open
   await h.go(`/module/gutters/view?m=${M}`);
@@ -99,4 +120,13 @@ exports.run = async (h) => {
   await h.shot("view");
   await tid("view-checks-action").getByRole("button").click();
   await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
+
+  // С9: the technician — no price item: «Проверить» is the drawing's hint alone, the sheet has no «Цены»
+  await h.seed("octo.role.v1", "tech");
+  await h.go(`/module/gutters/draw?m=${M}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await tid("draw-checks").filter({ hasText: "Проверить: 1" }).waitFor({ timeout: 8000 });
+  await openSheet();
+  await tid(`draw-check-${HINT}`).first().waitFor({ timeout: 5000 });
+  h.expect((await tid("draw-check-price").count()) === 0, "С9: no price item for the technician");
 };
