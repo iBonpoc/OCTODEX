@@ -4,7 +4,7 @@ import { GroupRow, ListGroup } from "./groupedList";
 import { openContact } from "./listCard";
 import type { Contact, ContactAction, OS } from "./listCardLayout";
 import type { IconAction } from "./templates/types";
-import { contactPress, contactRowActions, type ContactRowKind } from "./contactRowRule";
+import { contactPress, contactRowActions, contactStreet, type ContactRowKind } from "./contactRowRule";
 
 /**
  * ContactRow — part 3 of the one head of every object screen (DS §12.13, #4015): the person as one row in its own card — initials,
@@ -55,8 +55,7 @@ export function ContactRow({
       <GroupRow
         testID={testID}
         title={title}
-        subtitle={subtitle}
-        addressLine={!!subtitle}
+        subtitle={contactStreet(subtitle)}
         lead={initials ? { initials } : { icon: "user" }}
         onPress={onOpen}
         chevron={!!onOpen && !icons.length}
