@@ -12,6 +12,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, sheetGone, canvasAt, enableGutters } = require("../gutters.cjs");
+const { useFontScale } = require("../fontScale.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -57,6 +58,19 @@ exports.run = async (h) => {
   if (inPanel) {
     h.expect((await tid("draw-panel").locator('[data-testid="draw-empty-help"]').count()) === 1, "820/1280: «Как рисовать» is in the side panel");
     h.expect((await tid("draw-empty").count()) === 0, "820/1280: nothing over the canvas");
+    // the big text of the phone (DS §4.3, «Одна ДС» to #2195 п.4): the steps in the panel are whole — none cut by the panel's edge
+    const p2 = await p.context().newPage();
+    await p2.setViewportSize(p.viewportSize());
+    await useFontScale(p2, 1.35);
+    await p2.goto(p.url());
+    const help2 = p2.getByTestId("draw-empty-help").locator("visible=true");
+    await help2.waitFor({ timeout: 8000 });
+    const pane = await p2.getByTestId("draw-panel").locator("visible=true").boundingBox();
+    for (const s of ["line", "ds", "len", "zoom"]) {
+      const r = await p2.getByTestId(`draw-help-${s}`).locator("visible=true").boundingBox();
+      h.expect(!!r && r.x >= pane.x - 1 && r.x + r.width <= pane.x + pane.width + 1 && r.y + r.height <= pane.y + pane.height + 1, `big text: the step «${s}» is whole in the panel (${JSON.stringify(r)} in ${JSON.stringify(pane)})`);
+    }
+    await p2.close();
   }
   // the first stroke: on a phone right through the card's middle (it takes no touch), from 820 across the clean canvas; it draws, the card goes
   const sb = await tid("draw-surface").boundingBox(), pb = inPanel ? await tid("draw-panel").boundingBox() : null;
