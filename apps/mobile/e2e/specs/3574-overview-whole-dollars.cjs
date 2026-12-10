@@ -30,11 +30,11 @@ exports.run = async (h) => {
   const plan = (await p.locator("body").innerText()).replace(/\n/g, " | ");
   h.expect(!cents.test(plan), `the Plan: whole dollars on the visit cards: ${plan.match(cents)?.[0]}`);
 
-  // the job: «Сейчас» — the trio and «Прибыль сейчас»
+  // the job: the summary (#4015 PR 6: the contract once, «Оплачено · Остаток» on its line) and «Прибыль сейчас»
   await h.go("/job/j1");
-  await p.getByTestId("job-now-trio").locator("visible=true").first().waitFor({ timeout: 8000 });
-  const trio = await text("job-now-trio");
-  h.expect(/\$\d/.test(trio) && !cents.test(trio), `the job's trio in whole dollars: ${trio}`);
+  await p.getByTestId("job-now-figure").locator("visible=true").first().waitFor({ timeout: 8000 });
+  const trio = await text("job-now");
+  h.expect(/\$\d/.test(trio) && !cents.test(trio), `the job's summary in whole dollars: ${trio}`);
   if (await p.getByTestId("job-profit").locator("visible=true").count()) {
     const pr = await text("job-profit");
     h.expect(!cents.test(pr), `«Прибыль сейчас» in whole dollars: ${pr}`);

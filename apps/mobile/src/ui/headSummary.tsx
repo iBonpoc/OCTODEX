@@ -36,8 +36,7 @@ export function HeadSummary({
 }) {
   const parts = headSummaryParts({ figure, main, second, filledBelow });
   if (!parts.shown) return null;
-  return (
-    <Card>
+  const body = (
       <View testID={testID} style={{ gap: space[3] }}>
         {parts.figure ? (
           <View>
@@ -67,6 +66,7 @@ export function HeadSummary({
           />
         ) : null}
       </View>
-    </Card>
   );
+  // the card only round the figure: a step alone stands without it (DS §12.13.0 part 4, #4015 PR 6)
+  return parts.plate ? <Card>{body}</Card> : body;
 }

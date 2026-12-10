@@ -4,7 +4,7 @@
  * sum once, the steps as a pair, one yellow on the screen, the button never repeats the sum.
  */
 import { describe, expect, it } from "vitest";
-import { contactRowActions } from "../src/ui/contactRowRule";
+import { contactPress, contactRowActions } from "../src/ui/contactRowRule";
 import { headSummaryParts, stepWords } from "../src/ui/headSummaryRule";
 
 const full = { phone: "+1 818 555 0187", email: "d@kim.us", addr: "4512 Ventura Canyon Ave, Sherman Oaks" };
@@ -36,6 +36,9 @@ describe("HeadSummary rule (DS §12.13 часть 4)", () => {
     expect(headSummaryParts({ main: step }).steps).toBe("one");
     expect(headSummaryParts({ main: step, second: step }).steps).toBe("pair");
     expect(headSummaryParts({ figure: "$1,840.00" })).toMatchObject({ shown: true, figure: true, steps: "none" });
+    // #4015 PR 6 (design + crm review): the card only round the figure — a step alone (the technician on a job) stands without it
+    expect(headSummaryParts({ figure: "$1,840.00", main: step }).plate).toBe(true);
+    expect(headSummaryParts({ main: step }).plate).toBe(false);
   });
   it("one yellow: a filled button lower on the screen makes the head's main quiet", () => {
     expect(headSummaryParts({ main: step }).mainVariant).toBe("primary");
@@ -45,5 +48,19 @@ describe("HeadSummary rule (DS §12.13 часть 4)", () => {
     expect(stepWords("Take payment · $1,840.00")).toBe("Take payment");
     expect(stepWords("Принять оплату · $3,078")).toBe("Принять оплату");
     expect(stepWords("Send reminder")).toBe("Send reminder");
+  });
+});
+
+describe("ContactRow: a press on a circle (#4015 PR 6)", () => {
+  const a = { kind: "call", icon: "phone", url: "tel:5551234567", value: "(555) 123-4567" } as never;
+  it("without onContact — the phone's own app (the invoice, the estimate as before)", () => {
+    const opened: unknown[] = [];
+    contactPress(a, (x) => opened.push(x));
+    expect(opened).toEqual([a]);
+  });
+  it("with onContact — the screen takes it and nothing opens by itself (the job writes the call down)", () => {
+    const opened: unknown[] = [], taken: unknown[] = [];
+    contactPress(a, (x) => opened.push(x), (x) => taken.push(x));
+    expect([opened, taken]).toEqual([[], [a]]);
   });
 });

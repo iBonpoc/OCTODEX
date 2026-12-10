@@ -48,9 +48,9 @@ exports.run = async (h) => {
   await objMore(p, "job-screen", "job-look-line");
   await check("job-head-status", "neutral", "job, line look");
   await objMore(p, "job-screen", "job-look-plain");
-  // the status is its own line above the title's tail (design-reviewer #3770: «Запланирована · vanity…» read as one grey line)
-  const [st, tail] = await Promise.all([vis("job-head-status").boundingBox(), vis("job-screen-subtitle-text").boundingBox()]);
-  h.expect(st && tail && st.y + st.height <= tail.y + 1, `job: the status stands above the tail, not beside it (${JSON.stringify([st, tail])})`);
+  // DS §12.13.0 part 2 (#4015 PR 6): the status and one fact of what next — one line under the name, the separator after the status
+  const [st, fact] = await Promise.all([vis("job-head-status").boundingBox(), vis("job-screen-subtitle-text").boundingBox()]);
+  h.expect(st && fact && Math.abs(st.y - fact.y) <= 2 && fact.x > st.x + st.width, `job: the fact stands right of the status on its line (${JSON.stringify([st, fact])})`);
   // a done job (j4 «Выполнена») — ok
   await h.go("/job/j4");
   await check("job-head-status", "ok", "done job");

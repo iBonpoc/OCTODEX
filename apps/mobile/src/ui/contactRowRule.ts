@@ -16,3 +16,13 @@ export function contactRowActions(c: Contact, os: OS, o: { kind: ContactRowKind;
   const hasPhone = actions.some((a) => a.kind === "call");
   return { actions, addPhone: o.kind === "person" && !hasPhone };
 }
+
+/**
+ * A press on a circle of the row (#4015 PR 6): the screen that writes the contact down (a job: the call's outcome sheet, the SMS in
+ * the client's language through the messages sheet) takes it (`onContact`); without it the row opens the phone's own app (`open`) —
+ * the invoice and the estimate as before. As `ListCard onContact`.
+ */
+export function contactPress(a: ContactAction, open: (a: ContactAction) => void, onContact?: (a: ContactAction) => void): void {
+  if (onContact) onContact(a);
+  else open(a);
+}
