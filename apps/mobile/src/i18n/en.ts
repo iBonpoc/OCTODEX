@@ -4609,6 +4609,7 @@ export const en: Dict = {
   "mod.gutters.shop.dsNote": "Offset = downspout piece between the top elbows (gutter to wall). Locations per field sketch — verify on site.",
   "mod.gutters.shop.miterRow": "{kind} miter {deg}° — field-cut",
   "mod.gutters.shop.b.planTag": "Plan tag {tag}",
+  "mod.gutters.shop.b.planTags": "Plan tags {tag}",
   "mod.gutters.shop.b.cut": "{deg}° cut each side",
   "mod.gutters.shop.b.coil": "{len} + {ft} ft waste per gutter stock",
   "mod.gutters.shop.b.coilNone": "{len}, no waste",
