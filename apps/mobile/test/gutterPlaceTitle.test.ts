@@ -21,9 +21,13 @@ describe("#2325 the place of a measurement — the one place line of the app", (
   });
 
   it("the canvas header names the place by propertyTitle, not by the bare street", () => {
+    // since #4095 the header's name is one rule, `draw/headTitle.ts` (spec 33 П45): the place by propertyTitle, never the bare street
     const s = src("DrawScreen.tsx");
-    expect(s).toMatch(/testID="draw-place"[\s\S]{0,200}label=\{propertyTitle\(addr\)\}/);
+    expect(s).toMatch(/headTitle\(\{ lead, place: addr/);
     expect(s).not.toMatch(/label=\{addr\.address\}/);
+    const h = src("headTitle.ts");
+    expect(h).toMatch(/propertyTitle\(d\.place\)/);
+    expect(h).not.toMatch(/place\.address\b/);
   });
 
   it("«Привязать замер»: the address rows, the client's places and the toast — the same line", () => {

@@ -23,7 +23,6 @@ import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture 
 import { computeGutterParts, resolveGutterRules } from "@octo/estimating-engine";
 import { breakpoint, component, drawing as dt, motion, radius, size as sizes, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import { propertyTitle } from "@/features/properties";
 import { useI18n } from "@/i18n";
 import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -31,6 +30,7 @@ import { Button, ChoiceChips, IconButton, StatusChip, Toggle } from "@/ui/contro
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { HelpButton, Menu, Sheet, useToast, useToastShown } from "@/ui/overlays";
 import { EmptyHelp, helpDevice, helpText } from "./EmptyHelp";
+import { headTitle } from "./headTitle";
 import { finePointer } from "@/ui/pointer";
 import { Banner } from "@/ui/banner";
 import { ListRow, RowView } from "@/ui/surfaces";
@@ -104,10 +104,10 @@ const SAVE_AFTER_MS = 1000;
 const EMPTY: Drawing = { runs: [], downspouts: [] };
 
 /** the name in the header (#1274): a button that SHRINKS — a long name is cut (not linked yet — «Привязать», DS §19а, #1665: whole at 390) with «…» in its own width, never under the icons beside it */
-function NameButton({ icon, label, onPress, filled }: { icon?: IconKey; label: string; onPress: () => void; filled?: boolean }) {
+function NameButton({ icon, label, a11y, onPress, filled }: { icon?: IconKey; label: string; /** read aloud instead of the shown words (the short «Привязать» says the whole «…к лиду или клиенту», #4095) */ a11y?: string; onPress: () => void; filled?: boolean }) {
   const { c } = useTheme();
   return (
-    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={label} visibleHeight={component.button.phone} containerStyle={{ flexShrink: 1, minWidth: 0 }}
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y ?? label} visibleHeight={component.button.phone} containerStyle={{ flexShrink: 1, minWidth: 0 }}
       style={{ height: component.button.phone, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: filled ? c.surf2 : "transparent", borderWidth: filled ? 1 : 0, borderColor: c.bd }}>
       {icon ? <Icon name={icon} s={sizes.iconSm} color={c.ink} /> : null}
       <T v="button" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{label}</T>
@@ -223,7 +223,7 @@ export default function DrawScreen() {
 function DrawCanvas() {
   const { t, money } = useI18n();
   const { c } = useTheme();
-  const { wide: wideScreen } = useDevice();
+  const { wide: wideScreen, device } = useDevice();
   // a phone on its side (founder 08.11): a clean sheet — no app menu, no side panel, only «назад» and «вписать»;
   // the attributes come in a sheet as on the phone held upright
   const win = useWindowDimensions();
@@ -1419,6 +1419,8 @@ function DrawCanvas() {
   const lead = leadId ? store.db.leads.find((l) => l.id === leadId) : undefined;
   const placeId = inStore?.propertyId ?? m?.propertyId ?? null;
   const addr = placeId ? store.db.properties.find((p) => p.id === placeId) : undefined;
+  /** the header's name (#4095, spec 33 П45): a lead's name, a client's address or name — or «Привязать» */
+  const head = headTitle({ lead, place: addr, client: addr ? store.db.customers.find((x) => x.id === addr.customerId) : undefined });
   /** S1b: a saved draft without a lead → the core's new-lead form; the new lead takes the draft (ModuleDef.leadCreated) */
   // «Сделать заявкой» → a new lead, an open lead or a client's address (founder 09.11, LinkSheet)
   const [linkSheet, setLinkSheet] = useState(false);
@@ -1721,19 +1723,18 @@ function DrawCanvas() {
           <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1] }}>
             {flat || !canSave ? (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
-            ) : lead ? (
-              <View testID="draw-lead" style={{ flexShrink: 1 }}>
-                <NameButton icon="user" label={lead.name} onPress={() => router.push(`/lead/${lead.id}`)} />
+            ) : head.kind !== "link" ? (
+              // #4095 (spec 33 П45, draw/headTitle.ts): a lead — its name; a client's address — the street, the city, else the client's
+              // name; never an empty pin
+              <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
+                <NameButton icon={head.icon} label={head.label} onPress={() => router.push(head.href as never)} />
               </View>
-            ) : addr ? (
-              // linked to a client's address (LinkSheet): that address, it opens the property
-              <View testID="draw-place" style={{ flexShrink: 1 }}>
-                <NameButton icon="pin" label={propertyTitle(addr)} onPress={() => router.push(`/property/${addr.id}`)} />
-              </View>
-            ) : inStore && !leadId && !inStore.propertyId ? (
+            ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
-                {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412) */}
-                <NameButton label={t("mod.gutters.draw.toLead")} filled onPress={() => setLinkSheet(true)} />
+                {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412).
+                    #4095: the founder's words «Привязать к лиду или клиенту» where they fit — the computer (1280); at 820 the side panel leaves
+                    the header too narrow (it was cut «…к лиду или кл…»), there and on the phone «Привязать»; read aloud whole everywhere */}
+                <NameButton label={device === "desktop" ? t("mod.gutters.draw.toLeadFull") : t("mod.gutters.draw.toLead")} a11y={t("mod.gutters.draw.toLeadFull")} filled onPress={() => setLinkSheet(true)} />
               </View>
             ) : (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
