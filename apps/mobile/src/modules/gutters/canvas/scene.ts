@@ -97,6 +97,8 @@ export interface SceneRun {
   face: [[number, number], [number, number]];
   /** the side of the face just flipped (#3830 п.4): its face line is drawn in the ring's colour for a moment */
   flash?: boolean;
+  /** picked up by a long press on its middle (#4099): taken whole */
+  lifted?: boolean;
 }
 /** an end cap (founder 08.11): left or right, looking at the face; a tap swaps both caps of the line */
 export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; /** the unit vector (screen) along the gutter, out of its end (#3443): the cap is a bar across it, «L/R» beyond the bar */ dir: [number, number]; side: "L" | "R"; story: Story; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
@@ -200,7 +202,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const sgn = sideOf(r) === "L" ? 1 : -1;
     const n: P = [(vy / L) * off * sgn, (-vx / L) * off * sgn];
     const fa: P = [r.a[0] + n[0], r.a[1] + n[1]], fb: P = [r.b[0] + n[0], r.b[1] + n[1]];
-    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}) };
+    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}), ...(o.lift?.kind === "run" && o.lift.id === r.id ? { lifted: true } : {}) };
   });
   const found = findCorners(d);
   const ends = runEnds(d, found);
@@ -230,7 +232,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       const end = toScreen(o.view, point);
       const len = Math.hypot(end[0] - from[0], end[1] - from[1]);
       const dir: [number, number] = len > 0 ? [(end[0] - from[0]) / len, (end[1] - from[1]) / len] : [1, 0];
-      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, dir, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...(o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" && o.lift.kind !== "joint" ? { target: true } : {}) });
+      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, dir, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...((o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e) || (o.lift?.kind === "run" && o.lift.id === r.id) ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" && o.lift.kind !== "joint" && o.lift.kind !== "run" ? { target: true } : {}) });
     });
   }
   const corners: SceneCorner[] = found.map((f) => {
@@ -255,7 +257,8 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       arc,
       handle: f.runs.some((x) => x.id === o.selected),
       ...(o.pickedCorner === f.id ? { picked: true } : {}),
-      ...((o.lift?.kind === "corner" && o.lift.cornerId === f.id) || (o.lift?.kind === "joint" && Math.hypot(f.at[0] - o.lift.at[0], f.at[1] - o.lift.at[1]) <= 1.5) ? { lifted: true } : {}), // a joint (#4096): every corner at its point
+      ...((o.lift?.kind === "corner" && o.lift.cornerId === f.id) || (o.lift?.kind === "joint" && Math.hypot(f.at[0] - o.lift.at[0], f.at[1] - o.lift.at[1]) <= 1.5) || (o.lift?.kind === "run" && f.runs.some((x) => x.id === (o.lift as { id: string }).id)) ? { lifted: true } : {}), // a joint (#4096): every corner at its point; a gutter taken whole (#4099): its own corners — seen on both sides of the finger
+      // (a whole gutter is put nowhere: no «place to put» rings on the others' ends, design-reviewer #4099)
     };
   });
   const ds: SceneDs[] = [];

@@ -15,7 +15,8 @@ const RunLine = memo(function RunLine({ r, color, halo }: { r: SceneRun; color: 
   const w = r.selected ? drawing.runWSel : drawing.runW;
   return (
     <G>
-      {r.selected ? <Line id={`halo-${r.id}`} x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={halo} strokeWidth={w + drawing.labelGap} strokeLinecap="round" /> : null}
+      {/* picked up whole (#4099): the picked halo grows by the lift's scale, as a lifted end or downspout grows (#1272) */}
+      {r.selected || r.lifted ? <Line id={`halo-${r.id}`} x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={halo} strokeWidth={(w + drawing.labelGap) * (r.lifted ? drawing.liftScale : 1)} strokeLinecap="round" /> : null}
       <Line x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={color} strokeWidth={w} strokeLinecap="round" />
       {/* the face (founder 08.11): a thin dashed path on the side away from the house — a path, not a line (e2e counts lines) */}
       {/* just flipped (#3830 п.4): the face line in the ring's colour (`drawing.node`, no new colour), solid and as thick as the run — the eye finds the new side */}
