@@ -9,6 +9,7 @@
  * - #3459 PR2b (spec 79 §5.4): the demo's price list has no Gutters items, so «Проверить» counts one more — the price item: С8 its
  *   group «Цены» (no «Так задумано»), a press opens the module's prices and «Назад» comes back to the same drawing; С9 the technician
  *   has no price item.
+ * - #4149: the finding's title is never cut (on 390 beside «Так задумано» it wraps whole).
  * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
  */
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
@@ -61,6 +62,9 @@ exports.run = async (h) => {
   await openSheet();
   await row.waitFor({ timeout: 5000 });
   h.expect(/Нет downspout/.test(await row.innerText()) && /Gutter 2 · 30′/.test(await row.innerText()), "the finding and where it is");
+  // #4149 (#4028): the finding is never cut — on 390 beside «Так задумано» it wraps whole, no «…»
+  const cut = await row.evaluate((el) => [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && /Нет downspout/.test(d.textContent || "")).some((d) => d.scrollHeight > d.clientHeight + 1 || d.scrollWidth > d.clientWidth + 1));
+  h.expect(!cut, "the finding is whole, not cut with «…» (#4149)");
   await h.shot("sheet");
   // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the drawing moved far off by the wheel (#4058: the wheel pans) — the press
   // on the row brings the place back into sight

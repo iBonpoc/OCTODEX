@@ -118,9 +118,9 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
  * engine (rule 8) — never sample rates. A part with no price in the company's list («нет цены» in the estimate) is not in the sum;
  * `noPrice` counts those lines. Was `listPreview` with sample rates: the card said $310.58 while the estimate came out $0.00.
  */
-export function measurementTotal(parts: readonly PartQty[], catalog: readonly CatalogItem[]): { totalCents: number; noPrice: number } {
+export function measurementTotal(parts: readonly PartQty[], catalog: readonly CatalogItem[]): { totalCents: number; noPrice: number; lines: number } {
   const lines = linesFromParts(parts, catalog, () => "", () => "");
-  return { totalCents: lines.reduce((s, l) => s + lineTotal(l), 0), noPrice: lines.filter((l) => l.source?.noPrice).length };
+  return { totalCents: lines.reduce((s, l) => s + lineTotal(l), 0), noPrice: lines.filter((l) => l.source?.noPrice).length, lines: lines.length };
 }
 
 /** what a person changed in a module line since the module wrote it; a quantity that is not a number counts as changed

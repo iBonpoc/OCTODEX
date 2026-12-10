@@ -16,7 +16,7 @@ import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useStore } from "@/data/store";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
-import { tFor } from "@/i18n/translate";
+import { moneyWholeText, tFor } from "@/i18n/translate";
 import { canSeeClientMoney } from "@/features/clients";
 import { EstimateListCard } from "@/features/listCards";
 import { moduleActive, moduleHref, moduleState } from "@/modules/registry";
@@ -48,6 +48,7 @@ import { MeasurePhotos } from "../draw/Photos";
 import { toMeasurement } from "../geometry";
 import { measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
+import { totalShown } from "./totalShown";
 import { dsLine, PART_WORDS, partName, partQty, partView, sizeText } from "../prices";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { LinkSheet } from "../draw/LinkSheet";
@@ -121,6 +122,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const preview = useMemo(() => (parts.length ? measurementTotal(parts, store.db.catalog) : null), [parts, store.db.catalog]); // #4133: the estimate's own lines, never sample rates
   const money$ = canSeeClientMoney(store.role);
   const priceBanner = noPriceBanner(store.role, preview?.noPrice ?? 0); // #3459
+  const shown = preview ? totalShown(preview) : null; // #4143
   const action = m ? estimateAction(store.db, m, drawing.runs.length > 0) : ({ kind: "none" } as const);
   const estimates = m ? store.db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, m.id)))) : [];
   const [linkOpen, setLinkOpen] = useState(false);
@@ -342,6 +344,17 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     (how === "open" ? openShopPdf : saveShopPdf)(shopHtml(set.order, shopFileName(tt, "order", dw.who), "letter"), shopFileName(tt, "order", dw.who), shopPagePt(set.order, "letter")).catch(() => toast.show(t("err.pdfSave")));
   };
 
+  // #4143 (variant B — design-reviewer, lead of shift 33): lines with no price — one banner at the top, right under «Сейчас» and before the
+  // sections (DS Б9), not in the total's card under the drawing (unseen on the first screen). Those who change prices — warn with «Открыть
+  // цены» (only while the module is on); the technician — info, «Цены ставит офис». One banner at a time: after the estimate question and
+  // the drawing's checks (#3459)
+  const priceTop = priceBanner && !(ask && (action.kind === "make" || action.kind === "update")) && !hints.length ? (
+    priceBanner.tone === "warn" ? (
+      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.pr.open"), onPress: () => router.push("/module/gutters/prices" as Href) } : undefined} />
+    ) : (
+      <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
+    )
+  ) : null;
   const content = (
     <>
       <View testID="view-screen" style={{ gap: space[4] }}>
@@ -366,11 +379,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           // «Показать» (design review 79-2 №4): the canvas with «Проверка чертежа» open, not a bare canvas; one finding — said here already
           <Banner tone="warn" testID="view-checks" title={t("mod.gutters.check.viewRow", { n: hints.length })} hint={hints.length === 1 ? hintText(t, hints[0]!, drawing, fmt).title : undefined} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.check.show"), onPress: showChecks } : undefined} />
         ) : null}
-        {/* #3459: the technician has no sum on the card — he is told only that the office sets the prices (no «Цены»: he cannot change
-            them); one banner at a time (DS Б9): after the question and the checks */}
-        {priceBanner?.tone === "info" && !(ask && (action.kind === "make" || action.kind === "update")) && !hints.length ? (
-          <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
-        ) : null}
+        {/* #4143: the 1280 panel has no «Сейчас» — the price banner leads the body there (on its own screen it is under «Сейчас») */}
+        {!obj ? priceTop : null}
         {/* the drawing whole — to look at only: no gestures, nothing to tap */}
         <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
           {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
@@ -469,16 +479,13 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           <Card style={{ gap: space[1] }}>
             <View testID="view-total" style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space[2] }}>
               <T v="caption" tone="mut">{t("mod.gutters.draw.moneyCaption")}</T>
-              <T v="heading" w="bold" tabular>{money(preview.totalCents)}</T>
+              {/* #4143: no price at all — the quiet word, never $0.00 («free») or «—» («fold»); else the priced lines in whole dollars (rule 31) */}
+              {shown!.kind === "noPrice" ? <T v="body" tone="mut">{t("mod.gutters.view.totalNoPrice")}</T> : <T v="heading" w="bold" tabular>{moneyWholeText(shown!.cents)}</T>}
             </View>
-            {/* #3459 (design review): «Примерно… по прайсу компании» argued with $0.00 and the warning — not shown while lines have no price */}
-            {priceBanner?.tone === "warn" ? null : <T v="micro" tone="mut">{t("mod.gutters.draw.totalNote")}</T>}
-            {/* #3459 PR2b: «Открыть цены» only while the module is on, as «Показать» of the checks (the prices are read-only when it is off).
-                #4133: a line with no price is not in the sum. #3459 (variant B): the estimate comes out without those lines — said where the sum is, before «Открыть смету»; «Цены» to the
-                module's prices for those who change them (view/noPriceBanner.ts) */}
-            {priceBanner?.tone === "warn" ? (
-              <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.pr.open"), onPress: () => router.push("/module/gutters/prices" as Href) } : undefined} />
-            ) : null}
+            {/* #4133: a line with no price is not in the sum — a bare sum would look like the whole estimate */}
+            {shown!.kind === "sum" && shown!.noPrice ? <View testID="view-total-noprice"><T v="caption" tone="mut">{t("mod.gutters.view.totalPart", { n: shown!.noPrice })}</T></View> : null}
+            {/* #3459 (design review): «Примерно… по прайсу компании» argued with the warning — not shown while lines have no price */}
+            {preview.noPrice ? null : <T v="micro" tone="mut">{t("mod.gutters.draw.totalNote")}</T>}
           </Card>
         ) : null}
 
@@ -617,7 +624,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     : action.kind === "update" ? t("mod.gutters.now.update")
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")
     : t("mod.gutters.view.empty");
-  const now = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
+  const nowCard = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
+  const now = priceTop ? <>{nowCard}{priceTop}</> : nowCard;
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },
     { key: "photos" as const, label: t("mod.gutters.sec.photos") },
