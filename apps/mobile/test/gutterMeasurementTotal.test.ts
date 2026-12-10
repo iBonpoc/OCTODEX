@@ -51,6 +51,6 @@ describe("the measurement card's total = the estimate's from the same parts (#41
     const g = parts.find((p) => p.key.startsWith("gutter."))!;
     const it = { id: "g", kind: "material" as const, name: "G", unit: "ft", priceCents: 0, costCents: 1000, vendorTaxBps: 1025, markupBps: 1000, attributes: matchAttrs(g) };
     const [line] = linesFromParts([g], [it], name, () => "u");
-    expect(measurementTotal([g], [it])).toEqual({ totalCents: Math.round(Number(line!.quantity) * 1213), noPrice: 0 });
+    expect(measurementTotal([g], [it])).toEqual({ totalCents: Math.round(Number(line!.quantity) * 1213), noPrice: 0, lines: 1 });
   });
 });

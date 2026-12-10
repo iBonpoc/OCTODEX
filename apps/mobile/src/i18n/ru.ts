@@ -3813,6 +3813,9 @@ export const ru = {
   "mod.gutters.view.noPriceTitle": "Без цены в смете: {n}",
   "mod.gutters.view.noPriceHint": "Смета выйдет без них. Цены ставят в прайсе компании.",
   "mod.gutters.view.noPriceTech": "Цены ставит офис.",
+  // #4143: «Итого по замеру» — no price at all / some lines without one
+  "mod.gutters.view.totalNoPrice": "Без цены",
+  "mod.gutters.view.totalPart": "без цены: {n} — не в сумме",
   "mod.gutters.bench.action": "Проверка скорости",
   "mod.gutters.bench.title": "Проверка скорости холста",
   "mod.gutters.bench.intro": "Рисунок: 50 gutter, 40 downspout, 150 подписей. Нажмите «Начать» и не трогайте экран около 20 секунд.",
