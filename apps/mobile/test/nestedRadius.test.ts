@@ -86,7 +86,8 @@ describe("nested corners: nested surfaces take the outer's radius", () => {
 describe("nested corners: the whole app (#4098)", () => {
   const { readdirSync, statSync } = require("node:fs") as typeof import("node:fs");
   const walk = (d: string): string[] => readdirSync(join(SRC, d)).flatMap((n) => (statSync(join(SRC, d, n)).isDirectory() ? walk(`${d}/${n}`) : /\.tsx?$/.test(n) ? [`${d}/${n}`] : []));
-  const FIXED = /borderRadius:\s*(radius\.(inner|field|card|tip)|\d+)/;
+  // #4045 п.24: a corner in a string too (`${radius.field}px` — the look handed to Stripe's fields)
+  const FIXED = /borderRadius:\s*(`\$\{)?(radius\.(inner|field|card|tip)|\d+)/;
   const fixedIn = (f: string) => read(f).split("\n").filter((l) => FIXED.test(l) && !/useNestedRadius|nest\b|ds-allow/.test(l)).length;
   // file → the fixed corners left (#4098, checked one by one 10.12.2026): «outer» — the surface itself (its nested ones take its pair),
   // «flush» — gap 0, the outer's R; «exception N» — DS §6.1а «Исключения». The list only shrinks.
@@ -129,6 +130,10 @@ describe("nested corners: the whole app (#4098)", () => {
     expect(read("ui/listCard.tsx")).toMatch(/const timeR = useNestedRadius\(radius\.field\)/);
     expect(read("ui/toggleRow.tsx")).toMatch(/const frameR = useNestedRadius\(radius\.field\)/);
     expect(read("features/DocPagesView.tsx")).toMatch(/useNestedRadius\(radius\.tip\)/);
+  });
+  it("#4045 п.24: Stripe's fields on /p/ round by their Card (22 − 16 = 6), not `radius.field` 12", () => {
+    expect(read("features/StripeCheckout.tsx")).toMatch(/nestedRadius\(useOuterNest\(\) \?\? NEST_OUTERS\.card\.r, NEST_OUTERS\.card\.pad\)/);
+    expect(read("features/StripeCheckout.tsx")).toMatch(/borderRadius: `\$\{fieldR\}px`/);
   });
   it("the portal's company logo rounds by the card's pair (in a Card, 22 − 16 = 6)", () => {
     expect(read("app/p/[token].tsx")).toMatch(/nestedRadius\(NEST_OUTERS\.card\.r, NEST_OUTERS\.card\.pad\)/);
