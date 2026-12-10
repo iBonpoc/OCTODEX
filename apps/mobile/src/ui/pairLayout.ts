@@ -20,13 +20,24 @@ export function buttonNeed(label: string, icon: boolean): number {
  * characters) and, once the width is known, each fits its half in one line. Otherwise (three, a long label, a narrow screen) — a column.
  * `width` 0 / undefined — not measured yet: the labels alone decide (the measure corrects it right after the first layout).
  */
-export function buttonPairLayout(buttons: readonly { label: string; icon?: boolean }[], width?: number): PairLayout {
-  if (width && width >= layout.formMax && buttons.length <= 2 && buttons.reduce((n, b) => n + buttonNeed(b.label, !!b.icon), 0) + space[2] * (buttons.length - 1) <= width) return "words";
+export function buttonPairLayout(buttons: readonly { label: string; icon?: boolean }[], width?: number, opts?: { fill?: boolean }): PairLayout {
+  // `fill` (DS §12.13.0 п.4, #4020): a pair that is the whole width on every width — the summary's steps; never «by words»
+  if (!opts?.fill && width && width >= layout.formMax && buttons.length <= 2 && buttons.reduce((n, b) => n + buttonNeed(b.label, !!b.icon), 0) + space[2] * (buttons.length - 1) <= width) return "words";
   if (buttons.length !== 2) return "column";
   if (buttons.some((b) => b.label.length > component.pair.labelMax)) return "column";
   if (!width) return "row";
   const half = (width - space[2]) / 2;
   return buttons.every((b) => buttonNeed(b.label, !!b.icon) <= half) ? "row" : "column";
+}
+
+/**
+ * #4015 PR 5: the labels a pair is laid out by — the second's own, or the longest of the place's possible seconds (`layoutLabels`),
+ * so a pair whose second changes with the place («Подписать здесь» ↔ «Смета») keeps one layout and nothing under it moves.
+ */
+export function pairLabels<B extends { label: string }>(buttons: readonly B[], layoutLabels?: readonly string[]): B[] {
+  if (!layoutLabels?.length || buttons.length < 2) return [...buttons];
+  const widest = [buttons[1].label, ...layoutLabels].reduce((a, b) => (b.length > a.length ? b : a));
+  return buttons.map((b, i) => (i === 1 ? { ...b, label: widest } : b));
 }
 
 /**

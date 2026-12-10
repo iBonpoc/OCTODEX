@@ -1,17 +1,21 @@
 import { type ReactNode } from "react";
 import { Platform, View } from "react-native";
-import { component, size, space } from "@octo/design-tokens";
-import { useDevice } from "@/theme/ThemeProvider";
+import { component, radius, size, space } from "@octo/design-tokens";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Toggle } from "./controls";
 import { haptics } from "./haptics";
 import { Press, T } from "./primitives";
 import { useReadOnly } from "./readOnly";
+import { useNestedRadius } from "./nestedRadius";
 
 /**
  * One property on / off (DS §9 А5, spec 56 §3 rows 1–2): the label on the left (and a `mut` caption), the switch on the right;
  * the whole row presses — 44 and more on a phone, `field` 34 on 820 and 1280, the zone never under 44. The row is the one element:
  * `switch` + `checked`, its label is the switch's. The fields it turns on stand right under it while it is on (`children`, §11 п.19).
  * A consent by law (SMS, e-documents) is a `ToggleRow` too, off by default, the full text as its label. `selection` on a change.
+ * #3970 (DS §11 п.17а, design-reviewer 09.12): in a form it is a field among fields — `variant="field"` (default) draws the field's
+ * frame (`bdField`, `radius.field`, `in`, the field's height), the whole frame presses, the fields it turns on stand under the frame;
+ * in a group card (settings, §12.3) it is a row of the group — `variant="row"`, no frame of its own.
  */
 export function ToggleRow({
   label,
@@ -21,6 +25,7 @@ export function ToggleRow({
   disabled,
   testID,
   children,
+  variant = "field",
 }: {
   label: string;
   caption?: string;
@@ -31,8 +36,14 @@ export function ToggleRow({
   testID?: string;
   /** what this row turns on: shown right under it while it is on */
   children?: ReactNode;
+  /** «field» (default) — a frame like a field, for forms; «row» — a row of a group card (settings, §12.3), no frame */
+  variant?: "field" | "row";
 }) {
   const { wide } = useDevice();
+  const { c } = useTheme();
+  // #4098: the field frame in a form — in a sheet the sheet's pair (24 − 16 = 8), on the screen's ground its own 12
+  const frameR = useNestedRadius(radius.field);
+  const framed = variant === "field";
   const ro = useReadOnly();
   const off = !!(disabled || ro);
   const h = wide ? component.field.h : size.hitMin;
@@ -54,6 +65,8 @@ export function ToggleRow({
               },
             } as object)
           : null)}
+        // #3970: in a form — the field's frame around the row (the frame is a View: the Press stays a switch, not a button)
+        style={framed ? { borderRadius: frameR, borderWidth: 1, borderColor: c.bdField, backgroundColor: c.in } : undefined}
       >
         <Press
           testID={testID}
@@ -64,7 +77,16 @@ export function ToggleRow({
           accessibilityLabel={caption ? `${label}, ${caption}` : label}
           accessibilityState={{ checked: value, disabled: off }}
           {...({ "aria-checked": value, "aria-disabled": off || undefined } as object)}
-          style={{ minHeight: h, flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[1] }}
+          style={{
+            // framed: the frame's 1 + 1 are inside the field's height, as a TextField's
+            minHeight: framed ? h - 2 : h,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space[3],
+            // framed: the padding is the Press's own — the whole frame presses (design-reviewer #3970); a caption gets space[2] above and below
+            paddingVertical: framed && caption ? space[2] : space[1],
+            ...(framed ? { paddingHorizontal: space[3] } : null),
+          }}
         >
           <View style={{ flex: 1 }}>
             <T v="body">{label}</T>

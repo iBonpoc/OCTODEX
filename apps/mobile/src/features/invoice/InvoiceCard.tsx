@@ -1,8 +1,8 @@
 import { APP_NAME } from "@/config/product";
+import { recordLine } from "@/ui/recordLine";
 import { findJob } from "@/data/jobs";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
-import { Linking, View } from "react-native";
-import { cleanPhone, mailtoHref, smsHref } from "@/features/contactLinks";
+import { View } from "react-native";
 import { router } from "expo-router";
 import { canOpen } from "@/nav/roles";
 import { space } from "@octo/design-tokens";
@@ -11,7 +11,7 @@ import type { Invoice } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
 import { invoiceChip } from "@/features/ContractStatement";
-import { invoiceNext } from "@/features/invoice/invoiceNext";
+import { invoiceHeadFact } from "@/features/invoice/invoiceNext";
 import { invoiceHtml, invoiceMessage, invoicePageToken, paymentHow } from "@/features/docPdf";
 import { docLanguageFor } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
@@ -31,23 +31,27 @@ import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { Card } from "@/ui/surfaces";
 import { ToggleRow } from "@/ui/toggleRow";
-import type { IconRowItem } from "@/ui/iconRow";
 import { ObjectScreen, type MainAction } from "@/ui/templates";
 import { MoreButton } from "@/ui/templates/parts";
-import { MainStep } from "@/ui/mainStep";
-import { IconRow } from "@/ui/iconRow";
+import { ContactRow } from "@/ui/contactRow";
+import { HeadSummary } from "@/ui/headSummary";
+import { clientListAddress } from "@/features/clientListAddress";
 import { paymentRight } from "@/features/moneyLists";
 import { StatusNote } from "@/ui/statusNote";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { useToast } from "@/ui/overlays";
+import { contractParts, hasChangeOrderParts, invoiceChanges, needsResend, showsContractParts } from "@/features/changeOrder/contractParts";
+import { tFor } from "@/i18n/translate";
+import { docMoney } from "@/features/docPdf";
 
 /**
- * «Счёт» — the Object template (prototype v2 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
+ * «Счёт» — the Object template (DS §12.11 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
  * The screen's one job: how much is owed — and get the money.
- * ObjectHeader (the client, «Счёт INV-0101 · работа ›», the status once) → IconRow: Оплата · Напомнить · Ссылка · PDF · Почта →
- * «К оплате» large, the sum once → the lines 40 → the payments (none — one quiet line) → «Автонапоминания» (prototype).
- * ONE main step pinned at the bottom by the state (`invoiceStep`): not sent → «Отправить клиенту» («Принять»); sent → «Принять
- * оплату · $X»; overdue → «Напомнить» («Принять»); paid → none. «⋯» — only «Аннулировать…», red, last.
+ * The one head (DS §12.13.0, #4015 PR 4): «Счёт · INV-0101» over the client 30 → the status and one fact («⊗ Просрочен 9 дн ·
+ * напоминаний не было») → the client's row (`ContactRow`: ☎ · SMS, the tap opens the client) → the summary (`HeadSummary`: «К оплате»
+ * $X once, what it is for, then the pair «Напомнить / Отправить» · «Принять оплату»; paid — «Оплачено полностью», no step) →
+ * the change, the parts, the payments (none — one quiet line), «Автонапоминания», «Связано» and the dates. «⋯» — sending, the
+ * link, PDF, «Аннулировать…» red last.
  * `pay` — open the payment sheet at once (a swipe «Принять оплату» in the list: `/invoice/<id>?pay=1`).
  */
 /** the panel beside the list on 1280 (spec 06): the invoice's own content — «⋯» goes to the panel's header, the main step and the body inside it */
@@ -116,7 +120,27 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const next = invoiceNext(inv, lastReminder ? day(lastReminder.at) : undefined, day(inv.dueDate));
+  // #3852 (spec 82 §14.3 Ф3, §14.4): the job's sum in its parts, and what changed the invoice after it was sent. «Отправить
+  // заново» — while the client has not heard of a change (after the sending and the last message about it, `remindersOf`);
+  // the message is the client's language (rule 7) and is logged in their feed as a message about this invoice
+  const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
+  const showParts = hasChangeOrderParts(parts);
+  const changes = invoiceChanges(db, inv);
+  const signedMoney = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const resendNow = store.role !== "tech" && !!send && needsResend(changes, balance, [inv.sentAt, lastReminder?.at].filter(Boolean).sort().pop());
+  const resend = () => {
+    const lt = tFor(lang);
+    const ch = cust?.phone ? "sms" : "email";
+    const sign = (c: number) => (c < 0 ? `−${docMoney(-c)}` : `+${docMoney(c)}`);
+    const changed = changes.map((c) => lt("inv.parts.changed", { amount: sign(c.cents), n: c.seq ?? "" })).join("; ");
+    const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
+    const full = link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
+    (ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, msg().subject, full)).catch(() => {});
+    // logged in the client's feed; no «Вернуть»: the message has already left by the phone's own app (rule 5, design review)
+    store.remindInvoice(inv.id, ch);
+    toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
+  };
+
   const sent = inv.sentAt ? t("inv.sentOn", { date: day(inv.sentAt) }) : undefined;
   const reminded = lastReminder ? t("proto.money.reason.reminded", { date: day(lastReminder.at) }) : t("proto.money.reason.noReminder");
   // the reason under the main step says why this step, once (the status is the header's)
@@ -132,17 +156,20 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const main: MainAction | undefined = canPay ? { ...payStep, reason: step === "pay" ? reason : t("proto.money.reason.due", { date: day(inv.dueDate) }) } : (sendStep ?? remindStep);
   const second: MainAction | undefined = canPay ? (sendStep ?? remindStep) : sendStep && remindStep ? remindStep : undefined;
 
-  // #3012: the row is the person's, as on every object card (#2995): Позвонить · SMS · Почта — the phone's own apps to the client;
-  // nothing here sends the invoice. A missing contact is left out. PDF, the link and «Напомнить» are in «⋯»
-  const tel = cleanPhone(cust?.phone);
-  const smsTo = smsHref(cust?.phone);
-  const mailTo = mailtoHref(cust?.email);
-  const openUrl = (u: string) => void Linking.openURL(u).catch(() => undefined);
-  const actions: IconRowItem[] = [
-    ...(tel ? [{ icon: "phone" as const, label: t("client.call"), a11y: `${t("client.call")} ${who}`, onPress: () => openUrl(`tel:${tel}`), testID: "invoice-call" }] : []),
-    ...(smsTo ? [{ icon: "sms" as const, label: t("cc.sms"), a11y: `${t("cc.sms")} ${who}`, onPress: () => openUrl(smsTo), testID: "invoice-client-sms" }] : []),
-    ...(mailTo ? [{ icon: "mail" as const, label: t("cl6.writeMail"), a11y: `${t("cl6.writeMail")} ${who}`, onPress: () => openUrl(mailTo), testID: "invoice-client-mail" }] : []),
-  ];
+  // DS §12.13.0 part 3: the client as one row — the phone (the name is already the big title) and the address; ☎ · SMS; the tap
+  // opens the client (it was «Открыть клиента ›» and three loose circles). The e-mail is not in the head: sending is in «⋯»
+  const addr = cust ? clientListAddress(cust.billing, db.properties.filter((p) => p.customerId === cust.id), (n) => t("lst.moreN", { n })) : undefined;
+  const contact = cust ? (
+    <ContactRow
+      testID="invoice-contact"
+      title={cust.phone || who}
+      subtitle={addr}
+      initials={initialsOf(who)}
+      kind="document"
+      contact={{ phone: cust.phone, email: cust.email, addr }}
+      onOpen={canOpen(store.role, `/client/${cust.id}`) ? () => router.push(`/client/${cust.id}`) : undefined}
+    />
+  ) : null;
   const moreList = [
     ...(canRemind && second?.testID !== "invoice-remind-main" && main?.testID !== "invoice-remind-main" ? [{ key: "remind", label: t("mny.remind"), icon: "bell" as const, testID: "invoice-remind" }] : []),
     ...(balance > 0 && sendSms && step !== "send" ? [{ key: "sms", label: t("ue.sendSms"), icon: "sms" as const, testID: "invoice-act-sms" }] : []),
@@ -162,36 +189,82 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
 
   const number = inv.number ?? "";
   const statusLabel = t(chip.l, chip.p);
+  // DS §12.13.0 part 2: the status says the state, the one fact says what next — never the state twice («Просрочен 9 дн · напоминаний не было»)
+  const lastPayment = [...pays].sort((a, b) => a.at.localeCompare(b.at)).pop();
+  const lastPay = lastPayment?.at;
+  const fact = invoiceHeadFact(inv, { reminded: lastReminder ? day(lastReminder.at) : undefined, due: day(inv.dueDate), paidOn: lastPay ? day(lastPay) : undefined });
+  // DS §12.13.0 part 4: the sum once — what is owed now, or (paid in full) what came in; under it what it is for and, only when they
+  // differ from it, the total, what came in, the tax (П7: no sum twice); the steps as a pair, never with the sum on the button
+  const summary = (
+    <HeadSummary
+      testID="invoice-balance"
+      label={t(paid ? "proto.money.paidFull" : "inv.balance")}
+      figure={money(paid ? inv.paidCents : balance)}
+      note={(paid
+        ? // paid: how it came in — the day is the head's (design review #4015 PR 4: «Остаток по работе» under a paid sum read as «still owed»)
+          [lastPayment ? t(`pay.${lastPayment.method}` as DictKey) : undefined]
+        : [
+        invoiceTitle(inv, t),
+        !paid && inv.paidCents > 0 ? `${t("card.fig.total")} ${money(inv.totalCents)}` : undefined,
+        !paid && inv.paidCents > 0 ? `${t("inv.paid")} ${money(inv.paidCents)}` : undefined,
+        inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
+      ])
+        .filter(Boolean)
+        .join(" · ")}
+      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
+      second={second ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
+    />
+  );
   const body = (
     <GroupedList>
-      <Card>
-        <View testID="invoice-balance" style={{ gap: space[1] }}>
-          {/* the sum once (П7): what is owed now, or — paid in full — what came in */}
-          <T v="caption" tone="mut">
-            {t(paid ? "proto.money.paidFull" : "inv.balance")}
-          </T>
-          <T v="display" tabular>
-            {money(paid ? inv.paidCents : balance)}
-          </T>
-          {/* what it is for, and — only when they differ from the sum above — its total, what came in, the tax (П7: no sum twice) */}
-          <T v="caption" tone="mut">
-            {[
-              invoiceTitle(inv, t),
-              !paid && inv.paidCents > 0 ? `${t("card.fig.total")} ${money(inv.totalCents)}` : undefined,
-              !paid && inv.paidCents > 0 ? `${t("inv.paid")} ${money(inv.paidCents)}` : undefined,
-              inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </T>
-        </View>
-        {pendingCents > 0 ? (
-          <View testID="invoice-ach-pending">
-            <StatusNote tone="info">{t("pay.online.pending", { amount: money(pendingCents) })}</StatusNote>
+      {pendingCents > 0 || noHow ? (
+        <Card>
+          {pendingCents > 0 ? (
+            <View testID="invoice-ach-pending">
+              <StatusNote tone="info">{t("pay.online.pending", { amount: money(pendingCents) })}</StatusNote>
+            </View>
+          ) : null}
+          {howHint(false)}
+        </Card>
+      ) : null}
+      {changes.length ? (
+        // #3852 (design review): the change, why it matters and «Отправить заново» — one message in one card (DS §17); once the
+        // client has been told, the change stays as a plain fact line, no status tone
+        <Card>
+          <View testID="invoice-changed" style={{ gap: space[2] }}>
+            {resendNow ? (
+              <StatusNote tone="info">{changes.map((c) => t("inv.parts.changed", { amount: signedMoney(c.cents), n: c.seq ?? "" })).join("\n")}</StatusNote>
+            ) : (
+              <T v="caption" tone="mut">
+                {changes.map((c) => t("inv.parts.changed", { amount: signedMoney(c.cents), n: c.seq ?? "" })).join("\n")}
+              </T>
+            )}
+            {resendNow ? (
+              // the payment stays THE step (#3012); «Отправить заново» is where the change is said, seen without «⋯» (spec 82 §14.3 Ф3)
+              <>
+                <T v="caption" tone="mut">
+                  {t("inv.parts.resendReason")}
+                </T>
+                <View testID="invoice-resend">
+                  <Button label={t("inv.parts.resend")} icon="send" variant="secondary" size="sm" onPress={resend} />
+                </View>
+              </>
+            ) : null}
           </View>
-        ) : null}
-        {howHint(false)}
-      </Card>
+        </Card>
+      ) : null}
+      {showParts ? (
+        // the job's sum in its parts (an «итог», not a list of records: one frame, rule 12)
+        <ListGroup title={t("inv.parts.title")} testID="invoice-parts">
+          {parts.map((p) =>
+            p.kind === "base" ? (
+              <GroupRow key="base" compact testID="invoice-part-base" lead={{ icon: "estimate" }} title={p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber")} value={money(p.cents)} />
+            ) : (
+              <GroupRow key={p.id} compact testID={`invoice-part-co-${p.id}`} lead={{ icon: "hammer" }} title={t("inv.parts.co", { n: p.seq ?? "" })} subtitle={p.number} value={signedMoney(p.cents)} chevron onPress={() => router.push(`/change-order/${p.id}`)} />
+            ),
+          )}
+        </ListGroup>
+      ) : null}
       {pays.length ? (
         <ListGroup title={`${t("proto.money.payments")} · ${pays.length}`} testID="invoice-payments">
           {pays.map((p) => (
@@ -217,9 +290,19 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       )}
       {canRemind ? (
         <Card>
-          <ToggleRow testID="invoice-auto-remind" label={t("proto.money.autoRemind")} caption={t("proto.money.autoRemindCaption")} value={auto} onChange={setAuto} />
+          <ToggleRow variant="row" testID="invoice-auto-remind" label={t("proto.money.autoRemind")} caption={t("proto.money.autoRemindCaption")} value={auto} onChange={setAuto} />
         </Card>
       ) : null}
+      {/* who and what it is tied to, and its dates — once, at the end (DS §12.13.0: the head has no «⌄»; П7, П9) */}
+      <View style={{ gap: space[2] }}>
+        <RelatedBlock of={{ type: "invoice", id: inv.id }} />
+        <View testID="invoice-next" style={{ paddingHorizontal: space[1] }}>
+          <T v="caption" tone="mut">
+            {/* the dates only: what next is the head's line (design review #4015 PR 4 — one fact, one word, once on the screen) */}
+            {[sent, t("money.due", { date: day(inv.dueDate) }), lastReminder ? t("mny.remind.last", { date: day(lastReminder.at) }) : undefined].filter(Boolean).join(" · ")}
+          </T>
+        </View>
+      </View>
     </GroupedList>
   );
 
@@ -270,11 +353,12 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     return (
       <>
         {frame({
-          more: <MoreButton items={voiding.item ? [voiding.item] : []} onMore={(k) => (k === "void" ? voiding.pick() : undefined)} testID="invoice-more" />,
-          main: main ? <MainStep placement="top" fit main={main} /> : null,
+          // the panel's «⋯» is the screen's (crm review #4015 PR 4: it had «Аннулировать…» alone)
+          more: <MoreButton items={moreList} onMore={onMore} testID="invoice-more" />,
+          main: summary,
           body: (
             <View style={{ gap: space[3] }}>
-              <IconRow testID="invoice-actions" actions={actions} />
+              {contact}
               {body}
             </View>
           ),
@@ -289,30 +373,18 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         back={back}
         header={{
           testID: "invoice-head",
-          // DS §12.13 «Шапка» (#2841, founder #2843 (а)): a document is named by its kind and number; who and what — the link under it
-          title: `${t("inv.title")} ${number}`.trim(),
+          // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — who it is for (the client), «Счёт · INV-0004» in
+          // the small line over it; no client — «Счёт» big
+          title: who || t("inv.title"),
+          record: who ? recordLine(t("rec.kind.invoice"), number) : number || undefined,
           status: { name: chip.s, label: statusLabel },
-          link: { label: [who, job?.title].filter(Boolean).join(" · ") || t("proto.money.invoiceOf", { num: number }).trim(), onPress: () => (inv.customerId ? router.push(`/client/${inv.customerId}`) : job ? router.push(`/job/${job.id}`) : undefined) },
-          // «⌄»: who and what it is tied to, and its dates — once, here (П7, П9)
-          details: (
-            <View style={{ gap: space[2] }}>
-              <RelatedBlock of={{ type: "invoice", id: inv.id }} />
-              <View testID="invoice-next">
-                <T v="caption" tone="mut">
-                  {[sent, t("money.due", { date: day(inv.dueDate) }), lastReminder ? t("mny.remind.last", { date: day(lastReminder.at) }) : undefined, t(next.key, next.params)].filter(Boolean).join(" · ")}
-                </T>
-              </View>
-            </View>
-          ),
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
-        actions={actions}
-        // #2995 (layout review 27.11): «Просрочен…» was cut right of the rule on 390 — the status and the balance are one whole line
-        // under the name («Просрочен 9 дн · $1,840.00»), never cut
-        subtitle={balance > 0 ? money(balance) : money(inv.totalCents)}
+        // DS §12.13.0 part 2 (#2995: one whole line under the name, never cut): the status and one fact of what next
+        subtitle={!fact ? undefined : "text" in fact ? fact.text : t(fact.key, fact.params)}
         statusLine
-        main={main}
-        second={second}
+        contact={contact}
+        summary={summary}
         sections={[]}
         section=""
         onSection={() => {}}

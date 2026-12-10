@@ -3,8 +3,8 @@
  * - tech: visit → «Работа JOB-0002» → job → «Клиент …» → client (the chain worked only from the Plan before);
  * - office: an inspection → «Лид LEA-0001» → lead; a finished inspection → «Сделать смету» with the lead filled in;
  * - «Этажей: N» is gone from the visit (niche field, 13 §3.3).
- * v2 (#2350): the visit names its job in its header (`visit-job`), the job names its client in the header's parent link
- * (`hdr-parent`) — «Связано» hides what the header shows (features/RelatedBlock `hide`); the inspection's lead is `related-lead`.
+ * DS (#2350): the visit names its job in its header (`visit-job`), the job names its client in the head's client row (`job-contact`, #4015 PR 6;
+ * «‹» names the visit it was opened from, #4015 PR 3) — «Связано» hides what the header shows (features/RelatedBlock `hide`); the inspection's lead is `related-lead`.
  */
 const { atMinute, todayKey } = require("../companyTime.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
@@ -40,9 +40,10 @@ exports.run = async (h) => {
   await p.waitForURL((u) => u.pathname === `/job/${job.id}`, { timeout: 8000 });
   await tid("job-screen").waitFor();
   h.expect((await p.getByTestId("related-estimate").locator("visible=true").count()) === 0, "tech: no estimate link (money)");
-  // phone: the header's parent link; 820 / 1280: the client is the trail's last crumb (the address bar)
-  const clientLink = h.layout.width >= 820 ? p.locator('[data-testid^="crumb-/client/"]').locator("visible=true").first() : tid("hdr-parent");
-  h.expect((await clientLink.getAttribute("aria-label")).includes(cust.name) || (await clientLink.innerText()).includes(cust.name), `the job's header names its client (${cust.name})`);
+  // phone: «‹» goes where you came from (#4015 PR 3, DS §12.13 п.1) — here the visit, so the client's row of the head names the client
+  // (#4015 PR 6, DS §12.13.0 part 3: `job-contact`, the tap opens the client); 820 / 1280: the client is the trail's crumb (the address bar)
+  const clientLink = h.layout.width >= 820 ? p.locator('[data-testid^="crumb-/client/"]').locator("visible=true").first() : tid("job-contact");
+  h.expect(((await clientLink.getAttribute("aria-label")) ?? "").includes(cust.name) || (await clientLink.innerText()).includes(cust.name), `the job's header names its client (${cust.name})`);
   await clientLink.click();
   await p.waitForURL((u) => u.pathname === `/client/${cust.id}`, { timeout: 8000 });
 

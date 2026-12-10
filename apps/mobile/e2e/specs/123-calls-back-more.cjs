@@ -39,7 +39,7 @@ exports.run = async (h) => {
     // the toast «Отменить» on a section outside the tabs: above the bar, not on it (it was hidden before — no bar here)
     await h.go("/tasks");
     await p.waitForTimeout(400);
-    // v2: the row's round «done» (its name is «Выполнено: <task>»)
+    // DS: the row's round «done» (its name is «Выполнено: <task>»)
     await p.locator('[data-testid^="task-done-"]:not([data-testid$="-circle"]):visible').first().click();
     const undo = p.getByTestId("toast-undo").locator("visible=true");
     await undo.waitFor({ timeout: 3000 });
@@ -77,7 +77,7 @@ exports.run = async (h) => {
   await p.goBack();
   await p.waitForTimeout(700);
   h.expect(path(h) === "/more", `Messages: back → /more (${p.url()})`);
-  // v2: «Лиды» is a tab — no «‹ Ещё» on it for the office either
+  // DS: «Лиды» is a tab — no «‹ Ещё» on it for the office either
   await h.go("/leads");
   await p.waitForLoadState("networkidle");
   h.expect((await p.getByTestId("back-more").locator("visible=true").count()) === 0, "director: Leads is a tab, no «‹ Ещё»");

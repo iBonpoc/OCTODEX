@@ -3,7 +3,7 @@ const { objSection } = require("../objectScreen.cjs");
 const { listChip } = require("../listScreen.cjs");
 /**
  * Full lead: quick lead (duplicate warning, a new person source), call → history, task, contact edit, declined → reopen, filters,
- * tech access. v2 (#2350): the lead is the Object template — «Сейчас» with the ONE main step (`lead-next-<step>`), the quick
+ * tech access. DS (#2350): the lead is the Object template — «Сейчас» with the ONE main step (`lead-next-<step>`), the quick
  * actions `lead-call`…, the sections strip `lead-screen-sections-<key>`; found by testID (CHECKS §9 №2/№26).
  */
 exports.run = async (h) => {
@@ -16,7 +16,7 @@ exports.run = async (h) => {
   await h.expectText(/Kevin Brooks/, "the existing lead is shown");
   await p.getByPlaceholder("(555) 555-0100").last().fill("");
   await p.getByPlaceholder("(555) 555-0100").last().pressSequentially("6265550111");
-  await p.getByPlaceholder("Имя", { exact: true }).last().fill("Maria Lopez"); // i18n-old: ok — typed name, not the removed «Графит» sample
+  await p.getByPlaceholder("Имя", { exact: true }).last().fill("Maria Lopez"); // i18n-old: ok — typed name, not the removed trial look
   await p.getByPlaceholder("Улица, дом, офис").last().fill("45 Oak St");
   await p.getByPlaceholder("Pasadena").last().fill("Glendale");
   // a new source — a person
@@ -158,6 +158,6 @@ exports.run = async (h) => {
   await h.expectText(/Этот лид ведёт другой человек/, "tech has no access");
   await h.go(`/lead/${id}`);
   await tid("lead-screen").waitFor();
-  h.expect((await tid("screen-head-big").innerText()).includes("Maria Lopez"), "but sees the lead he created"); // i18n-old: ok — typed name, not the removed «Графит» sample
+  h.expect((await tid("screen-head-big").innerText()).includes("Maria Lopez"), "but sees the lead he created"); // i18n-old: ok — typed name, not the removed trial look
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
 };

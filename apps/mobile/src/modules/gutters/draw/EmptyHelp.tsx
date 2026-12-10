@@ -1,50 +1,49 @@
 /**
  * «Как рисовать» — how the canvas is used (founder 18.11, #2186: «когда я открываю чертеж, то обязательно на пустом экране
  * должна быть инструкция, как пользоваться чертежом»). Four steps, a picture and a line each: draw a gutter, put a
- * downspout on it, the length, two fingers to zoom and move. On an empty canvas it stands in the middle and lets every
+ * downspout on it, the length, two fingers to zoom and move (the tablet app: a 5th — its trackpad or mouse, #4097). On an empty canvas it stands in the middle and lets every
  * touch through (the first stroke draws at once); gone after the first line; the same steps under «?» in the header.
  * Built of src/ui (RowView, Icon, T) on the canvas's own plate — `ov` with a hairline, as the hints and the summary chip over
  * the drawing (DS §6.4, §19а: the grid must not show through the words — second design review of #2186; `Card`'s `surf` let it).
  */
 import { View } from "react-native";
-import { component, radius, space } from "@octo/design-tokens";
+import { component, layout, radius, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { useI18n, type DictKey } from "@/i18n";
+import { useI18n } from "@/i18n";
+import { finePointer } from "@/ui/pointer";
 import { Icon, T, type IconKey } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
+import { useNestedRadius } from "@/ui/nestedRadius";
+import { helpDevice, k, stepKey, stepsFor, type HelpDevice } from "./helpSteps";
 
-const k = (s: string) => `mod.gutters.draw.help.${s}` as DictKey;
-/** the steps, in the order of the work; a gutter's and a downspout's picture is the toolbar's own (design review #2186:
- *  the person looks for the same picture below — DS §19а, the tool's icon is the chosen profile / kind) */
-export const HELP_STEPS: { key: string; icon: IconKey | "tool:line" | "tool:ds" }[] = [
-  { key: "line", icon: "tool:line" },
-  { key: "ds", icon: "tool:ds" },
-  { key: "len", icon: "pencil" },
-  { key: "zoom", icon: "search" },
-];
-
-/** the steps as one text — the «?» sheet's (HelpButton takes a text) */
-export const helpText = (t: (k: DictKey) => string) => HELP_STEPS.map((s, i) => `${i + 1}. ${t(k(s.key))}`).join("\n");
+export { HELP_STEPS, helpDevice, helpText, stepKey } from "./helpSteps";
 
 /** the card on the empty canvas: never takes a touch — drawing starts through it */
-export function EmptyHelp({ lineIcon, dsIcon }: { lineIcon: IconKey; dsIcon: IconKey }) {
+export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w: 0, h: 0, fine: finePointer() }), cols = 1, bare = false }: { lineIcon: IconKey; dsIcon: IconKey; /** whose words: a phone, the tablet app (one step more — its trackpad or mouse, #4097), a computer's mouse (#2195 п.3) */ device?: HelpDevice; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2; /** in the side panel (820/1280, #2195 п.4): the panel is its plate — no plate, no frame of its own */ bare?: boolean }) {
   const { t } = useI18n();
   const { c } = useTheme();
+  const two = cols === 2;
+  // the plate lies on the canvas — the screen's ground, its own `radius.card`; inside an outer it rounds by its pair (DS §6.1а, #4098)
+  const r = useNestedRadius(radius.card);
   return (
-    <View pointerEvents="none" testID="draw-empty-help" style={{ width: "100%", maxWidth: component.modalW }}>
-      <View style={{ gap: space[3], padding: space[4], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
-        <T v="heading" w="semibold">{t(k("title"))}</T>
-        {HELP_STEPS.map((s) => (
-          <View key={s.key} testID={`draw-help-${s.key}`}>
+    <View pointerEvents="none" testID="draw-empty-help" style={{ width: "100%", maxWidth: two ? layout.formMax : component.modalW }}>
+      <View style={{ gap: space[3], ...(bare ? null : { padding: space[4], borderRadius: r, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }), ...(two ? { flexDirection: "row", flexWrap: "wrap", columnGap: space[4] } : null) }}>
+        <View style={two ? { width: "100%" } : undefined}>
+          <T v={bare ? "title" : "heading"} w="semibold">{t(k("title"))}</T>
+        </View>
+        {stepsFor(device).map((s) => (
+          <View key={s.key} testID={`draw-help-${s.key}`} style={two ? { flexBasis: "40%", flexGrow: 1, minWidth: 0 } : undefined}>
             <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
               <Icon name={s.icon === "tool:line" ? lineIcon : s.icon === "tool:ds" ? dsIcon : s.icon} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <T v="body">{t(k(s.key))}</T>
+                <T v="body">{t(stepKey(s.key, device))}</T>
               </View>
             </RowView>
           </View>
         ))}
-        <T v="caption" tone="mut">{t(k("more"))}</T>
+        <View style={two ? { width: "100%" } : undefined}>
+          <T v="caption" tone="mut">{t(k("more"))}</T>
+        </View>
       </View>
     </View>
   );

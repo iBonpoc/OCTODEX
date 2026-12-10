@@ -1,13 +1,13 @@
 /**
  * e2e 315 — what a chosen item LOOKS like (DS «Выделение выбранного», «Заливка», #1306), every view, by role and testID, not only
  * `selected`: the chosen filter chip has a fill and a shadow, the unchosen has none; neither is the main action's yellow; the picked
- * day of the Plan's strip (v2: pills, no week strip) is the one with the accent edge.
+ * day of the Plan's strip (DS: pills, no week strip) is the one with the accent edge.
  */
 const rgb = (s) => (s.match(/\d+(\.\d+)?/g) || []).map(Number);
 const clear = (s) => { const v = rgb(s); return v.length < 3 || (v.length === 4 && v[3] === 0); };
 exports.run = async (h) => {
   const p = h.page;
-  // (v2 #2350: the estimates list has the ListScreen chips «Все 7», not the filter bar; the catalog keeps the filter bar)
+  // (DS #2350: the estimates list has the ListScreen chips «Все 7», not the filter bar; the catalog keeps the filter bar)
   await h.go("/catalog");
   const bar = p.getByTestId("filter-bar").locator("visible=true").first();
   await bar.waitFor({ timeout: 8000 });
@@ -27,7 +27,7 @@ exports.run = async (h) => {
   h.expect(!off.shadow || off.shadow === "none", "the unchosen chip has no shadow");
   const [r, g, b] = rgb(on.bg);
   h.expect(!(r > 200 && g > 200 && b < 90), `the fill is not the yellow accent (${on.bg})`);
-  // the Plan's day strip (v2 #2350: CalendarScreen — the week strip with the check is gone; BUILD-SPEC §1 DayStrip): the picked pill is
+  // the Plan's day strip (DS #2350: CalendarScreen — the week strip with the check is gone; BUILD-SPEC §1 DayStrip): the picked pill is
   // «Заливка» (tint) with the accent edge — exactly one; a press on another day moves it there
   await h.go("/plan");
   const pills = p.locator('[data-testid^="plan-strip-"]').locator("visible=true");

@@ -1,7 +1,9 @@
+import { useNestedRadius } from "./nestedRadius";
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { useFieldScroll, type FieldBinding } from "./requiredForm";
+import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
+  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -17,7 +19,7 @@ import { accEdgeFrame } from "./accEdge";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { SelectField } from "./selectField";
 import { FIELD, type FieldType } from "./fieldTypes";
-import { focusPlan, lateSelectOk } from "./fieldFocus";
+import { autoFocusLost, focusPlan, lateSelectOk } from "./fieldFocus";
 import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
@@ -79,7 +81,7 @@ export function Button({
   const { wide } = useDevice();
   const bar = size === "bar";
   const h = bar ? component.button.hit : component.button[size ?? (wide ? "md" : "phone")];
-  // visual v2 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
+  // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
   const bg =
     variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
@@ -101,7 +103,7 @@ export function Button({
           borderRadius: radius.pill,
           ...(bar ? { paddingVertical: space[1] } : null),
           backgroundColor: bg,
-          // v2: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
+          // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
           // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
           // #2363 F36: the yellow fill looks the same in both themes, the dark `accEdge` line in the light one is gone —
           // except under the system's «Повышение контраста» (#2935 п.2): then the yellow fill gets its `accEdge` back
@@ -143,6 +145,7 @@ export function IconButton({
   bare,
   size,
   testID,
+  iconTurn,
 }: {
   icon: IconKey;
   onPress?: () => void;
@@ -152,9 +155,12 @@ export function IconButton({
   tone?: "acc" | "plain" | "bad";
   /** no plate: the icon alone, visible `valueIcon` 22, the box 44 × 44 (iOS Contacts' «⊖», DS §9 А14а) */
   bare?: boolean;
-  /** visual v2 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
+  /** DS §12.12 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
   size?: "card";
   testID?: string;
+  /** the icon turned by this angle (radians, clockwise on the screen), live on the UI thread — a compass on a turnable drawing: its
+   *  needle points to the drawing's north while the view turns (#4101, DS §9 «IconButton»). None — the icon stands upright, as always */
+  iconTurn?: SharedValue<number>;
 }) {
   const { c, highContrast } = useTheme();
   const s = size === "card" ? component.roundButton.card : component.roundButton.header;
@@ -188,7 +194,7 @@ export function IconButton({
         borderRadius: radius.pill,
         alignItems: "center",
         justifyContent: "center",
-        // v2: a round button is a cell on its card, no frame
+        // DS: a round button is a cell on its card, no frame
         backgroundColor: filled ? c.acc : c.surf2,
         ...(filled ? accEdgeFrame(c, highContrast) : { borderWidth: 0 }),
         // a toggle: off — no plate, `mut` icon; on — «Заливка» (the same as a chosen chip or tab)
@@ -196,9 +202,21 @@ export function IconButton({
         ...(active && !filled ? fillStyle(c) : null),
       }}
     >
-      <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+      {iconTurn ? (
+        <TurnedIcon turn={iconTurn}>
+          <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+        </TurnedIcon>
+      ) : (
+        <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+      )}
     </Press>
   );
+}
+
+/** `IconButton iconTurn`: the icon turned live (a shared value — no re-render while the fingers turn the view) */
+function TurnedIcon({ turn, children }: { turn: SharedValue<number>; children: ReactNode }) {
+  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}rad` }] }));
+  return <Animated.View style={st}>{children}</Animated.View>;
 }
 
 /* ---------- StatusChip (DS: color = status, always icon + word) ---------- */
@@ -318,7 +336,7 @@ export function Segmented<K extends string>({
   label?: string;
   /** with `full`: every segment the same width — a column under each lines up with it (the totals of the options, DS §8.10) */
   equal?: boolean;
-  /** visual v2: the chosen segment is the screen's ONE yellow fill (the Plan's «День»); without it the chosen is the neutral cell
+  /** DS §12.12: the chosen segment is the screen's ONE yellow fill (the Plan's «День»); without it the chosen is the neutral cell
    *  `surf3` — a screen has one yellow fill (oneAccent.test.ts counts it) */
   accent?: boolean;
   /** inside a card (a totals row, DS §8.7а): the track is `track` (the card's `surf` would hide it) and no segment is narrower than
@@ -368,7 +386,7 @@ export function Segmented<K extends string>({
   // on a card's `track` the neutral chosen is the card's own `surf` framed by `bdField` (≥ 3:1, WCAG 1.4.11) — `surf3` on `track`
   // read about 1:1 in the dark (design review of #2454)
   const chosenBg = accent ? c.acc : onCard ? c.surf : c.surf3;
-  // visual v2: a segment across the width shares it equally (a form's radio keeps its labels' widths, they give way instead)
+  // DS §12.12: a segment across the width shares it equally (a form's radio keeps its labels' widths, they give way instead)
   const same = equal || (full && !scroll && !radio);
   const chosenFg = accent ? c.onAcc : c.ink;
   const bar = (
@@ -379,7 +397,7 @@ export function Segmented<K extends string>({
         minHeight: h,
         padding: pad,
         borderRadius: radius.pill,
-        // visual v2 «Сегмент»: the track is a card (`surf` + the top highlight), 3 inside
+        // DS §12.12 «Сегмент»: the track is a card (`surf` + the top highlight), 3 inside
         backgroundColor: onCard ? c.track : c.surf,
         borderTopWidth: onCard ? 0 : component.hairline,
         borderTopColor: c.hl,
@@ -528,7 +546,7 @@ export function progressText(value: number, max: number, label?: string): string
   if (value === 0 && label) return label;
   return `${label ?? `${value} / ${max}`}\u00A0· ${pct}\u202F%`;
 }
-/** visual v2 «Прогресс»: only words and a number — «3 из 5 · 62 %» 15/700 on the right, what it is of («Работа», `caption`) 12/600 `mut` on the left */
+/** DS §12.12 «Прогресс»: only words and a number — «3 из 5 · 62 %» 15/700 on the right, what it is of («Работа», `caption`) 12/600 `mut` on the left */
 export function ProgressBar({ value, max, label, caption }: { value: number; max: number; label?: string; caption?: string }) {
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={caption} accessibilityValue={{ min: 0, max, now: value }} style={{ flexDirection: "row", alignItems: "baseline", justifyContent: caption ? "space-between" : "flex-start", gap: space[3] }}>
@@ -654,10 +672,10 @@ export function TextField({
    * a real 44 × 44 touch box (the web has no hitSlop), `label` for the screen reader and the web's hover hint (DS §11 п.18, #1411)
    */
   action?: FieldAction | FieldAction[];
-  /** visual v2 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
+  /** DS §12.12 «Шторка» (the sum of «Принять оплату», #2217): the one value of a sheet typed large — 22/700 tabular, the frame as tall
    *  as a pinned button (`button.hit` 44 on every width) */
   big?: boolean;
-  /** visual v2 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
+  /** DS §12.12 №5 «Смета, редактор» (образец №2 «поле-плашка вместо рамки»): the field is a plate on `surf` with the top highlight,
    *  no frame (an error still draws the `status.bad` frame), its text 15/600 */
   plate?: boolean;
   /** #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
@@ -667,6 +685,7 @@ export function TextField({
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
   invalid?: boolean;
 }) {
+  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const ro = useReadOnly();
   const { c } = useTheme();
   const { wide } = useDevice();
@@ -710,7 +729,22 @@ export function TextField({
     const id = setTimeout(() => input.current?.focus(), plan.focusAfterMs);
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
+  // #3928 web: the field in a window that fades in was hidden at its autoFocus — the focus went to the backdrop; take it once the window is up
+  useEffect(() => {
+    if (plan.retryAfterMs === null || typeof document === "undefined") return;
+    const id = setTimeout(() => {
+      const a = document.activeElement as HTMLElement | null;
+      const r = a?.getBoundingClientRect?.();
+      const seen = a ? { tag: a.tagName, role: a.getAttribute("role") ?? (a.tagName === "BUTTON" ? "button" : null), text: (a.textContent ?? "").trim(), coversWindow: !!r && r.width >= window.innerWidth - 1 && r.height >= window.innerHeight - 1 } : null;
+      if (isFocused() || !autoFocusLost(seen)) return;
+      input.current?.focus();
+      if (selectOnFocus) selectNow();
+    }, plan.retryAfterMs);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the mount
+  }, [plan.retryAfterMs]);
   useFieldScroll(field);
+  useFieldGroup(field);
   // #3430: where the floating label stands; it moves by a transform (no layout jump), `durFast` easeOut, at once with reduced motion
   const fState = { focused, hasValue: value.length > 0, hasAffix: !!prefix || !!suffix };
   const up = labelUp(fState);
@@ -743,7 +777,7 @@ export function TextField({
     <View
       style={{
         minHeight: h,
-        borderRadius: radius.field,
+        borderRadius: nestField,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
         borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
@@ -767,7 +801,7 @@ export function TextField({
           testID={tid ? `${tid}-frame` : undefined}
         >
           <SvgPath
-            d={framePath(frameBox.w, frameBox.h, radius.field, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
+            d={framePath(frameBox.w, frameBox.h, nestField, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
             stroke={frameColor}
             strokeWidth={fw}
             fill="none"

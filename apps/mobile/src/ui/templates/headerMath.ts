@@ -1,5 +1,5 @@
 /**
- * The one header's motion, pure (docs/design/visual-v2.html «Сворачивающаяся шапка»; rule 27а — the math is tested, the phone is
+ * The one header's motion, pure (design/gorix-ds/GORIX-DS.md §12.12 «Сворачивающаяся шапка»; rule 27а — the math is tested, the phone is
  * not a browser). The scroll leads, not a timer: every look below is a function of the page's scroll `y` alone, so a finger that
  * stops halfway holds the header halfway, and a bounce above 0 is the open header. Only transform and opacity (LAYOUT-RULES §8 п.5).
  *
@@ -35,7 +35,7 @@ const lerp = (from: number, to: number, p: number) => {
 };
 
 /**
- * The one-line title's scale (v2: «сжимается до 22,5 по fitMinScale, потом «…»»): its natural width `nat` in the `room` it has —
+ * The one-line title's scale (DS: «сжимается до 22,5 по fitMinScale, потом «…»»): its natural width `nat` in the `room` it has —
  * 1 when it fits, down to `font.fitMinScale` (30 → 22,5); past that the caller cuts it with «…» at that scale. Not measured — 1.
  */
 export function fitScale(nat: number, room: number, min: number = font.fitMinScale): number {
@@ -200,12 +200,13 @@ export function titleOnScreen(kind: HeaderKind, y: number, at: number, h: number
 /**
  * Let go (the finger lifted, or a fling ran out) at `y` with the speed `velocity` (pt/ms, down the page positive): where the page
  * goes — `null` when it stays (at an end, past the header, an editor). Between 0 and the end: the nearer end by the half; a fling down
- * (≥ `header.flick`) folds at once, a fling up opens.
+ * (≥ `header.flick`) folds at once, a fling up opens. `max` — how far the page scrolls at all: a page that cannot reach the end
+ * never settles (the settle to the end ran into the page's bottom and left the header half folded — #4015, the estimate e5).
  */
-export function settleTarget(kind: HeaderKind, y: number, velocity = 0): number | null {
+export function settleTarget(kind: HeaderKind, y: number, velocity = 0, max = Infinity): number | null {
   "worklet";
   const end = foldEnd(kind);
-  if (end <= 0 || !(y > 0) || y >= end) return null;
+  if (end <= 0 || !(y > 0) || y >= end || max < end - 0.5) return null;
   if (velocity >= H.flick) return end;
   if (velocity <= -H.flick) return 0;
   return y >= end / 2 ? end : 0;
@@ -215,9 +216,21 @@ export function settleTarget(kind: HeaderKind, y: number, velocity = 0): number 
  * The web has no finger to lift: the page that stood still `header.pauseMs` is let go. Only strictly between the open and the folded
  * header (0 < y < end) — a jump to the very end (an e2e `scrollTo`, the end of the list) or to the top never moves; `null` — stay.
  */
-export function pauseTarget(kind: HeaderKind, y: number): number | null {
+export function pauseTarget(kind: HeaderKind, y: number, max = Infinity): number | null {
   "worklet";
-  return settleTarget(kind, y, 0);
+  return settleTarget(kind, y, 0, max);
+}
+
+/**
+ * The room under a page that scrolls, but less than the header's fold (#4015): without it the header could only half fold. 0 for a
+ * page that does not scroll at all (the header stays open, as in iOS) and for one that scrolls far enough. `room` — the extra already
+ * added (it is not the page's own length).
+ */
+export function foldRoom(kind: HeaderKind, contentH: number, viewH: number, room = 0): number {
+  "worklet";
+  const end = foldEnd(kind);
+  const max = contentH - room - viewH;
+  return end > 0 && max > 0.5 && max < end ? Math.ceil(end - max) : 0;
 }
 
 /** the open contacts panel over the folded header: the page went further than `header.panelCloseScroll` from where it opened */
@@ -267,7 +280,7 @@ export function reducedFrame(kind: HeaderKind, p: number): HeaderFrame {
 }
 
 /**
- * The sticky strip under the pinned row (v2: the sections strip / the segment stick to the row's bottom): the scroll's own sticking
+ * The sticky strip under the pinned row (DS: the sections strip / the segment stick to the row's bottom): the scroll's own sticking
  * holds a strip at the page's top edge; the row covers the first `off` pt of it. From where the strip meets the row (`top − off`)
  * it goes down as the page goes up, so it stands still right under the row; from `top` on — `off` (the scroll holds it).
  * Not measured yet (`top` 0) or no row — no shift.

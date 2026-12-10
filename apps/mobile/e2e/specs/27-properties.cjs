@@ -1,12 +1,12 @@
 const { objCreate, objSection } = require("../objectScreen.cjs");
 /**
- * Properties inside a client (wave C2, docs/specs/04 §7.3): v2 (#2350) «＋ → Объект» of the client, its section «Объекты», the property card
+ * Properties inside a client (wave C2, docs/specs/04 §7.3): DS (#2350) «＋ → Объект» of the client, its section «Объекты», the property card
  * (address, now at the property, access notes + gate code, people of the property), and "‹ Client" above it.
  */
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/client/c1");
-  // v2: the client's properties are the section «Объекты» of the strip; «＋» of the header makes one (#2350)
+  // DS: the client's properties are the section «Объекты» of the strip; «＋» of the header makes one (#2350)
   await p.getByTestId("client-screen-sections-places").locator("visible=true").first().waitFor({ timeout: 8000 });
 
   // + property

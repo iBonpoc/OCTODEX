@@ -120,12 +120,12 @@
   "fix": "«Готово» Notes/Terms → Sheet onSave/footer; «Понятно» убрать (закрытие «✕»/смахиванием, правка применяется сразу, как у скидки)."
  },
  {
-  "rule": "DS DS-V2-COMPLETENESS §1 «правило оверлеев» + Б3: подтверждение — окно ConfirmDialog, не шторка",
+  "rule": "DS design/gorix-ds/GORIX-DS.md §23а §1 «правило оверлеев» + Б3: подтверждение — окно ConfirmDialog, не шторка",
   "status": "нарушено",
   "where": "apps/mobile/src/app/estimate/new.tsx:1289-1299 (est-draft-ask: danger «Удалить черновик»/«Отмена»); :1189-1202 (tax-ask «Пересчитать»/«Не менять»)",
   "what": "Два подтверждения — Sheet с кнопками. ui/confirmDialog.tsx в репозитории ещё нет (правило есть, компонент не построен), overlayRules.test.ts тоже нет.",
   "same_as_other_screens": "нет (там подтверждений нет)",
-  "fix": "Построить ConfirmDialog (DS-V2-COMPLETENESS §5 шаг 1) и перевести оба; пока — запись в исключения."
+  "fix": "Построить ConfirmDialog (design/gorix-ds/GORIX-DS.md §23а §5 шаг 1) и перевести оба; пока — запись в исключения."
  },
  {
   "rule": "DS Б1а: одно значение с клавиатурой — InputDialog, не шторка",

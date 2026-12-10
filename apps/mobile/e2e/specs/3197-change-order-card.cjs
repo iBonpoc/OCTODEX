@@ -24,7 +24,9 @@ exports.run = async (h) => {
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect(p.url().includes("/change-order/co-demo-1"), "the row opens the card");
   const head = await tid("co-screen-subtitle").innerText();
-  h.expect(head.includes("Одобрены") && head.includes("+$180.00") && head.includes("CO-0001") && head.includes("Согласовано устно"), `the status line: status, the sum first, number, how (${head})`);
+  // #3975: the number is in the line over the name («CO-0001»), not twice in the status line
+  h.expect(head.includes("Одобрены") && head.includes("+$180.00") && !head.includes("CO-0001") && head.includes("Согласовано устно"), `the status line: status, the sum first, how (${head})`);
+  h.expect((await tid("screen-head-kicker").innerText()).includes("CO-0001"), "the number over the name");
   h.expect((await tid("co-lines").innerText()).includes("Ceiling paint, 1 room"), "the lines");
   h.expect((await p.getByText("+$180.00", { exact: true }).locator("visible=true").count()) >= 1, "«Итого +$180.00»");
   h.expect((await tid("co-main").innerText()).includes("PDF клиенту"), "approved: the main step «PDF клиенту»");
@@ -102,9 +104,11 @@ exports.run = async (h) => {
   await pressUndo(p, "Согласие клиента записано");
   h.expect(await waited(st("sent")), "«Вернуть»: sent again (rule 5)");
 
-  // a closed job (j4 is done): the server refuses writing (job_closed) — no step that writes, only the PDF (code review К1 п.1)
+  // a closed job (j4, closed on the server — Job.closed; a completed one takes change orders since #3868): the server refuses
+  // writing (job_closed) — no step that writes, only the PDF (code review К1 п.1)
   {
     const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j4" ? { ...j, closed: true } : j));
     raw.db.changeOrders.push({ id: "co-e2e-closed", jobId: "j4", seq: 5, number: "CO-0006", lines: [{ id: "l", name: "Shelf", quantity: "1", unitPriceCents: 3000 }], amountCents: 3000, taxCents: 0, status: "draft" });
     await h.seed(KEY, raw);
   }

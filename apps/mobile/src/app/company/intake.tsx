@@ -129,7 +129,7 @@ export default function CompanyIntake() {
                     <Toggle label={t("intake.set.enabled")} on={form.enabled} onChange={(on) => run(() => setEndpoint(form.id, { enabled: on }))} />
                     {/* #3691: the SMS consent box is always on the form (CTIA, decision 11.11) — no switch for it here */}
                     {/* #3360: Cloudflare Turnstile on the form's page — on by default; off — no check, every request is a lead */}
-                    <ToggleRow testID="intake-captcha-toggle" label={t("c3360.captcha")} caption={t("c3360.captchaHint")} value={form.captcha}
+                    <ToggleRow variant="row" testID="intake-captcha-toggle" label={t("c3360.captcha")} caption={t("c3360.captchaHint")} value={form.captcha}
                       onChange={(on) => run(() => setEndpoint(form.id, { captcha: on }))} />
                   </ReadOnly>
                 </View>

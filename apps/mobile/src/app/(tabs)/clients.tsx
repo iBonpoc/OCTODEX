@@ -31,7 +31,7 @@ type Filter = "all" | "owes" | "estimate" | "prospect" | "archived" | `tag:${str
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
 
 /**
- * Клиенты — шаблон «Список» (prototype v2, wireframes-v2 «Клиенты», BUILD-SPEC §2.3, LAYOUT-RULES §3): the title with the count,
+ * Клиенты — шаблон «Список» (DS §12.11, design/gorix-ds/GORIX-DS.md §12.11 «Клиенты», BUILD-SPEC §2.3, LAYOUT-RULES §3): the title with the count,
  * search as an icon of the header, filters one strip (statuses and tags), rows 56 grouped by letter: initials, the name, one line
  * «когда · что», on the right the debt with «! N дн» or the status; one card of rows under 50 clients, the letters from 50. A swipe
  * right calls, left shows «SMS» and «В архив» (with «Отменить»); the same
@@ -82,7 +82,7 @@ export default function Clients() {
     .filter(pass(tab))
     .filter((c) => matchClient(db, c, q))
     .sort((a, b) => a.name.localeCompare(b.name));
-  // one card of rows 56 under 50 clients, the letters from 50 (wireframes-v2; #2014: an empty name goes to «#», never brings the list down)
+  // one card of rows 56 under 50 clients, the letters from 50 (design/gorix-ds/GORIX-DS.md §12.11; #2014: an empty name goes to «#», never brings the list down)
   const groups = clientListGroups(list);
   // 1280: the client opens beside the list (ListScreen `aside`, ListPanel — «Сейчас» and the client's Обзор); 390/820 — his screen
   const panel = useListPanel(list.map((c) => c.id), (id) => `/client/${id}`, (id) => clients.some((c) => c.id === id));

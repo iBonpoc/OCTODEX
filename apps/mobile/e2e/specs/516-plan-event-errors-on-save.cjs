@@ -13,7 +13,7 @@ const { sheetGone } = require("../sheet.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  // v2: «＋» of the Plan's header → «Событие» / «Выходной» opens its form at once
+  // DS: «＋» of the Plan's header → «Событие» / «Выходной» opens its form at once
   const openAdd = async (what) => {
     await tid("plan-create").first().getByRole("button").first().click();
     await tid("menu-items").first().waitFor({ timeout: 3000 });
@@ -48,7 +48,10 @@ exports.run = async (h) => {
   h.expect((await tid("ev-person-error").count()) === 0, "a new day off says nothing before «Сохранить»");
   await tid("ev-save").click();
   await tid("ev-person-error").filter({ hasText: "Выберите, чей это выходной" }).waitFor({ timeout: 5000 });
-  await tid("ev-person").getByRole("radio").first().click();
+  // #3940: «Кто» is a people field — open it, pick the first person of the team
+  const firstId = (await h.db()).members.find((m) => !m.pending).id;
+  await tid("ev-who-button").first().click();
+  await p.locator(`[data-testid="ev-who-${firstId}"], [data-testid="ev-who-picker-${firstId}"]`).locator("visible=true").first().click();
   await tid("ev-person-error").waitFor({ state: "detached", timeout: 5000 });
   await tid("ev-save").click();
   await sheetGone(p);

@@ -4,7 +4,7 @@ const { expectOneAccent } = require("../accent.cjs");
 const { objSection, objMore, objCreate } = require("../objectScreen.cjs");
 const { listChip } = require("../listScreen.cjs");
 /**
- * Client card C1 (docs/specs/04 §7.2) in the v2 Object template (#2350, features/client/ClientCard): number and contacts in the
+ * Client card C1 (docs/specs/04 §7.2) in the DS Object template (#2350, features/client/ClientCard): number and contacts in the
  * header's panel («⌄»), tags, owes / paid in «Счета», the sections strip «Обзор · Работы · Сметы · Счета · Объекты · Журнал»,
  * people with several phones, tags and status sheets, search by a second phone, tech rights. Same steps at every width.
  * Found by testID (CHECKS §9 №2/№26). Files are not a section of the client in v2 (the visit and the job keep them).
@@ -26,7 +26,7 @@ exports.run = async (h) => {
   h.expect(/CLT-0001/.test(await inner("client-facts")), "client number in the header's panel");
   h.expect(/VIP/.test(await vis("screen-head-big").innerText()), "the first tag beside the name");
   const people = await inner("client-people");
-  h.expect(/Контакты · 2[\s\S]*\(626\) 555-0142[\s\S]*\(626\) 555-0143[\s\S]*Tom Mitchell/.test(people), `the main person's contacts first, then Tom («Контакты · 2»): ${people.slice(0, 200)}`); // i18n-old: ok — demo data, not the removed «Графит» sample
+  h.expect(/Контакты · 2[\s\S]*\(626\) 555-0142[\s\S]*\(626\) 555-0143[\s\S]*Tom Mitchell/.test(people), `the main person's contacts first, then Tom («Контакты · 2»): ${people.slice(0, 200)}`); // i18n-old: ok — demo data, not the removed trial look
 
   // «Журнал»: the history; the address keeps the section
   await section("log");
@@ -99,7 +99,7 @@ exports.run = async (h) => {
   h.expect(/Did not pay twice/.test(await inner("client-plate")), "the reason on the card");
   await h.shot("card");
 
-  // list: search by the spouse's new phone; tags are chips of the strip (v2)
+  // list: search by the spouse's new phone; tags are chips of the strip (DS)
   await h.go("/clients");
   await listSearch(p, "555-0199");
   await vis("client-row-c1").waitFor({ timeout: 5000 });

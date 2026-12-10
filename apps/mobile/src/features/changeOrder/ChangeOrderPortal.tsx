@@ -6,6 +6,7 @@
  */
 import { useRef, useState } from "react";
 import { View } from "react-native";
+import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { sumCents } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
@@ -166,6 +167,56 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
           <Card status="neutral">
             <StatusChip status="neutral" label={t("chg.p.declinedTitle")} />
             {data.declinedAt ? <T v="body">{t("chg.p.declinedOn", { date: day(data.declinedAt) })}</T> : null}
+          </Card>
+        </View>
+      ) : null}
+      {/* #3866 (spec 82 §14.3 Ф4, Ф5): the yes made a new invoice — sent to the client at once; here it is, with its payment */}
+      {approved && data.invoice ? (
+        <View testID="cop-invoice">
+          <Card>
+            <T v="caption" tone="mut">{t("chg.p.invoice")}</T>
+            <RowView style={{ justifyContent: "space-between" }}>
+              <T v="body" w="semibold">{data.invoice.title}</T>
+              <T v="title" tabular>{money(data.invoice.totalCents)}</T>
+            </RowView>
+            {data.invoice.paid ? (
+              <StatusChip status="ok" label={t("chg.p.invoicePaid")} />
+            ) : data.invoice.dueDate ? (
+              <T v="body">{t("chg.p.invoiceDue", { date: day(data.invoice.dueDate) })}</T>
+            ) : null}
+            {data.invoice.payToken ? (
+              <View testID="cop-invoice-pay">
+                <Button label={t("chg.p.invoicePay")} onPress={() => router.push(`/p/${data.invoice!.payToken}`)} />
+              </View>
+            ) : null}
+          </Card>
+        </View>
+      ) : null}
+      {/* #3867 (spec 82 §15.7): a minus past what the client paid — what is owed to them, then what became of it */}
+      {approved && data.creditNote ? (
+        <View testID="cop-credit">
+          <Card status={data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? "info" : "ok"}>
+            <T v="caption" tone="mut">{`${t("cn.title")} ${data.creditNote.number}`}</T>
+            {data.creditNote.remainingCents > 0 && !data.creditNote.autoCredit ? (
+              <View testID="cop-credit-owed">
+                <T v="body" w="semibold">{t("chg.creditNoteClient", { amount: money(data.creditNote.remainingCents) })}</T>
+              </View>
+            ) : null}
+            {data.creditNote.refundedCents > 0 ? (
+              <View testID="cop-credit-refunded">
+                <T v="body">{`${t("cn.doc.refunded")}: ${money(data.creditNote.refundedCents)}`}</T>
+              </View>
+            ) : null}
+            {data.creditNote.appliedCents > 0 ? (
+              <View testID="cop-credit-applied">
+                <T v="body">{`${t("cn.doc.applied", { number: data.creditNote.appliedTo.join(", ") })}: ${money(data.creditNote.appliedCents)}`}</T>
+              </View>
+            ) : null}
+            {data.creditNote.remainingCents > 0 && data.creditNote.autoCredit ? (
+              <View testID="cop-credit-next">
+                <T v="body">{`${t("cn.doc.next")}: ${money(data.creditNote.remainingCents)}`}</T>
+              </View>
+            ) : null}
           </Card>
         </View>
       ) : null}

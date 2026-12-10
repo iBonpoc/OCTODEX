@@ -8,8 +8,8 @@ const { pressEscUntilClosed } = require("../sheet.cjs");
 const { objSection } = require("../objectScreen.cjs");
 exports.run = async (h) => {
   const p = h.page;
-  // v2 (#2350, the Object template): «＋» of the job's header (`job-screen-create`) makes its visit and estimate; the sections
-  // strip `job-screen-sections-<key>`; the quick actions `job-call` / `job-write`
+  // DS (#2350, the Object template): «＋» of the job's header (`job-screen-create`) makes its visit and estimate; the sections
+  // strip `job-screen-sections-<key>`; the client's row `job-contact-call` / `job-contact-sms` (#4015 PR 6: they still write the call down and open the messages sheet)
   const plusItems = async () => {
     const plus = p.getByTestId("job-screen-create").locator("visible=true");
     if (!(await plus.count())) return [];
@@ -54,7 +54,7 @@ exports.run = async (h) => {
 
   // «Позвонить» on a job: the call is written on the job
   await h.go("/job/j1");
-  await p.getByTestId("job-call").locator("visible=true").first().click();
+  await p.getByTestId("job-contact-call").locator("visible=true").first().click();
   await h.expectText(/Записать звонок/, "after «Позвонить» — the call sheet");
   await h.sheet().getByText("Поговорили", { exact: true }).last().click();
   await h.sheet().getByRole("button", { name: "Сохранить звонок" }).click(); await p.waitForTimeout(600);
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   h.expect(a && a.meta.outcome === "answered", "the call is on the job");
 
   // «SMS»: «Новое сообщение» to the client
-  await p.getByTestId("job-write").locator("visible=true").first().click();
+  await p.getByTestId("job-contact-sms").locator("visible=true").first().click();
   await h.expectText(/Новое сообщение/, "«SMS» opens the messages sheet");
   await h.expectText(/Sarah Mitchell/, "to the client");
   await h.shot("message");

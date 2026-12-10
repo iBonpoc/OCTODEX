@@ -1,4 +1,4 @@
-/** visual v2 макеты 3–4 «Клиент» / «Выезд» (#2350): progress in words and the job's way «Смета ✓ · задаток ✓ · работа». */
+/** DS §12.12 макеты 3–4 «Клиент» / «Выезд» (#2350): progress in words and the job's way «Смета ✓ · задаток ✓ · работа». */
 import { describe, expect, it } from "vitest";
 import type { Estimate, Invoice, Job } from "../src/data/types";
 import { jobChain, workProgress } from "../src/features/client/nextStep";

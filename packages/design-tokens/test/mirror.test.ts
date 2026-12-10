@@ -33,7 +33,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(font.lineHeight).toEqual({ tight: px("lh-tight"), body: px("lh-body"), snug: px("lh-snug") });
     expect(font.size.button).toBe(px("fs-btn"));
   });
-  it("visual v2: the figure sizes, the tracking and the rhythm of a screen", () => {
+  it("DS §12.12: the figure sizes, the tracking and the rhythm of a screen", () => {
     expect([font.size.figure, font.size.figureSm]).toEqual([px("fs-figure"), px("fs-figure-sm")]);
     expect([font.tracking.display, font.tracking.figure]).toEqual([parseFloat(v("tracking-display")), parseFloat(v("tracking-figure"))]);
     expect(rhythm).toEqual({ screen: px("rhythm-screen"), cardGap: px("rhythm-card-gap"), cardPad: px("rhythm-card-pad"), rowGap: px("rhythm-row-gap"), blockGap: px("rhythm-block-gap"), headGap: px("rhythm-head-gap") });
@@ -47,6 +47,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(radius.field).toBe(px("radius-field"));
     expect(radius.card).toBe(px("r"));
     expect(radius.inner).toBe(px("ri"));
+    expect(radius.nestMin).toBe(px("radius-nest-min"));
   });
   it("controls and hit area (no button above 40, hit 44)", () => {
     expect(size.controlSm).toBe(px("control-sm"));
@@ -124,6 +125,11 @@ describe("app tokens mirror the founder's DS css", () => {
     const m = v("shadow-sm").match(/^0 (\d+)px (\d+)px rgba\(0,\s*0,\s*0,\s*([.\d]+)\)$/)!;
     expect(component.shadowSm).toMatchObject({ offsetY: Number(m[1]), radius: Number(m[2]), opacity: Number(m[3]) }); // elevation — Android only, app-only
   });
+  it("reduced motion keeps --dur-fast for the dissolve (DS §14.5, Н-30, #943): only the longer moves go to 0", () => {
+    const block = css.match(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{:root\{([^}]*)\}\}/)![1]!;
+    expect(block).not.toMatch(/--dur-fast/);
+    expect(block).toMatch(/--dur-base:0ms/);
+  });
   it("motion", () => {
     expect([motion.durFast, motion.durBase, motion.durSlow, motion.durChart, motion.longPressMs]).toEqual([px("dur-fast"), px("dur-base"), px("dur-slow"), px("dur-chart"), px("long-press-ms")]);
     const bez = (n: string) => v(n).match(/cubic-bezier\(([^)]+)\)/)![1]!.split(",").map(Number);
@@ -158,11 +164,11 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.onAcc)).toBe(norm(v("on-acc", t)));
       expect(norm(c.accText)).toBe(norm(v("acc-text", t)));
       expect(norm(c.accEdge)).toBe(norm(v("acc-edge", t)));
-      // visual v2 (21.11): the layers, the card's highlight, the accent's tone, the checklist's lines, the tab bar's ground
+      // DS §12.12 (21.11): the layers, the card's highlight, the accent's tone, the checklist's lines, the tab bar's ground
       for (const k of ["surf3", "hl", "tint", "tint2", "off", "dash", "tab"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
       expect(norm(c.onAccTint)).toBe(norm(v("on-acc-tint", t)));
       expect(norm(c.onAccMut)).toBe(norm(v("on-acc-mut", t)));
-      // DS Б8 (v2, #2214): the toast plate, its words and its «Вернуть»
+      // DS Б8 (DS, #2214): the toast plate, its words and its «Вернуть»
       expect([norm(c.toast), norm(c.onToast), norm(c.toastAction)]).toEqual([norm(v("toast", t)), norm(v("on-toast", t)), norm(v("toast-action", t))]);
       expect(radius.card).toBe(px("r"));
       expect([c.blur, c.blurOverlay]).toEqual([px("blur"), px("blurov")]);
@@ -179,10 +185,8 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.drawing.node)).toBe(norm(v("draw-node", t)));
       c.drawing.story.forEach((s, i) => expect(norm(s), `story${i + 1}`).toBe(norm(v(`draw-story${i + 1}`, t))));
     });
-    it("tape measure: the number under the mark (founder 09.11, #674)", () => {
-      expect(norm(c.tape.markFill)).toBe(norm(v("tape-mark-fill", t)));
-      expect(norm(c.tape.markText)).toBe(norm(v("tape-mark-text", t)));
-      expect(norm(c.tape.needle)).toBe(norm(v("tape-needle", t)));
+    it("tape measure: the red number under the centre (#3319)", () => {
+      expect(norm(c.tape.value)).toBe(norm(v("tape-value", t)));
     });
   });
   it("icons are exactly the DS icon set", () => {

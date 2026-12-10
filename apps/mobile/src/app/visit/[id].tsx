@@ -39,8 +39,11 @@ import { ChecklistCard, ChecklistEditor, MissingSheet } from "@/features/VisitCh
 import { OfficeLocation, TechLocation, useConsentQuestion } from "@/features/LocationParts";
 import { Button, IconButton, TextField } from "@/ui/controls";
 import { FigureRow, ProgressWords, TimerLine, TonePill } from "@/ui/figures";
-import { ButtonPair } from "@/ui/pairs";
-import { StatusPill } from "@/ui/statusPill";
+import { HeadSummary } from "@/ui/headSummary";
+import { ContactRow } from "@/ui/contactRow";
+import type { ContactAction } from "@/ui/listCardLayout";
+import { initialsOf } from "@/features/invoice/moneySummary";
+import { canOpen } from "@/nav/roles";
 import { memberName } from "@/features/team";
 import { workProgress } from "@/features/client/nextStep";
 import { useAgo } from "@/features/client/ClientSections";
@@ -53,8 +56,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen, type MainAction } from "@/ui/templates";
 import { canSeeVisit } from "@/features/access";
-import { isoDayKey, todayKey } from "@/features/calendar";
-import { visitHeadLine, visitHeadTitle } from "@/ui/templates/templateRules";
+import { capFirst, visitHeadLine } from "@/ui/templates/templateRules";
 import { plateHalves } from "@/features/planSlots";
 import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
@@ -63,7 +65,7 @@ const haptic = () => haptics.medium();
 type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute";
 
 /**
- * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», wireframes-v2 №7; Jobber's visit:
+ * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», design/gorix-ds/GORIX-DS.md §12.11 №7; Jobber's visit:
  * call, SMS, route on top; access first; checklist, line items, time). Screen's job: drive the visit by its steps with one hand.
  * ObjectHeader (the client; «StatusPill · when · due»; «работа ›»; the address › — the platform's maps) → AccessNote first →
  * QuickActions «Позвонить · SMS · Маршрут · Камера» → the steps strip → the one list «Что сделать» + checklist → «Фото до» →
@@ -345,18 +347,41 @@ export default function VisitScreen() {
     />
   );
   const going = v.step === "on_site" || v.step === "working";
-  const lead = (
-    <RowView gap={space[2]} style={{ minHeight: size.hitMin }}>
-      <View>
-        <StatusPill testID="visit-status" status={going ? "info" : st.status} label={going ? t("px2.cv.going") : stWord} />
-      </View>
-      {accessWord ? <TonePill testID="visit-access-pill" tone="neutral" icon="key" label={accessWord} onPress={() => setAccessOpen(true)} /> : null}
-      <View style={{ flex: 1 }} />
-      {tel ? <IconButton size="card" icon="phone" label={`${t("proto.visit.call")} ${who}`} onPress={call} testID="visit-call" /> : null}
-      {tel || main ? <IconButton size="card" icon="message" label={`${t("proto.visit.sms")} ${who}`} onPress={sms} testID="visit-act-message" /> : null}
-      {addr ? <IconButton size="card" icon="route" label={`${t("proto.visit.route")}: ${addr}`} onPress={route} testID="visit-route" /> : null}
-    </RowView>
-  );
+  // DS §12.13.0 (#4015 PR 7а): the status is the head's line under the day; the person — the contact row with its circles; here only
+  // the access («⚿ Код 4512 · собака»): the tech needs it at the gate, and it opens the access sheet
+  // the whole note, never cut (crm review #4090: «…call befor…» on 390 — the tech must read «call before entering» at the gate): the
+  // shared `AccessNote` (the note in lines, the code apart), not a one-line pill
+  const lead = accessWord ? (
+    <AccessNote
+      testID="visit-access-head"
+      label={t("job3.access")}
+      text={accessText || undefined}
+      code={property?.gateCode && gateOk ? property.gateCode : undefined}
+      codeWord={t("prop.gate")}
+      locked={property?.gateCode && !gateOk ? t("proto.job.gateLater") : undefined}
+      pinned={!accessText && !property?.gateCode ? pinned[0]?.body.split("\n")[0] : undefined}
+    />
+  ) : undefined;
+  // DS §12.13.0 part 3: the client (or the lead) as one row — the name, the street; ☎ · SMS · route; the tap opens them. The visit
+  // writes the contact down itself (the call's outcome on the visit, the SMS in the client's language) — `onContact`, as the job
+  const leadOf = v.leadId ? db.leads.find((l) => l.id === v.leadId) : undefined;
+  const personName = customer?.name ?? leadOf?.name ?? tel;
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : route());
+  const openPerson = customer && canOpen(store.role, `/client/${customer.id}`) ? () => router.push(`/client/${customer.id}`) : leadOf && canOpen(store.role, `/lead/${leadOf.id}`) ? () => router.push(`/lead/${leadOf.id}`) : undefined;
+  const contact =
+    personName || addr ? (
+      <ContactRow
+        testID="visit-contact"
+        title={personName || property?.address || addr}
+        subtitle={personName ? property?.address || addr || undefined : undefined}
+        initials={personName ? initialsOf(personName) : undefined}
+        kind="person"
+        route
+        contact={{ phone: tel || undefined, addr: addr || undefined }}
+        onContact={onContact}
+        onOpen={openPerson}
+      />
+    ) : null;
 
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const nLines = job ? (est ? est.lines?.length ?? 0 : linesOf(db, job.id).length) : 0;
@@ -369,15 +394,19 @@ export default function VisitScreen() {
   const whoLine = customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name ?? day(v.start);
   const header = {
     testID: "visit-head",
-    // DS §12.13 «Шапка» (#2841, ревью design/crm): the visit is named by its day — «Выезд · Fri, Nov 6» (the app's day format)
-    title: visitHeadTitle(t("visit.title"), day(v.start)),
+    // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — the day («Fri, Nov 6», the app's day format),
+    // «Выезд» in the small line over it
+    title: capFirst(day(v.start)),
+    record: t("rec.kind.visit"),
     meta: [{ id: "client", label: whoLine }],
-    status: { name: st.status, label: stWord },
-    amount: v.step === "signed" && due > 0 ? money(due) : isoDayKey(v.start) === todayKey() ? undefined : day(v.start),
+    // the status of the moment — «Идёт» while the work goes (it was the lead's pill, DS §12.13.0 part 2: one place)
+    status: going ? { name: "info" as const, label: t("px2.cv.going") } : { name: st.status, label: stWord },
+    amount: v.step === "signed" && due > 0 ? money(due) : undefined,
     labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n: number) => t("proto.job.moreN", { n }) },
   };
   // under the name, a whole line (no column right of the rule, no «…»): «8:30–12:30 · Alex · Sarah Mitchell»; the sum on the payment step
-  const headLine = visitHeadLine([span, techFirst, customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name, v.step === "signed" && due > 0 ? money(due) : undefined]);
+  // the client left the line — he is the contact row's (DS §12.13.0 part 3, nothing twice)
+  const headLine = visitHeadLine([span, techFirst, v.step === "signed" && due > 0 ? money(due) : undefined]);
 
   /* ---------- v2 макет 4: the work card — the job, its progress, the checklist cell with the timer, the step's buttons ---------- */
   const jobVisits = job ? db.visits.filter((x) => x.jobId === job.id).sort((a, b) => a.start.localeCompare(b.start)) : [];
@@ -416,35 +445,38 @@ export default function VisitScreen() {
       ) : timer ? (
         <Card inner>{timer}</Card>
       ) : null}
-      {step ? (
-        <View style={{ gap: space[1] }}>
-          {/* DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step — «На месте» and «Работа» alike — through the one pair:
-              «Фото» (second) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
-          <ButtonPair
-            main={{ label: step.label, variant: step.outline ? "secondary" : undefined, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
-            second={photoStep && !signing ? { label: t("px2.cv.photo"), icon: "camera", onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
-            icon={noteSquare}
-            testID="visit-step-pair"
-          />
-          {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
-          {problem === "late" && !timer ? (
-            <View testID="visit-late-line">
-              <T v="caption" tone="mut" numberOfLines={1}>
-                {v.step === "en_route" ? (v.enRouteAt ? t("v2799.enRouteSince", { time: time(v.enRouteAt) }) : t("v2799.enRoute")) : t("v2799.notLeft")}
-              </T>
-            </View>
-          ) : null}
-          {v.step === "on_site" && gate.missing.photosBefore > 0 ? (
-            <T v="caption" tone="mut" numberOfLines={2}>
-              {step.reason}
-            </T>
-          ) : null}
-        </View>
-      ) : null}
     </Card>
   );
 
-  // the job's last expense (v2 «Материалы / ABC Supply · вчера / Сумма $884»): the sum to who may see the money or who paid it
+  const summary = step ? (
+    <View style={{ gap: space[1] }}>
+      {/* DS §12.13.0 part 4 (#4015 PR 7б): the step pair at the top — the head's summary without a sum (no card), over the work card;
+          DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step — «На месте» and «Работа» alike — through the one pair:
+          «Фото до» / «Фото после» (second, a word without the camera: #3780 п.4 — it says WHICH photos, the checklist's photo tile is the one camera; «Фото после | Завершить | ✎» keeps one row on 390) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
+      <HeadSummary
+        testID="visit-summary"
+        pairTestID="visit-step-pair"
+        main={{ label: step.label, outline: step.outline, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
+        second={photoStep && !signing ? { label: v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore"), onPress: () => setCamera(true), testID: "visit-camera" } : null}
+        square={noteSquare}
+      />
+      {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
+      {problem === "late" && !timer ? (
+        <View testID="visit-late-line">
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {v.step === "en_route" ? (v.enRouteAt ? t("v2799.enRouteSince", { time: time(v.enRouteAt) }) : t("v2799.enRoute")) : t("v2799.notLeft")}
+          </T>
+        </View>
+      ) : null}
+      {v.step === "on_site" && gate.missing.photosBefore > 0 ? (
+        <T v="caption" tone="mut" numberOfLines={2}>
+          {step.reason}
+        </T>
+      ) : null}
+    </View>
+  ) : null;
+
+  // the job's last expense (DS «Материалы / ABC Supply · вчера / Сумма $884»): the sum to who may see the money or who paid it
   const spent = job ? db.expenses.filter((x) => x.jobId === job.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
 
   return (
@@ -454,7 +486,10 @@ export default function VisitScreen() {
         back={back}
         header={header}
         subtitle={headLine}
+        statusLine
         lead={lead}
+        contact={contact}
+        summary={summary}
         now={card}
         sections={[]}
         section="steps"
@@ -467,7 +502,7 @@ export default function VisitScreen() {
       >
         {consent.sheet}
 
-        {/* «Позиции · 7 / по смете EST-0004 ›» and «Материалы / ABC Supply · вчера / Сумма $884» (v2 rows «цифры справа») */}
+        {/* «Позиции · 7 / по смете EST-0004 ›» and «Материалы / ABC Supply · вчера / Сумма $884» (DS rows «цифры справа») */}
         {job ? (
           <View testID="visit-facts" style={{ gap: space[2] }}>
             <FigureRow

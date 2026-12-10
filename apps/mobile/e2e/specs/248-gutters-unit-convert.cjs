@@ -43,22 +43,29 @@ exports.run = async (h) => {
 
   await field("quick-length-ft").fill("41");
   await field("quick-length-in").fill("1");
+  // #3319 (#3883): metric has fields too — m · cm · mm, cm · mm, one mm field; inches — inches · fraction
+  const vals = async (ids) => (await Promise.all(ids.map((i) => field(`quick-length-${i}`).inputValue()))).join("|");
   await pickUnit("м");
-  await waitFor(async () => (await field("quick-length-one").inputValue()) === "12.522", "41′ 1″ in metres: 12.522");
+  await waitFor(async () => (await vals(["m", "cm", "mm"])) === "12|52|2", "41′ 1″ in metres: 12 m 52 cm 2 mm");
+  h.expect(/12 м 52 см 2 мм/.test(await tid("quick-length-tape").getAttribute("data-value")), "the tape says it in metres, not in feet");
   await pickUnit("фут + дюйм");
   await waitFor(async () => (await field("quick-length-ft").inputValue()) === "41" && (await field("quick-length-in").inputValue()) === "1", "…and back: 41′ 1″");
+  await pickUnit("см");
+  await waitFor(async () => (await vals(["cm", "mm"])) === "1252|2", "in centimetres: 1252 cm 2 mm");
   await pickUnit("мм");
-  await waitFor(async () => (await field("quick-length-one").inputValue()) === "12522", "in millimetres: 12522");
+  await waitFor(async () => (await vals(["mm"])) === "12522", "in millimetres: one field, 12522");
+  h.expect(/По рисунку\s*[\d,]+ мм/.test(await tid("quick-length-drawn").innerText()), "«По рисунку» in mm, not in feet (#3883)");
   await pickUnit("дюймы");
-  await waitFor(async () => (await field("quick-length-one").inputValue()) === "493", "in inches: 493");
+  await waitFor(async () => (await vals(["in", "frac"])) === "493|", "in inches: 493");
+  await waitFor(async () => /= 41′ 1″/.test(await tid("quick-length-in-eq").innerText()), "under the inches: = 41′ 1″");
 
-  // a wrong number typed, then another unit: the length it had comes back — and it says so
-  await field("quick-length-one").fill("abc");
+  // a wrong part (cm 100 in metres): named at once, «Применить» waits; another unit gives the length in hand back
   await pickUnit("м");
+  await field("quick-length-cm").fill("150");
   await tid("quick-length-bad").waitFor({ timeout: 3000 });
-  await waitFor(async () => (await field("quick-length-one").inputValue()) === "12.522", "the length it had: 12.522 m");
+  h.expect(await tid("quick-length-apply").getByRole("button").isDisabled(), "«Применить» is dimmed while cm is 150");
   await pickUnit("дюймы");
-  await waitFor(async () => (await tid("quick-length-bad").count()) === 0, "a good unit switch clears the warning");
+  await waitFor(async () => (await tid("quick-length-bad").count()) === 0 && (await vals(["in", "frac"])) === "493|", "a unit switch: the length in hand, no warning");
 
   await tid("quick-length-apply").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "detached", timeout: 5000 });

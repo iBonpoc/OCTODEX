@@ -1,5 +1,5 @@
 /**
- * The figures of visual v2 (docs/design/visual-v2.html «Визуальный язык числами»):
+ * The figures of DS §12.12 (design/gorix-ds/GORIX-DS.md §12.12 «Визуальный язык числами»):
  * - NumberTrio — «тройка цифр»: three cells `surf2` (radius 14) 8 apart, the figure 17/700 over its word 12/600 `mut`.
  * - FigureRow — a row «цифры справа»: a card from `figureRow.h` 64, an icon in a square 40 (radius 13) on the cell, the name 15/700 and
  *   a line 12/600 `mut`; on the right columns «word 12 / value 15/700» (`colW` 64 at least each but the last; a wider value widens the column, the text beside it is cut), or a StatusPill, or «›».
@@ -8,6 +8,7 @@
  *   interval plate 26 «8:30 ▸ 12:30» of two halves; the nearest one in the accent's TONE (`tint`/`tint2` + `accText`), never a fill.
  * All figures are tabular (T draws them so).
  */
+import { useNestedRadius } from "./nestedRadius";
 import { type ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { Line } from "react-native-svg";
@@ -24,7 +25,7 @@ import type { IconAction } from "./templates/types";
 export function NumberTrio({ items, testID, look = "cells" }: {
   items: readonly [Fig, Fig, Fig];
   testID?: string;
-  /** visual v2 макет 3 «Клиент» (`.num3`): `plain` — no cells, the word 12/600 `mut` over the figure 22, left-aligned */
+  /** DS §12.12 макет 3 «Клиент» (`.num3`): `plain` — no cells, the word 12/600 `mut` over the figure 22, left-aligned */
   look?: "cells" | "plain";
 }) {
   return (
@@ -48,7 +49,7 @@ function PlainFig({ f }: { f: Fig }) {
   );
 }
 
-/** «Работа · 3 из 5 · 62 %» — progress in words (v2: no bar): the caption 12/600 `mut` on the left, the figure 15/700 on the right */
+/** «Работа · 3 из 5 · 62 %» — progress in words (DS: no bar): the caption 12/600 `mut` on the left, the figure 15/700 on the right */
 export function ProgressWords({ caption, value, testID }: { caption: string; value?: string; testID?: string }) {
   return (
     <View testID={testID} accessible accessibilityLabel={[caption, value].filter(Boolean).join(", ")} style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space[2] + spaceHalf.hair }}>
@@ -64,9 +65,10 @@ export function ProgressWords({ caption, value, testID }: { caption: string; val
   );
 }
 function TrioCell({ f }: { f: Fig }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   return (
-    <View accessible accessibilityLabel={`${f.value} ${f.label}`} style={{ flex: 1, minWidth: 0, backgroundColor: c.surf2, borderRadius: radius.inner, paddingVertical: space[2], paddingHorizontal: space[2], alignItems: "center" }}>
+    <View accessible accessibilityLabel={`${f.value} ${f.label}`} style={{ flex: 1, minWidth: 0, backgroundColor: c.surf2, borderRadius: nestInner, paddingVertical: space[2], paddingHorizontal: space[2], alignItems: "center" }}>
       <T v="heading" numberOfLines={1}>
         {f.value}
       </T>
@@ -93,11 +95,11 @@ export function FigureRow({ title, line, icon, lead, cols, status, onPress, test
   /** the row opens something: «›» on the right when there are no columns */
   onPress?: () => void;
   testID?: string;
-  /** visual v2 макет 3 «Gate code 4512 · small dog»: the warm plate — the row on `status.warn.fill`, its words `status.warn.text` */
+  /** DS §12.12 макет 3 «Gate code 4512 · small dog»: the warm plate — the row on `status.warn.fill`, its words `status.warn.text` */
   tone?: "warn";
-  /** visual v2 макет 6 «Оплачены сегодня»: the icon in a status colour («✓» ok) — the row's words keep theirs */
+  /** DS §12.12 макет 6 «Оплачены сегодня»: the icon in a status colour («✓» ok) — the row's words keep theirs */
   iconTone?: StatusName;
-  /** visual v2 макет 5 «Смета, редактор» (the client card): the person's initials on their pastel, a circle `avatar.md` 36, not the square */
+  /** DS §12.12 макет 5 «Смета, редактор» (the client card): the person's initials on their pastel, a circle `avatar.md` 36, not the square */
   avatar?: { initials: string; name: string };
 }) {
   const { c, name: themeName } = useTheme();
@@ -333,14 +335,15 @@ export function TimeSlot({ hour, length, from, to, near, title, line, status, ri
 }
 
 /**
- * «в дороге · 12 мин» (v2 макет 2 `.hatch`): a plate 30 high, radius 12, diagonal stripes 7 every 13 (135°) and a hairline edge, the
+ * «в дороге · 12 мин» (DS макет 2 `.hatch`): a plate 30 high, radius 12, diagonal stripes 7 every 13 (135°) and a hairline edge, the
  * word 12/600 `mut` in the middle — the time on the road, not a progress.
  */
 export function HatchPlate({ label, testID }: { label: string; testID?: string }) {
+  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const step = HATCH.period * Math.SQRT2;
   return (
-    <View testID={testID} accessibilityRole="text" accessibilityLabel={label} style={{ height: HATCH.h, borderRadius: radius.field, overflow: "hidden", borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
+    <View testID={testID} accessibilityRole="text" accessibilityLabel={label} style={{ height: HATCH.h, borderRadius: nestField, overflow: "hidden", borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}>
       <Svg style={{ position: "absolute", left: 0, top: 0 }} width="100%" height={HATCH.h}>
         {Array.from({ length: HATCH.count }, (_, i) => (
           <Line key={i} x1={i * step} y1={HATCH.h + HATCH.band} x2={i * step + HATCH.h + 2 * HATCH.band} y2={-HATCH.band} stroke={c.surf2} strokeWidth={HATCH.band} />
@@ -355,7 +358,7 @@ export function HatchPlate({ label, testID }: { label: string; testID?: string }
 /** the hatch: 30 high, stripes 7 wide every 13 (along the 135° normal), enough of them for a 1280 card */
 const HATCH = { h: space[6] + spaceHalf.tight, band: 7, period: 13, count: 80 } as const;
 
-/** «Позиции  7» — the count in a cell beside a block's title (visual v2 №5, «Your Habit (18)» of образец №2): `chip.h` 24, 13/700 */
+/** «Позиции  7» — the count in a cell beside a block's title (DS §12.12 №5, «Your Habit (18)» of образец №2): `chip.h` 24, 13/700 */
 export function CountPill({ n, testID }: { n: number; testID?: string }) {
   const { c } = useTheme();
   return (
@@ -368,7 +371,7 @@ export function CountPill({ n, testID }: { n: number; testID?: string }) {
 }
 
 /**
- * «⚿ Код 4512 · собака» (visual v2 макет 4): a StatusPill with its own icon — the visit's access words in the warm tone, beside the
+ * «⚿ Код 4512 · собака» (DS §12.12 макет 4): a StatusPill with its own icon — the visit's access words in the warm tone, beside the
  * status pill. One line, cut with «…»; it presses when there is more to read (the sheet with the whole note).
  */
 export function TonePill({ tone, icon, label, onPress, testID }: { tone: StatusName; icon: IconKey; label: string; onPress?: () => void; testID?: string }) {

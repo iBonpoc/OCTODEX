@@ -47,7 +47,7 @@ exports.run = async (h) => {
   const x0 = b.x + b.width * 0.08;
   const x1 = b.x + b.width * 0.4;
 
-  const fields = async () => ({ ft: await field("quick-length-ft").inputValue(), inc: await field("quick-length-in").inputValue(), frac: (await tid("quick-length-frac").count()) ? (await tid("quick-length-frac").first().innerText()).trim() : "" });
+  const fields = async () => ({ ft: await field("quick-length-ft").inputValue(), inc: await field("quick-length-in").inputValue(), frac: await field("quick-length-frac").inputValue() });
 
   // a gutter drawn: the window, the feet focused and selected
   await stroke([x0, y], [x1, y]);
@@ -97,13 +97,13 @@ exports.run = async (h) => {
   await tid("quick-length").waitFor({ timeout: 5000 });
   await waitFor(() => field("quick-length-ft").evaluate((el) => el === document.activeElement), "second: the feet field has the focus");
   await field("quick-length-in").fill("5");
-  await tid("quick-length-fracs").getByRole("radio", { name: "⅝", exact: true }).click();
+  await field("quick-length-frac").fill("5/8"); // #3319: the fraction typed by digits
   await field("quick-length-ft").fill("9");
   await settle(p);
   const kept = await fields();
   h.expect(kept.ft === "9", `second window: the feet are 9 (${kept.ft})`);
   h.expect(kept.inc === "5", `first window, inches first: the feet keep the inches (${kept.inc})`);
-  h.expect(kept.frac === "⅝", `first window, fraction first: the feet keep the fraction (${kept.frac})`);
+  h.expect(kept.frac === "5/8", `first window, fraction first: the feet keep the fraction (${kept.frac})`);
   await tid("quick-length-apply").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "hidden", timeout: 3000 });
   await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 9 * 12 + 5.625), "kept: 9′ 5⅝″");
@@ -118,15 +118,16 @@ exports.run = async (h) => {
   await waitFor(() => field("quick-length-ft").evaluate((el) => el === document.activeElement), "third: the feet field has the focus");
   await field("quick-length-ft").fill("9");
   await pickUnit("дюймы");
-  await field("quick-length-one").fill("113.625");
+  await field("quick-length-in").fill("113");
+  await field("quick-length-frac").fill("5/8");
   await pickUnit("фут + дюйм");
   await waitFor(async () => (await field("quick-length-ft").count()) === 1, "third: the feet field is back");
   const back = await fields();
-  h.expect(back.ft === "9" && back.inc === "5" && back.frac === "⅝", `a unit round trip keeps 9′ 5⅝″ (${back.ft} ${back.inc} ${back.frac})`);
+  h.expect(back.ft === "9" && back.inc === "5" && back.frac === "5/8", `a unit round trip keeps 9′ 5⅝″ (${back.ft} ${back.inc} ${back.frac})`);
   await field("quick-length-ft").fill("7");
   await settle(p);
   const after3 = await fields();
-  h.expect(after3.ft === "7" && after3.inc === "5" && after3.frac === "⅝", `after a unit pick the feet keep the inches and the fraction (${after3.ft} ${after3.inc} ${after3.frac})`);
+  h.expect(after3.ft === "7" && after3.inc === "5" && after3.frac === "5/8", `after a unit pick the feet keep the inches and the fraction (${after3.ft} ${after3.inc} ${after3.frac})`);
   await tid("quick-length-apply").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "hidden", timeout: 3000 });
   await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 7 * 12 + 5.625), "kept: 7′ 5⅝″");

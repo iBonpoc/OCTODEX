@@ -58,7 +58,7 @@ describe("navigation hierarchy: back = one level up", () => {
   });
   it("«Ещё» → Счета → Счёт: the list is a root; an invoice without a job goes up to the list", () => {
     expect(navContext("/invoice", { f: "owed" }, db, "director")).toEqual({ section: "invoices" });
-    // one client's debts (the client's «Должен», v2 #2350 — no chip ✕ under the row): «‹» goes back to that client
+    // one client's debts (the client's «Должен», DS #2350 — no chip ✕ under the row): «‹» goes back to that client
     const c0 = db.customers[0]!;
     expect(navContext("/invoice", { f: "owed", customer: c0.id }, db, "director")).toEqual({ section: "invoices", up: { href: `/client/${c0.id}`, label: { text: c0.name } } });
     expect(navContext("/invoice", { customer: "no-such-client" }, db, "director")).toEqual({ section: "invoices" });
@@ -155,14 +155,12 @@ describe("navigation hierarchy: back = one level up", () => {
 });
 
 describe("#3228: «назад» — where you came from; «Ещё» and «Расходы» light the right tab", () => {
-  it("an invoice / estimate opened from its list (?from=list) goes back to that list, not to the job's title or the client", () => {
+  it("#4015 PR 3: the list is reached by history now («‹» = where you came from, nav/backTarget.ts) — `?from=list` no longer bends the parent", () => {
     const inv = db.invoices[0]!;
-    expect(navContext(`/invoice/${inv.id}`, { from: "list" }, db, "director")).toMatchObject({ section: "invoices", kind: "inv.title", up: { href: "/invoice", label: { key: "nav.invoices" } } });
-    // the tech has no invoice list: his «up» stays his home
-    expect(navContext(`/invoice/${inv.id}`, { from: "list" }, db, "tech").up?.href).toBe("/visits");
     const est = db.estimates.find((e) => e.customerId)!;
-    expect(navContext(`/estimate/${est.id}`, { from: "list" }, db, "director")).toMatchObject({ section: "estimates", up: { href: "/estimates", label: { key: "nav.estimates" } } });
-    // without the mark — the hierarchy as before
+    // without history (a link, a reload) the parent is the hierarchy's, with or without the old mark
+    expect(navContext(`/invoice/${inv.id}`, { from: "list" }, db, "director").up).toEqual(navContext(`/invoice/${inv.id}`, {}, db, "director").up);
+    expect(navContext(`/estimate/${est.id}`, { from: "list" }, db, "director").up).toEqual(navContext(`/estimate/${est.id}`, {}, db, "director").up);
     expect(navContext(`/estimate/${est.id}`, {}, db, "director").up?.href).not.toBe("/estimates");
   });
   it("«Ещё» (/more) is no place of «Главная»: activeSection says «more», tabOf lights none", () => {

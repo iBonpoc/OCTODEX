@@ -10,11 +10,12 @@
 import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
-import { contractInvoices, isContractKind } from "@/features/contractKind";
+import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
+import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
 import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
 import { licenseLine, type PortalData } from "@/cloud/portal";
-import type { ChangeOrder, DB, Invoice, Payment } from "@/data/types";
+import type { ChangeOrder, CreditNote, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { getZone, zonedFormat } from "@/features/zone";
@@ -115,6 +116,7 @@ ${contract ? `h2 { font-weight: 700; }
 .notice { font-size: ${P.contract.noticePt}pt; font-weight: 700; color: ${P.ink}; margin-top: ${s.sectionGapPt}pt; }
 .signoff { break-inside: avoid; page-break-inside: avoid; }` : ""}
 .ok { color: ${P.okText}; font-weight: 600; }
+.changed { font-weight: 600; }
 .sigs { display: flex; gap: 24pt; margin-top: ${s.sectionGapPt}pt; break-inside: avoid; }
 .sig { flex: 1; }
 .sig .line { border-bottom: 1px solid ${P.ink}; min-height: 40pt; display: flex; align-items: flex-end; }
@@ -145,13 +147,32 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   // of this contract), as the server's app.job_contract_billed; a standalone / recurring invoice shows no «Договор» line,
   // and an older final with no kind lists its «less» lines as a final
   const jobInvoices = inv.jobId ? contractInvoices(db, inv.jobId) : [];
-  const st = job ? contractStatement(job.amountCents, jobInvoices) : null;
+  const st = job ? contractStatement(job.amountCents, jobInvoices, jobCreditCents(db, job.id)) : null;
   const prior = jobInvoices.filter((i) => i.id !== inv.id && (i.sentAt ?? "") <= (inv.sentAt ?? "~"));
+  // #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — instead of one
+  // «Договор» line, and «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent (§14.3 Ф3)
+  const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
+  const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
+  const partsHtml =
+    st && hasChangeOrderParts(parts)
+      ? parts
+          .map((p) =>
+            p.kind === "base"
+              ? `<tr class="d1"><td>${esc(p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber"))}</td><td class="r">${money(p.cents)}</td></tr>`
+              : `<tr class="d1"><td>${esc(t("inv.parts.co", { n: p.seq ?? "" }))}${p.number ? ` · ${esc(p.number)}` : ""}</td><td class="r">${signed(p.cents)}</td></tr>`,
+          )
+          .join("") + `<tr><td>${esc(t("inv.parts.total"))}: ${esc(job!.title)}</td><td class="r">${money(st.contract)}</td></tr>`
+      : "";
+  const changes = invoiceChanges(db, inv);
+  const changedHtml = changes.length
+    ? `<p class="changed">${changes.map((c) => esc(t("inv.parts.changed", { amount: signed(c.cents), n: c.seq ?? "" }))).join("<br>")}</p>`
+    : "";
   const body = `
 <p><b>${esc(t("portal.for"))}:</b> ${esc(cust?.name ?? "")}<br>${esc([prop?.address, prop?.city].filter(Boolean).join(", "))}</p>
 <h2>${esc(inv.title || t(kindKey(inv)))}</h2>
+${changedHtml}
 <table>
-${job && st && isContractKind(inv.kind) && inv.kind !== "deposit" ? `<tr><td>${esc(t("inv.contract"))}: ${esc(job.title)}</td><td class="r">${money(st.contract)}</td></tr>` : ""}
+${job && st && isContractKind(inv.kind) && inv.kind !== "deposit" ? (partsHtml || `<tr><td>${esc(t("inv.contract"))}: ${esc(job.title)}</td><td class="r">${money(st.contract)}</td></tr>`) : ""}
 ${inv.kind === "final" || inv.kind === undefined ? prior.map((i) => `<tr><td class="mut">${esc(t("inv.less"))} ${esc(i.number ?? "")} ${esc(i.title ?? "")}</td><td class="r mut">−${money(i.totalCents)}</td></tr>`).join("") : ""}
 <tr class="tot"><td>${esc(t("inv.amount"))}</td><td class="r">${money(inv.totalCents)}</td></tr>
 ${pays.map((p) => `<tr><td class="mut">${esc(t("inv.paymentOn", { date: day(p.at) }))} · ${esc(t(`pay.${p.method}` as DictKey))}${p.receiptNumber ? ` · ${esc(p.receiptNumber)}` : ""}</td><td class="r mut">−${money(p.amountCents)}</td></tr>`).join("")}
@@ -283,5 +304,51 @@ export function receiptMessage(p: Payment, company: PortalData["company"], lang:
   return {
     text: t("rcpt.sendText", { company: company.name, amount: docMoney(p.amountCents), number: p.receiptNumber ?? "", date: docDay(p.at) }),
     subject: `${t("rcpt.title")} ${p.receiptNumber ?? ""}`.trim(),
+  };
+}
+
+/**
+ * «Credit memo CN-0001» — the client's document of a credit note (spec 82 §15.7, #3867), in the CLIENT's language (rule 7):
+ * the change order it came from (−$X, its tax), then what became of it — refunded, credited to which invoices, «будет зачтено в
+ * следующий счёт», or what is still owed to them. The word «договор» is never written (§0а).
+ */
+export function creditNoteHtml(db: DB, n: CreditNote, company: PortalData["company"], opts: DocOpts): string {
+  const t = tFor(opts.lang);
+  const cust = db.customers.find((c) => c.id === n.customerId);
+  const co = (db.changeOrders ?? []).find((c) => c.id === n.changeOrderId);
+  const job = db.jobs.find((j) => j.id === n.jobId);
+  const apps = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id);
+  const inv = (id: string) => db.invoices.find((i) => i.id === id);
+  const left = Math.max(0, n.amountCents - n.refundedCents - n.appliedCents);
+  const row = (label: string, v: string, cls = "") => `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(label)}</td><td class="r">${v}</td></tr>`;
+  const body = `
+<table style="margin-top:10pt">
+${row(t("cn.doc.to"), esc(cust?.name ?? ""))}
+${row(t("cn.doc.date"), docDay(n.createdAt))}
+${co ? row(t("cn.doc.for"), esc([t("chg.row", { n: co.seq ?? 1 }), co.number, job?.title].filter(Boolean).join(" · "))) : ""}
+${row(t("cn.doc.amount"), `−${docMoney(n.amountCents)}`, "tot")}
+${n.taxCents ? row(t("cn.doc.tax"), docMoney(n.taxCents)) : ""}
+${n.refundedCents ? row(t("cn.doc.refunded"), docMoney(n.refundedCents)) : ""}
+${apps.map((a) => row(t("cn.doc.applied", { number: inv(a.invoiceId)?.number ?? "" }), docMoney(a.amountCents))).join("\n")}
+${left ? row(n.autoCredit ? t("cn.doc.next") : t("cn.doc.owed"), docMoney(left)) : ""}
+</table>`;
+  const title = `${t("cn.title")} ${n.number}`.trim();
+  return docPage({ title, meta: [`${t("cn.doc.date")}: ${docDay(n.createdAt)}`], footer: [title, company.name].filter(Boolean).join(" · "), company, body, opts });
+}
+
+/** SMS / email text of a credit memo — in the CLIENT's language (rule 7) */
+export function creditNoteMessage(n: CreditNote, company: PortalData["company"], lang: DocLang): { text: string; subject: string } {
+  const t = tFor(lang);
+  const left = Math.max(0, n.amountCents - n.refundedCents - n.appliedCents);
+  return {
+    text: t("cn.sendText", {
+      company: company.name,
+      number: n.number,
+      amount: docMoney(n.amountCents),
+      refunded: docMoney(n.refundedCents),
+      applied: docMoney(n.appliedCents),
+      left: docMoney(left),
+    }),
+    subject: `${t("cn.title")} ${n.number}`.trim(),
   };
 }

@@ -1,7 +1,7 @@
 /**
  * The search of a list is an icon (founder 07.11, docs/specs/31-list-filters.md §6 п.2а): open it by its testID and type.
  * listSearch(page, text) → the field (open, focused). An empty text leaves it open and empty; listSearchClear folds it.
- * Two kinds of lists: the FilterBar (`filter-search-toggle` / `filter-search-field` / `filter-search-clear`) and the v2 template
+ * Two kinds of lists: the FilterBar (`filter-search-toggle` / `filter-search-field` / `filter-search-clear`) and the DS template
  * ListScreen (#2350: the header's icon `<screen>-search`, the field `<screen>-search-field`; the icon again folds an empty field).
  * The FilterBar under the header's icons (the Plan: `plan-search` opens `filter-search-field`, no ✕) is folded the same way.
  */

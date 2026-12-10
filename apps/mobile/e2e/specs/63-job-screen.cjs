@@ -23,13 +23,14 @@ exports.run = async (h) => {
 
   await setRole(h, "director");
   await h.go(`/job/${job.id}`);
-  // v2 (#2350): the job's number is in «⋯» (wireframe №6 «номер JOB — в ⋯»), the title is the job's name
+  // DS (#2350): the job's number is in «⋯» (wireframe №6 «номер JOB — в ⋯»), the title is the job's name
   const num = await objMoreText(p, "job-screen", "job-act-number");
   h.expect(new RegExp(`Работа ${job.number}`).test(num), `«⋯» names «Работа ${job.number}» (${num})`);
   for (const key of ["overview", "visits", "estimates", "invoices", "expenses", "photos", "notes"]) h.expect((await p.getByTestId(`job-screen-sections-${key}`).locator("visible=true").count()) === 1, `section «${key}» in the line`);
   // the «Сейчас» card: «Ближайший выезд» over the visit, the one main step «Начать выезд» inside
-  const now = await p.getByTestId("job-now").locator("visible=true").first().innerText();
-  h.expect(/Ближайший выезд/i.test(now), `the next visit names the «Сейчас» card (${now.replace(/\n/g, " | ")})`);
+  // #4015 PR 6 (DS §12.13.0): the next visit is the one fact under the name; the step is in the summary `job-now`
+  const now = await p.getByTestId("job-screen-subtitle").locator("visible=true").first().innerText();
+  h.expect(/Ближайший выезд/i.test(now), `the next visit is the fact under the name (${now.replace(/\n/g, " | ")})`);
   h.expect((await p.getByTestId("job-next-start").locator("visible=true").count()) === 1, "one main step «Начать выезд»");
   await h.shot("details");
 

@@ -3,7 +3,7 @@
  * the app shows a shorter one. Pure data — test/storyMap.test.ts checks that every status allowed by the migrations
  * has a translation here, so a new status in the database can't silently fall back to a default.
  */
-import type { CustomerStatus, EstimateStatus, JobStatus, LeadStatus, MembershipStatus, PaymentMethod } from "@/data/types";
+import type { CreditNoteStatus, CustomerStatus, EstimateStatus, JobStatus, LeadStatus, MembershipStatus, PaymentMethod } from "@/data/types";
 
 /** app lead status → public.leads.status (what the app writes) */
 export const leadStatusToDb: Record<LeadStatus, string> = {
@@ -95,3 +95,9 @@ export function paymentMethodFromDb(method: string): PaymentMethod {
   if (method === "card" || method === "cash" || method === "check" || method === "zelle" || method === "ach") return method;
   return "card";
 }
+
+/** spec 82 §15 (#3867): public.credit_notes.status → the app's (the same two; docs/15-story-map.md §5 CreditNote) */
+export const creditNoteStatus: Record<string, CreditNoteStatus> = {
+  open: "open",
+  closed: "closed",
+};

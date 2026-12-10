@@ -19,7 +19,7 @@ const WORD: Record<RelatedKind, DictKey> = {
 };
 /** the client and the property are known by their icon and name — the word is only for the screen reader (founder 16.11, #1844) */
 const NAMED: RelatedKind[] = ["customer", "property"];
-const ICON: Record<RelatedKind, IconKey> = { lead: "inbox", customer: "user", property: "pin", estimate: "invoice", job: "wrench", invoice: "dollar" };
+const ICON: Record<RelatedKind, IconKey> = { lead: "inbox", customer: "user", property: "property", estimate: "invoice", job: "wrench", invoice: "dollar" };
 
 /**
  * «Связано» (13 §2.7): a group «Связано» of rows «Работа JOB-0012 ›», «Smith ›», «12 Oak St ›», and the one thing it lacks, if the

@@ -4,7 +4,7 @@
  * shows the same numbers before the person confirms (the database keeps them: app.refund_tax_part, T133).
  */
 import { refundAllocation, sumCents, type TaxMode } from "@octo/estimating-engine";
-import type { Advance, AnyPayment, Invoice, Payment } from "@/data/types";
+import type { Advance, AnyPayment, CreditNote, Invoice, Payment } from "@/data/types";
 
 export type RefundKind = "rescission" | "cancellation" | "goodwill" | "other";
 export const REFUND_KINDS: RefundKind[] = ["goodwill", "cancellation", "rescission", "other"];
@@ -13,16 +13,19 @@ export const REFUND_KINDS: RefundKind[] = ["goodwill", "cancellation", "rescissi
 export type RefundError =
   | "refund_above_available" | "refund_disputed" | "refund_in_progress" | "refund_not_refundable" | "refund_not_stripe"
   | "refund_through_stripe" | "stripe_refused" | "retry_later" | "not_allowed" | "company_closed" | "not_configured" | "live_refused"
-  | "offline" | "failed";
+  | "offline" | "failed"
+  /** #3867: the job has an open credit note — the money goes back through it (never twice; app.refund_guard) */
+  | "refund_credit_note_open";
 const KNOWN: RefundError[] = [
   "refund_above_available", "refund_disputed", "refund_in_progress", "refund_not_refundable", "refund_not_stripe",
   "refund_through_stripe", "stripe_refused", "retry_later", "not_allowed", "company_closed", "not_configured", "live_refused", "offline",
+  "refund_credit_note_open",
 ];
 /** a final «no» from the server: nothing was refunded under this key, a next try is a new refund (a new key). Anything
  *  else (no answer, «later», an unknown error) may have been kept: the next try sends the SAME key — never twice. */
 export const FINAL_REFUSALS: RefundError[] = [
   "refund_above_available", "refund_disputed", "refund_not_refundable", "refund_through_stripe", "refund_not_stripe",
-  "stripe_refused", "not_allowed", "company_closed", "not_configured", "live_refused",
+  "stripe_refused", "not_allowed", "company_closed", "not_configured", "live_refused", "refund_credit_note_open",
 ];
 export const refundError = (word: unknown): RefundError =>
   typeof word === "string" ? (KNOWN.find((k) => word.includes(k)) ?? "failed") : "failed";
@@ -57,7 +60,7 @@ export const newRefundKey = (): string =>
  * Never in the cloud: there the server decides (a refund is never queued offline, PRD 16 §105).
  */
 export function applyRefund(
-  db: { payments: Payment[]; invoices: Invoice[]; advances?: Advance[] },
+  db: { payments: Payment[]; invoices: Invoice[]; advances?: Advance[]; creditNotes?: CreditNote[]; jobs?: { id: string; amountCents: number }[] },
   paymentId: string,
   amountCents: number,
   who: { mode: "cloud" | "demo"; serverRole?: string | null; appRole?: string },
@@ -67,6 +70,9 @@ export function applyRefund(
   const advances = db.advances ?? [];
   const p: AnyPayment | undefined = db.payments.find((x) => x.id === paymentId) ?? advances.find((x) => x.id === paymentId);
   if (!p) return { ok: false, error: "refund_not_refundable" };
+  // #3867: a payment of a job with an open credit note goes back through the credit note only (the server's refund_guard)
+  const job = p.invoiceId ? db.invoices.find((i) => i.id === p.invoiceId)?.jobId : undefined;
+  if (job && creditNoteHolds(db, job)) return { ok: false, error: "refund_credit_note_open" };
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > refundable(p)) return { ok: false, error: "refund_above_available" };
   const net = sumCents([p.amountCents, -amountCents]);
   const refunded = sumCents([p.refundedCents ?? 0, amountCents]);
@@ -77,4 +83,14 @@ export function applyRefund(
     i.id === p.invoiceId ? { ...i, paidCents: Math.max(0, sumCents([i.paidCents, -amountCents])), paidAt: undefined } : i,
   );
   return { ok: true, payments: after(db.payments), invoices, advances: after(advances) };
+}
+
+/** #3867 (code review К1 Б1): an open credit note holds an ordinary refund of its job only while the job is overpaid — while
+ *  the note itself can give the money back (the server's refund_guard); not overpaid, the note gives nothing: never stuck */
+export function creditNoteHolds(db: { payments: Payment[]; invoices: Invoice[]; creditNotes?: CreditNote[]; jobs?: { id: string; amountCents: number }[] }, jobId: string): boolean {
+  if (!(db.creditNotes ?? []).some((n) => n.jobId === jobId && n.status === "open")) return false;
+  const ids = new Set(db.invoices.filter((i) => i.jobId === jobId).map((i) => i.id));
+  const received = sumCents(db.payments.filter((p) => p.invoiceId !== null && ids.has(p.invoiceId)).map((p) => p.amountCents));
+  const job = db.jobs?.find((j) => j.id === jobId);
+  return !job || received > job.amountCents;
 }

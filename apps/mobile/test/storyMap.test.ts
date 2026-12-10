@@ -7,8 +7,8 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { CUSTOMER_STATUSES, ESTIMATE_STATUSES, JOB_STATUSES, LEAD_STATUSES, MEMBERSHIP_STATUSES, VISIT_STATUSES } from "../src/data/types";
-import { customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatus, leadStatusToDb, membershipDbOutOfList, membershipStatus } from "../src/cloud/statusMap";
+import { CREDIT_NOTE_STATUSES, CUSTOMER_STATUSES, ESTIMATE_STATUSES, JOB_STATUSES, LEAD_STATUSES, MEMBERSHIP_STATUSES, VISIT_STATUSES } from "../src/data/types";
+import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatus, leadStatusToDb, membershipDbOutOfList, membershipStatus } from "../src/cloud/statusMap";
 
 const ROOT = path.resolve(__dirname, "../../..");
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf8");
@@ -59,7 +59,8 @@ describe("story map §4: handoffs", () => {
 });
 
 /* ---------- §5 statuses ---------- */
-const statusRows = new Map(rows(section(5)).map((r) => [r[0], r]));
+// keyed by the entity's name — a new one carries a note after it («CreditNote (новая, ядро, этап 2, #3867)»)
+const statusRows = new Map(rows(section(5)).map((r) => [r[0]!.split(" ")[0]!, r]));
 const ticks = (cell: string) => [...cell.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]);
 
 const migrations = fs
@@ -90,6 +91,8 @@ describe("story map §5: statuses", () => {
     { entity: "Customer", app: CUSTOMER_STATUSES as readonly string[], table: "customers", toApp: customerStatus as Record<string, string> },
     // wave 7а-2b (S22): an invited membership is not a person in the app (the invitation is), it leaves the list
     { entity: "Membership", app: MEMBERSHIP_STATUSES as readonly string[], table: "memberships", toApp: membershipStatus as Record<string, string>, outOfList: membershipDbOutOfList },
+    // #3867 (spec 82 §15.5): the credit note — the same two statuses as the database
+    { entity: "CreditNote", app: CREDIT_NOTE_STATUSES as readonly string[], table: "credit_notes", toApp: creditNoteStatus as Record<string, string> },
   ];
   for (const c of cases) {
     it(`${c.entity}: the map lists exactly the app statuses`, () => {

@@ -39,7 +39,7 @@ export function matchEstimate(db: DB, e: Estimate, q: string): boolean {
 export const DONE_SHOWN = 5;
 
 /**
- * «Деньги → Сметы» of prototype v2 (#2350, BUILD-SPEC §2.9, wireframes-v2 №8): the estimates the role may see, as the groups and
+ * «Деньги → Сметы» of DS §12.11 (#2350, BUILD-SPEC §2.9, design/gorix-ds/GORIX-DS.md §12.11 №8): the estimates the role may see, as the groups and
  * rows of the List template — «Нужно действие · Черновики · Ждём клиента · Готово» (an empty group is not drawn), each row the
  * client's initials, the name, «работа · что с ней» and the sum once. The search narrows every group; «Готово» shows the last
  * `DONE_SHOWN` until «Все ›». A swipe right opens the estimate (no swipe left: the store has no deleting with «Отменить», rule 5).

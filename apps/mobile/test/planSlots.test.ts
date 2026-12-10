@@ -1,4 +1,4 @@
-/** The Plan's day and «Сегодня у бригад» as visual v2 «время и интервал» (prototype audit 12 §2.3: the wall of «Опаздывает»). */
+/** The Plan's day and «Сегодня у бригад» as DS §12.12 «время и интервал» (prototype audit 12 §2.3: the wall of «Опаздывает»). */
 import { describe, expect, it } from "vitest";
 import { nearIndex, plateHalves, problemSummary, quietStatuses } from "../src/features/planSlots";
 

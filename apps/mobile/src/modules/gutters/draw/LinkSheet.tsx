@@ -11,6 +11,7 @@ import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { phoneKey } from "@/features/leads";
+import { propertyHead, propertyTitle } from "@/features/properties";
 import { Button, Segmented, TextField } from "@/ui/controls";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { Icon, T } from "@/ui/primitives";
@@ -55,7 +56,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visib
     if (onLinked) onLinked(undo, who);
     else toast.show(t("mod.gutters.link.done", { who }), undo ?? undefined);
   };
-  const toPlace = (c: Customer, p: Property) => done(relink(store, measurementId, { propertyId: p.id }), `${c.name} · ${p.address}`);
+  const toPlace = (c: Customer, p: Property) => done(relink(store, measurementId, { propertyId: p.id }), `${c.name} · ${propertyTitle(p)}`);
   const close = () => {
     reset();
     onClose();
@@ -78,7 +79,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visib
             <T v="caption" tone="mut">{t("mod.gutters.link.pickPlace", { name: client.c.name })}</T>
             {client.places.map((p) => (
               <View key={p.id} testID={`link-place-${p.id}`}>
-                <ListRow title={p.address} subtitle={p.city} left={<Icon name="property" />} onPress={() => toPlace(client.c, p)} />
+                <ListRow {...propertyHead(p)} left={<Icon name="property" />} onPress={() => toPlace(client.c, p)} />
               </View>
             ))}
           </View>
@@ -111,7 +112,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visib
                   <View key={x.c.id} testID={`link-client-${x.c.id}`}>
                     <ListRow
                       title={x.c.name}
-                      subtitle={x.places.length ? x.places.map((p) => p.address).join(" · ") : t("mod.gutters.link.noPlace")}
+                      subtitle={x.places.length ? x.places.map(propertyTitle).join(" · ") : t("mod.gutters.link.noPlace")}
                       left={<Icon name="user" />}
                       onPress={x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : undefined}
                     />

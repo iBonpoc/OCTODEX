@@ -124,7 +124,7 @@ export function PlanRow({ x, onEvent, onAssign, onMove }: { x: PlanItem } & RowH
 }
 
 /**
- * The Day on a phone as visual v2 «время и интервал» (docs/design/visual-v2.html, кадр 2): the day's title with its count «06»,
+ * The Day on a phone as DS §12.12 «время и интервал» (design/gorix-ds/GORIX-DS.md §12.12, кадр 2): the day's title with its count «06»,
  * one summary «3 опаздывают · 1 пропущен» instead of a pill on every row (audit 12 §2.3), then a TimeSlot per item — the hour column
  * 44 (the hour, the length), the interval plate «8:30 ▸ 12:30 PM» (the nearest visit of today in the accent's tone), the client and
  * «работа · мастер» in two lines. A problem is a pill on its first row only; the tech's initials stand where no pill is. «Назначить»
@@ -462,7 +462,7 @@ export function MoveVisitSheet({ visit, onClose }: { visit?: Visit; onClose: () 
 }
 
 /**
- * «8:20 ●——» — the line «сейчас» of today's Day (v2 макет 2 `.now`): the time 12/700 `accText` in the hour column, a dot 8 and a
+ * «8:20 ●——» — the line «сейчас» of today's Day (DS макет 2 `.now`): the time 12/700 `accText` in the hour column, a dot 8 and a
  * hairline of the accent from the cards' edge to the screen's (85 %).
  */
 function NowLine({ label }: { label: string }) {

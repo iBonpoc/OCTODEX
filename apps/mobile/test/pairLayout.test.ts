@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { component, layout, space } from "@octo/design-tokens";
-import { buttonNeed, buttonPairLayout, fieldRowLayout, pairOrder, pairShell } from "../src/ui/pairLayout";
+import { buttonNeed, buttonPairLayout, fieldRowLayout, pairLabels, pairOrder, pairShell } from "../src/ui/pairLayout";
 
 const PHONE = 390 - space[4] * 2; // the content of a 390 phone (the screen's gutters)
 
@@ -24,6 +24,10 @@ describe("unit:pairLayout — two buttons", () => {
     expect(buttonPairLayout([{ label: "Save" }, { label: long }], layout.formMax - 1)).toBe("column");
     expect(buttonPairLayout([{ label: "x".repeat(component.pair.labelMax) }, { label: "Ok" }], layout.formMax - 1)).toBe("row");
     expect(buttonPairLayout([{ label: "Save" }, { label: long }], 2000)).toBe("words");
+    // #4015 / DS §12.13.0 п.4: the summary's pair is the whole width on 820 too — halves, never «by words»
+    expect(buttonPairLayout([{ label: "Напомнить" }, { label: "Принять оплату" }], 684, { fill: true })).toBe("row");
+    expect(buttonPairLayout([{ label: "Напомнить" }, { label: "Принять оплату" }], 684)).toBe("words");
+    expect(buttonPairLayout([{ label: "Напомнить" }], 684, { fill: true })).toBe("column");
   });
   it("one, three or none — never a pair", () => {
     expect(buttonPairLayout([{ label: "Save" }], PHONE)).toBe("column");
@@ -125,13 +129,48 @@ describe("unit:pairLayout — #3647 the order in a pair (DS §7.3 «Порядо
     expect(pairOrder("row", true)).toEqual(["main", "second"]);
     expect(pairOrder("words", true)).toEqual(["main", "second"]);
     const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
-    expect(p).toMatch(/const equal = !!second && \(main\.variant \?\? "primary"\) === \(second\.variant \?\? "secondary"\)/);
+    // #3780: said by the place (`equal`), not guessed from the variants — see the block below
+    expect(p).toMatch(/equal = false/);
   });
   it("ButtonPair lays both row branches by pairOrder and keeps the round icon after them, at the row's end", () => {
     const p = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
     const pair = p.slice(p.indexOf("export function ButtonPair"), p.indexOf("export function ButtonMenu"));
-    expect(pair).toMatch(/const mainFirst = pairOrder\(how, equal\)\[0\] === "main"/);
+    expect(pair).toMatch(/const mainFirst = pairOrder\(how, equal && !!second\)\[0\] === "main"/);
     expect(pair).toMatch(/\{mainFirst \? byWords\.main : byWords\.second\}\s*\{mainFirst \? byWords\.second : byWords\.main\}\s*\{square\}/);
     expect(pair).toMatch(/\{mainFirst \? halves\.main : halves\.second\}\s*\{mainFirst \? halves\.second : halves\.main\}\s*\{square\}/);
+  });
+});
+
+// #3780 (code-review #3666, design-review 02.12): «two equal» is said by the place, not guessed from the variants; the square ends a row
+describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () => {
+  const f = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+  it("no guess from the variants", () => expect(f).not.toMatch(/main\.variant \?\? "primary"\) === \(second\.variant/));
+  it("`equal` is a prop of the pair", () => expect(f).toMatch(/equal = false/));
+  it("in the column the square is not a line of its own", () => expect(f).not.toMatch(/second && square \? <View style=\{\{ alignSelf: "flex-start" \}\}>/));
+  it("the places that were «equal» by their variants say it", () => {
+    const read = (p: string) => readFileSync(join(__dirname, "..", "src", ...p.split("/")), "utf8");
+    expect(read("ui/objectHeader.tsx")).toMatch(/\n\s+equal\n/);
+    expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(2);
+    expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
+    // #4015 PR 7б: the visit's pair is the head's summary now — the visit says `outline`, the summary's rule makes it «equal»
+    expect(read("app/visit/[id].tsx")).toMatch(/outline: step\.outline/);
+    expect(read("ui/headSummaryRule.ts")).toMatch(/equal: !!p\.main\?\.outline && steps === "pair"/);
+    expect(read("ui/headSummary.tsx")).toMatch(/equal=\{parts\.equal\}/);
+  });
+});
+
+// #4015 PR 5: a pair whose second changes with the place keeps one layout (the estimate's «Подписать здесь» ↔ «Смета»)
+describe("pairLabels (#4015 PR 5)", () => {
+  const sign = [{ label: "Напомнить" }, { label: "Смета" }];
+  it("the second stands in for the longest of the place's seconds", () => {
+    expect(pairLabels(sign, ["Подписать здесь", "Смета"])[1].label).toBe("Подписать здесь");
+  });
+  it("both sections — the same layout at 390 (a card's inner width)", () => {
+    const doc = [{ label: "Напомнить" }, { label: "Подписать здесь" }];
+    const opts = ["Подписать здесь", "Смета"];
+    expect(buttonPairLayout(pairLabels(sign, opts), 326, { fill: true })).toBe(buttonPairLayout(pairLabels(doc, opts), 326, { fill: true }));
+  });
+  it("no other labels — as given", () => {
+    expect(pairLabels(sign)).toEqual(sign);
   });
 });

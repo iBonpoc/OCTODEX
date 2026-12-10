@@ -12,7 +12,7 @@ export type FieldType =
   | "street" | "city" | "state" | "zip"
   | "money" | "number" | "integer" | "percent"
   | "ein" | "cardNumber" | "cardExp" | "cardCvc" | "color"
-  | "identifier" | "unit" | "date";
+  | "identifier" | "unit" | "date" | "fraction";
 
 type KB = TextInputProps["keyboardType"];
 type Spec = {
@@ -60,5 +60,7 @@ export const FIELD: Record<FieldType, Spec> = {
   unit: { cap: "none", correct: false, max: 12 },
   /** MM/DD/YYYY */
   date: { kb: "number-pad", cap: "none", correct: false, fmt: formatDateUS },
+  /** a fraction of an inch typed by digits, «3/16» or «3\\16» (DS А6.3, #3319): digits and signs */
+  fraction: { kb: "numbers-and-punctuation", cap: "none", correct: false, ret: "done", max: 5 },
 };
 export const fieldSpec = (t: FieldType) => FIELD[t];

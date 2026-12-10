@@ -25,7 +25,7 @@ exports.run = async (h) => {
   await setRole(h, "director");
   await h.go("/today");
 
-  // «Главная» → /search, the cursor in the field: the header's search circle on the phone (v2), the line on 820/1280
+  // «Главная» → /search, the cursor in the field: the header's search circle on the phone (DS), the line on 820/1280
   await p.getByTestId(wide ? "search-entry" : "hdr-search").locator("visible=true").first().click();
   await p.waitForTimeout(700);
   h.expect(path(h) === "/search", `the line opens /search (${p.url()})`);
@@ -69,7 +69,7 @@ exports.run = async (h) => {
   await type("a");
   const clients = p.getByTestId("search-group-clients").locator("visible=true");
   h.expect((await clients.locator('[data-testid="search-hit"]').count()) === 3, "3 clients first");
-  // v2: the group's «Все» (a link in its title) narrows the search to that group, every hit shown
+  // DS: the group's «Все» (a link in its title) narrows the search to that group, every hit shown
   await clients.getByRole("link", { name: "Все", exact: true }).click();
   const more = await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="search-group-clients"]')].some((g) => g.getBoundingClientRect().height > 0 && g.querySelectorAll('[data-testid="search-hit"]').length > 3), null, { timeout: 3000 }).then(() => true, () => false);
   h.expect(more, "«Все» shows the rest");

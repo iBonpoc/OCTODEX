@@ -1,5 +1,5 @@
 /**
- * The client's sections (visual v2 «Клиент», #2350): «Обзор» (the gate code plate, the upcoming visits, «В работе» without the job
+ * The client's sections (DS §12.12 «Клиент», #2350): «Обзор» (the gate code plate, the upcoming visits, «В работе» without the job
  * the «Сейчас» card already holds, «Последнее общение», «Закрыто»), «Работы» (the jobs with their visits, the closed ones and the
  * leads as groups — no second row of chips; the tech — his visits), «Сметы», «Счета» (the three figures, invoices, payments with who
  * took them, advances), «Объекты» (route, gate code with rights, access, people, jobs; the billing address last), «Журнал» (notes
@@ -8,6 +8,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { creditLeft } from "@/features/payments/creditNote";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -98,7 +99,7 @@ export function useClientFacts(c: Customer) {
   const status = statusOf(c);
   const state: ClientState = clientStateOf(status, { owesCents: office ? m.owesCents : 0, jobs: r.jobs.length, paidCents: office ? m.paidTotalCents : 0, toBillCents });
   const advanceCents = office ? (db.advances ?? []).filter((a) => a.customerId === c.id).reduce((s, a) => s + a.amountCents, 0) : 0;
-  const hasMoney = office && (r.invoices.length > 0 || r.receipts.length > 0 || toBillCents > 0 || advanceCents > 0);
+  const hasMoney = office && (r.invoices.length > 0 || r.receipts.length > 0 || toBillCents > 0 || advanceCents > 0 || (db.creditNotes ?? []).some((n) => n.customerId === c.id));
   const nextVisit = visits.find((v) => isOpenVisit(v) && dayOffsetOf(isoDayKey(v.start)) >= 0);
   // the tech's own visit of today or tomorrow: his «В путь»
   const techVisit = !office ? visits.find((v) => isOpenVisit(v) && [0, 1].includes(dayOffsetOf(isoDayKey(v.start))) && v.jobId) : undefined;
@@ -151,7 +152,7 @@ export function ClientOverview({ c, f, onSection, withNow }: {
   // #3061: no tiles in variant A — the money is the «Сейчас» card's and the «Счета» tab's (crm-review: the tiles argued with the card)
   const nowJob = f.now && (f.now.kind === "working" || f.now.kind === "scheduled") ? f.now.job : undefined;
   const nowJobs = r.jobs.filter((j) => j.status !== "done" && !j.cancelledAt && j.id !== nowJob?.id);
-  // the visits ahead (v2 «Сегодня 8:30–12:30 · Bathroom remodel · Alex»): the next two, not the one the card holds
+  // the visits ahead (DS «Сегодня 8:30–12:30 · Bathroom remodel · Alex»): the next two, not the one the card holds
   const nowVisitId = f.now && (f.now.kind === "working" || f.now.kind === "scheduled") ? f.now.visit.id : undefined;
   // v2 макет 3: the card's own visit is a row too — the card holds the job, the rows the days (not the visit twice: the card has no visit line)
   void nowVisitId;
@@ -267,7 +268,7 @@ function jobVisitLine(visits: Visit[], j: Job, t: (k: DictKey, p?: Record<string
 }
 
 /**
- * «Сейчас» (visual v2 «Клиент»): what is with the client this minute, with the job's three figures «Смета · Оплачено · Остаток» and
+ * «Сейчас» (DS §12.12 «Клиент»): what is with the client this minute, with the job's three figures «Смета · Оплачено · Остаток» and
  * the ONE main step inside (its reason beside it). The title opens the record. Nothing going on — the step alone (a new client:
  * «Работ пока нет» + «Новая смета»).
  */
@@ -566,7 +567,7 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
 
 /* ============================== Сметы ============================== */
 
-/** the client's estimates, newest first: the title, the number and when, the sum and the status (visual v2 «Сметы 1») */
+/** the client's estimates, newest first: the title, the number and when, the sum and the status (DS §12.12 «Сметы 1») */
 export function ClientEstimates({ f }: { f: ClientFacts }) {
   const { t, moneyWhole, day } = useI18n();
   const list = [...f.r.estimates].sort((a, b) => (b.savedAt ?? b.sentAt ?? "").localeCompare(a.savedAt ?? a.sentAt ?? ""));
@@ -614,6 +615,28 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
         ]}
       />
       <GroupedList>
+        {/* #3867 (spec 82 §15.7): «Кредит клиента $X · N дн.» — the client's credit notes, the open ones first (the office's) */}
+        <ListGroup separate title={t("cn.listTitle")} testID="client-credit-notes">
+          {(f.office ? (db.creditNotes ?? []).filter((n) => n.customerId === c.id) : [])
+            .sort((a, b) => (a.status === b.status ? b.createdAt.localeCompare(a.createdAt) : a.status === "open" ? -1 : 1))
+            .map((n) => (
+              <GroupRow
+                key={n.id}
+                testID={`client-cn-${n.id}`}
+                lead={{ icon: "receipt" }}
+                title={`${t("cn.title")} ${n.number}`}
+                subtitle={
+                  n.status === "open"
+                    ? t("cn.clientCredit", { amount: moneyWhole(creditLeft(n)), n: Math.max(0, Math.floor((Date.now() - Date.parse(n.createdAt)) / 86_400_000)) })
+                    : day(n.createdAt)
+                }
+                figureRight
+                value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
+                status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                onPress={() => router.push(`/credit-note/${n.id}`)}
+              />
+            ))}
+        </ListGroup>
         <ListGroup separate title={t("client.invoices")} testID="client-invoices">
           {r.invoices.map((inv) => {
             const ic = invoiceChip(inv);

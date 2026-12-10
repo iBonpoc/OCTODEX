@@ -1,5 +1,7 @@
 import type { ComponentProps } from "react";
 import { toastArmed } from "./toastArm";
+import { NestRadius } from "./nestedRadius";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { stackDrop, stackLife, stackReplace, stackShow, stackTop } from "./toastStack";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
@@ -7,7 +9,7 @@ import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./m
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
-import { avoidBehavior } from "./keyboard";
+import { avoidBehavior, useWebKeyboardBox } from "./keyboard";
 import { GestureDetector, GestureHandlerRootView, GestureStateManager, State, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import { menuPick } from "./menuPick";
 import { exitDuration, scrimLevel, swipeCloses, swipeStart, swipeStep, type SwipeState } from "./sheetSwipe";
@@ -19,6 +21,7 @@ import { noteQuestionCancelled, registerDirtySheet } from "./dirtySheets";
 import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, SlideInDown, useAnimatedStyle, ReduceMotion, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
 import { component, motion, radius, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -360,9 +363,13 @@ export function Sheet({
   height: heightNow = "fit",
   onBack: onBackNow,
   help: helpNow,
+  onPanelTop,
 }: {
   visible: boolean;
   onClose: () => void;
+  /** #1989: where the panel's top stands in the window (px), each time it is laid out — a screen under the sheet keeps what it edits
+   *  above it. The layout's own place: the slide-in and the drag (transforms) are not in it */
+  onPanelTop?: (y: number) => void;
   title?: string;
   children: ReactNode;
   /** the pinned bottom bar (DS Б1): the main action, always in view above the keyboard; the body scrolls above it */
@@ -398,7 +405,11 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const { t } = useI18n();
-  const { height: winH } = useWindowDimensions();
+  const { height: windowH } = useWindowDimensions();
+  // #3847: a phone browser's keyboard shrinks (and Safari pans) the visual viewport only — the sheet takes what it leaves
+  // (KeyboardAvoidingView does nothing on the web); native: null, KeyboardAvoidingView does it
+  const kb = useWebKeyboardBox(visible);
+  const winH = kb ? kb.height : windowH;
   // the help page (DS Б1): the content stays mounted under it (its state is kept), its scroll is given back on «‹»
   const [helpPage, setHelpPage] = useState<HelpPage>(helpClosed);
   const bodyRef = useRef<ScrollViewInstance>(null);
@@ -492,6 +503,8 @@ export function Sheet({
   const [asked, setAsked] = useState(0);
   const [full, setFull] = useState(false);
   const [ask, setAsk] = useState(false);
+  const asking = useRef(false);
+  asking.current = ask;
   const live = useRef({ dirty, onClose, onExited, onEscape, canClose });
   // what is open inside the sheet takes Esc and Android «Назад» first (DateField's calendar, DS А7): the first press closes it,
   // the next one the sheet; the newest one asks first
@@ -678,7 +691,11 @@ export function Sheet({
       }
       if (live.current.dirty && !discard) {
         drag.value = withSpring(0, motion.spring);
-        setAsk(true);
+        // on the question itself the scrim, a pull, Esc and Android «Назад» are «Продолжить правку» (DS Б1, #4034)
+        if (asking.current) {
+          setAsk(false);
+          noteQuestionCancelled();
+        } else setAsk(true);
         return;
       }
       exitSpeed.current = typeof v === "number" ? v : 0;
@@ -784,6 +801,16 @@ export function Sheet({
   const scrimFollow = useAnimatedStyle(() => {
     return { opacity: fade.value * scrimLevel(drag.value, sheetH.value || winH) };
   });
+  // #3847 (web): the keyboard came up or Safari panned — the field being typed in is brought back into the sheet's body
+  useEffect(() => {
+    if (!kb || typeof document === "undefined") return;
+    const id = requestAnimationFrame(() => {
+      const el = document.activeElement as HTMLElement | null;
+      const root = rootRef.current as unknown as HTMLElement | null;
+      if (el && root instanceof Element && root.contains(el)) el.scrollIntoView?.({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [kb]);
   const fullH = winH - insets.top - space[2];
   const maxH = full || height === "large" ? fullH : height === "medium" ? winH * component.sheetMediumRatio : winH * component.sheetHeightRatio;
   return (
@@ -799,7 +826,9 @@ export function Sheet({
         // 820/1280: the centred sheet keeps clear of the home indicator too (docs/specs/32) — without one, as before;
         // the phone sheet runs to the edge
         // 820/1280: the window never comes closer than space[8] to the window's top and bottom (DS Б1); its body scrolls inside
-        style={{ flex: 1, justifyContent: wide ? "center" : "flex-end", alignItems: "center", paddingTop: insets.top + (wide ? space[8] : space[2]), paddingBottom: wide ? insets.bottom + space[8] : 0 }}
+        style={[{ flex: 1, justifyContent: wide ? "center" : "flex-end", alignItems: "center", paddingTop: insets.top + (wide ? space[8] : space[2]), paddingBottom: wide ? insets.bottom + space[8] : 0 },
+          // #3847 (web): the keyboard is up — the layer is the part of the window the keys leave, wherever Safari has panned it
+          kb ? { position: "absolute", left: 0, right: 0, top: kb.top, height: kb.height, flex: 0, paddingBottom: wide ? space[8] : 0 } : null]}
       >
         <Animated.View
           entering={reduce ? undefined : FadeIn.duration(motion.durBase)}
@@ -820,12 +849,15 @@ export function Sheet({
           testID="sheet-panel"
           onLayout={(e) => {
             sheetH.value = e.nativeEvent.layout.height;
+            onPanelTop?.(panelTopInWindow(e.nativeEvent.layout.y, kb));
           }}
           style={[{ width: wide ? component.modalW + space[8] * 2 : "100%", maxWidth: "100%", maxHeight: wide ? "100%" : maxH }, // medium / large: the height the sheet wants, but it gives way when the keyboard takes room (the header never leaves the screen)
             !wide && height !== "fit" ? { flexBasis: maxH, flexShrink: 1 } : null, follow]}
           accessibilityViewIsModal
         >
           <SheetInset.Provider value={{ l: wide ? space[4] : Math.max(insets.left, space[4]), r: sideR }}>
+          {/* DS §6.1а (#4045): fields, rows and tiles in the sheet round by 24 − 16 = 8 */}
+          <NestRadius r={NEST_OUTERS.sheet.r} pad={NEST_OUTERS.sheet.pad}>
           <Glass
             strong
             style={{
@@ -836,7 +868,8 @@ export function Sheet({
               borderBottomRightRadius: wide ? component.sheetRadius : 0,
               padding: space[4],
               paddingTop: wide ? space[4] : 0,
-              paddingBottom: wide ? space[4] : insets.bottom + space[4],
+              // the keyboard up (web, #3847): no home indicator under the sheet — the keys are there
+              paddingBottom: wide ? space[4] : (kb ? 0 : insets.bottom) + space[4],
               // the phone sheet is as wide as the screen: in landscape its rows keep clear of the notch (docs/specs/32)
               paddingLeft: wide ? space[4] : Math.max(insets.left, space[4]),
               paddingRight: wide ? space[4] : Math.max(insets.right, space[4]),
@@ -854,8 +887,8 @@ export function Sheet({
                 />
               ) : null}
               {title || onBack ? (
-                // the one header's sheet kind (visual-v2 «Шторка»): the title 22/700 on the left, «×» 32 on the right
-                <SheetHead title={title} onClose={() => requestClose()} closeLabel={t("common.close")} back={onBack ? { label: t("common.back"), onPress: onBack } : undefined} after={hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
+                // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
+                <SheetHead title={title} onClose={ask ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
               ) : (
                 <View style={{ height: space[2] }} />
               )}
@@ -877,7 +910,7 @@ export function Sheet({
                   </Press>
                 ) : null}
                 <Press
-                  onPress={() => { setAsk(false); requestClose(0, true); }}
+                  onPress={() => requestClose(0, true)}
                   visibleHeight={component.button.phone}
                   accessibilityRole="button"
                   accessibilityLabel={t("sheet.discard")}
@@ -965,6 +998,7 @@ export function Sheet({
               </View>
             ) : null}
           </Glass>
+          </NestRadius>
           </SheetInset.Provider>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -1085,8 +1119,10 @@ interface ToastItem {
  */
 type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number }) => number; showing: (id: number) => boolean };
 const ToastCtx = createContext<ToastApi | null>(null);
+/** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
+const ToastShownCtx = createContext(false);
 
-/** VoiceOver / TalkBack on: the toasts lose their clock (v2 §2.8) */
+/** VoiceOver / TalkBack on: the toasts lose their clock (DS §2.8) */
 function useScreenReader(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -1174,8 +1210,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => timers.current.forEach((tm) => clearTimeout(tm)), []);
   return (
     <ToastCtx.Provider value={{ show, showing }}>
-      {children}
-      <ToastStackView stack={stack} onDone={done} onLate={late} onHold={stop} onLetGo={arm} />
+      <ToastShownCtx.Provider value={stack.length > 0}>
+        {children}
+        <ToastStackView stack={stack} onDone={done} onLate={late} onHold={stop} onLetGo={arm} />
+      </ToastShownCtx.Provider>
     </ToastCtx.Provider>
   );
 }
@@ -1216,7 +1254,7 @@ function ToastStackView({
   );
 }
 
-/** One toast of the stack (v2: a solid plate `toast`, radius `inner`, `body` 500, «Вернуть» a word in `toastAction`; no ring) */
+/** One toast of the stack (DS: a solid plate `toast`, radius `inner`, `body` 500, «Вернуть» a word in `toastAction`; no ring) */
 function OneToast({
   item,
   onDone,
@@ -1296,7 +1334,7 @@ function OneToast({
   );
 }
 
-/** «Отменить» — a word in `toastAction` on the plate (v2: no countdown ring — «полос и колец прогресса нет»), hit area 44 */
+/** «Отменить» — a word in `toastAction` on the plate (DS: no countdown ring — «полос и колец прогресса нет»), hit area 44 */
 function UndoButton({ onPress, shownAt }: { onPress: () => void; shownAt: number }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -1318,6 +1356,11 @@ function UndoButton({ onPress, shownAt }: { onPress: () => void; shownAt: number
       </View>
     </Press>
   );
+}
+
+/** Is a toast on the screen now (#3895: a module's full-screen canvas gives its bottom row to it). Read only — it changes nothing by itself. */
+export function useToastShown(): boolean {
+  return useContext(ToastShownCtx);
 }
 
 export function useToast() {

@@ -1,6 +1,6 @@
 /**
  * e2e 412 — кнопка имени в шапке холста помещается целиком (#1665; DS §19а: до привязки — «Привязать»). Every view.
- * - a saved draft without a lead or an address: the name button says «Привязать», the word whole — not cut with «…»
+ * - a saved draft without a lead or an address: the name button says «Привязать» (1280: «Привязать к лиду или клиенту», #4095), whole — not cut with «…»
  *   (it was «+ Сделать заявк…» at 390, both themes);
  * - it opens «Привязать замер» (the LinkSheet).
  * Finds things by testID; waits on what it checks.
@@ -32,7 +32,9 @@ exports.run = async (h) => {
     return el ? { text: el.textContent.trim(), cut: el.scrollWidth > el.clientWidth + 1, sw: el.scrollWidth, cw: el.clientWidth } : null;
   });
   h.expect(!!fit, "the name button has its word");
-  h.expect(fit.text === "Привязать", `the name button says «Привязать» (${fit.text})`);
+  // #4095 (spec 33 П45): the computer (1280) has room for the founder's whole words; the phone and 820 — «Привязать»
+  const want = h.layout.width >= 1280 ? "Привязать к лиду или клиенту" : "Привязать";
+  h.expect(fit.text === want, `the name button says «${want}» (${fit.text})`);
   h.expect(!fit.cut, `the word is whole, not cut with «…» (${fit.text} ${fit.sw}/${fit.cw})`);
   // #1752 (founder 16.11: «фотоаппарат не в единой системе», «Готово другого размера»): the header's buttons are one height
   // (rule 3, founder 21.11 #2350: visible 40 on a phone — `component.button.phone`, the plates follow it; was 36),

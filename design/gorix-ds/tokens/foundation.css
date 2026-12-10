@@ -5,7 +5,7 @@
  --lh-tight:1.15;--lh-body:1.45;--lh-snug:1.35;
  --fw-regular:400;--fw-medium:500;--fw-semibold:600;--fw-bold:700;
  --space-hair:2px;--space-tight:6px;--rhythm-screen:16px;--rhythm-card-gap:8px;--rhythm-card-pad:16px;--rhythm-row-gap:12px;--rhythm-block-gap:20px;--rhythm-head-gap:10px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;
- --radius-pill:999px;--radius-field:12px;--radius-chip:999px;
+ --radius-pill:999px;--radius-field:12px;--radius-chip:999px;--radius-nest-min:4px;
  /* визуальная высота контролов; зона нажатия всегда не меньше --hit-min (HIG 44pt) */
  --control-sm:28px;--control-md:32px;--control-lg:40px;--field:34px;--hit-min:44px;--hit-min-android:48px;
  --control-md-phone:36px;--field-phone:44px;
@@ -28,4 +28,4 @@
  --dur-brand:1600ms;--dur-brand-quick:600ms;--dur-brand-edge:120ms;--dur-brand-pause:150ms;--dur-brand-fold:450ms;--dur-brand-hold:1000ms;--brand-exit-scale:1.06;--brand-exit-fade-delay:60ms;--dur-brand-bounce:380ms;--brand-bounce-lift:0.6;--brand-bounce-squash:0.15;--dur-brand-first-max:1200ms;--dur-brand-wait-min:500ms;
  --z-under:0;--z-over:1;--z-dragged:2;--z-nav:2;--z-fab:4;--z-scrim:5;--z-sheet:6;--z-modal:7;--z-toast:8;
 }
-@media (prefers-reduced-motion:reduce){:root{--dur-fast:0ms;--dur-base:0ms;--dur-slow:0ms;--dur-chart:0ms}}
+@media (prefers-reduced-motion:reduce){:root{--dur-base:0ms;--dur-slow:0ms;--dur-chart:0ms}}

@@ -1,8 +1,8 @@
 /** Холст замера Gutters M4b (docs/specs/33-gutters-canvas.md П20.4): правка пальцем, «назад», строки как в П19. */
 import { describe, expect, it } from "vitest";
 import { addDownspout, addRun, endAt, extendRun, finishStroke, hitTest, moveEnd, MIN_RUN_IN, pushHistory, redo, removeElement, restoreRemoved, setStory, startAt, undo, type History } from "../src/modules/gutters/canvas/edit";
-import { makeLocalStore, makeSaver, type KV } from "../src/modules/gutters/canvas/draftStore";
-import { applyChange, DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, diffElements, fromElements, toElements } from "../src/modules/gutters/canvas/model";
+import { makeSaver } from "../src/modules/gutters/canvas/draftStore";
+import { applyChange, DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, diffElements, fromElements, toElements, type ElementRow, type MeasurementRow, type MeasurementStore } from "../src/modules/gutters/canvas/model";
 import type { Drawing } from "../src/modules/gutters/geometry";
 import { toMeasurement } from "../src/modules/gutters/geometry";
 
@@ -176,6 +176,22 @@ describe("review #362: the phone's draft store", () => {
   const m = { id: "m1", label: null, status: "draft" as const, propertyId: null, leadId: null };
   const rows = (d: Drawing) => toElements(d, "m1");
   /** a storage whose reads and writes finish in a given order */
+  /** the storage the saver writes to (#1050: the app's old draft store is gone — the queue writes; here a stand-in on a slow KV) */
+  type KV = { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> };
+  const makeLocalStore = (kv: KV, key = "draft"): MeasurementStore => {
+    const load = async () => {
+      const raw = await kv.getItem(key);
+      const v = raw ? (JSON.parse(raw) as { m: MeasurementRow; elements: ElementRow[] }) : null;
+      return v ? { m: v.m, elements: v.elements } : null;
+    };
+    return {
+      load,
+      async save(m, ch) {
+        const cur = await load();
+        await kv.setItem(key, JSON.stringify({ m, elements: applyChange(cur?.m.id === m.id ? cur.elements : [], ch) }));
+      },
+    };
+  };
   function slowKV(): KV & { data: Map<string, string>; fail: boolean } {
     const data = new Map<string, string>();
     let n = 0;
@@ -194,14 +210,6 @@ describe("review #362: the phone's draft store", () => {
     };
     return kv;
   }
-  it("two saves at once do not lose the first one's change (they run in a row)", async () => {
-    const kv = slowKV();
-    const st = makeLocalStore(kv);
-    const d1 = L(empty);
-    const d2 = line(empty, "r9", [0, 300], [300, 300]);
-    await Promise.all([st.save(m, { save: rows(d1), remove: [] }), st.save(m, { save: rows(d2), remove: [] })]);
-    expect((await st.load())!.elements.map((e) => e.id).sort()).toEqual(["r1", "r2", "r9"]);
-  });
   it("a failed write is sent again on the next save", async () => {
     const kv = slowKV();
     const saver = makeSaver(makeLocalStore(kv));

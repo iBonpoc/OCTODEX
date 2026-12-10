@@ -1,6 +1,6 @@
 const { objSection } = require("../objectScreen.cjs");
 /**
- * The client card's sections, v2 (#2350, the Object template; features/client/nextStep `clientSectionKeys`): one strip
+ * The client card's sections, DS (#2350, the Object template; features/client/nextStep `clientSectionKeys`): one strip
  * «Обзор · Работы · Сметы · Счета · Объекты · Журнал» («Счета» with money, «Объекты» from two addresses); a number only where it
  * means something (jobs, estimates, invoices, addresses). A section shows its list right there; a job / lead row opens its own
  * screen; the open section is in the address, so back returns to it. The billing address is a fact of the header's panel
@@ -65,7 +65,7 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(s));
   });
   await h.go(`/lead/${lindaLeads[0].id}`);
-  await p.getByTestId("lead-header-status").locator("visible=true").first().click(); // v2: the status of the header opens the sheet
+  await p.getByTestId("lead-header-status").locator("visible=true").first().click(); // DS: the status of the header opens the sheet
   await h.sheet().getByRole("button", { name: "Сделать клиентом" }).click(); await p.waitForTimeout(300);
   await h.sheet().getByRole("button", { name: "Сделать клиентом" }).click(); await p.waitForTimeout(500);
   const db1 = await h.db();

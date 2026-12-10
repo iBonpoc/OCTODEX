@@ -1,12 +1,12 @@
 /**
  * e2e 388 — the job's card: one next step and «⋯» instead of a row of five pills (#1474, as the estimate #1412, the invoice and
- * the receipt; DS §7.3, Б4, §12.3), as the director, every view, by testID. Prototype v2 (#2350, the Object template):
+ * the receipt; DS §7.3, Б4, §12.3), as the director, every view, by testID. DS §12.11 (#2350, the Object template):
  * - a job with an open visit of mine: «Начать выезд» is the one main step of the «Сейчас» card above the sections' line, «В пути»
  *   beside it (the second step); «Оплата», «Файл», «Завершить» are not on the page — they are in «⋯», as verbs, with the job's number
  *   first and «Отменить работу…» red and last;
  * - «⋯» is the last on the right of the header (DS §12.2: «＋» · «⋯»); «＋» makes what is made from the job («Создать смету»);
- * - the head: Позвонить · SMS · Маршрут · Фото are icons in one row (`job-screen-actions`), each a 44 tap zone;
- * - «Заметки» holds the note field (v2: «Добавить заметку…» left «⋯» — the section is one tap on the line);
+ * - the head (DS §12.13.0, #4015 PR 6): the client's row `job-contact` — ☎ · SMS · маршрут in one row, each a 44 tap zone; «Фото» is in «＋»;
+ * - «Заметки» holds the note field (DS: «Добавить заметку…» left «⋯» — the section is one tap on the line);
  * - the technician keeps «В пути» in sight beside the main step and not in «⋯»;
  * - a job with no open visit and an owed invoice: the main step is «Принять оплату», it opens that invoice, and «⋯» has no second «Оплата».
  */
@@ -46,24 +46,24 @@ exports.run = async (h) => {
   h.expect(more && create && more.x > create.x, "«⋯» is the last on the right of the header, after «＋»");
   for (const id of ["job-act-pay", "job-act-file", "job-act-complete"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 0, `«${id}» is not on the page (it lives in «⋯»)`);
 
-  // the head: Позвонить · SMS · Маршрут · Фото — icons in one row
+  // the head (DS §12.13.0 part 3, #4015 PR 6): the client's row — ☎ · SMS · маршрут in one row; «Фото» is in «＋»
   const tiles = [];
-  for (const id of ["job-call", "job-write", "job-route", "job-photo"]) {
-    h.expect((await tid("job-screen-actions").getByTestId(id).count()) === 1, `«${id}» is in the row of icons`);
-    tiles.push(await tid(id).boundingBox());
-  }
-  h.expect(tiles.every(Boolean), "Позвонить · SMS · Маршрут · Фото are there");
+  for (const k of ["call", "sms", "map"]) tiles.push(await tid(`job-contact-${k}`).boundingBox());
+  h.expect(tiles.every(Boolean), "Позвонить · SMS · Маршрут are on the client's row");
   h.expect(tiles.every((b) => Math.abs(b.y - tiles[0].y) <= 2) && tiles.every((b, i) => i === 0 || b.x > tiles[i - 1].x), "they stand in one row");
-  h.expect(tiles.every((b) => b.height >= 44), "each icon is a 44 tap zone");
+  // the row's circles are 36 to the eye, the zone 44 around them (DS §12.13.0 part 3, `GroupRow actions`) — the box here is the eye's
+  h.expect(tiles.every((b) => b.height >= 36), `each icon is a 36 circle (the zone 44 around): ${tiles.map((b) => Math.round(b.height))}`);
+  h.expect((await p.getByTestId("job-photo").locator("visible=true").count()) === 0, "«Фото» is not in the head (it is in «＋»)");
   await h.shot("card");
 
   // «⋯»: the number · В пути · Оплата (when there is money to take) · Завершить · Файл; then «Отменить работу…» (#2015, red, last)
   await openMenu();
   const order = await menuOrder();
-  const want = ["job-act-number", "job-act-enRoute", ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-file", "job-act-cancel"];
+  // «Добавить фото на выезде…» left «⋯»: it is «＋ → Добавить фото» (#4015 PR 6 — one place)
+  const want = ["job-act-number", "job-act-enRoute", ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-cancel"];
   h.expect(JSON.stringify(order) === JSON.stringify(want), `the menu: ${order.join(", ")}`);
   const words = await p.evaluate(() => [...document.querySelectorAll('[data-testid="menu-items"] [data-testid^="job-act-"]')].filter((e) => e.offsetParent !== null).map((e) => e.innerText.trim()));
-  for (const w of ["Сообщить «В пути»", "Завершить работу", "Добавить фото на выезде…", "Отменить работу…"]) h.expect(words.includes(w), `a verb in «⋯»: «${w}» (${words.join(" | ")})`);
+  for (const w of ["Сообщить «В пути»", "Завершить работу", "Отменить работу…"]) h.expect(words.includes(w), `a verb in «⋯»: «${w}» (${words.join(" | ")})`);
   // two lines (#3124 В1): one before the look's own group («Вид: обычный / линия работы»), one before the only dangerous item
   // («Отменить работу…», #2015) — that last line stands between the look and «Отменить работу…»
   const lines = await p.evaluate(() => {

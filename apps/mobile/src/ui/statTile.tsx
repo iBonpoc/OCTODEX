@@ -1,5 +1,5 @@
 /**
- * StatTile and StatGrid (visual v2 «Плитки», docs/design/visual-v2.html): a figure and its word on a card tile.
+ * StatTile and StatGrid (DS §12.12 «Плитки», design/gorix-ds/GORIX-DS.md §12.12): a figure and its word on a card tile.
  * Two in a row — `statTile.h` 112, the figure 26/700 (`figure`); three in a row (`StatGrid cols={3}`) — `statTile.hSm` 92, the figure
  * 18/700 (`figureSm`). On top left an icon `statTile.glyph` 15 in a circle `statTile.icon` 28 (the cell `surf2`); the word 12/600 `mut`
  * over the figure; `unit` 12 paler after the figure; `sub` — a line 12 under it («2 просрочены»). The tile is a card (`surf`, the top
@@ -27,7 +27,7 @@ export function StatTile({ label, value, unit, unitTone, sub, subNote, icon, acc
   unit?: string;
   /** the unit as a status word («1 просроч.» `bad`, v2 Главная) */
   unitTone?: StatusName;
-  /** visual v2 Главная «Требует действия»: the tile `statTile.hSm` + 8 = 100 high, the figure 22/700 (`title`) with its unit on its line */
+  /** DS §12.12 Главная «Требует действия»: the tile `statTile.hSm` + 8 = 100 high, the figure 22/700 (`title`) with its unit on its line */
   dense?: boolean;
   /** the line under the figure, 12 `mut`: «1 · 0 закрыто», «за 7 дн» — what the figure is of */
   sub?: string;
@@ -35,7 +35,7 @@ export function StatTile({ label, value, unit, unitTone, sub, subNote, icon, acc
   subNote?: { tone: Exclude<StatusName, "neutral">; text: string };
   /** the icon in the circle on top left */
   icon?: IconKey;
-  /** the screen's one yellow tile (v2: Деньги — «Должны») */
+  /** the screen's one yellow tile (DS: Деньги — «Должны») */
   accent?: boolean;
   /** «!» with the reason a screen reader hears («2 просрочены») */
   warn?: string;

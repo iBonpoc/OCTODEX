@@ -53,7 +53,7 @@ export function CornerSketch({ d, f, cut, w, angleDeg, fmt = "ftin" }: { d: Draw
     });
     // a unit scheme first (corner at 0,0, legs of length 1), then fitted into the box with room for the labels
     const pts: [number, number][] = [[0, 0], ...withN.map((l) => l.u)];
-    // room for the chips: a «лицевая 99′ 9⅞″» chip wide at the sides, two chips high above and below
+    // room for the chips: a «лицевая 99′ 9 7/8″» chip wide at the sides, two chips high above and below
     // room for the chips (they run along their line): two chips' height and the letters
     // room for the gutters' numbers at the ends (#3078: the lengths are listed under the drawing, not on it)
     const padX = FS + space[2] + space[6];

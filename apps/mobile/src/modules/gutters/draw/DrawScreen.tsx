@@ -13,14 +13,14 @@ import { canvasUnsaved, unsentAfter } from "./unsent";
 import { registerDirtySheet } from "@/ui/dirtySheets";
 import { sizeText } from "../sizeText";
 import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
-import { useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { Dimensions, Platform, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { Redirect, router, Stack, useLocalSearchParams, type Href } from "expo-router";
 import * as Crypto from "expo-crypto";
 import Svg, { Line } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
-import { computeGutterParts } from "@octo/estimating-engine";
+import { computeGutterParts, resolveGutterRules } from "@octo/estimating-engine";
 import { breakpoint, component, drawing as dt, motion, radius, size as sizes, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
@@ -28,8 +28,10 @@ import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, IconButton, StatusChip, Toggle } from "@/ui/controls";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
-import { HelpButton, Menu, Sheet, useToast } from "@/ui/overlays";
-import { EmptyHelp, helpText } from "./EmptyHelp";
+import { HelpButton, Menu, Sheet, useToast, useToastShown } from "@/ui/overlays";
+import { EmptyHelp, helpDevice, helpText } from "./EmptyHelp";
+import { headTitle } from "./headTitle";
+import { finePointer } from "@/ui/pointer";
 import { Banner } from "@/ui/banner";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
@@ -46,8 +48,9 @@ import { adopt, dsFor, likeElement, newDirty, patchDs, patchRun, pruneStored, re
 import { ToggleRow } from "@/ui/toggleRow";
 import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
+import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, addDownspout, cornerTick, drawSnap, drawTick, pullTick, withoutDs, alongAxis, endAt, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -57,11 +60,12 @@ import { haptics } from "@/ui/haptics";
 import { SAVE_ICON, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
-import { AttrBody, CornerMethodPick, DsAttrsView, QuickLength, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
+import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
+import { QuickLength } from "./LengthBody";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { MeasurePhotos } from "./Photos";
-import { fmtLen } from "../canvas/format";
+import { fmtLen, type LenUnit } from "../canvas/format";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, relink } from "../data";
@@ -69,6 +73,7 @@ import { makeSaver } from "../canvas/draftStore";
 import { onAppLeave } from "@/data/appActive";
 import { LinkSheet } from "./LinkSheet";
 import { summaryOf } from "./summary";
+import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
 import { autoFitView, buildScene, fitView, manyStories, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
@@ -99,10 +104,10 @@ const SAVE_AFTER_MS = 1000;
 const EMPTY: Drawing = { runs: [], downspouts: [] };
 
 /** the name in the header (#1274): a button that SHRINKS — a long name is cut (not linked yet — «Привязать», DS §19а, #1665: whole at 390) with «…» in its own width, never under the icons beside it */
-function NameButton({ icon, label, onPress, filled }: { icon?: IconKey; label: string; onPress: () => void; filled?: boolean }) {
+function NameButton({ icon, label, a11y, onPress, filled }: { icon?: IconKey; label: string; /** read aloud instead of the shown words (the short «Привязать» says the whole «…к лиду или клиенту», #4095) */ a11y?: string; onPress: () => void; filled?: boolean }) {
   const { c } = useTheme();
   return (
-    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={label} visibleHeight={component.button.phone} containerStyle={{ flexShrink: 1, minWidth: 0 }}
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y ?? label} visibleHeight={component.button.phone} containerStyle={{ flexShrink: 1, minWidth: 0 }}
       style={{ height: component.button.phone, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: space[3], borderRadius: radius.pill, backgroundColor: filled ? c.surf2 : "transparent", borderWidth: filled ? 1 : 0, borderColor: c.bd }}>
       {icon ? <Icon name={icon} s={sizes.iconSm} color={c.ink} /> : null}
       <T v="button" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{label}</T>
@@ -218,7 +223,7 @@ export default function DrawScreen() {
 function DrawCanvas() {
   const { t, money } = useI18n();
   const { c } = useTheme();
-  const { wide: wideScreen } = useDevice();
+  const { wide: wideScreen, device } = useDevice();
   // a phone on its side (founder 08.11): a clean sheet — no app menu, no side panel, only «назад» and «вписать»;
   // the attributes come in a sheet as on the phone held upright
   const win = useWindowDimensions();
@@ -238,6 +243,8 @@ function DrawCanvas() {
   const ch = useMemo(() => choicesFor(settings), [settings]);
   // the company's rules and use (M7c) and its corner method: the $ under the drawing counts by them
   const rules = useMemo(() => ({ over: toRulesOverride(settings), corner: readRules(settings).corner }), [settings]);
+  /** #1974, #2664: the company's own defaults of the fittings — the marks over the downspouts say what the estimate counts */
+  const elbowRules = useMemo(() => resolveGutterRules(rules.over), [rules.over]);
   /** the downspouts it puts by itself (#1246): the company's setting — one per `runPerDsFt` of chain, `dsEdgeIn` from the end */
   const autoDs = useMemo(() => { const r = readRules(settings); return r.dsAuto ? { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn } : null; }, [settings]);
 
@@ -302,6 +309,9 @@ function DrawCanvas() {
   const [layers, setLayers] = useState({ grid: true, labels: true, ds: true });
   /** the gutter just drawn: its length by hand at once (просьба основателя 08.11) */
   const [quickRun, setQuickRun] = useState<string | null>(null);
+  // #3919: the unit picked in a length window — the next length windows of this canvas open in it; leaving the canvas (or another
+  // measurement) gives the company's format back; never stored (the unit's setting is the company's)
+  const [lenUnit, setLenUnit] = useState<LenUnit | null>(null);
   /** a length label tapped (founder 09.11): the length of that gutter, without its properties */
   const [lenEdit, setLenEdit] = useState<string | null>(null);
   /** the length sheet is open for a gutter that grew straight on from its end (not a new one): «Отменить» undoes the growth */
@@ -313,6 +323,13 @@ function DrawCanvas() {
   const [checksOpen, setChecksOpen] = useState(false);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
+  /** the gutters whose face was just flipped from the end cap's window (#3830 п.4): lit for `blinkSteps × blinkStepMs` (0.5 s) */
+  const [faceFlash, setFaceFlash] = useState<readonly string[] | null>(null);
+  useEffect(() => {
+    if (!faceFlash) return;
+    const id = setTimeout(() => setFaceFlash(null), motion.blinkSteps * motion.blinkStepMs);
+    return () => clearTimeout(id);
+  }, [faceFlash]);
   // the last tap on the canvas: a second one on the same object inside `motion.doubleTapMs` is a double tap (spec 33 §3); a single tap never waits for it
   const lastTap = useRef<LastTap | null>(null);
   // the window a double tap is about to open (`afterTap`): gone with the screen and with the tool
@@ -681,9 +698,9 @@ function DrawCanvas() {
         if (far) dragRef.current = { kind: "line", a: g.a }; // across: a new gutter, as before
       }
       if (g.kind === "line") {
-        setGhost({ a: g.a, b: endAt(d, g.a, p, tolIn()) });
-        // a tick on every snap on entering it: another gutter's end, a step of 45° (DS §15.6)
+        // a tick on every snap on entering it: another gutter's end, a step of 45° (DS §15.6); #1258: the ghost by the same decision
         const key = drawSnap(d, g.a, p, tolIn(), undefined, lineSnap.current);
+        setGhost({ a: g.a, b: endByKey(g.a, p, key) });
         if (drawTick(key, lineSnap.current)) haptics.selection();
         lineSnap.current = key;
       }
@@ -698,7 +715,7 @@ function DrawCanvas() {
           if (f && fixed) setSwing({ a: fixed[0]!, b: f.at, deg: mv.deg });
           // a tick on EVERY snap on entering it: a side onto a step / its own direction, the joint onto another gutter's end (DS §15.6, table «место → вибрация» in spec 33)
           if (cornerTick(mv, g)) haptics.selection();
-          g.held = mv.held;
+          g.held = mv.keys; // #1258: which magnet holds each side, not only «held»
           g.onEnd = mv.end ?? null;
         }
       }
@@ -737,7 +754,9 @@ function DrawCanvas() {
       // the final point is the lift itself; a cancelled stroke (a second finger came) keeps nothing
       const d = cur.current.drawing;
       const id = Crypto.randomUUID();
-      const next = finishStroke(g, d, plan(...pt(e)), tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) });
+      // #1258: a line ends by the decision its last tick was made by (the key with its hysteresis), not by a second rule of its own
+      const endKey = g.kind === "line" ? drawSnap(d, g.a, plan(...pt(e)), tolIn(), undefined, lineSnap.current) : undefined;
+      const next = finishStroke(g, d, plan(...pt(e)), tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) }, endKey);
       if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner") {
         if (e.canceled) setDrawing(g.before);
         else {
@@ -754,7 +773,7 @@ function DrawCanvas() {
       }
       // a line drawn over a gutter from one end to the other makes no second gutter on it (#1256): say so
       if (next === d && g.kind === "line") {
-        const b = endAt(d, g.a, plan(...pt(e)), tolIn());
+        const b = endByKey(g.a, plan(...pt(e)), endKey ?? null);
         const why = e.canceled ? null : lineRefused(d, g.a, b, Number(cur.current.story) || 1, tolIn());
         if (why) {
           haptics.warning();
@@ -903,6 +922,7 @@ function DrawCanvas() {
       view && size.w > 0
         ? buildScene(drawing, {
             fmt: ch.lenFormat,
+            elbowRules,
             view,
             viewport: size,
             fontSize: LABEL_FONT,
@@ -919,11 +939,12 @@ function DrawCanvas() {
             // only the angle between the walls, «135°» (founder 12.11, #1275): no «наруж./внутр./эркер» on the canvas; the kind and the guard are in the corner's sheet
             cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`,
             faceOff: dt.runW * 2,
+            flashFace: faceFlash,
             dimDs: dim ? fresh : null,
             layers,
           })
         : null,
-    [drawing, view, size, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted],
+    [drawing, view, size, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules],
   );
   sceneRef.current = scene;
 
@@ -1053,11 +1074,13 @@ function DrawCanvas() {
   const quick = quickRun ? drawing.runs.find((r) => r.id === quickRun) : undefined;
   const editRun = lenEdit ? drawing.runs.find((r) => r.id === lenEdit) : undefined;
   /** «Отменить» or a tap outside the length sheet (founder 09.11): the gutter just drawn goes — no step left to undo */
+  const quickTyped = useRef<number | null>(null);
   const cancelQuick = () => {
     const id = quickRun;
     setQuickRun(null);
     if (!id || !cur.current.drawing.runs.some((r) => r.id === id)) return;
     const u = undo(hist, cur.current.drawing);
+    const d0 = cur.current.drawing;
     // a new gutter goes; one that grew from its end goes back to its length before (not away — #479 with part 1)
     if (u && (!u.d.runs.some((r) => r.id === id) || quickGrew.current)) {
       setHist({ past: u.h.past, future: hist.future });
@@ -1065,6 +1088,11 @@ function DrawCanvas() {
     } else setDrawing(removeElement(cur.current.drawing, id));
     setSelected(null);
     later.current();
+    // #3881 (founder 09.12, А): a stray «Отменить» must not cost the gutter — «Gutter удалён · Вернуть» for 5 s (rule 5) puts it back as it was
+    // a length typed and good when the window went (a tap outside, crm-review №1): «Вернуть» brings the gutter back WITH it, nothing typed is lost
+    const typed = quickTyped.current;
+    quickTyped.current = null;
+    if (!quickGrew.current) toast.show(t("mod.gutters.attr.len.runRemoved"), localUndo(() => commit(typed !== null ? setLength(d0, id, typed) : d0, cur.current.drawing, true)));
   };
   const tape = m?.accuracy === "tape";
   const endRun = endSheet ? drawing.runs.find((r) => r.id === endSheet.id) : undefined;
@@ -1104,7 +1132,7 @@ function DrawCanvas() {
   const selTitle = selWin ? partTitleText(t, selWin) : undefined;
   const attrs = !sel ? null : (
     <>
-      {"a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
+      {"a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
       {canSave ? (
         <ToggleRow
           testID="attr-also-new"
@@ -1219,6 +1247,19 @@ function DrawCanvas() {
   };
   /** «Удалить End Cap» / «Поставить End Cap» of the end cap's window (#3443, spec 72 §4.4): an action, as the corner's «Разъединить» —
    *  what the window changed before it stays (DS §7.3), the window closes, the toast «Вернуть» 5 s puts the cap back as it was (rule 5) */
+  /** «Сменить сторону лица» of the end cap's window (#3830 п.1, both reviewers 09.12): an action at once, as «Удалить End Cap» — the window
+   *  has no fields, so no draft and no «Сохранить»: the window closes, the line's new face side is lit, the toast says the side, «Вернуть» 5 s */
+  const flipNow = (id: string, end: 0 | 1) => {
+    setEndSheet(null);
+    const before = cur.current.drawing;
+    const next = flipFace(before, id);
+    if (next === before) return;
+    commit(next, before);
+    const run = next.runs.find((r) => r.id === id);
+    setFaceFlash(flippedRuns(before.runs, next.runs, houseSides(before), houseSides(next)));
+    const side = run ? capSide(end, houseSides(next)(run)) : "L";
+    toast.show(t("mod.gutters.draw.faceFlipped", { s: side }), localUndo(() => { const now = cur.current.drawing; commit(flipFace(now, id), now, true); }));
+  };
   const capNow = (id: string, end: 0 | 1, off: boolean) => {
     if (winRef.current) saveWin();
     setEndSheet(null);
@@ -1306,6 +1347,14 @@ function DrawCanvas() {
   // re-reads the stored map in one queue; the entries of measurements that are gone are pruned once the phone's data is loaded (not at the
   // delete, which has «Отменить»)
   const mId = m?.id ?? null;
+  // #3919: another measurement on the same screen — its length windows start in the company's format again
+  const unitFor = useRef(mId);
+  useEffect(() => {
+    // a new drawing gets its id at the first gutter: that is the same canvas, the unit stays
+    const was = unitFor.current;
+    unitFor.current = mId;
+    if (was && was !== mId) setLenUnit(null);
+  }, [mId]);
   /** the measurement whose entry the screen holds now (read and adopted): writes go only after that */
   const adopted = useRef<string | null>(null);
   useEffect(() => {
@@ -1370,6 +1419,8 @@ function DrawCanvas() {
   const lead = leadId ? store.db.leads.find((l) => l.id === leadId) : undefined;
   const placeId = inStore?.propertyId ?? m?.propertyId ?? null;
   const addr = placeId ? store.db.properties.find((p) => p.id === placeId) : undefined;
+  /** the header's name (#4095, spec 33 П45): a lead's name, a client's address or name — or «Привязать» */
+  const head = headTitle({ lead, place: addr, client: addr ? store.db.customers.find((x) => x.id === addr.customerId) : undefined });
   /** S1b: a saved draft without a lead → the core's new-lead form; the new lead takes the draft (ModuleDef.leadCreated) */
   // «Сделать заявкой» → a new lead, an open lead or a client's address (founder 09.11, LinkSheet)
   const [linkSheet, setLinkSheet] = useState(false);
@@ -1442,10 +1493,9 @@ function DrawCanvas() {
   // the toast stands above what lies at the bottom of the canvas — the hints, the chips and the toolbar (#1819: «Замер удалён ·
   // Отменить» lay on the toolbar); the same lane the pinned action bar gives (ui/footerInset), gone with the screen
   const [barH, setBarH] = useState(0);
-  useEffect(() => {
-    setFooterInset(barH);
-    return () => setFooterInset(0);
-  }, [barH]);
+  /** the hints and the summary chips' block (bottom column, toolbar at the bottom): a toast takes its place (#3895) */
+  const [sumH, setSumH] = useState(0);
+  const toastOn = useToastShown();
   // from 820 the side panel of properties stands at the right over the whole height: the toast is centred in the canvas, not on it (#1895)
   useEffect(() => {
     setToastRight(panelSide);
@@ -1476,6 +1526,14 @@ function DrawCanvas() {
   const side = !flat && (at === "left" || at === "right");
   /** the toolbar beside the chip, not under it: on a side, or the phone on its side (#1630) */
   const row = side || flat;
+  // #3895 (#3830 п.10, design-reviewer + crm-reviewer 09.12): while a toast is on, it stands where the chips stand — the chips step aside
+  // (unseen, untouchable, their place kept: the drawing's fit never moves), back with no animation when it goes; a toolbar at a side
+  // keeps the old lane (the chips stand beside it, not under the toast)
+  const chipsAside = toastOn && !row && sumH > 0;
+  useEffect(() => {
+    setFooterInset(chipsAside ? toastLane(barH, sumH, space[2]) : barH);
+    return () => setFooterInset(0);
+  }, [barH, sumH, chipsAside]);
   /** in that row the toolbar is at the left edge (the left side; lying, unless put on the right) */
   const toolsFirst = at === "left" || (flat && at !== "right");
 
@@ -1563,10 +1621,41 @@ function DrawCanvas() {
     movedHint.current = true;
     setHint("move");
   }, [selected, canSave, drawing.runs]);
-  const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(`mod.gutters.draw.hint.${hint}`) : null;
+  // a mouse draws «мышью», not «пальцем» (#2195 п.3): the pointer of the web page, a phone and a tablet app are fingers
+  const fine = useMemo(() => finePointer(), []);
+  // «Как рисовать» speaks to the device (#4097): a phone — fingers only; the tablet app — fingers and its trackpad or mouse; a computer — the mouse
+  const helpDev = useMemo(() => { const sc = Dimensions.get("screen"); return helpDevice({ os: Platform.OS, isPad: (Platform as { isPad?: boolean }).isPad, w: sc.width, h: sc.height, fine }); }, [fine]);
+  const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(hint === "line" && fine ? "mod.gutters.draw.hint.lineMouse" : `mod.gutters.draw.hint.${hint}`) : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
-  const short = useMemo(() => (canSave && autoDs ? shortChains(drawing, autoDs.spacingIn) : []), [canSave, autoDs, drawing]);
-  const shortRun = short[0] ? drawing.runs.filter((r) => short[0]!.runIds.includes(r.id)).sort((u, v) => runLengthIn(v) - runLengthIn(u))[0] : undefined;
+  // #4028: from the drawing as the finger left it (spec 79 С7), and «Так задумано» ones left out (`shortChains`)
+  const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn) : []), [canSave, autoDs, settled]);
+  const shortRun = short[0] ? settled.runs.filter((r) => short[0]!.runIds.includes(r.id)).sort((u, v) => runLengthIn(v) - runLengthIn(u))[0] : undefined;
+  // #4028 (founder 09.12: «когда Gutters удаляешь, появляется вот такое уведомление» — with the toast «Удалено · Вернуть» at once): a
+  // shortage just made waits while the toast lasts (`motion.toastUndoMs`) — «Вернуть» may take it back; then the banner, if it still is
+  // (a drawing opened short says it at once: only a shortage made on this canvas waits)
+  const shortSeen = useRef<Set<string> | null>(null);
+  const quietTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [shortQuiet, setShortQuiet] = useState(false);
+  useEffect(() => {
+    if (!settled.runs.length) return;
+    const now = new Set(short.map((c) => c.key));
+    const fresh = shortSeen.current !== null && [...now].some((k) => !shortSeen.current!.has(k));
+    shortSeen.current = now;
+    if (!fresh) return;
+    setShortQuiet(true);
+    if (quietTimer.current) clearTimeout(quietTimer.current);
+    quietTimer.current = setTimeout(() => setShortQuiet(false), motion.toastUndoMs);
+  }, [short, settled]);
+  useEffect(() => () => { if (quietTimer.current) clearTimeout(quietTimer.current); }, []);
+  /** «Так задумано» (#4028: «может быть, там старый даунспот… или не нужно его ставить»): kept on the chain's gutter, one step of «Назад»,
+   *  «Вернуть» on the toast for 5 s (rule 5) — the same as on «Проверка чертежа» */
+  const keepShort = () => {
+    const before = cur.current.drawing;
+    const kept = short.reduce((d, c) => markOk(d, c), before);
+    if (kept === before) return;
+    commit(kept);
+    toast.show(t("mod.gutters.check.okDone"), localUndo(() => { const now = cur.current.drawing; commit(short.reduce((d, c) => unmarkOk(d, c), now), now, true); }));
+  };
   const refill = () => {
     const o = cur.current.autoDs;
     const s0 = short[0];
@@ -1586,6 +1675,8 @@ function DrawCanvas() {
     return [o.x, o.y];
   };
   const gAo = gA ? outerPt(gA) : null;
+  // #4094 (founder, #4092): the window of a line never moves the drawing — the view before it opened is the view after it closed.
+  // The shift of #4068 (spec 33 П41) is gone: a vertical line never fits above the window, and the person lost the place they were at
   const gBo = gB ? outerPt(gB) : null;
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
   const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
@@ -1632,19 +1723,18 @@ function DrawCanvas() {
           <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1] }}>
             {flat || !canSave ? (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
-            ) : lead ? (
-              <View testID="draw-lead" style={{ flexShrink: 1 }}>
-                <NameButton icon="user" label={lead.name} onPress={() => router.push(`/lead/${lead.id}`)} />
+            ) : head.kind !== "link" ? (
+              // #4095 (spec 33 П45, draw/headTitle.ts): a lead — its name; a client's address — the street, the city, else the client's
+              // name; never an empty pin
+              <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
+                <NameButton icon={head.icon} label={head.label} onPress={() => router.push(head.href as never)} />
               </View>
-            ) : addr ? (
-              // linked to a client's address (LinkSheet): that address, it opens the property
-              <View testID="draw-place" style={{ flexShrink: 1 }}>
-                <NameButton icon="pin" label={addr.address} onPress={() => router.push(`/property/${addr.id}`)} />
-              </View>
-            ) : inStore && !leadId && !inStore.propertyId ? (
+            ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
-                {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412) */}
-                <NameButton label={t("mod.gutters.draw.toLead")} filled onPress={() => setLinkSheet(true)} />
+                {/* the filled pill is the button; no «＋» before the word: with the header's buttons at 40 (rule 3, #2350) «Привязать» is whole at 390 (e2e 412).
+                    #4095: the founder's words «Привязать к лиду или клиенту» where they fit — the computer (1280); at 820 the side panel leaves
+                    the header too narrow (it was cut «…к лиду или кл…»), there and on the phone «Привязать»; read aloud whole everywhere */}
+                <NameButton label={device === "desktop" ? t("mod.gutters.draw.toLeadFull") : t("mod.gutters.draw.toLead")} a11y={t("mod.gutters.draw.toLeadFull")} filled onPress={() => setLinkSheet(true)} />
               </View>
             ) : (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
@@ -1652,7 +1742,7 @@ function DrawCanvas() {
             {/* «?» beside the name (DS §12.2): the same steps as on the empty canvas, any time (#2186) */}
             {/* a gap of a whole step from the name button: their touch zones (44) never overlap (rule 3; second design review) */}
             <View style={{ marginLeft: space[3] }}>
-              <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t)} testID="draw-help" />
+              <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t, helpDev)} testID="draw-help" />
             </View>
             {/* no cloud when all is saved and sent: only «on the phone» (not sent yet / no connection), a tap says it in words (#507 → #1274) */}
             {canSave && !flat && (mark === "sending" || mark === "phone") ? (
@@ -1705,30 +1795,35 @@ function DrawCanvas() {
           </View>
         )}
         {/* a chain short of downspouts (#1570): under the header, as a banner stands (DS) — not at the bottom, where the hand draws */}
-        {short.length && shortRun && !gripping ? (
+        {short.length && shortRun && !gripping && !ghost && !shortQuiet ? (
           <Banner
             tone="warn"
+            compact
             testID="draw-ds-short"
+            // #4035 (founder 09.12: «сверху, но… не на 2 строчки»): one line — the title; which gutter and how many are said (`hint`), not shown
             title={short.length > 1 ? t("mod.gutters.draw.dsShort.titleMany", { n: short.length }) : t("mod.gutters.draw.dsShort.title")}
             // «водостоков 0 из 1», not «стоит 0» (read as a price); the story only when there is more than one, in full (design-reviewer #1570)
             hint={t("mod.gutters.draw.dsShort.hint", {
-              run: new Set(drawing.runs.map((r) => storyOf(r.attrs.story))).size > 1
+              run: new Set(settled.runs.map((r) => storyOf(r.attrs.story))).size > 1
                 ? t("mod.gutters.draw.dsShort.runStory", { len: fmtLen(runLengthIn(shortRun), ch.lenFormat), n: storyOf(shortRun.attrs.story) })
                 : t("mod.gutters.draw.dsShort.run", { len: fmtLen(runLengthIn(shortRun), ch.lenFormat) }),
               need: short[0]!.need,
               have: short[0]!.have,
             })}
-            action={{ label: short.length > 1 ? t("mod.gutters.draw.dsShort.actionMany") : t("mod.gutters.draw.dsShort.action"), onPress: refill }}
+            action={{ label: short.length > 1 ? t("mod.gutters.draw.dsShort.actionMany") : t("mod.gutters.draw.dsShort.action"), onPress: refill, icon: "plus" }}
+            dismiss={{ label: t("mod.gutters.check.ok"), onPress: keepShort }}
           />
         ) : null}
         {/* the toolbar stuck to the top (founder 09.11): under the header */}
         {at === "top" && !flat ? <View pointerEvents="box-none" style={{ alignItems: grow ? "stretch" : "center" }}>{tools}</View> : null}
       </View>
 
-      {!drawing.runs.length && !ghost ? (
-        <View pointerEvents="none" style={{ position: "absolute", left: space[6], right: space[6] + panelSide, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }} testID="draw-empty">
-          {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas */}
-          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} />
+      {!drawing.runs.length && !ghost && !wide ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: space[6] + covers.l, right: space[6] + panelSide + covers.r, top: covers.t + space[2], bottom: covers.b + space[2], alignItems: "center", justifyContent: "center" }} testID="draw-empty">
+          {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas.
+              Between the header and the bottom column (#2195 п.5: on its side the card ran over the toolbar); a phone on its side —
+              the steps in two columns, so the card fits the low canvas */}
+          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} cols={flat ? 2 : 1} />
         </View>
       ) : null}
       {/* the live length beside the line being drawn (founder 09.11, #689), not at the top of the screen */}
@@ -1781,7 +1876,17 @@ function DrawCanvas() {
             or when the phone lies on its side — the chip coming and going never moves it under the finger */}
         <View pointerEvents="box-none" style={row ? { flexDirection: "row", alignItems: "flex-end", gap: space[2] } : { gap: space[2] }}>
         {row && toolsFirst ? tools : null}
-        <View pointerEvents="box-none" onLayout={onLay("sumY", (l) => l.y)} style={row ? { flex: 1, alignItems: toolsFirst ? "flex-end" : "flex-start", gap: space[2] } : { gap: space[2] }}>
+        <View
+          testID="draw-chips-block"
+          pointerEvents={chipsAside ? "none" : "box-none"}
+          accessibilityElementsHidden={chipsAside}
+          importantForAccessibility={chipsAside ? "no-hide-descendants" : "auto"}
+          onLayout={(e) => {
+            onLay("sumY", (l) => l.y)(e);
+            setSumH(Math.round(e.nativeEvent.layout.height));
+          }}
+          style={[row ? { flex: 1, alignItems: toolsFirst ? "flex-end" : "flex-start", gap: space[2] } : { gap: space[2] }, chipsAside ? { opacity: 0 } : null]}
+        >
         {gripping ? (
           <View pointerEvents="none" testID="draw-grip-hint" style={{ alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
             <T v="caption" w="semibold" center>{t("mod.gutters.draw.gripHint")}</T>
@@ -1854,10 +1959,12 @@ function DrawCanvas() {
       </View>
 
       {/* «Север вверх» (#2988, spec 33 П39): only while the view is turned — one press brings it back to 0°. On the canvas, in the top right
-          corner under the header, as the compass in Maps: in the header it took the room of «Привязать» («При…» at 390, review of #3014) */}
+          corner under the header, as the compass in Maps: in the header it took the room of «Привязать» («При…» at 390, review of #3014).
+          A compass (#4101, founder 10.12: «должен быть компас. Такой, как в картах»): its needle turns with the view (`live.r`, the same
+          value that turns the layer) and points to the drawing's north */}
       {turned(turnRad) ? (
         <View pointerEvents="box-none" style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
-          <View testID="draw-north"><IconButton icon="navigate" label={t("mod.gutters.draw.northUp")} onPress={northUp} /></View>
+          <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.northUp")} onPress={northUp} /></View>
         </View>
       ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
@@ -1868,19 +1975,28 @@ function DrawCanvas() {
           {newSheet ? (
             <>
               <AttrBody>{newBody()}</AttrBody>
-              <WinButtons onClose={() => void closeNewPanel()} onSave={saveNew} />
+              <WinButtons onClose={() => void closeNewPanel()} onSave={saveNew} dirty={newEdited} />
             </>
           ) : attrs ? (
             <>
               <AttrBody>{attrs}</AttrBody>
-              <WinButtons onClose={() => void closePanel()} onSave={() => { saveObj(); setSelected(null); }} />
+              <WinButtons onClose={() => void closePanel()} onSave={() => { saveObj(); setSelected(null); }} dirty={winEdited || alsoNew} />
             </>
           ) : (
             <View style={{ flex: 1, gap: space[4] }}>
               {mPhotos}
-              <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "center" }}>
-                <T tone="mut" center>{t("mod.gutters.attr.none")}</T>
-              </View>
+              {!drawing.runs.length && !ghost ? (
+                // #2195 п.4 (design review of #2186): from 820 an empty canvas stays clean — «Как рисовать» stands in the panel,
+                // where the properties will be (as Freeform keeps its canvas empty); after the first line — the panel's own words
+                // at the top of the panel, as the properties will stand (an inspector reads from the top; design review of #2195 п.4)
+                <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "flex-start" }}>
+                  <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} bare />
+                </View>
+              ) : (
+                <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "center" }}>
+                  <T tone="mut" center>{t("mod.gutters.attr.none")}</T>
+                </View>
+              )}
             </View>
           )}
         </View>
@@ -1891,7 +2007,7 @@ function DrawCanvas() {
         onClose={() => { discardWin(); setSheet(false); }}
         dirty={winEdited}
         onSave={() => { saveObj(); setSheet(false); }}
-        footer={<WinButtons onClose={() => { discardWin(); setSheet(false); }} onSave={() => { saveObj(); setSheet(false); }} />}
+        footer={<WinButtons onClose={() => { discardWin(); setSheet(false); }} onSave={() => { saveObj(); setSheet(false); }} dirty={winEdited || alsoNew} />}
       >
         <AttrBody inSheet>{attrs}</AttrBody>
       </Sheet>
@@ -1901,7 +2017,7 @@ function DrawCanvas() {
         onClose={closeNew}
         dirty={newEdited}
         onSave={saveNew}
-        footer={<WinButtons onClose={closeNew} onSave={saveNew} />}
+        footer={<WinButtons onClose={closeNew} onSave={saveNew} dirty={newEdited} />}
       >
         <AttrBody inSheet>{newBody()}</AttrBody>
       </Sheet>
@@ -1931,28 +2047,26 @@ function DrawCanvas() {
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={deleteNow} onClose={() => setAskDelete(null)} />
       <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} />
       <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false}>
-        {editRun ? <QuickLength key={editRun.id} fmt={ch.lenFormat} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
+        {editRun ? <QuickLength key={editRun.id} fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
       </InputWindow>
       {/* «Ещё свойства ›» (spec 72 С3): the gutter's whole window opens once the length window has gone — never two at once (#743) */}
       <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { setSelected(id); setSheet(true); } }}>
-        {quick ? <QuickLength fmt={ch.lenFormat} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
+        {quick ? <QuickLength fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onTyped={(n) => { quickTyped.current = n; }} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
       </InputWindow>
-      {/* «End Cap · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
-      {/* spec 72 §4.4 (#3300): the end cap's window is a part's window — its title in the head, a draft, «Закрыть | Сохранить» (DS §7.3) */}
+      {/* «Gutter end · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
+      {/* #3830 (design-reviewer + crm-reviewer 09.12): no fields, only actions — an action sheet: each row done at once with «Вернуть»,
+          no draft and no «Закрыть | Сохранить» below; closed by ✕ or a swipe (DS §7.3, the exception of a window without fields) */}
       <Sheet
         title={endTitle}
         visible={canSave && !!endRun}
-        onClose={() => { discardWin(); setEndSheet(null); }}
-        dirty={winEdited}
-        onSave={() => { saveWin(); setEndSheet(null); }}
-        footer={<WinButtons onClose={() => { discardWin(); setEndSheet(null); }} onSave={() => { saveWin(); setEndSheet(null); }} />}
+        onClose={() => setEndSheet(null)}
       >
         {endRun && endSheet ? (
           <EndSheet
             capOff={!!endRun.noCap?.[endSheet.end]}
             side={capSide(endSheet.end, houseSides(drawing)(endRun))}
             onCap={(off) => capNow(endSheet.id, endSheet.end, off)}
-            onFlip={() => winCommit(flipFace(cur.current.drawing, endSheet.id))}
+            onFlip={() => flipNow(endSheet.id, endSheet.end)}
           />
         ) : null}
       </Sheet>
@@ -1964,7 +2078,7 @@ function DrawCanvas() {
         height="medium"
         dirty={winEdited}
         onSave={() => { saveWin(); setCornerSheet(null); }}
-        footer={<WinButtons onClose={() => { discardWin(); setCornerSheet(null); }} onSave={() => { saveWin(); setCornerSheet(null); }} />}
+        footer={<WinButtons onClose={() => { discardWin(); setCornerSheet(null); }} onSave={() => { saveWin(); setCornerSheet(null); }} dirty={winEdited} />}
       >
         {corner ? (
           <CornerSheet

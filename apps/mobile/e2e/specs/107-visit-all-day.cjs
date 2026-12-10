@@ -36,7 +36,7 @@ exports.run = async (h) => {
   await pressEscUntilClosed(p);
 
   await h.go("/job/j3");
-  // v2: the job's visits are its section «Выезды»
+  // DS: the job's visits are its section «Выезды»
   await objSection(p, "job-screen", "visits");
   await h.expectText(/Весь день/, "the job's visit card says «Весь день»");
   h.expect((await p.getByText(/12:00 AM/).locator("visible=true").count()) === 0, "no «12:00 AM» on the job");
@@ -48,8 +48,8 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(st));
   });
   await h.go("/job/j3");
-  // v2: the card «Ближайший выезд» under the job's header (job-now)
-  const now = p.getByTestId("job-now").locator("visible=true").first();
+  // DS §12.13.0 part 2 (#4015 PR 6): «Ближайший выезд» is the one fact under the job's name
+  const now = p.getByTestId("job-screen-subtitle").locator("visible=true").first();
   await now.waitFor({ timeout: 8000 });
   const nextLine = (await now.innerText()).replace(/\s+/g, " ");
   h.expect(/Ближайший выезд/i.test(nextLine) && /Весь день/i.test(nextLine) && !/12:00 AM/.test(nextLine), `«Ближайший выезд» says «Весь день» (${nextLine})`);
@@ -62,7 +62,7 @@ exports.run = async (h) => {
 
   // the Plan: «Весь день», no hour, not «опаздывает», no «Накладка»
   await h.go("/plan");
-  // v2: «Лента» is gone (День · Неделя · Месяц) — the all-day visit is a row of its day (TimeSlot `plan-row-<id>`)
+  // DS: «Лента» is gone (День · Неделя · Месяц) — the all-day visit is a row of its day (TimeSlot `plan-row-<id>`)
   if (h.layout.width >= 820) {
     // 820 / 1280: the day is the board by person; the visit is a row of the Week
     await h.seed("octo.planMode.v1", "week");

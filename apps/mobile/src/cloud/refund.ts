@@ -14,10 +14,12 @@ export interface RefundAsk {
   reasonKind: RefundKind;
   reason: string | null;
   key: string;
+  /** #3867: a refund by a credit note (stripe-refund → credit_note_stripe_refund_open) */
+  creditNoteId?: string;
 }
 export type RefundAnswer =
   | { ok: true; status: "succeeded" | "pending" | "failed" | "canceled"; taxCents: number; netCents: number }
-  | { ok: false; error: RefundError };
+  | { ok: false; error: RefundError; /** the server's own word (#3867: the credit note reads its refusals by it) */ word?: string };
 
 const fromRow = (r: Record<string, unknown> | null | undefined): RefundAnswer | null => {
   if (!r || typeof r !== "object" || typeof r.status !== "string") return null;
@@ -60,7 +62,11 @@ export async function refundStripe(a: RefundAsk): Promise<RefundAnswer> {
     });
     const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (res.status === 403) return { ok: false, error: body?.error === "company_closed" ? "company_closed" : "not_allowed" };
-    if (body?.error) return { ok: false, error: refundError(body.error) };
+    if (body?.error) {
+      const error = refundError(body.error);
+      // a word the refund does not know (#3867: the credit note's own) travels as it is — the credit note reads it
+      return error === "failed" ? { ok: false, error, word: String(body.error) } : { ok: false, error };
+    }
     if (res.status >= 500 || !body) return { ok: false, error: "retry_later" };   // a gateway, a crash: the row may wait — same key
     return fromRow(body?.refund as Record<string, unknown>) ?? { ok: false, error: "failed" };
   } catch {

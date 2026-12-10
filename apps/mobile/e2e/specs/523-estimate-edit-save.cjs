@@ -330,7 +330,7 @@ exports.run = async (h) => {
   await dialog("k1-cancel-ask");
   await tid("k1-cancel-yes").getByRole("button").click();
   await p.waitForFunction(() => !location.pathname.startsWith("/estimate/new"), null, { timeout: 5000 });
-  await p.getByTestId("estimate-screen-actions").locator("visible=true").first().waitFor({ timeout: 5000 });
+  await p.getByTestId("est-summary").locator("visible=true").first().waitFor({ timeout: 5000 });
   h.expect(new URL(p.url()).pathname === `/estimate/${ID}`, `one step back, to the estimate (${new URL(p.url()).pathname})`);
   await waitDraft(false);
   await open();

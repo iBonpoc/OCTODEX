@@ -156,11 +156,22 @@ export function backLabel(label: string, href: string | undefined): { label: str
   return k ? { kind: k } : { label };
 }
 
-/** DS §12.13 «Шапка» (#2841, ревью design/crm): a visit is named by its day — «Выезд · Fri, Nov 6» (the app's day, i18n `day`) */
-export function visitHeadTitle(kindWord: string, dayText: string): string {
-  return `${kindWord} · ${dayText}`;
+/** a title that starts a line starts with a capital (#3975: the visit's day big — «Ср, 9 дек.», not «ср, 9 дек.»; ru/es weekdays are lowercase) */
+export function capFirst(text: string): string {
+  return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
 }
 /** the whole line under an object's name: what is known, joined by « · » («8:30–12:30 · Alex · Sarah Mitchell») — never cut */
 export function visitHeadLine(parts: (string | undefined | null | false)[]): string {
   return parts.filter(Boolean).join(" · ");
+}
+
+/**
+ * DS §12.13.0 «Ширины» (#4015): an object's columns. `"aside"` — the summary (part 4, `HeadSummary`) stands in the right column
+ * `layout.sidePanel` 360 and is not repeated on the left: only a desktop (≥ 1280), only a screen that gives a summary, never the
+ * showcase frame (`preview`) — and never inside the list panel (it is 360 itself; the invoice draws its own `frame` there, not this
+ * template). Else `"one"` — one column, the summary under the person's row.
+ */
+export type ObjectColumns = "one" | "aside";
+export function objectColumns(device: "phone" | "tablet" | "desktop", p: { summary: boolean; framed: boolean }): ObjectColumns {
+  return device === "desktop" && p.summary && !p.framed ? "aside" : "one";
 }

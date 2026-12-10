@@ -5,6 +5,7 @@
  * клиенту». «⋯»: PDF, «Удалить черновик» (red; a toast «Вернуть», rule 5). The tech sees no sums (spec 82 §7).
  * «Одна ДС» №4: макет В3б 02.12, поправки 1–3 (4 — #3754).
  */
+import { recordLine } from "@/ui/recordLine";
 import { APP_NAME } from "@/config/product";
 import { router, useLocalSearchParams } from "expo-router";
 import { dec, roundCents, sumCents } from "@octo/estimating-engine";
@@ -19,7 +20,7 @@ import { useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
 import * as Clipboard from "expo-clipboard";
 import { clientLink } from "@/features/sendEstimate";
-import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
+import { CHANGE_ORDER_VIEW, canWriteChangeOrder, cardSteps, newInvoiceCents, sheetShowsMoney, type CardStep } from "@/features/changeOrder/changeOrderSheetRule";
 import { changeOrderHtml } from "@/features/docPdf";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { shownLineQty } from "@/features/jobLines";
@@ -148,23 +149,30 @@ export default function ChangeOrderScreen() {
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
   const lang = tFor(docLanguageFor(db, { customerId: job.customerId }));
   const sub = sumCents([co.amountCents, -co.taxCents]);
+  // #3866 (spec 82 §14.3 Ф4, Ф5): the client's yes makes a new invoice that goes to them at once — said over the step
+  const newInvoice = co.status === "draft" || co.status === "sent" ? newInvoiceCents(db, job.id, co.amountCents) : null;
+  const yesNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
   return (
     <ObjectScreen
       testID="co-screen"
       back={back}
       header={{
         testID: "co-head",
-        title,
+        // DS §12.13 Д-шапка-8, вариант B (#3892, #3975): big — what the extra work is (its reason), «Доп. работы №1 · CO-0001»
+        // over it; no reason yet — «Доп. работы №1» big, the number in the line over it
+        title: co.reason?.trim() || title,
+        record: co.reason?.trim() ? recordLine(title, co.number) : co.number || undefined,
         status: { name: v.s, label: t(v.l), draft: v.d },
         amount: showMoney ? signed(co.amountCents) : undefined,
-        meta: co.number ? [{ id: "num", label: co.number }] : [],
+        meta: [],
         link: { label: job.title, onPress: () => router.push(`/job/${job.id}`) },
         labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
       }}
       statusLine
       // «Одна ДС» №4 (DS §1751 п.1, #2995): the sum first in the status line, as the invoice; the tech — no sum
-      subtitle={[showMoney ? signed(co.amountCents) : null, co.number, how].filter(Boolean).join(" · ")}
-      main={main ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main" } : undefined}
+      // #3975: the number is in the line over the name — not said twice in the status line
+      subtitle={[showMoney ? signed(co.amountCents) : null, how].filter(Boolean).join(" · ")}
+      main={main ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main", ...(yesNote && (main.key === "agree" || main.key === "sign") ? { reason: yesNote, note: true } : {}) } : undefined}
       sections={[]}
       section=""
       onSection={() => {}}

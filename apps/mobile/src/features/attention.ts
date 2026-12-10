@@ -12,7 +12,8 @@ import { businessHoursOf, companyTz, scheduleSettingsOf } from "./scheduleSettin
 import { dayKeyIn } from "./zone";
 import { isSnoozed } from "@/features/attentionSnooze";
 import { jobAwaitingClose } from "@/features/jobDone";
-import { isContractKind } from "@/features/contractKind";
+import { isContractKind, jobCreditCents } from "@/features/contractKind";
+import { creditLeft } from "@/features/payments/creditNote";
 import { goneId } from "./team";
 import type { DictKey } from "@/i18n";
 import { rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@/data/outboxRejected";
@@ -20,6 +21,9 @@ import { canOpen } from "@/nav/roles";
 import { canReview, missedCount, visitMissed, visitSettings } from "./checklist";
 import { failedPhotos } from "@/data/photoUpload";
 import { moneyText } from "@/i18n/translate";
+
+/** #3867: a credit note left this many days without a move comes up again (spec 82 §15.7) */
+export const CREDIT_STALE_DAYS = 30;
 
 /** #1431: photos the cloud did not take are only on one phone — just under a lead waiting for a reply, above the rest */
 export const PHOTO_FAILED_SCORE = 990;
@@ -45,7 +49,9 @@ export type AttentionKind = "lead" | "overdue" | "unassigned" | "estimate" | "la
      the cost (an old build, sales without our costs) */
   | "priceRecalc"
   /* #2066: the client was not home — the office plans the visit again (until a new visit, or the job / lead is closed) */
-  | "visitNoShow";
+  | "visitNoShow"
+  /* #3867 (spec 82 §15.7): a credit note waits for the office's choice — refund or credit (30 days — up again; a failed refund) */
+  | "creditNote";
 export interface AttentionItem {
   id: string;
   kind: AttentionKind;
@@ -75,6 +81,7 @@ export function attentionHref(it: AttentionItem): string {
     case "schedule": return `/job/schedule?jobId=${it.refId}`;
     case "jobDone":
     case "jobNotInvoiced": return `/job/${it.refId}`;
+    case "creditNote": return `/credit-note/${it.refId}`;
     case "rejected":
     case "inspectionNoEstimate": return it.href ?? `/lead/${it.refId}`;
     case "taskOrphan": return `${SUBJECT_PATH[it.subject ?? "lead"]}/${it.refId}`;
@@ -299,7 +306,7 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       const byJob = new Map<ID, typeof db.invoices>();
       for (const i of db.invoices) if (i.jobId && isContractKind(i.kind)) byJob.set(i.jobId, [...(byJob.get(i.jobId) ?? []), i]);
       for (const j of done) {
-        const left = contractStatement(j.amountCents, byJob.get(j.id) ?? []).toInvoice;
+        const left = contractStatement(j.amountCents, byJob.get(j.id) ?? [], jobCreditCents(db, j.id)).toInvoice;
         if (!(left > 0)) continue;
         const c = db.customers.find((x) => x.id === (j.customerId ?? db.properties.find((p) => p.id === j.propertyId)?.customerId));
         out.push({ id: `noinv-${j.id}`, kind: "jobNotInvoiced", refId: j.id, name: c?.name ?? "", label: "att.notInvoiced", params: { name: c?.name ?? "", title: j.title }, chip: "att.notInvoicedChip", status: "warn", amountCents: left, score: 820 });
@@ -351,11 +358,35 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
         out.push({ id: `exp-${e.id}`, kind: "estimateExpired", refId: e.id, name: who, label: "att.expired", params: { name: who }, chip: "att.expiredChip", status: "neutral", amountCents: e.totalCents, score: 500 });
       continue;
     }
-    if (e.status !== "sent" || !e.sentAt) continue;
+    if (!office3 || e.status !== "sent" || !e.sentAt) continue;
     const d = daysSince(e.sentAt);
     if (d < timing.estimateWarnDays) continue;
     const c = db.customers.find((x) => x.id === e.customerId);
     out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: d >= timing.estimateBadDays ? "bad" : "warn", amountCents: e.totalCents, score: 700 + d });
+  }
+  // #3867 (spec 82 §15.7): an open credit note — «Кредит-нота CN-… $X — вернуть или зачесть?» (the office); 30 days without a
+  // move — up again («кредит лежит 30 дней — вернуть?»); a refund by it that did not go through — its own words, first
+  if (office) {
+    const failed = new Set((db.notices ?? []).filter((x) => x.kind === "credit_note.refund_failed" && x.creditNoteId).map((x) => x.creditNoteId!));
+    for (const n of db.creditNotes ?? []) {
+      if (n.status !== "open") continue;
+      const left = creditLeft(n);
+      if (!(left > 0)) continue;
+      const c = db.customers.find((x) => x.id === n.customerId);
+      const who = c?.name ?? "";
+      // days without a move: from its last credit, else from its birth (code review К1 Ж1)
+      const last = (db.creditApplications ?? []).filter((a) => a.creditNoteId === n.id).reduce((m, a) => (a.createdAt > m ? a.createdAt : m), n.createdAt);
+      const days = daysSince(last);
+      // «в следующий счёт» waits by itself — until it has waited 30 days with no invoice to take it (never a forever credit)
+      if (n.autoCredit && days < CREDIT_STALE_DAYS && !failed.has(n.id)) continue;
+      const params = { name: who, number: n.number, amount: moneyText(left), d: days };
+      if (failed.has(n.id))
+        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.failed", params, chip: "cn.st.refundFailed", status: "bad", amountCents: left, score: 850 });
+      else if (days >= CREDIT_STALE_DAYS)
+        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.stale", params, chip: "cn.st.waiting", status: "warn", amountCents: left, score: 780 + Math.min(days, 99) });
+      else
+        out.push({ id: `cn-${n.id}`, kind: "creditNote", refId: n.id, name: who, label: "cn.att.open", params, chip: "cn.st.waiting", status: "warn", amountCents: left, score: 740 });
+    }
   }
   // #1431: one reason per visit whose photos the cloud did not take (they are only on the phone that made them)
   const failedBy = new Map<string, number>();

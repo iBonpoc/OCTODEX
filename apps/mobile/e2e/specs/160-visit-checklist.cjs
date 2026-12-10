@@ -56,7 +56,7 @@ exports.run = async (h) => {
 
   // before work: no photo before — a warning, not a lock
   await pairOrder("visit-main-work", "«На месте»");
-  // v2: the main step «Начать» of the work card (visit-main-work)
+  // DS: the main step «Начать» of the work card (visit-main-work)
   const next = p.getByTestId("visit-main-work").locator("visible=true").first();
   h.expect(await next.isEnabled(), "«Начать» is not locked without photos");
   await next.click();
@@ -98,7 +98,7 @@ exports.run = async (h) => {
 
   // the signature: «Walk through» open and one photo after short → «Не заполнено: 2»
   const draw = async () => {
-    // v2: «Завершить» turns the body to the signature pad (it stays while «Заполнить» keeps the visit at work)
+    // DS: «Завершить» turns the body to the signature pad (it stays while «Заполнить» keeps the visit at work)
     if ((await p.getByLabel(/расписывается/i).locator("visible=true").count()) === 0) await p.getByTestId("visit-main-finish").locator("visible=true").first().click();
     const pad = p.getByLabel(/расписывается/i).locator("visible=true").last();
     await pad.waitFor();

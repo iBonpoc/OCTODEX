@@ -4,7 +4,7 @@
  *   and shows the text in Spanish (rule 7: client's language ≠ app language);
  * - «Напомнить по SMS» opens the phone's SMS with that text and logs the reminder in the client's feed (linked to the invoice);
  *   the invoice then says «Напомнили …»;
- * - «Отменить» on the toast takes the second reminder back (rule 5);
+ * - the toast of a reminder has no «Вернуть»: the message has gone by the phone's SMS (rule 5, #3880) — a second one is logged too;
  * - the technician has no «Напомнить».
  */
 const { invRemind, invRemindCount } = require("../invoiceMenu.cjs");
@@ -46,19 +46,20 @@ exports.run = async (h) => {
   await h.go(`/invoice/${inv.id}`);
   await h.expectText(/Напомнили /, "the invoice shows when it was reminded");
 
-  // a second reminder, taken back with «Отменить»
+  // a second reminder: its toast has no «Вернуть» (the message has gone — rule 5, #3880), it is logged
   await p.evaluate(() => { window.open = () => null; });
   await invRemind(p);
   await p.locator('[aria-modal="true"]').filter({ hasText: "Напомнить клиенту" }).last().getByRole("button", { name: "Напомнить по SMS" }).click();
-  await p.waitForTimeout(300);
-  await p.getByTestId("toast-undo").locator("visible=true").last().click();
-  await p.waitForTimeout(300);
-  h.expect((await reminders()).length === 1, "«Отменить» takes the second reminder back");
+  const toast = p.getByTestId("toast").locator("visible=true").filter({ hasText: "Напоминание отмечено" }).last();
+  await toast.waitFor({ timeout: 4000 });
+  h.expect((await toast.getByTestId("toast-undo").count()) === 0, "the reminder's toast has no «Вернуть» (rule 5)");
+  await p.waitForFunction((id) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.activities ?? []).filter((a) => a.meta?.reminder === "1" && a.meta?.invoiceId === id).length === 2, inv.id, { timeout: 4000 });
+  h.expect((await reminders()).length === 2, "the second reminder is logged");
 
   // technician: no «Напомнить»
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go(`/invoice/${inv.id}`);
-  // the row of icons is there (PDF at least; «⋯» is the director's only — #2350)
-  await p.getByTestId("invoice-screen-actions").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // the summary is there (the sum once; #4015 PR 4 — the head has no row of icons any more)
+  await p.getByTestId("invoice-balance").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await invRemindCount(p)) === 0, "tech: no «Напомнить» (neither the main step nor the icon)");
 };

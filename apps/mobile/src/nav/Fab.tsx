@@ -1,10 +1,11 @@
+import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useState } from "react";
 import { View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { madeHere } from "@/features/photoUri";
 import { prepPicked } from "@/data/photoShrink";
 import { router, type Href } from "expo-router";
-import { component, radius, size, space, z } from "@octo/design-tokens";
+import { component, nestedRadius, radius, size, space, z } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { canStartExpense, expenseJobOptions, myVisitsToday } from "@/features/expenseJobs";
 import { useI18n } from "@/i18n";
@@ -86,7 +87,7 @@ export function FabSheet({ visible, onClose, ...p }: FabProps & { visible: boole
             }}
             accessibilityRole="button"
             accessibilityLabel={t(a.label)}
-            style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: size.rowMax, paddingHorizontal: space[3], borderRadius: radius.inner, backgroundColor: c.in, borderWidth: component.hairline, borderColor: c.bd }}
+            style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: size.rowMax, paddingHorizontal: space[3], borderRadius: nestedRadius(NEST_OUTERS.sheet.r, NEST_OUTERS.sheet.pad), backgroundColor: c.in, borderWidth: component.hairline, borderColor: c.bd }}
           >
             <View style={{ width: component.dockBtn, height: component.dockBtn, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
               <Icon name={a.icon} s={size.iconMd} color={c.ink} />
@@ -128,7 +129,7 @@ export function Fab({ placement, bottom = 0, right = space[4], ...p }: FabProps 
     // one filled accent on a screen, and it is the screen's main step, not «make a new one». Its words are the VoiceOver label.
     return (
       <>
-        {/* the one header's circle 40 (visual-v2 «Единая шапка»): «＋» looks as every other control of the row */}
+        {/* the one header's circle 40 (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): «＋» looks as every other control of the row */}
         <HeaderButton testID="fab-header" icon="plus" label={label} onPress={press} popup={!one} />
         {sheet}
       </>

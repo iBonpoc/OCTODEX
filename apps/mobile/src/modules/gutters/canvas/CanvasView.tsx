@@ -3,15 +3,20 @@
  * drawing is not redrawn during the gesture; when the fingers lift, the new view is committed and the painter redraws
  * crisp at the new scale. `live` lets the speed bench drive the same transform without fingers.
  */
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { View, type LayoutChangeEvent } from "react-native";
+import { useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode } from "react";
+import { Platform, View, type LayoutChangeEvent } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from "react-native-gesture-handler";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { clampView, type View as PlanView, type ZoomLimits } from "./scene";
-import { commitRef, endGesture, IDENTITY, panFrame, pinchFrame, rebase, stepOf, type LiveState, type SentSettle, type Tf } from "./gestureState";
+import { commitRef, endGesture, IDENTITY, panFrame, pinchFrame, rebase, stepOf, trackpadFrame, type LiveState, type SentSettle, type Tf } from "./gestureState";
 import { panIn, pinchIn, turnStep } from "./outerTurn";
 import { endRot, idleRot, rotFrame, type RotState } from "./viewRotate";
+import { WHEEL_IDLE_MS, type WheelStep } from "./wheel";
+import { useWebCanvasMouse, type CanvasMouse } from "./webMouse";
+
+/** #4065: an iPad's trackpad and mouse reach the canvas's own gestures (iOS only: the web has the wheel of #4058, Android — later) */
+const TRACKPAD = Platform.OS === "ios";
 
 /** the live part of the transform: shift, scale about a focal point (screen px of the canvas) */
 export interface Live {
@@ -67,7 +72,8 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     const t = { S, Tx, Ty };
     const z = now.current.zoom;
     const raw = bk > 0 ? commitRef({ k: bk, ox: box, oy: boy }, t, sent.current) : commitRef(now.current.view, t, []);
-    const v = z ? clampView(raw, z.lim, z.viewport) : raw;
+    // the scale before the gesture: a view already past a limit is not pulled in by a pan (#1290 п.5)
+    const v = z ? clampView(raw, z.lim, z.viewport, bk > 0 ? bk : now.current.view.k) : raw;
     pending.current.push({ view: v, ref: raw });
     now.current.onView(v);
   };
@@ -106,6 +112,8 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
   const nPinch = useSharedValue(0);
   const nPan = useSharedValue(0);
   const edge = useSharedValue<-1 | 0 | 1>(0);
+  /** the fingers' scale before the soft stop (#1290 п.3: the squeeze is of it, not of the squeezed one) */
+  const rawS = useSharedValue(1);
   /** the scale limits as factors of the view on the screen are kMin / vk and kMax / vk (the live scale is against that view) */
   const kMin = useSharedValue(zoom ? zoom.lim.kMin : 0);
   const kMax = useSharedValue(zoom ? zoom.lim.kMax : 0);
@@ -116,13 +124,14 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
   const edgeTick = () => now.current.zoom?.onEdge?.();
   const state = (): LiveState => {
     "worklet";
-    return { S: s.value, Tx: tx.value, Ty: ty.value, seg: seg.value, nPinch: nPinch.value, nPan: nPan.value, edge: edge.value };
+    return { S: s.value, Tx: tx.value, Ty: ty.value, seg: seg.value, nPinch: nPinch.value, nPan: nPan.value, edge: edge.value, R: rawS.value };
   };
   const put = (st: LiveState, req: Tf | null) => {
     "worklet";
     tx.value = st.Tx;
     ty.value = st.Ty;
     s.value = st.S;
+    rawS.value = st.R ?? st.S;
     fx.value = 0;
     fy.value = 0;
     if (st.seg && !seg.value) scheduleOnRN(markMulti); // a two-finger segment began (before `seg` is written)
@@ -145,11 +154,13 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
   const panConfig = useMemo(
     () => ({
       minPointers: panPointers,
+      // an iPad's trackpad (two fingers) and mouse wheel move the canvas (#4065); the web has its own wheel (#4058)
+      enableTrackpadTwoFingerGesture: TRACKPAD,
       onUpdate: (e: Parameters<typeof panFrame>[1]) => {
         "worklet";
         const st = state();
         // the layer may be turned (#2988): the shift goes into its own (unturned) frame
-        put(st, panFrame(st, panIn(r.value, e), panPointers));
+        put(st, panFrame(st, panIn(r.value, trackpadFrame(e, panPointers, TRACKPAD)), panPointers));
       },
       onDeactivate: end,
     }),
@@ -161,7 +172,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
       onUpdate: (e: Parameters<typeof pinchFrame>[1]) => {
         "worklet";
         const st = state();
-        put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, e), kMax.value > 0 && vk.value > 0 ? { lo: kMin.value / vk.value, hi: kMax.value / vk.value } : undefined));
+        put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, trackpadFrame(e, 2, TRACKPAD)), kMax.value > 0 && vk.value > 0 ? { lo: kMin.value / vk.value, hi: kMax.value / vk.value } : undefined));
       },
       onDeactivate: end,
     }),
@@ -211,6 +222,36 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [turnOn],
   );
+  // the mouse and the trackpad on the web (#4058): the wheel and a drag by the middle button (or Space + the left one) move the same
+  // live transform as the fingers — a «segment» that the wheel keeps open and closes after WHEEL_IDLE_MS of quiet, the drag on its release
+  const mouseFrame = (zoom: boolean, a: number, b: number, x: number, y: number) => {
+    "worklet";
+    const st = state();
+    if (zoom) {
+      const lim = kMax.value > 0 && vk.value > 0 ? { lo: kMin.value / vk.value, hi: kMax.value / vk.value } : undefined;
+      put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, { scaleChange: a, numberOfPointers: 2, focalX: x, focalY: y }), lim));
+    } else put(st, panFrame(st, panIn(r.value, { changeX: a, changeY: b, numberOfPointers: panPointers }), panPointers));
+  };
+  const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mouseEnd = () => {
+    if (idle.current) clearTimeout(idle.current);
+    idle.current = null;
+    scheduleOnUI(end);
+  };
+  const mouse = useMemo<CanvasMouse>(
+    () => ({
+      wheel: (step: WheelStep, x: number, y: number) => {
+        if (step.kind === "zoom") scheduleOnUI(mouseFrame, true, step.s, 0, x, y);
+        else scheduleOnUI(mouseFrame, false, step.dx, step.dy, 0, 0);
+        if (idle.current) clearTimeout(idle.current);
+        idle.current = setTimeout(mouseEnd, WHEEL_IDLE_MS);
+      },
+      drag: (dx: number, dy: number) => scheduleOnUI(mouseFrame, false, dx, dy, 0, 0),
+      dragEnd: mouseEnd,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [panPointers],
+  );
   const pan = usePanGesture(panConfig);
   const pinch = usePinchGesture(pinchConfig);
   const rot = useRotationGesture(rotConfig);
@@ -220,7 +261,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
   const settleRef = useRef(settleView);
   settleRef.current = settleView;
   const stableSettle = useMemo(() => (v: PlanView) => settleRef.current(v), []);
-  return useMemo(() => ({ pan, pinch, rot, both, settleView: stableSettle, multiAt }), [pan, pinch, rot, both, stableSettle]);
+  return useMemo(() => ({ pan, pinch, rot, both, settleView: stableSettle, multiAt, mouse }), [pan, pinch, rot, both, stableSettle, mouse]);
 }
 
 export type CanvasGestures = ReturnType<typeof useCanvasGestures>;
@@ -271,11 +312,13 @@ function Canvas({ view, live, size, onSize, gestures, under, children, testID, t
     const cy = size.h / 2;
     return { transform: [{ translateX: (fx.value - cx) * (1 - s.value) + tx.value }, { translateY: (fy.value - cy) * (1 - s.value) + ty.value }, { scale: s.value }] };
   });
+  const host = useRef<ComponentRef<typeof View>>(null);
+  useWebCanvasMouse(host, gestures.mouse, size);
   const layout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     if (Math.round(width) !== size.w || Math.round(height) !== size.h) onSize({ w: Math.round(width), h: Math.round(height) });
   };
-  return (
+  const canvas = (
     <GestureDetector gesture={gestures.both}>
       <View style={{ flex: 1, overflow: "hidden" }} onLayout={layout} testID={testID}>
         {turnable ? (
@@ -291,5 +334,13 @@ function Canvas({ view, live, size, onSize, gestures, under, children, testID, t
         )}
       </View>
     </GestureDetector>
+  );
+  // on the web the canvas sits in a host that hears the wheel and the mouse first (#4058); a phone and a tablet app — as before
+  return Platform.OS === "web" ? (
+    <View ref={host} style={{ flex: 1 }}>
+      {canvas}
+    </View>
+  ) : (
+    canvas
   );
 }

@@ -10,7 +10,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ComponentR
 import { Linking, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"; // ds-allow: src/ui primitive
 import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { component, font, layout, radius, size, space, spaceHalf, statusIcon, statusGlyph, motion, type StatusName } from "@octo/design-tokens";
+import { component, font, layout, nestedRadius, radius, size, space, spaceHalf, statusIcon, statusGlyph, motion, type StatusName } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Icon, Press, type IconKey } from "./primitives";
@@ -18,6 +18,8 @@ import { outerPressRole } from "./groupedListLogic";
 import { progressText } from "./controls";
 import { Menu, Sheet } from "./overlays";
 import { SelectedCheck } from "./selectedCheck";
+import { NestRadius, useNestedRadius } from "./nestedRadius";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import {
   FACT_ICON, FACT_MAX_LINES, contactActions, edgeTone, layoutFacts, rowColumns, touchPad,
   type Contact, type ContactAction, type Density, type FactKey, type Facts, type OS,
@@ -107,6 +109,8 @@ export type CardLead =
 
 function Lead({ lead, small }: { lead: CardLead; small: boolean }) {
   const { c } = useTheme();
+  // #4098: the time column lies in the record — the record's pair (14 − 12 → the floor 4); outside a record — its own field radius
+  const timeR = useNestedRadius(radius.field);
   const s = small ? component.avatar.sm : component.avatar.md;
   const round: ViewStyle = { width: s, height: s, borderRadius: radius.pill, backgroundColor: c.surf2, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center", justifyContent: "center" };
   switch (lead.kind) {
@@ -124,7 +128,7 @@ function Lead({ lead, small }: { lead: CardLead; small: boolean }) {
       );
     case "time":
       return (
-        <View style={{ width: size.hitMin, paddingVertical: space[1], borderRadius: radius.field, backgroundColor: c.in, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center" }}>
+        <View style={{ width: size.hitMin, paddingVertical: space[1], borderRadius: timeR, backgroundColor: c.in, borderWidth: component.hairline, borderColor: c.bd, alignItems: "center" }}>
           <Txt v="caption" w="semibold" color={c.ink} tabular>{lead.top}</Txt>
           <Txt v="caption" w="semibold" color={c.mut}>{lead.bottom}</Txt>
         </View>
@@ -321,6 +325,8 @@ export function ListCard(p: ListCardProps) {
     >
       {edge ? <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: component.statusEdge, backgroundColor: c.status[edge].fill }} /> : null}
       {p.selected ? <SelectedCheck /> : null}
+      {/* DS §6.1а (#4045): what lies in the record rounds by its radius − its padding (14 − 12 → the floor 4) */}
+      <NestRadius r={compact ? NEST_OUTERS.listCardCompact.r : NEST_OUTERS.listCard.r} pad={compact ? NEST_OUTERS.listCardCompact.pad : NEST_OUTERS.listCard.pad}>
       {/* header */}
       <View style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start" }}>
         <Lead lead={p.lead} small={compact} />
@@ -387,7 +393,7 @@ export function ListCard(p: ListCardProps) {
           {p.figures.map((f) => {
             const tone = f.tone && f.tone !== "neutral" ? f.tone : undefined;
             return (
-              <View key={f.label} style={{ flexGrow: 1, flexBasis: component.tileMin, minWidth: component.tileMin, paddingVertical: spaceHalf.tight, paddingHorizontal: space[2], borderRadius: radius.field, backgroundColor: c.in, borderWidth: component.hairline, borderColor: c.bd, gap: spaceHalf.hair }}>
+              <View key={f.label} style={{ flexGrow: 1, flexBasis: component.tileMin, minWidth: component.tileMin, paddingVertical: spaceHalf.tight, paddingHorizontal: space[2], borderRadius: nestedRadius(NEST_OUTERS.listCard.r, NEST_OUTERS.listCard.pad), backgroundColor: c.in, borderWidth: component.hairline, borderColor: c.bd, gap: spaceHalf.hair }}>
                 <Txt v="caption" w="semibold" color={c.mut}>{f.label}</Txt>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
                   {tone ? <Icon name={statusIcon[tone]} s={size.iconXs} color={c.status[tone].text} /> : null}
@@ -425,6 +431,7 @@ export function ListCard(p: ListCardProps) {
       ) : null}
       </View>
       ) : null}
+      </NestRadius>
     </Press>
   );
 }
@@ -644,7 +651,7 @@ export function StatusPicker({ visible, onExited, onClose, title, options, onPic
       <View accessibilityRole="radiogroup" style={{ gap: spaceHalf.hair }}>
         {options.map((o) => {
           const row = (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: component.rowOption, paddingHorizontal: space[3], borderRadius: radius.field, backgroundColor: o.current ? c.surf2 : undefined }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: component.rowOption, paddingHorizontal: space[3], borderRadius: nestedRadius(NEST_OUTERS.sheet.r, NEST_OUTERS.sheet.pad), backgroundColor: o.current ? c.surf2 : undefined }}>
               <Chip tone={o.tone} label={o.label} />
               <View style={{ flex: 1, paddingVertical: o.hint ? space[2] : 0 }}>
                 {o.hint ? <Txt v="caption" color={c.mut}>{o.hint}</Txt> : null}

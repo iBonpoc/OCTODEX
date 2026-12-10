@@ -47,7 +47,7 @@ exports.run = async (h) => {
   h.expect(!(await h.text()).includes(GONE), "a deleted person is not on the team");
 
   // «Требует внимания»: the visit is «без мастера», not late
-  // v2 (#2350): «Главная» — the day's crews (`crew-row`): the visit's row says «Без мастера», never «Опаздывает»
+  // DS (#2350): «Главная» — the day's crews (`crew-row`): the visit's row says «Без мастера», never «Опаздывает»
   await h.go("/today");
   const crew = p.getByTestId("crew-row").filter({ hasText: client }).locator("visible=true").first();
   await crew.waitFor({ timeout: 8000 });
@@ -66,12 +66,12 @@ exports.run = async (h) => {
     await group.waitFor({ timeout: 4000 });
     h.expect((await group.innerText()).includes(client), `v6 (${client}) is in «Не назначено · N» of the day`);
   } else {
-    // v2 (#2350, CalendarScreen): one list of the day — Ivan's visit («… · Ivan») is there, so the plan is everyone's
+    // DS (#2350, CalendarScreen): one list of the day — Ivan's visit («… · Ivan») is there, so the plan is everyone's
     await p.getByTestId("plan-items").locator("visible=true").first().waitFor({ timeout: 8000 });
     h.expect(/· Ivan\b/.test(await p.getByTestId("plan-items").locator("visible=true").first().innerText()), "a «Чей план» on a deleted person falls back to «Все»: the other people's visits are shown");
     const group = p.getByTestId("plan-unassigned").locator("visible=true").first();
     await group.waitFor({ timeout: 4000 });
-    // v2: «Не назначено · N» is one row; it opens the sheet of those visits
+    // DS: «Не назначено · N» is one row; it opens the sheet of those visits
     await group.getByRole("button").first().click();
     await h.sheet().getByText(client).first().waitFor({ timeout: 4000 });
     h.expect(true, `v6 (${client}) is in «Не назначено · N»`);
@@ -92,7 +92,7 @@ exports.run = async (h) => {
   const v = (await h.db()).visits.find((x) => x.id === "v6");
   h.expect(JSON.stringify(v.assigneeIds) === JSON.stringify(["m-ivan"]) && v.techId === "m-ivan", `only Ivan is kept (${JSON.stringify(v.assigneeIds)})`);
 
-  // who took the payment: v2 (#2350) the client's «Счета» lists the receipts with «принял …» (the «Оплаты» rows say how and when)
+  // who took the payment: DS (#2350) the client's «Счета» lists the receipts with «принял …» (the «Оплаты» rows say how and when)
   await h.go(`/client/${pay.customerId}?tab=money`);
   const rc = p.getByTestId(`client-receipt-${pay.id}`).locator("visible=true").first();
   await rc.waitFor({ timeout: 8000 });

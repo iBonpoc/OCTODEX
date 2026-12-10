@@ -1,7 +1,7 @@
 /**
- * The lead — template «Объект» (prototype v2, object-cards «Лид», BUILD-SPEC §2.11, LAYOUT-RULES §3): the work of the screen is to
+ * The lead — template «Объект» (DS §12.11, object-cards «Лид», BUILD-SPEC §2.11, LAYOUT-RULES §3): the work of the screen is to
  * answer faster than the others and bring the lead to an estimate — or close it.
- * The same object system as the client (visual v2 «Объект», #2350): the header «Kevin Brooks | ◷ Новый»; QuickActions «Позвонить ·
+ * The same object system as the client (DS §12.12 «Объект», #2350): the header «Kevin Brooks | ◷ Новый»; QuickActions «Позвонить ·
  * SMS · Почта · Маршрут · Ответил в источнике» (a call always asks «Чем кончился?» after it, Р13); the «Сейчас» card — whose turn it is
  * in words and the ONE main step inside it (`leadStepOf`); the strip «Обзор · Переписка · Задачи · Сметы · Файлы». Nothing twice: the
  * address and the source are in «Контакт» / «Кто ведёт» only, the turn in the card only. The step order: «Ответить» →
@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
@@ -208,7 +209,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
     ...(src?.kind === "marketplace" ? [{ key: "answered", label: t("proto.leads.answered"), icon: "check" as const, testID: "lead-answered" }] : []),
     ...(step === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
-    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, testID: "lead-act-close" }] : []),
+    // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
+    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {
@@ -333,6 +335,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         header={{
           testID: "lead-header",
           title: l.name || "—",
+          // #3850: «LEA-0001» over the name — the number only, as the client (#3023: the kind word is not said twice — «‹ Лиды» says it)
+          record: l.number?.trim() || undefined,
           avatar: initials(l.name),
           status: { name: sv.status, label: statusLabel, onPress: () => setSheet("status") },
           labels: { expand: t("proto.client.expand"), collapse: t("proto.client.collapse"), more: (n) => t("cw4.moreTags", { n }) },
@@ -492,6 +496,7 @@ function LeadEstimatesList({ list, onNew }: { list: Estimate[]; onNew?: () => vo
 
 /** «Файлы»: the photos taken on the lead's visits */
 function LeadFiles({ photos }: { photos: Photo[] }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { t } = useI18n();
   const { c } = useTheme();
   if (!photos.length)
@@ -504,7 +509,7 @@ function LeadFiles({ photos }: { photos: Photo[] }) {
     <View testID="lead-files">
       <Grid>
         {photos.map((p) => (
-          <View key={p.id} testID={`lead-photo-${p.id}`} style={{ height: component.mediaH, borderRadius: radius.inner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+          <View key={p.id} testID={`lead-photo-${p.id}`} style={{ height: component.mediaH, borderRadius: nestInner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
             {/* a dead `blob:` of a page that is gone (web, after a reload) is the picture sign, never loaded (features/photoUri) */}
             {liveUri(p.uri) ? <Image source={{ uri: liveUri(p.uri) }} style={{ width: "100%", height: "100%" }} /> : <Icon name="image" s={size.iconLg} color={c.mut} />}
           </View>

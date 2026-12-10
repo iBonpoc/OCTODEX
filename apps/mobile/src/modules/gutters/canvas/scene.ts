@@ -4,7 +4,7 @@
  * so swapping it changes one file. Plan coordinates are integer inches, x east, y north (geometry.ts).
  */
 import { drawing as DT, font } from "@octo/design-tokens";
-import { dsCode } from "./attrs";
+import { dsCode, type ElbowRules } from "./attrs";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "./format";
 import { labelWidth, layoutLabels, type LabelWant, type PlacedLabel } from "./labels";
@@ -68,12 +68,22 @@ export function zoomLimits(pts: readonly P[], vp: { w: number; h: number }, marg
   return { kMin: Math.min(Math.max(kFit / ZOOM_OUT, Number.EPSILON), kMax), kMax };
 }
 
-/** the view with its scale inside the limits, the centre of the viewport staying where it is (a defence at the commit; the pinch stops softly before) */
-export function clampView(v: View, lim: ZoomLimits, vp: { w: number; h: number }): View {
-  const k = Math.min(lim.kMax, Math.max(lim.kMin, v.k));
-  if (k === v.k || !Number.isFinite(k)) return k === v.k ? v : { ...v, k: Number.isFinite(k) ? k : lim.kMin };
-  const r = k / v.k;
+/**
+ * the view with its scale inside the limits, the centre of the viewport staying where it is (a defence at the commit; the pinch stops softly before).
+ * `was` — the scale before the gesture (#1290 п.5): a view already past a limit (the fitted view of a tiny drawing is nearer than kMax)
+ * stays as it was under a pan, and a pinch only never goes further past it — the commit never zooms out on its own.
+ * A broken view (#1290 п.4: NaN, Infinity, a scale ≤ 0) comes back whole: the scale at the farthest limit, a broken shift at the centre.
+ */
+export function clampView(v: View, lim: ZoomLimits, vp: { w: number; h: number }, was?: number): View {
   const cx = vp.w / 2, cy = vp.h / 2;
+  const ok = (n: number) => Number.isFinite(n);
+  if (!(v.k > 0) || !ok(v.k) || !ok(v.ox) || !ok(v.oy)) return { k: v.k > 0 && ok(v.k) ? Math.min(lim.kMax, Math.max(lim.kMin, v.k)) : lim.kMin, ox: ok(v.ox) ? v.ox : cx, oy: ok(v.oy) ? v.oy : cy };
+  const sure = was !== undefined && was > 0 && ok(was);
+  const hi = sure && was > lim.kMax ? was : lim.kMax;
+  const lo = sure && was < lim.kMin ? was : lim.kMin;
+  const k = Math.min(hi, Math.max(lo, v.k));
+  if (k === v.k) return v;
+  const r = k / v.k;
   return { k, ox: cx - (cx - v.ox) * r, oy: cy - (cy - v.oy) * r };
 }
 
@@ -85,6 +95,8 @@ export interface SceneRun {
   id: string; a: [number, number]; b: [number, number]; story: Story; selected: boolean;
   /** the gutter's face (founder 08.11): a thin line beside the run on the side away from the house */
   face: [[number, number], [number, number]];
+  /** the side of the face just flipped (#3830 п.4): its face line is drawn in the ring's colour for a moment */
+  flash?: boolean;
 }
 /** an end cap (founder 08.11): left or right, looking at the face; a tap swaps both caps of the line */
 export interface SceneCap { id: string; runId: string; end: 0 | 1; at: [number, number]; /** the unit vector (screen) along the gutter, out of its end (#3443): the cap is a bar across it, «L/R» beyond the bar */ dir: [number, number]; side: "L" | "R"; story: Story; /** the gutter is picked: its free ends are handles to pull (#504) */ selected: boolean; /** picked up by a hold or being dragged (#1272): the point itself is bigger */ lifted?: boolean; /** something is lifted and this free end of ANOTHER gutter is where it can stick (#1272) */ target?: boolean }
@@ -128,6 +140,8 @@ export interface SceneOpts {
   lift?: import("./edit").Lift | null;
   /** the radius of a downspout's mark: its label stays off it (П20.8) */
   dsPad?: number;
+  /** #1974, #2664: the company's defaults of the fittings — the word over a mark («AA») counts its bends, as the estimate does */
+  elbowRules?: ElbowRules;
   /** text of a downspout label and a storey label (i18n: «DS 3», «эт 2») */
   dsText: (n: number) => string;
   storyText: (n: Story) => string;
@@ -137,6 +151,8 @@ export interface SceneOpts {
   fmt?: LenFormat;
   /** how far the face line stands off the run, px */
   faceOff?: number;
+  /** the gutters whose face was just flipped (#3830 п.4): their face line is lit for a moment */
+  flashFace?: readonly string[] | null;
   /** extra labels (the bench: up to 150 in all) — anchored at a plan point */
   extra?: { id: string; at: P; text: string; kind: SceneLabel["kind"] }[];
   /** the canvas: a run's label is «12′ · эт 2» (founder О3: colour + word); the bench marks storeys apart */
@@ -184,10 +200,15 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const sgn = sideOf(r) === "L" ? 1 : -1;
     const n: P = [(vy / L) * off * sgn, (-vx / L) * off * sgn];
     const fa: P = [r.a[0] + n[0], r.a[1] + n[1]], fb: P = [r.b[0] + n[0], r.b[1] + n[1]];
-    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)] };
+    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}) };
   });
   const found = findCorners(d);
   const ends = runEnds(d, found);
+  // the face stops short of an end cap's bar: the dash and the bar never join into a «Г» (design-review #3830 п.7)
+  for (const sr of runs) {
+    const k = ends[sr.id];
+    sr.face = trimFace(sr.face, k?.[0]?.kind === "cap", k?.[1]?.kind === "cap", FACE_CAP_GAP);
+  }
   const caps: SceneCap[] = [];
   for (const r of d.runs) {
     const side = sideOf(r);
@@ -273,7 +294,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   // over the mark: its fittings in one word («AABO⁴», founder 08.11); the number is inside the mark
   const dsById = new Map(d.downspouts.map((x) => [x.id, x]));
   ds.forEach((s) => {
-    const code = dsCode(dsById.get(s.id)!);
+    const code = dsCode(dsById.get(s.id)!, o.elbowRules);
     if (code) add(`ds:${s.id}`, s.at, s.at, code, "ds", s.selected ? 1e6 : -1, o.dsPad, s.selected); // the picked one's word stays, as its length does
   });
   if (o.cornerText) for (const k of corners) {
@@ -303,4 +324,16 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const lines = [...runs.flatMap((r) => [{ a: r.a, b: r.b }, { a: r.face[0], b: r.face[1] }]), ...corners.flatMap((k) => (k.arc ? [{ a: k.arc.from, b: k.arc.to }] : []))];
   const placed = layoutLabels(want, o.viewport, o.gap, o.keepAll, marks, lines);
   return { runs, ds, caps, corners, labels: placed.map((p) => ({ ...p, ...texts.get(p.id)! })) };
+}
+
+/** how far (screen px) the face line stops before an end with a cap: the bar's thickness and the label gap (#3830 п.7) */
+export const FACE_CAP_GAP = DT.endCapW + DT.labelGap;
+/** the face line (screen) shortened by `gap` px at the ends that carry a cap; never turned round on a short run (at most half each way) */
+export function trimFace(face: [[number, number], [number, number]], capA: boolean, capB: boolean, gap: number): [[number, number], [number, number]] {
+  const [a, b] = face;
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (!L || (!capA && !capB)) return face;
+  const g = Math.min(gap, L / 2);
+  const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+  return [capA ? [a[0] + ux * g, a[1] + uy * g] : a, capB ? [b[0] - ux * g, b[1] - uy * g] : b];
 }

@@ -21,7 +21,7 @@ exports.run = async (h) => {
   const v0 = db.visits.find((v) => v.techId === db.me && v.step === "scheduled" && !v.photos.length);
   h.expect(!!v0, "a visit of mine without photos");
   await h.go(`/visit/${v0.id}`);
-  // v2: the visit's main step is a button of the work card, by its testID
+  // DS: the visit's main step is a button of the work card, by its testID
   await visitStep(p, "en-route");
   await visitStep(p, "on-site"); // the photos are on the work step
   const add = p.getByRole("button", { name: "Добавить фото" }).locator("visible=true").first();
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   // this page's photo loads
   await waitFor(async () => (await p.locator('img[src^="blob:"]').count()) > 0, "this page's photo is shown");
   // «Создать» → «Фото» picks one too: it is this page's as well and is shown at once (Fab registers it)
-  // v2: «＋» of the header → «Фото» opens the step's photos in a sheet
+  // DS: «＋» of the header → «Фото» opens the step's photos in a sheet
   const [ch2] = await visitCameraAdd(p);
   await ch2.setFiles({ name: "before2.png", mimeType: "image/png", buffer: PNG });
   await waitFor(async () => ((await h.db()).visits.find((v) => v.id === v0.id)?.photos?.length ?? 0) === 2, "the «＋» photo is saved");

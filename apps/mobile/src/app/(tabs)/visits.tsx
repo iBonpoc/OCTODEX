@@ -26,7 +26,7 @@ import { withOverlap } from "@/features/PlanParts";
 const TASKS_ALL = "/tasks";
 
 /**
- * «Мой день» of the technician — template «Обзор» (BUILD-SPEC §2.14, wireframes v2 №18).
+ * «Мой день» of the technician — template «Обзор» (BUILD-SPEC §2.14, DS §12.11 №18).
  * Работа экрана: куда ехать и что делать сейчас.
  * The greeting with sync (only when something is unsent or there is no network) · search · profile and «＋» → «Сейчас / Дальше»
  * (the NowCard with the ONE main step: «В пути» → «Продолжить выезд»; all closed — no button, «Завтра 9:00 · …») → «Задачи и
@@ -70,7 +70,7 @@ export default function Visits() {
       when: soon,
       status: soon ? undefined : { status: st.status, label: t(st.label) },
       title: customer?.name ?? lead?.name ?? "—",
-      // visual v2 «Дальше»: «работа · адрес» in one line, the route — the dark button of the pair; the «тройка цифр»; no hint
+      // DS §12.12 «Дальше»: «работа · адрес» in one line, the route — the dark button of the pair; the «тройка цифр»; no hint
       sub: [job?.title ?? lead?.service, addr].filter(Boolean).join(" · "),
       trio: [
         { value: focus.allDay ? t("plan5.allDay") : duration(focus.durationMin), label: t("w2a.onSite") },
@@ -151,7 +151,8 @@ export default function Visits() {
           onPress={() => router.push("/plan")}
         />
       </StatGrid>
-      <ListGroup title={t("proto.home.restToday")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "visits-plan" }} testID="visits-rest">
+      {/* rule 12 (#3017; DS §5.5, #3780): a visit is a record — each its own frame, as on the Plan and «Сегодня у бригад» */}
+      <ListGroup title={t("proto.home.restToday")} all={{ label: t("plan.title"), onPress: () => router.push("/plan"), testID: "visits-plan" }} separate testID="visits-rest">
         {rest.map((v, i) => {
           const { customer, job } = visitContext(db, v);
           const lead = v.leadId ? db.leads.find((l) => l.id === v.leadId) : undefined;

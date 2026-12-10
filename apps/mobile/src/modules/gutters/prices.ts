@@ -405,7 +405,7 @@ const humanRank = (k: string) => {
 
 /** a part as a person reads it (#1766, DS §8.14): its name in one line and its properties in the human order */
 export interface PartView {
-  /** «Колено, тип A», «Заглушка, левая», «Бесшовный рулон 11⅞″», «Водосток, хлыст 10′» */
+  /** «Колено, тип A», «Заглушка, левая», «Бесшовный рулон 11 7/8″», «Водосток, хлыст 10′» */
   title: string;
   /** «K 5″», «Алюминий», «0.027″», «Белый» — each a word or a number with its unit, never a code */
   props: string[];
@@ -447,7 +447,7 @@ export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pic
   let title = word;
   const take = (...keys: string[]) => keys.forEach((x) => used.add(x));
   if (rest.buy === "coil") {
-    // the coil to buy: «Coil 11⅞″» — not a second «Gutter»
+    // the coil to buy: «Coil 11 7/8″» — not a second «Gutter»
     title = [word1("buy.coil"), say("blankIn", rest.blankIn)].filter(Boolean).join(" ");
     take("buy", "blankIn", "gutterSize", "profile", "size");
     lead = stock;
@@ -483,7 +483,7 @@ export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pic
     take("hanger", "size", "profile");
     lead = stockKind;
   } else if (part === "screw" && rest.screw) {
-    // «#10 × 1½″ Hanger Screw» (for the hangers; founder 16.11: not «Gutter Screw») / «#8 × ½″ Zip Screw» (metal to metal)
+    // «#10 × 1 1/2″ Hanger Screw» (for the hangers; founder 16.11: not «Gutter Screw») / «#8 × 1/2″ Zip Screw» (metal to metal)
     // the metal-to-metal screw is the #8 (the downspout's and the guards'); any other is the company's screw for the hangers
     const fascia = !/^8x/i.test(rest.screw);
     title = `${say("screw", rest.screw)} ${word1(fascia ? "screw.fascia" : "screw.zip")}`;
@@ -556,7 +556,7 @@ function attrText(t: Tr, key: string, v: string, fmt: LenFormat, shape?: string)
     const n = Number(v);
     return Number.isFinite(n) ? fmtLen(n, fmt) : v;
   }
-  // a screw «10x1.5» as the trade writes it (#1747): «#10 × 1½″» — the gauge, then the length as on the drawing
+  // a screw «10x1.5» as the trade writes it (#1747): «#10 × 1 1/2″» — the gauge, then the length as on the drawing
   if (key === "screw") {
     const m = /^(\d+)x(\d+(?:\.\d+)?)$/i.exec(v);
     return m ? `#${m[1]} × ${fmtLen(Number(m[2]), fmt)}` : v;
@@ -564,7 +564,7 @@ function attrText(t: Tr, key: string, v: string, fmt: LenFormat, shape?: string)
   // a size: of the part, of the gutter (an outlet), of a drain pipe; a reducer's «to» — «на 2×3»
   if (key === "size" || key === "gutterSize" || key === "pipe") return sizeText(v);
   if (key === "to") return t("mod.gutters.pr.toSize", { s: sizeText(v) });
-  // a bolt «10-24x0.75»: «#10-24 × ¾″»
+  // a bolt «10-24x0.75»: «#10-24 × 3/4″»
   if (key === "bolt") {
     const m = /^(\d+-\d+)x(\d+(?:\.\d+)?)$/i.exec(v);
     return m ? `#${m[1]} × ${fmtLen(Number(m[2]), fmt)}` : v;

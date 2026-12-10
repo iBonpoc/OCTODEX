@@ -90,7 +90,7 @@ export interface SortableListProps {
   /** before a section is taken (it folds, and an open row inside it would be unmounted): false — the drag does not start */
   beforeBegin?: (row: ViewRow) => boolean;
   renderRow: (row: ViewRow, index: number) => ReactNode;
-  /** visual v2 №5 (#2344): a folded LINE has no «≡» — it is taken by its body (a hold for a finger, a move for a mouse) */
+  /** DS §12.12 №5 (#2344): a folded LINE has no «≡» — it is taken by its body (a hold for a finger, a move for a mouse) */
   quietLines?: boolean;
   /** a finger held a folded line and let it go where it was (estimate/rowGesture holdStill): the screen opens the row's menu */
   onHoldStill?: (key: string) => void;
@@ -463,7 +463,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
         // what the drop CAME TO decides the feel, and it is known before the buzz: moved — «medium»; ended where it was — nothing;
         // refused — «warning» (never «medium» for a move that did not happen)
         const res: DropResult = d ? drop(d) : "same";
-        // a finger's hold let go where it was taken: the row's menu (visual v2 №5 — no «⋯» on a folded line)
+        // a finger's hold let go where it was taken: the row's menu (DS §12.12 №5 — no «⋯» on a folded line)
         if (res === "same" && latest.current.onHoldStill && holdStill({ canceled, ty: endTy, fine: finePointer(), key, open: latest.current.openKey === key })) latest.current.onHoldStill(key);
         if (res === "moved" && landAt !== null) pendingLand.current = { key, y: landAt - foldGap.current, at: liftAt.current };
         foldGap.current = 0;

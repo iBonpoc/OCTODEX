@@ -7,7 +7,7 @@
 const { pressEscUntilClosed } = require("./sheet.cjs");
 
 const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
-// «⋯» of the invoice: the Object template's header (v2, `invoice-screen-more`) or the old card's
+// «⋯» of the invoice: the Object template's header (DS, `invoice-screen-more`) or the old card's
 const more = (p) => p.locator('[data-testid="invoice-screen-more"], [data-testid="invoice-more"]').locator("visible=true").first();
 const itemId = (key) => (key === "void" ? "invoice-void-item" : `invoice-act-${key}`);
 
@@ -18,13 +18,13 @@ async function openMenu(p) {
 }
 
 async function invAct(p, key) {
-  // v2: the icon of the row under the header carries its testID on the button itself (IconRow)
+  // DS: the icon of the row under the header carries its testID on the button itself (IconRow)
   if (key !== "void") return vis(p, itemId(key)).click();
   await openMenu(p);
   await vis(p, itemId(key)).click();
   // the item runs once the menu is gone (menuPick)
   await p.getByTestId("menu-items").locator("visible=true").first().waitFor({ state: "hidden", timeout: 3000 });
-  // v2: a red item asks first in the template's sheet (MoreButton → ConfirmSheet); a dimmed one (it says why not) does not
+  // DS: a red item asks first in the template's sheet (MoreButton → ConfirmSheet); a dimmed one (it says why not) does not
   const yes = p.getByTestId("tpl-confirm-yes").locator("visible=true");
   try {
     await yes.first().waitFor({ timeout: 800 });

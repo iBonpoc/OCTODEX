@@ -54,27 +54,43 @@ export function DoneCircle({
       {...({ "aria-checked": done, "aria-disabled": off || undefined } as object)}
       style={{ minHeight: list ? k.row : size.hitMin, minWidth: size.hitMin, flexDirection: "row", alignItems: "center", gap: space[3] }}
     >
-      <View
-        testID={testID ? `${testID}-circle` : undefined}
-        style={{
-          width: s,
-          height: s,
-          borderRadius: radius.pill,
-          borderWidth: done ? 0 : list ? k.dash : component.checkbox.border,
-          borderStyle: "solid",
-          borderColor: c.mut,
-          backgroundColor: list ? (done ? c.ink : "transparent") : done ? st.fill : "transparent",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        {done ? <Icon name="check" s={list ? k.glyph : size.iconSm} color={list ? c.surf : st.on} /> : null}
-      </View>
+      <DoneMark done={done} look={look} testID={testID ? `${testID}-circle` : undefined} />
       {title ? (
         <T v="body" tone={done ? "mut" : "ink"} numberOfLines={list ? 3 : undefined} style={{ flex: 1, textDecorationLine: done ? "line-through" : "none" }}>
           {title}
         </T>
       ) : null}
     </Press>
+  );
+}
+
+/**
+ * #3780 п.4: the circle of `DoneCircle` alone — a mark that is not pressed. A checklist photo item is done by its photo (not by a tap),
+ * and shows «сделано» the same way as a tick item: the open `mut` ring, done — `ink` with the check (`look="list"`); never a second kind
+ * of mark (the green ✓ was one). Not dimmed: it is not a disabled control, it is a state.
+ */
+export function DoneMark({ done, look, testID }: { done: boolean; look?: "list"; testID?: string }) {
+  const { c } = useTheme();
+  const list = look === "list";
+  const k = component.checkList;
+  const s = list ? k.dot : component.checkbox.size;
+  const st = c.status.ok;
+  return (
+    <View
+      testID={testID}
+      style={{
+        width: s,
+        height: s,
+        borderRadius: radius.pill,
+        borderWidth: done ? 0 : list ? k.dash : component.checkbox.border,
+        borderStyle: "solid",
+        borderColor: c.mut,
+        backgroundColor: list ? (done ? c.ink : "transparent") : done ? st.fill : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {done ? <Icon name="check" s={list ? k.glyph : size.iconSm} color={list ? c.surf : st.on} /> : null}
+    </View>
   );
 }

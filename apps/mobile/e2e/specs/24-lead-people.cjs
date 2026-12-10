@@ -3,7 +3,7 @@ const { objSection } = require("../objectScreen.cjs");
 /**
  * People of a lead (wave L2 part 2, docs/14-leads-spec.md §2, Р12): a second phone for the lead itself and a spouse with
  * their own phone, saved in one sheet; then the estimate makes the client (S3) and the people are the client's.
- * v2 (#2350): the lead's «Контакт» group (`lead-contact`: `lead-person-main`, `lead-person-<id>`, «Добавить человека» `lead-add-person`).
+ * DS (#2350): the lead's «Контакт» group (`lead-contact`: `lead-person-main`, `lead-person-<id>`, «Добавить человека» `lead-add-person`).
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -54,7 +54,7 @@ exports.run = async (h) => {
   h.expect(!!client && client.people && client.people.map((x) => x.name).join() === "Tom Becker,Ann Becker", "client has the lead's people");
   h.expect(client.people[0].phones.length === 2, "and both of Tom's phones");
   await h.go(`/client/${client.id}`);
-  // «Контакты · 2» in the client's header panel (v2): Tom and Ann
+  // «Контакты · 2» in the client's header panel (DS): Tom and Ann
   await p.getByTestId("client-people").first().waitFor({ state: "attached", timeout: 8000 });
   h.expect(/Контакты · 2[\s\S]*Ann Becker/.test(await p.getByTestId("client-people").first().innerText()), "spouse among the client's contacts");
   await h.go(`/lead/${tom.id}`);

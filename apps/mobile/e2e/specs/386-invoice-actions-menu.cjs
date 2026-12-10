@@ -1,10 +1,11 @@
 /**
- * e2e 386 — the invoice's card as every object card (#3012, founder 27.11 «сделай как надо», вариант А; #2995), an owed invoice of a
+ * e2e 386 — the invoice's head as every object's (DS §12.13.0, #4015 PR 4; was #3012/#2995 «a row of icons»), an owed invoice of a
  * client with a phone and an email, as the director, every view, by testID:
- * - the row under the header is the person's: Позвонить · SMS · Почта (the phone's apps to the client — nothing sends the invoice);
- * - one main button «Принять оплату · $X» right under the row, before the money;
- * - «⋯»: Отправить по SMS / Email, ссылка, PDF, «Напомнить» — and «Аннулировать…» red and last;
- * - «Напомнить» from «⋯» opens its sheet.
+ * - the client's row (`ContactRow`): ☎ · SMS round icons with VoiceOver labels; the e-mail is not in the head (sending is in «⋯»);
+ * - the summary under it: «К оплате» and the sum once, then the pair «Напомнить» · «Принять оплату» (the column on 390, main on top)
+ *   — the button never names the sum;
+ * - «⋯»: Отправить по SMS / Email, ссылка, PDF — and «Аннулировать…» red and last; «Напомнить» is the pair's, not «⋯»'s;
+ * - «Напомнить» of the pair opens its sheet.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
 
@@ -25,25 +26,36 @@ exports.run = async (h) => {
 
   await h.go(`/invoice/${inv.id}`);
   await tid("invoice-screen-more").waitFor({ timeout: 8000 });
-  // the icons: one row under the header (IconRow `invoice-screen-actions`), each a labelled button
+  // the client's row: ☎ · SMS, each a labelled round icon, in one row; no e-mail circle in the head
+  await tid("invoice-contact").waitFor({ timeout: 5000 });
   const icons = [];
-  for (const id of ["invoice-call", "invoice-client-sms", "invoice-client-mail"]) {
+  for (const id of ["invoice-contact-call", "invoice-contact-sms"]) {
     await tid(id).waitFor({ timeout: 3000 });
-    h.expect((await p.getByTestId("invoice-screen-actions").locator("visible=true").first().getByTestId(id).count()) === 1, `«${id}» is in the row of icons`);
     const label = await tid(id).getAttribute("aria-label");
     h.expect(label && label.length > 2, `«${id}» is an icon with a VoiceOver label (${label})`);
     icons.push(await tid(id).boundingBox());
   }
-  h.expect(icons.every((b) => Math.abs(b.y - icons[0].y) <= 2) && icons.every((b, i) => i === 0 || b.x > icons[i - 1].x), "the icons stand in one row: Позвонить · SMS · Почта");
-  for (const id of ["invoice-act-pdf", "invoice-act-sms", "invoice-act-email", "invoice-remind"]) h.expect((await p.getByTestId("invoice-screen-actions").getByTestId(id).count()) === 0, `«${id}» is not in the row (it lives in «⋯»)`);
+  h.expect(icons[0].x < icons[1].x && Math.abs(icons[0].y - icons[1].y) <= 2, "☎ · SMS stand in one row, in that order");
+  h.expect((await p.getByTestId("invoice-contact-email").count()) === 0, "no e-mail circle in the head");
+  h.expect((await p.getByTestId("invoice-call").count()) + (await p.getByTestId("invoice-screen-actions").count()) === 0, "the old row of icons is gone");
 
-  // the main button: one, under the icons and before the money; it names the sum
+  // the summary: the sum once, then the pair — «Принять оплату» (no sum on it) and «Напомнить» beside it
   await tid("invoice-take-payment").waitFor({ timeout: 3000 });
-  h.expect(/Принять оплату · \$/.test(await tid("invoice-take-payment").innerText()), "the main button names the sum");
+  const word = (await tid("invoice-take-payment").innerText()).trim();
+  h.expect(/Принять оплату/.test(word) && !/\$/.test(word), `the main button says the step, never the sum (${word})`);
   h.expect((await p.getByTestId("invoice-take-payment").locator("visible=true").count()) === 1, "one main button");
   const pay = await tid("invoice-take-payment").boundingBox();
   const bal = await tid("invoice-balance").boundingBox();
-  h.expect(pay.y > icons[0].y && pay.y < bal.y, `the main step stands under the icons and before the money (${icons[0].y} < ${pay.y} < ${bal.y})`);
+  const row = await tid("invoice-contact").boundingBox();
+  // 390 / 820: the summary under the client's row; 1280: in the right column beside it (DS §12.13.0 «Ширины», #4015, spec 4064)
+  const order = h.layout.width >= 1280 ? bal.x > row.x + row.width : row.y < bal.y;
+  h.expect(order && pay.y > bal.y && pay.y < bal.y + bal.height, `the client's row, then the summary with the step in it (row ${Math.round(row.x)},${Math.round(row.y)}; summary ${Math.round(bal.x)},${Math.round(bal.y)}; step ${Math.round(pay.y)})`);
+  await tid("invoice-remind-main").waitFor({ timeout: 3000 });
+  const rem = await tid("invoice-remind-main").boundingBox();
+  // the pair's own rule (ButtonPair, DS §7.3–§7.4): in a row «Напомнить» left of «Принять оплату»; labels too long for halves
+  // (390) — the column, the main on top
+  const inRow = Math.abs(rem.y - pay.y) <= 2;
+  h.expect(inRow ? rem.x < pay.x : pay.y < rem.y, `the pair: ${inRow ? "«Напомнить» left of «Принять оплату»" : "«Принять оплату» over «Напомнить»"}`);
   await h.shot("card");
 
   // «⋯»: the document's actions; «Аннулировать…» red and the last
@@ -53,11 +65,12 @@ exports.run = async (h) => {
     [...document.querySelectorAll('[data-testid="menu-items"] [data-testid]')].filter((e) => e.offsetParent !== null).map((e) => e.getAttribute("data-testid")).filter((x) => /^invoice-/.test(x)),
   );
   for (const id of ["invoice-act-pdf", "invoice-act-email", "invoice-act-sms"]) h.expect(inMenu.includes(id), `«⋯» has «${id}» (${inMenu.join(", ")})`);
-  h.expect(inMenu.some((x) => /^invoice-remind/.test(x)), `«⋯» has «Напомнить» (${inMenu.join(", ")})`);
+  h.expect(!inMenu.some((x) => /^invoice-remind/.test(x)), `«Напомнить» is the pair's, not «⋯»'s (${inMenu.join(", ")})`);
   h.expect(inMenu[inMenu.length - 1] === "invoice-void-item", `«Аннулировать…» is the last (${inMenu.join(", ")})`);
   await h.shot("menu");
-  // «Напомнить» from «⋯» opens its sheet
-  await tid(inMenu.find((x) => /^invoice-remind/.test(x))).click();
+  await pressEscUntilClosed(p);
+  // «Напомнить» of the pair opens its sheet
+  await tid("invoice-remind-main").click();
   const remindSheet = p.locator('[aria-modal="true"]').filter({ hasText: "Напомнить клиенту" }).last();
   await remindSheet.waitFor({ timeout: 4000 });
 };

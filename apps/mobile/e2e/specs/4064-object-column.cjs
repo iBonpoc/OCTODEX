@@ -1,0 +1,69 @@
+/**
+ * e2e 4064 — an object's columns (DS §12.13.0 «Ширины», #4015; templates/ObjectScreen + objectColumns), the director, every view,
+ * by testID. The invoice is the first screen with the summary slot:
+ * - 1280: the summary (`invoice-balance`) stands in the right column `invoice-screen-side`, `layout.sidePanel` 360 wide, and only
+ *   there (not repeated on the left); «Принять оплату» is in the first screen and stays seen after the body scrolls to its end;
+ * - 390 / 820: one column — no side column; the person's row, the summary and the first card under them end on one right edge
+ *   (вариант Б: no «лесенка» of 560 and the whole column on 820). i1: overdue, no receipts — its auto-reminders card is the card below.
+ */
+const SIDE = 360;
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const visCount = (id) => p.getByTestId(id).locator("visible=true").count();
+  const box = async (id) => {
+    const b = await tid(id).boundingBox();
+    h.expect(!!b, `${h.layout.width}: ${id} is on the page`);
+    return b;
+  };
+  await h.go("/invoice/i1");
+  await tid("invoice-screen").waitFor({ timeout: 8000 });
+  await tid("invoice-balance").waitFor({ timeout: 5000 });
+  const w = h.layout.width;
+  const pay = ["invoice-take-payment", "invoice-act-pay", "invoice-take-payment-second"];
+  const payBox = async () => {
+    for (const id of pay) if ((await visCount(id)) > 0) return tid(id).boundingBox();
+    return null;
+  };
+
+  if (w < 1280) {
+    h.expect((await p.getByTestId("invoice-screen-side").count()) === 0, `${w}: one column, no side column`);
+    const right = (b) => Math.round(b.x + b.width);
+    // the inner right edge of each block (a card's padding is the same): the row's last round button, the summary, a card below
+    const contact = await box("invoice-contact");
+    const contactEnd = await box("invoice-contact-sms");
+    const sum = await box("invoice-balance");
+    const card = await box("invoice-auto-remind");
+    h.expect(Math.abs(right(contactEnd) - right(card)) <= 1, `${w}: the person's row ends where the cards do (${right(contactEnd)} vs ${right(card)})`);
+    h.expect(Math.abs(right(sum) - right(card)) <= 1, `${w}: the summary ends where the cards do (${right(sum)} vs ${right(card)})`);
+    // DS §12.13.0 п.4 (#4020): the step pair is the whole width of the summary — «Принять оплату» ends at its right edge (never «by words»)
+    const pb0 = await payBox();
+    h.expect(!!pb0 && Math.abs(right(pb0) - right(sum)) <= 1, `${w}: the pair is the whole width (${pb0 ? right(pb0) : "none"} vs ${right(sum)})`);
+    h.expect(sum.y > contact.y, `${w}: the summary stands under the person's row`);
+    await h.shot("one-column");
+    return;
+  }
+
+  const side = await box("invoice-screen-side");
+  h.expect(Math.abs(side.width - SIDE) <= 1, `1280: the side column is ${SIDE} wide (${Math.round(side.width)})`);
+  const sum = await box("invoice-balance");
+  h.expect(sum.x >= side.x - 1 && sum.x + sum.width <= side.x + side.width + 1, "1280: the summary stands inside the side column");
+  h.expect((await visCount("invoice-balance")) === 1, "1280: the summary is not repeated on the left");
+  const body = await box("related-line");
+  h.expect(body.x + body.width <= side.x + 1, "1280: the body stands left of the side column");
+  const vh = p.viewportSize().height;
+  const pb = await payBox();
+  h.expect(!!pb && pb.y >= 0 && pb.y + pb.height <= vh, "1280: «Принять оплату» is in the first screen");
+  await h.shot("columns");
+  // the body scrolls to its end — the side column stays where it is (its own scroll)
+  await p.mouse.move(body.x + body.width / 2, Math.min(vh - 40, body.y + 20));
+  for (let i = 0; i < 6; i++) await p.mouse.wheel(0, 1200);
+  const after = await payBox();
+  h.expect(!!after && Math.abs(after.y - pb.y) <= 1, `1280: «Принять оплату» stays seen after the body scrolls (${Math.round(pb.y)} → ${after ? Math.round(after.y) : "gone"})`);
+  // a paid invoice: the column stays, no payment button in it
+  await h.go("/invoice/i3");
+  await tid("invoice-screen").waitFor({ timeout: 8000 });
+  await tid("invoice-screen-side").waitFor({ timeout: 5000 });
+  h.expect(!(await payBox()), "i3 (paid): no «Принять оплату»");
+};
