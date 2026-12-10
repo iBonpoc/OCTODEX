@@ -3,7 +3,7 @@
  * - a lead → «Замер желобов» → a run → «Готово» → «Сделать смету»: the estimate's document carries the drawing as its
  *   page «Gutter drawing» (the client's language: en), without a dollar;
  * - the estimate PDF: the page after the lines — the sheet (svg), «Gutter drawing», the scale;
- * - the client page /p/: the same page, drawn on white paper (doc-page-gutters:<m>);
+ * - the client page /p/: the same page, folded to its title and a small picture (#4022), a tap draws it on white paper (doc-page-gutters:<m>);
  * - «Перенести изменения»: a second run → the same page id, its drawing now has two gutters.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
@@ -104,7 +104,17 @@ exports.run = async (h) => {
   const onPage = p.getByTestId(`doc-page-gutters:${mid}`).locator("visible=true");
   await onPage.waitFor({ timeout: 8000 });
   h.expect(/Gutter drawing/.test(await onPage.innerText()), "the client page shows the drawing's page");
-  h.expect((await onPage.locator("line").count()) > 4, "the sheet is drawn");
+  // #4022 (founder 09.12): the page is folded — its title and a small picture; a tap opens the sheet in place
+  const fold = tid(`doc-page-gutters:${mid}-toggle`);
+  await fold.waitFor({ timeout: 3000 });
+  h.expect((await fold.getAttribute("aria-expanded")) !== "true", "the heading says folded (aria-expanded)");
+  h.expect((await tid(`doc-page-gutters:${mid}-toggle-body`).count()) === 0, "the drawing's page is folded at first: no sheet under the title (#4022)");
+  h.expect((await tid(`doc-page-gutters:${mid}-toggle-preview`).locator("line").count()) > 4, "folded: a small picture of the sheet beside the title");
+  await fold.click();
+  const body = tid(`doc-page-gutters:${mid}-toggle-body`);
+  await body.waitFor({ timeout: 3000 });
+  await waitFor(async () => (await fold.getAttribute("aria-expanded")) === "true", "a tap opens the page — the heading says expanded");
+  h.expect((await body.locator("line").count()) > 4, "the sheet is drawn");
   await onPage.scrollIntoViewIfNeeded();
   await h.shot("client-page");
 

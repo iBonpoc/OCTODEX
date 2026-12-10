@@ -29,3 +29,46 @@ export function closable(tone: BannerTone, onClose: unknown): boolean {
 export function spoken(toneWord: string, title: string): string {
   return `${toneWord}. ${title}`;
 }
+
+/**
+ * «Убрать» by a decision (§15.3, #4028): a warn that the user may judge «так задумано» (a module's drawing that is so on purpose) is put away
+ * by the words of that decision, remembered by the caller on the object — not hidden by a «✕». Only info and warn: ok goes by
+ * itself, bad must be fixed (it stays until the cause is gone).
+ */
+export function dismissible(tone: BannerTone): boolean {
+  return tone === "info" || tone === "warn";
+}
+
+export type BannerSlot = "action" | "dismiss";
+/**
+ * Where the banner's words go (§15.3, Б9). The full banner: the action and the decision side by side — on the phone under the
+ * text, from 820 at the right. The compact one (one line 44): from 820 the words stand right after the title; on the phone a word
+ * next to the title cuts it to «Нет фото до н…» (design review of #4028), so the title keeps the line: every word goes into «⋯»,
+ * and a press on the line itself is the action (`rowAction`), as a press on an iOS banner.
+ */
+export function bannerLayout(o: {
+  compact: boolean;
+  side: boolean;
+  action: boolean;
+  dismiss: boolean;
+}): {
+  inline: BannerSlot[];
+  menu: BannerSlot[];
+  under: boolean;
+  rowAction: boolean;
+} {
+  const has: BannerSlot[] = [
+    ...(o.action ? (["action"] as const) : []),
+    ...(o.dismiss ? (["dismiss"] as const) : []),
+  ];
+  if (!o.compact)
+    return {
+      inline: has,
+      menu: [],
+      under: !o.side && has.length > 0,
+      rowAction: false,
+    };
+  if (!o.side)
+    return { inline: [], menu: has, under: false, rowAction: o.action };
+  return { inline: has, menu: [], under: false, rowAction: false };
+}

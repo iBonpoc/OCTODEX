@@ -70,6 +70,8 @@ export function ChecksSheet({ visible, hints, kept, drawing, fmt, onClose, onGo,
             left={<Icon name="warn" s={sizes.iconMd} color={c.status.warn.text} />}
             title={x.title}
             subtitle={x.where}
+            // #4028: «Нет downspo…» was cut beside the button on 390 — the finding takes two lines, never cut in the middle of a word
+            lines={2}
             onPress={() => onGo(h)}
             right={<View testID={act.testID}><Button label={act.label} variant="secondary" size="sm" onPress={act.onPress} /></View>}
           />

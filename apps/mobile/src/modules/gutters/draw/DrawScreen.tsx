@@ -1614,8 +1614,35 @@ function DrawCanvas() {
   }, [selected, canSave, drawing.runs]);
   const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(`mod.gutters.draw.hint.${hint}`) : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
-  const short = useMemo(() => (canSave && autoDs ? shortChains(drawing, autoDs.spacingIn) : []), [canSave, autoDs, drawing]);
-  const shortRun = short[0] ? drawing.runs.filter((r) => short[0]!.runIds.includes(r.id)).sort((u, v) => runLengthIn(v) - runLengthIn(u))[0] : undefined;
+  // #4028: from the drawing as the finger left it (spec 79 С7), and «Так задумано» ones left out (`shortChains`)
+  const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn) : []), [canSave, autoDs, settled]);
+  const shortRun = short[0] ? settled.runs.filter((r) => short[0]!.runIds.includes(r.id)).sort((u, v) => runLengthIn(v) - runLengthIn(u))[0] : undefined;
+  // #4028 (founder 09.12: «когда Gutters удаляешь, появляется вот такое уведомление» — with the toast «Удалено · Вернуть» at once): a
+  // shortage just made waits while the toast lasts (`motion.toastUndoMs`) — «Вернуть» may take it back; then the banner, if it still is
+  // (a drawing opened short says it at once: only a shortage made on this canvas waits)
+  const shortSeen = useRef<Set<string> | null>(null);
+  const quietTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [shortQuiet, setShortQuiet] = useState(false);
+  useEffect(() => {
+    if (!settled.runs.length) return;
+    const now = new Set(short.map((c) => c.key));
+    const fresh = shortSeen.current !== null && [...now].some((k) => !shortSeen.current!.has(k));
+    shortSeen.current = now;
+    if (!fresh) return;
+    setShortQuiet(true);
+    if (quietTimer.current) clearTimeout(quietTimer.current);
+    quietTimer.current = setTimeout(() => setShortQuiet(false), motion.toastUndoMs);
+  }, [short, settled]);
+  useEffect(() => () => { if (quietTimer.current) clearTimeout(quietTimer.current); }, []);
+  /** «Так задумано» (#4028: «может быть, там старый даунспот… или не нужно его ставить»): kept on the chain's gutter, one step of «Назад»,
+   *  «Вернуть» on the toast for 5 s (rule 5) — the same as on «Проверка чертежа» */
+  const keepShort = () => {
+    const before = cur.current.drawing;
+    const kept = short.reduce((d, c) => markOk(d, c), before);
+    if (kept === before) return;
+    commit(kept);
+    toast.show(t("mod.gutters.check.okDone"), localUndo(() => { const now = cur.current.drawing; commit(short.reduce((d, c) => unmarkOk(d, c), now), now, true); }));
+  };
   const refill = () => {
     const o = cur.current.autoDs;
     const s0 = short[0];
@@ -1754,20 +1781,23 @@ function DrawCanvas() {
           </View>
         )}
         {/* a chain short of downspouts (#1570): under the header, as a banner stands (DS) — not at the bottom, where the hand draws */}
-        {short.length && shortRun && !gripping ? (
+        {short.length && shortRun && !gripping && !ghost && !shortQuiet ? (
           <Banner
             tone="warn"
+            compact
             testID="draw-ds-short"
+            // #4035 (founder 09.12: «сверху, но… не на 2 строчки»): one line — the title; which gutter and how many are said (`hint`), not shown
             title={short.length > 1 ? t("mod.gutters.draw.dsShort.titleMany", { n: short.length }) : t("mod.gutters.draw.dsShort.title")}
             // «водостоков 0 из 1», not «стоит 0» (read as a price); the story only when there is more than one, in full (design-reviewer #1570)
             hint={t("mod.gutters.draw.dsShort.hint", {
-              run: new Set(drawing.runs.map((r) => storyOf(r.attrs.story))).size > 1
+              run: new Set(settled.runs.map((r) => storyOf(r.attrs.story))).size > 1
                 ? t("mod.gutters.draw.dsShort.runStory", { len: fmtLen(runLengthIn(shortRun), ch.lenFormat), n: storyOf(shortRun.attrs.story) })
                 : t("mod.gutters.draw.dsShort.run", { len: fmtLen(runLengthIn(shortRun), ch.lenFormat) }),
               need: short[0]!.need,
               have: short[0]!.have,
             })}
-            action={{ label: short.length > 1 ? t("mod.gutters.draw.dsShort.actionMany") : t("mod.gutters.draw.dsShort.action"), onPress: refill }}
+            action={{ label: short.length > 1 ? t("mod.gutters.draw.dsShort.actionMany") : t("mod.gutters.draw.dsShort.action"), onPress: refill, icon: "plus" }}
+            dismiss={{ label: t("mod.gutters.check.ok"), onPress: keepShort }}
           />
         ) : null}
         {/* the toolbar stuck to the top (founder 09.11): under the header */}

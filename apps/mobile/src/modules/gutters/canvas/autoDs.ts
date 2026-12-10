@@ -217,13 +217,15 @@ export function commitAuto(made: Drawing, prev: Drawing, placed: boolean, o: Aut
   return placed || !o ? made : autoDownspouts(made, o, prev);
 }
 
-/** a chain short of downspouts (#1570): its gutters, how many it needs by the company's spacing, how many stand on it */
-export interface ShortChain { runIds: string[]; need: number; have: number }
+/** a chain short of downspouts (#1570): its gutters, how many it needs by the company's spacing, how many stand on it; #4028: the key
+ *  «Так задумано» keeps on the chain's head (`holder`, the least id) — `need` is part of it: a chain that grew to need more speaks again */
+export interface ShortChain { runIds: string[]; need: number; have: number; key: string; holder: string }
 
 /**
  * The chains with fewer downspouts than ⌈length ÷ spacing⌉ (#1570, founder 14.11: «если я удалил водосток откуда-то, чтобы писало, что не
  * хватает водостока»). Every downspout counts, by hand or automatic. Only the chains the program manages (`dsAuto` on a gutter): there a
  * shortage comes only from a downspout taken off by hand; a drawing without automatic downspouts says nothing (the person puts them).
+ * A chain the contractor marked «Так задумано» (#4028) is left out.
  */
 export function shortChains(d: Drawing, spacingIn: number): ShortChain[] {
   if (!(spacingIn > 0)) return [];
@@ -236,7 +238,10 @@ export function shortChains(d: Drawing, spacingIn: number): ShortChain[] {
     if (total <= 0) continue;
     const need = Math.ceil(total / spacingIn);
     const have = d.downspouts.filter((s) => set.has(s.runId)).length;
-    if (have < need) out.push({ runIds: ids, need, have });
+    const holder = [...ids].sort()[0]!;
+    const key = `ds_short:${holder}:${need}`;
+    // «Так задумано» on it (#4028, founder 09.12: «может быть, там старый даунспот… или не нужно его ставить»): not said again
+    if (have < need && !runs.some((r) => r.attrs.checkOk?.includes(key))) out.push({ runIds: ids, need, have, key, holder });
   }
   return out;
 }
