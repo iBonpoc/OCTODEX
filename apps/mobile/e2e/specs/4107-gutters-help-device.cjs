@@ -1,5 +1,5 @@
 /**
- * e2e 4106 — #4097 (founder, #4092; spec 33 П44): «Как рисовать» speaks to the device. «Когда телефонная версия, я не думаю, что там
+ * e2e 4107 — #4097 (founder, #4092; spec 33 П44): «Как рисовать» speaks to the device. «Когда телефонная версия, я не думаю, что там
  * нужно писать Ctrl плюс колесо приблизить». The snapshot of #4081 «390» was a narrow window of a computer with a mouse (the e2e page
  * has no touch); a real phone never showed «Ctrl». Here both, every view:
  * - С3 the page with a mouse (a computer, also a narrow window): «Ctrl/⌘ + колесо», no 5th step;
