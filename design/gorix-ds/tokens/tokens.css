@@ -49,6 +49,7 @@
   --radius-card: 22px;
   --radius-inner: 14px;
   --radius-tip: 8px;
+  --radius-nest-min: 4px;
   --size-control-sm: 28px;
   --size-control-md: 32px;
   --size-field: 34px;
@@ -320,7 +321,7 @@
   --component-check-list-bar: 4px;
   --component-figure-row-h: 64px;
   --component-figure-row-icon: 40px;
-  --component-figure-row-icon-radius: 13;
+  --component-figure-row-icon-radius: 10;
   --component-figure-row-col-w: 64px;
   --component-time-slot-time-w: 44px;
   --component-time-slot-interval: 26;
