@@ -88,30 +88,28 @@ describe("nested corners: the whole app (#4098)", () => {
   const walk = (d: string): string[] => readdirSync(join(SRC, d)).flatMap((n) => (statSync(join(SRC, d, n)).isDirectory() ? walk(`${d}/${n}`) : /\.tsx?$/.test(n) ? [`${d}/${n}`] : []));
   const FIXED = /borderRadius:\s*(radius\.(inner|field|card|tip)|\d+)/;
   const fixedIn = (f: string) => read(f).split("\n").filter((l) => FIXED.test(l) && !/useNestedRadius|nest\b|ds-allow/.test(l)).length;
-  // file → the fixed corners found on 10.12.2026 (#4098). «outer» / «flush» / «exception N» — checked against DS §6.1а;
-  // «check» — may lie in a card or a sheet: to be moved to `useNestedRadius` or named in DS §6.1а (#4098 next step). Only shrinks.
+  // file → the fixed corners left (#4098, checked one by one 10.12.2026): «outer» — the surface itself (its nested ones take its pair),
+  // «flush» — gap 0, the outer's R; «exception N» — DS §6.1а «Исключения». The list only shrinks.
   const ALLOWED: Record<string, number> = {
-    "ui/surfaces.tsx": 2, // check: the «⌘»-like key plate (784), the group's grey band (925)
-    "ui/overlays.tsx": 2, // check: the menu's glass (210), the toast (1298) — over the screen, not nested
-    "ui/listCard.tsx": 2, // check: the number column (129) and the field (527) inside a list record — the pair gives 4
+    "ui/surfaces.tsx": 2, // exception 3: the «Esc» key plate in the head's row (784), the one-line hint on the screen's ground (925)
+    "ui/overlays.tsx": 2, // outer: the menu's glass (210) and the toast (1298) — over the screen, not nested
+    "ui/listCard.tsx": 1, // outer: the record itself (527)
     "ui/pickerSheet.tsx": 2, // exception 2: a part's picture, not at the sheet's corner
-    "ui/figures.tsx": 2, // check: the chart card (114) and the figure row card (290) — outers on the ground?
-    "ui/toggleRow.tsx": 1, // check: the framed toggle row — a field, may lie in a card
+    "ui/figures.tsx": 2, // outer: the FigureRow card (114) and the TimeSlot card (290)
     "ui/templates/parts.tsx": 1, // outer: the template's framed preview
-    "ui/statTile.tsx": 1, // check: the tile — on the ground or in a card
+    "ui/statTile.tsx": 1, // outer: the tile
     "ui/objectHeader.tsx": 1, // outer: the head's panel on the ground
-    "ui/mainStep.tsx": 1, // check: the step bar
-    "ui/filterBar.tsx": 1, // not nested: the search field on the ground (1280 row)
-    "ui/dashedFrame.tsx": 1, // check: the dashed frame round a hidden line (`radius.inner`, inset 8/4)
-    "ui/collapsible.tsx": 1, // check: the small preview at the row's end
-    "ui/arcColorPicker.tsx": 1, // check: the picker's own card
-    "nav/SearchEntry.tsx": 2, // exception 2: «⌘K» in the search field (32); check: the entry itself (25)
+    "ui/mainStep.tsx": 1, // outer: the step's card
+    "ui/filterBar.tsx": 1, // exception 3: the search field on the ground (1280 row)
+    "ui/dashedFrame.tsx": 1, // exception 2: the dashed frame round a line — at a middle line not at the group's corner
+    "ui/collapsible.tsx": 1, // exception 2: the small preview at the row's end
+    "ui/arcColorPicker.tsx": 1, // exception 2: the fan's colour cards, free over the window
+    "nav/SearchEntry.tsx": 2, // exception 3: the search entry on «Главная» 820/1280 (25); exception 2: «⌘K» in it (32)
     "nav/NavMenu.tsx": 1, // exception 2: the profile row of the ☰ drawer
     "features/dnd.tsx": 2, // outer: the carried card
     "features/SortableList.tsx": 2, // flush: the «acc» and flash frames over a whole line
     "features/SignatureFullscreen.tsx": 1, // exception 3: the signature the whole screen
-    "features/DocPagesView.tsx": 1, // check: a PDF page
-    "features/showcase/Tokens.tsx": 1, // not nested: a colour sample of the showcase
+    "features/showcase/Tokens.tsx": 1, // exception 3: a colour sample of the showcase
     "features/showcase/Rows.tsx": 1, // outer: the showcase's own card
     "app/estimate/new.tsx": 1, // flush: the «bad» frame round the lines' group, the group's R
     "app/expense/new.tsx": 1, // exception 3: the receipt photo on the ground (the form has no card, DS §11 п.17)
@@ -126,6 +124,11 @@ describe("nested corners: the whole app (#4098)", () => {
   it("the lists only shrink: a named place that has none left is taken off", () => {
     const stale = Object.entries({ ...ALLOWED, ...MODULE_LEFT }).filter(([f, max]) => fixedIn(f) < max).map(([f]) => f);
     expect(stale).toEqual([]);
+  });
+  it("#4098 step 2: the time column of a record, the toggle row's frame, the document's paper take the outer's radius", () => {
+    expect(read("ui/listCard.tsx")).toMatch(/const timeR = useNestedRadius\(radius\.field\)/);
+    expect(read("ui/toggleRow.tsx")).toMatch(/const frameR = useNestedRadius\(radius\.field\)/);
+    expect(read("features/DocPagesView.tsx")).toMatch(/useNestedRadius\(radius\.tip\)/);
   });
   it("the portal's company logo rounds by the card's pair (in a Card, 22 − 16 = 6)", () => {
     expect(read("app/p/[token].tsx")).toMatch(/nestedRadius\(NEST_OUTERS\.card\.r, NEST_OUTERS\.card\.pad\)/);

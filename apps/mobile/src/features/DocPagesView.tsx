@@ -10,6 +10,7 @@ import { font, print as P, radius, space } from "@octo/design-tokens";
 import { clientPages, diamondPath, fillOf, inkOf, type DocPrim } from "./docPages";
 import { T } from "@/ui/primitives";
 import { Card, RowView } from "@/ui/surfaces";
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { Collapsible } from "@/ui/collapsible";
 
 function Prim({ p }: { p: DocPrim }) {
@@ -46,9 +47,11 @@ function Prim({ p }: { p: DocPrim }) {
  *  passes the rules is drawn */
 export function DocSheet({ sheet, testID }: { sheet: { w: number; h: number; items: unknown[] }; testID?: string }) {
   const page = clientPages([{ id: "s", title: "", w: sheet.w, h: sheet.h, items: sheet.items }])[0];
+  // #4098: the paper in a card rounds by the card's pair (6), on the ground by its own 8
+  const r = useNestedRadius(radius.tip);
   if (!page) return null;
   return (
-    <View testID={testID} style={{ backgroundColor: P.paper, borderRadius: radius.tip, overflow: "hidden" }}>
+    <View testID={testID} style={{ backgroundColor: P.paper, borderRadius: r, overflow: "hidden" }}>
       <Svg viewBox={`0 0 ${page.w} ${page.h}`} width="100%" style={{ aspectRatio: page.w / page.h }}>
         {page.items.map((p, i) => (
           <Prim key={i} p={p} />
