@@ -57,11 +57,20 @@ describe("nested corners: outers hand the radius on", () => {
 describe("nested corners: nested surfaces take the outer's radius", () => {
   // a fixed radius left on a surface that can lie in a card or a sheet; the list only shrinks
   const FIXED_LEFT: Record<string, number> = {};
-  const CONSUMERS = ["ui/controls.tsx", "ui/selectField.tsx", "ui/figures.tsx", "ui/accessNote.tsx", "ui/banner.tsx", "ui/optionTile.tsx", "ui/requiredForm.tsx", "ui/fracKeys.tsx"];
+  const CONSUMERS = [
+    "ui/controls.tsx", "ui/selectField.tsx", "ui/figures.tsx", "ui/accessNote.tsx", "ui/banner.tsx", "ui/optionTile.tsx", "ui/requiredForm.tsx", "ui/fracKeys.tsx",
+    // PR Б (#4045): photos, the signature pad, the lead's photos, the company logo — they lie in a card or a sheet
+    "features/PhotoStrip.tsx", "features/SignaturePad.tsx", "features/lead/LeadCard.tsx", "app/company/[section].tsx",
+  ];
   for (const f of CONSUMERS)
     it(`${f}: no fixed inner / field radius`, () => {
       const lines = read(f).split("\n").filter((l) => /borderRadius:\s*(radius\.(inner|field)|inner \? radius\.inner)/.test(l) && !/useNestedRadius|nest\b|ds-allow/.test(l));
       expect(lines.length, lines.join("\n")).toBeLessThanOrEqual(FIXED_LEFT[f] ?? 0);
+    });
+  // a surface that draws its own outer (the row lies in the FabSheet's own Sheet; the showcase sample in its own Card) takes the pair directly
+  for (const [f, k] of [["nav/Fab.tsx", "sheet"], ["features/showcase/Rows.tsx", "card"]] as const)
+    it(`${f}: rounds by the ${k}'s pair`, () => {
+      expect(read(f)).toMatch(new RegExp(`nestedRadius\\(NEST_OUTERS\\.${k}\\.r, NEST_OUTERS\\.${k}\\.pad\\)`));
     });
   it("each consumer reads useNestedRadius", () => {
     for (const f of CONSUMERS) expect([f, /useNestedRadius\(/.test(read(f))]).toEqual([f, true]);

@@ -1,3 +1,4 @@
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { useEffect, useRef, useState } from "react";
 import { PanResponder, Platform, View, type LayoutChangeEvent } from "react-native";
 import Svg from "react-native-svg";
@@ -20,6 +21,7 @@ import { haptics } from "@/ui/haptics";
 
 /** Finger signature. Output is SVG path data (stored with the visit; PDF in wave 3). */
 export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent = "visit.signConsent" }: { onConfirm: (path: string) => void; disabled?: boolean; confirmLabel?: string; /** who signs: «Клиент расписывается здесь» by default */ label?: string; /** the line under the pad — what the signature confirms: the visit's completed work by default; the estimate — its own; null — none (#1104 п.5) */ consent?: DictKey | null }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { t } = useI18n();
   // inside <ReadOnly value> (the office's «open as client» preview): the pad is shown as the client will see it, but
@@ -108,7 +110,7 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
         }}
         style={{
           height: component.mediaH,
-          borderRadius: radius.inner,
+          borderRadius: nestInner,
           borderWidth: component.hairline,
           // the error (DS §11 п.2): a solid frame in `status.bad.text` (≥ 3:1), the words under the pad
           borderStyle: need ? "solid" : "dashed",
@@ -173,10 +175,11 @@ export function SignaturePad({ onConfirm, disabled, confirmLabel, label, consent
 
 /** A saved signature in the 400 × 160 box (same as the PDF): a phone signature looks as drawn, a wide one is never cut. */
 export function SignaturePreview({ svg, label }: { svg: string; label: string }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   return (
     <View
-      style={{ height: component.mediaH, borderRadius: radius.inner, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.in, overflow: "hidden" }}
+      style={{ height: component.mediaH, borderRadius: nestInner, borderWidth: component.hairline, borderColor: c.bd, backgroundColor: c.in, overflow: "hidden" }}
       accessibilityLabel={label}
     >
       {/* the saved path lives in the 400 × 160 box (signaturePath.ts): drawn in that box, left-aligned, never cut */}

@@ -1,6 +1,7 @@
+import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useState } from "react";
 import { Platform, View } from "react-native";
-import { radius, size, space } from "@octo/design-tokens";
+import { nestedRadius, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
 import type { CustomLine } from "@octo/estimating-engine";
@@ -38,6 +39,8 @@ const demoLines = (): CustomLine[] => [1, 2, 3, 4].map((n) => ({ id: `demo${n}`,
 
 /** «Заливка» (DS «Выделение выбранного», #1306): the chosen one is a raised neutral fill with a small shadow — never `acc`, never a status colour */
 function FillSample() {
+  // DS §6.1а (#4045): the sample lies in its own Card (drawn here) — the card's pair, not the context outside it
+  const nestInner = nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad);
   const { t } = useI18n();
   const { c } = useTheme();
   const [sel, setSel] = useState("brief");
@@ -78,7 +81,7 @@ function FillSample() {
           })}
         </RowView>
         {/* a chosen card or day: the same fill and the check in its corner (the fill alone is quiet: contrast ≈ 1.4) */}
-        <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: radius.inner }, fillStyle(c)]}>
+        <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: nestInner }, fillStyle(c)]}>
           <T v="body" w="semibold">{t("ds.rows.fillCard")}</T>
           <SelectedCheck />
         </View>
