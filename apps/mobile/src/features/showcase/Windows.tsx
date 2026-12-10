@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { View } from "react-native";
-import { motion, space } from "@octo/design-tokens";
+import { component, motion, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { HelpButton, Sheet, SheetScroll, useSheetClose } from "@/ui/overlays";
@@ -99,21 +99,24 @@ export function WindowsSection() {
         </View>
       </Card>
       {dialog}
-      {/* «?» (DS Б7, #1843, #1853): right after its words; inside — what it is, then the way to where it is set or made */}
+      {/* «?» (DS Б7, #1843, #1853): right after its words; inside — what it is, then the way to where it is set or made.
+          Rows of «?» one under another are 44 high (#4138): the «?» zone 44 then never reaches into the next row's */}
       <Card>
         <View testID="showcase-help" style={{ gap: space[2] }}>
-        <RowView style={{ gap: space[2], alignItems: "center" }}>
-          <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.setting")}</T>
-          <HelpButton title={t("ds.help.setting")} text={t("ds.help.settingText")} to={{ href: "/company" }} testID="showcase-help-setting" />
-        </RowView>
-        <RowView style={{ gap: space[2], alignItems: "center" }}>
-          <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.object")}</T>
-          <HelpButton title={t("ds.help.object")} text={t("ds.help.objectText")} to={{ href: "/suppliers", label: t("ds.help.objectTo") }} testID="showcase-help-object" />
-        </RowView>
-        <RowView style={{ gap: space[2], alignItems: "center" }}>
-          <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.long")}</T>
-          <HelpButton title={t("ds.help.long")} text={t("ds.help.longText")} testID="showcase-help-long" />
-        </RowView>
+        <View>
+          <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
+            <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.setting")}</T>
+            <HelpButton title={t("ds.help.setting")} text={t("ds.help.settingText")} to={{ href: "/company" }} testID="showcase-help-setting" />
+          </RowView>
+          <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
+            <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.object")}</T>
+            <HelpButton title={t("ds.help.object")} text={t("ds.help.objectText")} to={{ href: "/suppliers", label: t("ds.help.objectTo") }} testID="showcase-help-object" />
+          </RowView>
+          <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
+            <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("ds.help.long")}</T>
+            <HelpButton title={t("ds.help.long")} text={t("ds.help.longText")} testID="showcase-help-long" />
+          </RowView>
+        </View>
         <T v="caption" tone="mut">{t("ds.help.hint")}</T>
         </View>
       </Card>
