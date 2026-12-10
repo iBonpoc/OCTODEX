@@ -38,6 +38,8 @@ const gutters: ModuleDef = {
   hintKey: "mod.gutters.hint",
   trialDays: 7,
   priceCentsMonthly: 3000,
+  // #3405: «Замер желобов» on a lead and a visit of the gutters direction (or of an unknown one), not on a roofing lead
+  trades: ["gutters"],
   places: {
     // everyone who measures (П11): owner, admin, office, sales, tech; a subcontractor has no measuring role here
     lead: (ctx, data) => (ctx.leadId ? measure(data, { leadId: ctx.leadId, ...(ctx.propertyId ? { propertyId: ctx.propertyId } : {}) }) : []),
