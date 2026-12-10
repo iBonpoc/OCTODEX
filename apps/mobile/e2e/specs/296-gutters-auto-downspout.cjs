@@ -36,11 +36,10 @@ exports.run = async (h) => {
   await tid("gpr-missing-n-action").getByRole("button").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).filter((x) => x.attributes && Object.keys(x.attributes).length).length > 10, KEY, { timeout: 8000 });
   h.expect((await gutterItems()) > 10, "the Gutters items are made");
-  await p.evaluate((k) => {
-    const s = JSON.parse(localStorage.getItem(k));
-    s.db.catalog = s.db.catalog.map((x) => (x.attributes && Object.keys(x.attributes).length ? { ...x, placeholder: false, priceCents: x.priceCents || 100 } : x));
-    localStorage.setItem(k, JSON.stringify(s));
-  }, KEY);
+  // written from a page without the app (h.seed — CHECKS §9 №12): the app would write its own copy over it on pagehide
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  st.db.catalog = st.db.catalog.map((x) => (x.attributes && Object.keys(x.attributes).length ? { ...x, placeholder: false, priceCents: x.priceCents || 100 } : x));
+  await h.seed(KEY, st);
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
