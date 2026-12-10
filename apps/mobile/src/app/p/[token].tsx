@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Image, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { invoiceOwes } from "@octo/estimating-engine";
-import { component, radius, space } from "@octo/design-tokens";
+import { component, nestedRadius, radius, space } from "@octo/design-tokens";
+import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useStore } from "@/data/store";
 import { I18nOverride, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
@@ -413,7 +414,7 @@ function CompanyHeader({ company }: { company: PortalData["company"] }) {
     <Card>
       <RowView style={{ alignItems: "flex-start" }}>
         {company.logo ? (
-          <Image source={{ uri: company.logo }} style={{ width: component.logo / 2, height: component.logo / 2, borderRadius: radius.tip }} accessibilityLabel={company.name} />
+          <Image source={{ uri: company.logo }} style={{ width: component.logo / 2, height: component.logo / 2, borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad) }} accessibilityLabel={company.name} />
         ) : null}
         <View style={{ flex: 1, gap: space[1] }}>
           {lines.map((l, i) => (
