@@ -88,11 +88,16 @@ exports.run = async (h) => {
   h.expect(pipes > 0 && pipes % 10 === 0, `the chip's pipes are in whole 10-ft sticks (${total})`);
   await h.shot("total");
 
-  // the positive side of «no cloud when all is saved»: something waits in the queue → the mark appears (it is the only sign of «not sent yet»)
+  // the positive side of «no cloud when all is saved»: no network and something waits in the queue → the mark appears (#4125: only
+  // then — «sending» with the network on is not shown, it blinked after every stroke); its icon is «no network», not the handset
   const mid = await p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements || [])[0]?.id, KEY);
   h.expect(!!mid, "the drawing is in the store");
   await h.seed("octo.queue.v1", [{ id: "q-e2e-350", label: "e2e", at: new Date().toISOString() }]);
-  await h.go(`/module/gutters/draw?m=${encodeURIComponent(mid)}`);
+  // the test mode «без сети» (it resets on a page load: the spec moves inside the app by history after it, as spec 3233)
+  await h.go("/settings");
+  await p.getByRole("switch", { name: "Проверка: режим без сети" }).locator("visible=true").first().click();
+  await p.waitForFunction(() => [...document.querySelectorAll('[role="switch"]')].some((e) => e.getAttribute("aria-checked") === "true" && /режим без сети/.test(e.getAttribute("aria-label") || e.textContent || "")), null, { timeout: 5000 });
+  await p.evaluate((to) => { history.pushState({}, "", to); dispatchEvent(new PopStateEvent("popstate")); }, `/module/gutters/draw?m=${encodeURIComponent(mid)}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   // the mark speaks about what this screen saved: one more gutter, then the queue (not empty) shows
   const b2 = await p.getByTestId("draw-surface").boundingBox();

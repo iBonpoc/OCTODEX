@@ -57,7 +57,7 @@ import type { GutterProfile } from "@octo/estimating-engine";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 import { ghostChipAt } from "./ghostChip";
 import { haptics } from "@/ui/haptics";
-import { SAVE_ICON, saveMark } from "./saveMark";
+import { SAVE_ICON, markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
 import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
@@ -1797,7 +1797,7 @@ function DrawCanvas() {
               <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t, helpDev)} testID="draw-help" />
             </View>
             {/* no cloud when all is saved and sent: only «on the phone» (not sent yet / no connection), a tap says it in words (#507 → #1274) */}
-            {canSave && !flat && (mark === "sending" || mark === "phone") ? (
+            {canSave && !flat && markShown(mark) ? (
               <View testID="draw-local">
                 <IconButton icon={SAVE_ICON[mark]} label={t(`mod.gutters.draw.save.${mark}`)} onPress={() => toast.show(t(`mod.gutters.draw.save.${mark}`))} />
               </View>

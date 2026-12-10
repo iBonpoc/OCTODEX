@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAVE_ICON, saveMark } from "../src/modules/gutters/draw/saveMark";
+import { SAVE_ICON, markShown, saveMark } from "../src/modules/gutters/draw/saveMark";
 import { icons } from "@octo/design-tokens";
 
 /** #507: the canvas's save mark — an icon of three states, not the words «Сохранено на телефоне». */
@@ -20,5 +20,15 @@ describe("the save mark", () => {
   it("every mark's icon is in the design system (Наряд)", () => {
     for (const k of Object.values(SAVE_ICON)) expect(icons).toHaveProperty(k);
     expect(icons).toHaveProperty("channel"); // the gutter profile — a neutral name in the core (nicheGuard)
+  });
+  it("#4125: the mark is shown only on the phone (no network); «sending» does not blink after every stroke", () => {
+    expect(markShown("phone")).toBe(true);
+    expect(markShown("sending")).toBe(false);
+    expect(markShown("sent")).toBe(false);
+    expect(markShown("none")).toBe(false);
+  });
+  it("#4125: «on the phone» is the no-network icon, not the handset (it read «call him» beside a lead's name)", () => {
+    expect(SAVE_ICON.phone).toBe("offline");
+    expect(Object.values(SAVE_ICON)).not.toContain("phone");
   });
 });

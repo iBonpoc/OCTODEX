@@ -12,4 +12,12 @@ export function saveMark(o: { saved: boolean; online: boolean; pending: number }
   return o.online ? "sending" : "phone";
 }
 
-export const SAVE_ICON = { sent: "cloudCheck", sending: "cloudUp", phone: "phone" } as const;
+/** #4125 (both reviewers): «phone» is `offline` (no network), not the handset — beside a lead's name the handset read «call him» */
+export const SAVE_ICON = { sent: "cloudCheck", sending: "cloudUp", phone: "offline" } as const;
+
+/**
+ * Is the mark shown at the top of the canvas (#4125, both reviewers): only on the phone — no network, the drawing waits there.
+ * «sending» (online, the queue not empty yet) came after every stroke for a moment: the mark blinked and the header jumped; the
+ * network itself is said on «Главная» (`home-sync`). «sent» and «none» — nothing, as before.
+ */
+export const markShown = (m: SaveMark): m is "phone" => m === "phone";
