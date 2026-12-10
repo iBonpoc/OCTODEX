@@ -16,6 +16,8 @@ import { Collapsible } from "@/ui/collapsible";
 import { IconRow, type IconRowItem } from "@/ui/iconRow";
 import { MainStep } from "@/ui/mainStep";
 import { ObjectHeader } from "@/ui/objectHeader";
+import { ContactRow } from "@/ui/contactRow";
+import { HeadSummary } from "@/ui/headSummary";
 import { useToast } from "@/ui/overlays";
 import { Icon, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -89,6 +91,25 @@ export function PartsObject() {
         labels={{ expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }), edit: t("ds.proto.edit") }}
       />
       <IconRow testID="showcase-icon-row" actions={row} />
+      {/* #4015: the one head's parts 3 and 4 — the contact row (call · SMS · route; the row opens the person) and the summary (the sum
+          once, the steps as a pair the whole width: the second left, the main right) */}
+      <ContactRow
+        testID="showcase-contact-row"
+        title="(818) 555-0187"
+        subtitle="4512 Ventura Canyon Ave, Sherman Oaks"
+        initials="DK"
+        kind="document"
+        contact={{ phone: "(818) 555-0187", addr: "4512 Ventura Canyon Ave, Sherman Oaks" }}
+        onOpen={said(NAME)}
+      />
+      <HeadSummary
+        testID="showcase-head-summary"
+        label={t("visit.amountDue")}
+        figure="$1,840.00"
+        note={t("money.due", { date: "Nov 30" })}
+        second={{ label: t("proto.money.main.remind"), onPress: said(t("proto.money.main.remind")), testID: "showcase-head-second" }}
+        main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
+      />
       <SectionTitle title={t("ds.proto.w3")} />
       <AccessNote testID="showcase-access" label={t("ds.proto.access")} text={t("ds.proto.accessText")} code="#4471" codeWord={t("ds.proto.code")} />
       <AccessNote testID="showcase-access-locked" label={t("ds.proto.access")} text={t("ds.proto.accessText")} code="#4471" codeWord={t("ds.proto.code")} locked={t("ds.proto.codeLocked")} pinned={t("ds.proto.pinnedNote")} />
