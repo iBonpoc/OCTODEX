@@ -3980,6 +3980,7 @@ export const es: Dict = {
   "mod.gutters.link.pickPlace": "Dirección de {name}",
   "mod.gutters.link.done": "Medición vinculada: {who}",
   "mod.gutters.draw.toLead": "Vincular",
+  "mod.gutters.draw.toLeadFull": "Vincular a un prospecto o cliente",
   "mod.gutters.draw.selRun": "Gutter · {len} · p {n}",
   "mod.gutters.draw.selDsKind": "Bajante · {kind} · {size} · p {n}",
   "mod.gutters.draw.selRunOne": "Gutter · {len}",
