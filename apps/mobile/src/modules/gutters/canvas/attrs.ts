@@ -7,7 +7,7 @@
  * Changing a choice another one depends on (profile → size and hanger kit, material → gauge and finish, shape →
  * size and elbows, mount → the default kit, wall → the default wall kit) fixes the dependent fields in the same step.
  */
-import { DEFAULT_HANGER_KITS, DEFAULT_WALL_KIT_BY_WALL, DEFAULT_WALL_KITS, bendOf, defaultElbowsFor, defaultHangerKit, defaultOffsetsFor, dsStoryOf, fieldElbowsOf, GUTTER_MOUNTS, type DsBottomKind, type GutterMount, type GutterProfile } from "@octo/estimating-engine";
+import { DEFAULT_HANGER_KITS, DEFAULT_WALL_KIT_BY_WALL, DEFAULT_WALL_KITS, bendOf, defaultElbowsFor, defaultHangerKit, defaultOffsetsFor, dsStoryOf, fieldElbowsOf, GUTTER_MOUNTS, type DsBottomKind, type GutterMount, type GutterProfile, DEFAULT_GUTTER_RULES, type GutterRules } from "@octo/estimating-engine";
 import type { DrawnDownspout, DrawnRun } from "../geometry";
 import type { Choices } from "../settings";
 import { DENOM, MM_OF, MM_PER_IN, type LenUnit } from "./format";
@@ -224,12 +224,19 @@ export function changeDs(a: DsAttrs, patch: Partial<DsAttrs>, ch?: Choices): DsA
  * (`defaultElbowsFor`, #1776, «Расход v2»): a plain rectangular one bent on site 3 × A (the bends), a corrugated one 3 × A, a round
  * one 1 × 75°
  */
-export function elbowCounts(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">): Record<string, number> {
+/**
+ * The company's own defaults of the fittings (#1974, #2664): its bends on site, its elbows and offsets of a round one — the window, the
+ * mark on the canvas and the work drawing say what the estimate counts (`resolveGutterRules(toRulesOverride(settings))`). Unset — the
+ * engine's defaults (a company with no own settings).
+ */
+export type ElbowRules = Pick<GutterRules, "defaultElbows" | "defaultElbowsPlain" | "defaultElbowsRound" | "fieldBends" | "defaultOffsetsRound">;
+
+export function elbowCounts(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">, rules: ElbowRules = DEFAULT_GUTTER_RULES): Record<string, number> {
   const shape = a.shape === "round" ? "round" : "rect";
   const out: Record<string, number> = Object.fromEntries(ELBOW_STYLES[shape].map((s) => [s, 0]));
   const k = { shape, ...(a.dsStyle ? { dsStyle: a.dsStyle } : {}), ...(a.elbows ? { elbows: a.elbows } : {}), ...(a.elbowBend ? { elbowBend: a.elbowBend } : {}) } as const;
   // bent on site: the bends the engine counts (G2: no bought elbows — the company's bends), so the mark and the work drawing say them
-  for (const e of bendOf(k) === "field" ? fieldElbowsOf(k) : a.elbows ?? defaultElbowsFor(k)) if (e.style in out) out[e.style] = (out[e.style] ?? 0) + e.qty;
+  for (const e of bendOf(k) === "field" ? fieldElbowsOf(k, rules) : a.elbows ?? defaultElbowsFor(k, rules)) if (e.style in out) out[e.style] = (out[e.style] ?? 0) + e.qty;
   return out;
 }
 
@@ -237,10 +244,10 @@ export function elbowCounts(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "e
  * The BOUGHT elbows by style (G2, leader №24's decision on stage 0, founder 23.11 05:25): what the window's Elbow rows count. A plain
  * one bent on site has none bought — 0, its bends are the engine's (`fieldBendOf`), never shown as elbows to buy.
  */
-export function boughtElbowCounts(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">): Record<string, number> {
+export function boughtElbowCounts(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">, rules: ElbowRules = DEFAULT_GUTTER_RULES): Record<string, number> {
   const shape = a.shape === "round" ? "round" : "rect";
   if (bendOf({ ...a, shape }) === "field") return Object.fromEntries(ELBOW_STYLES[shape].map((s) => [s, 0]));
-  return elbowCounts(a);
+  return elbowCounts(a, rules);
 }
 
 /**
@@ -248,9 +255,9 @@ export function boughtElbowCounts(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows
  * elbows parts, no bends; all bought back to 0 — bent on site again (the keys gone: `bendOf` says field, the company's bends). A
  * corrugated or round one is ready-made anyway: its list, 0 kept as 0 (`withElbowQty`). An angle of a style stays with it.
  */
-export function boughtElbowPatch(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">, style: string, qty: number): Pick<DsAttrs, "elbows" | "elbowBend"> {
+export function boughtElbowPatch(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">, style: string, qty: number, rules: ElbowRules = DEFAULT_GUTTER_RULES): Pick<DsAttrs, "elbows" | "elbowBend"> {
   const plain = a.shape !== "round" && a.dsStyle === "plain";
-  const n = { ...boughtElbowCounts(a), [style]: Math.max(0, Math.round(qty)) };
+  const n = { ...boughtElbowCounts(a, rules), [style]: Math.max(0, Math.round(qty)) };
   const angleOf = (s: string) => (bendOf(a) === "ready" ? a.elbows?.find((e) => e.style === s && e.angle !== undefined)?.angle : undefined);
   const list = Object.entries(n).filter(([, q]) => q > 0).map(([s, q]) => {
     const angle = angleOf(s);
@@ -274,14 +281,14 @@ export const dsStoryShown = (a: Pick<DsAttrs, "story">, runStory: number) => dsS
  * One style's count changed in the window: the patch. A downspout bent on site stays bent on site — its count is of bends
  * (review of PR-1б: an elbow list without `elbowBend` reads as ready-made, `bendOf`, and the estimate would swap bends for parts).
  */
-export function elbowPatch(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">, style: string, qty: number): Pick<DsAttrs, "elbows" | "elbowBend"> {
-  const elbows = withElbowQty(a, style, qty);
+export function elbowPatch(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">, style: string, qty: number, rules: ElbowRules = DEFAULT_GUTTER_RULES): Pick<DsAttrs, "elbows" | "elbowBend"> {
+  const elbows = withElbowQty(a, style, qty, rules);
   return bendOf(a) === "field" ? { elbows, elbowBend: "field" } : { elbows };
 }
 
 /** one style's count changed: the list the engine reads (styles with 0 left out; all 0 — one style at 0, not the default) */
-export function withElbowQty(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">, style: string, qty: number): NonNullable<DsAttrs["elbows"]> {
-  const n = { ...elbowCounts(a), [style]: Math.max(0, Math.round(qty)) };
+export function withElbowQty(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend">, style: string, qty: number, rules: ElbowRules = DEFAULT_GUTTER_RULES): NonNullable<DsAttrs["elbows"]> {
+  const n = { ...elbowCounts(a, rules), [style]: Math.max(0, Math.round(qty)) };
   const list = Object.entries(n).filter(([, q]) => q > 0).map(([s, q]) => ({ style: s, qty: q }));
   return list.length ? list : [{ style, qty: 0 }];
 }
@@ -294,15 +301,15 @@ const sup = (n: number) => String(n).split("").map((d) => SUP[Number(d)] ?? d).j
  * (A 2 + B 1 → «AAB»); round ones by angle with the count small on top («45°²»); an offset — «O» and its inches small
  * on top («O⁴»), one per piece. Nothing — "".
  */
-export function dsCode(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "offsets" | "elbowBend">): string {
-  const counts = elbowCounts(a);
+export function dsCode(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "offsets" | "elbowBend">, rules: ElbowRules = DEFAULT_GUTTER_RULES): string {
+  const counts = elbowCounts(a, rules);
   const round = a.shape === "round";
   let s = "";
   for (const [style, q] of Object.entries(counts)) {
     if (q <= 0) continue;
     s += round ? `${style}°${q > 1 ? sup(q) : ""}` : style.repeat(q);
   }
-  for (const o of a.offsets ?? defaultOffsetsFor({ shape: round ? "round" : "rect" })) if (o.qty > 0) s += `O${sup(o.lengthIn)}`.repeat(o.qty);
+  for (const o of a.offsets ?? defaultOffsetsFor({ shape: round ? "round" : "rect" }, rules)) if (o.qty > 0) s += `O${sup(o.lengthIn)}`.repeat(o.qty);
   return s;
 }
 
