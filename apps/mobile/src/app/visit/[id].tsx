@@ -40,7 +40,10 @@ import { OfficeLocation, TechLocation, useConsentQuestion } from "@/features/Loc
 import { Button, IconButton, TextField } from "@/ui/controls";
 import { FigureRow, ProgressWords, TimerLine, TonePill } from "@/ui/figures";
 import { ButtonPair } from "@/ui/pairs";
-import { StatusPill } from "@/ui/statusPill";
+import { ContactRow } from "@/ui/contactRow";
+import type { ContactAction } from "@/ui/listCardLayout";
+import { initialsOf } from "@/features/invoice/moneySummary";
+import { canOpen } from "@/nav/roles";
 import { memberName } from "@/features/team";
 import { workProgress } from "@/features/client/nextStep";
 import { useAgo } from "@/features/client/ClientSections";
@@ -344,18 +347,33 @@ export default function VisitScreen() {
     />
   );
   const going = v.step === "on_site" || v.step === "working";
-  const lead = (
+  // DS §12.13.0 (#4015 PR 7а): the status is the head's line under the day; the person — the contact row with its circles; here only
+  // the access («⚿ Код 4512 · собака»): the tech needs it at the gate, and it opens the access sheet
+  const lead = accessWord ? (
     <RowView gap={space[2]} style={{ minHeight: size.hitMin }}>
-      <View>
-        <StatusPill testID="visit-status" status={going ? "info" : st.status} label={going ? t("px2.cv.going") : stWord} />
-      </View>
-      {accessWord ? <TonePill testID="visit-access-pill" tone="neutral" icon="key" label={accessWord} onPress={() => setAccessOpen(true)} /> : null}
-      <View style={{ flex: 1 }} />
-      {tel ? <IconButton size="card" icon="phone" label={`${t("proto.visit.call")} ${who}`} onPress={call} testID="visit-call" /> : null}
-      {tel || main ? <IconButton size="card" icon="message" label={`${t("proto.visit.sms")} ${who}`} onPress={sms} testID="visit-act-message" /> : null}
-      {addr ? <IconButton size="card" icon="route" label={`${t("proto.visit.route")}: ${addr}`} onPress={route} testID="visit-route" /> : null}
+      <TonePill testID="visit-access-pill" tone="neutral" icon="key" label={accessWord} onPress={() => setAccessOpen(true)} />
     </RowView>
-  );
+  ) : undefined;
+  // DS §12.13.0 part 3: the client (or the lead) as one row — the name, the street; ☎ · SMS · route; the tap opens them. The visit
+  // writes the contact down itself (the call's outcome on the visit, the SMS in the client's language) — `onContact`, as the job
+  const leadOf = v.leadId ? db.leads.find((l) => l.id === v.leadId) : undefined;
+  const personName = customer?.name ?? leadOf?.name ?? tel;
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : route());
+  const openPerson = customer && canOpen(store.role, `/client/${customer.id}`) ? () => router.push(`/client/${customer.id}`) : leadOf && canOpen(store.role, `/lead/${leadOf.id}`) ? () => router.push(`/lead/${leadOf.id}`) : undefined;
+  const contact =
+    personName || addr ? (
+      <ContactRow
+        testID="visit-contact"
+        title={personName || property?.address || addr}
+        subtitle={personName ? property?.address || addr || undefined : undefined}
+        initials={personName ? initialsOf(personName) : undefined}
+        kind="person"
+        route
+        contact={{ phone: tel || undefined, addr: addr || undefined }}
+        onContact={onContact}
+        onOpen={openPerson}
+      />
+    ) : null;
 
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const nLines = job ? (est ? est.lines?.length ?? 0 : linesOf(db, job.id).length) : 0;
@@ -373,12 +391,14 @@ export default function VisitScreen() {
     title: capFirst(day(v.start)),
     record: t("rec.kind.visit"),
     meta: [{ id: "client", label: whoLine }],
-    status: { name: st.status, label: stWord },
+    // the status of the moment — «Идёт» while the work goes (it was the lead's pill, DS §12.13.0 part 2: one place)
+    status: going ? { name: "info" as const, label: t("px2.cv.going") } : { name: st.status, label: stWord },
     amount: v.step === "signed" && due > 0 ? money(due) : undefined,
     labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n: number) => t("proto.job.moreN", { n }) },
   };
   // under the name, a whole line (no column right of the rule, no «…»): «8:30–12:30 · Alex · Sarah Mitchell»; the sum on the payment step
-  const headLine = visitHeadLine([span, techFirst, customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name, v.step === "signed" && due > 0 ? money(due) : undefined]);
+  // the client left the line — he is the contact row's (DS §12.13.0 part 3, nothing twice)
+  const headLine = visitHeadLine([span, techFirst, v.step === "signed" && due > 0 ? money(due) : undefined]);
 
   /* ---------- v2 макет 4: the work card — the job, its progress, the checklist cell with the timer, the step's buttons ---------- */
   const jobVisits = job ? db.visits.filter((x) => x.jobId === job.id).sort((a, b) => a.start.localeCompare(b.start)) : [];
@@ -456,7 +476,9 @@ export default function VisitScreen() {
         back={back}
         header={header}
         subtitle={headLine}
+        statusLine
         lead={lead}
+        contact={contact}
         now={card}
         sections={[]}
         section="steps"
