@@ -24,7 +24,9 @@ exports.run = async (h) => {
   // the step pair in the summary, ABOVE the sections strip; it stays on «Подпись на месте» too, so the strip never moves; no pinned bar
   await tid("est-send").waitFor({ timeout: 3000 });
   h.expect(/Напомнить/.test((await tid("est-send").textContent()) || ""), "a sent estimate: «Напомнить», not «Отправить клиенту»");
-  h.expect(/Отправлена (сегодня|\d+ дн\. назад)|Без ответа · \d+ дн\.|Клиент открыл/.test((await tid("estimate-screen-subtitle").textContent()) || ""), "the line under the name counts the days since sending (В8)");
+  const subLine = (await tid("estimate-screen-subtitle").textContent()) || "";
+  h.expect(/(сегодня|\d+ дн\. назад) · не подписана|Без ответа · \d+ дн\.|Клиент открыл/.test(subLine), `the line under the name counts the days since sending (В8): ${subLine}`);
+  h.expect((subLine.match(/Отправлена/g) || []).length <= 1, `the status word is said once (#4074): ${subLine}`);
   h.expect(await visible("est-sign-here"), "«Подписать здесь» is the pair's second, not «⋯»'s");
   const btn = await tid("est-send").boundingBox();
   const sum = await tid("est-summary").boundingBox();

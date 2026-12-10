@@ -353,7 +353,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const sections: { key: EstSection; label: string }[] = signHere || countersign ? [{ key: "doc", label: t("proto.est.sec.doc") }, { key: "sign", label: t(countersign ? "proto.est.sec.countersign" : "proto.est.sec.sign") }] : [];
   const onSign = sections.length > 0 && section === "sign";
   const toSchedule = e.status === "approved" && !!job && visits.length === 0 && planner;
-  const sentOn = e.sentAt ? t("proto.est.reason.sentOn", { date: day(e.sentAt) }) : undefined;
+  // the fact after the status «Отправлена» — never the word twice (#4074, design review #4066)
+  const sentOn = e.sentAt ? t("est.head.sentOn", { date: day(e.sentAt) }) : undefined;
   // #2997, спека 68 В8 (в): «Напомнить» видна всегда; до срока компании (remindDays) — тихая, со счётом дней; срок прошёл — главная
   const remind = estimateRemind(e, leadSettingsOf(db.company).remindDays);
   const sentReason = !remind
@@ -363,8 +364,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       : e.viewedAt
         ? t("proto.est.reason.viewed", { date: day(e.viewedAt) })
         : remind.days === 0
-          ? t("oc.est.sentToday")
-          : t("oc.est.sentAgo", { n: remind.days });
+          ? t("est.head.sentToday")
+          : t("est.head.sentAgo", { n: remind.days });
 
   // ONE main step by the state (object-cards «Смета»), always under the header (спека 68 В1 (а), #2997): it stands on both
   // sections, so the strip under it never moves; in «Подпись на месте» the signature's own button is the yellow one — the step is quiet there
