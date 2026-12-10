@@ -4250,8 +4250,8 @@ export const es: Dict = {
   // spec 79 (#3449): the drawing's checks
   "mod.gutters.check.row": "Revisar: {n}",
   "mod.gutters.check.title": "Revisión del plano",
-  "mod.gutters.check.hint": "Las sugerencias no bloquean. Deslice una fila a la izquierda — «Así es».",
-  "mod.gutters.check.hintWeb": "Las sugerencias no bloquean. «Así es» la mueve a «Marcado».",
+  "mod.gutters.check.hint": "Las sugerencias del dibujo no bloquean. Deslice una fila a la izquierda — «Así es».",
+  "mod.gutters.check.hintWeb": "Las sugerencias del dibujo no bloquean. «Así es» la mueve a «Marcado».",
   "mod.gutters.check.none": "Todo bien",
   "mod.gutters.check.no_ds": "Sin downspout — el agua no tiene salida",
   "mod.gutters.check.far_ds": "El agua recorre {len} hasta un downspout — una caída de {drop}. ¿Añadir un downspout?",
@@ -4265,6 +4265,10 @@ export const es: Dict = {
   "mod.gutters.check.okDone": "Marcado como intencional",
   "mod.gutters.check.viewRow": "Revisión del plano: {n}",
   "mod.gutters.check.show": "Mostrar",
+  // #3459 PR2b (spec 79 §5.4): the group «Цены» in «Проверка чертежа»
+  "mod.gutters.check.prices": "Precios",
+  "mod.gutters.check.drawing": "Dibujo",
+  "mod.gutters.check.priceHint": "El presupuesto saldrá sin ellas — ponga los precios",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Proveedores por grupo",
   "mod.gutters.sup.hint": "Cada grupo de piezas tiene su proveedor: «Pedir materiales» de un trabajo divide los materiales por ellos. Los artículos nuevos del grupo lo reciben enseguida.",
