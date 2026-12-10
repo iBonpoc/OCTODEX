@@ -26,7 +26,7 @@ export default function Estimates() {
   // 1280: the open estimate beside the list, `/estimates?open=<id>` (spec 06 «Панель 1280»); 390/820 — its own screen. The tech: only his own
   const { db, role, mode } = useStore();
   const mayOpen = (id: string) => canSeeEstimate(db, { role, mode, me: db.me }, id);
-  const panel = useListPanel(groups.flatMap((g) => g.rows.map((e) => e.id)), (id) => `/estimate/${id}?from=list`, (id) => db.estimates.some((x) => x.id === id) && mayOpen(id));
+  const panel = useListPanel(groups.flatMap((g) => g.rows.map((e) => e.id)), (id) => `/estimate/${id}`, (id) => db.estimates.some((x) => x.id === id) && mayOpen(id));
   const openE = panel.openId && mayOpen(panel.openId) ? db.estimates.find((x) => x.id === panel.openId) : undefined;
   // #1412: as the estimate's screen — «⋯» in the panel's header row, the main button at the top of the card
   const aside = openE ? (

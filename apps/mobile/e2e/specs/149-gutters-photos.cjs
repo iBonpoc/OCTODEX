@@ -1,7 +1,7 @@
 /**
  * e2e 149 — фото к замеру и элементу (docs/specs/33-gutters-screens.md П21.10 M5d). Every view.
  * - the module off: the canvas offers no photos (founder О2: nothing is saved);
- * - the trial on: a drawn run, once saved → its attributes have «Фото элемента»: a photo goes to DB.files with the
+ * - the trial on: a drawn run, once saved → its attributes have «Фото для бригады» (#1989): a photo goes to DB.files with the
  *   measurement and the run; the measurement's own photos (390: «Фото» in the top bar → a sheet; 820/1280: the side
  *   panel when nothing is picked) — with the measurement, without an element;
  * - removing a photo → «Отменить» brings it back; a reload keeps both;
@@ -72,7 +72,7 @@ exports.run = async (h) => {
   await tid("attr-photos").waitFor({ timeout: 5000 });
   await addIn("attr-photos");
   await waitFor(async () => (await photos()).some((f) => f.measurementId === m.id && f.elementId === run.id), "a photo of the run: measurement and element");
-  await waitFor(async () => /Фото элемента · 1/.test(await tid("attr-photos").innerText()), "the run shows 1 photo");
+  await waitFor(async () => /Фото для бригады · 1/.test(await tid("attr-photos").innerText()), "the run shows 1 photo");
   await h.shot("element");
 
   // the measurement's photo

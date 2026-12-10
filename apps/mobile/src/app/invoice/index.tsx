@@ -86,7 +86,7 @@ export default function Invoices() {
             : undefined,
   }));
   // 1280: the open invoice beside the list, `/invoice?open=<id>` (spec 06 «Панель 1280»); the rows in the groups' order; 390/820 — its own screen
-  const panel = useListPanel(canSeeInvoiceList(role) ? groups.flatMap((g) => g.rows.map((i) => i.id)) : [], (id) => `/invoice/${id}?from=list`, (id) => canSeeInvoiceList(role) && db.invoices.some((i) => i.id === id));
+  const panel = useListPanel(canSeeInvoiceList(role) ? groups.flatMap((g) => g.rows.map((i) => i.id)) : [], (id) => `/invoice/${id}`, (id) => canSeeInvoiceList(role) && db.invoices.some((i) => i.id === id));
   const openInv = panel.openId ? db.invoices.find((i) => i.id === panel.openId) : undefined;
   const row = (i: Invoice): GroupRowProps & { key: string } => {
     const c = db.customers.find((x) => x.id === i.customerId);
@@ -129,7 +129,7 @@ export default function Invoices() {
         owes > 0
           ? {
               left: canRemind && remind.reachable(i.customerId) ? [{ key: "remind", label: t("mny.remind"), icon: "bell", onPress: () => remind.one(i), testID: `invoice-swipe-remind-${i.id}` }] : [],
-              right: [{ key: "pay", label: t("inv.takePayment"), icon: "dollar", onPress: () => router.push(`/invoice/${i.id}?pay=1&from=list`), testID: `invoice-swipe-pay-${i.id}` }],
+              right: [{ key: "pay", label: t("inv.takePayment"), icon: "dollar", onPress: () => router.push(`/invoice/${i.id}?pay=1`), testID: `invoice-swipe-pay-${i.id}` }],
             }
           : undefined,
     };

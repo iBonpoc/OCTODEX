@@ -290,6 +290,7 @@
 | --- | --- |
 | `layout.contentMax` | 1200 |
 | `layout.formMax` | 560 |
+| `layout.sidePanel` | 360 |
 | `layout.gridCols.phone` | 1 |
 | `layout.gridCols.tablet` | 2 |
 | `layout.gridCols.desktop` | 3 |

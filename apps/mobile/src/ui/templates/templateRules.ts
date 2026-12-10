@@ -164,3 +164,14 @@ export function capFirst(text: string): string {
 export function visitHeadLine(parts: (string | undefined | null | false)[]): string {
   return parts.filter(Boolean).join(" · ");
 }
+
+/**
+ * DS §12.13.0 «Ширины» (#4015): an object's columns. `"aside"` — the summary (part 4, `HeadSummary`) stands in the right column
+ * `layout.sidePanel` 360 and is not repeated on the left: only a desktop (≥ 1280), only a screen that gives a summary, never the
+ * showcase frame (`preview`) — and never inside the list panel (it is 360 itself; the invoice draws its own `frame` there, not this
+ * template). Else `"one"` — one column, the summary under the person's row.
+ */
+export type ObjectColumns = "one" | "aside";
+export function objectColumns(device: "phone" | "tablet" | "desktop", p: { summary: boolean; framed: boolean }): ObjectColumns {
+  return device === "desktop" && p.summary && !p.framed ? "aside" : "one";
+}
