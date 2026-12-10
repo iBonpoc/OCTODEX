@@ -39,7 +39,7 @@ import { ChecklistCard, ChecklistEditor, MissingSheet } from "@/features/VisitCh
 import { OfficeLocation, TechLocation, useConsentQuestion } from "@/features/LocationParts";
 import { Button, IconButton, TextField } from "@/ui/controls";
 import { FigureRow, ProgressWords, TimerLine, TonePill } from "@/ui/figures";
-import { ButtonPair } from "@/ui/pairs";
+import { HeadSummary } from "@/ui/headSummary";
 import { ContactRow } from "@/ui/contactRow";
 import type { ContactAction } from "@/ui/listCardLayout";
 import { initialsOf } from "@/features/invoice/moneySummary";
@@ -445,34 +445,36 @@ export default function VisitScreen() {
       ) : timer ? (
         <Card inner>{timer}</Card>
       ) : null}
-      {step ? (
-        <View style={{ gap: space[1] }}>
-          {/* DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step — «На месте» and «Работа» alike — through the one pair:
-              «Фото до» / «Фото после» (second, a word without the camera: #3780 п.4 — it says WHICH photos, the checklist's photo tile is the one camera; «Фото после | Завершить | ✎» keeps one row on 390) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
-          <ButtonPair
-            main={{ label: step.label, variant: step.outline ? "secondary" : undefined, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
-            second={photoStep && !signing ? { label: v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore"), onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
-            icon={noteSquare}
-            equal={!!step.outline && !!(photoStep && !signing)}
-            testID="visit-step-pair"
-          />
-          {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
-          {problem === "late" && !timer ? (
-            <View testID="visit-late-line">
-              <T v="caption" tone="mut" numberOfLines={1}>
-                {v.step === "en_route" ? (v.enRouteAt ? t("v2799.enRouteSince", { time: time(v.enRouteAt) }) : t("v2799.enRoute")) : t("v2799.notLeft")}
-              </T>
-            </View>
-          ) : null}
-          {v.step === "on_site" && gate.missing.photosBefore > 0 ? (
-            <T v="caption" tone="mut" numberOfLines={2}>
-              {step.reason}
-            </T>
-          ) : null}
-        </View>
-      ) : null}
     </Card>
   );
+
+  const summary = step ? (
+    <View style={{ gap: space[1] }}>
+      {/* DS §12.13.0 part 4 (#4015 PR 7б): the step pair at the top — the head's summary without a sum (no card), over the work card;
+          DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step — «На месте» and «Работа» alike — through the one pair:
+          «Фото до» / «Фото после» (second, a word without the camera: #3780 п.4 — it says WHICH photos, the checklist's photo tile is the one camera; «Фото после | Завершить | ✎» keeps one row on 390) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
+      <HeadSummary
+        testID="visit-summary"
+        pairTestID="visit-step-pair"
+        main={{ label: step.label, outline: step.outline, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
+        second={photoStep && !signing ? { label: v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore"), onPress: () => setCamera(true), testID: "visit-camera" } : null}
+        square={noteSquare}
+      />
+      {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
+      {problem === "late" && !timer ? (
+        <View testID="visit-late-line">
+          <T v="caption" tone="mut" numberOfLines={1}>
+            {v.step === "en_route" ? (v.enRouteAt ? t("v2799.enRouteSince", { time: time(v.enRouteAt) }) : t("v2799.enRoute")) : t("v2799.notLeft")}
+          </T>
+        </View>
+      ) : null}
+      {v.step === "on_site" && gate.missing.photosBefore > 0 ? (
+        <T v="caption" tone="mut" numberOfLines={2}>
+          {step.reason}
+        </T>
+      ) : null}
+    </View>
+  ) : null;
 
   // the job's last expense (DS «Материалы / ABC Supply · вчера / Сумма $884»): the sum to who may see the money or who paid it
   const spent = job ? db.expenses.filter((x) => x.jobId === job.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
@@ -487,6 +489,7 @@ export default function VisitScreen() {
         statusLine
         lead={lead}
         contact={contact}
+        summary={summary}
         now={card}
         sections={[]}
         section="steps"

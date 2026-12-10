@@ -167,8 +167,10 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their
           right edges are one line on 820 (a form's 560 stayed only for the quick actions row above) */}
       {p.contact ?? null}
+      {/* the summary (part 4) before the «now» card: the visit's step pair at the top, over its work card (#4015 PR 7б) */}
+      {p.summary ? (aside ? null : p.summary) : null}
       {p.now ?? null}
-      {p.summary ? (aside ? null : p.summary) : below || underStrip ? null : step}
+      {p.summary || below || underStrip ? null : step}
     </View>
   );
   // v2 «Объект»: the name 30 | the rule | two lines; a client's «⌄» (the header has a panel) after the name

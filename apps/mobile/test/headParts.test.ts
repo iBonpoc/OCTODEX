@@ -44,6 +44,16 @@ describe("HeadSummary rule (DS §12.13 часть 4)", () => {
     expect(headSummaryParts({ main: step }).mainVariant).toBe("primary");
     expect(headSummaryParts({ main: step, filledBelow: true }).mainVariant).toBe("secondary");
   });
+  it("#4015 PR 7б (the visit): an outline main is quiet; with a second the pair is two equals; alone — no pair to order", () => {
+    expect(headSummaryParts({ main: { ...step, outline: true } })).toMatchObject({ mainVariant: "secondary", equal: false, plate: false });
+    expect(headSummaryParts({ main: { ...step, outline: true }, second: step })).toMatchObject({ mainVariant: "secondary", equal: true, steps: "pair" });
+    // the old cases stay: a plain main is filled and the pair is ordered (second left, main right)
+    expect(headSummaryParts({ main: step, second: step })).toMatchObject({ mainVariant: "primary", equal: false });
+  });
+  it("#4015 PR 7б: a disabled step is still a step — the pair keeps its place (nothing jumps when it turns on)", () => {
+    expect(headSummaryParts({ main: { ...step, disabled: true } })).toMatchObject({ shown: true, steps: "one", plate: false });
+    expect(headSummaryParts({ main: { ...step, disabled: true }, second: step }).steps).toBe("pair");
+  });
   it("the button never repeats the sum", () => {
     expect(stepWords("Take payment · $1,840.00")).toBe("Take payment");
     expect(stepWords("Принять оплату · $3,078")).toBe("Принять оплату");

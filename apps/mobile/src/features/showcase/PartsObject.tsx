@@ -110,6 +110,17 @@ export function PartsObject() {
         second={{ label: t("proto.money.main.remind"), onPress: said(t("proto.money.main.remind")), testID: "showcase-head-second" }}
         main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
       />
+      {/* #4015 PR 7б: without a sum — the step alone, no card (the technician on a job) */}
+      <HeadSummary testID="showcase-head-summary-bare" main={{ label: t("proto.visit.arrive"), onPress: said(t("proto.visit.arrive")), testID: "showcase-head-bare-main" }} />
+      {/* the visit: «Фото до» left, the outline step right (two equals), the notes square at the end; and a step not yet possible */}
+      <HeadSummary
+        testID="showcase-head-summary-visit"
+        pairTestID="showcase-head-visit-pair"
+        second={{ label: t("visit.photosBefore"), onPress: said(t("visit.photosBefore")), testID: "showcase-head-visit-second" }}
+        main={{ label: t("proto.visit.start"), outline: true, onPress: said(t("proto.visit.start")), testID: "showcase-head-visit-main" }}
+        square={{ icon: "note", a11y: t("px2.cv.notes"), onPress: said(t("px2.cv.notes")), testID: "showcase-head-visit-notes" }}
+      />
+      <HeadSummary testID="showcase-head-summary-off" main={{ label: t("proto.visit.sign"), disabled: true, onPress: () => {}, testID: "showcase-head-off-main" }} />
       <SectionTitle title={t("ds.proto.w3")} />
       <AccessNote testID="showcase-access" label={t("ds.proto.access")} text={t("ds.proto.accessText")} code="#4471" codeWord={t("ds.proto.code")} />
       <AccessNote testID="showcase-access-locked" label={t("ds.proto.access")} text={t("ds.proto.accessText")} code="#4471" codeWord={t("ds.proto.code")} locked={t("ds.proto.codeLocked")} pinned={t("ds.proto.pinnedNote")} />
