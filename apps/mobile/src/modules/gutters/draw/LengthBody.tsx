@@ -211,7 +211,6 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID }: { e: LenEntry; i
         scale={metric ? MM_SCALE : unit === "in" ? SIXTEENTHS_SCALE_IN : SIXTEENTHS_SCALE}
         readout={text}
         onMarks={e.pull}
-        pill={false}
         centreText={text}
         sides={!metric}
         testID={`${id}-tape`}

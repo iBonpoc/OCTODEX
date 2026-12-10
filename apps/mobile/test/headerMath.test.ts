@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { component, motion } from "@octo/design-tokens";
-import { foldEnd, foldHalf, foldStage, headerFrame, ramp, settleTarget, type HeaderKind } from "../src/ui/templates/headerMath";
+import { foldEnd, foldHalf, foldRoom, foldStage, headerFrame, pauseTarget, ramp, settleTarget, type HeaderKind } from "../src/ui/templates/headerMath";
 
 /** design/gorix-ds/GORIX-DS.md §12.12 «Сворачивающаяся шапка» (rule 27а: the motion's math, the phone is not a browser) */
 const H = component.header;
@@ -332,5 +332,32 @@ describe("the web lets go on a pause; the contacts panel over the folded row", (
   it("the folded row's ground: 92 % and the bell's dot 8 (DS)", () => {
     expect(H.plateAlpha).toBe(0.92);
     expect(H.bellDot).toBe(8);
+  });
+});
+
+describe("a page that scrolls less than the header's fold (#4015: the estimate e5 stayed half folded)", () => {
+  it("the settle and the web's pause never go to an end the page cannot reach", () => {
+    expect(settleTarget("object", 70, 0, 80)).toBeNull(); // was 112: the page stopped at 80, the header half folded
+    expect(settleTarget("object", 70, H.flick, 80)).toBeNull();
+    expect(pauseTarget("object", 70, 80)).toBeNull();
+    expect(settleTarget("root", 40, 0, 63)).toBeNull();
+  });
+  it("a page that reaches the end (= or more) settles as before", () => {
+    expect(settleTarget("object", 70, 0, 112)).toBe(112);
+    expect(settleTarget("object", 30, 0, 112)).toBe(0);
+    expect(pauseTarget("root", 44, 64)).toBe(64);
+    expect(settleTarget("object", 70, 0, 5000)).toBe(112);
+  });
+  it("the room under the page: up to the fold when the page scrolls less; none when it does not scroll or scrolls enough", () => {
+    expect(foldRoom("object", 900, 820)).toBe(32); // scrolls 80 → 32 more, the header can fold whole
+    expect(foldRoom("root", 850, 820)).toBe(34); // 30 of 64
+    expect(foldRoom("object", 800, 820)).toBe(0); // does not scroll at all: stays open, no room
+    expect(foldRoom("object", 820, 820)).toBe(0);
+    expect(foldRoom("object", 932, 820)).toBe(0); // 112 = the end
+    expect(foldRoom("editor", 900, 820)).toBe(0); // never folds
+  });
+  it("the room already added is not the page's own length (no growing loop)", () => {
+    expect(foldRoom("object", 900 + 32, 820, 32)).toBe(32);
+    expect(foldRoom("object", 1000 + 32, 820, 32)).toBe(0); // the page grew past the end: the room goes
   });
 });

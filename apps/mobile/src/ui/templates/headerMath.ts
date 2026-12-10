@@ -200,12 +200,13 @@ export function titleOnScreen(kind: HeaderKind, y: number, at: number, h: number
 /**
  * Let go (the finger lifted, or a fling ran out) at `y` with the speed `velocity` (pt/ms, down the page positive): where the page
  * goes — `null` when it stays (at an end, past the header, an editor). Between 0 and the end: the nearer end by the half; a fling down
- * (≥ `header.flick`) folds at once, a fling up opens.
+ * (≥ `header.flick`) folds at once, a fling up opens. `max` — how far the page scrolls at all: a page that cannot reach the end
+ * never settles (the settle to the end ran into the page's bottom and left the header half folded — #4015, the estimate e5).
  */
-export function settleTarget(kind: HeaderKind, y: number, velocity = 0): number | null {
+export function settleTarget(kind: HeaderKind, y: number, velocity = 0, max = Infinity): number | null {
   "worklet";
   const end = foldEnd(kind);
-  if (end <= 0 || !(y > 0) || y >= end) return null;
+  if (end <= 0 || !(y > 0) || y >= end || max < end - 0.5) return null;
   if (velocity >= H.flick) return end;
   if (velocity <= -H.flick) return 0;
   return y >= end / 2 ? end : 0;
@@ -215,9 +216,21 @@ export function settleTarget(kind: HeaderKind, y: number, velocity = 0): number 
  * The web has no finger to lift: the page that stood still `header.pauseMs` is let go. Only strictly between the open and the folded
  * header (0 < y < end) — a jump to the very end (an e2e `scrollTo`, the end of the list) or to the top never moves; `null` — stay.
  */
-export function pauseTarget(kind: HeaderKind, y: number): number | null {
+export function pauseTarget(kind: HeaderKind, y: number, max = Infinity): number | null {
   "worklet";
-  return settleTarget(kind, y, 0);
+  return settleTarget(kind, y, 0, max);
+}
+
+/**
+ * The room under a page that scrolls, but less than the header's fold (#4015): without it the header could only half fold. 0 for a
+ * page that does not scroll at all (the header stays open, as in iOS) and for one that scrolls far enough. `room` — the extra already
+ * added (it is not the page's own length).
+ */
+export function foldRoom(kind: HeaderKind, contentH: number, viewH: number, room = 0): number {
+  "worklet";
+  const end = foldEnd(kind);
+  const max = contentH - room - viewH;
+  return end > 0 && max > 0.5 && max < end ? Math.ceil(end - max) : 0;
 }
 
 /** the open contacts panel over the folded header: the page went further than `header.panelCloseScroll` from where it opened */
