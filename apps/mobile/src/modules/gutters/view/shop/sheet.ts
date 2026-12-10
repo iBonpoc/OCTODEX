@@ -86,6 +86,16 @@ function segsCross(g: Seg, h: Seg): boolean {
   const w = sub(h.a, g.a), t = cross(w, q) / den, u = cross(w, r) / den, e = 1e-6;
   return t > e && t < 1 - e && u > e && u < 1 - e;
 }
+/** a line lying along another (parallel, closer than `near`, sharing more than `near` of its length): a leader along a
+ *  gutter's wall reads as pointing at the wall's far end (#1374 п.3) */
+function segsAlong(g: Seg, h: Seg, near = 0.03): boolean {
+  const r = sub(g.b, g.a), L = Math.hypot(r[0], r[1]);
+  if (L < 1e-9) return false;
+  const u: Pt = [r[0] / L, r[1] / L], dist = (v: Pt) => Math.abs(cross(u, sub(v, g.a)));
+  if (dist(h.a) > near || dist(h.b) > near) return false;
+  const at = (v: Pt) => (v[0] - g.a[0]) * u[0] + (v[1] - g.a[1]) * u[1], h0 = Math.min(at(h.a), at(h.b)), h1 = Math.max(at(h.a), at(h.b));
+  return Math.min(L, h1) - Math.max(0, h0) > near;
+}
 const segHit = (s: Seg, p: Pt[]) => polyHit([s.a, s.b], p) && crossesOrInside(s, p);
 function crossesOrInside(s: Seg, p: Pt[]): boolean {
   const inside = (v: Pt) => { let sign = 0; for (let i = 0; i < p.length; i++) { const c = cross(sub(p[(i + 1) % p.length]!, p[i]!), sub(v, p[i]!)); if (Math.abs(c) < 1e-9) continue; if (sign && Math.sign(c) !== sign) return false; sign = Math.sign(c); } return true; };
@@ -109,6 +119,8 @@ export class Part {
   svg: string[] = [];
   shapes: Shape[] = [];
   segs: Seg[] = [];
+  /** what a leader may not pass through (a downspout's outlet on the gutter) — other things may */
+  marks: (Shape & { own?: string })[] = [];
   /** the smallest text height on it */
   minH = Infinity;
   readonly H: number;
@@ -146,6 +158,12 @@ export class Part {
     const ps: Pt[] = [];
     for (let i = 0; i <= n; i++) { const t = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180; ps.push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)]); }
     return this.poly(ps, { ...o, arc: true });
+  }
+  /** a spot on the drawing a leader keeps out of (#1374 п.3): a tag's leader through it reads as pointing at it; `own` — the
+   *  part whose leader starts there (the outlet's own tag) */
+  mark(ps: Pt[], own?: string): this {
+    this.marks.push({ poly: ps, what: this.what, ...(own ? { own } : {}) });
+    return this;
   }
   /** a closed shape other things keep out of (a tag's box or hexagon) */
   solid(ps: Pt[], o: LineOpts & { fill?: "paper" } = {}): this {
@@ -216,11 +234,17 @@ export class Sheet {
       // a leader through an arc or another leader (#1374 п.3: a tag's leader through a corner's arc reads as pointing at
       // the arc; two leaders crossing — which tag is whose). A leader may cross a gutter's or a dimension's line: it points
       // at a part on the gutter, as on any shop drawing.
+      // A leader along a line, or through an outlet's mark, misleads the same way.
       for (const g of p.segs) for (const h of o.segs) {
-        if (!segsCross(g, h)) continue;
-        if (g.leader && (h.leader || h.arc)) return `leader of ${p.what} × ${h.leader ? "leader" : "arc"} of ${o.what}`;
-        if (h.leader && g.arc) return `arc of ${p.what} × leader of ${o.what}`;
+        if (!g.leader && !h.leader) continue;
+        if (segsCross(g, h)) {
+          if (g.leader && (h.leader || h.arc)) return `leader of ${p.what} × ${h.leader ? "leader" : "arc"} of ${o.what}`;
+          if (h.leader && g.arc) return `arc of ${p.what} × leader of ${o.what}`;
+        }
+        if (g.leader ? segsAlong(g, h) : segsAlong(h, g)) return g.leader ? `leader of ${p.what} along line of ${o.what}` : `line of ${p.what} along leader of ${o.what}`;
       }
+      for (const g of p.segs) if (g.leader) for (const k of o.marks) if (k.own !== p.what && segHit(g, k.poly)) return `leader of ${p.what} × ${o.what}`;
+      for (const g of o.segs) if (g.leader) for (const k of p.marks) if (k.own !== o.what && segHit(g, k.poly)) return `${p.what} × leader of ${o.what}`;
     }
     return null;
   }

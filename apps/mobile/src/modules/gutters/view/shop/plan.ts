@@ -29,6 +29,8 @@ export function pickScale(wIn: number, hIn: number) {
 
 /** a tag's leader, inches: near first; the far ring only when every near spot is taken (a leader may not cross a line, #1374 п.3) */
 const NEAR = [0.65, 0.9, 1.15], FAR = [1.4, 1.7];
+/** how far a tag's leader keeps from an outlet's square, inches */
+const OUTLET_CLEAR = 0.04;
 function* around(pref: Pt, dists: number[]): Generator<Pt> {
   for (const a of [0, 22.5, -22.5, 45, -45, 67.5, -67.5, 90, -90, 112.5, -112.5, 135, -135, 157.5, -157.5, 180])
     for (const d of dists) yield V.mul(turn(norm(pref), a), d);
@@ -89,7 +91,9 @@ export function planSheet(x: ShopCtx, m: ShopModel, story: number, no: { sheet: 
   for (const d of dsHere) {
     s.draw(`${d.tag} outlet`, (p) => {
       const { c } = outletAt(d), h = 0.055;
-      p.rect(c[0] - h, c[1] - h, c[0] + h, c[1] + h, { lw: LW.ttlb, fill: "paper", ghost: true });
+      p.rect(c[0] - h, c[1] - h, c[0] + h, c[1] + h, { lw: LW.ttlb, fill: "paper", ghost: true })
+        // a leader keeps clear of it by a margin: one grazing its corner still reads as pointing at it (#1374 п.3)
+        .mark([[c[0] - h - OUTLET_CLEAR, c[1] - h - OUTLET_CLEAR], [c[0] + h + OUTLET_CLEAR, c[1] - h - OUTLET_CLEAR], [c[0] + h + OUTLET_CLEAR, c[1] + h + OUTLET_CLEAR], [c[0] - h - OUTLET_CLEAR, c[1] + h + OUTLET_CLEAR]], `${d.tag} tag`);
       p.line([c[0] - h, c[1] - h], [c[0] + h, c[1] + h], { ghost: true }).line([c[0] - h, c[1] + h], [c[0] + h, c[1] - h], { ghost: true });
     });
   }
