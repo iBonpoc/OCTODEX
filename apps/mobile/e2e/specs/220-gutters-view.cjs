@@ -77,7 +77,7 @@ exports.run = async (h) => {
   const warn = tid("view-noprice").first();
   h.expect(/Без цены в смете: \d+/.test(await warn.innerText()), "#3459 the warning «Без цены в смете: N»");
   // #4171: the hint is true — an estimate with a line «нет цены» is never sent (П23.9), it does not «go out without them»
-  h.expect(/Смету нельзя отправить, пока у них нет цены/.test(await warn.innerText()) && !/выйдет без них/.test(await warn.innerText()), `#4171 «Смету нельзя отправить, пока у них нет цены» (${await warn.innerText()})`);
+  h.expect(/Смету нельзя отправить, пока у них нет цены/.test(await warn.innerText()) && !/выйдет без них/.test(await warn.innerText()), `#4171 «Смету нельзя отправить, пока у них нет цены» (${await warn.innerText()})`); // i18n-old: ok (#4171: the old words must be gone)
   h.expect((await warn.getByRole("button").count()) >= 1, "#3459 «Открыть цены» for the director");
   h.expect((await tid("view-noprice").count()) === 1, "#4143 one warning on the screen (DS Б9), not a second one in the total's card");
   const nowBox = await tid("view-now").first().boundingBox();
