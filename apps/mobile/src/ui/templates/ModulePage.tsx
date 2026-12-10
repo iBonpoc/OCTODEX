@@ -69,7 +69,7 @@ export function ModulePage(p: ModulePageProps) {
             <T key={n} v="caption" tone="mut">{n}</T>
           ))}
           {p.toggle ? (
-            <ToggleRow testID={`${p.testID}-toggle`} label={p.toggle.label} caption={p.toggle.caption} value={p.toggle.value} onChange={p.toggle.onChange} />
+            <ToggleRow variant="row" testID={`${p.testID}-toggle`} label={p.toggle.label} caption={p.toggle.caption} value={p.toggle.value} onChange={p.toggle.onChange} />
           ) : null}
           {p.main}
         </Card>

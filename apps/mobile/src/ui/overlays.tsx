@@ -496,6 +496,8 @@ export function Sheet({
   const [asked, setAsked] = useState(0);
   const [full, setFull] = useState(false);
   const [ask, setAsk] = useState(false);
+  const asking = useRef(false);
+  asking.current = ask;
   const live = useRef({ dirty, onClose, onExited, onEscape, canClose });
   // what is open inside the sheet takes Esc and Android «Назад» first (DateField's calendar, DS А7): the first press closes it,
   // the next one the sheet; the newest one asks first
@@ -682,7 +684,11 @@ export function Sheet({
       }
       if (live.current.dirty && !discard) {
         drag.value = withSpring(0, motion.spring);
-        setAsk(true);
+        // on the question itself the scrim, a pull, Esc and Android «Назад» are «Продолжить правку» (DS Б1, #4034)
+        if (asking.current) {
+          setAsk(false);
+          noteQuestionCancelled();
+        } else setAsk(true);
         return;
       }
       exitSpeed.current = typeof v === "number" ? v : 0;
@@ -872,7 +878,7 @@ export function Sheet({
               ) : null}
               {title || onBack ? (
                 // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
-                <SheetHead title={title} onClose={() => requestClose()} closeLabel={t("common.close")} back={onBack ? { label: t("common.back"), onPress: onBack } : undefined} after={hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
+                <SheetHead title={title} onClose={ask ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
               ) : (
                 <View style={{ height: space[2] }} />
               )}
@@ -894,7 +900,7 @@ export function Sheet({
                   </Press>
                 ) : null}
                 <Press
-                  onPress={() => { setAsk(false); requestClose(0, true); }}
+                  onPress={() => requestClose(0, true)}
                   visibleHeight={component.button.phone}
                   accessibilityRole="button"
                   accessibilityLabel={t("sheet.discard")}
