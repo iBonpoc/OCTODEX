@@ -5,7 +5,7 @@ import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { stackDrop, stackLife, stackReplace, stackShow, stackTop } from "./toastStack";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
-import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./menuLayout";
+import { actionMenuWidth, fitMenuPlace, menuListHeight, menuOpensAtChosen, menuScrollTo } from "./menuLayout";
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
 import { AccessibilityInfo, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
@@ -184,7 +184,7 @@ export function Menu<K extends string>({
   const lines = items.filter((it, i) => i > 0 && ((it.destructive && !items[i - 1]!.destructive) || it.group)).length;
   const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) });
   const scrollToChosen = () => {
-    if (scrolled.current) return;
+    if (scrolled.current || !menuOpensAtChosen(items)) return;
     const rows = Object.values(rowAt.current);
     if (rows.length < items.length) return; // every row has its place: the content is as high as the last one ends
     const contentH = Math.max(contentSize.current, ...rows.map((r) => r.y + r.h));

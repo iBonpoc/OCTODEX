@@ -21,6 +21,16 @@ export function menuScrollTo(o: { rowY: number; rowH: number; viewH: number; con
 }
 
 /**
+ * #4102 п.2: which menu opens at its chosen item. A menu that starts with a choice (its first item says `selected`, true or false —
+ * a value, a label) opens at the chosen one; a menu that starts with an action («⋯» of a job: «Номер», «В пути»… and the look's two
+ * choices at the end) opens at its top — scrolled to «Вид: …» at the end it cut its first item in half.
+ */
+export function menuOpensAtChosen(items: readonly { selected?: boolean }[]): boolean {
+  const first = items[0];
+  return !!first && first.selected !== undefined && items.some((it) => it.selected);
+}
+
+/**
  * Where a value menu stands (DS §9б.4, #2412): as wide as its words between `minW` and `maxW`. A field at least `maxW` wide — the
  * menu's right edge on the field's right edge (iOS pop-up); a narrower field — the menu starts at the field's left edge, but never
  * past the window's edges.

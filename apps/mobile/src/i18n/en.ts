@@ -6361,4 +6361,6 @@ export const en: Dict = {
   "c4045.ds.nestHint": "Inner corner = outer − gap, at least 4: in a card 22 − 16 = 6, in a sheet 24 − 16 = 8, in a list record 14 − 12 → 4. Capsules and circles are not under the rule.",
   "c4045.ds.nestInner": "A cell in a card — corner 6",
   "c4045.ds.nestDeep": "Inside the cell — corner 4",
+  // #4102 п.6а: the job's summary when nothing came in yet — not «Оплачено $0»
+  "ds4102.notPaid": "Not paid",
 };
