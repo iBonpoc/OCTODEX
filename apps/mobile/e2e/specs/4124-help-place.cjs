@@ -1,7 +1,8 @@
 /**
  * e2e 4124 — «?» by its place (DS Б7 «место → размер»; design- and crm-reviewer 10.12): in a row of the header's round buttons
- * (the Gutters canvas: «‹» · «?» · «⋯») it is the round button 40 like its neighbours; by words (a row, a card, a large title)
- * the mark 18. The touch zone is 44 in both. Every view. Finds things by testID; waits on what it checks.
+ * («‹» · «?» · «⋯»; in the app there is none today — the sample is the showcase's) it is the round button 40 like its neighbours; by
+ * words (a row, a card, a large title, the name on the Gutters canvas — #4139: at 390 the circle cut the name) the mark 18. The touch
+ * zone is 44 in both. Every view. Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
 
@@ -16,14 +17,13 @@ exports.run = async (h) => {
   h.expect(mark && mark[0] === 18 && mark[1] === 18, `by words: «?» 18 (${mark})`);
   const head = await side("showcase-help-header");
   h.expect(head && head[0] >= 40 && head[1] >= 40 && head[0] <= 44, `the header place: «?» 40 (${head})`);
-  // the Gutters canvas: «?» is as big as «⋯» beside it
+  // the Gutters canvas: «?» stands by the name — the mark 18, the name is not cut for it (#4139)
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await h.go("/module/gutters/draw");
   await tid("draw-help").waitFor({ timeout: 8000 });
   const q = await side("draw-help");
-  const back = await side("draw-back");
-  h.expect(q && back && q[1] === back[1], `the canvas: «?» is the height of «‹» (${q} / ${back})`);
+  h.expect(q && q[0] === 18 && q[1] === 18, `the canvas: «?» by the name is the mark 18 (${q})`);
   await h.shot("canvas");
   await tid("draw-help").click();
   await p.locator('[aria-modal="true"]').last().waitFor({ timeout: 5000 });
