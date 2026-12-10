@@ -43,7 +43,7 @@ exports.run = async (h) => {
   // С3а: the tech on his own visit
   await h.seed("octo.role.v1", "tech");
   await h.go("/visit/e2e-2799-mine");
-  const pill = vis(p, "visit-status");
+  const pill = vis(p, "visit-head-status");
   await pill.waitFor({ timeout: 8000 });
   const word = (await pill.textContent()) ?? "";
   // the clock runs while the page loads: 40, or 41–42 on a slow machine
@@ -71,7 +71,7 @@ exports.run = async (h) => {
 
   // С3в: yesterday's visit — «Не состоялся», the office reschedules
   await h.go("/visit/e2e-2799-yesterday");
-  const pill2 = vis(p, "visit-status");
+  const pill2 = vis(p, "visit-head-status");
   await pill2.waitFor({ timeout: 8000 });
   const word2 = (await pill2.textContent()) ?? "";
   h.expect(/Не состоялся/.test(word2), `С3в ${L}: yesterday is «Не состоялся» (${word2})`);
