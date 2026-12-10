@@ -20,7 +20,7 @@ import Svg, { Line } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
-import { computeGutterParts } from "@octo/estimating-engine";
+import { computeGutterParts, resolveGutterRules } from "@octo/estimating-engine";
 import { breakpoint, component, drawing as dt, motion, radius, size as sizes, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
@@ -241,6 +241,8 @@ function DrawCanvas() {
   const ch = useMemo(() => choicesFor(settings), [settings]);
   // the company's rules and use (M7c) and its corner method: the $ under the drawing counts by them
   const rules = useMemo(() => ({ over: toRulesOverride(settings), corner: readRules(settings).corner }), [settings]);
+  /** #1974, #2664: the company's own defaults of the fittings — the marks over the downspouts say what the estimate counts */
+  const elbowRules = useMemo(() => resolveGutterRules(rules.over), [rules.over]);
   /** the downspouts it puts by itself (#1246): the company's setting — one per `runPerDsFt` of chain, `dsEdgeIn` from the end */
   const autoDs = useMemo(() => { const r = readRules(settings); return r.dsAuto ? { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn } : null; }, [settings]);
 
@@ -916,6 +918,7 @@ function DrawCanvas() {
       view && size.w > 0
         ? buildScene(drawing, {
             fmt: ch.lenFormat,
+            elbowRules,
             view,
             viewport: size,
             fontSize: LABEL_FONT,
@@ -937,7 +940,7 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash],
+    [drawing, view, size, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules],
   );
   sceneRef.current = scene;
 
