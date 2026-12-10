@@ -343,7 +343,7 @@ function EditItemSheet({ v, item, onClose, visible, onExited }: { v: Visit; item
           </T>
         ) : null}
         <View testID="chk-edit-save">
-          <Button label={t("ue.save")} icon="check" full disabled={!dirty} onPress={save} />
+          <Button label={t("ue.save")} icon="check" full idle={!dirty} onPress={save} />
         </View>
         {canRemoveItem(store.role, store.db.me, v, item) ? (
           <View testID="chk-edit-remove">
