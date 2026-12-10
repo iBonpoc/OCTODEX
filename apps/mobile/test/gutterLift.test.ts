@@ -18,7 +18,7 @@ describe("liftTarget", () => {
   it("a free end → picked up (the ring is its gutter's); the middle of a line, the air → nothing", () => {
     expect(liftTarget(one, [300, 0], TOL)).toEqual({ kind: "end", id: "a", end: 1 });
     expect(liftTarget(one, [3, 4], TOL)).toEqual({ kind: "end", id: "a", end: 0 });
-    expect(liftTarget(one, [150, 0], TOL)).toBeNull(); // a line
+    expect(liftTarget(one, [150, 0], TOL)).toEqual({ kind: "run", id: "a" }); // the middle of a gutter: the whole gutter (#4099)
     expect(liftTarget(one, [150, 200], TOL)).toBeNull(); // the air
   });
   it("a corner that can be moved → picked up", () => {
@@ -66,5 +66,14 @@ describe("the lifted look (scene): the point itself is bigger, the free ends it 
     const sc = buildScene(L, { ...opts({ kind: "corner", id: "a", cornerId: "c:a:b" }), view: fitView(L.runs.flatMap((r) => [r.a, r.b]), vp, 40) });
     expect(sc.corners[0]!.lifted).toBe(true);
     expect(sc.caps.filter((c) => c.target).map((c) => c.runId)).toContain("c");
+  });
+  it("a gutter taken whole (#4099): it, its corners and its caps are lifted; no end anywhere is a target (a whole gutter is put nowhere)", () => {
+    const L: Drawing = { runs: [run("a", [0, 0], [300, 0]), run("b", [300, 0], [300, 300]), run("c", [500, 500], [800, 500])], downspouts: [] };
+    const sc = buildScene(L, { ...opts({ kind: "run", id: "a" }), view: fitView(L.runs.flatMap((r) => [r.a, r.b]), vp, 40) });
+    expect(sc.runs.find((r) => r.id === "a")!.lifted).toBe(true);
+    expect(sc.runs.find((r) => r.id === "c")!.lifted).toBeUndefined();
+    expect(sc.corners[0]!.lifted).toBe(true);
+    expect(sc.caps.find((c) => c.id === "cap:a:0")!.lifted).toBe(true);
+    expect(sc.caps.every((c) => !c.target)).toBe(true);
   });
 });
