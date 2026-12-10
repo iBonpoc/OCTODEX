@@ -11,7 +11,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
-import { component, drawingPrint as DP, layout, radius, space } from "@octo/design-tokens";
+import { component, drawingPrint as DP, layout, nestedRadius, radius, space } from "@octo/design-tokens";
+import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useStore } from "@/data/store";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
@@ -539,8 +540,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
             {/* DS §8.14 (#1766): three groups, a name in one line, the properties below, the quantity on its own column */}
             {partGroups(t, spec.parts, fmt).map((g) => (
               <View key={g.key} testID={`view-parts-${g.key}`} style={{ gap: space[2] }}>
-                {/* a subgroup stands out (founder 16.11): its own band, the title as a section's, not a grey caption */}
-                <RowView style={{ alignItems: "center", gap: space[2], backgroundColor: c.surf2, borderRadius: radius.field, paddingHorizontal: space[2], paddingVertical: space[1] }}>
+                {/* a subgroup stands out (founder 16.11): its own band, the title as a section's, not a grey caption; its corner — by the card (DS §6.1а, #4045 п.52: 22 − 16 = 6) */}
+                <RowView style={{ alignItems: "center", gap: space[2], backgroundColor: c.surf2, borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad), paddingHorizontal: space[2], paddingVertical: space[1] }}>
                   <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{g.title}</T>
                   <HelpButton title={g.title} text={g.help} to={{ href: "/module/gutters/settings" }} testID={`view-parts-${g.key}-help`} />
                 </RowView>

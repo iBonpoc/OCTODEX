@@ -26,12 +26,13 @@ describe("nested corners: the formula (DS §6.1а)", () => {
     expect(radius.nestMin).toBe(4);
   });
   it("the pairs of DS §6.1а", () => {
-    const want: Record<string, number> = { card: 6, cardInner: 4, sheet: 8, dialog: 4, listCard: 4, listCardCompact: 4 };
+    const want: Record<string, number> = { card: 6, cardInner: 4, sheet: 8, inputWindow: 8, dialog: 4, listCard: 4, listCardCompact: 4 };
     for (const [k, v] of Object.entries(want)) expect([k, nestedRadius(NEST_OUTERS[k as keyof typeof NEST_OUTERS].r, NEST_OUTERS[k as keyof typeof NEST_OUTERS].pad)]).toEqual([k, v]);
   });
   it("the outers' numbers are the surfaces' own tokens", () => {
     expect(NEST_OUTERS.card).toEqual({ r: radius.card, pad: rhythm.cardPad });
     expect(NEST_OUTERS.sheet).toEqual({ r: component.sheetRadius, pad: space[4] });
+    expect(NEST_OUTERS.inputWindow).toEqual({ r: component.sheetRadius, pad: space[4] });
     expect(NEST_OUTERS.dialog).toEqual({ r: radius.card, pad: space[5] });
     expect(NEST_OUTERS.listCard).toEqual({ r: radius.inner, pad: space[3] });
   });
@@ -45,6 +46,7 @@ describe("nested corners: outers hand the radius on", () => {
     ["ui/surfaces.tsx", "card"],
     ["ui/surfaces.tsx", "cardInner"],
     ["ui/overlays.tsx", "sheet"],
+    ["modules/gutters/draw/InputWindow.tsx", "inputWindow"],
     ["ui/confirmDialog.tsx", "dialog"],
     ["ui/listCard.tsx", "listCard"],
   ];
@@ -61,6 +63,8 @@ describe("nested corners: nested surfaces take the outer's radius", () => {
     "ui/controls.tsx", "ui/selectField.tsx", "ui/figures.tsx", "ui/accessNote.tsx", "ui/banner.tsx", "ui/optionTile.tsx", "ui/requiredForm.tsx", "ui/fracKeys.tsx",
     // PR Б (#4045): photos, the signature pad, the lead's photos, the company logo — they lie in a card or a sheet
     "features/PhotoStrip.tsx", "features/SignaturePad.tsx", "features/lead/LeadCard.tsx", "app/company/[section].tsx",
+    // PR В (#4045 п.49а): the tape of the Gutters input window
+    "modules/gutters/draw/Tape.tsx",
   ];
   for (const f of CONSUMERS)
     it(`${f}: no fixed inner / field radius`, () => {
@@ -68,7 +72,7 @@ describe("nested corners: nested surfaces take the outer's radius", () => {
       expect(lines.length, lines.join("\n")).toBeLessThanOrEqual(FIXED_LEFT[f] ?? 0);
     });
   // a surface that draws its own outer (the row lies in the FabSheet's own Sheet; the showcase sample in its own Card) takes the pair directly
-  for (const [f, k] of [["nav/Fab.tsx", "sheet"], ["features/showcase/Rows.tsx", "card"]] as const)
+  for (const [f, k] of [["nav/Fab.tsx", "sheet"], ["features/showcase/Rows.tsx", "card"], ["modules/gutters/view/ViewScreen.tsx", "card"]] as const)
     it(`${f}: rounds by the ${k}'s pair`, () => {
       expect(read(f)).toMatch(new RegExp(`nestedRadius\\(NEST_OUTERS\\.${k}\\.r, NEST_OUTERS\\.${k}\\.pad\\)`));
     });

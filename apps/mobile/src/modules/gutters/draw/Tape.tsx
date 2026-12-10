@@ -11,6 +11,7 @@ import { PanResponder, View, type LayoutChangeEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { component, drawing as dt, font, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { haptics } from "@/ui/haptics";
 import { glideAt, pullIn, settleAt, sideClear, stopsOf, tapAt, textWidth, tickDue, tickFor, unitOf } from "./tapeMath";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -103,6 +104,7 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
   label: string;
 }) {
   const { c } = useTheme();
+  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045 п.49а): in the input window — by the window, 24 − 16 = 8
   const reduce = useReducedMotion();
   const H = low ? H_SHORT : H_FULL;
   const [w, setW] = useState(0);
@@ -338,7 +340,7 @@ export function Tape({ marks, onMarks, max, scale, span, readout, testID, label,
         },
       } as object)}
       // a drag with a mouse must not select the numbers (the web)
-      style={{ height: H, borderRadius: radius.field, overflow: "hidden", backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, ...({ userSelect: "none" } as object) }}
+      style={{ height: H, borderRadius: nestField, overflow: "hidden", backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd, ...({ userSelect: "none" } as object) }}
       {...pan.panHandlers}
     >
       {w > 0 ? (
