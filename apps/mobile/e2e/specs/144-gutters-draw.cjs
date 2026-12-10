@@ -57,9 +57,9 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-not-saved").waitFor({ timeout: 5000 });
   { const said = await tid("draw-not-saved").innerText(); h.expect(/Модуль не подключён/.test(said) && /Подключите модуль, чтобы сохранять замеры/.test(said), "off: says nothing will be saved"); }
-  await tid("draw-empty").waitFor({ timeout: 3000 });
+  await tid("draw-empty-help").waitFor({ timeout: 3000 });
   // no «roof» on an empty grid (founder 16.11, #1819: «Про какую крышу он говорит?»)
-  h.expect(/gutter/.test(await tid("draw-empty").innerText()) && !/крыш|желоб/.test(await tid("draw-empty").innerText()), `the empty canvas: how to draw a gutter (#2186), no roof, no «желоб» (founder 16.11) (${await tid("draw-empty").innerText()})`); // i18n-old: ok — checks the old word is gone
+  h.expect(/gutter/.test(await tid("draw-empty-help").innerText()) && !/крыш|желоб/.test(await tid("draw-empty-help").innerText()), `the empty canvas: how to draw a gutter (#2186), no roof, no «желоб» (founder 16.11) (${await tid("draw-empty-help").innerText()})`); // i18n-old: ok — checks the old word is gone
   h.expect((await tid("draw-money").count()) === 0 && (await tid("draw-total").count()) === 0, "no total under the drawing (#700)");
   h.expect((await tid("tab-bar").count()) === 0, "no bottom bar over the canvas");
   await h.shot("empty");
@@ -87,7 +87,7 @@ exports.run = async (h) => {
   // one storey: the label is the length alone (no «· эт 1», founder 12.11, #1275)
   await waitFor(async () => (await labels()).some((t) => /^\d+(′|″)/.test(t) && !/эт/.test(t)), "its label: the length alone (one storey)");
   h.expect(/^Gutter · [^·]+$/.test((await tid("draw-selected").innerText()).trim()), "the new run is picked: «Gutter · <length>», no «эт 1» with one storey (#1666)");
-  h.expect((await tid("draw-empty").count()) === 0, "the empty hint is gone");
+  h.expect((await tid("draw-empty-help").count()) === 0, "the empty hint is gone");
 
   // a second run from near its end: sticks to it → a corner, more $
   await stroke([x1 + 6, y + 4], [x1 + 6, y + b.height * 0.2]);
