@@ -1672,9 +1672,9 @@ function DrawCanvas() {
   const gAo = gA ? outerPt(gA) : null;
   /**
    * #1989: on the phone the window of the picked gutter / downspout / corner covers the lower part of the canvas — the canvas moves up or
-   * down (never the scale) so the picked thing stands above the window (canvas/scene.ts revealView). The window says nothing of its height:
-   * its body is measured in the window once it has come up (its top stands still for two frames), and the stripe between the header and
-   * that top is where the thing must be seen. Wider (820/1280) the properties are in the side panel and nothing moves.
+   * down (never the scale) so the picked thing stands above the window (canvas/scene.ts revealView). The window says where its panel's top
+   * stands (Sheet `onPanelTop`, #4069); the stripe between the header and that top is where the thing must be seen. Wider (820/1280) the
+   * properties are in the side panel and nothing moves.
    */
   const revealNow = useRef<(sheetTopInWindow: number) => void>(() => {});
   revealNow.current = (top) => {
@@ -1689,24 +1689,7 @@ function DrawCanvas() {
     const next = revealView(view, pts, turned(turnRad) ? turnRad : 0, { x: size.w / 2, y: size.h / 2 }, band, sizes.hitMin / 2);
     if (next !== view) onTouchView(next); // the view is the person's from now: it never fits itself back over the window
   };
-  const sheetBody = useRef<React.ComponentRef<typeof View>>(null);
-  const sheetUp = useRef(0);
-  const onSheetBody = useCallback(() => {
-    // the window slides up: its body's top is read every frame until it stands still (two frames the same), at most ~1 s
-    const id = ++sheetUp.current;
-    let last = NaN, same = 0, n = 0;
-    const look = () => {
-      if (id !== sheetUp.current || !sheetBody.current) return;
-      sheetBody.current.measureInWindow((_x: number, y: number) => {
-        if (id !== sheetUp.current) return;
-        same = Math.abs(y - last) < 0.5 ? same + 1 : 0;
-        last = y;
-        if (same >= 2) revealNow.current(y);
-        else if (++n < 60) requestAnimationFrame(look);
-      });
-    };
-    requestAnimationFrame(look);
-  }, []);
+  const onPanelTop = useCallback((y: number) => revealNow.current(y), []);
   const gBo = gB ? outerPt(gB) : null;
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
   const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
@@ -2033,26 +2016,24 @@ function DrawCanvas() {
       <Sheet
         title={selTitle}
         visible={!wide && sheet && !!attrs && !newSheet}
+        onPanelTop={onPanelTop}
         onClose={() => { discardWin(); setSheet(false); }}
         dirty={winEdited}
         onSave={() => { saveObj(); setSheet(false); }}
         footer={<WinButtons onClose={() => { discardWin(); setSheet(false); }} onSave={() => { saveObj(); setSheet(false); }} dirty={winEdited || alsoNew} />}
       >
-        <View ref={sheetBody} collapsable={false} onLayout={onSheetBody}>
-          <AttrBody inSheet>{attrs}</AttrBody>
-        </View>
+        <AttrBody inSheet>{attrs}</AttrBody>
       </Sheet>
       <Sheet
         title={newTitle}
         visible={!wide && !!newSheet}
+        onPanelTop={onPanelTop}
         onClose={closeNew}
         dirty={newEdited}
         onSave={saveNew}
         footer={<WinButtons onClose={closeNew} onSave={saveNew} dirty={newEdited} />}
       >
-        <View ref={sheetBody} collapsable={false} onLayout={onSheetBody}>
-          <AttrBody inSheet>{newBody()}</AttrBody>
-        </View>
+        <AttrBody inSheet>{newBody()}</AttrBody>
       </Sheet>
       {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} /> : null}
       <ChecksSheet
