@@ -4540,7 +4540,7 @@ export const ru = {
   "mod.gutters.attr.wk.pipe_cleat_masonry": "Pipe cleat + anchors",
   "mod.gutters.attr.none": "Нажмите на gutter или downspout — здесь будут их свойства",
   "mod.gutters.photo.measurement": "Фото замера",
-  "mod.gutters.photo.element": "Фото элемента",
+  "mod.gutters.photo.element": "Фото для бригады",
   "mod.gutters.photo.open": "Фото",
   // M8b (spec 33 П23.8): «Смета» from the measurement
   "mod.gutters.est.make": "Сделать смету",

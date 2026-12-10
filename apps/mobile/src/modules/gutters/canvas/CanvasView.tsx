@@ -107,6 +107,8 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
   const nPinch = useSharedValue(0);
   const nPan = useSharedValue(0);
   const edge = useSharedValue<-1 | 0 | 1>(0);
+  /** the fingers' scale before the soft stop (#1290 п.3: the squeeze is of it, not of the squeezed one) */
+  const rawS = useSharedValue(1);
   /** the scale limits as factors of the view on the screen are kMin / vk and kMax / vk (the live scale is against that view) */
   const kMin = useSharedValue(zoom ? zoom.lim.kMin : 0);
   const kMax = useSharedValue(zoom ? zoom.lim.kMax : 0);
@@ -117,13 +119,14 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
   const edgeTick = () => now.current.zoom?.onEdge?.();
   const state = (): LiveState => {
     "worklet";
-    return { S: s.value, Tx: tx.value, Ty: ty.value, seg: seg.value, nPinch: nPinch.value, nPan: nPan.value, edge: edge.value };
+    return { S: s.value, Tx: tx.value, Ty: ty.value, seg: seg.value, nPinch: nPinch.value, nPan: nPan.value, edge: edge.value, R: rawS.value };
   };
   const put = (st: LiveState, req: Tf | null) => {
     "worklet";
     tx.value = st.Tx;
     ty.value = st.Ty;
     s.value = st.S;
+    rawS.value = st.R ?? st.S;
     fx.value = 0;
     fy.value = 0;
     if (st.seg && !seg.value) scheduleOnRN(markMulti); // a two-finger segment began (before `seg` is written)
