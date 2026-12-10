@@ -1,3 +1,4 @@
+import { useNestedRadius } from "./nestedRadius";
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
@@ -667,6 +668,7 @@ export function TextField({
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
   invalid?: boolean;
 }) {
+  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const ro = useReadOnly();
   const { c } = useTheme();
   const { wide } = useDevice();
@@ -758,7 +760,7 @@ export function TextField({
     <View
       style={{
         minHeight: h,
-        borderRadius: radius.field,
+        borderRadius: nestField,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
         borderColor: isFloat ? "transparent" : badFrame ? c.status.bad.text : plate ? "transparent" : c.bdField,
@@ -782,7 +784,7 @@ export function TextField({
           testID={tid ? `${tid}-frame` : undefined}
         >
           <SvgPath
-            d={framePath(frameBox.w, frameBox.h, radius.field, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
+            d={framePath(frameBox.w, frameBox.h, nestField, fw, up && labelW > 0 ? notch(1 + space[3], labelW) : undefined)}
             stroke={frameColor}
             strokeWidth={fw}
             fill="none"

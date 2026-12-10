@@ -1,3 +1,4 @@
+import { useNestedRadius } from "./nestedRadius";
 import { Platform, View } from "react-native";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -31,6 +32,7 @@ function Tile({
   testID?: string;
   disabled?: boolean;
 }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const on = !!selected && !action;
   const web = Platform.OS === "web";
@@ -49,7 +51,7 @@ function Tile({
         // fills its cell: every tile of a row is as tall as the tallest (a name on two lines, a larger text size) — #3051
         flexGrow: 1,
         minHeight: component.optionTile.h,
-        borderRadius: radius.inner,
+        borderRadius: nestInner,
         borderWidth: component.hairline,
         borderColor: c.bdField,
         alignItems: "center",

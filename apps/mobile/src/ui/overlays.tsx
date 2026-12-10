@@ -1,5 +1,7 @@
 import type { ComponentProps } from "react";
 import { toastArmed } from "./toastArm";
+import { NestRadius } from "./nestedRadius";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { stackDrop, stackLife, stackReplace, stackShow, stackTop } from "./toastStack";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
@@ -848,6 +850,8 @@ export function Sheet({
           accessibilityViewIsModal
         >
           <SheetInset.Provider value={{ l: wide ? space[4] : Math.max(insets.left, space[4]), r: sideR }}>
+          {/* DS §6.1а (#4045): fields, rows and tiles in the sheet round by 24 − 16 = 8 */}
+          <NestRadius r={NEST_OUTERS.sheet.r} pad={NEST_OUTERS.sheet.pad}>
           <Glass
             strong
             style={{
@@ -988,6 +992,7 @@ export function Sheet({
               </View>
             ) : null}
           </Glass>
+          </NestRadius>
           </SheetInset.Provider>
         </Animated.View>
       </KeyboardAvoidingView>

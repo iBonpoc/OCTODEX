@@ -267,6 +267,19 @@ export function RowsSection() {
           <PhotoStrip grid photos={["g1", "g2", "g3", "g4", "g5", "g6"].map((id, i) => ({ id, kind: i < 3 ? "before" : "after" }))} />
         </View>
       </Card>
+      {/* DS §6.1а (#4045): the nested corners live — a cell in the card rounds 22 − 16 = 6, what lies in the cell 6 − 12 → 4 */}
+      <Card>
+        <View testID="showcase-rows-nest" style={{ gap: space[2] }}>
+          <T v="heading">{t("c4045.ds.nest")}</T>
+          <T v="caption" tone="mut">{t("c4045.ds.nestHint")}</T>
+          <Card inner>
+            <T v="body" w="semibold">{t("c4045.ds.nestInner")}</T>
+            <Card inner>
+              <T v="caption">{t("c4045.ds.nestDeep")}</T>
+            </Card>
+          </Card>
+        </View>
+      </Card>
       <TaxSample />
       <LineSample />
       <SwipeSample />
