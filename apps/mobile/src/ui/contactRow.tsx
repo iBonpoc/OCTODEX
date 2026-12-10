@@ -2,9 +2,9 @@ import { Platform } from "react-native";
 import { useI18n } from "@/i18n";
 import { GroupRow, ListGroup } from "./groupedList";
 import { openContact } from "./listCard";
-import type { Contact, OS } from "./listCardLayout";
+import type { Contact, ContactAction, OS } from "./listCardLayout";
 import type { IconAction } from "./templates/types";
-import { contactRowActions, type ContactRowKind } from "./contactRowRule";
+import { contactPress, contactRowActions, type ContactRowKind } from "./contactRowRule";
 
 /**
  * ContactRow — part 3 of the one head of every object screen (DS §12.13, #4015): the person as one row in its own card — initials,
@@ -22,6 +22,7 @@ export function ContactRow({
   route,
   onOpen,
   onAddPhone,
+  onContact,
   testID,
 }: {
   title: string;
@@ -35,6 +36,8 @@ export function ContactRow({
   onOpen?: () => void;
   /** a person with no phone: the quiet «Добавить телефон» circle */
   onAddPhone?: () => void;
+  /** the screen writes the contact down and opens it itself (a job: the call's outcome, the SMS sheet); without it — the phone's own app */
+  onContact?: (a: ContactAction) => void;
   testID: string;
 }) {
   const { t } = useI18n();
@@ -43,7 +46,7 @@ export function ContactRow({
   const icons: IconAction[] = actions.map((a) => ({
     icon: a.kind === "map" ? "route" : a.icon,
     a11y: `${word[a.kind]}: ${a.value}`,
-    onPress: () => openContact(a),
+    onPress: () => contactPress(a, openContact, onContact),
     testID: `${testID}-${a.kind}`,
   }));
   if (addPhone && onAddPhone) icons.unshift({ icon: "phone", a11y: t("cw4.addPhone"), onPress: onAddPhone, testID: `${testID}-add-phone` });

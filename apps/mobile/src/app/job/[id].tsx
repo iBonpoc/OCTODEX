@@ -9,7 +9,7 @@ import { space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
 import { findJob } from "@/data/jobs";
 import type { Estimate } from "@/data/types";
-import { canSeeProfit } from "@/nav/roles";
+import { canOpen, canSeeProfit } from "@/nav/roles";
 import { JobOrdersBlock } from "@/features/JobOrdersBlock";
 import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
 import { useI18n, type DictKey } from "@/i18n";
@@ -48,7 +48,10 @@ import { Banner } from "@/ui/banner";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
-import type { IconRowItem } from "@/ui/iconRow";
+import { ContactRow } from "@/ui/contactRow";
+import { HeadSummary } from "@/ui/headSummary";
+import type { ContactAction } from "@/ui/listCardLayout";
+import { initialsOf } from "@/features/invoice/moneySummary";
 import { memberLabel, memberName } from "@/features/team";
 import { canSeeJob } from "@/features/access";
 import { invoiceTitle } from "@/features/invoiceTitle";
@@ -57,7 +60,6 @@ import { jobCancelRefusal } from "@/features/jobCancel";
 import { CancelJobSheet, CancelledJobBody } from "@/features/job/CancelJob";
 import { jobFigures, wholeFigures } from "@/features/client/nextStep";
 import { jobHeadParts } from "@/features/job/headName";
-import { NowCard } from "@/ui/nowCard";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
@@ -293,8 +295,19 @@ export default function JobScreen() {
   const estimateHref = c ? `/estimate/new?customerId=${c.id}${p ? `&propertyId=${p.id}` : ""}` : null;
   const makes = c && servable ? fabItems("job", store.role, { jobId: j.id, customerId: c.id, propertyId: p?.id, changeOrder: canWriteChangeOrder(db, store.role, j.id) }) : [];
   // «Создать» (Jobber Create): what is made from the job, the job already filled in
-  const create = makes.length ? { a11y: `${t("proto.job.create")}: ${j.title}`, items: makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })) } : undefined;
+  // DS §12.13.0 part 3 (#4015 PR 6): «Фото» and an add-on module's action (#3247) are made from the job — «＋», not the
+  // head's row; the photo is taken on the visit (the next open one), with no visit — the job's photos
+  const modules = placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId } : {}) }, undefined, store.db.moduleData);
+  const createItems = [
+    ...makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })),
+    { key: "photo", label: t("path.photoAdd"), icon: "camera" as const, testID: "job-photo" },
+    ...modules.map((a) => ({ key: `module:${a.module}:${a.id}`, label: t(a.labelKey), icon: a.icon, testID: `module-${a.module}-${a.id}` })),
+  ];
+  const create = { a11y: `${t("proto.job.create")}: ${j.title}`, items: createItems };
   const onCreate = (k: string) => {
+    if (k === "photo") return next ? openVisit(next.id) : open("photos");
+    const a = modules.find((x) => `module:${x.module}:${x.id}` === k);
+    if (a) return router.push(a.href as Href);
     const m = makes.find((x) => x.id === k);
     if (m?.href) router.push(m.href as never);
     else if (m?.act === "changeOrder") setChangeOrderOpen(true);
@@ -305,7 +318,6 @@ export default function JobScreen() {
     ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, testID: "job-act-enRoute" }] : []),
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
-    ...(next ? [{ key: "file", label: t("job3.more.file"), icon: "camera" as const, testID: "job-act-file" }] : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)
     ...(j.status !== "done" && (store.role === "director" || store.role === "dispatcher")
       ? [{ key: "cancel", label: t("job.cancel.menu"), icon: "close" as const, destructive: true, dim: !!cancelBlocked, testID: "job-act-cancel" }]
@@ -318,69 +330,63 @@ export default function JobScreen() {
     else if (k === "enRoute") enRoute();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();
-    else if (k === "file" && next) openVisit(next.id);
     else if (k === "cancel") {
       if (cancelBlocked) toast.show(t(`job.cancel.why.${cancelBlocked}` as DictKey));
       else setCancelOpen(true);
     }
   };
 
-  /* ---------- QuickActions row: Позвонить · SMS · Маршрут · Фото ---------- */
+  /* ---------- DS §12.13.0 part 3: the client as one row — the name, the job's address; ☎ · SMS · route; the tap opens the client ---------- */
   const who = c?.name ?? tel;
-  const actions: IconRowItem[] = [
-    ...(tel ? [{ icon: "phone" as const, label: t("proto.job.call"), a11y: `${t("proto.job.call")} ${who}`, onPress: call, testID: "job-call" }] : []),
-    ...(tel || main ? [{ icon: "sms" as const, label: t("proto.job.sms"), a11y: `${t("proto.job.sms")} ${who}`, onPress: sms, testID: "job-write" }] : []),
-    ...(addr ? [{ icon: "route" as const, label: t("proto.job.route"), a11y: `${t("proto.job.route")}: ${addr}`, onPress: route, testID: "job-route" }] : []),
-    { icon: "camera" as const, label: t("proto.job.photo"), a11y: `${t("proto.job.photo")}: ${j.title}`, onPress: () => open("photos"), testID: "job-photo" },
-    // #3247 (founder 01.12, spec 71 §4.2): an add-on module's action on the job — its own mark and word in the same row (the module
-    // decides what it opens: the job's measurement for the crew, or a new one); nothing unless a module is switched on
-    ...placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId } : {}) }, undefined, store.db.moduleData).map((a) => ({
-      icon: a.icon,
-      label: t(a.labelKey),
-      a11y: `${t(a.labelKey)}: ${j.title}`,
-      onPress: () => router.push(a.href as Href),
-      testID: `module-${a.module}-${a.id}`,
-    })),
-  ];
+  // the job writes the contact down (wave 6: the call's outcome on this job; 6-3: the SMS in the client's language) — the row only shows it
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : route());
+  const contact =
+    c || tel || addr ? (
+      <ContactRow
+        testID="job-contact"
+        title={who || addr}
+        subtitle={who ? addr || undefined : undefined}
+        initials={who ? initialsOf(who) : undefined}
+        kind="document"
+        route
+        contact={{ phone: tel || undefined, addr: addr || undefined }}
+        onContact={onContact}
+        onOpen={c && canOpen(store.role, `/client/${c.id}`) ? () => router.push(`/client/${c.id}`) : undefined}
+      />
+    ) : null;
 
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
-  /* ---------- «Сейчас»: the next visit, the address small, the figures, the one step inside (DS «Объект») ---------- */
+  /* ---------- DS §12.13.0 part 4: the sum once — the contract; what came in and what is left on one quiet line; the step as a pair ---------- */
   const exact = showMoney ? jobFigures(j, invoices) : null;
-  // the trio in whole dollars adds up (#3631): «Остаток» is the difference of the shown sums
+  // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums)
   const figs = exact ? wholeFigures(exact) : null;
   const owedToClient = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft));
   const e0 = estimates[0];
-  const nowCard = (
-    <NowCard
+  const summary = (
+    <HeadSummary
       testID="job-now"
-      kicker={next ? t("w2b.job.next") : t("proto.client.now")}
-      title={
-        next
-          ? `${nextWhen} · ${nextWho}`
-          : step?.main.testID === "job-next-pay" && openInvoice
-            ? t("w2b.client.payWhy", { n: openInvoice.number || invoiceTitle(openInvoice, t) })
-            : (step?.main.reason ?? (addr || t("proto.client.nowNothing")))
-      }
-      sub={next || step?.main.reason ? addr || undefined : undefined}
-      onPress={next ? () => openVisit(next.id) : undefined}
-      trio={
+      label={figs ? t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e0 ? "proto.client.stEstimate" : "w2b.job.contract") : undefined}
+      figure={figs ? moneyWhole(figs.contract) : undefined}
+      note={
         figs
           ? [
-              { value: moneyWhole(figs.contract), label: t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e0 ? "proto.client.stEstimate" : "w2b.job.contract") },
-              { value: moneyWhole(figs.paid), label: t("cl6.money.paid") },
+              headRest,
+              `${t("cl6.money.paid")} ${moneyWhole(figs.paid)}`,
               // #3867 (design review п.2): an open credit note — the client is owed, not «Остаток $0»
-              owedToClient > 0
-                ? { value: moneyWhole(owedToClient), label: t("cn.owedToClient") }
-                : { value: moneyWhole(figs.remaining), label: t("w2b.client.left") },
+              owedToClient > 0 ? `${t("cn.owedToClient")} ${moneyWhole(owedToClient)}` : `${t("w2b.client.left")} ${moneyWhole(figs.remaining)}`,
             ]
+              .filter(Boolean)
+              .join(" · ")
           : undefined
       }
-      // the card's title already says when and who (or why): the step goes without its reason
-      main={step ? { ...step.main, reason: undefined } : undefined}
-      second={step?.second}
+      main={step ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : null}
+      second={step?.second ? { label: step.second.label, onPress: step.second.onPress, testID: step.second.testID } : null}
     />
   );
+  // DS §12.13.0 part 2: the status and ONE fact of what next — the next visit and who, or why this step; without the sums (the tech)
+  // the title's tail stands before it (with them it is the summary's «what it is», as the invoice's)
+  const fact = [figs ? undefined : headRest, next ? t("proto.job.nextVisit", { when: nextWhen, who: nextWho }) : step?.main.reason].filter(Boolean).join(" · ") || undefined;
 
   /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
   // «Доп. работы №N · CO-0001 · статус · +$X» — the money only for who sees it (the tech: number, status and word, §14.5)
@@ -751,17 +757,14 @@ export default function JobScreen() {
           status: { name: st.status, label: t(st.label) },
           // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open)
           record: recordOver(headName, t("rec.kind.job"), j.number),
-          // the sum is the «Сейчас» card's figures, the address its small line (nothing twice, #2350)
-          link: c ? { label: c.name, onPress: () => router.push(`/client/${c.id}`) } : undefined,
+          // the client and the address are the contact row's, the sum the summary's (DS §12.13.0; nothing twice, #2350)
           labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },
         }}
-        actions={actions}
-        // #2995 (layout review 27.11): the title's tail «vanity, toilet, tile» was cut right of the rule on 390 — a whole line under the name
-        subtitle={headRest || undefined}
-        // #3770: with the title's tail the status is its own line under the name and the tail under it (design-reviewer: a grey
-        // «Запланирована» beside the grey tail read as one grey line); without a tail — right of the rule, as every object
-        statusLine="stack"
-        now={look === "line" ? undefined : nowCard}
+        // DS §12.13.0 part 2 (#3770: the status under the name in its tone): «◷ Запланирована · Ближайший выезд: …» — one whole line
+        subtitle={fact}
+        statusLine
+        contact={look === "line" ? undefined : contact}
+        summary={look === "line" ? undefined : summary}
         sections={look === "line" ? [] : ordered.map((k) => ({ key: k, label: t(SECTION_LABEL[k]), count: counts[k] || undefined }))}
         section={current}
         onSection={open}
