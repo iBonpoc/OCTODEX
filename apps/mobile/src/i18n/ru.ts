@@ -3984,6 +3984,7 @@ export const ru = {
   "mod.gutters.link.pickPlace": "Адрес клиента {name}",
   "mod.gutters.link.done": "Замер привязан: {who}",
   "mod.gutters.draw.toLead": "Привязать",
+  "mod.gutters.draw.toLeadFull": "Привязать к лиду или клиенту",
   "mod.gutters.draw.selRun": "Gutter · {len} · эт {n}",
   "mod.gutters.draw.selDsKind": "Downspout · {kind} · {size} · эт {n}",
   "mod.gutters.draw.selRunOne": "Gutter · {len}",
