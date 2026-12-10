@@ -3809,6 +3809,10 @@ export const ru = {
   "mod.gutters.draw.gripHint": "Отпустите у края: снизу, слева или справа",
   "mod.gutters.draw.moneyCaption": "Итого по замеру",
   "mod.gutters.draw.totalNote": "Примерно: детали замера по прайсу компании. Точная сумма — в смете.",
+  // #3459: the measurement card warns before the estimate — those who set prices / the technician
+  "mod.gutters.view.noPriceTitle": "Без цены в смете: {n}",
+  "mod.gutters.view.noPriceHint": "Смета выйдет без них. Цены ставят в прайсе компании.",
+  "mod.gutters.view.noPriceTech": "Цены ставит офис.",
   "mod.gutters.bench.action": "Проверка скорости",
   "mod.gutters.bench.title": "Проверка скорости холста",
   "mod.gutters.bench.intro": "Рисунок: 50 gutter, 40 downspout, 150 подписей. Нажмите «Начать» и не трогайте экран около 20 секунд.",

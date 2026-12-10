@@ -56,6 +56,15 @@ exports.run = async (h) => {
 
   // before work: no photo before — a warning, not a lock
   await pairOrder("visit-main-work", "«На месте»");
+  // #4114 п.2 (DS §12.13.0 ч.4): from 820 the visit's step pair (no sum card) is not wider than a form (560), on the left edge;
+  // on the phone — the whole column
+  {
+    const vw = p.viewportSize().width;
+    const box = await p.getByTestId("visit-summary-pair").locator("visible=true").first().boundingBox();
+    h.expect(box, "the summary's pair box is there");
+    if (vw >= 820) h.expect(box.width <= 561, `${vw}: the pair is not wider than 560 (${Math.round(box.width)})`);
+    else h.expect(box.width > 300, `${vw}: the phone — the pair the whole column (${Math.round(box.width)})`);
+  }
   // DS: the main step «Начать» of the work card (visit-main-work)
   const next = p.getByTestId("visit-main-work").locator("visible=true").first();
   h.expect(await next.isEnabled(), "«Начать» is not locked without photos");

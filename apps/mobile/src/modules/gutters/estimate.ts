@@ -12,7 +12,7 @@
  * A line without `source` (typed by hand, or re-picked from the price list on an old phone) is the person's own: never
  * changed, never removed; a part whose price-list item such a line already uses is not added again.
  */
-import { dec, jobLineQty, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
+import { dec, jobLineQty, lineTotal, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
 import { findPriced, matchKey, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
@@ -111,6 +111,16 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
       },
     };
   });
+}
+
+/**
+ * The measurement card's «Итого по замеру» (#4133): the estimate's own lines from the same parts (`linesFromParts`), summed by the
+ * engine (rule 8) — never sample rates. A part with no price in the company's list («нет цены» in the estimate) is not in the sum;
+ * `noPrice` counts those lines. Was `listPreview` with sample rates: the card said $310.58 while the estimate came out $0.00.
+ */
+export function measurementTotal(parts: readonly PartQty[], catalog: readonly CatalogItem[]): { totalCents: number; noPrice: number } {
+  const lines = linesFromParts(parts, catalog, () => "", () => "");
+  return { totalCents: lines.reduce((s, l) => s + lineTotal(l), 0), noPrice: lines.filter((l) => l.source?.noPrice).length };
 }
 
 /** what a person changed in a module line since the module wrote it; a quantity that is not a number counts as changed

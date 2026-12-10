@@ -11,11 +11,10 @@
  * «insert, or nothing if it is there» (catalog.save onlyNew): a second press, a second phone, the queue sending twice —
  * one item, and a price someone already set is never overwritten by the test one.
  */
-import { bendOf, computeGutterParts, DEFAULT_GUTTER_RULES, gutterPreview, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
+import { bendOf, computeGutterParts, DEFAULT_GUTTER_RULES, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
 import type { DictKey } from "@/i18n";
-import { catalogUnitPrice } from "@/features/estimateDoc";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import { TEST_RATES } from "./canvas/testRates";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
@@ -357,20 +356,6 @@ export const bindItem = (it: CatalogItem, p: Pick<PartQty, "key" | "kind" | "att
 
 /* ---------- the $ under the drawing ---------- */
 
-/**
- * The $ under the drawing from the company's list (M7d): a part with an item takes its price, the rest the sample rate.
- * No «test» flag (#3344, rule 9: founder 16.11 «Нигде нет её. Надписи этой») — nothing on a screen may say a price is a test one.
- */
-export function listPreview(parts: readonly PartQty[], catalog: readonly CatalogItem[], rates: PreviewRates = TEST_RATES) {
-  const priced = catalog.filter(live);
-  const r = gutterPreview(parts, rates, (p) => {
-    const it = findPriced(priced, p).it;
-    if (!it) return undefined;
-    // the core's price of an item (a material: cost × supplier tax × markup, as the estimate's line from the list)
-    return catalogUnitPrice(it);
-  });
-  return r;
-}
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 

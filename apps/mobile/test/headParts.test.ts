@@ -74,3 +74,21 @@ describe("ContactRow: a press on a circle (#4015 PR 6)", () => {
     expect([opened, taken]).toEqual([[], [a]]);
   });
 });
+
+// #4114 п.2 (DS §12.13.0 ч.4): from 820 a step without the sum's card is not wider than a form; in the card — the card's width
+describe("summaryPairMax (#4114)", () => {
+  it("wide + no card → formMax 560; in the card or on the phone → the whole width", async () => {
+    const { summaryPairMax } = await import("../src/ui/headSummaryRule");
+    const { layout } = await import("@octo/design-tokens");
+    expect(layout.formMax).toBe(560);
+    expect(summaryPairMax({ wide: true, plate: false, formMax: layout.formMax })).toBe(560);
+    expect(summaryPairMax({ wide: true, plate: true, formMax: layout.formMax })).toBeUndefined();
+    expect(summaryPairMax({ wide: false, plate: false, formMax: layout.formMax })).toBeUndefined();
+  });
+  it("HeadSummary wraps its pair in that width (`<testID>-pair`)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../src/ui/headSummary.tsx", import.meta.url), "utf8");
+    expect(src).toMatch(/summaryPairMax\(\{ wide, plate: parts\.plate, formMax: layout\.formMax \}\)/);
+    expect(src).toMatch(/testID=\{`\$\{testID\}-pair`\} style=\{pairMax \? \{ maxWidth: pairMax/);
+  });
+});

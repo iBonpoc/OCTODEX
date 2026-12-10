@@ -1,10 +1,11 @@
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { layout, space } from "@octo/design-tokens";
+import { useDevice } from "@/theme/ThemeProvider";
 import { ButtonPair } from "./pairs";
 import { T, type IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
 import { Card } from "./surfaces";
-import { headSummaryParts, stepWords } from "./headSummaryRule";
+import { headSummaryParts, stepWords, summaryPairMax } from "./headSummaryRule";
 
 type Step = { label: string; onPress: () => void; testID: string; icon?: IconKey; disabled?: boolean; outline?: boolean };
 
@@ -42,7 +43,9 @@ export function HeadSummary({
   pairTestID?: string;
   testID: string;
 }) {
+  const { wide } = useDevice();
   const parts = headSummaryParts({ figure, main, second, filledBelow });
+  const pairMax = summaryPairMax({ wide, plate: parts.plate, formMax: layout.formMax });
   if (!parts.shown) return null;
   const body = (
       <View testID={testID} style={{ gap: space[3] }}>
@@ -66,6 +69,10 @@ export function HeadSummary({
           </View>
         ) : null}
         {main ? (
+          // DS §12.13.0 ч.4 (#4114 п.2): from 820 a step WITHOUT the sum's card is not wider than a form (`layout.formMax` 560), on
+          // the left edge — two halves of ~330 and one yellow strip of ~670 across the column read as a banner, not a button; inside
+          // the sum's card the card bounds the row (design-review 10.12); the phone keeps the whole width
+          <View testID={`${testID}-pair`} style={pairMax ? { maxWidth: pairMax, width: "100%" } : undefined}>
           <ButtonPair
             fill
             layoutLabels={layoutLabels?.map(stepWords)}
@@ -75,6 +82,7 @@ export function HeadSummary({
             equal={parts.equal}
             testID={pairTestID}
           />
+          </View>
         ) : null}
       </View>
   );

@@ -151,9 +151,12 @@ export function Press({
   visibleHeight,
   disabled,
   containerStyle,
+  undimmed,
   ...rest
 }: Omit<PressableProps, "style" | "children"> & {
   children: ReactNode;
+  /** off without `dimOpacity`: the control draws its own off look (`Button idle`, #4120) */
+  undimmed?: boolean;
   style?: StyleProp<ViewStyle>;
   /** layout style for the outer touch target (flex, alignSelf) */
   containerStyle?: StyleProp<ViewStyle>;
@@ -180,7 +183,7 @@ export function Press({
       }}
     >
       {webPad ? <View testID="press-hit-zone" style={{ position: "absolute", top: -webPad, bottom: -webPad, left: -webPad, right: -webPad }} /> : null}
-      <Animated.View style={[a, style, disabled ? { opacity: component.dimOpacity } : null]}>{children}</Animated.View>
+      <Animated.View style={[a, style, disabled && !undimmed ? { opacity: component.dimOpacity } : null]}>{children}</Animated.View>
     </Pressable>
   );
 }
