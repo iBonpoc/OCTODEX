@@ -3809,8 +3809,10 @@ export const es: Dict = {
   "mod.gutters.draw.gripHint": "Suelte en un borde: abajo, izquierda o derecha",
   "mod.gutters.draw.moneyCaption": "Total del dibujo",
   "mod.gutters.draw.totalNote": "Aproximado: las piezas del dibujo a los precios de la empresa. El total exacto está en el presupuesto.",
-  // #4133: the card's total leaves out a part with no price (the estimate's «нет цены»), and says how many
-  "mod.gutters.view.noPriceN": "Sin precio: {n} — fuera del total",
+  // #3459: the measurement card warns before the estimate — those who set prices / the technician
+  "mod.gutters.view.noPriceTitle": "Sin precio en el presupuesto: {n}",
+  "mod.gutters.view.noPriceHint": "El presupuesto sale sin ellas. Los precios se ponen en la lista de la empresa.",
+  "mod.gutters.view.noPriceTech": "La oficina pone los precios.",
   "mod.gutters.bench.action": "Prueba de velocidad",
   "mod.gutters.bench.title": "Prueba de velocidad del lienzo",
   "mod.gutters.bench.intro": "Dibujo: 50 tramos, 40 bajantes, 150 etiquetas. Toque «Iniciar» y no toque la pantalla unos 20 segundos.",
