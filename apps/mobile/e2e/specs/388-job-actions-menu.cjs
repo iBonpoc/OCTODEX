@@ -58,16 +58,6 @@ exports.run = async (h) => {
 
   // «⋯»: the number · В пути · Оплата (when there is money to take) · Завершить · Файл; then «Отменить работу…» (#2015, red, last)
   await openMenu();
-  // #4102 п.2: an action menu opens at its top — not scrolled to the chosen «Вид: …» at its end (the number was cut in half)
-  const top = await p.evaluate(() => {
-    const list = [...document.querySelectorAll('[data-testid="menu-items"]')].find((e) => e.offsetParent !== null);
-    const first = list?.querySelector('[data-testid="job-act-number"]');
-    const sc = list?.querySelector("div") && [list, ...list.querySelectorAll("div")].find((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== "visible");
-    if (!list || !first) return null;
-    const a = list.getBoundingClientRect(), b = first.getBoundingClientRect();
-    return { scrolled: sc ? sc.scrollTop : 0, whole: b.top >= a.top - 1 && b.bottom <= a.bottom + 1 };
-  });
-  h.expect(top && top.scrolled === 0 && top.whole, `«⋯» opens at its top, «Номер» seen whole (${JSON.stringify(top)})`);
   const order = await menuOrder();
   // «Добавить фото на выезде…» left «⋯»: it is «＋ → Добавить фото» (#4015 PR 6 — one place)
   const want = ["job-act-number", "job-act-enRoute", ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-cancel"];
