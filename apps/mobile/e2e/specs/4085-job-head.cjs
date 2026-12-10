@@ -45,7 +45,9 @@ exports.run = async (h) => {
   h.expect(/^\$[\d,]+$/.test(figure), `${w}: the summary says the contract in whole dollars (${figure})`);
   h.expect(!sub.includes(figure), `${w}: the sum is not under the name`);
   const now = (await tid("job-now").innerText()).replace(/\n/g, " ");
-  h.expect(/Оплачено \$[\d,]+/.test(now) && /(Остаток|Клиенту) \$[\d,]+/.test(now), `${w}: «Оплачено · Остаток» on the summary's line (${now})`);
+  h.expect(/(Оплачено \$[\d,]+|Не оплачено)/.test(now) && /(Остаток|Клиенту) \$[\d,]+/.test(now), `${w}: «Оплачено · Остаток» on the summary's line (${now})`);
+  // #4102 п.6а: nothing came in — «Не оплачено», never «Оплачено $0»
+  h.expect(!/Оплачено \$0(?![\d,])/.test(now), `${w}: no «Оплачено $0» in the summary (${now})`);
   const sum = await tid("job-now").boundingBox();
   const start = await tid("job-next-start").boundingBox();
   h.expect(start.y >= sum.y - 1 && start.y + start.height <= sum.y + sum.height + 1, `${w}: «Начать выезд» stands in the summary`);

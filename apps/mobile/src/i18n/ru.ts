@@ -3039,6 +3039,8 @@ export const ru = {
   "ds.btn.iconButton": "Позвонить",
   "ds.btn.iconButtonActive": "Избранное",
   "ds.btn.toggle": "Нажмите: включена / выключена",
+  "ds.btn.iconTurn": "Компас, значок повёрнут",
+  "ds.btn.iconTurnNote": "iconTurn — значок повёрнут на угол вида (компас чертежа). Нажмите: 36° / 0°",
   "ds.btn.fabNote": "«＋» в шапке на всех ширинах: круг {h} без слова",
   "empty.filter": "В этом отборе пусто",
   "empty.filterReset": "Сбросить фильтр",
@@ -6366,6 +6368,8 @@ export const ru = {
   "c4045.ds.nestHint": "Внутренний угол = внешний − отступ, не меньше 4: в карточке 22 − 16 = 6, в шторке 24 − 16 = 8, в записи списка 14 − 12 → 4. Капсулы и круги — без правила.",
   "c4045.ds.nestInner": "Ячейка в карточке — угол 6",
   "c4045.ds.nestDeep": "В ячейке — угол 4",
+  // #4102 п.6а: the job's summary when nothing came in yet — not «Оплачено $0»
+  "ds4102.notPaid": "Не оплачено",
 } as const;
 
 export type DictKey = keyof typeof ru;

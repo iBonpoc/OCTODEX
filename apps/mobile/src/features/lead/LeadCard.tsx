@@ -209,7 +209,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
     ...(src?.kind === "marketplace" ? [{ key: "answered", label: t("proto.leads.answered"), icon: "check" as const, testID: "lead-answered" }] : []),
     ...(step === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
-    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, testID: "lead-act-close" }] : []),
+    // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
+    ...(open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {

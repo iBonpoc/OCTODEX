@@ -3040,6 +3040,8 @@ export const es: Dict = {
   "ds.btn.iconButton": "Llamar",
   "ds.btn.iconButtonActive": "Favorito",
   "ds.btn.toggle": "Pulsa: activado / desactivado",
+  "ds.btn.iconTurn": "Brújula, icono girado",
+  "ds.btn.iconTurnNote": "iconTurn — el icono girado según el ángulo de la vista (brújula de un dibujo). Pulsa: 36° / 0°",
   "ds.btn.fabNote": "«＋» en el encabezado en todos los anchos: un círculo de {h}, sin palabra",
   "empty.filter": "Nada en este filtro",
   "empty.filterReset": "Restablecer filtro",
@@ -6365,4 +6367,6 @@ export const es: Dict = {
   "c4045.ds.nestHint": "Esquina interior = exterior − margen, al menos 4: en una tarjeta 22 − 16 = 6, en una hoja 24 − 16 = 8, en un registro de lista 14 − 12 → 4. Cápsulas y círculos no siguen la regla.",
   "c4045.ds.nestInner": "Una celda en una tarjeta — esquina 6",
   "c4045.ds.nestDeep": "Dentro de la celda — esquina 4",
+  // #4102 п.6а: the job's summary when nothing came in yet — not «Оплачено $0»
+  "ds4102.notPaid": "Sin pagar",
 };

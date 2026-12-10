@@ -373,7 +373,8 @@ export default function JobScreen() {
         figs
           ? [
               headRest,
-              `${t("cl6.money.paid")} ${moneyWhole(figs.paid)}`,
+              // #4102 п.6а: nothing came in — «Не оплачено», not «Оплачено $0»
+              figs.paid > 0 ? `${t("cl6.money.paid")} ${moneyWhole(figs.paid)}` : t("ds4102.notPaid"),
               // #3867 (design review п.2): an open credit note — the client is owed, not «Остаток $0»
               owedToClient > 0 ? `${t("cn.owedToClient")} ${moneyWhole(owedToClient)}` : `${t("w2b.client.left")} ${moneyWhole(figs.remaining)}`,
             ]
