@@ -1,22 +1,29 @@
 /**
  * #1092 (founder 11.11: «замеры в дюймах хранить с точностью до 1/16»): lengths are kept and shown to 1/16″. Odd sixteenths
- * are text («3/16»), the eighths keep their glyph (⅜); old data in eighths reads and shows as it did; 11 15/16″ stays,
+ * and eighths alike are digits («3/16», «3/8» — #3950/#3974: no glyphs); old data in eighths reads and shows as it did; 11 15/16″ stays,
  * 11 31/32″ is a foot.
  */
 import { describe, expect, it } from "vitest";
-import { fmtLen, ftIn } from "../src/modules/gutters/canvas/format";
+import { fmtLen, fracLabel, ftIn } from "../src/modules/gutters/canvas/format";
 import { setLength } from "../src/modules/gutters/canvas/edit";
 import { oneIn, tapeIn, unitFields } from "../src/modules/gutters/canvas/attrs";
 import { fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { sixteenth, type Drawing } from "../src/modules/gutters/geometry";
 
 describe("showing to 1/16″", () => {
-  it("odd sixteenths in text, eighths in glyphs, the whole inch first", () => {
+  it("#3974 (founder 09.12, #3950: «пусть будет цифрами»): every fraction in digits, lowest terms, never a glyph", () => {
+    const all = Array.from({ length: 15 }, (_, i) => fracLabel(i + 1));
+    expect(all).toEqual(["1/16", "1/8", "3/16", "1/4", "5/16", "3/8", "7/16", "1/2", "9/16", "5/8", "11/16", "3/4", "13/16", "7/8", "15/16"]);
+    expect(fracLabel(0)).toBe("");
+    for (let k = 0; k < 16 * 12 * 3; k++) expect(ftIn(k / 16)).not.toMatch(/[¼½¾⅛⅜⅝⅞]/);
+    expect(ftIn(5.5)).toBe("5 1/2″"); // a space between the inches and the fraction (was «5½»)
+  });
+  it("sixteenths and eighths in digits, a space after the whole inch", () => {
     expect(ftIn(0.0625)).toBe("1/16″");
     expect(ftIn(0.1875)).toBe("3/16″");
-    expect(ftIn(0.125)).toBe("⅛″");
+    expect(ftIn(0.125)).toBe("1/8″");
     expect(ftIn(5.1875)).toBe("5 3/16″");
-    expect(ftIn(5.375)).toBe("5⅜″");
+    expect(ftIn(5.375)).toBe("5 3/8″");
     expect(ftIn(12 * 8 + 5.0625)).toBe("8′ 5 1/16″");
     expect(ftIn(12 * 8 + 0.0625)).toBe("8′ 1/16″");
     expect(ftIn(12 * 8)).toBe("8′");
@@ -30,12 +37,12 @@ describe("showing to 1/16″", () => {
   });
   it("inches format: the same fractions on the whole number", () => {
     expect(fmtLen(878.0625, "in")).toBe("878 1/16″");
-    expect(fmtLen(878.5, "in")).toBe("878½″");
+    expect(fmtLen(878.5, "in")).toBe("878 1/2″");
     expect(fmtLen(0.1875, "in")).toBe("3/16″");
     expect(fmtLen(0, "in")).toBe("0″");
   });
   it("old data in eighths shows as it did", () => {
-    for (const [v, s] of [[73 * 12 + 2.5, "73′ 2½″"], [8 * 12 + 9.25, "8′ 9¼″"], [0.875, "⅞″"], [100, "8′ 4″"]] as const) expect(ftIn(v)).toBe(s);
+    for (const [v, s] of [[73 * 12 + 2.5, "73′ 2 1/2″"], [8 * 12 + 9.25, "8′ 9 1/4″"], [0.875, "7/8″"], [100, "8′ 4″"]] as const) expect(ftIn(v)).toBe(s);
   });
   it("metric formats do not change", () => {
     expect(fmtLen(10, "mm")).toBe("254 mm");
@@ -73,7 +80,7 @@ describe("the length window starts from the length as it is (#1181 review Б1/Б
     expect(unitFields(60, "m")).toMatchObject({ one: "1.524" });
     expect(unitFields(60, "in")).toMatchObject({ one: "60" });
   });
-  it("5 3/16″ in the fields: editing another field keeps the sixteenth (the old fields showed 5¼)", () => {
+  it("5 3/16″ in the fields: editing another field keeps the sixteenth (the old fields showed 5 1/4)", () => {
     const f = unitFields(36 + 5.1875, "ftin");
     expect(f.ft).toBe("3");
     expect(f.e16).toBe(3);

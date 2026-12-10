@@ -465,8 +465,6 @@
   --c-drawing-story-1: #A0327A;
   --c-drawing-story-2: #7A3DB8;
   --c-drawing-story-3: #0B6E50;
-  --c-tape-mark-fill: #E2C15E;
-  --c-tape-mark-text: #1C1A12;
   --c-tape-value: #9A2C22;
   color-scheme: light;
 }
@@ -540,8 +538,6 @@
     --c-drawing-story-1: #FF8FD0;
     --c-drawing-story-2: #D59BFF;
     --c-drawing-story-3: #7CEBC6;
-    --c-tape-mark-fill: #E2C15E;
-    --c-tape-mark-text: #1C1A12;
     --c-tape-value: #F09A90;
     color-scheme: dark;
   }
@@ -615,8 +611,6 @@
   --c-drawing-story-1: #FF8FD0;
   --c-drawing-story-2: #D59BFF;
   --c-drawing-story-3: #7CEBC6;
-  --c-tape-mark-fill: #E2C15E;
-  --c-tape-mark-text: #1C1A12;
   --c-tape-value: #F09A90;
   color-scheme: dark;
 }

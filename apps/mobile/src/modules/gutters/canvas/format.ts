@@ -1,17 +1,25 @@
 /** lengths are kept and shown to 1/16″ (founder 11.11: «хранить с точностью до 1/16»); old data is in eighths, which fit */
 export const DENOM = 16;
-const EIGHTHS = ["", "⅛", "¼", "⅜", "½", "⅝", "¾", "⅞"] as const;
-/** a fraction in sixteenths (1–15): a glyph for the eighths (⅜), text for the odd ones («3/16») — no glyph exists for those */
-export const fracLabel = (k16: number) => (k16 % 2 === 0 ? EIGHTHS[k16 / 2] ?? "" : `${k16}/16`);
-/** whole inches and a fraction written together: 5½, 5 3/16, ½, 3/16, 5 */
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/**
+ * A fraction in sixteenths (1–15) in digits, lowest terms: «1/2», «3/8», «3/16»; «» at 0. Digits everywhere (founder 09.12.2026, #3950:
+ * «Дроби на рулетке. Ну, пусть будет цифрами»; #3974, DS §11 п.20) — no glyphs ½ ⅜: one record with the length window and the keys.
+ * The core has its own copy for the documents (`fracDigits`, `features/estimateDoc.ts`): the module does not import the core.
+ */
+export const fracLabel = (k16: number): string => {
+  const k = Math.round(k16) % DENOM;
+  if (k <= 0) return "";
+  const g = gcd(k, DENOM);
+  return `${k / g}/${DENOM / g}`;
+};
+/** whole inches and a fraction, a space between: 5 1/2, 5 3/16, 1/2, 3/16, 5 */
 const mixed = (whole: number, k16: number) => {
   const f = fracLabel(k16);
   if (!f) return String(whole);
-  if (!whole) return f;
-  return f.length === 1 ? `${whole}${f}` : `${whole} ${f}`;
+  return whole ? `${whole} ${f}` : f;
 };
 
-/** A length in inches as a contractor in the US writes it, to 1/16″: 12′ 6″, 8′, 9″, 8′ 9¼″, 8′ 9 3/16″ (rule 7: US formats). */
+/** A length in inches as a contractor in the US writes it, to 1/16″: 12′ 6″, 8′, 9″, 8′ 9 1/4″, 8′ 9 3/16″ (rule 7: US formats). */
 export function ftIn(inches: number): string {
   const e = Math.max(0, Math.round(inches * DENOM));
   const n = Math.floor(e / DENOM);

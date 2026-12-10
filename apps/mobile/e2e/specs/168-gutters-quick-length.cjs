@@ -114,11 +114,14 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "3/8", "the tape pulled six marks (three eighths): ⅜");
   h.expect((await field("quick-length-ft").inputValue()) === ft0 && (await field("quick-length-in").inputValue()) === in0, "the feet and inches stay");
   await h.shot("tape");
-  // the arrows step one mark (1/16″): ⅜ → 7/16 → ⅜; the big value above follows
-  await tid("quick-length-tape-more").getByRole("button").click();
+  // #3917: no arrows ‹ › under the tape (mock-up v3) — one mark (1/16″) is a key on the tape (VoiceOver: «adjustable», increment/decrement);
+  // ⅜ → 7/16 → ⅜; the big value above follows
+  h.expect((await tid("quick-length-tape-more").count()) === 0 && (await tid("quick-length-tape-less").count()) === 0, "no arrows under the tape (#3917)");
+  await tid("quick-length-tape").focus();
+  await p.keyboard.press("ArrowRight");
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "7/16", "→ one mark longer: 7/16");
   h.expect(/6 7\/16″/.test(await tid("quick-length-tape").getAttribute("data-value")), "the big value says 6 7/16″");
-  await tid("quick-length-tape-less").getByRole("button").click();
+  await p.keyboard.press("ArrowLeft");
   await waitFor(async () => (await tid("quick-length-frac").locator("input").inputValue()) === "3/8", "← one mark shorter: ⅜");
   // the tape says the whole length at every inch: «25′ 6″», «25′ 7″» … (founder 09.11)
   const marks = await tid("quick-length-tape").locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
@@ -188,15 +191,16 @@ exports.run = async (h) => {
     await pickUnit("мм");
     await field("quick-length-mm").fill("1000");
     // the metric tape: millimetre marks — two marks longer, 1002 mm in the field; back
-    await tid("quick-length-tape-more").getByRole("button").click();
-    await tid("quick-length-tape-more").getByRole("button").click();
+    await tid("quick-length-tape").focus();
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("ArrowRight");
     await waitFor(async () => (await field("quick-length-mm").inputValue()) === "1002", "the mm tape: two marks → 1002 mm");
     h.expect(/1,002 мм/.test(await tid("quick-length-tape").getAttribute("data-value")), "the big value says 1,002 mm");
     await field("quick-length-mm").fill("1000");
     await tid("quick-length-apply").getByRole("button").click();
     await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 39.375), "1000 mm → 39⅜″");
     // metres too (founder 09.11): 3 m → 118⅛″
-    const lab3 = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: "3′ 3⅜″" }).first().boundingBox();
+    const lab3 = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: "3′ 3 3/8″" }).first().boundingBox();
     await p.mouse.click(lab3.x + lab3.width / 2, lab3.y + lab3.height / 2);
     await tid("quick-length").waitFor({ timeout: 5000 });
     await pickUnit("м");
@@ -206,7 +210,7 @@ exports.run = async (h) => {
     await tid("quick-length-apply").getByRole("button").click();
     await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 118.125), "3 m → 118⅛″");
     // the label again, «Отменить» there changes nothing
-    const lab2 = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: "9′ 10⅛″" }).first().boundingBox();
+    const lab2 = await p.getByTestId("draw-svg").first().locator('[id^="lbl-len:"]').filter({ hasText: "9′ 10 1/8″" }).first().boundingBox();
     await p.mouse.click(lab2.x + lab2.width / 2, lab2.y + lab2.height / 2);
     await tid("quick-length").waitFor({ timeout: 5000 });
     await tid("quick-length-cancel").getByRole("button").click();
@@ -237,7 +241,7 @@ exports.run = async (h) => {
     await field("attr-length-mm").fill("3000");
     await waitFor(async () => (await runs()).some((r) => r.geom?.lengthIn === 118.125), "the column: 3000 mm → 118⅛″");
     await pickUnit("фут + дюйм", "attr-length");
-    await tapLabel("9′ 10⅛″");
+    await tapLabel("9′ 10 1/8″");
     h.expect((await runs()).length === 4 && (await runs()).some((r) => r.geom?.lengthIn === 118.125), "a label tapped changes nothing");
   }
 
