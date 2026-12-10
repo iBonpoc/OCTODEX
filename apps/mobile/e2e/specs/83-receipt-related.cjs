@@ -3,7 +3,6 @@
  * - office: receipt → «Счёт INV-…» → invoice → «Работа JOB-…» → job; the invoice also links «Клиент …» → client and its estimate;
  * - the technician on an invoice of a job: no estimate link (company money).
  */
-const { objOpenHead } = require("../objectScreen.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -28,8 +27,8 @@ exports.run = async (h) => {
   await p.waitForTimeout(700);
   h.expect(p.url().endsWith(`/invoice/${inv.id}`), `receipt → its invoice (${p.url()})`);
 
-  // invoice → job, client, estimate: v2 — «Связано» is in the header's panel, opened by «⌄»
-  await objOpenHead(p, "invoice-head");
+  // invoice → job, client, estimate: «Связано» is at the end of the invoice (DS §12.13.0, #4015 PR 4 — the head has no «⌄»)
+  await row("job").first().waitFor({ timeout: 8000 });
   // #3065: «Связано» is the same group of rows here — by testID
   if (job.estimateId) h.expect((await row("estimate").count()) === 1, "office: the invoice links its estimate");
   h.expect((await row("job").first().innerText()).includes(job.number ?? job.title), "invoice: «Работа JOB-…»");
@@ -37,7 +36,7 @@ exports.run = async (h) => {
   await p.waitForTimeout(700);
   h.expect(p.url().endsWith(`/job/${job.id}`), `invoice → its job (${p.url()})`);
   await h.go(`/invoice/${inv.id}`);
-  await objOpenHead(p, "invoice-head");
+  await row("customer").first().waitFor({ timeout: 8000 });
   h.expect((await row("customer").first().innerText()).includes(cust.name), "invoice: the client by name");
   await row("customer").first().click();
   await p.waitForTimeout(700);
@@ -46,8 +45,8 @@ exports.run = async (h) => {
   // technician: no estimate (money)
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go(`/invoice/${inv.id}`);
-  // the invoice of a job of his — its screen (open «⌄» to read «Связано»); not his — «нет доступа», no links at all
+  // the invoice of a job of his — its screen («Связано» at its end); not his — «нет доступа», no links at all
   await p.locator('[data-testid="invoice-screen"], [data-testid="no-access"]').locator("visible=true").first().waitFor({ timeout: 8000 });
-  if (await p.getByTestId("invoice-screen").locator("visible=true").count()) await objOpenHead(p, "invoice-head");
+  if (await p.getByTestId("invoice-screen").locator("visible=true").count()) await row("job").first().waitFor({ timeout: 8000 });
   h.expect((await row("estimate").count()) === 0, "tech: no estimate link on the invoice");
 };

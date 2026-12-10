@@ -62,6 +62,11 @@ export interface ObjectScreenProps<S extends string> {
   statusLine?: boolean | "stack";
   /** what stands under the header instead of the quick actions row (макет 4 «Выезд»: «◷ Идёт · Код … · ☎ ✉ ◎») */
   lead?: ReactNode;
+  /** DS §12.13.0 part 3 (#4015): the person's row (`ContactRow`) right under the header — instead of the quick actions row */
+  contact?: ReactNode;
+  /** DS §12.13.0 part 4 (#4015): the summary (`HeadSummary`: the sum once and the step pair) — instead of `main`; a screen that
+   *  gives it passes its steps there, not as `main` / `second` (they would stand twice: in the pair and in «⋯») */
+  summary?: ReactNode;
   /** the open section's content */
   children: ReactNode;
   more: MoreAction;
@@ -155,8 +160,10 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
         ) : null}
         {p.lead ? <HeaderFade>{p.lead}</HeaderFade> : null}
       </View>
+      {/* 820/1280: the head's row and summary keep a form's width (DS §12.13.0 «Ширины»: шапка ≤ 560) */}
+      {p.contact ? <View style={{ maxWidth: screenLayout.formMax }}>{p.contact}</View> : null}
       {p.now ?? null}
-      {below || underStrip ? null : step}
+      {p.summary ? <View style={{ maxWidth: screenLayout.formMax }}>{p.summary}</View> : below || underStrip ? null : step}
     </View>
   );
   // v2 «Объект»: the name 30 | the rule | two lines; a client's «⌄» (the header has a panel) after the name

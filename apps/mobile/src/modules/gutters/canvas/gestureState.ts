@@ -63,6 +63,8 @@ export function pinchFrame(st: LiveState, e: { scaleChange: number; numberOfPoin
   if (e.numberOfPointers < 2) return closeSegment(st);
   st.seg = true;
   if (jump) return null; // the first frame after the count changed: its delta is the jump
+  // a broken frame (#1290 п.4: NaN, Infinity, ≤ 0 — a web event with no distance) is skipped: one wrong frame would leave the view NaN
+  if (!(e.scaleChange > 0) || !Number.isFinite(e.scaleChange) || !Number.isFinite(e.focalX) || !Number.isFinite(e.focalY)) return null;
   let k = e.scaleChange;
   if (lim) {
     // a soft stop at the limit of the scale: up to OVERSHOOT past it the scale gives way (the further, the less), no further
@@ -89,6 +91,7 @@ export function panFrame(st: LiveState, e: { changeX: number; changeY: number; n
   if (e.numberOfPointers < need) return closeSegment(st);
   st.seg = true;
   if (jump) return null;
+  if (!Number.isFinite(e.changeX) || !Number.isFinite(e.changeY)) return null; // a broken frame is skipped (#1290 п.4)
   st.Tx += e.changeX;
   st.Ty += e.changeY;
   return null;

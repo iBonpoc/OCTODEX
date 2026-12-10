@@ -67,7 +67,8 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     const t = { S, Tx, Ty };
     const z = now.current.zoom;
     const raw = bk > 0 ? commitRef({ k: bk, ox: box, oy: boy }, t, sent.current) : commitRef(now.current.view, t, []);
-    const v = z ? clampView(raw, z.lim, z.viewport) : raw;
+    // the scale before the gesture: a view already past a limit is not pulled in by a pan (#1290 п.5)
+    const v = z ? clampView(raw, z.lim, z.viewport, bk > 0 ? bk : now.current.view.k) : raw;
     pending.current.push({ view: v, ref: raw });
     now.current.onView(v);
   };
