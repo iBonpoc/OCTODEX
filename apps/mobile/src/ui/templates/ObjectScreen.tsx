@@ -166,7 +166,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       </View>
       {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their
           right edges are one line on 820 (a form's 560 stayed only for the quick actions row above) */}
-      {p.contact ?? null}
+      {aside ? null : p.contact ?? null}
       {/* the summary (part 4) before the «now» card: the visit's step pair at the top, over its work card (#4015 PR 7б) */}
       {p.summary ? (aside ? null : p.summary) : null}
       {p.now ?? null}
@@ -183,7 +183,9 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       : undefined,
   };
   const bar = below && p.main ? <MainStep placement="bar" main={p.main} /> : null;
-  const side = aside ? { node: p.summary, testID: `${p.testID}-side` } : undefined;
+  // DS §12.12 «Десктоп» (#4114 п.1): the right column is the summary — the person's row (☎ · SMS · маршрут) over the money and the
+  // step; it moves there, not repeated on the left (the column under a lone «Итого» stood empty)
+  const side = aside ? { node: <>{p.contact ?? null}{p.summary}</>, testID: `${p.testID}-side` } : undefined;
   return { right, tabs, top, head, under: (underStrip ? step : null) as ReactNode, bar, side };
 }
 
