@@ -6387,7 +6387,7 @@ export const en: Dict = {
   "ds4102.notPaid": "Not paid",
   // #4134: the estimate without prices — the banner, the total, the line («Одна ДС» №17)
   "est.np.title": "No price in the estimate: {n}",
-  "est.np.hint": "The estimate can’t go out while lines have no price. A part not needed — quantity 0.",
+  "est.np.hint": "The estimate can’t go out while lines have no price. Part not needed — set its quantity to 0.",
   "est.np.tech": "The office sets prices.",
   "est.np.action": "Set prices",
   "est.np.total": "No price",

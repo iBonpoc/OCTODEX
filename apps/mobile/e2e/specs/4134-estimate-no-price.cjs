@@ -5,7 +5,8 @@
  *   «Поставить цены» → the editor; «Отправить клиенту» and «Подписать здесь» stand greyed in place; each line says «Без цены»
  *   and its quantity, without «× $0.00»; the document's total «Без цены»;
  * - С2 some lines without a price: the engine's total and «без цены: 1 — не в сумме» under it (the summary and the document);
- * - С3 the technician: the banner is info «Цены ставит офис», no action.
+ * - С3 the technician: the banner is info «Цены ставит офис», no action;
+ * - in a narrow column (≤ 360, the right column on 1280) the banner's action stands under its words (DS Б9).
  * The core reads only the source flags — the estimates are seeded, no module needed. By testID; waits on what it checks.
  */
 const DB_KEY = "octo.db.v5";
@@ -44,6 +45,9 @@ exports.run = async (h) => {
   const sb = await tid("est-summary").first().boundingBox();
   const bb = await tid("est-noprice").first().boundingBox();
   h.expect(sb && bb && bb.y >= sb.y + sb.height - 1, "С1 the banner is under the summary");
+  // a narrow column (the right column 360 on 1280): the action under the words, the words the whole width (DS Б9, #4134)
+  const act = await tid("est-noprice").first().getByRole("button").boundingBox();
+  if (bb && bb.width <= 360) h.expect(act && act.y >= bb.y + 40, `С1 in a narrow column the action is under the words (${bb.width}px)`);
   h.expect(await off("est-send"), "С1 «Отправить клиенту» is greyed");
   if ((await tid("est-sign-here").count()) > 0) h.expect(await off("est-sign-here"), "С1 «Подписать здесь» is greyed");
   for (const id of ["a1", "a2", "a3"]) {

@@ -496,7 +496,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       label={t("ue.total")}
       figure={shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents)}
       note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, e.depositCents && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
-      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID, disabled: heldStep(main.testID) } : null}
+      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID, idle: heldStep(main.testID) } : null}
       second={second ? { label: second.label, onPress: second.onPress, testID: second.testID, disabled: heldStep(second.testID) } : null}
       filledBelow={onSign}
       // the second is «Подписать здесь» on «Смета» and «Смета» on «Подпись на месте»: one layout for both, the strip stands still

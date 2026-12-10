@@ -7,7 +7,9 @@ import type { IconAction } from "./templates/types";
 import { Card } from "./surfaces";
 import { headSummaryParts, stepWords, summaryPairMax } from "./headSummaryRule";
 
-type Step = { label: string; onPress: () => void; testID: string; icon?: IconKey; disabled?: boolean; outline?: boolean };
+/** `idle` (#4134): the main step that cannot be done yet — the grey cell of `Button idle` (DS §7.4) in both themes; a plain
+ *  `disabled` main keeps its dimmed yellow (busy) and reads as live in the dark theme (design-review) */
+type Step = { label: string; onPress: () => void; testID: string; icon?: IconKey; disabled?: boolean; idle?: boolean; outline?: boolean };
 
 /**
  * HeadSummary — part 4 of the one head of every object screen (DS §12.13, #4015): the key figure ONCE (its word 13 `mut`, the sum
@@ -76,7 +78,7 @@ export function HeadSummary({
           <ButtonPair
             fill
             layoutLabels={layoutLabels?.map(stepWords)}
-            main={{ label: stepWords(main.label), onPress: main.onPress, icon: main.icon, variant: parts.mainVariant, disabled: main.disabled, testID: main.testID }}
+            main={{ label: stepWords(main.label), onPress: main.onPress, icon: main.icon, variant: parts.mainVariant, disabled: main.disabled, idle: main.idle, testID: main.testID }}
             second={second ? { label: stepWords(second.label), onPress: second.onPress, icon: second.icon, variant: "secondary", disabled: second.disabled, testID: second.testID } : null}
             icon={square ?? null}
             equal={parts.equal}

@@ -6388,7 +6388,7 @@ export const ru = {
   "ds4102.notPaid": "Не оплачено",
   // #4134: the estimate without prices — the banner, the total, the line («Одна ДС» №17)
   "est.np.title": "Без цены в смете: {n}",
-  "est.np.hint": "Смету не отправить, пока у строк нет цены. Деталь не нужна — количество 0.",
+  "est.np.hint": "Смету не отправить, пока у строк нет цены. Деталь не нужна — поставьте количество 0.",
   "est.np.tech": "Цены ставит офис.",
   "est.np.action": "Поставить цены",
   "est.np.total": "Без цены",

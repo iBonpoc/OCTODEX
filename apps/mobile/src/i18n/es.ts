@@ -6387,7 +6387,7 @@ export const es: Dict = {
   "ds4102.notPaid": "Sin pagar",
   // #4134: the estimate without prices — the banner, the total, the line («Одна ДС» №17)
   "est.np.title": "Sin precio en el presupuesto: {n}",
-  "est.np.hint": "El presupuesto no se envía mientras haya líneas sin precio. Si una pieza no hace falta — cantidad 0.",
+  "est.np.hint": "El presupuesto no se envía mientras haya líneas sin precio. Si una pieza no hace falta, ponga cantidad 0.",
   "est.np.tech": "La oficina pone los precios.",
   "est.np.action": "Poner precios",
   "est.np.total": "Sin precio",
