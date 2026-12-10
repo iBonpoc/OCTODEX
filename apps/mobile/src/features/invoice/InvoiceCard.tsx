@@ -11,7 +11,7 @@ import type { Invoice } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { companyForPortal } from "@/cloud/portal";
 import { invoiceChip } from "@/features/ContractStatement";
-import { invoiceHeadFact, invoiceNext } from "@/features/invoice/invoiceNext";
+import { invoiceHeadFact } from "@/features/invoice/invoiceNext";
 import { invoiceHtml, invoiceMessage, invoicePageToken, paymentHow } from "@/features/docPdf";
 import { docLanguageFor } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
@@ -141,7 +141,6 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
   };
 
-  const next = invoiceNext(inv, lastReminder ? day(lastReminder.at) : undefined, day(inv.dueDate));
   const sent = inv.sentAt ? t("inv.sentOn", { date: day(inv.sentAt) }) : undefined;
   const reminded = lastReminder ? t("proto.money.reason.reminded", { date: day(lastReminder.at) }) : t("proto.money.reason.noReminder");
   // the reason under the main step says why this step, once (the status is the header's)
@@ -191,7 +190,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const number = inv.number ?? "";
   const statusLabel = t(chip.l, chip.p);
   // DS §12.13.0 part 2: the status says the state, the one fact says what next — never the state twice («Просрочен 9 дн · напоминаний не было»)
-  const lastPay = pays.map((p) => p.at).sort().pop();
+  const lastPayment = [...pays].sort((a, b) => a.at.localeCompare(b.at)).pop();
+  const lastPay = lastPayment?.at;
   const fact = invoiceHeadFact(inv, { reminded: lastReminder ? day(lastReminder.at) : undefined, due: day(inv.dueDate), paidOn: lastPay ? day(lastPay) : undefined });
   // DS §12.13.0 part 4: the sum once — what is owed now, or (paid in full) what came in; under it what it is for and, only when they
   // differ from it, the total, what came in, the tax (П7: no sum twice); the steps as a pair, never with the sum on the button
@@ -200,12 +200,15 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       testID="invoice-balance"
       label={t(paid ? "proto.money.paidFull" : "inv.balance")}
       figure={money(paid ? inv.paidCents : balance)}
-      note={[
+      note={(paid
+        ? // paid: how it came in — the day is the head's (design review #4015 PR 4: «Остаток по работе» under a paid sum read as «still owed»)
+          [lastPayment ? t(`pay.${lastPayment.method}` as DictKey) : undefined]
+        : [
         invoiceTitle(inv, t),
         !paid && inv.paidCents > 0 ? `${t("card.fig.total")} ${money(inv.totalCents)}` : undefined,
         !paid && inv.paidCents > 0 ? `${t("inv.paid")} ${money(inv.paidCents)}` : undefined,
         inv.taxCents ? `${t("proto.money.tax")} ${money(inv.taxCents)}` : undefined,
-      ]
+      ])
         .filter(Boolean)
         .join(" · ")}
       main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
@@ -295,7 +298,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         <RelatedBlock of={{ type: "invoice", id: inv.id }} />
         <View testID="invoice-next" style={{ paddingHorizontal: space[1] }}>
           <T v="caption" tone="mut">
-            {[sent, t("money.due", { date: day(inv.dueDate) }), lastReminder ? t("mny.remind.last", { date: day(lastReminder.at) }) : undefined, t(next.key, next.params)].filter(Boolean).join(" · ")}
+            {/* the dates only: what next is the head's line (design review #4015 PR 4 — one fact, one word, once on the screen) */}
+            {[sent, t("money.due", { date: day(inv.dueDate) }), lastReminder ? t("mny.remind.last", { date: day(lastReminder.at) }) : undefined].filter(Boolean).join(" · ")}
           </T>
         </View>
       </View>
@@ -349,7 +353,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     return (
       <>
         {frame({
-          more: <MoreButton items={voiding.item ? [voiding.item] : []} onMore={(k) => (k === "void" ? voiding.pick() : undefined)} testID="invoice-more" />,
+          // the panel's «⋯» is the screen's (crm review #4015 PR 4: it had «Аннулировать…» alone)
+          more: <MoreButton items={moreList} onMore={onMore} testID="invoice-more" />,
           main: summary,
           body: (
             <View style={{ gap: space[3] }}>
