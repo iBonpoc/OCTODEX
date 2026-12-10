@@ -5998,6 +5998,10 @@ export const en: Dict = {
   "k1.wait": "The data is still loading — the changes stay on the phone",
   "oc.est.sentToday": "Sent today · not signed",
   "oc.est.sentAgo": "Sent {n} d ago · not signed",
+  // #4015 PR 5: the estimate head's fact after its status «Отправлена» — the word not said twice
+  "est.head.sentToday": "today · not signed",
+  "est.head.sentAgo": "{n} d ago · not signed",
+  "est.head.sentOn": "{date} · not signed",
   "oc.est.noAnswer": "No answer · {n} d · not signed",
   "oc.est.changedAfterSend": "Changed after sending",
   "oc.client.forInvoices": "For invoices",
