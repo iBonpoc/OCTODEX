@@ -672,6 +672,108 @@ export function moveJoint(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolI
   };
 }
 
+export interface RunMove {
+  drawing: Drawing;
+  /** the step of 45° (its whole degrees) the move is held on, false — free: given back to the next frame (the window's hysteresis) */
+  key: number | false;
+}
+
+/**
+ * A gutter taken by its middle and moved WHOLE (#4099, founder 10.12: «его можно приподнять и перетащить»; spec 33 П35, variant А of
+ * the lead): the gutter keeps its length and direction and goes by the finger's move `delta` from the touch — held on a step of 45° of
+ * the plan (an axis or a diagonal) within the window `tolIn` across it, so a wall is pushed straight out or slid along itself.
+ * Its downspouts go with it. A joined end takes the neighbours along: every end of the same storey at the point (a corner — the
+ * neighbour's near end, a joint of three — all of them) moves with it, every neighbour's far end stays (as `moveCorner`, `moveJoint`);
+ * the chain goes no further (a neighbour's other neighbours do not move). A free end (a cap, an end split by the user) takes nothing.
+ * null — a neighbour would be shorter than MIN_RUN_IN (or longer than MAX_RUN_IN), would swing more than a right angle (turned over),
+ * a corner of two would lie in one line or fold back (under MIN_TURN_DEG), or an end would land on another gutter's end of the storey
+ * (a joint is made only by drawing) — the caller keeps the last frame.
+ */
+export function moveRun(d: Drawing, runId: string, delta: P, held: number | false = false, tolIn: number = SNAP_TOL_DEFAULT_IN): RunMove | null {
+  const run = d.runs.find((r) => r.id === runId);
+  if (!run) return null;
+  // the magnet: the move's direction onto a step of 45° (a held one is left only past the wider window)
+  const dist = Math.hypot(delta[0], delta[1]);
+  let mv: P = delta;
+  let key: number | false = false;
+  if (dist > 0) {
+    const step = Math.PI / 4;
+    const ang = Math.atan2(delta[1], delta[0]);
+    const m = Math.round(ang / step) * step;
+    const diff = Math.abs(((ang - m + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (inWindow(diff, dist, tolIn, held === stepKey(m))) {
+      mv = project([0, 0], [Math.cos(m), Math.sin(m)], delta);
+      key = stepKey(m);
+    }
+  }
+  mv = [Math.round(mv[0]), Math.round(mv[1])];
+  if (mv[0] === 0 && mv[1] === 0) return { drawing: d, key };
+  const moved = (q: P): P => [q[0] + mv[0], q[1] + mv[1]];
+  // who follows each end of the gutter: the ends of the same storey joined at it (none for a free or split end)
+  const followers = ([0, 1] as const).map((e) => (isOpenEnd(run, e) ? [] : jointEnds(d, e ? run.b : run.a, run).filter((x) => x.id !== runId)));
+  const byRun = new Map<string, Set<0 | 1>>();
+  for (const f of followers) for (const x of f) byRun.set(x.id, new Set([...(byRun.get(x.id) ?? []), x.end]));
+  const movedIds = new Set([runId, ...byRun.keys()]);
+  const lenOf = (r: Pick<DrawnRun, "a" | "b">) => Math.round(Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]));
+  const runs: DrawnRun[] = [];
+  for (const r of d.runs) {
+    if (r.id === runId) {
+      runs.push({ ...r, a: moved(r.a), b: moved(r.b) });
+      continue;
+    }
+    const ends = byRun.get(r.id);
+    if (!ends) {
+      runs.push(r);
+      continue;
+    }
+    let n: DrawnRun = { ...r, a: ends.has(0) ? moved(r.a) : r.a, b: ends.has(1) ? moved(r.b) : r.b };
+    if (ends.size < 2) {
+      // a neighbour with one end along: its far end stays, it swings and stretches — never turned over, never too short or too long
+      const len = lenOf(n);
+      if (len < MIN_RUN_IN || len > MAX_RUN_IN) return null;
+      const [ox, oy, nx, ny] = [r.b[0] - r.a[0], r.b[1] - r.a[1], n.b[0] - n.a[0], n.b[1] - n.a[1]];
+      if (ox * nx + oy * ny <= 0) return null;
+      n = { ...n, lengthIn: len };
+    }
+    for (const e of ends) n = closeEnd(n, e);
+    runs.push(n);
+  }
+  // a corner of two stays a corner: the gutter and its neighbour neither in one line nor folded back (as `moveCorner`)
+  for (const [i, f] of followers.entries()) {
+    if (f.length !== 1) continue;
+    const at = moved(i ? run.b : run.a);
+    const own = i ? run.a : run.b;
+    const nb = runs.find((r) => r.id === f[0]!.id)!;
+    const far = f[0]!.end === 0 ? nb.b : nb.a;
+    const [u, v] = [sub2(moved(own), at), sub2(far, at)];
+    const angle = (Math.abs(Math.atan2(cross2(u, v), dot2(u, v))) * 180) / Math.PI;
+    if (angle < MIN_TURN_DEG || 180 - angle < MIN_TURN_DEG) return null;
+  }
+  // never onto another gutter's end of the storey: neither a moved end nor (the other way) a standing end under a moved one
+  const others = d.runs.filter((x) => !movedIds.has(x.id) && sameStory(x, run)).flatMap((x) => [x.a, x.b]);
+  const movedEnds = runs.filter((r) => movedIds.has(r.id)).flatMap((r) => {
+    const ends = r.id === runId ? new Set<0 | 1>([0, 1]) : byRun.get(r.id)!;
+    return [...ends].map((e) => (e ? r.b : r.a));
+  });
+  if (movedEnds.some((q) => others.some((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) <= SAME_POINT_IN))) return null;
+  return {
+    drawing: {
+      ...d,
+      runs,
+      // the gutter's own downspouts ride on it (same length); a neighbour's keep their distance from its far end when its «a» moved
+      downspouts: d.downspouts.map((s) => {
+        const ends = byRun.get(s.runId);
+        if (!ends || ends.size === 2) return s;
+        const was = d.runs.find((x) => x.id === s.runId)!, now = runs.find((x) => x.id === s.runId)!;
+        const n = lenOf(now);
+        const atIn = ends.has(0) ? s.atIn + (n - lenOf(was)) : s.atIn;
+        return { ...s, atIn: Math.min(n, Math.max(0, atIn)) };
+      }),
+    },
+    key,
+  };
+}
+
 /**
  * «Отсоединить Gutter N» of the joint's window (#4096): one gutter's end leaves the joint — split from it (`openEnds`) and set back along
  * its own gutter so it can be seen and taken (`splitCorner`, #1282); the other ends stay joined, the measured length stays.
@@ -847,14 +949,15 @@ export function restoreRemoved(cur: Drawing, before: Drawing, removedId: string)
 
 /**
  * What a finger held still on `p` for the long-press time picks up (#1272, founder 12.11): a downspout, a free end (a cap), or a corner
- * that can be moved, a joint of three ends (whole, #4096) — with the id to select (the picked ring is the visible «поднято»); a line, nothing — null.
+ * that can be moved, a joint of three ends (whole, #4096), the middle of a gutter (the whole gutter, #4099) — with the id to select (the picked ring is the visible «поднято»); nothing — null.
  */
-export type Lift = { kind: "ds"; id: string } | { kind: "end"; id: string; end: 0 | 1 } | { kind: "corner"; id: string; cornerId: string } | { kind: "joint"; id: string; at: P };
+export type Lift = { kind: "ds"; id: string } | { kind: "end"; id: string; end: 0 | 1 } | { kind: "corner"; id: string; cornerId: string } | { kind: "joint"; id: string; at: P } | { kind: "run"; id: string };
 export function liftTarget(d: Drawing, p: P, tolIn: number): Lift | null {
   const h = hitTest(d, p, tolIn);
   if (!h) return null;
   if (h.kind === "ds") return { kind: "ds", id: h.id };
-  if (h.kind !== "end") return null;
+  // the middle of a gutter (#4099): the whole gutter is taken (its ends stay «a new line» / «a pull»)
+  if (h.kind === "run") return { kind: "run", id: h.id };
   const found = findCorners(d);
   const corner = found.find((c) => c.runs.some((x) => x.id === h.id && x.end === h.end));
   if (corner) {
@@ -866,7 +969,7 @@ export function liftTarget(d: Drawing, p: P, tolIn: number): Lift | null {
 }
 
 /** a one-finger stroke in progress */
-export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: number; onEnd?: P | null } | { kind: "joint"; /** the joint's point before the drag */ at: P; before: Drawing; /** where the finger touched down */ from: P; /** the magnets held by the last frame, one per side (#4096) */ held: CornerHold[]; tol: number } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: number; onEnd?: P | null };
+export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: number; onEnd?: P | null } | { kind: "run"; id: string; before: Drawing; /** where the finger touched down: the gutter moves by the finger's move from it */ from: P; /** the step of 45° the move was held on by the last frame (#4099) */ held: number | false; tol: number } | { kind: "joint"; /** the joint's point before the drag */ at: P; before: Drawing; /** where the finger touched down */ from: P; /** the magnets held by the last frame, one per side (#4096) */ held: CornerHold[]; tol: number } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: number; onEnd?: P | null };
 
 /** a downspout dragged by the finger (founder 08.11): it slides along its own run only */
 export function moveDs(d: Drawing, id: string, p: P): Drawing {
@@ -918,6 +1021,8 @@ export function finishStroke(g: Stroke, d: Drawing, p: P, tolIn: number, cancele
   if (g.kind === "ds") return canceled ? g.before : moveDs(g.before, g.id, p);
   if (g.kind === "corner") return canceled ? g.before : (moveCorner(g.before, g.cornerId, grabbedCorner(g.before, g.cornerId, g.from, p), g.held, g.tol, g.onEnd ?? null)?.drawing ?? d);
   if (g.kind === "pull") return canceled ? g.before : (swingEnd(g.before, g.id, g.end, grabbedEnd(g.before, g.id, g.end, g.from, p), g.held ?? null, g.tol, g.onEnd ?? null)?.drawing ?? d);
+  // #4099: the gutter where the last move put it (the same math as the frame)
+  if (g.kind === "run") return canceled ? g.before : (moveRun(g.before, g.id, [p[0] - g.from[0], p[1] - g.from[1]], g.held, g.tol)?.drawing ?? d);
   // #4096: the joint where the last move put it (the same math as the frame: no jump on the lift)
   if (g.kind === "joint") return canceled ? g.before : (moveJoint(g.before, g.at, [g.at[0] + p[0] - g.from[0], g.at[1] + p[1] - g.from[1]], g.held, g.tol)?.drawing ?? d);
   if (canceled) return d;
