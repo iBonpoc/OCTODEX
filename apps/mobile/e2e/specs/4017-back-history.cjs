@@ -1,5 +1,5 @@
 /**
- * e2e 4015-back — «‹» goes where you came from (DS §12.13 п.1, #4015 PR 3; founder's «да» #4017), every view:
+ * e2e 4017 — «‹» goes where you came from (DS §12.13 п.1, #4015 PR 3; founder's «да» #4017), every view:
  * - the invoice list → an invoice → its client: «‹ Счёт» (a document by its kind, never its number) back to the invoice, then
  *   «‹ Деньги» (the list screen's title) back to the list — by history, not by the hierarchy (the client's parent is «Клиенты»);
  * - Esc goes the same way (the web);
