@@ -99,14 +99,14 @@
 
 | # | Внешний | Отступ | Внутренний | По правилу | Итог | Где |
 |---|---|---|---|---|---|---|
-| 46 | `InputWindow` 24 | 16 | поля 12 | 8 | ❌ +4 | `draw/InputWindow.tsx` · окно длины и размеров |
-| 47 | `InputWindow` 24 | 16 | `FracPicker` подложка 12 | 8 | ❌ +4 | `draw/FracPicker.tsx` 48 |
+| 46 | `InputWindow` 24 | 16 | поля 12 | 8 | ✅ PR В (#4045) | `draw/InputWindow.tsx` · окно длины и размеров |
+| 47 | `InputWindow` 24 | 16 | `FracPicker` подложка 12 | 8 | ✅ PR В: файла в main нет — дроби в `ui/fracKeys.tsx` (п.49) | `draw/FracPicker.tsx` 48 |
 | 48 | `FracPicker` 12 | 4 | кнопки-пилюли 32 (16) | 8 | ? пилюля | `draw/FracPicker.tsx` 66 |
-| 49 | `InputWindow` 24 | 16 | клавиши дробей `radius.field` 12 | 8 | ❌ +4 | `ui/fracKeys.tsx` 41 |
-| 49а | `InputWindow` 24 | 16 | лента рулетки `radius.field` 12 | 8 | ❌ +4 | `draw/Tape.tsx` 234 (добавлено по слову Gutters №8; файл в его открытом #4040 — правка после влития) |
-| 50 | Шторка 24 | 16 | `Card inner` 14 (срезы угла) | 8 | ❌ +6 | `draw/CornerSheet.tsx` 72 |
-| 51 | Шторка 24 | 16 | `OptionTile` 14 (Outside / Inside / Разъединить) | 8 | ❌ +6 | шторка угла (п.20) |
-| 52 | `Card` 22 | 16 | полоса подгруппы `radius.field` 12 | 6 | ❌ +6 | `view/ViewScreen.tsx` 543 · «Вид» объекта |
+| 49 | `InputWindow` 24 | 16 | клавиши дробей `radius.field` 12 | 8 | ✅ PR В | `ui/fracKeys.tsx` 41 |
+| 49а | `InputWindow` 24 | 16 | лента рулетки `radius.field` 12 | 8 | ✅ PR В | `draw/Tape.tsx` 234 (добавлено по слову Gutters №8; файл в его открытом #4040 — правка после влития) |
+| 50 | Шторка 24 | 16 | `Card inner` 14 (срезы угла) | 8 | ✅ PR Б (`Sheet` → `Card`) | `draw/CornerSheet.tsx` 72 |
+| 51 | Шторка 24 | 16 | `OptionTile` 14 (Outside / Inside / Разъединить) | 8 | ✅ PR Б (`Sheet` → `OptionTile`) | шторка угла (п.20) |
+| 52 | `Card` 22 | 16 | полоса подгруппы `radius.field` 12 | 6 | ✅ PR В | `view/ViewScreen.tsx` 543 · «Вид» объекта |
 | 53 | `EmptyHelp` 22 | 16 | кнопки-пилюли | 6 | ? пилюля | `draw/EmptyHelp.tsx` 35 |
 | 54 | Итог на холсте `SUMMARY_BOX` 22 | — | плашки-пилюли `SUMMARY_CHIP` | — | ? пилюля | `draw/DrawScreen.tsx` 188, 193 |
 | 55 | Подсказки на холсте 22, зона «положить» 22 | — | одиночные плашки | — | — не вложено | `draw/DrawScreen.tsx` 1763, 1786, 1791 |

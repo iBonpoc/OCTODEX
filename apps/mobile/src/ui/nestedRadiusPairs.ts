@@ -9,6 +9,8 @@ export const NEST_OUTERS = {
   cardInner: { r: radius.inner, pad: space[3] },
   /** `Sheet`: `component.sheetRadius` 24, `space[4]` 16 → 8 */
   sheet: { r: component.sheetRadius, pad: space[4] },
+  /** the Gutters input window `InputWindow` (a phone; from 820 it is the `Sheet`): 24, `space[4]` 16 → 8 */
+  inputWindow: { r: component.sheetRadius, pad: space[4] },
   /** `ConfirmDialog`: 22, `space[5]` 20 → 4 (the floor) */
   dialog: { r: radius.card, pad: space[5] },
   /** `ListCard`: 14, `space[3]` 12 → 4 (the floor) */
