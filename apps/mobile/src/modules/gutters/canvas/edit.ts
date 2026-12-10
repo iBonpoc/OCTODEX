@@ -3,7 +3,7 @@
  * out. Tolerances come from the screen (a finger is ~22 px whatever the zoom) and are passed in as inches.
  * Prilipanie (snapping) is geometry.ts: to the ends of other lines first, else the direction to 45° steps.
  */
-import { findCorners, runEnds, wouldDuplicate, overlapsRun, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
+import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
 import type { Choices } from "../settings";
@@ -758,9 +758,39 @@ export function moveDs(d: Drawing, id: string, p: P): Drawing {
   const s = d.downspouts.find((x) => x.id === id);
   const r = s && d.runs.find((x) => x.id === s.runId);
   if (!s || !r) return d;
-  const atIn = Math.min(runLengthIn(r), Math.max(0, projectOnRun(r, p).atIn));
+  // #2287: dragged past its gutter's end where another gutter of the storey joins it (a corner or a straight join) — over to that one
+  const to = dsOverJoin(d, r, p) ?? { runId: r.id, atIn: Math.min(runLengthIn(r), Math.max(0, projectOnRun(r, p).atIn)) };
+  if (to.runId === s.runId && to.atIn === s.atIn) return d;
   // moved by hand it is the user's own now (no more `auto`): the program does not take it away or count it as its own
-  return atIn === s.atIn ? d : { ...d, downspouts: d.downspouts.map((x) => (x.id === id ? { ...x, atIn, auto: undefined } : x)) };
+  return { ...d, downspouts: d.downspouts.map((x) => (x.id === id ? { ...x, runId: to.runId, atIn: to.atIn, auto: undefined } : x)) };
+}
+
+/**
+ * #2287 (founder 20.11: «я не могу передвинуть даунспот за угол… он у меня не может через угол перепрыгнуть»; replaces the rule of
+ * 08.11 «it slides along its own run only»): how deep along the next gutter, inches, the finger must go past the joint before the
+ * downspout goes over to it. Nearer the joint it stays at its own gutter's end — so it does not jump back and forth at the corner.
+ */
+export const DS_JOIN_DEAD_IN = 6;
+
+/** the gutter a downspout dragged to `p` goes over to (#2287): `p` lies past an end of `r` where a gutter of the same storey joins it
+ *  (not split by «Разъединить угол»), and `p` is at least DS_JOIN_DEAD_IN along that gutter; several there — the one it goes deepest into */
+function dsOverJoin(d: Drawing, r: DrawnRun, p: P): { runId: string; atIn: number } | null {
+  const v = sub2(r.b, r.a);
+  const t = dot2(sub2(p, r.a), v) / (dot2(v, v) || 1);
+  if (t >= 0 && t <= 1) return null;
+  const end: 0 | 1 = t < 0 ? 0 : 1;
+  if (isOpenEnd(r, end)) return null;
+  const at = end ? r.b : r.a;
+  let best: { runId: string; atIn: number; deep: number } | null = null;
+  for (const x of d.runs) {
+    if (x.id === r.id || !sameStory(x, r)) continue;
+    const xe = ([0, 1] as const).find((e) => Math.hypot((e ? x.b : x.a)[0] - at[0], (e ? x.b : x.a)[1] - at[1]) <= 1.5);
+    if (xe === undefined || isOpenEnd(x, xe)) continue;
+    const L = runLengthIn(x), atIn = projectOnRun(x, p).atIn;
+    const deep = xe ? L - atIn : atIn;
+    if (deep >= DS_JOIN_DEAD_IN && (!best || deep > best.deep)) best = { runId: x.id, atIn, deep };
+  }
+  return best && { runId: best.runId, atIn: best.atIn };
 }
 
 /**
