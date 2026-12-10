@@ -230,7 +230,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       const end = toScreen(o.view, point);
       const len = Math.hypot(end[0] - from[0], end[1] - from[1]);
       const dir: [number, number] = len > 0 ? [(end[0] - from[0]) / len, (end[1] - from[1]) / len] : [1, 0];
-      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, dir, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...(o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" ? { target: true } : {}) });
+      caps.push({ id: `cap:${r.id}:${e}`, runId: r.id, end: e, at, dir, side: capSide(e, side), story: storyOf(r.attrs.story), selected: r.id === o.selected, ...(o.lift?.kind === "end" && o.lift.id === r.id && o.lift.end === e ? { lifted: true } : o.lift && !(o.lift.kind === "end" && o.lift.id === r.id) && o.lift.kind !== "ds" && o.lift.kind !== "joint" ? { target: true } : {}) });
     });
   }
   const corners: SceneCorner[] = found.map((f) => {
@@ -255,7 +255,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       arc,
       handle: f.runs.some((x) => x.id === o.selected),
       ...(o.pickedCorner === f.id ? { picked: true } : {}),
-      ...(o.lift?.kind === "corner" && o.lift.cornerId === f.id ? { lifted: true } : {}),
+      ...((o.lift?.kind === "corner" && o.lift.cornerId === f.id) || (o.lift?.kind === "joint" && Math.hypot(f.at[0] - o.lift.at[0], f.at[1] - o.lift.at[1]) <= 1.5) ? { lifted: true } : {}), // a joint (#4096): every corner at its point
     };
   });
   const ds: SceneDs[] = [];

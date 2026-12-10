@@ -13,14 +13,17 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { OptionTiles } from "@/ui/optionTile";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Collapsible } from "@/ui/collapsible";
-import { T } from "@/ui/primitives";
-import { Card, RowView } from "@/ui/surfaces";
+import { Icon, T } from "@/ui/primitives";
+import { Card, ListRow, RowView } from "@/ui/surfaces";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { fmtDeg } from "../canvas/cornerPlan";
 import { cutAngleDeg, type CornerCutRun, type Drawing, type FoundCorner } from "../geometry";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 
-export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, onSplit, onAngle, method }: {
+export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, onSplit, onAngle, method, joint, onDetach }: {
+  /** a joint of three ends or more (#4096): each gutter at it, by its number on the drawing — a row «Отсоединить Gutter N» each */
+  joint?: { id: string; end: 0 | 1; n: number }[];
+  onDetach?: (id: string, end: 0 | 1) => void;
   /** the way it is made (spec 72 §4: from the gutter's «Ещё» to here) — the owner's field */
   method?: React.ReactNode;
   d: Drawing;
@@ -57,6 +60,20 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
         action={{ label: t("mod.gutters.draw.cornerSplitShort"), icon: "unlink", onPress: onSplit, testID: "corner-split" }}
       />
       <T v="caption" tone="mut">{t("mod.gutters.draw.cornerNote")}</T>
+      {/* a joint of three (#4096, founder #4092: «разъединить эти гаттерсы я не могу»; spec 33 П35): it moves whole by a hold; here any one
+          gutter leaves it — a row each, as a menu of actions in a window (ListRow in one Card, rule 12); «Вернуть» 5 s puts it back */}
+      {joint && joint.length >= 3 && onDetach ? (
+        <View testID="corner-joint" style={{ gap: space[2] }}>
+          <T v="caption" tone="mut">{t("mod.gutters.draw.jointNote", { n: joint.length })}</T>
+          <Card>
+            {joint.map((j) => (
+              <View key={`${j.id}:${j.end}`} testID={`corner-detach-${j.id}`}>
+                <ListRow title={t("mod.gutters.draw.jointDetach", { n: j.n })} left={<Icon name="unlink" s={sizes.iconMd} color={c.ink} />} chevron={false} onPress={() => onDetach(j.id, j.end)} />
+              </View>
+            ))}
+          </Card>
+        </View>
+      ) : null}
       {/* the splash guard of an inside corner, right under its kind (reviews #3066: it goes into the estimate — not below the fold): a ToggleRow (DS А5) */}
       {f.kind === "in" ? <ToggleRow testID="corner-splash" label={t("mod.gutters.draw.splash")} value={splashOn} onChange={onSplash} /> : null}
       {method}

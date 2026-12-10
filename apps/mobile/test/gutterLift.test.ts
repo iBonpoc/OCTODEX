@@ -25,9 +25,9 @@ describe("liftTarget", () => {
     const L: Drawing = { runs: [run("a", [0, 0], [300, 0]), run("b", [300, 0], [300, 300])], downspouts: [] };
     expect(liftTarget(L, [300, 0], TOL)).toMatchObject({ kind: "corner", cornerId: "c:a:b" });
   });
-  it("a joint of three ends is not picked up (nothing to move: the long press with a move says why)", () => {
+  it("a joint of three ends is picked up WHOLE (#4096: it was «not moved», spec 33 П35)", () => {
     const T: Drawing = { runs: [run("a", [0, 0], [300, 300]), run("b", [300, 300], [600, 0]), run("c", [300, 300], [300, 700])], downspouts: [] };
-    expect(liftTarget(T, [300, 300], TOL)).toBeNull();
+    expect(liftTarget(T, [300, 300], TOL)).toMatchObject({ kind: "joint", at: [300, 300] });
   });
   it("a downspout → picked up", () => {
     const ds = { ...DEFAULT_DS_ATTRS, id: "d", runId: "a", atIn: 120 } as DrawnDownspout;
