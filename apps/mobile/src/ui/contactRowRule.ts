@@ -26,3 +26,26 @@ export function contactPress(a: ContactAction, open: (a: ContactAction) => void,
   if (onContact) onContact(a);
   else open(a);
 }
+
+/** a unit of the address — kept in the street line: «Apt 4», «Unit B», «Ste 200», «# 12», «кв. 5», «apto 3», «piso 2», «depto B» */
+// the end of the word by a space, a dot or the end (`\b` knows only Latin letters: «офис Б» would not match)
+const UNIT = /^(apt|apartment|unit|ste|suite|fl|floor|bldg|building|room|rm|#|кв|квартира|офис|оф|apto|apartamento|depto|departamento|piso|oficina|local)(?=[\s.]|$)/i;
+/** the state and the ZIP at the end: «CA», «CA 90405», «90405», «90405-1234» */
+const STATE_ZIP = /^([A-Z]{2}(\s+\d{5}(-\d{4})?)?|\d{5}(-\d{4})?)$/;
+
+/**
+ * The street of a client's row (`ContactRow`, DS §8 «Адрес в строке», #4102 п.1; design- and crm-reviewer 10.12): only the street —
+ * the place is known by its number and street, the town is not cut in place of it («2207 Ocean …, Santa Monica» lost the street).
+ * Off the end come the ZIP / the state, then the last part when it is the town: no digit in it and not a unit. The first part (the
+ * street) always stays; a unit stays in the line («2207 Ocean Park Blvd, Apt 4»). The full address with the town stays in the
+ * document's body and the PDF.
+ */
+export function contactStreet(address?: string | null): string | undefined {
+  const parts = (address ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  while (parts.length > 1 && STATE_ZIP.test(parts[parts.length - 1])) parts.pop();
+  if (parts.length > 1) {
+    const last = parts[parts.length - 1];
+    if (!/\d/.test(last) && !UNIT.test(last)) parts.pop();
+  }
+  return parts.join(", ") || undefined;
+}
