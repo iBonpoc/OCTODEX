@@ -1,5 +1,5 @@
 /**
- * e2e 9998 — #4099 (founder 10.12: «А что происходит, когда долго нажимаешь на Gathers? У нас нет ничего. Может быть, его можно
+ * e2e 4123 — #4099 (founder 10.12: «А что происходит, когда долго нажимаешь на Gathers? У нас нет ничего. Может быть, его можно
  * приподнять и перетащить в таком случае?»; spec 33 П35, variant А of the lead). Every view.
  * - С1 a corner of two gutters; a long press on the middle of the first and a move: the gutter moves WHOLE — its length and direction
  *   stay, both ends moved by the same step; the neighbour's near end follows it, the neighbour's far end stays;
