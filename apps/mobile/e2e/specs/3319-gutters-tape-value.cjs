@@ -80,8 +80,9 @@ exports.run = async (h) => {
   const before = await check("before the pull");
   const labels = [before];
   for (let i = 0; i < 2; i++) {
-    // exactly one mark (1/16″): the step «›» — a mouse drag runs on by its speed, 1 to 5 marks by the view (1280 gave ¼ → ½)
-    await tid("quick-length-tape-more").getByRole("button").click();
+    // exactly one mark (1/16″): the key → on the tape (#3917: no arrows) — a mouse drag runs on by its speed, 1 to 5 marks by the view
+    await tid("quick-length-tape").focus();
+    await p.keyboard.press("ArrowRight");
     await p.waitForFunction(
       ([w, prev]) => [...document.querySelectorAll('[data-testid="quick-length-tape"] svg text')].some((t) => getComputedStyle(t).fill === w && t.textContent !== prev),
       [want, labels[labels.length - 1]],

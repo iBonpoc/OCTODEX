@@ -14,6 +14,7 @@ import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
 import { placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
+import { placeTrade } from "./placeTrade";
 
 /**
  * #3247: what pressing a module's action does — go (`href`), a choice sheet first (`pick`, #2271: one transition), or a line instead
@@ -70,7 +71,8 @@ export function useModulePress(actions: readonly (ModuleAction & { module: strin
 export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home">; ctx: Omit<PlaceCtx, "role"> }) {
   const { db, role } = useStore();
   const { t } = useI18n();
-  const actions = placeActions(place, db.company, { ...ctx, role }, undefined, db.moduleData);
+  // #3405: a lead's or a visit's direction — a module of another direction adds nothing here
+  const actions = placeActions(place, db.company, { ...ctx, role, trade: placeTrade(db, ctx) }, undefined, db.moduleData);
   const { press, ui } = useModulePress(actions);
   if (!actions.length) return null;
   return (
