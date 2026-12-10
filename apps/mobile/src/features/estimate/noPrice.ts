@@ -1,6 +1,6 @@
 /**
  * #4134 (design- and crm-reviewer 10.12, variant В — lead of shift 33): an estimate whose lines have no price (an estimate from a
- * Gutters measurement with an empty price list) says so before anything else — the same words and the same rule as the
+ * module's measurement with an empty price list) says so before anything else — the same words and the same rule as the
  * measurement card (#4143, DS §8 «Строки без цены»):
  *  - the count is the check's own (`sendIssues().noPrice`: the lines the send, the PDF and the on-site signing stop on, П23.9);
  *  - the total: no counted line of the shown option has a price — the quiet word «Без цены» (DS §12 #3072: $0.00 reads «free»);
@@ -12,7 +12,7 @@ import { activeLines } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { lineMarks, mainOption, sendIssues, zeroQty } from "../estimateDoc";
 
-/** what the total says — the same shape as the measurement card's (`modules/gutters/view/totalShown.ts`) */
+/** what the total says — the same shape as a module's measurement card (#4143) */
 export type TotalShown = { kind: "noPrice" } | { kind: "sum"; cents: number; noPrice: number };
 
 export function totalShown(t: { totalCents: number; noPrice: number; lines: number }): TotalShown {
