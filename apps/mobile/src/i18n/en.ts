@@ -3978,6 +3978,7 @@ export const en: Dict = {
   "mod.gutters.link.pickPlace": "Address of {name}",
   "mod.gutters.link.done": "Measurement linked: {who}",
   "mod.gutters.draw.toLead": "Link",
+  "mod.gutters.draw.toLeadFull": "Link to a lead or client",
   "mod.gutters.draw.selRun": "Gutter · {len} · st {n}",
   "mod.gutters.draw.selDsKind": "Downspout · {kind} · {size} · st {n}",
   "mod.gutters.draw.selRunOne": "Gutter · {len}",
