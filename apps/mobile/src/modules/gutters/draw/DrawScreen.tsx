@@ -76,7 +76,7 @@ import { summaryOf } from "./summary";
 import { toastLane } from "./toastLane";
 import { fromElements, toElements, type MeasurementRow } from "../canvas/model";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
-import { autoFitView, buildScene, fitView, revealView, manyStories, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
+import { autoFitView, buildScene, fitView, manyStories, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
 import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
@@ -1673,39 +1673,8 @@ function DrawCanvas() {
     return [o.x, o.y];
   };
   const gAo = gA ? outerPt(gA) : null;
-  /**
-   * #1989: on the phone the window of the picked gutter / downspout / corner covers the lower part of the canvas — the canvas moves up or
-   * down (never the scale) so the picked thing stands above the window (canvas/scene.ts revealView). The window says where its panel's top
-   * stands (Sheet `onPanelTop`, #4069); the stripe between the header and that top is where the thing must be seen. Wider (820/1280) the
-   * properties are in the side panel and nothing moves. The window closed — the canvas goes back, unless the person moved it meanwhile.
-   */
-  const revealNow = useRef<(sheetTopInWindow: number) => void>(() => {});
-  revealNow.current = (top) => {
-    if (wide || !view || !scene || size.h <= 0) return;
-    const pts: (readonly [number, number])[] = pickedC ? [pickedC.at] : (() => {
-      const r = scene.runs.find((x) => x.id === selected);
-      if (r) return [r.a, r.b];
-      const s = scene.ds.find((x) => x.id === selected);
-      return s ? [s.at] : [];
-    })();
-    const band = { top: lay.current.header + space[2], bottom: top - canvasAt.current[1] - space[2] };
-    // above: the length label and `space[2]` of air under the header; below: a finger's whole target off the window (design-review #1989)
-    const next = revealView(view, pts, turned(turnRad) ? turnRad : 0, { x: size.w / 2, y: size.h / 2 }, band, { top: sizes.hitMin / 2 + space[2], bottom: sizes.hitMin });
-    if (next === view) return;
-    revealed.current = { before: revealed.current?.before ?? view, after: next };
-    onTouchView(next); // the view is the person's from now: it never fits itself back over the window
-  };
-  /** the view before the window moved the canvas, and the one it moved to: the window closed and nothing else moved it — it goes back */
-  const revealed = useRef<{ before: PlanView; after: PlanView } | null>(null);
-  const anySheet = !wide && ((sheet && !!attrs) || !!newSheet);
-  useEffect(() => {
-    if (anySheet) return;
-    const r = revealed.current;
-    revealed.current = null;
-    if (r && view === r.after) setView(r.before);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anySheet]);
-  const onPanelTop = useCallback((y: number) => revealNow.current(y), []);
+  // #4094 (founder, #4092): the window of a line never moves the drawing — the view before it opened is the view after it closed.
+  // The shift of #4068 (spec 33 П41) is gone: a vertical line never fits above the window, and the person lost the place they were at
   const gBo = gB ? outerPt(gB) : null;
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
   const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
@@ -2032,7 +2001,6 @@ function DrawCanvas() {
       <Sheet
         title={selTitle}
         visible={!wide && sheet && !!attrs && !newSheet}
-        onPanelTop={onPanelTop}
         onClose={() => { discardWin(); setSheet(false); }}
         dirty={winEdited}
         onSave={() => { saveObj(); setSheet(false); }}
@@ -2043,7 +2011,6 @@ function DrawCanvas() {
       <Sheet
         title={newTitle}
         visible={!wide && !!newSheet}
-        onPanelTop={onPanelTop}
         onClose={closeNew}
         dirty={newEdited}
         onSave={saveNew}
