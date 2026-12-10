@@ -3813,6 +3813,9 @@ export const en: Dict = {
   "mod.gutters.view.noPriceTitle": "No price in the estimate: {n}",
   "mod.gutters.view.noPriceHint": "The estimate goes out without them. Prices are set in the company’s list.",
   "mod.gutters.view.noPriceTech": "The office sets prices.",
+  // #4143: «Итого по замеру» — no price at all / some lines without one
+  "mod.gutters.view.totalNoPrice": "No price",
+  "mod.gutters.view.totalPart": "no price: {n} — not in the sum",
   "mod.gutters.bench.action": "Speed check",
   "mod.gutters.bench.title": "Canvas speed check",
   "mod.gutters.bench.intro": "Drawing: 50 runs, 40 downspouts, 150 labels. Tap «Start» and do not touch the screen for about 20 seconds.",
