@@ -26,7 +26,7 @@ export function EmptyHelp({ lineIcon, dsIcon, fine = finePointer(), cols = 1, ba
     <View pointerEvents="none" testID="draw-empty-help" style={{ width: "100%", maxWidth: two ? layout.formMax : component.modalW }}>
       <View style={{ gap: space[3], ...(bare ? null : { padding: space[4], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }), ...(two ? { flexDirection: "row", flexWrap: "wrap", columnGap: space[4] } : null) }}>
         <View style={two ? { width: "100%" } : undefined}>
-          <T v="heading" w="semibold">{t(k("title"))}</T>
+          <T v={bare ? "title" : "heading"} w="semibold">{t(k("title"))}</T>
         </View>
         {HELP_STEPS.map((s) => (
           <View key={s.key} testID={`draw-help-${s.key}`} style={two ? { flexBasis: "40%", flexGrow: 1, minWidth: 0 } : undefined}>

@@ -1980,7 +1980,8 @@ function DrawCanvas() {
               {!drawing.runs.length && !ghost ? (
                 // #2195 п.4 (design review of #2186): from 820 an empty canvas stays clean — «Как рисовать» stands in the panel,
                 // where the properties will be (as Freeform keeps its canvas empty); after the first line — the panel's own words
-                <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "center" }}>
+                // at the top of the panel, as the properties will stand (an inspector reads from the top; design review of #2195 п.4)
+                <View testID="draw-panel-empty" style={{ flex: 1, justifyContent: "flex-start" }}>
                   <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} fine={fine} bare />
                 </View>
               ) : (
