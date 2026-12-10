@@ -2,6 +2,7 @@
  * e2e 4068 — #1989 (spec 33 П41): on the phone the window of the picked gutter covered it. A gutter low on the canvas; its window opens —
  * the canvas moves up and the gutter stands above the window's top (its size is the same); the window closes — the canvas goes back
  * (design-review #1989). Wider (820/1280) the properties are in the side panel: picking the gutter moves nothing. Every view.
+ * Scenarios of spec 33 П41: С1 (the window opens — the gutter above it), С2 (closed — back), С3 (820/1280 — nothing moves).
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
 const { skipLength, canvasAt, enableGutters, openProps, winClose } = require("../gutters.cjs");
