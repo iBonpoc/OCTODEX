@@ -39,7 +39,7 @@ export function ButtonsSection() {
   const s = SECTIONS.find((x) => x.id === "buttons")!;
   const [n, setN] = useState(0);
   const [active, setActive] = useState(false);
-  // `iconTurn` (#4101): the compass of the Gutters canvas — the icon turned live; a press turns it 36° and back
+  // `iconTurn` (#4101): a compass — the icon turned live; a press turns it 36° and back
   const turn = useSharedValue(Math.PI / 5);
   const [barOpen, setBarOpen] = useState(false);
   const { money } = useI18n();

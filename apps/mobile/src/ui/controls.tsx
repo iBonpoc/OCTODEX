@@ -158,7 +158,7 @@ export function IconButton({
   /** DS §12.12 «Круглые кнопки»: `card` — 32 inside a card (the timer's «⌃», a row's call); default 40 (the zone is 44 either way) */
   size?: "card";
   testID?: string;
-  /** the icon turned by this angle (radians, clockwise on the screen), live on the UI thread — the compass of the Gutters canvas: its
+  /** the icon turned by this angle (radians, clockwise on the screen), live on the UI thread — a compass on a turnable drawing: its
    *  needle points to the drawing's north while the view turns (#4101, DS §9 «IconButton»). None — the icon stands upright, as always */
   iconTurn?: SharedValue<number>;
 }) {
