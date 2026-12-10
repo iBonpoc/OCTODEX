@@ -6,7 +6,13 @@
  * Nothing to show (no figure, no step) — no card at all. Only the step (no figure: the technician on a job, #4015 PR 6 design and crm
  * review) — no card either: a card round one button read as an unfinished one; the step stands as it is (`plate` false).
  */
-export type SummaryStep = { label: string; onPress: () => void; testID: string; icon?: string };
+export type SummaryStep = { label: string; onPress: () => void; testID: string; icon?: string; disabled?: boolean; outline?: boolean };
+
+/**
+ * #4015 PR 7б (the visit): a step not yet possible stands greyed (`disabled`, «Подписать» before the work); an outline main
+ * (`main.outline`: the visit's «Работа» while photos are due) is quiet — `secondary` — and with a second the pair is two equals
+ * (`equal`: the reading order stays, DS §7.4). The note square (`HeadSummary square`) stands at the row's end; it makes no card.
+ */
 
 export function headSummaryParts(p: { figure?: string; main?: SummaryStep | null; second?: SummaryStep | null; filledBelow?: boolean }): {
   shown: boolean;
@@ -15,9 +21,11 @@ export function headSummaryParts(p: { figure?: string; main?: SummaryStep | null
   plate: boolean;
   steps: "none" | "one" | "pair";
   mainVariant: "primary" | "secondary";
+  /** two equal ones (an outline main beside a second) — `ButtonPair equal` */
+  equal: boolean;
 } {
   const steps = p.main ? (p.second ? "pair" : "one") : "none";
-  return { shown: !!p.figure || steps !== "none", figure: !!p.figure, plate: !!p.figure, steps, mainVariant: p.filledBelow ? "secondary" : "primary" };
+  return { shown: !!p.figure || steps !== "none", figure: !!p.figure, plate: !!p.figure, steps, mainVariant: p.filledBelow || p.main?.outline ? "secondary" : "primary", equal: !!p.main?.outline && steps === "pair" };
 }
 
 /** the figure is a sum without its cents on a button: the button says only the step («Принять оплату», not «· $1,840.00») */

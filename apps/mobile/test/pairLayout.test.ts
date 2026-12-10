@@ -152,7 +152,10 @@ describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () =
     expect(read("ui/objectHeader.tsx")).toMatch(/\n\s+equal\n/);
     expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(2);
     expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
-    expect(read("app/visit/[id].tsx")).toMatch(/equal=\{!!step\.outline/);
+    // #4015 PR 7б: the visit's pair is the head's summary now — the visit says `outline`, the summary's rule makes it «equal»
+    expect(read("app/visit/[id].tsx")).toMatch(/outline: step\.outline/);
+    expect(read("ui/headSummaryRule.ts")).toMatch(/equal: !!p\.main\?\.outline && steps === "pair"/);
+    expect(read("ui/headSummary.tsx")).toMatch(/equal=\{parts\.equal\}/);
   });
 });
 
