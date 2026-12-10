@@ -37,14 +37,17 @@ describe("GroupedList / GroupRow 56 (BUILD-SPEC §1)", () => {
     }
     const body = src("groupedList.tsx");
     expect(body).toMatch(/<View style=\{\{ flex: 1, minWidth: 0 \}\}>/);
-    expect(body).toMatch(/numberOfLines=\{wrap \? 2 : 1\}/);
+    expect(body).toMatch(/numberOfLines=\{wrap \? 2 : \(subtitleLines \?\? 1\)\}/);
   });
   it("a row with a status-word column («Просрочен 9 дн») lets the name take two lines — the name is not cut, the subtitle is cut first", () => {
     const s = src("groupedList.tsx");
     expect(s).toMatch(/const wordCol = !!cols\?\.some\(\(x\) => x\.tone\)/);
     // #3017: a row with a fact in the name's line (titleNote) lets the name take two lines too
     expect(s).toMatch(/numberOfLines=\{wrap \|\| wordCol \|\| titleNote \? 2 : 1\}[^>]*>\s*\{title\}/);
-    expect(s).toMatch(/numberOfLines=\{wrap \? 2 : 1\}[^>]*>\s*\{subtitle\}/);
+    // the subtitle: one line; two only with `wrap` or `subtitleLines={2}` (#4141, DS §8 «имя 1 + подзаголовок 2») — never by itself
+    expect(s).toMatch(/numberOfLines=\{wrap \? 2 : \(subtitleLines \?\? 1\)\}[^>]*>\s*\{subtitle\}/);
+    // `subtitleLines` never gives the name a second line: 3 lines at most (#4141)
+    expect(s).not.toMatch(/subtitleLines[^}]*\}[^>]*>\s*\{title\}/);
   });
   it("no button inside a button (web «<button> cannot contain a nested <button>», wave 3): the row's actions stand beside its Press", () => {
     const s = src("groupedList.tsx");
