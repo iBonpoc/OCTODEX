@@ -1762,7 +1762,7 @@ function DrawCanvas() {
               // #4095 (spec 33 П45, draw/headTitle.ts): a lead — its name; a client's address — the street, the city, else the client's
               // name; never an empty pin
               <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
-                <NameButton icon={head.icon} label={head.label} onPress={() => router.push(head.href as never)} />
+                <NameButton icon={head.icon} label={head.label} a11y={t(`mod.gutters.draw.head.${head.say}`, { name: head.label })} onPress={() => router.push(head.href as never)} />
               </View>
             ) : inStore ? (
               <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
