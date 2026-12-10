@@ -281,6 +281,8 @@
   --component-select-thumb: 40px;
   --component-select-swatch-field: 18px;
   --component-select-swatch-row: 24px;
+  --component-collapsible-preview-w: 64px;
+  --component-collapsible-preview-h: 40px;
   --component-arc-picker-card-w: 300px;
   --component-arc-picker-card-h: 375px;
   --component-arc-picker-phone-share: 0.72;

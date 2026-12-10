@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { size, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { NO_UNDO } from "@/data/undo";
 import { Button, TextField } from "@/ui/controls";
@@ -17,7 +17,8 @@ import { IconRow, type IconRowItem } from "@/ui/iconRow";
 import { MainStep } from "@/ui/mainStep";
 import { ObjectHeader } from "@/ui/objectHeader";
 import { useToast } from "@/ui/overlays";
-import { T } from "@/ui/primitives";
+import { Icon, T } from "@/ui/primitives";
+import { useTheme } from "@/theme/ThemeProvider";
 import { SummaryLine } from "@/ui/summaryLine";
 import { Card, SectionTitle } from "@/ui/surfaces";
 import { ViewSteps } from "@/ui/viewTabs";
@@ -29,6 +30,7 @@ const NAME = "David Kim";
 
 export function PartsObject() {
   const { t } = useI18n();
+  const { c } = useTheme();
   const toast = useToast();
   const said = (x: string) => () => toast.show(t("ds.proto.pressed", { x }), NO_UNDO);
   const [totalOpen, setTotalOpen] = useState(false);
@@ -132,6 +134,18 @@ export function PartsObject() {
       </Collapsible>
       <Collapsible testID="showcase-collapsible-count" title={t("ds.proto.done")} count={2} defaultOpen>
         <T v="body" tone="mut">{t("ds.proto.detailsText")}</T>
+      </Collapsible>
+      {/* #4022: the picture at the heading's right (a page of the drawing in an estimate), 64 × 40; the tap opens the part */}
+      <Collapsible
+        testID="showcase-collapsible-preview"
+        title={t("ds.proto.details")}
+        preview={
+          <View style={{ flex: 1, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="measure" s={size.iconSm} color={c.mut} />
+          </View>
+        }
+      >
+        <T v="body">{t("ds.proto.detailsText")}</T>
       </Collapsible>
       <Card>
         <View style={{ gap: space[2] }}>
