@@ -216,7 +216,6 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID }: { e: LenEntry; i
         testID={`${id}-tape`}
         short={short}
         label={t(k("pull"))}
-        stepLabels={{ less: t(k("pullLess"), { step: metric ? "1 mm" : "1/16″" }), more: t(k("pullMore"), { step: metric ? "1 mm" : "1/16″" }) }}
       />
     </>
   );
