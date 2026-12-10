@@ -13,8 +13,6 @@ import { component, drawing as dt, font, radius, size, space, spaceHalf } from "
 import { haptics } from "@/ui/haptics";
 import { pullAt, settleAt, sideClear, textWidth, tickDue } from "./tapeMath";
 import { useTheme } from "@/theme/ThemeProvider";
-import { IconButton } from "@/ui/controls";
-import { RowView } from "@/ui/surfaces";
 import { useSheetHold } from "@/ui/overlays";
 
 /** px per mark (1/16″ or 1 mm): room for a fraction under each eighth, and wide enough for a finger to hit a mark — the tape is stretched over a real one
@@ -35,8 +33,6 @@ const NEAR_PX = TICK * 1.5 + spaceHalf.hair;
 const NEAR = 4;
 /** the share of the tape's width shaded at each side */
 const FADE = 0.2;
-/** an arrow with nowhere to go */
-const OFF = 0.35;
 
 /** where a flick ends (marks): from `at` with `speed` marks/ms, slowing by KEEP_PER_MS each ms — the whole path */
 export const coastEnd = (at: number, speed: number) => (Math.abs(speed) < STOP ? at : at + speed / -Math.log(KEEP_PER_MS));
@@ -84,7 +80,7 @@ export const MM_SCALE: Scale = (k) =>
 export const centreLabel = (m: Mark): { label: string; at: "frac" | "text" } | null =>
   m.text ? { label: m.text, at: "text" } : m.frac ? { label: m.frac, at: "frac" } : m.sub ? { label: m.sub, at: "frac" } : null;
 
-export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepLabels, short, centreText, sides = false }: {
+export function Tape({ marks, onMarks, max, scale, readout, testID, label, short, centreText, sides = false }: {
   /** #3916: with `centreText`, the whole lengths at their marks stay beside it (ft+in: «25′ 6″» at every inch, founder 09.11) — only one
    *  that would touch the red length is left out; without — none (metric, design-review #3319 №3) */
   sides?: boolean;
@@ -101,7 +97,6 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
   readout: string;
   testID: string;
   label: string;
-  stepLabels: { less: string; more: string };
 }) {
   const { c } = useTheme();
   const H = short ? H_SHORT : H_FULL;
@@ -298,12 +293,6 @@ export function Tape({ marks, onMarks, max, scale, readout, testID, label, stepL
           </Svg>
         ) : null}
       </View>
-      {/* the steps ‹ › at the tape's two ends (design-review #3066 №17); no yellow pill between them — the value is in the fields and red
-          under the centre (#3319 v3; the pill and its tokens `tape.mark*` are gone, #3913) */}
-      <RowView style={{ alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
-        <View testID={`${testID}-less`} style={{ opacity: v <= 1 ? OFF : 1 }}><IconButton icon="chevronLeft" label={stepLabels.less} onPress={v <= 1 ? undefined : () => nudge(-1)} /></View>
-        <View testID={`${testID}-more`} style={{ opacity: v >= max ? OFF : 1 }}><IconButton icon="chevronRight" label={stepLabels.more} onPress={v >= max ? undefined : () => nudge(1)} /></View>
-      </RowView>
     </View>
   );
 }
