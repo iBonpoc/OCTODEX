@@ -13,11 +13,11 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { OptionTiles } from "@/ui/optionTile";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Collapsible } from "@/ui/collapsible";
-import { Icon, T } from "@/ui/primitives";
+import { T } from "@/ui/primitives";
 import { Card, ListRow, RowView } from "@/ui/surfaces";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { fmtDeg } from "../canvas/cornerPlan";
-import { cutAngleDeg, type CornerCutRun, type Drawing, type FoundCorner } from "../geometry";
+import { cutAngleDeg, runLengthIn, type CornerCutRun, type Drawing, type FoundCorner } from "../geometry";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 
 export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, onSplit, onAngle, method, joint, onDetach }: {
@@ -42,6 +42,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
   const { c } = useTheme();
   const [sketchW, setSketchW] = useState(0);
   const kind = f.kind === "in" ? "in" : "out";
+  const isJoint = !!joint && joint.length >= 3 && !!onDetach;
   return (
     <View testID="corner-sheet" style={{ gap: space[3] }}>
       {f.kind === "bay" ? <T tone="mut">{t("mod.gutters.attr.ck.bay")}</T> : null}
@@ -57,21 +58,28 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
         ]}
         value={f.kind === "bay" ? null : kind}
         onChange={onKind}
-        action={{ label: t("mod.gutters.draw.cornerSplitShort"), icon: "unlink", onPress: onSplit, testID: "corner-split" }}
+        // a joint of three (#4096, design review п.2): no «Разъединить» of one pair beside «Отсоединить Gutter N» — one action, one place
+        action={isJoint ? undefined : { label: t("mod.gutters.draw.cornerSplitShort"), icon: "unlink", onPress: onSplit, testID: "corner-split" }}
       />
       <T v="caption" tone="mut">{t("mod.gutters.draw.cornerNote")}</T>
       {/* a joint of three (#4096, founder #4092: «разъединить эти гаттерсы я не могу»; spec 33 П35): it moves whole by a hold; here any one
           gutter leaves it — a row each, as a menu of actions in a window (ListRow in one Card, rule 12); «Вернуть» 5 s puts it back */}
-      {joint && joint.length >= 3 && onDetach ? (
+      {isJoint ? (
         <View testID="corner-joint" style={{ gap: space[2] }}>
-          <T v="caption" tone="mut">{t("mod.gutters.draw.jointNote", { n: joint.length })}</T>
+          <T v="caption" w="semibold">{t("mod.gutters.draw.jointTitle")}</T>
+          {/* design review #4096: a gutter is known on the canvas by its length (no numbers there) — «Gutter 1 · 19′»; no icon on the rows
+              (the same picture on each would repeat, rule 32); rows of a choice window's height */}
           <Card>
-            {joint.map((j) => (
-              <View key={`${j.id}:${j.end}`} testID={`corner-detach-${j.id}`}>
-                <ListRow title={t("mod.gutters.draw.jointDetach", { n: j.n })} left={<Icon name="unlink" s={sizes.iconMd} color={c.ink} />} chevron={false} onPress={() => onDetach(j.id, j.end)} />
-              </View>
-            ))}
+            {joint!.map((j) => {
+              const r = d.runs.find((x) => x.id === j.id);
+              return (
+                <View key={`${j.id}:${j.end}`} testID={`corner-detach-${j.id}`}>
+                  <ListRow title={t("mod.gutters.draw.jointDetach", { n: j.n, len: r ? fmtLen(runLengthIn(r), fmt) : "" })} chevron={false} minHeight={component.rowOption} onPress={() => onDetach!(j.id, j.end)} />
+                </View>
+              );
+            })}
           </Card>
+          <T v="caption" tone="mut">{t("mod.gutters.draw.jointNote")}</T>
         </View>
       ) : null}
       {/* the splash guard of an inside corner, right under its kind (reviews #3066: it goes into the estimate — not below the fold): a ToggleRow (DS А5) */}

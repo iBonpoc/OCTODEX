@@ -3,7 +3,8 @@
  * гаттерсы я не могу»; spec 33 П35, variant А of the lead). Every view.
  * - С1 a Y — three gutters meet at one point; a long press on the joint and a move: the joint moves WHOLE — the three ends meet at the new
  *   point, each far end stays; no «не двигается»;
- * - С2 a double tap on the joint opens its window: a row «Отсоединить Gutter N» for each gutter at it; pressed — that gutter's end leaves
+ * - С2 a double tap on the joint opens its window: under «Отсоединить gutter» a row «Gutter N · its length» for each gutter at it (no
+ *   «Разъединить» of one pair); pressed — that gutter's end leaves
  *   the joint (the two others stay a corner), the toast «Вернуть» puts it back.
  * Finds things by testID / id / stored elements; waits on what it checks (no pauses).
  */
@@ -87,7 +88,8 @@ exports.run = async (h) => {
   await tid("corner-sheet").waitFor({ timeout: 5000 });
   await tid("corner-joint").waitFor({ timeout: 3000 });
   const rows = await tid("corner-joint").getByRole("button").allInnerTexts();
-  h.expect(rows.length === 3 && rows.every((x) => /^Отсоединить Gutter \d$/.test(x.trim())), `С2 a row for each gutter (${JSON.stringify(rows)})`);
+  h.expect(rows.length === 3 && rows.every((x) => /^Gutter \d · \d+′/.test(x.trim())), `С2 a row for each gutter, known by its length (${JSON.stringify(rows)})`);
+  h.expect((await tid("corner-split").count()) === 0, "С2 a joint of three: no «Разъединить» of one pair beside the rows (design review)");
   await h.shot("joint-window");
   const off = y1[2].id;
   await tid(`corner-detach-${off}`).getByRole("button").click();
