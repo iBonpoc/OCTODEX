@@ -1,10 +1,10 @@
 /**
- * e2e 4015-estimate-head — the estimate on the one head (DS §12.13.0, #4015 PR 5), the director, every view, by testID.
+ * e2e 4066 — the estimate on the one head (DS §12.13.0, #4015 PR 5), the director, every view, by testID.
  * e6 (EST-0006, universal, sent):
  * - part 3: the client's row `est-contact` (☎ · SMS · маршрут) — no row of icons, no «Клиент ›» link under the name;
  * - part 4: the summary `est-summary` — the total once (not in the line under the name), the pair «Подписать здесь» · «Напомнить»
  *   (#4019: the sent estimate's main is «Напомнить»), the main on the right in a row / on top in a column;
- * - 1280: the summary in the right column `estimate-screen-side` (#4064);
+ * - 1280: the summary in the right column `estimate-screen-side` (#4064, spec 4064);
  * - the strip «Смета · Подпись на месте» does not move when the section changes; the summary stays.
  */
 const { objSection } = require("../objectScreen.cjs");
