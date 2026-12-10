@@ -149,7 +149,7 @@ export function PeopleEditSheet({
       title={t("client.contacts")}
       dirty={dirty}
       onSave={save}
-      footer={<Button testID="people-save" label={t("ue.save")} icon="check" full onPress={save} disabled={!dirty} />}
+      footer={<Button testID="people-save" label={t("ue.save")} icon="check" full onPress={save} idle={!dirty} />}
     >
       <View testID="people-sheet" style={{ gap: space[3] }}>
         {/* the main person's fields straight on the sheet (DS §11 п.17, #1411); each further person stays a card — an object of a list */}
@@ -284,7 +284,7 @@ export function StatusSheet({ visible, customer, onClose, preset }: { visible: b
         {t(`client.stHint.${st}` as DictKey)}
       </T>
       {st === "do_not_service" ? <TextField type="note" value={reason} onChangeText={setReason} placeholder={t("client.reasonPlaceholder")} /> : null}
-      <Button label={t("ue.save")} icon="check" onPress={save} disabled={!dirty || !ok} />
+      <Button label={t("ue.save")} icon="check" onPress={save} idle={!dirty} disabled={!ok} />
     </Sheet>
   );
 }
