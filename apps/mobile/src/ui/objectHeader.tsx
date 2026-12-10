@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { GestureDetector, GestureStateManager, State, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, runOnJS, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
-import { component, motion, radius, size, space, type StatusName } from "@octo/design-tokens";
+import { component, motion, size, space, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
+import { NestRadius } from "./nestedRadius";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { Avatar, IconButton, StatusChip } from "./controls";
 import { MetaLine } from "./metaLine";
 import { ButtonPair } from "./pairs";
@@ -245,13 +247,16 @@ export function ObjectHeader(p: ObjectHeaderProps) {
             pointerEvents={open ? "auto" : "none"}
             style={[inFlow ? null : { position: "absolute", top: 0, left: 0, right: 0 }, look]}
           >
-            <View style={{ backgroundColor: c.surf, borderRadius: radius.card, padding: space[4], gap: space[3] }}>
+            <View style={{ backgroundColor: c.surf, borderRadius: NEST_OUTERS.card.r, padding: NEST_OUTERS.card.pad, gap: space[3] }}>
+              {/* DS §6.1а (#4045 п.9): the panel is an outer (a card on the ground) — its fields and cells round by it, 22 − 16 = 6 */}
+              <NestRadius r={NEST_OUTERS.card.r} pad={NEST_OUTERS.card.pad}>
               {p.details}
               <ButtonPair
                 main={{ testID: id("collapse"), label: p.labels.collapse, icon: "chevronUp", variant: "secondary", onPress: () => setOpen(false) }}
                 second={p.onEdit && p.labels.edit ? { testID: id("edit"), label: p.labels.edit, icon: "pencil", variant: "secondary", onPress: p.onEdit } : null}
                 equal
               />
+              </NestRadius>
             </View>
           </Animated.View>
         </View>
