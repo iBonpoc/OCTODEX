@@ -2,7 +2,7 @@
  * e2e 220 — «Просмотр замера» (основатель 09.11, #698 #699 #700 #707; docs/specs/33-gutters-canvas.md П20.25). Every view.
  * - the canvas has no total and no estimate button under the drawing (#700); «Готово» at the top → the review;
  * - the review: the drawing whole; under «Подробно» (П25.3 Б7) the gutters by number (along the wall / along the face, storey, size), the corner
- *   with its cut, the downspout, the parts; the total marked «тестовые цены»; «Замер примерный — перед резкой
+ *   with its cut, the downspout, the parts; the total — the estimate's from the same parts (#4133: no item → not in the sum, counted); «Замер примерный — перед резкой
  *   промерьте» (the drawing is rough);
  * - nobody linked → the one main action is «Привязать к клиенту или лиду» (#699);
  * - the drawing on the review is only to look at: a tap on it changes nothing in the store;
@@ -70,8 +70,11 @@ exports.run = async (h) => {
   h.expect(!/эт \d/.test(await tid("view-run-1").innerText()), "a gutter of a one-storey drawing: no storey word");
   h.expect((await p.locator('[data-testid^="view-corner-"]').locator("visible=true").count()) === 1, "the corner with its cut");
   h.expect(/Угол .*°/.test(await p.locator('[data-testid^="view-corner-"]').locator("visible=true").first().innerText()), "the corner: kind and angle");
+  // #4133: the total is the estimate's — the demo list has no Gutters items, so $0.00 and «без цены: N» beside it (it was $310.58 of
+  // sample rates while the estimate came out $0.00)
   const total = Number((await tid("view-total").innerText()).replace(/[^\d.]/g, ""));
-  h.expect(total > 0, `the total (${total})`);
+  h.expect(total === 0, `the total is the estimate's: the demo list has no Gutters items → $0.00 (${total})`);
+  h.expect(/\d+/.test(await tid("view-total-noprice").innerText()), "«без цены: N» beside the total");
   h.expect((await tid("view-test-prices").count()) === 0, "no «test prices» mark on the view (#1873, rule 9)"); // i18n-old: ok — the old mark must be gone
   // #768, #1764 (founder 16.11: «этой надписи не должно быть»): nothing about how it was measured
   h.expect((await tid("view-rough").count()) === 0 && !/промер|перемер|можно резать/.test(await tid("view-screen").innerText()), "no «measure before cutting» note");

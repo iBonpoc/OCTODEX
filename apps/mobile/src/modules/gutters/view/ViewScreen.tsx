@@ -46,7 +46,8 @@ import { ButtonPair } from "@/ui/pairs";
 import { NowCard } from "@/ui/nowCard";
 import { MeasurePhotos } from "../draw/Photos";
 import { toMeasurement } from "../geometry";
-import { dsLine, listPreview, PART_WORDS, partName, partQty, partView, sizeText } from "../prices";
+import { measurementTotal } from "../estimate";
+import { dsLine, PART_WORDS, partName, partQty, partView, sizeText } from "../prices";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { LinkSheet } from "../draw/LinkSheet";
 import { dsNumbers, dsTotals, measureSpec, partGroups } from "./spec";
@@ -116,7 +117,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
   const parts = useMemo<PartQty[]>(() => (measured ? computeGutterParts(measured, rules.over).parts : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);
-  const preview = useMemo(() => (parts.length ? listPreview(parts, store.db.catalog) : null), [parts, store.db.catalog]);
+  const preview = useMemo(() => (parts.length ? measurementTotal(parts, store.db.catalog) : null), [parts, store.db.catalog]); // #4133: the estimate's own lines, never sample rates
   const money$ = canSeeClientMoney(store.role);
   const action = m ? estimateAction(store.db, m, drawing.runs.length > 0) : ({ kind: "none" } as const);
   const estimates = m ? store.db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, m.id)))) : [];
@@ -464,6 +465,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
               <T v="heading" w="bold" tabular>{money(preview.totalCents)}</T>
             </View>
             <T v="micro" tone="mut">{t("mod.gutters.draw.totalNote")}</T>
+            {/* #4133: a part with no price in the list is not in the sum — said beside it, never a sample rate instead */}
+            {preview.noPrice ? <View testID="view-total-noprice"><T v="micro" tone="mut">{t("mod.gutters.view.noPriceN", { n: preview.noPrice })}</T></View> : null}
           </Card>
         ) : null}
 

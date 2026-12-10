@@ -80,7 +80,7 @@ import { autoFitView, buildScene, fitView, manyStories, nextStoryOf, storyOf, to
 import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
-import { listPreview, partName } from "../prices";
+import { partName } from "../prices";
 import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estimatesOn, makeEstimate, removeMeasurementDetached } from "../estimateLink";
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
 import type { ModuleEstimateStore } from "@/modules/registry";

@@ -3809,6 +3809,8 @@ export const en: Dict = {
   "mod.gutters.draw.gripHint": "Let go at an edge: bottom, left or right",
   "mod.gutters.draw.moneyCaption": "Total from the drawing",
   "mod.gutters.draw.totalNote": "Approximate: the drawing's parts at the company's prices. The exact sum is in the estimate.",
+  // #4133: the card's total leaves out a part with no price (the estimate's «нет цены»), and says how many
+  "mod.gutters.view.noPriceN": "No price: {n} — not in the total",
   "mod.gutters.bench.action": "Speed check",
   "mod.gutters.bench.title": "Canvas speed check",
   "mod.gutters.bench.intro": "Drawing: 50 runs, 40 downspouts, 150 labels. Tap «Start» and do not touch the screen for about 20 seconds.",

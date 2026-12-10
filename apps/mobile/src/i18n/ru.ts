@@ -3809,6 +3809,8 @@ export const ru = {
   "mod.gutters.draw.gripHint": "Отпустите у края: снизу, слева или справа",
   "mod.gutters.draw.moneyCaption": "Итого по замеру",
   "mod.gutters.draw.totalNote": "Примерно: детали замера по прайсу компании. Точная сумма — в смете.",
+  // #4133: the card's total leaves out a part with no price (the estimate's «нет цены»), and says how many
+  "mod.gutters.view.noPriceN": "Без цены: {n} — не в сумме",
   "mod.gutters.bench.action": "Проверка скорости",
   "mod.gutters.bench.title": "Проверка скорости холста",
   "mod.gutters.bench.intro": "Рисунок: 50 gutter, 40 downspout, 150 подписей. Нажмите «Начать» и не трогайте экран около 20 секунд.",

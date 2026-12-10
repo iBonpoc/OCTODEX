@@ -6,10 +6,11 @@ import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "../src/data/types";
 import { TEST_RATES } from "../src/modules/gutters/canvas/testRates";
 import {
-  bindable, bindItem, findItem, LABOR_PARTS, laborRows, listPreview, matchAttrs, matchKey, materialRows, missingItems, sampleJob, stableItemId, testPriceCents,
+  bindable, bindItem, findItem, LABOR_PARTS, laborRows, matchAttrs, matchKey, materialRows, missingItems, sampleJob, stableItemId, testPriceCents,
   PART_WORDS, WORK_WORDS, dsLine, partName,
 } from "../src/modules/gutters/prices";
 import { notSavedKey } from "../src/modules/gutters/settings";
+import { linesFromParts, measurementTotal } from "../src/modules/gutters/estimate";
 import { uuidV5 } from "../src/modules/gutters/uuid5";
 
 const item = (o: Partial<CatalogItem>): CatalogItem => ({ id: "i", kind: "material", name: "x", unit: "ft", priceCents: 100, ...o });
@@ -140,24 +141,26 @@ describe("создать позиции сразу — тестовые цены
 
 describe("$ под рисунком из прайса компании", () => {
   const parts = computeGutterParts(sampleJob({})).parts;
-  it("без прайса — ставки-образец; признака «тестовая» нет (#3344, правило 9)", () => {
-    const r = listPreview(parts, []);
-    expect(r.listed).toBe(0);
+  it("без прайса — $0.00, как в смете: ставок-образцов нет, всё «нет цены» (#4133; было «ставки-образец»); признака «тестовая» нет (#3344)", () => {
+    const r = measurementTotal(parts, []);
+    expect(r.totalCents).toBe(0);
+    expect(r.noPrice).toBeGreaterThan(0);
     expect("test" in r).toBe(false);
   });
   it("все детали в прайсе настоящими ценами — сумма из прайса", () => {
     const rows = [...materialRows({}), ...laborRows()];
     const real = missingItems(C, rows, [], name).map((it) => ({ ...it, placeholder: false, priceCents: 1234, ...(it.kind === "material" ? { costCents: 1234 } : {}) }));
-    const r = listPreview(parts, real);
-    const client = parts.filter((p) => p.use !== "purchase");
-    expect(r.listed).toBe(client.length);
-    // Σ qty × 1234, decimal, half up
-    expect(r.totalCents).toBe(Math.round(client.reduce((s, p) => s + Number(p.qty) * 1234, 0)));
+    const r = measurementTotal(parts, real);
+    // every line priced: Σ billed qty × $12.34 of the estimate's lines, half up (#4133: the card is the estimate's lines)
+    expect(r.noPrice).toBe(0);
+    const billed = linesFromParts(parts, real, name, () => "u");
+    expect(r.totalCents).toBe(billed.reduce((s, l) => s + Math.round(Number(l.quantity) * 1234), 0));
   });
-  it("позиции-образцы в прайсе: сумма из них, без признака «тестовая» (#3344)", () => {
+  it("позиции-образцы ($0) в прайсе: «нет цены», как в смете, без признака «тестовая» (#3344, #4133)", () => {
     const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
-    const r = listPreview(parts, made);
-    expect(r.listed).toBeGreaterThan(0);
+    const r = measurementTotal(parts, made);
+    // $0 samples are «нет цены» in the estimate — so in the card (#4133)
+    expect(r.noPrice).toBeGreaterThan(0);
     expect("test" in r).toBe(false);
   });
   it("#3344 (правило 9): ни одна надпись модуля Gutters ни на одном языке не говорит «тестовая цена»", async () => {
@@ -190,7 +193,7 @@ describe("цена материала — как в ядре (ревью M8a №
     const parts = computeGutterParts(sampleJob({})).parts;
     const g = parts.find((p) => p.key.startsWith("gutter."))!;
     const it: CatalogItem = { id: "g", kind: "material", name: "G", unit: "ft", priceCents: 0, costCents: 1000, vendorTaxBps: 1025, markupBps: 1000, attributes: matchAttrs(g) };
-    const r = listPreview([g], [it]);
+    const r = measurementTotal([g], [it]);
     // $10.00 + 10.25 % + 10 % = $12.1275 → $12.13 a foot
     expect(r.totalCents).toBe(Math.round(Number(g.qty) * 1213));
   });
