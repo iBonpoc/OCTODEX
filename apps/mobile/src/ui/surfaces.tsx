@@ -562,6 +562,7 @@ export function Screen({
   onScrollY,
   onLeave,
   aside,
+  side,
   headerLead,
   testID,
   form,
@@ -624,6 +625,12 @@ export function Screen({
   headerLead?: ReactNode;
   /** 1280: the open card beside the list (ui/listPanel.tsx, spec 06 «Панель 1280»): the list scrolls on its own, the panel on the right */
   aside?: ReactNode;
+  /**
+   * DS §12.13.0 «Ширины» (#4015): an object's right column on 1280 — `layout.sidePanel` 360, a hairline on the left like the list
+   * panel, its own scroll (always seen while the body scrolls), its top on the content's first line. The template asks for it
+   * (`objectColumns`), a screen never does.
+   */
+  side?: { node: ReactNode; testID: string };
   /** the screen's content, for the tests (a record that opened: its own testID, not its words — CHECKS §9 п.2) */
   testID?: string;
   /**
@@ -1292,6 +1299,11 @@ export function Screen({
           </View>
         ) : null}
         </View>
+        {side ? (
+          <View testID={side.testID} style={{ width: layout.sidePanel, borderLeftWidth: component.hairline, borderLeftColor: c.bd }}>
+            <ScrollView contentContainerStyle={{ paddingTop: top, paddingHorizontal: space[4], paddingBottom: navInsets.bottom + space[4], gap: space[3] }}>{side.node}</ScrollView>
+          </View>
+        ) : null}
         {aside}
         </View>
         {/* the status bar backdrop: the same glass as the bars (--ov + blur), only while something is under the clock */}
