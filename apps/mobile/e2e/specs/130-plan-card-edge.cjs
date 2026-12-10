@@ -1,7 +1,7 @@
 const { planShowDone } = require("../planFilters.cjs");
 const { addDays, atMinute, todayKey } = require("../companyTime.cjs");
 /**
- * «План» rows (v2 #2350: the Week's GroupRow `plan-row-<id>` — was the list card ListCard of step 10а), every view.
+ * «План» rows (DS #2350: the Week's GroupRow `plan-row-<id>` — was the list card ListCard of step 10а), every view.
  * - a visit: the hour on the left, the client is the title, the status a pill in words («Запланирован» says nothing);
  * - a visit nobody is on: the row's own «Назначить» (`plan-assign-<id>`) and «Не назначено · N» under the day → the sheet with
  *   «Завтра» and «Назначить» (`plan-unassigned-assign-<id>`);

@@ -27,7 +27,7 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(s));
   }, TWIN);
   await h.go("/clients");
-  // v2 (#2350): the rows of the list are GroupRows `client-row-<id>`; the mark is the row's status
+  // DS (#2350): the rows of the list are GroupRows `client-row-<id>`; the mark is the row's status
   const twinCard = p.getByTestId(`client-row-${TWIN}`).locator("visible=true").first();
   await twinCard.waitFor({ timeout: 5000 });
   // #3033: a row's status is its icon, the words are the icon's label

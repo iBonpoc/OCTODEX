@@ -3,7 +3,7 @@
 
 **Как читать.** Только приёмы и грабли: что случается и как правильно. Состояние на дату, списки задач и PR, слова и решения основателя, долги сюда не входят. Повторы из разных памяток склеены в одну строку.
 
-**Метки источников** (`docs/ai/…`, номер — строка): `H21` — HANDOVER-2026-11-21-leader21.md; `HD` — HANDOVER-2026-11-22-design-v2.md; `H22` — HANDOVER-2026-11-22-leader22.md; `H23` — HANDOVER-2026-11-23-leader23.md; `H24` — HANDOVER-2026-11-24-leader24.md; `H26` — HANDOVER-2026-11-24-leader26.md; `H27` — HANDOVER-2026-11-24-leader27.md; `OT` — OLD-PR-TRIAGE-2026-11-24.md; `TL` — TEST-LIST-2026-11-24.md; `ME` — MAC-ENV-2026-11-24.md.
+**Метки источников** (`docs/ai/…`, номер — строка): `H21` — HANDOVER-2026-11-21-leader21.md; `HD` — design/gorix-ds/GORIX-DS.md §23а (памятка удалена, #3862); `H22` — HANDOVER-2026-11-22-leader22.md; `H23` — HANDOVER-2026-11-23-leader23.md; `H24` — HANDOVER-2026-11-24-leader24.md; `H26` — HANDOVER-2026-11-24-leader26.md; `H27` — HANDOVER-2026-11-24-leader27.md; `OT` — OLD-PR-TRIAGE-2026-11-24.md; `TL` — TEST-LIST-2026-11-24.md; `ME` — MAC-ENV-2026-11-24.md.
 
 **Колонка «Уже есть»** — сверка по смыслу (grep по ключевым словам) с `CLAUDE.md`, `docs/ai/CHECKS.md`, `DIRECTOR.md`, `WORKER.md`, `MAC.md`, `.claude/rules/*.md`, `design/gorix-ds/GORIX-DS.md`, `docs/decisions/*.md`. «нет» — не нашёл ни в одном. «не уверен» — запись в памятке понял не до конца или обобщение спорное.
 

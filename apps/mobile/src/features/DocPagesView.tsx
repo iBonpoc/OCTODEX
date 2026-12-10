@@ -1,6 +1,7 @@
 /**
- * The attached pages of an estimate on screen (/p/, signing on site; spec 33 П24.7): the title, the drawing on white
- * paper in both themes (it is a page of the document, as in the PDF), the note, the table. Only what `clientPages`
+ * The attached pages of an estimate on screen (/p/, signing on site; spec 33 П24.7): each page folded to its title and a small
+ * picture (#4022), opened in place — the drawing on white paper in both themes (it is a page of the document, as in the PDF), the
+ * note, the table. Only what `clientPages`
  * passes is drawn; a text goes as a child of <Text> — never as markup.
  */
 import { View } from "react-native";
@@ -9,6 +10,7 @@ import { font, print as P, radius, space } from "@octo/design-tokens";
 import { clientPages, diamondPath, fillOf, inkOf, type DocPrim } from "./docPages";
 import { T } from "@/ui/primitives";
 import { Card, RowView } from "@/ui/surfaces";
+import { Collapsible } from "@/ui/collapsible";
 
 function Prim({ p }: { p: DocPrim }) {
   switch (p.t) {
@@ -64,9 +66,10 @@ export function DocPagesView({ pages: raw }: { pages: unknown }) {
       {pages.map((pg) => (
         <View key={pg.id} testID={`doc-page-${pg.id}`}>
           <Card>
-            <T v="heading" w="semibold">
-              {pg.title}
-            </T>
+            {/* #4022 (founder 09.12: «не должны быть все страницы чертежа сразу видно… свернуты, и их можно было бы разворачивать»):
+                a page is one folded row — its title and a small picture of the sheet; a tap opens it in place. Shut always, one page too
+                (leader, shift 27). The PDF keeps every page open — paper is not tapped (`pagesHtml`). */}
+            <Collapsible testID={`doc-page-${pg.id}-toggle`} title={pg.title} preview={pg.items.length ? <DocSheet sheet={pg} /> : undefined}>
             {pg.items.length ? <DocSheet sheet={pg} /> : null}
             {pg.note ? (
               <T v="body" w="semibold">
@@ -91,6 +94,7 @@ export function DocPagesView({ pages: raw }: { pages: unknown }) {
                 ))}
               </RowView>
             ))}
+            </Collapsible>
           </Card>
         </View>
       ))}

@@ -83,19 +83,17 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       }
       const e = db.estimates.find((x) => x.id === id);
       // #3228: opened from the «Сметы» list — «‹ Сметы», back where you came from (not the lead / client of the estimate)
-      if (one(params.from) === "list") return { section: "estimates", kind: "est.detail", up: estList };
       const up = e?.leadId && lead(e.leadId) ? toLead(e.leadId) : e?.customerId ? toClient(e.customerId) : estList;
       return { section: "estimates", kind: "est.detail", up };
     }
     case "invoice": {
       // «Ещё» → Счета: the list is a root, the end of the chain «Счета › Счёт»
-      // one client's debts (`/invoice?customer=<id>` — the client's «Должен»): «‹» goes back to that client (v2 has no chip ✕)
+      // one client's debts (`/invoice?customer=<id>` — the client's «Должен»): «‹» goes back to that client (DS has no chip ✕)
       if (!id) {
         const cid = one(params.customer);
         return cid && client(cid) ? { section: "invoices", up: toClient(cid) } : { section: "invoices" };
       }
       // #3228: opened from the «Счета» list — «‹ Счета», back where you came from (not the job's title)
-      if (one(params.from) === "list") return { section: "invoices", kind: "inv.title", up: invList };
       const inv = db.invoices.find((x) => x.id === id);
       const j = inv ? job(inv.jobId) : undefined;
       const up = j?.estimateId ? toEstimate(j.estimateId) : j ? toJob(j.id) : invList;

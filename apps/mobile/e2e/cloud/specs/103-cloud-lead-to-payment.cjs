@@ -126,9 +126,10 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
   const [y, m, d] = inv.due_date.split("-").map(Number);
   const dueLabel = new Intl.DateTimeFormat("ru", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(Date.UTC(y, m - 1, d, 12));
   // the visible line of THIS screen (hidden screens of the stack stay in the page and have their own «Срок …»)
-  // v2: the dates line lives in the header's «⌄» details (testID invoice-next): «Отправлен … · Срок …» — read by testID, not by words
-  await p.getByTestId("invoice-head-toggle").locator("visible=true").last().click();
-  const dueLine = (await p.getByTestId("invoice-next").last().textContent()) ?? "";
+  // DS §12.13.0 (#4015 PR 4): the dates line is at the end of the invoice (testID invoice-next; the head has no «⌄» any more):
+  // «Отправлен … · Срок …» — read by testID, not by words
+  await p.getByTestId("invoice-next").locator("visible=true").last().waitFor({ timeout: 8000 });
+  const dueLine = (await p.getByTestId("invoice-next").locator("visible=true").last().textContent()) ?? "";
   h.expect(dueLine.includes(`Срок ${dueLabel}`), `the due day ${inv.due_date} = «${dueLabel}» on the invoice screen («${dueLine}»)`);
   await h.shot("paid");
 };

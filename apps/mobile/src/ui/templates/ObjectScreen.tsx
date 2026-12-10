@@ -11,7 +11,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { layout as screenLayout, space } from "@octo/design-tokens";
+import { layout as screenLayout, space, spaceHalf } from "@octo/design-tokens";
 import { IconRow, type IconRowItem } from "../iconRow";
 import { MainStep, type MainStepTotal } from "../mainStep";
 import { ObjectHeader, objectHeadSub, type ObjectHeaderProps } from "../objectHeader";
@@ -19,9 +19,10 @@ import { Card, Screen, useFooterShown } from "../surfaces";
 import { ViewTabs } from "../viewTabs";
 import { T } from "../primitives";
 import { CreateButton, MoreButton, TemplateFrame } from "./parts";
-import { SECOND_KEY, moreItems, templateLayout } from "./templateRules";
+import { SECOND_KEY, moreItems, objectColumns, templateLayout } from "./templateRules";
 import type { CreateAction, MainAction, MoreAction } from "./types";
 import { HeaderFade, useHeaderStage } from "./screenHeader";
+import { useDevice } from "@/theme/ThemeProvider";
 
 export interface ObjectScreenProps<S extends string> {
   header: ObjectHeaderProps;
@@ -34,7 +35,7 @@ export interface ObjectScreenProps<S extends string> {
    *  the top of both sections is the same, nothing under the strip moves when the section changes */
   mainBelowSections?: boolean;
   /**
-   * visual v2 «Клиент» (#2350, the lead №21: «кнопка следующего шага — в карточке „Сейчас“ вверху»): the object's «Сейчас» card under
+   * DS §12.12 «Клиент» (#2350, the lead №21: «кнопка следующего шага — в карточке „Сейчас“ вверху»): the object's «Сейчас» card under
    * the quick actions, before the sections — the screen puts its main step INSIDE it (then `main` is not given: never two steps)
    */
   now?: ReactNode;
@@ -47,10 +48,10 @@ export interface ObjectScreenProps<S extends string> {
   onSection: (k: S) => void;
   /** what the strip is of — read with the group («Разделы клиента») */
   sectionsLabel: string;
-  /** the strip's look: visual v2 макет 3 «Клиент» — `chips` (a plate on every pill, the selected one light) */
+  /** the strip's look: DS §12.12 макет 3 «Клиент» — `chips` (a plate on every pill, the selected one light) */
   sectionsLook?: "plain" | "chips";
   /**
-   * the two lines right of the rule, when the screen says them itself (visual v2 макет 3 «Клиент · VIP / ◷ Активный», макет 4
+   * the two lines right of the rule, when the screen says them itself (DS §12.12 макет 3 «Клиент · VIP / ◷ Активный», макет 4
    * «Sarah Mitchell / 8:30–12:30 · Alex»): a string `line2` is the quiet 13 line — no plate; default — `objectHeadSub(header)`
    */
   sub?: { line1?: string; line2?: ReactNode };
@@ -59,9 +60,14 @@ export interface ObjectScreenProps<S extends string> {
   subtitle?: string;
   /** #3012: the status from the header and `subtitle` as ONE line under the name («✓ Оплачено · $342.00») — the screen asks for it
    *  (the invoice). A screen with its own status in `lead` (the visit's pill) does not: its status would be said twice (#3013 review) */
-  statusLine?: boolean;
+  statusLine?: boolean | "stack";
   /** what stands under the header instead of the quick actions row (макет 4 «Выезд»: «◷ Идёт · Код … · ☎ ✉ ◎») */
   lead?: ReactNode;
+  /** DS §12.13.0 part 3 (#4015): the person's row (`ContactRow`) right under the header — instead of the quick actions row */
+  contact?: ReactNode;
+  /** DS §12.13.0 part 4 (#4015): the summary (`HeadSummary`: the sum once and the step pair) — instead of `main`; a screen that
+   *  gives it passes its steps there, not as `main` / `second` (they would stand twice: in the pair and in «⋯») */
+  summary?: ReactNode;
   /** the open section's content */
   children: ReactNode;
   more: MoreAction;
@@ -91,6 +97,9 @@ function useHeaderOpen(h: ObjectHeaderProps) {
 
 function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const [open, setOpen] = useHeaderOpen(p.header);
+  // 1280: the summary moves to the right column and is not repeated on the left (DS §12.13.0 «Ширины», #4015)
+  const { device } = useDevice();
+  const aside = objectColumns(device, { summary: !!p.summary, framed: !!p.preview }) === "aside";
   const layout = templateLayout("object", { back: true, create: !!p.create, more: true, main: p.main, second: p.second, total: p.total, sections: p.sections.length > 0 });
   const items = useMemo(() => moreItems(p.more, p.second, p.total, true), [p.more, p.second, p.total]);
   const onMore = (k: string) => (k === SECOND_KEY ? p.second?.onPress() : p.onMore(k));
@@ -113,7 +122,18 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // #3131 В3б: a long line («✓ Одобрены · CO-0001 · Согласовано устно: … · ср, 2 дек.») wraps INSIDE its text, beside the status —
   // the «·» stays on the first line after the status; a wrapped line never starts with a separator (it did: the whole «· …» text
   // jumped to the second line)
-  const statusLine = p.statusLine && p.subtitle && p.header.status ? (
+  // #3770 (design-reviewer): `stack` — the status its own line under the name, the line under it (the job: a grey `neutral` word
+  // beside a grey tail read as one grey line — the founder «не увидел статус»)
+  const statusLine = p.statusLine === "stack" && p.subtitle && p.header.status ? (
+    <View testID={`${p.testID}-subtitle`} style={{ gap: spaceHalf.hair }}>
+      {objectHeadSub(p.header).line2}
+      <View testID={`${p.testID}-subtitle-text`}>
+        <T v="caption" w="medium" tone="mut">
+          {p.subtitle}
+        </T>
+      </View>
+    </View>
+  ) : p.statusLine && p.subtitle && p.header.status ? (
     <View testID={`${p.testID}-subtitle`} style={{ flexDirection: "row", alignItems: "flex-start", columnGap: space[1] }}>
       {objectHeadSub(p.header).line2}
       <View testID={`${p.testID}-subtitle-sep`}>
@@ -144,24 +164,29 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
         ) : null}
         {p.lead ? <HeaderFade>{p.lead}</HeaderFade> : null}
       </View>
+      {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their
+          right edges are one line on 820 (a form's 560 stayed only for the quick actions row above) */}
+      {p.contact ?? null}
       {p.now ?? null}
-      {below || underStrip ? null : step}
+      {p.summary ? (aside ? null : p.summary) : below || underStrip ? null : step}
     </View>
   );
   // v2 «Объект»: the name 30 | the rule | two lines; a client's «⌄» (the header has a panel) after the name
   const head = {
     kind: "object" as const,
+    kicker: p.header.record,
     sub: p.subtitle !== undefined ? undefined : p.sub ?? objectHeadSub(p.header),
     expand: p.header.details
       ? { open, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, panel: p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
       : undefined,
   };
   const bar = below && p.main ? <MainStep placement="bar" main={p.main} /> : null;
-  return { right, tabs, top, head, under: (underStrip ? step : null) as ReactNode, bar };
+  const side = aside ? { node: p.summary, testID: `${p.testID}-side` } : undefined;
+  return { right, tabs, top, head, under: (underStrip ? step : null) as ReactNode, bar, side };
 }
 
 /**
- * «＋» · «⋯» of the object's row: once the header has folded (v2 «С 112 — строка «← Sarah Mitchell ⌄ · ⋯», «＋» уходит в «⋯»»)
+ * «＋» · «⋯» of the object's row: once the header has folded (DS «С 112 — строка «← Sarah Mitchell ⌄ · ⋯», «＋» уходит в «⋯»»)
  * the «＋» items move to the top of «⋯» and the «＋» circle leaves the row.
  */
 function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: CreateAction; onCreate?: (k: string) => void; items: MoreAction; onMore: (k: string) => void; testID: string }) {
@@ -178,10 +203,11 @@ function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: Cre
 }
 
 function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
-  const { right, tabs, top, head, under, bar } = useObjectParts(p);
+  const { right, tabs, top, head, under, bar, side } = useObjectParts(p);
   return (
     <Screen
       footer={bar ?? undefined}
+      side={side}
       testID={p.testID}
       title={p.header.title}
       subtitle={p.statusLine && p.header.status ? undefined : p.subtitle}
@@ -201,7 +227,7 @@ function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
 function ObjectPreview<S extends string>(p: ObjectScreenProps<S>) {
   const { right, tabs, top, head, under } = useObjectParts(p);
   return (
-    <TemplateFrame testID={p.testID} kind="object" title={p.header.title} sub={head.sub} back={p.back} right={right}>
+    <TemplateFrame testID={p.testID} kind="object" title={p.header.title} kicker={p.header.record} sub={head.sub} back={p.back} right={right}>
       {top}
       {tabs}
       {under}

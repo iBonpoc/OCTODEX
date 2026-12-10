@@ -88,7 +88,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("tasks-empty").locator("visible=true").first().innerText()).includes("zzzz"), "nothing found: «Ничего не нашлось по «zzzz»»");
   await listSearchClear(p);
 
-  // the task with a time is in the Plan: its day (v2: «Лента» is gone — the Day of the strip)
+  // the task with a time is in the Plan: its day (DS: «Лента» is gone — the Day of the strip)
   await h.seed("octo.planMode.v1", "day");
   await h.go("/plan");
   if (h.layout.width >= 820) {
@@ -109,11 +109,11 @@ exports.run = async (h) => {
 
   // the lead's task sheet is the same form
   await h.go("/lead/l3");
-  // v2: the lead's section «Задачи», its group's «Новая задача»
+  // DS: the lead's section «Задачи», its group's «Новая задача»
   await objSection(p, "lead-screen", "tasks");
   await p.getByTestId("lead-task-new").locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.expectText(/К чему.*Lead|К чему.*Лид/, "the lead's form shows its subject");
-  await h.expectText(/В Плане/, "and has «В Плане»");
+  await h.expectText(/В Календаре/, "and has «В Календаре»");
   await h.shot("lead-form");
 
   // the technician: a task on his own job (the job of his visit), in «Мои»

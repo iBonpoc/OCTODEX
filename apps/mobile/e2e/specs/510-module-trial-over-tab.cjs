@@ -46,7 +46,7 @@ exports.run = async (h) => {
   await seen(tabId, 1).catch(() => h.expect(false, "the trial ran out a week ago: the module's tab is still there"));
   if (!wide) {
     const ids = await tabIds();
-    h.expect(ids.includes("tab-module-gutters-list") && !ids.includes("tab-plan"), `the module's tab, not «План» (${ids.join(", ")})`);
+    h.expect(ids.includes("tab-module-gutters-list") && !ids.includes("tab-plan"), `the module's tab, not «Календарь» (${ids.join(", ")})`);
   }
   await h.shot("tab");
 
@@ -80,6 +80,6 @@ exports.run = async (h) => {
   await seen(tabId, 0).catch(() => h.expect(false, "switched off: the module's tab goes"));
   if (!wide) {
     const ids = await tabIds();
-    h.expect(ids.includes("tab-plan"), `switched off: «План» is back (${ids.join(", ")})`);
+    h.expect(ids.includes("tab-plan"), `switched off: «Календарь» is back (${ids.join(", ")})`);
   }
 };

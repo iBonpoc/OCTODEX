@@ -34,10 +34,16 @@ Deno.serve(async (req: Request) => {
     { method: req.method, header: (n) => req.headers.get(n), text: () => req.text() },
     {
       userOf: async (jwt) => (await admin.auth.getUser(jwt)).data.user?.id ?? null,
-      open: (userId, b) => rpc<Opened>("stripe_refund_open", {
-        p_user_id: userId, p_payment_id: b.paymentId, p_amount_cents: b.amountCents,
-        p_reason_kind: b.reasonKind, p_reason: b.reason, p_key: b.key,
-      }),
+      // #3867: a refund by a credit note — its own door (the same stripe_refund_open inside, the row tied to the note)
+      open: (userId, b) => b.creditNoteId
+        ? rpc<Opened>("credit_note_stripe_refund_open", {
+            p_user_id: userId, p_credit_note_id: b.creditNoteId, p_payment_id: b.paymentId, p_amount_cents: b.amountCents,
+            p_reason: b.reason, p_key: b.key,
+          })
+        : rpc<Opened>("stripe_refund_open", {
+            p_user_id: userId, p_payment_id: b.paymentId, p_amount_cents: b.amountCents,
+            p_reason_kind: b.reasonKind, p_reason: b.reason, p_key: b.key,
+          }),
       inflight: (userId, paymentId, key) => rpc("stripe_refund_inflight", { p_user_id: userId, p_payment_id: paymentId, p_key: key }),
       settle: (refundId, s) => rpc("stripe_refund_settle", { p_refund_id: refundId, p_stripe: s }),
       rate: (userId) => rpc<number | null>("refund_rate_take", { p_user_id: userId }),

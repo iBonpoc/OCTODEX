@@ -13,7 +13,7 @@ const FONTS = ["normal", "large"];
 const ENGINES = ["web", "sim"];
 const HEIGHT = { 390: 844, 820: 1180, 1280: 800 };
 
-/** the six screens of visual v2 (the same list as e2e/visual/visual.cjs) */
+/** the six screens of DS §12.12 (the same list as e2e/visual/visual.cjs) */
 const ALL_SCREENS = [
   { name: "home", route: "/today" },
   { name: "plan", route: "/plan" },

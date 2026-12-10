@@ -24,15 +24,18 @@ export interface ContractStatement {
   remaining: number;
 }
 
-export function contractStatement(contractCents: number, invoices: InvoiceLike[]): ContractStatement {
+/** `creditNotesCents` (#3867, spec 82 §15): Σ the job's credit notes — they bill the job back, so what is left to bill is
+ *  counted net of them (the server's app.job_contract_billed the same). */
+export function contractStatement(contractCents: number, invoices: InvoiceLike[], creditNotesCents = 0): ContractStatement {
   const live = invoices.filter((i) => !i.void);
   const invoiced = live.reduce((s, i) => s + i.totalCents, 0);
+  const billedNet = invoiced - Math.max(0, creditNotesCents);
   const paid = live.reduce((s, i) => s + Math.min(i.paidCents, i.totalCents), 0);
   return {
     contract: contractCents,
     invoiced,
     paid,
-    toInvoice: Math.max(0, contractCents - invoiced),
+    toInvoice: Math.max(0, contractCents - billedNet),
     due: Math.max(0, invoiced - paid),
     remaining: Math.max(0, contractCents - paid),
   };
@@ -89,10 +92,11 @@ export function visitPayment(
   contractCents: number,
   invoices: (InvoiceLike & { kind?: string; changeOrder?: boolean })[],
   expectedCents?: number,
+  creditNotesCents = 0,
 ): { amountCents: number; into: "final" | "new" | "co" | "none"; overCents: number; index?: number } {
   const live = invoices.filter((i) => !i.void);
   const fin = live.find((i) => i.kind === "final");
-  let due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live).toInvoice;
+  let due = fin ? Math.max(0, fin.totalCents - fin.paidCents) : contractStatement(contractCents, live, creditNotesCents).toInvoice;
   let into: "final" | "new" | "co" | "none" = due > 0 ? (fin ? "final" : "new") : "none";
   let index: number | undefined;
   if (fin && due === 0) {
@@ -113,9 +117,10 @@ export function visitPayment(
  * #865 (X-03): may an invoice of `amountCents` be issued on this contract — Σ live invoices (void ones do not count) plus
  * it never more than the contract. The server refuses the same from В1-4б (hint invoice_over_contract, with voiding #1107).
  */
-export function canIssue(contractCents: number, invoices: InvoiceLike[], amountCents: number): boolean {
+export function canIssue(contractCents: number, invoices: InvoiceLike[], amountCents: number, creditNotesCents = 0): boolean {
   if (!(amountCents > 0)) return false;
-  const invoiced = invoices.filter((i) => !i.void).reduce((s, i) => s + i.totalCents, 0);
+  // #3867: the job's credit notes bill it back (app.invoice_tax_split the same)
+  const invoiced = invoices.filter((i) => !i.void).reduce((s, i) => s + i.totalCents, 0) - Math.max(0, creditNotesCents);
   return invoiced + amountCents <= contractCents;
 }
 
@@ -126,12 +131,17 @@ export function canIssue(contractCents: number, invoices: InvoiceLike[], amountC
  * Never below 0, never above the invoice or the tax still left. A contract with an invoice issued before the split (no tax
  * though its share is not 0): every invoice takes its own share, the last one too (no rest gathered into it). The server
  * counts the same (app.invoice_tax_split, migration 20261112060000); tests: engine contract.test.ts, db T196.
+ * #3851: «before the split» is told by the estimate itself (`base`: the contract and its tax without the approved change
+ * orders, server jobs.co_total_cents / co_tax_cents). An estimate without tax had invoices of tax 0 rightly: when the tax
+ * comes with a change order, the invoice that bills the rest takes it all (the change order's own tax), not a share.
+ * Without `base` — the contract itself (no change orders).
  */
 export function invoiceTaxShare(
   contractCents: number,
   contractTaxCents: number,
   invoices: (InvoiceLike & { taxCents?: number })[],
   amountCents: number,
+  base?: { contractCents: number; taxCents: number },
 ): number {
   if (!(contractCents > 0) || !(contractTaxCents > 0) || !(amountCents > 0)) return 0;
   const live = invoices.filter((i) => !i.void);
@@ -140,7 +150,10 @@ export function invoiceTaxShare(
   const prop = (cents: number) => roundCents(dec(cents).mul(contractTaxCents).div(contractCents));
   // an invoice issued before the split (#865) has no tax although its share is not 0: the rest of the tax is not this
   // invoice's — the one that bills the rest counts its own share only (director's decision 12.11, З4)
-  const before = live.some((i) => !((i.taxCents ?? 0) > 0) && prop(i.totalCents) > 0);
+  const baseCents = base ? base.contractCents : contractCents;
+  const baseTax = base ? base.taxCents : contractTaxCents;
+  const propBase = (cents: number) => (baseCents > 0 && baseTax > 0 ? roundCents(dec(cents).mul(baseTax).div(baseCents)) : 0);
+  const before = live.some((i) => !((i.taxCents ?? 0) > 0) && propBase(i.totalCents) > 0);
   const share = invoiced + amountCents >= contractCents && !before ? left : prop(amountCents);
   return Math.max(0, Math.min(share, left, amountCents));
 }

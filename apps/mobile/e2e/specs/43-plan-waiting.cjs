@@ -26,7 +26,7 @@ exports.run = async (h) => {
 
   // S9a: cancel the only visit of j2 → the job waits for a date
   await h.go("/visit/v2");
-  // v2: «Отменить выезд» is the red item of the header's «⋯»
+  // DS: «Отменить выезд» is the red item of the header's «⋯»
   await visitAct(p, "visit-act-cancel"); await p.waitForTimeout(400);
   await h.sheet().getByRole("radio", { name: "Мы отменили" }).click(); // the reason — a row with a check (spec 56 wave 5б)
   await h.sheet().getByRole("button", { name: "Отменить выезд", exact: true }).last().click(); await p.waitForTimeout(800);
@@ -76,7 +76,7 @@ exports.run = async (h) => {
   // «Мастер» in «Фильтры» (spec 31): Ivan → only his column, a chip «Мастер: Ivan Sokolov ✕»; ✕ → everyone
   await planMaster(p, "Ivan");
   h.expect((await planMasterChosen(p)) === "Мастер: Ivan Sokolov", "the chip says who is picked");
-  // the visits shown (v2 TimeSlot rows `plan-row-<id>`; 820 / 1280 — the board's cards by person)
+  // the visits shown (DS TimeSlot rows `plan-row-<id>`; 820 / 1280 — the board's cards by person)
   const shown = async () => {
     const d = await h.db();
     const rows = await p.locator('[data-testid^="plan-row-"]').locator("visible=true").evaluateAll((els) => els.map((e) => e.dataset.testid.slice(9)));
@@ -95,7 +95,7 @@ exports.run = async (h) => {
 
   // «+» → an inspection at a property; the form shows its address
   const visits0 = db.visits.length;
-  // the Plan's «＋» (v2: the header's menu) → «Выезд или осмотр»
+  // the Plan's «＋» (DS: the header's menu) → «Выезд или осмотр»
   await planCreate(p, "plan-create-visit"); await p.waitForTimeout(400);
   await h.expectText(/Что записать/, "the «+» sheet");
   await h.sheet().getByPlaceholder("Имя или адрес").fill(client.name.split(" ")[0]);

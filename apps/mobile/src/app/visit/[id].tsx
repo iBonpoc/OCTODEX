@@ -53,8 +53,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { ObjectScreen, type MainAction } from "@/ui/templates";
 import { canSeeVisit } from "@/features/access";
-import { isoDayKey, todayKey } from "@/features/calendar";
-import { visitHeadLine, visitHeadTitle } from "@/ui/templates/templateRules";
+import { capFirst, visitHeadLine } from "@/ui/templates/templateRules";
 import { plateHalves } from "@/features/planSlots";
 import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
@@ -63,7 +62,7 @@ const haptic = () => haptics.medium();
 type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute";
 
 /**
- * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», wireframes-v2 №7; Jobber's visit:
+ * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», design/gorix-ds/GORIX-DS.md §12.11 №7; Jobber's visit:
  * call, SMS, route on top; access first; checklist, line items, time). Screen's job: drive the visit by its steps with one hand.
  * ObjectHeader (the client; «StatusPill · when · due»; «работа ›»; the address › — the platform's maps) → AccessNote first →
  * QuickActions «Позвонить · SMS · Маршрут · Камера» → the steps strip → the one list «Что сделать» + checklist → «Фото до» →
@@ -369,11 +368,13 @@ export default function VisitScreen() {
   const whoLine = customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name ?? day(v.start);
   const header = {
     testID: "visit-head",
-    // DS §12.13 «Шапка» (#2841, ревью design/crm): the visit is named by its day — «Выезд · Fri, Nov 6» (the app's day format)
-    title: visitHeadTitle(t("visit.title"), day(v.start)),
+    // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — the day («Fri, Nov 6», the app's day format),
+    // «Выезд» in the small line over it
+    title: capFirst(day(v.start)),
+    record: t("rec.kind.visit"),
     meta: [{ id: "client", label: whoLine }],
     status: { name: st.status, label: stWord },
-    amount: v.step === "signed" && due > 0 ? money(due) : isoDayKey(v.start) === todayKey() ? undefined : day(v.start),
+    amount: v.step === "signed" && due > 0 ? money(due) : undefined,
     labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n: number) => t("proto.job.moreN", { n }) },
   };
   // under the name, a whole line (no column right of the rule, no «…»): «8:30–12:30 · Alex · Sarah Mitchell»; the sum on the payment step
@@ -419,11 +420,12 @@ export default function VisitScreen() {
       {step ? (
         <View style={{ gap: space[1] }}>
           {/* DS §7.3 «пара — только ButtonPair» (#3609, #3645): every step — «На месте» and «Работа» alike — through the one pair:
-              «Фото» (second) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
+              «Фото до» / «Фото после» (second, a word without the camera: #3780 п.4 — it says WHICH photos, the checklist's photo tile is the one camera; «Фото после | Завершить | ✎» keeps one row on 390) on the LEFT, the main step on the RIGHT, the note square at the row's end; a column — the main on top */}
           <ButtonPair
             main={{ label: step.label, variant: step.outline ? "secondary" : undefined, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
-            second={photoStep && !signing ? { label: t("px2.cv.photo"), icon: "camera", onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
+            second={photoStep && !signing ? { label: v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore"), onPress: () => setCamera(true), testID: "visit-camera", variant: "secondary" } : null}
             icon={noteSquare}
+            equal={!!step.outline && !!(photoStep && !signing)}
             testID="visit-step-pair"
           />
           {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
@@ -444,7 +446,7 @@ export default function VisitScreen() {
     </Card>
   );
 
-  // the job's last expense (v2 «Материалы / ABC Supply · вчера / Сумма $884»): the sum to who may see the money or who paid it
+  // the job's last expense (DS «Материалы / ABC Supply · вчера / Сумма $884»): the sum to who may see the money or who paid it
   const spent = job ? db.expenses.filter((x) => x.jobId === job.id).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined;
 
   return (
@@ -467,7 +469,7 @@ export default function VisitScreen() {
       >
         {consent.sheet}
 
-        {/* «Позиции · 7 / по смете EST-0004 ›» and «Материалы / ABC Supply · вчера / Сумма $884» (v2 rows «цифры справа») */}
+        {/* «Позиции · 7 / по смете EST-0004 ›» and «Материалы / ABC Supply · вчера / Сумма $884» (DS rows «цифры справа») */}
         {job ? (
           <View testID="visit-facts" style={{ gap: space[2] }}>
             <FigureRow

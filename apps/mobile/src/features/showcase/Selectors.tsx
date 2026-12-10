@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useI18n, type DictKey } from "@/i18n";
-import { Button, ChoiceChips, IconButton, ReadOnly, Stepper, TextField } from "@/ui/controls";
+import { Button, IconButton, ReadOnly, Segmented, Stepper, TextField } from "@/ui/controls";
 import { component, space } from "@octo/design-tokens";
-import { Anchored, useRequiredForm } from "@/ui/requiredForm";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { PickerSheet } from "@/ui/pickerSheet";
 import { ColorField } from "@/ui/colorField";
@@ -29,6 +29,7 @@ const PALETTE: { key: string; label: string; hex?: string }[] = [
 /** the sample row of keys: twelve different drawings (rule 32), wider than a phone row */
 const FADE_KEYS = ["home", "inbox", "phone", "mail", "camera", "calendar", "pin", "note", "user", "settings", "search", "star"] as const;
 const TWENTY = Array.from({ length: 20 }, (_, i) => `n${i + 1}`);
+/** DS А2 (#3429, «да» 02.12.2026): 2–6 — the menu at the field; 7 and more — the same items as a list sheet (А3) */
 const MANY = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12"] as const;
 type Unit = (typeof UNITS)[number];
 /** a client's eight tabs, with the counts of what waits (DS §9 А1п; the client card, #1343) */
@@ -44,11 +45,12 @@ const VTABS: [string, DictKey, number?][] = [
 ];
 type VTab = string;
 
-/** Selectors (DS §9): one of 5–12 in a form row — SelectField with the menu at the row. */
+/** Selectors (DS §9): one of 2–6 in a form row — SelectField with the menu at the row; 7 and more — a list sheet (А2). */
 export function SelectorsSection() {
   const { t } = useI18n();
   const s = SECTIONS.find((x) => x.id === "selectors")!;
   const [unit, setUnit] = useState<Unit | null>("ft");
+  const [ownUnit, setOwnUnit] = useState<string>("ea");
   const [none, setNone] = useState<Unit | null>(null);
   const [err, setErr] = useState<Unit | null>(null);
   const [long, setLong] = useState<(typeof MANY)[number] | null>(null);
@@ -56,11 +58,11 @@ export function SelectorsSection() {
   const [twenty, setTwenty] = useState<string | null>(null);
   const items = UNITS.map((u) => ({ key: u, label: u }));
   const [few, setFew] = useState<"a" | "b" | "c">("a");
+  const [one, setOne] = useState<Unit | null>("ft");
   const [short, setShort] = useState<string | null>("ds.pick.s1");
   const [longPick, setLongPick] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>("white");
   const [vtab, setVtab] = useState<VTab>("overview");
-  const [many, setMany] = useState<Unit>("ft");
   const [angle, setAngle] = useState<string | null>("75");
   const [count, setCount] = useState(2);
   // a required field (DS §11 п.3–4): the button is always on; pressed with the field empty it shows the error under it
@@ -132,6 +134,9 @@ export function SelectorsSection() {
         <ReadOnly value>
           <SelectField testID="showcase-select-readonly" label={t("ds.select.readonly")} value="ft" items={items} onChange={() => {}} />
         </ReadOnly>
+        {/* §9б.2 (#3780): «Своя…» — last, its own group after a line, with the pencil; 8 values — the sheet-list */}
+        <SelectField testID="showcase-select-own" label={t("ds.select.own")} value={ownUnit} items={[...items.map((i) => ({ key: i.key as string, label: i.label })), { key: "__own__", label: t("est.row.unitOwn"), own: true }]} onChange={setOwnUnit} />
+        {/* А2: seven and more — the sheet-list (`select.menuMaxItems` 6, #3635) */}
         <SelectField testID="showcase-select-long" label={t("ds.select.twelve")} value={long} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setLong} />
         <SelectField testID="showcase-select-tenth" label={t("ds.select.tenth")} value={tenth} items={MANY.map((m) => ({ key: m, label: m }))} onChange={setTenth} />
         <SelectField testID="showcase-select-search" label={t("ds.select.twenty")} value={twenty} items={TWENTY.map((m) => ({ key: m, label: m }))} onChange={setTwenty} />
@@ -157,20 +162,21 @@ export function SelectorsSection() {
       <Card>
         <T v="heading">{t("ds.choice.title")}</T>
         <T v="caption" tone="mut">{t("ds.choice.hint")}</T>
-        <View testID="showcase-choice-few">
-          <ChoiceChips label={t("ds.choice.few")} value={few} onChange={setFew} items={[{ key: "a", label: t("ds.choice.a") }, { key: "b", label: t("ds.choice.b") }, { key: "c", label: t("ds.choice.c") }]} />
+        {/* А1: a view of a screen or a sheet, 2–3 — a segment; А2: a value of a form field — the field with a menu; А1в: chips never choose a value */}
+        <View testID="showcase-choice-few" style={{ gap: space[1] }}>
+          <T v="caption" tone="mut">{t("ds.choice.few")}</T>
+          <Segmented full label={t("ds.choice.few")} value={few} onChange={setFew} items={[{ key: "a", label: t("ds.choice.a") }, { key: "b", label: t("ds.choice.b") }, { key: "c", label: t("ds.choice.c") }]} />
         </View>
         <View testID="showcase-choice-many">
-          <ChoiceChips label={t("ds.choice.many")} value={many} onChange={setMany} items={items} />
+          <SelectField label={t("ds.choice.many")} value={one} items={items} onChange={setOne} />
         </View>
       </Card>
       <FieldGroup title={t("ds.req.title")}>
         <T v="caption" tone="mut">{t("ds.req.hint")}</T>
         <View testID="showcase-required">
           <TextField type="name" value={reqName} onChangeText={(v) => { setReqName(v); setReqDone(false); }} placeholder={t("ds.req.name")} label={t("ds.req.name")} field={form.field("name")} testID="showcase-required-name" />
-          <Anchored field={form.field("kind")}>
-            <ChoiceChips label={t("ds.req.kind")} value={reqKind ?? ""} onChange={(k) => { setReqKind(k as "a" | "b"); form.field("kind").clear(); }} items={[{ key: "a", label: t("ds.choice.a") }, { key: "b", label: t("ds.choice.b") }]} />
-          </Anchored>
+          {/* a required value is a field with a menu, not chips (А1в): its error stands under it, the scroll comes to it */}
+          <SelectField label={t("ds.req.kind")} value={reqKind} items={[{ key: "a" as const, label: t("ds.choice.a") }, { key: "b" as const, label: t("ds.choice.b") }]} onChange={setReqKind} field={form.field("kind")} />
           <Button
             label={t("ds.req.save")}
             testID="showcase-required-save"

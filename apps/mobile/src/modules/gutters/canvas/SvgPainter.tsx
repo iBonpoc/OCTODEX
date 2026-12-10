@@ -18,7 +18,8 @@ const RunLine = memo(function RunLine({ r, color, halo }: { r: SceneRun; color: 
       {r.selected ? <Line id={`halo-${r.id}`} x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={halo} strokeWidth={w + drawing.labelGap} strokeLinecap="round" /> : null}
       <Line x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={color} strokeWidth={w} strokeLinecap="round" />
       {/* the face (founder 08.11): a thin dashed path on the side away from the house — a path, not a line (e2e counts lines) */}
-      <Path id={`face-${r.id}`} d={`M${r.face[0][0]} ${r.face[0][1]}L${r.face[1][0]} ${r.face[1][1]}`} stroke={color} strokeWidth={drawing.runW / 2} strokeDasharray={`${drawing.runW} ${drawing.runW}`} fill="none" />
+      {/* just flipped (#3830 п.4): the face line in the ring's colour (`drawing.node`, no new colour), solid and as thick as the run — the eye finds the new side */}
+      <Path id={`face-${r.id}`} d={`M${r.face[0][0]} ${r.face[0][1]}L${r.face[1][0]} ${r.face[1][1]}`} stroke={r.flash ? halo : color} strokeWidth={r.flash ? drawing.runW : drawing.runW / 2} strokeDasharray={r.flash ? undefined : `${drawing.runW} ${drawing.runW}`} fill="none" />
     </G>
   );
 });

@@ -1,7 +1,8 @@
 /**
  * Rule 22 guard (CLAUDE.md, #902; stages 1–6 since the founder's decision of 15.11.2026): every PR refers to a task labelled
  * «до-1.0» that sits in a stage container or an old epic (CONTAINERS), directly or through up to 2 levels of sub-tasks.
- * The label keeps its old name: it marks "a task of stages 1–6", not a release boundary. `decide` is pure (the issue lookups are passed in); the CLI part reads
+ * The label keeps its old name: it marks "a task of stages 1–6", not a release boundary. Since #3977/#3978 (09.12.2026) the
+ * milestone «Запуск 1.0» collects the tasks before the launch: a task in it passes on its own, without the label or a container (#4004). `decide` is pure (the issue lookups are passed in); the CLI part reads
  * the PR and the issues from GitHub (REST, GITHUB_TOKEN with pull-requests/issues read) and exits 1 with the reason.
  */
 /** Stage containers and old epics, one list (CLAUDE.md rule 22). A new stage container is added here and in rule22.test.ts. */
@@ -14,10 +15,11 @@ const CONTAINERS = [
   1880, 1526, // stage 4 «Люди и компании»
   1881, 1544, // stage 5 «ИИ-помощник и сканеры»
   1882, // stage 6 «Админ-панель и магазин»
-  2294, // «Редизайн: дизайн-система GoRix — всё приложение» (бывш. «Графит»; одна система — #3241) (решение основателя 20.11, вопрос 52)
+  2294, // «Редизайн: дизайн-система GoRix — всё приложение» (одна система — #3241) (решение основателя 20.11, вопрос 52)
 ];
 const EPICS = CONTAINERS; // old name, kept for callers
 const LABEL = "до-1.0";
+const MILESTONE = "Запуск 1.0";
 const SKIP_LABEL = "починка-main";
 const MAX_LEVELS = 2;
 
@@ -35,11 +37,13 @@ function referencedIssues(body) {
 
 const docsOnly = (files) => files.length > 0 && files.every((f) => /^docs\//.test(f) || /\.md$/.test(f));
 
-/** is the task `n` a «до-1.0» task inside a stage container or an epic? getIssue(n) -> {labels: string[]} | null; getParent(n) -> number | null */
+/** is the task `n` in the milestone «Запуск 1.0», or a «до-1.0» task inside a stage container or an epic?
+ * getIssue(n) -> {labels: string[], milestone?: string | null} | null; getParent(n) -> number | null */
 async function inEpic(n, { getIssue, getParent }) {
   if (CONTAINERS.includes(n)) return { ok: false, why: `#${n} is a stage container or an epic itself: refer to a task inside it` };
   const issue = await getIssue(n);
   if (!issue) return { ok: false, why: `#${n} is not a task of this repository` };
+  if (issue.milestone === MILESTONE) return { ok: true, milestone: true };
   if (!issue.labels.includes(LABEL)) return { ok: false, why: `#${n} has no label «${LABEL}»` };
   let at = n;
   for (let level = 0; level < MAX_LEVELS; level++) {
@@ -61,13 +65,13 @@ async function decide({ body, prLabels, files, getIssue, getParent }) {
   const whys = [];
   for (const n of refs) {
     const r = await inEpic(n, { getIssue, getParent });
-    if (r.ok) return { ok: true, message: `#${n} is a «${LABEL}» task in a stage container or an epic` };
+    if (r.ok) return { ok: true, message: r.milestone ? `#${n} is in the milestone «${MILESTONE}»` : `#${n} is a «${LABEL}» task in a stage container or an epic` };
     whys.push(r.why);
   }
   return { ok: false, message: `${head}. ${whys.join("; ")}.` };
 }
 
-module.exports = { CONTAINERS, EPICS, referencedIssues, docsOnly, inEpic, decide };
+module.exports = { CONTAINERS, EPICS, MILESTONE, referencedIssues, docsOnly, inEpic, decide };
 
 if (require.main === module) {
   const { execFileSync } = require("node:child_process");
@@ -82,7 +86,7 @@ if (require.main === module) {
       body: prData.body,
       prLabels: prData.labels.map((l) => l.name),
       files,
-      getIssue: async (n) => { const i = tryApi(`repos/${repo}/issues/${n}`); return i && !i.pull_request ? { labels: i.labels.map((l) => (typeof l === "string" ? l : l.name)) } : null; },
+      getIssue: async (n) => { const i = tryApi(`repos/${repo}/issues/${n}`); return i && !i.pull_request ? { labels: i.labels.map((l) => (typeof l === "string" ? l : l.name)), milestone: i.milestone?.title ?? null } : null; },
       getParent: async (n) => { const p = tryApi(`repos/${repo}/issues/${n}/parent`); return p ? p.number : null; },
     });
     if (res.ok) { console.log(res.skip ? `skipped: ${res.skip}` : res.message); return; }

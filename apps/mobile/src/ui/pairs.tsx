@@ -14,17 +14,22 @@ type ButtonProps = ComponentProps<typeof Button>;
  * Two buttons of a form, a sheet or a card (DS §7.3 «Порядок в паре», §7.4; founder 21.11.2026, #2350: «две кнопки в ряд»): in a row
  * `space[2]` apart when both labels fit (`buttonPairLayout`): the `second` (the cell `surf2`, yellow words) on the LEFT, the filled
  * `main` on the RIGHT — as ActionBar and HIG «Alerts» (#3647, `pairOrder`) — and, with `icon`, a round icon 40 at the row's end
- * («☎», «✎»). A long label or a narrow screen — the column, `main` on top (the icon then stands under them on the left). One button
+ * («☎», «✎»). A long label or a narrow screen — the column, `main` on top (the icon then at the end of the second's row). One button
  * (no `second`) — the whole width. The screen does not choose: the rule is here.
  */
-export function ButtonPair({ main, second, icon, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null; testID?: string; /** the testIDs of each button's place (the tests find a button inside its place) */ ids?: { main?: string; second?: string } }) {
+export function ButtonPair({ main, second, icon, equal = false, fill = false, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
+  /** the whole width on any width — halves (or the column when the labels do not fit them), never «by words» from 560 (DS §12.13.0
+   *  п.4 «парой во всю ширину», #4020: the object's summary) */
+  fill?: boolean;
+  /** two equal ones, no preferred (two «secondary», an outline main): the reading order stays (pairOrder, DS §7.4). Said by the place,
+   *  not guessed from the variants (#3780, code-review #3666: a NowCard with an outline main would flip) */
+  equal?: boolean;
+  testID?: string; /** the testIDs of each button's place (the tests find a button inside its place) */ ids?: { main?: string; second?: string } }) {
   const [w, setW] = useState(0);
   const both = second ? [main, second] : [main];
-  // two of one variant (two `secondary`) have no preferred one: the reading order stays (pairOrder, DS §7.4)
-  const equal = !!second && (main.variant ?? "primary") === (second.variant ?? "secondary");
   // the round icon takes its 40 and a gap out of the row first
   const reserve = icon ? component.roundButton.header + space[2] : 0;
-  const how = buttonPairLayout(both.map((b) => ({ label: b.label, icon: !!b.icon })), w ? w - reserve : w);
+  const how = buttonPairLayout(both.map((b) => ({ label: b.label, icon: !!b.icon })), w ? w - reserve : w, { fill });
   // the web knows the width before the first paint: measured there, the pair is never hidden (and a press never waits for it)
   const box = useRef<ComponentRef<typeof View>>(null);
   useLayoutEffect(() => {
@@ -35,7 +40,7 @@ export function ButtonPair({ main, second, icon, testID, ids }: { main: ButtonPr
   const shell = pairShell(w);
   const square = icon ? <IconButton icon={icon.icon} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} /> : null;
   // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
-  const mainFirst = pairOrder(how, equal)[0] === "main";
+  const mainFirst = pairOrder(how, equal && !!second)[0] === "main";
   const byWords = {
     main: (
       <View testID={ids?.main}>
@@ -89,12 +94,15 @@ export function ButtonPair({ main, second, icon, testID, ids }: { main: ButtonPr
               <Button {...main} full />
             </View>
           )}
+          {/* the square at the end of the last row, not a line of its own (DS §7.4, #3780: «✎ отдельной строкой — в конец ряда») */}
           {second ? (
-            <View testID={ids?.second}>
-              <Button {...second} variant={second.variant ?? "secondary"} full />
+            <View style={square ? { flexDirection: "row", alignItems: "center", gap: space[2] } : undefined}>
+              <View testID={ids?.second} style={square ? { flex: 1, minWidth: 0 } : undefined}>
+                <Button {...second} variant={second.variant ?? "secondary"} full />
+              </View>
+              {square}
             </View>
           ) : null}
-          {second && square ? <View style={{ alignSelf: "flex-start" }}>{square}</View> : null}
         </>
       )}
     </View>

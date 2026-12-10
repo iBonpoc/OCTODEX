@@ -7,7 +7,7 @@ import { badgeText } from "./headerIconRules";
 import type { IconAction } from "./templates/types";
 
 /**
- * The round button of the one header (docs/design/visual-v2.html «Единая шапка»): a circle `header.circle` 40 on the card tone
+ * The round button of the one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): a circle `header.circle` 40 on the card tone
  * (`surf`, one tone lighter than the ground, no frame), the icon 20, the zone 44. Every control of the row is one of these —
  * «←», «×», search, the bell, «＋», «⋯» — no bare icons, no second size (audit 12 §1). `dot` — the «Демо» dot 6 `warn` on its corner
  * (the folded header, v2 «Где строка версии и «Демо»»). `children` — instead of the icon (the avatar's initials).

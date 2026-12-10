@@ -142,6 +142,38 @@ describe("#865: invoices of a contract — never more than the contract, the tax
     // an invoice whose own share rounds to 0 (a cent) is no mark of the old way
     expect(invoiceTaxShare(C, T, [{ totalCents: 1, paidCents: 0, taxCents: 0 }], C - 1)).toBe(95000);
   });
+  // #3851: the tax came with an approved change order — the estimate had none, so its invoices of tax 0 are right, not
+  // «issued before the split»; the invoice that bills the rest takes the change order's own tax (db T589–T592 the same)
+  it("#3851: estimate $1,000 without tax, paid; change order $100 + $7 tax → its invoice carries all $7.00, not $0.68", () => {
+    const base = { contractCents: 100000, taxCents: 0 };
+    const paid = [{ totalCents: 100000, paidCents: 100000, taxCents: 0 }];
+    expect(invoiceTaxShare(110700, 700, paid, 10700, base)).toBe(700);
+  });
+  it("#3851: the final not paid yet grows by the change order — its tax is the change order's $7.00", () => {
+    const base = { contractCents: 100000, taxCents: 0 };
+    const deposit = [{ totalCents: 30000, paidCents: 30000, taxCents: 0 }];
+    expect(invoiceTaxShare(110700, 700, deposit, 80700, base)).toBe(700);
+  });
+  it("#3851: an estimate WITH tax, a change order without tax — its invoice takes no tax (the estimate's is all billed)", () => {
+    const base = { contractCents: 1095000, taxCents: 95000 };
+    const billed = [{ totalCents: 109500, paidCents: 109500, taxCents: 9500 }, { totalCents: 985500, paidCents: 985500, taxCents: 85500 }];
+    expect(invoiceTaxShare(1105000, 95000, billed, 10000, base)).toBe(0);
+  });
+  it("#3851: two change orders on an estimate without tax, only the second taxed — its invoice carries its $7.00", () => {
+    const base = { contractCents: 100000, taxCents: 0 };
+    const inv = [{ totalCents: 100000, paidCents: 100000, taxCents: 0 }];
+    // the first: $50.00 without tax — no tax
+    expect(invoiceTaxShare(105000, 0, inv, 5000, base)).toBe(0);
+    inv.push({ totalCents: 5000, paidCents: 0, taxCents: 0 });
+    // the second: $100.00 + $7.00 tax — all $7.00
+    expect(invoiceTaxShare(115700, 700, inv, 10700, base)).toBe(700);
+  });
+  it("#3851: an invoice before the split is still told by the estimate's own tax — a change order does not hide it", () => {
+    const base = { contractCents: 1095000, taxCents: 95000 };
+    const old = [{ totalCents: 109500, paidCents: 109500, taxCents: 0 }];
+    // contract 1105700 with 95700 tax; the old invoice owed tax by the estimate itself → each takes its own share
+    expect(invoiceTaxShare(1105700, 95700, old, 996200, base)).toBe(86223);
+  });
 });
 
 describe("money rule 8 debts (#1550, #1553, #1537)", () => {

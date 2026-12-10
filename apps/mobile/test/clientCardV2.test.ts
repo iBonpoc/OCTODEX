@@ -1,4 +1,4 @@
-/** Prototype v2 of the client card (docs/design/client-card.html, BUILD-SPEC §2.4): sections, «Сейчас», tiles, the main step. */
+/** DS §12.11 of the client card (docs/design/client-card.html, BUILD-SPEC §2.4): sections, «Сейчас», tiles, the main step. */
 import { describe, expect, it } from "vitest";
 import type { Estimate, Invoice, Job } from "../src/data/types";
 import {
@@ -11,6 +11,7 @@ import {
   clientTileKeys,
   clientToBill,
   jobFigures,
+  wholeFigures,
   type NowVisit,
 } from "../src/features/client/nextStep";
 
@@ -21,7 +22,7 @@ const inv = (id: string, o: Partial<Invoice> = {}): Invoice => ({ id, customerId
 const visit = (id: string, o: Partial<NowVisit> = {}): NowVisit => ({ id, jobId: "j1", start: "2026-11-20T16:30:00Z", durationMin: 240, step: "scheduled", techId: "u1", ...o });
 const none = { jobs: [] as Job[], visits: [] as NowVisit[], invoices: [] as Invoice[], estimates: [] as Estimate[], leads: [], today: "2026-11-20" };
 
-describe("sections: one strip «Обзор · Работы · Сметы · Счета · Объекты · Журнал» (visual v2, #2350)", () => {
+describe("sections: one strip «Обзор · Работы · Сметы · Счета · Объекты · Журнал» (DS §12.12, #2350)", () => {
   it("the office: Обзор · Работы · Сметы · Счета · Объекты · Журнал; no money yet — no «Счета»", () => {
     expect(clientSectionKeys("director", true)).toEqual(["overview", "work", "estimates", "money", "visits", "places", "log"]);
     expect(clientSectionKeys("dispatcher", false)).toEqual(["overview", "work", "estimates", "visits", "places", "log"]);
@@ -53,14 +54,24 @@ describe("sections: one strip «Обзор · Работы · Сметы · Сч
   });
 });
 
-describe("the «Сейчас» card's three figures (visual v2: Смета · Оплачено · Остаток)", () => {
+describe("the «Сейчас» card's three figures (DS §12.12: Смета · Оплачено · Остаток)", () => {
   it("the contract, what is paid on it, what is left — the void invoices left out", () => {
     const j = job("j1", { amountCents: 342_000 });
     const paid = inv("dep", { totalCents: 34_200, paidCents: 34_200 });
     const voided = inv("v", { totalCents: 99_000, paidCents: 99_000, status: "void" } as Partial<Invoice>);
-    expect(jobFigures(j, [paid, voided, inv("other", { jobId: "j2", paidCents: 50_000 })])).toEqual({ contract: 342_000, paid: 34_200, remaining: 307_800 });
+    expect(jobFigures(j, [paid, voided, inv("other", { jobId: "j2", paidCents: 50_000 })])).toEqual({ contract: 342_000, paid: 34_200, remaining: 307_800, credited: 0 });
   });
   it("a job without a sum has no figures", () => expect(jobFigures(job("j1", { amountCents: 0 }), [])).toBeNull());
+  it("#3867 (С19.g, code review К1 Б2): a credit of a credit note pays an invoice but is no money — «Оплачено» is money only", () => {
+    // the job $1,080.00 took −$500.00: the sum $580.00; the progress $300.00 paid by the credit note, the final $780.00 by money
+    const j = job("j1", { amountCents: 58_000 });
+    const pr = inv("pr", { kind: "progress", totalCents: 30_000, paidCents: 30_000, creditedCents: 30_000 });
+    const fin = inv("fin", { kind: "final", totalCents: 78_000, paidCents: 78_000 });
+    const f = jobFigures(j, [pr, fin])!;
+    expect(f.paid).toBe(78_000);
+    expect(f.credited).toBe(30_000);
+    expect(wholeFigures(f).remaining).toBe(0);
+  });
 });
 
 describe("«Ещё выставить»", () => {

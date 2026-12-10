@@ -1,12 +1,12 @@
 /**
  * e2e 173 — раскрой на углу и рулетка до 1/8″ (просьба основателя 08.11; docs/specs/33-gutters-canvas.md П20.14).
  * Every view.
- * - a gutter, its length 10′ (the sheet), then a second from its end turning 90° → 10′ 0⅛″ → the line shows «10′ ⅛″»;
+ * - a gutter, its length 10′ (the sheet), then a second from its end turning 90° → 10′ 0 1/8″ → the line shows «10′ 1/8″» (digits, #3974);
  * - a tap on the corner → the sheet «Угол» has «Раскрой»: «угол 90°», for each gutter along the wall and along the face;
  *   the face differs from the wall by the gutter size (5″): longer on an outside corner, shorter on an inside one;
  * - the other kind → the face lengths follow;
- * - the corner's small drawing is there; the triangle: 10′, 10′ ⅛″ and between the ends for 110° → «угол 110°», the
- *   drawing turns, the face differs by 5·tan 35° = 3½″; «90°» puts it back.
+ * - the corner's small drawing is there; the triangle: 10′, 10′ 1/8″ and between the ends for 110° → «угол 110°», the
+ *   drawing turns, the face differs by 5·tan 35° = 3 1/2″; «90°» puts it back.
  * Finds things by testID; waits on what it checks.
  */
 
@@ -28,24 +28,18 @@ exports.run = async (h) => {
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
     await p.mouse.up();
   };
-  /** «12′ 5⅝″» → inches */
+  /** «12′ 5 5/8″» → inches (#3974: fractions in digits) */
   const inches = (s) => {
-    const m = /(?:(\d+)′)?\s*(?:(\d+))?([⅛¼⅜½⅝¾⅞])?″?/.exec(s.trim());
-    const fr = { "⅛": 1, "¼": 2, "⅜": 3, "½": 4, "⅝": 5, "¾": 6, "⅞": 7 }[m[3]] || 0;
-    return Number(m[1] || 0) * 12 + Number(m[2] || 0) + fr / 8;
+    const m = /(?:(\d+)′)?\s*(?:(\d+)(?![\d/]))?\s*(?:(\d+)\/(\d+))?″?/.exec(s.trim());
+    return Number(m[1] || 0) * 12 + Number(m[2] || 0) + (m[3] ? Number(m[3]) / Number(m[4]) : 0);
   };
   const typeLength = async (ftv, inv, eighths) => {
     await tid("quick-length").waitFor({ timeout: 5000 });
     await tid("quick-length-ft").locator("input").fill(String(ftv));
     await tid("quick-length-in").locator("input").fill(String(inv));
     if (eighths) {
-      // the fraction is set explicitly, whatever the drawn length had: «›» of the tape until the label shows it (at most a whole inch)
-      for (let i = 0; i < 16; i++) {
-        const shown = (await tid("quick-length-frac").innerText().catch(() => "")).trim();
-        if (shown.includes(eighths)) break;
-        await tid("quick-length-tape-more").getByRole("button").click();
-      }
-      await tid("quick-length-frac").filter({ hasText: eighths }).waitFor({ timeout: 3000 });
+      // the fraction typed by digits (#3319)
+      await tid("quick-length-frac").locator("input").fill(eighths);
     }
     await tid("quick-length-apply").getByRole("button").click();
     await waitFor(async () => (await tid("quick-length").count()) === 0, "the length sheet closes");
@@ -73,8 +67,8 @@ exports.run = async (h) => {
   const cap = await p.getByTestId("draw-svg").first().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   const end = cap.sort((a, c) => c[0] - a[0])[0];
   await stroke(end, [end[0], end[1] + (y1 - y0)]);
-  await typeLength(10, 0, "⅛");
-  await waitFor(async () => (await p.getByTestId("draw-svg").first().locator("text").evaluateAll((ts) => ts.map((t) => t.textContent))).some((t) => /^10′ ⅛″/.test(t || "")), "the label to 1/8″: «10′ ⅛″»");
+  await typeLength(10, 0, "1/8");
+  await waitFor(async () => (await p.getByTestId("draw-svg").first().locator("text").evaluateAll((ts) => ts.map((t) => t.textContent))).some((t) => /^10′ 1\/8″/.test(t || "")), "the label to 1/8″ in digits: «10′ 1/8″» (#3974)");
 
   // a tap on the corner
   const corner = await p.getByTestId("draw-svg").first().locator('[id^="c:"]').boundingBox();
@@ -100,7 +94,7 @@ exports.run = async (h) => {
   h.expect(c0.length === 2, `two gutters in the cut (${c0.length})`);
   const sign = kind === "Outside" ? 1 : -1;
   h.expect(c0.every((x) => Math.abs(x.front - x.back - sign * 5) < 0.01), `${kind}: the face ${sign > 0 ? "+" : "−"}5″ (${JSON.stringify(c0)})`);
-  h.expect(c0.some((x) => x.back === 120) && c0.some((x) => x.back === 120.125), `along the wall: 10′ and 10′ ⅛″ (${JSON.stringify(c0)})`);
+  h.expect(c0.some((x) => x.back === 120) && c0.some((x) => x.back === 120.125), `along the wall: 10′ and 10′ 1/8″ (${JSON.stringify(c0)})`);
   await h.shot("cut");
 
   // the other kind → the face follows
@@ -136,7 +130,7 @@ exports.run = async (h) => {
   h.expect(/110/.test(await tid("tri-result").innerText()), "the triangle says 110°");
   h.expect((await p.locator('[data-testid="cut-miter"]:visible').allInnerTexts()).every((x) => x.trim() === "35°"), "110°: the cut is 35° for each piece");
   const c2 = await cuts();
-  h.expect(c2.every((x) => Math.abs(Math.abs(x.front - x.back) - 3.5) < 0.01), `110°: the face differs by 3½″ (${JSON.stringify(c2)})`);
+  h.expect(c2.every((x) => Math.abs(Math.abs(x.front - x.back) - 3.5) < 0.01), `110°: the face differs by 3 1/2″ (${JSON.stringify(c2)})`);
   await h.shot("triangle");
   await tid("tri-90").getByRole("button").click();
   await waitFor(async () => /90°/.test(await tid("corner-cut-angle").innerText()), "«90°» puts it back");

@@ -1,0 +1,68 @@
+import { View } from "react-native";
+import { space } from "@octo/design-tokens";
+import { ButtonPair } from "./pairs";
+import { T, type IconKey } from "./primitives";
+import { Card } from "./surfaces";
+import { headSummaryParts, stepWords } from "./headSummaryRule";
+
+type Step = { label: string; onPress: () => void; testID: string; icon?: IconKey };
+
+/**
+ * HeadSummary — part 4 of the one head of every object screen (DS §12.13, #4015): the key figure ONCE (its word 13 `mut`, the sum
+ * `figure` 26 tabular), one quiet line under it (due, sent, paid…), then the step buttons as a pair the whole width — the second on
+ * the left, the main filled on the right; one step alone — the whole width (`ButtonPair`). The button never repeats the sum
+ * (`stepWords`). `filledBelow`: the screen has its own filled button lower down — the head's main is quiet (one yellow, DS §1).
+ * Nothing to show — nothing drawn. testIDs: `<testID>`, `<testID>-figure`, and each step's own.
+ */
+export function HeadSummary({
+  label,
+  figure,
+  note,
+  main,
+  second,
+  filledBelow,
+  testID,
+}: {
+  label?: string;
+  figure?: string;
+  note?: string;
+  main?: Step | null;
+  second?: Step | null;
+  filledBelow?: boolean;
+  testID: string;
+}) {
+  const parts = headSummaryParts({ figure, main, second, filledBelow });
+  if (!parts.shown) return null;
+  return (
+    <Card>
+      <View testID={testID} style={{ gap: space[3] }}>
+        {parts.figure ? (
+          <View>
+            {label ? (
+              <T v="caption" tone="mut" numberOfLines={1}>
+                {label}
+              </T>
+            ) : null}
+            <View testID={`${testID}-figure`}>
+              <T v="figure" w="bold" tabular numberOfLines={1}>
+                {figure}
+              </T>
+            </View>
+            {note ? (
+              <T v="caption" tone="mut" numberOfLines={2}>
+                {note}
+              </T>
+            ) : null}
+          </View>
+        ) : null}
+        {main ? (
+          <ButtonPair
+            fill
+            main={{ label: stepWords(main.label), onPress: main.onPress, icon: main.icon, variant: parts.mainVariant, testID: main.testID }}
+            second={second ? { label: stepWords(second.label), onPress: second.onPress, icon: second.icon, variant: "secondary", testID: second.testID } : null}
+          />
+        ) : null}
+      </View>
+    </Card>
+  );
+}

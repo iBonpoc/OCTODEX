@@ -18,7 +18,7 @@ exports.run = async (h) => {
   };
   const sheetOpen = async () => (await p.locator('[aria-modal="true"]').count()) > 0;
 
-  // v2: the lead's contact row (lead-person-main) opens «Контакты клиента»; its phone field is the one edited here
+  // DS: the lead's contact row (lead-person-main) opens «Контакты клиента»; its phone field is the one edited here
   const contact = () => p.getByTestId("lead-person-main").locator("visible=true").first();
   const phone = () => h.sheet().getByTestId("people-0-phones-row-0-value").locator("input").first();
   await h.go("/lead/l1");

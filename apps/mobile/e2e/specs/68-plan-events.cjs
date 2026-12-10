@@ -2,7 +2,7 @@ const { addDays, atMinute, dayKey, todayKey, weekday } = require("../companyTime
 const { pressUndo } = require("../gutters.cjs");
 /**
  * Wave 5 «План» — events and days off (docs/specs/13-app-structure.md §3.2, §2.4; docs/specs/03 §11 PR-B).
- * The office: «＋» of the Plan → «Событие»: a named event of the whole company at a time → in the Week (v2: «Лента» is gone,
+ * The office: «＋» of the Plan → «Событие»: a named event of the whole company at a time → in the Week (DS: «Лента» is gone,
  * its items are the Week's) and in the data;
  * «Выходной»: «Сохранить» with no person says «Выберите, чей это выходной» (#2220: nothing before a try); two days «Весь день» → on both days of the Feed. A card opens
  * the form again: a new name saves on the same event; «Удалить» → «Отменить» brings it back (rule 5). A tech has no «＋» and
@@ -10,7 +10,7 @@ const { pressUndo } = require("../gutters.cjs");
  */
 const { expectOneAccent } = require("../accent.cjs");
 
-// v2: «＋» of the Plan's header (`plan-create`) → «Событие» / «Выходной» opens its form at once
+// DS: «＋» of the Plan's header (`plan-create`) → «Событие» / «Выходной» opens its form at once
 const openAdd = async (h, item) => {
   const p = h.page;
   await p.getByTestId("plan-create").locator("visible=true").first().getByRole("button").first().click();
@@ -47,7 +47,10 @@ exports.run = async (h) => {
   await openAdd(h, "plan-create-time-off");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click();
   await h.expectText(/Выберите, чей это выходной/, "a day off needs a person — said after a try");
-  await h.sheet().getByRole("radio", { name: "Ivan Sokolov", exact: true }).click(); await p.waitForTimeout(200);
+  // #3940: «Кто» is a people field — open it and pick Ivan
+  const ivan = (await h.db()).members.find((m) => m.name === "Ivan Sokolov").id;
+  await h.sheet().getByTestId("ev-who-button").click();
+  await p.locator(`[data-testid="ev-who-${ivan}"], [data-testid="ev-who-picker-${ivan}"]`).locator("visible=true").first().click(); await p.waitForTimeout(200);
   await h.sheet().getByRole("button", { name: "Дней +1", exact: true }).click(); await p.waitForTimeout(200);
   await h.shot("timeoff-form");
   await expectOneAccent(h, "the day-off form, all day", '[aria-modal="true"]');
@@ -78,9 +81,9 @@ exports.run = async (h) => {
   const off2 = db.calendarEvents.find((e) => e.id === off.id);
   h.expect(off2.title === "T68 vacation" && off2.startsAt === off.startsAt && off2.endsAt === off.endsAt, `the same two days, a new name (${JSON.stringify(off2)})`);
 
-  // «Со временем»: a day off at 9:00 for 60 min
+  // «Весь день» off (with a time): a day off at 9:00 for 60 min
   await p.getByText(/T68 vacation/).first().click(); await p.waitForTimeout(400);
-  await h.sheet().getByRole("radio", { name: "Со временем", exact: true }).click(); await p.waitForTimeout(200);
+  await h.sheet().getByRole("switch", { name: "Весь день" }).click(); // #3940: «Весь день» off = with a time await p.waitForTimeout(200);
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(500);
   db = await h.db();
   const off3 = db.calendarEvents.find((e) => e.id === off.id);

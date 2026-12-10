@@ -155,7 +155,7 @@ export function NumberField(props: NumberFieldProps) {
 }
 
 /** the bar above the iOS number keyboard: «‹ ›» on the left, «Готово» on the right (DS А6.2) */
-export function NumberBar({ id, onPrev, onNext, note, arrows = true }: { id: string; onPrev?: () => void; onNext?: () => void; /** #2455: a word in the middle — «Итого $794.49» of the totals row being typed in; with it `arrows` are off (no neighbour field) */ note?: string; arrows?: boolean }) {
+export function NumberBar({ id, onPrev, onNext, note, arrows = true, action }: { id: string; onPrev?: () => void; onNext?: () => void; /** #2455: a word in the middle — «Итого $794.49» of the totals row being typed in; with it `arrows` are off (no neighbour field) */ note?: string; arrows?: boolean; /** #3319: the word on the right instead of «Готово» — «Далее» of a chain of fields (the number pad has no return key) */ action?: { label: string; onPress: () => void } }) {
   const { t } = useI18n();
   const { c } = useTheme();
   const arrow = (name: "chevronLeft" | "chevronRight", on: (() => void) | undefined, label: string) => (
@@ -182,9 +182,9 @@ export function NumberBar({ id, onPrev, onNext, note, arrows = true }: { id: str
             <T w="semibold" tabular numberOfLines={1}>{note}</T>
           </View>
         ) : null}
-        <Press onPress={() => Keyboard.dismiss()} accessibilityLabel={t("num.done")} visibleHeight={component.field.phone}>
+        <Press testID={action ? `${id}-action` : undefined} onPress={action ? action.onPress : () => Keyboard.dismiss()} accessibilityLabel={action ? action.label : t("num.done")} visibleHeight={component.field.phone}>
           <View style={{ paddingHorizontal: space[3], minHeight: component.field.phone, justifyContent: "center" }}>
-            <T w="semibold">{t("num.done")}</T>
+            <T w="semibold">{action ? action.label : t("num.done")}</T>
           </View>
         </Press>
       </View>

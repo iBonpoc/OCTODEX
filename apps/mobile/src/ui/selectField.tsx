@@ -1,5 +1,6 @@
+import { useNestedRadius } from "./nestedRadius";
 import { useRef, useState } from "react";
-import { useFieldScroll, type FieldBinding } from "./requiredForm";
+import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { View } from "react-native";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { Platform } from "react-native";
@@ -81,6 +82,7 @@ export function SelectField<K extends string>({
   /** a word after the value that never gives way («+2» after the names of `PeopleField multiple`): the value is cut first */
   more?: string;
 }) {
+  const nestField = useNestedRadius(radius.field); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { t } = useI18n();
   const ro = useReadOnly();
@@ -91,8 +93,9 @@ export function SelectField<K extends string>({
   const shownError = error ?? field?.error;
   const shown = chosen?.label ?? placeholder ?? t("ui.select.choose");
   // «Ничего» and the like first, their own group — in the menu as in the list (DS §9б.2)
-  const ordered = [...items.filter((i) => i.top), ...items.filter((i) => !i.top)];
-  const menu: MenuItem<K>[] = ordered.map((i, n) => ({ key: i.key, label: i.label, selected: i.key === value, group: n > 0 && !!ordered[n - 1]!.top && !i.top, testID: testID ? `${testID}-${i.key}` : undefined }));
+  // «Своя…» last, after a line, with the pencil (#3780)
+  const ordered = [...items.filter((i) => i.top), ...items.filter((i) => !i.top && !i.own), ...items.filter((i) => i.own && !i.top)];
+  const menu: MenuItem<K>[] = ordered.map((i, n) => ({ key: i.key, label: i.label, selected: i.key === value, icon: i.own ? "pencil" : undefined, group: n > 0 && ((!!ordered[n - 1]!.top && !i.top) || (!!i.own && !ordered[n - 1]!.own)), testID: testID ? `${testID}-${i.key}` : undefined }));
   // more than 6 values, the big text, a picture or the place's `list` are not a menu: a list (DS §9б.1, Б0); the field's «›» says so before the tap
   const way = onOpen ? "menu" : selectWay(items, { fontScale, list, maxItems: MENU_MAX });
   const long = way !== "menu";
@@ -110,6 +113,7 @@ export function SelectField<K extends string>({
     if (Platform.OS === "web" && el && typeof el.focus === "function") requestAnimationFrame(() => el.isConnected && el.focus());
   };
   useFieldScroll(field);
+  useFieldGroup(field);
   const open = () => (onOpen ? onOpen() : long ? openPicker() : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h })));
   return (
     <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1] }} testID={testID ?? field?.testID}>
@@ -140,7 +144,7 @@ export function SelectField<K extends string>({
             alignItems: "center",
             gap: space[2],
             paddingHorizontal: space[3],
-            borderRadius: radius.field,
+            borderRadius: nestField,
             borderWidth: component.hairline,
             borderColor: shownError ? c.status.bad.text : c.bdField,
             backgroundColor: c.in,
@@ -212,7 +216,7 @@ function ValueList<K extends string>({ label, items, value, onChange, testID }: 
         tryAt(5);
       }}
     >
-      <ChoiceList<K> label={label} testID={testID} items={items.map((i) => ({ key: i.key, title: i.label }))} value={value} onChange={onChange} closeOnPick />
+      <ChoiceList<K> label={label} testID={testID} items={items.map((i, n) => ({ key: i.key, title: i.label, icon: i.own ? ("pencil" as const) : undefined, group: n > 0 && ((!!items[n - 1]!.top && !i.top) || (!!i.own && !items[n - 1]!.own)) }))} value={value} onChange={onChange} closeOnPick />
     </View>
   );
 }

@@ -8,7 +8,7 @@ paths:
 
 Статус: действует · 02.12.2026 · подгружается само, когда чат читает или правит экраны (`src/app/**`, `src/features/**`, `src/ui/**`). Решение руководителя смены 15 (#2716): здесь только поведение и код; **вид — только `design/gorix-ds/GORIX-DS.md`** (правило 32), сюда правила вида не заводить.
 
-Источник строк: `A` — `docs/archive/ai/BOARD-archive.md`, `L` — `docs/archive/ai/LOG.md` (выписка `docs/notes/2026-11-25-board-lessons.md` §7), `HD` — `docs/archive/ai/HANDOVER-2026-11-22-design-v2.md` (выписка `docs/notes/2026-12-02-handover-lessons.md`); номер — строка.
+Источник строк: `A` — `docs/archive/ai/BOARD-archive.md`, `L` — `docs/archive/ai/LOG.md` (выписка `docs/notes/2026-11-25-board-lessons.md` §7), `HD` — `design/gorix-ds/GORIX-DS.md §23а (памятка удалена, #3862)` (выписка `docs/notes/2026-12-02-handover-lessons.md`); номер — строка.
 
 ## Время и день
 - `I18nProvider` стоит выше стора: часовой пояс компании в форматтерах читать в момент вызова (`getZone()`), а не при создании (A:676).

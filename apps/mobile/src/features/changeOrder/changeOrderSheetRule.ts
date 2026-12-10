@@ -2,24 +2,35 @@
  * The rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7, spec 75 §5): who may write a job's change order, the lines it
  * starts with from a catalog item, what the main step reads and when it is ready. Pure: test/changeOrderSheet.test.ts.
  */
-import type { CustomLine } from "@octo/estimating-engine";
+import { approveChangeOrder, changeOrderFloorCents, type CustomLine, type JobInvoiceLike } from "@octo/estimating-engine";
+import { contractInvoices } from "@/features/contractKind";
 import type { ChangeOrder, ChangeOrderLine, ChangeOrderStatus, DB, ID, Role } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import type { StatusName } from "@octo/design-tokens";
 import { techVisitCounts } from "@/features/comms/comms";
+import { companyToday } from "@/features/zone";
 
-export type ChangeOrderWay = "manual" | "on_site";
+/** how the client says yes in the sheet: by their word, by their signature here, or by the link they get (#3853) */
+export type ChangeOrderWay = "manual" | "on_site" | "link";
+
+/**
+ * the sheet's ways (#3853, spec 82 §14.2 Р3): «Клиент согласился», «Подпись клиента» — for everyone who writes; «Отправить
+ * ссылку клиенту» — for who sees the sums only: the client's page shows them, and the link is copied from the card by who may
+ * see it (cardSteps: «Скопировать ссылку» is not the tech's) — a link the tech sends no one could give the client from his phone
+ */
+export const sheetWays = (showMoney: boolean): ChangeOrderWay[] => (showMoney ? ["manual", "on_site", "link"] : ["manual", "on_site"]);
 
 /**
  * who writes a job's change order — the server's own rule (change_order_save; app.change_order_sales_job,
  * app.change_order_tech_job): the director and the office — always; sales — a job of their deal (its estimate is theirs, or
  * the lead of it is assigned to them: app.sales_deal_estimate); the tech — on a visit of this job of theirs that still counts
- * (not cancelled or a no-show, within their 14 days: techVisitCounts). A done or cancelled job takes none (job_closed).
+ * (not cancelled or a no-show, within their 14 days: techVisitCounts). A completed job takes them (#3860: the money goes by
+ * spec 82 §14.3, usually a new invoice); a closed (server jobs.status 'closed') or cancelled one takes none (job_closed).
  * The phone never lets through what the server will refuse (an offline yes would grow the job's sum, then bounce).
  */
 export function canWriteChangeOrder(d: Pick<DB, "jobs" | "visits" | "me" | "estimates" | "leads">, role: Role, jobId: ID, now = Date.now()): boolean {
   const job = d.jobs.find((j) => j.id === jobId);
-  if (!job || job.status === "done" || job.cancelledAt) return false;
+  if (!job || job.closed || job.cancelledAt) return false;
   return changeOrderWriter(d, role, jobId, now);
 }
 
@@ -37,18 +48,25 @@ export function changeOrderWriter(d: Pick<DB, "jobs" | "visits" | "me" | "estima
     if (!e) return false;
     return e.createdBy === d.me || (!!e.leadId && d.leads.some((l) => l.id === e.leadId && l.assigneeId === d.me));
   }
-  return d.visits.some((v) => v.jobId === jobId && techVisitCounts(d, v, now));
+  // app.tech_visit_counts drops only a cancelled or closed job's visits — a completed job's visit still counts (#3868);
+  // the phone's techVisitCounts drops every `done` job (it also serves other lists), so the completed job is read as open here
+  const asServer = job.status === "done" && !job.closed ? { ...d, jobs: d.jobs.map((x) => (x.id === jobId ? { ...x, status: "in_progress" as const } : x)) } : d;
+  return d.visits.some((v) => v.jobId === jobId && techVisitCounts(asServer, v, now));
 }
 
 /** who sees the sums in the sheet: the office and sales (they price what they sell — spec 82 §7 «по праву на сметы»); not the tech */
 export const sheetShowsMoney = (role: Role): boolean => role !== "tech";
 
-/** an estimate line of the sheet → the change order's line as the server keeps it (the unit and the group stay on the phone) */
-export const toChangeOrderLine = (l: CustomLine, costsVisible: boolean): ChangeOrderLine => ({
+/**
+ * an estimate line of the sheet → the change order's line as the server keeps it (the unit and the group stay on the phone).
+ * `remove` (#3854, «Убрать из работ»): the line takes work away — its price goes with a minus (the quantity stays above zero,
+ * as the server's check wants it); the person types the price as it is, the sheet gives the sign
+ */
+export const toChangeOrderLine = (l: CustomLine, costsVisible: boolean, remove = false): ChangeOrderLine => ({
   id: l.id,
   name: l.name.trim(),
   quantity: String(l.quantity).trim(),
-  unitPriceCents: l.unitPriceCents,
+  unitPriceCents: remove ? -Math.abs(l.unitPriceCents) : l.unitPriceCents,
   taxable: true,
   ...(l.optional ? { isOptional: true, selected: !!l.selected } : {}),
   ...(costsVisible && l.unitCostCents !== undefined ? { unitCostCents: l.unitCostCents } : {}),
@@ -59,6 +77,22 @@ export function sheetReady(lines: readonly CustomLine[]): boolean {
   if (!lines.length) return false;
   return lines.every((l) => l.name.trim().length > 0 && /^\d*\.?\d+$/.test(String(l.quantity).trim()) && Number(l.quantity) > 0);
 }
+
+/**
+ * How much a change order may take off the job (#3854, spec 82 §14.3 Ф1–Ф3, Ф7): the job's sum down to what is billed — the
+ * engine's floor (changeOrderFloorCents: every sent contract invoice but the final + what is paid on the final), as the
+ * store's approval and the server's change_order_approve count it. Never below 0: all billed — nothing to take off (the rest is
+ * a credit note, #3867).
+ */
+export function removeLimitCents(d: Pick<DB, "jobs" | "invoices">, jobId: ID): number {
+  const job = d.jobs.find((j) => j.id === jobId);
+  if (!job) return 0;
+  const invoices = contractInvoices(d, jobId).map((i) => ({ ...i, kind: i.kind ?? "final" }));
+  return Math.max(0, job.amountCents - changeOrderFloorCents(invoices));
+}
+
+/** the sheet's minus goes past the limit: the change order's sum (with its tax) below −limit */
+export const overRemoveLimit = (amountCents: number, limitCents: number): boolean => amountCents < 0 && -amountCents > limitCents;
 
 /** «Добавить · +$450.00» for who sees the sums, «Добавить» for the tech (spec 82 §7: the tech does not see the sums) */
 export function addLabel(word: string, cents: number, showMoney: boolean, money: (c: number) => string): string {
@@ -127,4 +161,29 @@ export function cardSteps(a: {
   if (office && a.canWrite && a.status === "sent") more.push("decline", "revoke");
   if (a.canWrite && a.status === "draft") more.push("delete");
   return { main, more };
+}
+
+/**
+ * The job's contract invoices as the change-order money rule sees them (spec 82 §14.3 Ф4, #3865): a payment on its way
+ * (the cloud's pendingPayments: ACH, a card) and overdue (its due date before the company's day, not paid in full) — the
+ * server's own test in change_order_approve_as. `today` — the company's day (YYYY-MM-DD).
+ */
+export function coBillInvoices(d: Pick<DB, "invoices"> & { pendingPayments?: DB["pendingPayments"] }, jobId: ID, today: string = companyToday()): (JobInvoiceLike & { id: ID })[] {
+  return contractInvoices(d, jobId).map((i) => ({
+    ...i,
+    kind: i.kind ?? "final",
+    processing: (d.pendingPayments ?? []).some((p) => p.invoiceId === i.id),
+    overdue: !!i.dueDate && i.dueDate < today && i.paidCents < i.totalCents,
+  }));
+}
+
+/**
+ * «Новый счёт $X уйдёт клиенту» (spec 82 §14.3 Ф4, Ф5, #3866; rule 5 — no countdown, the sheet says it before the tap): the
+ * cents of the new invoice an approval of `amountCents` makes now, or null when it makes none (the final grows, or no final).
+ */
+export function newInvoiceCents(d: Pick<DB, "jobs" | "invoices"> & { pendingPayments?: DB["pendingPayments"] }, jobId: ID, amountCents: number, today?: string): number | null {
+  const job = d.jobs.find((j) => j.id === jobId);
+  if (!job || amountCents <= 0) return null;
+  const r = approveChangeOrder(job.amountCents, coBillInvoices(d, jobId, today), amountCents);
+  return r.ok && r.bill.kind === "new" ? r.bill.totalCents : null;
 }

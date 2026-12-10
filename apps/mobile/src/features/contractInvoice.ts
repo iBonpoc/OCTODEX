@@ -9,7 +9,23 @@ import type { DB, ID, Invoice, Job, Role } from "@/data/types";
 import { optionTotals, withAddons } from "@/features/estimateDoc";
 import { linesOf, totalOf } from "@/features/jobLines";
 
-type D = Pick<DB, "estimates" | "jobLines" | "invoices">;
+type D = Pick<DB, "estimates" | "jobLines" | "invoices"> & Pick<Partial<DB>, "changeOrders" | "creditNotes">;
+type ContractJob = Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">;
+
+/**
+ * #3851: the contract's tax with the approved change orders (server app.job_contract_tax: the base's tax + co_tax_cents)
+ * and the base without them — «before the split» is told by the estimate itself (engine invoiceTaxShare's `base`)
+ */
+function contractTaxParts(d: D, job: ContractJob): { tax: number; base: { contractCents: number; taxCents: number } } {
+  const cos = (d.changeOrders ?? []).filter((c) => c.jobId === job.id && c.status === "approved");
+  const coCents = cos.reduce((s, c) => s + c.amountCents, 0);
+  const coTax = cos.reduce((s, c) => s + c.taxCents, 0);
+  const baseTax = contractTaxOf(d, job);
+  return {
+    tax: Math.max(0, Math.min(baseTax + coTax, job.amountCents)),
+    base: { contractCents: job.amountCents - coCents, taxCents: baseTax },
+  };
+}
 
 /** the contract's tax: the client's signed choice (as the server's app.job_contract_tax), else the job's own lines */
 export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">): number {
@@ -30,7 +46,7 @@ export function contractTaxOf(d: D, job: Pick<Job, "id" | "estimateId" | "amount
 }
 
 export { contractInvoices, isContractKind } from "@/features/contractKind";
-import { contractInvoices } from "@/features/contractKind";
+import { contractInvoices, jobCreditCents } from "@/features/contractKind";
 
 /**
  * #2061 (the lead 18.11): a job has at most one live final invoice — the server's unique index
@@ -41,10 +57,11 @@ export const secondFinal = (d: Pick<DB, "invoices">, jobId: ID, kind: "progress"
   kind === "final" && d.invoices.some((i) => i.jobId === jobId && i.kind === "final");
 
 /** a new invoice of `amountCents` on the job: refused (null) above the contract; else its subtotal and tax */
-export function contractInvoice(d: D, job: Pick<Job, "id" | "estimateId" | "amountCents" | "taxEnabled" | "taxRateBps" | "contractTaxCents">, amountCents: number): { subtotalCents: number; taxCents: number } | null {
+export function contractInvoice(d: D, job: ContractJob, amountCents: number): { subtotalCents: number; taxCents: number } | null {
   const live = contractInvoices(d, job.id).map((i) => ({ totalCents: i.totalCents, paidCents: i.paidCents, taxCents: i.taxCents }));
-  if (!canIssue(job.amountCents, live, amountCents)) return null;
-  const taxCents = invoiceTaxShare(job.amountCents, contractTaxOf(d, job), live, amountCents);
+  if (!canIssue(job.amountCents, live, amountCents, jobCreditCents(d, job.id))) return null;
+  const { tax, base } = contractTaxParts(d, job);
+  const taxCents = invoiceTaxShare(job.amountCents, tax, live, amountCents, base);
   return { subtotalCents: amountCents - taxCents, taxCents };
 }
 
@@ -58,7 +75,8 @@ export function withTaxSplit<T extends D & Pick<DB, "jobs">>(d: T, invoiceId: ID
   const job = inv ? d.jobs.find((j) => j.id === inv.jobId) : undefined;
   if (!inv || !job || inv.taxCents !== undefined || !(inv.kind === "deposit" || inv.kind === "progress" || inv.kind === "final")) return d;
   const others = contractInvoices(d, job.id).filter((i) => i.id !== inv.id).map((i) => ({ totalCents: i.totalCents, paidCents: i.paidCents, taxCents: i.taxCents }));
-  const taxCents = invoiceTaxShare(job.amountCents, contractTaxOf(d, job), others, inv.totalCents);
+  const { tax, base } = contractTaxParts(d, job);
+  const taxCents = invoiceTaxShare(job.amountCents, tax, others, inv.totalCents, base);
   return { ...d, invoices: d.invoices.map((i) => (i.id === inv.id ? { ...i, subtotalCents: inv.totalCents - taxCents, taxCents } : i)) };
 }
 

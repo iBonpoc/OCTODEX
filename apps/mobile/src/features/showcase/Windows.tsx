@@ -194,6 +194,8 @@ export function WindowsSection() {
       {/* DS §7.3 (#2412 PR3): «Закрыть | Сохранить» below, no ✕; «Закрыть» goes the sheet's own way out (useSheetClose) — with an edit it asks */}
       <Sheet
         visible={open === "closeSave"}
+        // a title, so «✕» stands in the header as in a module's properties window on 390 (DS §7.3); on the question it is not there (Б1, #4034)
+        title={t("ds.sheet.closeSave")}
         onClose={() => { setEdited(false); close(); }}
         dirty={edited}
         onSave={() => { setEdited(false); close(); }}

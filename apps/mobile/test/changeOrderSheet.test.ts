@@ -1,14 +1,14 @@
 /** unit:changeOrderSheet — the rules of the «Доп. работы» sheet (#3131 В3а, spec 82 §7): who writes, the lines, the step. */
 import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
-import { addLabel, canWriteChangeOrder, cardSteps, changeOrderWriter, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, toChangeOrderLine } from "../src/features/changeOrder/changeOrderSheetRule";
+import { addLabel, canWriteChangeOrder, cardSteps, changeOrderWriter, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder, sheetReady, sheetWays, toChangeOrderLine, removeLimitCents, overRemoveLimit } from "../src/features/changeOrder/changeOrderSheetRule";
 import type { DB } from "../src/data/types";
 
 const NOW = Date.parse("2026-12-02T20:00:00Z");
-const d = (over: { status?: string; cancelledAt?: string; tech?: string | null; closed?: boolean; start?: string; est?: { createdBy?: string; leadId?: string }; leadTo?: string } = {}) =>
+const d = (over: { status?: string; jobClosed?: boolean; cancelledAt?: string; tech?: string | null; closed?: boolean; start?: string; est?: { createdBy?: string; leadId?: string }; leadTo?: string } = {}) =>
   ({
     me: "m1",
-    jobs: [{ id: "j", status: over.status ?? "scheduled", estimateId: over.est ? "e" : undefined, ...(over.cancelledAt ? { cancelledAt: over.cancelledAt } : {}) }],
+    jobs: [{ id: "j", status: over.status ?? "scheduled", estimateId: over.est ? "e" : undefined, ...(over.cancelledAt ? { cancelledAt: over.cancelledAt } : {}), ...(over.jobClosed ? { closed: true } : {}) }],
     visits: [
       {
         id: "v",
@@ -44,12 +44,38 @@ describe("unit:changeOrderSheet", () => {
     expect(canWriteChangeOrder(d(), "sales", "j", NOW)).toBe(false);
   });
   it("право без проверки «работа закрыта» (changeOrderWriter): закрытая работа — право есть, писать нельзя; без права — нет обоих (ревью #3771)", () => {
-    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(false);
+    expect(canWriteChangeOrder(d({ status: "done", jobClosed: true }), "director", "j", NOW)).toBe(false);
     expect(changeOrderWriter(d({ status: "done" }), "director", "j", NOW)).toBe(true);
     expect(changeOrderWriter(d({ status: "done", est: { createdBy: "m1" } }), "sales", "j", NOW)).toBe(true);
     expect(changeOrderWriter(d({ status: "done" }), "sales", "j", NOW)).toBe(false);
     expect(changeOrderWriter(d({ tech: "m2" }), "tech", "j", NOW)).toBe(false);
     expect(changeOrderWriter(d(), "director", "missing", NOW)).toBe(false);
+  });
+  it("#3854. «Убрать из работ»: цена строки уходит с минусом, количество остаётся больше нуля (как требует сервер)", () => {
+    const l = { id: "x", name: " Снять водосток ", quantity: "2", unitPriceCents: 5000, unit: "ea", group: "service" } as unknown as CustomLine;
+    expect(toChangeOrderLine(l, true, true)).toMatchObject({ quantity: "2", unitPriceCents: -5000 });
+    expect(toChangeOrderLine({ ...l, unitPriceCents: -5000 } as CustomLine, true, true).unitPriceCents).toBe(-5000);
+    expect(toChangeOrderLine(l, true).unitPriceCents).toBe(5000);
+  });
+  it("#3854. предел минуса = сумма работы − выставленное (пол движка: счета, кроме итогового, + оплата итогового); ниже нуля — 0", () => {
+    const inv = (kind: string, totalCents: number, paidCents: number) => ({ id: kind, jobId: "j", customerId: "c", dueDate: "2026-12-01", kind, totalCents, paidCents });
+    const db = (invoices: unknown[]) => ({ jobs: [{ id: "j", amountCents: 120000 }], invoices }) as unknown as Pick<DB, "jobs" | "invoices">;
+    expect(removeLimitCents(db([]), "j")).toBe(120000);
+    expect(removeLimitCents(db([inv("deposit", 30000, 30000)]), "j")).toBe(90000);
+    // the final not paid shrinks: only what is paid on it holds the floor
+    expect(removeLimitCents(db([inv("deposit", 30000, 30000), inv("final", 90000, 10000)]), "j")).toBe(80000);
+    expect(removeLimitCents(db([inv("deposit", 30000, 30000), inv("final", 90000, 90000)]), "j")).toBe(0);
+    // a standalone invoice is no part of the job's sum
+    expect(removeLimitCents(db([inv("standalone", 500000, 0)]), "j")).toBe(120000);
+    expect(removeLimitCents(db([]), "nope")).toBe(0);
+    expect(overRemoveLimit(-80000, 80000)).toBe(false);
+    expect(overRemoveLimit(-80001, 80000)).toBe(true);
+    expect(overRemoveLimit(45000, 0)).toBe(false);
+  });
+  it("#3853. способы в окне: офису и продажам — «Клиент согласился», «Подпись клиента», «Отправить ссылку клиенту»; мастеру — без ссылки (на странице суммы)", () => {
+    expect(sheetWays(sheetShowsMoney("director"))).toEqual(["manual", "on_site", "link"]);
+    expect(sheetWays(sheetShowsMoney("sales"))).toEqual(["manual", "on_site", "link"]);
+    expect(sheetWays(sheetShowsMoney("tech"))).toEqual(["manual", "on_site"]);
   });
   it("суммы в шторке видят офис и продажи (они продают), мастер — нет", () => {
     expect(sheetShowsMoney("director")).toBe(true);
@@ -57,8 +83,15 @@ describe("unit:changeOrderSheet", () => {
     expect(sheetShowsMoney("sales")).toBe(true);
     expect(sheetShowsMoney("tech")).toBe(false);
   });
-  it("ДАНО работа завершена, отменена или её нет. ТОГДА доп. работы не пишет никто (сервер откажет job_closed)", () => {
-    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(false);
+  it("С18 (#3868, решение #3860): ДАНО работа «Завершена» (completed). ТОГДА доп. работы можно — как сервер", () => {
+    expect(canWriteChangeOrder(d({ status: "done" }), "director", "j", NOW)).toBe(true);
+    expect(canWriteChangeOrder(d({ status: "done" }), "dispatcher", "j", NOW)).toBe(true);
+    // the tech on his visit of it too: app.tech_visit_counts drops only a cancelled or closed job
+    expect(canWriteChangeOrder(d({ status: "done" }), "tech", "j", NOW)).toBe(true);
+    expect(canWriteChangeOrder(d({ status: "done", tech: "m2" }), "tech", "j", NOW)).toBe(false);
+  });
+  it("ДАНО работа закрыта на сервере, отменена или её нет. ТОГДА доп. работы не пишет никто (сервер откажет job_closed)", () => {
+    expect(canWriteChangeOrder(d({ status: "done", jobClosed: true }), "director", "j", NOW)).toBe(false);
     expect(canWriteChangeOrder(d({ cancelledAt: "2026-12-01T00:00:00Z" }), "director", "j", NOW)).toBe(false);
     expect(canWriteChangeOrder(d(), "director", "none", NOW)).toBe(false);
   });

@@ -1,7 +1,7 @@
 /**
  * Lead card, wave L2 (docs/14-leads-spec.md §7.2–7.3): what is missing, interest, "what next?" → book an estimate visit with
  * date / time / tech (S4: no second client when the lead already has one), status sheet → snooze, "lost or wait?", tabs.
- * v2 (#2350, the Object template): the booking is «＋ → Записать на оценку» (`lead-create-book`), the status — the header's
+ * DS (#2350, the Object template): the booking is «＋ → Записать на оценку» (`lead-create-book`), the status — the header's
  * `lead-header-status`, the one main step of «Сейчас» `lead-next-<step>`, the sections `lead-screen-sections-<key>`; by testID.
  */
 // a working day (П4a: by default Mon–Sat, Sunday off = no slots); the form counts days on the company's calendar (П4b)

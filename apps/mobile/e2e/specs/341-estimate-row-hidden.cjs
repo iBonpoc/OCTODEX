@@ -75,6 +75,6 @@ exports.run = async (h) => {
   await p.getByRole("switch", { name: "На выбор клиента" }).first().click();
   h.expect(/на выбор клиента, в итог не входит/.test(await tid(`est-figures-${id}`).innerText()), "the open row: «на выбор клиента, в итог не входит»");
   await line.fold(h);
-  // («Кратко», visual v2 №5: the mark is the row's second line — «по желанию клиента · 1 ea»; «Подробно» keeps the chip «На выбор клиента»)
+  // («Кратко», DS §12.12 №5: the mark is the row's second line — «по желанию клиента · 1 ea»; «Подробно» keeps the chip «На выбор клиента»)
   h.expect(/по желанию клиента/.test(await tid(`est-optional-${id}`).innerText()), `the folded row: «по желанию клиента» (${await tid(`est-optional-${id}`).innerText()})`);
 };

@@ -3,8 +3,8 @@
  * 1280: a tap opens the client on the right, the list stays; `/clients?open=<id>`; ↓/↑ — the next / previous client,
  * Esc closes; «Открыть» — the card on its own screen; the link opens the panel after a reload too. The address is
  * replaced, not pushed: «back» leaves the list instead of stepping through the cards shown.
- * The panel draws the client's «Обзор» (v2 #2350, ClientAside): the technician sees no money there (role check).
- * v2: the rows are GroupRow `client-row-<id>` (GroupRow has no «open» mark — the open row is not marked any more).
+ * The panel draws the client's «Обзор» (DS #2350, ClientAside): the technician sees no money there (role check).
+ * DS: the rows are GroupRow `client-row-<id>` (GroupRow has no «open» mark — the open row is not marked any more).
  * 390/820: no panel — a tap opens the card's screen, and a link with ?open= goes to that screen.
  */
 const { escOnPage, pressEscUntilClosed } = require("../sheet.cjs");

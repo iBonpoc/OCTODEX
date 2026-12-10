@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const visits0 = db.visits.length;
 
   await h.go(`/lead/${angela.id}`);
-  // v2: «Записать на оценку» is an item of the lead's «＋»
+  // DS: «Записать на оценку» is an item of the lead's «＋»
   await objCreate(p, "lead-screen", "lead-create-book");
   await h.sheet().getByRole("option", { name: "Ivan Sokolov" }).waitFor();
   await expectOneAccent(h, "the visit form", '[aria-modal="true"]');
@@ -41,7 +41,7 @@ exports.run = async (h) => {
   // the visit card opens; up is the Plan (an inspection has no job)
   await h.go(`/visit/${v.id}`);
   await h.expectText(/Angela Rossi/, "the inspection card shows the client");
-  await h.expectText(/План/, "up to the Plan");
+  await h.expectText(/Календарь/, "up to the Plan");
 
   // S10: on site the inspection ends with "Done" — no work, signature or payment
   await visitStep(p, "en-route");

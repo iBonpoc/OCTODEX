@@ -1,6 +1,7 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
+import { recordOver } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
@@ -22,8 +23,8 @@ import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet"
 import { enRouteSms, filterJobHistory, jobHistory, nextOpenVisit, type JobHistoryFilter } from "@/features/jobHistory";
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
-import { completeBlock, jobAwaitingClose } from "@/features/jobDone";
-import { invoiceOwes, invoicesOwe } from "@octo/estimating-engine";
+import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
+import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
 import { contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
 import { RelatedBlock } from "@/features/RelatedBlock";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
@@ -34,7 +35,9 @@ import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
-import { useToast } from "@/ui/overlays";
+import { useToast, useToastShown } from "@/ui/overlays";
+import { CreditNoteChoice } from "@/features/payments/CreditNoteChoice";
+import { useConfirm } from "@/ui/confirmDialog";
 import { visitStatus } from "@/features/visits";
 import { Button, IconButton, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -58,7 +61,9 @@ import { NowCard } from "@/ui/nowCard";
 import { lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
+import { creditLeft } from "@/features/payments/creditNote";
 import { CHANGE_ORDER_VIEW, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
+import { jobChangeOrdersView } from "@/features/changeOrder/jobChangeOrders";
 
 /** the job's sections, in the strip under the header (BUILD-SPEC §2.5) */
 type Section = "overview" | "visits" | "estimates" | "invoices" | "expenses" | "orders" | "photos" | "notes";
@@ -74,8 +79,8 @@ const SECTION_LABEL: Record<Section, DictKey> = {
 };
 
 /**
- * Работа — the «Объект» template (BUILD-SPEC §2.5, object-cards.html «Работа», wireframes-v2 №6).
- * Screen's job: what is with the job and its next step — the same object system as the client (visual v2 «Объект», #2350):
+ * Работа — the «Объект» template (BUILD-SPEC §2.5, object-cards.html «Работа», design/gorix-ds/GORIX-DS.md §12.11 №6).
+ * Screen's job: what is with the job and its next step — the same object system as the client (DS §12.12 «Объект», #2350):
  * the one header «Bathroom remodel | ◷ Запланирована» («Клиент ›» only when «‹» does not already name him) → QuickActions row
  * «Позвонить · SMS · Маршрут · Фото» → the «Сейчас» card: the next visit and who, the address small (→ «Маршрут»), the three
  * figures «Смета · Оплачено · Остаток» (the office) and the ONE main step inside by the state table (§2.5; the technician on his
@@ -89,7 +94,31 @@ export default function JobScreen() {
   const { db } = store;
   const { t, moneyWhole, day, time, duration } = useI18n();
   const toast = useToast();
+  const [dialog, ask] = useConfirm();
   const [tab, setTab] = useState<Section>("overview");
+  // #3867 (spec 82 §15.7, crm review п.1): the minus just approved left a credit note — its choice opens once the approval's toast
+  // is gone (the demo's note is at once; the cloud's comes with the server's answer). «Вернуть» on the toast takes it all back
+  const [creditOf, setCreditOf] = useState<string | null>(null);
+  // the note stays once chosen: the sheet closes by `visible`, never cut away mid-close (DS #1163)
+  const [creditNoteId, setCreditNoteId] = useState<string | null>(null);
+  const [creditOpen, setCreditOpen] = useState(false);
+  const toastShown = useToastShown();
+  // the note may not come (taken back by «Вернуть», the server's answer late): the wait ends in a minute — no sheet out of place
+  useEffect(() => {
+    if (!creditOf) return;
+    const stop = setTimeout(() => setCreditOf(null), 60_000);
+    return () => clearTimeout(stop);
+  }, [creditOf]);
+  useEffect(() => {
+    if (!creditOf || toastShown) return;
+    const n = (db.creditNotes ?? []).find((x) => x.changeOrderId === creditOf);
+    if (!n) return;
+    setCreditOf(null);
+    if (n.status === "open") {
+      setCreditNoteId(n.id);
+      setCreditOpen(true);
+    }
+  }, [creditOf, toastShown, db.creditNotes]);
   const [filter, setFilter] = useState<JobHistoryFilter>("all");
   const [noteText, setNoteText] = useState("");
   const [focusNote, setFocusNote] = useState(false);
@@ -184,11 +213,27 @@ export default function JobScreen() {
   const awaiting = jobAwaitingClose(db, j);
   // #2061: the contract's own invoices only (a standalone one is extra work) — as the server's limit
   const rest = contractToInvoiceCents(db, j);
-  const complete = () => {
+  const complete = async () => {
     const block = completeBlock(db, j);
     if (block === "openVisits") return toast.show(t("job3.done.openVisits"));
     if (block === "notStarted") return toast.show(t("job3.done.notStarted"));
     if (block) return;
+    // #3868 (spec 82 §14.2 Р6): change orders not agreed yet — one warning; they stay as they are, not in the job's sum
+    const unagreed = unagreedChangeOrders(db, j.id);
+    if (unagreed.length > 0) {
+      const k = await ask({
+        title: t("chg.done.title"),
+        text: t("chg.done.text", { n: String(unagreed.length) }),
+        actions: [
+          { key: "back", label: t("chg.done.back"), tone: "cancel", testID: "job-done-co-back" },
+          { key: "open", label: t("chg.done.open"), tone: "primary", testID: "job-done-co-open" },
+          { key: "done", label: t("chg.done.anyway"), testID: "job-done-co-anyway" },
+        ],
+        testID: "job-done-co-ask",
+      });
+      if (k === "open") return router.push(`/change-order/${unagreed[0].id}`);
+      if (k !== "done") return;
+    }
     toast.show(store.online ? t("job3.done.closed") : t("offline.queued"), store.completeJob(j.id));
   };
   const invoiceRest = () => {
@@ -300,16 +345,16 @@ export default function JobScreen() {
 
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
-  /* ---------- «Сейчас»: the next visit, the address small, the figures, the one step inside (v2 «Объект») ---------- */
+  /* ---------- «Сейчас»: the next visit, the address small, the figures, the one step inside (DS «Объект») ---------- */
   const exact = showMoney ? jobFigures(j, invoices) : null;
   // the trio in whole dollars adds up (#3631): «Остаток» is the difference of the shown sums
   const figs = exact ? wholeFigures(exact) : null;
+  const owedToClient = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft));
   const e0 = estimates[0];
   const nowCard = (
     <NowCard
       testID="job-now"
       kicker={next ? t("w2b.job.next") : t("proto.client.now")}
-      status={{ status: st.status, label: t(st.label) }}
       title={
         next
           ? `${nextWhen} · ${nextWho}`
@@ -324,7 +369,10 @@ export default function JobScreen() {
           ? [
               { value: moneyWhole(figs.contract), label: t(hasApprovedChangeOrder(db, j.id) ? "chg.estimatePlus" : e0 ? "proto.client.stEstimate" : "w2b.job.contract") },
               { value: moneyWhole(figs.paid), label: t("cl6.money.paid") },
-              { value: moneyWhole(figs.remaining), label: t("w2b.client.left") },
+              // #3867 (design review п.2): an open credit note — the client is owed, not «Остаток $0»
+              owedToClient > 0
+                ? { value: moneyWhole(owedToClient), label: t("cn.owedToClient") }
+                : { value: moneyWhole(figs.remaining), label: t("w2b.client.left") },
             ]
           : undefined
       }
@@ -333,6 +381,96 @@ export default function JobScreen() {
       second={step?.second}
     />
   );
+
+  /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
+  // «Доп. работы №N · CO-0001 · статус · +$X» — the money only for who sees it (the tech: number, status and word, §14.5)
+  const changeOrders = changeOrdersOf(db, j.id);
+  const signed = (cents: number) => `${cents < 0 ? "−" : "+"}${moneyWhole(Math.abs(cents))}`;
+  const changeOrderCard = (co: (typeof changeOrders)[number], i: number, place: "estimates" | "overview" = "estimates") => {
+    const v = CHANGE_ORDER_VIEW[co.status];
+    return (
+      <GroupRow
+        key={co.id}
+        testID={place === "overview" ? `job-ov-co-${co.id}` : `job-co-${co.id}`}
+        lead={{ icon: "hammer" }}
+        title={t("chg.row", { n: co.seq ?? i + 1 })}
+        titleNote={co.number}
+        figureRight
+        // on «Обзор» a declined one has no sum (it is not in the job's — design review: it read as counted in the title's sum)
+        value={showMoney && !(place === "overview" && co.status === "declined") ? signed(co.amountCents) : undefined}
+        status={{ status: v.s, label: t(v.l), draft: v.d }}
+        onPress={() => router.push(`/change-order/${co.id}`)}
+      />
+    );
+  };
+  const canAddChangeOrder = servable && canWriteChangeOrder(db, store.role, j.id);
+  const creditNotes = (db.creditNotes ?? []).filter((n) => n.jobId === j.id);
+  const creditNote = creditNoteId ? creditNotes.find((n) => n.id === creditNoteId) : undefined;
+  const coView = jobChangeOrdersView(changeOrders, { canWrite: canAddChangeOrder, showMoney });
+  // up to 3 rows for who has the «Сметы» tab; the tech has no other list of them — he sees all
+  const coShown = coView.kind === "list" ? (showMoney && coView.rows.length > 3 ? 3 : coView.rows.length) : 0;
+  const coMarks = coView.kind === "list" ? [coView.notSent ? t("chg.ov.notSent", { n: coView.notSent }) : "", coView.waiting ? t("chg.ov.waiting", { n: coView.waiting }) : ""].filter(Boolean).join(" · ") : "";
+  const coSection =
+    coView.kind === "add" ? (
+      // none yet: one quiet button under «Позиции» — never a second main step (the tech's main one is «Начать выезд»; crm review)
+      <View testID="job-ov-co-add" style={{ alignSelf: "flex-start" }}>
+        <Button label={t("chg.ov.add")} icon="plus" variant="ghost" onPress={() => setChangeOrderOpen(true)} />
+      </View>
+    ) : coView.kind === "list" ? (
+      <View testID="job-ov-co" style={{ gap: space[2] }}>
+        <SectionTitle
+          title={t("chg.title")}
+          right={
+            coView.sum !== null ? (
+              <View testID="job-ov-co-sum">
+                <T v="body" w="semibold" tabular>
+                  {signed(coView.sum)}
+                </T>
+              </View>
+            ) : undefined
+          }
+        />
+        {coMarks ? (
+          <View testID="job-ov-co-marks">
+            <T v="caption" w="medium" tone="mut">
+              {coMarks}
+            </T>
+          </View>
+        ) : null}
+        <ListGroup separate testID="job-ov-co-rows">
+          {coView.rows.slice(0, coShown).map((co) => changeOrderCard(co, changeOrders.indexOf(co), "overview"))}
+        </ListGroup>
+        {/* #3867 (spec 82 §15.7): the job's credit notes under its change orders — the office's (a tech reads none) */}
+        {showMoney && creditNotes.length ? (
+          <ListGroup separate testID="job-ov-cn">
+            {creditNotes.map((n) => (
+              <View key={n.id} testID={`job-ov-cn-${n.id}`}>
+                <GroupRow
+                  lead={{ icon: "receipt" }}
+                  title={`${t("cn.title")} ${n.number}`}
+                  value={moneyWhole(n.status === "open" ? creditLeft(n) : n.amountCents)}
+                  status={n.status === "open" ? { status: "warn", label: t("cn.st.waiting") } : { status: "ok", label: t("cn.st.closed") }}
+                  statusBelow
+                  chevron
+                  onPress={() => router.push(`/credit-note/${n.id}`)}
+                />
+              </View>
+            ))}
+          </ListGroup>
+        ) : null}
+        {coShown < coView.rows.length ? (
+          // more than 3 (design review, DS PlaceCard «не больше 3»): the rest in «Сметы», where all of them stand under the estimate
+          <ListGroup testID="job-ov-co-all" inset={space[4]}>
+            <GroupRow compact chevron title={t("chg.ov.all", { n: coView.rows.length })} onPress={() => open("estimates")} />
+          </ListGroup>
+        ) : null}
+        {canAddChangeOrder ? (
+          <View testID="job-ov-co-more" style={{ alignSelf: "flex-start" }}>
+            <Button label={t("chg.ov.add")} icon="plus" variant="ghost" onPress={() => setChangeOrderOpen(true)} />
+          </View>
+        ) : null}
+      </View>
+    ) : null;
 
   /* ---------- sections ---------- */
   // AccessNote (BUILD-SPEC §1): the first line of the overview; the tech sees the code on the visit day and the day before
@@ -348,6 +486,8 @@ export default function JobScreen() {
       {!servable ? <Banner tone="warn" testID="job-no-service" title={t("client.st.doNotService")} hint={`${t("job5.noService")} ${t("job5.noServiceHint")}`} /> : null}
       {/* «Позиции · N» — the job's own lines (the technician reads them, changes nothing — server: app.is_staff) */}
       <JobLinesBlock job={j} />
+      {/* #3849 (decision #3848): the job's change orders on its main page — the tech finds his own here («Сметы» is hidden from him) */}
+      {coSection}
       {/* связанное: what the header does not name already (смета, задаток, расход, заказ) */}
       <RelatedBlock of={{ type: "job", id: j.id }} hide={["customer", "property", "estimate", "invoice"]} />
       <ListGroup testID="job-facts" inset={space[4]}>
@@ -434,28 +574,10 @@ export default function JobScreen() {
     );
   };
   const newEstimate = office && estimateHref && !j.estimateId && makes.some((m) => m.id === "estimate") ? () => router.push(estimateHref as never) : undefined;
-  // #3131 В3а (spec 82 §7, spec 74 п.3): «Доп. работы №N · CO-0001 · статус · +$X» under the estimate
-  const changeOrders = changeOrdersOf(db, j.id);
-  const changeOrderCard = (co: (typeof changeOrders)[number], i: number) => {
-    const v = CHANGE_ORDER_VIEW[co.status];
-    return (
-      <GroupRow
-        key={co.id}
-        testID={`job-co-${co.id}`}
-        lead={{ icon: "hammer" }}
-        title={t("chg.row", { n: co.seq ?? i + 1 })}
-        titleNote={co.number}
-        figureRight
-        value={`${co.amountCents < 0 ? "−" : "+"}${moneyWhole(Math.abs(co.amountCents))}`}
-        status={{ status: v.s, label: t(v.l), draft: v.d }}
-        onPress={() => router.push(`/change-order/${co.id}`)}
-      />
-    );
-  };
   const estimatesSection = estimates.length || changeOrders.length ? (
     <ListGroup separate testID="job-estimates">
       {estimates.map(estimateCard)}
-      {changeOrders.map(changeOrderCard)}
+      {changeOrders.map((co, i) => changeOrderCard(co, i))}
     </ListGroup>
   ) : (
     <View testID="job-money-no-estimate">
@@ -616,14 +738,19 @@ export default function JobScreen() {
 
   return (
     <>
+      {dialog}
       <ObjectScreen<Section>
         testID="job-screen"
         back={back}
         header={{
           testID: "job-head",
-          // v2 «Bathroom remodel | vanity, toilet, tile»: the name before «:» is the big title, the rest the line right of the rule;
-          // the status stands in the «Сейчас» card (a long word is never cut at the screen's edge, #2350)
+          // v2 «Bathroom remodel | vanity, toilet, tile»: the name before «:» is the big title, the rest the line right of the rule
           title: headName,
+          // #3770 (the founder 03.12: «В работах я вообще не увидел статус»): the status under the name in its tone, as on every
+          // object (§12.13) and in both looks — it left the «Сейчас» card (nothing twice, #2350)
+          status: { name: st.status, label: t(st.label) },
+          // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open)
+          record: recordOver(headName, t("rec.kind.job"), j.number),
           // the sum is the «Сейчас» card's figures, the address its small line (nothing twice, #2350)
           link: c ? { label: c.name, onPress: () => router.push(`/client/${c.id}`) } : undefined,
           labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },
@@ -631,6 +758,9 @@ export default function JobScreen() {
         actions={actions}
         // #2995 (layout review 27.11): the title's tail «vanity, toilet, tile» was cut right of the rule on 390 — a whole line under the name
         subtitle={headRest || undefined}
+        // #3770: with the title's tail the status is its own line under the name and the tail under it (design-reviewer: a grey
+        // «Запланирована» beside the grey tail read as one grey line); without a tail — right of the rule, as every object
+        statusLine="stack"
         now={look === "line" ? undefined : nowCard}
         sections={look === "line" ? [] : ordered.map((k) => ({ key: k, label: t(SECTION_LABEL[k]), count: counts[k] || undefined }))}
         section={current}
@@ -652,7 +782,8 @@ export default function JobScreen() {
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       <CancelJobSheet jobId={j.id} visible={cancelOpen} onClose={() => setCancelOpen(false)} />
-      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} />
+      <ChangeOrderSheet jobId={j.id} visible={changeOrderOpen && canWriteChangeOrder(db, store.role, j.id)} onClose={() => setChangeOrderOpen(false)} clientName={c?.name ?? ""} customerId={c?.id} showMoney={sheetShowsMoney(store.role)} onCreditNote={setCreditOf} />
+      {creditNote ? <CreditNoteChoice note={creditNote} visible={creditOpen} onClose={() => setCreditOpen(false)} /> : null}
     </>
   );
 }

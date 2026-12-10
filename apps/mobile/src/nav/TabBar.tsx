@@ -14,6 +14,7 @@ import { useKeyboardHeight } from "@/ui/keyboard";
 import { QueueLine } from "@/ui/queueLine";
 import { appStackRoutes, formsAbove, litSection, showsTabBar, tabLeave, tabRouteKey, tabUnder } from "./tabBarRule";
 import { setNavState } from "./go";
+import { emitTabReselect, reselectAction } from "./tabReselect";
 import { useTabBarHidden } from "./tabBarHide";
 import { useAuth } from "@/cloud/auth";
 import { gateFreePath } from "@/features/legal";
@@ -24,10 +25,10 @@ import { buildAttention } from "@/features/attention";
 import { badgeText } from "@/ui/headerIconRules";
 
 /**
- * Phone: a bar across the bottom (56 + the safe area, visual v2 «Панель вкладок»), the 5 tabs of docs/specs/13 §2.1 — the same
+ * Phone: a bar across the bottom (56 + the safe area, DS §12.12 «Панель вкладок»), the 5 tabs of docs/specs/13 §2.1 — the same
  * for every role. Tablet/desktop: none — the side menu (SideNav, 13 §2.5) takes its place.
  * The active tab: the icon 22 and the word 12 in `accText`, no fill (v2; the floating glass pill with a yellow fill is gone).
- * Prototype v2: Главная · План · Клиенты · Деньги · Лиды; a section of «Ещё» (the avatar) lights none.
+ * DS §12.11: Главная · План · Клиенты · Деньги · Лиды; a section of «Ещё» (the avatar) lights none.
  */
 export function TabBar() {
   const store = useStore();
@@ -44,7 +45,7 @@ export function TabBar() {
   const [ask, setAsk] = useState<Href | null>(null);
   // the lit tab is the one the card was opened from (audit 12 §1); a search lights none (tabBarRule litSection)
   const own = litSection(tabRouteKey(segments.join("/")), activeSection(pathname, params, store.db, store.role), tabUnder(root));
-  // prototype v2: the money lists light «Деньги», a lead lights «Лиды»; a section of «Ещё» (the avatar) lights no tab;
+  // DS §12.11: the money lists light «Деньги», a lead lights «Лиды»; a section of «Ещё» (the avatar) lights no tab;
   // with a module's tab «План» is not a tab (#1487): the Plan opened from «Ещё» lights none
   const sec = tabOf(own, store.role, moduleTabs(store.db.company, store.role).length > 0, meIsSub(store.db));
   // every phone screen but forms, the signature, sign-in, /p and the legal texts (docs/specs/28)
@@ -69,9 +70,14 @@ export function TabBar() {
     if (forms.length) setAsk(href);
     else leave(href);
   };
+  // DS §7.3 (З35): the lit tab pressed again — on its root the page goes to its top; from a card — the usual way back to the root
+  const again = (id: string, href: Href) => {
+    const how = reselectAction({ pressed: id, current: id, path: pathname, params, href: href as string });
+    if (how !== "top" || !emitTabReselect()) goHref(href);
+  };
   return (
     <>
-      <NavPill current={sec} onGo={go} onGoHref={goHref} path={pathname} />
+      <NavPill current={sec} onGo={go} onGoHref={goHref} onAgain={again} path={pathname} />
       <Sheet visible={!!ask} onClose={() => setAsk(null)} title={t("fr8.tab.leaveTitle")}>
         <T v="body" tone="mut">{t("fr8.tab.leaveText")}</T>
         <Button label={t("fr8.tab.stay")} variant="primary" full onPress={() => setAsk(null)} />
@@ -90,7 +96,20 @@ export function TabBar() {
   );
 }
 
-function NavPill({ current: sectionNow, onGo, onGoHref, path }: { current: SectionId | undefined; onGo: (id: SectionId) => void; onGoHref: (href: Href) => void; path: string }) {
+function NavPill({
+  current: sectionNow,
+  onGo,
+  onGoHref,
+  onAgain,
+  path,
+}: {
+  current: SectionId | undefined;
+  onGo: (id: SectionId) => void;
+  onGoHref: (href: Href) => void;
+  /** the lit tab pressed again (DS §7.3, З35) */
+  onAgain: (id: string, href: Href) => void;
+  path: string;
+}) {
   const { role, db } = useStore();
   const { t } = useI18n();
   const { c, name } = useTheme();
@@ -103,12 +122,12 @@ function NavPill({ current: sectionNow, onGo, onGoHref, path }: { current: Secti
   const kb = useKeyboardHeight();
   // the core's tabs; a usable module's section (place «tab», founder 09.11 «Замеры») takes the place of «План», which goes
   // to «Ещё» — five tabs, not six (founder 16.11, #1487; DS §5.3)
-  // prototype v2 (BUILD-PLAN §2 п.2): a module's own tab stands where «План» was — only with the module on
+  // DS §12.11 (BUILD-PLAN §2 п.2): a module's own tab stands where «План» was — only with the module on
   const mods = moduleTabs(db.company, role);
   const core = tabs(role, mods.length > 0, meIsSub(db));
-  type Item = { id: string; label: string; icon: (typeof core)[number]["icon"]; onPress: () => void };
-  const coreItem = (s: (typeof core)[number]): Item => ({ id: s.id as string, label: s.label as string, icon: s.icon, onPress: () => onGo(s.id) });
-  const modItems: Item[] = mods.map((m) => ({ id: m.tabId, label: m.labelKey as string, icon: m.icon, onPress: () => onGoHref(m.href as Href) }));
+  type Item = { id: string; label: string; icon: (typeof core)[number]["icon"]; href: Href; onPress: () => void };
+  const coreItem = (s: (typeof core)[number]): Item => ({ id: s.id as string, label: s.label as string, icon: s.icon, href: sectionHref(s.id, role) as Href, onPress: () => onGo(s.id) });
+  const modItems: Item[] = mods.map((m) => ({ id: m.tabId, label: m.labelKey as string, icon: m.icon, href: m.href as Href, onPress: () => onGoHref(m.href as Href) }));
   const items: Item[] = core.flatMap((s, i) => (i === 1 && modItems.length ? [...modItems, coreItem(s)] : [coreItem(s)]));
   // #2363 q78 (founder 21.11: «А, красное»): the count of leads with no answer on the «Лиды» tab — the same count as the Home tile
   // «Лиды без ответа»; the tab says it with its icon AND word, VoiceOver hears «Лиды, 2 без ответа»
@@ -121,7 +140,7 @@ function NavPill({ current: sectionNow, onGo, onGoHref, path }: { current: Secti
 
   const fade = component.tabBar.fade;
   return (
-    // visual v2 «Панель вкладок»: a bar across the width, 56 + the bottom zone, on the `tab` ground that the content fades into
+    // DS §12.12 «Панель вкладок»: a bar across the width, 56 + the bottom zone, on the `tab` ground that the content fades into
     // from the top; the icon 22 over the word 12; the active tab — the icon and the word in `accText`, NO fill under it
     <View
       pointerEvents="box-none"
@@ -149,7 +168,7 @@ function NavPill({ current: sectionNow, onGo, onGoHref, path }: { current: Secti
             <Press
               key={it.id}
               testID={`tab-${it.id}`}
-              onPress={it.onPress}
+              onPress={sel ? () => onAgain(it.id, it.href) : it.onPress}
               accessibilityRole="tab"
               accessibilityState={{ selected: sel }}
               aria-selected={sel}

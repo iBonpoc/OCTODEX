@@ -66,7 +66,7 @@ exports.run = async (h) => {
   await h.go("/jobs");
   await listHolds(h, /Bathroom remodel/);
   h.expect((await p.locator(JOB_ROW).filter({ hasText: /Deep clean after move-out/ }).count()) === 0, "the tech: /jobs has no job of another tech (j5)");
-  // v2 (#2350): the estimates are GroupRow rows `est-row-<id>` (rule 12), not cards
+  // DS (#2350): the estimates are GroupRow rows `est-row-<id>` (rule 12), not cards
   await h.go("/estimates");
   await p.getByTestId("est-row-e2").first().waitFor({ state: "visible", timeout: 15000 });
   h.expect((await p.getByTestId("est-row-e1").count()) === 0, "the tech: /estimates has no estimate of nothing of his (e1)");

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
+import { contractParts, hasChangeOrderParts } from "@/features/changeOrder/contractParts";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { progressAmount } from "@octo/estimating-engine";
@@ -65,6 +66,8 @@ export function ContractStatement({
   // kind are the job screen's «Счёт на остаток» (contractToInvoiceCents / restInvoiceKind): one final per job, an older
   // final with no kind counts as one
   const st = jobStatement(job, invoices);
+  const parts = contractParts(db, jobId);
+  const showParts = hasChangeOrderParts(parts);
   const hasFinal = st.restKind === "progress";
   const progress = mode === "pct" ? progressAmount(job.amountCents, st.invoiced, bps) : Math.min(cents, st.toInvoice);
   const q = (msg: string) => (store.online ? msg : t("offline.queued"));
@@ -79,14 +82,14 @@ export function ContractStatement({
 
   const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => setSheet(true) };
 
-  const row = (label: string, v: number, strong?: boolean, testID?: string) => (
+  const row = (label: string, v: number, strong?: boolean, testID?: string, signed?: boolean) => (
     <View testID={testID}>
     <RowView style={{ justifyContent: "space-between" }}>
       <T v={strong ? "heading" : "body"} tone={strong ? "ink" : "mut"}>
         {label}
       </T>
       <T v={strong ? "title" : "body"} tabular>
-        {money(v)}
+        {signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : money(v)}
       </T>
     </RowView>
     </View>
@@ -96,7 +99,18 @@ export function ContractStatement({
     <View style={{ gap: space[2] }}>
       <SectionTitle title={t("inv.statement")} />
       <Card>
-        {hideContract ? null : row(t("inv.contract"), st.contract)}
+        {/* #3852 (spec 82 §14.4): the job's sum in its parts — the estimate and each approved change order — above the figures */}
+        {/* hidden with the sum (the job screen: its head says the sum, its «Сметы» lists the change orders — not twice) */}
+        {showParts && !hideContract
+          ? parts.map((p) => (
+              <View key={p.kind === "base" ? "base" : p.id}>
+                {p.kind === "base"
+                  ? row(p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber"), p.cents, false, "statement-part-base")
+                  : row(`${t("inv.parts.co", { n: p.seq ?? "" })}${p.number ? ` · ${p.number}` : ""}`, p.cents, false, `statement-part-co-${p.id}`, true)}
+              </View>
+            ))
+          : null}
+        {hideContract ? null : row(showParts ? t("inv.parts.total") : t("inv.contract"), st.contract)}
         {row(t("inv.invoiced"), st.invoiced, false, "statement-invoiced")}
         {row(t("inv.paid"), st.paid)}
         <Divider />

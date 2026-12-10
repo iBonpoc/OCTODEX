@@ -8,12 +8,12 @@ describe("InputWindow guard", () => {
     const src = read("../src/modules/gutters/draw/InputWindow.tsx");
     expect(src).not.toMatch(/KeyboardAvoidingView|avoidBehavior/);
   });
-  it("the length input shows at most two fields at once (feet + inches, or one number)", () => {
-    const src = read("../src/modules/gutters/draw/AttrPanel.tsx");
-    const body = src.slice(src.indexOf("export function QuickLength"), src.indexOf("\nexport ", src.indexOf("export function QuickLength") + 10) > 0 ? src.indexOf("\nexport ", src.indexOf("export function QuickLength") + 10) : undefined);
-    const ftin = body.slice(body.indexOf('unit === "ftin" ? ('), body.indexOf(") : ("));
-    expect((ftin.match(/<TextField/g) ?? []).length).toBeLessThanOrEqual(2);
-    expect((body.match(/<TextField/g) ?? []).length).toBeLessThanOrEqual(3);
+  it("the length input has one field per part of the unit — never a second set (#3913: one body for the window and the column)", () => {
+    const src = read("../src/modules/gutters/draw/LengthBody.tsx");
+    // the fields come from FIELDS_OF one by one: one TextField in the body, none elsewhere in the file
+    expect((src.match(/<TextField/g) ?? []).length).toBe(1);
+    const attr = read("../src/modules/gutters/draw/AttrPanel.tsx");
+    expect(attr).not.toMatch(/function (Tape|Pull|QuickLength)\b/);
   });
   it("the length input goes through the window, not a sheet", () => {
     const src = read("../src/modules/gutters/draw/DrawScreen.tsx");

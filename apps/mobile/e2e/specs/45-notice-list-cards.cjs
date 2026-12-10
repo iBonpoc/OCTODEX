@@ -1,5 +1,5 @@
 /**
- * «Уведомления» as list cards (step 10а, PR9), every view (3 widths × 2 themes). Prototype v2 (#2350): «Главная» has no notices
+ * «Уведомления» as list cards (step 10а, PR9), every view (3 widths × 2 themes). DS §12.11 (#2350): «Главная» has no notices
  * block — they are behind the bell of its header (`home-bell`, the unread count `home-bell-badge`) on «Уведомления» (/notifications).
  * - an approved estimate: client, amount, «Одобрена», estimate number, «Запланировать работу» inside the card → scheduling;
  * - an opened estimate: «Открыта», no «Запланировать работу»; the card opens the estimate;

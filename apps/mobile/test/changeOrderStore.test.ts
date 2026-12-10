@@ -53,6 +53,8 @@ import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrderLine, DB } from "../src/data/types";
+import { companyToday } from "../src/features/zone";
+import { changeOrderInvoiceDue } from "@octo/estimating-engine";
 
 type Value = {
   db: DB; mode: string; role: string;
@@ -93,13 +95,14 @@ const open = async (mutateDb?: (d: DB) => DB) => {
 };
 
 const line = (q: string, cents: number): ChangeOrderLine => ({ id: `l${q}${cents}`, name: "Outlet install", quantity: q, unitPriceCents: cents });
-// a job of its own (no estimate, no tax), contract $1,200.00, a sent final $1,080.00 not paid
+// a job of its own (no estimate, no tax), contract $1,200.00, a sent final $1,080.00 not paid, not due yet (rule 19: never
+// a date the calendar passes — a past due date makes it overdue, spec 82 §14.3 Ф4)
 const withJob = (d: DB): DB => {
   const job = d.jobs[0]!;
   return {
     ...d,
     jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, estimateId: undefined, taxEnabled: false, amountCents: 120000 } : j)),
-    invoices: d.invoices.filter((i) => i.jobId !== job.id).concat([{ id: "fin", customerId: d.customers[0]!.id, jobId: job.id, kind: "final", title: "Final", totalCents: 108000, subtotalCents: 108000, taxCents: 0, paidCents: 0, dueDate: "2026-12-01", sentAt: "2026-11-01" } as never]),
+    invoices: d.invoices.filter((i) => i.jobId !== job.id).concat([{ id: "fin", customerId: d.customers[0]!.id, jobId: job.id, kind: "final", title: "Final", totalCents: 108000, subtotalCents: 108000, taxCents: 0, paidCents: 0, dueDate: "2999-12-31", sentAt: "2026-11-01" } as never]),
     payments: (d.payments ?? []).filter((p) => !d.invoices.some((i) => i.id === p.invoiceId && i.jobId === job.id)),
   };
 };
@@ -122,7 +125,7 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     expect(valueOf(r).db.jobs.find((j) => j.id === job.id)!.amountCents).toBe(165000);
   });
-  it("С2. ДАНО финал оплачен на $1,000.00. КОГДА доп. работы −$300.00. ТОГДА отказ below_billed, ничего не изменилось", async () => {
+  it("С2 (#3867, С19.d). ДАНО работа $1,200.00, финал $1,080.00 оплачен на $1,000.00. КОГДА доп. работы −$300.00. ТОГДА одобрены: $120.00 невыставленного, $80.00 неоплаченного финала, кредит-нота $100.00 (раньше — отказ below_billed)", async () => {
     const r = await open((d) => {
       const x = withJob(d);
       return { ...x, invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 100000 } : i)) };
@@ -130,11 +133,90 @@ describe("unit:changeOrderStore — #3131", () => {
     const job = valueOf(r).db.jobs[0]!;
     const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("-1", 30000)] }).id!;
     await settle();
-    const before = valueOf(r).db;
-    expect(valueOf(r).approveChangeOrder(id, "manual")).toEqual({ ok: false, reason: "below_billed" });
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
     await settle();
-    expect(valueOf(r).db.jobs).toEqual(before.jobs);
-    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+    const d = valueOf(r).db;
+    expect(d.jobs.find((j) => j.id === job.id)!.amountCents).toBe(90000);
+    expect(d.invoices.find((i) => i.id === "fin")).toMatchObject({ totalCents: 100000, paidCents: 100000 });
+    expect(d.creditNotes!.filter((n) => n.jobId === job.id)).toEqual([expect.objectContaining({ jobId: job.id, changeOrderId: id, amountCents: 10000, appliedCents: 0, status: "open" })]);
+  });
+  it("#3867 С19.g. ДАНО неоплаченный промежуточный $300.00 и оплаченный финал $780.00. КОГДА −$500.00. ТОГДА кредит-нота $500.00: $300.00 сразу гасят промежуточный, $200.00 ждут; минус больше всей работы — below_billed", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      const fin = x.invoices.find((i) => i.id === "fin")!;
+      return {
+        ...x,
+        jobs: x.jobs.map((j) => (j.id === fin.jobId ? { ...j, amountCents: 108000 } : j)),
+        invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, totalCents: 78000, subtotalCents: 78000, paidCents: 78000 } : i))
+          .concat([{ ...fin, id: "pr", kind: "progress", title: "Progress", totalCents: 30000, subtotalCents: 30000, paidCents: 0 } as never]),
+      };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("-1", 50000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    const mine = d.creditNotes!.find((n) => n.jobId === job.id)!;
+    expect(mine).toMatchObject({ amountCents: 50000, appliedCents: 30000, status: "open" });
+    expect(d.invoices.find((i) => i.id === "pr")).toMatchObject({ paidCents: 30000, creditedCents: 30000 });
+    expect(d.creditApplications).toEqual([expect.objectContaining({ invoiceId: "pr", amountCents: 30000, creditNoteId: mine.id })]);
+    const big = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("-1", 60000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(big, "manual")).toEqual({ ok: false, reason: "below_billed" });
+  });
+  it("С16 (#3865). ДАНО итоговый $1,080.00 оплачен на $100.00. КОГДА одобрены доп. работы +$450.00. ТОГДА итоговый не изменился, заведён новый счёт $450.00 — отправлен, «Доп. работы №1»", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      return { ...x, invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 10000 } : i)) };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(108000);
+    expect(d.jobs.find((j) => j.id === job.id)!.amountCents).toBe(165000);
+    const co = d.changeOrders!.find((c) => c.id === id)!;
+    const fresh = d.invoices.find((i) => i.id === co.billedInvoiceId)!;
+    expect(fresh).toMatchObject({ jobId: job.id, kind: "progress", totalCents: 45000, paidCents: 0 });
+    expect(fresh.sentAt).toBeTruthy();
+    // the client's language (the demo's client — the company's en): «Extra work #N», never «CO-0001»; no estimate — no «to estimate»
+    expect(fresh.title).toMatch(/^Extra work #\d+$/);
+  });
+  it("С16 (#3865). ДАНО итоговый не оплачен, но просрочен. КОГДА +$450.00. ТОГДА итоговый не растёт (не «вырос и сразу просрочен»), новый счёт", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      return { ...x, invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, dueDate: "2000-01-01" } : i)) };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(108000);
+    expect(d.invoices.find((i) => i.id === d.changeOrders!.find((c) => c.id === id)!.billedInvoiceId)!.totalCents).toBe(45000);
+  });
+  it("С17 (#3866). ДАНО «Срок оплаты счетов» компании 15 дней, итоговый оплачен полностью. КОГДА +$450.00. ТОГДА срок нового счёта = день одобрения + 15", async () => {
+    const r = await open((d) => {
+      const x = withJob(d);
+      return {
+        ...x,
+        company: x.company ? { ...x.company, payment: { ...x.company.payment, invoiceDueDays: 15 } } : x.company,
+        invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 108000 } : i)),
+      };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    const fresh = d.invoices.find((i) => i.id === d.changeOrders!.find((c) => c.id === id)!.billedInvoiceId)!;
+    expect(fresh.dueDate).toBe(changeOrderInvoiceDue(companyToday(), 15));
+    expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(108000);
   });
   it("С15. ДАНО отправленные доп. работы в демо. КОГДА клиент подписал на /p/ (method portal). ТОГДА одобрены «по ссылке»; без подписи — отказ", async () => {
     const r = await open(withJob);
@@ -179,6 +261,28 @@ describe("unit:changeOrderStore — #3131", () => {
     await new Promise((res) => setTimeout(res, 50));
     expect(JSON.stringify({ co: valueOf(r).db.changeOrders, job: valueOf(r).db.jobs.find((j) => j.id === job.id) })).toBe(before);
     expect(server.sends.filter((x) => x.op.k === "co.approve")).toEqual([]);
+  });
+
+  it("#3867 (ревью К1 п.6). ДАНО облако, финал $1,080.00 оплачен целиком, отправленные доп. работы −$300.00. КОГДА «Клиент согласился». ТОГДА одобрение уходит на сервер, своей кредит-ноты телефон не заводит (её заведёт сервер), оплаченный счёт не меняется", async () => {
+    Object.assign(auth, { session: {}, userId: "u1", company: { companyId: "c1", role: "owner", companyName: "Co" } });
+    const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
+    await settle();
+    const seed = withJob(makeSeed());
+    const job = seed.jobs[0]!;
+    const paid = { ...seed, invoices: seed.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents: 108000 } : i)) };
+    const sent = { id: "co-minus", jobId: job.id, seq: 1, number: "CO-0001", lines: [line("-1", 30000)], amountCents: -30000, taxCents: 0, status: "sent" as const, rowVersion: 1 };
+    server.loads.splice(0).forEach((d) => d.resolve({ ...paid, me: "u1", changeOrders: [sent] }));
+    await settle();
+    expect(valueOf(r).mode).toBe("cloud");
+    expect(valueOf(r).approveChangeOrder("co-minus", "manual").ok).toBe(true);
+    await settle();
+    await new Promise((res) => setTimeout(res, 50));
+    const d = valueOf(r).db;
+    expect((d.creditNotes ?? []).filter((n) => n.jobId === job.id)).toEqual([]);
+    expect(d.creditApplications ?? []).toEqual([]);
+    expect(d.invoices.find((i) => i.id === "fin")).toMatchObject({ totalCents: 108000, paidCents: 108000 });
+    // the approval goes to the server (it waits its turn in the queue) — the server makes the credit note
+    expect([...server.sends.map((x) => x.op.k), ...(valueOf(r).queue as { label?: string }[]).map((q) => q.label)]).toContain("co.approve");
   });
 
   it("С14. ДАНО черновик. КОГДА удалить. ТОГДА его нет; одобренные не удаляются", async () => {

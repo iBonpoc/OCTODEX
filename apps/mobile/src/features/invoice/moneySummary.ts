@@ -1,12 +1,12 @@
 /**
- * «Деньги» of prototype v2 (#2350, BUILD-SPEC §2.9, §2.10, §2.13; DESIGN.md «плитки 2×2 с пастелью»): the four tiles over the
+ * «Деньги» of DS §12.11 (#2350, BUILD-SPEC §2.9, §2.10, §2.13; DESIGN.md «плитки 2×2 с пастелью»): the four tiles over the
  * three lists — «Ждёт оплаты · Просрочено · Получено · Ещё выставить» — and the main step of an invoice by its state.
  * Pure; every sum goes through @octo/estimating-engine (rule 8), days are the company's (moneyLists / zone), never the phone's.
  * Unit-tested in test/moneySummary.test.ts.
  */
 import { contractStatement, sumCents } from "@octo/estimating-engine";
 import type { DB, Invoice } from "@/data/types";
-import { isContractKind } from "@/features/contractKind";
+import { isContractKind, jobCreditCents } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { owedGroup, paymentsIn } from "@/features/moneyLists";
 import type { DayKey } from "@/features/calendar";
@@ -25,7 +25,7 @@ export type MoneySummary = Record<MoneyTile, Figure>;
  * «Должны» of the old screen); «Получено» — the month's payments as «Оплаты» counts them; «Ещё выставить» — the contract of each
  * live job less what its contract invoices (deposit · progress · final) already bill, as attention.ts and the job's statement.
  */
-export function moneySummary(db: Pick<DB, "invoices" | "payments" | "advances" | "jobs">, opts: { now?: number; tz?: string; today?: DayKey } = {}): MoneySummary {
+export function moneySummary(db: Pick<DB, "invoices" | "payments" | "advances" | "jobs"> & Pick<Partial<DB>, "creditNotes">, opts: { now?: number; tz?: string; today?: DayKey } = {}): MoneySummary {
   const now = opts.now ?? Date.now();
   const open = db.invoices.map((i) => ({ i, g: owedGroup(i, now, opts.tz) })).filter((x) => x.g !== "paid");
   const of = (g: "waiting" | "overdue") => {
@@ -37,7 +37,7 @@ export function moneySummary(db: Pick<DB, "invoices" | "payments" | "advances" |
   for (const i of db.invoices) if (i.jobId && isContractKind(i.kind)) byJob.set(i.jobId, [...(byJob.get(i.jobId) ?? []), i]);
   const left = db.jobs
     .filter((j) => Number.isFinite(j.amountCents) && j.amountCents > 0)
-    .map((j) => contractStatement(j.amountCents, byJob.get(j.id) ?? []).toInvoice)
+    .map((j) => contractStatement(j.amountCents, byJob.get(j.id) ?? [], jobCreditCents(db, j.id)).toInvoice)
     .filter((c) => c > 0);
   return {
     waiting: of("waiting"),

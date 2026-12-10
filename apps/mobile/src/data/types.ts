@@ -196,6 +196,9 @@ export interface Job {
   /** #2015 (spec 38 §12): a cancelled job (db.cancelledJobs) — why and when (server: jobs.cancel_reason / cancelled_at) */
   cancelReason?: string;
   cancelledAt?: string;
+  /** #3868 (spec 82 §14.2 Р5): the job is closed on the server (jobs.status = 'closed'), not only completed — the app shows both as
+   *  `done`, but a closed job takes no change orders (change_order_job_closed); a completed one does (#3860) */
+  closed?: boolean;
 }
 
 /** #2227: the supplier's data of one variant of an item (catalog_items.variant_skus); absent — the item's own */
@@ -892,7 +895,9 @@ export interface PriceHistoryEntry {
 }
 
 /** visit.late — computed in the app for the office (docs/specs/03 П3c), never stored and not in the server notifications.kind */
-export type NoticeKind = "estimate.viewed" | "estimate.approved" | "estimate.client_signed" | "deposit.paid" | "invoice.paid" | "visit.late";
+export type NoticeKind = "estimate.viewed" | "estimate.approved" | "estimate.client_signed" | "deposit.paid" | "invoice.paid" | "visit.late"
+  /** #3867 (spec 82 §15.7): a credit waits for the choice · «credit the next» took it · a refund by it failed */
+  | "credit_note.created" | "credit_note.applied" | "credit_note.refund_failed";
 export interface Notice {
   id: ID;
   kind: NoticeKind;
@@ -908,6 +913,10 @@ export interface Notice {
   lateAt?: string;
   totalCents?: number;
   depositCents?: number;
+  /** #3867: the credit note of a credit_note.* notice (payload.credit_note_id), its number and the invoice's it went to */
+  creditNoteId?: ID;
+  number?: string;
+  invoiceNumber?: string;
   at: string;
   read?: boolean;
 }
@@ -990,7 +999,9 @@ export interface Company {
     /** #1304: the default «Terms & conditions» of a new estimate by the client's language — en is the fallback, es / ru optional */
     termsByLang?: Partial<Record<import("@/i18n/translate").DocLang, string>>;
   };
-  payment: { zelle?: string; checkPayableTo?: string };
+  /** invoiceDueDays (#3866, spec 82 §6, §14.3): «Срок оплаты счетов» — days from the invoice to its due date: 0 «при получении»
+   *  (absent — 0), 15, 30; server: companies.payment_settings.invoice_due_days. A change order's new invoice is due by it. */
+  payment: { zelle?: string; checkPayableTo?: string; invoiceDueDays?: number };
   licenses: CompanyLicense[];
   contacts: CompanyContact[];
   /** onboarding steps the owner chose to skip */
@@ -1014,7 +1025,10 @@ export interface Invoice {
   customerId: ID;
   jobId: ID;
   totalCents: number;
+  /** what pays it: money + credits of credit notes (#3867: «закрыт», not «деньги получены» — #3937) */
   paidCents: number;
+  /** of paidCents — credited by credit notes (server: invoices.credited_cents; absent → 0) */
+  creditedCents?: number;
   dueDate: string;
   paidAt?: string;
   method?: PaymentMethod;
@@ -1055,6 +1069,42 @@ export interface ChangeOrderLine {
   unitCostCents?: number;
 }
 export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
+
+/** «Кредит-нота» (spec 82 §15, #3867, decision #3855): a change order that took more than was left to bill and unpaid on the
+ *  final leaves a credit note of the rest; the office refunds it (owner/admin) or credits it to the client's invoices
+ *  (owner/admin/office), in parts. Server: public.credit_notes (read by the office side; a tech reads none) — written only by
+ *  the server's doors (online), never queued. `open` while anything is left (the engine's creditNoteRemaining). */
+export const CREDIT_NOTE_STATUSES = ["open", "closed"] as const;
+export type CreditNoteStatus = (typeof CREDIT_NOTE_STATUSES)[number];
+export interface CreditNote {
+  id: ID;
+  /** CN-0001 from the server (the demo numbers its own) */
+  number: string;
+  customerId: ID;
+  jobId: ID;
+  propertyId?: ID;
+  changeOrderId: ID;
+  /** the credit (with tax), whole cents, > 0 */
+  amountCents: number;
+  taxCents: number;
+  /** refunded (done or on its way) and credited to invoices — the rest waits for the office's choice */
+  refundedCents: number;
+  appliedCents: number;
+  /** «Зачесть в следующий счёт»: the client's next sent invoice takes it by itself */
+  autoCredit: boolean;
+  status: CreditNoteStatus;
+  createdAt: string;
+}
+/** one credit of a credit note to an invoice (public.credit_applications; a voided one is not loaded) */
+export interface CreditApplication {
+  id: ID;
+  creditNoteId: ID;
+  invoiceId: ID;
+  amountCents: number;
+  createdAt: string;
+  /** null — by itself (the approval's step 3а, «в следующий») */
+  createdBy?: ID;
+}
 export interface ChangeOrder {
   id: ID;
   jobId: ID;
@@ -1273,6 +1323,9 @@ export interface DB {
   invoices: Invoice[];
   /** spec 82 (#3131): «Доп. работы» of the jobs this person sees (absent in old saved data → []) */
   changeOrders?: ChangeOrder[];
+  /** spec 82 §15 (#3867): the credit notes and their live credits — the office side only (absent in old data → []) */
+  creditNotes?: CreditNote[];
+  creditApplications?: CreditApplication[];
   /** В1-5 (#1107): voided invoices — apart, so no sum, «к оплате», «собрано» or «Требует внимания» ever counts them;
    *  shown only as «Аннулирован» cards on the job's statement and the client's invoices (absent in old data → []) */
   voidInvoices?: Invoice[];

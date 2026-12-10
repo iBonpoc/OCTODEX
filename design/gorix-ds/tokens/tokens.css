@@ -49,6 +49,7 @@
   --radius-card: 22px;
   --radius-inner: 14px;
   --radius-tip: 8px;
+  --radius-nest-min: 4px;
   --size-control-sm: 28px;
   --size-control-md: 32px;
   --size-field: 34px;
@@ -154,6 +155,7 @@
   --breakpoint-desktop: 1280px;
   --layout-content-max: 1200px;
   --layout-form-max: 560px;
+  --layout-side-panel: 360px;
   --layout-grid-cols-phone: 1;
   --layout-grid-cols-tablet: 2;
   --layout-grid-cols-desktop: 3;
@@ -281,6 +283,8 @@
   --component-select-thumb: 40px;
   --component-select-swatch-field: 18px;
   --component-select-swatch-row: 24px;
+  --component-collapsible-preview-w: 64px;
+  --component-collapsible-preview-h: 40px;
   --component-arc-picker-card-w: 300px;
   --component-arc-picker-card-h: 375px;
   --component-arc-picker-phone-share: 0.72;
@@ -318,7 +322,7 @@
   --component-check-list-bar: 4px;
   --component-figure-row-h: 64px;
   --component-figure-row-icon: 40px;
-  --component-figure-row-icon-radius: 13;
+  --component-figure-row-icon-radius: 10;
   --component-figure-row-col-w: 64px;
   --component-time-slot-time-w: 44px;
   --component-time-slot-interval: 26;
@@ -463,9 +467,7 @@
   --c-drawing-story-1: #A0327A;
   --c-drawing-story-2: #7A3DB8;
   --c-drawing-story-3: #0B6E50;
-  --c-tape-mark-fill: #E2C15E;
-  --c-tape-mark-text: #1C1A12;
-  --c-tape-needle: #D70015;
+  --c-tape-value: #9A2C22;
   color-scheme: light;
 }
 
@@ -538,9 +540,7 @@
     --c-drawing-story-1: #FF8FD0;
     --c-drawing-story-2: #D59BFF;
     --c-drawing-story-3: #7CEBC6;
-    --c-tape-mark-fill: #E2C15E;
-    --c-tape-mark-text: #1C1A12;
-    --c-tape-needle: #FF453A;
+    --c-tape-value: #F09A90;
     color-scheme: dark;
   }
 }
@@ -613,8 +613,6 @@
   --c-drawing-story-1: #FF8FD0;
   --c-drawing-story-2: #D59BFF;
   --c-drawing-story-3: #7CEBC6;
-  --c-tape-mark-fill: #E2C15E;
-  --c-tape-mark-text: #1C1A12;
-  --c-tape-needle: #FF453A;
+  --c-tape-value: #F09A90;
   color-scheme: dark;
 }

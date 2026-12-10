@@ -8,6 +8,8 @@
  */
 import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
+import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
+import { autoApplyOrder } from "@octo/estimating-engine";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
 import { motion } from "@octo/design-tokens";
@@ -26,7 +28,7 @@ import { canChangeEstimateClient } from "@/features/estimateStatus";
 import { changeConsent, withConsent, type ConsentChange } from "@/features/locationConsent";
 import { leadCols, type LeadPatch } from "@/cloud/leadCols";
 import { canMakeEstimateAt, keepCosts, leadEstimatePropertyId, serverSaysCosts } from "@/features/access";
-import { changeOrderWriter } from "@/features/changeOrder/changeOrderSheetRule";
+import { changeOrderWriter, coBillInvoices } from "@/features/changeOrder/changeOrderSheetRule";
 import { signTotalFor } from "@/cloud/legacyTotals";
 import { leadStatusToDb } from "@/cloud/statusMap";
 
@@ -50,10 +52,11 @@ import { docForSave, newToken, normalizeDoc, storedDoc, summarize } from "@/feat
 import { syncCompanyTerms, termsForNew, termsOnClientChange, withFrozenTerms, type TermsFor } from "@/features/estimateTerms";
 import { withSnooze } from "@/features/attentionSnooze";
 import { contractInvoice, contractInvoices, secondFinal, voidRefusal, withTaxSplit, type VoidRefusal } from "@/features/contractInvoice";
+import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
-import { acceptPayment, approveChangeOrder as approveChangeOrderMoney, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
+import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents, visitPayment } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
+  changeOrderApproveOp, changeOrderDeclineOp, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax, withChangeOrderMarks,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -144,6 +147,8 @@ import {
   type FileItem,
   type ChangeOrder,
   type ChangeOrderLine,
+  type CreditApplication,
+  type CreditNote,
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
@@ -459,6 +464,13 @@ interface StoreCtx {
   /** spec 35 §4г: the DEMO's apply of a client's advance to an invoice (features/payments/advance.ts applyAdvance — the
    *  database's rules); in the cloud the server applies (cloud/advance.ts), then refresh(). null — done, else our word. */
   applyAdvanceDemo: (advanceId: ID, invoiceId: ID) => AdvanceError | null;
+  /** #3867 (spec 82 §15.7): the DEMO's choice of a credit note — refund by a payment of its job, credit an invoice, or «в
+   *  следующий счёт» (the client's open invoices take it now, the next ones by themselves); in the cloud the server's doors
+   *  (cloud/creditNote.ts), then refresh(). No undo (the sheet confirms first, rule 5). null — done, else our word. */
+  creditNoteDemo: (
+    creditNoteId: ID,
+    c: { kind: "refund"; paymentId: ID; amountCents: number } | { kind: "apply"; invoiceId: ID; amountCents: number } | { kind: "auto" },
+  ) => CreditNoteError | null;
   /** progress (by stage) or final balance invoice for a job */
   /** #865: null — refused, nothing written or queued (above the contract: engine canIssue); the screen says so
    *  (inv.rej.overContract) and shows no «Отменить» */
@@ -2105,7 +2117,7 @@ export function StoreProvider({
         // #3131: the invoices an approved change order made are marked — the final paid in full, the payment goes into them
         const jobInvoices = v.jobId ? withChangeOrderMarks(contractInvoices(d0, v.jobId), d0.changeOrders) : [];
         // the same amount the screen showed (features/visitDue.ts) — the money in the tech's hand
-        const plan = job ? visitPayment(job.amountCents, jobInvoices) : { amountCents: 0, into: "none" as const, overCents: 0 };
+        const plan = job ? visitPayment(job.amountCents, jobInvoices, undefined, jobCreditCents(d0, job.id)) : { amountCents: 0, into: "none" as const, overCents: 0 };
         // the final invoice the engine counted (void ones never reach the phone: repo.ts loads live invoices only)
         const finalInv =
           plan.into === "final" ? jobInvoices.find((i) => i.kind === "final") : plan.into === "co" && plan.index != null ? jobInvoices[plan.index] : undefined;
@@ -2527,6 +2539,44 @@ export function StoreProvider({
         mutate("payment.refundDemo", (d) => ({ ...d, payments: r.payments, invoices: r.invoices, advances: r.advances }));   // no op: never sent anywhere
         return null;
       },
+      creditNoteDemo: (creditNoteId, c) => {
+        const who = { mode: modeRef.current, appRole: role };
+        const d0 = dbRef.current;
+        if (c.kind === "refund") {
+          const r = applyCreditRefund(d0, creditNoteId, c.paymentId, c.amountCents, who);
+          if (!r.ok) return r.error;
+          mutate("creditNote.refundDemo", (d) => ({ ...d, payments: r.payments, creditNotes: r.creditNotes }));   // no op
+          return null;
+        }
+        const at = new Date().toISOString();
+        if (c.kind === "apply") {
+          const r = applyCreditToInvoice(d0, creditNoteId, c.invoiceId, c.amountCents, who, uid(), at);
+          if (!r.ok) return r.error;
+          mutate("creditNote.applyDemo", (d) => ({ ...d, invoices: r.invoices, creditNotes: r.creditNotes, creditApplications: r.creditApplications }));
+          return null;
+        }
+        // «в следующий счёт»: the open invoices now (the same job, the same address, then any — the oldest first), the rest waits
+        const n0 = (d0.creditNotes ?? []).find((x) => x.id === creditNoteId);
+        if (!n0 || modeRef.current !== "demo" || !mayCredit(null, "demo", role)) return "not_allowed";
+        if (n0.status !== "open") return "credit_note_closed";
+        let cur = { invoices: d0.invoices, creditNotes: d0.creditNotes ?? [], creditApplications: d0.creditApplications ?? [] };
+        const props = new Map(d0.jobs.map((j) => [j.id, j.propertyId]));
+        const targets = creditApplyTargets({ ...d0, ...cur }, n0).map((x) => ({ id: x.invoice.id, jobId: x.invoice.jobId, propertyId: props.get(x.invoice.jobId) }));
+        for (const id of autoApplyOrder(targets, { jobId: n0.jobId, propertyId: n0.propertyId })) {
+          const n = cur.creditNotes.find((x) => x.id === creditNoteId)!;
+          const t = creditApplyTargets({ ...d0, ...cur }, n).find((x) => x.invoice.id === id);
+          if (!t || n.status !== "open") continue;
+          const r = applyCreditToInvoice({ ...d0, ...cur }, creditNoteId, id, t.maxCents, who, uid(), at);
+          if (r.ok) cur = { invoices: r.invoices, creditNotes: r.creditNotes, creditApplications: r.creditApplications };
+          else if (r.error === "not_allowed") return r.error;
+        }
+        mutate("creditNote.autoDemo", (d) => ({
+          ...d,
+          ...cur,
+          creditNotes: cur.creditNotes.map((x) => (x.id === creditNoteId ? { ...x, autoCredit: true } : x)),
+        }));
+        return null;
+      },
       applyAdvanceDemo: (advanceId, invoiceId) => {
         const r = applyAdvance(dbRef.current, advanceId, invoiceId, { mode: modeRef.current, appRole: role });
         if (!r.ok) return r.error;
@@ -2619,22 +2669,65 @@ export function StoreProvider({
           const undo = mutate("co.approve", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, signed: true, signedVia: method === "portal" ? ("portal" as const) : ("on_site" as const) } : c)) }), signedOp);
           return { ok: true, undo };
         }
-        const invoices = contractInvoices(d0, job.id).map((i) => ({ ...i, kind: i.kind ?? "final" }));
-        const money = approveChangeOrderMoney(job.amountCents, invoices, co!.amountCents);
+        // Ф4 (#3865): a payment on its way or an overdue final makes a new invoice, as the server (coBillInvoices)
+        // #3867 (spec 82 §15): a minus beyond what is left to bill and unpaid on the final is a credit note, never refused (only
+        // a minus larger than the whole job is — below_billed, as the server); a payment on its way is not credited (pendingCents)
+        const invoices = coBillInvoices(d0, job.id).map((i) => ({
+          ...i,
+          pendingCents: sumCents((d0.pendingPayments ?? []).filter((p) => p.invoiceId === i.id).map((p) => p.amountCents)),
+        }));
+        const priorCredit = sumCents((d0.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => n.amountCents));
+        const money = approveChangeOrderCredit(job.amountCents, invoices, co!.amountCents, priorCredit);
         if (!money.ok) return { ok: false, reason: "below_billed" };
         const at = new Date().toISOString();
+        // the credit note: the cloud's is the server's (change_order_approve_as — it comes with the next load); the demo makes
+        // its own the same way (CN-000N of the demo's notes), and it pays the job's unpaid invoices at once (step 3а)
+        const cn: CreditNote | undefined =
+          money.creditCents > 0 && modeRef.current !== "cloud"
+            ? {
+                id: uid(),
+                number: `CN-${String((d0.creditNotes ?? []).length + 1).padStart(4, "0")}`,
+                customerId: job.customerId ?? "",
+                jobId: job.id,
+                ...(job.propertyId ? { propertyId: job.propertyId } : {}),
+                changeOrderId: co!.id,
+                amountCents: money.creditCents,
+                taxCents: creditNoteTaxCents(money.creditCents, co!.amountCents, co!.taxCents),
+                refundedCents: 0,
+                appliedCents: sumCents(money.autoApplied.map((a) => a.cents)),
+                autoCredit: false,
+                status: sumCents(money.autoApplied.map((a) => a.cents)) < money.creditCents ? "open" : "closed",
+                createdAt: at,
+              }
+            : undefined;
+        const credits: CreditApplication[] = cn
+          ? money.autoApplied.map((a) => ({ id: uid(), creditNoteId: cn.id, invoiceId: invoices[a.index]!.id, amountCents: a.cents, createdAt: at }))
+          : [];
+        const creditOf = (invoiceId: ID) => sumCents(credits.filter((c) => c.invoiceId === invoiceId).map((c) => c.amountCents));
         const fin = money.bill.kind === "final" ? invoices.find((i) => i.kind === "final") : undefined;
         const finTotal = money.bill.kind === "final" ? money.bill.totalCents : undefined;
         // the job's sum and its final at once (the engine's approveChangeOrder, the server's rule); a final paid in full —
         // the new invoice of the change order is the server's (its id comes with the next load)
         const approveOp = a.op;
+        // Ф4, Ф5 (#3866): the new invoice of the change order — the cloud's comes from the server (change_order_approve_as:
+        // due by the company's terms, titled in the client's language, sent); the demo has no server — the same here
+        const fresh: ReturnType<typeof coNewInvoice> | undefined =
+          money.bill.kind === "new" && modeRef.current !== "cloud"
+            ? coNewInvoice(d0, job, co!, money.bill.totalCents, companyToday(), at, uid())
+            : undefined;
         const undo = mutate(
           "co.approve",
           (d) => ({
             ...d,
-            changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, status: "approved" as const, approvalMethod: method, approvedAt: at } : c)),
+            changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? { ...c, status: "approved" as const, approvalMethod: method, approvedAt: at, ...(fresh ? { billedInvoiceId: fresh.id } : {}) } : c)),
             jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, amountCents: money.contractCents } : j)),
-            invoices: fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices,
+            invoices: [
+              ...(fin && finTotal !== undefined ? d.invoices.map((i) => (i.id === fin.id ? { ...i, totalCents: finTotal } : i)) : d.invoices).map((i) =>
+                creditOf(i.id) > 0 ? { ...i, paidCents: i.paidCents + creditOf(i.id), creditedCents: (i.creditedCents ?? 0) + creditOf(i.id) } : i,
+              ),
+              ...(fresh ? [fresh] : []),
+            ],
+            ...(cn ? { creditNotes: [...(d.creditNotes ?? []), cn], creditApplications: [...(d.creditApplications ?? []), ...credits] } : {}),
           }),
           approveOp,
         );

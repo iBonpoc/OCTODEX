@@ -1,6 +1,6 @@
 const { objCreate, objSection } = require("../objectScreen.cjs");
 /**
- * e2e 311 — an empty client says what to do (S-42, #882), v2 (#2350, the Object template): a client with no address, no task and
+ * e2e 311 — an empty client says what to do (S-42, #882), DS (#2350, the Object template): a client with no address, no task and
  * no estimate, every view, by testID:
  * - «＋ → Объект» opens the address form (the section «Объекты» is drawn from two addresses on, v2 — nextStep.clientSectionKeys);
  * - «＋ → Новая задача» opens the task form;

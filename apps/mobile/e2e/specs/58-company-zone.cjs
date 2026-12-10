@@ -99,7 +99,7 @@ exports.run = async (h0, { browser, BASE, layout, installClock }) => {
       await p.getByTestId(`plan-strip-${target}`).locator("visible=true").first().click();
       await expectText(/9:00\s*A\s*M/, "the new visit at 9:00 AM in the Plan");
     } else {
-      // v2: the day is a pill of the strip (the arrows step by a week)
+      // DS: the day is a pill of the strip (the arrows step by a week)
       await p.getByTestId(`plan-strip-${target}`).locator("visible=true").first().click();
       await p.waitForTimeout(400);
       // v2 TimeSlot: the hour column «9:00» and the plate «9:00 ▸ 12:00 PM» (AM said once, on the end of the same half)

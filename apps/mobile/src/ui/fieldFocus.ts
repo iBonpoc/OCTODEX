@@ -12,11 +12,33 @@ export interface FocusPlan {
   focusAfterMs: number | null;
   /** select the whole text by hand when focused (setSelection) */
   selectByHand: boolean;
+  /** #3928 web: look again after this many ms — a field in a window that fades in is hidden at its autoFocus, the focus is lost and the
+   *  Modal's focus trap puts it on the backdrop («Закрыть»); then the field takes it (null — not) */
+  retryAfterMs: number | null;
 }
 export function focusPlan(os: string, o: { autoFocus?: boolean; selectOnFocus?: boolean; readOnly?: boolean }): FocusPlan {
   const native = os !== "web";
   const want = !!o.autoFocus && !o.readOnly;
-  return { autoFocus: want && !native, focusAfterMs: want && native ? motion.durSlow : null, selectByHand: native && !!o.selectOnFocus };
+  return { autoFocus: want && !native, focusAfterMs: want && native ? motion.durSlow : null, selectByHand: native && !!o.selectOnFocus, retryAfterMs: want && !native ? motion.durSlow : null };
+}
+
+/** what has the focus on the web when the field looks again (#3928) */
+export interface ActiveSeen {
+  tag: string;
+  role: string | null;
+  /** its own text, trimmed */
+  text: string;
+  /** it covers the whole window — a backdrop */
+  coversWindow: boolean;
+}
+
+/**
+ * #3928: the autoFocus was lost — the focus is nowhere (the page) or on the window's backdrop (a button with no words over the whole
+ * window). Anything else is the person's own choice (another field, a button) — never taken from them.
+ */
+export function autoFocusLost(a: ActiveSeen | null): boolean {
+  if (!a || a.tag === "BODY" || a.tag === "HTML") return true;
+  return a.role === "button" && a.text === "" && a.coversWindow;
 }
 
 /**

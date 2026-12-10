@@ -1,6 +1,7 @@
+import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useState } from "react";
 import { Platform, View } from "react-native";
-import { radius, size, space } from "@octo/design-tokens";
+import { nestedRadius, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
 import type { CustomLine } from "@octo/estimating-engine";
@@ -38,6 +39,8 @@ const demoLines = (): CustomLine[] => [1, 2, 3, 4].map((n) => ({ id: `demo${n}`,
 
 /** «Заливка» (DS «Выделение выбранного», #1306): the chosen one is a raised neutral fill with a small shadow — never `acc`, never a status colour */
 function FillSample() {
+  // DS §6.1а (#4045): the sample lies in its own Card (drawn here) — the card's pair, not the context outside it
+  const nestInner = nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad);
   const { t } = useI18n();
   const { c } = useTheme();
   const [sel, setSel] = useState("brief");
@@ -78,7 +81,7 @@ function FillSample() {
           })}
         </RowView>
         {/* a chosen card or day: the same fill and the check in its corner (the fill alone is quiet: contrast ≈ 1.4) */}
-        <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: radius.inner }, fillStyle(c)]}>
+        <View testID="showcase-fill-card" style={[{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[4], borderRadius: nestInner }, fillStyle(c)]}>
           <T v="body" w="semibold">{t("ds.rows.fillCard")}</T>
           <SelectedCheck />
         </View>
@@ -150,7 +153,7 @@ function SwipeSample() {
             <T v="caption" tone="mut">120 LF × $8.50</T>
           </View>
         </SwipeRow>
-        {/* the row of a swiped list is opaque: its tone must be the card's (`surfSolid` = `surf` over `bg`) */}
+        {/* the row of a swiped list is opaque: its tone is the card's (`surfSolid` = `surf` over `bg`); the caption says what it is and where it is seen (#3571) */}
         <RowView>
           <Card style={{ flex: 1 }}>
             <T v="caption">{t("ds.rows.swipeToneCard")}</T>
@@ -159,6 +162,7 @@ function SwipeSample() {
             <T v="caption">{t("ds.rows.swipeToneSolid")}</T>
           </View>
         </RowView>
+        <T v="caption" tone="mut">{t("ds.rows.swipeToneHint")}</T>
         <View testID="showcase-swipe-last">
           <T v="caption">{last ? t("ds.hap.last", { name: last }) : t("ds.hap.none")}</T>
         </View>
@@ -264,6 +268,19 @@ export function RowsSection() {
           <T v="heading">{t("c3076.ds.grid")}</T>
           <T v="caption" tone="mut">{t("c3076.ds.gridHint")}</T>
           <PhotoStrip grid photos={["g1", "g2", "g3", "g4", "g5", "g6"].map((id, i) => ({ id, kind: i < 3 ? "before" : "after" }))} />
+        </View>
+      </Card>
+      {/* DS §6.1а (#4045): the nested corners live — a cell in the card rounds 22 − 16 = 6, what lies in the cell 6 − 12 → 4 */}
+      <Card>
+        <View testID="showcase-rows-nest" style={{ gap: space[2] }}>
+          <T v="heading">{t("c4045.ds.nest")}</T>
+          <T v="caption" tone="mut">{t("c4045.ds.nestHint")}</T>
+          <Card inner>
+            <T v="body" w="semibold">{t("c4045.ds.nestInner")}</T>
+            <Card inner>
+              <T v="caption">{t("c4045.ds.nestDeep")}</T>
+            </Card>
+          </Card>
         </View>
       </Card>
       <TaxSample />

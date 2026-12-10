@@ -47,8 +47,9 @@ exports.run = async (h) => {
   h.expect(above === 1, `one «Имя» on the screen — the field's own label (${above})`);
   // DS §11 п.4: an optional field says so in its label (no examples now), a required one does not
   h.expect((await p.getByText("Фамилия · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Фамилия · необязательно»");
-  h.expect((await p.getByText("Компания · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Компания · необязательно»");
-  h.expect((await p.getByText("Город · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Город · необязательно»");
+  // #3772: a name OR a company (one of two) — «Компания» does not say «необязательно»; the city says its format
+  h.expect((await p.getByText("Компания · необязательно", { exact: true }).locator("visible=true").count()) === 0, "no «Компания · необязательно» (one of two with «Имя»)");
+  h.expect((await p.getByText("Город, штат, ZIP · необязательно", { exact: true }).locator("visible=true").count()) === 1, "«Город, штат, ZIP · необязательно»");
   h.expect((await vis("field-clientName-label").innerText()).trim() === "Имя", "the required «Имя» has no «необязательно»");
   // a try with an empty form: the error frame reads (bad.text, not bad.fill)
   await vis("client-save").click();
@@ -71,7 +72,39 @@ exports.run = async (h) => {
   await vis("ev-title-label").waitFor({ timeout: 3000 });
   h.expect(await insideFrame("ev-title"), "«Название» inside the event's name field");
   h.expect((await vis("ev-description-label").innerText()).trim() === "Описание · необязательно", "the event's description says it is optional");
-  h.expect((await h.sheet().getByText("Кто", { exact: true }).locator("visible=true").count()) === 1, "«Кто» over the chips stays a caption");
+  // #3772 п.3 (DS §9б.2): the window has the row «День · Начало», so «Длительность» is captioned above its stepper, not on its left
+  const dur = await p.evaluate(() => {
+    const a = [...document.querySelectorAll('[data-testid="ev-time"]')].find((e) => e.offsetParent);
+    const cap = a && a.previousElementSibling;
+    const minus = a && a.querySelector('[role="button"]');
+    if (!a || !cap || !minus) return null;
+    const c = cap.getBoundingClientRect(), b = a.getBoundingClientRect(), m = minus.getBoundingClientRect();
+    return { text: cap.textContent.trim(), above: c.bottom <= b.top + 1, leftEdge: Math.abs(m.left - b.left) <= 1 };
+  });
+  h.expect(dur && dur.text === "Длительность" && dur.above, `«Длительность» is a caption above the stepper (${JSON.stringify(dur)})`);
+  h.expect(dur && dur.leftEdge, `the stepper starts at the field's left edge, no word on its left (${JSON.stringify(dur)})`);
+  // DS §11 п.17: the main button stands apart from the last field — 12 + 16 = 28
+  const gapSave = await p.evaluate(() => {
+    const d = [...document.querySelectorAll('[data-testid="ev-description"]')].find((e) => e.offsetParent);
+    const s = [...document.querySelectorAll('[data-testid="ev-save"]')].find((e) => e.offsetParent);
+    return d && s ? Math.round(s.getBoundingClientRect().top - d.getBoundingClientRect().bottom) : null;
+  });
+  h.expect(gapSave !== null && gapSave >= 27, `«Сохранить» stands apart from «Описание» (${gapSave} ≥ 28)`);
+  // all day: no row in the window, so «Дней» stays on the left of its stepper, like «День» (DS §9б.2); then back to a time
+  await h.sheet().getByText("Весь день", { exact: true }).locator("visible=true").first().click();
+  await h.sheet().getByText("Дней", { exact: true }).locator("visible=true").first().waitFor({ timeout: 3000 });
+  const days = await p.evaluate(() => {
+    const a = [...document.querySelectorAll('[data-testid="ev-time"]')].find((e) => e.offsetParent);
+    const word = a && [...a.querySelectorAll("div")].find((e) => e.textContent.trim() === "Дней" && !e.children.length);
+    const minus = a && a.querySelector('[role="button"]');
+    if (!word || !minus) return null;
+    const w = word.getBoundingClientRect(), m = minus.getBoundingClientRect();
+    return { left: w.right <= m.left, sameRow: Math.abs((w.top + w.bottom) / 2 - (m.top + m.bottom) / 2) < 8 };
+  });
+  h.expect(days && days.left && days.sameRow, `all day: «Дней» on the left of its stepper (${JSON.stringify(days)})`);
+  await h.sheet().getByRole("switch", { name: "Весь день" }).locator("visible=true").first().click(); // #3940: off = with a time
+  await vis("ev-start").waitFor({ timeout: 3000 });
+  h.expect((await h.sheet().getByText("Кто", { exact: true }).locator("visible=true").count()) === 1, "«Кто» is said once (the people field)");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click();
   await vis("ev-title-error").waitFor({ timeout: 3000 });
   // the focus moved to the empty name: wait until its label has gone up onto the frame's top line

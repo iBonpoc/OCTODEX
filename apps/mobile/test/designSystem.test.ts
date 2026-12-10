@@ -7,7 +7,7 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { V2_VARIANTS } from "../src/features/showcase/registry";
+import { PART_VARIANTS } from "../src/features/showcase/registry";
 
 const ROOT = join(__dirname, "..", "src");
 const files: string[] = [];
@@ -94,7 +94,6 @@ describe("design system: components", () => {
     "features/estimate/SwipeRow.tsx": 1,
     "features/showcase/Rows.tsx": 1,
     "modules/gutters/draw/DrawScreen.tsx": 2,
-    "modules/gutters/draw/FracPicker.tsx": 1,
     "modules/gutters/settings/SettingsScreen.tsx": 1,
     "nav/Fab.tsx": 2, // the header «＋» is the one header's HeaderButton now (visual-v2)
     "nav/NavMenu.tsx": 2,
@@ -158,6 +157,7 @@ describe("design system: components", () => {
   // or one more in a listed file, is an own button hidden in ui (as the old «Сохранить изменения?» of Sheet was, #1996).
   const UI_OWN_STYLED_PRESS: Record<string, number> = {
     "ui/dayStrip.tsx": 1, // DayCell — the weekday and the day pill (moved from features/PlanParts.tsx, BUILD-PLAN §1 поток В)
+    "ui/banner.tsx": 1, // Banner — its compact line on the phone is pressed as the action (DS §15.3, #4028: a word next to the title cut it)
     "ui/arcColorPicker.tsx": 1, // ArcColorPicker — the colour card on the arc (sample S20, #3218, DS §9б.6а)
     "ui/controls.tsx": 7, // Button, IconButton, Toggle, Segmented, TagChip, TextField's action; + a style kept in a variable (#2022)
     "ui/filterBar.tsx": 4, // FilterBar (chip, «Фильтр», «Сброс»), FilterRow
@@ -335,6 +335,40 @@ describe("design system: the showcase covers everything (#1093, Настройк
     }
     expect(missing, "add the component to a section of features/showcase/registry.ts and show it (same PR)").toEqual([]);
   });
+  // #3571 («Витрина — как есть»): the lists of the registry tell the truth both ways
+  const showcaseFiles = readdirSync(join(ROOT, "features", "showcase")).filter((x) => x.endsWith(".tsx")).map((f) => readFileSync(join(ROOT, "features", "showcase", f), "utf8"));
+  const drawn = (name: string) => showcaseFiles.some((src) => new RegExp(`<${name}\\b`).test(src));
+  /** the frame every sample stands in (text, card, row, title, the screen) — drawn everywhere, not a sample of itself */
+  const FRAME = new Set(["T", "Card", "RowView", "SectionTitle", "Divider", "Screen", "ListRow", "ListPanel"]);
+  it("a part on the pending list is not drawn by the showcase (it is shown — move it to its section)", async () => {
+    const { UI_PENDING } = await import("../src/features/showcase/registry");
+    expect(UI_PENDING.filter((n) => !FRAME.has(n) && drawn(n))).toEqual([]);
+  });
+  it("a part is in one list only: a section, pending, unused or not shown", async () => {
+    const { SECTIONS: S, UI_PENDING, UI_UNUSED, UI_NOT_SHOWN } = await import("../src/features/showcase/registry");
+    const all = [...S.flatMap((s) => s.components), ...UI_PENDING, ...Object.keys(UI_UNUSED), ...Object.keys(UI_NOT_SHOWN)];
+    expect(all.filter((n, i) => all.indexOf(n) !== i)).toEqual([]);
+  });
+  it("an unused part (UI_UNUSED) is used by no screen and drawn by no showcase sample", async () => {
+    const { UI_UNUSED } = await import("../src/features/showcase/registry");
+    const screens = code.filter((f) => !f.includes(join("src", "ui")) && !f.includes(join("features", "showcase"))).map((f) => readFileSync(f, "utf8"));
+    const uiSrc = readdirSync(join(ROOT, "ui")).filter((x) => /\.tsx?$/.test(x)).map((f) => readFileSync(join(ROOT, "ui", f), "utf8"));
+    for (const name of Object.keys(UI_UNUSED)) {
+      expect(uiSrc.some((s) => new RegExp(`^export (?:function|const) ${name}\\b`, "m").test(s)), `${name} is not in src/ui any more — take it off UI_UNUSED`).toBe(true);
+      expect(screens.some((s) => new RegExp(`<${name}\\b`).test(s)), `${name} is used by a screen now — show it in its section and take it off UI_UNUSED`).toBe(false);
+      expect(drawn(name), `${name} is on UI_UNUSED but the showcase draws it`).toBe(false);
+    }
+  });
+  it("a token marked «не используется» (UNUSED_TOKENS) is read by nothing outside the showcase", async () => {
+    const { UNUSED_TOKENS } = await import("../src/features/showcase/registry");
+    const { tokens } = await import("@octo/design-tokens");
+    const outside = code.filter((f) => !f.includes(join("features", "showcase"))).map((f) => readFileSync(f, "utf8"));
+    for (const path of Object.keys(UNUSED_TOKENS)) {
+      const [group, key] = path.split(".") as [string, string];
+      expect((tokens as Record<string, Record<string, unknown>>)[group]?.[key], `${path} is not a token any more`).not.toBeUndefined();
+      expect(outside.some((s) => new RegExp(`\\b${group}\\.${key}\\b`).test(s)), `${path} is used now — take the mark off (UNUSED_TOKENS)`).toBe(false);
+    }
+  });
   it("every group of `tokens` is drawn by a showcase section", async () => {
     const { tokens } = await import("@octo/design-tokens");
     const missing = Object.keys(tokens).filter((g) => !listed(g));
@@ -351,14 +385,14 @@ describe("design system: the showcase covers everything (#1093, Настройк
   });
 });
 
-// #2350 (SCREEN-SPECS.md): every variant of the last v2 pass is written in DS §12.14 and drawn by the showcase
-describe("design system: the v2 variants are written and shown (DS §12.14)", () => {
+// #2350 (DS §12.14; the old screen tables docs/design/SCREEN-SPECS.md are removed, #3862): every variant of the 21.11 pass is written in DS §12.14 and drawn by the showcase
+describe("design system: the variants of the parts are written and shown (DS §12.14)", () => {
   const ds = readFileSync(join(__dirname, "..", "..", "..", "design", "gorix-ds", "GORIX-DS.md"), "utf8");
   const sec = ds.slice(ds.indexOf("### 12.14."), ds.indexOf("### 12.15."));
   it("DS §12.14 exists and comes before §12.15", () => expect(sec.length).toBeGreaterThan(1000));
-  it.each(V2_VARIANTS.map((v) => [`${v.part} ${v.prop}`, v] as const))("%s", (_, v) => {
+  it.each(PART_VARIANTS.map((v) => [`${v.part} ${v.prop}`, v] as const))("%s", (_, v) => {
     const src = readFileSync(join(ROOT, v.src), "utf8");
-    expect(new RegExp(`\\b${v.part}\\b`).test(src), `${v.part} is not in ${v.src} any more — update V2_VARIANTS`).toBe(true);
+    expect(new RegExp(`\\b${v.part}\\b`).test(src), `${v.part} is not in ${v.src} any more — update PART_VARIANTS`).toBe(true);
     expect(new RegExp(`\\b${v.prop}\\b`).test(src), `${v.part}: prop «${v.prop}» is not in ${v.src} any more`).toBe(true);
     expect(sec.includes(v.part) && new RegExp(`\\b${v.prop}\\b`).test(sec.slice(sec.indexOf(v.part))), `write ${v.part} «${v.prop}» in GORIX-DS.md §12.14`).toBe(true);
     if (v.shown) expect(readFileSync(join(ROOT, "features", "showcase", v.shown), "utf8").includes(v.use), `show ${v.part} ${v.use.trim()} in features/showcase/${v.shown}`).toBe(true);
@@ -452,11 +486,14 @@ describe("design system: tokens only", () => {
   });
 });
 
-describe("design system: the tape's yellow (founder 09.11, #674 — an exception to rule 2)", () => {
-  it("`tape.*` only in the Gutters tape measure", () => {
-    // the red needle too (#2412, the 5th exception of rule 2): only the tape draws it
-    const hits = code.filter((f) => /\btape\.(markText|markFill|needle)\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
+describe("design system: the tape's red number (#3319 — the 5th exception to rule 2)", () => {
+  it("`tape.value` only in the Gutters tape measure", () => {
+    const hits = code.filter((f) => /\btape\.value\b/.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(hits).toEqual([join("modules", "gutters", "draw", "Tape.tsx")]);
+  });
+  it("no yellow pill under the tape any more (#3913: `tape.markFill`/`markText` are gone)", () => {
+    const hits = code.filter((f) => /\btape\.mark(Text|Fill)\b|\bpill=\{/.test(readFileSync(f, "utf8")) && /modules[\\/]gutters/.test(f)).map((f) => relative(ROOT, f));
+    expect(hits).toEqual([]);
   });
 });
 
@@ -652,7 +689,6 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
   const BUTTON_COLUMNS_LEFT: Record<string, number> = {
     "app/estimate/new.tsx": 1, // stays: founder 23.11 (audit MAP wave 1 п.6, picture n09) — the four ways to add, two pairs over the lines
     "features/showcase/Buttons.tsx": 2, // stays: the «wrong» example of §7.5 on purpose; the two ButtonPair samples (row | column) side by side
-    "features/showcase/ProtoV2.tsx": 1,
     "ui/confirmDialog.tsx": 2, // stays: a dialog may have three answers in a column (HIG Alerts; «Сохранить изменения?», DS §7.5)
     "ui/dateField.tsx": 1, // the quick days «Сегодня · Завтра · Без даты» are a choice, not actions — goes when they become ChoiceChips
   };

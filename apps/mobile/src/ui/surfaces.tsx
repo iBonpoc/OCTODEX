@@ -1,19 +1,24 @@
 import { useQueueLineHeight } from "./queueLineHeight";
+import { NestRadius, useOuterNest } from "./nestedRadius";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { BlurView } from "expo-blur";
 import { UpdateBar } from "@/features/UpdateBar";
 import { ScreenScrollCtx, type ScreenScroll } from "./requiredForm";
 import { HeaderIcon } from "./headerIcon";
 import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { router, useFocusEffect, useLocalSearchParams, useRoute } from "expo-router";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
 import { goTo } from "@/nav/go";
+import { historyLabel, prevKey, rememberScreen, shownScreen, type StackLike } from "@/nav/backTarget";
 import { rememberFocus, takeFocus } from "@/nav/focusMemory";
 import { isTabScreen } from "@/nav/roles";
 import { BackSwipe } from "@/nav/BackSwipeView";
 import { tabBackSwipe } from "@/nav/backSwipe";
 import { showsTabBar } from "@/nav/tabBarRule";
+import { onTabReselect } from "@/nav/tabReselect";
 import { useAuth } from "@/cloud/auth";
 import { Fab } from "@/nav/Fab";
 import { HomeHeader } from "@/nav/HomeHeader";
@@ -30,7 +35,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { component, layout, motion, radius, rhythm, size, space, spaceHalf, z, type StatusName } from "@octo/design-tokens";
 import Animated, { Easing, FadeIn, FadeOut, cancelAnimation, runOnJS, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderParent, HeaderPlate, HeaderScroll, type HeadSpec } from "./templates/screenHeader";
-import { panelCloses, pauseTarget, settleTarget, stickShift, type HeaderKind } from "./templates/headerMath";
+import { foldRoom, panelCloses, pauseTarget, settleTarget, stickShift, type HeaderKind } from "./templates/headerMath";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
@@ -87,15 +92,19 @@ export function Card({
   inner?: boolean;
 }) {
   const { c } = useTheme();
-  // visual v2 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
+  // DS §6.1а (#4045): a card inside another surface rounds by that one's nested radius; its nested ones — by its radius − its padding
+  const outer = useOuterNest();
+  const own = inner ? NEST_OUTERS.cardInner : NEST_OUTERS.card;
+  const r = outer ?? own.r;
+  // DS §12.12 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
   const base: ViewStyle = {
     backgroundColor: inner ? c.surf2 : c.surf,
     borderWidth: 0,
     borderTopWidth: inner ? 0 : component.hairline,
     borderColor: "transparent",
     borderTopColor: inner ? "transparent" : c.hl,
-    borderRadius: inner ? radius.inner : radius.card,
-    padding: inner ? space[3] : rhythm.cardPad,
+    borderRadius: r,
+    padding: own.pad,
     gap: space[2],
     overflow: "hidden",
     shadowColor: c.shadow.color,
@@ -111,13 +120,13 @@ export function Card({
     return (
       <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[base, style]} containerStyle={containerStyle}>
         {edge}
-        {children}
+        <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad}>{children}</NestRadius>
       </Press>
     );
   return (
     <View style={[base, style]}>
       {edge}
-      {children}
+      <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad}>{children}</NestRadius>
     </View>
   );
 }
@@ -198,12 +207,22 @@ export function FieldGroup({
 }) {
   // a group without a title keeps the same room above it as a title would (`SectionTitle` stands `space[3]` lower): groups stay apart;
   // flexShrink 0: the screen's column never squeezes the group
+  // #3772 п.2: a wrong first field is scrolled to with this title in sight — the fields learn the group from here
+  const node = useRef<ComponentRef<typeof View>>(null);
+  const head = useRef(0);
+  const anchor = useMemo<GroupAnchor>(() => ({ node, head }), []);
   return (
     <FieldColumnCtx.Provider value>
-      <View testID={testID} style={{ gap: space[3], marginTop: title || under ? 0 : space[3], flexShrink: 0 }}>
-        {title ? <SectionTitle title={title} right={right} /> : null}
-        {children}
-      </View>
+      <FieldGroupAnchorCtx.Provider value={anchor}>
+        <View ref={node} collapsable={false} testID={testID} style={{ gap: space[3], marginTop: title || under ? 0 : space[3], flexShrink: 0 }}>
+          {title ? (
+            <View onLayout={(e) => void (head.current = e.nativeEvent.layout.height + space[3])}>
+              <SectionTitle title={title} right={right} />
+            </View>
+          ) : null}
+          {children}
+        </View>
+      </FieldGroupAnchorCtx.Provider>
     </FieldColumnCtx.Provider>
   );
 }
@@ -405,7 +424,7 @@ export function useNavInsets(path?: string) {
  * Phone: more than 3 levels fold into "⌂ › … › Parent"; "…" opens the hidden levels as a menu.
  * The parent keeps the "Back to …" name (screen readers, the e2e runs).
  */
-function Breadcrumbs({ trail, current, go }: { trail: Crumb[]; current?: string; go: (href: string) => void }) {
+function Breadcrumbs({ trail, current, go, parentIsBack = true }: { trail: Crumb[]; current?: string; go: (href: string) => void; /** false when «‹» goes by history (#4015 PR 3): the trail is a map then, its parent is «Перейти: …» — one «Назад» on the screen */ parentIsBack?: boolean }) {
   const { c } = useTheme();
   const { t } = useI18n();
   const { wide } = useDevice();
@@ -425,7 +444,7 @@ function Breadcrumbs({ trail, current, go }: { trail: Crumb[]; current?: string;
         onPress={() => go(cr.href)}
         visibleHeight={component.dockBtn}
         accessibilityRole="button"
-        accessibilityLabel={isParent ? t("nav.backTo", { to: name }) : t("nav.goTo", { to: name })}
+        accessibilityLabel={isParent && parentIsBack ? t("nav.backTo", { to: name }) : t("nav.goTo", { to: name })}
         containerStyle={{ flexShrink: 1, minWidth: 0 }}
       >
         <RowView gap={space[1]} style={{ height: component.dockBtn, maxWidth: component.crumbMax }}>
@@ -494,7 +513,7 @@ const noFocusRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as V
  * screen to stop scrolling for the stroke. Outside a Screen it is a no-op.
  */
 /** the pinned bar (`footer`) stands only on a phone, and only where the route has no tab bar (NO_TAB_BAR — a form, an object of
- *  prototype v2), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
+ *  DS §12.11), else the two would meet; the templates ask the same to put the main step into the content where the bar is not */
 const footerShown = (wide: boolean, routeName: string) => !wide && !showsTabBar(routeName);
 export function useFooterShown(): boolean {
   const { wide } = useDevice();
@@ -511,6 +530,12 @@ const BACK_WORD: Record<BackKind, DictKey> = {
 function backWord(label: string, href: string, t: (k: DictKey) => string): string {
   const b = backLabel(label, href);
   return "label" in b ? b.label : t(BACK_WORD[b.kind]);
+}
+
+/** how far the page scrolls at all (#4015: a settle never goes past it); unknown sizes (the web may not report them) — no limit */
+function scrollMax(e: { contentSize?: { height: number }; layoutMeasurement?: { height: number } }): number {
+  "worklet";
+  return e.contentSize?.height && e.layoutMeasurement?.height ? e.contentSize.height - e.layoutMeasurement.height : Infinity;
 }
 
 export function Screen({
@@ -538,6 +563,7 @@ export function Screen({
   onScrollY,
   onLeave,
   aside,
+  side,
   headerLead,
   testID,
   form,
@@ -573,9 +599,9 @@ export function Screen({
   fabCtx?: FabCtx;
   /** «＋» items only this screen can do (Plan: its own «Записать в план» sheet) */
   fabOn?: Partial<Record<NonNullable<FabItem["act"]>, () => void>>;
-  /** prototype v2 (BUILD-PLAN §1 поток А): round icons of the header (search, the bell) — they stand left of «＋»; each names its object (`a11y`, П6) */
+  /** DS §12.11 (BUILD-PLAN §1 поток А): round icons of the header (search, the bell) — they stand left of «＋»; each names its object (`a11y`, П6) */
   headerIcons?: IconAction[];
-  /** prototype v2 (templates/ObjectScreen): the screen's own header shows the name (ObjectHeader) — the title is not drawn a second time (П7);
+  /** DS §12.11 (templates/ObjectScreen): the screen's own header shows the name (ObjectHeader) — the title is not drawn a second time (П7);
    *  `title` still names the screen (the mini header, the tests) */
   titleHidden?: boolean;
   /** «Главная» of a role: the bell, the sync badge and the profile on the right (13 v2 §2.2, §3.14) */
@@ -600,10 +626,16 @@ export function Screen({
   headerLead?: ReactNode;
   /** 1280: the open card beside the list (ui/listPanel.tsx, spec 06 «Панель 1280»): the list scrolls on its own, the panel on the right */
   aside?: ReactNode;
+  /**
+   * DS §12.13.0 «Ширины» (#4015): an object's right column on 1280 — `layout.sidePanel` 360, a hairline on the left like the list
+   * panel, its own scroll (always seen while the body scrolls), its top on the content's first line. The template asks for it
+   * (`objectColumns`), a screen never does.
+   */
+  side?: { node: ReactNode; testID: string };
   /** the screen's content, for the tests (a record that opened: its own testID, not its words — CHECKS §9 п.2) */
   testID?: string;
   /**
-   * The one header (templates/screenHeader.tsx, visual-v2 «Единая шапка»): root / object / editor and what each shows. Without it
+   * The one header (templates/screenHeader.tsx, design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): root / object / editor and what each shows. Without it
    * the Screen works the kind out: a parent (or «‹ Ещё») — an object; else a root. An editor says so (EditorScreen, the estimate).
    */
   head?: HeadSpec;
@@ -631,11 +663,28 @@ export function Screen({
   const menuRoot = !up && !!nav.section;
   const hasUp = !!(up || (back && !menuRoot));
   // DS §12.13 «Шапка» (#2841): a parent's title longer than BACK_MAX is said by its kind word, never cut with «…»
-  const upLabel = up ? backWord("key" in up.label ? t(up.label.key) : up.label.text, up.href, t) : undefined;
+  // «‹» goes where you came from (DS §12.13 п.1, #4015 PR 3): the screen under this one in the app's stack; none (a link, a
+  // notification, a reload) — one level up (hierarchy.ts), as before. The screen says its title for the one that comes back to it.
+  const routeKey = useRoute().key;
+  useEffect(() => rememberScreen(routeKey, { title, path: pathname }), [routeKey, title, pathname]);
+  const navigation = useNavigation() as unknown as { getState?: () => StackLike; goBack?: () => void };
+  // read as the screen renders: the stack under a screen does not change while it is shown; a title the screen under says later
+  // (a name that loads) reaches this label on its next render — the way back itself (goBack) is always the live one
+  const prev = up ? prevKey(navigation.getState?.(), routeKey) : null;
+  const came = prev ? historyLabel(shownScreen(prev)) : null;
+  const upLabel = came
+    ? "label" in came
+      ? came.label
+      : "kind" in came
+        ? t(BACK_WORD[came.kind])
+        : undefined
+    : up
+      ? backWord("key" in up.label ? t(up.label.key) : up.label.text, up.href, t)
+      : undefined;
   const trail = up ? breadcrumbs(pathname, params, store.db, store.role) : [];
   const go = goTo;
   const goUp = () => {
-    const proceed = () => (up ? go(up.href) : back?.());
+    const proceed = () => (prev && navigation.goBack ? navigation.goBack() : up ? go(up.href) : back?.());
     if (onLeave) onLeave(proceed);
     else proceed();
   };
@@ -691,7 +740,7 @@ export function Screen({
       };
     }, [pathname]),
   );
-  /** prototype v2 (BUILD-SPEC «Решения по умолчанию», BUILD-PLAN §0): «＋» is in the header on every width and every screen — no floating «＋» */
+  /** DS §12.11 (BUILD-SPEC «Решения по умолчанию», BUILD-PLAN §0): «＋» is in the header on every width and every screen — no floating «＋» */
   const headerFab = fab ? <Fab placement="header" set={fab} ctx={fabCtx} on={fabOn} /> : null;
   /** the header's round icons (search, bell): left of «＋», «⋯» stays the last */
   const headerIconRow = headerIcons?.length
@@ -699,6 +748,7 @@ export function Screen({
     : null;
   const addressRow = hasUp ? (
           <RowView style={{ justifyContent: "space-between", minHeight: size.hitMin, gap: space[2] }}>
+            {/* from 820 the round «‹» goes the same way as the phone's — by history when there is one (#4015 PR 3) */}
             {pinned && up ? (
               <Press
                 onPress={goUp}
@@ -710,9 +760,9 @@ export function Screen({
                 <Icon name="chevronLeft" s={size.iconSm} color={c.ink} />
               </Press>
             ) : null}
-            {/* prototype v2 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
+            {/* DS §12.11 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
             {trail.length && wide ? (
-              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} />
+              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} parentIsBack={!prev} />
             ) : (
               <Press
                 onPress={goUp}
@@ -764,7 +814,7 @@ export function Screen({
     setPanelOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  /* ---- the one header (templates/screenHeader.tsx, visual-v2 «Единая шапка»): one row of the same parts on every screen ---- */
+  /* ---- the one header (templates/screenHeader.tsx, design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): one row of the same parts on every screen ---- */
   const kind: HeaderKind = head?.kind ?? (hasUp || backMore ? "object" : "root");
   /** the row stands pinned over the page and folds as the page goes up; 820/1280 with a parent keep the pinned address bar */
   const overlay = scroll && !pinned;
@@ -819,7 +869,7 @@ export function Screen({
           ? {
               open: panelOpen,
               label: panelOpen ? objHead.expand.collapseLabel : objHead.expand.expandLabel,
-              // folded (v2 «⌄ в свёрнутой»): the same panel over the page with a veil 50 %; while it is open the header holds
+              // folded (DS «⌄ в свёрнутой»): the same panel over the page with a veil 50 %; while it is open the header holds
               // still; a scroll of more than 8 or a tap on the veil closes it
               onPress: () => (panelOpen ? closePanel() : openPanel()),
             }
@@ -837,7 +887,7 @@ export function Screen({
         kind={kind === "root" ? "root" : "object"}
         title={title}
         titleRef={titleRef}
-        kicker={head?.kind === "root" ? head.kicker : undefined}
+        kicker={head?.kind === "root" || head?.kind === "object" ? head.kicker : undefined}
         titlePress={head?.kind === "root" ? head.titlePress : undefined}
         trailing={head?.kind === "root" ? head.trailing : undefined}
         sub={objHead?.sub}
@@ -848,7 +898,7 @@ export function Screen({
   const header = (
     // v2 макет 1: the big title → the first card ~12 (the block's own 4 + the column's gap 12); no margin of its own
     <View style={{ gap: space[2], marginBottom: kind === "editor" ? space[3] : 0 }}>
-      {/* no version line and no «Демо» strip over the header any more (v2 «Где строка версии и «Демо»»): the version is at the
+      {/* no version line and no «Демо» strip over the header any more (DS «Где строка версии и «Демо»»): the version is at the
           bottom of «Ещё» and in «Настройки → О приложении»; «Демо» is a plate in the header's smallest line */}
       {overlay || pinned ? null : bar}
       {/* the big block is the page's first part: its cut at the pinned row's bottom starts right where it stands (headerMath `bigClip`) */}
@@ -1017,6 +1067,8 @@ export function Screen({
       });
     },
   }).current;
+  // DS §7.3 (З35): the lit tab pressed again on its root — the focused page goes to its top (at once under reduced motion)
+  useFocusEffect(useCallback(() => onTabReselect(() => screenScroll.toTop?.(!reduce)), [screenScroll, reduce]));
   /** the pinned row covers the top of the page: the sticky strip stops under it, a field scrolled to stops below it */
   const stickOff = overlay ? navInsets.safeTop + component.header.bar : 0;
   // only when the chip changes: `tabs` is a new element on every render — on it, every re-render of a list (↓/↑ of the 1280 panel)
@@ -1065,7 +1117,7 @@ export function Screen({
         // only a scroll a person made (the wheel, a finger, the keys): a script's `scrollTo` / `scrollIntoView` (e2e) never moves on
         if (Date.now() - userScrollAt.current > component.header.pauseMs * 4) return;
         const at = realTop() ?? offset.current;
-        const to = pauseTarget(kind, at);
+        const to = pauseTarget(kind, at, max);
         if (to === null || Math.abs(to - at) < 1) return;
         scrollRef.current?.scrollTo({ y: to, animated: !reduce });
       }, component.header.pauseMs);
@@ -1079,10 +1131,23 @@ export function Screen({
   const jsScroll = useRef(onJsScroll);
   jsScroll.current = onJsScroll;
   const callJsScroll = useCallback((y: number, max: number) => jsScroll.current(y, max), []);
-  // let go between the open and the folded header: the page goes to the nearer end in `durBase` easeOut (v2 «Отпустил посередине»)
+  // let go between the open and the folded header: the page goes to the nearer end in `durBase` easeOut (DS «Отпустил посередине»)
   const snapY = useSharedValue(0);
   const snapping = useSharedValue(false);
   const settles = overlay && kind !== "editor";
+  // a page that scrolls, but less than the header's fold, gets room at its bottom up to the fold (#4015, as iOS large titles):
+  // the header then folds whole and never stays half folded; a page that does not scroll stays as it was
+  const [foldPad, setFoldPad] = useState(0);
+  const foldPadNow = useRef(0);
+  const fitFold = () => {
+    const r = settles && !kb ? foldRoom(kind, contentH.current, viewH.current, foldPadNow.current) : 0;
+    if (r === foldPadNow.current) return;
+    foldPadNow.current = r;
+    setFoldPad(r);
+  };  // the keyboard takes the room back (its own bottom); it gone — the room is fitted again
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(fitFold, [kb, settles]);
+
   const ease = Easing.bezier(...motion.easeOut);
   useAnimatedReaction(
     () => snapY.value,
@@ -1105,7 +1170,7 @@ export function Screen({
         // a slow finger lets go: settle now; a fling runs on (its momentum's end settles)
         const v = e.velocity?.y ?? 0;
         if (!settles || Math.abs(v) >= component.header.slow) return;
-        const to = settleTarget(kind, e.contentOffset.y, 0);
+        const to = settleTarget(kind, e.contentOffset.y, 0, scrollMax(e));
         if (to === null) return;
         snapping.value = true;
         snapY.value = e.contentOffset.y;
@@ -1115,7 +1180,7 @@ export function Screen({
       },
       onMomentumEnd: (e) => {
         if (!settles) return;
-        const to = settleTarget(kind, e.contentOffset.y, 0);
+        const to = settleTarget(kind, e.contentOffset.y, 0, scrollMax(e));
         if (to === null) return;
         snapping.value = true;
         snapY.value = e.contentOffset.y;
@@ -1150,7 +1215,7 @@ export function Screen({
             <Animated.ScrollView
               ref={setScrollRef}
               scrollEnabled={!scrollLocked}
-              contentContainerStyle={{ paddingTop: top, paddingBottom: kb ? space[6] : scrollBottom(navInsets.bottom + (footerOn ? footH : 0), navInsets.wide, safe.bottom), paddingLeft: navInsets.left, paddingRight: navInsets.right }}
+              contentContainerStyle={{ paddingTop: top, paddingBottom: kb ? space[6] : scrollBottom(navInsets.bottom + (footerOn ? footH : 0), navInsets.wide, safe.bottom) + foldPad, paddingLeft: navInsets.left, paddingRight: navInsets.right }}
               keyboardShouldPersistTaps="handled"
               // react-native-web closes the field on ANY scroll event with "on-drag" (even the browser's own scroll to a field that takes the
               // focus, or ours to a heading): a field closed after 0–1 letters (#1241). The web has no finger dragging a keyboard away.
@@ -1158,8 +1223,14 @@ export function Screen({
               automaticallyAdjustKeyboardInsets
               stickyHeaderIndices={tabs ? [1] : undefined}
               scrollEventThrottle={16}
-              onContentSizeChange={(_w, h) => (contentH.current = h)}
-              onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
+              onContentSizeChange={(_w, h) => {
+                contentH.current = h;
+                fitFold();
+              }}
+              onLayout={(e) => {
+                viewH.current = e.nativeEvent.layout.height;
+                fitFold();
+              }}
               onScrollBeginDrag={() => {
                 // a finger takes the page: a settle on its way stops where it is
                 cancelAnimation(snapY);
@@ -1172,7 +1243,7 @@ export function Screen({
                 <ScreenScrollCtx.Provider value={screenScroll}>{content}</ScreenScrollCtx.Provider>
               </ScrollLockCtx.Provider>
               {tabs ? (
-                // the strip sticks right under the pinned row (v2: the sections strip / the segment stick to the row's bottom): from where
+                // the strip sticks right under the pinned row (DS: the sections strip / the segment stick to the row's bottom): from where
                 // it meets the row it goes down as the page goes up (transform only), until the scroll's own sticking holds it there
                 <Animated.View style={tabsShift}>
                 <View
@@ -1247,6 +1318,11 @@ export function Screen({
           </View>
         ) : null}
         </View>
+        {side ? (
+          <View testID={side.testID} style={{ width: layout.sidePanel, borderLeftWidth: component.hairline, borderLeftColor: c.bd }}>
+            <ScrollView contentContainerStyle={{ paddingTop: top, paddingHorizontal: space[4], paddingBottom: navInsets.bottom + space[4], gap: space[3] }}>{side.node}</ScrollView>
+          </View>
+        ) : null}
         {aside}
         </View>
         {/* the status bar backdrop: the same glass as the bars (--ov + blur), only while something is under the clock */}
@@ -1269,7 +1345,7 @@ export function Screen({
           >
             {footer}
             {/* under the home indicator the bar goes on in one fill (the glass has its own, the corners above stay round) */}
-            {/* an editor's low part is the floating card «Итого» (v2: 64, 16 from the edges, 8 over the home zone) — under it the
+            {/* an editor's low part is the floating card «Итого» (DS: 64, 16 from the edges, 8 over the home zone) — under it the
                 screen's own ground, no band; other bars go on in one fill under the home indicator */}
             {safe.bottom > 0 ? <View style={{ height: safe.bottom, backgroundColor: kind === "editor" ? undefined : c.ov }} /> : null}
           </View>

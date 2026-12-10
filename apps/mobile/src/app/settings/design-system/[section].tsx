@@ -22,9 +22,9 @@ import { IconsSection } from "@/features/showcase/Icons";
 import { ChoiceSection } from "@/features/showcase/Choice";
 import { ChecklistSection } from "@/features/showcase/Checklist";
 import { ChoiceListsSection } from "@/features/showcase/ChoiceLists";
-import { ProtoObject } from "@/features/showcase/ProtoObject";
-import { ProtoLists } from "@/features/showcase/ProtoLists";
-import { ProtoV2 } from "@/features/showcase/ProtoV2";
+import { PartsObject } from "@/features/showcase/PartsObject";
+import { PartsLists } from "@/features/showcase/PartsLists";
+import { PartsVisual } from "@/features/showcase/PartsVisual";
 
 /** One section of the showcase on its own screen (#1150). The id is the registry's `SCREENS[].id`. */
 export default function DesignSystemSection() {
@@ -64,14 +64,14 @@ export default function DesignSystemSection() {
       {s.id === "choice" ? <ChoiceListsSection /> : null}
       {s.id === "brand" ? <BrandSection /> : null}
       {s.id === "icons" ? <IconsSection /> : null}
-      {s.id === "proto" ? (
+      {s.id === "parts" ? (
         <View style={{ gap: 0 }}>
           <SectionTitle title={t("ds.sec.protoObject")} />
-          <ProtoObject />
+          <PartsObject />
           <SectionTitle title={t("ds.sec.protoLists")} />
-          <ProtoLists />
-          <SectionTitle title={t("ds.sec.protoV2")} />
-          <ProtoV2 />
+          <PartsLists />
+          <SectionTitle title={t("ds.sec.visual")} />
+          <PartsVisual />
         </View>
       ) : null}
     </Screen>

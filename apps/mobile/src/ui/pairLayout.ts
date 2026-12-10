@@ -20,8 +20,9 @@ export function buttonNeed(label: string, icon: boolean): number {
  * characters) and, once the width is known, each fits its half in one line. Otherwise (three, a long label, a narrow screen) — a column.
  * `width` 0 / undefined — not measured yet: the labels alone decide (the measure corrects it right after the first layout).
  */
-export function buttonPairLayout(buttons: readonly { label: string; icon?: boolean }[], width?: number): PairLayout {
-  if (width && width >= layout.formMax && buttons.length <= 2 && buttons.reduce((n, b) => n + buttonNeed(b.label, !!b.icon), 0) + space[2] * (buttons.length - 1) <= width) return "words";
+export function buttonPairLayout(buttons: readonly { label: string; icon?: boolean }[], width?: number, opts?: { fill?: boolean }): PairLayout {
+  // `fill` (DS §12.13.0 п.4, #4020): a pair that is the whole width on every width — the summary's steps; never «by words»
+  if (!opts?.fill && width && width >= layout.formMax && buttons.length <= 2 && buttons.reduce((n, b) => n + buttonNeed(b.label, !!b.icon), 0) + space[2] * (buttons.length - 1) <= width) return "words";
   if (buttons.length !== 2) return "column";
   if (buttons.some((b) => b.label.length > component.pair.labelMax)) return "column";
   if (!width) return "row";

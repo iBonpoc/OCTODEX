@@ -1,5 +1,5 @@
 /**
- * The client — template «Объект», by visual v2 «Объект — Клиент» (docs/design/visual-v2.html, #2350):
+ * The client — template «Объект», by DS §12.12 «Объект — Клиент» (design/gorix-ds/GORIX-DS.md §12.12, #2350):
  * the one header «Sarah Mitchell ⌄ | VIP · Постоянный / ◷ Активный» («⌄» or a swipe down opens the panel: contacts by person with
  * types and ★, addresses, facts, «✎ Изменить»); the quick actions — five icons 44 with their words «Позвонить · SMS · Маршрут · Почта ·
  * Замер»; the «Сейчас» card with its three figures and the ONE main step inside it (the chain «Новая смета → Отправить → Выставить
@@ -196,7 +196,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       keys.map((k) => ({
         key: k,
         label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]),
-        // a number only where it means something (v2: «Работы 2 · Сметы 1 · Счета 2»)
+        // a number only where it means something (DS: «Работы 2 · Сметы 1 · Счета 2»)
         count: k === "work" ? workN || undefined : k === "estimates" ? r.estimates.length || undefined : k === "money" ? r.invoices.length || undefined : k === "visits" ? f.visits.length || undefined : k === "places" ? r.properties.length : undefined,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words of the strip
@@ -221,7 +221,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     ) : (
       <ClientOverview c={c} f={f} onSection={onSection} />
     );
-  // the header's status: «◷ Активный» (v2) — not «Клиент» on a client's own card; the others say their own word
+  // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   const statusWord = status === "active" ? t("w2b.client.active") : t(chip.l);
 
   return (
@@ -232,11 +232,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         header={{
           testID: "client-header",
           title: c.name,
+          // #3850: «CLT-0001» over the name — the number only: no kind word (#3023, founder: «дублируется слово клиент» — «‹ Клиенты» says it)
+          record: c.number?.trim() || undefined,
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
           status: { name: chip.s, label: statusWord, onPress: office && statusOptions.length ? () => setPicking(true) : undefined },
-          // the line right of the rule (v2 «Клиент · VIP», the founder 21.11 «нет разделения Клиент · VIP»): what it is and its first
+          // the line right of the rule (DS «Клиент · VIP», the founder 21.11 «нет разделения Клиент · VIP»): what it is and its first
           // tag — never «VIP · Постоя…»; all of them are in «⋯ Метки»
           // #3023 (founder: «дублируется слово клиент»): no kind word — «‹ Клиенты» says it; the first tag only
           meta: headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1),

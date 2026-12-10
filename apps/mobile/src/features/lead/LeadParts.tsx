@@ -80,7 +80,7 @@ export function ContactActions({ l, onCall }: { l: Lead; onCall: () => void }) {
 type EditKind = "contact" | "address" | "request" | "cost" | "source" | "assignee" | null;
 
 /**
- * The lead's overview (prototype v2, object-cards «Лид» → Обзор): what is missing for an estimate, «Что нужно» with the client's
+ * The lead's overview (DS §12.11, object-cards «Лид» → Обзор): what is missing for an estimate, «Что нужно» with the client's
  * own words, «Контакт» (people, phones, the address), «Кто ведёт» (who works it, the source and the lead's price — not to a tech),
  * the owner's gut feeling. Grouped rows (GroupedList); «Изменить ›» of a group opens its sheet; every edit has «Отменить».
  */

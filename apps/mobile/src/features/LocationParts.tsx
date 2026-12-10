@@ -89,6 +89,7 @@ export function LocationSetting() {
       <T v="heading">{t("loc7b.title")}</T>
       {/* on / off of one property — a row with a switch (spec 56 §3 row 2), not two chips */}
       <ToggleRow
+        variant="row"
         testID="loc7b-switch"
         label={t("loc7b.on")}
         caption={t("loc7b.hint")}

@@ -1,5 +1,5 @@
 /**
- * The visual guard (docs/ai/CHECKS.md §11, docs/design/SCREEN-SPECS.md): the six screens of visual v2 («Макеты 390 × 844, демо»)
+ * The visual guard (docs/ai/CHECKS.md §11, docs/design/SCREEN-SPECS.md): the six screens of DS §12.12 («Макеты 390 × 844, демо»)
  * are photographed and compared with the approved references in e2e/visual/ref/.
  *   node e2e/visual/visual.cjs [--no-build] [--update] [name ...]      (npm run check:visual from the repo root)
  * - the same input every run: a fresh context 390 × 844, en-US, the demo company (lang ru, role director), the clock at VISUAL_NOW
@@ -33,7 +33,7 @@ const VIEWPORT = { width: 390, height: 844 };
 /** how far the scrolled shots are scrolled: past the end of both folds (root 64, object 112) */
 const SCROLL = 320;
 
-/** the six screens (visual-v2.html ids m-home … m-money); `scrolled` — also a shot with the header folded */
+/** the six screens (design/gorix-ds/GORIX-DS.md §12.12 ids m-home … m-money); `scrolled` — also a shot with the header folded */
 const SCREENS = [
   { name: "home", path: "/today", scrolled: true },
   { name: "plan", path: "/plan" },

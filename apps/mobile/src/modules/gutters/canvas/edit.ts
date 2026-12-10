@@ -27,6 +27,24 @@ export function endAt(d: Drawing, a: P, p: P, tolIn: number, except?: string): P
 }
 
 /**
+ * #1258: the end of a line being drawn by the SAME decision as its tick (`drawSnap`'s key, with its hysteresis) — the ghost and the
+ * release never part from what the hand felt (at 1.2 × a window the tick said «held» and the release gave an unjoined line): another
+ * gutter's end (`e:x,y`) — exactly on it; a step of 45° (`s:deg`) — the finger's length along it; none — where the finger is.
+ */
+export function endByKey(a: P, p: P, key: string | null): P {
+  if (key?.startsWith("e:")) {
+    const [x, y] = key.slice(2).split(",").map(Number);
+    if (Number.isFinite(x) && Number.isFinite(y)) return [x!, y!];
+  }
+  if (key?.startsWith("s:")) {
+    const r = (Number(key.slice(2)) * Math.PI) / 180;
+    const L = Math.hypot(p[0] - a[0], p[1] - a[1]);
+    if (Number.isFinite(r)) return [Math.round(a[0] + L * Math.cos(r)), Math.round(a[1] + L * Math.sin(r))];
+  }
+  return [Math.round(p[0]), Math.round(p[1])];
+}
+
+/**
  * What a line being drawn is held by right now (for the tick under the finger, DS §15.6): another gutter's end (its point as the key),
  * a step of 45° from the start (the step as the key), or nothing (null). The same rules as `endAt`, but decided by the finger's
  * DISTANCE / ANGLE with a hysteresis (`prev` — the key of the last frame: left only past 1.5 × the window), not by whether the rounded
@@ -406,8 +424,13 @@ export function swingEnd(d: Drawing, runId: string, end: 0 | 1, p: P, held: numb
  */
 export const pullTick = (next: Pick<Swing, "snapped" | "step" | "end">, prev: { held?: number | null; onEnd?: P | null }): boolean =>
   next.end ? !samePt(next.end, prev.onEnd) : next.snapped && next.step !== (prev.held ?? null);
-export const cornerTick = (next: Pick<CornerMove, "held" | "end">, prev: { held: [boolean, boolean]; onEnd?: P | null }): boolean =>
-  (next.held[0] && !prev.held[0]) || (next.held[1] && !prev.held[1]) || (!!next.end && !samePt(next.end, prev.onEnd));
+export const cornerTick = (next: Pick<CornerMove, "held" | "end"> & { keys?: CornerMove["keys"] }, prev: { held: [CornerHold, CornerHold]; onEnd?: P | null }): boolean =>
+  // #1258: a side caught by ANOTHER magnet ticks too (held at 0°, pulled on to 45° — «held» stayed true and the hand felt nothing)
+  ([0, 1] as const).some((i) => {
+    const n = next.keys ? next.keys[i] : next.held[i];
+    // the touch holds both sides (`true`): the first frames after it give no tick, as before
+    return n !== false && prev.held[i] !== true && n !== prev.held[i];
+  }) || (!!next.end && !samePt(next.end, prev.onEnd));
 /** a line being drawn: the key of what holds it (`drawSnap`) changed to a snap */
 export const drawTick = (key: string | null, prev: string | null): boolean => !!key && key !== prev;
 const samePt = (a: P, b: P | null | undefined): boolean => !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1.5;
@@ -418,9 +441,20 @@ export interface CornerMove {
   deg: number;
   /** which of the two sides (the corner's runs[0], runs[1]) is held at a step of 45° now — given back to the next frame (hysteresis) */
   held: [boolean, boolean];
+  /** #1258: WHICH magnet holds each side — a step of 45° (its degrees) or the side's own direction («own»), false — none: given back to
+   *  the next frame (`moveCorner`'s `held`), so the wider window to leave is that magnet's, and a tick comes on a new one (`cornerTick`) */
+  keys: [CornerHold, CornerHold];
   /** the joint snapped onto another gutter's end (its point): given back to the next frame (hysteresis) */
   end?: P;
 }
+
+/** what holds a side of a moved corner: a step of 45° (degrees, −135…180), its own old direction, nothing — or `true`, the touch (both) */
+export type CornerHold = number | "own" | boolean;
+/** a step of 45° as its whole degrees; west is one step (−180° and 180° the same, as `drawSnap`) */
+const stepKey = (rad: number): number => {
+  const deg = Math.round((rad * 180) / Math.PI);
+  return deg === -180 ? 180 : deg;
+};
 
 /**
  * A corner taken and moved (#818, П35, founder 12.11 «оттягивать угол»): the joint of two gutters follows the finger, both
@@ -448,7 +482,7 @@ export function sameDirection(before: Pick<Drawing, "runs">, next: Pick<Drawing,
   return Math.abs(ux * vy - uy * vx) <= 1e-6 * Math.hypot(ux, uy) * Math.hypot(vx, vy) + 1e-9 && ux * vx + uy * vy > 0;
 }
 
-export function moveCorner(d: Drawing, cornerId: string, p: P, held: [boolean, boolean] = [false, false], tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): CornerMove | null {
+export function moveCorner(d: Drawing, cornerId: string, p: P, held: [CornerHold, CornerHold] = [false, false], tolIn: number = SNAP_TOL_DEFAULT_IN, onEnd: P | null = null): CornerMove | null {
   const f = findCorners(d).find((c) => c.id === cornerId);
   if (!f) return null;
   const rs = f.runs.map((x) => ({ x, r: d.runs.find((r) => r.id === x.id)! }));
@@ -460,19 +494,24 @@ export function moveCorner(d: Drawing, cornerId: string, p: P, held: [boolean, b
   // each side's ray: its own old direction, else the nearest step of 45°, when the finger is within the window of it
   // a side's OWN old direction is a magnet too: pulled along a wall it stays straight, only the other side swings. A side held keeps
   // it first (the start of a pull holds both: nothing jumps at the touch); a free one is caught by a step of 45° first
-  const rays = far.map((q, i) => {
+  const holds = far.map((q, i) => {
     const ang = Math.atan2(p[1] - q[1], p[0] - q[0]);
     const orig = Math.atan2(f.at[1] - q[1], f.at[0] - q[0]);
     const dOrig = Math.abs(((ang - orig + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const m = Math.round(ang / step) * step;
     const dist = Math.hypot(p[0] - q[0], p[1] - q[1]);
-    const onStep = inWindow(Math.abs(ang - m), dist, tolIn, held[i]);
-    const onOrig = inWindow(dOrig, dist, tolIn, held[i]);
+    // #1258: a side remembers WHICH magnet holds it — the wider window to leave is that magnet's only (a side held at 0° pulled to
+    // the next step of 45° within the wider window got no tick: «held» stayed true); `true` (the touch) holds both, as before
+    const mDeg = stepKey(m);
+    const h = held[i];
+    const onStep = inWindow(Math.abs(ang - m), dist, tolIn, h === true || h === mDeg);
+    const onOrig = inWindow(dOrig, dist, tolIn, h === true || h === "own");
     const ray = (a: number) => [Math.cos(a), Math.sin(a)] as P;
-    if (held[i] && onOrig) return ray(orig);
-    if (onStep) return ray(m);
-    return onOrig ? ray(orig) : null;
+    if ((h === true || h === "own") && onOrig) return { u: ray(orig), key: "own" as const };
+    if (onStep) return { u: ray(m), key: mDeg };
+    return onOrig ? { u: ray(orig), key: "own" as const } : null;
   });
+  const rays = holds.map((x) => x?.u ?? null);
   // another gutter's end beats the rays: the joint lands exactly on it (a three-ended joint forms on release)
   const tgt = endNear(d, rs[0]!.r, new Set(rs.map((q) => q.r.id)), p, tolIn, onEnd, far);
   let at: P = p;
@@ -502,7 +541,8 @@ export function moveCorner(d: Drawing, cornerId: string, p: P, held: [boolean, b
   // stop being found, and its method and splash guard would be orphaned
   if (180 - angle < MIN_TURN_DEG || angle < MIN_TURN_DEG) return null; // laid in one line, or folded back on itself
   const nowHeld: [boolean, boolean] = tgt ? [false, false] : [!!rays[0], !!rays[1]];
-  if (same) return { drawing: d, deg: angle, held: nowHeld, ...(tgt ? { end: tgt } : {}) };
+  const keys: [CornerHold, CornerHold] = tgt ? [false, false] : [holds[0]?.key ?? false, holds[1]?.key ?? false];
+  if (same) return { drawing: d, deg: angle, held: nowHeld, keys, ...(tgt ? { end: tgt } : {}) };
   const ids = new Map(rs.map((q, i) => [q.r.id, { end: q.x.end, len: lens[i]! }]));
   const runs = d.runs.map((r) => {
     const m = ids.get(r.id);
@@ -525,6 +565,7 @@ export function moveCorner(d: Drawing, cornerId: string, p: P, held: [boolean, b
     },
     deg: angle,
     held: nowHeld,
+    keys,
     ...(tgt ? { end: tgt } : {}),
   };
 }
@@ -710,7 +751,7 @@ export function liftTarget(d: Drawing, p: P, tolIn: number): Lift | null {
 }
 
 /** a one-finger stroke in progress */
-export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame */ held: [boolean, boolean]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: number; onEnd?: P | null } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: number; onEnd?: P | null };
+export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: number; onEnd?: P | null } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: number; onEnd?: P | null };
 
 /** a downspout dragged by the finger (founder 08.11): it slides along its own run only */
 export function moveDs(d: Drawing, id: string, p: P): Drawing {
@@ -727,13 +768,14 @@ export function moveDs(d: Drawing, id: string, p: P): Drawing {
  * The final point comes from the lift event itself, not from the last frame drawn. Cancelled: a line is dropped,
  * a dragged end goes back.
  */
-export function finishStroke(g: Stroke, d: Drawing, p: P, tolIn: number, canceled: boolean, newRun: { id: string; attrs: DrawnRun["attrs"] }): Drawing {
+export function finishStroke(g: Stroke, d: Drawing, p: P, tolIn: number, canceled: boolean, newRun: { id: string; attrs: DrawnRun["attrs"] }, snapKey?: string | null): Drawing {
   if (g.kind === "end") return canceled ? g.before : moveEnd(g.before, g.id, g.end, p, tolIn);
   if (g.kind === "ds") return canceled ? g.before : moveDs(g.before, g.id, p);
   if (g.kind === "corner") return canceled ? g.before : (moveCorner(g.before, g.cornerId, grabbedCorner(g.before, g.cornerId, g.from, p), g.held, g.tol, g.onEnd ?? null)?.drawing ?? d);
   if (g.kind === "pull") return canceled ? g.before : (swingEnd(g.before, g.id, g.end, grabbedEnd(g.before, g.id, g.end, g.from, p), g.held ?? null, g.tol, g.onEnd ?? null)?.drawing ?? d);
   if (canceled) return d;
-  const b = endAt(d, g.a, p, tolIn);
+  // #1258: the screen gives the key its tick was decided by (`drawSnap` with the last frame's key): the line ends where the hand felt it
+  const b = snapKey !== undefined ? endByKey(g.a, p, snapKey) : endAt(d, g.a, p, tolIn);
   // a line drawn over a gutter from one of its ends to the other is no new gutter (#1256): the same drawing back, the caller says why (`lineRefused`)
   if (lineRefused(d, g.a, b, Number(newRun.attrs.story) || 1, tolIn)) return d;
   return extendRun(d, g.a, b, newRun.attrs) ?? addRun(d, newRun.id, g.a, b, newRun.attrs);

@@ -1077,7 +1077,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
 
   /** sending is the office's (#1113): the tech's bar keeps «Готово» only; the office's — «Готово · Отправить» (#2935) */
   const canSend = canSeeClientLink(store.role);
-  // «сохранено 8:19» (visual v2 №5): the version's own save mark; another day — the day
+  // «сохранено 8:19» (DS §12.12 №5): the version's own save mark; another day — the day
   // (an estimate saved before the mark existed: the time it was sent — the type's own fallback)
   const savedIso = existing?.doc?.savedAt ?? existing?.savedAt ?? existing?.sentAt;
   const dw = useDayWord();
@@ -1110,7 +1110,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     : bar.main === "sendChanges" ? { label: t("r1.est.sendChanges"), a11y: t("r1.est.sendChanges"), onPress: () => void save(true), testID: "est-bar-send" }
     : doneStep;
   // «Итого ˅ $…» (DS §8.9, #1362): a press opens what the total is made of (a sheet over the bar, not a plate growing under the thumb)
-  // visual v2 №5: «Итого ⌄ $772.36 налог $14.52» — the sum with cents (the engine's fmtUsd), the tax after it when there is one
+  // DS §12.12 №5: «Итого ⌄ $772.36 налог $14.52» — the sum with cents (the engine's fmtUsd), the tax after it when there is one
   // founder 21.11 (С5: «шторку убрать, разбор суммы только в карточке внизу», #2387): the bar's «Итого» is a figure, not a button —
   // the breakdown («если клиент включит всё», «Только для вас») is the totals card's, on every width
   // #2455: «Итого $…» for the totals row being typed in (the bar is under the keyboard): the keyboard's bar on iOS, else a line under the row
@@ -1147,11 +1147,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         main={{ label: t("est.row.addShort"), icon: "plus", variant: "secondary", accessibilityLabel: t("px3.est.newLine"), onPress: () => addNew() }}
         second={{ label: t("est2.add.section"), icon: "plus", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") }}
         ids={{ main: "est-add-new", second: "est-add-section" }}
+        equal
       />
       <ButtonPair
         main={{ label: t("cat.title"), icon: "catalog", variant: "secondary", accessibilityLabel: t("px3.est.fromCatalog"), onPress: openCatalog }}
         second={tplEdit ? null : { label: t("px3.est.template"), icon: "template", variant: "secondary", accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates }}
         ids={{ main: "est-add-catalog", second: "est-from-template" }}
+        equal
       />
     </View>
   );
@@ -1186,10 +1188,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       // the Editor template's places (EditorScreen keeps no `onScrollBegin` — the open row must fold on a scroll, DS §8.3: the screen
       // stands them itself): «‹» left, «⋯» the last on the right, the step pinned at the bottom in one compact row
       testID="estimate-editor"
-      // the one header's editor kind (visual-v2 «Редактор»): «×» · «Смета EST-0006» + the state line («Черновик сохраняется сам · Демо») · «⋯»
+      // the one header's editor kind (design/gorix-ds/GORIX-DS.md §12.12 «Редактор»): «×» · «Смета EST-0006» + the state line («Черновик сохраняется сам · Демо») · «⋯»
       head={{ kind: "editor" }}
       title={tplEdit ? t("est.tpl.editTitle") : existing ? [t("ue.title"), existing.number].filter(Boolean).join(" ") : t("ue.newTitle")}
-      // visual v2 №5: «Черновик · сохранено 8:19» (the version's own save time), «Демо» joins it in the header; no «?» by the title
+      // DS §12.12 №5: «Черновик · сохранено 8:19» (the version's own save time), «Демо» joins it in the header; no «?» by the title
       subtitle={tplEdit ? undefined : existing ? [changedAfterSend && existing.status === "draft" ? t(estimateView(existing).l) : t(estimateStatusView(existing.status).l), changedAfterSend && existing.status !== "draft" ? t("r1.est.changedAfterSend") : null, savedWord].filter(Boolean).join(" · ") : t("proto.est.autosave")}
       back={back}
       onLeave={(proceed) => void close(proceed)}
@@ -1268,7 +1270,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             </View>
           ) : (
           <View ref={clientRef} collapsable={false} style={{ gap: space[1] }} testID="est-client">
-          {/* visual v2 №5: «LA Linda Alvarez / 2207 Ocean Park Blvd, Santa Monica ›» — the row card «цифры справа» with the pastel initials */}
+          {/* DS §12.12 №5: «LA Linda Alvarez / 2207 Ocean Park Blvd, Santa Monica ›» — the row card «цифры справа» with the pastel initials */}
           <FigureRow
             testID="est-client-card"
             title={customer?.name ?? t("ue.pickClient")}
@@ -1305,8 +1307,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           />
           ) : null}
 
-          {/* «Позиции · 7» and ONE «＋» (wireframes-v2 №9): the ways to add are its menu; «Кратко / Подробно» is in «⋯» */}
-          {/* visual v2 №5: «Позиции  7» and the round 32 on the right — the catalog (the measured things), sections and options,
+          {/* «Позиции · 7» and ONE «＋» (design/gorix-ds/GORIX-DS.md §12.11 №9): the ways to add are its menu; «Кратко / Подробно» is in «⋯» */}
+          {/* DS §12.12 №5: «Позиции  7» and the round 32 on the right — the catalog (the measured things), sections and options,
               a template, «＋» a new line (the ways to add as buttons, not a menu: one press each) */}
           {/* #2387 + founder 21.11 (q3: «кнопки над списком — 40», a row with words): the group title «Позиции 7» as every group's
               (GroupHead), the sections and a template as quiet icons on its right; under it «＋ Новая позиция · Из каталога» — a ButtonPair of
@@ -1709,7 +1711,7 @@ function RevealOnTick({ tick, target }: { tick: number; target: React.RefObject<
 /** the lines' frame: no card of its own — the rows draw their group's card (`groupLook`); a missing list is framed in `bad` */
 function ListFrame({ empty, missing, children }: { empty: boolean; missing: boolean; children: ReactNode }) {
   const { c } = useTheme();
-  return <View style={{ gap: 0, ...(empty ? { display: "none" } : null), ...(missing ? { borderWidth: component.hairline, borderColor: c.status.bad.fill, borderRadius: radius.card } : null) }}>{children}</View>;
+  return <View style={{ gap: 0, ...(empty ? { display: "none" } : null), ...(missing ? { borderWidth: component.hairline, borderColor: c.status.bad.text, borderRadius: radius.card } : null) }}>{children}</View>; // #3772: the missing frame is the error colour, as a wrong field
 }
 
 /** #2387: a line of a group takes the group card's edge (ui/groupedList) — its ground and the corners of the first and the last line */

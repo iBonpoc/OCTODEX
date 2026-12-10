@@ -1,5 +1,5 @@
 /**
- * Wave 2c-1б — variant Б of the navigation (founder 06.11; docs/specs/13 v2 §2.1, §2.3, §2.4, §2.5), prototype v2:
+ * Wave 2c-1б — variant Б of the navigation (founder 06.11; docs/specs/13 v2 §2.1, §2.3, §2.4, §2.5), DS §12.11:
  * - phone: 5 tabs Главная · План · Клиенты · Деньги · Лиды; no «Звонки» tab, no ☰ in the header; «Ещё» is the avatar;
  * - «Ещё»: the profile card with the connection status, then the rows of the sections by rights;
  *   a row opens its section, no tab is lit there (HIG), «‹ Ещё» comes back; Звонки and Сообщения are rows;
@@ -22,7 +22,7 @@ exports.run = async (h) => {
   await h.go("/today");
 
   if (!wide) {
-    for (const name of ["Главная", "План", "Клиенты", "Деньги", "Лиды"]) h.expect((await p.getByRole("tab", { name, exact: true }).count()) === 1, `tab «${name}»`);
+    for (const name of ["Главная", "Календарь", "Клиенты", "Деньги", "Лиды"]) h.expect((await p.getByRole("tab", { name, exact: true }).count()) === 1, `tab «${name}»`);
     for (const name of ["Звонки", "Сообщения", "Ещё"]) h.expect((await p.getByRole("tab", { name, exact: true }).count()) === 0, `no «${name}» tab`);
     h.expect((await p.getByRole("button", { name: "Меню", exact: true }).count()) === 0, "no ☰ in the header");
     await p.getByTestId("home-profile").locator("visible=true").first().click();

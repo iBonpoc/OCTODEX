@@ -65,7 +65,7 @@ exports.run = async (h) => {
   h.expect((await count('[data-testid="est-client-off"]')) === 0, "«выйти» is gone");
   h.expect((await ownCount()) >= 1, "«Только для вас» is back");
 
-  // the options card keeps no owner's button (v2 #2350: with one option there is no card — «Вариант» is in «слои»; a second
+  // the options card keeps no owner's button (DS #2350: with one option there is no card — «Вариант» is in «слои»; a second
   // option brings the card with «Копировать вариант» and «⋯ варианта»)
   await require("../estimateLine.cjs").addOption(h);
   await tid("est-var-copy").waitFor({ timeout: 5000 });

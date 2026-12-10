@@ -71,7 +71,10 @@ export default function More() {
         </T>
         {n && count ? (
           n.bad ? (
-            <StatusChip status="bad" label={count} soft />
+            // #3780 пачка 5: StatusChip keeps `alignSelf: flex-start` (a column puts it on the left); in this row it is centred, not on the divider
+            <View testID={`more-${s.id}-overdue`} style={{ alignSelf: "center" }}>
+              <StatusChip status="bad" label={count} soft />
+            </View>
           ) : (
             <T v="caption" tone="mut" tabular>
               {count}
@@ -146,7 +149,7 @@ export default function More() {
             </Card>
           </View>
         ))}
-        {/* the version line lives here, at the bottom of the avatar's menu (visual-v2 «Где строка версии и «Демо»», rule 11) */}
+        {/* the version line lives here, at the bottom of the avatar's menu (design/gorix-ds/GORIX-DS.md §12.12 «Где строка версии и «Демо»», rule 11) */}
         <VersionLine testID="more-version" />
       </View>
     </Screen>

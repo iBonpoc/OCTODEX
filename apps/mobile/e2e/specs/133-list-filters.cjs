@@ -1,7 +1,7 @@
 const { listSearch } = require("../listSearch.cjs");
 /**
  * Filters over the lists — one rule (docs/specs/31-list-filters.md, variant Б, step 10в), every view (3 widths × 2 themes).
- * Each PR of 10в adds its list to LISTS. Prototype v2 (#2350): the lists on the List template (src/ui/templates/ListScreen —
+ * Each PR of 10в adds its list to LISTS. DS §12.11 (#2350): the lists on the List template (src/ui/templates/ListScreen —
  * «Клиенты», «Лиды», «Сметы», «Счета», «Задачи», «Оплаты») have no FilterBar: the search is the header's icon `<screen>-search`
  * (the field `<screen>-search-field`, the focus in it), the sections are one segment `<screen>-chips`; they are checked in TEMPLATE —
  * the search narrows the rows to none (`<screen>-empty`), the field emptied gives every row back, the search is not kept. For every

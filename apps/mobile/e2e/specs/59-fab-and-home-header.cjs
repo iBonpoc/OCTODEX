@@ -1,5 +1,5 @@
 /**
- * Wave 2c-1 of the app shell (docs/specs/13 v2 §2.2, §2.4, §2.5, §3.14; 13а §9), prototype v2 (BUILD-SPEC «Решения по
+ * Wave 2c-1 of the app shell (docs/specs/13 v2 §2.2, §2.4, §2.5, §3.14; 13а §9), DS §12.11 (BUILD-SPEC «Решения по
  * умолчанию»): «＋» is a circle in the header on every width and every screen — nothing floats; it opens a menu of its
  * items (`menu-items`, each by testID — rule 19).
  * - only what works: Главная — Лид · Клиент · Смета · Расход · Работа (tech: Лид · Расход); every «＋» is a neutral circle;
@@ -137,7 +137,7 @@ exports.run = async (h) => {
   await openMenu("plan-create");
   h.expect(await has("plan-create-visit", "plan-create-event", "plan-create-time-off"), "Plan «＋»: visit, event, day off");
   await item("plan-create-visit").click();
-  await h.expectText(/Осмотр|осмотр/, "«Записать в план» opens the Plan's sheet");
+  await h.expectText(/Осмотр|осмотр/, "«Записать в календарь» opens the Plan's sheet");
   await pressEscUntilClosed(p);
   // «Событие» and «Выходной» open the Plan's event sheet straight away (wave 5, #187/#188)
   for (const id of ["plan-create-event", "plan-create-time-off"]) {

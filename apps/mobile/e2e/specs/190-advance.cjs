@@ -11,7 +11,7 @@
 const { rcptAct, rcptHas } = require("../receiptMenu.cjs");
 exports.run = async (h) => {
   const p = h.page;
-  // v2 (#2350): «Оплаты» are groups by the company's days, each with its sum — the sums are the titles of these groups
+  // DS (#2350): «Оплаты» are groups by the company's days, each with its sum — the sums are the titles of these groups
   const sums = () =>
     p.evaluate(() => ["today", "week", "month", "earlier"].map((g) => document.querySelector(`[data-testid="payments-list-group-${g}"]`)?.innerText.split("\n")[0] ?? "").join(" | "));
   await h.go("/payments");

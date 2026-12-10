@@ -6,14 +6,14 @@ import { useI18n } from "@/i18n";
 import { Button, StatusChip } from "@/ui/controls";
 import { MetaLine } from "@/ui/metaLine";
 import { SelectField } from "@/ui/selectField";
-import { DoneCircle } from "@/ui/doneCircle";
+import { DoneCircle, DoneMark } from "@/ui/doneCircle";
 import { FracKeys, type FracKey } from "@/ui/fracKeys";
 import { ActionRow, MultiValueField, type MultiValue } from "@/ui/multiValueField";
 import { OptionRows } from "@/ui/optionRow";
 import { OptionTiles } from "@/ui/optionTile";
 import { PctUsdField, type PctUsdUnit } from "@/ui/pctUsdField";
 import { T } from "@/ui/primitives";
-import { Card, SectionTitle } from "@/ui/surfaces";
+import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { SECTIONS } from "./registry";
@@ -38,6 +38,7 @@ export function ChoiceSection() {
   const [billing, setBilling] = useState(false);
   const [billTo, setBillTo] = useState<"manager" | "owner" | null>(null);
   const [allDay, setAllDay] = useState(true);
+  const [groupOn, setGroupOn] = useState(false);
   const [unit, setUnit] = useState<PctUsdUnit>("pct");
   const [bps, setBps] = useState(4000);
   const [cents, setCents] = useState(1000);
@@ -144,6 +145,11 @@ export function ChoiceSection() {
         <ToggleRow testID="showcase-toggle-allday" label={t("ds.ch.toggle.allDay")} value={allDay} onChange={setAllDay} />
         <ToggleRow testID="showcase-toggle-disabled" label={t("ds.ch.toggle.locked")} value disabled onChange={() => {}} />
       </Card>
+      {/* #3970 (DS §11 п.17а): in a group card (settings) the row has no frame of its own — `variant="row"` */}
+      <Card>
+        <T v="caption" tone="mut">{t("ds3970.rowHint")}</T>
+        <ToggleRow variant="row" testID="showcase-toggle-group" label={t("plan5.showDone")} caption={t("pref7b.showDoneHint")} value={groupOn} onChange={setGroupOn} />
+      </Card>
       <Card>
         <T v="heading">{t("ds.ch.pct.title")}</T>
         <T v="caption" tone="mut">{t("ds.ch.pct.hint")}</T>
@@ -208,6 +214,14 @@ export function ChoiceSection() {
         <DoneCircle testID="showcase-done-a" label={t("ds.ch.done.a")} title={t("ds.ch.done.a")} done={!!done.a} onChange={(v) => setDone((d) => ({ ...d, a: v }))} />
         <DoneCircle testID="showcase-done-b" label={t("ds.ch.done.b")} title={t("ds.ch.done.b")} done={!!done.b} onChange={(v) => setDone((d) => ({ ...d, b: v }))} />
         <T v="caption" tone="mut">{t("ds.ch.done.count", { n: doneN, m: 2 })}</T>
+        {/* #3780 п.4: DoneMark — the same circle, not pressed: a checklist photo item is done by its photo */}
+        <T v="caption" tone="mut">{t("ds.ch.done.mark")}</T>
+        <View testID="showcase-done-mark">
+          <RowView gap={space[3]}>
+            <DoneMark look="list" done={false} testID="showcase-done-mark-open" />
+            <DoneMark look="list" done testID="showcase-done-mark-done" />
+          </RowView>
+        </View>
       </Card>
       <Card>
         <T v="heading">{t("ds.ch.frac.title")}</T>

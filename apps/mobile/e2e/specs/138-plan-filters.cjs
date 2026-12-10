@@ -3,12 +3,12 @@ const { listSearch, listSearchClear } = require("../listSearch.cjs");
 const { planMaster, planMasterChosen, planShowDone } = require("../planFilters.cjs");
 /**
  * The filters of «План» by the one rule (docs/specs/31-list-filters.md, director 07.11), every view (3 widths × 2 themes):
- * - one row: the magnifier and «Фильтры» (v2 #2350: 390 / 820 — the header's icons `plan-search`, `plan-filters`; 1280 — the
+ * - one row: the magnifier and «Фильтры» (DS #2350: 390 / 820 — the header's icons `plan-search`, `plan-filters`; 1280 — the
  *   FilterBar's row with a button per group); no pill «Мастер: Все ▾», no «Все / Я / Ivan» chips;
  * - the magnifier finds a visit by its client, address or work, a task by its title; ✕ brings the whole plan back;
  * - «Мастер» is the first group of the sheet, one at a time: the one picked is a chip «Мастер: Ivan Sokolov ✕» under the row,
  *   ✕ shows everyone again; a long «Мастер» (more than 10) has a search of its own;
- * - «Выполненные» is in the sheet in the Week (v2: «Лента» is gone), not in the Day.
+ * - «Выполненные» is in the sheet in the Week (DS: «Лента» is gone), not in the Day.
  * Our own visit and task today at noon — no reliance on the demo's hours.
  */
 exports.run = async (h) => {

@@ -2,7 +2,7 @@
  * The guard of the one filter rule (docs/specs/31-list-filters.md, director 07.11, step 10в PR 7).
  * - Every list screen draws its filters with FilterBar (the magnifier, one lane, «Фильтры» with the sheet) and nothing of
  *   its own over the list: no ChoiceChips, no Segmented, no search field. An exception is named here with its reason.
- * - Prototype v2 (wave 3, 21.11): a list built on the ListScreen template (src/ui/templates/ListScreen.tsx) keeps the rule by the
+ * - DS §12.11 (wave 3, 21.11): a list built on the ListScreen template (src/ui/templates/ListScreen.tsx) keeps the rule by the
  *   template itself — search is the header's icon with its field, the chips ONE strip (ChoiceChips layout="strip"), other filters
  *   behind `filters` (FilterBar) — so `<ListScreen` stands for FilterBar; the screen file still draws no chips / search of its own.
  * - A list screen (a route that draws a list of cards) is either in LISTS or in NO_FILTER — a new one fails until it is

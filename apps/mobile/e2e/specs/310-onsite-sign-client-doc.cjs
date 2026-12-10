@@ -29,7 +29,7 @@ exports.run = async (h) => {
   }
   await h.seed(DB_KEY, s);
   await h.go(`/estimate/${EID}`);
-  // v2 (#2350): signing on site is the estimate's section «Подпись на месте»
+  // DS (#2350): signing on site is the estimate's section «Подпись на месте»
   await tid("estimate-screen-sections-sign").first().click();
   await tid("sign-client-doc").waitFor({ timeout: 8000 });
   await tid("est-client-line-l-shown").waitFor({ timeout: 3000 });

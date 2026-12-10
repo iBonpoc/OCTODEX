@@ -1,3 +1,4 @@
+import { useNestedRadius } from "@/ui/nestedRadius";
 import { useRef, useState } from "react";
 import { Image, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -229,6 +230,22 @@ export default function CompanySection() {
             <CompanyTerms est={draft.estimate} onChange={(estimate) => set({ estimate })} />
           </FieldGroup>
           <FieldGroup title={t("co.payment")} testID="co-group-payment">
+            {/* #3866 (spec 82 §6, §14.3): «Срок оплаты счетов» — a change order's new invoice is due by it */}
+            <T v="body">{t("co.invoiceDue")}</T>
+            <T v="caption" tone="mut">
+              {t("co.invoiceDueHint")}
+            </T>
+            <Segmented
+              full
+              testID="co-invoice-due"
+              value={String(draft.payment.invoiceDueDays ?? 0)}
+              onChange={(k) => set({ payment: { ...draft.payment, invoiceDueDays: Number(k) } })}
+              items={[
+                { key: "0", label: t("co.invoiceDue0") },
+                { key: "15", label: t("co.invoiceDue15") },
+                { key: "30", label: t("co.invoiceDue30") },
+              ]}
+            />
             <TextField type="email" value={draft.payment.zelle ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, zelle: v } })} placeholder={t("co.zelle")} />
             <TextField type="company" value={draft.payment.checkPayableTo ?? ""} onChangeText={(v) => set({ payment: { ...draft.payment, checkPayableTo: v } })} placeholder={t("co.checkTo")} />
           </FieldGroup>
@@ -455,6 +472,7 @@ function LicensesEditor() {
 }
 
 function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>) => void }) {
+  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const ro = useReadOnly();
   const { t } = useI18n();
   const toast = useToast();
@@ -485,7 +503,7 @@ function BrandEditor({ draft, set }: { draft: Company; set: (p: Partial<Company>
     <>
       <FieldGroup title={t("co.logo")} testID="co-group-logo">
         {draft.brand.logo ? (
-          <Image testID="co-logo-image" source={{ uri: draft.brand.logo }} resizeMode="contain" style={{ width: component.logo, height: component.logo, borderRadius: radius.inner }} accessibilityLabel={t("co.logo")} />
+          <Image testID="co-logo-image" source={{ uri: draft.brand.logo }} resizeMode="contain" style={{ width: component.logo, height: component.logo, borderRadius: nestInner }} accessibilityLabel={t("co.logo")} />
         ) : (
           <T v="caption" tone="mut">
             {t("co.noLogo")}

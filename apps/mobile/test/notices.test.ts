@@ -88,3 +88,20 @@ describe("unit:notices — estimate.client_signed (the database writes it since 
     for (const k of written) expect(Object.keys(NOTICE_ICON), k).toContain(k);
   });
 });
+
+describe("#3867 credit note notices", () => {
+  const f = { t: (k: string, p?: Record<string, string | number>) => translate("ru", k as never, p), money: (c: number) => `$${(c / 100).toFixed(2)}`, time: (s: string) => s };
+  const base = { id: "n1", customer: "Ann Lee", number: "CN-0001", creditNoteId: "cn1", totalCents: 20000, at: "2026-12-09T10:00:00Z" };
+  it("each kind: its words with the number and the sum, its own icon, and it opens the credit note", async () => {
+    const { noticeHref } = await import("../src/nav/notices");
+    const kinds: NoticeKind[] = ["credit_note.created", "credit_note.applied", "credit_note.refund_failed"];
+    for (const kind of kinds) {
+      const n: Notice = { ...base, kind, invoiceNumber: "INV-0042" };
+      const text = noticeText(n, f as never);
+      expect(text).toContain("CN-0001");
+      expect(text).toContain("$200.00");
+      expect(noticeHref(n)).toBe("/credit-note/cn1");
+    }
+    expect(new Set(kinds.map((k) => NOTICE_ICON[k])).size).toBe(3);
+  });
+});

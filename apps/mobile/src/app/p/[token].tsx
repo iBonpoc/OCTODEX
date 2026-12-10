@@ -22,6 +22,7 @@ import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, CardList, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
+import { PortalContractParts } from "@/features/changeOrder/PortalContractParts";
 
 /**
  * Client page: opened from the SMS / email link in a phone browser, no app and no sign-in.
@@ -97,7 +98,7 @@ export default function ClientEstimatePage() {
     // and never a raw «TypeError: Failed to fetch» (review «Лиды и клиенты» №13)
     return (
       <I18nOverride lang={data?.lang ?? browserLang()}>
-        <NoPage loading={data === undefined && !error} failed={!!error} back={back} />
+        <NoPage loading={data === undefined && !error} failed={!!error} back={back} company={data?.company?.name} />
       </I18nOverride>
     );
   }
@@ -124,10 +125,12 @@ function portalFail(t: (k: DictKey) => string, e: unknown): string {
   return /fetch|network|timeout|abort/i.test(m) ? t("portal.offline") : t("portal.failed");
 }
 
-function NoPage({ loading, failed, back }: { loading: boolean; failed: boolean; back?: () => void }) {
+/** #3846: the link is unknown (or revoked) — what it led to is not known (an estimate, extra work, an invoice): the title is the
+ *  company's name when the server gave it, «Документ» otherwise — never «Смета» */
+function NoPage({ loading, failed, back, company }: { loading: boolean; failed: boolean; back?: () => void; company?: string }) {
   const { t } = useI18n();
   return (
-    <Screen title={t("portal.estimate")} back={back}>
+    <Screen title={company || t("portal.document")} back={back}>
       {loading ? (
         <Empty icon="clock" title={t("portal.loading")} />
       ) : (
@@ -238,7 +241,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
         <Empty icon="pencil" title={t("portal.draft")} />
       ) : (
         <>
-          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={addons} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} />
+          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={addons} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
           {approved ? (
             <Card status="ok">
@@ -255,6 +258,7 @@ function PortalBody({ data, doc, token, back, setRemote, officeNote }: { data: P
               )}
             </Card>
           ) : null}
+          {approved && data.contract ? <PortalContractParts contract={data.contract} estimateNumber={data.number} /> : null}
           {approved && data.invoices.length ? (
             <>
               <SectionTitle title={t("portal.invoices")} />

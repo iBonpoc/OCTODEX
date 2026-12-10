@@ -28,7 +28,7 @@ exports.run = async (h) => {
     await p.locator('[data-testid="more-screen"]:visible').waitFor({ timeout: 5000 });
   };
   const walk = async (home, label, money = true) => {
-    const steps = [["План", "/plan"], ["Лиды", "/leads"], ["Клиенты", "/clients"], ...(money ? [["Деньги", "/invoice"]] : []), ["Главная", home], ["Ещё", "/more"], ["План", "/plan"]];
+    const steps = [["Календарь", "/plan"], ["Лиды", "/leads"], ["Клиенты", "/clients"], ...(money ? [["Деньги", "/invoice"]] : []), ["Главная", home], ["Ещё", "/more"], ["Календарь", "/plan"]];
     for (const [name, want] of steps) {
       if (name === "Ещё") await openMore();
       else await p.getByRole("tab", { name, exact: true }).click();
@@ -73,7 +73,7 @@ exports.run = async (h) => {
   if (!wide) await walk("/today", "director");
   if (!wide) {
     // the same stack and the screen's own «‹ Ещё» (goTo): a section from «Ещё» → back to «Ещё» (#286; before: dead).
-    // v2: «Лиды» is a tab — «Сообщения» is the tab screen that opens from «Ещё» (from=more)
+    // DS: «Лиды» is a tab — «Сообщения» is the tab screen that opens from «Ещё» (from=more)
     const db = await h.db();
     await h.go(`/client/${db.customers[0].id}`);
     await p.getByRole("tab", { name: "Главная", exact: true }).click();

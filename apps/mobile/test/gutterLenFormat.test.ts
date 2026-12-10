@@ -25,11 +25,11 @@ import { drawingPdfHtml } from "../src/modules/gutters/view/drawingPdf";
 import { measureSpec } from "../src/modules/gutters/view/spec";
 import type { DocPrim } from "../src/features/docPages";
 
-const IN = 73 * 12 + 2.5; // 73′ 2½″
+const IN = 73 * 12 + 2.5; // 73′ 2 1/2″
 
 describe("the six formats", () => {
   it("the same length in each", () => {
-    const want: Record<LenFormat, string> = { ftin: "73′ 2½″", in: "878½″", m: "22.314 m", cm: "2231.4 cm", mm: "22,314 mm" };
+    const want: Record<LenFormat, string> = { ftin: "73′ 2 1/2″", in: "878 1/2″", m: "22.314 m", cm: "2231.4 cm", mm: "22,314 mm" };
     for (const f of LEN_FORMATS) expect(fmtLen(IN, f), f).toBe(want[f]);
   });
   it("edges: zero, a whole foot, no decimal feet (the format is not offered), 11 15/16″ stays, 11 31/32″ is the foot, one eighth, a long run", () => {
@@ -37,7 +37,7 @@ describe("the six formats", () => {
     expect(fmtLen(12, "ftin")).toBe("1′");
     expect(fmtLen(11.9375, "ftin")).toBe("11 15/16″");
     expect(fmtLen(11.96875, "ftin")).toBe("1′");
-    expect(fmtLen(0.125, "in")).toBe("⅛″");
+    expect(fmtLen(0.125, "in")).toBe("1/8″");
     expect(fmtLen(250 * 12 + 4, "ftin")).toBe("250′ 4″");
     expect(fmtLen(12, "mm")).toBe("305 mm");
     expect(LEN_FORMATS).toEqual(["ftin", "in", "m", "cm", "mm"]);
@@ -111,7 +111,7 @@ describe("the documents follow the format, in every language", () => {
     expect(partQty(en, { qty: "10", unit: "ft" }, "ftin")).toBe("10′");
     const coil = parts.find((p) => p.key.startsWith("coil."))!;
     expect(partName(en, coil, "mm")).toContain("302 mm");
-    expect(partName(en, coil)).toContain("11⅞″");
+    expect(partName(en, coil)).toContain("11 7/8″");
   });
 });
 
