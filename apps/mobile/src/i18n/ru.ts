@@ -3828,7 +3828,7 @@ export const ru = {
   "mod.gutters.draw.help.len": "Длину можно поменять: нажмите на число у линии",
   "mod.gutters.draw.help.zoom": "Двумя пальцами — приблизить и двигать чертёж",
   "mod.gutters.draw.help.lineMouse": "Первый значок на панели — gutter: проведите мышью по сетке, отпустите и введите длину",
-  "mod.gutters.draw.help.zoomMouse": "Колесо или тачпад — двигать чертёж, пробел + перетащить — тоже; Ctrl или ⌘ + колесо — приблизить",
+  "mod.gutters.draw.help.zoomMouse": "Колесо — двигать чертёж; Ctrl или ⌘ + колесо — приблизить",
   "mod.gutters.draw.help.more": "Держите значок на панели — появится подпись. Эти шаги — под «?» вверху",
   "mod.gutters.draw.help.q": "Как рисовать",
   "mod.gutters.draw.line": "Gutter",
