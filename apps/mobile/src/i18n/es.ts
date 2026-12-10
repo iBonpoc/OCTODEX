@@ -6363,4 +6363,6 @@ export const es: Dict = {
   "c4045.ds.nestHint": "Esquina interior = exterior − margen, al menos 4: en una tarjeta 22 − 16 = 6, en una hoja 24 − 16 = 8, en un registro de lista 14 − 12 → 4. Cápsulas y círculos no siguen la regla.",
   "c4045.ds.nestInner": "Una celda en una tarjeta — esquina 6",
   "c4045.ds.nestDeep": "Dentro de la celda — esquina 4",
+  // #4102 п.6а: the job's summary when nothing came in yet — not «Оплачено $0»
+  "ds4102.notPaid": "Sin pagar",
 };

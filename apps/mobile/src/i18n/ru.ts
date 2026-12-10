@@ -6364,6 +6364,8 @@ export const ru = {
   "c4045.ds.nestHint": "Внутренний угол = внешний − отступ, не меньше 4: в карточке 22 − 16 = 6, в шторке 24 − 16 = 8, в записи списка 14 − 12 → 4. Капсулы и круги — без правила.",
   "c4045.ds.nestInner": "Ячейка в карточке — угол 6",
   "c4045.ds.nestDeep": "В ячейке — угол 4",
+  // #4102 п.6а: the job's summary when nothing came in yet — not «Оплачено $0»
+  "ds4102.notPaid": "Не оплачено",
 } as const;
 
 export type DictKey = keyof typeof ru;
