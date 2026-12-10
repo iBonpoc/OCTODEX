@@ -193,7 +193,7 @@ function EditSheet({ c, active, onClose }: { c: ServiceCategory | null; active: 
       <T v="caption" tone="mut">
         {t("dir.renameHint")}
       </T>
-      <Button label={t("dir.save")} icon="check" full disabled={!dirty || !name.trim() || taken} onPress={save} />
+      <Button label={t("dir.save")} icon="check" full idle={!dirty} disabled={!name.trim() || taken} onPress={save} />
       <RowView style={{ gap: space[2] }}>
         <Button label={t("dir.up")} variant="secondary" disabled={i <= 0} onPress={() => swap(i - 1)} />
         <Button label={t("dir.down")} variant="secondary" disabled={i < 0 || i >= active.length - 1} onPress={() => swap(i + 1)} />
