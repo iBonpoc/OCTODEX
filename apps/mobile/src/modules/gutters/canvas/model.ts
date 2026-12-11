@@ -6,6 +6,7 @@
 import { DEFAULT_HANGER_BY_MOUNT } from "@octo/estimating-engine";
 import type { Drawing, DrawnDownspout, DrawnRun, P } from "../geometry";
 import { DENOM } from "./format";
+import { inOrder, seqOf } from "./seq";
 
 export interface MeasurementRow {
   id: string;
@@ -58,7 +59,8 @@ export function toElements(d: Drawing, measurementId: string): ElementRow[] {
     measurementId,
     kind: "run",
     geom: { a: pt(r.a), b: pt(r.b), ...(r.lengthIn !== undefined ? { lengthIn: Math.round(r.lengthIn * DENOM) / DENOM } : {}), ...(r.houseSide ? { houseSide: r.houseSide } : {}), ...(r.noCap ? { noCap: r.noCap } : {}), ...(r.unit ? { unit: r.unit } : {}) },
-    attrs: { ...r.attrs },
+    // #4230 Б: the ordinal goes with the element's attrs (none — an old drawing not yet numbered: nothing written for it)
+    attrs: { ...r.attrs, ...(r.seq !== undefined ? { seq: r.seq } : {}) },
     confidence: r.lengthIn !== undefined ? "taped" : "drawn",
   }));
   const ds: ElementRow[] = d.downspouts.map(({ id, runId, atIn, ...attrs }) => ({ id, measurementId, kind: "downspout", geom: { runId, atIn: int(atIn) }, attrs: { ...attrs }, confidence: "drawn" }));
@@ -77,23 +79,34 @@ const { gauge: _rg, color: _rc, ...RUN_BASE } = DEFAULT_RUN_ATTRS;
 // old record's money never changes on a reload)
 const { color: _dc, ...DS_BASE } = { ...DEFAULT_DS_ATTRS, bottom: { kind: "extension" as const } };
 
-/** rows back to a drawing; a broken row is left out (an old phone, a bad write) */
+const seqField = (v: unknown): { seq?: number } => {
+  const n = seqOf(v);
+  return n === undefined ? {} : { seq: n };
+};
+const withoutSeq = <T extends object>(a: T): T => {
+  if (!("seq" in a)) return a;
+  const { seq: _s, ...rest } = a as T & { seq?: unknown };
+  return rest as T;
+};
+
+/** rows back to a drawing in the parts' order (#4230 Б); a broken row is left out (an old phone, a bad write) */
 export function fromElements(rows: readonly ElementRow[]): Drawing {
   const runs: DrawnRun[] = [];
   const downspouts: DrawnDownspout[] = [];
   for (const e of rows) {
     if (e.kind === "run" && isPt(e.geom.a) && isPt(e.geom.b)) {
       const g = e.geom as { a: P; b: P; lengthIn?: number; houseSide?: "L" | "R"; noCap?: [boolean, boolean]; unit?: unknown };
-      runs.push({ id: e.id, a: g.a, b: g.b, ...(typeof g.lengthIn === "number" ? { lengthIn: g.lengthIn } : {}), ...(g.houseSide ? { houseSide: g.houseSide } : {}), ...(g.noCap ? { noCap: g.noCap } : {}), ...(g.unit === "in" || g.unit === "m" || g.unit === "cm" || g.unit === "mm" ? { unit: g.unit } : {}), attrs: { ...RUN_BASE, ...(e.attrs as Partial<DrawnRun["attrs"]>) } });
+      runs.push({ id: e.id, a: g.a, b: g.b, ...(typeof g.lengthIn === "number" ? { lengthIn: g.lengthIn } : {}), ...(g.houseSide ? { houseSide: g.houseSide } : {}), ...(g.noCap ? { noCap: g.noCap } : {}), ...(g.unit === "in" || g.unit === "m" || g.unit === "cm" || g.unit === "mm" ? { unit: g.unit } : {}), ...seqField(e.attrs.seq), attrs: { ...RUN_BASE, ...withoutSeq(e.attrs as Partial<DrawnRun["attrs"]>) } });
     }
   }
   const runIds = new Set(runs.map((r) => r.id));
   for (const e of rows) {
     const g = e.geom as { runId?: unknown; atIn?: unknown };
     if (e.kind === "downspout" && typeof g.runId === "string" && runIds.has(g.runId) && typeof g.atIn === "number")
-      downspouts.push({ ...DS_BASE, ...(e.attrs as object), id: e.id, runId: g.runId, atIn: g.atIn } as DrawnDownspout);
+      downspouts.push({ ...DS_BASE, ...withoutSeq(e.attrs as object), ...seqField(e.attrs.seq), id: e.id, runId: g.runId, atIn: g.atIn } as DrawnDownspout);
   }
-  return { runs, downspouts };
+  // #4230 Б: the server gives the rows by their random id — the parts' order is their ordinal's (canvas/seq.ts), the same on every phone
+  return { runs: inOrder(runs), downspouts: inOrder(downspouts) };
 }
 
 /** what to write after an edit: changed or new rows, and ids gone (M5: one module.op each, deletes without a key) */

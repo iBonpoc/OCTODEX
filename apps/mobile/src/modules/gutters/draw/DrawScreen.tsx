@@ -65,6 +65,7 @@ import { SAVE_ICON, markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
 import { partNos } from "../canvas/partNo";
+import { numberMissing, withSeq } from "../canvas/seq";
 import { outletNowhere, splashBelow } from "../canvas/water";
 import { AttrBody, CornerMethodPick, DsAttrsView, DsKindPage, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
 import { QuickLength } from "./LengthBody";
@@ -268,7 +269,14 @@ function DrawCanvas() {
   }, [canSave, settings]);
   const [askDraft, setAskDraft] = useState<NewDefaults | null>(null);
 
-  const [drawing, setDrawing] = useState<Drawing>(EMPTY);
+  const [drawing, setDrawingRaw] = useState<Drawing>(EMPTY);
+  /** #4230 Б: every drawing the canvas shows has its parts numbered — a new part gets the next ordinal, a part brought back keeps its own,
+   *  in the parts' order (canvas/seq.ts); the numbered drawing is returned for `cur` */
+  const setDrawing = useCallback((next: Drawing): Drawing => {
+    const n = withSeq(next, cur.current.drawing);
+    setDrawingRaw(n);
+    return n;
+  }, []);
   const [hist, setHist] = useState<History>({ past: [], future: [] });
   const histRef = useRef(hist);
   histRef.current = hist;
@@ -478,7 +486,8 @@ function DrawCanvas() {
         // an old drawing may have a gutter lying on another (#1256): cleaned once, here, keeping the one with the smallest id; the write
         // below is a real change, so an estimate made of this drawing says «Чертёж изменён» (#1314 review); «Отменить» puts it back
         const clean = withoutDuplicates(d);
-        setDrawing(clean);
+        // #4230 Б: an old drawing is numbered in the order this phone shows it — written with its first real edit only (canvas/draftStore.ts)
+        setDrawingRaw(numberMissing(clean));
         // read-only (or the module off): nothing is written, so nothing is said — the toast would come at every opening (director, 13.11)
         if (clean !== d && cur.current.canSave) {
           later.current();
@@ -580,11 +589,11 @@ function DrawCanvas() {
         setWin(null);
         setHist(pushHistory(winSave(w, prev, histRef.current), prev));
       } else setHist((h) => pushHistory(h, prev));
-      setDrawing(next);
+      const shown = setDrawing(next);
       // written at once, not a second later (founder 09.11: «отвлёкся, смахнул, обновилось — чертёж пропал»; e2e 213):
       // the drawing goes into the phone's copy of the data on every finished edit, and the address names the
       // measurement now — a reload, an update or a killed app opens this one, not a new empty one
-      cur.current = { ...cur.current, drawing: next };
+      cur.current = { ...cur.current, drawing: shown };
       nameIt();
       flush();
     },
@@ -1101,8 +1110,7 @@ function DrawCanvas() {
     setWin(null);
     if (!back) return;
     setHist(back.hist);
-    setDrawing(back.drawing);
-    cur.current = { ...cur.current, drawing: back.drawing };
+    cur.current = { ...cur.current, drawing: setDrawing(back.drawing) };
     flush();
   };
   const winEdited = useMemo(() => winDirty(winDraft, drawing), [winDraft, drawing]);
