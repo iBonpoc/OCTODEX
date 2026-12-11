@@ -106,22 +106,56 @@ export function turnStep(st: Shift, th: number, d: number, ax: number, ay: numbe
   return r;
 }
 
+/** #4243: a label on the canvas, as the fit of a turned view counts it — kept level on the screen, so it is a box of its own, not a point */
+export interface FitLabel {
+  /** what it stands at: a plan point (a gutter's middle, a downspout, a corner) */
+  at: readonly [number, number];
+  /** its centre's offset from that point, in the inner frame, px (the labels' layout keeps it in px, whatever the scale) */
+  off: readonly [number, number];
+  /** its size on the screen, px */
+  w: number;
+  h: number;
+}
+
 /**
  * #4161: the view that fits the whole drawing into the free part of the canvas when the canvas layer is turned by θ about its centre C
  * (the compass turns it by 90°: about C the drawing would leave the screen — both reviewers, 11.12). The points are plan points (y up, as
  * `fitView`); the turned drawing is fitted as a plain one, then its shift is taken back into the inner (unturned) frame:
  * screen = C + R(θ)(o + k·q − C) with q = (x, −y), so with T the fitted shift, o = C + R(−θ)(T − C).
+ * #4243: the labels are counted each where it stands (its point, its offset turned with the layer, its level box), not as the widest one on
+ * every side (#4211: on 390 north up came out half the size of the opening's fit). The scale is the largest at which the points and the
+ * boxes fit — no larger than the points' own fit; then the whole is centred.
  */
-export function fitTurned(pts: readonly (readonly [number, number])[], vp: { w: number; h: number }, m: { t: number; r: number; b: number; l: number }, th: number): { k: number; ox: number; oy: number } {
+export function fitTurned(pts: readonly (readonly [number, number])[], vp: { w: number; h: number }, m: { t: number; r: number; b: number; l: number }, th: number, labels: readonly FitLabel[] = []): { k: number; ox: number; oy: number } {
   const c = Math.cos(th), n = Math.sin(th);
   // the turned points, given back to the fit with y up again
-  const turned = pts.map(([x, y]) => [c * x + n * y, -(n * x - c * y)] as const);
+  const up = (x: number, y: number) => [c * x + n * y, -(n * x - c * y)] as const;
+  const turned = pts.map(([x, y]) => up(x, y));
   const xs = turned.map((p) => p[0]), ys = turned.map((p) => p[1]);
   const [x0, x1] = pts.length ? [Math.min(...xs), Math.max(...xs)] : [0, 480];
   const [y0, y1] = pts.length ? [Math.min(...ys), Math.max(...ys)] : [0, 480];
   const fw = Math.max(vp.w - m.l - m.r, 1), fh = Math.max(vp.h - m.t - m.b, 1);
-  const k = Math.min(fw / Math.max(x1 - x0, 1), fh / Math.max(y1 - y0, 1));
-  const T = { x: m.l + fw / 2 - ((x0 + x1) / 2) * k, y: m.t + fh / 2 + ((y0 + y1) / 2) * k };
+  const k0 = Math.min(fw / Math.max(x1 - x0, 1), fh / Math.max(y1 - y0, 1));
+  // a label: its point turned (scales with k) and its box about it in px (the offset turns with the layer: screen = R(θ)·off, y up here)
+  const ls = pts.length ? labels.map((l) => { const u = up(l.at[0], l.at[1]); const rx = c * l.off[0] - n * l.off[1], ry = -(n * l.off[0] + c * l.off[1]); return { u, x0: rx - l.w / 2, x1: rx + l.w / 2, y0: ry - l.h / 2, y1: ry + l.h / 2 }; }) : [];
+  const span = (k: number) => {
+    let a = x0 * k, b = x1 * k, p = y0 * k, q = y1 * k;
+    for (const l of ls) {
+      a = Math.min(a, l.u[0] * k + l.x0); b = Math.max(b, l.u[0] * k + l.x1);
+      p = Math.min(p, l.u[1] * k + l.y0); q = Math.max(q, l.u[1] * k + l.y1);
+    }
+    return { a, b, p, q };
+  };
+  const fits = (k: number) => { const s = span(k); return s.b - s.a <= fw && s.q - s.p <= fh; };
+  let k = k0;
+  if (!fits(k0)) {
+    // the span grows with k (a max of lines less a min of lines): the largest k that fits, by halving; never less than a tenth of the points' fit
+    let lo = 0, hi = k0;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    k = Math.max(lo, k0 / 10);
+  }
+  const b = span(k);
+  const T = { x: m.l + fw / 2 - (b.a + b.b) / 2, y: m.t + fh / 2 + (b.p + b.q) / 2 };
   const o = toInner(th, vp.w / 2, vp.h / 2, T.x, T.y);
   return { k, ox: o.x, oy: o.y };
 }
