@@ -7,7 +7,7 @@
  * С3: after the turn the whole drawing is inside the free part of the canvas (about the canvas's centre it left the screen).
  */
 import { describe, expect, it } from "vitest";
-import { nextQuarter, normAngle, sideUp } from "../src/modules/gutters/canvas/viewRotate";
+import { nextQuarter, northTurn, normAngle, sideUp } from "../src/modules/gutters/canvas/viewRotate";
 import { fitTurned, toOuter } from "../src/modules/gutters/canvas/outerTurn";
 
 const Q = Math.PI / 2;
@@ -52,5 +52,27 @@ describe("#4161: the compass turns the drawing round", () => {
         expect(s.y).toBeLessThanOrEqual(vp.h - m.b + 0.01);
       }
     }
+  });
+});
+
+// #4210: a long press on the compass — north up at once, the short way (Maps: its compass is north in one tap)
+describe("#4210: a long press on the compass — north up, the short way", () => {
+  const D = Math.PI / 180;
+  it("from any side or angle: north (0°), turning never more than 180°", () => {
+    for (const a of [-Q, Math.PI, Q, 50 * D, -30 * D, 179 * D, -179 * D, 3 * Math.PI, -5 * Q]) {
+      const to = northTurn(a);
+      expect(deg(to)).toBe(0);
+      expect(Math.abs(to - a)).toBeLessThanOrEqual(Math.PI + 1e-9);
+      expect(sideUp(to)).toBe("n");
+    }
+  });
+  it("the needle goes the short way: east on top (−90°) back clockwise by 90°, not on round by 270°", () => {
+    expect(northTurn(-Q)).toBeCloseTo(0);
+    expect(northTurn(-3 * Q)).toBeCloseTo(-2 * Math.PI); // after three presses: on to the full turn, 90° more
+    expect(northTurn(5 * Q)).toBeCloseTo(2 * Math.PI);
+  });
+  it("north already up: nothing to turn", () => {
+    expect(northTurn(0)).toBe(0);
+    expect(northTurn(2 * Math.PI)).toBeCloseTo(2 * Math.PI);
   });
 });
