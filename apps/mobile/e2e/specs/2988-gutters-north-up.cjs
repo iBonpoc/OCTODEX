@@ -1,6 +1,7 @@
 /**
- * e2e 2988 — #2988 (spec 33 П39, DS §19а): two fingers turn the drawing's view; «Север вверх» shows only while it is turned and one
- * press brings it back to 0° and goes. The turn is the view's only: the stored drawing is not changed. Every view.
+ * e2e 2988 — #2988 (spec 33 П39, DS §19а): two fingers turn the drawing's view; the compass stands while there is a line (#4161: also
+ * at 0°), and a press turns the view on to the next side counter-clockwise — from ~50° turned by the fingers that is north up again.
+ * The turn is the view's only: the stored drawing is not changed. Every view.
  * The fingers are CDP touches (as e2e 353's pinch): a mouse cannot turn. Finds things by testID; waits on what it checks.
  */
 const { skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");
@@ -36,7 +37,9 @@ exports.run = async (h) => {
   await fitAll(p);
   await until(async () => (await runs()) !== "[]", "the gutter is stored");
   const stored = await runs();
-  h.expect((await tid("draw-north").count()) === 0, "not turned: no «Север вверх»");
+  // #4161: the compass stands as soon as there is a line, north up
+  await tid("draw-north").waitFor({ timeout: 5000 });
+  h.expect(/север/.test((await tid("draw-north").getByRole("button").getAttribute("aria-label")) || ""), "not turned: the compass says north is on top");
 
   // two fingers about the middle turn ~50° (past the 10° threshold, clear of the 90° snap), then let go
   const mid = [b.x + b.width / 2, b.y + b.height / 2];
@@ -48,8 +51,7 @@ exports.run = async (h) => {
   for (let d = 4; d <= 52; d += 4) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(d) });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
-  await tid("draw-north").waitFor({ timeout: 5000 });
-  h.expect(true, "turned: «Север вверх» in the header");
+  h.expect(true, "turned: the compass in the corner");
   h.expect((await runs()) === stored, "the turn is the view's only: the stored gutter is the same");
   // on the canvas, not in the header: «Привязать» stays whole (review of #3014: «При…» at 390), the compass is under the header's row;
   // its words are measured (the text leaves) — the button itself is wider on the web: its touch zone (`press-hit-zone`, #3902) reaches past it on purpose
@@ -59,8 +61,8 @@ exports.run = async (h) => {
   h.expect(nb.y >= back.y + back.height, `the compass is under the header (${Math.round(nb.y)} ≥ ${Math.round(back.y + back.height)})`);
   await h.shot("turned");
 
+  // #4161: ~50° by the fingers, then a press — on counter-clockwise to the next side: north up again (the compass stays)
   await tid("draw-north").getByRole("button").click();
-  await tid("draw-north").waitFor({ state: "detached", timeout: 5000 });
-  h.expect(true, "«Север вверх» pressed: back to 0°, the button is gone");
+  await until(async () => /север/.test((await tid("draw-north").getByRole("button").getAttribute("aria-label")) || ""), "pressed: on to the next side — north on top again, the compass stays");
   h.expect((await runs()) === stored, "north up: the stored gutter is still the same");
 };

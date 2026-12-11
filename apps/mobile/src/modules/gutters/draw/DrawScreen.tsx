@@ -39,8 +39,8 @@ import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { fillStyle } from "@/ui/fill";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
-import { labelTurnDeg, toInner, toOuter, turned, turnPad } from "../canvas/outerTurn";
-import { nextQuarter, normAngle } from "../canvas/viewRotate";
+import { fitTurned, labelTurnDeg, toInner, toOuter, turned, turnPad } from "../canvas/outerTurn";
+import { nextQuarter, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
@@ -415,15 +415,24 @@ function DrawCanvas() {
     return [(q.x - live.tx.value) / k, (q.y - live.ty.value) / k];
   };
   /** «Север вверх» (spec 33 П39): back to 0° about the canvas's centre — the point at the centre stays (no shift is needed) */
-  /** #4161 (founder 10.12: «я на неё нажимал, и оно… крутило чертеж по кругу»): the compass turns the view on to the next side, clockwise,
-   *  about the canvas's centre — four presses bring north up again */
+  /** #4161 (founder 10.12: «я на неё нажимал, и оно… крутило чертеж по кругу»; leader's decisions 11.12 by the design- and crm-review): the
+   *  compass turns the view on to the next side, counter-clockwise (N → E → S → W at the top) — four presses bring north up again; the whole
+   *  drawing is fitted into the turned canvas (about the canvas's centre it left the screen), a tick, the toast names the side at the top.
+   *  Only the view turns: the drawing, its L / R and every PDF stay as they are */
   const turnNext = () => {
     const to = nextQuarter(live.r.value);
-    const end = normAngle(to);
+    const end = normAngle(to) || 0; // a full round gives −0: north is 0
+    const { drawing: d, size: s } = cur.current;
+    if (s.w > 0 && d.runs.length) {
+      touched.current = true; // the person's view now: it does not fit itself back unturned
+      setView(fitTurned(d.runs.flatMap((r) => [r.a, r.b]), s, freeInsets(), end));
+    }
     live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
       if (done) live.r.value = end;
     });
     setTurnRad(end);
+    haptics.selection();
+    toast.show(t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(end)}`) }));
   };
 
   // the latest values for gesture callbacks and the delayed save
@@ -2165,7 +2174,7 @@ function DrawCanvas() {
           value that turns the layer) and points to the drawing's north */}
       {drawing.runs.length ? (
         <View pointerEvents="box-none" style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
-          <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.northUp")} onPress={turnNext} /></View>
+          <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.turn", { side: t(`mod.gutters.draw.side.${sideUp(turnRad)}`) })} onPress={turnNext} /></View>
         </View>
       ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
