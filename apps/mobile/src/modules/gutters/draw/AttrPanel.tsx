@@ -24,7 +24,7 @@ import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
-import { MODULE_CHOICES, type Choices } from "../settings";
+import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
 import { dsMoreSet, dsRareShown } from "./attrShown";
 import { holdForOwnBad, markOwnBad } from "./ownBad";
@@ -323,7 +323,7 @@ export function RunKindPage({ run, onAttrs, ch = MODULE_CHOICES }: { run: DrawnR
   );
 }
 
-export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, brief }: { /** #4153: the questions of a new drawing — the kind, the size, the colour only */ brief?: boolean; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
+export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, brief, onKind }: { /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** #4153: the questions of a new drawing — the kind, the size, the colour only */ brief?: boolean; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
   const { t } = useI18n();
   const w = wallOf(ds.shape, ds.wall);
   const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
@@ -348,28 +348,49 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
         </>
       ) : (
       <>
-      {/* three fields in one row do not fit 390 (a value is cut to «2…», «1…»): «Вид» has its line, «Размер · Этаж» the next (v43 shows the three in one row;
-          the shared field has a padding the mock's has not — the words come first) */}
-      <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
-      <FieldRow>
-        <SizePick key={`${ds.id}.${ds.shape}`} testID="attr-ds-size" offered={ch.offer.dsSizes[ds.shape]} sizes={sizes} known={DS_SIZES[ds.shape]} label={dsSize} value={ds.size} read={(v) => readOwnDsSize(ds.shape, v)} hint={ds.shape === "round" ? "5″" : "3x5"} onSize={(size) => onAttrs({ size })} />
-        {/* its own storey (G2 #2465): the length of the pipe follows it; written only when it differs from the gutter's (rule 16) */}
-        {forNew ? (brief || MILL_ONLY.has(ds.material) ? null : <ColorPick a={ds} set={onAttrs} ch={ch} run={run} />) : <Choice label={t(k("story"))} testID="attr-ds-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(dsStoryShown(ds, runStory)) as "1"} onChange={(n) => onAttrs(dsStoryPatch(runStory, Number(n)))} />}
-      </FieldRow>
-      {/* #4153 design-review: «Как у gutter (White)» whole on 390 — in the questions of a new drawing the colour has a row of its own */}
-      {brief && !MILL_ONLY.has(ds.material) ? <ColorPick a={ds} set={onAttrs} ch={ch} run={run} /> : null}
-      {brief ? null : <>
-      {/* its own height in sight (#3090 п.4, review #3007: «Высота 10 ft» stood with no field, the field was under «Ещё»);
-          empty, it says the height by the storey; the line for a lower roof asks for «Своя высота» */}
-      <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} />
-      {forNew || ln.own || ln.stories !== 0 ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
+      {brief ? (
+        <>
+          {/* #4153: the questions of a new drawing — the kind, the size, the colour (unchanged by #4158) */}
+          <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
+          <FieldRow><DsSize ds={ds} onAttrs={onAttrs} ch={ch} /></FieldRow>
+          {/* #4153 design-review: «Как у gutter (White)» whole on 390 — in the questions of a new drawing the colour has a row of its own */}
+          {MILL_ONLY.has(ds.material) ? null : <ColorPick a={ds} set={onAttrs} ch={ch} run={run} />}
+        </>
+      ) : <>
+      {/* #4158 (founder 10.12: «в первую очередь меняем elbow или offset… потом этаж… внизу extension — сколько feet… а внизу уже вид»;
+          design- and crm-review 11.12): what is changed on site first — the elbows and offsets; then the storey and its own height in one
+          row; the bottom and the top; the bottom's length; the kind last — on a drawn one a page behind «Сменить вид ›» */}
       <Elbows ds={ds} onAttrs={onAttrs} rules={elbowRules} />
       <Offsets ds={ds} onAttrs={onAttrs} rules={elbowRules} />
+      {forNew ? <FieldRow><DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} /></FieldRow> : (
+        <>
+          <FieldRow>
+            {/* its own storey (G2 #2465): the length of the pipe follows it; written only when it differs from the gutter's (rule 16) */}
+            <Choice label={t(k("story"))} testID="attr-ds-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(dsStoryShown(ds, runStory)) as "1"} onChange={(n) => onAttrs(dsStoryPatch(runStory, Number(n)))} />
+            {/* its own height in sight (#3090 п.4): empty, it says the height by the storey */}
+            <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={auto} />
+          </FieldRow>
+          {ln.own || ln.stories !== 0 ? null : <View testID="attr-ds-length-line"><StatusChip status="warn" label={t(k("dsLenRoof"))} soft /></View>}
+        </>
+      )}
       {/* Низ · Верх: two short menus in one row (#3015) */}
       <FieldRow>
-      <Choice label={t(k("bottom"))} testID="attr-bottom" offered={ch.offer.bottoms} items={bottoms.map((b) => ({ key: b, label: t(k(`b.${b}`)), top: b === "none" }))} value={ds.bottom.kind} onChange={(kind) => onAttrs({ bottom: { ...ds.bottom, kind } })} />
+      <Choice label={t(k("bottom"))} testID="attr-bottom" offered={ch.offer.bottoms} items={bottoms.map((b) => ({ key: b, label: t(k(`b.${b}`)), top: b === "none" }))} value={ds.bottom.kind} onChange={(kind) => onAttrs({ bottom: bottomPicked(ds.bottom, kind, ch.ds.bottomLenFt) })} />
       <Choice label={t(k("head"))} testID="attr-head" items={DS_HEADS.map((h) => ({ key: h, label: t(k(`h.${h}`)), top: h === "none" }))} value={head} onChange={(h) => onAttrs({ head: h === "none" ? undefined : h, funnel: undefined })} />
       </FieldRow>
+      {BOTTOM_HAS_LEN.has(ds.bottom.kind) ? <FieldRow><BottomLen key={`${ds.id}.${ds.bottom.kind}`} ds={ds} onAttrs={onAttrs} /></FieldRow> : null}
+      {onKind && !forNew ? (
+        <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View>
+      ) : (
+        <>
+          <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
+          {/* «Для новых»: no storey — the colour takes its place, two short fields in one row (#3015) */}
+          <FieldRow>
+            <DsSize ds={ds} onAttrs={onAttrs} ch={ch} />
+            {forNew && !MILL_ONLY.has(ds.material) ? <ColorPick a={ds} set={onAttrs} ch={ch} run={run} /> : null}
+          </FieldRow>
+        </>
+      )}
       <More open0={dsMoreSet(ds, run)} id={ds.id} label={t(k("moreDs"))}>
         {forNew || MILL_ONLY.has(ds.material) ? null : <ColorPick a={ds} set={onAttrs} ch={ch} run={run} />}
         <Stock a={ds} set={onAttrs} ch={ch} />
@@ -429,6 +450,58 @@ function SizePick({ testID, sizes, known, value, offered, label, read, onSize, h
  * of feet, empty — by the storey (the line above says which). It was a menu of 16 lengths named «Длина». Read at once: a good
  * number (1–100 ft) goes in, anything else goes in nowhere and is said when the field is left (#3090 п.7); emptied — back to the storey.
  */
+/** the size of a downspout, «Свой» last (#2981); the sizes follow the shape */
+function DsSize({ ds, onAttrs, ch }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices }) {
+  const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
+  return <SizePick key={`${ds.id}.${ds.shape}`} testID="attr-ds-size" offered={ch.offer.dsSizes[ds.shape]} sizes={sizes} known={DS_SIZES[ds.shape]} label={dsSize} value={ds.size} read={(v) => readOwnDsSize(ds.shape, v)} hint={ds.shape === "round" ? "5″" : "3x5"} onSize={(size) => onAttrs({ size })} />;
+}
+
+/** «Длина extension / flex extension / drain, ft» (#4158, founder 10.12: «когда я выбираю внизу extension, то оно должно спросить, сколько feet»):
+ *  under «Низ» when the bottom has a length; whole inches in the drawing (the engine counts flex and drain by it) */
+function BottomLen({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void }) {
+  const { t } = useI18n();
+  const ft0 = ds.bottom.lengthIn ? Math.round((ds.bottom.lengthIn / 12) * 2) / 2 : null;
+  const [text, setText] = useState(ft0 === null ? "" : String(ft0));
+  const [bad, setBad] = useState(false);
+  useOwnBad("attr-bottom-len", bottomLenFt(text) === "bad", () => setBad(true));
+  const label = t(k("bottomLen"), { b: t(k(`b.${ds.bottom.kind}`)) });
+  return (
+    <View style={{ gap: space[1] }}>
+      <View testID="attr-bottom-len" style={{ gap: space[1] }}>
+        <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
+        <TextField
+          type="number" value={text} suffix="ft" label={label}
+          onChangeText={(v) => {
+            setText(v);
+            const n = bottomLenFt(v);
+            if (n === "bad") return;
+            setBad(false);
+            const { lengthIn: _l, ...rest } = ds.bottom;
+            onAttrs({ bottom: n === null ? rest : { ...rest, lengthIn: Math.round(n * 12) } });
+          }}
+          onBlurText={() => setBad(bottomLenFt(text) === "bad")}
+        />
+      </View>
+      {bad ? <View testID="attr-bottom-len-bad"><StatusChip status="warn" label={t(k("badBottomLen"))} soft /></View> : null}
+    </View>
+  );
+}
+
+/**
+ * «Вид downspout» (#4158, as «Вид gutter» #4154; design-review 11.12): the page behind «Сменить вид ›» of a drawn downspout — the kind
+ * by its tiles and the size (the sizes follow the shape), «only this downspout». Its edits are the window's draft.
+ */
+export function DsKindPage({ ds, onAttrs, ch = MODULE_CHOICES }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices }) {
+  const { t } = useI18n();
+  return (
+    <View testID="attr-ds-kind-page" style={{ gap: space[4] }}>
+      <T v="caption" tone="mut">{t("mod.gutters.win.kindHintDs")}</T>
+      <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
+      <FieldRow><DsSize ds={ds} onAttrs={onAttrs} ch={ch} /></FieldRow>
+    </View>
+  );
+}
+
 function DsLength({ ds, onAttrs, auto }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; /** what the empty field says: the height by the storey («По этажу: 10») */ auto: string }) {
   const { t } = useI18n();
   const [text, setText] = useState(ds.heightIn ? String(Math.round((ds.heightIn / 12) * 2) / 2) : "");

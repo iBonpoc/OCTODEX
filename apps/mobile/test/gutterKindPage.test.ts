@@ -17,12 +17,15 @@ describe("the gutter's window — kind as the title, the kind on a page (#4154, 
   it("С1. a drawn line: «Сменить вид ›» in place of the tiles; the «Для новых» windows and a new drawing keep the tiles (no onKind there)", () => {
     expect(panel).toMatch(/onKind && !forNew \? \(/);
     expect(screen).toMatch(/<RunAttrsView key=\{sel\.id\}[^\n]*onKind=\{\(\) => setKindPage\(true\)\}/);
-    expect(screen.match(/onKind=\{\(\) => setKindPage/g)).toHaveLength(1);
+    // #4158: a drawn downspout has its page too (its window — the only other one); «Для новых» and a new drawing have none
+    expect(screen.match(/onKind=\{\(\) => setKindPage/g)).toHaveLength(2);
+    expect(screen).toMatch(/<DsAttrsView key=\{sel\.id\}[^\n]*onKind=\{\(\) => setKindPage\(true\)\}/);
   });
   it("С2. the page: the sheet's «‹ Назад» on the phone, its own «‹» in the column; a new pick closes it", () => {
     expect(screen).toContain("onBack={kindPage ? () => setKindPage(false) : undefined}");
     expect(screen).toContain('testID="attr-kind-back"');
     expect(screen).toContain("useEffect(() => setKindPage(false), [selected, sheet]);");
-    expect(screen).toContain('const kindPage = kindPage0 && !!sel && "a" in sel;');
+    // #4158: a gutter or a downspout — but not the short window of a downspout just set down (it has no «Сменить вид ›»)
+    expect(screen).toContain('const kindPage = kindPage0 && !!sel && ("a" in sel || dsBrief !== sel.id);');
   });
 });
