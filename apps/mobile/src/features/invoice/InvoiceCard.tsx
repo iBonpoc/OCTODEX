@@ -213,7 +213,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
       main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
       second={second ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
       // #4093 п.б: the PDF — a round «PDF» at the pair's end (alone when no step is left: a paid invoice)
-      square={{ icon: "doc", a11y: t("pdf4093.open"), onPress: () => void pdf(), testID: "invoice-pdf" }}
+      square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: () => void pdf(), testID: "invoice-pdf" }}
     />
   );
   const body = (

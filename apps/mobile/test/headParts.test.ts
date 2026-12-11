@@ -32,6 +32,10 @@ describe("HeadSummary rule (DS §12.13 часть 4)", () => {
   it("nothing to show — no card", () => {
     expect(headSummaryParts({}).shown).toBe(false);
   });
+  it("#4093 п.б: the square alone (the document's «PDF» when no step is left) is still shown — never hidden with the steps", () => {
+    expect(headSummaryParts({ square: true })).toMatchObject({ shown: true, steps: "none", plate: false });
+    expect(headSummaryParts({ figure: "$772.36", square: true })).toMatchObject({ shown: true, plate: true, steps: "none" });
+  });
   it("one step alone, a pair with a second", () => {
     expect(headSummaryParts({ main: step }).steps).toBe("one");
     expect(headSummaryParts({ main: step, second: step }).steps).toBe("pair");
