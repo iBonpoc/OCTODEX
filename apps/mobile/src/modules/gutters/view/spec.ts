@@ -12,6 +12,7 @@ import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner }
 import { manyStories, storyOf, type Story } from "../canvas/scene";
 import { elbowCounts } from "../canvas/attrs";
 import { fmtLen, type LenFormat } from "../canvas/format";
+import { BOTTOM_HAS_LEN } from "../settings";
 import { partQty, partView } from "../prices";
 
 export interface SpecRun {
@@ -51,6 +52,8 @@ export interface SpecDs {
   color?: string;
   /** what is at its foot: extension, splash block… ("none" — nothing) */
   bottom: string;
+  /** #4218: the bottom's length — Extension / Flex extension / Drain only, whole inches > 0 (the crew cuts and lays it) */
+  bottomIn?: number;
   /** the downspout's length the engine counts for it (#1766: the fact, not only the drawing's numbers), inches */
   lengthIn: number;
 }
@@ -123,6 +126,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       ...(s.material ? { material: String(s.material) } : {}),
       ...(s.color ? { color: String(s.color) } : {}),
       bottom: String(s.bottom?.kind ?? "none"),
+      ...(bottomLenIn(s.bottom) ? { bottomIn: bottomLenIn(s.bottom) } : {}),
       // the downspout the engine counts: the wall's length and what bending on site eats (§2.2), before the estimate rounds it
       lengthIn: (md ? downspoutLengthIn(md, mRun.get(md.runId)?.story ?? story, rules) : story * rules.storyHeightIn + rules.dsExtensionIn) + fieldBendOf(s, rules).addedIn,
     };
@@ -164,8 +168,31 @@ export interface DsKindTotal {
   offsets: { lengthIn: number; qty: number }[];
   /** bent on site: a kind of its own (the same pipe with ready elbows is another row) */
   bent?: true;
-  bottoms: { kind: string; qty: number }[];
+  /** what is at the feet, by kind and length (#4218: «Extension 4′ × 2 · Extension 6′ × 1») */
+  bottoms: { kind: string; lengthIn?: number; qty: number }[];
 }
+/** #4218: a bottom's length the crew is told — the kinds with a length (`BOTTOM_HAS_LEN`), whole inches > 0, else none */
+export const bottomLenIn = (b: { kind?: string; lengthIn?: number } | undefined): number | undefined => {
+  const l = b && BOTTOM_HAS_LEN.has(b.kind as never) && typeof b.lengthIn === "number" && Number.isFinite(b.lengthIn) ? Math.round(b.lengthIn) : 0;
+  return l > 0 ? l : undefined;
+};
+/**
+ * The bottoms of a kind of downspout as the crew reads them (#4218, the crew's PDF and the review; design-review 11.12 — the name once,
+ * DS П7): «Downspout Extension: 4′ × 2 · 6′ × 1», the lengths up; one with no length — «Splash Block × 1» as before. A pair «4′ × 2» never
+ * breaks inside (no-break spaces), so a «·» does not hang at a line's end with the name repeated under it.
+ */
+export function bottomsText(nameOf: (kind: string) => string, bottoms: readonly { kind: string; lengthIn?: number; qty: number }[], fmt: LenFormat): string[] {
+  const NB = "\u00a0";
+  const out: string[] = [];
+  for (const kind of [...new Set(bottoms.map((b) => b.kind))]) {
+    const of = bottoms.filter((b) => b.kind === kind);
+    const long = of.filter((b) => b.lengthIn).sort((x, y) => x.lengthIn! - y.lengthIn!);
+    if (long.length) out.push(`${nameOf(kind)}: ${long.map((b) => `${fmtLen(b.lengthIn!, fmt).replace(/ /g, NB)}${NB}×${NB}${b.qty}`).join(" · ")}`);
+    for (const b of of.filter((x) => !x.lengthIn)) out.push(`${nameOf(kind)} × ${b.qty}`);
+  }
+  return out;
+}
+
 export function dsTotals(ds: readonly SpecDs[]): DsKindTotal[] {
   const out = new Map<string, DsKindTotal>();
   const add = <T extends { qty: number }>(list: T[], same: (x: T) => boolean, x: T) => {
@@ -181,7 +208,7 @@ export function dsTotals(ds: readonly SpecDs[]): DsKindTotal[] {
     g.lengthIn += d.lengthIn;
     for (const e of d.elbows) add(g.elbows, (x) => x.style === e.style, { style: e.style, qty: e.qty });
     for (const o of d.offsets) add(g.offsets, (x) => x.lengthIn === o.lengthIn, { lengthIn: o.lengthIn, qty: o.qty });
-    if (d.bottom !== "none") add(g.bottoms, (x) => x.kind === d.bottom, { kind: d.bottom, qty: 1 });
+    if (d.bottom !== "none") add(g.bottoms, (x) => x.kind === d.bottom && x.lengthIn === d.bottomIn, { kind: d.bottom, ...(d.bottomIn ? { lengthIn: d.bottomIn } : {}), qty: 1 });
   }
   return [...out.values()];
 }

@@ -52,7 +52,7 @@ import { totalShown } from "./totalShown";
 import { dsLine, PART_WORDS, partName, partQty, partView, sizeText } from "../prices";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { LinkSheet } from "../draw/LinkSheet";
-import { dsNumbers, dsTotals, measureSpec, partGroups } from "./spec";
+import { bottomsText, dsNumbers, dsTotals, measureSpec, partGroups } from "./spec";
 import { drawingPdfHtml, drawingPdfName } from "./drawingPdf";
 import { shopFileName, shopHtml, shopJob, shopPagePt, shopSheets } from "./shop";
 import { openShopPdf, saveShopPdf } from "./shop/savePdf";
@@ -533,7 +533,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
               const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.material ? { material: g.material } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
               const how = [
                 dsLine(t, { shape: g.shape, ...(g.bent ? { bent: true } : {}), elbows: g.elbows, offsets: g.offsets }),
-                ...g.bottoms.map((b) => `${PART_WORDS.has(b.kind) ? t(`mod.gutters.pr.p.${b.kind}` as DictKey) : word(`mod.gutters.attr.b.${b.kind}`, b.kind)} × ${b.qty}`),
+                ...bottomsText((kind) => (PART_WORDS.has(kind) ? t(`mod.gutters.pr.p.${kind}` as DictKey) : word(`mod.gutters.attr.b.${kind}`, kind)), g.bottoms, fmt),
               ].filter(Boolean).join(" · ");
               const n0 = g.ns[0]!;
               return (
