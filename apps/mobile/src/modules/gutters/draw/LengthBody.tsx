@@ -16,7 +16,7 @@ import { Icon, Press, T } from "@/ui/primitives";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Menu } from "@/ui/overlays";
 import { Card, Divider, ListRow, RowView } from "@/ui/surfaces";
-import { badFields, FIELDS_OF, ftInText, inchesDone, isMetric, lenText, lenVals, marksOf, normFrac, readVals, valsMm, valsOfMarks, type LenField, type LenVals } from "./lenFields";
+import { badFields, blankVals, FIELDS_OF, ftInText, inchesDone, isMetric, lenText, lenVals, marksOf, normFrac, readVals, valsMm, valsOfMarks, type LenField, type LenVals } from "./lenFields";
 import { measureAfterKeyboard } from "./afterKeyboard";
 import { feetResetsRest } from "./lengthEntry";
 import { MM_SCALE, SIXTEENTHS_SCALE, SIXTEENTHS_SCALE_IN, SPAN, Tape as TapeStrip } from "./Tape";
@@ -85,7 +85,7 @@ function UnitPick({ unit, onUnit, testID }: { unit: LenUnit; onUnit: (u: LenUnit
  * The state of the fields: the unit, what is typed, what it reads as. `start` — the length the fields start from; `firstOpen` — the
  * window right after drawing (new feet wipe the guessed inches, #2434); `onUnit` — the unit picked (#3919: the canvas remembers it).
  */
-function useLenEntry({ start, unit0, firstOpen, onUnit }: { start: number; unit0: LenUnit; firstOpen: boolean; onUnit?: (u: LenUnit) => void }) {
+function useLenEntry({ start, unit0, firstOpen, onUnit, blankOk = false }: { start: number; unit0: LenUnit; firstOpen: boolean; onUnit?: (u: LenUnit) => void; /** #4163: every field emptied is no mistake — the gutter's window takes the line's own length back */ blankOk?: boolean }) {
   const [unit, setUnit] = useState<LenUnit>(unit0);
   const [vals, setVals] = useState<LenVals>(() => lenVals(start, unit0));
   // the length in hand, exact (#922): what the fields show until one is edited; a unit picked shows THIS length
@@ -99,7 +99,9 @@ function useLenEntry({ start, unit0, firstOpen, onUnit }: { start: number; unit0
   const [at, setAt] = useState<LenField>(FIELDS_OF[unit0][0]);
   const fields = FIELDS_OF[unit];
   const read = readVals(vals, unit);
-  const hint = read.bad && (read.bad !== "frac" || fracLeft) ? read.bad : null;
+  /** #4163: the fields emptied by hand (the gutter's window only) — not a wrong length: the line's own one again */
+  const blank = blankOk && edited.current && blankVals(vals, unit);
+  const hint = !blank && read.bad && (read.bad !== "frac" || fracLeft) ? read.bad : null;
   /** the good length the fields hold now (null — a wrong one is typed) */
   const good = edited.current ? read.len : canon.current;
   const lastLen = useRef(start);
@@ -142,7 +144,7 @@ function useLenEntry({ start, unit0, firstOpen, onUnit }: { start: number; unit0
   const pull = (m: number) => { edited.current = true; restTouched.current = true; setFracLeft(false); setVals(valsOfMarks(m, unit)); };
   const metric = isMetric(unit);
   const marks = metric && edited.current && Number.isFinite(valsMm(vals, unit)) && read.len !== null ? valsMm(vals, unit) : marksOf(lastLen.current, unit);
-  return { unit, vals, fields, read, hint, good, lastLen: lastLen.current, edited: edited.current, canon: canon.current, at, setAt, focusN, focus, pickUnit, take, type, leaveFrac, pull, marks, metric };
+  return { unit, vals, fields, read, hint, blank, good, lastLen: lastLen.current, edited: edited.current, canon: canon.current, at, setAt, focusN, focus, pickUnit, take, type, leaveFrac, pull, marks, metric };
 }
 type LenEntry = ReturnType<typeof useLenEntry>;
 
@@ -150,7 +152,7 @@ type LenEntry = ReturnType<typeof useLenEntry>;
  * The body: the title with the unit's menu, the fields, the line under them, the tape. `id` — the testIDs' start («quick-length»,
  * «attr-length»); `onLast` — the last field's return key; `autoFocus` — the first field takes the focus (the window, not the column).
  */
-function LengthBody({ e, id, title, onLast, autoFocus, barID }: { e: LenEntry; id: string; title: React.ReactNode; onLast: () => void; autoFocus: boolean; barID: string }) {
+function LengthBody({ e, id, title, onLast, autoFocus, barID, note }: { e: LenEntry; id: string; title: React.ReactNode; onLast: () => void; autoFocus: boolean; barID: string; /** #4163: the quiet line under the fields when nothing else stands there — «Длина с чертежа — наберите замер рулеткой» */ note?: string }) {
   const { t } = useI18n();
   const short = useWindowDimensions().height < SHORT_WINDOW;
   const { unit, fields, hint, metric } = e;
@@ -202,6 +204,8 @@ function LengthBody({ e, id, title, onLast, autoFocus, barID }: { e: LenEntry; i
           <View testID={`${id}-bad`}><FieldError text={t(k(`len.bad.${hint}`))} /></View>
         ) : unit === "in" && e.read.len !== null ? (
           <View testID={`${id}-in-eq`}><T v="caption" tone="mut">{t(k("len.inEq"), { len: ftInText(e.read.len) })}</T></View>
+        ) : note ? (
+          <View testID={`${id}-note`}><T v="caption" tone="mut">{note}</T></View>
         ) : null}
       </View>
       <TapeStrip
@@ -246,6 +250,8 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
   // #3929: a unit picked after typing moves the typed length into `canon` — it is still the one typed, not the drawn one
   const typedNow = e.edited ? e.read.len : e.canon !== drawn ? e.canon : null;
   useEffect(() => { onTyped?.(typedNow); }, [typedNow]); // eslint-disable-line react-hooks/exhaustive-deps -- reports the value only
+  /** #4163: the fields hold the line's own length (nothing typed, none by tape before) — said under them */
+  const fromDrawing = run.lengthIn === undefined && typedNow === null;
   const keep = () => {
     const n = e.take();
     if (n === null) return false;
@@ -256,18 +262,18 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
     if (keep()) onDone();
   };
   const barID = barOf("qlen", run.id);
-  const mw = { m: t(k("unit.m")), cm: t(k("unit.cm")), mm: t(k("unit.mm")) };
   return (
     // the body scrolls, the buttons stay under it in view (the input window gives it its room — InputWindow `scroll={false}`)
     <View testID="quick-length" style={{ gap: space[3], flexShrink: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
-        <LengthBody e={e} id="quick-length" title={<T v="heading" w="semibold" style={{ flexShrink: 1 }}>{t(k("quickTitle"))}</T>} onLast={apply} autoFocus barID={barID} />
-        {/* «По рисунку» in the unit picked — metric in m/cm/mm, never feet (#3883); with «Ещё свойства ›» one group of rows (rule 12, design-review №7) */}
-        <Card style={{ paddingVertical: 0, gap: 0 }}>
-          <View testID="quick-length-drawn"><ListRow title={t(k("drawnLabel"))} right={<T v="body" tabular>{lenText(drawn, e.unit, mw)}</T>} /></View>
-          {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away; a wrong entry — the hint shows (crm-review №7) */}
-          {onMore ? <><Divider /><View testID="quick-length-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={() => { if (keep()) onMore(); }} /></View></> : null}
-        </Card>
+        <LengthBody e={e} id="quick-length" title={<T v="heading" w="semibold" style={{ flexShrink: 1 }}>{t(k("quickTitle"))}</T>} onLast={apply} autoFocus barID={barID} note={fromDrawing ? t(k("drawnNote")) : undefined} />
+        {/* spec 72 §4 (#3300): right after drawing — the length only; the rest of the gutter's window one row away; a wrong entry — the hint shows (crm-review №7).
+            #4163 (founder 10.12: «надпись по рисунку — что она значит?»): no row «По рисунку 14′ 8″» repeating the fields — the line under them says it */}
+        {onMore ? (
+          <Card style={{ paddingVertical: 0, gap: 0 }}>
+            <View testID="quick-length-more"><ListRow title={t("mod.gutters.win.more")} chevron onPress={() => { if (keep()) onMore(); }} /></View>
+          </Card>
+        ) : null}
       </ScrollView>
       <RowView style={{ gap: space[2], justifyContent: "space-between" }}>
         <View testID="quick-length-cancel"><Button label={t(k("quickCancel"))} variant="ghost" onPress={onCancel} /></View>
@@ -281,17 +287,25 @@ export function QuickLength({ run, onLength, onDone, onCancel, start, fmt = "fti
 /** the column's fields: written at once — a good length that is not the run's goes in (v43: no «Применить», the window's «Сохранить» keeps it) */
 function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRun; cur: number; unit0: LenUnit; onUnit?: (u: LenUnit) => void; onLength: (lengthIn: number | null) => void; own: React.MutableRefObject<number | null> }) {
   const { t } = useI18n();
-  const e = useLenEntry({ start: cur, unit0, firstOpen: false, onUnit });
+  const e = useLenEntry({ start: cur, unit0, firstOpen: false, onUnit, blankOk: true });
   useEffect(() => {
-    if (e.good === null || e.good === cur) return;
+    if (e.blank || e.good === null || e.good === cur) return;
     own.current = e.good;
     onLength(e.good);
   }, [e.good]); // eslint-disable-line react-hooks/exhaustive-deps -- writes the length typed only
+  // #4163 (the button «По рисунку» is gone — its way back): the fields emptied take the length by hand away — the line's own length
+  // again; the fields stay empty under the finger (refilled, they would fight the next number typed), the line under them says it
+  useEffect(() => {
+    if (!e.blank || run.lengthIn === undefined) return;
+    own.current = drawnLengthIn(run);
+    onLength(null);
+  }, [e.blank]); // eslint-disable-line react-hooks/exhaustive-deps -- answers the fields emptied only
+  const fromDrawing = run.lengthIn === undefined && (!e.edited || e.blank);
   const barID = barOf("alen", run.id);
   const done = () => Keyboard.dismiss();
   return (
     <>
-      <LengthBody e={e} id="attr-length" title={<T v="caption" tone="mut" w="semibold" style={{ flexShrink: 1 }}>{t(k("length"))}</T>} onLast={done} autoFocus={false} barID={barID} />
+      <LengthBody e={e} id="attr-length" title={<T v="caption" tone="mut" w="semibold" style={{ flexShrink: 1 }}>{t(k("length"))}</T>} onLast={done} autoFocus={false} barID={barID} note={fromDrawing ? t(k("drawnNote")) : undefined} />
       <Bar e={e} barID={barID} onLast={done} />
     </>
   );
@@ -299,12 +313,12 @@ function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRu
 
 /**
  * The length in the gutter's window (#3913): the same body as the length window — the unit's menu, the fields of the unit, the tape
- * with its value red under the centre; every good change goes in at once; «По рисунку» puts the drawn one back (a length by hand only).
+ * with its value red under the centre; every good change goes in at once; the fields emptied put the line's own length back (#4163:
+ * no button «По рисунку» — it changed nothing to be seen; under the fields «Длина с чертежа — наберите замер рулеткой» says which).
  * The unit is the canvas's (#3919): picked here or in the length window, the other opens in it. Another length from outside («Назад»,
- * a dragged end, «По рисунку») — the fields start again from it.
+ * a dragged end) — the fields start again from it.
  */
 export function ColumnLength({ run, onLength, fmt = "ftin", unit, onUnit }: { run: DrawnRun; onLength: (lengthIn: number | null) => void; /** the company's format of lengths */ fmt?: LenFormat; /** #3919: the unit picked on this canvas (none — the company's) */ unit?: LenUnit | null; onUnit?: (u: LenUnit) => void }) {
-  const { t } = useI18n();
   const cur = run.lengthIn ?? drawnLengthIn(run);
   // the length this column just wrote: the fields already show it (retyping must not start them again)
   const own = useRef<number | null>(null);
@@ -317,11 +331,9 @@ export function ColumnLength({ run, onLength, fmt = "ftin", unit, onUnit }: { ru
     own.current = null;
     setGen((g) => g + 1);
   }, [cur]);
-  const taped = run.lengthIn !== undefined;
   return (
     <View style={{ gap: space[2] }} testID="attr-length">
       <ColumnFields key={`${run.id}.${gen}`} run={run} cur={cur} unit0={unit ?? fmt} onUnit={onUnit} onLength={onLength} own={own} />
-      {taped ? <View testID="attr-length-reset"><Button label={t(k("reset"))} size="sm" variant="ghost" onPress={() => onLength(null)} /></View> : null}
     </View>
   );
 }

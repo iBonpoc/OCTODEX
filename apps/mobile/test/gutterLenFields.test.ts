@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fmtMetric, fracText, ftInText, inchesDone, lenText, lenVals, marksOf, mmParts, normFrac, parseFrac, readVals, valsOfMarks } from "../src/modules/gutters/draw/lenFields";
+import { blankVals, fmtMetric, fracText, ftInText, inchesDone, lenText, lenVals, marksOf, mmParts, normFrac, parseFrac, readVals, valsOfMarks } from "../src/modules/gutters/draw/lenFields";
 
-// #3319 (founder 09.12 «да», mock-up v3; #3883 — a field in metric too, «По рисунку» in m/cm/mm)
+// #3319 (founder 09.12 «да», mock-up v3; #3883 — a field in metric too, the lengths in m/cm/mm)
 describe("the fraction typed by digits", () => {
   it("reads 3/16, 3\\16, 1/2, 0 and empty", () => {
     expect(parseFrac("3/16")).toBe(3);
@@ -73,7 +73,7 @@ describe("what is wrong — named, «Применить» waits", () => {
   });
 });
 
-describe("«По рисунку» and the tape say the unit picked — metric never in feet (#3883)", () => {
+describe("the tape and the lengths say the unit picked — metric never in feet (#3883)", () => {
   it("lenText", () => {
     expect(lenText(10085 / 25.4, "m")).toBe("10 m 8 cm 5 mm");
     expect(lenText(105 / 25.4, "cm")).toBe("10 cm 5 mm");
@@ -113,5 +113,23 @@ describe("the wrong field's frame (#3920)", () => {
     expect(badFields("len", "ftin")).toEqual(["ft", "in", "frac"]);
     expect(badFields("len", "mm")).toEqual(["mm"]);
     expect(badFields(null, "ftin")).toEqual([]);
+  });
+});
+
+// #4163 (the button «По рисунку» is gone — its way back): every field of the unit emptied is no wrong length but «the line's own one»
+describe("the fields emptied — the line's own length again (#4163)", () => {
+  it("blank only when every field of the unit is empty (spaces too)", () => {
+    expect(blankVals({ ft: "", in: "", frac: "" }, "ftin")).toBe(true);
+    expect(blankVals({ ft: " ", in: "", frac: "" }, "ftin")).toBe(true);
+    expect(blankVals({ ft: "", in: "6", frac: "" }, "ftin")).toBe(false);
+    expect(blankVals({ ft: "0", in: "", frac: "" }, "ftin")).toBe(false);
+    expect(blankVals({ in: "", frac: "" }, "in")).toBe(true);
+    expect(blankVals({ m: "", cm: "", mm: "" }, "m")).toBe(true);
+    expect(blankVals({ mm: "12" }, "mm")).toBe(false);
+    // a field of another unit does not count: only the unit's own fields
+    expect(blankVals({ ft: "3", mm: "" }, "mm")).toBe(true);
+  });
+  it("what the fields read when empty is a wrong length — so the window must ask blankVals first", () => {
+    expect(readVals({ ft: "", in: "", frac: "" }, "ftin").bad).not.toBeNull();
   });
 });
