@@ -880,6 +880,23 @@ export function setStoryChain(d: Drawing, id: string, story: Story): Drawing {
   return { ...d, runs, downspouts };
 }
 
+/**
+ * «Вернуть» of a series of «Эт» (#4156, code-review №1): the storeys the series changed go back on the drawing as it is NOW — what was
+ * drawn or edited after the series stays (as `restoreRemoved` keeps it for «Удалено»). The same drawing back when nothing is to undo.
+ */
+export function restoreStories(now: Drawing, before: Drawing, after: Drawing): Drawing {
+  const was = new Map(before.runs.map((r) => [r.id, r.attrs.story] as const));
+  const runIds = new Set(after.runs.filter((r) => was.has(r.id) && was.get(r.id) !== r.attrs.story).map((r) => r.id));
+  const dsWas = new Map(before.downspouts.map((s) => [s.id, s.story]));
+  const dsIds = new Set(after.downspouts.filter((s) => dsWas.has(s.id) && dsWas.get(s.id) !== s.story).map((s) => s.id));
+  if (!runIds.size && !dsIds.size) return now;
+  return {
+    ...now,
+    runs: now.runs.map((r) => (runIds.has(r.id) ? { ...r, attrs: { ...r.attrs, story: was.get(r.id)! } } : r)),
+    downspouts: now.downspouts.map((s) => (dsIds.has(s.id) ? { ...s, story: dsWas.get(s.id) } : s)),
+  };
+}
+
 /** how many downspouts stand at another height «по этажу» after a change of storeys (#4156, design-review (а)): the toast says so */
 export function dsHeightsChanged(before: Drawing, after: Drawing): number {
   const runStory = (d: Drawing, runId: string) => Number(d.runs.find((r) => r.id === runId)?.attrs.story) || 1;

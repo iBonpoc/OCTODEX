@@ -50,7 +50,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, setStoryChain, dsHeightsChanged, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -1373,7 +1373,8 @@ function DrawCanvas() {
       return;
     }
     const s0 = storySeries.current;
-    const goOn = !!s0 && s0.id === id && s0.after === d && toast.showing(s0.toast);
+    // an open draft of the window (820/1280: the column beside the canvas) ends the series — its own step must not mix with it (code-review №2)
+    const goOn = !!s0 && s0.id === id && s0.after === d && toast.showing(s0.toast) && !winRef.current;
     const before = goOn ? s0!.before : d;
     const runStory = (rid: string) => storyOf(d.runs.find((r) => r.id === rid)?.attrs.story);
     const n = run ? nextStoryOf(storyOf(run.attrs.story)) : nextStoryOf(storyOf(dsStoryShown(ds!, runStory(ds!.runId))));
@@ -1390,7 +1391,8 @@ function DrawCanvas() {
       t(ds ? "mod.gutters.draw.storyDs" : lines > 1 ? "mod.gutters.draw.storyChain" : "mod.gutters.draw.storyRun", { n, m: lines }),
       ...(taller ? [t("mod.gutters.draw.storyDsHeight", { k: taller })] : []),
     ].join(" · ");
-    const tid = toast.show(text, localUndo(() => commit(before, cur.current.drawing, true)), goOn ? { grow: s0!.toast } : undefined);
+    // «Вернуть» takes the storeys of the series back and keeps what was drawn after it (code-review №1)
+    const tid = toast.show(text, localUndo(() => { const now = cur.current.drawing; commit(restoreStories(now, before, after), now, true); }), goOn ? { grow: s0!.toast } : undefined);
     storySeries.current = { id: id!, before, after, toast: tid };
   };
   /** how far the toolbar is dragged by its grip, px */
