@@ -15,7 +15,7 @@
  * Finds things by testID; waits on what it checks.
  */
 // the demo company's data on the phone: the module's slice DB.moduleData.gutters (spec 33 П21)
-const { skipLength, closeDsMenu, savedOnce, enableGutters, pressUndo } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, savedOnce, enableGutters, pressUndo, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 // #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
@@ -84,9 +84,9 @@ exports.run = async (h) => {
   const x1 = b.x + b.width * 0.7;
   await stroke([x0, y], [x1, y]);
   await waitFor(async () => (await count("line")) === 1, "one run drawn");
-  // one storey: the label is the length alone (no «· эт 1», founder 12.11, #1275)
-  await waitFor(async () => (await labels()).some((t) => /^\d+(′|″)/.test(t) && !/эт/.test(t)), "its label: the length alone (one storey)");
-  h.expect(/^Gutter · [^·]+$/.test((await tid("draw-selected").innerText()).trim()), "the new run is picked: «Gutter · <length>», no «эт 1» with one storey (#1666)");
+  // one storey: the label is the number and the length (no «· эт 1», founder 12.11, #1275; the number — #4159)
+  await waitFor(async () => (await labels()).some((t) => /^№\s1 · \d+(′|″)/.test(t) && !/эт/.test(t)), "its label: «№ 1 · <length>» (one storey)");
+  h.expect(/^Gutter №\u00a01 · [^·]+$/.test((await tid("draw-selected").innerText()).trim()), "the new run is picked: «Gutter № 1 · <length>», no «эт 1» with one storey (#1666)");
   h.expect((await tid("draw-empty-help").count()) === 0, "the empty hint is gone");
 
   // a second run from near its end: sticks to it → a corner, more $
@@ -103,7 +103,7 @@ exports.run = async (h) => {
   await h.shot("hint");
   await p.mouse.click((x0 + x1) / 2, y + 3);
   await closeDsMenu(p);
-  await waitFor(async () => (await count("circle")) === 1, "a downspout on the run");
+  await waitFor(async () => (await count(DS_MARK)) === 1, "a downspout on the run");
   await waitFor(async () => (await tid("draw-hint").count()) === 0, "the hint is gone once the downspout is there");
   h.expect((await tid("draw-next").count()) === 0, "a downspout is there: the next step is the estimate, no line");
   h.expect((await labels()).includes("D1"), "the downspout is «D1» on the canvas");
@@ -126,16 +126,16 @@ exports.run = async (h) => {
 
   // delete → «Отменить»
   await tid("draw-delete").getByRole("button").click();
-  await waitFor(async () => (await count("line")) === 1 && (await count("circle")) === 0, "the run and its downspout are gone");
+  await waitFor(async () => (await count("line")) === 1 && (await count(DS_MARK)) === 0, "the run and its downspout are gone");
   // the toast ignores a tap in its first moment (src/ui/toastArm.ts: the second tap of a double tap is not «Отменить»)
   await p.waitForTimeout(600);
   await p.getByTestId("toast-undo").locator("visible=true").last().click();
-  await waitFor(async () => (await count("line")) >= 2 && (await count("circle")) === 1, "«Отменить» brings them back");
+  await waitFor(async () => (await count("line")) >= 2 && (await count(DS_MARK)) === 1, "«Отменить» brings them back");
   // the canvas's own «назад» / «вперёд»
   await tid("draw-undo").getByRole("button").click();
-  await waitFor(async () => (await count("circle")) === 0 && (await count("line")) === 1, "«Назад» = the delete again");
+  await waitFor(async () => (await count(DS_MARK)) === 0 && (await count("line")) === 1, "«Назад» = the delete again");
   await tid("draw-redo").getByRole("button").click();
-  await waitFor(async () => (await count("circle")) === 1, "«Вперёд» beside «Назад» (founder 09.11)");
+  await waitFor(async () => (await count(DS_MARK)) === 1, "«Вперёд» beside «Назад» (founder 09.11)");
 
   // «Выбрать» is gone (#687): an end is no longer moved by a quick drag (handles on the picked gutter's ends — #682);
   // a drag on from a free end grows the gutter — e2e 212
@@ -194,7 +194,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-next"]'), null, { timeout: 3000 });
   h.expect((await tid("draw-next").count()) === 0, "the downspout tool is on: no «what next» line");
   await p.mouse.click(b2.x + b2.width * 0.47, yy + 3);
-  await waitFor(async () => (await count("circle")) === 1, "a downspout");
+  await waitFor(async () => (await count(DS_MARK)) === 1, "a downspout");
   await savedOnce(p); // saved into the phone (no cloud mark any more, #1274)
   await waitFor(async () => ((await stored())?.elements.length ?? 0) === 2, "the store has both (written to the phone)");
   const s = await stored();
@@ -206,5 +206,5 @@ exports.run = async (h) => {
   await h.shot("saved");
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await waitFor(async () => (await count("line")) === 1 && (await count("circle")) === 1, "after a reload the drawing is back");
+  await waitFor(async () => (await count("line")) === 1 && (await count(DS_MARK)) === 1, "after a reload the drawing is back");
 };

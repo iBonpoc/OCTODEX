@@ -33,8 +33,8 @@ exports.run = async (h) => {
   await tid("draw-summary").waitFor({ timeout: 5000 });
   // the toolbar at the bottom here (the chips under a toast only then); a side toolbar is not this spec's
   const tb0 = await box("draw-toolbar");
-  const chips0 = await box("draw-chips-block");
-  h.expect(chips0.y + chips0.height <= tb0.y + 1, "the chips stand over the toolbar (a bottom toolbar)");
+  const chipsDrawn = await box("draw-chips-block");
+  h.expect(chipsDrawn.y + chipsDrawn.height <= tb0.y + 1, "the chips stand over the toolbar (a bottom toolbar)");
   const caps0 = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)}`; }).join(" "));
 
   // a toast: «Удалить End Cap» from the end's window
@@ -43,6 +43,13 @@ exports.run = async (h) => {
   await canvasAt(p, at[0], at[1]);
   await doubleTap(p, at[0], at[1]);
   await tid("end-sheet").waitFor({ timeout: 5000 });
+  // the chips «before» the toast are measured here, not right after the line is drawn (CHECKS §9 №165): the bubble «Зажмите конец или угол…»
+  // (`hint` "move", once per opening, when a gutter is first picked) stands in the chips' block until a tap — whether it was up after the line
+  // depends on the machine's speed (the length window's close clears it, or comes before it); the first tap of the double tap has cleared it
+  // now, and the end picked is what stays picked under the toast
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 3000 })
+    .catch(() => h.expect(false, "the bubble «Зажмите конец…» is gone after a tap on the canvas"));
+  const chips0 = await box("draw-chips-block");
   await tid("end-cap-off").click();
   await sheetGone(p);
   await tid("toast").waitFor({ timeout: 5000 });

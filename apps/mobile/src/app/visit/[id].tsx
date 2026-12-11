@@ -10,7 +10,7 @@ import { jobProfit, useStore, visitContext } from "@/data/store";
 import { canSeeProfit } from "@/nav/roles";
 import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
-import type { PaymentMethod } from "@/data/types";
+import type { PaymentMethod, Photo } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { CancelNotifySheet, CancelVisitSheet, WhenWho } from "@/features/VisitForm";
 import { NotesBlock } from "@/features/NotesBlock";
@@ -34,7 +34,7 @@ import { SignaturePad } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
 import { PhotoStrip } from "@/features/PhotoStrip";
 import type { PickedPhoto } from "@/data/photoShrink";
-import { canAddItem, canEditVisitItems, checklistGate, visitSettings } from "@/features/checklist";
+import { canAddItem, canEditVisitItems, checklistGate, photoStageOf, visitSettings } from "@/features/checklist";
 import { ChecklistCard, ChecklistEditor, MissingSheet } from "@/features/VisitChecklist";
 import { OfficeLocation, TechLocation, useConsentQuestion } from "@/features/LocationParts";
 import { Button, IconButton, TextField } from "@/ui/controls";
@@ -99,7 +99,8 @@ export default function VisitScreen() {
   // «Завершить» at work: the client's signature is the end of the work — the body turns to the signature pad
   const [signing, setSigning] = useState(false);
   // «Камера»: the photos of this step in a sheet (before — on site, after — at work)
-  const [camera, setCamera] = useState(false);
+  // #4185: the camera sheet opens in a stage — the row button by the step (photoStageOf: at work «во время»), «Снять» in «Не заполнено» in «после»
+  const [camera, setCamera] = useState<Photo["kind"] | null>(null);
   // v2 макет 4: the note square of the button row and the access pill open their sheets; the timer's «⌃» folds the checklist
   const [notesOpen, setNotesOpen] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
@@ -149,6 +150,8 @@ export default function VisitScreen() {
   const stWord = problem === "late" ? t("v2799.lateFor", { d: duration(lateMinutes(v)) }) : t(st.label);
   const before = v.photos.filter((p) => p.kind === "before");
   const after = v.photos.filter((p) => p.kind === "after");
+  // #4185: shots of the work in progress — their own block; they never count toward a minimum
+  const during = v.photos.filter((p) => p.kind === "during");
   // #1431 «Повторить»: a photo the cloud did not take is sent again from this phone
   const retryPhoto = (pid: string) => toast.show(store.online ? t("photoUp.retried") : t("offline.queued"), store.retryPhoto(v.id, pid));
   // the photos the cloud did not take, on a step where the strips are not shown (before the work, after the signature)
@@ -167,9 +170,9 @@ export default function VisitScreen() {
     toast.show(queuedHint() ?? msg, undo);
   };
   const removePhoto = (photoId: string) => toast.show(queuedHint() ?? t("photo.deleted"), store.removePhoto(v.id, photoId));
-  const addPhoto = (kind: "before" | "after") => (uri?: string, small?: true) => toast.show(queuedHint() ?? t("toast.photo"), store.addPhoto(v.id, kind, uri && small ? { uri, small } : uri));
+  const addPhoto = (kind: Photo["kind"]) => (uri?: string, small?: true) => toast.show(queuedHint() ?? t("toast.photo"), store.addPhoto(v.id, kind, uri && small ? { uri, small } : uri));
   // #1558: not made anew yet — kept on this phone as «preparing» (the original never sent), the phone tries again by itself
-  const addPreparing = (kind: "before" | "after") => (got: Extract<PickedPhoto, { preparing: unknown }>) => toast.show(queuedHint() ?? t("photoUp.prep.toast"), store.addPhoto(v.id, kind, got));
+  const addPreparing = (kind: Photo["kind"]) => (got: Extract<PickedPhoto, { preparing: unknown }>) => toast.show(queuedHint() ?? t("photoUp.prep.toast"), store.addPhoto(v.id, kind, got));
   const sign = (path: string) => {
     haptic();
     setSigning(false);
@@ -319,7 +322,7 @@ export default function VisitScreen() {
   const photoStep = v.step === "on_site" || v.step === "working";
   const onCreate = (k: string) => {
     const m = makes.find((x) => x.id === k);
-    if (m?.act === "photo") return photoStep ? setCamera(true) : toast.show(t("proto.visit.cameraLater"));
+    if (m?.act === "photo") return photoStep ? setCamera(photoStageOf(v)) : toast.show(t("proto.visit.cameraLater"));
     if (m?.href) router.push(m.href as never);
   };
 
@@ -457,7 +460,7 @@ export default function VisitScreen() {
         testID="visit-summary"
         pairTestID="visit-step-pair"
         main={{ label: step.label, outline: step.outline, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
-        second={photoStep && !signing ? { label: v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore"), onPress: () => setCamera(true), testID: "visit-camera" } : null}
+        second={photoStep && !signing ? { label: v.step === "working" ? t("c4185.during") : t("visit.photosBefore"), onPress: () => setCamera(photoStageOf(v)), testID: "visit-camera" } : null}
         square={noteSquare}
       />
       {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
@@ -630,6 +633,19 @@ export default function VisitScreen() {
             <PhotoStrip photos={before} onAdd={addPhoto("before")} onAddPreparing={addPreparing("before")} onRemove={removePhoto} onRetry={retryPhoto} />
           </View>
         ) : null}
+        {photoStep && !signing && (v.step === "working" || during.length) ? (
+          <View testID="visit-photos-during" style={{ gap: space[2] }}>
+            <SectionTitle title={t("c4185.photosDuring")} />
+            <PhotoStrip
+              photos={during}
+              onAdd={v.step === "working" ? addPhoto("during") : undefined}
+              onAddPreparing={v.step === "working" ? addPreparing("during") : undefined}
+              onRemove={removePhoto}
+              onRetry={retryPhoto}
+              onMoveAfter={v.step === "working" ? (id) => toast.show(t("c4185.moved"), store.setPhotoStage(v.id, id, "after")) : undefined}
+            />
+          </View>
+        ) : null}
         {v.step === "working" && !signing ? (
           <View testID="visit-photos-after" style={{ gap: space[2] }}>
             <SectionTitle title={t("visit.photosAfter")} />
@@ -667,11 +683,11 @@ export default function VisitScreen() {
           ))}
         </View>
       </Sheet>
-      <MissingSheet v={v} missing={gate.missing} open={!!ask} step={ask?.step ?? "sign"} onFill={() => setAsk(null)} onSkip={skipAndGo} />
-      <Sheet visible={camera && photoStep} onClose={() => setCamera(false)} title={t("proto.visit.photos")}>
+      <MissingSheet v={v} missing={gate.missing} open={!!ask} step={ask?.step ?? "sign"} onFill={() => setAsk(null)} onSkip={skipAndGo} onShootAfter={() => { setAsk(null); setCamera("after"); }} />
+      <Sheet visible={!!camera && photoStep} onClose={() => setCamera(null)} title={t("proto.visit.photos")}>
         <View testID="visit-camera-sheet" style={{ gap: space[3] }}>
-          <SectionTitle title={v.step === "working" ? t("visit.photosAfter") : t("visit.photosBefore")} />
-          <PhotoStrip photos={v.step === "working" ? after : before} onAdd={addPhoto(v.step === "working" ? "after" : "before")} onAddPreparing={addPreparing(v.step === "working" ? "after" : "before")} onRemove={removePhoto} onRetry={retryPhoto} />
+          <SectionTitle title={t(camera === "after" ? "visit.photosAfter" : camera === "during" ? "c4185.photosDuring" : "visit.photosBefore")} />
+          <PhotoStrip photos={camera === "after" ? after : camera === "during" ? during : before} onAdd={addPhoto(camera ?? "before")} onAddPreparing={addPreparing(camera ?? "before")} onRemove={removePhoto} onRetry={retryPhoto} />
         </View>
       </Sheet>
       <Sheet visible={noShow} onClose={() => setNoShow(false)} title={t("noShow.title")}>

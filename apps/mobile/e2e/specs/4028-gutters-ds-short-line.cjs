@@ -1,10 +1,10 @@
 /**
  * e2e 4028 — #4028 / #4035 (founder 09.12: «предупреждение… сверху, но не на 2 строчки»; «нельзя закрыть… может быть, там старый даунспот»):
  * a downspout taken off — at that moment only the toast «Удалено · Вернуть», no warning; after it the warning on ONE line (44) at the top;
- * «Так задумано» — the warning goes, the decision is kept on the gutter (`checkOk`), «Вернуть» brings the warning back. Every view.
+ * «Всё верно» — the warning goes, the decision is kept on the gutter (`checkOk`), «Вернуть» brings the warning back. Every view.
  * Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // about the automatic downspouts (the runner switches them off for the others)
@@ -36,11 +36,11 @@ exports.run = async (h) => {
 
   // the downspout taken off: the toast «Удалено · Вернуть», and no warning with it
   await tid("draw-tool-line").getByRole("button").click();
-  const mark = (await svg().locator("circle").evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
+  const mark = (await svg().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
   await p.mouse.click(mark[0], mark[1]);
   await tid("draw-delete").getByRole("button").click();
   await dsCount(0);
-  await p.getByRole("button", { name: "Вернуть" }).locator("visible=true").first().waitFor({ timeout: 3000 });
+  await p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first().waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("draw-ds-short").count()) === 0, "at the moment of deletion — only the toast, no warning");
   await h.shot("at-delete");
 
@@ -54,19 +54,20 @@ exports.run = async (h) => {
   h.expect(/Не хватает downspout/.test(await warn.innerText()), "it says «Не хватает downspout»");
   await h.shot("warning");
 
-  // «Так задумано»: on the phone in «⋯», from 820 a word in the line
+  // «Всё верно»: on the phone in «⋯», from 820 a word in the line
   const more = tid("draw-ds-short-more");
   if ((await more.count()) > 0) {
     await more.getByRole("button").click();
     await p.getByTestId("draw-ds-short-dismiss").locator("visible=true").first().click();
   } else await tid("draw-ds-short-dismiss").getByRole("button").click();
   await warn.first().waitFor({ state: "detached", timeout: 5000 });
-  await until((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run" && (e.attrs?.checkOk || []).some((x) => x.startsWith("ds_short:"))), KEY, "«Так задумано» kept on the gutter");
+  await until((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run" && (e.attrs?.checkOk || []).some((x) => x.startsWith("ds_short:"))), KEY, "«Всё верно» kept on the gutter");
   h.expect((await els()).filter((e) => e.kind === "downspout").length === 0, "no downspout was put");
   await h.shot("kept");
 
   // «Вернуть» on its toast: the decision off the gutter — the warning is back
-  await p.getByRole("button", { name: "Вернуть" }).locator("visible=true").first().click();
+  // #4211 put «Повернуть чертёж…» on the compass: «Вернуть» by its exact name, or the compass is pressed (CHECKS §9 №163)
+  await p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first().click();
   await until((k) => !((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run" && (e.attrs?.checkOk || []).some((x) => x.startsWith("ds_short:"))), KEY, "«Вернуть» takes the decision off");
   await warn.waitFor({ timeout: 9000 });
 };

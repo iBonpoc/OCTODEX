@@ -4,12 +4,14 @@
  * Filters: Всё · Действия · Заметки · Звонки. Amounts only for roles that see job money (canSeeProfit); the technician
  * sees the events of his job without sums. Private notes of others are left out.
  */
-import type { DB, Role, Visit } from "@/data/types";
+import type { DB, Photo, Role, Visit } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import type { IconKey } from "@/ui/primitives";
 import { findJob } from "@/data/jobs";
 import { docLanguageFor } from "@/data/people";
 import { tFor } from "@/i18n/translate";
+import { photoStageOf } from "@/features/checklist";
+import { onVisit } from "@/features/visitStatus";
 import { canSeeProfit } from "@/nav/roles";
 
 export type JobHistoryFilter = "all" | "action" | "note" | "call";
@@ -87,4 +89,21 @@ export function lateSms(db: DB, customerId: string | undefined): string {
   const tc = tFor(docLanguageFor(db, { customerId }));
   const c = db.customers.find((x) => x.id === customerId);
   return tc("rw3519.lateSms", { name: (c?.name ?? "").split(" ")[0] ?? "", company: db.company?.name ?? "" });
+}
+
+/**
+ * #4140 (crm- and design-review of the plan; lead of shift 33): «＋ → Добавить фото» on a job — where it goes.
+ *  - the next open visit is on site or at work AND the one looking is on it — the camera at once, the shot into that visit, «до» or
+ *    «после» by `photoStageOf` (the one rule of the visit's own sheet and the store) — 2 taps instead of 4;
+ *  - another's visit (the office) or a visit not yet started — the visit opens, as before (the office never fills a technician's
+ *    «после» minimum by one tap; before the work there are no photos yet);
+ *  - no open visit — the job's «Фото».
+ * Pure: the visit and who is looking in, the way out.
+ */
+export type JobPhotoTarget = { to: "camera"; visitId: string; kind: Photo["kind"] } | { to: "visit"; visitId: string } | { to: "photos" };
+
+export function jobPhotoTarget(next: Visit | undefined, me: string | null | undefined): JobPhotoTarget {
+  if (!next) return { to: "photos" };
+  if ((next.step === "on_site" || next.step === "working") && onVisit(next, me)) return { to: "camera", visitId: next.id, kind: photoStageOf(next) };
+  return { to: "visit", visitId: next.id };
 }

@@ -41,6 +41,8 @@ exports.run = async (h) => {
   await stroke([b.x + b.width * 0.08, y], [b.x + b.width * 0.4, y]);
   await tid("quick-length").waitFor({ timeout: 5000 });
 
+  // #4163: the fields hold the line's own length — the line under them says it
+  h.expect(/^Длина с чертежа/.test((await tid("quick-length-note").innerText()).trim()), "#4163: «Длина с чертежа» under the fields");
   await field("quick-length-ft").fill("41");
   await field("quick-length-in").fill("1");
   // #3319 (#3883): metric has fields too — m · cm · mm, cm · mm, one mm field; inches — inches · fraction
@@ -54,7 +56,8 @@ exports.run = async (h) => {
   await waitFor(async () => (await vals(["cm", "mm"])) === "1252|2", "in centimetres: 1252 cm 2 mm");
   await pickUnit("мм");
   await waitFor(async () => (await vals(["mm"])) === "12522", "in millimetres: one field, 12522");
-  h.expect(/По рисунку\s*[\d,]+ мм/.test(await tid("quick-length-drawn").innerText()), "«По рисунку» in mm, not in feet (#3883)");
+  // #4163: typed — no «Длина с чертежа» in any unit (the row «drawn: 12 522 мм» repeating the fields is gone)
+  h.expect((await tid("quick-length-note").count()) === 0 && (await tid("quick-length-drawn").count()) === 0, "#4163: typed — no note, no drawn row");
   await pickUnit("дюймы");
   await waitFor(async () => (await vals(["in", "frac"])) === "493|", "in inches: 493");
   await waitFor(async () => /= 41′ 1″/.test(await tid("quick-length-in-eq").innerText()), "under the inches: = 41′ 1″");

@@ -6,6 +6,13 @@
  */
 exports.run = async (h) => {
   const p = h.page;
+  // #4199: the demo's j3 has its own lines now — this check starts from a job WITHOUT lines (as the demo was), so they are cleared
+  const emptyJ3 = async () => {
+    const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    raw.db.jobLines = (raw.db.jobLines ?? []).filter((l) => l.jobId !== "j3");
+    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, amountCents: 42000 } : j));
+    await h.seed("octo.db.v5", raw);
+  };
   await h.go("/reports/owed");
   // DS (#2350): a phone — the header is the crumb (the title is the report, «‹» goes back to the list of reports); 820/1280 —
   // the trail «Где вы» over it, its last crumb the report
@@ -22,6 +29,8 @@ exports.run = async (h) => {
   h.expect((await back.getByRole("button", { name: "Назад: Отчёты", exact: true }).locator("visible=true").count()) === 1, "the parent is the list of reports");
   await h.shot("crumb");
 
+  await h.go("/job/j3");
+  await emptyJ3();
   await h.go("/job/j3");
   await p.getByTestId("job-screen-sections-overview").locator("visible=true").click();
   await p.waitForTimeout(300);

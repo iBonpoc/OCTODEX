@@ -17,3 +17,15 @@ export function recordOver(title: string, kind: string, ...rest: (string | undef
   if (!k || title.trim().toLocaleLowerCase().startsWith(k.toLocaleLowerCase())) return undefined;
   return recordLine(k, ...rest);
 }
+
+/**
+ * #4102 п.2 (crm-review 11.12): a record whose number is said nowhere else on its screen (the job: «Номер» left its «⋯») — as
+ * `recordOver`, but a name that starts with the kind word and does not carry the number («Работа по крыше») keeps the number alone
+ * («JOB-0012»): the kind word is not said twice, the number is never lost.
+ */
+export function recordOverKeepNumber(title: string, kind: string, number?: string | null): string | undefined {
+  const over = recordOver(title, kind, number);
+  if (over) return over;
+  const n = (number ?? "").trim();
+  return n && !title.toLocaleLowerCase().includes(n.toLocaleLowerCase()) ? n : undefined;
+}

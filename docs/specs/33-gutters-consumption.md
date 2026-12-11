@@ -275,11 +275,12 @@
 | `coil_reserve` | runs, reserveFt | Coil reserve |
 | `bend_in_place` | elbows, offsets, perBendIn, addIn | Bent-in-place elbows |
 | `ds_round_up` | lengthIn, stepFt, roundedFt | Rounding up of downspout |
-| `ds_sticks` | downspouts, lengthIn, stickIn, shared, sticks | Downspout sticks |
+| `ds_sticks` | downspouts, lengthIn, stickIn, shared, sticks, extensionIn (#4190: inches of extension in the sticks, only when > 0) | Downspout sticks |
 | `slip_joints` | sections, sectionIn, joints | Slip joints |
 | `outlet_per_ds` | downspouts | Outlet |
 | `endcap_free_end` | side, ends | End cap |
 | `splash_guard_inside` | corners | Splash guard |
+| `splash_guard_outlet` | outlets | Splash guard (на нижнем gutter под outlet без downspout, #4197) |
 | `expansion_joint` | runs, lengthIn, everyIn, joints | Expansion joint |
 | `guard_pieces` | runs, coveredIn, pieceIn, pieces | Guard pieces |
 | `adapter_per_bottom` | part, bottoms | Drain adapter, rain chain adapter (по одному на низ «drain» и на цепь) |
@@ -351,6 +352,30 @@
 | 19 | Один пункт «Набор для пайки», внутри состав по отдельности | М3–М6: в смете и заказе — **одна строка «Soldering kit»** (`soldering_kit`, 1 на заказ с пайкой); под ней состав (припой N lb, флюс, газ, абразив, сода) серыми строками с числами; цена — у набора (демо), состав — для закупки и проверки. В «Добавлено расчётом» — тот же набор с раскрытием | д: медный заказ → 1 `soldering_kit` + состав в `why.params`; без пайки — нет |
 
 Новые коды `why.rule`: `haul_per_job` {jobs}, `soldering_kit` {solderLb, fluxCans, gasCylinders, abrasivePacks, soda}, `section_round_up` {lengthIn, stepFt, ft}. Прототип #1757 — правки основателя по холсту и окну Gutter ведёт Gutters №22; «Куда уходит вода» — список вместо значков (§3 окон).
+
+### 2.16. Труба под extension — в палки (#4190, К1; этап 0 и «да» руководителя смены 33 11.12.2026 — вариант (а), Gutters №22)
+Откуда: crm-reviewer при #4158 — extension в жизни = нижнее колено + отрезок той же трубы; с #4193 у extension есть длина (`bottom.lengthIn`, по умолчанию 4 ft), но она нигде не считалась.
+
+**Что есть (проверено кодом).** Черновик заказа поставщику ядра — строки сметы (`features/purchaseOrders.ts` `draftsForJob`; у Gutters нет `purchaseLines`): труба там — строка сметы `ds.*` (ft), extension — 1 шт. (`bottom.extension`, use both). Палки `dsstick.*` (use purchase) идут в лист «Заказ материалов» поставщику (MO-1, en, `view/shop/schedules.ts` `orderRows`), в «Состав замера» («N × 10′ lengths») и в плашку «футы трубы». `rules.dsExtensionIn` («Добавлять к каждому downspout») — запас трубы каждого downspout (смета, крепёж, палки).
+
+**Оспаривание.**
+| № | Утверждение | Вывод | Почему |
+|---|---|---|---|
+| 1 | «Футы extension — в заказ поставщику» = в черновик заказа | **поправляем** | черновик заказа — строки сметы; футы туда — только через смету клиента (клиент платит трубу поверх штуки extension) — слово основателя (вопрос задаёт руководитель); без ответа смета как сейчас |
+| 2 | Футы extension двойным счётом с `dsExtensionIn` | **оспорено** | палки уже включают `dsExtensionIn`; футы extension — свой кусок по введённой длине. Компания, которая раньше ставила запас под extension через `dsExtensionIn`, может его теперь снять — подсказка в настройках не делается (не взято) |
+| 3 | Extension — отдельный кусок в палках | **поправляем** (Plan, code-review) | одним куском с трубой своего downspout: так верно при гибе по месту (extension — продолжение той же трубы) и при «не склеивать остатки» (под extension режется свой остаток; отдельным куском было бы завышение) |
+
+**Решение (а).** Смета клиента, черновик заказа ядра, строка `ds.*`, стыки, крепёж, штука extension, `dsExtensionIn` — не меняются. В палки трубы своего вида длина extension идёт вместе с трубой этого downspout (`pipeIn + extension`); extension другого цвета (задан руками; `toMeasurement` ставит цвет downspout) — в палки вида с цветом низа. В причине `ds_sticks` — `downspouts` (только downspout) и `extensionIn` (дюймы extension, только > 0, §2.13). Лист «Заказ материалов» и «Состав замера» пишут «в т.ч. 4 ft под extension» (иначе футы трубы и палки не сходятся). `GUTTER_PARTS_VERSION` 11: строки сметы те же — «Расчёт изменился» не появляется; уже отправленный лист — файл через «Поделиться», в приложении не хранится и задним числом не меняется; заново построенный лист работы, где extension с длиной, покажет больше палок.
+
+**Не взято (задачи):** extension длиннее палки (до 20 ft) — лишний стык не в заклёпках/герметике (меняет смету); PDF бригады «Extension 4′ × 2» (длина низа в `SpecDs`).
+
+**Сценарии.**
+- **С1.** ДАНО downspout 10 ft, extension 4 ft, палка 10′. КОГДА посчитан замер. ТОГДА палок 2 (было 1); строки сметы, стыки, крепёж, extension 1 шт. — те же; причина: downspouts 1, extensionIn 48 (`gutterParts.test.ts` #4190 С1).
+- **С2.** ДАНО два таких downspout. КОГДА остатки склеиваются / нет. ТОГДА палок 3 / 4; downspout 100″ + extension 20″ при «не склеивать» — 1 палка (С2).
+- **С3.** ДАНО extension без длины или 0; splash block, flex, drain. КОГДА посчитан замер. ТОГДА палки как раньше (С3).
+- **С4.** ДАНО extension цвета brown у белого downspout. КОГДА посчитан замер. ТОГДА палки белого — как без extension, палка brown — 1 «для заказа» (С4).
+- **С5.** ДАНО downspout «Только снять» или «Только outlet» с extension 4 ft. КОГДА посчитан замер. ТОГДА палок под extension нет (С5).
+- **С6.** ДАНО С1. КОГДА построен лист «Заказ материалов» / открыт «Состав замера». ТОГДА у палок «10' sticks · incl. 4 ft for extension» / «в т.ч. 4 ft под extension» (`gutterStickExt.test.ts`).
 
 ### 2.10. «Обновить прайс» (#1783) — не в этой спеке
 Это импорт цен (фото/PDF) и ручная правка цены расходника — отдельный чат, спека 53 (руководитель №13, 16.11). Здесь только что есть сейчас:

@@ -7,7 +7,7 @@
  * - a draft the previous version kept on the phone (M4b, device-wide, no owner) is forgotten, never moved in.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, savedOnce, enableGutters } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, savedOnce, enableGutters, DS_MARK } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const OLD = "octo.mod.gutters.draft.v1";
 
@@ -54,7 +54,7 @@ exports.run = async (h) => {
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click(b.x + b.width * 0.47, y + 3);
   await closeDsMenu(p);
-  await waitFor(async () => (await svg().locator("circle").count()) === 1, "a downspout");
+  await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout");
   await savedOnce(p); // saved into the phone (no cloud mark any more, #1274)
   await waitFor(() => !!idInUrl(), "the address names the measurement");
   const m1 = idInUrl();
@@ -63,7 +63,7 @@ exports.run = async (h) => {
   h.expect(d1.measurements.length === 1 && d1.measurements[0].id === m1 && d1.measurements[0].status === "draft", `one draft measurement (${JSON.stringify(d1.measurements)})`);
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await waitFor(async () => (await runs()) === 1 && (await svg().locator("circle").count()) === 1, "a reload opens it again");
+  await waitFor(async () => (await runs()) === 1 && (await svg().locator(DS_MARK).count()) === 1, "a reload opens it again");
   await h.shot("first");
 
   // a new canvas: a second measurement of its own
@@ -85,7 +85,7 @@ exports.run = async (h) => {
 
   // the first opens by its id with its own drawing
   await openCanvas(`?m=${m1}`);
-  await waitFor(async () => (await runs()) === 1 && (await svg().locator("circle").count()) === 1, "the first measurement's drawing");
+  await waitFor(async () => (await runs()) === 1 && (await svg().locator(DS_MARK).count()) === 1, "the first measurement's drawing");
   await h.shot("reopened");
 
   // a draft the previous version kept on the phone (device-wide, no owner): forgotten, never moved into the company

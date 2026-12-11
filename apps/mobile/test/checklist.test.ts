@@ -141,10 +141,11 @@ describe("unit:checklistFor — the snapshot that comes into a new visit (§5)",
 });
 
 describe("unit:checklistGate — the stage of an item's photo (§11.5 №27)", () => {
-  it("before work — «before», from work on — «after»", () => {
+  it("before work — «before», at work — «during» (#4185), after the signature — «after»", () => {
     expect(photoStageOf({ step: "on_site" })).toBe("before");
-    expect(photoStageOf({ step: "working" })).toBe("after");
+    expect(photoStageOf({ step: "working" })).toBe("during");
     expect(photoStageOf({ step: "signed" })).toBe("after");
+    expect(photoStageOf({ step: "paid" })).toBe("after");
   });
 });
 
@@ -299,5 +300,18 @@ describe("jobChecklistVisit", () => {
     expect(jobChecklistVisit({ visits }, "sales", "j")).toBeUndefined();
     expect(jobChecklistVisit({ visits: [mk("started", "2026-11-09T09:00:00Z", "working"), mk("done", "2026-11-10T09:00:00Z", "paid")] }, "director", "j")).toBeUndefined();
     expect(jobChecklistVisit({ visits }, "director", "none")).toBeUndefined();
+  });
+});
+
+describe("#4185: a shot «во время» counts toward no minimum", () => {
+  it("before 1, during 3, after 0 — «after» is still missing; «before» counts only «before»", () => {
+    const shots: Photo[] = [{ id: "b0", kind: "before" }, ...Array.from({ length: 3 }, (_, i) => ({ id: `d${i}`, kind: "during" as const }))];
+    const g = checklistGate(visit({ photos: shots }), { ...S, minPhotosBefore: 2, minPhotosAfter: 1 });
+    expect(g.missing.photosAfter).toBe(1);
+    expect(g.missing.photosBefore).toBe(1);
+  });
+  it("one «after» among the «during» closes the «after» minimum", () => {
+    const g = checklistGate(visit({ photos: [{ id: "d0", kind: "during" }, { id: "a0", kind: "after" }, { id: "b0", kind: "before" }] }), S);
+    expect(g.missing.photosAfter).toBe(0);
   });
 });

@@ -5,6 +5,13 @@
  */
 exports.run = async (h) => {
   const p = h.page;
+  // #4199: the demo's j3 has its own lines now — this check starts from a job WITHOUT lines (as the demo was), so they are cleared
+  const emptyJ3 = async () => {
+    const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    raw.db.jobLines = (raw.db.jobLines ?? []).filter((l) => l.jobId !== "j3");
+    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, amountCents: 42000 } : j));
+    await h.seed("octo.db.v5", raw);
+  };
   const tab = async (name) => {
     await p.getByRole("tab", { name, exact: true }).locator("visible=true").click(); await p.waitForTimeout(300);
   };
@@ -16,6 +23,8 @@ exports.run = async (h) => {
     await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(500);
   };
 
+  await h.go("/job/j3");
+  await emptyJ3();
   await h.go("/job/j3");
   await tab("Обзор");
   await line("5", "100");

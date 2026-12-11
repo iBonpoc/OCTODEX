@@ -542,7 +542,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
         photos: files
           .filter((f) => f.visit_id === v.id && f.kind === "photo")
           .map((f): Photo => ({
-            id: s(f.id), kind: f.stage === "after" ? "after" : "before", uri: undefined,
+            // #4185: «during» is its own stage (the server has always kept it) — not «before», or it would count toward the «before» minimum
+            id: s(f.id), kind: f.stage === "after" || f.stage === "during" ? f.stage : "before", uri: undefined,
             // the server knows only «failed», not why: the phone that sent it keeps its reason (keepPhotoLocal)
             ...(f.upload_status === "failed" ? { upload: { failed: "refused" as const, at: s(f.created_at) } } : {}),
           })),

@@ -149,7 +149,8 @@ describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () =
   it("in the column the square is not a line of its own", () => expect(f).not.toMatch(/second && square \? <View style=\{\{ alignSelf: "flex-start" \}\}>/));
   it("the places that were «equal» by their variants say it", () => {
     const read = (p: string) => readFileSync(join(__dirname, "..", "src", ...p.split("/")), "utf8");
-    expect(read("ui/objectHeader.tsx")).toMatch(/\n\s+equal\n/);
+    // #4102 п.3: the header's panel has one «⌃ Свернуть» at most (the long contacts panel) — no pair, nothing to make «equal»
+    expect(read("ui/objectHeader.tsx")).not.toMatch(/second=\{p\.onEdit/);
     expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(2);
     expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
     // #4015 PR 7б: the visit's pair is the head's summary now — the visit says `outline`, the summary's rule makes it «equal»

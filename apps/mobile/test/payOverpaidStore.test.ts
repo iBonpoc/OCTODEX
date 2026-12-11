@@ -92,16 +92,16 @@ describe("unit:payOverpaidStore — #1995", () => {
     expect(after.payments.length).toBe(before.payments.length);
     expect(after.invoices.find((i) => i.id === "i1")!.paidCents).toBe(before.invoices.find((i) => i.id === "i1")!.paidCents);
   });
-  it("С2. ДАНО счёт 1 840, оплачено 600. КОГДА «Принять оплату». ТОГДА записан платёж ровно на остаток 1 240, счёт оплачен", async () => {
-    const r = await open((d) => ({ ...d, invoices: d.invoices.map((i) => (i.id === "i1" ? { ...i, paidCents: 60000 } : i)) }));
+  it("С2. ДАНО счёт 680, оплачено 200. КОГДА «Принять оплату». ТОГДА записан платёж ровно на остаток 480, счёт оплачен", async () => {
+    const r = await open((d) => ({ ...d, invoices: d.invoices.map((i) => (i.id === "i1" ? { ...i, paidCents: 20000 } : i)) }));
     const before = valueOf(r).db;
     const n = before.payments.length;
     valueOf(r).payInvoice("i1", "cash");
     await settle();
     const after = valueOf(r).db;
     expect(after.payments.length).toBe(n + 1);
-    expect(after.payments.find((x) => x.invoiceId === "i1" && !before.payments.some((y) => y.id === x.id))!.amountCents).toBe(124000);
-    expect(after.invoices.find((i) => i.id === "i1")!.paidCents).toBe(184000);
+    expect(after.payments.find((x) => x.invoiceId === "i1" && !before.payments.some((y) => y.id === x.id))!.amountCents).toBe(48000);
+    expect(after.invoices.find((i) => i.id === "i1")!.paidCents).toBe(68000);
   });
   it("С3. ДАНО депозитный счёт 342, оплачено 100 (смета e5, работа j1). КОГДА «Принять депозит». ТОГДА платёж ровно на остаток 242", async () => {
     const r = await open((d) => ({ ...d, invoices: d.invoices.map((i) => (i.id === "i5" ? { ...i, paidCents: 10000 } : i)) }));

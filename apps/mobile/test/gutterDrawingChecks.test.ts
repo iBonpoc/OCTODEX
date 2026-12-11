@@ -5,6 +5,9 @@
 import { describe, expect, it } from "vitest";
 import { drawingChecks, shownHints, unmarkOk, waterChains, dropOver, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
 import { findCorners, toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
+import { ru } from "../src/i18n/ru";
+import { en } from "../src/i18n/en";
+import { es } from "../src/i18n/es";
 
 const run = (id: string, a: P, b: P, attrs: Partial<DrawnRun["attrs"]> = {}, extra: Partial<DrawnRun> = {}): DrawnRun =>
   ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum", story: 1, ...attrs }, ...extra }) as DrawnRun;
@@ -178,5 +181,107 @@ describe("unit:gutterDrawingChecks — «Так задумано» (С5)", () =>
     expect(drawingChecks(none).map((x) => x.code)).toEqual(["no_ds"]);
     const one = d([run("r1", [0, 0], [360, 0]), run("r2", [0, 100], [360, 100])], [ds("d1", "r1", 0)]);
     expect(shownHints(one).map((x) => [x.code, x.runIds])).toEqual([["no_ds", ["r2"]]]);
+  });
+});
+
+// #4163 (founder 10.12: «что делает, когда я нажимаю „так задумано“?»): one decision word in the whole app — the drawing's hints, the
+// banner «Не хватает downspout» and the DS's compact banner say the same; «соединить углом?» asked with no button to answer (→ #4212)
+describe("#4163 — the words of the hints", () => {
+  const dicts = { ru, en, es } as unknown as Record<string, Record<string, string>>;
+  it("the decision is one word everywhere, and it is not «Так задумано»", () => {
+    for (const [lang, d] of Object.entries(dicts)) {
+      expect(d["mod.gutters.check.ok"], lang).toBe(d["ds.banner.dismiss"]);
+      expect(d["mod.gutters.check.okDone"], lang).toContain(d["mod.gutters.check.ok"]!.toLowerCase());
+    }
+    expect(ru["mod.gutters.check.ok" as keyof typeof ru]).toBe("Всё верно");
+  });
+  it("a hint asks for no step it has no button for («соединить углом?», «Добавить downspout?»)", () => {
+    expect(ru["mod.gutters.check.near_corner" as keyof typeof ru]).not.toMatch(/соединить/i);
+    expect(en["mod.gutters.check.near_corner" as keyof typeof en]).not.toMatch(/join/i);
+    expect(es["mod.gutters.check.near_corner" as keyof typeof es]).not.toMatch(/unir/i);
+    // the row of a hint says the finding in two lines at most on 390 (GroupRow wrap, DS §8 #4168; #4149 — never cut): no tail question
+    expect(ru["mod.gutters.check.far_ds" as keyof typeof ru]).not.toMatch(/Добавить/);
+    expect(en["mod.gutters.check.far_ds" as keyof typeof en]).not.toMatch(/Add/);
+    expect(es["mod.gutters.check.far_ds" as keyof typeof es]).not.toMatch(/Añadir/);
+  });
+  it("the length's old words are gone: no «По рисунку», a line under the fields instead", () => {
+    for (const d of Object.values(dicts)) {
+      for (const k of ["mod.gutters.attr.reset", "mod.gutters.attr.quickDrawn", "mod.gutters.attr.drawnLabel", "mod.gutters.check.hintWeb"]) expect(d[k], k).toBeUndefined();
+      expect(d["mod.gutters.attr.drawnNote"]).toBeTruthy();
+    }
+  });
+});
+
+// #4177 (spec 79 §5.5, С12–С16): a corner of two gutters of a different kind — said, never fixed; the estimate takes the first one's
+describe("unit:gutterDrawingChecks — corner_mixed (С12–С16)", () => {
+  const ks = run("r1", [0, 0], [240, 0], { profile: "k", size: "5" });
+  const hr = (id = "r2", attrs: Partial<DrawnRun["attrs"]> = {}) => run(id, [240, 0], [240, 240], { profile: "half_round", size: "6", ...attrs });
+  const mixed = (x: Drawing, kept = false) => drawingChecks(x, 40, kept).filter((h) => h.code === "corner_mixed");
+  const dss = [ds("d1", "r1", 0), ds("d2", "r2", 240)];
+
+  it("С12: K-Style 5″ ↔ Half Round 6″ at a corner — one hint, first in the list; the corner's ends; kept on the least id", () => {
+    const x = d([ks, hr()], dss);
+    const all = drawingChecks(x);
+    expect(all[0]).toEqual(expect.objectContaining({ code: "corner_mixed", runIds: ["r1", "r2"], ends: [1, 0], holder: "r1" }));
+    expect(mixed(x)).toHaveLength(1);
+  });
+  it("С12: one profile, another size (5″ ↔ 6″) — a hint too", () => {
+    expect(mixed(d([ks, run("r2", [240, 0], [240, 240], { profile: "k", size: "6" })], dss))).toHaveLength(1);
+  });
+  it("С14: «Всё верно» keeps it away; the second gutter's size changed — a new place, the hint is back", () => {
+    const x = d([ks, hr()], dss);
+    const kept = markOk(x, mixed(x)[0]!);
+    expect(mixed(kept)).toEqual([]);
+    expect(mixed(kept, true)).toHaveLength(1);
+    const resized: Drawing = { ...kept, runs: kept.runs.map((r) => (r.id === "r2" ? { ...r, attrs: { ...r.attrs, size: "5" } } : r)) };
+    expect(mixed(resized)).toHaveLength(1);
+    // the same kind back — the old mark keeps it away again (as far_ds)
+    expect(mixed({ ...resized, runs: kept.runs })).toEqual([]);
+  });
+  it("С15: no hint — one kind; another storey; ends split on both sides; a gutter that only comes off; a gutter with no size", () => {
+    expect(mixed(d([ks, run("r2", [240, 0], [240, 240], { profile: "k", size: "5" })], dss))).toEqual([]);
+    expect(mixed(d([ks, hr("r2", { story: 2 })], dss))).toEqual([]);
+    expect(mixed(d([run("r1", [0, 0], [240, 0], { openEnds: { b: true } }), hr("r2", { openEnds: { a: true } })], dss))).toEqual([]);
+    expect(mixed(d([ks, hr("r2", { install: false })], dss))).toEqual([]);
+    expect(mixed(d([ks, hr("r2", { size: undefined })], dss))).toEqual([]);
+  });
+  it("С16: the key is the gutters (sorted), their ends and kinds — the runs' order in the drawing does not move it", () => {
+    const a = mixed(d([ks, hr()], dss))[0]!;
+    const b = mixed(d([hr(), ks], dss))[0]!;
+    expect(b.key).toBe(a.key);
+    expect(a.key).toBe("corner_mixed:r1:r2:10:k/5|half_round/6");
+    // kept in one order — kept in the other
+    expect(mixed(markOk(d([hr(), ks], dss), a))).toEqual([]);
+  });
+  it("a gutter lying on another (an old drawing) — one hint, as the estimate counts it once", () => {
+    expect(mixed(d([ks, hr(), hr("r3")], dss))).toHaveLength(1);
+  });
+  it("three gutters at one point — a hint for each pair of different kinds; marked twice — the same drawing (no empty «Назад»)", () => {
+    const x = d([ks, hr(), run("r3", [240, 0], [480, 0], { profile: "box", size: "7" })], dss);
+    const hs = mixed(x);
+    expect(new Set(hs.map((h) => h.key)).size).toBe(hs.length);
+    const once = markOk(x, hs[0]!);
+    expect(markOk(once, hs[0]!)).toBe(once);
+  });
+});
+
+describe("#4177 — the kind as the app says it, one function for the window and the checks", async () => {
+  const { runKindText, unbroken } = await import("../src/modules/gutters/draw/kindText");
+  const t = (key: string, p?: Record<string, string | number>) => {
+    const s = (ru as Record<string, string>)[key] ?? key;
+    return s.replace(/\{(\w+)\}/g, (_, n) => String(p?.[n] ?? ""));
+  };
+  it("«K-Style 5″»; no size — the profile alone; kept whole on a line", () => {
+    expect(runKindText(t as never, { profile: "k", size: "5" } as never)).toBe("K-Style 5″");
+    expect(runKindText(t as never, { profile: "half_round" } as never)).toBe(ru["mod.gutters.attr.p.half_round" as keyof typeof ru]);
+    expect(unbroken("Half Round 6″")).not.toMatch(/ /);
+    expect(unbroken("K-Style 5″")).not.toMatch(/[ -]/);
+  });
+  it("the words: the corner, the two gutters, what the estimate counts — in every language", () => {
+    for (const dict of [ru, en, es] as unknown as Record<string, string>[]) {
+      expect(dict["mod.gutters.check.corner_mixed"]).toMatch(/\{a\}.*\{b\}/);
+      expect(dict["mod.gutters.check.corner_mixedWhere"]).toMatch(/\{n\}.*\{m\}/);
+      expect(dict["mod.gutters.check.corner_mixedEst"]).toMatch(/\{a\}/);
+    }
   });
 });

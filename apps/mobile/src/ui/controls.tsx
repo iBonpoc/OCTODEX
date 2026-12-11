@@ -155,8 +155,12 @@ export function IconButton({
   size,
   testID,
   iconTurn,
+  glyph,
 }: {
   icon: IconKey;
+  /** #4093 п.б (founder 11.12: «кнопка PDF… я не могу её найти»): a short word in the circle instead of the icon — «PDF», the
+   *  document the circle opens (DS §9 «IconButton»: ≤ 3 letters, `micro` bold); the icon stays its key for the rules of one icon */
+  glyph?: string;
   onPress?: () => void;
   label: string;
   active?: boolean;
@@ -211,7 +215,11 @@ export function IconButton({
         ...(active && !filled ? fillStyle(c) : null),
       }}
     >
-      {iconTurn ? (
+      {glyph ? (
+        <T v="micro" w="bold" style={{ color: filled ? c.onAcc : c.ink }} numberOfLines={1}>
+          {glyph}
+        </T>
+      ) : iconTurn ? (
         <TurnedIcon turn={iconTurn}>
           <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
         </TurnedIcon>

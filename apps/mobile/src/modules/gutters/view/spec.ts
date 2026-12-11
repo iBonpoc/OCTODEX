@@ -5,12 +5,14 @@
  * and the engine's parts in, rows out (the screen words them). Numbers are the drawing's own: gutter №n is the n-th
  * drawn (as the corner sheet says «Желоб n»), DS n the n-th downspout (as the canvas label).
  */
-import { bendOf, dec, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { partNos } from "../canvas/partNo";
+import { bendOf, dec, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
 import { elbowCounts } from "../canvas/attrs";
 import { fmtLen, type LenFormat } from "../canvas/format";
+import { BOTTOM_HAS_LEN } from "../settings";
 import { partQty, partView } from "../prices";
 
 export interface SpecRun {
@@ -50,13 +52,30 @@ export interface SpecDs {
   color?: string;
   /** what is at its foot: extension, splash block… ("none" — nothing) */
   bottom: string;
+  /** #4218: the bottom's length — Extension / Flex extension / Drain only, whole inches > 0 (the crew cuts and lays it) */
+  bottomIn?: number;
   /** the downspout's length the engine counts for it (#1766: the fact, not only the drawing's numbers), inches */
   lengthIn: number;
+}
+/** an outlet only (#4160): cut in its gutter, no pipe — the water goes into the gutter below; numbered on its own («O1») */
+export interface SpecOutlet {
+  n: number;
+  id: string;
+  /** the gutter it is cut in (its number) */
+  run: number;
+  story: Story;
+  size: string;
+  screen?: true;
+  /** #4228: a splash guard goes on the gutter below (its number) — exactly when the estimate counts one (`splashGuardOn`, a gutter put up
+   *  with a size, the outlet put up), so the crew puts on what the client pays for */
+  splashOn?: number;
 }
 export interface MeasureSpec {
   runs: SpecRun[];
   corners: SpecCorner[];
+  /** the downspouts with a pipe; an outlet only is in `outlets` (#4160) */
   ds: SpecDs[];
+  outlets: SpecOutlet[];
   /** the materials to bring (labour is the estimate's business), as the engine counted them */
   parts: PartQty[];
   /** more than one storey: only then «эт N» is written (#1275, #1766) */
@@ -73,7 +92,8 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   const mm = opts.m ?? (d.runs.length ? toMeasurement(d) : undefined);
   const mRun = new Map((mm?.runs ?? []).map((r) => [r.id, r]));
   const mDs = new Map((mm?.downspouts ?? []).map((x) => [x.id, x]));
-  const nOf = new Map(d.runs.map((r, i) => [r.id, i + 1]));
+  const nos = partNos(d); // #4159: the canvas's and the windows' numbers
+  const nOf = nos.run;
   const runs = d.runs.map((r, i): SpecRun => {
     // a gutter's cut with every corner it has (both ends count) — the same numbers the corner sheet shows
     const cut = cornerCut(d, { runs: [{ id: r.id, end: 0 }, { id: r.id, end: 0 }] }, all).runs[0]!;
@@ -92,11 +112,12 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
     const cut = cornerCut(d, c, all);
     return { id: c.id, kind: c.kind, angleDeg: Math.round(cut.angleDeg), runs: cut.runs.map((x) => ({ n: nOf.get(x.id) ?? 0, backIn: x.backIn, frontIn: x.frontIn })) };
   });
-  const ds = d.downspouts.map((s, i): SpecDs => {
+  // #4159: a downspout whose gutter is gone is not drawn, not counted by the estimate (toMeasurement) and has no number — not listed
+  const ds = d.downspouts.filter((s) => nos.ds.has(s.id)).map((s): SpecDs => {
     const story = storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story);
     const md = mDs.get(s.id);
     return {
-      n: i + 1,
+      n: nos.ds.get(s.id)!,
       id: s.id,
       story,
       shape: String(s.shape),
@@ -108,11 +129,28 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       ...(s.material ? { material: String(s.material) } : {}),
       ...(s.color ? { color: String(s.color) } : {}),
       bottom: String(s.bottom?.kind ?? "none"),
+      ...(bottomLenIn(s.bottom) ? { bottomIn: bottomLenIn(s.bottom) } : {}),
       // the downspout the engine counts: the wall's length and what bending on site eats (§2.2), before the estimate rounds it
       lengthIn: (md ? downspoutLengthIn(md, mRun.get(md.runId)?.story ?? story, rules) : story * rules.storyHeightIn + rules.dsExtensionIn) + fieldBendOf(s, rules).addedIn,
     };
   });
-  return { runs, corners, ds, parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
+  // #4228: the engine's own rule (`outletSplashRun`) — the crew is told exactly what the estimate counts
+  const splashOf = (s: (typeof d.downspouts)[number]): { splashOn?: number } => {
+    const md = mDs.get(s.id);
+    const below = md ? outletSplashRun(md, mRun) : undefined;
+    const n = below ? nOf.get(below.id) : undefined;
+    return n ? { splashOn: n } : {};
+  };
+  const outlets = d.downspouts.filter((s) => nos.outlet.has(s.id)).map((s): SpecOutlet => ({
+    n: nos.outlet.get(s.id)!,
+    id: s.id,
+    run: nOf.get(s.runId) ?? 0,
+    story: storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story),
+    size: String(s.size),
+    ...(s.outletScreen ? { screen: true as const } : {}),
+    ...splashOf(s),
+  }));
+  return { runs, corners, ds, outlets, parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
 }
 
 /* ---------- the lists as a person reads them (#1766, DS §8.14) ---------- */
@@ -141,8 +179,31 @@ export interface DsKindTotal {
   offsets: { lengthIn: number; qty: number }[];
   /** bent on site: a kind of its own (the same pipe with ready elbows is another row) */
   bent?: true;
-  bottoms: { kind: string; qty: number }[];
+  /** what is at the feet, by kind and length (#4218: «Extension 4′ × 2 · Extension 6′ × 1») */
+  bottoms: { kind: string; lengthIn?: number; qty: number }[];
 }
+/** #4218: a bottom's length the crew is told — the kinds with a length (`BOTTOM_HAS_LEN`), whole inches > 0, else none */
+export const bottomLenIn = (b: { kind?: string; lengthIn?: number } | undefined): number | undefined => {
+  const l = b && BOTTOM_HAS_LEN.has(b.kind as never) && typeof b.lengthIn === "number" && Number.isFinite(b.lengthIn) ? Math.round(b.lengthIn) : 0;
+  return l > 0 ? l : undefined;
+};
+/**
+ * The bottoms of a kind of downspout as the crew reads them (#4218, the crew's PDF and the review; design-review 11.12 — the name once,
+ * DS П7): «Downspout Extension: 4′ × 2 · 6′ × 1», the lengths up; one with no length — «Splash Block × 1» as before. A pair «4′ × 2» never
+ * breaks inside (no-break spaces), so a «·» does not hang at a line's end with the name repeated under it.
+ */
+export function bottomsText(nameOf: (kind: string) => string, bottoms: readonly { kind: string; lengthIn?: number; qty: number }[], fmt: LenFormat): string[] {
+  const NB = "\u00a0";
+  const out: string[] = [];
+  for (const kind of [...new Set(bottoms.map((b) => b.kind))]) {
+    const of = bottoms.filter((b) => b.kind === kind);
+    const long = of.filter((b) => b.lengthIn).sort((x, y) => x.lengthIn! - y.lengthIn!);
+    if (long.length) out.push(`${nameOf(kind)}: ${long.map((b) => `${fmtLen(b.lengthIn!, fmt).replace(/ /g, NB)}${NB}×${NB}${b.qty}`).join(" · ")}`);
+    for (const b of of.filter((x) => !x.lengthIn)) out.push(`${nameOf(kind)} × ${b.qty}`);
+  }
+  return out;
+}
+
 export function dsTotals(ds: readonly SpecDs[]): DsKindTotal[] {
   const out = new Map<string, DsKindTotal>();
   const add = <T extends { qty: number }>(list: T[], same: (x: T) => boolean, x: T) => {
@@ -158,7 +219,7 @@ export function dsTotals(ds: readonly SpecDs[]): DsKindTotal[] {
     g.lengthIn += d.lengthIn;
     for (const e of d.elbows) add(g.elbows, (x) => x.style === e.style, { style: e.style, qty: e.qty });
     for (const o of d.offsets) add(g.offsets, (x) => x.lengthIn === o.lengthIn, { lengthIn: o.lengthIn, qty: o.qty });
-    if (d.bottom !== "none") add(g.bottoms, (x) => x.kind === d.bottom, { kind: d.bottom, qty: 1 });
+    if (d.bottom !== "none") add(g.bottoms, (x) => x.kind === d.bottom && x.lengthIn === d.bottomIn, { kind: d.bottom, ...(d.bottomIn ? { lengthIn: d.bottomIn } : {}), qty: 1 });
   }
   return [...out.values()];
 }
@@ -198,14 +259,23 @@ export const GROUP_OF: Record<GutterSection, PartGroup["key"] | null> = {
  * not a second «Downspout» row: they are its «2 × 10′ lengths». The same rows are one (their quantities add up, in the
  * engine's decimals). Each row says all its properties (founder 16.11: the caption of a group repeated them, unclear).
  */
+/** #4190: the inches of extension a downspout stick line buys (the engine's reason, `ds_sticks` `extensionIn`), 0 — none */
+export const extInOf = (p: Pick<PartQty, "why">): number => {
+  const v = p.why?.params.extensionIn;
+  return typeof v === "number" && v > 0 ? v : 0;
+};
+/** «в т.ч. 4 ft под extension» — feet to the half (the length field's step) */
+export const stickExtText = (t: Tr, inches: number): string => t("mod.gutters.shop.b.stickExt", { ft: Math.round(inches / 6) / 2 });
+
 export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): PartGroup[] {
   // the sticks of each downspout kind: «2 × 10′ lengths» on that kind's row (key — its properties without the stick)
   const stickKey = (a: Record<string, string>) => JSON.stringify(Object.entries(a).filter(([k]) => k !== "stickIn" && k !== "part").sort());
-  const sticks = new Map<string, { n: Dec; stickIn: string }>();
+  const sticks = new Map<string, { n: Dec; stickIn: string; extIn: number }>();
   for (const p of parts) if (p.attrs.stickIn && p.section === "downspouts") {
     const key = stickKey(p.attrs);
     const had = sticks.get(key);
-    sticks.set(key, { n: had ? had.n.add(dec(p.qty)) : dec(p.qty), stickIn: p.attrs.stickIn });
+    const extIn = extInOf(p);
+    sticks.set(key, { n: had ? had.n.add(dec(p.qty)) : dec(p.qty), stickIn: p.attrs.stickIn, extIn: (had?.extIn ?? 0) + extIn });
   }
   const pipes = new Set(parts.filter((p) => !p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part).map((p) => stickKey(p.attrs)));
   const groups = new Map<PartGroup["key"], { rows: Map<string, PartRow & { n: Dec; unit: PartQty["unit"] }> }>();
@@ -218,6 +288,8 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
     const props = [
       ...v.props,
       ...(st ? [t("mod.gutters.view.sticks", { n: st.n.toString(), len: fmtLen(Number(st.stickIn), fmt) })] : []),
+      // #4190: the sticks buy the extension's pipe too — said, or the pipe's feet and its sticks would not agree
+      ...((st ? st.extIn : p.attrs.stickIn ? extInOf(p) : 0) > 0 ? [stickExtText(t, st ? st.extIn : extInOf(p))] : []),
       ...(p.use === "purchase" ? [t("mod.gutters.view.buy")] : []),
     ];
     const key = [v.title, ...props, p.unit].join("|");

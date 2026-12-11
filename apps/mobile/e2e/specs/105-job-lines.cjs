@@ -7,6 +7,13 @@ const { objSection } = require("../objectScreen.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
+  // #4199: the demo's j3 has its own lines now — this check starts from a job WITHOUT lines (as the demo was), so they are cleared
+  const emptyJ3 = async () => {
+    const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    raw.db.jobLines = (raw.db.jobLines ?? []).filter((l) => l.jobId !== "j3");
+    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, amountCents: 42000 } : j));
+    await h.seed("octo.db.v5", raw);
+  };
   const job = async () => (await h.db()).jobs.find((j) => j.id === "j3");
   // DS (#2350): the job's own lines are on its «Обзор» (JobLinesBlock: «＋ Позиция» `job-lines-add`, the total `job-lines-total`)
   const money = () => objSection(p, "job-screen", "overview");
@@ -20,6 +27,8 @@ exports.run = async (h) => {
     await s.getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(500);
   };
 
+  await h.go("/job/j3");
+  await emptyJ3();
   await h.go("/job/j3");
   await money();
   await h.expectText(/Позиций нет/, "a job without an estimate offers line items");

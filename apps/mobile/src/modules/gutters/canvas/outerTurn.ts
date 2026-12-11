@@ -105,3 +105,23 @@ export function turnStep(st: Shift, th: number, d: number, ax: number, ay: numbe
   else if (r > Math.PI) r -= 2 * Math.PI;
   return r;
 }
+
+/**
+ * #4161: the view that fits the whole drawing into the free part of the canvas when the canvas layer is turned by θ about its centre C
+ * (the compass turns it by 90°: about C the drawing would leave the screen — both reviewers, 11.12). The points are plan points (y up, as
+ * `fitView`); the turned drawing is fitted as a plain one, then its shift is taken back into the inner (unturned) frame:
+ * screen = C + R(θ)(o + k·q − C) with q = (x, −y), so with T the fitted shift, o = C + R(−θ)(T − C).
+ */
+export function fitTurned(pts: readonly (readonly [number, number])[], vp: { w: number; h: number }, m: { t: number; r: number; b: number; l: number }, th: number): { k: number; ox: number; oy: number } {
+  const c = Math.cos(th), n = Math.sin(th);
+  // the turned points, given back to the fit with y up again
+  const turned = pts.map(([x, y]) => [c * x + n * y, -(n * x - c * y)] as const);
+  const xs = turned.map((p) => p[0]), ys = turned.map((p) => p[1]);
+  const [x0, x1] = pts.length ? [Math.min(...xs), Math.max(...xs)] : [0, 480];
+  const [y0, y1] = pts.length ? [Math.min(...ys), Math.max(...ys)] : [0, 480];
+  const fw = Math.max(vp.w - m.l - m.r, 1), fh = Math.max(vp.h - m.t - m.b, 1);
+  const k = Math.min(fw / Math.max(x1 - x0, 1), fh / Math.max(y1 - y0, 1));
+  const T = { x: m.l + fw / 2 - ((x0 + x1) / 2) * k, y: m.t + fh / 2 + ((y0 + y1) / 2) * k };
+  const o = toInner(th, vp.w / 2, vp.h / 2, T.x, T.y);
+  return { k, ox: o.x, oy: o.y };
+}
