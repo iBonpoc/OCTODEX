@@ -555,7 +555,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
                 {i || spec.ds.length ? <Divider /> : null}
                 <PartLine
                   title={`${t("mod.gutters.outlet.no", { n: o.n })} · ${t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run })}`}
-                  props={o.screen ? [t("mod.gutters.attr.outletScreen")] : []}
+                  props={[...(o.screen ? [t("mod.gutters.attr.outletScreen")] : []), ...(o.splashOn ? [t("mod.gutters.outlet.splashCrew", { n: o.splashOn })] : [])] /* #4228: the crew sees the splash guard under the outlet */}
                   more={<T v="caption" tone="mut" numberOfLines={2}>{t("mod.gutters.outlet.crew")}</T>}
                   qty=""
                 />
