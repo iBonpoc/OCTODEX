@@ -114,6 +114,10 @@ exports.run = async (h) => {
   await openSheet();
   await tid(`draw-check-ok-${HINT}`).click();
   await tid("draw-checks-kept").filter({ hasText: /Отмечено верным/ }).waitFor({ timeout: 5000 });
+  // #4251: nothing left to check — «Всё в порядке» as a fact (the ok sign and the word), no «Нажмите на подсказку…» over it
+  await tid("draw-check-none").filter({ hasText: "Всё в порядке" }).waitFor({ timeout: 5000 });
+  h.expect((await tid("draw-check-none-icon").count()) === 1, "#4251 «Всё в порядке» has its ok sign");
+  h.expect(!/Нажмите на подсказку/.test(await tid("draw-checks-sheet").innerText()), "#4251 no «Нажмите на подсказку…» when there is no hint");
   // the toast stands over the canvas: the sheet goes first
   await pressEscUntilClosed(p);
   // kept: only the price item is left (it has no «Всё верно»)
