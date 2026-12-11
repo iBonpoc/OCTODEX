@@ -7,6 +7,8 @@
  * - С3. ДАНО клиент c1. КОГДА раскрыта «⌄» (длинная панель контактов). ТОГДА внизу одна кнопка «Свернуть», «Изменить» нет.
  * Finds things by testID; waits on what it checks.
  */
+const { pressEscUntilClosed } = require("../sheet.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
@@ -19,7 +21,13 @@ exports.run = async (h) => {
   h.expect(/JOB-\d+/.test(kick), `С1: the job's number over its name (${kick})`);
   await tid("job-screen-more").getByRole("button").first().click();
   await tid("menu-items").waitFor({ timeout: 3000 });
-  await p.waitForTimeout(400); // the menu's own scroll to the chosen row settles
+  // the menu's own scroll to the chosen row has settled: the scroll offset is the same on two frames
+  await p.waitForFunction(() => new Promise((ok) => {
+    const box = document.querySelector('[data-testid="menu-items"]');
+    const top = () => { let e = box; while (e && e.scrollTop === 0 && e.parentElement) e = e.parentElement; return e ? e.scrollTop : 0; };
+    const a = top();
+    requestAnimationFrame(() => requestAnimationFrame(() => ok(top() === a)));
+  }), null, { timeout: 3000 });
   const m = await p.evaluate(() => {
     const box = document.querySelector('[data-testid="menu-items"]');
     const items = [...box.querySelectorAll('[data-testid^="job-act-"], [data-testid^="job-look-"]')].filter((e) => e.offsetParent !== null);
@@ -32,7 +40,7 @@ exports.run = async (h) => {
   h.expect(!m.ids.includes("job-act-number"), `С1: no «Номер» in «⋯» (${m.ids.join(", ")})`);
   h.expect(m.cut.length === 0, `С1: every item seen whole (cut: ${m.cut.join(", ")})`);
   await h.shot("job-more");
-  await p.keyboard.press("Escape");
+  await pressEscUntilClosed(p, p.getByTestId("menu-items").locator("visible=true").first());
 
   // С2
   await h.go("/estimate/e6");
