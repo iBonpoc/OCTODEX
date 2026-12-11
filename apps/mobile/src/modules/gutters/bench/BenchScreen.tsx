@@ -87,6 +87,7 @@ export default function BenchScreen() {
             // the canvas's load: labels go round the downspouts' marks (spec 33 П20.8)
             dsPad: DS_MARK_R,
             dsText: (n) => t("mod.gutters.ds", { n }),
+            outletText: (n) => t("mod.gutters.outlet.no", { n }),
             storyText: (n: Story) => t("mod.gutters.story", { n }),
             extra: base.marks.map((m) => ({ id: m.id, at: m.at, text: t("mod.gutters.story", { n: m.story }), kind: "story" as const })),
           })

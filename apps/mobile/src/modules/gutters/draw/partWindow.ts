@@ -12,7 +12,7 @@ export type PartKind = "run" | "ds" | "corner" | "end";
 export type PartEntry = "drawn" | "part" | "tool";
 
 export type PartTitle =
-  | { key: "mod.gutters.win.run" | "mod.gutters.win.ds" | "mod.gutters.win.corner"; n: number }
+  | { key: "mod.gutters.win.run" | "mod.gutters.win.ds" | "mod.gutters.win.corner" | "mod.gutters.outlet.win"; n: number }
   | { key: "mod.gutters.win.end"; s: "L" | "R" }
   | { key: "mod.gutters.win.newRun" | "mod.gutters.win.newDs" };
 
@@ -37,7 +37,8 @@ export type PartWindow = {
 /** the parts a tool can draw — the corner and the end cap come with a gutter, they have no tool and no «Для новых …» window */
 export const TOOL_PARTS: readonly PartKind[] = ["run", "ds"];
 
-export function partWindowFor(kind: PartKind, entry: PartEntry, at: { n?: number; side?: "L" | "R" } = {}): PartWindow | null {
+/** `outlet` (#4160): a downspout turned into an outlet only — «Outlet № N» by the outlets' own count (canvas/partNo.ts) */
+export function partWindowFor(kind: PartKind, entry: PartEntry, at: { n?: number; side?: "L" | "R"; outlet?: boolean } = {}): PartWindow | null {
   if (entry === "tool" && !TOOL_PARTS.includes(kind)) return null;
   // corners and end caps are not drawn by themselves: «drawn» for them is their own window
   const e: PartEntry = entry === "drawn" && !TOOL_PARTS.includes(kind) ? "part" : entry;
@@ -46,7 +47,7 @@ export function partWindowFor(kind: PartKind, entry: PartEntry, at: { n?: number
       ? { key: kind === "run" ? "mod.gutters.win.newRun" : "mod.gutters.win.newDs" }
       : kind === "end"
         ? { key: "mod.gutters.win.end", s: at.side ?? "L" }
-        : { key: kind === "run" ? "mod.gutters.win.run" : kind === "ds" ? "mod.gutters.win.ds" : "mod.gutters.win.corner", n: at.n ?? 1 };
+        : { key: kind === "run" ? "mod.gutters.win.run" : kind === "ds" ? (at.outlet ? "mod.gutters.outlet.win" : "mod.gutters.win.ds") : "mod.gutters.win.corner", n: at.n ?? 1 };
   return {
     kind,
     entry: e,

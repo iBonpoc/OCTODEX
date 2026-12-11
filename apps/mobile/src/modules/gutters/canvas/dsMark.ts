@@ -13,6 +13,9 @@ import { dsKindOf, type DsKind } from "./attrs";
 export type DsMarkKind = DsKind["key"];
 export const dsMarkKind = (shape: string | undefined, style: string | undefined): DsMarkKind => dsKindOf(shape ?? "rect", style).key;
 
+/** an outlet only (#4160; leader's decision 11.12, design-review — variant (3)): the same shape, this part of the mark's radius, no number
+ *  inside — its «O1» stands beside it in the canvas's own labels; small, as an outlet is a hole in the gutter, not a pipe down the wall */
+export const OUTLET = 0.6;
 /** half the side of the square: a little under the radius, so the square looks as big as the disc */
 export const SQUARE = 0.95;
 /** the square's corner radius, of its half side */

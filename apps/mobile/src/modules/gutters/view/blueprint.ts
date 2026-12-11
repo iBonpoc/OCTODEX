@@ -13,7 +13,7 @@ import type { DocAttachPage, DocPrim } from "@/features/docPages";
 import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, type Drawing, type P } from "../geometry";
 import { fmtLen, MM_PER_IN, type LenFormat } from "../canvas/format";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
-import { dsMarkKind, isRibbed, isSquare, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
+import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 
@@ -419,7 +419,8 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   // (canvas/dsMark.ts; the primitives of a PDF page are lines, circles and paper boxes — docPages.ts), «D1» on the house side,
   // moved along if the place is taken
   const byId = new Map(geo.map((g) => [g.r.id, g]));
-  const dsNo = partNos(d).ds;
+  const nos = partNos(d);
+  const dsNo = nos.ds;
   d.downspouts.forEach((s, i) => {
     const g = byId.get(s.runId);
     if (!g) return;
@@ -427,24 +428,28 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
     const p: [number, number] = [g.a[0] + (g.b[0] - g.a[0]) * f, g.a[1] + (g.b[1] - g.a[1]) * f];
     const kind = dsMarkKind(s.shape, s.dsStyle);
     const sw = DP.thinW * 1.5;
+    // #4160: an outlet only — the same shape, small (`OUTLET` of the mark), no ribs; «O1» beside it, its own count
+    const outlet = !!s.outletOnly;
+    const dsR = DP.dsR * (outlet ? OUTLET : 1);
     if (isSquare(kind)) {
-      const R = DP.dsR * SQUARE;
+      const R = dsR * SQUARE;
       const [x0, y0, x1, y1] = [p[0] - R, p[1] - R, p[0] + R, p[1] + R];
       items.push({ t: "r", x: r1(x0), y: r1(y0), w: r1(2 * R), h: r1(2 * R) });
       line([x0, y0], [x1, y0], sw);
       line([x1, y0], [x1, y1], sw);
       line([x1, y1], [x0, y1], sw);
       line([x0, y1], [x0, y0], sw);
-      if (isRibbed(kind)) for (const k of [-1, 1]) line([p[0] + k * R * PRINT_RIB_AT, p[1] - R * PRINT_RIB_HALF], [p[0] + k * R * PRINT_RIB_AT, p[1] + R * PRINT_RIB_HALF], DP.thinW);
+      if (isRibbed(kind) && !outlet) for (const k of [-1, 1]) line([p[0] + k * R * PRINT_RIB_AT, p[1] - R * PRINT_RIB_HALF], [p[0] + k * R * PRINT_RIB_AT, p[1] + R * PRINT_RIB_HALF], DP.thinW);
     } else {
-      if (isRibbed(kind)) for (let k = 0; k < PRINT_TEETH; k++) {
+      if (isRibbed(kind) && !outlet) for (let k = 0; k < PRINT_TEETH; k++) {
         const a = (2 * Math.PI * k) / PRINT_TEETH;
         line([p[0] + DP.dsR * Math.cos(a), p[1] + DP.dsR * Math.sin(a)], [p[0] + DP.dsR * PRINT_TOOTH * Math.cos(a), p[1] + DP.dsR * PRINT_TOOTH * Math.sin(a)], DP.thinW);
       }
-      items.push({ t: "c", cx: r1(p[0]), cy: r1(p[1]), r: DP.dsR, sw, fill: "paper" });
+      items.push({ t: "c", cx: r1(p[0]), cy: r1(p[1]), r: dsR, sw, fill: "paper" });
     }
-    const name = t("mod.gutters.ds", { n: dsNo.get(s.id) ?? i + 1 }); // #4159: the canvas's numbers (canvas/partNo.ts)
-    const off = DP.dsR + DP.fontSm;
+    // #4159: the canvas's numbers (canvas/partNo.ts)
+    const name = outlet ? t("mod.gutters.outlet.no", { n: nos.outlet.get(s.id) ?? 1 }) : t("mod.gutters.ds", { n: dsNo.get(s.id) ?? i + 1 });
+    const off = dsR + DP.fontSm;
     let q: [number, number] = [p[0] - g.out[0] * off, p[1] - g.out[1] * off];
     for (const along of [0, 1, -1, 2, -2]) {
       const c2: [number, number] = [p[0] - g.out[0] * off + g.u[0] * along * DP.fontSm * 2, p[1] - g.out[1] * off + g.u[1] * along * DP.fontSm * 2];

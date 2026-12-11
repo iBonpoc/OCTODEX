@@ -120,8 +120,10 @@ export function capZoneHalf(fs: number, scale = 1, hitMin = 44): number {
 export interface SceneCorner { id: string; runId: string; at: [number, number]; kind: "out" | "in" | "bay"; splash: boolean; /** the angle between the walls, whole degrees (#933): said on the chip */ angleDeg: number; /** the unit vector (screen) along the bisector of the angle between the two gutters, into the angle: where its degrees are written (#1275) */ bis: [number, number]; /** the dash-dot arc across the angle between the two gutters, as an angle is marked in a drawing (founder 12.11); none when a side is too short on the screen or they are one line */ arc: { from: [number, number]; to: [number, number]; r: number; sweep: 0 | 1 } | null; /** a gutter of this corner is picked: the joint is a handle to drag — the ring (#818) */ handle: boolean; /** the corner itself is picked (#3066): the same ring, its gutters are not */ picked?: boolean; /** picked up by a hold or being dragged (#1272) */ lifted?: boolean }
 export interface SceneDs {
   id: string; at: [number, number]; story: Story; selected: boolean;
-  /** «D1» inside the mark (founder 08.11) */
+  /** «D1» inside the mark (founder 08.11); an outlet only — none: its «O1» is a label beside the small mark (#4160) */
   text: string;
+  /** an outlet only (#4160, `outletOnly`): the small mark (`OUTLET` of the radius) */
+  outlet?: true;
   /** the mark's shape by the downspout's kind (#4157): a square or a disc, ribbed or plain */
   kind: DsMarkKind;
   /** its gutter runs more across the screen than up it: a ribbed square's notches go where the gutter's line does not cover them */
@@ -152,6 +154,8 @@ export interface SceneOpts {
   elbowRules?: ElbowRules;
   /** text of a downspout label and a storey label (i18n: «DS 3», «эт 2») */
   dsText: (n: number) => string;
+  /** «O1» beside an outlet's small mark (#4160): its own count (canvas/partNo.ts) */
+  outletText?: (n: number) => string;
   storyText: (n: Story) => string;
   /** #4159: a gutter's length label with its number («№ 2 · 23′ 11″», canvas/partNo.ts); none — the length alone (the bench) */
   runText?: (n: number, len: string) => string;
@@ -279,7 +283,8 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     // atIn is along the run's length (typed wins over drawn, geometry.ts)
     const t = Math.min(1, Math.max(0, s.atIn / (runLengthIn(r) || 1)));
     const at: P = [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t];
-    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), selected: s.id === o.selected, text: o.dsText(nos.ds.get(s.id) ?? ds.length + 1), kind: dsMarkKind(s.shape, s.dsStyle), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
+    const outlet = !!s.outletOnly;
+    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), selected: s.id === o.selected, text: outlet ? "" : o.dsText(nos.ds.get(s.id) ?? ds.length + 1), ...(outlet ? { outlet: true as const } : {}), kind: dsMarkKind(s.shape, s.dsStyle), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
   }
   const h = Math.ceil(o.fontSize * 1.4);
   const manyStories = new Set(runs.map((r) => r.story)).size > 1;
@@ -317,6 +322,12 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   // over the mark: its fittings in one word («AABO⁴», founder 08.11); the number is inside the mark
   const dsById = new Map(d.downspouts.map((x) => [x.id, x]));
   ds.forEach((s) => {
+    // an outlet only (#4160): no pipe — no fittings word; its number «O1» beside the small mark, always shown (the mark has no words inside)
+    if (s.outlet) {
+      const n = nos.outlet.get(s.id) ?? 1;
+      add(`out:${s.id}`, s.at, s.at, o.outletText ? o.outletText(n) : o.dsText(n), "ds", 1e6, o.dsPad, true);
+      return;
+    }
     const code = dsCode(dsById.get(s.id)!, o.elbowRules);
     if (code) add(`ds:${s.id}`, s.at, s.at, code, "ds", s.selected ? 1e6 : -1, o.dsPad, s.selected); // the picked one's word stays, as its length does
   });

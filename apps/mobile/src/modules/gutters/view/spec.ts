@@ -54,10 +54,22 @@ export interface SpecDs {
   /** the downspout's length the engine counts for it (#1766: the fact, not only the drawing's numbers), inches */
   lengthIn: number;
 }
+/** an outlet only (#4160): cut in its gutter, no pipe — the water goes into the gutter below; numbered on its own («O1») */
+export interface SpecOutlet {
+  n: number;
+  id: string;
+  /** the gutter it is cut in (its number) */
+  run: number;
+  story: Story;
+  size: string;
+  screen?: true;
+}
 export interface MeasureSpec {
   runs: SpecRun[];
   corners: SpecCorner[];
+  /** the downspouts with a pipe; an outlet only is in `outlets` (#4160) */
   ds: SpecDs[];
+  outlets: SpecOutlet[];
   /** the materials to bring (labour is the estimate's business), as the engine counted them */
   parts: PartQty[];
   /** more than one storey: only then «эт N» is written (#1275, #1766) */
@@ -115,7 +127,15 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       lengthIn: (md ? downspoutLengthIn(md, mRun.get(md.runId)?.story ?? story, rules) : story * rules.storyHeightIn + rules.dsExtensionIn) + fieldBendOf(s, rules).addedIn,
     };
   });
-  return { runs, corners, ds, parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
+  const outlets = d.downspouts.filter((s) => nos.outlet.has(s.id)).map((s): SpecOutlet => ({
+    n: nos.outlet.get(s.id)!,
+    id: s.id,
+    run: nOf.get(s.runId) ?? 0,
+    story: storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story),
+    size: String(s.size),
+    ...(s.outletScreen ? { screen: true as const } : {}),
+  }));
+  return { runs, corners, ds, outlets, parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
 }
 
 /* ---------- the lists as a person reads them (#1766, DS §8.14) ---------- */
