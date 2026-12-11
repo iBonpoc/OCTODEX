@@ -5,6 +5,9 @@
 import { describe, expect, it } from "vitest";
 import { drawingChecks, shownHints, unmarkOk, waterChains, dropOver, markOk, waterPath } from "../src/modules/gutters/canvas/checks";
 import { findCorners, toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
+import { ru } from "../src/i18n/ru";
+import { en } from "../src/i18n/en";
+import { es } from "../src/i18n/es";
 
 const run = (id: string, a: P, b: P, attrs: Partial<DrawnRun["attrs"]> = {}, extra: Partial<DrawnRun> = {}): DrawnRun =>
   ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum", story: 1, ...attrs }, ...extra }) as DrawnRun;
@@ -178,5 +181,33 @@ describe("unit:gutterDrawingChecks — «Так задумано» (С5)", () =>
     expect(drawingChecks(none).map((x) => x.code)).toEqual(["no_ds"]);
     const one = d([run("r1", [0, 0], [360, 0]), run("r2", [0, 100], [360, 100])], [ds("d1", "r1", 0)]);
     expect(shownHints(one).map((x) => [x.code, x.runIds])).toEqual([["no_ds", ["r2"]]]);
+  });
+});
+
+// #4163 (founder 10.12: «что делает, когда я нажимаю „так задумано“?»): one decision word in the whole app — the drawing's hints, the
+// banner «Не хватает downspout» and the DS's compact banner say the same; «соединить углом?» asked with no button to answer (→ #4212)
+describe("#4163 — the words of the hints", () => {
+  const dicts = { ru, en, es } as unknown as Record<string, Record<string, string>>;
+  it("the decision is one word everywhere, and it is not «Так задумано»", () => {
+    for (const [lang, d] of Object.entries(dicts)) {
+      expect(d["mod.gutters.check.ok"], lang).toBe(d["ds.banner.dismiss"]);
+      expect(d["mod.gutters.check.okDone"], lang).toContain(d["mod.gutters.check.ok"]!.toLowerCase());
+    }
+    expect(ru["mod.gutters.check.ok" as keyof typeof ru]).toBe("Всё верно");
+  });
+  it("a hint asks for no step it has no button for («соединить углом?», «Добавить downspout?»)", () => {
+    expect(ru["mod.gutters.check.near_corner" as keyof typeof ru]).not.toMatch(/соединить/i);
+    expect(en["mod.gutters.check.near_corner" as keyof typeof en]).not.toMatch(/join/i);
+    expect(es["mod.gutters.check.near_corner" as keyof typeof es]).not.toMatch(/unir/i);
+    // the row of a hint says the finding in two lines at most on 390 (GroupRow wrap, DS §8 #4168; #4149 — never cut): no tail question
+    expect(ru["mod.gutters.check.far_ds" as keyof typeof ru]).not.toMatch(/Добавить/);
+    expect(en["mod.gutters.check.far_ds" as keyof typeof en]).not.toMatch(/Add/);
+    expect(es["mod.gutters.check.far_ds" as keyof typeof es]).not.toMatch(/Añadir/);
+  });
+  it("the length's old words are gone: no «По рисунку», a line under the fields instead", () => {
+    for (const d of Object.values(dicts)) {
+      for (const k of ["mod.gutters.attr.reset", "mod.gutters.attr.quickDrawn", "mod.gutters.attr.drawnLabel", "mod.gutters.check.hintWeb"]) expect(d[k], k).toBeUndefined();
+      expect(d["mod.gutters.attr.drawnNote"]).toBeTruthy();
+    }
   });
 });

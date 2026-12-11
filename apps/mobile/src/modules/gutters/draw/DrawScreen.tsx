@@ -1846,7 +1846,7 @@ function DrawCanvas() {
   const helpDev = useMemo(() => { const sc = Dimensions.get("screen"); return helpDevice({ os: Platform.OS, isPad: (Platform as { isPad?: boolean }).isPad, w: sc.width, h: sc.height, fine }); }, [fine]);
   const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(hint === "line" && fine ? "mod.gutters.draw.hint.lineMouse" : `mod.gutters.draw.hint.${hint}`) : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
-  // #4028: from the drawing as the finger left it (spec 79 С7), and «Так задумано» ones left out (`shortChains`)
+  // #4028: from the drawing as the finger left it (spec 79 С7), and the ones marked «Всё верно» left out (`shortChains`)
   const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn) : []), [canSave, autoDs, settled]);
   const shortRun = short[0] ? settled.runs.filter((r) => short[0]!.runIds.includes(r.id)).sort((u, v) => runLengthIn(v) - runLengthIn(u))[0] : undefined;
   // #4028 (founder 09.12: «когда Gutters удаляешь, появляется вот такое уведомление» — with the toast «Удалено · Вернуть» at once): a
@@ -1866,7 +1866,7 @@ function DrawCanvas() {
     quietTimer.current = setTimeout(() => setShortQuiet(false), motion.toastUndoMs);
   }, [short, settled]);
   useEffect(() => () => { if (quietTimer.current) clearTimeout(quietTimer.current); }, []);
-  /** «Так задумано» (#4028: «может быть, там старый даунспот… или не нужно его ставить»): kept on the chain's gutter, one step of «Назад»,
+  /** «Всё верно» (#4163, was «Так задумано»; #4028: «может быть, там старый даунспот… или не нужно его ставить»): kept on the chain's gutter, one step of «Назад»,
    *  «Вернуть» on the toast for 5 s (rule 5) — the same as on «Проверка чертежа» */
   const keepShort = () => {
     const before = cur.current.drawing;
@@ -2283,7 +2283,7 @@ function DrawCanvas() {
             if (next !== v) onTouchView(next);
           }
         }}
-        // «Так задумано»: kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
+        // «Всё верно» (#4163): kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
         onKeep={(h: DrawingHint) => {
           const before = cur.current.drawing;
           const kept = markOk(before, h);
