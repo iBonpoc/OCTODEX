@@ -68,7 +68,12 @@ export const withGutterData = (db: DB, f: (g: GutterData) => GutterData): DB => 
 
 /* ---------- local changes (the apply of each module.op) ---------- */
 export const putMeasurement = (m: MeasurementRow) => (g: GutterData): GutterData => ({ ...g, measurements: [...g.measurements.filter((x) => x.id !== m.id), m] });
-export const putElement = (e: ElementRow) => (g: GutterData): GutterData => ({ ...g, elements: [...g.elements.filter((x) => x.id !== e.id), e] });
+/** #4230: an element saved again keeps its place (the parts' numbers follow the drawing's order, #4159 — «Сохранить» of a window must not
+ *  move O1 after O2); a new one goes to the end */
+export const putElement = (e: ElementRow) => (g: GutterData): GutterData => {
+  const i = g.elements.findIndex((x) => x.id === e.id);
+  return { ...g, elements: i < 0 ? [...g.elements, e] : g.elements.map((x, j) => (j === i ? e : x)) };
+};
 export const dropElement = (id: string) => (g: GutterData): GutterData => ({ ...g, elements: g.elements.filter((x) => x.id !== id) });
 export const dropMeasurement = (id: string) => (g: GutterData): GutterData => ({
   measurements: g.measurements.filter((x) => x.id !== id),
