@@ -5,6 +5,7 @@
  * and the engine's parts in, rows out (the screen words them). Numbers are the drawing's own: gutter №n is the n-th
  * drawn (as the corner sheet says «Желоб n»), DS n the n-th downspout (as the canvas label).
  */
+import { partNos } from "../canvas/partNo";
 import { bendOf, dec, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
@@ -73,7 +74,8 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   const mm = opts.m ?? (d.runs.length ? toMeasurement(d) : undefined);
   const mRun = new Map((mm?.runs ?? []).map((r) => [r.id, r]));
   const mDs = new Map((mm?.downspouts ?? []).map((x) => [x.id, x]));
-  const nOf = new Map(d.runs.map((r, i) => [r.id, i + 1]));
+  const nos = partNos(d); // #4159: the canvas's and the windows' numbers
+  const nOf = nos.run;
   const runs = d.runs.map((r, i): SpecRun => {
     // a gutter's cut with every corner it has (both ends count) — the same numbers the corner sheet shows
     const cut = cornerCut(d, { runs: [{ id: r.id, end: 0 }, { id: r.id, end: 0 }] }, all).runs[0]!;
@@ -96,7 +98,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
     const story = storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story);
     const md = mDs.get(s.id);
     return {
-      n: i + 1,
+      n: nos.ds.get(s.id) ?? i + 1,
       id: s.id,
       story,
       shape: String(s.shape),
