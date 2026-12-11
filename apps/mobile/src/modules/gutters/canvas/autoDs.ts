@@ -41,6 +41,11 @@ export function chains(d: Pick<Drawing, "runs">, tolIn = 1): string[][] {
   return [...groups.values()];
 }
 
+/** #4197: what only comes off («Только снять», spec 73) is no gutter and no downspout for the water — the engine drops it (gutterParts
+ *  `goneRuns`/`goneDs`); the chains, their length and the downspouts that drain them count only what is put up */
+const putUp = (x: { install?: boolean }) => x.install !== false;
+const liveRuns = (d: Pick<Drawing, "runs">): Pick<Drawing, "runs"> => ({ runs: d.runs.filter((r) => putUp(r.attrs)) });
+
 export interface AutoDsOptions {
   /** one downspout per this much chain length, inches (the company's «runPerDsFt», 40 ft by default) */
   spacingIn: number;
@@ -77,7 +82,7 @@ function touched(before: Drawing, after: Drawing): Set<string> {
 function freeEnds(d: Drawing, r: DrawnRun): (0 | 1)[] {
   return ([0, 1] as const).filter((e) => {
     const p = e ? r.b : r.a;
-    return isOpenEnd(r, e) || !d.runs.some((o) => o.id !== r.id && sameStory(o, r) && [o.a, o.b].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= 1));
+    return isOpenEnd(r, e) || !d.runs.some((o) => o.id !== r.id && putUp(o.attrs) && sameStory(o, r) && [o.a, o.b].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= 1));
   });
 }
 
@@ -145,7 +150,7 @@ export function autoDownspouts(d: Drawing, o: AutoDsOptions, before?: Drawing, f
   if (!force && !autoManaged(before)) return d;
   const hot = before && !force ? touched(before, d) : null;
   let next = d;
-  for (const ids of chains(d)) {
+  for (const ids of chains(liveRuns(d))) {
     if (hot && !ids.some((id) => hot.has(id))) continue;
     const set = new Set(ids);
     // two chains joined into one (the sign: its gutters came from two different chains before): the counts of removed downspouts are
@@ -156,7 +161,8 @@ export function autoDownspouts(d: Drawing, o: AutoDsOptions, before?: Drawing, f
     const runs = next.runs.filter((r) => set.has(r.id));
     const total = runs.reduce((n, r) => n + runLengthIn(r), 0);
     if (total <= 0) continue;
-    const here = next.downspouts.filter((s) => set.has(s.runId));
+    // #4197: one that only comes off drains nothing — not counted, not moved, never taken off (its tear-off is money)
+    const here = next.downspouts.filter((s) => set.has(s.runId) && putUp(s));
     const manual = here.filter((s) => !s.auto);
     const autos = here.filter((s) => s.auto);
     const removed = runs.reduce((n, r) => n + offOf(r), 0);
@@ -194,7 +200,7 @@ export function autoDownspouts(d: Drawing, o: AutoDsOptions, before?: Drawing, f
       if (!s || s.runId !== sl.runId) { need++; continue; }
       placed.push({ ...s, atIn: sl.atIn, auto: true });
     }
-    const keep = next.downspouts.filter((s) => !(set.has(s.runId) && s.auto));
+    const keep = next.downspouts.filter((s) => !(set.has(s.runId) && s.auto && putUp(s)));
     const same = placed.length === autos.length && placed.every((s) => autos.some((a) => a === s));
     // every gutter of the chain says «the program manages this» (written in attrs: an old phone copies them whole)
     const marked = runs.every((r) => r.attrs.dsAuto);
@@ -230,14 +236,14 @@ export interface ShortChain { runIds: string[]; need: number; have: number; key:
 export function shortChains(d: Drawing, spacingIn: number): ShortChain[] {
   if (!(spacingIn > 0)) return [];
   const out: ShortChain[] = [];
-  for (const ids of chains(d)) {
+  for (const ids of chains(liveRuns(d))) {
     const set = new Set(ids);
     const runs = d.runs.filter((r) => set.has(r.id));
     if (!runs.some((r) => r.attrs.dsAuto)) continue;
     const total = runs.reduce((n, r) => n + runLengthIn(r), 0);
     if (total <= 0) continue;
     const need = Math.ceil(total / spacingIn);
-    const have = d.downspouts.filter((s) => set.has(s.runId)).length;
+    const have = d.downspouts.filter((s) => set.has(s.runId) && putUp(s)).length;
     const holder = [...ids].sort()[0]!;
     const key = `ds_short:${holder}:${need}`;
     // «Так задумано» on it (#4028, founder 09.12: «может быть, там старый даунспот… или не нужно его ставить»): not said again

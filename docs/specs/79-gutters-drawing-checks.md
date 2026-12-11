@@ -160,6 +160,30 @@
 
 **Файлы.** `src/modules/gutters/canvas/checks.ts`, `draw/ChecksSheet.tsx`, `draw/DrawScreen.tsx`; `src/i18n/{ru,en,es}.ts` (3 ключа + `check.prices` → `check.estimate`); `design/gorix-ds/GORIX-DS.md` §19б + `changelog/2026-12-11-4189-estimate-group.md`; `test/gutterChecksBottomLen.test.ts`; e2e `4189`. Не взято (долги экрана, было до правки): подсказки одной рамкой (правило 12), «где» у `ds_off_run` без номера, пустое «Всё в порядке» без значка `ok`.
 
+### 5.7. Проверка воды — outlet без нижнего gutter, splash guard, «Только снять» не выход (#4197, К1; этап 0 и «да» руководителя 11.12.2026, Gutters №23)
+Этап 0 прошёл Plan, code-, design- и crm-reviewer (независимо). Три PR по порядку; вода верхнего gutter в счёте нижнего (`ds_load`) — после ответа основателя (#4221).
+
+**Что было (main 671bfdf).** Движок «Только снять» (`install: false`) уже не считает (`gutterParts` `goneRuns`/`goneDs`). Приложение считало: `waterPath` брал снятый downspout выходом воды (нет `no_ds`/`far_ds`); `autoDs` — `chains` с длиной снятого gutter, `shortChains` и авто-расстановка считали снятый downspout стоящим, `freeEnds` — конец у снятого gutter занятым, авто-downspout со снятием уходил бы с чертежа вместе с деньгами за снятие. Сегодня приложение `install: false` не пишет (кнопка — спека 73 PR-C), затронутых чертежей 0.
+
+**Оспаривание.**
+| № | Утверждение | Вывод | Почему |
+|---|---|---|---|
+| 1 | spec 33-windows §8: «`waterPath` уже считает outlet выходом — правки не надо» | подтверждаем частично | выход — да; куда уходит вода — не проверялось (PR-2a) |
+| 2 | #4197 п.3: «install:false считается выходом в проверке» | расширяем | ещё `shortChains`, авто-расстановка и снятый gutter (code-reviewer) |
+| 3 | «splash guard — только внутренний угол» (`splash_guard_inside`) | опровергаем | вода outlet падает на нижний gutter — та же деталь (PR-2b) |
+| 4 | «Подсказка о воде сверху уберётся, если поставить downspout» | опровергаем | при автотрубах авто-расстановка снова снимает ручной (`want = ⌈своя длина / 40 ft⌉ − ручные`) — #4221, вопрос основателю |
+
+**PR-1 — «Только снять» не выход воды.** `checks.ts`: `waterPath` без downspout `install: false`. `autoDs.ts`: цепочки, их длина и свободные концы — только из поставленных gutter (`liveRuns`); downspout «Только снять» не считается, не двигается и не снимается. Деньги: смета существующих чертежей не меняется (их нет); на будущем чертеже со снятым downspout авто-расстановка ставит новый.
+
+**PR-2a — `outlet_nowhere`.** «Под outlet нет gutter — воде некуда уйти» · где «Outlet № N · Gutter № M»; «Всё верно» (ключ `outlet_nowhere:<downspout>:<gutter>` на downspout). Нижний gutter (`canvas/water.ts`): поставленный gutter этажом ниже, на отрезок которого падает перпендикуляр из точки outlet (точка — по введённой длине, этаж — gutter, не downspout); сначала этаж s−1, потом ближайший. Без порога расстояния. Чертёж без этажей — находка на каждом outlet (верно). Окно outlet без нижнего gutter: подпись «Ниже нет gutter — воде некуда уйти».
+
+**PR-2b — splash guard.** Переключатель «Splash guard на нижнем gutter» в окне outlet, на виду, выкл.; под ним «Gutter № M»; нижнего нет — строки нет. `DrawnDownspout.splashGuard?: true` (правило 16); движку — `splashGuardOn` (id нижнего gutter) только при `outletOnly`; деталь `splashguard.<profile>.<size>`, правило `splash_guard_outlet`; у нижнего нет размера — не кладём; «Новые — так же» не переносит. `GUTTER_PARTS_VERSION` 12.
+
+**Сценарии.**
+- **С21.** ДАНО gutter, его единственный downspout «Только снять». КОГДА чертёж проверен. ТОГДА `no_ds`; путь воды `far_ds` — до поставленного downspout (`gutterWaterRemoved` С6).
+- **С22.** ДАНО цепочка с автотрубами, downspout «Только снять» (руками или авто) или соседний gutter «Только снять». КОГДА авто-расстановка. ТОГДА снятый остаётся на месте, цепочка получает свой downspout по своей длине, «Не хватает downspout» считает только поставленные (`gutterWaterRemoved` С6).
+- **С23.** ДАНО чертёж без «Только снять». КОГДА проверен и расставлен. ТОГДА всё как было (`gutterWaterRemoved` С7, `gutterAutoDs`, `gutterDrawingChecks`).
+
 ## 6. План
 | PR | Что | Тесты |
 |---|---|---|

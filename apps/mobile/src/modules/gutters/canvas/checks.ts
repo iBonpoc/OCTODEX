@@ -199,7 +199,8 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   for (const chain of waterChains(d.runs)) {
     const ids = chain.map((r) => r.id);
     const head = [...ids].sort()[0]!;
-    const path = waterPath(chain, d.downspouts);
+    // #4197: a downspout that only comes off («Только снять») drains nothing — the engine drops it (`goneDs`)
+    const path = waterPath(chain, d.downspouts.filter((x) => x.install !== false));
     if (!path) {
       out.push({ code: "no_ds", key: `no_ds:${head}`, holder: head, runIds: ids, lengthIn: chain.reduce((s, r) => s + runLengthIn(r), 0) });
     } else if (path.pathIn > runPerDsFt * 12) {
