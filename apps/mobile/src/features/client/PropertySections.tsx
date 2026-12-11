@@ -202,7 +202,7 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
               key={photo.id}
               density="compact"
               lead={{ kind: "icon", icon: "image" }}
-              title={photo.kind === "after" ? t("prop.photoAfter") : t("prop.photoBefore")}
+              title={photo.kind === "after" ? t("prop.photoAfter") : photo.kind === "during" ? t("c4185.propDuring") : t("prop.photoBefore")}
               when={`${day(visit.start)} · ${visitWhen(visit, time, t("plan5.allDay"), false)}`}
               onPress={() => router.push(`/visit/${visit.id}`)}
             />

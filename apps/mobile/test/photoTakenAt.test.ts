@@ -64,3 +64,15 @@ describe("an op from an older build (no `at`) or a broken one — the send time,
     for (const x of [undefined, null, "", "not a date", 42]) expect(takenAt(x)).toBe(SENT.toISOString());
   });
 });
+
+describe("#4185: the stage goes to files as it is", () => {
+  it("С5: photo.add with stage «during» writes files.stage 'during' (the server's check has allowed it since 20261104010000_app_fields.sql)", async () => {
+    await applyOp({ k: "photo.add", id: "pd", visitId: "v1", stage: "during", at: TAKEN }, "c1", "u1");
+    expect(rows.find((r) => r.table === "files" && r.row.id === "pd")?.row.stage).toBe("during");
+  });
+  it("an op from an older build («before» / «after») — unchanged", async () => {
+    await applyOp({ k: "photo.add", id: "pb", visitId: "v1", stage: "before" }, "c1", "u1");
+    await applyOp({ k: "photo.add", id: "pa", visitId: "v1", stage: "after" }, "c1", "u1");
+    expect(["pb", "pa"].map((id) => rows.find((r) => r.table === "files" && r.row.id === id)?.row.stage)).toEqual(["before", "after"]);
+  });
+});

@@ -6448,4 +6448,8 @@ export const en: Dict = {
   // #4093 п.б: why «Подписать здесь» is grey
   "pdf4093.signNoPrice": "You can sign here once every line has a price.",
   "pdf4093.open": "Open PDF",
+  // #4185: a shot of the work in progress («во время»), its own stage — not «до», not «после»
+  "c4185.during": "During",
+  "c4185.photosDuring": "During photos",
+  "c4185.propDuring": "During",
 };
