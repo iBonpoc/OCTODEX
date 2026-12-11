@@ -167,8 +167,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief,
-}: { /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief, onKind,
+}: { /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -183,6 +183,16 @@ export function RunAttrsView({
       {forNew ? null : <ColumnLength run={run} onLength={onLength} fmt={ch.lenFormat} unit={lenUnit} onUnit={onLenUnit} />}
       {/* the profile by its cross-section (#2986): tiles, the names of the supplier's chart; first —
           the sizes offered follow it, and under «Размер» it fell under the window's buttons (crm + design review #3007) */}
+      {onKind && !forNew ? (
+        <>
+          {/* #4154 (founder 10.12: «я должен разворачивать свойства, если я хочу заменить тип гаттерса… одного»): the kind is the
+              window's title (#4155); what is changed on site comes first — the storey, the colour; the kind — a page behind «Сменить вид ›» */}
+          <Choice label={t(k("story"))} testID="attr-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(storyOf(a.story)) as "1"} onChange={(n) => onAttrs({ story: Number(n) })} />
+          {MILL_ONLY.has(a.material) ? null : <ColorPick a={a} set={onAttrs} ch={ch} />}
+          <View testID="attr-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View>
+        </>
+      ) : (
+      <>
       <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={a.profile} onChange={(profile) => onAttrs({ profile })} />
       <FieldRow>
         <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />
@@ -192,6 +202,8 @@ export function RunAttrsView({
       {/* the colour on a line of its own: in a row of three its name was cut to «Бе…» (design-review G1 PR2 №1, rule 2 — a sample always
           beside its whole name) */}
       {forNew || MILL_ONLY.has(a.material) ? null : <ColorPick a={a} set={onAttrs} ch={ch} />}
+      </>
+      )}
       {brief ? null : <More open0={false} id={run.id} label={t(k("moreRun"))}>
         {/* G2 (#2412): the hangers of the chart by name (NAMES-41) need the model's new kits — the list shows the kits there are */}
         <Choice list label={t(k("hanger"))} testID="attr-hanger" offered={hangerKitsFor(a.profile, ch)} items={kits.map((id) => ({ key: id, label: t(k(`k.${id}`)), leading: { icon: "channel" as const } }))} value={a.hanger} onChange={(hanger) => onAttrs({ hanger })} />
@@ -292,6 +304,25 @@ function DsKindPick({ ds, onAttrs, ch }: { ds: DrawnDownspout; onAttrs: (p: Part
  * Верх (a list); its own height under «Размер · Этаж» (#3090); «Ещё» — the colour, material, wall and its hook, the rare parts. G2 (#2412): its own
  * storey, Elbow / Offset A·B with an angle, the heads of the chart, the hooks by shape.
  */
+/**
+ * «Вид gutter» (#4154, founder 10.12; design-review 11.12): the page behind «Сменить вид ›» of a drawn line — the profile by its
+ * cross-section and the size together (the sizes follow the profile), «only this line», and that a new profile takes its usual size and
+ * hanger (`changeRun`). Its edits are the window's draft: «‹ Назад» keeps them, «Сохранить» of the window writes them.
+ */
+export function RunKindPage({ run, onAttrs, ch = MODULE_CHOICES }: { run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; ch?: Choices }) {
+  const { t } = useI18n();
+  const a = run.attrs;
+  const profiles = withCurrent(ch.offer.profiles, a.profile);
+  const sizes = withCurrent(ch.offer.sizes[a.profile] ?? [], a.size);
+  return (
+    <View testID="attr-kind-page" style={{ gap: space[4] }}>
+      <T v="caption" tone="mut">{t("mod.gutters.win.kindHint")}</T>
+      <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={a.profile} onChange={(profile) => onAttrs({ profile })} />
+      <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />
+    </View>
+  );
+}
+
 export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, brief }: { /** #4153: the questions of a new drawing — the kind, the size, the colour only */ brief?: boolean; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
   const { t } = useI18n();
   const w = wallOf(ds.shape, ds.wall);

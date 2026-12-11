@@ -46,7 +46,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("quick-length").locator('[data-testid="attr-profile"]').count()) === 0, "С3: right after drawing — the length only, no properties");
   await tid("quick-length-more").getByRole("button").click();
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
-  await waitFor(async () => /^Gutter 1$/.test(await titleOf(true)), `С3: «Ещё свойства» opens the whole window «Gutter 1» («${await titleOf(true)}»)`);
+  await waitFor(async () => /^K-Style 5″$/.test(await titleOf(true)), `С3: «Ещё свойства» opens the whole window, titled by its kind (#4155) («${await titleOf(true)}»)`);
   await waitFor(async () => (await runs()).length === 1, "С3: the gutter and its length are kept");
   await h.shot("drawn-more");
   if (!wide) await winSave(p);

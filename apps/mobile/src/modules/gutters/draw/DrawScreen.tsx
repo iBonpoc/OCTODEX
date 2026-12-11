@@ -62,7 +62,7 @@ import { haptics } from "@/ui/haptics";
 import { SAVE_ICON, markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
-import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
+import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
 import { QuickLength } from "./LengthBody";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
 import { useConfirm } from "@/ui/confirmDialog";
@@ -1188,11 +1188,28 @@ function DrawCanvas() {
   const selWin = !sel ? null : "a" in sel
     ? partWindowFor("run", "part", { n: drawing.runs.findIndex((r) => r.id === sel.id) + 1 })
     : partWindowFor("ds", "part", { n: drawing.downspouts.findIndex((d) => d.id === sel.id) + 1 });
-  const selTitle = selWin ? partTitleText(t, selWin) : undefined;
+  // #4155 (founder 10.12: «сверху, где написано, допустим, gutter 1, должно быть написано, какой это стиль гаттера… и размер»): a gutter's
+  // window is titled by its kind — «K-Style 5″»; «Gutter N» stays on the canvas and in the estimate
+  const selTitle = sel && "a" in sel ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`), s: sel.attrs.size }) : selWin ? partTitleText(t, selWin) : undefined;
+  // #4154: the page «Вид gutter» of the picked line (behind «Сменить вид ›»): «‹ Назад» goes back to the window, the draft stays
+  const [kindPage, setKindPage] = useState(false);
+  useEffect(() => setKindPage(false), [selected]);
+  const kindTitle = t("mod.gutters.win.kindTitle");
   const attrs = !sel ? null : (
     <>
-      {"a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
-      {canSave ? (
+      {"a" in sel && kindPage ? (
+        <>
+          {/* 820/1280: the column has no sheet head — the page's own «‹ Назад» and title on top of it (design-review #4154 №4) */}
+          {wide ? (
+            <View testID="attr-kind-back" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+              <IconButton icon="chevronLeft" label={t("common.back")} onPress={() => setKindPage(false)} />
+              <T v="heading" w="semibold">{kindTitle}</T>
+            </View>
+          ) : null}
+          <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} />
+        </>
+      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
+      {canSave && !kindPage ? (
         <ToggleRow
           testID="attr-also-new"
           label={t("mod.gutters.draw.alsoNew")}
@@ -1201,7 +1218,7 @@ function DrawCanvas() {
           onChange={setAlsoNew}
         />
       ) : null}
-      {elPhotos}
+      {kindPage ? null : elPhotos}
     </>
   );
   // «Новые желоба» / «Новые водостоки» (#1563 PR B): the rows of a gutter's / downspout's properties, for the new ones of this drawing
@@ -2127,7 +2144,8 @@ function DrawCanvas() {
         </View>
       ) : null}
       <Sheet
-        title={selTitle}
+        title={kindPage ? kindTitle : selTitle}
+        onBack={kindPage ? () => setKindPage(false) : undefined}
         visible={!wide && sheet && !!attrs && !newSheet}
         onClose={() => { discardWin(); setSheet(false); }}
         dirty={winEdited}
