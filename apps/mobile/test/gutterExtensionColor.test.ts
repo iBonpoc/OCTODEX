@@ -174,7 +174,7 @@ describe("unit:gutterExtensionColor — the extension is the downspout's colour 
 
   it("С5: the drafts written by version 8 are older (told «расчёт изменился»)", () => {
     expect(engineOlder("8")).toBe(true);
-    expect(engineOlder("9")).toBe(false);
+    expect(engineOlder("10")).toBe(false); // 10 — #4160 outlet only
   });
 
   it("С6: the order takes the variant: «Extension · brown», no code of the colourless item, the mark «code not set»", () => {

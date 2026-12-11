@@ -4330,6 +4330,7 @@ export const es: Dict = {
   "mod.gutters.pr.w.downspout": "Instalación de bajante",
   "mod.gutters.pr.w.bend": "Doblez en obra",
   "mod.gutters.pr.w.solder": "Soldadura de uniones",
+  "mod.gutters.pr.w.outlet_cut": "Corte de outlet (sin bajante)",
   "mod.gutters.pr.w.corner_cut": "Corte de esquina",
   "mod.gutters.pr.w.tearoff": "Retiro de gutter viejo",
   "mod.gutters.pr.w.tile": "Trabajo en techo de teja",
