@@ -182,7 +182,7 @@ exports.run = async (h) => {
     const [x, yy] = at ?? [sb.x + sb.width * 0.45, sb.y + sb.height * 0.45];
     await doubleTapUntil(p, x, yy, { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the gutter's own window");
   }
-  h.expect(/^Gutter \d+$/.test((await tid(wide ? "attr-title" : "sheet-title").first().innerText()).trim()), "a gutter's window (not a downspout's)");
+  h.expect(/^(K-Style|Half Round|Fascia|Box|Euro) \S+″$/.test((await tid(wide ? "attr-title" : "sheet-title").first().innerText()).trim()), "a gutter's window, titled by its kind (#4155; not a downspout's)");
   await choose("attr-color", "brown");
   await tid("attr-also-new").click();
   await winSave(p);

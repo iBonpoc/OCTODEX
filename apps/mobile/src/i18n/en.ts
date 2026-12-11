@@ -4021,6 +4021,11 @@ export const en: Dict = {
   "mod.gutters.attr.pull": "drag the strip: the length is under the mark",
   "mod.gutters.attr.lineLen": "line · {len}",
   "mod.gutters.win.run": "Gutter {n}",
+  // #4154, #4155: the part window — titled by its kind, the kind on a page of its own
+  "mod.gutters.win.runKind": "{p} {s}″",
+  "mod.gutters.win.kindOpen": "Change the kind",
+  "mod.gutters.win.kindTitle": "Gutter kind",
+  "mod.gutters.win.kindHint": "This line only. Another profile takes its usual size and hanger.",
   "mod.gutters.win.ds": "Downspout {n}",
   "mod.gutters.win.corner": "Corner {n}",
   "mod.gutters.win.end": "Gutter end · {s}",
