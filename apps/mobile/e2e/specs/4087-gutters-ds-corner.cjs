@@ -6,7 +6,7 @@
  * - «Назад» (the canvas's undo): back on the first gutter.
  * Finds things by testID; waits on what it checks (no fixed sleeps).
  */
-const { skipLength, closeDsMenu, canvasAt, enableGutters } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, canvasAt, enableGutters, DS_MARK } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 
@@ -67,7 +67,7 @@ exports.run = async (h) => {
   await h.shot("before");
 
   // dragged by the finger round the corner, well down the second gutter (С1)
-  const marks = svg().locator("circle");
+  const marks = svg().locator(DS_MARK);
   const boxes = await marks.evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   const mark = boxes.filter(([, my]) => Math.abs(my - y) < 20).sort((a, c) => Math.abs(a[0] - x1) - Math.abs(c[0] - x1))[0];
   h.expect(!!mark, `a downspout mark on the first gutter (${JSON.stringify(boxes)})`);

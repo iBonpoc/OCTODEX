@@ -5,7 +5,7 @@
  * menu at once, as before; a tap on one that stands picks it, two open it — the same as with «Желоб». Every view (a wide screen shows what is
  * picked in its side panel, by design: the «no menu» checks are the phone's). Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, openDsMenu, pastDoubleTap, enableGutters } = require("../gutters.cjs");
+const { skipLength, openDsMenu, pastDoubleTap, enableGutters, DS_MARK } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const svg = () => p.getByTestId("draw-svg").first();
   const panelShown = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getClientRects().length > 0));
   const dsCount = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "downspout").length, KEY);
-  const mark = async () => (await svg().locator("circle").evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
+  const mark = async () => (await svg().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
   // the phone's sheet closes; a wide screen's side panel shows what is picked (by design: a pick shows its properties there)
   const closeMenu = async () => {
     if (wide) return;
@@ -42,7 +42,7 @@ exports.run = async (h) => {
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click(x0 + (x1 - x0) * 0.4, y);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "downspout"), KEY, { timeout: 8000 });
-  await svg().locator("circle").first().waitFor({ timeout: 5000 });
+  await svg().locator(DS_MARK).first().waitFor({ timeout: 5000 });
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await closeMenu();
 
