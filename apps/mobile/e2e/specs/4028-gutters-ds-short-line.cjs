@@ -40,7 +40,7 @@ exports.run = async (h) => {
   await p.mouse.click(mark[0], mark[1]);
   await tid("draw-delete").getByRole("button").click();
   await dsCount(0);
-  await p.getByRole("button", { name: "Вернуть" }).locator("visible=true").first().waitFor({ timeout: 3000 });
+  await p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first().waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("draw-ds-short").count()) === 0, "at the moment of deletion — only the toast, no warning");
   await h.shot("at-delete");
 
@@ -66,7 +66,8 @@ exports.run = async (h) => {
   await h.shot("kept");
 
   // «Вернуть» on its toast: the decision off the gutter — the warning is back
-  await p.getByRole("button", { name: "Вернуть" }).locator("visible=true").first().click();
+  // #4211 put «Повернуть чертёж…» on the compass: «Вернуть» by its exact name, or the compass is pressed (CHECKS §9 №162)
+  await p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first().click();
   await until((k) => !((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run" && (e.attrs?.checkOk || []).some((x) => x.startsWith("ds_short:"))), KEY, "«Вернуть» takes the decision off");
   await warn.waitFor({ timeout: 9000 });
 };
