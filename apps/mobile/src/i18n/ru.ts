@@ -3811,8 +3811,8 @@ export const ru = {
   "mod.gutters.draw.totalNote": "Примерно: детали замера по прайсу компании. Точная сумма — в смете.",
   // #3459: the measurement card warns before the estimate — those who set prices / the technician
   "mod.gutters.view.noPriceTitle": "Без цены в смете: {n}",
-  "mod.gutters.view.noPriceHint": "Смета выйдет без них. Цены ставят в прайсе компании.",
-  "mod.gutters.view.noPriceTech": "Цены ставит офис.",
+  "mod.gutters.view.noPriceHint": "Смету нельзя отправить, пока у них нет цены. Цены ставят в прайсе компании.",
+  "mod.gutters.view.noPriceTech": "Смету не отправить, пока офис не поставит цены.",
   // #4143: «Итого по замеру» — no price at all / some lines without one
   "mod.gutters.view.totalNoPrice": "Без цены",
   "mod.gutters.view.totalPart": "без цены: {n} — не в сумме",
@@ -4282,7 +4282,7 @@ export const ru = {
   // #3459 PR2b (spec 79 §5.4): the group «Цены» in «Проверка чертежа»
   "mod.gutters.check.prices": "Цены",
   "mod.gutters.check.drawing": "Чертёж",
-  "mod.gutters.check.priceHint": "Смета выйдет без них — поставьте цены",
+  "mod.gutters.check.priceHint": "Смету не отправить, пока нет цен, — поставьте их",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Поставщики по группам",
   "mod.gutters.sup.hint": "У каждой группы деталей — свой поставщик: «Заказ поставщику» из работы делит материалы по ним. Новые позиции группы получают его сразу.",

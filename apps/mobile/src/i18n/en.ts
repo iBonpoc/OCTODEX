@@ -3811,8 +3811,8 @@ export const en: Dict = {
   "mod.gutters.draw.totalNote": "Approximate: the drawing's parts at the company's prices. The exact sum is in the estimate.",
   // #3459: the measurement card warns before the estimate — those who set prices / the technician
   "mod.gutters.view.noPriceTitle": "No price in the estimate: {n}",
-  "mod.gutters.view.noPriceHint": "The estimate goes out without them. Prices are set in the company’s list.",
-  "mod.gutters.view.noPriceTech": "The office sets prices.",
+  "mod.gutters.view.noPriceHint": "The estimate can’t be sent until they have a price. Prices are set in the company’s list.",
+  "mod.gutters.view.noPriceTech": "The estimate can’t be sent until the office sets the prices.",
   // #4143: «Итого по замеру» — no price at all / some lines without one
   "mod.gutters.view.totalNoPrice": "No price",
   "mod.gutters.view.totalPart": "no price: {n} — not in the sum",
@@ -4282,7 +4282,7 @@ export const en: Dict = {
   // #3459 PR2b (spec 79 §5.4): the group «Цены» in «Проверка чертежа»
   "mod.gutters.check.prices": "Prices",
   "mod.gutters.check.drawing": "Drawing",
-  "mod.gutters.check.priceHint": "The estimate leaves them out — set the prices",
+  "mod.gutters.check.priceHint": "The estimate can’t be sent without prices — set them",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Suppliers by group",
   "mod.gutters.sup.hint": "Each group of parts has its own supplier: «Order materials» on a job splits the materials by them. New items of the group get it at once.",
