@@ -4,9 +4,11 @@
  * Test prices.
  */
 import { describe, expect, it } from "vitest";
-import { makeSeed } from "../src/data/seed";
+import { makeSeed as demoSeed } from "../src/data/seed";
 import { caContractWarning, jobClientExempt, lineChangeRefusal, lineSaveUndo, linesEditable, linesOf, nextLinePosition, percentToBps, shownLineQty, taxBefore, withJobLine, withJobTax, withoutJobLine } from "../src/features/jobLines";
 import type { DB, JobLineItem } from "../src/data/types";
+// #4199: the demo's j3 has its own lines now — these checks start from j3 WITHOUT lines (as the demo was), its amount as before
+const makeSeed = () => { const d = demoSeed(); return { ...d, jobLines: (d.jobLines ?? []).filter((l) => l.jobId !== "j3") }; };
 
 const line = (x: Partial<JobLineItem> & { id: string; jobId: string }): Omit<JobLineItem, "totalCents"> => ({
   position: 0, name: "Labor", quantity: "1", unitPriceCents: 10_000, taxable: false, ...x,
