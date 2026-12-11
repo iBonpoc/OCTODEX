@@ -40,6 +40,7 @@ import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { fillStyle } from "@/ui/fill";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { fitTurned, labelTurnDeg, toInner, toOuter, turned, turnPad } from "../canvas/outerTurn";
+import { fitLabels } from "../canvas/fitLabels";
 import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
@@ -442,12 +443,10 @@ function DrawCanvas() {
     if (moves && s.w > 0 && d.runs.length) {
       touched.current = true; // the person's view now: it does not fit itself back unturned
       // room for the labels, which stay level on a turned canvas (both reviewers 11.12: «№ 1 · 34′ 11″» beside an upright gutter was
-      // cut by the edge): the widest label on each side, two of the tallest above and below (a length over a downspout's «AAA» — 1280,
-      // the e2e of #4161) — on top of the canvas's own insets
-      const ls = scene?.labels ?? [];
-      const lw = ls.reduce((m, l) => Math.max(m, l.w), 0), lh = ls.reduce((m, l) => Math.max(m, l.h), 0);
+      // cut by the edge): each label counted where it stands — its point, its offset, its box (#4243: the widest one on every side made
+      // north up on 390 half the size of the opening's fit) — inside the canvas's own insets
       const m = freeInsets();
-      setView(fitTurned(d.runs.flatMap((r) => [r.a, r.b]), s, { t: m.t + 2 * lh, r: m.r + lw, b: m.b + 2 * lh, l: m.l + lw }, end));
+      setView(fitTurned(d.runs.flatMap((r) => [r.a, r.b]), s, m, end, scene ? fitLabels(scene, d, viewNow) : []));
     }
     if (moves) {
       live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {

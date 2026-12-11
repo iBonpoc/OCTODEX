@@ -76,3 +76,47 @@ describe("#4210: a long press on the compass — north up, the short way", () =>
     expect(northTurn(2 * Math.PI)).toBeCloseTo(2 * Math.PI);
   });
 });
+
+// #4243: the labels counted where each stands, not the widest on every side (north up on 390 came out half the opening's fit)
+describe("#4243: a turned view's fit counts each label where it stands", () => {
+  const pts: [number, number][] = [[0, 0], [600, 0], [600, -300]];
+  const vp = { w: 390, h: 700 };
+  const m = { t: 80, r: 32, b: 160, l: 32 };
+  // a length over the long gutter (above its middle), one beside the short one (to its right), a downspout's word under its far end
+  const labels = [
+    { at: [300, 0] as const, off: [0, -18] as const, w: 110, h: 20 },
+    { at: [600, -150] as const, off: [62, 0] as const, w: 100, h: 20 },
+    { at: [0, 0] as const, off: [0, 24] as const, w: 36, h: 20 },
+  ];
+  const screenOf = (v: { k: number; ox: number; oy: number }, th: number, x: number, y: number) => toOuter(th, vp.w / 2, vp.h / 2, v.ox + v.k * x, v.oy - v.k * y);
+  it("north up: no smaller than it must be — tight to the free width, far larger than the old room (the widest label on every side)", () => {
+    const v = fitTurned(pts, vp, m, 0, labels);
+    const lw = Math.max(...labels.map((l) => l.w)), lh = Math.max(...labels.map((l) => l.h));
+    const old = fitTurned(pts, vp, { t: m.t + 2 * lh, r: m.r + lw, b: m.b + 2 * lh, l: m.l + lw }, 0);
+    expect(v.k).toBeGreaterThan(old.k * 1.5);
+    // the lines and the boxes take the free width exactly (a hair larger would not fit)
+    const xs = [...pts.map((p) => p[0] * v.k), ...labels.flatMap((l) => [l.at[0] * v.k + l.off[0] - l.w / 2, l.at[0] * v.k + l.off[0] + l.w / 2])];
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(vp.w - m.l - m.r, 3);
+  });
+  it("every side: the lines and every label box inside the free part of the canvas", () => {
+    for (const th of [0, -Q, Math.PI, Q]) {
+      const v = fitTurned(pts, vp, m, th, labels);
+      for (const [x, y] of pts) {
+        const s = screenOf(v, th, x, y);
+        expect(s.x).toBeGreaterThanOrEqual(m.l - 0.5); expect(s.x).toBeLessThanOrEqual(vp.w - m.r + 0.5);
+        expect(s.y).toBeGreaterThanOrEqual(m.t - 0.5); expect(s.y).toBeLessThanOrEqual(vp.h - m.b + 0.5);
+      }
+      for (const l of labels) {
+        const a = screenOf(v, th, l.at[0], l.at[1]);
+        // the offset turns with the layer; the box stays level
+        const o = toOuter(th, 0, 0, l.off[0], l.off[1]);
+        const cx = a.x + o.x, cy = a.y + o.y;
+        expect(cx - l.w / 2).toBeGreaterThanOrEqual(m.l - 0.5); expect(cx + l.w / 2).toBeLessThanOrEqual(vp.w - m.r + 0.5);
+        expect(cy - l.h / 2).toBeGreaterThanOrEqual(m.t - 0.5); expect(cy + l.h / 2).toBeLessThanOrEqual(vp.h - m.b + 0.5);
+      }
+    }
+  });
+  it("no labels: the points' own fit, as before", () => {
+    expect(fitTurned(pts, vp, m, Q, [])).toEqual(fitTurned(pts, vp, m, Q));
+  });
+});
