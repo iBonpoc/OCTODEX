@@ -94,4 +94,17 @@ describe.each<Lang>(["en", "ru", "es"])("unit:demoConsistency — the demo's mon
       expect(p?.city, c.id).toBeTruthy();
     }
   });
+
+  // #3230 (founder 11.12: «нигде нет места, где я могу поставить подпись»): a signed demo estimate shows both signatures in its PDF
+  it("every approved demo estimate is signed: the client's approval (its option, the doc's totals) and the company's signature", () => {
+    const approved = db.estimates.filter((e) => e.status === "approved");
+    expect(approved.length).toBeGreaterThan(0);
+    for (const e of approved) {
+      expect(e.approval?.signature, e.id).toMatch(/^M/);
+      expect(e.doc!.options.some((o) => o.id === e.approval!.optionId), e.id).toBe(true);
+      expect(e.approval!.totalCents, e.id).toBe(e.totalCents);
+      expect(e.approval!.depositCents, e.id).toBe(e.depositCents ?? 0);
+      expect(e.countersign?.signature, e.id).toMatch(/^M/);
+    }
+  });
 });

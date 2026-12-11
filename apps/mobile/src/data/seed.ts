@@ -118,6 +118,16 @@ function demoJobLines(jobId: string, rows: [string, string][]): JobLineItem[] {
   const t = totalOf(lines, {});
   return lines.map((l, i) => ({ ...l, totalCents: t.lineTotals[i] ?? 0 }));
 }
+/** #3230 (founder 11.12: «нигде нет места, где я могу поставить подпись»): an approved demo estimate carries both signatures, as
+ *  a signed one does — the client's (approval, its option and totals from the doc) and the company's (Alex) — so its PDF shows them */
+const DEMO_SIG_CLIENT = "M20 110 C 50 40, 80 40, 95 105 S 140 150, 170 70 L 200 95 C 230 120, 260 60, 300 80 L 370 70";
+const DEMO_SIG_ALEX = "M25 100 L 60 40 L 90 110 M 45 80 L 80 80 M 120 100 C 150 50, 180 50, 200 100 S 260 130, 300 60 L 360 90";
+function demoSigned(e: ReturnType<typeof demoEstimate>, signerName: string, at: string) {
+  return {
+    approval: { optionId: e.doc.options[0]!.id, addonIds: [], signerName, signature: DEMO_SIG_CLIENT, at, channel: "portal" as const, totalCents: e.totalCents, depositCents: e.depositCents ?? 0 },
+    countersign: { userId: "m-alex", signerName: "Alex Petrov", signerTitle: "Owner", signature: DEMO_SIG_ALEX, at, method: "saved" as const },
+  };
+}
 const DEMO_JOB_LINES: JobLineItem[] = [
   // David Kim's faucet + disposal — $680, its invoice INV-0101 is the same $680 (was $1,840 on a $680 job)
   ...demoJobLines("j2", [["cat-faucet", "1"], ["cat-disposal", "1"], ["cat-disposal-unit", "1"], ["cat-supply-lines", "1"]]),
@@ -379,11 +389,11 @@ export function makeSeed(lang: Lang = "en"): DB {
           sentAt: daysAgo(1), token: "demo0handyman0estimate0000000001", doc, ...summarize(doc),
         };
       })(),
-      { id: "e1", customerId: "c6", propertyId: "p6", title: "Panel upgrade 200A", ...est.e1, status: "approved", sentAt: daysAgo(6), approvedAt: todayMinutesAgo(180) },
+      { id: "e1", customerId: "c6", propertyId: "p6", title: "Panel upgrade 200A", ...est.e1, status: "approved", sentAt: daysAgo(6), approvedAt: todayMinutesAgo(180), ...demoSigned(est.e1, "James O'Connor", todayMinutesAgo(180)) },
       { id: "e2", customerId: "c7", propertyId: "p7", title: "Fence repair + new gate", ...est.e2, status: "sent", sentAt: daysAgo(3) },
-      { id: "e3", customerId: "c5", propertyId: "p5", title: "Deep clean after move-out", ...est.e3, status: "approved", sentAt: daysAgo(9), approvedAt: daysAgo(4) },
+      { id: "e3", customerId: "c5", propertyId: "p5", title: "Deep clean after move-out", ...est.e3, status: "approved", sentAt: daysAgo(9), approvedAt: daysAgo(4), ...demoSigned(est.e3, "Maria Gonzalez", daysAgo(4)) },
       { id: "e4", customerId: "c3", propertyId: "p3", title: "Kitchen backsplash tile", ...est.e4, status: "sent", sentAt: daysAgo(6) },
-      { id: "e5", customerId: "c1", propertyId: "p1", title: "Bathroom remodel", ...est.e5, status: "approved", sentAt: daysAgo(12), approvedAt: daysAgo(8), depositPaidAt: daysAgo(8) },
+      { id: "e5", customerId: "c1", propertyId: "p1", title: "Bathroom remodel", ...est.e5, status: "approved", sentAt: daysAgo(12), approvedAt: daysAgo(8), depositPaidAt: daysAgo(8), ...demoSigned(est.e5, "Sarah Mitchell", daysAgo(8)) },
     ],
     catalog: SEED_CATALOG,
     suppliers: SEED_SUPPLIERS,
