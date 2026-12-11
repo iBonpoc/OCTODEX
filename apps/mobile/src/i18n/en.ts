@@ -4021,7 +4021,7 @@ export const en: Dict = {
   "mod.gutters.attr.pull": "drag the strip: the length is under the mark",
   "mod.gutters.attr.lineLen": "line · {len}",
   "mod.gutters.win.run": "Gutter {n}",
-  // #4154, #4155: the gutter's window — titled by its kind, the kind on a page of its own
+  // #4154, #4155: the part window — titled by its kind, the kind on a page of its own
   "mod.gutters.win.runKind": "{p} {s}″",
   "mod.gutters.win.kindOpen": "Change the kind",
   "mod.gutters.win.kindTitle": "Gutter kind",

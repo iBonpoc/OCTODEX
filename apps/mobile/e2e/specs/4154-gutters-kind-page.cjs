@@ -50,6 +50,17 @@ exports.run = async (h) => {
   await winSave(p);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run" && e.attrs?.profile === "fascia"), KEY, { timeout: 8000 });
 
+  // С2: closed on the page, opened again — the window, not the page (code-review №1)
+  if (!wide) {
+    await openProps(p);
+    await kindFor(p, "attr-profile");
+    await winSave(p);
+    await openProps(p);
+    await tid("attr-kind-open").first().waitFor({ timeout: 5000 });
+    h.expect((await tid("attr-kind-page").count()) === 0, "С2: the window opened again is the window, not the page «Вид gutter»");
+    await winSave(p);
+  }
+
   // С3: «Для новых gutter» keeps the tiles
   const tool = tid("draw-tool-line").getByRole("button");
   await tool.click();

@@ -4021,7 +4021,7 @@ export const ru = {
   "mod.gutters.attr.pull": "лента: тяните, длина под меткой",
   "mod.gutters.attr.lineLen": "линия · {len}",
   "mod.gutters.win.run": "Gutter {n}",
-  // #4154, #4155: the gutter's window — titled by its kind, the kind on a page of its own
+  // #4154, #4155: the part window — titled by its kind, the kind on a page of its own
   "mod.gutters.win.runKind": "{p} {s}″",
   "mod.gutters.win.kindOpen": "Сменить вид",
   "mod.gutters.win.kindTitle": "Вид gutter",

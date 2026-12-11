@@ -1190,10 +1190,15 @@ function DrawCanvas() {
     : partWindowFor("ds", "part", { n: drawing.downspouts.findIndex((d) => d.id === sel.id) + 1 });
   // #4155 (founder 10.12: «сверху, где написано, допустим, gutter 1, должно быть написано, какой это стиль гаттера… и размер»): a gutter's
   // window is titled by its kind — «K-Style 5″»; «Gutter N» stays on the canvas and in the estimate
-  const selTitle = sel && "a" in sel ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`), s: sel.attrs.size }) : selWin ? partTitleText(t, selWin) : undefined;
+  const selTitle = sel && "a" in sel
+    ? (sel.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`), s: sel.attrs.size }) : t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`))
+    : selWin ? partTitleText(t, selWin) : undefined;
   // #4154: the page «Вид gutter» of the picked line (behind «Сменить вид ›»): «‹ Назад» goes back to the window, the draft stays
-  const [kindPage, setKindPage] = useState(false);
-  useEffect(() => setKindPage(false), [selected]);
+  const [kindPage0, setKindPage] = useState(false);
+  // the page is left when the pick changes or the window closes (code-review #4154 №1: on 390 «Закрыть» / ✕ / «Сохранить» keep the pick —
+  // the window opened again must open on itself, not on the page); a downspout picked never shows it, not even for a frame (№3)
+  useEffect(() => setKindPage(false), [selected, sheet]);
+  const kindPage = kindPage0 && !!sel && "a" in sel;
   const kindTitle = t("mod.gutters.win.kindTitle");
   const attrs = !sel ? null : (
     <>
