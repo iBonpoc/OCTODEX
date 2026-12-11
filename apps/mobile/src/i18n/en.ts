@@ -4315,6 +4315,9 @@ export const en: Dict = {
   "mod.gutters.check.ds_bottom_no_len": "{b} with no length",
   "mod.gutters.check.ds_bottom_no_lenWhere": "Downspout №\u00a0{n} · Gutter №\u00a0{m}",
   "mod.gutters.check.ds_bottom_no_lenEst": "In the estimate: none",
+  "mod.gutters.check.outlet_nowhere": "No gutter under the outlet: the water has nowhere to go",
+  "mod.gutters.check.outlet_nowhereWhere": "Outlet №\u00a0{n} · Gutter №\u00a0{m}",
+  "mod.gutters.check.outlet_nowhereWin": "No gutter below: the water has nowhere to go",
   "mod.gutters.check.drawing": "Drawing",
   "mod.gutters.check.priceHint": "The estimate can’t be sent without prices — set them",
   // spec 51 §14 (#3321): suppliers by group

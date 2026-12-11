@@ -4315,6 +4315,9 @@ export const es: Dict = {
   "mod.gutters.check.ds_bottom_no_len": "{b} sin largo",
   "mod.gutters.check.ds_bottom_no_lenWhere": "Downspout №\u00a0{n} · Gutter №\u00a0{m}",
   "mod.gutters.check.ds_bottom_no_lenEst": "En el presupuesto: no está",
+  "mod.gutters.check.outlet_nowhere": "No hay gutter bajo el outlet: el agua no tiene adónde ir",
+  "mod.gutters.check.outlet_nowhereWhere": "Outlet №\u00a0{n} · Gutter №\u00a0{m}",
+  "mod.gutters.check.outlet_nowhereWin": "No hay gutter abajo: el agua no tiene adónde ir",
   "mod.gutters.check.drawing": "Dibujo",
   "mod.gutters.check.priceHint": "El presupuesto no se puede enviar sin precios — póngalos",
   // spec 51 §14 (#3321): suppliers by group

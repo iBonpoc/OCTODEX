@@ -12,13 +12,16 @@
  *  - `ds_bottom_no_len` a downspout's Flex extension / Drain with no length (#4189: a drawing before #4193, a length field emptied, the
  *                  «Новые — так же» kept before it): the engine counts them by the foot, a zero line leaves the estimate — no flex /
  *                  drain in it at all. Said, never filled in silently; no «Всё верно» (an empty length is never right — design / crm review).
+ *  - `outlet_nowhere` an outlet only (#4160: no pipe) with no gutter put up under it a storey lower (#4197 PR-2a, `water.ts`): the water
+ *                  falls nowhere. «Всё верно» keeps it on the downspout (the key names its gutter: moved to another gutter — a new place).
  * A hint the contractor marked «Всё верно» (#4163, was «Так задумано») (its `key` in `checkOk` of the run or the downspout it names) is not returned.
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
  */
+import { outletNowhere } from "./water";
 import { drawnLengthIn, findCorners, isOpenEnd, runLengthIn, sameStory, withoutDuplicates, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
-export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "corner_mixed" | "ds_bottom_no_len";
+export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "corner_mixed" | "ds_bottom_no_len" | "outlet_nowhere";
 /** the hints of the estimate, not of the drawing (#4189): never «Всё верно» — the sheet's group «Смета» (spec 79 §5.6) */
 export const ESTIMATE_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["ds_bottom_no_len"]);
 /** the bottoms the engine counts by the foot (`gutterParts.ts`: flex, drain — `ft(bottom.lengthIn)`) */
@@ -194,6 +197,13 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
     const kind = x.bottom?.kind;
     if (!run || x.outletOnly || x.install === false || run.attrs.install === false || !kind || !BOTTOM_BY_FT.has(kind) || bottomLenOf(x.bottom.lengthIn) > 0) continue;
     out.push({ code: "ds_bottom_no_len", key: `ds_bottom_no_len:${x.id}:${kind}`, runIds: [x.runId], downspoutId: x.id });
+  }
+  // #4197 PR-2a: an outlet's water falls onto the gutter below — none there, nowhere to go. Only an outlet put up on a gutter put up
+  // (one off every gutter is `ds_off_run`; «Только снять» drains nothing). Kept on the downspout itself (no `holder`)
+  for (const x of d.downspouts) {
+    const run = byId.get(x.runId);
+    if (!run || !outletNowhere(d, x)) continue;
+    out.push({ code: "outlet_nowhere", key: `outlet_nowhere:${x.id}:${run.id}`, runIds: [run.id], downspoutId: x.id });
   }
   for (const x of d.downspouts) if (!runIds.has(x.runId)) out.push({ code: "ds_off_run", key: `ds_off_run:${x.id}`, runIds: [], downspoutId: x.id });
   for (const chain of waterChains(d.runs)) {
