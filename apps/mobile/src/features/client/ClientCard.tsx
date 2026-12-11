@@ -30,7 +30,7 @@ import { ClientContacts } from "@/features/client/ClientContacts";
 import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
-import { lookItems, useClientLook } from "@/features/client/clientLook";
+import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { cleanPhone, mailtoHref } from "@/features/contactLinks";
 import { propertyMapQuery } from "@/features/properties";
 import { fabItems } from "@/nav/sections";
@@ -179,7 +179,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     ...lookItems(look, t, "client"),
   ];
   const onMore = (k: string) => {
-    if (k === "look.plain" || k === "look.line") return setLook(k === "look.line" ? "line" : "plain");
+    if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "history") return setPanel("log");
     if (k === "edit") router.push(`/client/edit?id=${c.id}`);
     else if (k === "status") setPicking(true);

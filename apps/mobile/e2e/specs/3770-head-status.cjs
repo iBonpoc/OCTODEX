@@ -47,7 +47,7 @@ exports.run = async (h) => {
   // the job's second look («⋯ → Вид: линия работы») keeps the status under the name — it had none before
   await objMore(p, "job-screen", "job-look-line");
   await check("job-head-status", "neutral", "job, line look");
-  await objMore(p, "job-screen", "job-look-plain");
+  await objMore(p, "job-screen", "job-look-line"); // one item: a second press turns the line look off
   // DS §12.13.0 part 2 (#4015 PR 6): the status and one fact of what next — one line under the name, the separator after the status
   const [st, fact] = await Promise.all([vis("job-head-status").boundingBox(), vis("job-screen-subtitle-text").boundingBox()]);
   h.expect(st && fact && Math.abs(st.y - fact.y) <= 2 && fact.x > st.x + st.width, `job: the fact stands right of the status on its line (${JSON.stringify([st, fact])})`);

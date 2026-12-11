@@ -62,7 +62,7 @@ import { jobCancelRefusal } from "@/features/jobCancel";
 import { CancelJobSheet, CancelledJobBody } from "@/features/job/CancelJob";
 import { jobFigures, wholeFigures } from "@/features/client/nextStep";
 import { jobHeadParts } from "@/features/job/headName";
-import { lookItems, useClientLook } from "@/features/client/clientLook";
+import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { creditLeft } from "@/features/payments/creditNote";
@@ -351,7 +351,7 @@ export default function JobScreen() {
     ...lookItems(look, t, "job"),
   ];
   const onMore = (k: string) => {
-    if (k === "look.plain" || k === "look.line") return setLook(k === "look.line" ? "line" : "plain");
+    if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "enRoute") enRoute();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();
