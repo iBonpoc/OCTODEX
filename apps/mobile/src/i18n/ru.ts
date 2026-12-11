@@ -6422,6 +6422,8 @@ export const ru = {
   "cam4186.text": "Разрешите GoRix доступ к камере в настройках телефона — или выберите снимок из фото.",
   "cam4186.settings": "Открыть настройки",
   "cam4186.library": "Выбрать из фото",
+  // #4140: the shot from the job's «＋» — what and where
+  "ph4140.added": "{what}: снимок добавлен · выезд {date}",
 } as const;
 
 export type DictKey = keyof typeof ru;
