@@ -38,11 +38,11 @@ exports.run = async (h) => {
   await tid("quick-length-apply").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "detached", timeout: 5000 });
   await sheetGone(p);
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0 && /Зажмите конец или угол/.test(e.innerText)), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0 && /Зажмите конец или угол/.test(e.innerText)), null, { timeout: 5000 });
   h.expect(/Зажмите конец или угол/.test(await hintShown()), `the hint «Зажмите конец…» is seen after the window (${await hintShown()})`);
   await h.shot("hint-after-length");
   // the first thing done takes it away: «Назад»
   await tid("draw-undo").getByRole("button").first().click();
-  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   h.expect((await hintShown()) === "", `the hint goes with the first thing done (${await hintShown()})`);
 };
