@@ -4,7 +4,7 @@
  * above the chips nor the toolbar. When it goes the chips are back. A toolbar at a side (phone on its side) keeps the old lane — this spec
  * runs the bottom toolbar of every width. Finds things by testID; waits on what it checks.
  */
-const { canvasAt, doubleTap, pastDoubleTap, skipLength, sheetGone, enableGutters } = require("../gutters.cjs");
+const { canvasAt, doubleTapUntil, pastDoubleTap, skipLength, sheetGone, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -41,12 +41,13 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   const at = await centre(svg().locator('[id^="cap:"]').first());
   await canvasAt(p, at[0], at[1]);
-  await doubleTap(p, at[0], at[1]);
+  // a double tap that is SEEN (CHECKS §9 №27, №166): on a loaded machine two clicks can be handled further apart than `doubleTapMs` — two single taps
+  const endOpen = { fn: () => [...document.querySelectorAll('[data-testid="end-sheet"]')].some((e) => e.getClientRects().length > 0), arg: null };
+  await doubleTapUntil(p, at[0], at[1], endOpen, "the end's window opens on two taps");
   await tid("end-sheet").waitFor({ timeout: 5000 });
   // the chips «before» the toast are measured here, not right after the line is drawn (CHECKS §9 №165): the bubble «Зажмите конец или угол…»
-  // (`hint` "move", once per opening, when a gutter is first picked) stands in the chips' block until a tap — whether it was up after the line
-  // depends on the machine's speed (the length window's close clears it, or comes before it); the first tap of the double tap has cleared it
-  // now, and the end picked is what stays picked under the toast
+  // (`hint` "move", once per opening, when a gutter is first picked — since #4238 once the length window is closed) stands in the chips' block
+  // until a tap; the first tap of the double tap has cleared it now, and the end picked is what stays picked under the toast
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 3000 })
     .catch(() => h.expect(false, "the bubble «Зажмите конец…» is gone after a tap on the canvas"));
   const chips0 = await box("draw-chips-block");
