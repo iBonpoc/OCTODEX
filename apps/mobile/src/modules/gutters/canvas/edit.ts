@@ -843,6 +843,54 @@ export function setStory(d: Drawing, id: string, story: Story): Drawing {
   return { ...d, runs: d.runs.map((x) => (x.id === id ? { ...x, attrs: { ...x.attrs, story } } : x)) };
 }
 
+/**
+ * The gutters joined to `id` through its corners and joints, of its storey (#4156): «Эт» on a picked gutter takes them all — a corner
+ * across two storeys is no corner (the joints are of one storey, `jointEnds`), so moving one side alone would split it into two end caps.
+ * The picked one first.
+ */
+export function storyChain(d: Pick<Drawing, "runs">, id: string): string[] {
+  const first = d.runs.find((x) => x.id === id);
+  if (!first) return [];
+  const seen = new Set([id]);
+  const todo = [first];
+  while (todo.length) {
+    const r = todo.pop()!;
+    for (const e of [0, 1] as const) {
+      if (isOpenEnd(r, e)) continue;
+      for (const j of jointEnds(d, e ? r.b : r.a, r)) {
+        if (seen.has(j.id)) continue;
+        seen.add(j.id);
+        todo.push(d.runs.find((x) => x.id === j.id)!);
+      }
+    }
+  }
+  return [...seen];
+}
+
+/**
+ * «Эт» on a picked gutter (#4156, founder 10.12; it replaces #1608): it and its chain (`storyChain`) go to `story`. Their downspouts
+ * with no storey of their own follow by themselves (`dsStoryOf`); one whose own storey is now its gutter's loses the key (`dsStoryPatch`:
+ * the key is kept only when it differs). The same drawing back when nothing changes.
+ */
+export function setStoryChain(d: Drawing, id: string, story: Story): Drawing {
+  const ids = new Set(storyChain(d, id));
+  if (!ids.size || d.runs.every((r) => !ids.has(r.id) || r.attrs.story === story)) return d;
+  const runs = d.runs.map((r) => (ids.has(r.id) && r.attrs.story !== story ? { ...r, attrs: { ...r.attrs, story } } : r));
+  const downspouts = d.downspouts.map((s) => (ids.has(s.runId) && s.story === story ? { ...s, story: undefined } : s));
+  return { ...d, runs, downspouts };
+}
+
+/** how many downspouts stand at another height «по этажу» after a change of storeys (#4156, design-review (а)): the toast says so */
+export function dsHeightsChanged(before: Drawing, after: Drawing): number {
+  const runStory = (d: Drawing, runId: string) => Number(d.runs.find((r) => r.id === runId)?.attrs.story) || 1;
+  const stories = (d: Drawing, s: DrawnDownspout) =>
+    s.heightIn !== undefined ? -1 : ((st) => (s.bottom?.kind === "lower_roof" ? Math.max(st - 1, 0) : st))(Number(s.story) || runStory(d, s.runId));
+  return after.downspouts.filter((s) => {
+    const was = before.downspouts.find((x) => x.id === s.id);
+    return !!was && stories(before, was) !== stories(after, s);
+  }).length;
+}
+
 /** a run's attributes changed in the panel (П21.8): the same drawing back when nothing changes */
 export function setRunAttrs(d: Drawing, id: string, patch: Partial<DrawnRun["attrs"]>, ch?: Choices): Drawing {
   const r = d.runs.find((x) => x.id === id);
