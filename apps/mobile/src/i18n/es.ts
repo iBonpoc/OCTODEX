@@ -3811,8 +3811,8 @@ export const es: Dict = {
   "mod.gutters.draw.totalNote": "Aproximado: las piezas del dibujo a los precios de la empresa. El total exacto está en el presupuesto.",
   // #3459: the measurement card warns before the estimate — those who set prices / the technician
   "mod.gutters.view.noPriceTitle": "Sin precio en el presupuesto: {n}",
-  "mod.gutters.view.noPriceHint": "El presupuesto sale sin ellas. Los precios se ponen en la lista de la empresa.",
-  "mod.gutters.view.noPriceTech": "La oficina pone los precios.",
+  "mod.gutters.view.noPriceHint": "El presupuesto no se puede enviar hasta que tengan precio. Los precios se ponen en la lista de la empresa.",
+  "mod.gutters.view.noPriceTech": "El presupuesto no se puede enviar hasta que la oficina ponga los precios.",
   // #4143: «Итого по замеру» — no price at all / some lines without one
   "mod.gutters.view.totalNoPrice": "Sin precio",
   "mod.gutters.view.totalPart": "sin precio: {n} — fuera de la suma",
@@ -4271,7 +4271,7 @@ export const es: Dict = {
   // #3459 PR2b (spec 79 §5.4): the group «Цены» in «Проверка чертежа»
   "mod.gutters.check.prices": "Precios",
   "mod.gutters.check.drawing": "Dibujo",
-  "mod.gutters.check.priceHint": "El presupuesto saldrá sin ellas — ponga los precios",
+  "mod.gutters.check.priceHint": "El presupuesto no se puede enviar sin precios — póngalos",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Proveedores por grupo",
   "mod.gutters.sup.hint": "Cada grupo de piezas tiene su proveedor: «Pedir materiales» de un trabajo divide los materiales por ellos. Los artículos nuevos del grupo lo reciben enseguida.",

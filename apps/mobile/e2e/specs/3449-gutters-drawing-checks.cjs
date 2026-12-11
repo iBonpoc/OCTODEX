@@ -131,6 +131,7 @@ exports.run = async (h) => {
   const price = tid("draw-check-price").first();
   await price.waitFor({ timeout: 5000 });
   h.expect(/Без цены в смете: \d+/.test(await price.innerText()), "the price item says how many lines have no price");
+  h.expect(/Смету не отправить, пока нет цен/.test(await price.innerText()), `#4171 the item is true: the estimate is not sent without prices (${await price.innerText()})`);
   h.expect((await tid("draw-check-prices").filter({ hasText: "Так задумано" }).count()) === 0, "no «Так задумано» at the price item");
   await h.shot("price");
   await price.click();

@@ -16,8 +16,8 @@ const keys = (parts: PartQty[]) => parts.map((p) => p.key);
 const parts = (i: Partial<MeasurementInput> & Pick<MeasurementInput, "runs">) => computeGutterParts({ corners: [], downspouts: [], ...i }).parts;
 
 describe("version", () => {
-  it("the parts rule is version 8: estimates made by 7 say «расчёт изменился», their lines are not recounted", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("8");
+  it("the parts rule is version 9 (8 — spec 73): estimates made by 7 say «расчёт изменился», their lines are not recounted", () => {
+    expect(GUTTER_PARTS_VERSION).toBe("9");
   });
 });
 
