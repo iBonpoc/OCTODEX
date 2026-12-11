@@ -6,6 +6,7 @@
  * page: pure data — the core's attached-page shapes (features/docPages, П24.7), drawn by the core on screen and paper.
  * No prices. Sizes are tokens (drawingPrint), colours are print ink names; the storey is a word («эт 2»), never a colour.
  */
+import { partNos } from "../canvas/partNo";
 import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import type { DocAttachPage, DocPrim } from "@/features/docPages";
@@ -418,6 +419,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   // (canvas/dsMark.ts; the primitives of a PDF page are lines, circles and paper boxes — docPages.ts), «D1» on the house side,
   // moved along if the place is taken
   const byId = new Map(geo.map((g) => [g.r.id, g]));
+  const dsNo = partNos(d).ds;
   d.downspouts.forEach((s, i) => {
     const g = byId.get(s.runId);
     if (!g) return;
@@ -441,7 +443,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
       }
       items.push({ t: "c", cx: r1(p[0]), cy: r1(p[1]), r: DP.dsR, sw, fill: "paper" });
     }
-    const name = t("mod.gutters.ds", { n: i + 1 });
+    const name = t("mod.gutters.ds", { n: dsNo.get(s.id) ?? i + 1 }); // #4159: the canvas's numbers (canvas/partNo.ts)
     const off = DP.dsR + DP.fontSm;
     let q: [number, number] = [p[0] - g.out[0] * off, p[1] - g.out[1] * off];
     for (const along of [0, 1, -1, 2, -2]) {
