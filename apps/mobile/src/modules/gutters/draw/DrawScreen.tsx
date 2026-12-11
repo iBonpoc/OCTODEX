@@ -44,6 +44,8 @@ import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
 import { deleteTarget, hasCap, type PickedEnd } from "../canvas/endPick";
+import { NewDrawingAsk } from "./NewDrawingAsk";
+import { asksNew } from "./newAsk";
 import { adopt, dsFor, likeElement, newDirty, patchDs, patchRun, pruneStored, readDefaults, resetKind, runFor, storeDefaults, type NewDefaults } from "../canvas/toolDefaults";
 import { ToggleRow } from "@/ui/toggleRow";
 import { CornerSheet } from "./CornerSheet";
@@ -248,6 +250,9 @@ function DrawCanvas() {
   const elbowRules = useMemo(() => resolveGutterRules(rules.over), [rules.over]);
   /** the downspouts it puts by itself (#1246): the company's setting — one per `runPerDsFt` of chain, `dsEdgeIn` from the end */
   const autoDs = useMemo(() => { const r = readRules(settings); return r.dsAuto ? { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn } : null; }, [settings]);
+  // #4153: a NEW drawing asks first which gutter and downspout (`asksNew`: once, when the screen opens — never for one opened again)
+  const [asking, setAsking] = useState(() => asksNew({ m: params.m, canSave, askNew: readRules(settings).askNew }));
+  const [askDraft, setAskDraft] = useState<NewDefaults | null>(null);
 
   const [drawing, setDrawing] = useState<Drawing>(EMPTY);
   const [hist, setHist] = useState<History>({ past: [], future: [] });
@@ -2083,6 +2088,16 @@ function DrawCanvas() {
       >
         <AttrBody inSheet>{newBody()}</AttrBody>
       </Sheet>
+      <NewDrawingAsk
+        visible={asking}
+        draft={askDraft ?? newDef}
+        was={newDef}
+        ch={ch}
+        story={story}
+        onDraft={setAskDraft}
+        onStart={() => { if (askDraft) setNewDef(askDraft); setAskDraft(null); setAsking(false); }}
+        onClose={() => { setAskDraft(null); setAsking(false); }}
+      />
       {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} /> : null}
       <ChecksSheet
         visible={checksOpen}

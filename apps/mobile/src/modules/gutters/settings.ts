@@ -383,6 +383,8 @@ export interface Rules {
   /** the program puts a downspout on every chain by itself (#1246); one per `runPerDsFt` of chain, `dsEdgeIn` from the end */
   dsAuto: boolean;
   dsEdgeIn: number;
+  /** a new drawing asks first which gutter and downspout it is of (#4153, founder 10.12); off — it opens empty, as before */
+  askNew: boolean;
   seamless: boolean;
   corner: CornerMethod;
 }
@@ -440,6 +442,7 @@ export function readRules(raw: unknown): Rules {
     dsShareOffcuts: bool(r.dsShareOffcuts, d.dsShareOffcuts),
     dsExtensionIn: num(r.dsExtensionIn, RULE_NUMS.dsExtensionIn),
     dsAuto: bool(r.dsAuto, true),
+    askNew: bool(r.askNew, true),
     dsEdgeIn: num(r.dsEdgeIn, RULE_NUMS.dsEdgeIn),
     seamless: bool(r.seamless, d.seamless),
     corner: one(r.corner, CORNER_METHODS, "cut"),
