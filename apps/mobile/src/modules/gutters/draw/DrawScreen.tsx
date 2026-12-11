@@ -40,6 +40,7 @@ import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { fillStyle } from "@/ui/fill";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { labelTurnDeg, toInner, toOuter, turned, turnPad } from "../canvas/outerTurn";
+import { nextQuarter, normAngle } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
@@ -414,9 +415,15 @@ function DrawCanvas() {
     return [(q.x - live.tx.value) / k, (q.y - live.ty.value) / k];
   };
   /** «Север вверх» (spec 33 П39): back to 0° about the canvas's centre — the point at the centre stays (no shift is needed) */
-  const northUp = () => {
-    live.r.value = withTiming(0, { duration: reduce ? 0 : motion.durBase });
-    setTurnRad(0);
+  /** #4161 (founder 10.12: «я на неё нажимал, и оно… крутило чертеж по кругу»): the compass turns the view on to the next side, clockwise,
+   *  about the canvas's centre — four presses bring north up again */
+  const turnNext = () => {
+    const to = nextQuarter(live.r.value);
+    const end = normAngle(to);
+    live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
+      if (done) live.r.value = end;
+    });
+    setTurnRad(end);
   };
 
   // the latest values for gesture callbacks and the delayed save
@@ -2156,9 +2163,9 @@ function DrawCanvas() {
           corner under the header, as the compass in Maps: in the header it took the room of «Привязать» («При…» at 390, review of #3014).
           A compass (#4101, founder 10.12: «должен быть компас. Такой, как в картах»): its needle turns with the view (`live.r`, the same
           value that turns the layer) and points to the drawing's north */}
-      {turned(turnRad) ? (
+      {drawing.runs.length ? (
         <View pointerEvents="box-none" style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
-          <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.northUp")} onPress={northUp} /></View>
+          <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.northUp")} onPress={turnNext} /></View>
         </View>
       ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}

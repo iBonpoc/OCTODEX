@@ -230,6 +230,17 @@ export function northUp(v: ViewR, cx: number, cy: number): ViewR {
   return { ...r, rot: 0 };
 }
 
+/**
+ * #4161 (founder 10.12: «кнопка, которая выравнивает север, юг, запад, восток… я на неё нажимал, и оно постоянно чертеж крутило по
+ * кругу»): the next side up — the right angle after `r`, clockwise on the screen (0 → 90° → 180° → 270° → 360° = north again). A view
+ * turned by fingers between two sides goes on to the next one. Not normalised: the view turns forward, never back the short way
+ * (180° → 270°, not 180° → −90° through north); `normAngle` the result when it has come.
+ */
+export function nextQuarter(r: number): number {
+  "worklet";
+  return (Math.floor(r / QUARTER + 1e-6) + 1) * QUARTER;
+}
+
 /** the view is turned (the «север вверх» button is shown only then) */
 export function isTurned(v: ViewR): boolean {
   "worklet";
