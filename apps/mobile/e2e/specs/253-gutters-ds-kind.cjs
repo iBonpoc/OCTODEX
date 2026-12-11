@@ -8,7 +8,7 @@
  * - «Назад» takes the last pick back.
  * No fixed pauses: it waits on what it checks.
  */
-const { skipLength, pickAttr, attrKeys, attrChosen, attrClose, winSave, tilesEven, pairFits, openAttrMore, enableGutters, dsMore } = require("../gutters.cjs");
+const { skipLength, pickAttr, attrKeys, attrChosen, attrClose, winSave, tilesEven, pairFits, openAttrMore, enableGutters, dsMore, DS_MARK } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -55,7 +55,7 @@ exports.run = async (h) => {
   await tid("draw-tool-ds").getByRole("button").click();
   const surf = await p.getByTestId("draw-surface").boundingBox();
   await p.mouse.click(surf.x + surf.width * 0.24, surf.y + surf.height * 0.42 + 3);
-  await p.getByTestId("draw-svg").first().locator("circle").first().waitFor({ timeout: 5000 }); // the downspout mark
+  await p.getByTestId("draw-svg").first().locator(DS_MARK).first().waitFor({ timeout: 5000 }); // the downspout mark
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await dsMore(p); // spec 72 §4 (#3300): set down — the height only; «Ещё свойства ›» unfolds the kind and the rest
   await tid("attr-ds-kind").waitFor({ timeout: 5000 }); // on top, every width (#2412 G1)
