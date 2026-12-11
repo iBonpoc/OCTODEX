@@ -39,7 +39,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => {
     const b = [...document.querySelectorAll('[data-testid^="draw-check-ok-"]')].pop()?.getBoundingClientRect();
     return !!b && b.top >= 0 && b.bottom <= innerHeight;
-  }, null, { timeout: 5000 }).catch(() => {});
+  }, null, { timeout: 5000 });
   const seen = await p.evaluate(() => {
     const ok = [...document.querySelectorAll('[data-testid^="draw-check-ok-"]')].pop();
     const row = ok?.closest('[data-testid^="draw-check-"]:not([data-testid^="draw-check-ok-"])');
