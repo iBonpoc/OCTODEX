@@ -511,7 +511,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       // the greyed «Подписать здесь» says why under the pair (#4093 п.б)
       reason={signShownGrey ? (signWhy ?? t("pdf4093.signNoPrice")) : undefined}
       // #4093 п.б: the PDF — a round «PDF» at the pair's end, the same before and after the signature (the signed one carries it)
-      square={universal ? { icon: "invoice", a11y: t("ue.pdf"), onPress: () => pdf(), testID: "est-pdf" } : null}
+      square={universal ? { icon: "doc", a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-pdf" } : null}
       filledBelow={onSign}
       // the second is «Подписать здесь» on «Смета» and «Смета» on «Подпись на месте»: one layout for both, the strip stands still
       layoutLabels={signHere ? [t("proto.est.second.signHere"), t("proto.est.sec.doc")] : undefined}

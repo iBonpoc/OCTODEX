@@ -1,7 +1,6 @@
 import { View } from "react-native";
 import { layout, space } from "@octo/design-tokens";
 import { useDevice } from "@/theme/ThemeProvider";
-import { IconButton } from "./controls";
 import { ButtonPair } from "./pairs";
 import { T, type IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
@@ -90,10 +89,9 @@ export function HeadSummary({
           />
           </View>
         ) : square ? (
-          // #4093 п.б: no step left — the square alone at the row's end (the document's «PDF»), where it stood beside the step
-          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-            <IconButton icon={square.icon} label={square.a11y} onPress={square.onPress} testID={square.testID} />
-          </View>
+          // #4093 п.б (design-review): no step left — the square's action as one button the whole width, its icon and its words
+          // («Открыть PDF»): a lone round icon at the edge read as torn off (DS §12.13.0 ч.4: one button — the whole width)
+          <ButtonPair fill main={{ label: square.a11y, icon: square.icon, variant: "secondary", onPress: square.onPress, testID: square.testID }} testID={pairTestID} />
         ) : null}
         {reason && main ? (
           <View testID={`${testID}-reason`}>

@@ -6423,4 +6423,5 @@ export const es: Dict = {
   "cam4186.library": "Elegir de fotos",
   // #4093 п.б: why «Подписать здесь» is grey
   "pdf4093.signNoPrice": "Podrá firmar aquí cuando todas las líneas tengan precio.",
+  "pdf4093.open": "Abrir PDF",
 };
