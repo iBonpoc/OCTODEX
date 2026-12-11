@@ -4324,7 +4324,7 @@ export const ru = {
   "mod.gutters.check.outlet_nowhereWhere": "Outlet №\u00a0{n} · Gutter №\u00a0{m}",
   "mod.gutters.check.outlet_nowhereWin": "Ниже нет gutter — воде некуда уйти",
   "mod.gutters.check.drawing": "Чертёж",
-  "mod.gutters.check.priceHint": "Смету не отправить, пока нет цен, — поставьте их",
+  "mod.gutters.check.priceHint": "Смету не отправить, пока нет цен, — поставьте\u00a0их",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Поставщики по группам",
   "mod.gutters.sup.hint": "У каждой группы деталей — свой поставщик: «Заказ поставщику» из работы делит материалы по ним. Новые позиции группы получают его сразу.",

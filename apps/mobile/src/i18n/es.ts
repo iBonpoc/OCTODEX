@@ -4324,7 +4324,7 @@ export const es: Dict = {
   "mod.gutters.check.outlet_nowhereWhere": "Outlet №\u00a0{n} · Gutter №\u00a0{m}",
   "mod.gutters.check.outlet_nowhereWin": "No hay gutter abajo: el agua no tiene adónde ir",
   "mod.gutters.check.drawing": "Dibujo",
-  "mod.gutters.check.priceHint": "El presupuesto no se puede enviar sin precios — póngalos",
+  "mod.gutters.check.priceHint": "El presupuesto no se puede enviar sin precios —\u00a0póngalos",
   // spec 51 §14 (#3321): suppliers by group
   "mod.gutters.sup.title": "Proveedores por grupo",
   "mod.gutters.sup.hint": "Cada grupo de piezas tiene su proveedor: «Pedir materiales» de un trabajo divide los materiales por ellos. Los artículos nuevos del grupo lo reciben enseguida.",
