@@ -23,6 +23,7 @@ import { OptionTiles } from "@/ui/optionTile";
 import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
+import { ActionRow } from "@/ui/multiValueField";
 import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindOf, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, wallKitsFor, wallOf, WALLS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices } from "./colorChoices";
@@ -323,7 +324,7 @@ export function RunKindPage({ run, onAttrs, ch = MODULE_CHOICES }: { run: DrawnR
   );
 }
 
-export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, brief, onKind, onRun }: { /** #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): the line under the title — «Gutter № 2 · K-Style 5″ · 23′ 11″», its gutter as the canvas says it */ onRun?: string; /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** #4153: the questions of a new drawing — the kind, the size, the colour only */ brief?: boolean; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
+export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, brief, onKind, onRun, onOutlet }: { /** #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?»): the action under «Сменить вид ›» — «Убрать downspout, оставить outlet» on a downspout, «Поставить downspout» on an outlet only; done at once (it saves the window, closes it, the toast «Вернуть» 5 s) */ onOutlet?: () => void; /** #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): the line under the title — «Gutter № 2 · K-Style 5″ · 23′ 11″», its gutter as the canvas says it */ onRun?: string; /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** #4153: the questions of a new drawing — the kind, the size, the colour only */ brief?: boolean; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
   const { t } = useI18n();
   const w = wallOf(ds.shape, ds.wall);
   const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
@@ -337,6 +338,25 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
   // the height by the storey is said in the empty field («По этажу: 10»), not on a line of its own under it (review #3090: two «высоты» in a row);
   // the line stays only where something has to be done — a pipe onto the lower roof has no height by the storey
   const auto = forNew || ln.stories === 0 ? t(k("heightAuto")) : t(k("heightAutoFt"), { ft: ln.ft });
+  // #4160: an outlet only (no pipe, the water goes into the gutter below) — what is left of a downspout: its kind and size (the outlet's),
+  // «Поставить downspout» with what it is now, the outlet screen under «Ещё»; no elbows, offsets, storey, height, bottom, top, colour
+  if (ds.outletOnly && !forNew) return (
+    <>
+      {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
+      {onRun ? <View testID="attr-ds-on"><T v="caption" tone="mut">{onRun}</T></View> : null}
+      {onKind ? <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View> : null}
+      {onOutlet ? (
+        <View testID="attr-outlet-pipe">
+          <ActionRow testID="attr-outlet-unmake" icon="downspout" label={t("mod.gutters.outlet.unmake")} onPress={onOutlet} />
+          {/* design-review #4160: the words under the row's words, not under its icon (the icon's width and the row's gap) */}
+          <T v="caption" tone="mut" style={{ paddingLeft: component.valueIcon + space[2] }}>{t("mod.gutters.outlet.unmakeHint")}</T>
+        </View>
+      ) : null}
+      <More open0={!!ds.outletScreen} id={ds.id} label={t(k("moreDs"))}>
+        <ToggleRow testID="attr-outlet-screen" value={!!ds.outletScreen} onChange={(v) => onAttrs({ outletScreen: v || undefined })} label={t(k("outletScreen"))} />
+      </More>
+    </>
+  );
   return (
     <>
       {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
@@ -381,7 +401,11 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       </FieldRow>
       {BOTTOM_HAS_LEN.has(ds.bottom.kind) ? <FieldRow><BottomLen key={`${ds.id}.${ds.bottom.kind}`} ds={ds} onAttrs={onAttrs} /></FieldRow> : null}
       {onKind && !forNew ? (
-        <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View>
+        <>
+          <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View>
+          {/* #4160: an action, not a page — no «›» (DS §19а п.2: the part's actions are `ActionRow`, each with its icon) */}
+          {onOutlet ? <ActionRow testID="attr-outlet-make" icon="outlet" label={t("mod.gutters.outlet.make")} onPress={onOutlet} /> : null}
+        </>
       ) : (
         <>
           <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
