@@ -6,6 +6,7 @@ import { ru } from "../src/i18n/ru";
 
 const screen = readFileSync(join(__dirname, "../src/modules/gutters/draw/DrawScreen.tsx"), "utf8");
 const panel = readFileSync(join(__dirname, "../src/modules/gutters/draw/AttrPanel.tsx"), "utf8");
+const kindText = readFileSync(join(__dirname, "../src/modules/gutters/draw/kindText.ts"), "utf8");
 
 // #4154, #4155 (founder 10.12): the gutter's window is titled by its kind; the kind of ONE line is changed on a page behind «Сменить вид ›»
 describe("the gutter's window — kind as the title, the kind on a page (#4154, #4155)", () => {
@@ -13,7 +14,9 @@ describe("the gutter's window — kind as the title, the kind on a page (#4154, 
     expect(ru["mod.gutters.win.runKind"].replace("{p}", ru["mod.gutters.attr.p.k"]).replace("{s}", "5")).toBe("K-Style 5″");
     expect(en["mod.gutters.win.runKind"].replace("{p}", en["mod.gutters.attr.p.fascia"]).replace("{s}", "6")).toBe("Fascia 6″");
     // #4159: the kind's words are one helper — the window's title and the downspout's «Gutter № 2 · K-Style 5″ · …» say it alike
-    expect(screen).toContain('r.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${r.attrs.profile as GutterProfile}`), s: r.attrs.size })');
+    // #4177: the helper is one function for the window and the drawing's checks (`draw/kindText.ts`), the screen calls it
+    expect(kindText).toContain('return attrs.size ? t("mod.gutters.win.runKind" as DictKey, { p, s: attrs.size }) : p;');
+    expect(screen).toContain("const runKindText = (r: DrawnRun) => kindTextOf(t, r.attrs);");
     expect(screen).toContain('const selTitle = sel && "a" in sel ? runKindText(sel)');
   });
   it("С1. a drawn line: «Сменить вид ›» in place of the tiles; the «Для новых» windows and a new drawing keep the tiles (no onKind there)", () => {

@@ -10,6 +10,7 @@
  *   group «Цены» (no «Всё верно»), a press opens the module's prices and «Назад» comes back to the same drawing; С9 the technician
  *   has no price item.
  * - #4149: the finding's title is never cut (it wraps whole).
+ * - С12, С13 (#4177): a corner of two kinds — its hint first, both kinds, both gutters, what the estimate counts; a press picks the gutter.
  * - #4163: the line over the list says what a press on a row does; «Всё верно» is the row's word step (under the words on 390, at the
  *   right end from 820) — no «›» beside it.
  * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
@@ -154,6 +155,41 @@ exports.run = async (h) => {
   await p.waitForURL(new RegExp(`draw\\?m=${M}`), { timeout: 8000 });
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 8000 });
+
+  // С12, С13 (#4177, spec 79 §5.5): a corner of K-Style 5″ and Half Round 6″ — its own hint, first in the list: both kinds, both gutters,
+  // what the estimate counts; a press → the sheet closes, the first gutter is picked; the estimate is not changed (a hint only)
+  {
+    const M2 = `${M}-mix`;
+    const st2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    const g2 = st2.db.moduleData.gutters;
+    g2.measurements = [...g2.measurements.filter((x) => x.id !== M2), { id: M2, label: null, status: "draft", propertyId: null, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }];
+    g2.elements = [
+      ...g2.elements.filter((e) => e.measurementId !== M2),
+      { id: `${M2}-a`, measurementId: M2, kind: "run", geom: { a: [0, 0], b: [360, 0] }, attrs: { profile: "k", size: "5" }, confidence: "drawn" },
+      { id: `${M2}-b`, measurementId: M2, kind: "run", geom: { a: [360, 0], b: [360, 240] }, attrs: { profile: "half_round", size: "6" }, confidence: "drawn" },
+      { id: `${M2}-d1`, measurementId: M2, kind: "downspout", geom: { runId: `${M2}-a`, atIn: 0 }, attrs: {}, confidence: "drawn" },
+      { id: `${M2}-d2`, measurementId: M2, kind: "downspout", geom: { runId: `${M2}-b`, atIn: 240 }, attrs: {}, confidence: "drawn" },
+    ];
+    await h.seed(KEY, st2);
+    await h.go(`/module/gutters/draw?m=${M2}&checks=1`);
+    await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
+    const MIX = `corner_mixed:${M2}-a:${M2}-b:10:k/5|half_round/6`;
+    const mix = tid(`draw-check-${MIX}`).first();
+    await mix.waitFor({ timeout: 5000 });
+    const said = (await mix.innerText()).replace(/[\u00A0\u2011]/g, (c) => (c === "\u00A0" ? " " : "-"));
+    h.expect(/Угол K-Style 5″ ↔ Half Round 6″/.test(said), `С12: both kinds said (${said})`);
+    h.expect(/Gutter 1 и Gutter 2/.test(said), `С12: both gutters (${said})`);
+    h.expect(/В смете — угол K-Style 5″/.test(said), `С12: what the estimate counts (${said})`);
+    const firstRow = await p.locator('[data-testid^="draw-check-"]').locator("visible=true").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")).find((id) => /^draw-check-(no_ds|far_ds|near_corner|ds_off_run|corner_mixed):/.test(id || "")));
+    h.expect(firstRow === `draw-check-${MIX}`, `С12: first in the list (${firstRow})`);
+    const cut = await mix.evaluate((el) => [...el.querySelectorAll("div")].filter((x) => x.childElementCount === 0 && /Угол/.test(x.textContent || "")).some((x) => x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1));
+    h.expect(!cut, "С12: the corner's words are whole, not cut with «…»");
+    await h.shot("mixed");
+    await mix.click({ position: { x: 40, y: 12 } });
+    await sheetGone(p);
+    await tid("draw-selected").waitFor({ timeout: 5000 });
+    h.expect(/Gutter/.test(await tid("draw-selected").innerText()), "С13: the press picked the corner's gutter");
+  }
 
   // the review before the estimate: one line with the finding, «Показать» → the canvas with the sheet open
   await h.go(`/module/gutters/view?m=${M}`);
