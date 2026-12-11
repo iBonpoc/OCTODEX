@@ -6,7 +6,7 @@
  * - the sheet is the same in the client's PDF.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters, DS_MARK } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -40,7 +40,7 @@ exports.run = async (h) => {
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click((x0 + x1) / 2, y + 3);
   await closeDsMenu(p);
-  await waitFor(async () => (await p.getByTestId("draw-svg").first().locator("circle").count()) >= 1, "a downspout");
+  await waitFor(async () => (await p.getByTestId("draw-svg").first().locator(DS_MARK).count()) >= 1, "a downspout");
   await tid("draw-done").waitFor({ timeout: 8000 });
   await openView(p);
 
