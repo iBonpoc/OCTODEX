@@ -6,28 +6,30 @@
  *                  `runPerDsFt` (40 ft): the «slope» check — at 1/4″ per 10 ft the gutter drops `dropIn` over that path;
  *  - `near_corner` two free ends of different gutters almost meet (closer than max(12″, ¼ of the shorter one)) and are not
  *                  joined: a corner the contractor forgot to close;
- *  - `ds_off_run`  a downspout on no gutter (its gutter deleted).
- * A hint the contractor marked «Так задумано» (its `key` in `checkOk` of the run or the downspout it names) is not returned.
+ *  - `ds_off_run`  a downspout on no gutter (its gutter deleted);
+ *  - `corner_mixed` a corner of two gutters of a different kind (profile or size; #4177): the estimate counts the first one's corner —
+ *                  said, never fixed (what goes on that corner is the contractor's; the money waits for the founder's word).
+ * A hint the contractor marked «Всё верно» (#4163, was «Так задумано») (its `key` in `checkOk` of the run or the downspout it names) is not returned.
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
  */
-import { drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { drawnLengthIn, findCorners, isOpenEnd, runLengthIn, sameStory, withoutDuplicates, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
-export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run";
+export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "corner_mixed";
 export interface DrawingHint {
   code: CheckCode;
-  /** stable for the place it names: «Так задумано» keeps this key */
+  /** stable for the place it names: «Всё верно» keeps this key */
   key: string;
   /** the gutters it is about (the first one is where the canvas goes) */
   runIds: string[];
-  /** the gutter that keeps «Так задумано» (the chain's head — the least id), none for a downspout off every gutter */
+  /** the gutter that keeps «Всё верно» (the chain's head — the least id), none for a downspout off every gutter */
   holder?: string;
   downspoutId?: string;
   /** no_ds: the chain's length; far_ds: the water's path — inches */
   lengthIn?: number;
   /** far_ds: the drop over the path at 1/4″ per 10 ft, to 1/8″ */
   dropIn?: number;
-  /** near_corner: which ends (0 = start, 1 = end) of runIds[0] and runIds[1] */
+  /** near_corner, corner_mixed: which ends (0 = start, 1 = end) of runIds[0] and runIds[1] */
   ends?: [0 | 1, 0 | 1];
   /** near_corner: the gap, inches */
   gapIn?: number;
@@ -157,12 +159,25 @@ export function waterPath(chain: readonly DrawnRun[], downspouts: readonly Pick<
   return { pathIn: Math.round(best.pathIn), runId: best.runId };
 }
 
-/** every hint of the drawing, «Так задумано» ones left out (`kept: true` — only those, for the sheet's folded group «Отмечено так
- *  задуманным»); `runPerDsFt` — the company's setting (40 by default) */
+/** every hint of the drawing, «Всё верно» ones left out (`kept: true` — only those, for the sheet's folded group «Отмечено
+ *  верным»); `runPerDsFt` — the company's setting (40 by default) */
 export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsFt = 40, kept = false): DrawingHint[] {
   const ok = okOf(d);
   const out: DrawingHint[] = [];
   const runIds = new Set(d.runs.map((r) => r.id));
+  // #4177: a corner of two kinds — first in the list (it changes the estimate). The corners as the estimate sees them (a gutter lying on
+  // another counted once, as `toMeasurement`); one that only comes off is no corner; a gutter with no size (an old drawing) is not judged.
+  // The key is the two gutters (sorted), their ends and kinds — never the corner's id (the runs' order in the drawing); a kind changed is
+  // a new place, the same kind back — the old «Всё верно» again (as `far_ds`)
+  const byId = new Map(d.runs.map((r) => [r.id, r]));
+  const kindOf = (r: DrawnRun) => `${r.attrs.profile}/${r.attrs.size}`;
+  for (const f of findCorners(withoutDuplicates(d))) {
+    const [x, y] = f.runs;
+    const A = byId.get(x.id), B = byId.get(y.id);
+    if (!A || !B || !water(A) || !water(B) || !A.attrs.size || !B.attrs.size || kindOf(A) === kindOf(B)) continue;
+    const [lo, hi] = A.id < B.id ? [{ r: A, e: x.end }, { r: B, e: y.end }] : [{ r: B, e: y.end }, { r: A, e: x.end }];
+    out.push({ code: "corner_mixed", key: `corner_mixed:${lo.r.id}:${hi.r.id}:${lo.e}${hi.e}:${kindOf(lo.r)}|${kindOf(hi.r)}`, holder: lo.r.id, runIds: [x.id, y.id], ends: [x.end, y.end] });
+  }
   for (const x of d.downspouts) if (!runIds.has(x.runId)) out.push({ code: "ds_off_run", key: `ds_off_run:${x.id}`, runIds: [], downspoutId: x.id });
   for (const chain of waterChains(d.runs)) {
     const ids = chain.map((r) => r.id);
@@ -204,11 +219,11 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   return out.filter((h) => ok.has(h.key) === kept);
 }
 
-/** what «Так задумано» keeps: a hint, or the canvas's warning of a chain short of downspouts (#4028, `ShortChain`) */
+/** what «Всё верно» keeps: a hint, or the canvas's warning of a chain short of downspouts (#4028, `ShortChain`) */
 export type OkPlace = Pick<DrawingHint, "key" | "holder" | "downspoutId">;
 
 /**
- * «Так задумано»: the hint's key kept on the gutter (or the downspout) it names — the drawing carries it (rule 16: a new optional
+ * «Всё верно»: the hint's key kept on the gutter (or the downspout) it names — the drawing carries it (rule 16: a new optional
  * field; an old phone copies the run whole and keeps it). On the hint's `holder` (the chain's head); a downspout off every gutter
  * keeps it itself.
  */

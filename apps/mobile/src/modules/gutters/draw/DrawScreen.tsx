@@ -57,6 +57,7 @@ import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, r
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
+import { runKindText as kindTextOf } from "./kindText";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 import { ghostChipAt } from "./ghostChip";
 import { haptics } from "@/ui/haptics";
@@ -1228,7 +1229,7 @@ function DrawCanvas() {
     : partWindowFor("ds", "part", { n: nos.ds.get(sel.id) ?? 1 });
   // #4155 (founder 10.12: «сверху, где написано, допустим, gutter 1, должно быть написано, какой это стиль гаттера… и размер»): a gutter's
   // window is titled by its kind — «K-Style 5″»; «Gutter N» stays on the canvas and in the estimate
-  const runKindText = (r: DrawnRun) => (r.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${r.attrs.profile as GutterProfile}`), s: r.attrs.size }) : t(`mod.gutters.attr.p.${r.attrs.profile as GutterProfile}`));
+  const runKindText = (r: DrawnRun) => kindTextOf(t, r.attrs); // #4177: one function with the drawing's checks (`draw/kindText.ts`)
   const selTitle = sel && "a" in sel ? runKindText(sel) : selWin ? partTitleText(t, selWin) : undefined;
   // #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): under a downspout's title — its gutter as the
   // canvas says it: the number, the kind, the length (design-review #4159: one thing in the title, its gutter in the line under it)
@@ -2274,7 +2275,8 @@ function DrawCanvas() {
           // ends: those ends) — at the person's scale; already seen — nothing moves
           const d = cur.current.drawing;
           const runOf = (id: string) => d.runs.find((r) => r.id === id);
-          const pts: P[] = h.code === "near_corner" && h.ends
+          // #4177: a corner of two kinds — its point (the two gutters' ends), as two almost-meeting ends
+          const pts: P[] = (h.code === "near_corner" || h.code === "corner_mixed") && h.ends
             ? h.runIds.slice(0, 2).flatMap((id, i) => { const r = runOf(id); return r ? [h.ends![i] ? r.b : r.a] : []; })
             : h.runIds.flatMap((id) => { const r = runOf(id); return r ? [r.a, r.b] : []; });
           const v = cur.current.view;

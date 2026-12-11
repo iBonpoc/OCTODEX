@@ -20,22 +20,41 @@ import { useDevice } from "@/theme/ThemeProvider";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import type { DrawingHint } from "../canvas/checks";
 import { runLengthIn, type Drawing } from "../geometry";
+import { runKindText, unbroken } from "./kindText";
 
 const k = (s: string) => `mod.gutters.check.${s}` as DictKey;
 
-/** what a hint says, in the app's language: the finding and where it is («Gutter 3 · 12′») */
-export function hintText(t: (key: DictKey, p?: Record<string, string | number>) => string, h: DrawingHint, d: Pick<Drawing, "runs">, fmt: LenFormat): { title: string; where: string } {
+/** what a hint says, in the app's language: the finding and where it is («Gutter 3 · 12′»); `est` — one more quiet line: what the estimate
+ *  counts there (#4177: a corner of two kinds — «В смете — угол K‑Style 5″», or «Всё верно» reads as «counted right», crm and design review) */
+export function hintText(t: (key: DictKey, p?: Record<string, string | number>) => string, h: DrawingHint, d: Pick<Drawing, "runs">, fmt: LenFormat): { title: string; where: string; est?: string } {
   const len = (inches: number) => fmtLen(inches, fmt);
   // a drop and a gap are small: inches for feet-and-inches, the company's own metric unit otherwise
   const small = (inches: number) => fmtLen(inches, fmt === "ftin" ? "in" : fmt);
-  const title =
-    h.code === "no_ds" ? t(k("no_ds"))
-    : h.code === "far_ds" ? t(k("far_ds"), { len: len(h.lengthIn ?? 0), drop: small(h.dropIn ?? 0) })
-    : h.code === "near_corner" ? t(k("near_corner"), { gap: small(h.gapIn ?? 0) })
-    : t(k("ds_off_run"));
-  const i = h.runIds.length ? d.runs.findIndex((r) => r.id === h.runIds[0]) : -1;
-  const where = i >= 0 ? t(k("where"), { n: i + 1, len: len(runLengthIn(d.runs[i]!)) }) : t(k("whereDs"));
-  return { title, where };
+  const no = (id: string | undefined) => (id ? d.runs.findIndex((r) => r.id === id) : -1);
+  const i = h.runIds.length ? no(h.runIds[0]) : -1;
+  const whereOne = i >= 0 ? t(k("where"), { n: i + 1, len: len(runLengthIn(d.runs[i]!)) }) : t(k("whereDs"));
+  // code review #4177: every code says its own words — a new one never falls into another's («Downspout не стоит на gutter»)
+  switch (h.code) {
+    case "no_ds": return { title: t(k("no_ds")), where: whereOne };
+    case "far_ds": return { title: t(k("far_ds"), { len: len(h.lengthIn ?? 0), drop: small(h.dropIn ?? 0) }), where: whereOne };
+    case "near_corner": return { title: t(k("near_corner"), { gap: small(h.gapIn ?? 0) }), where: whereOne };
+    case "ds_off_run": return { title: t(k("ds_off_run")), where: whereOne };
+    case "corner_mixed": {
+      // the corner's first gutter is the one the estimate takes its kind from (`toMeasurement`: the corner of `findCorners`' first run)
+      const [a, b] = h.runIds.map((id) => d.runs.find((r) => r.id === id));
+      const kind = (r: typeof a) => (r ? unbroken(runKindText(t, r.attrs)) : "");
+      const j = no(h.runIds[1]);
+      return {
+        title: t(k("corner_mixed"), { a: kind(a), b: kind(b) }),
+        where: i >= 0 && j >= 0 ? t(k("corner_mixedWhere"), { n: i + 1, m: j + 1 }) : whereOne,
+        est: t(k("corner_mixedEst"), { a: kind(a) }),
+      };
+    }
+    default: {
+      const never: never = h.code;
+      return never;
+    }
+  }
 }
 
 export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, onClose, onGo, onKeep, onBack, onPrices }: {
@@ -77,6 +96,7 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
         title={x.title}
         wrap
         subtitle={x.where}
+        lines={x.est ? [{ text: x.est, testID: `draw-check-est-${h.key}` }] : undefined}
         onPress={() => onGo(h)}
         verb={{ label: act.label, onPress: act.onPress, testID: act.testID, a11y: `${act.label}: ${x.title}` }}
         swipe={swipe ? { right: [act] } : undefined}
