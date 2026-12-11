@@ -23,7 +23,7 @@ import { ListRow } from "@/ui/surfaces";
 const THUMB = component.photoThumb;
 
 /** Before/after photos. Camera on a phone; library/file picker on web. Tap a photo to view it or delete it. */
-export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRemove, canRemove, onRetry, onPrepare, title }: { /** #3082: a line under the viewer's title — where the photos are from («выезд · дата · мастер») */ caption?: string; /** #3076: the thumbnails wrap into rows (a grid, as iOS «Фото») instead of one strip that scrolls sideways — the client's «Фото и файлы» */ grid?: boolean; photos: Photo[]; /** none: the photos are only shown (no «Добавить фото» tile). Only a file made anew here (#1558) — never the original */ onAdd?: (uri: string, small?: true) => void; /** #1558: a photo that could not be made anew yet — kept on this phone as «preparing»; none: it is not added (a toast says to add it again) */ onAddPreparing?: (p: Extract<PickedPhoto, { preparing: unknown }>) => void; /** #1558 «Подготовить снова» on an «unreadable» photo (none: the store finds the visit by the photo) */ onPrepare?: (id: string) => void; onRemove?: (id: string) => void; /** #3161: «Удалить» only for these photos (none: every photo) — a client's grid mixes his own with the office's */ canRemove?: (id: string) => boolean; /** #1431 «Повторить» on a photo the cloud did not take (its file is on this phone) */ onRetry?: (id: string) => void; /** the viewer's title when the photos are not a visit's before / after (a module's measurement) */ title?: string }) {
+export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRemove, canRemove, onRetry, onPrepare, onMoveAfter, title }: { /** #3082: a line under the viewer's title — where the photos are from («выезд · дата · мастер») */ caption?: string; /** #3076: the thumbnails wrap into rows (a grid, as iOS «Фото») instead of one strip that scrolls sideways — the client's «Фото и файлы» */ grid?: boolean; photos: Photo[]; /** none: the photos are only shown (no «Добавить фото» tile). Only a file made anew here (#1558) — never the original */ onAdd?: (uri: string, small?: true) => void; /** #1558: a photo that could not be made anew yet — kept on this phone as «preparing»; none: it is not added (a toast says to add it again) */ onAddPreparing?: (p: Extract<PickedPhoto, { preparing: unknown }>) => void; /** #1558 «Подготовить снова» on an «unreadable» photo (none: the store finds the visit by the photo) */ onPrepare?: (id: string) => void; onRemove?: (id: string) => void; /** #3161: «Удалить» only for these photos (none: every photo) — a client's grid mixes his own with the office's */ canRemove?: (id: string) => boolean; /** #1431 «Повторить» on a photo the cloud did not take (its file is on this phone) */ onRetry?: (id: string) => void; /** #4185 «Перенести в „После“» in the viewer — a «во время» shot that is in fact the finished work (none: no such step) */ onMoveAfter?: (id: string) => void; /** the viewer's title when the photos are not a visit's before / after (a module's measurement) */ title?: string }) {
   const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
   const { t } = useI18n();
@@ -47,7 +47,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
   const open = opened ? { ...opened, uri: liveUri(opened.uri) } : null;
   // the viewer's title: the kind (or the owner's title) and, with more than one, «3 из 5» (#3082)
   const viewTitle = (p: Photo | undefined, count = false) => {
-    const kind = title ?? (p?.kind === "after" ? t("visit.photosAfter") : t("visit.photosBefore"));
+    const kind = title ?? (p?.kind === "after" ? t("visit.photosAfter") : p?.kind === "during" ? t("c4185.photosDuring") : t("visit.photosBefore"));
     const i = p ? shown.findIndex((x) => x.id === p.id) : -1;
     return count && shown.length > 1 && i >= 0 ? `${kind} · ${t("photo.nOf", { n: i + 1, total: shown.length })}` : kind;
   };
@@ -104,7 +104,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
           key={p.id}
           onPress={() => setOpen(p)}
           accessibilityRole="button"
-          accessibilityLabel={`${title ?? (p.kind === "after" ? t("visit.photosAfter") : t("visit.photosBefore"))}, ${t("photo.nOf", { n: i + 1, total: shown.length })}${p.upload ? `, ${t(p.upload.failed === "preparing" ? "photoUp.prep.chip" : "photoUp.a11y")}` : waitingIds.has(p.id) ? `, ${t("photoQueue.a11y")}` : ""}`}
+          accessibilityLabel={`${title ?? (p.kind === "after" ? t("visit.photosAfter") : p.kind === "during" ? t("c4185.photosDuring") : t("visit.photosBefore"))}, ${t("photo.nOf", { n: i + 1, total: shown.length })}${p.upload ? `, ${t(p.upload.failed === "preparing" ? "photoUp.prep.chip" : "photoUp.a11y")}` : waitingIds.has(p.id) ? `, ${t("photoQueue.a11y")}` : ""}`}
           testID={`photo-thumb-${p.id}`}
           style={{ width: tile, height: tile, borderRadius: nestInner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
         >
@@ -116,7 +116,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
           <View key={shown[i]!.id} style={{ width: tile, gap: space[1] }}>
             {thumb}
             <T v="caption" tone="mut" numberOfLines={1}>
-              {shown[i]!.kind === "after" ? t("c3076.after") : t("c3076.before")}
+              {shown[i]!.kind === "after" ? t("c3076.after") : shown[i]!.kind === "during" ? t("c4185.during") : t("c3076.before")}
             </T>
           </View>
         ) : (
@@ -169,6 +169,20 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
         {nextFailed ? (
           <View testID="photo-upload-next">
             <ListRow title={t("photoUp.next", { i: failedAt + 1, n: failed })} left={<Icon name="image" />} onPress={() => setOpen(nextFailed)} />
+          </View>
+        ) : null}
+        {/* #4185: a «во время» shot that is the finished work goes to «После» on purpose — a row, not a third button (DS §7.5) */}
+        {onMoveAfter && open && open.kind === "during" ? (
+          <View testID="photo-move-after">
+            <ListRow
+              chevron={false}
+              title={t("c4185.moveAfter")}
+              left={<Icon name="check" />}
+              onPress={() => {
+                onMoveAfter(open.id);
+                setOpen(null);
+              }}
+            />
           </View>
         ) : null}
         {onRemove && open && (!canRemove || canRemove(open.id)) ? (

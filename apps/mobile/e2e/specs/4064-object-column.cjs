@@ -39,7 +39,10 @@ exports.run = async (h) => {
     h.expect(Math.abs(right(sum) - right(card)) <= 1, `${w}: the summary ends where the cards do (${right(sum)} vs ${right(card)})`);
     // DS §12.13.0 п.4 (#4020): the step pair is the whole width of the summary — «Принять оплату» ends at its right edge (never «by words»)
     const pb0 = await payBox();
-    h.expect(!!pb0 && Math.abs(right(pb0) - right(sum)) <= 1, `${w}: the pair is the whole width (${pb0 ? right(pb0) : "none"} vs ${right(sum)})`);
+    // #4093 п.б: the round «PDF» stands at the row's end — the row (the pair and its circle) is the whole width
+    const pdf0 = await box("invoice-pdf");
+    const rowEnd = pb0 ? Math.max(right(pb0), pdf0 ? right(pdf0) : 0) : null;
+    h.expect(rowEnd !== null && Math.abs(rowEnd - right(sum)) <= 1, `${w}: the pair is the whole width (${rowEnd ?? "none"} vs ${right(sum)})`);
     h.expect(sum.y > contact.y, `${w}: the summary stands under the person's row`);
     await h.shot("one-column");
     return;

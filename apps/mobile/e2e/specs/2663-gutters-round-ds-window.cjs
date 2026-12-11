@@ -7,7 +7,7 @@
  *   `attr-elbow-rest`, `attr-offset-rest`) and never rewritten.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, pickAttr, enableGutters, dsMore, openProps } = require("../gutters.cjs");
+const { skipLength, pickAttr, pickDsKind, enableGutters, dsMore, openProps, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await p.mouse.click(b.x + b.width * 0.24, y + 3);
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await dsMore(p);
-  await pickAttr(p, "attr-ds-kind", "roundPlain");
+  await pickDsKind(p, "roundPlain"); // #4158: on «Вид downspout», then back in the window
   await stored("the store: round", "a.shape === 'round'");
 
   // one row each, no A / B
@@ -74,7 +74,7 @@ exports.run = async (h) => {
   // its window: on the phone the downspout picked and a second tap (the canvas's double tap, spec 33 §3); from 820 the column beside
   // the canvas is always there — one tap on the mark shows the downspout in it
   if (h.layout.width > 390) {
-    const mark = (await p.getByTestId("draw-svg").first().locator("circle").evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
+    const mark = (await p.getByTestId("draw-svg").first().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
     await tid("draw-tool-line").getByRole("button").click();
     await p.mouse.click(mark[0], mark[1]);
   } else await openProps(p);

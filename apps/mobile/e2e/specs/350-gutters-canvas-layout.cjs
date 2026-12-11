@@ -66,7 +66,7 @@ exports.run = async (h) => {
   // pick the gutter: the chip says it, the bin wakes
   await p.mouse.click(b.x + b.width * 0.25, b.y + b.height * 0.4);
   await tid("draw-selected").waitFor({ timeout: 5000 });
-  h.expect(/Gutter/.test(await tid("draw-selected").innerText()), "picked: the chip says «Gutter · …»");
+  h.expect(/Gutter/.test(await tid("draw-selected").innerText()), "picked: the chip says «Gutter № N · …»");
   // …and under it «Дальше: водостоки» stays until the first downspout (founder 12.11)
   await tid("draw-summary-next").waitFor({ timeout: 5000 });
   h.expect(/Дальше: downspout/.test(await tid("draw-summary-next").innerText()), "picked, no downspout yet: «Дальше: downspout» under the picked one");

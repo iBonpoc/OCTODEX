@@ -306,3 +306,16 @@ describe("#1441: a module's photo (db.files) — the same mark and what a reload
     expect(old.files!.find((f) => f.id === "f9")!.upload).toBeUndefined();
   });
 });
+
+describe("keepPhotoLocal — a shot «во время» (#4185)", () => {
+  it("a local «during» with its file, back from the server as «during»: still «during», the file kept", () => {
+    const prev = dbOf(visit("v1", [{ id: "p1", kind: "during", uri: "file:///1" }]));
+    const out = keepPhotoLocal(dbOf(visit("v1", [{ id: "p1", kind: "during" }])), prev);
+    expect(out.visits[0]!.photos[0]).toEqual({ id: "p1", kind: "during", uri: "file:///1" });
+  });
+  it("old records on the phone («before» / «after») come through unchanged", () => {
+    const prev = dbOf(visit("v1", [{ id: "p1", kind: "before", uri: "file:///1" }, { id: "p2", kind: "after", uri: "file:///2" }]));
+    const out = keepPhotoLocal(dbOf(visit("v1", [{ id: "p1", kind: "before" }, { id: "p2", kind: "after" }])), prev);
+    expect(out.visits[0]!.photos).toEqual([{ id: "p1", kind: "before", uri: "file:///1" }, { id: "p2", kind: "after", uri: "file:///2" }]);
+  });
+});

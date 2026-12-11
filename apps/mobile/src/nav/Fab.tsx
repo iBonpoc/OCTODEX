@@ -8,6 +8,7 @@ import { router, type Href } from "expo-router";
 import { component, nestedRadius, radius, size, space, z } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { canStartExpense, expenseJobOptions, myVisitsToday } from "@/features/expenseJobs";
+import { photoStageOf } from "@/features/checklist";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { HeaderButton } from "@/ui/headerIcon";
@@ -54,7 +55,7 @@ function useRun({ ctx, on }: Pick<FabProps, "ctx" | "on">) {
     if (!res || res.canceled) return;
     const v = db.visits.find((x) => x.id === visitId);
     if (!v) return;
-    const kind = v.step === "working" || v.step === "signed" ? "after" : "before";
+    const kind = photoStageOf(v); // #4185: one rule with the visit screen and the job card — at work «во время»
     // made anew before it is kept and queued (#642); not made yet — kept here as «preparing», the original never sent (#1558)
     const got = await prepPicked(res);
     if (!got) return;

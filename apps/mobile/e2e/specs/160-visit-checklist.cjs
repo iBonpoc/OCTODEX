@@ -97,7 +97,7 @@ exports.run = async (h) => {
   {
     const v = await visit();
     const c = v.checklist.find((x) => x.id === C);
-    h.expect(c.photoIds?.length === 1 && v.photos.some((ph) => ph.id === c.photoIds[0] && ph.kind === "after"), "the item's photo is a photo after work of the visit");
+    h.expect(c.photoIds?.length === 1 && v.photos.some((ph) => ph.id === c.photoIds[0] && ph.kind === "during"), "the item's photo at work is «во время» (#4185) — it does not close the «после» minimum");
   }
   // the tick and the photo item are done: 2 of 4
   await p.waitForFunction((el) => /2 из 4/.test(el.innerText), await left.elementHandle(), { timeout: 3000 });
@@ -123,8 +123,10 @@ exports.run = async (h) => {
   await draw();
   await missing().waitFor();
   const sheetText = await missing().innerText();
-  h.expect(/Walk through/.test(sheetText) && /Фото после работы: ещё 1/.test(sheetText), `the sheet lists what is missing: ${sheetText}`);
+  h.expect(/Walk through/.test(sheetText) && /Фото после работы: ещё 2/.test(sheetText), `the sheet lists what is missing (the item's «во время» shot does not count, #4185): ${sheetText}`);
   h.expect(!/Gate code/.test(sheetText), "an optional item is not asked");
+  // #4185: «после» is taken on purpose — the line has its own «Добавить» (the web; «Снять» on the phone), the camera in «после»
+  h.expect((await p.getByTestId("chk-shoot-after").locator("visible=true").count()) === 1 && /Добавить/.test(await p.getByTestId("chk-shoot-after").locator("visible=true").first().innerText()), "the «Фото после» line has «Добавить» (#4185)");
   const title = await h.sheet().innerText();
   h.expect(/Не заполнено: 2/.test(title), `the title counts what is missing: ${title.slice(0, 200)}`);
   await h.shot("sign-warning");

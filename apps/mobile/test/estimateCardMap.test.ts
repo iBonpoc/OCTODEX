@@ -23,8 +23,9 @@ describe("карточка сметы: значки под шапкой (#2640)"
     // почта открывает приложение телефона клиенту — смету она не шлёт (MAP §4: ничего не уходит одним нажатием)
     expect(src).toContain("const mail = mailtoHref(customer?.email)");
     expect(src).toContain('testID: "est-client-mail"');
-    // PDF — пункт «⋯» (не значок ряда)
-    expect(src).toContain('...actions.map(({ key, label, icon, destructive, testID })');
+    // #4093 п.б (основатель 11.12): PDF — круг «PDF» в конце пары итогов, не пункт «⋯» и не значок ряда
+    expect(src).toContain('...actions.filter((x) => x.key !== "pdf").map(({ key, label, icon, destructive, testID })');
+    expect(src).toContain('icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: () => pdf(), testID: "est-pdf"');
     expect((ru as Record<string, string>)["ue.openClient"]).toBe("Показать клиенту");
   });
   it("«Скопировать ссылку» (#2652): пункт «⋯» только у отправленной и дальше, с токеном, без отзыва; копирует, а не отправляет", () => {

@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { toastArmed } from "./toastArm";
-import { NestRadius } from "./nestedRadius";
+import { NestRadius, SheetGround } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { stackDrop, stackLife, stackReplace, stackShow, stackTop } from "./toastStack";
 import { useQueueLineHeight } from "./queueLineHeight";
@@ -859,6 +859,8 @@ export function Sheet({
           <SheetInset.Provider value={{ l: wide ? space[4] : Math.max(insets.left, space[4]), r: sideR }}>
           {/* DS §6.1а (#4045): fields, rows and tiles in the sheet round by 24 − 16 = 8 */}
           <NestRadius r={NEST_OUTERS.sheet.r} pad={NEST_OUTERS.sheet.pad}>
+          {/* DS §6.1 (#4120): a Card straight on the glass — surf + hairline bd, no shadow */}
+          <SheetGround>
           <Glass
             strong
             style={{
@@ -999,6 +1001,7 @@ export function Sheet({
               </View>
             ) : null}
           </Glass>
+          </SheetGround>
           </NestRadius>
           </SheetInset.Provider>
         </Animated.View>

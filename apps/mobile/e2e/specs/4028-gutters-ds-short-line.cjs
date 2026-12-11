@@ -4,7 +4,7 @@
  * «Всё верно» — the warning goes, the decision is kept on the gutter (`checkOk`), «Вернуть» brings the warning back. Every view.
  * Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // about the automatic downspouts (the runner switches them off for the others)
@@ -36,7 +36,7 @@ exports.run = async (h) => {
 
   // the downspout taken off: the toast «Удалено · Вернуть», and no warning with it
   await tid("draw-tool-line").getByRole("button").click();
-  const mark = (await svg().locator("circle").evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
+  const mark = (await svg().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })))[0];
   await p.mouse.click(mark[0], mark[1]);
   await tid("draw-delete").getByRole("button").click();
   await dsCount(0);

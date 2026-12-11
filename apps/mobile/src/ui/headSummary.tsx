@@ -30,6 +30,7 @@ export function HeadSummary({
   layoutLabels,
   square,
   pairTestID,
+  reason,
   testID,
 }: {
   label?: string;
@@ -43,10 +44,12 @@ export function HeadSummary({
   /** the round icon at the pair's end (drawn only with a step) */
   square?: IconAction | null;
   pairTestID?: string;
+  /** #4093 п.б: why a greyed step cannot be done yet — one quiet line under the pair (DS §4 «причина шага рядом с кнопкой — до 2 строк») */
+  reason?: string;
   testID: string;
 }) {
   const { wide } = useDevice();
-  const parts = headSummaryParts({ figure, main, second, filledBelow });
+  const parts = headSummaryParts({ figure, main, second, filledBelow, square: !!square });
   const pairMax = summaryPairMax({ wide, plate: parts.plate, formMax: layout.formMax });
   if (!parts.shown) return null;
   const body = (
@@ -84,6 +87,17 @@ export function HeadSummary({
             equal={parts.equal}
             testID={pairTestID}
           />
+          </View>
+        ) : square ? (
+          // #4093 п.б (design-review): no step left — the square's action as one button the whole width, its icon and its words
+          // («Открыть PDF»): a lone round icon at the edge read as torn off (DS §12.13.0 ч.4: one button — the whole width)
+          <ButtonPair fill main={{ label: square.a11y, icon: square.icon, variant: "secondary", onPress: square.onPress, testID: square.testID }} testID={pairTestID} />
+        ) : null}
+        {reason && main ? (
+          <View testID={`${testID}-reason`}>
+            <T v="caption" tone="mut" numberOfLines={2}>
+              {reason}
+            </T>
           </View>
         ) : null}
       </View>

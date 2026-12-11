@@ -524,7 +524,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           </Card>
         ) : null}
 
-        {on("overview") && details && spec.ds.length ? (
+        {on("overview") && details && (spec.ds.length || spec.outlets.length) ? (
           <Card style={{ gap: space[2], ...(cols ? { maxWidth: layout.formMax } : {}) }}>
             <T v="heading" w="semibold">{t("mod.gutters.view.ds")}</T>
             {/* #1800 (founder 16.11: «водостоки — общее количество»): one row per kind of downspout — the supplier's name,
@@ -549,6 +549,18 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
                 </View>
               );
             })}
+            {/* #4160: an outlet only — a row of its own: «O1 · Outlet 2×3 · Gutter № 1», and that there is no pipe (the crew's words) */}
+            {spec.outlets.map((o, i) => (
+              <View key={o.id} testID={`view-outlet-${o.n}`} style={{ gap: space[2] }}>
+                {i || spec.ds.length ? <Divider /> : null}
+                <PartLine
+                  title={`${t("mod.gutters.outlet.no", { n: o.n })} · ${t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run })}`}
+                  props={o.screen ? [t("mod.gutters.attr.outletScreen")] : []}
+                  more={<T v="caption" tone="mut" numberOfLines={2}>{t("mod.gutters.outlet.crew")}</T>}
+                  qty=""
+                />
+              </View>
+            ))}
           </Card>
         ) : null}
 

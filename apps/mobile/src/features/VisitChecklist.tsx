@@ -5,7 +5,7 @@
  */
 import { useHeldSheet } from "@/ui/heldSheet";
 import { useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { ChecklistItem, Visit } from "@/data/types";
@@ -159,7 +159,7 @@ function ItemRow({ v, item, quiet }: { v: Visit; item: ChecklistItem; quiet?: bo
 }
 
 /** «Не заполнено: N»: what is missing, «Заполнить» (back) / «Пропустить» (mark skipped, go on) */
-export function MissingSheet({ v, missing, open, onFill, onSkip, step }: {
+export function MissingSheet({ v, missing, open, onFill, onSkip, step, onShootAfter }: {
   v: Visit;
   missing: Missing;
   open: boolean;
@@ -168,6 +168,8 @@ export function MissingSheet({ v, missing, open, onFill, onSkip, step }: {
   /** «work»: before work — only photos before; «sign»: before the signature — items and photos after (photos before were
    *  asked at «work»); «done»: an inspection's «Готово» — items and photos before */
   step: "work" | "sign" | "done";
+  /** #4185: «Снять» on the «Фото после работы: ещё N» line — the camera straight in «после» (none: no button) */
+  onShootAfter?: () => void;
 }) {
   const { t } = useI18n();
   const { c } = useTheme();
@@ -187,6 +189,18 @@ export function MissingSheet({ v, missing, open, onFill, onSkip, step }: {
             <T v="body" style={{ flex: 1 }}>
               {l.label}
             </T>
+            {l.key === "after" && onShootAfter ? (
+              // DS §12.3 (#4185): «после» is taken on purpose — here, at the end of the work; on the web «Добавить» (§9 А12: no camera)
+              <View testID="chk-shoot-after">
+                <Button
+                  label={t(Platform.OS === "web" ? "c4185.add" : "c4185.snap")}
+                  icon="camera"
+                  variant="secondary"
+                  accessibilityLabel={t("c4185.snapA11y")}
+                  onPress={onShootAfter}
+                />
+              </View>
+            ) : null}
           </RowView>
         ))}
         <T v="caption" tone="mut">

@@ -56,10 +56,12 @@ export const __resetClientLook = () => {
 };
 
 /**
- * the two items of «⋯» that switch the look («Вид: обычный» / «Вид: линия работы»), the chosen one ticked; their own group at the
- * end of the menu. `where` names the testID: `client-look-line`, `job-look-plain`…
+ * the one item of «⋯» that switches the look: «Вид: линия работы», ticked while it is on — a press turns it on or off (#4102 follow-up,
+ * the founder's leader 11.12, вариант А: two items «Вид: обычный / линия работы» made the client's «⋯» 7 rows in the line look, the
+ * first cut — DS Б0 `select.menuMaxItems`). Its own group at the end of the menu. `where` names the testID: `client-look-line`…
  */
-export const lookItems = (look: ClientLook, t: (k: "line.look.plain" | "line.look.line") => string, where: "client" | "job") => [
-  { key: "look.plain", label: t("line.look.plain"), icon: "list" as const, selected: look === "plain", group: true, testID: `${where}-look-plain` },
-  { key: "look.line", label: t("line.look.line"), icon: "layers" as const, selected: look === "line", testID: `${where}-look-line` },
+export const lookItems = (look: ClientLook, t: (k: "line.look.line") => string, where: "client" | "job") => [
+  { key: "look.toggle", label: t("line.look.line"), icon: "layers" as const, selected: look === "line", group: true, testID: `${where}-look-line` },
 ];
+/** the look after a press on `lookItems`' one item */
+export const lookAfterToggle = (look: ClientLook): ClientLook => (look === "line" ? "plain" : "line");
