@@ -43,7 +43,7 @@ exports.run = async (h) => {
     await pastDoubleTap(p);
     const at = [a[0] + (b[0] - a[0]) * x, a[1]]; // on the gutter as drawn (the view is not moved in this spec)
     await p.evaluate(() => {
-      const marks = () => [...document.querySelectorAll('[data-testid="draw-svg"] circle')].map((c) => `${c.getAttribute("fill")}|${c.getAttribute("stroke")}`).join(";");
+      const marks = () => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((c) => `${c.getAttribute("fill")}|${c.getAttribute("stroke")}`).join(";");
       const sheet = () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getClientRects().length > 0);
       const r = (window.__b443 = { t0: performance.now(), flips: [], sheet: null, last: marks() });
       const tick = () => {

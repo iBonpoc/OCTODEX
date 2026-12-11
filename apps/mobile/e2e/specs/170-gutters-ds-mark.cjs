@@ -9,7 +9,7 @@
  *   (docs/specs/33-gutters-canvas-ideas.md П35, founder 12.11: replaces «a long press on an end = a new line» of 08.11; e2e 292, 295).
  * Finds things by id / testID; waits on what it checks.
  */
-const { pickDsKind, pickAttr, skipLength, canvasAt, winSave, enableGutters } = require("../gutters.cjs");
+const { pickDsKind, pickAttr, skipLength, canvasAt, winSave, enableGutters, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -53,7 +53,7 @@ exports.run = async (h) => {
   // drawing shows what the engine counts)
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click(x0 + (x1 - x0) * 0.3, y + 2);
-  await waitFor(async () => (await svg().locator("circle").count()) === 1, "a downspout mark");
+  await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout mark");
   await waitFor(async () => (await texts()).includes("D1"), "«D1» inside the mark");
   h.expect((await texts()).includes("AAA"), `a plain one: its bends over it, «AAA» (${(await texts()).join(" ")})`);
 
@@ -95,14 +95,14 @@ exports.run = async (h) => {
   // drag the downspout along its run
   await waitFor(async () => (await tid("attr-panel").count()) === 0, "the downspout's menu is closed");
   const at0 = (await live("downspout"))[0].geom.atIn;
-  const mark = await svg().locator("circle").first().boundingBox();
+  const mark = await svg().locator(DS_MARK).first().boundingBox();
   const c = [mark.x + mark.width / 2, mark.y + mark.height / 2];
   await canvasAt(p, c[0], c[1]); // nothing of the closed menu over the mark any more
   await drag(c, [x0 + (x1 - x0) * 0.8, y + 20]);
   await waitFor(async () => (await live("downspout"))[0].geom.atIn > at0 + 12, "dragged: further along the run");
   h.expect((await live("run")).length === 1, "dragging a downspout draws no line");
   h.expect((await live("downspout")).length === 1, "dragging a downspout puts no second one");
-  const mark2 = await svg().locator("circle").first().boundingBox();
+  const mark2 = await svg().locator(DS_MARK).first().boundingBox();
   h.expect(Math.abs(mark2.y + mark2.height / 2 - y) < 6, "it stays on the run (not where the finger went)");
 
   // a plain drag from the free right end → a new gutter from it (with «Желоб»; «Выбрать» is gone, #687). Not a long press: that takes the end (П35)

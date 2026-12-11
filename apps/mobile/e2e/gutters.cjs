@@ -4,6 +4,9 @@ const { settle, appReady } = require("./settle.cjs");
 const MODULE_PAGE = "/company/modules/gutters";
 // Gutters canvas: right after a gutter is drawn the «Длина желоба» sheet opens (feet focused, the drawn length in the
 // fields). Tests that do not check the length press «Применить» — the drawn length stays («Отменить» takes the gutter away).
+/** a downspout's mark on the canvas (#4157): a square or a disc by its kind — no longer a <circle>; the painter names it `mark-<id>` */
+const DS_MARK = '[id^="mark-"]';
+
 async function skipLength(p) {
   const skip = p.getByTestId("quick-length-apply").locator("visible=true").first();
   try {
@@ -135,7 +138,7 @@ async function openProps(p, { force = false } = {}) {
   await pastDoubleTap(p);
   await p.getByTestId("draw-tool-line").locator("visible=true").getByRole("button").click();
   const at = await p.evaluate(() => {
-    const dots = [...document.querySelectorAll('[data-testid="draw-svg"] circle')].map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    const dots = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
     const clear = (q) => dots.every((d) => Math.hypot(d[0] - q[0], d[1] - q[1]) > 24); // never a downspout's mark: that would open ITS menu
     const halo = document.querySelector('[data-testid="draw-svg"] [id^="halo-"]');
     if (halo) {
@@ -193,7 +196,7 @@ async function pastDoubleTap(p) {
 // mark open it, as on anything else. `near` (page px): the mark nearest to it (the one just put); none — the last mark drawn.
 async function openDsMenu(p, near) {
   await pastDoubleTap(p); // the tap that put it is not the first half of these two
-  const marks = await p.getByTestId("draw-svg").first().locator("circle").evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+  const marks = await p.getByTestId("draw-svg").first().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   if (!marks.length) throw new Error("openDsMenu: no downspout mark on the drawing");
   const at = near ? marks.sort((u, v) => Math.hypot(u[0] - near[0], u[1] - near[1]) - Math.hypot(v[0] - near[0], v[1] - near[1]))[0] : marks[marks.length - 1];
   const open = { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getClientRects().length > 0), arg: null };
@@ -525,4 +528,4 @@ async function enableGutters(p) {
 }
 
 module.exports = {
-  kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };
+  DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };
