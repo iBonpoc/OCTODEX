@@ -324,7 +324,7 @@ interface StoreCtx {
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
-  addPhoto: (visitId: ID, kind: "before" | "after", photo?: string | PickedPhoto) => Undo;
+  addPhoto: (visitId: ID, kind: Photo["kind"], photo?: string | PickedPhoto) => Undo;
   /** #3085: a photo of the client (from the client by SMS or mail): on the client, no visit; only a file made anew here (`prepPicked`) */
   addClientFile: (customerId: ID, uri: string) => Undo;
   /** #3161 «Повторить» on a client's photo without a visit the cloud refused: its row and bytes are sent again (file.add —
@@ -1740,7 +1740,7 @@ export function StoreProvider({
   };
 
   mutateRef.current = mutate;
-  const addPhotoFn = (visitId: ID, kind: "before" | "after", photo?: string | PickedPhoto): Undo => {
+  const addPhotoFn = (visitId: ID, kind: Photo["kind"], photo?: string | PickedPhoto): Undo => {
     const id = uid();
     const v = dbRef.current.visits.find((x) => x.id === visitId);
     const at = new Date().toISOString();

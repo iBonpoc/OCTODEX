@@ -6449,6 +6449,10 @@ export const ru = {
   // #4093 п.б: why «Подписать здесь» is grey
   "pdf4093.signNoPrice": "Подписать здесь можно, когда у всех строк будет цена.",
   "pdf4093.open": "Открыть PDF",
+  // #4185: a shot of the work in progress («во время»), its own stage — not «до», not «после»
+  "c4185.during": "Во время",
+  "c4185.photosDuring": "Фото во время",
+  "c4185.propDuring": "Во время работы",
 } as const;
 
 export type DictKey = keyof typeof ru;

@@ -4,6 +4,7 @@
  *    checklist's photo tile.
  * 2. «Сделано» is one kind of mark: a photo item done by its photo shows the same circle as a done tick item (the same fill),
  *    not a green ✓; an open photo item — the same open ring as an open tick item.
+ * 1а. #4185: a shot «во время» shows in its own block «Фото во время» at work and does not close the «после» minimum.
  * 3. «Начало» of the visit form is ONE field: no «− time +» buttons under it; its list is one, in time order, every start says what it
  *    is (свободно / занято / нерабочее время); a time that is not free can be picked and stands in the field.
  */
@@ -49,12 +50,20 @@ exports.run = async (h) => {
   // at work: «Фото после»
   {
     const now = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
-    now.db.visits.find((x) => x.id === id).step = "working";
+    const w = now.db.visits.find((x) => x.id === id);
+    w.step = "working";
+    // #4185: a shot «во время» (a server row with stage 'during') — its own block, and it does not close the «после» minimum
+    w.photos.push({ ...photo, id: "e4185-during", kind: "during" });
     await h.seed("octo.db.v5", now);
   }
   await h.go(`/visit/${id}`);
   await vis("visit-camera").waitFor({ timeout: 8000 });
   const camAfter = (await vis("visit-camera").innerText()).trim();
+  await vis("visit-photos-during").waitFor({ timeout: 5000 });
+  const duringText = await vis("visit-photos-during").innerText();
+  const afterText = await vis("visit-photos-after").innerText();
+  h.expect(/Фото во время/.test(duringText), `#4185 the «во время» shot has its own block «Фото во время» (${duringText.slice(0, 60)})`);
+  h.expect(/ещё 1/.test(afterText), `#4185 a «во время» shot does not close the «после» minimum (${afterText.slice(0, 80)})`);
   const pairAfter = await p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="visit-step-pair"]')].find((x) => x.getClientRects().length); return e && getComputedStyle(e).flexDirection; });
   if (h.layout.width === 390) h.expect(pairRow === "row" && pairAfter === "row", `1 «Фото до | Начать | ✎» and «Фото после | Завершить | ✎» keep one row on 390 (${pairRow}, ${pairAfter})`);
   h.expect(/Фото после/.test(camAfter), `1 at work the row's button says «Фото после» (${camAfter})`);
