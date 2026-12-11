@@ -561,7 +561,6 @@ describe("design system: a form's fields have no plate (#1411)", () => {
    */
   const ALLOWED: Record<string, { n: number; why: string }> = {
     "app/company/checklist/[id].tsx": { n: 1, why: "пункт чек-листа — объект списка, карточка (правило 12)" },
-    "features/client/ClientSheets.tsx": { n: 1, why: "каждый дополнительный человек клиента — объект списка, карточка (правило 12)" },
     "app/purchase-order/[id].tsx": { n: 1, why: "карточка объекта (шаблон «К»), не форма" },
     "features/JobLinesBlock.tsx": { n: 1, why: "блок карточки работы (налог), не форма" },
     "features/VisitChecklist.tsx": { n: 2, why: "чек-лист выезда — блок карточки, не форма" },

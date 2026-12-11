@@ -18,7 +18,7 @@ import { OptionRows } from "@/ui/optionRow";
 import { SelectField } from "@/ui/selectField";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, RowView, SectionTitle } from "@/ui/surfaces";
+import { FieldGroup, RowView, SectionTitle } from "@/ui/surfaces";
 import { localUndo, type GuardedUndo } from "@/data/undo";
 
 const ROLES: PersonRole[] = ["main", "spouse", "assistant", "tenant", "property_manager", "accountant", "other"];
@@ -152,7 +152,8 @@ export function PeopleEditSheet({
       footer={<Button testID="people-save" label={t("ue.save")} icon="check" full onPress={save} idle={!dirty} />}
     >
       <View testID="people-sheet" style={{ gap: space[3] }}>
-        {/* the main person's fields straight on the sheet (DS §11 п.17, #1411); each further person stays a card — an object of a list */}
+        {/* every person's fields straight on the sheet (DS §11 п.17, #1411; #4120: no fields in a card on the glass) — a further person is a
+            group titled by who they are */}
         <View>
           <T v="heading">{mainName}</T>
           <T v="caption" tone="mut">
@@ -170,7 +171,7 @@ export function PeopleEditSheet({
           const i = j + 1;
           return (
             <View key={p.id} testID={`people-${i}`}>
-              <Card>
+              <FieldGroup under title={t(`person.role.${p.role}` as DictKey)}>
                 <TextField type="name" value={p.name} onChangeText={(v) => edit(i, (x) => ({ ...x, name: v }))} placeholder={t("person.name")} />
                 <SelectField<PersonRole>
                   testID={`people-${i}-role`}
@@ -181,7 +182,7 @@ export function PeopleEditSheet({
                 />
                 {fields(p, i)}
                 <ActionRow testID={`people-${i}-delete`} tone="bad" label={t("cw4.deleteContact")} onPress={() => removeWithUndo(t("cw4.contactRemoved"), (ps) => ps.filter((x) => x.id !== p.id))} />
-              </Card>
+              </FieldGroup>
             </View>
           );
         })}
