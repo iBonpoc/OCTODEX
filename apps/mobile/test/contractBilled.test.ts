@@ -8,8 +8,10 @@ import { describe, expect, it } from "vitest";
 import { contractInvoices, isContractKind } from "../src/features/contractInvoice";
 import { visitDueCents } from "../src/features/visitDue";
 import { lineChangeRefusal, withJobLine } from "../src/features/jobLines";
-import { makeSeed } from "../src/data/seed";
+import { makeSeed as demoSeed } from "../src/data/seed";
 import type { DB, Invoice } from "../src/data/types";
+// #4199: the demo's j3 has its own lines now — these checks start from j3 WITHOUT lines (as the demo was), its amount as before
+const makeSeed = () => { const d = demoSeed(); return { ...d, jobLines: (d.jobLines ?? []).filter((l) => l.jobId !== "j3") }; };
 
 const inv = (id: string, kind: Invoice["kind"], totalCents: number, paidCents = 0) =>
   ({ id, number: id, title: id, kind, customerId: "c", jobId: "j", totalCents, paidCents, dueDate: "2026-11-12" }) as Invoice;
