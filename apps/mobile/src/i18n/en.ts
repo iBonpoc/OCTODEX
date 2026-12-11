@@ -3859,7 +3859,7 @@ export const en: Dict = {
   "mod.gutters.draw.story": "Story {n}",
   "mod.gutters.draw.storyShort": "St {n}",
   "mod.gutters.draw.storyCell": "Story",
-  // #4156: «Эт» changes the picked gutter / downspout
+  // #4156: «Эт» changes the picked part
   "mod.gutters.draw.storyRun": "Story {n}",
   "mod.gutters.draw.storyChain": "Story {n} · gutters: {m}",
   "mod.gutters.draw.storyDs": "Downspout story {n}",

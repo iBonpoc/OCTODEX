@@ -3859,7 +3859,7 @@ export const ru = {
   "mod.gutters.draw.story": "Этаж {n}",
   "mod.gutters.draw.storyShort": "Эт {n}",
   "mod.gutters.draw.storyCell": "Этаж",
-  // #4156: «Эт» changes the picked gutter / downspout
+  // #4156: «Эт» changes the picked part
   "mod.gutters.draw.storyRun": "Этаж {n}",
   "mod.gutters.draw.storyChain": "Этаж {n} · gutter: {m}",
   "mod.gutters.draw.storyDs": "Этаж downspout {n}",
