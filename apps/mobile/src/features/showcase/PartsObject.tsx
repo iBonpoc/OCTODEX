@@ -119,8 +119,6 @@ export function PartsObject() {
         note={t("money.due", { date: "Nov 30" })}
         second={{ label: t("proto.money.main.remind"), onPress: said(t("proto.money.main.remind")), testID: "showcase-head-second" }}
         main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
-        // #4093 п.б: the document's PDF — the round «PDF» at the pair's end (the estimate and the invoice)
-        square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: said(t("pdf4093.open")), testID: "showcase-head-pdf" }}
       />
       {/* #4093 п.б: a step that cannot be done yet stands greyed, the reason under the pair; no step left — the PDF the whole width */}
       <HeadSummary
