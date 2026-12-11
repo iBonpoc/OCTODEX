@@ -4299,6 +4299,8 @@ export const ru = {
   "mod.gutters.check.no_ds": "Нет downspout — воде некуда уйти",
   "mod.gutters.check.far_ds": "Вода идёт {len} до downspout — перепад {drop}",
   "mod.gutters.check.near_corner": "Концы почти сходятся ({gap}) — может, здесь угол?",
+  "mod.gutters.check.join": "Соединить углом с № {n}",
+  "mod.gutters.check.joinDone": "Соединено углом",
   "mod.gutters.check.ds_off_run": "Downspout не стоит на gutter",
   // #4177: a corner of two kinds (the drawing's check) — the estimate counts the first one's corner, said under it
   "mod.gutters.check.corner_mixed": "Угол {a} ↔ {b}",
