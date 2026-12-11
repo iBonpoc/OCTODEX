@@ -49,3 +49,12 @@ export function runBelow(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, "runI
   }
   return best?.r;
 }
+
+/**
+ * An outlet with nowhere for its water (`outlet_nowhere`, spec 79 §5.7): an outlet only, put up, on a gutter of the drawing that is put
+ * up, with no gutter below. ONE rule for «Проверка чертежа» and the outlet's window (code review PR-2a: they must never disagree).
+ */
+export function outletNowhere(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, "runId" | "atIn" | "outletOnly" | "install">): boolean {
+  const run = d.runs.find((r) => r.id === x.runId);
+  return !!run && !!x.outletOnly && x.install !== false && run.attrs.install !== false && !runBelow(d, x);
+}

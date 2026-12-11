@@ -18,7 +18,7 @@
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
  */
-import { runBelow } from "./water";
+import { outletNowhere } from "./water";
 import { drawnLengthIn, findCorners, isOpenEnd, runLengthIn, sameStory, withoutDuplicates, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
 export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "corner_mixed" | "ds_bottom_no_len" | "outlet_nowhere";
@@ -202,7 +202,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   // (one off every gutter is `ds_off_run`; «Только снять» drains nothing). Kept on the downspout itself (no `holder`)
   for (const x of d.downspouts) {
     const run = byId.get(x.runId);
-    if (!run || !x.outletOnly || x.install === false || run.attrs.install === false || runBelow(d, x)) continue;
+    if (!run || !outletNowhere(d, x)) continue;
     out.push({ code: "outlet_nowhere", key: `outlet_nowhere:${x.id}:${run.id}`, runIds: [run.id], downspoutId: x.id });
   }
   for (const x of d.downspouts) if (!runIds.has(x.runId)) out.push({ code: "ds_off_run", key: `ds_off_run:${x.id}`, runIds: [], downspoutId: x.id });

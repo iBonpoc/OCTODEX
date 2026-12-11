@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 import { drawingChecks, markOk, unmarkOk } from "../src/modules/gutters/canvas/checks";
-import { overRun, pointOn, runBelow } from "../src/modules/gutters/canvas/water";
+import { outletNowhere, overRun, pointOn, runBelow } from "../src/modules/gutters/canvas/water";
 import { ru } from "../src/i18n/ru";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
@@ -73,6 +73,8 @@ describe("unit:gutterOutletNowhere — the drawing's check (С25–С27)", () =>
     const offOutlet: Drawing = { runs: [run("r1", [0, 0], [360, 0])], downspouts: [ds("p", "r1", 0), outlet("o1", "r1", 240, { install: false })] };
     const offRun: Drawing = { runs: [run("r1", [0, 0], [360, 0], { install: false })], downspouts: [outlet("o1", "r1", 240)] };
     for (const d of [pipeOnly, offOutlet, offRun]) expect(codes(d)).not.toContain("outlet_nowhere");
+    // the outlet's window says the same as the sheet (one rule — code review PR-2a)
+    for (const d of [pipeOnly, offOutlet, offRun]) expect(d.downspouts.some((x) => outletNowhere(d, x))).toBe(false);
   });
   it("С26: the typed length moves the outlet's point — off the end of the gutter below", () => {
     // drawn 30 ft, typed 15 ft: 12 ft along is 4/5 of the line (288″); the gutter below covers 0…200″ — beside it
