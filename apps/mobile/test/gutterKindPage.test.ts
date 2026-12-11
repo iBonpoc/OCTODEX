@@ -12,17 +12,22 @@ describe("the gutter's window — kind as the title, the kind on a page (#4154, 
   it("С1. the title is «<profile> <size>″» — K-Style 5″", () => {
     expect(ru["mod.gutters.win.runKind"].replace("{p}", ru["mod.gutters.attr.p.k"]).replace("{s}", "5")).toBe("K-Style 5″");
     expect(en["mod.gutters.win.runKind"].replace("{p}", en["mod.gutters.attr.p.fascia"]).replace("{s}", "6")).toBe("Fascia 6″");
-    expect(screen).toContain('sel.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`), s: sel.attrs.size })');
+    // #4159: the kind's words are one helper — the window's title and the downspout's «Gutter № 2 · K-Style 5″ · …» say it alike
+    expect(screen).toContain('r.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${r.attrs.profile as GutterProfile}`), s: r.attrs.size })');
+    expect(screen).toContain('const selTitle = sel && "a" in sel ? runKindText(sel)');
   });
   it("С1. a drawn line: «Сменить вид ›» in place of the tiles; the «Для новых» windows and a new drawing keep the tiles (no onKind there)", () => {
     expect(panel).toMatch(/onKind && !forNew \? \(/);
     expect(screen).toMatch(/<RunAttrsView key=\{sel\.id\}[^\n]*onKind=\{\(\) => setKindPage\(true\)\}/);
-    expect(screen.match(/onKind=\{\(\) => setKindPage/g)).toHaveLength(1);
+    // #4158: a drawn downspout has its page too (its window — the only other one); «Для новых» and a new drawing have none
+    expect(screen.match(/onKind=\{\(\) => setKindPage/g)).toHaveLength(2);
+    expect(screen).toMatch(/<DsAttrsView key=\{sel\.id\}[^\n]*onKind=\{\(\) => setKindPage\(true\)\}/);
   });
   it("С2. the page: the sheet's «‹ Назад» on the phone, its own «‹» in the column; a new pick closes it", () => {
     expect(screen).toContain("onBack={kindPage ? () => setKindPage(false) : undefined}");
     expect(screen).toContain('testID="attr-kind-back"');
     expect(screen).toContain("useEffect(() => setKindPage(false), [selected, sheet]);");
-    expect(screen).toContain('const kindPage = kindPage0 && !!sel && "a" in sel;');
+    // #4158: a gutter or a downspout — but not the short window of a downspout just set down (it has no «Сменить вид ›»)
+    expect(screen).toContain('const kindPage = kindPage0 && !!sel && ("a" in sel || dsBrief !== sel.id);');
   });
 });

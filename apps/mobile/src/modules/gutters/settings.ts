@@ -56,6 +56,9 @@ export interface DsDefaults {
   finish: "mill" | "painted";
   color?: string;
   bottom: DsBottomKind;
+  /** the length of a bottom that has one (extension, flex extension, drain), feet (#4158): written into a new downspout's bottom and when
+   *  the bottom is picked in its window — seen and changed there; not the rule `dsExtensionIn` (a margin added to every downspout's pipe) */
+  bottomLenFt: number;
   wall: Wall;
 }
 
@@ -139,6 +142,32 @@ function subset<K extends string>(off: unknown, known: readonly K[]): K[] {
   return got.length ? got : [...known];
 }
 const one = <K extends string>(v: unknown, list: readonly K[], fallback: K): K => ((list as readonly unknown[]).includes(v) ? (v as K) : list.includes(fallback) ? fallback : list[0] ?? fallback);
+/** a downspout's bottom as the drawing keeps it (the engine's) */
+type DsBottom = { kind: DsBottomKind; lengthIn?: number; color?: string; pipe?: string };
+/** the bottoms that have a length (#4158, founder 10.12: «когда я выбираю внизу extension, то оно должно спросить, сколько feet») */
+export const BOTTOM_HAS_LEN: ReadonlySet<DsBottomKind> = new Set<DsBottomKind>(["extension", "flex", "drain"]);
+/** the company's default bottom length, feet (#4158): 4 ft — what is usually laid to take the water off the foundation (crm-review) */
+export const BOTTOM_LEN_FT = { min: 1, max: 20, def: 4, step: 1 } as const;
+/** a bottom of this kind as it is set: with the company's length when the kind has one, written out (never a silent default in the estimate) */
+export const bottomOf = (kind: DsBottomKind, lenFt: number): { kind: DsBottomKind; lengthIn?: number } => (BOTTOM_HAS_LEN.has(kind) ? { kind, lengthIn: lenFt * 12 } : { kind });
+/**
+ * The bottom as it is picked in the window (#4158): a kind with a length keeps the length already typed, else it takes the company's
+ * (`ch.ds.bottomLenFt`), written out — seen and changed in the field under «Низ»; a kind with none drops it.
+ */
+export function bottomPicked(b: DsBottom, kind: DsBottomKind, lenFt: number): DsBottom {
+  const { lengthIn, ...rest } = b;
+  return BOTTOM_HAS_LEN.has(kind) ? { ...rest, kind, lengthIn: lengthIn ?? lenFt * 12 } : { ...rest, kind };
+}
+
+/** a typed bottom length, feet: 0.5–50, to a half foot; null — empty; "bad" — anything else */
+export const bottomLenFt = (v: string): number | null | "bad" => {
+  if (v.trim() === "") return null;
+  const n = Number(v.replace(",", "."));
+  return Number.isFinite(n) && n >= 0.5 && n <= 50 ? Math.round(n * 2) / 2 : "bad";
+};
+
+/** a whole number of feet in the rule's range, else its default */
+const lenFtOf = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) && v >= BOTTOM_LEN_FT.min && v <= BOTTOM_LEN_FT.max ? v : BOTTOM_LEN_FT.def);
 // eslint-disable-next-line no-control-regex
 const CTRL = /[\u0000-\u001f\u007f]/;
 
@@ -255,6 +284,7 @@ export function choicesFor(raw: unknown): Choices {
     dsStyle: one(dr.dsStyle, offer.dsStyles, "plain"),
     ...stock(dr, offer, palette, { material: "aluminum", color: "white" }),
     bottom: one(dr.bottom, offer.bottoms, "none"), // G2: a new downspout has nothing at the bottom unless the company says (founder 23.11 05:25)
+    bottomLenFt: lenFtOf(dr.bottomLenFt),
     wall: one(dr.wall, WALLS, "wood"),
   };
   return { offer, palette, hangerByMount, wallKitByWall, run, ds, lenFormat: readLenFormat(r.lenFormat), roofOverhangFt: readOverhangFt(r.roofOverhangFt), dsSizeSet: dr.size !== undefined && offer.dsSizes[shape].includes(dr.size as never) };
@@ -270,10 +300,10 @@ export function newRunAttrs(ch: Choices, story = 1) {
 }
 /** a new downspout's attributes from the company's defaults; the wall is its default kit (П18.7) */
 export function newDsAttrs(ch: Choices) {
-  const { bottom, wall, ...rest } = ch.ds;
+  const { bottom, bottomLenFt, wall, ...rest } = ch.ds;
   const w = wallValue(rest.shape, wall, ch);
   // wood with its default kit is what the engine assumes without a wall (the M5c downspout had none)
-  return { ...rest, bottom: { kind: bottom }, ...(w !== "wood" ? { wall: w } : {}) };
+  return { ...rest, bottom: bottomOf(bottom, bottomLenFt), ...(w !== "wood" ? { wall: w } : {}) };
 }
 
 /**

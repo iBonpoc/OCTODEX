@@ -3,12 +3,14 @@
  * contract's (engine canIssue / invoiceTaxShare; the server the same — t41_invoice_contract, db T196). Test prices.
  */
 import { describe, expect, it } from "vitest";
-import { makeSeed } from "../src/data/seed";
+import { makeSeed as demoSeed } from "../src/data/seed";
 import { contractInvoice, contractTaxOf, voidRefusal, withTaxSplit } from "../src/features/contractInvoice";
 import { newDoc, optionTotals } from "../src/features/estimateDoc";
 import { withJobLine, withJobTax } from "../src/features/jobLines";
 import { rejectedOf } from "../src/data/outboxRejected";
 import type { DB, EstimateDoc, Invoice } from "../src/data/types";
+// #4199: the demo's j3 has its own lines now — these checks start from j3 WITHOUT lines (as the demo was), its amount as before
+const makeSeed = () => { const d = demoSeed(); return { ...d, jobLines: (d.jobLines ?? []).filter((l) => l.jobId !== "j3") }; };
 
 /** a job of its own lines: $400 labor + $100 taxable part, 10% → $510 with $10 tax (the same as db T196) */
 function linesJob(): DB {

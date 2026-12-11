@@ -4,7 +4,7 @@
  * chain — still one; a separate gutter has its own; one taken off by hand is not put back. Every view. Finds things by testID /
  * stored elements; waits on what it checks (no pauses).
  */
-const { skipLength, closeDsMenu, viewTotal, enableGutters } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, viewTotal, enableGutters, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // this spec is about them (the runner switches them off for the others)
@@ -53,7 +53,7 @@ exports.run = async (h) => {
   const d1 = (await dsOf())[0];
   h.expect(d1.attrs.auto === true, "it is marked auto");
   h.expect(d1.geom.runId === r1.id && Math.abs(d1.geom.atIn - (L1 - 36)) <= 2, `3 ft (36″) from the end it was finished at (${d1.geom.atIn} of ${L1})`);
-  h.expect((await svg().locator("circle").count()) >= 1, "the downspout is on the drawing");
+  h.expect((await svg().locator(DS_MARK).count()) >= 1, "the downspout is on the drawing");
 
   // a gutter that goes on from its end (a corner) is the same chain: still one downspout
   const caps = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
@@ -79,7 +79,7 @@ exports.run = async (h) => {
   // taken off by hand: it is not put back (not by the next change either)
   await closeDsMenu(p);
   await tid("draw-tool-line").getByRole("button").click();
-  const circles = await svg().locator("circle").evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+  const circles = await svg().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   const target = circles.sort((u, v) => v[1] - u[1])[0]; // the lowest: the third gutter's
   // the money (К1): the automatic downspout is in the estimate — taking it off lowers the total (downspout, its outlet, elbows)
   const withDs = (await viewTotal(p)).total;

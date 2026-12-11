@@ -29,8 +29,9 @@ describe("money on the card", () => {
   it("Sarah owes nothing and paid $582 in total (deposit $342 + final $240)", () => {
     expect(clientMoneyOf(db, "c1")).toEqual({ owesCents: 0, paidTotalCents: 58200, invoicedCents: 58200 });
   });
-  it("David owes $1,840 and paid nothing", () => {
-    expect(clientMoneyOf(db, "c2")).toEqual({ owesCents: 184000, paidTotalCents: 0, invoicedCents: 184000 });
+  // #3230: his invoice is his job's $680 (was $1,840 on a $680 job)
+  it("David owes $680 and paid nothing", () => {
+    expect(clientMoneyOf(db, "c2")).toEqual({ owesCents: 68000, paidTotalCents: 0, invoicedCents: 68000 });
   });
   it("only office roles see money", () => {
     expect(canSeeClientMoney("director")).toBe(true);

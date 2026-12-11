@@ -145,7 +145,7 @@ export function schedulesSheets(x: ShopCtx, m: ShopModel, first: number, of: num
   table(f, `1  ${SW(t, "s1")}`, cont, [{ x: X0, w: 1.0 }, { x: 1.9, w: 6.6 }, { x: X1, w: 1.5, align: "r" }], [SW(t, "h.seg"), SW(t, "h.desc"), SW(t, "h.length")], rows);
 
   if (m.ds.length) {
-    const dsRows: Row[] = m.ds.map((d) => ({ cells: [d.tag, sw(t, "loc", { s: d.seg.tag, d: lenText(d.fromEndIn, fmt) }), dsSizeText(d.size), elbowWord(t, d), offsetWord(t, d), d.dropIn === undefined ? tbd(t) : lenText(d.dropIn, fmt)] }));
+    const dsRows: Row[] = m.ds.map((d) => ({ cells: [d.tag, sw(t, "loc", { s: d.seg.tag, d: lenText(d.fromEndIn, fmt) }), dsSizeText(d.size), elbowWord(t, d), offsetWord(t, d), d.outlet ? "—" : d.dropIn === undefined ? tbd(t) : lenText(d.dropIn, fmt)] })); // #4160: an outlet only — dashes (no pipe)
     table(f, `2  ${SW(t, "s2")}`, cont, [{ x: X0, w: 0.7 }, { x: 1.55, w: 3.2 }, { x: 4.9, w: 1.0 }, { x: 6.0, w: 1.9 }, { x: 8.0, w: 1.1 }, { x: X1, w: 1.1, align: "r" }], [SW(t, "h.ds"), SW(t, "h.location"), SW(t, "h.size"), SW(t, "h.elbows"), SW(t, "h.offset"), SW(t, "h.drop")], dsRows);
     f.y += 0.22;
     const note = wrap(SW(t, "dsNote"), TH.sm, X1 - X0);

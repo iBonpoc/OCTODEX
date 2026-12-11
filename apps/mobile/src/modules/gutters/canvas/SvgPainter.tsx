@@ -4,9 +4,10 @@
  * (founder О3 — storeys by colour on the canvas only, always with «эт N»), labels in ink on the overlay colour.
  */
 import { memo } from "react";
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { drawing, font, radius, size as sizes } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
+import { dsMarkPath, OUTLET } from "./dsMark";
 import { capLabelAt, capZoneHalf, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
 
 const FS = font.size.caption;
@@ -25,19 +26,21 @@ const RunLine = memo(function RunLine({ r, color, halo }: { r: SceneRun; color: 
   );
 });
 
-/** a downspout's mark (spec 33 П20.8): a disc of its storey's colour with an arrow down in the background's colour — the water goes down here;
- *  a plain dot was missed. Picked: a thick ring (one circle — e2e counts circles) */
+/** a downspout's mark (spec 33 П20.8): its storey's colour with «D1» inside in the background's colour; a plain dot was missed.
+ *  The shape is the downspout's kind (#4157, variant Б′, canvas/dsMark.ts): a rounded square or a disc, ribs — notches or teeth on its
+ *  own edge. Picked: a thick outline in the ring's colour. e2e find it by `ds-<id>` (a square is no <circle>) */
 export const DS_MARK_R = drawing.dsR + drawing.nodeR;
 const DsMark = memo(function DsMark({ d, color, fill, halo, tr = 0 }: { d: SceneDs; color: string; fill: string; halo: string; /** the counter-turn of the words (#2988), degrees */ tr?: number }) {
   const [x, y] = d.at;
-  const r = d.lifted ? DS_MARK_R * drawing.liftScale : DS_MARK_R; // picked up (#1272): the mark itself is bigger
+  // picked up (#1272): the mark itself is bigger; an outlet only (#4160) — the same shape, small, its «O1» a label beside it
+  const r = (d.lifted ? DS_MARK_R * drawing.liftScale : DS_MARK_R) * (d.outlet ? OUTLET : 1);
   return (
-    <G>
-      <Circle cx={x} cy={y} r={r} fill={d.dim ? fill : color} stroke={d.selected || d.dim || d.lifted ? halo : fill} strokeWidth={d.selected || d.dim || d.lifted ? drawing.labelGap : drawing.runW / 2} />
+    <G id={`ds-${d.id}`}>
+      <Path id={`mark-${d.id}`} d={dsMarkPath(d.kind, x, y, r, d.alongX)} fill={d.dim ? fill : color} stroke={d.selected || d.dim || d.lifted ? halo : fill} strokeWidth={d.selected || d.dim || d.lifted ? drawing.labelGap : drawing.runW / 2} strokeLinejoin="round" />
       {/* «D1» inside (founder 08.11): the number, not an arrow */}
-      <SvgText x={x} y={y + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={d.dim ? color : fill} textAnchor="middle" transform={tr ? `rotate(${tr} ${x} ${y})` : undefined}>
+      {d.outlet ? null : <SvgText x={x} y={y + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={d.dim ? color : fill} textAnchor="middle" transform={tr ? `rotate(${tr} ${x} ${y})` : undefined}>
         {d.text}
-      </SvgText>
+      </SvgText>}
     </G>
   );
 });
@@ -45,7 +48,7 @@ const DsMark = memo(function DsMark({ d, color, fill, halo, tr = 0 }: { d: Scene
 /**
  * An end cap (#3443; founder 02.12, #3429: «эндкапы и даунспоты одинаково на чертеже обозначаются»; DS §19а, spec 77 §4.6; «Одна ДС» №4 —
  * variant А): a short bar ACROSS the gutter's end, as a closed end is drawn in a building drawing — `drawing.endCapLen` long, `endCapW`
- * thick, the storey's colour; «L» / «R» beyond the bar along the gutter, the storey's colour. A downspout stays a disc with its number,
+ * thick, the storey's colour; «L» / «R» beyond the bar along the gutter, the storey's colour. A downspout is a square or a disc by its kind with its number (#4157),
  * a corner a diamond. Not a <circle> (e2e count the downspouts' circles). The finger's zone is the canvas's own (`hitMin` 44 round the end).
  */
 export const CAP_HALF = drawing.dsR;

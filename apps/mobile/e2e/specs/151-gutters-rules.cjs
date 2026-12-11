@@ -8,7 +8,7 @@
  * - the office reads the rules, cannot change them.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave, enableGutters, canvasAt, doubleTap, dsMore } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave, enableGutters, canvasAt, doubleTap, dsMore, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
@@ -113,7 +113,7 @@ exports.run = async (h) => {
   // a downspout: the rare fields
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click(b.x + b.width * 0.25, y + 3);
-  await waitFor(async () => (await svg().locator("circle").count()) === 1, "a downspout");
+  await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout");
   await openAttrs();
   await dsMore(p); // spec 72 §4: set down — the height only, «Ещё свойства ›» unfolds the rest
   // the diverter belongs to a square corrugated downspout (NAMES-41): the window offers it only there
@@ -136,12 +136,12 @@ exports.run = async (h) => {
   await p.waitForTimeout(1300);
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await waitFor(async () => (await svg().locator("circle").count()) === 1, "after a reload: the downspout");
+  await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "after a reload: the downspout");
   await tid("draw-tool-line").getByRole("button").click();
   // #3809: after a reload the canvas still fits itself to the drawing (and on 820/1280 the column beside it lays out) — the mark's
   // place read at once was where it no longer was, the tap missed. Its place is read once it stands still (two frames alike) and the
   // canvas is under it
-  const markAt = () => svg().locator("circle").first().evaluate((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const markAt = () => svg().locator(DS_MARK).first().evaluate((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   const frame = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
   let at = await markAt();
   await waitFor(async () => {

@@ -5,6 +5,7 @@
  * and the engine's parts in, rows out (the screen words them). Numbers are the drawing's own: gutter №n is the n-th
  * drawn (as the corner sheet says «Желоб n»), DS n the n-th downspout (as the canvas label).
  */
+import { partNos } from "../canvas/partNo";
 import { bendOf, dec, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
@@ -53,10 +54,22 @@ export interface SpecDs {
   /** the downspout's length the engine counts for it (#1766: the fact, not only the drawing's numbers), inches */
   lengthIn: number;
 }
+/** an outlet only (#4160): cut in its gutter, no pipe — the water goes into the gutter below; numbered on its own («O1») */
+export interface SpecOutlet {
+  n: number;
+  id: string;
+  /** the gutter it is cut in (its number) */
+  run: number;
+  story: Story;
+  size: string;
+  screen?: true;
+}
 export interface MeasureSpec {
   runs: SpecRun[];
   corners: SpecCorner[];
+  /** the downspouts with a pipe; an outlet only is in `outlets` (#4160) */
   ds: SpecDs[];
+  outlets: SpecOutlet[];
   /** the materials to bring (labour is the estimate's business), as the engine counted them */
   parts: PartQty[];
   /** more than one storey: only then «эт N» is written (#1275, #1766) */
@@ -73,7 +86,8 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
   const mm = opts.m ?? (d.runs.length ? toMeasurement(d) : undefined);
   const mRun = new Map((mm?.runs ?? []).map((r) => [r.id, r]));
   const mDs = new Map((mm?.downspouts ?? []).map((x) => [x.id, x]));
-  const nOf = new Map(d.runs.map((r, i) => [r.id, i + 1]));
+  const nos = partNos(d); // #4159: the canvas's and the windows' numbers
+  const nOf = nos.run;
   const runs = d.runs.map((r, i): SpecRun => {
     // a gutter's cut with every corner it has (both ends count) — the same numbers the corner sheet shows
     const cut = cornerCut(d, { runs: [{ id: r.id, end: 0 }, { id: r.id, end: 0 }] }, all).runs[0]!;
@@ -92,11 +106,12 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
     const cut = cornerCut(d, c, all);
     return { id: c.id, kind: c.kind, angleDeg: Math.round(cut.angleDeg), runs: cut.runs.map((x) => ({ n: nOf.get(x.id) ?? 0, backIn: x.backIn, frontIn: x.frontIn })) };
   });
-  const ds = d.downspouts.map((s, i): SpecDs => {
+  // #4159: a downspout whose gutter is gone is not drawn, not counted by the estimate (toMeasurement) and has no number — not listed
+  const ds = d.downspouts.filter((s) => nos.ds.has(s.id)).map((s): SpecDs => {
     const story = storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story);
     const md = mDs.get(s.id);
     return {
-      n: i + 1,
+      n: nos.ds.get(s.id)!,
       id: s.id,
       story,
       shape: String(s.shape),
@@ -112,7 +127,15 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       lengthIn: (md ? downspoutLengthIn(md, mRun.get(md.runId)?.story ?? story, rules) : story * rules.storyHeightIn + rules.dsExtensionIn) + fieldBendOf(s, rules).addedIn,
     };
   });
-  return { runs, corners, ds, parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
+  const outlets = d.downspouts.filter((s) => nos.outlet.has(s.id)).map((s): SpecOutlet => ({
+    n: nos.outlet.get(s.id)!,
+    id: s.id,
+    run: nOf.get(s.runId) ?? 0,
+    story: storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story),
+    size: String(s.size),
+    ...(s.outletScreen ? { screen: true as const } : {}),
+  }));
+  return { runs, corners, ds, outlets, parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
 }
 
 /* ---------- the lists as a person reads them (#1766, DS §8.14) ---------- */

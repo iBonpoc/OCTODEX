@@ -29,7 +29,7 @@ import { DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIA
 import { fmtLen, LEN_FORMATS } from "../canvas/format";
 import { useColorLabel } from "../draw/AttrPanel";
 import {
-  choicesFor, colorName, DEFAULT_OVERHANG_FT, notSavedKey, OVERHANG_FT, CORNER_METHODS, familyKits, GUARD_KINDS, guardChoices, JOINT_KINDS, SPIKE_SIZES, PALETTE_NAMES, MAX_PALETTE, MODULE_OFFER, PALETTES, readRules, readUse, RULE_NUMS, setPath, settingsFit, STICK_FT, toggleOffer, USE_NUMS,
+  BOTTOM_LEN_FT, choicesFor, colorName, DEFAULT_OVERHANG_FT, notSavedKey, OVERHANG_FT, CORNER_METHODS, familyKits, GUARD_KINDS, guardChoices, JOINT_KINDS, SPIKE_SIZES, PALETTE_NAMES, MAX_PALETTE, MODULE_OFFER, PALETTES, readRules, readUse, RULE_NUMS, setPath, settingsFit, STICK_FT, toggleOffer, USE_NUMS,
   type Choices, type OfferGroup,
 } from "../settings";
 
@@ -405,6 +405,10 @@ export default function GutterSettingsScreen() {
             <Field label={t(a("bottom"))} testID="gset-ds-bottom">
               <ChoiceChips items={offer.bottoms.map((b) => ({ key: b, label: t(a(`b.${b}`)) }))} value={ch.ds.bottom} onChange={(bottom) => setDs("bottom", bottom)} />
             </Field>
+            {/* #4158: the length a bottom with one takes when it is picked (written into the downspout, seen and changed there) */}
+            <Step testID="gset-ds-bottomLen">
+              <Stepper label={t(k("dsBottomLen"))} unit="ft" value={ch.ds.bottomLenFt} min={BOTTOM_LEN_FT.min} max={BOTTOM_LEN_FT.max} step={BOTTOM_LEN_FT.step} onChange={(v) => setDs("bottomLenFt", v)} />
+            </Step>
             <Field label={t(a("wall"))} testID="gset-ds-wall">
               <ChoiceChips items={WALLS.map((w) => ({ key: w, label: t(a(`w.${w}`)) }))} value={ch.ds.wall} onChange={(wall) => setDs("wall", wall)} />
             </Field>

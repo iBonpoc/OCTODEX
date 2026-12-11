@@ -5,7 +5,7 @@
  *   its prices — no Cyrillic on the screen (the demo has no Russian names on these screens).
  * Finds things by testID; waits on what it checks.
  */
-const { doubleTap, openProps, skipLength, openAttrMore, attrClose, winSave, enableGutters } = require("../gutters.cjs");
+const { doubleTap, openProps, skipLength, openAttrMore, attrClose, winSave, enableGutters, kindFor } = require("../gutters.cjs");
 
 exports.init = { lang: "en" };
 
@@ -72,6 +72,7 @@ exports.run = async (h) => {
     await openAttrMore(p);
     await clean("a downspout's menu", lang);
     // the kind (#929; #2980: tiles with icons): four, and no tile's words run over its frame in this language
+    await kindFor(p, "attr-ds-kind"); // #4158: the kind is on «Вид downspout»
     const kinds = tid("attr-ds-kind").locator('[data-testid^="attr-ds-kind-"][role="radio"]');
     const over = await kinds.evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.getAttribute("data-testid")));
     h.expect(over.length === 0 && (await kinds.count()) === 4, `${lang}: four kinds, none overflows (${over.join(",")})`);

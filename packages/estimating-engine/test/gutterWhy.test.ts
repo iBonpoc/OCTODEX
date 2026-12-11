@@ -120,7 +120,7 @@ describe("every derived part says why (§2.13)", () => {
     }
   });
   it("the parts version is 8 (spec 73; 7 — G2; 6 was «Расход v2» PR-2, which changed what a copper or zinc drawing counts (the soldering kit and work, fasteners' metal, expansion joints by metal)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("9"); // 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
+    expect(GUTTER_PARTS_VERSION).toBe("10"); // 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
   });
   it("a big drawing still fits the revision (the server takes elements + parts up to 512 KB): the parts of 200 runs and 200 downspouts stay under 384 KB", () => {
     const colors = ["white", "brown", "black", "almond", "bronze"];

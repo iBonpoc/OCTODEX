@@ -56,7 +56,7 @@ exports.run = async (h) => {
   await vis("client-line").waitFor({ timeout: 8000 });
 
   // «⋯ → Вид: обычный»: the plain card again
-  await objMore(p, "client-screen", "client-look-plain");
+  await objMore(p, "client-screen", "client-look-line"); // one item: a second press turns the line look off
   await vis("client-screen-sections").waitFor({ timeout: 5000 });
   h.expect((await count("client-line")) === 0, "«Обычный» again: no line");
   h.expect(await p.evaluate(() => localStorage.getItem("octo.client.look.v1")) === "plain", "«Обычный» stored");

@@ -2,7 +2,7 @@
  * e2e 431 — one word of an invoice's status everywhere (#1728, #1495, DS §3), the director, every view, by testID:
  * the overdue invoice i1 (due 9 days ago) says «Просрочен 9 дн» in the job's statement, in the client's and in the
  * property's sections — as on its card and in the list (e2e 425) — and never a bare «Просрочено».
- * Seed: i1 — job j2, client c2, property p2, $1,840 owed, due 9 days ago.
+ * Seed: i1 — job j2, client c2, property p2, $680 owed (the job's amount, #3230), due 9 days ago.
  */
 exports.run = async (h) => {
   const p = h.page;

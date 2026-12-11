@@ -1,7 +1,7 @@
 /**
  * The estimate card's «⋯» (#1412, DS Б4): «Изменить», «Показать клиенту», «Сохранить как шаблон», «PDF», «Отозвать ссылку» live in
  * the menu, not on the page. `estMore(p)` — the card is up (its «⋯» is there); `estAct(p, key)` opens «⋯» and presses the item
- * (`edit` | `client` (a row icon) | `template` | `pdf` | `revoke`); `estHas(p, key)` — the item is in the menu (it opens and closes «⋯»).
+ * (`edit` | `client` (a row icon) | `template` | `pdf` — the summary's round «PDF» since #4093 п.б | `revoke`); `estHas(p, key)` — the item is in the menu (it opens and closes «⋯»).
  * The main button «Отправить клиенту» stays on the page (`est-send`: the pinned bar on a phone, the top of the content from 820).
  * DS §12.11 (#2350): the estimate is the Object template — its «⋯» is the header's `estimate-screen-more`, and «PDF», «Изменить»,
  * «SMS», «Почта», «Ссылка» are icons of the row under the header (`est-act-pdf`, `est-act-edit`…), not menu items: `estAct`
@@ -25,6 +25,11 @@ async function openMenu(p) {
 
 async function estAct(p, key) {
   await estMore(p);
+  // #4093 п.б (founder 11.12): the PDF is the summary's round «PDF» (`est-pdf`), not a «⋯» item
+  if (key === "pdf") {
+    await vis(p, "est-pdf").click();
+    return;
+  }
   const icon = p.locator(`[data-testid="est-act-${key}"]`).locator("visible=true");
   if ((await icon.count()) > 0 && (await p.getByTestId("menu-items").locator("visible=true").count()) === 0) {
     await icon.first().click();

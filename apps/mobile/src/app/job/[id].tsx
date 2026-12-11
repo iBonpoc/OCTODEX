@@ -1,7 +1,7 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
-import { recordOver } from "@/ui/recordLine";
+import { recordOverKeepNumber } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
@@ -20,7 +20,9 @@ import { peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
-import { enRouteSms, filterJobHistory, jobHistory, nextOpenVisit, type JobHistoryFilter } from "@/features/jobHistory";
+import { enRouteSms, filterJobHistory, jobHistory, jobPhotoTarget, nextOpenVisit, type JobHistoryFilter, type JobPhotoTarget } from "@/features/jobHistory";
+import { usePhotoPick } from "@/features/usePhotoPick";
+import type { PickedPhoto } from "@/data/photoShrink";
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
@@ -60,7 +62,7 @@ import { jobCancelRefusal } from "@/features/jobCancel";
 import { CancelJobSheet, CancelledJobBody } from "@/features/job/CancelJob";
 import { jobFigures, wholeFigures } from "@/features/client/nextStep";
 import { jobHeadParts } from "@/features/job/headName";
-import { lookItems, useClientLook } from "@/features/client/clientLook";
+import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { creditLeft } from "@/features/payments/creditNote";
@@ -105,6 +107,23 @@ export default function JobScreen() {
   const [creditNoteId, setCreditNoteId] = useState<string | null>(null);
   const [creditOpen, setCreditOpen] = useState(false);
   const toastShown = useToastShown();
+  // #4140: «＋ → Фото до/после» takes the shot here — into the visit the rule chose (a ref: the hook is set up before the job is known)
+  const shotTo = useRef<Extract<JobPhotoTarget, { to: "camera" }> | null>(null);
+  const shotSaid = (what: string, undo: ReturnType<typeof store.addPhoto>, prep?: true) => {
+    const v = shotTo.current && store.db.visits.find((x) => x.id === shotTo.current!.visitId);
+    toast.show(store.online ? (prep ? t("photoUp.prep.toast") : t("ph4140.added", { what, date: v ? day(v.start) : "" })) : t("offline.queued"), undo);
+  };
+  const shotWhat = () => t(shotTo.current?.kind === "after" ? "visit.photosAfter" : "visit.photosBefore");
+  const takeShot = usePhotoPick(
+    (uri, small) => {
+      const to = shotTo.current;
+      if (to) shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, uri && small ? { uri, small } : uri));
+    },
+    (got: Extract<PickedPhoto, { preparing: unknown }>) => {
+      const to = shotTo.current;
+      if (to) shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, got), true);
+    },
+  );
   // the note may not come (taken back by «Вернуть», the server's answer late): the wait ends in a minute — no sheet out of place
   useEffect(() => {
     if (!creditOf) return;
@@ -162,6 +181,7 @@ export default function JobScreen() {
   const c = db.customers.find((x) => x.id === (j.customerId ?? p?.customerId));
   const visits = db.visits.filter((v) => v.jobId === j.id).sort((a, b) => a.start.localeCompare(b.start));
   const next = nextOpenVisit(db, j.id);
+  const photoTarget = jobPhotoTarget(next, db.me);
   const chkVisit = jobChecklistVisit(db, store.role, j.id);
   const expenses = db.expenses.filter((x) => x.jobId === j.id);
   const pr = jobProfit(db, j.id);
@@ -182,7 +202,6 @@ export default function JobScreen() {
     .map((mid) => memberName(db, mid, t))
     .filter(Boolean)
     .join(", ");
-  const jobNo = j.number ? t("job3.title", { no: j.number }) : t("job3.newJob");
   const addr = [p?.address, p?.city].filter(Boolean).join(", ");
   const gate = p ? canSeeGateCode(db, store.role, p.id) : false;
 
@@ -300,21 +319,28 @@ export default function JobScreen() {
   const modules = placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId } : {}) }, undefined, store.db.moduleData);
   const createItems = [
     ...makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })),
-    { key: "photo", label: t("path.photoAdd"), icon: "camera" as const, testID: "job-photo" },
+    // #4140 (design-review): the camera step says what it takes — «Фото до» / «Фото после», as the visit's own button; else «Добавить фото»
+    { key: "photo", label: photoTarget.to === "camera" ? t(photoTarget.kind === "after" ? "visit.photosAfter" : "visit.photosBefore") : t("path.photoAdd"), icon: "camera" as const, testID: "job-photo" },
     ...modules.map((a) => ({ key: `module:${a.module}:${a.id}`, label: t(a.labelKey), icon: a.icon, testID: `module-${a.module}-${a.id}` })),
   ];
   const create = { a11y: `${t("proto.job.create")}: ${j.title}`, items: createItems };
   const onCreate = (k: string) => {
-    if (k === "photo") return next ? openVisit(next.id) : open("photos");
+    // #4140: my visit on site / at work — the camera at once, the shot into the visit (2 taps, the job stays); else as before
+    if (k === "photo") {
+      if (photoTarget.to === "camera") {
+        shotTo.current = photoTarget;
+        return void takeShot();
+      }
+      return photoTarget.to === "visit" ? openVisit(photoTarget.visitId) : open("photos");
+    }
     const a = modules.find((x) => `module:${x.module}:${x.id}` === k);
     if (a) return router.push(a.href as Href);
     const m = makes.find((x) => x.id === k);
     if (m?.href) router.push(m.href as never);
     else if (m?.act === "changeOrder") setChangeOrderOpen(true);
   };
-  // «⋯»: rare and dangerous; the number of the job first (wireframe №6 «номер JOB — в ⋯»), «Отменить работу…» red and last
+  // «⋯»: rare and dangerous, «Отменить работу…» red and last; #4102 п.2: the number left it (it stands over the name) — 6 items, DS menuMaxRows
   const more: MoreAction = [
-    { key: "number", label: t("proto.job.number", { no: jobNo }), icon: "copy", testID: "job-act-number" },
     ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, testID: "job-act-enRoute" }] : []),
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
@@ -325,9 +351,8 @@ export default function JobScreen() {
     ...lookItems(look, t, "job"),
   ];
   const onMore = (k: string) => {
-    if (k === "look.plain" || k === "look.line") return setLook(k === "look.line" ? "line" : "plain");
-    if (k === "number") toast.show(jobNo);
-    else if (k === "enRoute") enRoute();
+    if (k === "look.toggle") return setLook(lookAfterToggle(look));
+    if (k === "enRoute") enRoute();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();
     else if (k === "cancel") {
@@ -759,8 +784,8 @@ export default function JobScreen() {
           // #3770 (the founder 03.12: «В работах я вообще не увидел статус»): the status under the name in its tone, as on every
           // object (§12.13) and in both looks — it left the «Сейчас» card (nothing twice, #2350)
           status: { name: st.status, label: t(st.label) },
-          // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open)
-          record: recordOver(headName, t("rec.kind.job"), j.number),
+          // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open); #4102 п.2: the only place of the number
+          record: recordOverKeepNumber(headName, t("rec.kind.job"), j.number),
           // the client and the address are the contact row's, the sum the summary's (DS §12.13.0; nothing twice, #2350)
           labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },
         }}

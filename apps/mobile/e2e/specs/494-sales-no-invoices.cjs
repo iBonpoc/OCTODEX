@@ -6,6 +6,13 @@
  */
 exports.run = async (h) => {
   const p = h.page;
+  // #4199: the demo's j3 has its own lines now — this check starts from a job WITHOUT lines (as the demo was), so they are cleared
+  const emptyJ3 = async () => {
+    const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    raw.db.jobLines = (raw.db.jobLines ?? []).filter((l) => l.jobId !== "j3");
+    raw.db.jobs = raw.db.jobs.map((j) => (j.id === "j3" ? { ...j, amountCents: 42000 } : j));
+    await h.seed("octo.db.v5", raw);
+  };
   const statement = () => p.getByTestId("statement-invoiced").locator("visible=true").first().waitFor();
   // DS (#2350): a job's lines (JobLinesBlock) are on its «Обзор» section (`job-screen-sections-overview`), the statement under «Счета»
   const money = async () => {
@@ -19,6 +26,8 @@ exports.run = async (h) => {
   await statement();
   await p.getByTestId("statement-bill-balance").locator("visible=true").first().waitFor();
   h.expect((await p.getByTestId("statement-progress").locator("visible=true").count()) > 0, "the director: «Счёт на этап» is there");
+  await h.go("/job/j3");
+  await emptyJ3();
   await h.go("/job/j3");
   await money();
   await p.getByTestId("job-lines-add").locator("visible=true").first().waitFor();

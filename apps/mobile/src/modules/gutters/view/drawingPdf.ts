@@ -82,6 +82,12 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
           .join("")}</table>`
       : `<p>${esc(t("mod.gutters.pdf.dsCount", { n: spec.ds.length }))}</p>`
     : "";
+  // #4160: an outlet only — its own rows for the crew: «O1 · Outlet 2×3 · Gutter № 1», and in words that there is no pipe to put
+  const outlets = crew && spec.outlets.length
+    ? `<h2>${esc(t("mod.gutters.outlet.list"))}</h2><table>${spec.outlets
+        .map((o) => `<tr><td><b>${esc(t("mod.gutters.outlet.no", { n: o.n }))}</b> · ${esc(t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run }))}${o.screen ? ` · ${esc(t("mod.gutters.attr.outletScreen"))}` : ""}</td><td><b>${esc(t("mod.gutters.outlet.crew"))}</b></td></tr>`)
+        .join("")}</table>`
+    : "";
   const partsTable = crew && spec.parts.length
     ? `<h2>${esc(t("mod.gutters.view.parts"))}</h2><table>${partGroups(t, spec.parts, fmt)
         .map(
@@ -95,7 +101,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
     : "";
   const title = t(crew ? "mod.gutters.pdf.titleCrew" : "mod.gutters.pdf.title");
   const meta = [`${t("mod.gutters.pdf.date")}: ${x.date}`, x.who, x.address].filter(Boolean) as string[];
-  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${partsTable}`;
+  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${outlets}${partsTable}`;
   return docPage({ title, meta, footer: [title, x.company.name].filter(Boolean).join(" · "), company: x.company, body, opts: x.opts });
 }
 
