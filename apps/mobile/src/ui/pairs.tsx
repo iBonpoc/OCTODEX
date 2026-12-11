@@ -41,7 +41,7 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
     if (width) setW(width);
   }, [w]);
   const shell = pairShell(w);
-  const square = icon ? <IconButton icon={icon.icon} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} /> : null;
+  const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} /> : null;
   // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
   const mainFirst = pairOrder(how, equal && !!second)[0] === "main";
   const byWords = {

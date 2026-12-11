@@ -6423,4 +6423,7 @@ export const es: Dict = {
   "cam4186.library": "Elegir de fotos",
   // #4140: the shot from the job's «＋» — what and where
   "ph4140.added": "{what}: foto añadida · visita {date}",
+  // #4093 п.б: why «Подписать здесь» is grey
+  "pdf4093.signNoPrice": "Podrá firmar aquí cuando todas las líneas tengan precio.",
+  "pdf4093.open": "Abrir PDF",
 };

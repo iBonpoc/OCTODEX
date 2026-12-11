@@ -6424,6 +6424,9 @@ export const ru = {
   "cam4186.library": "Выбрать из фото",
   // #4140: the shot from the job's «＋» — what and where
   "ph4140.added": "{what}: снимок добавлен · выезд {date}",
+  // #4093 п.б: why «Подписать здесь» is grey
+  "pdf4093.signNoPrice": "Подписать здесь можно, когда у всех строк будет цена.",
+  "pdf4093.open": "Открыть PDF",
 } as const;
 
 export type DictKey = keyof typeof ru;
