@@ -10,6 +10,8 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem
 import { computeGutterParts } from "@octo/estimating-engine";
 import { MODULE_CHOICES as ch, newDsAttrs } from "../src/modules/gutters/settings";
 import { dsFor, likeElement } from "../src/modules/gutters/canvas/toolDefaults";
+import { splashBelow } from "../src/modules/gutters/canvas/water";
+import { partNos } from "../src/modules/gutters/canvas/partNo";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
 import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 
@@ -45,6 +47,16 @@ describe("unit:gutterOutletSplash — the switch to the estimate (С28–С30)",
     const away: Drawing = { ...drawing({ splashGuard: true }), runs: [run("up", [0, 0], [360, 0], { story: 2 }), run("low", [600, 120], [900, 120], { size: "6" })] };
     expect(toMeasurement(away).downspouts.find((x) => x.id === "o1")).not.toHaveProperty("splashGuardOn");
     expect(guards(away)).toEqual([]);
+  });
+  it("С30: the window's row — the gutter below's number; a pipe, no gutter below, or one with no size — no row", () => {
+    const o = (d: Drawing) => d.downspouts.find((x) => x.id === "o1")!;
+    const d = drawing();
+    expect(splashBelow(d, o(d), partNos(d).run)).toBe(2);
+    const pipe = drawing({ outletOnly: undefined });
+    expect(splashBelow(pipe, o(pipe), partNos(pipe).run)).toBeUndefined();
+    const noSize = drawing({}, { size: "" });
+    expect(splashBelow(noSize, o(noSize), partNos(noSize).run)).toBeUndefined();
+    expect(guards(drawing({ splashGuard: true }, { size: "" }))).toEqual([]);
   });
   it("«Новые — так же» on an outlet with a splash guard — the next downspouts never get it", () => {
     const a = { ...newDsAttrs(ch), outletOnly: true, splashGuard: true } as ReturnType<typeof dsFor>;

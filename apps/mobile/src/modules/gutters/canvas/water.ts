@@ -19,3 +19,12 @@ export function outletNowhere(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, 
   const run = d.runs.find((r) => r.id === x.runId);
   return !!run && !!x.outletOnly && x.install !== false && run.attrs.install !== false && !runBelow(d, x);
 }
+
+/**
+ * The splash guard's row in an outlet's window (#4197 PR-2b, С30): the number of the gutter below — only when the engine can count a part
+ * there (an outlet only, a gutter below with a size; code review PR-2b №2); else undefined — no row.
+ */
+export function splashBelow(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, "runId" | "atIn" | "outletOnly">, nos: ReadonlyMap<string, number>): number | undefined {
+  const r = x.outletOnly ? runBelow(d, x) : undefined;
+  return r?.attrs.size ? nos.get(r.id) : undefined;
+}
