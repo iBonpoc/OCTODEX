@@ -524,23 +524,45 @@ export function overRun(p: P, r: Pick<DrawnRun, "a" | "b">): number | null {
   if (t < 0 || t > 1) return null;
   return Math.hypot(p[0] - (r.a[0] + dx * t), p[1] - (r.a[1] + dy * t));
 }
+/** the point of `r` straight across from `p` (its run's line; `overRun` said it is on the run) */
+function footOn(p: P, r: Pick<DrawnRun, "a" | "b">): P {
+  const dx = r.b[0] - r.a[0], dy = r.b[1] - r.a[1];
+  const t = ((p[0] - r.a[0]) * dx + (p[1] - r.a[1]) * dy) / (dx * dx + dy * dy || 1);
+  return [r.a[0] + dx * t, r.a[1] + dy * t];
+}
+/** a lower gutter right under the upper one (plan inches): on its line, no side to tell */
+const SAME_LINE_IN = 1;
 
 /**
- * The gutter under an outlet (or any downspout), or undefined: none put up a storey lower under its point. A downspout off every
- * gutter has no place — undefined too (that is `ds_off_run`'s).
+ * #4225: how far out (plan inches) a lower gutter may lie from the outlet's point and still take its water. The water falls on the lower
+ * roof under the outlet and runs to that roof's edge: a porch or an awning stands 6–12 ft out from the wall; the far side of the house is
+ * 20 ft and more away. 15 ft keeps the first and never takes the second (the back porch under a front outlet — the founder's drawing of
+ * two lines). Spec 79 «#4225».
+ */
+export const MAX_BELOW_IN = 15 * 12;
+
+/**
+ * The gutter under an outlet (or any downspout), or undefined: none put up a storey lower under its point, at most `MAX_BELOW_IN` out
+ * from it (#4225). A gutter whose house side the contractor set by hand (`houseSide`) takes no water from the house's side of it — the
+ * program's own guess of the side is not trusted here (a drawing of two lines, #4223). A downspout off every gutter has no place —
+ * undefined too (that is `ds_off_run`'s).
  */
 export function runBelow(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, "runId" | "atIn">): DrawnRun | undefined {
   const own = d.runs.find((r) => r.id === x.runId);
   if (!own) return undefined;
   const s = storyNo(own);
   const p = pointOn(own, x.atIn);
+  // the house's side of the outlet's gutter, only when the contractor set it (a flip): + left of a→b, − right
+  const inward = own.houseSide ? (own.houseSide === "L" ? 1 : -1) : 0;
+  const dir = sub(own.b, own.a);
   let best: { r: DrawnRun; s: number; dist: number } | undefined;
   for (const r of d.runs) {
     if (r.attrs.install === false) continue;
     const rs = storyNo(r);
     if (rs >= s) continue;
     const dist = overRun(p, r);
-    if (dist === null) continue;
+    if (dist === null || dist > MAX_BELOW_IN) continue;
+    if (inward && dist > SAME_LINE_IN && Math.sign(cross(dir, sub(footOn(p, r), p))) === inward) continue;
     // the storey right under first (the higher of the lower ones), then the nearest on it
     if (!best || rs > best.s || (rs === best.s && dist < best.dist)) best = { r, s: rs, dist };
   }
