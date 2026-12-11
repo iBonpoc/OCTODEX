@@ -187,7 +187,13 @@ exports.run = async (h) => {
   await tid("attr-also-new").click();
   await winSave(p);
   const had = (await runs()).length;
-  await stroke(0.7);
+  // a free height (#4248: the reload fits the drawing with room for its labels — a gutter may lie at 0.7; a stroke started on a line moves it)
+  const freeY = await p.evaluate((ys) => {
+    const b = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
+    const lines = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="face-"]')].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    return ys.find((y) => lines.every((ly) => Math.abs(b.top + b.height * y - ly) > 48)) ?? ys[0];
+  }, [0.7, 0.62, 0.78, 0.3, 0.55]);
+  await stroke(freeY);
   await waitRuns(had + 1);
   const ids = new Set([first.id, second.id, newest.id]);
   const likeIt = (await runs()).filter((r) => !ids.has(r.id)).pop();
