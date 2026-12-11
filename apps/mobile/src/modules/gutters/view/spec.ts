@@ -6,7 +6,7 @@
  * drawn (as the corner sheet says «Желоб n»), DS n the n-th downspout (as the canvas label).
  */
 import { partNos } from "../canvas/partNo";
-import { bendOf, dec, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { bendOf, dec, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
@@ -66,6 +66,9 @@ export interface SpecOutlet {
   story: Story;
   size: string;
   screen?: true;
+  /** #4228: a splash guard goes on the gutter below (its number) — exactly when the estimate counts one (`splashGuardOn`, a gutter put up
+   *  with a size, the outlet put up), so the crew puts on what the client pays for */
+  splashOn?: number;
 }
 export interface MeasureSpec {
   runs: SpecRun[];
@@ -131,6 +134,13 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       lengthIn: (md ? downspoutLengthIn(md, mRun.get(md.runId)?.story ?? story, rules) : story * rules.storyHeightIn + rules.dsExtensionIn) + fieldBendOf(s, rules).addedIn,
     };
   });
+  // #4228: the engine's own rule (`outletSplashRun`) — the crew is told exactly what the estimate counts
+  const splashOf = (s: (typeof d.downspouts)[number]): { splashOn?: number } => {
+    const md = mDs.get(s.id);
+    const below = md ? outletSplashRun(md, mRun) : undefined;
+    const n = below ? nOf.get(below.id) : undefined;
+    return n ? { splashOn: n } : {};
+  };
   const outlets = d.downspouts.filter((s) => nos.outlet.has(s.id)).map((s): SpecOutlet => ({
     n: nos.outlet.get(s.id)!,
     id: s.id,
@@ -138,6 +148,7 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
     story: storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story),
     size: String(s.size),
     ...(s.outletScreen ? { screen: true as const } : {}),
+    ...splashOf(s),
   }));
   return { runs, corners, ds, outlets, parts: parts.filter((p) => p.kind === "material" && Number(p.qty) > 0), manyStories: manyStories(d.runs) };
 }

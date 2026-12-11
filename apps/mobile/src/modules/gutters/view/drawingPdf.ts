@@ -85,7 +85,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
   // #4160: an outlet only — its own rows for the crew: «O1 · Outlet 2×3 · Gutter № 1», and in words that there is no pipe to put
   const outlets = crew && spec.outlets.length
     ? `<h2>${esc(t("mod.gutters.outlet.list"))}</h2><table>${spec.outlets
-        .map((o) => `<tr><td><b>${esc(t("mod.gutters.outlet.no", { n: o.n }))}</b> · ${esc(t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run }))}${o.screen ? ` · ${esc(t("mod.gutters.attr.outletScreen"))}` : ""}</td><td><b>${esc(t("mod.gutters.outlet.crew"))}</b></td></tr>`)
+        .map((o) => `<tr><td><b>${esc(t("mod.gutters.outlet.no", { n: o.n }))}</b> · ${esc(t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run }))}${o.screen ? ` · ${esc(t("mod.gutters.attr.outletScreen"))}` : ""}${o.splashOn ? ` · <b>${esc(t("mod.gutters.outlet.splashCrew", { n: o.splashOn }))}</b>` : ""}</td><td><b>${esc(t("mod.gutters.outlet.crew"))}</b></td></tr>`)
         .join("")}</table>`
     : "";
   const partsTable = crew && spec.parts.length
