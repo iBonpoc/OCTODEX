@@ -26,6 +26,9 @@ export interface LabelWant {
   /** the label may lie over a line when there is no clear place (a long gutter's length, the picked one's): the others are
    *  hidden instead — a word on a line it does not belong to reads as someone else's (#1185) */
   must?: boolean;
+  /** #4248: what the label says (a length, a downspout's word, a corner's degrees): labels of different kinds keep `apart` px between them,
+   *  so «AAA» beside «№2 · 20′ 9″» never reads as one label (design-review #4248); none — no extra room */
+  kind?: string;
 }
 export interface PlacedLabel {
   id: string;
@@ -123,16 +126,18 @@ export function candidates(l: LabelWant, gap: number): [number, number][] {
  *  neighbours in its cells, not to every line of the drawing (#1198 review: 150 gutters stay within a frame). */
 /** `keepAll` (the speed bench only): a label with no free place still goes to its first place — the worst load;
  *  `marks` — drawn points no label may cover (a downspout's mark, spec 33 П20.8) */
-export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; h: number }, gap: number, keepAll = false, marks: readonly { at: [number, number]; r: number }[] = [], lines: readonly { a: [number, number]; b: [number, number] }[] = []): PlacedLabel[] {
+export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; h: number }, gap: number, keepAll = false, marks: readonly { at: [number, number]; r: number }[] = [], lines: readonly { a: [number, number]; b: [number, number] }[] = [], apart = 0): PlacedLabel[] {
   const cell = 64;
-  const grid = new Map<number, Box[]>();
+  const grid = new Map<number, (Box & { kind?: string })[]>();
   const keys = (b: Box) => {
     const ks: number[] = [];
     for (let i = Math.floor(b.x0 / cell); i <= Math.floor(b.x1 / cell); i++)
       for (let j = Math.floor(b.y0 / cell); j <= Math.floor(b.y1 / cell); j++) ks.push(i * 100_003 + j);
     return ks;
   };
-  const free = (b: Box) => keys(b).every((k) => !(grid.get(k) ?? []).some((q) => overlaps(b, q)));
+  // a label of another kind is kept `apart` px off (the box looked up grown by it: a neighbour in the next cell is seen too)
+  const grow = (b: Box, d: number): Box => ({ x0: b.x0 - d, y0: b.y0 - d, x1: b.x1 + d, y1: b.y1 + d });
+  const free = (b: Box, kind: string | undefined, d: number) => keys(d > 0 ? grow(b, d) : b).every((k) => !(grid.get(k) ?? []).some((q) => overlaps(d > 0 && q.kind !== kind ? grow(b, d) : b, q)));
   const inside = (b: Box) => b.x0 >= 0 && b.y0 >= 0 && b.x1 <= viewport.w && b.y1 <= viewport.h;
   // a mark is avoided where there is room; a label with no room but over a mark still shows (a length is never lost)
   const markBoxes = marks.map((m) => boxOf(m.at[0], m.at[1], m.r * 2, m.r * 2));
@@ -169,9 +174,10 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
   const out: PlacedLabel[] = [];
   for (const l of order) {
     const cs = candidates(l, gap);
+    let d = apart;
     const ok = (x: number, y: number) => {
       const b = boxOf(x, y, l.w, l.h);
-      return inside(b) && free(b);
+      return inside(b) && free(b, l.kind, d);
     };
     const clear = (x: number, y: number, marks: boolean, lines: boolean) => {
       const b = boxOf(x, y, l.w, l.h);
@@ -179,14 +185,17 @@ export function layoutLabels(want: readonly LabelWant[], viewport: { w: number; 
     };
     // best: off the marks and off every line; then off the lines only (a mark is covered rather than a length lost); a
     // label that `must` show may then lie over a line, any other is hidden (#1185); the speed bench draws all
-    const at =
+    // #4248: first with `apart` off the labels of other kinds; a label with no such place takes one as before (the room is a preference:
+    // a word is never lost for it — e2e 210, «AAA» between «№1» and «90°» by a corner)
+    const pick = () =>
       cs.find(([x, y]) => ok(x, y) && clear(x, y, true, true)) ??
       cs.find(([x, y]) => ok(x, y) && clear(x, y, false, true)) ??
-      (l.must || lines.length === 0 ? (cs.find(([x, y]) => ok(x, y) && clear(x, y, true, false)) ?? cs.find(([x, y]) => ok(x, y))) : undefined) ??
-      (keepAll ? cs[0] : undefined);
+      (l.must || lines.length === 0 ? (cs.find(([x, y]) => ok(x, y) && clear(x, y, true, false)) ?? cs.find(([x, y]) => ok(x, y))) : undefined);
+    const at = (apart > 0 ? pick() ?? ((d = 0), pick()) : pick()) ?? (keepAll ? cs[0] : undefined);
     if (!at) continue;
     const b = boxOf(at[0], at[1], l.w, l.h);
-    for (const k of keys(b)) (grid.get(k) ?? grid.set(k, []).get(k)!).push(b);
+    const kb = { ...b, kind: l.kind };
+    for (const k of keys(b)) (grid.get(k) ?? grid.set(k, []).get(k)!).push(kb);
     out.push({ id: l.id, x: at[0], y: at[1], w: l.w, h: l.h });
   }
   return out;

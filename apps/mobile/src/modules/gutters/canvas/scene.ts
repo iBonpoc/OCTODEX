@@ -141,6 +141,8 @@ export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corn
 export interface SceneOpts {
   view: View;
   viewport: { w: number; h: number };
+  /** #4248: px between labels of different kinds (a length, a downspout's word, a corner's degrees); none — 0 (the bench) */
+  apart?: number;
   /** the turn of the canvas layer, radians (#2988): the labels are laid out in the screen's frame — the part of the layer the screen
    *  shows, with the words level as they are drawn (#4246: in the layer's own frame the top of a turned screen lay outside, labels hid) */
   turn?: number;
@@ -307,7 +309,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const small = kind === "corner";
     const w = labelWidth(text, small ? font.size.micro : o.fontSize, o.padX);
     const hh = small ? Math.ceil(font.size.micro * 1.4) : h;
-    want.push({ id, a, b, w, h: hh, priority, pad, ...(must ? { must } : {}), ...(side ? { side } : {}), ...(sidePad ? { sidePad } : {}), ...(first ? { first: first(w) } : {}) });
+    want.push({ id, a, b, w, h: hh, priority, pad, kind, ...(must ? { must } : {}), ...(side ? { side } : {}), ...(sidePad ? { sidePad } : {}), ...(first ? { first: first(w) } : {}) });
   };
   // #4159: the gutters whose label carries the number — and their length alone, if the numbers crowd another gutter's length off
   const numbered = new Map<string, string>();
@@ -339,8 +341,22 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       add(`out:${s.id}`, s.at, s.at, o.outletText ? o.outletText(n) : o.dsText(n), "ds", 1e6, o.dsPad, true);
       return;
     }
+    const x = dsById.get(s.id)!;
     const code = dsCode(dsById.get(s.id)!, o.elbowRules);
-    if (code) add(`ds:${s.id}`, s.at, s.at, code, "ds", s.selected ? 1e6 : -1, o.dsPad, s.selected); // the picked one's word stays, as its length does
+    // #4248: the word stands beside its mark ACROSS the gutter — outside from the house first (as a length), then the house side — not
+    // past the gutter's end, where it read as the end's word («AAA» under the «L» of a cap, design-review #4246); then the old places
+    const rn = runs.find((q) => q.id === x.runId);
+    const across = rn ? (w: number): [number, number][] => {
+      const [a, b, at] = [outP(rn.a), outP(rn.b), outP(s.at)];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (!(L > 0)) return [];
+      let n: [number, number] = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
+      const f = outV([rn.face[0][0] - rn.a[0], rn.face[0][1] - rn.a[1]]);
+      if (n[0] * f[0] + n[1] * f[1] < 0) n = [-n[0], -n[1]];
+      const reach = Math.abs(n[0]) * (w / 2) + Math.abs(n[1]) * (h / 2) + o.gap + (o.dsPad ?? 0);
+      return [[at[0] + n[0] * reach, at[1] + n[1] * reach], [at[0] - n[0] * reach, at[1] - n[1] * reach]];
+    } : undefined;
+    if (code) add(`ds:${s.id}`, s.at, s.at, code, "ds", s.selected ? 1e6 : -1, o.dsPad, s.selected, undefined, across); // the picked one's word stays, as its length does
   });
   if (o.cornerText) for (const k of corners) {
     // the degrees sit on the bisector of the angle, just outside its arc (founder 12.11: «градус возле дуги, с той стороны, где угол», #1275)
@@ -371,12 +387,12 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   // (in the screen's frame too, #4246)
   const marks = isTurned ? marks0.map((m) => ({ at: outP(m.at), r: m.r })) : marks0;
   const lines = isTurned ? lines0.map((l) => ({ a: outP(l.a), b: outP(l.b) })) : lines0;
-  let placed = layoutLabels(want, o.viewport, o.gap, o.keepAll, marks, lines);
+  let placed = layoutLabels(want, o.viewport, o.gap, o.keepAll, marks, lines, o.apart ?? 0);
   // #4159: a number never costs another gutter its length — when lengths are left out, the numbers give way (the length is the
   // measurement; the number is in the windows and on paper, and comes back when zoomed in)
   const lens = (ps: readonly PlacedLabel[]) => ps.filter((p) => p.id.startsWith("len:")).length;
   if (numbered.size && lens(placed) < want.filter((w) => w.id.startsWith("len:")).length) {
-    const bare = layoutLabels(want.map((w) => (numbered.has(w.id) ? { ...w, w: labelWidth(numbered.get(w.id)!, o.fontSize, o.padX) } : w)), o.viewport, o.gap, o.keepAll, marks, lines);
+    const bare = layoutLabels(want.map((w) => (numbered.has(w.id) ? { ...w, w: labelWidth(numbered.get(w.id)!, o.fontSize, o.padX) } : w)), o.viewport, o.gap, o.keepAll, marks, lines, o.apart ?? 0);
     if (lens(bare) > lens(placed)) {
       placed = bare;
       for (const [id, text] of numbered) texts.set(id, { ...texts.get(id)!, text });

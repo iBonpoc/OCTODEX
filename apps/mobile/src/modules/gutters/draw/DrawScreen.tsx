@@ -445,7 +445,7 @@ function DrawCanvas() {
       // room for the labels, which stay level on a turned canvas (both reviewers 11.12: «№ 1 · 34′ 11″» beside an upright gutter was
       // cut by the edge): each label counted where it stands — its point, its offset, its box (#4243: the widest one on every side made
       // north up on 390 half the size of the opening's fit) — inside the canvas's own insets
-      const pts = d.runs.flatMap((r) => [r.a, r.b]), ls = scene ? fitLabels(scene, d, viewNow) : [];
+      const pts = d.runs.flatMap((r) => [r.a, r.b]), ls = scene ? fitLabels(scene, d, viewNow, { th: end, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
       setView(clearOfCompass((m) => fitTurned(pts, s, m, end, ls), pts, end, s));
     }
     if (moves) {
@@ -551,7 +551,17 @@ function DrawCanvas() {
     },
     [freeInsets, compassAt],
   );
-  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => { const pts = d.runs.flatMap((r) => [r.a, r.b]); return clearOfCompass((m) => fitView(pts, s, m), pts, 0, s); }, [clearOfCompass]);
+  /** #4248: the scene the fit counts the labels by (set below, with the canvas's own label options) */
+  const fitSceneRef = useRef<((d: Drawing, v: PlanView, s: { w: number; h: number }) => Scene) | null>(null);
+  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => {
+    const pts = d.runs.flatMap((r) => [r.a, r.b]);
+    // room for each length and downspout word where it wants to stand — outside from the house (#4248: by the edge a vertical gutter's
+    // length went to the house side); the labels are counted once, at the plain fit: their offsets are px, the same at any scale
+    const v0 = fitView(pts, s, freeInsets());
+    const sc = d.runs.length ? fitSceneRef.current?.(d, v0, s) : undefined;
+    const ls = sc ? fitLabels(sc, d, v0, { th: 0, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
+    return clearOfCompass((m) => (ls.length ? fitTurned(pts, s, m, 0, ls) : fitView(pts, s, m)), pts, 0, s);
+  }, [clearOfCompass, freeInsets]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -1057,6 +1067,7 @@ function DrawCanvas() {
             view,
             viewport: size,
             turn: turnRad, // #4246: the labels are laid out where the turned screen shows them
+            apart: space[4], // #4248: «AAA» beside a length never reads as one label
             fontSize: LABEL_FONT,
             padX: space[1],
             gap: dt.labelGap,
@@ -1082,6 +1093,8 @@ function DrawCanvas() {
     [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules],
   );
   sceneRef.current = scene;
+  // #4248: the same labels for the fit — no pick, no lift, no blink (the fit is of the drawing, not of what is in the hand)
+  fitSceneRef.current = (d, v, s) => buildScene(d, { fmt: ch.lenFormat, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], gap: dt.labelGap, apart: space[4], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, faceOff: dt.runW * 2, layers });
 
 
   const sel = selected ? drawing.runs.find((r) => r.id === selected) ?? drawing.downspouts.find((s) => s.id === selected) : undefined;

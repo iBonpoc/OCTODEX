@@ -66,6 +66,33 @@ exports.run = async (h) => {
     const shown = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.id.replace(/^lbl-/, "").split(":")[0]).sort().join(","));
     const n = (k) => shown.split(",").filter((x) => x === k).length;
     h.expect(n("len") === 2 && n("corner") === 1, `${side} on top: both lengths and the angle are written (${shown})`);
+    // #4248: every length outside from the house (on its face line's side, DS §3.4) even by the edge; a downspout's word by its mark across
+    // the gutter (outside first, taken — the other side), not past the end. The L is upright or level at every side: the thin side of a line's box is across it
+    const wrong = await p.evaluate(() => {
+      const svg = [...document.querySelectorAll('[data-testid="draw-svg"]')].find((e) => e.getClientRects().length > 0);
+      const mid = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+      const lines = [...svg.querySelectorAll("line:not([id])")].map((e) => e.getBoundingClientRect());
+      const bad = [];
+      for (const f of svg.querySelectorAll('[id^="face-"]')) {
+        const id = f.id.slice(5), fr = f.getBoundingClientRect(), up = fr.height > fr.width, i = up ? 0 : 1, fm = mid(fr);
+        const run = lines.filter((r) => (up ? r.height > r.width : r.width >= r.height)).sort((a, b) => Math.hypot(mid(a)[0] - fm[0], mid(a)[1] - fm[1]) - Math.hypot(mid(b)[0] - fm[0], mid(b)[1] - fm[1]))[0];
+        if (!run) { bad.push(`no line of ${id}`); continue; }
+        const outside = (el) => { const c = mid(el.getBoundingClientRect()); return Math.abs(c[i] - fm[i]) < Math.abs(c[i] - mid(run)[i]); };
+        const len = svg.querySelector(`[id="lbl-len:${id}"]`);
+        if (len && !outside(len)) bad.push(`len:${id} on the house side`);
+        for (const m of svg.querySelectorAll('[id^="mark-"]')) {
+          const mr = m.getBoundingClientRect(), mm = mid(mr);
+          if (Math.abs(mm[i] - mid(run)[i]) > 4) continue; // a mark of another gutter
+          const w = svg.querySelector(`[id="lbl-ds:${m.id.slice(5)}"]`);
+          if (!w) continue;
+          const wm = mid(w.getBoundingClientRect());
+          // across its gutter by its mark (outside first; taken — the other side, DS §3.4), never slid along it past the end
+          if (Math.abs(wm[1 - i] - mm[1 - i]) > 2) bad.push(`ds:${m.id.slice(5)} not beside its mark`);
+        }
+      }
+      return bad.join("; ");
+    });
+    h.expect(wrong === "", `${side} on top: the lengths outside, the downspouts' words beside their marks (${wrong})`);
     // #4244: the compass's corner is kept as the header is — the lines 48 px off it (a cover's 16 and the labels' room 32); a label, a
     // downspout's mark, an end's cap (they stand out of the line's points, as under the header) — 16 px
     const under = await p.evaluate(() => {
