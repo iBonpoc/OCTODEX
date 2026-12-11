@@ -752,7 +752,8 @@ function PlaceCard({ p, n, f, onRoute, onCall, onSms }: { p: Property; n: number
       {p.gateCode || p.accessNotes ? (
         <GroupRow
           lead={{ icon: "key" }}
-          wrap
+          // #4168: the words of the way in («собака, звонить за 30 мин») take 2 lines, the gate code 1 (DS §8)
+          subtitleLines={2}
           title={p.gateCode ? (seen ? t("proto.client.gateIs", { code: p.gateCode }) : t("proto.client.gateLater")) : t("proto.client.access")}
           subtitle={p.gateCode ? [t("proto.client.access"), p.accessNotes].filter(Boolean).join(" · ") : p.accessNotes || undefined}
           testID={`client-property-gate-${p.id}`}
