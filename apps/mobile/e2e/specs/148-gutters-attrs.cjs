@@ -112,7 +112,7 @@ exports.run = async (h) => {
   h.expect((await tid("attr-length-apply").count()) === 0, "v43: no «Применить» at the length — the field is read at once");
   await waitFor(async () => (await tid("attr-length-reset").count()) === 1, "taped: «По рисунку» puts the drawn one back"); // i18n-old: ok — «taped» is the data value, not a label
   h.expect((await tid("attr-length-bad").count()) === 0, "the warning is gone");
-  await waitFor(async () => (await labels()).some((t) => /^25′ 6″/.test(t)), "the label shows the taped length"); // i18n-old: ok — «taped» is the data value, not a label
+  await waitFor(async () => (await labels()).some((t) => /^(№\s\d+ · )?25′ 6″/.test(t)), "the label shows the taped length"); // i18n-old: ok — «taped» is the data value, not a label
   await waitFor(async () => {
     const r = (await stored()).find((e) => e.kind === "run");
     return r && r.confidence === "taped" && r.geom.lengthIn === 306 && r.attrs.profile === "half_round" && r.attrs.color === "brown" && r.attrs.hanger === "hr_shank_fascia"; // i18n-old: ok — «taped» is the data value, not a label
@@ -130,12 +130,12 @@ exports.run = async (h) => {
   await pickUnit("мм");
   h.expect((await tid("attr-length-tape").count()) === 1, "in mm the tape steps by 1 mm");
   await tid("attr-length-mm").locator("input").fill("9144"); // 360″ = 30′
-  await waitFor(async () => (await labels()).some((t) => /^30′/.test(t)), "9144 mm: the label shows 30′");
+  await waitFor(async () => (await labels()).some((t) => /^(№\s\d+ · )?30′/.test(t)), "9144 mm: the label shows 30′");
   await pickUnit("фут + дюйм");
   await waitFor(async () => (await tid("attr-length-ft").locator("input").inputValue()) === "30", "back in feet: the field shows 30");
   await pickUnit("мм");
   await tid("attr-length-mm").locator("input").fill("7772"); // 25′ 6″ again (306″) — the steps below go on from it
-  await waitFor(async () => (await labels()).some((t) => /^25′ 6″/.test(t)), "7772 mm: 25′ 6″ again");
+  await waitFor(async () => (await labels()).some((t) => /^(№\s\d+ · )?25′ 6″/.test(t)), "7772 mm: 25′ 6″ again");
   await tid("attr-length-mm").locator("input").fill("0");
   await tid("attr-length-bad").waitFor({ timeout: 3000 });
   await tid("attr-length-mm").locator("input").fill("7772");
@@ -144,9 +144,9 @@ exports.run = async (h) => {
   // «Назад» on the canvas takes the tape back
   await closeAttrs();
   await tid("draw-undo").getByRole("button").click();
-  await waitFor(async () => (await labels()).every((t) => !/^25′ 6″/.test(t)), "«Назад»: the drawn length again");
+  await waitFor(async () => (await labels()).every((t) => !/^(№\s\d+ · )?25′ 6″/.test(t)), "«Назад»: the drawn length again");
   await tid("draw-redo").getByRole("button").click(); // «Вперёд» on the toolbar (founder 09.11)
-  await waitFor(async () => (await labels()).some((t) => /^25′ 6″/.test(t)), "«Ещё» → «Вернуть»: the tape again");
+  await waitFor(async () => (await labels()).some((t) => /^(№\s\d+ · )?25′ 6″/.test(t)), "«Ещё» → «Вернуть»: the tape again");
 
   // a downspout on the run
   await tid("draw-tool-ds").getByRole("button").click();
@@ -180,7 +180,7 @@ exports.run = async (h) => {
   await p.waitForTimeout(1300); // the 1 s save after the last edit
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await waitFor(async () => (await labels()).some((t) => /^25′ 6″/.test(t)), "after a reload: the taped length"); // i18n-old: ok — «taped» is the data value, not a label
+  await waitFor(async () => (await labels()).some((t) => /^(№\s\d+ · )?25′ 6″/.test(t)), "after a reload: the taped length"); // i18n-old: ok — «taped» is the data value, not a label
   // the reload fits the drawing anew: tap the run where it is drawn now («Желоб» tool: a tap picks)
   const at = await svg().locator("line:not([id^=halo])").first().evaluate((l) => {
     // #2988: the sheet reaches `pad` past the canvas and its viewBox starts at −pad — the line's own screen matrix, not the sheet's corner
