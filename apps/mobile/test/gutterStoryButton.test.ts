@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addDownspout, addRun, dsHeightsChanged, restoreStories, pushHistory, setStoryChain, storyChain, undo, type History } from "../src/modules/gutters/canvas/edit";
+import { addDownspout, addRun, dsHeightsChanged, restoreStories, pushHistory, setStoryChain, storyChain, storyCircled, undo, type History } from "../src/modules/gutters/canvas/edit";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import { manyStories, nextStoryOf } from "../src/modules/gutters/canvas/scene";
 import type { Drawing } from "../src/modules/gutters/geometry";
@@ -58,6 +58,25 @@ describe("the story button (#4156)", () => {
     }
     expect(h.past).toHaveLength(1);
     expect(undo(h, d)!.d).toBe(d0);
+  });
+  it("С3. a full circle 1 → 2 → 3 → 4 → 1 leaves no step in «Назад» (#4175 code-review №3): the series came back to where it began", () => {
+    const d0 = draw();
+    let d = d0;
+    for (const s of [2, 3, 4] as const) {
+      d = setStoryChain(d, "r1", s);
+      expect(storyCircled(d0, d)).toBe(false);
+    }
+    d = setStoryChain(d, "r1", 1);
+    expect(d).not.toBe(d0);
+    expect(storyCircled(d0, d)).toBe(true);
+    // a downspout with its own storey lost its key on the way (2 = its gutter's): the circle is a real change, the step stays
+    const w0 = addDownspout(draw(), "d1", [240, 0], 36, { ...DEFAULT_DS_ATTRS, story: 2 });
+    let w = w0;
+    for (const s of [2, 3, 4, 1] as const) w = setStoryChain(w, "r1", s);
+    expect(storyCircled(w0, w)).toBe(false);
+    // the screen takes the series' step off the history and ends the series, the toast has no «Вернуть»
+    const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/DrawScreen.tsx"), "utf8");
+    expect(src).toMatch(/if \(storyCircled\(before, after\)\) \{[^}]*past: h\.past\.slice\(0, -1\)/);
   });
   it("С3. «Вернуть» takes the storeys of the series back and keeps a gutter drawn after it", () => {
     const d0 = addDownspout(draw(), "d1", [240, 0], 36, { ...DEFAULT_DS_ATTRS, story: 2 });

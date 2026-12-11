@@ -52,7 +52,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -1406,6 +1406,14 @@ function DrawCanvas() {
       t(ds ? "mod.gutters.draw.storyDs" : lines > 1 ? "mod.gutters.draw.storyChain" : "mod.gutters.draw.storyRun", { n, m: lines }),
       ...(taller ? [t("mod.gutters.draw.storyDsHeight", { k: taller })] : []),
     ].join(" · ");
+    if (storyCircled(before, after)) {
+      // the series came back to where it began (1 → 2 → 3 → 4 → 1, #4175 code-review №3): no change — no step in «Назад», the same toast
+      // in place with no «Вернуть»; the next press begins a new series
+      setHist((h) => ({ ...h, past: h.past.slice(0, -1) }));
+      storySeries.current = null;
+      toast.show(text, undefined, goOn ? { grow: s0!.toast } : undefined);
+      return;
+    }
     // «Вернуть» takes the storeys of the series back and keeps what was drawn after it (code-review №1)
     const tid = toast.show(text, localUndo(() => { const now = cur.current.drawing; commit(restoreStories(now, before, after), now, true); }), goOn ? { grow: s0!.toast } : undefined);
     storySeries.current = { id: id!, before, after, toast: tid };
