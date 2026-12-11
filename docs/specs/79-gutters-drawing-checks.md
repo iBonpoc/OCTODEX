@@ -188,6 +188,12 @@
 - **С26.** ДАНО длина gutter введена (не совпадает с нарисованной). КОГДА ищется нижний gutter. ТОГДА точка outlet — по введённой длине (`gutterOutletNowhere` С26).
 - **С27.** ДАНО находка outlet. КОГДА «Всё верно». ТОГДА ключ `outlet_nowhere:<outlet>:<gutter>` на самом outlet, находка в «Отмечено верным»; outlet перенесён на другой gutter — находка снова; «Вернуть» — снова в списке (`gutterOutletNowhere` С27, e2e 4223).
 
+- **С28.** ДАНО outlet над gutter этажом ниже. КОГДА в окне outlet включён «Splash guard на нижнем gutter» (выкл. по умолчанию; под ним «Gutter № M») и «Сохранить». ТОГДА в чертеже `splashGuard: true`, движку — `splashGuardOn` = нижний gutter, в смете `splashguard.<профиль>.<размер>` нижнего, причина `splash_guard_outlet`; с углом того же вида — одна строка, 2 шт (`gutterOutletSplash` С28, движок `gutterOutletOnly`, e2e 4227).
+- **С29.** ДАНО чертёж без переключателя (все существующие) или труба (не outlet) с полем. КОГДА смета. ТОГДА ни одной детали больше; `GUTTER_PARTS_VERSION` 12 — старые сметы получают «Расчёт изменился», суммы не пересчитываются (`gutterOutletSplash` С29, `gutterPartsVersion`).
+- **С30.** ДАНО нижнего gutter нет (или «Только снять», или без размера). КОГДА окно outlet / смета. ТОГДА строки переключателя нет; включённый раньше переключатель остаётся в чертеже, детали в смете нет (`gutterOutletSplash` С30, e2e 4227).
+
+**Файлы PR-2b.** движок `gutterParts.ts` (`splashGuardOn`, `splash_guard_outlet`, версия 12) + тесты; `geometry.ts` (`DrawnDownspout.splashGuard`, `toMeasurement`; `runBelow` переехал сюда из `canvas/water.ts` — без цикла импорта), `canvas/water.ts`, `canvas/toolDefaults.ts` («Новые — так же» не переносит), `draw/AttrPanel.tsx`, `draw/DrawScreen.tsx`; i18n `mod.gutters.outlet.splash*`; `33-gutters-consumption` (строка правила); DS §19а + changelog; `test/gutterOutletSplash.test.ts`; движок `gutterV11Golden` (выход движка 12 на чертежах без переключателя = замороженный выход версии 11, main c763974); e2e 4227. Не взято (code review PR-2b): бригада не видит splash guard outlet в листе и PDF (у угла видит); включённый переключатель без нижнего gutter не виден и не снимается — вернётся сам, если нарисовать gutter ниже.
+
 **Файлы PR-2a.** `canvas/water.ts` (новый), `canvas/checks.ts`, `draw/ChecksSheet.tsx`, `draw/DrawScreen.tsx`, `draw/AttrPanel.tsx`; `src/i18n/{ru,en,es}.ts` (блок `mod.gutters.check.outlet_nowhere*`); DS §19а + `changelog/2026-12-11-4197-outlet-nowhere.md`; `test/gutterOutletNowhere.test.ts`; e2e `4223`.
 
 ## 6. План

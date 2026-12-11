@@ -119,3 +119,48 @@ describe("unit:gutterOutletOnly — an outlet with no downspout (#4160)", () => 
     expect(three.advice.map((x) => x.code)).toContain("wye_downspout_missing");
   });
 });
+
+/**
+ * #4197 PR-2b (spec 79 §5.7): an outlet only drops its water onto the gutter below — «Splash guard на нижнем gutter» (`splashGuardOn`,
+ * the run's id) is the same part as an inside corner's, of that run's profile and size, rule `splash_guard_outlet`. Money: one more
+ * splash guard per outlet that has the switch on; a drawing without it — not a part more.
+ */
+describe("unit:gutterOutletOnly — a splash guard on the gutter below (#4197 PR-2b)", () => {
+  const upper = run({ id: "u", lengthIn: 240, story: 2 });
+  const lower = run({ id: "l", lengthIn: 360, story: 1, profile: "k", size: "6" });
+  const key = "splashguard.k.6";
+  const guards = (parts: PartQty[]) => parts.filter((p) => p.attrs.part === "splash_guard");
+  it("the switch on: one splash guard of the lower gutter's profile and size, its reason «splash_guard_outlet»", () => {
+    const r = calc({ runs: [upper, lower], downspouts: [ds({ id: "o", runId: "u", outletOnly: true, splashGuardOn: "l" })] });
+    expect(q(r.parts, key)).toBe("1");
+    expect(r.parts.find((p) => p.key === key)!.why).toEqual({ rule: "splash_guard_outlet", params: { outlets: 1 } });
+    expect(r.parts.find((p) => p.key === key)!.attrs).toEqual({ part: "splash_guard", profile: "k", size: "6" });
+  });
+  it("the switch off, or a drawing before it — no splash guard (not a part more than before)", () => {
+    const off = calc({ runs: [upper, lower], downspouts: [ds({ id: "o", runId: "u", outletOnly: true })] });
+    expect(guards(off.parts)).toEqual([]);
+  });
+  it("a pipe (not an outlet only) with the field — nothing: the engine counts it only with `outletOnly`", () => {
+    const r = calc({ runs: [upper, lower], downspouts: [ds({ id: "o", runId: "u", splashGuardOn: "l" })] });
+    expect(guards(r.parts)).toEqual([]);
+  });
+  it("the gutter below only comes off, is not in the drawing, or has no size — nothing", () => {
+    const gone = calc({ runs: [upper, { ...lower, install: false }], downspouts: [ds({ id: "o", runId: "u", outletOnly: true, splashGuardOn: "l" })] });
+    const missing = calc({ runs: [upper], downspouts: [ds({ id: "o", runId: "u", outletOnly: true, splashGuardOn: "l" })] });
+    const noSize = calc({ runs: [upper, { ...lower, size: "" }], downspouts: [ds({ id: "o", runId: "u", outletOnly: true, splashGuardOn: "l" })] });
+    for (const r of [gone, missing, noSize]) expect(guards(r.parts)).toEqual([]);
+  });
+  it("the outlet only comes off («Только снять») — nothing goes up, no splash guard", () => {
+    const r = calc({ runs: [upper, lower], downspouts: [ds({ id: "o", runId: "u", outletOnly: true, install: false, splashGuardOn: "l" })] });
+    expect(guards(r.parts)).toEqual([]);
+  });
+  it("an inside corner's splash guard and an outlet's on the same kind — one line, qty 2, both reasons", () => {
+    const a = run({ id: "a", lengthIn: 240, story: 1, size: "6", ends: [{ kind: "cap" }, { kind: "corner", cornerId: "c" }] });
+    const b = run({ id: "b", lengthIn: 240, story: 1, size: "6", ends: [{ kind: "corner", cornerId: "c" }, { kind: "cap" }] });
+    const corner = { id: "c", kind: "in" as const, method: "prefab" as const, splashGuard: true, profile: "k" as const, size: "6", material: "alu_032", color: "white", story: 1 };
+    const r = calc({ runs: [upper, a, b], corners: [corner as never], downspouts: [ds({ id: "o", runId: "u", outletOnly: true, splashGuardOn: "a" })] });
+    expect(q(r.parts, key)).toBe("2");
+    const w = r.parts.find((p) => p.key === key)!.why!;
+    expect([w.rule, ...(w.also ?? []).map((x) => x.rule)].sort()).toEqual(["splash_guard_inside", "splash_guard_outlet"]);
+  });
+});

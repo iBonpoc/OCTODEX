@@ -41,6 +41,7 @@ const PARAMS: Partial<Record<string, string[]>> = {
   outlet_per_ds: ["downspouts"],
   endcap_free_end: ["side", "ends"],
   splash_guard_inside: ["corners"],
+  splash_guard_outlet: ["outlets"],
   coil_reserve: ["runs", "reserveFt"],
   corner_allowance: ["outCount", "outIn", "inCount", "inIn"],
   adapter_per_bottom: ["part", "bottoms"],
@@ -120,7 +121,7 @@ describe("every derived part says why (§2.13)", () => {
     }
   });
   it("the parts version is 8 (spec 73; 7 — G2; 6 was «Расход v2» PR-2, which changed what a copper or zinc drawing counts (the soldering kit and work, fasteners' metal, expansion joints by metal)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("11"); // 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
+    expect(GUTTER_PARTS_VERSION).toBe("12"); // 12 — #4197 splash guard under an outlet; 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73: tear-off by storey, haul, guard installation
   });
   it("a big drawing still fits the revision (the server takes elements + parts up to 512 KB): the parts of 200 runs and 200 downspouts stay under 384 KB", () => {
     const colors = ["white", "brown", "black", "almond", "bronze"];

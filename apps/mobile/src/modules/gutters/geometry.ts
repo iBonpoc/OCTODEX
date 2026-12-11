@@ -40,8 +40,11 @@ export interface DrawnRun {
   unit?: "in" | "m" | "cm" | "mm";
 }
 
-export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId"> {
+export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splashGuardOn"> {
   runId: string;
+  /** #4197 PR-2b: «Splash guard на нижнем gutter» on an outlet only (rule 16: a new optional field) — the engine gets the lower gutter's id
+   *  (`splashGuardOn`, `toMeasurement`); off, no gutter below or a pipe — none */
+  splashGuard?: true;
   /** distance from the run's start, inches */
   atIn: number;
   /** put by the program (spec 33-gutters-ds-auto, #1246), not by hand: it is recounted when the chain changes; moved or edited by hand — it is yours */
@@ -477,7 +480,12 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   // own colour; the drawing never set it. A splash block, flex or drain is no colour of the downspout's (concrete, pipe)
   const footColor = (x: { color?: string; bottom: MeasuredDownspout["bottom"] }): MeasuredDownspout["bottom"] =>
     x.bottom?.kind === "extension" && x.color && !x.bottom.color ? { ...x.bottom, color: x.color } : x.bottom;
-  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map(({ atIn: _at, auto: _auto, checkOk: _ok, ...x }) => ({ ...x, bottom: footColor(x) }));
+  // #4197 PR-2b: the switch of an outlet only goes to the engine as the gutter it falls on (none below — no part)
+  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map((x0) => {
+    const { atIn: _at, auto: _auto, checkOk: _ok, splashGuard: _sg, ...x } = x0;
+    const on = x0.outletOnly && x0.splashGuard ? runBelow(d, x0)?.id : undefined;
+    return { ...x, bottom: footColor(x), ...(on ? { splashGuardOn: on } : {}) };
+  });
   return { runs, corners, downspouts };
 }
 
@@ -491,4 +499,46 @@ export function angleFromTriangle(a: number, b: number, c: number): number | nul
   const cos = (a * a + b * b - c * c) / (2 * a * b);
   if (cos < -1 || cos > 1) return null;
   return Math.round(((Math.acos(cos) * 180) / Math.PI) * 10) / 10;
+}
+
+// #4197 (spec 79 §5.7): where an outlet's water falls (canvas/water.ts re-exports) — here, so toMeasurement uses it without an import cycle
+/** a storey as the drawing keeps it (geometry's `sameStory`: no storey — the first) */
+const storyNo = (r: Pick<DrawnRun, "attrs">): number => Number(r.attrs.story) || 1;
+
+/** the point of a downspout (an outlet) on its gutter, plan inches */
+export function pointOn(r: DrawnRun, atIn: number): P {
+  const t = Math.min(1, Math.max(0, atIn / (runLengthIn(r) || 1)));
+  return [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t];
+}
+
+/** the perpendicular from `p` onto the gutter's line: its distance, or null when its foot is not between the ends (or the gutter has no length) */
+export function overRun(p: P, r: Pick<DrawnRun, "a" | "b">): number | null {
+  const dx = r.b[0] - r.a[0], dy = r.b[1] - r.a[1];
+  const len2 = dx * dx + dy * dy;
+  if (!len2) return null;
+  const t = ((p[0] - r.a[0]) * dx + (p[1] - r.a[1]) * dy) / len2;
+  if (t < 0 || t > 1) return null;
+  return Math.hypot(p[0] - (r.a[0] + dx * t), p[1] - (r.a[1] + dy * t));
+}
+
+/**
+ * The gutter under an outlet (or any downspout), or undefined: none put up a storey lower under its point. A downspout off every
+ * gutter has no place — undefined too (that is `ds_off_run`'s).
+ */
+export function runBelow(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, "runId" | "atIn">): DrawnRun | undefined {
+  const own = d.runs.find((r) => r.id === x.runId);
+  if (!own) return undefined;
+  const s = storyNo(own);
+  const p = pointOn(own, x.atIn);
+  let best: { r: DrawnRun; s: number; dist: number } | undefined;
+  for (const r of d.runs) {
+    if (r.attrs.install === false) continue;
+    const rs = storyNo(r);
+    if (rs >= s) continue;
+    const dist = overRun(p, r);
+    if (dist === null) continue;
+    // the storey right under first (the higher of the lower ones), then the nearest on it
+    if (!best || rs > best.s || (rs === best.s && dist < best.dist)) best = { r, s: rs, dist };
+  }
+  return best?.r;
 }

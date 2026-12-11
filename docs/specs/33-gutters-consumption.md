@@ -280,6 +280,7 @@
 | `outlet_per_ds` | downspouts | Outlet |
 | `endcap_free_end` | side, ends | End cap |
 | `splash_guard_inside` | corners | Splash guard |
+| `splash_guard_outlet` | outlets | Splash guard (на нижнем gutter под outlet без downspout, #4197) |
 | `expansion_joint` | runs, lengthIn, everyIn, joints | Expansion joint |
 | `guard_pieces` | runs, coveredIn, pieceIn, pieces | Guard pieces |
 | `adapter_per_bottom` | part, bottoms | Drain adapter, rain chain adapter (по одному на низ «drain» и на цепь) |
