@@ -95,6 +95,27 @@ describe.each<Lang>(["en", "ru", "es"])("unit:demoConsistency — the demo's mon
     }
   });
 
+  // #4199 (founder 11.12: «данные не заполнены у клиентов на демо-версии»): a demo lead is filled in as a client is
+  it("every demo lead is filled in: a phone, an email, a street and a town", () => {
+    for (const l of db.leads) {
+      expect(l.phone, l.id).toMatch(/^\(\d{3}\) \d{3}-\d{4}$/);
+      expect(l.email, l.id).toMatch(/^[^@\s]+@example\.com$/);
+      expect(l.address, l.id).toBeTruthy();
+      expect(l.city, l.id).toMatch(/, CA \d{5}$/);
+    }
+  });
+
+  // #4199: a job made without an estimate has its own lines — their sum is the job's amount (j3 was an empty «$420»)
+  it("every demo job without an estimate has its own lines, summing to its amount", () => {
+    for (const j of db.jobs.filter((x) => !x.estimateId)) {
+      const lines = (db.jobLines ?? []).filter((l) => l.jobId === j.id);
+      expect(lines.length, j.id).toBeGreaterThan(0);
+      const own = lines.reduce((s, l) => s + (l.totalCents ?? 0), 0);
+      const co = (db.changeOrders ?? []).filter((c) => c.jobId === j.id && c.status === "approved").reduce((s, c) => s + c.amountCents, 0);
+      expect(own + co, j.id).toBe(j.amountCents);
+    }
+  });
+
   // #3230 (founder 11.12: «нигде нет места, где я могу поставить подпись»): a signed demo estimate shows both signatures in its PDF
   it("every approved demo estimate is signed: the client's approval (its option, the doc's totals) and the company's signature", () => {
     const approved = db.estimates.filter((e) => e.status === "approved");

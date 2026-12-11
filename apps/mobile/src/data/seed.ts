@@ -106,7 +106,7 @@ function demoEstimate(id: keyof typeof DEMO_DOCS, n: number) {
   const { totalCents, depositCents, marginPct, lines } = summarize(doc);
   return { number: `EST-${String(n).padStart(4, "0")}`, doc, totalCents, lines, marginPct, ...(depositCents ? { depositCents } : {}) };
 }
-/** #3230: the lines of a job made without an estimate that has an invoice (j3, nothing billed yet, stays empty) — from the catalog, no
+/** #3230, #4199: the lines of a job made without an estimate (j3 too — nothing billed yet, its $420 is its lines) — from the catalog, no
  *  tax: the job's total is their sum (jobLines) */
 function demoJobLines(jobId: string, rows: [string, string][]): JobLineItem[] {
   const lines = rows.map(([itemId, qty], i) => {
@@ -134,6 +134,8 @@ const DEMO_JOB_LINES: JobLineItem[] = [
   // Robert Chen's painting: $780 of lines + the approved «Доп. работы» CO-0001 $180 (ceiling) = the job's $960 = INV-0102
   ...demoJobLines("j4", [["cat-paint-room", "1"], ["cat-touchup", "4"], ["cat-deepclean", "1"]]),
   ...demoJobLines("j8", [["cat-tvmount", "1"], ["cat-shelf", "2"]]),
+  // #4199: Linda's drywall patch + touch-up (no estimate, nothing billed yet) — its lines are what its $420 is made of
+  ...demoJobLines("j3", [["cat-drywall", "1"], ["cat-touchup", "4"]]),
 ];
 /** #3131 В3б: the demo's one approved «Доп. работы» (j4) — a job's amount is its lines' sum + its approved change orders (jobLines) */
 const DEMO_CO_J4 = 18000;
@@ -324,7 +326,7 @@ export function makeSeed(lang: Lang = "en"): DB {
     jobs: [
       { id: "j1", number: "JOB-0001", customerId: "c1", jobTypeId: "jt-install", propertyId: "p1", title: "Bathroom remodel: vanity, toilet, tile", status: "scheduled", amountCents: est.e5.totalCents, estimateId: "e5" },
       { id: "j2", number: "JOB-0002", customerId: "c2", jobTypeId: "jt-repair", propertyId: "p2", title: "Kitchen faucet + garbage disposal", status: "scheduled", amountCents: jobTotal("j2") },
-      { id: "j3", number: "JOB-0003", customerId: "c3", jobTypeId: "jt-repair", propertyId: "p3", title: "Drywall patch + paint touch-up", status: "scheduled", amountCents: 42000 },
+      { id: "j3", number: "JOB-0003", customerId: "c3", jobTypeId: "jt-repair", propertyId: "p3", title: "Drywall patch + paint touch-up", status: "scheduled", amountCents: jobTotal("j3") },
       { id: "j4", number: "JOB-0004", customerId: "c4", jobTypeId: "jt-install", propertyId: "p4", title: "Interior painting, 2 bedrooms", status: "done", amountCents: jobTotal("j4") },
       { id: "j5", number: "JOB-0005", customerId: "c5", jobTypeId: "jt-service", propertyId: "p5", title: "Deep clean after move-out", status: "scheduled", amountCents: est.e3.totalCents, estimateId: "e3" },
       { id: "j6", number: "JOB-0006", customerId: "c6", jobTypeId: "jt-install", propertyId: "p6", title: "Panel upgrade 200A", status: "scheduled", amountCents: est.e1.totalCents, estimateId: "e1" },
@@ -367,14 +369,14 @@ export function makeSeed(lang: Lang = "en"): DB {
       },
     ],
     leads: [
-      { id: "l1", number: "LEA-0001", assigneeId: "m-alex", name: "Kevin Brooks", phone: "(818) 555-0170", city: "Encino", sourceId: "src-thumbtack", receivedAt: minutesAgo(4), status: "new", costCents: 4500, service: "Water heater replacement", timeframe: "asap",
+      { id: "l1", number: "LEA-0001", assigneeId: "m-alex", name: "Kevin Brooks", phone: "(818) 555-0170", email: "kbrooks@example.com", city: "Encino, CA 91316", address: "16830 Ventura Blvd", sourceId: "src-thumbtack", receivedAt: minutesAgo(4), status: "new", costCents: 4500, service: "Water heater replacement", timeframe: "asap",
         message: "Water heater is leaking, need a replacement quote. 40 gal gas." },
-      { id: "l2", number: "LEA-0002", assigneeId: "m-alex", name: "Angela Rossi", phone: "(310) 555-0155", city: "Torrance", sourceId: "src-google", receivedAt: minutesAgo(22), status: "new",
+      { id: "l2", number: "LEA-0002", assigneeId: "m-alex", name: "Angela Rossi", phone: "(310) 555-0155", email: "angela.rossi@example.com", city: "Torrance, CA 90503", address: "3421 W 182nd St", sourceId: "src-google", receivedAt: minutesAgo(22), status: "new",
         message: "Need a handyman for a few small things: shelves, a door that sticks, a light fixture." },
-      { id: "l3", number: "LEA-0003", assigneeId: "m-alex", name: "Tom Becker", phone: "(626) 555-0108", city: "Arcadia", sourceId: "src-yelp", receivedAt: minutesAgo(95), status: "replied", firstResponseAt: minutesAgo(80),
+      { id: "l3", number: "LEA-0003", assigneeId: "m-alex", name: "Tom Becker", phone: "(626) 555-0108", email: "tbecker@example.com", city: "Arcadia, CA 91006", address: "512 S First Ave", sourceId: "src-yelp", receivedAt: minutesAgo(95), status: "replied", firstResponseAt: minutesAgo(80),
         service: "Interior painting", timeframe: "this_month", budgetCents: 150000, preferredContact: "sms",
         message: "Quote for painting the living room and hallway?" },
-      { id: "l4", number: "LEA-0004", assigneeId: "m-alex", name: "Nina Patel", phone: "(213) 555-0191", city: "Los Angeles", sourceId: "src-website", receivedAt: daysAgo(1), status: "booked",
+      { id: "l4", number: "LEA-0004", assigneeId: "m-alex", name: "Nina Patel", phone: "(213) 555-0191", email: "npatel@example.com", city: "Los Angeles, CA 90026", address: "1844 Echo Park Ave", sourceId: "src-website", receivedAt: daysAgo(1), status: "booked",
         message: "Two outlets in the kitchen stopped working." },
       { id: "l5", number: "LEA-0005", assigneeId: "m-alex", name: "Linda Alvarez", phone: "(310) 555-0110", email: "lalvarez@example.com", city: "Santa Monica, CA 90405", address: "2207 Ocean Park Blvd",
         sourceId: "src-referral", receivedAt: daysAgo(17), lastActivityAt: daysAgo(16), status: "estimate_sent", customerId: "c3", propertyId: "p3",
