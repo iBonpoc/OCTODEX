@@ -84,9 +84,9 @@ exports.run = async (h) => {
   const x1 = b.x + b.width * 0.7;
   await stroke([x0, y], [x1, y]);
   await waitFor(async () => (await count("line")) === 1, "one run drawn");
-  // one storey: the label is the length alone (no «· эт 1», founder 12.11, #1275)
-  await waitFor(async () => (await labels()).some((t) => /^\d+(′|″)/.test(t) && !/эт/.test(t)), "its label: the length alone (one storey)");
-  h.expect(/^Gutter · [^·]+$/.test((await tid("draw-selected").innerText()).trim()), "the new run is picked: «Gutter · <length>», no «эт 1» with one storey (#1666)");
+  // one storey: the label is the number and the length (no «· эт 1», founder 12.11, #1275; the number — #4159)
+  await waitFor(async () => (await labels()).some((t) => /^№\s1 · \d+(′|″)/.test(t) && !/эт/.test(t)), "its label: «№ 1 · <length>» (one storey)");
+  h.expect(/^Gutter №\u00a01 · [^·]+$/.test((await tid("draw-selected").innerText()).trim()), "the new run is picked: «Gutter № 1 · <length>», no «эт 1» with one storey (#1666)");
   h.expect((await tid("draw-empty-help").count()) === 0, "the empty hint is gone");
 
   // a second run from near its end: sticks to it → a corner, more $

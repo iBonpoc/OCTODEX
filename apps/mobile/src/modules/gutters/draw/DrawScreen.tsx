@@ -62,6 +62,7 @@ import { haptics } from "@/ui/haptics";
 import { SAVE_ICON, markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
+import { partNos } from "../canvas/partNo";
 import { AttrBody, CornerMethodPick, DsAttrsView, DsKindPage, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
 import { QuickLength } from "./LengthBody";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
@@ -87,7 +88,7 @@ import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estim
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
-import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type FoundCorner, type P } from "../geometry";
+import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import { localUndo, type GuardedUndo } from "@/data/undo";
 import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
@@ -990,6 +991,8 @@ function DrawCanvas() {
             dsPad: DS_MARK_R,
             dsText: (n) => t("mod.gutters.ds", { n }),
             storyText: (n) => t("mod.gutters.story", { n }),
+            // #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): every gutter says its number
+            runText: (n, len) => t("mod.gutters.runLen", { n, len }),
             // only the angle between the walls, «135°» (founder 12.11, #1275): no «наруж./внутр./эркер» on the canvas; the kind and the guard are in the corner's sheet
             cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`,
             faceOff: dt.runW * 2,
@@ -1009,6 +1012,8 @@ function DrawCanvas() {
   const capPicked = !!sel && "a" in sel && !!pickedEnd && pickedEnd.id === sel.id && hasCap(drawing, pickedEnd.id, pickedEnd.end);
   // a picked corner (#3066): «Corner · Outside · 90°» — the part's name and its kind as the supplier says them (#2979)
   const pickedC = pickedCorner ? scene?.corners.find((k) => k.id === pickedCorner) : undefined;
+  // #4159: one count of the parts' numbers — the canvas, the windows, the chip below and the PDF say the same (canvas/partNo.ts)
+  const nos = useMemo(() => partNos(drawing), [drawing]);
   const selText = pickedC
     ? t("mod.gutters.draw.selCorner", { kind: t(`mod.gutters.attr.ck.${pickedC.kind}`), deg: pickedC.angleDeg })
     : !sel
@@ -1016,8 +1021,8 @@ function DrawCanvas() {
     : capPicked
       ? t("mod.gutters.draw.selCap")
       : "a" in sel
-      ? t(many ? "mod.gutters.draw.selRun" : "mod.gutters.draw.selRunOne", { len: fmtLen(runLengthIn(sel), ch.lenFormat), n: storyOf(sel.attrs.story) })
-      : t(many ? "mod.gutters.draw.selDsKind" : "mod.gutters.draw.selDsKindOne", { kind: t(`mod.gutters.attr.kind.${dsKindOf(sel.shape, sel.dsStyle).key}`).replace("\n", " "), size: dsSizeText(sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) });
+      ? t(many ? "mod.gutters.draw.selRun" : "mod.gutters.draw.selRunOne", { no: nos.run.get(sel.id) ?? 1, len: fmtLen(runLengthIn(sel), ch.lenFormat), n: storyOf(sel.attrs.story) })
+      : t(many ? "mod.gutters.draw.selDsKind" : "mod.gutters.draw.selDsKindOne", { no: nos.ds.get(sel.id) ?? 1, kind: t(`mod.gutters.attr.kind.${dsKindOf(sel.shape, sel.dsStyle).key}`).replace("\n", " "), size: dsSizeText(sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) });
   /** the picked downspout's kind icon on the bottom bar (#929): the kind seen at a glance, no colour */
   const selDsIcon = pickedC ? (pickedC.kind === "in" ? "cornerIn" : "cornerOut") : sel && !("a" in sel) ? dsKindOf(sel.shape, sel.dsStyle).icon : null;
 
@@ -1184,15 +1189,19 @@ function DrawCanvas() {
     ) : null;
   const photoN = m ? photosOf(store.db, m.id).length : 0;
   const mPhotos = m && mStored && (canSave || has()) ? <MeasurePhotos measurementId={m.id} testID="draw-photos" onRemoved={() => setPhotoSheet(false)} readOnly={!canSave} /> : null;
-  // spec 72 (#3300): one window per kind of part — its title in the sheet's head on the phone, on top of the side column wider
+  // spec 72 (#3300): one window per kind of part — its title in the sheet's head on the phone, on top of the side column wider;
+  // #4159: the numbers are the canvas's and the PDF's (canvas/partNo.ts)
   const selWin = !sel ? null : "a" in sel
-    ? partWindowFor("run", "part", { n: drawing.runs.findIndex((r) => r.id === sel.id) + 1 })
-    : partWindowFor("ds", "part", { n: drawing.downspouts.findIndex((d) => d.id === sel.id) + 1 });
+    ? partWindowFor("run", "part", { n: nos.run.get(sel.id) ?? 1 })
+    : partWindowFor("ds", "part", { n: nos.ds.get(sel.id) ?? 1 });
   // #4155 (founder 10.12: «сверху, где написано, допустим, gutter 1, должно быть написано, какой это стиль гаттера… и размер»): a gutter's
   // window is titled by its kind — «K-Style 5″»; «Gutter N» stays on the canvas and in the estimate
-  const selTitle = sel && "a" in sel
-    ? (sel.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`), s: sel.attrs.size }) : t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`))
-    : selWin ? partTitleText(t, selWin) : undefined;
+  const runKindText = (r: DrawnRun) => (r.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${r.attrs.profile as GutterProfile}`), s: r.attrs.size }) : t(`mod.gutters.attr.p.${r.attrs.profile as GutterProfile}`));
+  const selTitle = sel && "a" in sel ? runKindText(sel) : selWin ? partTitleText(t, selWin) : undefined;
+  // #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): under a downspout's title — its gutter as the
+  // canvas says it: the number, the kind, the length (design-review #4159: one thing in the title, its gutter in the line under it)
+  const selRun = sel && !("a" in sel) ? drawing.runs.find((r) => r.id === sel.runId) : undefined;
+  const dsOnRun = selRun ? t("mod.gutters.win.dsOn", { n: nos.run.get(selRun.id) ?? 1, kind: runKindText(selRun), len: fmtLen(runLengthIn(selRun), ch.lenFormat) }) : undefined;
   // #4154: the page «Вид gutter» of the picked line (behind «Сменить вид ›»): «‹ Назад» goes back to the window, the draft stays
   const [kindPage0, setKindPage] = useState(false);
   // the page is left when the pick changes or the window closes (code-review #4154 №1: on 390 «Закрыть» / ✕ / «Сохранить» keep the pick —
@@ -1215,7 +1224,7 @@ function DrawCanvas() {
           ) : null}
           {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} />}
       {canSave && !kindPage ? (
         <ToggleRow
           testID="attr-also-new"

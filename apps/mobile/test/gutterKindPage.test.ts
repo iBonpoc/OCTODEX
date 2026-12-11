@@ -12,7 +12,9 @@ describe("the gutter's window — kind as the title, the kind on a page (#4154, 
   it("С1. the title is «<profile> <size>″» — K-Style 5″", () => {
     expect(ru["mod.gutters.win.runKind"].replace("{p}", ru["mod.gutters.attr.p.k"]).replace("{s}", "5")).toBe("K-Style 5″");
     expect(en["mod.gutters.win.runKind"].replace("{p}", en["mod.gutters.attr.p.fascia"]).replace("{s}", "6")).toBe("Fascia 6″");
-    expect(screen).toContain('sel.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`), s: sel.attrs.size })');
+    // #4159: the kind's words are one helper — the window's title and the downspout's «Gutter № 2 · K-Style 5″ · …» say it alike
+    expect(screen).toContain('r.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${r.attrs.profile as GutterProfile}`), s: r.attrs.size })');
+    expect(screen).toContain('const selTitle = sel && "a" in sel ? runKindText(sel)');
   });
   it("С1. a drawn line: «Сменить вид ›» in place of the tiles; the «Для новых» windows and a new drawing keep the tiles (no onKind there)", () => {
     expect(panel).toMatch(/onKind && !forNew \? \(/);

@@ -68,7 +68,7 @@ exports.run = async (h) => {
   const end = cap.sort((a, c) => c[0] - a[0])[0];
   await stroke(end, [end[0], end[1] + (y1 - y0)]);
   await typeLength(10, 0, "1/8");
-  await waitFor(async () => (await p.getByTestId("draw-svg").first().locator("text").evaluateAll((ts) => ts.map((t) => t.textContent))).some((t) => /^10′ 1\/8″/.test(t || "")), "the label to 1/8″ in digits: «10′ 1/8″» (#3974)");
+  await waitFor(async () => (await p.getByTestId("draw-svg").first().locator("text").evaluateAll((ts) => ts.map((t) => t.textContent))).some((t) => /^№\s\d+ · 10′ 1\/8″/.test(t || "")), "the label to 1/8″ in digits: «10′ 1/8″» (#3974)");
 
   // a tap on the corner
   const corner = await p.getByTestId("draw-svg").first().locator('[id^="c:"]').boundingBox();
