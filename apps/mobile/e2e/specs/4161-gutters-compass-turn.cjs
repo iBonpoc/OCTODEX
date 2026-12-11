@@ -6,6 +6,7 @@
  * - after each press the whole drawing is on the canvas — its marks and its labels (lengths, «AAA», degrees) inside the canvas, under the
  *   header (both reviewers 11.12: the labels beside an upright gutter were cut by the edge);
  * - one toast for the series of presses, not a stack (both reviewers 11.12);
+ * - nothing of the drawing in the compass's corner: within 48 px left of it or below it (#4244);
  * - the turn is the view's only: the stored drawing is the same.
  * Finds things by testID; waits on what it checks.
  */
@@ -61,6 +62,16 @@ exports.run = async (h) => {
         .filter((r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < top - 1 || r.bottom > box.bottom + 1).length;
     });
     h.expect(out === 0, `${side} on top: the whole drawing is on the canvas, labels too (${out} out)`);
+    // #4244: nothing of the drawing in the compass's corner — the margin a cover has (16) and the labels' room (32), as the fit keeps
+    const under = await p.evaluate(() => {
+      const n = [...document.querySelectorAll('[data-testid="draw-north"]')].find((e) => e.getClientRects().length > 0)?.getBoundingClientRect();
+      if (!n) return -1;
+      const g = 48;
+      return [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"], [data-testid="draw-svg"] [id^="cap-"], [data-testid="draw-svg"] [id^="lbl-"], [data-testid="draw-svg"] line:not([id^=halo])')]
+        .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0)
+        .filter((r) => r.right >= n.left - g && r.top <= n.bottom + g).length;
+    });
+    h.expect(under === 0, `${side} on top: nothing of the drawing under the compass (${under})`);
     const toasts = await p.evaluate(() => [...document.querySelectorAll('[data-testid="toast"]')].filter((e) => e.getClientRects().length > 0 && /Сверху:/.test(e.textContent || "")).length);
     h.expect(toasts === 1, `${side} on top: one toast «Сверху: …», not a stack (${toasts})`);
     await h.shot(`top-${side === "восток" ? "e" : side === "юг" ? "s" : side === "запад" ? "w" : "n"}`);

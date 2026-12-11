@@ -39,7 +39,7 @@ import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { fillStyle } from "@/ui/fill";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
-import { fitTurned, labelTurnDeg, toInner, toOuter, turned, turnPad } from "../canvas/outerTurn";
+import { fitTurned, hitsBox, labelTurnDeg, toInner, toOuter, turned, turnPad, type FitLabel, type ScreenBox } from "../canvas/outerTurn";
 import { fitLabels } from "../canvas/fitLabels";
 import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
@@ -445,8 +445,8 @@ function DrawCanvas() {
       // room for the labels, which stay level on a turned canvas (both reviewers 11.12: «№ 1 · 34′ 11″» beside an upright gutter was
       // cut by the edge): each label counted where it stands — its point, its offset, its box (#4243: the widest one on every side made
       // north up on 390 half the size of the opening's fit) — inside the canvas's own insets
-      const m = freeInsets();
-      setView(fitTurned(d.runs.flatMap((r) => [r.a, r.b]), s, m, end, scene ? fitLabels(scene, d, viewNow) : []));
+      const pts = d.runs.flatMap((r) => [r.a, r.b]), ls = scene ? fitLabels(scene, d, viewNow) : [];
+      setView(clearOfCompass((m) => fitTurned(pts, s, m, end, ls), pts, ls, end, s));
     }
     if (moves) {
       live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
@@ -523,7 +523,22 @@ function DrawCanvas() {
     const e = (x: number) => (x > 0 ? x + space[4] : 0);
     return { t: e(c.t) + g, r: e(c.r) + g, b: e(c.b) + g, l: e(c.l) + g };
   }, []);
-  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => fitView(d.runs.flatMap((r) => [r.a, r.b]), s, freeInsets()), [freeInsets]);
+  /** #4244: where the compass stands on the canvas (its own layout, screen px; none — not shown yet) */
+  const [compassAt, setCompassAt] = useState<ScreenBox | null>(null);
+  /** a fit kept clear of the compass (#4244): done as always, and again with the top below the compass only when a line or a label comes
+   *  into its corner — with the margin the header has (a cover + space[4], + the labels' room space[8], `freeInsets`); an empty corner costs nothing */
+  const clearOfCompass = useCallback(
+    (made: (m: Insets) => PlanView, pts: readonly (readonly [number, number])[], labels: readonly FitLabel[], th: number, s: { w: number; h: number }): PlanView => {
+      const m = freeInsets();
+      const v = made(m);
+      if (!compassAt || !pts.length) return v;
+      const g = space[4] + space[8];
+      const corner = { x0: compassAt.x0 - g, y0: 0, x1: s.w, y1: compassAt.y1 + g };
+      return hitsBox(pts, labels, v, th, s, corner) ? made({ ...m, t: Math.max(m.t, compassAt.y1 + g) }) : v;
+    },
+    [freeInsets, compassAt],
+  );
+  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => { const pts = d.runs.flatMap((r) => [r.a, r.b]); return clearOfCompass((m) => fitView(pts, s, m), pts, [], 0, s); }, [clearOfCompass]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -2234,7 +2249,7 @@ function DrawCanvas() {
           A compass (#4101, founder 10.12: «должен быть компас. Такой, как в картах»): its needle turns with the view (`live.r`, the same
           value that turns the layer) and points to the drawing's north */}
       {drawing.runs.length ? (
-        <View pointerEvents="box-none" style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
+        <View pointerEvents="box-none" onLayout={(e) => { const l = e.nativeEvent.layout; setCompassAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }} style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
           <View testID="draw-north"><IconButton
             icon="compass"
             iconTurn={live.r}
