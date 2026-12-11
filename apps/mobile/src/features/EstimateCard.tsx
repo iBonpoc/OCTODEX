@@ -402,10 +402,14 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const main: MainAction | undefined =
     onSign && countersign && step?.testID === "est-countersign-main" ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : step;
   // a second step goes into «⋯» on an object: «Подписать здесь» — the client is beside you
-  const signSecond: MainAction | undefined = signHere && !onSign && canCountersign(db, db.me) ? { label: t("proto.est.second.signHere"), onPress: () => setSection("sign"), testID: "est-sign-here" } : undefined;
+  // #4093 п.б (founder 11.12: «нигде нет места, где я могу поставить подпись»): on an unsigned estimate «Подписать здесь» always
+  // stands; when it cannot be done yet it is grey with the reason under the pair — no right to sign contracts, a draft only the
+  // office sends first, lines without a price (#4134) — never hidden
+  const signWhy = !signHere ? undefined : !canCountersign(db, db.me) ? t("est.countersign.noRightOnSite") : !canSignDraftOnSite(store.role, e.status) ? t("est.signOnSite.afterSend") : undefined;
+  const signSecond: MainAction | undefined = signHere && !onSign ? { label: t("proto.est.second.signHere"), onPress: () => setSection("sign"), testID: "est-sign-here" } : undefined;
   // #4015 PR 5: on «Подпись на месте» the pair keeps its two cells (on 390 a column — one leaving would move the strip by a row,
   // #2363): the second there leads back to «Смета»
-  const second: MainAction | undefined = signSecond ?? (onSign && signHere && canCountersign(db, db.me) ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : undefined);
+  const second: MainAction | undefined = signSecond ?? (onSign && signHere ? { label: t("proto.est.sec.doc"), onPress: () => setSection("doc"), testID: "est-sign-back" } : undefined);
 
   const who = customer?.name ?? "";
   const of = (what: string) => (who ? t("proto.money.actOf", { what, who }) : what);
@@ -428,7 +432,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     />
   ) : null;
   const moreList: MoreAction = [
-    ...actions.map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
+    // #4093 п.б (founder 11.12: «кнопка PDF у нас почему-то где-то в жопе»): the PDF is the summary's round «PDF», not in «⋯»
+    ...actions.filter((x) => x.key !== "pdf").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
     // DS §12.13.0 part 3: the e-mail is not in the head — the phone's own mail app to the client, from «⋯»
     ...(mail ? [{ key: "mailClient", label: t("cl6.writeMail"), icon: "mail" as const, testID: "est-client-mail" }] : []),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
@@ -490,14 +495,23 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const held = !!np && np.all > 0;
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
   const heldStep = (id: string) => held && (id === "est-send" || id === "est-sign-here");
+  // #4093 п.б: no step of its own (a draft the office sends, on the technician's phone) — «Подписать здесь» takes the step's place
+  // (quiet, greyed with its reason): it is never hidden on an unsigned estimate
+  const headMain = main ?? signSecond;
+  const headSecond = main ? second : undefined;
+  const signShownGrey = [headMain, headSecond].some((x) => x?.testID === "est-sign-here") && (!!signWhy || heldStep("est-sign-here"));
   const summary = (
     <HeadSummary
       testID="est-summary"
       label={t("ue.total")}
       figure={shown?.kind === "noPrice" ? t("est.np.total") : money(e.totalCents)}
       note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, e.depositCents && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
-      main={main ? { label: main.label, onPress: main.onPress, testID: main.testID, idle: heldStep(main.testID) } : null}
-      second={second ? { label: second.label, onPress: second.onPress, testID: second.testID, disabled: heldStep(second.testID) } : null}
+      main={headMain ? { label: headMain.label, onPress: headMain.onPress, testID: headMain.testID, idle: heldStep(headMain.testID), disabled: headMain.testID === "est-sign-here" && !!signWhy, outline: headMain.testID === "est-sign-here" } : null}
+      second={headSecond ? { label: headSecond.label, onPress: headSecond.onPress, testID: headSecond.testID, disabled: heldStep(headSecond.testID) || (headSecond.testID === "est-sign-here" && !!signWhy) } : null}
+      // the greyed «Подписать здесь» says why under the pair (#4093 п.б)
+      reason={signShownGrey ? (signWhy ?? t("pdf4093.signNoPrice")) : undefined}
+      // #4093 п.б: the PDF — a round «PDF» at the pair's end, the same before and after the signature (the signed one carries it)
+      square={universal ? { icon: "invoice", a11y: t("ue.pdf"), onPress: () => pdf(), testID: "est-pdf" } : null}
       filledBelow={onSign}
       // the second is «Подписать здесь» on «Смета» and «Смета» on «Подпись на месте»: one layout for both, the strip stands still
       layoutLabels={signHere ? [t("proto.est.second.signHere"), t("proto.est.sec.doc")] : undefined}

@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { layout, space } from "@octo/design-tokens";
 import { useDevice } from "@/theme/ThemeProvider";
+import { IconButton } from "./controls";
 import { ButtonPair } from "./pairs";
 import { T, type IconKey } from "./primitives";
 import type { IconAction } from "./templates/types";
@@ -30,6 +31,7 @@ export function HeadSummary({
   layoutLabels,
   square,
   pairTestID,
+  reason,
   testID,
 }: {
   label?: string;
@@ -43,10 +45,12 @@ export function HeadSummary({
   /** the round icon at the pair's end (drawn only with a step) */
   square?: IconAction | null;
   pairTestID?: string;
+  /** #4093 п.б: why a greyed step cannot be done yet — one quiet line under the pair (DS §4 «причина шага рядом с кнопкой — до 2 строк») */
+  reason?: string;
   testID: string;
 }) {
   const { wide } = useDevice();
-  const parts = headSummaryParts({ figure, main, second, filledBelow });
+  const parts = headSummaryParts({ figure, main, second, filledBelow, square: !!square });
   const pairMax = summaryPairMax({ wide, plate: parts.plate, formMax: layout.formMax });
   if (!parts.shown) return null;
   const body = (
@@ -84,6 +88,18 @@ export function HeadSummary({
             equal={parts.equal}
             testID={pairTestID}
           />
+          </View>
+        ) : square ? (
+          // #4093 п.б: no step left — the square alone at the row's end (the document's «PDF»), where it stood beside the step
+          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+            <IconButton icon={square.icon} label={square.a11y} onPress={square.onPress} testID={square.testID} />
+          </View>
+        ) : null}
+        {reason && main ? (
+          <View testID={`${testID}-reason`}>
+            <T v="caption" tone="mut" numberOfLines={2}>
+              {reason}
+            </T>
           </View>
         ) : null}
       </View>
