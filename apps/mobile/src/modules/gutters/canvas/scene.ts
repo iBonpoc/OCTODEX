@@ -123,6 +123,8 @@ export interface SceneDs {
   text: string;
   /** the mark's shape by the downspout's kind (#4157): a square or a disc, ribbed or plain */
   kind: DsMarkKind;
+  /** its gutter runs more across the screen than up it: a ribbed square's notches go where the gutter's line does not cover them */
+  alongX: boolean;
   /** just put: the mark blinks (founder 08.11) — the painter hides it on the off beat */
   dim?: boolean;
   /** picked up by a hold or being dragged (#1272) */
@@ -264,6 +266,8 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       // (a whole gutter is put nowhere: no «place to put» rings on the others' ends, design-reviewer #4099)
     };
   });
+  /** a gutter runs more across the screen than up it (the view may turn the plan) */
+  const alongScreenX = (v: View, a: P, b: P) => { const [p, q] = [toScreen(v, a), toScreen(v, b)]; return Math.abs(q[0] - p[0]) >= Math.abs(q[1] - p[1]); };
   const ds: SceneDs[] = [];
   for (const s of d.downspouts) {
     const r = byId.get(s.runId);
@@ -271,7 +275,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     // atIn is along the run's length (typed wins over drawn, geometry.ts)
     const t = Math.min(1, Math.max(0, s.atIn / (runLengthIn(r) || 1)));
     const at: P = [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t];
-    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), selected: s.id === o.selected, text: o.dsText(ds.length + 1), kind: dsMarkKind(s.shape, s.dsStyle), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
+    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), selected: s.id === o.selected, text: o.dsText(ds.length + 1), kind: dsMarkKind(s.shape, s.dsStyle), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
   }
   const h = Math.ceil(o.fontSize * 1.4);
   const manyStories = new Set(runs.map((r) => r.story)).size > 1;

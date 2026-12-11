@@ -34,6 +34,12 @@ describe("the mark of a downspout by its kind (#4157)", () => {
     // a ribbed square has a notch on the left and the right side: in, along, out on each side (h v h), none on a plain one
     expect((ds[1]!.match(/[hv]/g) ?? []).length).toBe(6);
     expect((ds[0]!.match(/[hv]/g) ?? []).length).toBe(0);
+    // a gutter across the screen: the notches go on the top and the bottom (its line enters the left and the right side and filled them)
+    const across = dsMarkPath("rectRibbed", 100, 50, r, true);
+    expect(across).not.toBe(ds[1]);
+    expect(across).toMatch(/^M[\d.]+ [\d.]+H[\d.]+v[\d.]+h/); // the top side dips in at once
+    expect(ds[1]).toMatch(/^M[\d.]+ [\d.]+H[\d.]+Q/); // up the screen: the top side is straight
+    expect(dsMarkPath("rectPlain", 100, 50, r, true)).toBe(ds[0]);
     // a plain disc is the radius exactly
     expect(nums(ds[2]!).slice(0, 4)).toEqual([88, 50, 12, 12]);
   });
@@ -46,7 +52,7 @@ describe("the mark of a downspout by its kind (#4157)", () => {
   });
   it("С3. the canvas draws the mark by the scene's kind, findable by id `ds-<id>`; the PDF drawing marks the kind as well", () => {
     const painter = src("src/modules/gutters/canvas/SvgPainter.tsx");
-    expect(painter).toContain("dsMarkPath(d.kind");
+    expect(painter).toContain("dsMarkPath(d.kind, x, y, r, d.alongX)");
     expect(painter).toMatch(/id=\{`ds-\$\{d\.id\}`\}/);
     const scene = src("src/modules/gutters/canvas/scene.ts");
     expect(scene).toContain("kind: dsMarkKind(s.shape, s.dsStyle)");

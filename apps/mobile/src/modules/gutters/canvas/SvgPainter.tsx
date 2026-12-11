@@ -35,7 +35,7 @@ const DsMark = memo(function DsMark({ d, color, fill, halo, tr = 0 }: { d: Scene
   const r = d.lifted ? DS_MARK_R * drawing.liftScale : DS_MARK_R; // picked up (#1272): the mark itself is bigger
   return (
     <G id={`ds-${d.id}`}>
-      <Path id={`mark-${d.id}`} d={dsMarkPath(d.kind, x, y, r)} fill={d.dim ? fill : color} stroke={d.selected || d.dim || d.lifted ? halo : fill} strokeWidth={d.selected || d.dim || d.lifted ? drawing.labelGap : drawing.runW / 2} strokeLinejoin="round" />
+      <Path id={`mark-${d.id}`} d={dsMarkPath(d.kind, x, y, r, d.alongX)} fill={d.dim ? fill : color} stroke={d.selected || d.dim || d.lifted ? halo : fill} strokeWidth={d.selected || d.dim || d.lifted ? drawing.labelGap : drawing.runW / 2} strokeLinejoin="round" />
       {/* «D1» inside (founder 08.11): the number, not an arrow */}
       <SvgText x={x} y={y + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={d.dim ? color : fill} textAnchor="middle" transform={tr ? `rotate(${tr} ${x} ${y})` : undefined}>
         {d.text}

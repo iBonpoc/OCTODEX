@@ -48,19 +48,28 @@ export function teethPoints(cx: number, cy: number, r: number): [number, number]
   return out;
 }
 
-/** the SVG path of the mark centred at (cx, cy) with the radius r */
-export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number): string {
+/**
+ * The SVG path of the mark centred at (cx, cy) with the radius r. `alongX` — the gutter runs more across than up the screen: the notches
+ * of a ribbed square go on the top and the bottom, the sides the gutter does not enter (on the left and the right the gutter's own line
+ * filled them — the 820 shots of #4157, the crm-review's risk); a gutter up the screen — on the left and the right.
+ */
+export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, alongX = false): string {
   if (kind === "roundPlain") return `M${n(cx - r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`;
   if (kind === "roundRibbed") return "M" + teethPoints(cx, cy, r).map(([x, y]) => `${x} ${y}`).join("L") + "Z";
   const R = r * SQUARE;
   const q = R * SQUARE_ROUND;
   const [x0, x1, y0, y1] = [cx - R, cx + R, cy - R, cy + R];
-  // right side going down and left side going up: a notch in the middle of each when ribbed
-  const right = kind === "rectRibbed" ? `V${n(cy - R * NOTCH_HALF)}h${n(-R * NOTCH_DEPTH)}v${n(2 * R * NOTCH_HALF)}h${n(R * NOTCH_DEPTH)}` : "";
-  const left = kind === "rectRibbed" ? `V${n(cy + R * NOTCH_HALF)}h${n(R * NOTCH_DEPTH)}v${n(-2 * R * NOTCH_HALF)}h${n(-R * NOTCH_DEPTH)}` : "";
+  const rib = kind === "rectRibbed";
+  const d = R * NOTCH_DEPTH;
+  const h = R * NOTCH_HALF;
+  // clockwise from the top-left: top (→), right (↓), bottom (←), left (↑); a notch in the middle of a side goes inwards
+  const top = rib && alongX ? `H${n(cx - h)}v${n(d)}h${n(2 * h)}v${n(-d)}` : "";
+  const right = rib && !alongX ? `V${n(cy - h)}h${n(-d)}v${n(2 * h)}h${n(d)}` : "";
+  const bottom = rib && alongX ? `H${n(cx + h)}v${n(-d)}h${n(-2 * h)}v${n(d)}` : "";
+  const left = rib && !alongX ? `V${n(cy + h)}h${n(d)}v${n(-2 * h)}h${n(-d)}` : "";
   return (
-    `M${n(x0 + q)} ${n(y0)}H${n(x1 - q)}Q${n(x1)} ${n(y0)} ${n(x1)} ${n(y0 + q)}${right}V${n(y1 - q)}` +
-    `Q${n(x1)} ${n(y1)} ${n(x1 - q)} ${n(y1)}H${n(x0 + q)}Q${n(x0)} ${n(y1)} ${n(x0)} ${n(y1 - q)}${left}V${n(y0 + q)}` +
+    `M${n(x0 + q)} ${n(y0)}${top}H${n(x1 - q)}Q${n(x1)} ${n(y0)} ${n(x1)} ${n(y0 + q)}${right}V${n(y1 - q)}` +
+    `Q${n(x1)} ${n(y1)} ${n(x1 - q)} ${n(y1)}${bottom}H${n(x0 + q)}Q${n(x0)} ${n(y1)} ${n(x0)} ${n(y1 - q)}${left}V${n(y0 + q)}` +
     `Q${n(x0)} ${n(y0)} ${n(x0 + q)} ${n(y0)}Z`
   );
 }
