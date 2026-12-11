@@ -272,7 +272,8 @@ async function tilesEven(p, id) {
  */
 async function pairFits(p, a, b) {
   return p.evaluate(([x, y]) => {
-    const btn = (id) => [...document.querySelectorAll(`[data-testid="${id}-button"]`)].find((e) => e.getClientRects().length > 0);
+    // a menu field's button, or a typed field's input (#4158: «Этаж · Своя высота» in one row)
+    const btn = (id) => [...document.querySelectorAll(`[data-testid="${id}-button"], [data-testid="${id}"] input`)].find((e) => e.getClientRects().length > 0);
     const A = btn(x), B = btn(y);
     if (!A || !B) return `${x} · ${y}: a field is missing`;
     const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
@@ -291,18 +292,21 @@ async function pairFits(p, a, b) {
  * new drawing keep them in sight). A field of that page is asked for — the page is opened; another field of the window — the page is left
  * («‹ Назад»: the sheet's head on 390, the column's own on 820/1280). Nothing to do when the field is in sight already.
  */
-const KIND_FIELDS = new Set(["attr-profile", "attr-size"]);
+/** the fields on a page behind «Сменить вид ›»: a gutter's (#4154) and a downspout's (#4158) — the row that opens it, the page */
+const KIND_PAGES = { "attr-profile": ["attr-kind-open", "attr-kind-page"], "attr-size": ["attr-kind-open", "attr-kind-page"], "attr-ds-kind": ["attr-ds-kind-open", "attr-ds-kind-page"], "attr-ds-size": ["attr-ds-kind-open", "attr-ds-kind-page"] };
+const KIND_FIELDS = new Set(Object.keys(KIND_PAGES));
 async function kindFor(p, id) {
   const seen = (x) => p.evaluate((t) => [...document.querySelectorAll(`[data-testid="${t}"]`)].some((e) => e.getClientRects().length > 0), x);
   if (await seen(id)) return;
-  const onPage = await seen("attr-kind-page");
-  if (KIND_FIELDS.has(id) && !onPage && (await seen("attr-kind-open"))) {
-    await p.getByTestId("attr-kind-open").locator("visible=true").first().getByRole("button").click();
-    await p.getByTestId("attr-kind-page").locator("visible=true").first().waitFor({ timeout: 5000 });
-  } else if (!KIND_FIELDS.has(id) && onPage) {
+  const page = (await seen("attr-kind-page")) ? "attr-kind-page" : (await seen("attr-ds-kind-page")) ? "attr-ds-kind-page" : null;
+  const [openId, pageId] = KIND_PAGES[id] ?? [];
+  if (KIND_FIELDS.has(id) && !page && (await seen(openId))) {
+    await p.getByTestId(openId).locator("visible=true").first().getByRole("button").click();
+    await p.getByTestId(pageId).locator("visible=true").first().waitFor({ timeout: 5000 });
+  } else if (!KIND_FIELDS.has(id) && page) {
     const col = p.getByTestId("attr-kind-back").locator("visible=true");
     await ((await col.count()) ? col.first().getByRole("button") : p.getByTestId("sheet-panel").locator("visible=true").last().getByRole("button", { name: /^(Назад|Back|Atrás)$/ }).first()).click();
-    await p.getByTestId("attr-kind-page").locator("visible=true").first().waitFor({ state: "hidden", timeout: 5000 });
+    await p.getByTestId(page).locator("visible=true").first().waitFor({ state: "hidden", timeout: 5000 });
     // the window is laid out anew: a field under «Ещё» — «Ещё» unfolded again
     if (!(await seen(id)) && (await seen("attr-more")) && !(await seen("attr-more-open"))) await openAttrMore(p);
   }
@@ -399,6 +403,8 @@ async function pickDsKind(p, key) {
   await p.getByTestId("attr-panel").locator("visible=true").first().waitFor({ timeout: 5000 });
   if (await p.getByTestId("attr-ds-more").locator("visible=true").count()) await dsMore(p); // spec 72 §4: just set down — unfold first
   await pickAttr(p, "attr-ds-kind", key); // tiles (#2980): pickAttr waits until the tile is checked
+  // #4158: a drawn downspout's kind is on «Вид downspout» — back in the window, where the spec goes on
+  if (await p.getByTestId("attr-ds-kind-page").locator("visible=true").count()) await kindFor(p, "attr-bottom");
 }
 
 // «Отменить» of a toast (DS, #2086): the word ignores a tap until it is armed (`aria-busy` false, motion.toastArmMs after the toast
@@ -503,10 +509,11 @@ async function autoEstimateOf(p, mid, edit = true) {
  */
 async function dsMore(p) {
   const more = p.getByTestId("attr-ds-more").locator("visible=true");
-  const kind = p.getByTestId("attr-ds-kind").locator("visible=true");
-  await p.waitForFunction(() => ["attr-ds-more", "attr-ds-kind"].some((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getClientRects().length > 0)), null, { timeout: 8000 });
+  // the full window: «Сменить вид ›» of a drawn one (#4158), or the kind's tiles of the «Новые downspout» window
+  const full = ["attr-ds-kind-open", "attr-ds-kind"];
+  await p.waitForFunction((ids) => ids.some((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getClientRects().length > 0)), ["attr-ds-more", ...full], { timeout: 8000 });
   if (await more.count()) await more.first().getByRole("button").click();
-  await kind.first().waitFor({ timeout: 5000 });
+  await p.waitForFunction((ids) => ids.some((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getClientRects().length > 0)), full, { timeout: 5000 });
 }
 
 /**

@@ -8,7 +8,7 @@
  * - «Назад» takes the last pick back.
  * No fixed pauses: it waits on what it checks.
  */
-const { skipLength, pickAttr, attrKeys, attrChosen, attrClose, winSave, tilesEven, pairFits, openAttrMore, enableGutters, dsMore, DS_MARK } = require("../gutters.cjs");
+const { skipLength, pickAttr, attrKeys, attrChosen, attrClose, winSave, tilesEven, pairFits, openAttrMore, enableGutters, dsMore, kindFor, DS_MARK } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -61,7 +61,8 @@ exports.run = async (h) => {
   await markIs(/^M[^hva]*Q[^hva]*Z$/, "rectPlain");
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await dsMore(p); // spec 72 §4 (#3300): set down — the height only; «Ещё свойства ›» unfolds the kind and the rest
-  await tid("attr-ds-kind").waitFor({ timeout: 5000 }); // on top, every width (#2412 G1)
+  await kindFor(p, "attr-ds-kind"); // #4158: on «Вид downspout» behind «Сменить вид ›», every width
+  await tid("attr-ds-kind").waitFor({ timeout: 5000 });
   const kinds = await attrKeys(p, "attr-ds-kind");
   h.expect(["rectPlain", "rectRibbed", "roundPlain", "roundRibbed"].every((k) => kinds.includes(k)) && kinds.length === 4, `the menu has the four kinds (${kinds.join(",")})`);
   h.expect((await attrChosen(p, "attr-ds-kind")) === "rectPlain", "the smooth rectangular one is picked by default");
@@ -90,7 +91,7 @@ exports.run = async (h) => {
   // #3051: the tiles are one width and height, in one row; the pairs stand in one line, nothing cut — with the longest words
   { const bad = await tilesEven(p, "attr-ds-kind"); h.expect(bad === "", `the kind tiles are even (${bad})`); }
   await pickAttr(p, "attr-head", "conductor"); // «Leader head» — the longest top
-  { const bad = await pairFits(p, "attr-ds-size", "attr-ds-story"); h.expect(bad === "", `size · storey in one line (${bad || "ok"})`); }
+  { const bad = await pairFits(p, "attr-ds-story", "attr-ds-length"); h.expect(bad === "", `storey · own height in one line (#4158) (${bad || "ok"})`); }
   // every bottom beside the longest top: none is cut
   for (const key of await attrKeys(p, "attr-bottom")) {
     await pickAttr(p, "attr-bottom", key);

@@ -62,7 +62,7 @@ import { haptics } from "@/ui/haptics";
 import { SAVE_ICON, markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
-import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
+import { AttrBody, CornerMethodPick, DsAttrsView, DsKindPage, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
 import { QuickLength } from "./LengthBody";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
 import { useConfirm } from "@/ui/confirmDialog";
@@ -1198,11 +1198,13 @@ function DrawCanvas() {
   // the page is left when the pick changes or the window closes (code-review #4154 №1: on 390 «Закрыть» / ✕ / «Сохранить» keep the pick —
   // the window opened again must open on itself, not on the page); a downspout picked never shows it, not even for a frame (№3)
   useEffect(() => setKindPage(false), [selected, sheet]);
-  const kindPage = kindPage0 && !!sel && "a" in sel;
-  const kindTitle = t("mod.gutters.win.kindTitle");
+  // #4158: a downspout has its page «Вид downspout» too (its kind and size behind «Сменить вид ›»); the short window right after it is
+  // set down (`dsBrief`) has none
+  const kindPage = kindPage0 && !!sel && ("a" in sel || dsBrief !== sel.id);
+  const kindTitle = t(sel && !("a" in sel) ? "mod.gutters.win.kindTitleDs" : "mod.gutters.win.kindTitle");
   const attrs = !sel ? null : (
     <>
-      {"a" in sel && kindPage ? (
+      {kindPage ? (
         <>
           {/* 820/1280: the column has no sheet head — the page's own «‹ Назад» and title on top of it (design-review #4154 №4) */}
           {wide ? (
@@ -1211,9 +1213,9 @@ function DrawCanvas() {
               <T v="heading" w="semibold">{kindTitle}</T>
             </View>
           ) : null}
-          <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} />
+          {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} />}
       {canSave && !kindPage ? (
         <ToggleRow
           testID="attr-also-new"
