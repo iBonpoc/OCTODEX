@@ -4021,6 +4021,11 @@ export const es: Dict = {
   "mod.gutters.attr.pull": "arrastre la regla: el largo está bajo la marca",
   "mod.gutters.attr.lineLen": "línea · {len}",
   "mod.gutters.win.run": "Gutter {n}",
+  // #4154, #4155: the part window — titled by its kind, the kind on a page of its own
+  "mod.gutters.win.runKind": "{p} {s}″",
+  "mod.gutters.win.kindOpen": "Cambiar el tipo",
+  "mod.gutters.win.kindTitle": "Tipo de gutter",
+  "mod.gutters.win.kindHint": "Solo esta línea. Otro perfil toma su tamaño y colgador habituales.",
   "mod.gutters.win.ds": "Downspout {n}",
   "mod.gutters.win.corner": "Corner {n}",
   "mod.gutters.win.end": "Gutter end · {s}",

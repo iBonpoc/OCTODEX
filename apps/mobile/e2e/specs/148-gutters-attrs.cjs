@@ -77,10 +77,11 @@ exports.run = async (h) => {
 
   // the run
   await openAttrs();
-  // #2412 G1 (every width): the tape, Размер · Цвет · Этаж, the profile on top; the hanger, material, gauge, roof edge under «Ещё»
-  for (const id of ["attr-story", "attr-size", "attr-color", "attr-length", "attr-profile"]) h.expect((await tid(id).count()) === 1, `${id} on top`);
-  for (const id of ["attr-size", "attr-color", "attr-story"]) h.expect((await tid(`${id}-button`).count()) === 1, `${id} is a field (no chips)`);
-  h.expect((await tid("attr-profile-k").count()) === 1 && (await tid("attr-profile-button").count()) === 0, "the profile: tiles with icons (#2986)");
+  // #2412 G1 (every width): the tape, Этаж · Цвет on top; #4154: the profile and the size on the page behind «Сменить вид ›»; the hanger,
+  // material, gauge, roof edge under «Ещё»
+  for (const id of ["attr-story", "attr-color", "attr-length", "attr-kind-open"]) h.expect((await tid(id).count()) === 1, `${id} on top`);
+  for (const id of ["attr-profile", "attr-size"]) h.expect((await tid(id).count()) === 0, `#4154: ${id} not in sight — it is on the page «Вид gutter»`);
+  for (const id of ["attr-color", "attr-story"]) h.expect((await tid(`${id}-button`).count()) === 1, `${id} is a field (no chips)`);
   h.expect((await tid("attr-finish").count()) === 0, "no separate painted / bare: «Без покраски» is a colour (founder 09.11)");
   h.expect((await tid("attr-hanger").count()) === 0 && (await tid("attr-mount").count()) === 0, "hangers and the roof edge under «Ещё»");
   h.expect((await tid("attr-more").count()) === 1, "one «Ещё», closed");
@@ -89,6 +90,8 @@ exports.run = async (h) => {
   for (const id of ["attr-hanger", "attr-material", "attr-mount"]) h.expect((await tid(id).count()) === 1, `«Ещё»: ${id}`);
   h.expect((await tid("attr-length-reset").count()) === 0, "a drawn length: no «По рисунку» (П20.16: the accuracy is the drawing's, not a line's)");
   h.expect((await chosen("attr-profile")) === "K-Style", "K-Style by default");
+  // #4154: on the page «Вид gutter» — the profile tiles with icons (#2986), «only this line»
+  h.expect((await tid("attr-profile-k").count()) === 1 && (await tid("attr-profile-button").count()) === 0, "the profile: tiles with icons (#2986)");
   await choose("attr-profile", "half_round");
   await waitFor(async () => (await chosen("attr-profile")) === "Half Round", "Half Round picked (the supplier's name, #2979)");
   h.expect((await chosen("attr-size")) === "5″", "the size follows: 5″");
@@ -97,8 +100,8 @@ exports.run = async (h) => {
   await waitFor(async () => (await chosen("attr-color")) === "Brown", "brown picked");
   await h.shot("run");
 
-  // spec 72 С1 (#3300): the title «Gutter N» — the sheet's head on the phone, on top of the side column wider
-  h.expect(/^Gutter \d+$/.test((await tid(wide ? "attr-title" : "sheet-title").innerText()).trim()), "the window's title is «Gutter N»");
+  // spec 72 С1 (#3300), #4155: the title is the gutter's kind «K-Style 5″» — the sheet's head on the phone, on top of the side column wider
+  h.expect(/^(K-Style|Half Round|Fascia|Box|Euro) \S+″$/.test((await tid(wide ? "attr-title" : "sheet-title").innerText()).trim()), "#4155: the window's title is its kind («Half Round 5″»)");
   // a bad tape changes nothing
   await tid("attr-length-in").locator("input").fill("12"); // inches first: a valid foot typed first is a length already (v43: read at once)
   await tid("attr-length-ft").locator("input").fill("25");

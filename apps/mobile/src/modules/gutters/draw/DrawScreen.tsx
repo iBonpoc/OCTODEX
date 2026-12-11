@@ -52,7 +52,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -62,7 +62,7 @@ import { haptics } from "@/ui/haptics";
 import { SAVE_ICON, markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
-import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, WinButtons, type RunCorner } from "./AttrPanel";
+import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
 import { QuickLength } from "./LengthBody";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
 import { useConfirm } from "@/ui/confirmDialog";
@@ -1188,11 +1188,33 @@ function DrawCanvas() {
   const selWin = !sel ? null : "a" in sel
     ? partWindowFor("run", "part", { n: drawing.runs.findIndex((r) => r.id === sel.id) + 1 })
     : partWindowFor("ds", "part", { n: drawing.downspouts.findIndex((d) => d.id === sel.id) + 1 });
-  const selTitle = selWin ? partTitleText(t, selWin) : undefined;
+  // #4155 (founder 10.12: «сверху, где написано, допустим, gutter 1, должно быть написано, какой это стиль гаттера… и размер»): a gutter's
+  // window is titled by its kind — «K-Style 5″»; «Gutter N» stays on the canvas and in the estimate
+  const selTitle = sel && "a" in sel
+    ? (sel.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`), s: sel.attrs.size }) : t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`))
+    : selWin ? partTitleText(t, selWin) : undefined;
+  // #4154: the page «Вид gutter» of the picked line (behind «Сменить вид ›»): «‹ Назад» goes back to the window, the draft stays
+  const [kindPage0, setKindPage] = useState(false);
+  // the page is left when the pick changes or the window closes (code-review #4154 №1: on 390 «Закрыть» / ✕ / «Сохранить» keep the pick —
+  // the window opened again must open on itself, not on the page); a downspout picked never shows it, not even for a frame (№3)
+  useEffect(() => setKindPage(false), [selected, sheet]);
+  const kindPage = kindPage0 && !!sel && "a" in sel;
+  const kindTitle = t("mod.gutters.win.kindTitle");
   const attrs = !sel ? null : (
     <>
-      {"a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
-      {canSave ? (
+      {"a" in sel && kindPage ? (
+        <>
+          {/* 820/1280: the column has no sheet head — the page's own «‹ Назад» and title on top of it (design-review #4154 №4) */}
+          {wide ? (
+            <View testID="attr-kind-back" style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+              <IconButton icon="chevronLeft" label={t("common.back")} onPress={() => setKindPage(false)} />
+              <T v="heading" w="semibold">{kindTitle}</T>
+            </View>
+          ) : null}
+          <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} />
+        </>
+      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
+      {canSave && !kindPage ? (
         <ToggleRow
           testID="attr-also-new"
           label={t("mod.gutters.draw.alsoNew")}
@@ -1201,7 +1223,7 @@ function DrawCanvas() {
           onChange={setAlsoNew}
         />
       ) : null}
-      {elPhotos}
+      {kindPage ? null : elPhotos}
     </>
   );
   // «Новые желоба» / «Новые водостоки» (#1563 PR B): the rows of a gutter's / downspout's properties, for the new ones of this drawing
@@ -1406,6 +1428,14 @@ function DrawCanvas() {
       t(ds ? "mod.gutters.draw.storyDs" : lines > 1 ? "mod.gutters.draw.storyChain" : "mod.gutters.draw.storyRun", { n, m: lines }),
       ...(taller ? [t("mod.gutters.draw.storyDsHeight", { k: taller })] : []),
     ].join(" · ");
+    if (storyCircled(before, after)) {
+      // the series came back to where it began (1 → 2 → 3 → 4 → 1, #4175 code-review №3): no change — no step in «Назад», the same toast
+      // in place with no «Вернуть»; the next press begins a new series
+      setHist((h) => ({ ...h, past: h.past.slice(0, -1) }));
+      storySeries.current = null;
+      toast.show(text, undefined, goOn ? { grow: s0!.toast } : undefined);
+      return;
+    }
     // «Вернуть» takes the storeys of the series back and keeps what was drawn after it (code-review №1)
     const tid = toast.show(text, localUndo(() => { const now = cur.current.drawing; commit(restoreStories(now, before, after), now, true); }), goOn ? { grow: s0!.toast } : undefined);
     storySeries.current = { id: id!, before, after, toast: tid };
@@ -2127,7 +2157,8 @@ function DrawCanvas() {
         </View>
       ) : null}
       <Sheet
-        title={selTitle}
+        title={kindPage ? kindTitle : selTitle}
+        onBack={kindPage ? () => setKindPage(false) : undefined}
         visible={!wide && sheet && !!attrs && !newSheet}
         onClose={() => { discardWin(); setSheet(false); }}
         dirty={winEdited}

@@ -4,6 +4,7 @@
  * Finds things by testID; waits on what it checks (no pauses).
  */
 const { openProps, skipLength, pickAttr, attrShown, attrKeys, attrChosen, openAttrMore, tilesEven, pairFits, enableGutters } = require("../gutters.cjs");
+const { kindFor } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -24,20 +25,19 @@ exports.run = async (h) => {
   if (!wide) await openProps(p);
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await openAttrMore(p); // the material and the gauge are under «Ещё» (#2412 G1)
-  for (const f of ["attr-material", "attr-size", ...((await tid("attr-gauge-button").count()) ? ["attr-gauge"] : [])]) {
+  for (const f of ["attr-material", ...((await tid("attr-gauge-button").count()) ? ["attr-gauge"] : [])]) {
     await tid(`${f}-button`).waitFor({ timeout: 5000 });
     h.expect((await tid(f).getByRole("radio").count()) === 0, `${f}: closed — a field, no chips`);
   }
-  // the size field shares its row (Размер · Цвет · Этаж): narrower than a full row
-  const size = await tid("attr-size-button").boundingBox();
-  const mat = await tid("attr-material-button").boundingBox();
-  const full = await tid("attr-color-button").boundingBox(); // the colour has a row of its own
-  h.expect(size.width < full.width * 0.8, `the size field is narrower than the full row (${Math.round(size.width)} vs ${Math.round(full.width)})`);
-  // the material and the gauge share one row (founder 27.11, #2984), Размер · Этаж too — side by side, nothing cut (#3051)
-  for (const [x, y] of [["attr-size", "attr-story"], ...((await tid("attr-gauge-button").count()) ? [["attr-material", "attr-gauge"]] : [])]) {
-    const bad = await pairFits(p, x, y);
-    h.expect(bad === "", `pair in one line (${bad || `${x} · ${y}`})`);
+  // the material and the gauge share one row (founder 27.11, #2984) — side by side, nothing cut (#3051)
+  if (await tid("attr-gauge-button").count()) {
+    const bad = await pairFits(p, "attr-material", "attr-gauge");
+    h.expect(bad === "", `pair in one line (${bad || "attr-material · attr-gauge"})`);
   }
+  // #4154: the profile and the size are on the page «Вид gutter» (behind «Сменить вид ›»): the size a field there, closed
+  await kindFor(p, "attr-size");
+  await tid("attr-size-button").waitFor({ timeout: 5000 });
+  h.expect((await tid("attr-size").getByRole("radio").count()) === 0, "attr-size: closed — a field, no chips");
   // #3051: the profile tiles are one width and height, in one row
   { const bad = await tilesEven(p, "attr-profile"); h.expect(bad === "", `the profile tiles are even (${bad})`); }
   // the profile: tiles with icons (#2986) — a pick checks it and the window says it

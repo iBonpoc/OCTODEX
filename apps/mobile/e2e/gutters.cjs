@@ -286,14 +286,38 @@ async function pairFits(p, a, b) {
   }, [a, b]);
 }
 
+/**
+ * #4154: a drawn line's profile and size live on the page «Вид gutter» behind «Сменить вид ›» (the «Для новых» windows and the sheet of a
+ * new drawing keep them in sight). A field of that page is asked for — the page is opened; another field of the window — the page is left
+ * («‹ Назад»: the sheet's head on 390, the column's own on 820/1280). Nothing to do when the field is in sight already.
+ */
+const KIND_FIELDS = new Set(["attr-profile", "attr-size"]);
+async function kindFor(p, id) {
+  const seen = (x) => p.evaluate((t) => [...document.querySelectorAll(`[data-testid="${t}"]`)].some((e) => e.getClientRects().length > 0), x);
+  if (await seen(id)) return;
+  const onPage = await seen("attr-kind-page");
+  if (KIND_FIELDS.has(id) && !onPage && (await seen("attr-kind-open"))) {
+    await p.getByTestId("attr-kind-open").locator("visible=true").first().getByRole("button").click();
+    await p.getByTestId("attr-kind-page").locator("visible=true").first().waitFor({ timeout: 5000 });
+  } else if (!KIND_FIELDS.has(id) && onPage) {
+    const col = p.getByTestId("attr-kind-back").locator("visible=true");
+    await ((await col.count()) ? col.first().getByRole("button") : p.getByTestId("sheet-panel").locator("visible=true").last().getByRole("button", { name: /^(Назад|Back|Atrás)$/ }).first()).click();
+    await p.getByTestId("attr-kind-page").locator("visible=true").first().waitFor({ state: "hidden", timeout: 5000 });
+    // the window is laid out anew: a field under «Ещё» — «Ещё» unfolded again
+    if (!(await seen(id)) && (await seen("attr-more")) && !(await seen("attr-more-open"))) await openAttrMore(p);
+  }
+}
+
 /** what a field shows (its button's text; a tile field — the chosen tile's name) */
 async function attrShown(p, id) {
+  await kindFor(p, id);
   if (await isTiles(p, id)) return ((await tileIds(p, id)).find((x) => x[1])?.[2] ?? "").replace(/\s+/g, " ").trim();
   return (await p.getByTestId(`${id}-button`).locator("visible=true").first().innerText()).trim();
 }
 
 /** the keys a field offers: opens its menu or list, reads the items, closes it (attrClose) */
 async function attrKeys(p, id) {
+  await kindFor(p, id);
   if (await isTiles(p, id)) return (await tileIds(p, id)).map((x) => x[0].slice(id.length + 1));
   const button = p.getByTestId(`${id}-button`).locator("visible=true").first();
   await button.scrollIntoViewIfNeeded();
@@ -307,6 +331,7 @@ async function attrKeys(p, id) {
 
 /** the key a field's MENU marks as chosen (read as selected): opens it, reads, closes it (attrClose) */
 async function attrChosen(p, id) {
+  await kindFor(p, id);
   if (await isTiles(p, id)) {
     const on = (await tileIds(p, id)).filter((x) => x[1]);
     return on.length === 1 ? on[0][0].slice(id.length + 1) : null;
@@ -348,6 +373,7 @@ async function attrShut(p, id) {
 
 /** pick `key` in a field: opens its menu or list, taps the item, waits until it is gone; returns the item's name */
 async function pickAttr(p, id, key) {
+  await kindFor(p, id);
   if (await isTiles(p, id)) {
     const tile = p.getByTestId(id).locator("visible=true").first().locator(`[data-testid="${id}-${key}"]`);
     await tile.scrollIntoViewIfNeeded();
@@ -501,4 +527,5 @@ async function enableGutters(p) {
   if (await enable.count()) await enable.first().getByRole("button").click();
 }
 
-module.exports = { DS_MARK, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };
+module.exports = {
+  DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };
