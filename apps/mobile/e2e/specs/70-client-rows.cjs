@@ -47,9 +47,9 @@ exports.run = async (h) => {
   await tid(`client-lead-${lindaLeads[0].id}`).click();
   await p.waitForURL((u) => u.pathname.includes(`/lead/${lindaLeads[0].id}`), { timeout: 8000 });
   await h.go("/client/c3");
-  // the panel's «Изменить» opens the client form, billing included
-  await tid("client-header-toggle").click();
-  await tid("client-header-edit").click();
+  // «⋯ → Изменить» opens the client form, billing included (#4102 п.3: it left the «⌄» panel — one place)
+  await tid("client-screen-more").getByRole("button").first().click();
+  await tid("client-act-edit").click();
   await p.waitForURL((u) => u.pathname.includes("/client/edit") && u.search.includes("id=c3"), { timeout: 8000 });
 
   // an old link to a row's list opens the section that holds it now

@@ -8,7 +8,6 @@
 const { atMinute, todayKey } = require("../companyTime.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
-const { objMoreText } = require("../objectScreen.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -23,9 +22,9 @@ exports.run = async (h) => {
 
   await setRole(h, "director");
   await h.go(`/job/${job.id}`);
-  // DS (#2350): the job's number is in «⋯» (wireframe №6 «номер JOB — в ⋯»), the title is the job's name
-  const num = await objMoreText(p, "job-screen", "job-act-number");
-  h.expect(new RegExp(`Работа ${job.number}`).test(num), `«⋯» names «Работа ${job.number}» (${num})`);
+  // #4102 п.2: the job's number stands over its name («Работа · JOB-…»), not in «⋯» (it was cut there); the title is the job's name
+  const num = await p.getByTestId("screen-head-kicker").locator("visible=true").first().innerText();
+  h.expect(num.includes(job.number), `the line over the name says «${job.number}» (${num})`);
   for (const key of ["overview", "visits", "estimates", "invoices", "expenses", "photos", "notes"]) h.expect((await p.getByTestId(`job-screen-sections-${key}`).locator("visible=true").count()) === 1, `section «${key}» in the line`);
   // the «Сейчас» card: «Ближайший выезд» over the visit, the one main step «Начать выезд» inside
   // #4015 PR 6 (DS §12.13.0): the next visit is the one fact under the name; the step is in the summary `job-now`
