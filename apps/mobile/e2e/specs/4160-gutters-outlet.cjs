@@ -9,7 +9,8 @@
  *   the picked outlet's chip «Outlet № 1 · <size>»; «Поставить downspout» — a downspout again («D1» on the canvas).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, enableGutters, openDsMenu, dsMore, pressUndo, sheetGone } = require("../gutters.cjs");
+const { skipLength, enableGutters, openDsMenu, dsMore, pressUndo } = require("../gutters.cjs");
+const { sheetGone, waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 exports.autoDs = true; // the gutter gets its downspout by itself (automatic — the action takes that away)
 
@@ -18,7 +19,7 @@ exports.run = async (h) => {
   const wide = h.layout.width > 390;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const stroke = async (a, b) => { await p.mouse.move(a[0], a[1]); await p.mouse.down(); for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12); await p.mouse.up(); await skipLength(p); };
-  // the downspouts in the store: `src` is a test of the list `ds` (their attrs, in order: gutter № 1's first)
+  // the downspouts in the store: `src` is a test of the list `ds` (their attrs; the store's order — which gutter is said by the window)
   const dsStored = (src, what) => p.waitForFunction(([k, src]) => {
     const ds = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "downspout").map((e) => e.attrs || {});
     return ds.length === 2 && new Function("ds", `return ${src}`)(ds);
@@ -63,12 +64,12 @@ exports.run = async (h) => {
   await tid("attr-outlet-make").first().waitFor({ timeout: 5000 });
   await h.shot("ds-window");
   await press("attr-outlet-make");
-  await dsStored("ds[0].outletOnly === true && !ds[0].auto && !ds[1].outletOnly", "С11а: gutter № 1's downspout is an outlet only in the store, no more automatic; the other one stays");
+  await dsStored("ds.filter((a) => a.outletOnly === true && !a.auto).length === 1 && ds.filter((a) => !a.outletOnly).length === 1", "С11а: one downspout is an outlet only in the store, no more automatic; the other one stays");
   await canvasSays(["O1", "D1"], ["D2"], "С11а: «O1» beside the small mark; the lower gutter's downspout is «D1» now (D counts the pipes)");
   await h.shot("canvas-outlet");
   // design-review: the small mark not picked, beside a downspout's mark — a tap on the empty place
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.68);
-  await p.waitForFunction(() => !document.querySelector('[data-testid="draw-svg"] [id^="halo-"], [data-testid="draw-svg"] [id^="handle-"]'), null, { timeout: 5000 }).catch(() => {});
+  h.expect(await waited(p.waitForFunction(() => !document.querySelector('[data-testid="draw-svg"] [id^="halo-"], [data-testid="draw-svg"] [id^="handle-"]'), null, { timeout: 5000 })), "a tap on the empty place takes the pick off");
   await h.shot("canvas-idle");
 
   // С11б: «Вернуть»
@@ -79,9 +80,9 @@ exports.run = async (h) => {
   // С11в: the outlet's window and «Поставить downspout»
   await openWindow();
   await press("attr-outlet-make");
-  await dsStored("ds[0].outletOnly === true", "С11в: an outlet only again");
+  await dsStored("ds.filter((a) => a.outletOnly === true).length === 1", "С11в: an outlet only again");
   // the picked outlet's chip (crm-review): «Outlet № 1 · 2×3» — the toast stands in its place for 5 s, then the chip comes back
-  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 9000 }).catch(() => {});
+  h.expect(await waited(p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 9000 })), "the toast leaves after its 5 s");
   await textIs("draw-summary", "Outlet №\\s1 · \\d", "С11в: the chip of the picked outlet says «Outlet № 1 · <size>»");
   await h.shot("outlet-chip");
   await openWindow();
