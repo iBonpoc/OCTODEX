@@ -36,14 +36,15 @@ describe("clientLook (#3124 В1)", () => {
   });
 });
 
-describe("lookItems (#3124 В1: «⋯ → Вид»)", () => {
-  it("two items of their own group, the chosen look ticked, testIDs by the screen", async () => {
+describe("lookItems (#3124 В1: «⋯ → Вид»; одним пунктом — DS Б0 menuMaxItems)", () => {
+  it("one item of its own group, ticked while the line look is on, testID by the screen", async () => {
     const { lookItems } = await import("@/features/client/clientLook");
-    const items = lookItems("line", (k) => k, "job");
-    expect(items.map((i) => [i.key, i.selected, i.testID])).toEqual([
-      ["look.plain", false, "job-look-plain"],
-      ["look.line", true, "job-look-line"],
-    ]);
-    expect(items[0]!.group).toBe(true);
+    expect(lookItems("line", (k) => k, "job").map((i) => [i.key, i.label, i.selected, i.group, i.testID])).toEqual([["look.toggle", "line.look.line", true, true, "job-look-line"]]);
+    expect(lookItems("plain", (k) => k, "client").map((i) => [i.selected, i.testID])).toEqual([[false, "client-look-line"]]);
+  });
+  it("a press turns the line look on and off", async () => {
+    const { lookAfterToggle } = await import("@/features/client/clientLook");
+    expect(lookAfterToggle("plain")).toBe("line");
+    expect(lookAfterToggle("line")).toBe("plain");
   });
 });
