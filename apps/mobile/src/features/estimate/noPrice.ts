@@ -12,7 +12,12 @@ import { activeLines } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { lineMarks, mainOption, sendIssues, zeroQty } from "../estimateDoc";
 
-/** what the total says — the same shape as a module's measurement card (#4143) */
+/**
+ * What the total says — one rule for the estimate and a module's measurement card (#4143, #4134; the module re-exports it):
+ *  - no counted line has a price — the quiet word «Без цены» (DS §12 #3072: $0.00 reads «free», «—» reads «fold»);
+ *  - some have none — the engine's sum of the priced ones (rule 8) and under it «без цены: N»: a bare sum would look like the whole;
+ *  - all priced — the sum alone.
+ */
 export type TotalShown = { kind: "noPrice" } | { kind: "sum"; cents: number; noPrice: number };
 
 export function totalShown(t: { totalCents: number; noPrice: number; lines: number }): TotalShown {
