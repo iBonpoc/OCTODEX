@@ -60,11 +60,11 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("job-photo").locator("visible=true").count()) === 0, "«Фото» is not in the head (it is in «＋»)");
   await h.shot("card");
 
-  // «⋯»: the number · В пути · Оплата (when there is money to take) · Завершить · Файл; then «Отменить работу…» (#2015, red, last)
+  // «⋯» (#4102 п.2: the number left it — it stands over the name): В пути · Оплата (when there is money to take) · Завершить · Файл; then «Отменить работу…» (#2015, red, last)
   await openMenu();
   const order = await menuOrder();
   // «Добавить фото на выезде…» left «⋯»: it is «＋ → Добавить фото» (#4015 PR 6 — one place)
-  const want = ["job-act-number", "job-act-enRoute", ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-cancel"];
+  const want = ["job-act-enRoute", ...(order.includes("job-act-pay") ? ["job-act-pay"] : []), "job-act-complete", "job-act-cancel"];
   h.expect(JSON.stringify(order) === JSON.stringify(want), `the menu: ${order.join(", ")}`);
   const words = await p.evaluate(() => [...document.querySelectorAll('[data-testid="menu-items"] [data-testid^="job-act-"]')].filter((e) => e.offsetParent !== null).map((e) => e.innerText.trim()));
   for (const w of ["Сообщить «В пути»", "Завершить работу", "Отменить работу…"]) h.expect(words.includes(w), `a verb in «⋯»: «${w}» (${words.join(" | ")})`);
@@ -111,7 +111,7 @@ exports.run = async (h) => {
   h.expect((await tid("job-next-pay").innerText()).includes("Принять оплату"), "no open visit, money owed: the main step is «Принять оплату»");
   await openMenu();
   const order2 = await menuOrder();
-  h.expect(JSON.stringify(order2) === JSON.stringify(["job-act-number", "job-act-complete", "job-act-cancel"]), `no visit: the number, «Завершить» and «Отменить работу» in «⋯», no second «Оплата» (${order2.join(", ")})`);
+  h.expect(JSON.stringify(order2) === JSON.stringify(["job-act-complete", "job-act-cancel"]), `no visit: «Завершить» and «Отменить работу» in «⋯», no second «Оплата» (${order2.join(", ")})`);
   await closeMenu();
   await tid("job-next-pay").click();
   await p.waitForURL((u) => u.pathname.startsWith("/invoice/"), { timeout: 5000 });
