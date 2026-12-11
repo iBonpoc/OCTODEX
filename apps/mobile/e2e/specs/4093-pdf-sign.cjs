@@ -7,6 +7,8 @@
  *   under the pair («…после того, как офис отправит смету»); the «PDF» beside it works.
  * Finds things by testID; waits on what it checks.
  */
+const { pressEscUntilClosed } = require("../sheet.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
@@ -24,8 +26,7 @@ exports.run = async (h) => {
   await tid("menu-items").waitFor({ timeout: 3000 });
   h.expect((await count("est-act-pdf")) === 0, "«⋯» has no «PDF» any more");
   await h.shot("estimate");
-  await p.keyboard.press("Escape");
-  await tid("menu-items").waitFor({ state: "hidden", timeout: 3000 });
+  await pressEscUntilClosed(p);
 
   // the invoice
   await h.go("/invoice/i1");
