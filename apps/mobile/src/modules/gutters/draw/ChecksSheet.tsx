@@ -64,6 +64,11 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
         est: t(k("ds_bottom_no_lenEst")),
       };
     }
+    case "outlet_nowhere": {
+      // #4197 PR-2a: the outlet's own number («O1», its window «Outlet № 1») and its gutter's
+      const n = h.downspoutId ? partNos(d).outlet.get(h.downspoutId) : undefined;
+      return { title: t(k("outlet_nowhere")), where: n !== undefined && i >= 0 ? t(k("outlet_nowhereWhere"), { n, m: i + 1 }) : whereOne };
+    }
     default: {
       const never: never = h.code;
       return never;

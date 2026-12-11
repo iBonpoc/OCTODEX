@@ -183,6 +183,12 @@
 - **С21.** ДАНО gutter, его единственный downspout «Только снять». КОГДА чертёж проверен. ТОГДА `no_ds`; путь воды `far_ds` — до поставленного downspout (`gutterWaterRemoved` С21).
 - **С22.** ДАНО цепочка с автотрубами, downspout «Только снять» (руками или авто) или соседний gutter «Только снять». КОГДА авто-расстановка. ТОГДА снятый остаётся на месте, цепочка получает свой downspout по своей длине, «Не хватает downspout» считает только поставленные (`gutterWaterRemoved` С22, в т.ч. правкой, не только принудительно).
 - **С23.** ДАНО чертёж без «Только снять». КОГДА проверен и расставлен. ТОГДА всё как было (`gutterWaterRemoved` С23, `gutterAutoDs`, `gutterDrawingChecks`).
+- **С24.** ДАНО outlet на 3-м этаже, под ним gutter 2-го и 1-го этажа (1-й ближе на плане). КОГДА ищется нижний gutter. ТОГДА gutter 2-го этажа (s − 1 первым), на одном этаже — ближайший; нет на s − 1 — следующий ниже (`gutterOutletNowhere` С24).
+- **С25.** ДАНО outlet над поставленным gutter этажом ниже / outlet на 1-м этаже / нижний gutter рядом, но не под ним / нижний «Только снять». КОГДА чертёж проверен. ТОГДА нет находки / «Под outlet нет gutter — воде некуда уйти» · «Outlet № N · Gutter № M» в трёх последних; у трубы, снятого outlet и outlet на снятом gutter этой находки нет; нажатие — окно outlet с «Ниже нет gutter — воде некуда уйти» (`gutterOutletNowhere` С25, e2e 4223).
+- **С26.** ДАНО длина gutter введена (не совпадает с нарисованной). КОГДА ищется нижний gutter. ТОГДА точка outlet — по введённой длине (`gutterOutletNowhere` С26).
+- **С27.** ДАНО находка outlet. КОГДА «Всё верно». ТОГДА ключ `outlet_nowhere:<outlet>:<gutter>` на самом outlet, находка в «Отмечено верным»; outlet перенесён на другой gutter — находка снова; «Вернуть» — снова в списке (`gutterOutletNowhere` С27, e2e 4223).
+
+**Файлы PR-2a.** `canvas/water.ts` (новый), `canvas/checks.ts`, `draw/ChecksSheet.tsx`, `draw/DrawScreen.tsx`, `draw/AttrPanel.tsx`; `src/i18n/{ru,en,es}.ts` (блок `mod.gutters.check.outlet_nowhere*`); DS §19а + `changelog/2026-12-11-4197-outlet-nowhere.md`; `test/gutterOutletNowhere.test.ts`; e2e `4223`.
 
 ## 6. План
 | PR | Что | Тесты |
