@@ -59,6 +59,7 @@ import type { DB, Visit } from "../src/data/types";
 
 type Value = {
   db: DB;
+  setPhotoStage: (visitId: string, photoId: string, stage: "before" | "during" | "after") => () => void;
   mode: string;
   scheduleJob: (jobId: string, s: { start: string; durationMin: number; techId: string | null }) => () => void;
   bookLead: (id: string, at: { start: string; durationMin: number; techId: string | null }) => () => void;
