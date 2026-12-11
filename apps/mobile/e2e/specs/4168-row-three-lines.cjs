@@ -1,3 +1,5 @@
+const { objMore } = require("../objectScreen.cjs");
+
 /**
  * e2e 4168 — a list row never holds more than 3 lines of text (DS §8 «Сколько строк у имени и подзаголовка»; #4168: `wrap` gave the
  * name 2 lines AND the subtitle 2 lines — up to 4). Every view.
@@ -48,8 +50,8 @@ exports.run = async (h) => {
   h.expect(r.reduce((a, b) => a + b, 0) <= 3, `reports: 3 lines of text at most (${JSON.stringify(r)})`);
 
   await h.go("/client/c1");
-  await p.evaluate(() => localStorage.setItem("octo.client.look.v1", "line"));
-  await h.go("/client/c1");
+  await tid("client-screen").waitFor({ timeout: 8000 });
+  await objMore(p, "client-screen", "client-look-line"); // «⋯ → Вид: линия работы», as e2e 3124
   await tid("client-line-job-j1").waitFor({ timeout: 8000 });
   const line = await tid("client-line-job-j1").evaluate((el) => [...el.querySelectorAll("*")].filter((d) => d.childElementCount === 0).map((d) => d.textContent.trim()).find((x) => / · /.test(x) && /\$/.test(x)) ?? "");
   h.expect(/^\$[\d,.]+ · /.test(line), `client line: the job's sum first in its line («${line}»)`);
