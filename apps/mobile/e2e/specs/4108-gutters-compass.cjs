@@ -1,9 +1,9 @@
 /**
  * e2e 4108 — #4101 (founder 10.12: «там должна быть не стрелочка такая, типа как указатель, там должен быть компас. Такой, как в картах»;
  * spec 33 П39, DS §18.1, §19а): «Север вверх» on a turned drawing is a compass — the `compass` icon, not the `navigate` arrow — and its
- * needle turns with the view: the same angle as the canvas's turned layer, so it points to the drawing's north. A press — north up, the
- * compass goes. Every view. The fingers are CDP touches (as e2e 2988): a mouse cannot turn. Finds things by testID; waits on what it checks.
- * Scenarios of spec 33 П39 «Компас»: С1 (turned — the compass, its needle at the view's angle), С2 (pressed — 0°, gone).
+ * needle turns with the view: the same angle as the canvas's turned layer, so it points to the drawing's north. #4161: it stands while
+ * there is a line (0° too); a press turns the view on to the next side counter-clockwise — from ~50° that is north up; it stays. Every view. The fingers are CDP touches (as e2e 2988): a mouse cannot turn. Finds things by testID; waits on what it checks.
+ * Scenarios of spec 33 П39 «Компас»: С1 (turned — the compass, its needle at the view's angle), С2 (pressed — on to the next side, 0° here; it stays).
  */
 const { skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");
 
@@ -47,7 +47,9 @@ exports.run = async (h) => {
   await p.mouse.up();
   await skipLength(p);
   await fitAll(p);
-  h.expect((await tid("draw-north").count()) === 0, "not turned: no compass");
+  // #4161: the compass stands as soon as there is a line
+  await tid("draw-north").waitFor({ timeout: 5000 });
+  h.expect(true, "a line drawn: the compass stands, not turned");
 
   // two fingers about the middle turn ~50° (past the 10° threshold, clear of the 90° snap), then let go
   const mid = [b.x + b.width / 2, b.y + b.height / 2];
@@ -73,8 +75,8 @@ exports.run = async (h) => {
   h.expect(true, `С1 the view ${lay?.toFixed(1)}°, the needle ${nd?.toFixed(1)}° — it points to the drawing's north`);
   await h.shot("compass");
 
-  // С2: pressed — north up, the compass goes
+  // С2: pressed — on to the next side counter-clockwise: from ~50° that is north up; the compass stays (#4161)
   await tid("draw-north").getByRole("button").click();
-  await tid("draw-north").waitFor({ state: "detached", timeout: 5000 });
-  await until(async () => Math.abs((await layerDeg()) ?? 99) < 0.5, "С2 pressed: the view is back at 0°, the compass is gone");
+  await until(async () => Math.abs((await layerDeg()) ?? 99) < 0.5, "С2 pressed: the view is at 0° (the next side), the compass stays");
+  h.expect((await tid("draw-north").count()) === 1, "С2: the compass stays");
 };
