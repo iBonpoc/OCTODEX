@@ -37,15 +37,16 @@ describe("GroupedList / GroupRow 56 (BUILD-SPEC §1)", () => {
     }
     const body = src("groupedList.tsx");
     expect(body).toMatch(/<View style=\{\{ flex: 1, minWidth: 0 \}\}>/);
-    expect(body).toMatch(/numberOfLines=\{wrap \? 2 : \(subtitleLines \?\? 1\)\}/);
+    expect(body).toMatch(/numberOfLines=\{lines2\.subtitle\}/);
   });
   it("a row with a status-word column («Просрочен 9 дн») lets the name take two lines — the name is not cut, the subtitle is cut first", () => {
     const s = src("groupedList.tsx");
     expect(s).toMatch(/const wordCol = !!cols\?\.some\(\(x\) => x\.tone\)/);
     // #3017: a row with a fact in the name's line (titleNote) lets the name take two lines too
-    expect(s).toMatch(/numberOfLines=\{wrap \|\| wordCol \|\| titleNote \? 2 : 1\}[^>]*>\s*\{title\}/);
-    // the subtitle: one line; two only with `wrap` or `subtitleLines={2}` (#4141, DS §8 «имя 1 + подзаголовок 2») — never by itself
-    expect(s).toMatch(/numberOfLines=\{wrap \? 2 : \(subtitleLines \?\? 1\)\}[^>]*>\s*\{subtitle\}/);
+    expect(s).toMatch(/numberOfLines=\{lines2\.name\}[^>]*>\s*\{title\}/);
+    expect(s).toMatch(/const lines2 = rowLines\(\{ wrap, subtitleLines, wordCol, titleNote: !!titleNote \}\);/);
+    // the subtitle: one line; two only with `subtitleLines={2}` (#4141, #4168, DS §8 «имя 1 + подзаголовок 2») — `wrap` never gives it two
+    expect(s).toMatch(/numberOfLines=\{lines2\.subtitle\}[^>]*>\s*\{subtitle\}/);
     // `subtitleLines` never gives the name a second line: 3 lines at most (#4141)
     expect(s).not.toMatch(/subtitleLines[^}]*\}[^>]*>\s*\{title\}/);
   });

@@ -73,12 +73,12 @@ export function NotesTerms(p: {
       {/* #2387: the note and the terms are a group of GroupRows, as the totals above (one look); the client's language a quiet mark */}
       <ListGroup inset={space[4]}>
         <View testID="est-notes-row">
-          <GroupRow wrap title={t("est.nt.notes")} subtitle={firstWords(p.doc.note) ?? empty} chevron={!p.locked} onPress={p.locked ? undefined : () => show("note")} />
+          <GroupRow subtitleLines={2} title={t("est.nt.notes")} subtitle={firstWords(p.doc.note) ?? empty} chevron={!p.locked} onPress={p.locked ? undefined : () => show("note")} />
         </View>
         {p.noTerms ? null : (
           <View testID="est-terms-row">
             <GroupRow
-              wrap
+              subtitleLines={2}
               title={t("est.nt.terms")}
               subtitle={firstWords(terms.text) ?? empty}
               value={p.lang.toUpperCase()}

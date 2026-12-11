@@ -150,12 +150,12 @@ export default function CompanyIntake() {
                   {/* #3074: the form as the homeowner sees it (preview — nothing is sent from it); off — said, nothing opens (the server
                       shows no page of an off form); no link yet — no row. A copy while off still copies (the code goes on a site ahead),
                       its toast says the link does not work yet — one rule for the three rows */}
-                  {preview.href || preview.off ? <GroupRow testID="intake-open-form" title={t("c3074.open")} subtitle={preview.off ? t("intake.set.formOff") : t("c3074.openHint")} wrap lead={{ icon: "eye" }}
+                  {preview.href || preview.off ? <GroupRow testID="intake-open-form" title={t("c3074.open")} subtitle={preview.off ? t("intake.set.formOff") : t("c3074.openHint")} subtitleLines={2} lead={{ icon: "eye" }}
                     chevron={!!preview.href} onPress={() => (preview.href ? router.push(preview.href as never) : toast.show(t("c3074.openOff")))} /> : null}
-                  <GroupRow testID="intake-copy-link" title={t("intake.set.copyLink")} subtitle={form.enabled ? link : t("intake.set.formOff")} wrap lead={{ icon: "link" }}
+                  <GroupRow testID="intake-copy-link" title={t("intake.set.copyLink")} subtitle={form.enabled ? link : t("intake.set.formOff")} subtitleLines={2} lead={{ icon: "link" }}
                     onPress={() => void copyText(link).then(() => toast.show(preview.off ? t("c3074.copiedOff") : t("intake.set.copiedLink")))} />
                   <GroupRow testID="intake-share" title={t("intake.set.share")} subtitle={form.enabled ? undefined : t("intake.set.formOff")} wrap lead={{ icon: "share" }} onPress={() => (preview.off ? toast.show(t("c3074.shareOff")) : shareText(t("intake.set.shareText"), link))} />
-                  <GroupRow testID="intake-copy-code" title={t("intake.set.copyCode")} subtitle={form.enabled ? t("intake.set.codeHint") : t("intake.set.formOff")} wrap lead={{ icon: "doc" }}
+                  <GroupRow testID="intake-copy-code" title={t("intake.set.copyCode")} subtitle={form.enabled ? t("intake.set.codeHint") : t("intake.set.formOff")} subtitleLines={2} lead={{ icon: "doc" }}
                     onPress={() => void copyText(siteSnippet(link, t("intake.title"))).then(() => toast.show(preview.off ? t("c3074.copiedOff") : t("intake.set.copiedCode")))} />
                 </ListGroup>
                 {/* while it saves the row stays where it is, off (nothing jumps under the finger, DS §14.4) */}
