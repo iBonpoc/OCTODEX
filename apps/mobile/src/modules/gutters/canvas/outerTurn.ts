@@ -159,3 +159,27 @@ export function fitTurned(pts: readonly (readonly [number, number])[], vp: { w: 
   const o = toInner(th, vp.w / 2, vp.h / 2, T.x, T.y);
   return { k, ox: o.x, oy: o.y };
 }
+
+/** a box on the screen of the canvas, px */
+export interface ScreenBox { x0: number; y0: number; x1: number; y1: number }
+
+/**
+ * #4244: does anything of the drawing come into the box `z` (the compass's corner with its margin, screen px) — a point of the lines or a
+ * label's level box — with the view v and the layer turned by θ about the canvas's centre. The fit is done again below the compass only then:
+ * an empty corner costs the drawing nothing.
+ */
+export function hitsBox(pts: readonly (readonly [number, number])[], labels: readonly FitLabel[], v: { k: number; ox: number; oy: number }, th: number, vp: { w: number; h: number }, z: ScreenBox): boolean {
+  const at = (x: number, y: number) => toOuter(th, vp.w / 2, vp.h / 2, v.ox + v.k * x, v.oy - v.k * y);
+  for (const [x, y] of pts) {
+    const s = at(x, y);
+    if (s.x >= z.x0 && s.x <= z.x1 && s.y >= z.y0 && s.y <= z.y1) return true;
+  }
+  for (const l of labels) {
+    const a = at(l.at[0], l.at[1]);
+    const o = toOuter(th, 0, 0, l.off[0], l.off[1]);
+    const cx = a.x + o.x, cy = a.y + o.y;
+    if (cx + l.w / 2 >= z.x0 && cx - l.w / 2 <= z.x1 && cy + l.h / 2 >= z.y0 && cy - l.h / 2 <= z.y1) return true;
+  }
+  return false;
+}
+
