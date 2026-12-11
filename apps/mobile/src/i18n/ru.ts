@@ -4309,8 +4309,12 @@ export const ru = {
   "mod.gutters.check.okDone": "Отмечено: всё верно",
   "mod.gutters.check.viewRow": "Проверка чертежа: {n}",
   "mod.gutters.check.show": "Показать",
-  // #3459 PR2b (spec 79 §5.4): the group «Цены» in «Проверка чертежа»
-  "mod.gutters.check.prices": "Цены",
+  // #3459 PR2b (spec 79 §5.4), #4189: the group «Смета» (was «Цены») in «Проверка чертежа»
+  "mod.gutters.check.estimate": "Смета",
+  // #4189 (spec 79 §5.6): Flex extension / Drain with no length — the group «Смета»; {b} the bottom (English)
+  "mod.gutters.check.ds_bottom_no_len": "{b} без длины",
+  "mod.gutters.check.ds_bottom_no_lenWhere": "Downspout №\u00a0{n} · Gutter №\u00a0{m}",
+  "mod.gutters.check.ds_bottom_no_lenEst": "В смете — нет",
   "mod.gutters.check.drawing": "Чертёж",
   "mod.gutters.check.priceHint": "Смету не отправить, пока нет цен, — поставьте их",
   // spec 51 §14 (#3321): suppliers by group

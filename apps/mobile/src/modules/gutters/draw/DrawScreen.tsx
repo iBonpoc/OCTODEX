@@ -340,6 +340,8 @@ function DrawCanvas() {
   const [cornerSheet, setCornerSheet] = useState<string | null>(null);
   /** «Проверка чертежа» (spec 79 §5.2); `?checks=1` (the review's «Показать») opens it with the canvas */
   const [checksOpen, setChecksOpen] = useState(false);
+  // #4189: a downspout whose window opens once «Проверка чертежа» has gone (its bottom has no length — the field is there)
+  const dsAfterChecks = useRef<string | null>(null);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
   /** the gutters whose face was just flipped from the end cap's window (#3830 п.4): lit for `blinkSteps × blinkStepMs` (0.5 s) */
@@ -2266,10 +2268,33 @@ function DrawCanvas() {
         }}
         drawing={drawing}
         fmt={ch.lenFormat}
-        onClose={() => setChecksOpen(false)}
+        onClose={() => { dsAfterChecks.current = null; setChecksOpen(false); }}
+        onExited={() => {
+          const id = dsAfterChecks.current;
+          dsAfterChecks.current = null;
+          // picked something else meanwhile: the person's wish is no longer this window
+          if (id && cur.current.selected === id) { setDsBrief(null); setSheet(true); }
+        }}
         // the place on the canvas: its gutter picked (a downspout off every gutter has no place — the sheet only closes)
         onGo={(h: DrawingHint) => {
           setChecksOpen(false);
+          // #4189 (design / crm review 11.12): a bottom with no length — the downspout itself picked, brought into sight and its window
+          // opened on the length's field once the sheet has gone (2 presses to fix instead of 4)
+          if (h.code === "ds_bottom_no_len" && h.downspoutId) {
+            const d = cur.current.drawing;
+            const x = d.downspouts.find((y) => y.id === h.downspoutId);
+            const r = x && d.runs.find((y) => y.id === x.runId);
+            if (!x || !r) return;
+            setSelected(x.id);
+            dsAfterChecks.current = x.id;
+            const t = Math.min(1, Math.max(0, x.atIn / (runLengthIn(r) || 1)));
+            const v = cur.current.view;
+            if (v && cur.current.size.w) {
+              const next = showPlace(v, [[r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t]], cur.current.size, freeInsets());
+              if (next !== v) onTouchView(next);
+            }
+            return;
+          }
           if (h.runIds[0]) setSelected(h.runIds[0]);
           // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the place is brought into sight — its gutters (two almost-meeting
           // ends: those ends) — at the person's scale; already seen — nothing moves
