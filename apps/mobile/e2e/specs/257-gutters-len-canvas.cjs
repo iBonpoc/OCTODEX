@@ -35,17 +35,20 @@ exports.run = async (h) => {
   await tid("quick-length-mm").waitFor({ timeout: 5000 });
   h.expect((await tid("quick-length-ft").count()) === 0, "mm typed from the start, no feet fields");
   const sheet = await tid("quick-length").innerText();
-  h.expect(/\d+ мм/.test(sheet) && !/\d′/.test(sheet), "the window says the drawn length in mm: " + sheet.replace(/\n/g, " | ").slice(0, 120));
+  // #4163 (#4213): the window no longer has the line «По рисунку <длина>» — the drawn length is the field's start (and the tape's big
+  // value); the window speaks mm only (CHECKS §9 №164)
+  h.expect(/мм/.test(sheet) && !/\d′/.test(sheet), "the window is in mm, no feet: " + sheet.replace(/\n/g, " | ").slice(0, 120));
   // #1181 review Б1: the field and the tape start from the drawn length in mm — not from the inches (60 in → «60», «60 mm»)
-  const drawnMm = sheet.match(/([\d,]+) мм/)[1].replace(/,/g, ""); // «5,817 mm» (thousands, #2412)
-  const typed = await tid("quick-length-mm").locator("input").inputValue();
-  h.expect(typed === drawnMm, `the field holds the drawn length in mm (${typed} vs ${drawnMm})`);
-  const tapeSays = (await tid("quick-length-tape").getAttribute("data-value"));
+  const drawnMm = await tid("quick-length-mm").locator("input").inputValue();
+  h.expect(/^\d+$/.test(drawnMm) && Number(drawnMm) > 0, `the field holds the drawn length in whole mm (${drawnMm})`);
+  const tapeSays = await tid("quick-length-tape").getAttribute("data-value");
   h.expect(tapeSays.replace(/,/g, "").includes(drawnMm), `the tape's big value is the drawn length in mm (${tapeSays} vs ${drawnMm})`);
   await skipLength(p);
 
   // the label on the canvas
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-svg"] text')].some((t) => /^№\s\d+ · [\d,]+ mm$/.test((t.textContent || "").trim())), null, { timeout: 8000 }); // one storey: the length alone (#1275)
+  // the label says the same mm the window started from: the drawn length in mm, never inches read as mm
+  await p.waitForFunction((mm) => [...document.querySelectorAll('[data-testid="draw-svg"] text')].some((t) => { const m = /^№\s\d+ · ([\d,]+) mm$/.exec((t.textContent || "").trim()); return !!m && m[1].replace(/,/g, "") === mm; }), drawnMm, { timeout: 8000 })
+    .catch(() => h.expect(false, `the canvas label is «№ 1 · ${drawnMm} mm» (one storey: the length alone, #1275)`));
   h.expect(!(await p.getByTestId("draw-svg").first().locator("text").evaluateAll((ts) => ts.some((t) => /\d′/.test(t.textContent || "")))), "no feet on the canvas");
 
   // the picked gutter's panel
