@@ -274,7 +274,7 @@ export function overlapsRun(d: Pick<Drawing, "runs">, a: P, b: P, story: number,
 
 /**
  * the groups of gutters that lie on each other: none in a sound drawing, but an old one may have them. The one kept is the
- * one with the smallest id — NOT the first in the array: a saved row moves to the end of it (`putElement`) and a sync reorders it,
+ * one with the smallest id — NOT the first in the array: a sync reorders it (and a saved row went to the end before #4230),
  * so «the first» would change under the user's hands and an edit of the kept gutter would be dropped from the material (#1314 review)
  */
 export function duplicateRuns(d: Pick<Drawing, "runs">, tolIn = 1): string[][] {
