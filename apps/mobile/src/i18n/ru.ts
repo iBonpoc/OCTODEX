@@ -767,7 +767,7 @@ export const ru = {
   "ue.addonChip": "доп. опция",
   // C4 (spec 33 П23.7): marks of a line a module wrote
   "ue.src.module": "Из замера",
-  "ue.src.noPrice": "Нет цены",
+  "ue.src.noPrice": "Без цены",
   "ue.src.gone": "Нет в замере",
   "ue.src.hint": "Строку записал замер. «Перенести изменения в смету» пересчитает количество, цену и название, пока вы их не измените; изменённое останется как есть.",
   "ue.check.blocked": "Нельзя отправить",
@@ -969,7 +969,7 @@ export const ru = {
   "est2.view.full": "Подробно",
   "est2.view.label": "Вид списка",
   "est2.row.trash": "Удалить позицию",
-  "est2.row.noPrice": "Нет цены",
+  "est2.row.noPrice": "Без цены",
   "est2.row.spend": "расход {spend}",
   "est2.row.sumSpend": "Сумма {total} · ваш расход {spend}",
   "est2.row.optionalNote": "на выбор клиента, в итог не входит",
@@ -6397,6 +6397,14 @@ export const ru = {
   "c4045.ds.nestDeep": "В ячейке — угол 4",
   // #4102 п.6а: the job's summary when nothing came in yet — not «Оплачено $0»
   "ds4102.notPaid": "Не оплачено",
+  // #4134: the estimate without prices — the banner, the total, the line («Одна ДС» №17)
+  "est.np.title": "Без цены в смете: {n}",
+  "est.np.hint": "Смету не отправить, пока у строк нет цены. Деталь не нужна — поставьте количество 0.",
+  "est.np.tech": "Цены ставит офис.",
+  "est.np.action": "Поставить цены",
+  "est.np.total": "Без цены",
+  "est.np.part": "без цены: {n} — не в сумме",
+  "est.np.line": "Без цены",
 } as const;
 
 export type DictKey = keyof typeof ru;

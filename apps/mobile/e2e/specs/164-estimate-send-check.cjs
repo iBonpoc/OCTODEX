@@ -2,9 +2,9 @@
  * e2e 164 — C5 «проверка перед отправкой сметы» (docs/specs/33-gutters-estimate.md П23.9). Every view.
  * A draft whose lines a module marked: «нет цены», «тестовая цена», «нет в замере», and a «нет цены» line with quantity 0.
  * - on site: «Подписать на месте» is replaced by the same check (the client signs what they would get by link);
- * - «Отправить клиенту»: «Нельзя отправить», the send buttons are off, no «Всё равно отправить»; the quantity-0 line is
- *   not listed (0 is how a part is left out);
- * - «Изменить смету» → the editor; a price on the «нет цены» line → saved;
+ * - «Отправить клиенту» stands greyed (#4134, variant В), the banner «Без цены в смете: 1» under the summary (the quantity-0
+ *   line is not counted — 0 is how a part is left out); the check lists every kind and names the line;
+ * - the banner's «Поставить цены» → the editor; a price on the «нет цены» line → saved;
  * - again: «Проверьте перед отправкой», still off → «Всё равно отправить» → «Копировать ссылку» → sent;
  * - the client page (/p/) has neither the quantity-0 line nor any of the module's words.
  * The core reads only the source flags — the estimate is seeded, no module needed. By testID; waits on what it checks.
@@ -50,18 +50,21 @@ exports.run = async (h) => {
   await tid("estimate-screen-sections-sign").first().click();
   await tid("sign-check-blocked").waitFor({ timeout: 8000 });
   h.expect((await tid("sign-check-noPrice").count()) === 1, "on-site signing is stopped by «нет цены»");
+  // the check lists every kind (the same check as the send's) and names the line; the quantity-0 line is not listed
+  for (const k of ["noPrice", "testPrice", "gone"]) h.expect((await tid(`sign-check-${k}`).count()) === 1, `the ${k} group is listed`);
+  h.expect(/Downspout 3x4/.test(await tid("sign-check-noPrice").innerText()), "the «нет цены» line by name");
+  h.expect(!/Leaf guard/.test(await tid("sign-check").innerText()), "the quantity-0 line is not listed");
   await tid("estimate-screen-sections-doc").first().click();
-  await openSend();
-  h.expect((await tid("send-check-blocked").count()) === 1, "«Нельзя отправить»");
-  for (const k of ["noPrice", "testPrice", "gone"]) h.expect((await tid(`send-check-${k}`).count()) === 1, `the ${k} group is listed`);
-  h.expect(/Downspout 3x4/.test(await tid("send-check-noPrice").innerText()), "the «нет цены» line by name");
-  h.expect(!/Leaf guard/.test(await tid("send-check").innerText()), "the quantity-0 line is not listed");
-  h.expect((await tid("send-check-force").count()) === 0, "no «Всё равно отправить» while a line has no price");
-  h.expect(await disabled("copy"), "the send buttons are off");
+  // #4134 (variant В): «нет цены» — «Отправить клиенту» stands greyed in place, one banner under the summary says why and leads to
+  // the editor (the quantity-0 line is not counted: N = 1)
+  await tid("est-noprice").first().waitFor({ timeout: 8000 });
+  h.expect(/: 1\b/.test(await tid("est-noprice").first().innerText()), `the banner counts the one line without a price (${await tid("est-noprice").first().innerText()})`);
+  const sendOff = await tid("est-send").first().evaluate((el) => !!(el.closest('[aria-disabled="true"]') || el.querySelector('[aria-disabled="true"]')));
+  h.expect(sendOff, "«Отправить клиенту» is greyed while a line has no price");
   await h.shot("blocked");
 
-  // «Изменить смету» → a price on the line → saved
-  await tid("send-check-edit").getByRole("button").click();
+  // the banner's way out → the editor; a price on the «нет цены» line → saved
+  await tid("est-noprice").first().getByRole("button").click();
   await p.waitForURL(new RegExp(`/estimate/new\\?id=${EID}`), { timeout: 8000 });
   await tid("ue-line-marks-l-np").click();
   await tid("est-price-l-np").locator("input").waitFor({ timeout: 5000 });

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
 import {
   component,
+  layout,
   radius,
   size,
   space,
@@ -80,7 +81,12 @@ export function Banner({
   const { c } = useTheme();
   const { device } = useDevice();
   const { t } = useI18n();
-  const side = device !== "phone";
+  // from 820 the action stands beside the words — but by the banner's own width, not the device's: in a narrow column (the right
+  // column 360 on 1280, a card's side panel) it goes under the words as on the phone, the words keep the whole width (#4134,
+  // design-review: «Без цены в / смете: 3», the hint in 7 lines beside the button)
+  const [w, setW] = useState(0);
+  const side = device !== "phone" && (w === 0 || w > layout.sidePanel);
+  const measure = (e: { nativeEvent: { layout: { width: number } } }) => setW(e.nativeEvent.layout.width);
   // the tone is said, not only drawn (rule 2 for the screen reader): «Предупреждение. Модуль не подключён…»
   const toneWord = t(`ui.banner.tone.${tone}`);
   // a change of the screen's state is said once (Б9): iOS by an announcement; Android and the web read the live region (bannerRules)
@@ -217,6 +223,7 @@ export function Banner({
         accessibilityLabel={spoken(toneWord, title)}
         accessibilityHint={action.label}
         accessibilityLiveRegion="polite"
+        onLayout={measure}
         style={box}
       >
         {inside}
@@ -227,6 +234,7 @@ export function Banner({
       testID={testID}
       accessibilityRole="summary"
       accessibilityLiveRegion="polite"
+      onLayout={measure}
       style={box}
     >
       {inside}
