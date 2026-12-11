@@ -6412,6 +6412,11 @@ export const ru = {
   "est.np.total": "Без цены",
   "est.np.part": "без цены: {n} — не в сумме",
   "est.np.line": "Без цены",
+  // #4186 (DS А12, З26): no access to the camera
+  "cam4186.title": "Нужен доступ к камере",
+  "cam4186.text": "Разрешите GoRix камеру в настройках телефона — или выберите снимок из фото.",
+  "cam4186.settings": "Открыть настройки",
+  "cam4186.library": "Выбрать из фото",
 } as const;
 
 export type DictKey = keyof typeof ru;
