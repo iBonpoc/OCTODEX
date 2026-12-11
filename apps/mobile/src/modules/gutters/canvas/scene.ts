@@ -9,6 +9,7 @@ import { dsMarkKind, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type P } from "../geometry";
 import { fmtLen, type LenFormat } from "./format";
 import { labelWidth, layoutLabels, type LabelWant, type PlacedLabel } from "./labels";
+import { partNos } from "./partNo";
 
 /** the view: screen = (x·k + ox, −y·k + oy) — north up */
 export interface View { k: number; ox: number; oy: number }
@@ -152,6 +153,8 @@ export interface SceneOpts {
   /** text of a downspout label and a storey label (i18n: «DS 3», «эт 2») */
   dsText: (n: number) => string;
   storyText: (n: Story) => string;
+  /** #4159: a gutter's length label with its number («№ 2 · 23′ 11″», canvas/partNo.ts); none — the length alone (the bench) */
+  runText?: (n: number, len: string) => string;
   /** a corner's chip (i18n: «наруж.», «внутр. · брызги»); none — no chip (the speed bench) */
   cornerText?: (kind: SceneCorner["kind"], splash: boolean, angleDeg: number) => string;
   /** the company's format of lengths (#1092): every label is in it */
@@ -269,13 +272,14 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   /** a gutter runs more across the screen than up it (the view may turn the plan) */
   const alongScreenX = (v: View, a: P, b: P) => { const [p, q] = [toScreen(v, a), toScreen(v, b)]; return Math.abs(q[0] - p[0]) >= Math.abs(q[1] - p[1]); };
   const ds: SceneDs[] = [];
+  const nos = partNos(d); // #4159: the same numbers as the windows and the PDF
   for (const s of d.downspouts) {
     const r = byId.get(s.runId);
     if (!r) continue;
     // atIn is along the run's length (typed wins over drawn, geometry.ts)
     const t = Math.min(1, Math.max(0, s.atIn / (runLengthIn(r) || 1)));
     const at: P = [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t];
-    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), selected: s.id === o.selected, text: o.dsText(ds.length + 1), kind: dsMarkKind(s.shape, s.dsStyle), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
+    ds.push({ id: s.id, at: toScreen(o.view, at), story: storyOf(r.attrs.story), selected: s.id === o.selected, text: o.dsText(nos.ds.get(s.id) ?? ds.length + 1), kind: dsMarkKind(s.shape, s.dsStyle), alongX: alongScreenX(o.view, r.a, r.b), ...(o.dimDs === s.id ? { dim: true } : {}), ...(o.lift?.kind === "ds" && o.lift.id === s.id ? { lifted: true } : {}) });
   }
   const h = Math.ceil(o.fontSize * 1.4);
   const manyStories = new Set(runs.map((r) => r.story)).size > 1;
@@ -289,14 +293,23 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const hh = small ? Math.ceil(font.size.micro * 1.4) : h;
     want.push({ id, a, b, w, h: hh, priority, pad, ...(must ? { must } : {}), ...(side ? { side } : {}), ...(sidePad ? { sidePad } : {}), ...(first ? { first: first(w) } : {}) });
   };
+  // #4159: the gutters whose label carries the number — and their length alone, if the numbers crowd another gutter's length off
+  const numbered = new Map<string, string>();
   d.runs.forEach((r, i) => {
     const s = runs[i]!;
-    const len = fmtLen(runLengthIn(r), o.fmt);
+    const len0 = fmtLen(runLengthIn(r), o.fmt);
     // «· эт N» only when the drawing has more than one storey (founder 12.11: with one it is noise, #1275)
-    const text = o.lenWithStory && manyStories ? `${len} · ${o.storyText(s.story)}` : len;
+    const withStory = (x: string) => (o.lenWithStory && manyStories ? `${x} · ${o.storyText(s.story)}` : x);
+    const bare = withStory(len0);
+    const full = o.runText ? withStory(o.runText(nos.run.get(r.id) ?? i + 1, len0)) : bare;
     // a gutter long enough on the screen (or the picked one) keeps its length even over a line; a tiny one next to others
     // is hidden when no clear place is left (#1185: zoomed out, the small ones lay on each other and on the lines)
-    const must = s.selected || Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) >= labelWidth(text, o.fontSize, o.padX);
+    const onScreen = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+    // #4159: the number («№ 2 · …») only where it fits — a short gutter keeps its length rather than lose both (the length is the
+    // measurement, the number is said again in the windows and on paper); the picked one always says it all
+    const text = s.selected || onScreen >= labelWidth(full, o.fontSize, o.padX) ? full : bare;
+    const must = s.selected || onScreen >= labelWidth(text, o.fontSize, o.padX);
+    if (text !== bare) numbered.set(`len:${r.id}`, bare);
     // the length stands OUTSIDE from the house: on the side of the face line (founder 12.11, #1275)
     const fx = s.face[0][0] - s.a[0], fy = s.face[0][1] - s.a[1], fl = Math.hypot(fx, fy);
     add(`len:${r.id}`, s.a, s.b, text, "len", runLengthIn(r) + (s.selected ? 1e6 : 0), undefined, must, fl > 0 ? [fx / fl, fy / fl] : undefined, undefined, fl);
@@ -332,7 +345,17 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const marks = o.dsPad ? [...ds.map((x) => x.at), ...caps.map((x) => x.at), ...corners.map((x) => x.at)].map((at) => ({ at, r: o.dsPad! })) : [];
   // the gutters and their faces are lines no word lies on (#1185)
   const lines = [...runs.flatMap((r) => [{ a: r.a, b: r.b }, { a: r.face[0], b: r.face[1] }]), ...corners.flatMap((k) => (k.arc ? [{ a: k.arc.from, b: k.arc.to }] : []))];
-  const placed = layoutLabels(want, o.viewport, o.gap, o.keepAll, marks, lines);
+  let placed = layoutLabels(want, o.viewport, o.gap, o.keepAll, marks, lines);
+  // #4159: a number never costs another gutter its length — when lengths are left out, the numbers give way (the length is the
+  // measurement; the number is in the windows and on paper, and comes back when zoomed in)
+  const lens = (ps: readonly PlacedLabel[]) => ps.filter((p) => p.id.startsWith("len:")).length;
+  if (numbered.size && lens(placed) < want.filter((w) => w.id.startsWith("len:")).length) {
+    const bare = layoutLabels(want.map((w) => (numbered.has(w.id) ? { ...w, w: labelWidth(numbered.get(w.id)!, o.fontSize, o.padX) } : w)), o.viewport, o.gap, o.keepAll, marks, lines);
+    if (lens(bare) > lens(placed)) {
+      placed = bare;
+      for (const [id, text] of numbered) texts.set(id, { ...texts.get(id)!, text });
+    }
+  }
   return { runs, ds, caps, corners, labels: placed.map((p) => ({ ...p, ...texts.get(p.id)! })) };
 }
 
