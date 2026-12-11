@@ -10,7 +10,7 @@ import { jobProfit, useStore, visitContext } from "@/data/store";
 import { canSeeProfit } from "@/nav/roles";
 import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
-import type { PaymentMethod } from "@/data/types";
+import type { PaymentMethod, Photo } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { CancelNotifySheet, CancelVisitSheet, WhenWho } from "@/features/VisitForm";
 import { NotesBlock } from "@/features/NotesBlock";
@@ -149,6 +149,8 @@ export default function VisitScreen() {
   const stWord = problem === "late" ? t("v2799.lateFor", { d: duration(lateMinutes(v)) }) : t(st.label);
   const before = v.photos.filter((p) => p.kind === "before");
   const after = v.photos.filter((p) => p.kind === "after");
+  // #4185: shots of the work in progress — their own block; they never count toward a minimum
+  const during = v.photos.filter((p) => p.kind === "during");
   // #1431 «Повторить»: a photo the cloud did not take is sent again from this phone
   const retryPhoto = (pid: string) => toast.show(store.online ? t("photoUp.retried") : t("offline.queued"), store.retryPhoto(v.id, pid));
   // the photos the cloud did not take, on a step where the strips are not shown (before the work, after the signature)
@@ -167,9 +169,9 @@ export default function VisitScreen() {
     toast.show(queuedHint() ?? msg, undo);
   };
   const removePhoto = (photoId: string) => toast.show(queuedHint() ?? t("photo.deleted"), store.removePhoto(v.id, photoId));
-  const addPhoto = (kind: "before" | "after") => (uri?: string, small?: true) => toast.show(queuedHint() ?? t("toast.photo"), store.addPhoto(v.id, kind, uri && small ? { uri, small } : uri));
+  const addPhoto = (kind: Photo["kind"]) => (uri?: string, small?: true) => toast.show(queuedHint() ?? t("toast.photo"), store.addPhoto(v.id, kind, uri && small ? { uri, small } : uri));
   // #1558: not made anew yet — kept on this phone as «preparing» (the original never sent), the phone tries again by itself
-  const addPreparing = (kind: "before" | "after") => (got: Extract<PickedPhoto, { preparing: unknown }>) => toast.show(queuedHint() ?? t("photoUp.prep.toast"), store.addPhoto(v.id, kind, got));
+  const addPreparing = (kind: Photo["kind"]) => (got: Extract<PickedPhoto, { preparing: unknown }>) => toast.show(queuedHint() ?? t("photoUp.prep.toast"), store.addPhoto(v.id, kind, got));
   const sign = (path: string) => {
     haptic();
     setSigning(false);
@@ -628,6 +630,12 @@ export default function VisitScreen() {
           <View testID="visit-photos-before" style={{ gap: space[2] }}>
             <SectionTitle title={v.step === "on_site" && v.kind !== "inspection" && gate.missing.photosBefore > 0 ? t("proto.visit.photoBeforeReq") : t("visit.photosBefore")} />
             <PhotoStrip photos={before} onAdd={addPhoto("before")} onAddPreparing={addPreparing("before")} onRemove={removePhoto} onRetry={retryPhoto} />
+          </View>
+        ) : null}
+        {photoStep && !signing && during.length ? (
+          <View testID="visit-photos-during" style={{ gap: space[2] }}>
+            <SectionTitle title={t("c4185.photosDuring")} />
+            <PhotoStrip photos={during} onRemove={removePhoto} onRetry={retryPhoto} />
           </View>
         ) : null}
         {v.step === "working" && !signing ? (

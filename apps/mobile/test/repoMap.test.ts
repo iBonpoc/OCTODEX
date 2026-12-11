@@ -389,3 +389,16 @@ describe("loadCompanyDB — a partial set of money (#2075)", () => {
     expect(db.payments.map((p) => p.id)).toContain("pay-orphan");
   });
 });
+
+describe("loadCompanyDB — a shot «во время» (#4185)", () => {
+  it("С4: files.stage 'during' reads as «during», not «before»; 'after' / 'before' / none as they were", async () => {
+    rows.files = [
+      { id: "d1", kind: "photo", visit_id: "v1", stage: "during", storage_key: "co-1/d1.jpg", created_at: "2026-12-11T10:00:00Z", upload_status: "uploaded" },
+      { id: "a1", kind: "photo", visit_id: "v1", stage: "after", storage_key: "co-1/a1.jpg", created_at: "2026-12-11T11:00:00Z", upload_status: "uploaded" },
+      { id: "b1", kind: "photo", visit_id: "v1", stage: "before", storage_key: "co-1/b1.jpg", created_at: "2026-12-11T09:00:00Z", upload_status: "uploaded" },
+      { id: "n1", kind: "photo", visit_id: "v1", stage: null, storage_key: "co-1/n1.jpg", created_at: "2026-12-11T08:00:00Z", upload_status: "uploaded" },
+    ];
+    const db = await loadCompanyDB(CO, "u1");
+    expect(db.visits.find((v) => v.id === "v1")!.photos.map((p) => [p.id, p.kind])).toEqual([["d1", "during"], ["a1", "after"], ["b1", "before"], ["n1", "before"]]);
+  });
+});

@@ -47,7 +47,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
   const open = opened ? { ...opened, uri: liveUri(opened.uri) } : null;
   // the viewer's title: the kind (or the owner's title) and, with more than one, «3 из 5» (#3082)
   const viewTitle = (p: Photo | undefined, count = false) => {
-    const kind = title ?? (p?.kind === "after" ? t("visit.photosAfter") : t("visit.photosBefore"));
+    const kind = title ?? (p?.kind === "after" ? t("visit.photosAfter") : p?.kind === "during" ? t("c4185.photosDuring") : t("visit.photosBefore"));
     const i = p ? shown.findIndex((x) => x.id === p.id) : -1;
     return count && shown.length > 1 && i >= 0 ? `${kind} · ${t("photo.nOf", { n: i + 1, total: shown.length })}` : kind;
   };
@@ -104,7 +104,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
           key={p.id}
           onPress={() => setOpen(p)}
           accessibilityRole="button"
-          accessibilityLabel={`${title ?? (p.kind === "after" ? t("visit.photosAfter") : t("visit.photosBefore"))}, ${t("photo.nOf", { n: i + 1, total: shown.length })}${p.upload ? `, ${t(p.upload.failed === "preparing" ? "photoUp.prep.chip" : "photoUp.a11y")}` : waitingIds.has(p.id) ? `, ${t("photoQueue.a11y")}` : ""}`}
+          accessibilityLabel={`${title ?? (p.kind === "after" ? t("visit.photosAfter") : p.kind === "during" ? t("c4185.photosDuring") : t("visit.photosBefore"))}, ${t("photo.nOf", { n: i + 1, total: shown.length })}${p.upload ? `, ${t(p.upload.failed === "preparing" ? "photoUp.prep.chip" : "photoUp.a11y")}` : waitingIds.has(p.id) ? `, ${t("photoQueue.a11y")}` : ""}`}
           testID={`photo-thumb-${p.id}`}
           style={{ width: tile, height: tile, borderRadius: nestInner, overflow: "hidden", backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}
         >
@@ -116,7 +116,7 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
           <View key={shown[i]!.id} style={{ width: tile, gap: space[1] }}>
             {thumb}
             <T v="caption" tone="mut" numberOfLines={1}>
-              {shown[i]!.kind === "after" ? t("c3076.after") : t("c3076.before")}
+              {shown[i]!.kind === "after" ? t("c3076.after") : shown[i]!.kind === "during" ? t("c4185.during") : t("c3076.before")}
             </T>
           </View>
         ) : (

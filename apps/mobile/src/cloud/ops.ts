@@ -14,7 +14,7 @@ import { poLineToRow, poToRow } from "@/features/purchaseOrderRows";
 import { linesEditable as poLinesEditable } from "@/features/purchaseOrders";
 import { realJob } from "./inspectionBridge";
 import { ENGINE_VERSION, bpsFromPpm, jobLineQty, taxRatePpm } from "@octo/estimating-engine";
-import type { PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine } from "@/data/types";
+import type { Photo, PhotoFail, PurchaseOrder, EstimateTemplate, BillingAddress, CalendarEvent, ChecklistItemKind, ChecklistTemplate, NaReason, VisitSettings, MemberPrefs, PushGroup, CustomField, CustomFieldValue, JobLineItem, JobType, CallOutcome, CatalogItem, Company, CompanyContact, CompanyLicense, CustomerStatus, EstimateDoc, ExpenseCategory, PaymentMethod, Person, CancelReason, Property, ServiceCategory, Tag, VisitStep, Supplier, ChangeOrderLine } from "@/data/types";
 import { assigneeToSend, COMPANY_STORED_COLUMNS, companyToDb, contactToDb, licenseToDb } from "./companyMap";
 import { supabase } from "./client";
 import { expenseCategoryToDb, pages } from "./repo";
@@ -31,7 +31,7 @@ export type Op =
   /** at: phone time of the step — en_route: visits.en_route_at (П3c); working: visits.work_started_at (#866); older ops have none */
   | { k: "visit.step"; visitId: string; to: VisitStep; at?: string }
   // #1521 `at`: the moment the photo was taken on the phone (its files.taken_at); an op queued by an older build has none — now
-  | { k: "photo.add"; id: string; visitId: string; jobId?: string; stage: "before" | "after"; uri?: string; at?: string }
+  | { k: "photo.add"; id: string; visitId: string; jobId?: string; stage: Photo["kind"]; uri?: string; at?: string }
   | { k: "photo.remove"; id: string }
   /** #3085: a photo of the client, no visit (files.customer_id); its bytes go the photo's way (uploadPhoto) */
   | { k: "file.add"; id: string; customerId: string; uri?: string; at?: string }
