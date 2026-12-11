@@ -42,6 +42,9 @@ exports.run = async (h) => {
   await h.shot("one-storey");
 
   // a second storey: now each length says its storey
+  // #4156: «Эт» with a gutter picked moves that gutter — the storey of the NEXT one is set with nothing picked (a tap on the empty canvas)
+  await p.mouse.click(b.x + b.width * 0.85, b.y + b.height * 0.42);
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent && /Gutter/.test(e.textContent || "")), null, { timeout: 5000 });
   await tid("draw-story").getByRole("button").click();
   await stroke([x0, y0 + 200], [x1, y0 + 200]);
   await waitRuns(3);
