@@ -62,10 +62,10 @@ export const AUTO_DS_SPACING_IN = 40 * 12; // = the rule «runPerDsFt» 40 ft by
 export const AUTO_DS_EDGE_IN = 36;
 
 const sig = (d: Pick<Drawing, "runs">, id: string) => {
-  const c = chains(d).find((g) => g.includes(id));
+  const c = chains(liveRuns(d)).find((g) => g.includes(id));
   return c ? [...c].sort().join(",") : "";
 };
-const shape = (r: DrawnRun) => `${r.a}|${r.b}|${r.lengthIn ?? ""}|${r.attrs.story ?? ""}|${JSON.stringify(r.attrs.openEnds ?? null)}`;
+const shape = (r: DrawnRun) => `${r.a}|${r.b}|${r.lengthIn ?? ""}|${r.attrs.story ?? ""}|${JSON.stringify(r.attrs.openEnds ?? null)}|${putUp(r.attrs)}`;
 
 /** the runs a change touched: new, moved, retyped, or whose chain is not the same any more (a join made, split, a neighbour deleted) */
 function touched(before: Drawing, after: Drawing): Set<string> {
@@ -75,6 +75,9 @@ function touched(before: Drawing, after: Drawing): Set<string> {
     const w = was.get(r.id);
     if (!w || shape(w) !== shape(r) || sig(before, r.id) !== sig(after, r.id)) out.add(r.id);
   }
+  // #4197: a downspout switched to «Только снять» (or back) — its chain counts again
+  const dsWas = new Map(before.downspouts.map((x) => [x.id, x]));
+  for (const x of after.downspouts) { const w = dsWas.get(x.id); if (w && putUp(w) !== putUp(x)) out.add(x.runId); }
   return out;
 }
 

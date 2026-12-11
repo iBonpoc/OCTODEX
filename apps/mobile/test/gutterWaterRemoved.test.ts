@@ -22,35 +22,35 @@ const off = { install: false } as const;
 /** the downspouts the engine puts up (one downspout part per one) */
 const putUp = (d: Drawing) => d.downspouts.filter((x) => x.install !== false && d.runs.find((r) => r.id === x.runId)?.attrs.install !== false).length;
 
-describe("unit:gutterWaterRemoved — the drawing's checks (С6)", () => {
-  it("С6: a gutter whose only downspout only comes off — «Нет downspout»", () => {
+describe("unit:gutterWaterRemoved — the drawing's checks (С21, С22)", () => {
+  it("С21: a gutter whose only downspout only comes off — «Нет downspout»", () => {
     const d: Drawing = { runs: [run("r1", [0, 0], [360, 0])], downspouts: [ds("d1", "r1", 300, off)] };
     expect(drawingChecks(d).map((h) => h.code)).toEqual(["no_ds"]);
   });
-  it("С6: the water's path is to the downspout put up, not to the one that only comes off", () => {
+  it("С21: the water's path is to the downspout put up, not to the one that only comes off", () => {
     // 50 ft: a new downspout at the start, the old one (only off) at the far end — the water runs 50 ft
     const d: Drawing = { runs: [run("r1", [0, 0], [600, 0])], downspouts: [ds("d1", "r1", 0), ds("d2", "r1", 600, off)] };
     expect(drawingChecks(d)).toEqual([expect.objectContaining({ code: "far_ds", lengthIn: 600 })]);
   });
-  it("С6: the same with the old one put up — no hint (the path is 25 ft)", () => {
+  it("С21: the same with the old one put up — no hint (the path is 25 ft)", () => {
     const d: Drawing = { runs: [run("r1", [0, 0], [600, 0])], downspouts: [ds("d1", "r1", 0), ds("d2", "r1", 600)] };
     expect(drawingChecks(d)).toEqual([]);
   });
 });
 
-describe("unit:gutterWaterRemoved — «Не хватает downspout» (С6)", () => {
-  it("С6: a chain the program manages, its one downspout only comes off — short by one", () => {
+describe("unit:gutterWaterRemoved — «Не хватает downspout» (С21, С22)", () => {
+  it("С22: a chain the program manages, its one downspout only comes off — short by one", () => {
     const d: Drawing = { runs: [run("r1", [0, 0], [360, 0], { dsAuto: true })], downspouts: [ds("d1", "r1", 300, off)] };
     expect(shortChains(d, AUTO_DS_SPACING_IN)).toEqual([expect.objectContaining({ runIds: ["r1"], need: 1, have: 0 })]);
   });
-  it("С6: a gutter that only comes off adds no length to its neighbour's chain (30 ft + 30 ft off → needs 1, not 2)", () => {
+  it("С22: a gutter that only comes off adds no length to its neighbour's chain (30 ft + 30 ft off → needs 1, not 2)", () => {
     const d: Drawing = { runs: [run("r1", [0, 0], [360, 0], { dsAuto: true }), run("r2", [360, 0], [720, 0], { dsAuto: true, ...off })], downspouts: [ds("d1", "r1", 36)] };
     expect(shortChains(d, AUTO_DS_SPACING_IN)).toEqual([]);
   });
 });
 
-describe("unit:gutterWaterRemoved — the automatic downspouts and the estimate (С6)", () => {
-  it("С6: a downspout by hand that only comes off — the chain still gets its own; the old one stays where it is", () => {
+describe("unit:gutterWaterRemoved — the automatic downspouts and the estimate (С21, С22)", () => {
+  it("С22: a downspout by hand that only comes off — the chain still gets its own; the old one stays where it is", () => {
     const d = force({ runs: [run("r1", [0, 0], [240, 0])], downspouts: [ds("old", "r1", 200, off)] });
     expect(d.downspouts.find((x) => x.id === "old")).toMatchObject({ atIn: 200, install: false });
     expect(d.downspouts.filter((x) => x.install !== false)).toHaveLength(1);
@@ -60,19 +60,42 @@ describe("unit:gutterWaterRemoved — the automatic downspouts and the estimate 
     expect(q("outlet.")).toBe(1);
     expect(q("labor.tearoff_ds")).toBeGreaterThan(0);
   });
-  it("С6: an automatic downspout that only comes off is never taken off the drawing (its tear-off) and a new one is put", () => {
+  it("С22: an automatic downspout that only comes off is never taken off the drawing (its tear-off) and a new one is put", () => {
     const d = force({ runs: [run("r1", [0, 0], [240, 0], { dsAuto: true })], downspouts: [ds("a1", "r1", 204, { auto: true, ...off })] });
-    expect(d.downspouts.find((x) => x.id === "a1")).toMatchObject({ install: false });
+    // never moved: where it was; the new one is put by the rule (3 ft from the free end) — the same place, two marks there on purpose:
+    // the old one comes off, the new one goes up
+    expect(d.downspouts.find((x) => x.id === "a1")).toMatchObject({ install: false, atIn: 204, auto: true });
+    expect(d.downspouts.filter((x) => x.id !== "a1")).toEqual([expect.objectContaining({ auto: true, atIn: 240 - AUTO_DS_EDGE_IN })]);
     expect(putUp(d)).toBe(1);
   });
-  it("С6: no automatic downspout on a gutter that only comes off; its neighbour counts its own length only", () => {
+  it("С22: by an edit (not forced) — a downspout switched to «Только снять» gets its chain a new one; switched back, the extra goes", () => {
+    const before = force({ runs: [run("r1", [0, 0], [240, 0])], downspouts: [] });
+    const one = before.downspouts[0]!;
+    const offNow: Drawing = { ...before, downspouts: [{ ...one, auto: undefined, install: false }] };
+    const after = autoDownspouts(offNow, O, before);
+    expect(putUp(after)).toBe(1);
+    expect(after.downspouts.find((x) => x.id === one.id)).toMatchObject({ install: false, atIn: one.atIn });
+    // back up: the chain has two put up, its automatic one goes (one by hand stays)
+    const back: Drawing = { ...after, downspouts: after.downspouts.map((x) => (x.id === one.id ? { ...x, install: undefined } : x)) };
+    const again = autoDownspouts(back, O, after);
+    expect(putUp(again)).toBe(1);
+    expect(again.downspouts.map((x) => x.id)).toEqual([one.id]);
+  });
+  it("С22: by an edit — a neighbour switched to «Только снять» is no length of the chain any more", () => {
+    const before = force({ runs: [run("r1", [0, 0], [360, 0]), run("r2", [360, 0], [720, 0])], downspouts: [] });
+    expect(putUp(before)).toBe(2);
+    const offNow: Drawing = { ...before, runs: before.runs.map((r) => (r.id === "r2" ? { ...r, attrs: { ...r.attrs, install: false } } : r)) };
+    const after = autoDownspouts(offNow, O, before);
+    expect(putUp(after)).toBe(1);
+  });
+  it("С22: no automatic downspout on a gutter that only comes off; its neighbour counts its own length only", () => {
     const d = force({ runs: [run("r1", [0, 0], [360, 0]), run("r2", [360, 0], [720, 0], off)], downspouts: [] });
     expect(d.downspouts.every((x) => x.runId === "r1")).toBe(true);
     expect(d.downspouts).toHaveLength(1);
     // the end that met the gutter only coming off is a free end now (an end cap in the estimate): the downspout stands 3 ft from it
     expect(d.downspouts[0]!.atIn).toBe(360 - AUTO_DS_EDGE_IN);
   });
-  it("С7: a drawing with nothing taken off — the same as before", () => {
+  it("С23: a drawing with nothing taken off — the same as before", () => {
     const d = force({ runs: [run("r1", [0, 0], [240, 0])], downspouts: [ds("d1", "r1", 200)] });
     expect(d.downspouts).toHaveLength(1);
     expect(drawingChecks(d)).toEqual([]);
