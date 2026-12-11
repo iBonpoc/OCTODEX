@@ -10,6 +10,7 @@ import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splash
 import { fmtLen, type LenFormat } from "./format";
 import { labelWidth, layoutLabels, type LabelWant, type PlacedLabel } from "./labels";
 import { partNos } from "./partNo";
+import { toInner, toOuter, turned } from "./outerTurn";
 
 /** the view: screen = (x·k + ox, −y·k + oy) — north up */
 export interface View { k: number; ox: number; oy: number }
@@ -140,6 +141,9 @@ export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corn
 export interface SceneOpts {
   view: View;
   viewport: { w: number; h: number };
+  /** the turn of the canvas layer, radians (#2988): the labels are laid out in the screen's frame — the part of the layer the screen
+   *  shows, with the words level as they are drawn (#4246: in the layer's own frame the top of a turned screen lay outside, labels hid) */
+  turn?: number;
   fontSize: number;
   padX: number;
   gap: number;
@@ -290,7 +294,14 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
   const manyStories = new Set(runs.map((r) => r.story)).size > 1;
   const texts = new Map<string, { text: string; kind: SceneLabel["kind"] }>();
   const want: LabelWant[] = [];
-  const add = (id: string, a: [number, number], b: [number, number], text: string, kind: SceneLabel["kind"], priority: number, pad?: number, must?: boolean, side?: [number, number], first?: (w: number) => [number, number][], sidePad?: number) => {
+  // #4246: the layout is in the SCREEN's frame — the layer turned by θ about the canvas's centre shows the screen rectangle (not the
+  // layer's own), and a word is drawn level on the screen: points go out by `toOuter`, directions by R(θ), placed centres come back by `toInner`
+  const th = o.turn ?? 0, isTurned = turned(th);
+  const tc = Math.cos(th), tn = Math.sin(th), cx = o.viewport.w / 2, cy = o.viewport.h / 2;
+  const outP = (q: [number, number]): [number, number] => { if (!isTurned) return q; const r = toOuter(th, cx, cy, q[0], q[1]); return [r.x, r.y]; };
+  const outV = (v: [number, number]): [number, number] => (isTurned ? [tc * v[0] - tn * v[1], tn * v[0] + tc * v[1]] : v);
+  const add = (id: string, a0: [number, number], b0: [number, number], text: string, kind: SceneLabel["kind"], priority: number, pad?: number, must?: boolean, side0?: [number, number], first?: (w: number) => [number, number][], sidePad?: number) => {
+    const a = outP(a0), b = a0 === b0 ? a : outP(b0), side = side0 && outV(side0);
     texts.set(id, { text, kind });
     // a corner's degrees are written small (`font.size.micro`, SvgPainter): its box is as small as its text (#1352 review)
     const small = kind === "corner";
@@ -338,13 +349,14 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     // the degrees are placed BEFORE the lengths (a length slides along its gutter; the angle has one place) and have many places to try: on the
     // bisector, then turned off it, then farther — a sharp wedge still finds one free of the lines (#1352 review: the angle is not lost)
     const hc = Math.ceil(font.size.micro * 1.4);
+    const kAt = outP(k.at), kBis = outV(k.bis); // (the screen's frame, #4246: the box is level there)
     add(`corner:${k.id}`, k.at, k.at, o.cornerText(k.kind, k.splash, k.angleDeg), "corner", 1e5, o.dsPad, undefined, undefined, (w) => {
-      const reach = Math.abs(k.bis[0]) * (w / 2) + Math.abs(k.bis[1]) * (hc / 2) + o.gap;
+      const reach = Math.abs(kBis[0]) * (w / 2) + Math.abs(kBis[1]) * (hc / 2) + o.gap;
       const out: [number, number][] = [];
       for (const far of [1, 1.7]) for (const deg of [0, 20, -20, 40, -40, 65, -65]) {
         const a = (deg * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
-        const bx = k.bis[0] * c - k.bis[1] * sn, by = k.bis[0] * sn + k.bis[1] * c;
-        out.push([k.at[0] + bx * (rr + reach) * far, k.at[1] + by * (rr + reach) * far]);
+        const bx = kBis[0] * c - kBis[1] * sn, by = kBis[0] * sn + kBis[1] * c;
+        out.push([kAt[0] + bx * (rr + reach) * far, kAt[1] + by * (rr + reach) * far]);
       }
       return out;
     });
@@ -353,9 +365,12 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
     const p = toScreen(o.view, x.at);
     add(`x:${x.id}`, p, p, x.text, x.kind, -2);
   }
-  const marks = o.dsPad ? [...ds.map((x) => x.at), ...caps.map((x) => x.at), ...corners.map((x) => x.at)].map((at) => ({ at, r: o.dsPad! })) : [];
+  const marks0 = o.dsPad ? [...ds.map((x) => x.at), ...caps.map((x) => x.at), ...corners.map((x) => x.at)].map((at) => ({ at, r: o.dsPad! })) : [];
   // the gutters and their faces are lines no word lies on (#1185)
-  const lines = [...runs.flatMap((r) => [{ a: r.a, b: r.b }, { a: r.face[0], b: r.face[1] }]), ...corners.flatMap((k) => (k.arc ? [{ a: k.arc.from, b: k.arc.to }] : []))];
+  const lines0 = [...runs.flatMap((r) => [{ a: r.a, b: r.b }, { a: r.face[0], b: r.face[1] }]), ...corners.flatMap((k) => (k.arc ? [{ a: k.arc.from, b: k.arc.to }] : []))];
+  // (in the screen's frame too, #4246)
+  const marks = isTurned ? marks0.map((m) => ({ at: outP(m.at), r: m.r })) : marks0;
+  const lines = isTurned ? lines0.map((l) => ({ a: outP(l.a), b: outP(l.b) })) : lines0;
   let placed = layoutLabels(want, o.viewport, o.gap, o.keepAll, marks, lines);
   // #4159: a number never costs another gutter its length — when lengths are left out, the numbers give way (the length is the
   // measurement; the number is in the windows and on paper, and comes back when zoomed in)
@@ -367,7 +382,9 @@ function buildSceneAll(d: Drawing, o: SceneOpts): Scene {
       for (const [id, text] of numbered) texts.set(id, { ...texts.get(id)!, text });
     }
   }
-  return { runs, ds, caps, corners, labels: placed.map((p) => ({ ...p, ...texts.get(p.id)! })) };
+  // back into the layer's frame: the painter draws a label at its centre there, turned back about it — level on the screen where it was placed
+  const back = (p: PlacedLabel): PlacedLabel => { if (!isTurned) return p; const r = toInner(th, cx, cy, p.x, p.y); return { ...p, x: r.x, y: r.y }; };
+  return { runs, ds, caps, corners, labels: placed.map((p) => ({ ...back(p), ...texts.get(p.id)! })) };
 }
 
 /** how far (screen px) the face line stops before an end with a cap: the bar's thickness and the label gap (#3830 п.7) */

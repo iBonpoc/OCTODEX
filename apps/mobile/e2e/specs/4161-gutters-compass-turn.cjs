@@ -61,6 +61,10 @@ exports.run = async (h) => {
         .filter((r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < top - 1 || r.bottom > box.bottom + 1).length;
     });
     h.expect(out === 0, `${side} on top: the whole drawing is on the canvas, labels too (${out} out)`);
+    // #4246: the labels are laid out on the screen the turned canvas shows — none hides by the edge with room for it: both lengths, the angle
+    const shown = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.id.replace(/^lbl-/, "").split(":")[0]).sort().join(","));
+    const n = (k) => shown.split(",").filter((x) => x === k).length;
+    h.expect(n("len") === 2 && n("corner") === 1, `${side} on top: both lengths and the angle are written (${shown})`);
     const toasts = await p.evaluate(() => [...document.querySelectorAll('[data-testid="toast"]')].filter((e) => e.getClientRects().length > 0 && /Сверху:/.test(e.textContent || "")).length);
     h.expect(toasts === 1, `${side} on top: one toast «Сверху: …», not a stack (${toasts})`);
     await h.shot(`top-${side === "восток" ? "e" : side === "юг" ? "s" : side === "запад" ? "w" : "n"}`);
