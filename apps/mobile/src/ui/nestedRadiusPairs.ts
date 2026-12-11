@@ -1,10 +1,13 @@
-import { component, radius, rhythm, space } from "@octo/design-tokens";
+import { component, nestedRadius, radius, rhythm, space } from "@octo/design-tokens";
 
 /** DS §6.1а (#4045): the outer surfaces whose nested surfaces round by `nestedRadius(r, pad)` — their own radius and padding
  *  (the guard `nestedRadius.test.ts` checks each pair against DS). No RN here: the guard reads it in node. */
 export const NEST_OUTERS = {
   /** `Card`: 22, `rhythm.cardPad` 16 → 6 */
   card: { r: radius.card, pad: rhythm.cardPad },
+  /** `Card` straight on a sheet's glass (DS §6.1, #4120): its radius is the sheet's nested one (8); its hairline `bd` frame
+   *  widens the gap to its nested ones — `nestedRadius(8, 16, 1)` → 4 (the floor) */
+  cardOnSheet: { r: nestedRadius(component.sheetRadius, space[4]), pad: rhythm.cardPad, border: component.hairline },
   /** `Card inner`: 14 (or the outer's nested radius), `space[3]` 12 → 4 (the floor) */
   cardInner: { r: radius.inner, pad: space[3] },
   /** `Sheet`: `component.sheetRadius` 24, `space[4]` 16 → 8 */
