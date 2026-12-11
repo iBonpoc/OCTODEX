@@ -1,5 +1,5 @@
 /**
- * e2e 4224 — «Splash guard на нижнем gutter» in the outlet's window (#4197 PR-2b, spec 79 §5.7, С28, С30).
+ * e2e 4227 — «Splash guard на нижнем gutter» in the outlet's window (#4197 PR-2b, spec 79 §5.7, С28, С30).
  * The drawing (put in before the app loads): Gutter № 1 on the 2nd storey with its pipe and Outlet № 1 over Gutter № 2 (1st storey);
  * Gutter № 3 on the 1st storey with Outlet № 2 — nothing under it.
  * - Outlet № 1's window: the switch «Splash guard на нижнем gutter», off; under it «Gutter № 2»; on and «Сохранить» — kept in the store;
@@ -8,7 +8,7 @@
  */
 const { enableGutters, openDsMenu, winSave, winClose } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
-const M = "e2e4224";
+const M = "e2e4227";
 const [R1, R2, R3] = [`${M}-r1`, `${M}-r2`, `${M}-r3`];
 const [O1, O2] = [`${M}-o1`, `${M}-o2`];
 
