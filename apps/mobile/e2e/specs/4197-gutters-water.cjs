@@ -70,6 +70,9 @@ exports.run = async (h) => {
   // a press: the sheet goes, the outlet is picked; its window says where the water goes — nowhere
   await row.click({ position: { x: 40, y: 12 } });
   await p.getByTestId("draw-checks-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
+  // the outlet is picked (the chip below says it); on the phone no window opens by itself (wider, the side column is the picked part's)
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-summary"]')].some((e) => e.getClientRects().length > 0 && /Outlet\s№\s1/.test((e.textContent || "").replace(/\u00a0/g, " "))), null, { timeout: 8000 });
+  if (!wide) h.expect((await tid("attr-outlet-pipe").count()) === 0, "С25: the press picks the outlet, opens no window");
   await openOutlet();
   const cap = (await tid("attr-outlet-pipe").first().innerText()).replace(/ /g, " ");
   h.expect(/Под outlet нет gutter — воде некуда уйти/.test(cap) && !/в нижний gutter/.test(cap), `С25: the window says it (${cap})`);
@@ -87,13 +90,15 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-svg").locator('[id^="mark-"]').first().waitFor({ timeout: 8000 });
-  // the counter also counts the estimate's lines with no price (the group «Смета») — the drawing's own hints are what is checked
-  await tid("draw-checks").filter({ hasText: /Проверить: \d+/ }).waitFor({ timeout: 8000 });
-  await tid("draw-checks").click();
-  await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
-  const sheet = await tid("draw-checks-sheet").innerText();
-  h.expect((await p.getByTestId(`draw-check-${HINT}`).count()) === 0 && !/Под outlet нет gutter/.test(sheet), `С24: no «Под outlet нет gutter» — the outlet drains into the gutter below (${sheet})`);
-  await pressEscUntilClosed(p);
+  // the counter also counts the estimate's lines with no price (the group «Смета») — when it is there, the sheet has no outlet hint
+  await tid("draw-svg").locator(`[id="mark-${O1}"]`).waitFor({ timeout: 8000 });
+  if (await tid("draw-checks").count()) {
+    await tid("draw-checks").click();
+    await tid("draw-checks-sheet").waitFor({ timeout: 5000 });
+    const sheet = await tid("draw-checks-sheet").innerText();
+    h.expect((await p.getByTestId(`draw-check-${HINT}`).count()) === 0 && !/Под outlet нет gutter/.test(sheet), `С24: no «Под outlet нет gutter» (${sheet})`);
+    await pressEscUntilClosed(p);
+  }
   await openOutlet();
   const cap2 = (await tid("attr-outlet-pipe").first().innerText()).replace(/ /g, " ");
   h.expect(/в нижний gutter/.test(cap2), `С24: the window says the lower gutter (${cap2})`);

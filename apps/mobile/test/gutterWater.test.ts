@@ -51,7 +51,20 @@ describe("unit:gutterWater — the gutter under an outlet (С24)", () => {
   });
 });
 
+describe("unit:gutterWater — known gap, «не взято» (code review PR-2a)", () => {
+  it("a 1st-storey gutter on the far side of the house (a back porch under a front outlet) still counts as under it", () => {
+    // which side is «out» needs the house's side; its automatic guess is wrong on two lines one over the other — see water.ts
+    const back = run("back", [0, 480], [360, 480], 1);
+    expect(lowerGutter({ runs: [up, back] }, outlet("o", "up", 120))?.id).toBe("back");
+  });
+});
+
 describe("unit:gutterWater — «Под outlet нет gutter» (С25)", () => {
+  it("С25: a drawing with no storeys (no `story` at all — every gutter the 1st): the hint on every outlet", () => {
+    const bare = (id: string, a: P, b: P): DrawnRun => ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum" } }) as DrawnRun;
+    const d: Drawing = { runs: [bare("g", [0, 0], [360, 0]), bare("h", [0, 24], [360, 24])], downspouts: [outlet("o1", "g", 100)] };
+    expect(nowhere(d).map((h) => h.key)).toEqual(["outlet_nowhere:o1:g"]);
+  });
   it("С25: an outlet on the 1st storey (a drawing with no storeys too) — the hint, its key on the outlet and its gutter", () => {
     const g = run("g", [0, 0], [360, 0], 1);
     const d: Drawing = { runs: [g, run("h", [0, 24], [360, 24], 1)], downspouts: [outlet("o1", "g", 100)] };

@@ -5,8 +5,10 @@
  * The gutter below: put up (not «Только снять»), on a LOWER storey than the outlet's gutter (the gutter's storey, not the downspout's
  * own — it goes stale when a pipe becomes an outlet, and the outlet's window hides it), and under the outlet on the plan — the outlet's
  * point falls square onto the gutter's line (its foot within the line, 1″ either way). No distance limit: a lower roof is as deep as it
- * is (the gutters «один над другим» are almost one line on the plan); a gutter the point does not fall onto is not under it (a porch at
- * the back is not under a front outlet — Plan review). The storey right below first, then the nearest.
+ * is (the gutters «один над другим» are almost one line on the plan). The storey right below first, then the nearest.
+ * Known gap (code review PR-2a, «не взято»): a lower gutter on the far side of the house (a back porch under a front outlet) still
+ * counts — which side is «out» needs the house's side, and its automatic guess (`houseSides`, the centre of the points) is wrong on a
+ * drawing of two lines one over the other (the founder's case): a false «nowhere» there is worse than a missed one.
  */
 import { runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
