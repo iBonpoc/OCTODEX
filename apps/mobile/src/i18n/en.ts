@@ -4818,6 +4818,8 @@ export const en: Dict = {
   "mod.gutters.shop.b.sched": "Downspout schedule",
   "mod.gutters.shop.b.drops": "Sum of drops",
   "mod.gutters.shop.b.stick": "{ft}' sticks",
+  // #4190: the downspout sticks include the extension's pipe
+  "mod.gutters.shop.b.stickExt": "incl. {ft} ft for extension",
   "mod.gutters.shop.b.rules": "Company settings",
   "mod.gutters.shop.matNote": "Quantities are the estimate's, per field measure (sheet G-1) and company settings. Verify before ordering.",
   "mod.gutters.shop.orderTitle": "Material order",

@@ -1033,10 +1033,51 @@ describe("G2 (v43): elbows bent on site vs bought, angles, offset styles, a down
   });
 
   it("the parts rule is version 8 (spec 73; estimates of version 6 say «расчёт изменился», #1165)", () => {
-    expect(GUTTER_PARTS_VERSION).toBe("10"); // 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73 (gutterGuardsRemoval.test.ts)
+    expect(GUTTER_PARTS_VERSION).toBe("11"); // 11 — #4190 extension in the sticks; 10 — #4160 outlet only; 9 — #4164 extension colour; 8 — spec 73 (gutterGuardsRemoval.test.ts)
   });
   it("fieldElbowsOf: own bends when any, else the company's", () => {
     expect(fieldElbowsOf({ shape: "rect", dsStyle: "plain", elbowBend: "field", elbows: [{ style: "A", qty: 0 }] })).toEqual([{ style: "A", qty: 3 }]);
     expect(fieldElbowsOf({ shape: "rect", dsStyle: "plain", elbowBend: "field", elbows: [{ style: "A", qty: 2 }] })).toEqual([{ style: "A", qty: 2 }]);
+  });
+});
+
+describe("#4190: an extension's length is bought as pipe — the sticks only (spec 33-gutters-consumption §2.16)", () => {
+  const ext = (lengthIn?: number, color?: string) => ({ bottom: { kind: "extension" as const, ...(lengthIn !== undefined ? { lengthIn } : {}), ...(color ? { color } : {}) } });
+  const estimateOf = (parts: PartQty[]) => parts.filter((p) => p.use !== "purchase").map((p) => `${p.key}=${p.qty}`).sort();
+  it("С1: a downspout of 10 ft with a 4 ft extension — 2 sticks of 10′ (was 1); the estimate, the joints, the fasteners, the extension's piece — the same", () => {
+    const without = one({}, [ext()], { dsRoundUpFt: 1 }).parts;
+    const withExt = one({}, [ext(48)], { dsRoundUpFt: 1 }).parts;
+    expect(q(without, "dsstick.rect.3x4.alu.white")).toBe("1");
+    expect(q(withExt, "dsstick.rect.3x4.alu.white")).toBe("2");
+    expect(estimateOf(withExt)).toEqual(estimateOf(without));
+    expect(q(withExt, "bottom.extension.rect.3x4")).toBe("1");
+    expect(q(withExt, "ds.rect.3x4.alu.white")).toBe("10");
+  });
+  it("С1: the reason says the downspouts and the extension's inches apart (an extension is no downspout)", () => {
+    const why = one({}, [ext(48), ext(48)]).parts.find((p) => p.key === "dsstick.rect.3x4.alu.white")!.why!;
+    expect(why.params).toMatchObject({ downspouts: 2, lengthIn: 2 * (120 + 48), extensionIn: 96 });
+    expect(one({}, [ext()]).parts.find((p) => p.key === "dsstick.rect.3x4.alu.white")!.why!.params.extensionIn).toBeUndefined();
+  });
+  it("С2: offcuts shared — two downspouts of 10 ft with 4 ft each: 168″ + 168″ → 2 whole + two 48″ from one stick = 3; «own offcuts» — each its own: 2 + 2 = 4", () => {
+    expect(q(one({}, [ext(48), ext(48)]).parts, "dsstick.rect.3x4.alu.white")).toBe("3");
+    expect(q(one({}, [ext(48), ext(48)], { dsShareOffcuts: false }).parts, "dsstick.rect.3x4.alu.white")).toBe("4");
+    // «own offcuts»: the extension is cut from its own downspout's offcut — 100″ + 20″ is one stick, never two
+    expect(q(one({}, [{ heightIn: 100, ...ext(20) }], { dsShareOffcuts: false }).parts, "dsstick.rect.3x4.alu.white")).toBe("1");
+  });
+  it("С3: no length, 0 — as before; splash block, flex, drain — their own lines, never the sticks", () => {
+    for (const d of [ext(), ext(0), { bottom: { kind: "splash_block" as const } }, { bottom: { kind: "flex" as const, lengthIn: 48 } }, { bottom: { kind: "drain" as const, lengthIn: 48 } }])
+      expect(q(one({}, [d]).parts, "dsstick.rect.3x4.alu.white")).toBe("1");
+  });
+  it("С4: an extension of another colour (set by hand) — its inches in the sticks of that colour, the downspout's own as before", () => {
+    const { parts } = one({}, [ext(48, "brown")]);
+    expect(q(parts, "dsstick.rect.3x4.alu.white")).toBe("1");
+    expect(q(parts, "dsstick.rect.3x4.alu.brown")).toBe("1");
+    expect(parts.find((p) => p.key === "dsstick.rect.3x4.alu.brown")!.why!.params).toMatchObject({ downspouts: 0, extensionIn: 48 });
+    // the same colour said on the bottom (`toMeasurement` sets it) is the downspout's own
+    expect(q(one({}, [ext(48, "white")]).parts, "dsstick.rect.3x4.alu.white")).toBe("2");
+  });
+  it("С5: what only comes off and an outlet only buy no pipe for an extension", () => {
+    expect(q(one({}, [{ ...ext(48), install: false }]).parts, "dsstick.rect.3x4.alu.white")).toBeUndefined();
+    expect(q(one({}, [{ ...ext(48), outletOnly: true }]).parts, "dsstick.rect.3x4.alu.white")).toBeUndefined();
   });
 });

@@ -221,14 +221,23 @@ export const GROUP_OF: Record<GutterSection, PartGroup["key"] | null> = {
  * not a second «Downspout» row: they are its «2 × 10′ lengths». The same rows are one (their quantities add up, in the
  * engine's decimals). Each row says all its properties (founder 16.11: the caption of a group repeated them, unclear).
  */
+/** #4190: the inches of extension a downspout stick line buys (the engine's reason, `ds_sticks` `extensionIn`), 0 — none */
+export const extInOf = (p: Pick<PartQty, "why">): number => {
+  const v = p.why?.params.extensionIn;
+  return typeof v === "number" && v > 0 ? v : 0;
+};
+/** «в т.ч. 4 ft под extension» — feet to the half (the length field's step) */
+export const stickExtText = (t: Tr, inches: number): string => t("mod.gutters.shop.b.stickExt", { ft: Math.round(inches / 6) / 2 });
+
 export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): PartGroup[] {
   // the sticks of each downspout kind: «2 × 10′ lengths» on that kind's row (key — its properties without the stick)
   const stickKey = (a: Record<string, string>) => JSON.stringify(Object.entries(a).filter(([k]) => k !== "stickIn" && k !== "part").sort());
-  const sticks = new Map<string, { n: Dec; stickIn: string }>();
+  const sticks = new Map<string, { n: Dec; stickIn: string; extIn: number }>();
   for (const p of parts) if (p.attrs.stickIn && p.section === "downspouts") {
     const key = stickKey(p.attrs);
     const had = sticks.get(key);
-    sticks.set(key, { n: had ? had.n.add(dec(p.qty)) : dec(p.qty), stickIn: p.attrs.stickIn });
+    const extIn = extInOf(p);
+    sticks.set(key, { n: had ? had.n.add(dec(p.qty)) : dec(p.qty), stickIn: p.attrs.stickIn, extIn: (had?.extIn ?? 0) + extIn });
   }
   const pipes = new Set(parts.filter((p) => !p.attrs.stickIn && p.section === "downspouts" && !p.attrs.part).map((p) => stickKey(p.attrs)));
   const groups = new Map<PartGroup["key"], { rows: Map<string, PartRow & { n: Dec; unit: PartQty["unit"] }> }>();
@@ -241,6 +250,8 @@ export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "f
     const props = [
       ...v.props,
       ...(st ? [t("mod.gutters.view.sticks", { n: st.n.toString(), len: fmtLen(Number(st.stickIn), fmt) })] : []),
+      // #4190: the sticks buy the extension's pipe too — said, or the pipe's feet and its sticks would not agree
+      ...((st ? st.extIn : p.attrs.stickIn ? extInOf(p) : 0) > 0 ? [stickExtText(t, st ? st.extIn : extInOf(p))] : []),
       ...(p.use === "purchase" ? [t("mod.gutters.view.buy")] : []),
     ];
     const key = [v.title, ...props, p.unit].join("|");

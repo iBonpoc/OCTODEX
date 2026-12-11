@@ -4818,6 +4818,8 @@ export const ru = {
   "mod.gutters.shop.b.sched": "Ведомость downspouts",
   "mod.gutters.shop.b.drops": "Сумма высот",
   "mod.gutters.shop.b.stick": "Трубы по {ft}'",
+  // #4190: the downspout sticks include the extension's pipe
+  "mod.gutters.shop.b.stickExt": "в т.ч. {ft} ft под extension",
   "mod.gutters.shop.b.rules": "Настройки компании",
   "mod.gutters.shop.matNote": "Количества — как в смете: по замеру (лист G-1) и настройкам компании. Сверить перед заказом.",
   "mod.gutters.shop.orderTitle": "Заказ материалов",
