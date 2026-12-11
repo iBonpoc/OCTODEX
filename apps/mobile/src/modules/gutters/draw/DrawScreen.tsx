@@ -446,7 +446,7 @@ function DrawCanvas() {
       // cut by the edge): each label counted where it stands — its point, its offset, its box (#4243: the widest one on every side made
       // north up on 390 half the size of the opening's fit) — inside the canvas's own insets
       const pts = d.runs.flatMap((r) => [r.a, r.b]), ls = scene ? fitLabels(scene, d, viewNow) : [];
-      setView(clearOfCompass((m) => fitTurned(pts, s, m, end, ls), pts, ls, end, s));
+      setView(clearOfCompass((m) => fitTurned(pts, s, m, end, ls), pts, end, s));
     }
     if (moves) {
       live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
@@ -525,20 +525,33 @@ function DrawCanvas() {
   }, []);
   /** #4244: where the compass stands on the canvas (its own layout, screen px; none — not shown yet) */
   const [compassAt, setCompassAt] = useState<ScreenBox | null>(null);
-  /** a fit kept clear of the compass (#4244): done as always, and again with the top below the compass only when a line or a label comes
-   *  into its corner — with the margin the header has (a cover + space[4], + the labels' room space[8], `freeInsets`); an empty corner costs nothing */
+  /** a fit kept clear of the compass (#4244): done as always, and again with the top lower only when a line comes into its corner — the
+   *  corner has the margin the header has (a cover + space[4], + the labels' room space[8], `freeInsets`), so the labels by a line are
+   *  kept off it too; an empty corner costs nothing. The lines, not the labels' boxes: after a turn the labels are laid out again, and their
+   *  places from before the turn put «AAA» into an empty corner (design-review #4244, 390) */
   const clearOfCompass = useCallback(
-    (made: (m: Insets) => PlanView, pts: readonly (readonly [number, number])[], labels: readonly FitLabel[], th: number, s: { w: number; h: number }): PlanView => {
+    (made: (m: Insets) => PlanView, pts: readonly (readonly [number, number])[], th: number, s: { w: number; h: number }): PlanView => {
+      const labels: readonly FitLabel[] = [];
       const m = freeInsets();
       const v = made(m);
       if (!compassAt || !pts.length) return v;
       const g = space[4] + space[8];
       const corner = { x0: compassAt.x0 - g, y0: 0, x1: s.w, y1: compassAt.y1 + g };
-      return hitsBox(pts, labels, v, th, s, corner) ? made({ ...m, t: Math.max(m.t, compassAt.y1 + g) }) : v;
+      if (!hitsBox(pts, labels, v, th, s, corner)) return v;
+      // the least top margin that leaves the corner empty (design-review #4244: all of the compass's height cost 820 a tenth of the size
+      // where the drawing reached in by 3 px) — by halving, below the compass at most
+      const top = Math.max(m.t, compassAt.y1 + g);
+      let lo = m.t, hi = top;
+      for (let i = 0; i < 12 && hi - lo > 1; i++) {
+        const mid = (lo + hi) / 2;
+        if (hitsBox(pts, labels, made({ ...m, t: mid }), th, s, corner)) lo = mid;
+        else hi = mid;
+      }
+      return made({ ...m, t: hi });
     },
     [freeInsets, compassAt],
   );
-  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => { const pts = d.runs.flatMap((r) => [r.a, r.b]); return clearOfCompass((m) => fitView(pts, s, m), pts, [], 0, s); }, [clearOfCompass]);
+  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => { const pts = d.runs.flatMap((r) => [r.a, r.b]); return clearOfCompass((m) => fitView(pts, s, m), pts, 0, s); }, [clearOfCompass]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
