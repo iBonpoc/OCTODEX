@@ -4060,6 +4060,7 @@ export const ru = {
   "mod.gutters.attr.quickTitle": "Длина gutter",
   // #4163: under the length fields — the length is the line's own (no «По рисунку»; nothing about how it was measured, #1764)
   "mod.gutters.attr.drawnNote": "Длина с чертежа — наберите свою",
+  "mod.gutters.attr.clearNote": "Очистите поля — вернётся длина с чертежа",
   "mod.gutters.attr.frac": "дробь",
   "mod.gutters.attr.len.inEq": "= {len}",
   "mod.gutters.attr.len.bad.in12": "Дюймов меньше 12: 12″ — это фут",

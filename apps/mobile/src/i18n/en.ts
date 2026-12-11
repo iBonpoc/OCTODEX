@@ -4060,6 +4060,7 @@ export const en: Dict = {
   "mod.gutters.attr.quickTitle": "Gutter length",
   // #4163: under the length fields — the length is the line's own (no «По рисунку»; nothing about how it was measured, #1764)
   "mod.gutters.attr.drawnNote": "The length from the drawing — type your own",
+  "mod.gutters.attr.clearNote": "Clear the fields to get the drawing's length back",
   "mod.gutters.attr.frac": "fraction",
   "mod.gutters.attr.len.inEq": "= {len}",
   "mod.gutters.attr.len.bad.in12": "Inches under 12: 12″ is a foot",

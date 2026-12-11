@@ -4060,6 +4060,7 @@ export const es: Dict = {
   "mod.gutters.attr.quickTitle": "Largo del gutter",
   // #4163: under the length fields — the length is the line's own (no «По рисунку»; nothing about how it was measured, #1764)
   "mod.gutters.attr.drawnNote": "Largo según el dibujo — escriba el suyo",
+  "mod.gutters.attr.clearNote": "Borre los campos para volver al largo del dibujo",
   "mod.gutters.attr.frac": "fracción",
   "mod.gutters.attr.len.inEq": "= {len}",
   "mod.gutters.attr.len.bad.in12": "Pulgadas menos de 12: 12″ es un pie",

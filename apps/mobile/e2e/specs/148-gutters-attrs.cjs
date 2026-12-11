@@ -91,7 +91,7 @@ exports.run = async (h) => {
   for (const id of ["attr-hanger", "attr-material", "attr-mount"]) h.expect((await tid(id).count()) === 1, `«Ещё»: ${id}`);
   // #4163: no reset button — the line under the fields says the length is the drawing's
   h.expect((await tid("attr-length-reset").count()) === 0, "#4163: no reset button");
-  h.expect((await tid("attr-length-note").count()) === 1, "a drawn length: «Длина с чертежа» under the fields (#4163)");
+  h.expect(/^Длина с чертежа/.test((await tid("attr-length-note").innerText()).trim()), "a drawn length: «Длина с чертежа» under the fields (#4163)");
   h.expect((await chosen("attr-profile")) === "K-Style", "K-Style by default");
   // #4154: on the page «Вид gutter» — the profile tiles with icons (#2986), «only this line»
   h.expect((await tid("attr-profile-k").count()) === 1 && (await tid("attr-profile-button").count()) === 0, "the profile: tiles with icons (#2986)");
@@ -113,7 +113,8 @@ exports.run = async (h) => {
   // the tape
   await tid("attr-length-in").locator("input").fill("6");
   h.expect((await tid("attr-length-apply").count()) === 0, "v43: no «Применить» at the length — the field is read at once");
-  await waitFor(async () => (await tid("attr-length-note").count()) === 0, "typed: «Длина с чертежа» is gone (#4163)");
+  // crm-review #4163: a length by hand — the way back is said: «Очистите поля — вернётся длина с чертежа»
+  await waitFor(async () => /^Очистите поля/.test(((await tid("attr-length-note").count()) ? await tid("attr-length-note").innerText() : "").trim()), "typed: the way back is said under the fields (#4163)");
   h.expect((await tid("attr-length-bad").count()) === 0, "the warning is gone");
   await waitFor(async () => (await labels()).some((t) => /^25′ 6″/.test(t)), "the label shows the taped length"); // i18n-old: ok — «taped» is the data value, not a label
   await waitFor(async () => {
@@ -194,11 +195,11 @@ exports.run = async (h) => {
   await waitFor(async () => /Gutter/.test((await tid("draw-selected").count()) ? await tid("draw-selected").innerText() : ""), "the run picked");
   await openAttrs();
   await more();
-  h.expect((await tid("attr-length-note").count()) === 0, "after a reload: still typed — no «Длина с чертежа»");
+  h.expect(/^Очистите поля/.test((await tid("attr-length-note").innerText()).trim()), "after a reload: still typed — «Очистите поля…»");
   h.expect((await chosen("attr-profile")) === "Half Round" && (await chosen("attr-color")) === "Brown", "after a reload: profile and colour");
   // #4163 (the reset button gone — its way back): the fields emptied → the line's own length again, the note back, no error
   for (const f of ["attr-length-ft", "attr-length-in", "attr-length-frac"]) await tid(f).locator("input").fill("");
-  await waitFor(async () => (await tid("attr-length-note").count()) === 1, "emptied: «Длина с чертежа» is back");
+  await waitFor(async () => /^Длина с чертежа/.test(((await tid("attr-length-note").count()) ? await tid("attr-length-note").innerText() : "").trim()), "emptied: «Длина с чертежа» is back");
   h.expect((await tid("attr-length-bad").count()) === 0, "emptied: no warning");
   await waitFor(async () => {
     const r = (await stored()).find((e) => e.kind === "run");

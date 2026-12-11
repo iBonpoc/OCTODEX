@@ -301,11 +301,13 @@ function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRu
     onLength(null);
   }, [e.blank]); // eslint-disable-line react-hooks/exhaustive-deps -- answers the fields emptied only
   const fromDrawing = run.lengthIn === undefined && (!e.edited || e.blank);
+  // crm-review #4163: a length by hand — the way back is said under the fields (no button: the fields emptied give the drawing's length)
+  const note = fromDrawing ? t(k("drawnNote")) : run.lengthIn !== undefined && !e.blank ? t(k("clearNote")) : undefined;
   const barID = barOf("alen", run.id);
   const done = () => Keyboard.dismiss();
   return (
     <>
-      <LengthBody e={e} id="attr-length" title={<T v="caption" tone="mut" w="semibold" style={{ flexShrink: 1 }}>{t(k("length"))}</T>} onLast={done} autoFocus={false} barID={barID} note={fromDrawing ? t(k("drawnNote")) : undefined} />
+      <LengthBody e={e} id="attr-length" title={<T v="caption" tone="mut" w="semibold" style={{ flexShrink: 1 }}>{t(k("length"))}</T>} onLast={done} autoFocus={false} barID={barID} note={note} />
       <Bar e={e} barID={barID} onLast={done} />
     </>
   );
@@ -314,7 +316,7 @@ function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRu
 /**
  * The length in the gutter's window (#3913): the same body as the length window — the unit's menu, the fields of the unit, the tape
  * with its value red under the centre; every good change goes in at once; the fields emptied put the line's own length back (#4163:
- * no button «По рисунку» — it changed nothing to be seen; under the fields «Длина с чертежа — наберите замер рулеткой» says which).
+ * no button «По рисунку» — it changed nothing to be seen; under the fields «Длина с чертежа — наберите свою» says which; a length by hand — «Очистите поля — вернётся длина с чертежа»).
  * The unit is the canvas's (#3919): picked here or in the length window, the other opens in it. Another length from outside («Назад»,
  * a dragged end) — the fields start again from it.
  */
