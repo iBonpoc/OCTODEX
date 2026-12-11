@@ -18,63 +18,17 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Collapsible } from "@/ui/collapsible";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet } from "@/ui/overlays";
+import { StatusNote } from "@/ui/statusNote";
 import { T } from "@/ui/primitives";
 import { useDevice } from "@/theme/ThemeProvider";
-import { fmtLen, type LenFormat } from "../canvas/format";
+import type { LenFormat } from "../canvas/format";
 import { ESTIMATE_CODES, type DrawingHint } from "../canvas/checks";
-import { partNos } from "../canvas/partNo";
-import { runLengthIn, type Drawing } from "../geometry";
-import { runKindText, unbroken } from "./kindText";
+import type { Drawing } from "../geometry";
+import { hintText } from "./hintText";
+
+export { hintText };
 
 const k = (s: string) => `mod.gutters.check.${s}` as DictKey;
-
-/** what a hint says, in the app's language: the finding and where it is («Gutter 3 · 12′»); `est` — one more quiet line: what the estimate
- *  counts there (#4177: a corner of two kinds — «В смете — угол K‑Style 5″», or «Всё верно» reads as «counted right», crm and design review) */
-export function hintText(t: (key: DictKey, p?: Record<string, string | number>) => string, h: DrawingHint, d: Pick<Drawing, "runs" | "downspouts">, fmt: LenFormat): { title: string; where: string; est?: string } {
-  const len = (inches: number) => fmtLen(inches, fmt);
-  // a drop and a gap are small: inches for feet-and-inches, the company's own metric unit otherwise
-  const small = (inches: number) => fmtLen(inches, fmt === "ftin" ? "in" : fmt);
-  const no = (id: string | undefined) => (id ? d.runs.findIndex((r) => r.id === id) : -1);
-  const i = h.runIds.length ? no(h.runIds[0]) : -1;
-  const whereOne = i >= 0 ? t(k("where"), { n: i + 1, len: len(runLengthIn(d.runs[i]!)) }) : t(k("whereDs"));
-  // code review #4177: every code says its own words — a new one never falls into another's («Downspout не стоит на gutter»)
-  switch (h.code) {
-    case "no_ds": return { title: t(k("no_ds")), where: whereOne };
-    case "far_ds": return { title: t(k("far_ds"), { len: len(h.lengthIn ?? 0), drop: small(h.dropIn ?? 0) }), where: whereOne };
-    case "near_corner": return { title: t(k("near_corner"), { gap: small(h.gapIn ?? 0) }), where: whereOne };
-    case "ds_off_run": return { title: t(k("ds_off_run")), where: whereOne };
-    case "corner_mixed": {
-      // the corner's first gutter is the one the estimate takes its kind from (`toMeasurement`: the corner of `findCorners`' first run)
-      const [a, b] = h.runIds.map((id) => d.runs.find((r) => r.id === id));
-      const kind = (r: typeof a) => (r ? unbroken(runKindText(t, r.attrs)) : "");
-      const j = no(h.runIds[1]);
-      return {
-        title: t(k("corner_mixed"), { a: kind(a), b: kind(b) }),
-        where: i >= 0 && j >= 0 ? t(k("corner_mixedWhere"), { n: i + 1, m: j + 1 }) : whereOne,
-        est: t(k("corner_mixedEst"), { a: kind(a) }),
-      };
-    }
-    case "ds_bottom_no_len": {
-      // #4189: the bottom's own name (English, rule 7) and the downspout's number as on the canvas and its window («Downspout № 2», as the window's head)
-      const x = d.downspouts.find((y) => y.id === h.downspoutId);
-      const n = h.downspoutId ? partNos(d).ds.get(h.downspoutId) : undefined;
-      return {
-        title: t(k("ds_bottom_no_len"), { b: x ? t(`mod.gutters.attr.b.${x.bottom.kind}` as DictKey) : "" }),
-        where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m: i + 1 }) : whereOne,
-        est: t(k("ds_bottom_no_lenEst")),
-      };
-    }
-    case "outlet_nowhere": {
-      // #4197 PR-2a: the outlet's own number («O1», its window «Outlet № 1») and its gutter's
-      const n = h.downspoutId ? partNos(d).outlet.get(h.downspoutId) : undefined;
-      return { title: t(k("outlet_nowhere")), where: n !== undefined && i >= 0 ? t(k("outlet_nowhereWhere"), { n, m: i + 1 }) : whereOne };
-    }
-    default: {
-      const never: never = h.code;
-      return never;
-    }
-  }
-}
 
 export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, onClose, onExited, onGo, onKeep, onBack, onPrices }: {
   visible: boolean;
@@ -140,7 +94,8 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
       />
     );
   };
-  const list = (hs: DrawingHint[], isKept: boolean) => <ListGroup>{hs.map((h) => row(h, isKept))}</ListGroup>;
+  // rule 12 (#4251): a hint is a record of its own — each in its own frame, one group head over them
+  const list = (hs: DrawingHint[], isKept: boolean) => <ListGroup separate>{hs.map((h) => row(h, isKept))}</ListGroup>;
   // #4189: the estimate's hints go to «Смета» with the price item; the drawing's stay under «Чертёж»
   const est = hints.filter((h) => ESTIMATE_CODES.has(h.code));
   const draw = hints.filter((h) => !ESTIMATE_CODES.has(h.code));
@@ -155,7 +110,7 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
           <>
             <GroupHead title={t(k("estimate"))} />
             <View testID="draw-check-prices">
-              <ListGroup>
+              <ListGroup separate>
                 {noPrice > 0 ? <GroupRow testID="draw-check-price" lead={{ icon: "warn" }} title={t("mod.gutters.view.noPriceTitle", { n: noPrice })} subtitleLines={2} chevron subtitle={t(k("priceHint"))} onPress={onPrices} /> : null}
                 {est.map((h) => row(h, false))}
               </ListGroup>
@@ -163,8 +118,16 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
             <GroupHead title={t(k("drawing"))} />
           </>
         ) : null}
-        <T v="caption" tone="mut">{t(k("hint"))}</T>
-        {draw.length ? list(draw, false) : <T v="body" tone="mut">{t(k("none"))}</T>}
+        {/* #4251 (design-review): nothing to check — a fact, not a record: the ok sign and the word (rule 2), no frame to press; and no
+            «Нажмите на подсказку…» over it, there is nothing to press */}
+        {draw.length ? (
+          <>
+            <T v="caption" tone="mut">{t(k("hint"))}</T>
+            {list(draw, false)}
+          </>
+        ) : (
+          <StatusNote tone="ok" v="body" testID="draw-check-none">{t(k("none"))}</StatusNote>
+        )}
         {kept.length ? (
           <Collapsible title={t(k("kept"))} count={kept.length} testID="draw-checks-kept">
             {list(kept, true)}
