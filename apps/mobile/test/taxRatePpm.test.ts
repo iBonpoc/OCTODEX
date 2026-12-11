@@ -37,8 +37,10 @@ import { applyOp, type Op } from "../src/cloud/ops";
 import { legacyTotals } from "../src/cloud/legacyTotals";
 import { versionRows } from "../src/cloud/estimateRows";
 import { jobRateText, percentToRate, taxBefore, totalOf, withJobLine, withJobTax } from "../src/features/jobLines";
-import { makeSeed } from "../src/data/seed";
+import { makeSeed as demoSeed } from "../src/data/seed";
 import type { DB, EstimateDoc } from "../src/data/types";
+// #4199: the demo's j3 has its own lines now — these checks start from j3 WITHOUT lines (as the demo was), its amount as before
+const makeSeed = () => { const d = demoSeed(); return { ...d, jobLines: (d.jobLines ?? []).filter((l) => l.jobId !== "j3") }; };
 
 const doc = (tax: Record<string, unknown>) =>
   ({
