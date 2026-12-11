@@ -9,6 +9,7 @@
  *   (leader's decision 11.12, crm-review: the crew does not look for a pipe «D2» that is not there); the downspouts count the pipes only.
  *   Turned into an outlet, a downspout leaves the D count and the D after it move up one («не взято», #4160).
  * The numbers follow the order of the drawing: a part taken away moves the ones after it (as the PDF always did — «не взято», #4159).
+ * The order of the drawing is its parts' ordinals (#4230 Б, canvas/seq.ts): the same on every phone and after a reload from the cloud.
  * Pure; unit-tested (test/gutterPartNo.test.ts).
  */
 import type { Drawing } from "../geometry";

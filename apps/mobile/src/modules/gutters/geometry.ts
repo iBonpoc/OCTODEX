@@ -17,6 +17,8 @@ export interface DrawnRun {
   lengthIn?: number;
   /** auto: from the house centre; the user can flip it */
   houseSide?: "L" | "R";
+  /** #4230 Б: the part's ordinal (attrs.seq on the server, canvas/seq.ts): its number and place in the drawing on every phone; none — an old drawing */
+  seq?: number;
   attrs: Omit<MeasuredRun, "id" | "lengthIn" | "ends" | "houseSide"> & {
     /** how the corner at this run's start (a) / end (b) is made (M7c, spec 33 П22.2 №15); none — the company's default */
     cornerMethod?: { a?: CornerChoice["method"]; b?: CornerChoice["method"] };
@@ -47,6 +49,8 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splas
   splashGuard?: true;
   /** distance from the run's start, inches */
   atIn: number;
+  /** #4230 Б: the downspout's ordinal (attrs.seq, canvas/seq.ts) — never the engine's */
+  seq?: number;
   /** put by the program (spec 33-gutters-ds-auto, #1246), not by hand: it is recounted when the chain changes; moved or edited by hand — it is yours */
   auto?: true;
   /** «Так задумано» on the drawing's checks (spec 79 §5.2) for a downspout off every gutter */
@@ -482,7 +486,7 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
     x.bottom?.kind === "extension" && x.color && !x.bottom.color ? { ...x.bottom, color: x.color } : x.bottom;
   // #4197 PR-2b: the switch of an outlet only goes to the engine as the gutter it falls on (none below — no part)
   const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map((x0) => {
-    const { atIn: _at, auto: _auto, checkOk: _ok, splashGuard: _sg, ...x } = x0;
+    const { atIn: _at, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, ...x } = x0;
     const on = x0.outletOnly && x0.splashGuard ? runBelow(d, x0)?.id : undefined;
     return { ...x, bottom: footColor(x), ...(on ? { splashGuardOn: on } : {}) };
   });
