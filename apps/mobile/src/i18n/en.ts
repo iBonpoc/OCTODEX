@@ -4309,8 +4309,12 @@ export const en: Dict = {
   "mod.gutters.check.okDone": "Marked: looks right",
   "mod.gutters.check.viewRow": "Drawing check: {n}",
   "mod.gutters.check.show": "Show",
-  // #3459 PR2b (spec 79 §5.4): the group «Цены» in «Проверка чертежа»
-  "mod.gutters.check.prices": "Prices",
+  // #3459 PR2b (spec 79 §5.4), #4189: the group «Смета» (was «Цены») in «Проверка чертежа»
+  "mod.gutters.check.estimate": "Estimate",
+  // #4189 (spec 79 §5.6): Flex extension / Drain with no length — the group «Смета»; {b} the bottom (English)
+  "mod.gutters.check.ds_bottom_no_len": "{b} with no length",
+  "mod.gutters.check.ds_bottom_no_lenWhere": "Downspout №\u00a0{n} · Gutter №\u00a0{m}",
+  "mod.gutters.check.ds_bottom_no_lenEst": "In the estimate: none",
   "mod.gutters.check.drawing": "Drawing",
   "mod.gutters.check.priceHint": "The estimate can’t be sent without prices — set them",
   // spec 51 §14 (#3321): suppliers by group

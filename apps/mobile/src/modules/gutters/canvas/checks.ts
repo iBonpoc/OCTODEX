@@ -9,13 +9,22 @@
  *  - `ds_off_run`  a downspout on no gutter (its gutter deleted);
  *  - `corner_mixed` a corner of two gutters of a different kind (profile or size; #4177): the estimate counts the first one's corner —
  *                  said, never fixed (what goes on that corner is the contractor's; the money waits for the founder's word).
+ *  - `ds_bottom_no_len` a downspout's Flex extension / Drain with no length (#4189: a drawing before #4193, a length field emptied, the
+ *                  «Новые — так же» kept before it): the engine counts them by the foot, a zero line leaves the estimate — no flex /
+ *                  drain in it at all. Said, never filled in silently; no «Всё верно» (an empty length is never right — design / crm review).
  * A hint the contractor marked «Всё верно» (#4163, was «Так задумано») (its `key` in `checkOk` of the run or the downspout it names) is not returned.
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
  */
 import { drawnLengthIn, findCorners, isOpenEnd, runLengthIn, sameStory, withoutDuplicates, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
-export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "corner_mixed";
+export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "corner_mixed" | "ds_bottom_no_len";
+/** the hints of the estimate, not of the drawing (#4189): never «Всё верно» — the sheet's group «Смета» (spec 79 §5.6) */
+export const ESTIMATE_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["ds_bottom_no_len"]);
+/** the bottoms the engine counts by the foot (`gutterParts.ts`: flex, drain — `ft(bottom.lengthIn)`) */
+export const BOTTOM_BY_FT: ReadonlySet<string> = new Set(["flex", "drain"]);
+/** the bottom's length as the engine takes it (`whole`: a finite number rounded to whole inches, else 0) — 0 leaves the estimate */
+export const bottomLenOf = (v: number | undefined): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
 export interface DrawingHint {
   code: CheckCode;
   /** stable for the place it names: «Всё верно» keeps this key */
@@ -177,6 +186,14 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
     if (!A || !B || !water(A) || !water(B) || !A.attrs.size || !B.attrs.size || kindOf(A) === kindOf(B)) continue;
     const [lo, hi] = A.id < B.id ? [{ r: A, e: x.end }, { r: B, e: y.end }] : [{ r: B, e: y.end }, { r: A, e: x.end }];
     out.push({ code: "corner_mixed", key: `corner_mixed:${lo.r.id}:${hi.r.id}:${lo.e}${hi.e}:${kindOf(lo.r)}|${kindOf(hi.r)}`, holder: lo.r.id, runIds: [x.id, y.id], ends: [x.end, y.end] });
+  }
+  // #4189: flex / drain with no length — the estimate has none of it. Only what the engine counts: on a gutter of the drawing (one off
+  // every gutter is `ds_off_run`), a pipe (not an outlet only), put up (neither the downspout nor its gutter «Только снять»)
+  for (const x of d.downspouts) {
+    const run = byId.get(x.runId);
+    const kind = x.bottom?.kind;
+    if (!run || x.outletOnly || x.install === false || run.attrs.install === false || !kind || !BOTTOM_BY_FT.has(kind) || bottomLenOf(x.bottom.lengthIn) > 0) continue;
+    out.push({ code: "ds_bottom_no_len", key: `ds_bottom_no_len:${x.id}:${kind}`, runIds: [x.runId], downspoutId: x.id });
   }
   for (const x of d.downspouts) if (!runIds.has(x.runId)) out.push({ code: "ds_off_run", key: `ds_off_run:${x.id}`, runIds: [], downspoutId: x.id });
   for (const chain of waterChains(d.runs)) {
