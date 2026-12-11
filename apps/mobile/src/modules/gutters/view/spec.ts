@@ -94,11 +94,12 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
     const cut = cornerCut(d, c, all);
     return { id: c.id, kind: c.kind, angleDeg: Math.round(cut.angleDeg), runs: cut.runs.map((x) => ({ n: nOf.get(x.id) ?? 0, backIn: x.backIn, frontIn: x.frontIn })) };
   });
-  const ds = d.downspouts.map((s, i): SpecDs => {
+  // #4159: a downspout whose gutter is gone is not drawn, not counted by the estimate (toMeasurement) and has no number — not listed
+  const ds = d.downspouts.filter((s) => nos.ds.has(s.id)).map((s): SpecDs => {
     const story = storyOf(d.runs.find((r) => r.id === s.runId)?.attrs.story);
     const md = mDs.get(s.id);
     return {
-      n: nos.ds.get(s.id) ?? i + 1,
+      n: nos.ds.get(s.id)!,
       id: s.id,
       story,
       shape: String(s.shape),

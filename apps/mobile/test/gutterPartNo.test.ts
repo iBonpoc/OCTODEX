@@ -50,7 +50,7 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
     // the canvas
     expect(scene.ds.map((x) => [x.id, x.text])).toEqual([["b", "D1"], ["a", "D2"], ["c", "D3"]]);
     // the measurement (crew list) and the PDF
-    expect(spec.ds.filter((x) => x.id !== "gone").map((x) => [x.id, x.n])).toEqual([["b", 1], ["a", 2], ["c", 3]]);
+    expect(spec.ds.map((x) => [x.id, x.n])).toEqual([["b", 1], ["a", 2], ["c", 3]]); // the one off a gutter is not listed
     expect(paper).toEqual(expect.arrayContaining(["D1", "D2", "D3"]));
     expect(paper).not.toContain("D4");
     // the window says the canvas's number (DrawScreen: partWindowFor(…, { n: nos.ds.get(id) }))
@@ -65,7 +65,7 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
     expect([...nos.run]).toEqual([["r2", 1], ["r3", 2]]);
     expect([...nos.ds]).toEqual([["b", 1], ["c", 2]]);
     expect(scene.ds.map((s) => [s.id, s.text])).toEqual([["b", "D1"], ["c", "D2"]]);
-    expect(spec.ds.filter((s) => s.id !== "gone").map((s) => [s.id, s.n])).toEqual([["b", 1], ["c", 2]]);
+    expect(spec.ds.map((s) => [s.id, s.n])).toEqual([["b", 1], ["c", 2]]);
     expect(paper).toEqual(expect.arrayContaining(["D1", "D2"]));
     expect(paper).not.toContain("D3");
   });
