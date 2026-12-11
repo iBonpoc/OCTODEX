@@ -9,7 +9,7 @@
  * - the grip: while dragged it says where to let go.
  * Finds things by testID / id; waits on what it checks.
  */
-const { openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore } = require("../gutters.cjs");
+const { openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore, kindFor } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -68,8 +68,10 @@ exports.run = async (h) => {
   await p.mouse.click(x0 + 2, (y0 + y1) / 2);
   await panel().waitFor({ timeout: 5000 });
   await dsMore(p); // spec 72 §4 (#3300): set down — the height only; «Ещё свойства ›» unfolds the rest
+  await kindFor(p, "attr-ds-size"); // #4158: the size is on «Вид downspout» behind «Сменить вид ›»
   await tid("attr-ds-size").waitFor({ timeout: 3000 });
   h.expect((await tid("attr-ds-size-button").count()) === 1, "the size is a field");
+  await kindFor(p, "attr-bottom"); // back in the window
   await openAttrMore(p); // the colour, material, wall, length (#2412 G1)
   h.expect((await tid("attr-color-button").count()) === 1, "the colour is a field");
   h.expect(/^Как у gutter/.test(await attrShown(p, "attr-color")), "the colour: «Как у gutter»");
@@ -95,6 +97,7 @@ exports.run = async (h) => {
   h.expect((await tid("attr-ds-size-own").count()) === 0, "a size of the list: the own field shut");
 
   // its own height (#1276; founder 27.11, #2985: «зачем для этого селектор»): a number of feet, empty — by the storey
+  await kindFor(p, "attr-ds-length"); // #4158: back from «Вид downspout» to the window
   const own = tid("attr-ds-length").locator("input");
   h.expect((await tid("attr-ds-length-button").count()) === 0 && (await own.inputValue()) === "", "the own height: a number field, empty (by the storey)");
   await own.fill("20");

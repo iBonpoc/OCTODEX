@@ -269,7 +269,8 @@ async function tilesEven(p, id) {
  */
 async function pairFits(p, a, b) {
   return p.evaluate(([x, y]) => {
-    const btn = (id) => [...document.querySelectorAll(`[data-testid="${id}-button"]`)].find((e) => e.getClientRects().length > 0);
+    // a menu field's button, or a typed field's input (#4158: «Этаж · Своя высота» in one row)
+    const btn = (id) => [...document.querySelectorAll(`[data-testid="${id}-button"], [data-testid="${id}"] input`)].find((e) => e.getClientRects().length > 0);
     const A = btn(x), B = btn(y);
     if (!A || !B) return `${x} · ${y}: a field is missing`;
     const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
@@ -399,6 +400,8 @@ async function pickDsKind(p, key) {
   await p.getByTestId("attr-panel").locator("visible=true").first().waitFor({ timeout: 5000 });
   if (await p.getByTestId("attr-ds-more").locator("visible=true").count()) await dsMore(p); // spec 72 §4: just set down — unfold first
   await pickAttr(p, "attr-ds-kind", key); // tiles (#2980): pickAttr waits until the tile is checked
+  // #4158: a drawn downspout's kind is on «Вид downspout» — back in the window, where the spec goes on
+  if (await p.getByTestId("attr-ds-kind-page").locator("visible=true").count()) await kindFor(p, "attr-bottom");
 }
 
 // «Отменить» of a toast (DS, #2086): the word ignores a tap until it is armed (`aria-busy` false, motion.toastArmMs after the toast

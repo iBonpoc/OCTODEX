@@ -7,7 +7,7 @@
  *   `attr-elbow-rest`, `attr-offset-rest`) and never rewritten.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, pickAttr, enableGutters, dsMore, openProps } = require("../gutters.cjs");
+const { skipLength, pickAttr, pickDsKind, enableGutters, dsMore, openProps } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await p.mouse.click(b.x + b.width * 0.24, y + 3);
   await tid("attr-panel").waitFor({ timeout: 5000 });
   await dsMore(p);
-  await pickAttr(p, "attr-ds-kind", "roundPlain");
+  await pickDsKind(p, "roundPlain"); // #4158: on «Вид downspout», then back in the window
   await stored("the store: round", "a.shape === 'round'");
 
   // one row each, no A / B
