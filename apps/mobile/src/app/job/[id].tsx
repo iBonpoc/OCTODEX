@@ -1,7 +1,7 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { recordOver } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
@@ -20,7 +20,9 @@ import { peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
-import { enRouteSms, filterJobHistory, jobHistory, nextOpenVisit, type JobHistoryFilter } from "@/features/jobHistory";
+import { enRouteSms, filterJobHistory, jobHistory, jobPhotoTarget, nextOpenVisit, type JobHistoryFilter, type JobPhotoTarget } from "@/features/jobHistory";
+import { usePhotoPick } from "@/features/usePhotoPick";
+import type { PickedPhoto } from "@/data/photoShrink";
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
@@ -105,6 +107,23 @@ export default function JobScreen() {
   const [creditNoteId, setCreditNoteId] = useState<string | null>(null);
   const [creditOpen, setCreditOpen] = useState(false);
   const toastShown = useToastShown();
+  // #4140: «＋ → Фото до/после» takes the shot here — into the visit the rule chose (a ref: the hook is set up before the job is known)
+  const shotTo = useRef<Extract<JobPhotoTarget, { to: "camera" }> | null>(null);
+  const shotSaid = (what: string, undo: ReturnType<typeof store.addPhoto>, prep?: true) => {
+    const v = shotTo.current && store.db.visits.find((x) => x.id === shotTo.current!.visitId);
+    toast.show(store.online ? (prep ? t("photoUp.prep.toast") : t("ph4140.added", { what, date: v ? day(v.start) : "" })) : t("offline.queued"), undo);
+  };
+  const shotWhat = () => t(shotTo.current?.kind === "after" ? "visit.photosAfter" : "visit.photosBefore");
+  const takeShot = usePhotoPick(
+    (uri, small) => {
+      const to = shotTo.current;
+      if (to) shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, uri && small ? { uri, small } : uri));
+    },
+    (got: Extract<PickedPhoto, { preparing: unknown }>) => {
+      const to = shotTo.current;
+      if (to) shotSaid(shotWhat(), store.addPhoto(to.visitId, to.kind, got), true);
+    },
+  );
   // the note may not come (taken back by «Вернуть», the server's answer late): the wait ends in a minute — no sheet out of place
   useEffect(() => {
     if (!creditOf) return;
@@ -162,6 +181,7 @@ export default function JobScreen() {
   const c = db.customers.find((x) => x.id === (j.customerId ?? p?.customerId));
   const visits = db.visits.filter((v) => v.jobId === j.id).sort((a, b) => a.start.localeCompare(b.start));
   const next = nextOpenVisit(db, j.id);
+  const photoTarget = jobPhotoTarget(next, db.me);
   const chkVisit = jobChecklistVisit(db, store.role, j.id);
   const expenses = db.expenses.filter((x) => x.jobId === j.id);
   const pr = jobProfit(db, j.id);
@@ -300,12 +320,20 @@ export default function JobScreen() {
   const modules = placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId } : {}) }, undefined, store.db.moduleData);
   const createItems = [
     ...makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })),
-    { key: "photo", label: t("path.photoAdd"), icon: "camera" as const, testID: "job-photo" },
+    // #4140 (design-review): the camera step says what it takes — «Фото до» / «Фото после», as the visit's own button; else «Добавить фото»
+    { key: "photo", label: photoTarget.to === "camera" ? t(photoTarget.kind === "after" ? "visit.photosAfter" : "visit.photosBefore") : t("path.photoAdd"), icon: "camera" as const, testID: "job-photo" },
     ...modules.map((a) => ({ key: `module:${a.module}:${a.id}`, label: t(a.labelKey), icon: a.icon, testID: `module-${a.module}-${a.id}` })),
   ];
   const create = { a11y: `${t("proto.job.create")}: ${j.title}`, items: createItems };
   const onCreate = (k: string) => {
-    if (k === "photo") return next ? openVisit(next.id) : open("photos");
+    // #4140: my visit on site / at work — the camera at once, the shot into the visit (2 taps, the job stays); else as before
+    if (k === "photo") {
+      if (photoTarget.to === "camera") {
+        shotTo.current = photoTarget;
+        return void takeShot();
+      }
+      return photoTarget.to === "visit" ? openVisit(photoTarget.visitId) : open("photos");
+    }
     const a = modules.find((x) => `module:${x.module}:${x.id}` === k);
     if (a) return router.push(a.href as Href);
     const m = makes.find((x) => x.id === k);
