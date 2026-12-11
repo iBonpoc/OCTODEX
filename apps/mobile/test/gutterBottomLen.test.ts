@@ -4,10 +4,10 @@
  * and the window asks for it under «Низ». Before it no screen set `bottom.lengthIn`: a flex or a drain went into the estimate as 0 ft.
  */
 import { describe, expect, it } from "vitest";
-import { computeGutterParts } from "@octo/estimating-engine";
+import { computeGutterParts, DEFAULT_GUTTER_RULES, downspoutLengthIn } from "@octo/estimating-engine";
 import { addDownspout, addRun } from "../src/modules/gutters/canvas/edit";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
-import { BOTTOM_HAS_LEN, BOTTOM_LEN_FT, bottomLenFt, bottomPicked, choicesFor, newDsAttrs } from "../src/modules/gutters/settings";
+import { BOTTOM_HAS_LEN, BOTTOM_LEN_FT, bottomLenFt, bottomPicked, choicesFor, newDsAttrs, readRules, RULE_NUMS } from "../src/modules/gutters/settings";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import type { DsAttrs } from "../src/modules/gutters/canvas/attrs";
 
@@ -44,5 +44,14 @@ describe("the length of a downspout's bottom (#4158)", () => {
   it("С4. the company's length: whole feet 1–20, 4 by default; out of range — the default", () => {
     expect(BOTTOM_LEN_FT).toMatchObject({ min: 1, max: 20, def: 4 });
     expect([choicesFor({ ds: { bottomLenFt: 0 } }).ds.bottomLenFt, choicesFor({ ds: { bottomLenFt: 2.5 } }).ds.bottomLenFt, choicesFor({ ds: { bottomLenFt: 8 } }).ds.bottomLenFt]).toEqual([4, 4, 8]);
+  });
+  it("С4. not the rule «Добавлять к каждому downspout» (dsExtensionIn): it stays 0 by default, the bottom's length does not touch it nor the pipe", () => {
+    expect(RULE_NUMS.dsExtensionIn.def).toBe(0);
+    expect(DEFAULT_GUTTER_RULES.dsExtensionIn).toBe(0);
+    expect(readRules({ ds: { bottom: "extension", bottomLenFt: 8 } }).dsExtensionIn).toBe(0);
+    const ds = toMeasurement(withDs({ ...DEFAULT_DS_ATTRS })).downspouts[0]!;
+    const pipe = downspoutLengthIn(ds, 1, DEFAULT_GUTTER_RULES);
+    expect(downspoutLengthIn({ ...ds, bottom: { kind: "extension", lengthIn: 96 } }, 1, DEFAULT_GUTTER_RULES)).toBe(pipe);
+    expect(downspoutLengthIn({ ...ds, bottom: { kind: "flex", lengthIn: 96 } }, 1, DEFAULT_GUTTER_RULES)).toBe(pipe);
   });
 });

@@ -10,7 +10,7 @@
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore, kindFor } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -157,7 +157,8 @@ exports.run = async (h) => {
   h.expect((await tid("attr-ds-more").count()) === 1 && (await tid("attr-ds-kind").count()) === 0, "С3: a downspout just set down — the height only");
   await dsMore(p);
   // #2412 G1 (every width): Вид · Размер, elbows, offsets, Низ, Верх on top; one «Ещё» (colour, material, wall…) — closed for this new element
-  for (const id of ["attr-ds-kind", "attr-ds-size", "attr-elbow-qty", "attr-bottom", "attr-head"]) h.expect((await tid(id).count()) === 1, `${id} on top`);
+  // #4158: elbows, offsets, Этаж · Своя высота, Низ · Верх, then «Сменить вид ›» — the kind and the size on its page
+  for (const id of ["attr-elbow-qty", "attr-bottom", "attr-head", "attr-ds-kind-open"]) h.expect((await tid(id).count()) === 1, `${id} on top`);
   for (const id of ["attr-color", "attr-wall", "attr-wall-kit"]) h.expect((await tid(id).count()) === 0, `${id} under «Ещё»`);
   h.expect((await tid("attr-more").count()) === 1, "one «Ещё», closed for the new element");
   // the kind: tiles with icons (#2980), the chosen one checked
@@ -165,6 +166,7 @@ exports.run = async (h) => {
   await choose("attr-ds-kind", "roundPlain"); // the kind: round
   h.expect((await attrChosen(p, "attr-ds-kind")) === "roundPlain", "the round tile is checked now");
   await waitFor(async () => (await chosen("attr-ds-size")) === "3″", "round: the size follows (3″)");
+  await kindFor(p, "attr-bottom"); // «‹ Назад» from «Вид downspout» (#4158) to the window
   await more();
   await choose("attr-wall", "brick");
   await waitFor(async () => (await chosen("attr-wall-kit")) === "Conductor band + anchors", "brick: its default wall kit");
