@@ -425,15 +425,25 @@ function DrawCanvas() {
     const { drawing: d, size: s } = cur.current;
     if (s.w > 0 && d.runs.length) {
       touched.current = true; // the person's view now: it does not fit itself back unturned
-      setView(fitTurned(d.runs.flatMap((r) => [r.a, r.b]), s, freeInsets(), end));
+      // room for the labels, which stay level on a turned canvas (both reviewers 11.12: «№ 1 · 34′ 11″» beside an upright gutter was
+      // cut by the edge): the widest label on each side, two of the tallest above and below (a length over a downspout's «AAA» — 1280,
+      // the e2e of #4161) — on top of the canvas's own insets
+      const ls = scene?.labels ?? [];
+      const lw = ls.reduce((m, l) => Math.max(m, l.w), 0), lh = ls.reduce((m, l) => Math.max(m, l.h), 0);
+      const m = freeInsets();
+      setView(fitTurned(d.runs.flatMap((r) => [r.a, r.b]), s, { t: m.t + 2 * lh, r: m.r + lw, b: m.b + 2 * lh, l: m.l + lw }, end));
     }
     live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
       if (done) live.r.value = end;
     });
     setTurnRad(end);
     haptics.selection();
-    toast.show(t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(end)}`) }));
+    // one toast for a series of presses (both reviewers 11.12: three «Сверху: …» stacked over the drawing) — the next press takes it over
+    const prev = turnToast.current;
+    turnToast.current = toast.show(t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(end)}`) }), undefined, prev !== null && toast.showing(prev) ? { grow: prev } : undefined);
   };
+  /** the toast of the compass's last press (#4161): the next press takes it over instead of stacking another */
+  const turnToast = useRef<number | null>(null);
 
   // the latest values for gesture callbacks and the delayed save
   const cur = useRef({ drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide });

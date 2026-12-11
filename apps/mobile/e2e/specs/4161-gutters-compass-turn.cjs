@@ -3,7 +3,9 @@
  * нажимал, и оно постоянно чертеж крутило по кругу»; spec 33-gutters-windows «Компас крутит чертёж» С4). Every view.
  * - the compass stands as soon as there is a line, north on top;
  * - each press — the next side counter-clockwise: the toast and the button's name say «восток», «юг», «запад», then «север» again;
- * - after each press the whole drawing is on the canvas (its marks inside the canvas, under the header);
+ * - after each press the whole drawing is on the canvas — its marks and its labels (lengths, «AAA», degrees) inside the canvas, under the
+ *   header (both reviewers 11.12: the labels beside an upright gutter were cut by the edge);
+ * - one toast for the series of presses, not a stack (both reviewers 11.12);
  * - the turn is the view's only: the stored drawing is the same.
  * Finds things by testID; waits on what it checks.
  */
@@ -35,24 +37,31 @@ exports.run = async (h) => {
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").length === 2, KEY, { timeout: 8000 });
   const stored = await runs();
 
+  /** the canvas's turned layer (as e2e 4108): its angle, degrees */
+  const layerDeg = () => p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="draw-canvas"] > div')].find((x) => x.getClientRects().length > 0); const t = e ? getComputedStyle(e).transform : "none"; if (!t || t === "none") return 0; const m = new DOMMatrix(t); return (Math.atan2(m.b, m.a) * 180) / Math.PI; });
+  const want = { восток: -90, юг: 180, запад: 90, север: 0 };
   for (const side of ["восток", "юг", "запад", "север"]) {
     await tid("draw-north").getByRole("button").click();
     await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0 && (e.textContent || "").includes(`Сверху: ${w}`)), side, { timeout: 5000 })
       .catch(() => h.expect(false, `the toast says «Сверху: ${side}»`));
     await p.waitForFunction((w) => { const e = [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].find((x) => x.getClientRects().length > 0); return !!e && (e.getAttribute("aria-label") || "").includes(w); }, side, { timeout: 5000 })
       .catch(async () => h.expect(false, `the button's name says ${side} on top («${await label()}»)`));
-    // the turn has come (motion.durBase), then every mark of the drawing is on the canvas, under the header
-    await p.waitForTimeout(600);
+    // the turn has come (motion.durBase): the layer stands at the side's angle; then every mark of the drawing is on the canvas
+    let at = null;
+    for (let i = 0; i < 50; i++) { at = await layerDeg(); const d = Math.abs((((at - want[side]) % 360) + 540) % 360 - 180); if (d < 0.5) break; await p.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true)))); }
+    h.expect(Math.abs((((at - want[side]) % 360) + 540) % 360 - 180) < 0.5, `${side} on top: the canvas turned to ${want[side]}° (${at?.toFixed(1)}°)`);
     const out = await p.evaluate(() => {
       // the canvas itself (not its turned layer `draw-surface`: a turned box is bigger than the screen)
       const box = [...document.querySelectorAll('[data-testid="draw-canvas"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
       const head = [...document.querySelectorAll('[data-testid="draw-back"]')].find((e) => e.getClientRects().length > 0)?.getBoundingClientRect();
       const top = head ? head.bottom : box.top;
-      return [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"], [data-testid="draw-svg"] [id^="cap-"]')]
+      return [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"], [data-testid="draw-svg"] [id^="cap-"], [data-testid="draw-svg"] [id^="lbl-"]')]
         .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0)
         .filter((r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < top - 1 || r.bottom > box.bottom + 1).length;
     });
-    h.expect(out === 0, `${side} on top: the whole drawing is on the canvas (${out} marks out)`);
+    h.expect(out === 0, `${side} on top: the whole drawing is on the canvas, labels too (${out} out)`);
+    const toasts = await p.evaluate(() => [...document.querySelectorAll('[data-testid="toast"]')].filter((e) => e.getClientRects().length > 0 && /Сверху:/.test(e.textContent || "")).length);
+    h.expect(toasts === 1, `${side} on top: one toast «Сверху: …», not a stack (${toasts})`);
     await h.shot(`top-${side === "восток" ? "e" : side === "юг" ? "s" : side === "запад" ? "w" : "n"}`);
   }
   h.expect((await runs()) === stored, "the turn is the view's only: the stored gutters are the same");
