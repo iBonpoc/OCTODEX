@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { nextQuarter, northTurn, normAngle, sideUp } from "../src/modules/gutters/canvas/viewRotate";
-import { fitTurned, toOuter } from "../src/modules/gutters/canvas/outerTurn";
+import { fitTurned, hitsBox, toOuter } from "../src/modules/gutters/canvas/outerTurn";
 
 const Q = Math.PI / 2;
 const deg = (r: number) => Math.round((normAngle(r) * 180) / Math.PI) || 0; // −0 after a full round is 0
@@ -120,3 +120,22 @@ describe("#4243: a turned view's fit counts each label where it stands", () => {
     expect(fitTurned(pts, vp, m, Q, [])).toEqual(fitTurned(pts, vp, m, Q));
   });
 });
+
+// #4244: the compass's corner — the fit is done again below it only when a line or a label comes into it
+describe("#4244: hitsBox — anything of the drawing in the compass's corner", () => {
+  const vp = { w: 448, h: 900 };
+  const v = { k: 1, ox: 100, oy: 300 }; // unturned: screen = (100 + x, 300 − y)
+  const corner = { x0: 348, y0: 0, x1: 448, y1: 144 };
+  it("a point inside; one outside; a label's box reaching in by its offset", () => {
+    expect(hitsBox([[300, 200]], [], v, 0, vp, corner)).toBe(true); // (400, 100)
+    expect(hitsBox([[0, 0], [200, 0]], [], v, 0, vp, corner)).toBe(false); // (100..300, 300)
+    expect(hitsBox([[200, 160]], [{ at: [200, 160], off: [40, 0], w: 30, h: 20 }], v, 0, vp, corner)).toBe(true); // the point at (300, 140), its label 325..355
+    expect(hitsBox([[200, 160]], [{ at: [200, 160], off: [0, 30], w: 30, h: 20 }], v, 0, vp, corner)).toBe(false);
+  });
+  it("turned: a point brought into the corner by the layer's turn", () => {
+    // turned by π about the centre (224, 450): (100 + x, 300 − y) → (348 − x, 600 + y)
+    expect(hitsBox([[-50, -500]], [], v, Math.PI, vp, corner)).toBe(true); // (398, 100)
+    expect(hitsBox([[-50, -500]], [], v, 0, vp, corner)).toBe(false); // unturned (50, 800)
+  });
+});
+
