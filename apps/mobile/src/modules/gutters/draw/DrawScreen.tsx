@@ -936,7 +936,9 @@ function DrawCanvas() {
       // a tap on a label opens what it says (founder 09.11): a length → its length, a corner → the corner, the
       // fittings word over a downspout → its menu
       const [ex, ey] = pt(e);
-      const lab = cur.current.canSave ? sceneRef.current?.labels.find((l) => Math.abs(ex - l.x) <= l.w / 2 && Math.abs(ey - l.y) <= l.h / 2) : undefined;
+      // (a label is level on the SCREEN: the finger is measured from its centre turned with the layer, #4246)
+      const th = live.r.value;
+      const lab = cur.current.canSave ? sceneRef.current?.labels.find((l) => { const q = th ? toOuter(th, l.x, l.y, ex, ey) : { x: ex, y: ey }; return Math.abs(q.x - l.x) <= l.w / 2 && Math.abs(q.y - l.y) <= l.h / 2; }) : undefined;
       // (the lift of a drag is a tap on the spot on the web: it opens no label it ended over — a downspout dragged under its own word, spec 170)
       if ((lab?.id.startsWith("len:") || lab?.id.startsWith("ds:")) && liftTap.current) return;
       if (lab?.id.startsWith("len:")) {
@@ -1054,6 +1056,7 @@ function DrawCanvas() {
             elbowRules,
             view,
             viewport: size,
+            turn: turnRad, // #4246: the labels are laid out where the turned screen shows them
             fontSize: LABEL_FONT,
             padX: space[1],
             gap: dt.labelGap,
@@ -1076,7 +1079,7 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules],
+    [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules],
   );
   sceneRef.current = scene;
 
