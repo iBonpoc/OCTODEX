@@ -1,6 +1,6 @@
 /**
  * e2e 3953 — пачка 4 «Выезд» (#3780 п.4, DS §9 А4, А8 З19). Every view. Found by testID.
- * 1. The row's photo button says WHICH photos — «Фото до» on site, «Фото во время» at work (#4185; was «Фото после»): not a second bare «Фото» beside the
+ * 1. The row's photo button says WHICH photos — «Фото до» on site, «Во время» at work (#4185; was «Фото после»): not a second bare «Фото» beside the
  *    checklist's photo tile.
  * 2. «Сделано» is one kind of mark: a photo item done by its photo shows the same circle as a done tick item (the same fill),
  *    not a green ✓; an open photo item — the same open ring as an open tick item.
@@ -66,8 +66,8 @@ exports.run = async (h) => {
   h.expect(/Фото во время/.test(duringText), `#4185 the «во время» shot has its own block «Фото во время» (${duringText.slice(0, 60)})`);
   h.expect(/ещё 1/.test(afterText), `#4185 a «во время» shot does not close the «после» minimum (${afterText.slice(0, 80)})`);
   const pairAfter = await p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="visit-step-pair"]')].find((x) => x.getClientRects().length); return e && getComputedStyle(e).flexDirection; });
-  if (h.layout.width === 390) h.expect(pairRow === "row" && pairAfter === "row", `1 «Фото до | Начать | ✎» and «Фото во время | Завершить | ✎» keep one row on 390 (${pairRow}, ${pairAfter})`);
-  h.expect(/Фото во время/.test(camAfter), `1 at work the row's button says «Фото во время» (#4185; ${camAfter})`);
+  if (h.layout.width === 390) h.expect(pairRow === "row" && pairAfter === "row", `1 «Фото до | Начать | ✎» and «Во время | Завершить | ✎» keep one row on 390 (${pairRow}, ${pairAfter})`);
+  h.expect(/^Во время$/.test(camAfter), `1 at work the row's button says «Во время» (#4185, design-review: «Фото во время» does not fit one row on 390; ${camAfter})`);
   // #4185 (а): a «во время» shot that is the finished work goes to «После» on purpose — the viewer's row; the minimum is closed
   await vis("visit-photos-during").getByTestId("photo-thumb-e4185-during").click();
   await p.getByTestId("photo-move-after").locator("visible=true").first().click();

@@ -460,7 +460,7 @@ export default function VisitScreen() {
         testID="visit-summary"
         pairTestID="visit-step-pair"
         main={{ label: step.label, outline: step.outline, onPress: step.onPress, disabled: step.disabled, testID: step.testID }}
-        second={photoStep && !signing ? { label: v.step === "working" ? t("c4185.photosDuring") : t("visit.photosBefore"), onPress: () => setCamera(photoStageOf(v)), testID: "visit-camera" } : null}
+        second={photoStep && !signing ? { label: v.step === "working" ? t("c4185.during") : t("visit.photosBefore"), onPress: () => setCamera(photoStageOf(v)), testID: "visit-camera" } : null}
         square={noteSquare}
       />
       {/* #2799: under the late pill, a line — «не выехал» / «в пути с 8:40» (on the way the timer says it already) */}
