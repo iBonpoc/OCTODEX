@@ -141,10 +141,11 @@ describe("unit:checklistFor — the snapshot that comes into a new visit (§5)",
 });
 
 describe("unit:checklistGate — the stage of an item's photo (§11.5 №27)", () => {
-  it("before work — «before», from work on — «after»", () => {
+  it("before work — «before», at work — «during» (#4185), after the signature — «after»", () => {
     expect(photoStageOf({ step: "on_site" })).toBe("before");
-    expect(photoStageOf({ step: "working" })).toBe("after");
+    expect(photoStageOf({ step: "working" })).toBe("during");
     expect(photoStageOf({ step: "signed" })).toBe("after");
+    expect(photoStageOf({ step: "paid" })).toBe("after");
   });
 });
 

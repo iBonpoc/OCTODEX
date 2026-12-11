@@ -6452,4 +6452,9 @@ export const en: Dict = {
   "c4185.during": "During",
   "c4185.photosDuring": "During photos",
   "c4185.propDuring": "During",
+  "c4185.moved": "Moved to After",
+  "c4185.moveAfter": "Move to After",
+  "c4185.snap": "Take",
+  "c4185.add": "Add",
+  "c4185.snapA11y": "Take an after photo",
 };

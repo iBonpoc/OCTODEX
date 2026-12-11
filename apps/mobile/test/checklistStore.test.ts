@@ -59,6 +59,7 @@ import type { DB, Visit } from "../src/data/types";
 
 type Value = {
   db: DB;
+  setPhotoStage: (visitId: string, photoId: string, stage: "before" | "during" | "after") => () => void;
   mode: string;
   scheduleJob: (jobId: string, s: { start: string; durationMin: number; techId: string | null }) => () => void;
   bookLead: (id: string, at: { start: string; durationMin: number; techId: string | null }) => () => void;
@@ -157,7 +158,7 @@ describe("unit:checklistStore — a photo item (the order of the queue)", () => 
     await settle();
     const v = visitOf(r);
     const photo = v.photos.at(-1)!;
-    expect(photo.kind).toBe("after"); // the visit is at work: «after» (§11.5 №27)
+    expect(photo.kind).toBe("during"); // the visit is at work: «во время» — never the «после» minimum (§11.13, #4185)
     expect(v.checklist[1]).toMatchObject({ done: true, photoIds: [photo.id] });
     await tick();
     // only the photo is out; the item's op waits while the photo has not reached the server
@@ -524,5 +525,25 @@ describe("unit:checklistStarters — a module's starter in the store (§11.11)",
     expect(valueOf(r).db.checklistTemplates!.filter((x) => x.id === t.id).map((x) => x.name)).toEqual(["Start"]);
     await tick();
     expect(server.sends.map((x) => [x.op.k, x.op.ifNew])).toEqual([["chk.template.save", true]]);
+  });
+});
+
+describe("unit:checklistStore — «Перенести в „После“» (#4185)", () => {
+  it("a «во время» shot goes to «после»: one photo.stage op; «Вернуть» before it is sent takes it back", { timeout: 15_000 }, async () => {
+    const r = await signedIn();
+    valueOf(r).attachItemPhoto(VISIT, PHOTO_ITEM, "file:///p.jpg");
+    await settle();
+    const id = visitOf(r).photos.at(-1)!.id;
+    expect(visitOf(r).photos.at(-1)!.kind).toBe("during");
+    const undo = valueOf(r).setPhotoStage(VISIT, id, "after");
+    await settle();
+    expect(visitOf(r).photos.find((p) => p.id === id)!.kind).toBe("after");
+    undo();
+    await settle();
+    expect(visitOf(r).photos.find((p) => p.id === id)!.kind).toBe("during");
+    // the same stage again — nothing to do, no op
+    valueOf(r).setPhotoStage(VISIT, id, "during");
+    await settle();
+    expect(visitOf(r).photos.find((p) => p.id === id)!.kind).toBe("during");
   });
 });
