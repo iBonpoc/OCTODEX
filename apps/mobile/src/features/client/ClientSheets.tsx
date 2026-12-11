@@ -171,7 +171,7 @@ export function PeopleEditSheet({
           const i = j + 1;
           return (
             <View key={p.id} testID={`people-${i}`}>
-              <FieldGroup under title={t(`person.role.${p.role}` as DictKey)}>
+              <FieldGroup under title={p.name.trim() || t(`person.role.${p.role}` as DictKey)}>
                 <TextField type="name" value={p.name} onChangeText={(v) => edit(i, (x) => ({ ...x, name: v }))} placeholder={t("person.name")} />
                 <SelectField<PersonRole>
                   testID={`people-${i}-role`}
