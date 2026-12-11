@@ -4327,6 +4327,7 @@ export const ru = {
   "mod.gutters.pr.w.downspout": "Монтаж downspout",
   "mod.gutters.pr.w.bend": "Гиб по месту",
   "mod.gutters.pr.w.solder": "Пайка швов",
+  "mod.gutters.pr.w.outlet_cut": "Вырезка outlet (без downspout)",
   "mod.gutters.pr.w.corner_cut": "Вырезка угла",
   "mod.gutters.pr.w.tearoff": "Демонтаж старого",
   "mod.gutters.pr.w.tile": "Работа на черепице",

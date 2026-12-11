@@ -1,0 +1,107 @@
+import { describe, it, expect } from "vitest";
+import { computeGutterParts, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
+
+/**
+ * #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?… 2 гаттерса один над другим. Я делаю просто аутлет, и через аутлет
+ * вода перетекает в нижний гаттерс»; spec 33-gutters-windows «Outlet без downspout» С1–С6): a downspout with `outletOnly` is only the
+ * outlet cut in the gutter — the outlet (or the end outlet), its joint kit, its screen, the old one's tear-off and «Outlet cut» labor;
+ * nothing of a pipe. Old drawings (no field) — as before.
+ */
+const run = (o: Partial<MeasuredRun> & { id: string; lengthIn: number }): MeasuredRun => ({
+  profile: "k", size: "5", material: "alu_032", color: "white", story: 2, hanger: "hidden",
+  ends: [{ kind: "cap" }, { kind: "cap" }], houseSide: "R", ...o,
+});
+const ds = (o: Partial<MeasuredDownspout> & { id: string; runId: string }): MeasuredDownspout => ({
+  shape: "rect", size: "2x3", material: "alu", color: "white", bottom: { kind: "extension" }, elbows: [{ style: "A", qty: 3 }],
+  offsets: [{ lengthIn: 2, qty: 1 }], wall: "wood", ...o,
+});
+const calc = (i: Partial<MeasurementInput> & Pick<MeasurementInput, "runs">) => computeGutterParts({ corners: [], downspouts: [], ...i });
+const q = (parts: PartQty[], key: string) => parts.find((p) => p.key === key)?.qty;
+const sections = (parts: PartQty[]) => new Set(parts.map((p) => p.section));
+const has = (parts: PartQty[], re: RegExp) => parts.some((p) => re.test(p.key));
+/** what a pipe brings: the pipe itself, sticks, elbows, offsets, reducers, heads, bottom, bend and downspout labor */
+const PIPE = /^(ds\.|dsstick|elbow\.|offset\.|reducer\.|funnel\.|conductorhead\.|yfunnel\.|leaderhead\.|diverter\.|eavebox\.|bottom\.|labor\.downspout|labor\.bend)/;
+
+describe("unit:gutterOutletOnly — an outlet with no downspout (#4160)", () => {
+  const upper = run({ id: "u", lengthIn: 240 });
+  const full = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", reducers: [{ to: "2x3", qty: 1 }], head: "funnel", diverter: true, bottom: { kind: "flex", lengthIn: 48 } })] });
+  const only = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, reducers: [{ to: "2x3", qty: 1 }], head: "funnel", diverter: true, bottom: { kind: "flex", lengthIn: 48 } })] });
+
+  it("С1: the outlet and «Outlet cut» only — no pipe, sticks, straps, elbows, offsets, reducer, head, diverter, bottom, downspout labor", () => {
+    expect(has(full.parts, PIPE)).toBe(true); // the same downspout, a pipe: all of it is there
+    expect(q(only.parts, "outlet.k.5.alu_032.white.rect.2x3") ?? only.parts.find((p) => p.attrs.part === "outlet")?.qty).toBe("1");
+    expect(q(only.parts, "labor.outlet_cut")).toBe("1");
+    expect(only.parts.find((p) => p.key === "labor.outlet_cut")!.attrs).toEqual({ work: "outlet_cut" });
+    expect(only.parts.filter((p) => PIPE.test(p.key)).map((p) => p.key)).toEqual([]);
+    expect(sections(only.parts).has("downspouts")).toBe(false);
+    expect(sections(only.parts).has("ds_bottom")).toBe(false);
+    // no wall straps / fasteners of a pipe: nothing in «fasteners» comes from the downspout (the gutter's own hangers stay)
+    const wallKit = (x: PartQty[]) => x.filter((p) => p.section === "fasteners" && /strap|band|bracket|hook|cleat/.test(p.attrs.part ?? "") && !/hanger/.test(p.attrs.part ?? ""));
+    expect(wallKit(only.parts).length).toBeLessThan(wallKit(full.parts).length || 1);
+    expect(only.parts.some((p) => p.key === "labor.downspout.story2")).toBe(false);
+    expect(full.parts.some((p) => p.key === "labor.downspout.story2")).toBe(true);
+  });
+
+  it("С1: the outlet's joint kit stays; the pipe's joints (rivets, sealant of the pipe) go — less than with a pipe, more than a gutter alone", () => {
+    const none = calc({ runs: [upper] });
+    const consumables = (x: PartQty[]) => x.filter((p) => p.section === "consumables").reduce((s, p) => s + Number(p.qty), 0);
+    expect(consumables(only.parts)).toBeGreaterThan(consumables(none.parts));
+    expect(consumables(only.parts)).toBeLessThan(consumables(full.parts));
+  });
+
+  it("С2: its screen is counted", () => {
+    const p = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, outletScreen: true })] }).parts;
+    expect(q(p, "outletscreen.rect.2x3")).toBe("1");
+  });
+
+  it("С2: an end outlet replaces the end cap as with a pipe", () => {
+    const half = run({ id: "h", lengthIn: 240, profile: "half_round", size: "6" });
+    const a = calc({ runs: [half], downspouts: [ds({ id: "d", runId: "h", shape: "round", size: "3", endOutlet: "end", outletOnly: true })] }).parts;
+    const b = calc({ runs: [half], downspouts: [ds({ id: "d", runId: "h", shape: "round", size: "3", endOutlet: "end" })] }).parts;
+    const part = (x: PartQty[], name: string) => x.filter((p) => p.attrs.part === name).reduce((s, p) => s + Number(p.qty), 0);
+    expect(part(a, "end_outlet")).toBe(part(b, "end_outlet"));
+    expect(part(a, "end_outlet")).toBe(1);
+    expect(part(a, "outlet")).toBe(0);
+    expect(part(a, "end_cap")).toBe(part(b, "end_cap"));
+  });
+
+  it("С3: an old drawing (no field) counts as before — the field set to nothing changes nothing", () => {
+    const old = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u" })] });
+    const same = calc({ runs: [upper], downspouts: [{ ...ds({ id: "d", runId: "u" }), outletOnly: undefined }] });
+    expect(same.parts).toEqual(old.parts);
+  });
+
+  it("С4: the gutter is drained — no «run_without_downspout»; no false advice of a pipe (wall kit, lower roof, copper on aluminium)", () => {
+    const a = calc({ runs: [run({ id: "u", lengthIn: 240, material: "copper_16oz" })], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, material: "aluminum", wall: "no_such_wall", bottom: { kind: "lower_roof" } })] });
+    const codes = a.advice.map((x) => x.code);
+    expect(codes).not.toContain("run_without_downspout");
+    expect(codes).not.toContain("wall_kit_unknown");
+    expect(codes).not.toContain("lower_roof_from_first_story");
+    expect(codes).not.toContain("galvanic_pair");
+    expect(has(a.parts, /^bottom\.splash_pan/)).toBe(false);
+  });
+
+  it("С5: «Только снять» wins — nothing goes up; the old downspout's tear-off is counted by its height", () => {
+    const gone = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, install: false })] }).parts;
+    expect(gone.some((p) => p.attrs.part === "outlet" || p.key === "labor.outlet_cut")).toBe(false);
+    const torn = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true, tearOff: true })] }).parts;
+    const tornFull = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", tearOff: true })] }).parts;
+    expect(q(torn, "labor.tearoff_ds.story2")).toBeDefined();
+    expect(q(torn, "labor.tearoff_ds.story2")).toBe(q(tornFull, "labor.tearoff_ds.story2"));
+    expect(q(torn, "labor.outlet_cut")).toBe("1");
+  });
+
+  it("С6: two downspouts and one outlet only — the pipe and its sticks count the two; a wye onto the outlet only is advice, not a part", () => {
+    const three = calc({
+      runs: [upper, run({ id: "l", lengthIn: 240, story: 1 })],
+      downspouts: [ds({ id: "a", runId: "u" }), ds({ id: "b", runId: "l" }), ds({ id: "o", runId: "u", outletOnly: true })],
+      wyes: [{ id: "w", dsIds: ["a", "o"] } as never],
+    });
+    const two = calc({ runs: [upper, run({ id: "l", lengthIn: 240, story: 1 })], downspouts: [ds({ id: "a", runId: "u" }), ds({ id: "b", runId: "l" })] });
+    const pipe = (x: PartQty[]) => x.filter((p) => PIPE.test(p.key)).map((p) => `${p.key}=${p.qty}`).sort();
+    expect(pipe(three.parts)).toEqual(pipe(two.parts));
+    expect(q(three.parts, "labor.outlet_cut")).toBe("1");
+    expect(three.parts.some((p) => p.attrs.part === "wye")).toBe(false);
+    expect(three.advice.map((x) => x.code)).toContain("wye_downspout_missing");
+  });
+});

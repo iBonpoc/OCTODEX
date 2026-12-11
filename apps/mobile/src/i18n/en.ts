@@ -4327,6 +4327,7 @@ export const en: Dict = {
   "mod.gutters.pr.w.downspout": "Downspout install",
   "mod.gutters.pr.w.bend": "Bend on site",
   "mod.gutters.pr.w.solder": "Soldering",
+  "mod.gutters.pr.w.outlet_cut": "Outlet cut (no downspout)",
   "mod.gutters.pr.w.corner_cut": "Corner cut",
   "mod.gutters.pr.w.tearoff": "Tear-off of old gutter",
   "mod.gutters.pr.w.tile": "Tile roof labor",

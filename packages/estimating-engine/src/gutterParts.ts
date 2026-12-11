@@ -153,6 +153,13 @@ export interface MeasuredDownspout {
   /** older drawings: = head "funnel" */
   funnel?: boolean;
   outletScreen?: boolean;
+  /**
+   * #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?… через аутлет вода перетекает в нижний гаттерс»): only the outlet
+   * is cut in the gutter, no downspout under it — the water drops into a lower gutter. Counted: the outlet (or the end outlet), its joint
+   * kit, its screen, the old downspout's tear-off, and the work of cutting it («Outlet cut»); nothing of a pipe. Unset — a downspout as
+   * always (every old drawing). «Только снять» (`install: false`) wins: nothing goes up.
+   */
+  outletOnly?: true;
   /** cutoff with a diverter (rain barrel) */
   diverter?: boolean;
   eaveBox?: "open" | "closed" | "sloped";
@@ -661,7 +668,7 @@ export function purchaseQty(qty: DecLike, packSize: DecLike): Dec {
  * (a part, its quantity, an elbow rule — as #871 did). Not for a change in the core's money (a line, a discount): that is
  * `ENGINE_VERSION`, and it must not mark every estimate as «расчёт изменился». Estimates remember it in their lines. A whole number (the app compares it so: `before4164` in the module's estimate.ts).
  */
-export const GUTTER_PARTS_VERSION = "9"; // 9: #4164 — a painted downspout's extension is its colour (the drawing's input, `toMeasurement`, sets the bottom's colour; the rule here is unchanged — the parts of the same drawing are); // 8: spec 73 (PR-A) — tear-off by storey, «Только снять» (install: false), the old downspout and guards off, one haul a job, the guards' installation, seven guard kinds; // 7: G2 (v43) — a downspout's own storey sets its length, a plain one bent on site with no bought elbows (none, [], all 0) takes the company's bends, a rect elbow's angle and an offset's style B are parts of their own (key, `orderAttrs`, never the price), the stand's heads (Y funnel, leader heads); // 6: «Расход v2» PR-2 — zinc soldered too, a soldered downspout joint 1 point, ONE «Soldering kit» (solder, flux, gas, abrasive, soda inside) instead of solder and flux, the soldering work, copper / zinc fasteners with their metal, expansion joints by metal (spec 33-gutters-consumption §5а); // 5: «Расход v2» PR-1б — a plain rectangular downspout bent on site (3 bends, +6″ each, «гиб по месту»), a round one 1 × 75° and a 2″ offset, the estimate's downspout rounded up to 10 ft each (spec 33-gutters-consumption §2.1, §2.15 №1–6); 4: a plain rectangular downspout has no elbows by default, a corrugated one 3 × A, #1776; 3: the waste is a fixed 10 ft for every gutter stock by default, #1355; 2: waste 10% by default and a separate allowance for an outside corner (14″), #1355
+export const GUTTER_PARTS_VERSION = "10"; // 10: #4160 — an outlet only (`outletOnly`): the outlet, its kit and screen, «Outlet cut» labor; no pipe or anything of it; // 9: #4164 — a painted downspout's extension is its colour (the drawing's input, `toMeasurement`, sets the bottom's colour; the rule here is unchanged — the parts of the same drawing are); // 8: spec 73 (PR-A) — tear-off by storey, «Только снять» (install: false), the old downspout and guards off, one haul a job, the guards' installation, seven guard kinds; // 7: G2 (v43) — a downspout's own storey sets its length, a plain one bent on site with no bought elbows (none, [], all 0) takes the company's bends, a rect elbow's angle and an offset's style B are parts of their own (key, `orderAttrs`, never the price), the stand's heads (Y funnel, leader heads); // 6: «Расход v2» PR-2 — zinc soldered too, a soldered downspout joint 1 point, ONE «Soldering kit» (solder, flux, gas, abrasive, soda inside) instead of solder and flux, the soldering work, copper / zinc fasteners with their metal, expansion joints by metal (spec 33-gutters-consumption §5а); // 5: «Расход v2» PR-1б — a plain rectangular downspout bent on site (3 bends, +6″ each, «гиб по месту»), a round one 1 × 75° and a 2″ offset, the estimate's downspout rounded up to 10 ft each (spec 33-gutters-consumption §2.1, §2.15 №1–6); 4: a plain rectangular downspout has no elbows by default, a corrugated one 3 × A, #1776; 3: the waste is a fixed 10 ft for every gutter stock by default, #1355; 2: waste 10% by default and a separate allowance for an outside corner (14″), #1355
 
 /**
  * How a downspout's elbows are made (spec 33-gutters-consumption §2.1 п.2, founder 16.11 «гнут по месту только гладкий
@@ -967,7 +974,23 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   for (const ds of input.downspouts) {
     const run = runs.get(ds.runId);
     if (!run) { advice.push({ code: "downspout_without_run", downspoutId: ds.id }); continue; }
-    dsPerRun.set(run.id, (dsPerRun.get(run.id) ?? 0) + 1);
+    dsPerRun.set(run.id, (dsPerRun.get(run.id) ?? 0) + 1); // an outlet only drains the gutter too (#4160): no «run_without_downspout»
+    const outlet = () => {
+      if (ds.endOutlet && endOutlets.get(`${run.id}:${ds.endOutlet === "start" ? 0 : 1}`) === ds.id) {
+        acc.add({ key: `endoutlet.${stockKey(run)}.${ds.shape}.${ds.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...stockAttrs(run), part: "end_outlet", gutterSize: run.size, shape: ds.shape, size: ds.size } }, 1, { rule: "outlet_per_ds", params: { downspouts: 1 } });
+      } else {
+        acc.add({ key: `outlet.${stockKey(run)}.${ds.shape}.${ds.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...stockAttrs(run), part: "outlet", gutterSize: run.size, shape: ds.shape, size: ds.size } }, 1, { rule: "outlet_per_ds", params: { downspouts: 1 } });
+      }
+      joint("outlet", run);
+    };
+    // #4160: an outlet only — the outlet, its kit and screen, the work of cutting it; no pipe, sticks, straps, elbows, offsets,
+    // reducers, heads, diverter, bottom, downspout labor, and none of their advice (the tear-off of an old one is counted below)
+    if (ds.outletOnly) {
+      outlet();
+      if (ds.outletScreen) acc.add({ key: `outletscreen.${ds.shape}.${ds.size}`, section: "guards", unit: "ea", use: "both", kind: "material", attrs: { part: "outlet_screen", shape: ds.shape, size: ds.size } }, 1);
+      acc.add({ key: "labor.outlet_cut", section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "outlet_cut" } }, 1);
+      continue;
+    }
     if (ds.bottom.kind === "lower_roof" && dsStoryOf(ds, run.story) <= 1 && ds.heightIn === undefined) advice.push({ code: "lower_roof_from_first_story", downspoutId: ds.id });
     // the wall's length (fasteners) and the downspout's: bending on site eats downspout (§2.2), the estimate rounds it up (Д1)
     const lenIn = downspoutLengthIn(ds, run.story, rules);
@@ -996,12 +1019,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     if (wk) kitParts(wk.parts, "fasteners", fasteners, { ds }, strips, ds.id, { main: (n) => ({ rule: "ds_straps_per_ds", params: { downspouts: 1, lengthIn: lenIn, everyIn: rules.dsFastenerSpacingIn, straps: n }, setting: "dsFastenerSpacingIn" }), host: wk.parts.find((x) => x.use === "both")?.part ?? (wk.parts.some((x) => x.stripInBySize) ? "flat_coil" : "ds_strap"), wall });
     else advice.push({ code: "wall_kit_unknown", downspoutId: ds.id, wall });
 
-    if (ds.endOutlet && endOutlets.get(`${run.id}:${ds.endOutlet === "start" ? 0 : 1}`) === ds.id) {
-      acc.add({ key: `endoutlet.${stockKey(run)}.${ds.shape}.${ds.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...stockAttrs(run), part: "end_outlet", gutterSize: run.size, shape: ds.shape, size: ds.size } }, 1, { rule: "outlet_per_ds", params: { downspouts: 1 } });
-    } else {
-      acc.add({ key: `outlet.${stockKey(run)}.${ds.shape}.${ds.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { ...stockAttrs(run), part: "outlet", gutterSize: run.size, shape: ds.shape, size: ds.size } }, 1, { rule: "outlet_per_ds", params: { downspouts: 1 } });
-    }
-    joint("outlet", run);
+    outlet(); // the outlet and its joint kit (#4160: one helper with the outlet only)
 
     // downspout joints: every stick, elbow, offset, reducer and the bottom piece joins the one above; a bend on site is no piece
     // and no part (§2.1 п.3, п.5)
@@ -1092,6 +1110,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     const [a, b] = w.dsIds.map((id) => dsById.get(id));
     if (!a || !b) { advice.push({ code: "wye_downspout_missing", wyeId: w.id }); continue; }
     if (a === b) { advice.push({ code: "wye_same_downspout", wyeId: w.id }); continue; }
+    if (a.outletOnly || b.outletOnly) { advice.push({ code: "wye_downspout_missing", wyeId: w.id }); continue; } // #4160: no pipe to join
     if (a.shape !== b.shape || a.size !== b.size) advice.push({ code: "wye_sizes_differ", wyeId: w.id });
     const wKey = [b.shape, b.size, ...(b.dsStyle ? [b.dsStyle] : []), b.material, ...(b.gauge ? [seg(b.gauge)] : []), b.color ?? "-"].join(".");
     acc.add({ key: `wye.${wKey}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { part: "wye", shape: b.shape, size: b.size, material: b.material, ...(b.color ? { color: b.color } : {}) } }, 1);
@@ -1171,7 +1190,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   };
   for (const d of input.downspouts) {
     const r = runs.get(d.runId);
-    if (r) galvanic(r.id, r.material, d.id, d.material);
+    if (r && !d.outletOnly) galvanic(r.id, r.material, d.id, d.material); // #4160: an outlet only is the gutter's own metal
   }
   const atCorner = new Map<string, MeasuredRun[]>();
   for (const r of input.runs) for (const e of r.ends) if (e.kind === "corner") atCorner.set(e.cornerId, [...(atCorner.get(e.cornerId) ?? []), r]);
