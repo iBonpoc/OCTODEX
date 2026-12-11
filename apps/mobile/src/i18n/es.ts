@@ -6416,4 +6416,9 @@ export const es: Dict = {
   "est.np.total": "Sin precio",
   "est.np.part": "sin precio: {n} — no en la suma",
   "est.np.line": "Sin precio",
+  // #4186 (DS А12, З26): no access to the camera
+  "cam4186.title": "Se necesita acceso a la cámara",
+  "cam4186.text": "Permita que GoRix use la cámara en los ajustes del teléfono, o elija una de sus fotos.",
+  "cam4186.settings": "Abrir ajustes",
+  "cam4186.library": "Elegir de fotos",
 };

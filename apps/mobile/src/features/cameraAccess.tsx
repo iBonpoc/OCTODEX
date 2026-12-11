@@ -1,0 +1,58 @@
+import { useSyncExternalStore } from "react";
+import { Linking, View } from "react-native";
+import { space } from "@octo/design-tokens";
+import { useI18n } from "@/i18n";
+import { ButtonPair } from "@/ui/pairs";
+import { Sheet } from "@/ui/overlays";
+import { T } from "@/ui/primitives";
+
+/**
+ * #4186 (DS А12 «Разрешения», З26): no access to the camera — one sheet for the whole app, «Нужен доступ к камере» (one sentence)
+ * + «Открыть настройки» + «Выбрать из фото»; never the library silently. `askCameraAccess()` opens it and tells what was chosen:
+ * «library» — choose from the photos; null — closed or gone to the settings (the photo is taken again after).
+ * The host stands once at the root (as `CompanySheetHost`).
+ */
+export type CameraAccessAnswer = "library" | null;
+
+let open = false;
+let pending: ((a: CameraAccessAnswer) => void) | null = null;
+const listeners = new Set<() => void>();
+const setOpen = (v: boolean) => {
+  open = v;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+
+export function askCameraAccess(): Promise<CameraAccessAnswer> {
+  pending?.(null);
+  return new Promise((resolve) => {
+    pending = resolve;
+    setOpen(true);
+  });
+}
+
+function answer(a: CameraAccessAnswer) {
+  const p = pending;
+  pending = null;
+  setOpen(false);
+  p?.(a);
+}
+
+export function CameraAccessHost() {
+  const { t } = useI18n();
+  const visible = useSyncExternalStore(subscribe, () => open, () => false);
+  return (
+    <Sheet visible={visible} onClose={() => answer(null)} title={t("cam4186.title")}>
+      <View testID="camera-access" style={{ gap: space[4] }}>
+        <T v="body" tone="mut">
+          {t("cam4186.text")}
+        </T>
+        <ButtonPair
+          main={{ label: t("cam4186.settings"), icon: "settings", onPress: () => (answer(null), void Linking.openSettings().catch(() => undefined)) }}
+          second={{ label: t("cam4186.library"), icon: "image", variant: "secondary", onPress: () => answer("library") }}
+          ids={{ main: "camera-access-settings", second: "camera-access-library" }}
+        />
+      </View>
+    </Sheet>
+  );
+}

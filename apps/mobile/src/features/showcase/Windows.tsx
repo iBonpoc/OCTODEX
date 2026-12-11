@@ -10,6 +10,7 @@ import { T } from "@/ui/primitives";
 import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { useConfirm } from "@/ui/confirmDialog";
+import { askCameraAccess } from "@/features/cameraAccess";
 
 type Which = null | "fit" | "footer" | "closeSave" | "medium" | "large" | "pages" | "stuck" | "chainA" | "chainB" | "chainC" | "list" | "help";
 
@@ -151,6 +152,10 @@ export function WindowsSection() {
           <T v="caption" tone="mut">
             {t("ds.sheet.emptiesHint")}
           </T>
+        </View>
+        {/* #4186 (DS А12 «Разрешения», З26): the one sheet for «no access to the camera» — as the phone shows it */}
+        <View testID="showcase-camera-access">
+          <Button label={t("cam4186.title")} icon="camera" variant="secondary" onPress={() => void askCameraAccess()} />
         </View>
       </Card>
       <Card>

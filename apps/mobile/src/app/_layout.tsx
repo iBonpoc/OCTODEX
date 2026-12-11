@@ -29,6 +29,7 @@ import { LegalGate } from "@/nav/LegalGate";
 import { NameAsk } from "@/nav/NameAsk";
 import { RemovedCompanyNotice } from "@/nav/RemovedCompanyNotice";
 import { CompanySheetHost, CompanySwitchNotice } from "@/features/CompanySwitcher";
+import { CameraAccessHost } from "@/features/cameraAccess";
 import { BootRoot, useBootDone } from "@/features/boot";
 import { ErrorReporter } from "@/features/ErrorReporter";
 
@@ -62,6 +63,7 @@ function Shell() {
               <RemovedCompanyNotice />
               {/* spec 42 S34: the sheet «Компании» and «Вы в «B»» after a switch (#1673) */}
               <CompanySheetHost />
+              <CameraAccessHost />
               <CompanySwitchNotice />
               {/* #1912: looks for an over-the-air update (phone builds only) */}
               <UpdateDriver />
