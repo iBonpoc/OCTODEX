@@ -4814,6 +4814,8 @@ export const es: Dict = {
   "mod.gutters.shop.b.sched": "Tabla de bajantes",
   "mod.gutters.shop.b.drops": "Suma de caídas",
   "mod.gutters.shop.b.stick": "Tramos de {ft}'",
+  // #4190: the downspout sticks include the extension's pipe
+  "mod.gutters.shop.b.stickExt": "incl. {ft} ft para extension",
   "mod.gutters.shop.b.rules": "Ajustes de la empresa",
   "mod.gutters.shop.matNote": "Las cantidades son las del presupuesto: según la medición (hoja G-1) y los ajustes de la empresa. Verificar antes de pedir.",
   "mod.gutters.shop.orderTitle": "Pedido de materiales",

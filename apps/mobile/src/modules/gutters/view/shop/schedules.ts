@@ -6,6 +6,7 @@
  */
 import type { PartQty } from "@octo/estimating-engine";
 import { partName } from "../../prices";
+import { extInOf } from "../spec";
 import { B, R, TBT, header, sheetFrame } from "./frame";
 import { SW, attrWord, dsSizeText, lenText, sw, type ShopCtx, type Tr } from "./job";
 import { miterCutDeg, type ShopDs, type ShopEnd, type ShopModel, type ShopSeg } from "./model";
@@ -100,7 +101,8 @@ function partRow(x: ShopCtx, m: ShopModel, p: PartQty): MatRow {
     : part === "outlet" ? sw(t, "b.perDs")
     : part === "elbow" ? sw(t, "b.sched")
     : part === "ds" ? sw(t, "b.drops")
-    : part === "dsstick" ? sw(t, "b.stick", { ft: r.dsStickFt })
+    // #4190: the sticks buy the extension's pipe too — «10' sticks · incl. 4 ft for extension»
+    : part === "dsstick" ? [sw(t, "b.stick", { ft: r.dsStickFt }), ...(extInOf(p) > 0 ? [sw(t, "b.stickExt", { ft: Math.round(extInOf(p) / 6) / 2 })] : [])].join(" · ")
     : sw(t, "b.rules");
   // the app names a part by its properties (the estimate's own line); an end cap's hand is said after it
   const { side, ...named } = rest;
