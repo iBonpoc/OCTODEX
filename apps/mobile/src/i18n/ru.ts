@@ -4634,7 +4634,7 @@ export const ru = {
   "mod.gutters.draw.newDefaults.reset": "Как в настройках компании",
   // #4153: the questions of a new drawing
   "mod.gutters.draw.ask.title": "Новый чертёж",
-  "mod.gutters.draw.ask.hint": "Какие gutter и downspout на этом чертеже? Так будут рисоваться все линии; одну потом можно сменить в её свойствах, другой вид для новых — два нажатия на значок. Только для этого чертежа — настройки компании не меняются.",
+  "mod.gutters.draw.ask.hint": "Какие gutter и downspout на этом чертеже? Только для него — настройки компании не меняются.",
   "mod.gutters.draw.ask.run": "Gutter",
   "mod.gutters.draw.ask.ds": "Downspout",
   "mod.gutters.draw.ask.start": "Начать",

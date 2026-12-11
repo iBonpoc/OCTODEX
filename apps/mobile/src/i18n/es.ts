@@ -4634,7 +4634,7 @@ export const es: Dict = {
   "mod.gutters.draw.newDefaults.reset": "Como en la configuración de la empresa",
   // #4153: the questions of a new drawing
   "mod.gutters.draw.ask.title": "Dibujo nuevo",
-  "mod.gutters.draw.ask.hint": "¿Qué gutter y downspout lleva este dibujo? Así se dibujan todas las líneas; una se cambia luego en sus propiedades, otro tipo para las nuevas — dos toques en el icono. Solo este dibujo: los ajustes de la empresa no cambian.",
+  "mod.gutters.draw.ask.hint": "¿Qué gutter y downspout lleva este dibujo? Solo este dibujo: los ajustes de la empresa no cambian.",
   "mod.gutters.draw.ask.run": "Gutter",
   "mod.gutters.draw.ask.ds": "Downspout",
   "mod.gutters.draw.ask.start": "Empezar",

@@ -251,7 +251,17 @@ function DrawCanvas() {
   /** the downspouts it puts by itself (#1246): the company's setting — one per `runPerDsFt` of chain, `dsEdgeIn` from the end */
   const autoDs = useMemo(() => { const r = readRules(settings); return r.dsAuto ? { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn } : null; }, [settings]);
   // #4153: a NEW drawing asks first which gutter and downspout (`asksNew`: once, when the screen opens — never for one opened again)
-  const [asking, setAsking] = useState(() => asksNew({ m: params.m, canSave, askNew: readRules(settings).askNew }));
+  // decided once, the first moment the module's access is known to allow drawing (code-review #4153 №2: a cold start straight onto the
+  // canvas gets the access a moment later) — never again after that, and not when a line is already there
+  const [asking, setAsking] = useState(false);
+  const askDecided = useRef(false);
+  const newAtOpen = useRef(params.m).current;
+  useEffect(() => {
+    if (askDecided.current || !canSave) return;
+    askDecided.current = true;
+    if (asksNew({ m: newAtOpen, canSave, askNew: readRules(settings).askNew }) && cur.current.drawing.runs.length === 0) setAsking(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSave, settings]);
   const [askDraft, setAskDraft] = useState<NewDefaults | null>(null);
 
   const [drawing, setDrawing] = useState<Drawing>(EMPTY);

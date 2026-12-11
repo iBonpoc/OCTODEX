@@ -4634,7 +4634,7 @@ export const en: Dict = {
   "mod.gutters.draw.newDefaults.reset": "As in company settings",
   // #4153: the questions of a new drawing
   "mod.gutters.draw.ask.title": "New drawing",
-  "mod.gutters.draw.ask.hint": "Which gutter and downspout on this drawing? Every line is drawn so; change one later in its properties, another kind for new ones — two taps on the icon. This drawing only — the company settings stay.",
+  "mod.gutters.draw.ask.hint": "Which gutter and downspout on this drawing? This drawing only — the company settings stay.",
   "mod.gutters.draw.ask.run": "Gutter",
   "mod.gutters.draw.ask.ds": "Downspout",
   "mod.gutters.draw.ask.start": "Start",

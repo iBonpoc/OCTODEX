@@ -8,6 +8,7 @@
  * Finds things by testID / stored elements; waits on what it checks.
  */
 const { skipLength, closeDsMenu, pickAttr, enableGutters } = require("../gutters.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.askNew = true; // the question is this spec's own (the runner switches it off for the others)
@@ -61,7 +62,7 @@ exports.run = async (h) => {
   // С3: ✕ with no edit — closed, the company's gutter
   await h.go("/module/gutters/draw");
   await tid("draw-ask").waitFor({ timeout: 8000 });
-  await p.keyboard.press("Escape"); // ✕, the swipe and Esc go one way (useSheetClose)
+  await pressEscUntilClosed(p, p.getByTestId("draw-ask").locator("visible=true")); // ✕, the swipe and Esc go one way (useSheetClose)
   await sheetGone();
   const n0 = (await els()).filter((e) => e.kind === "run").length;
   await stroke([x0, y], [x1, y]);

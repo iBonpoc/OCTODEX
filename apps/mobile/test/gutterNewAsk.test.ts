@@ -23,9 +23,11 @@ describe("asksNew — when a drawing asks its questions (#4153)", () => {
   });
   it("С4. asked once, when the screen opens: a drawing emptied later («Назад», deleting) is not asked again", () => {
     const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/DrawScreen.tsx"), "utf8");
-    // the state is made from asksNew at the mount only; nothing sets it to true later
-    expect(src).toContain("useState(() => asksNew({ m: params.m, canSave, askNew: readRules(settings).askNew }))");
-    expect(src).not.toMatch(/setAsking\(true\)/);
+    // decided once (a ref), by the address the screen OPENED with, and only while no line is there; nothing else sets it
+    expect(src).toContain("const newAtOpen = useRef(params.m).current;");
+    expect(src).toMatch(/if \(askDecided\.current \|\| !canSave\) return;\s*askDecided\.current = true;/);
+    expect(src).toContain("asksNew({ m: newAtOpen, canSave, askNew: readRules(settings).askNew }) && cur.current.drawing.runs.length === 0) setAsking(true)");
+    expect(src.match(/setAsking\(true\)/g)).toHaveLength(1);
     // the answers are this drawing's «для новых» (the same store as the «Для новых» windows)
     expect(src).toMatch(/onStart=\{\(\) => \{ if \(askDraft\) setNewDef\(askDraft\)/);
   });
