@@ -95,7 +95,7 @@ exports.run = async (h) => {
     await pastDoubleTap(p);
     await canvasAt(p, (x0 + x1) / 2, y0);
     await p.mouse.click((x0 + x1) / 2, y0);
-    await tid("attr-profile").first().waitFor({ timeout: 5000 });
+    await tid("attr-kind-open").first().waitFor({ timeout: 5000 }); // #4154: the profile is on the page «Вид gutter» (pickAttr opens it)
     await pickAttr(p, "attr-profile", "half_round");
     await sheetGone(p);
     await pastDoubleTap(p);
