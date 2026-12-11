@@ -251,11 +251,7 @@ export function ObjectHeader(p: ObjectHeaderProps) {
               {/* DS §6.1а (#4045 п.9): the panel is an outer (a card on the ground) — its fields and cells round by it, 22 − 16 = 6 */}
               <NestRadius r={NEST_OUTERS.card.r} pad={NEST_OUTERS.card.pad}>
               {p.details}
-              <ButtonPair
-                main={{ testID: id("collapse"), label: p.labels.collapse, icon: "chevronUp", variant: "secondary", onPress: () => setOpen(false) }}
-                second={p.onEdit && p.labels.edit ? { testID: id("edit"), label: p.labels.edit, icon: "pencil", variant: "secondary", onPress: p.onEdit } : null}
-                equal
-              />
+              {null}
               </NestRadius>
             </View>
           </Animated.View>
