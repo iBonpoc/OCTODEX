@@ -1,12 +1,14 @@
 /**
- * e2e 391 — #1608 (founder 15.11, README §12 п.19: «Эт» только переключает этаж рисования, нарисованное не трогает), before it #1569
- * (founder 14.11: «переключал этажи 1 → 4 → 1 — высветило „водостоков стало пять“, не понял почему»). A corner of two short gutters
- * has one automatic downspout; the gutter just drawn stays picked, and the story button goes 1 → 2 → 3 → 4 → 1: the picked gutter stays
- * on story 1, nothing is redrawn, no downspout comes or goes, no toast. The properties' «Этаж» row moves it (and «Назад» back);
- * a gutter drawn after that, with the button on 2, is on story 2.
+ * e2e 391 — #4156 (founder 10.12: «если я нажал на гаттерс и я нажимаю кнопку этажности, то он должен меняться»; it replaces #1608),
+ * before it #1569 (founder 14.11: «переключал этажи 1 → 4 → 1 — высветило „водостоков стало пять“, не понял почему»). A corner of two
+ * short gutters has one automatic downspout; the gutter just drawn stays picked, and the story button goes 1 → 2 → 3 → 4 → 1: both
+ * gutters of the corner go together, no downspout comes or goes, one toast «Этаж N · gutter: 2» that grows (no «Downspout стало»);
+ * the series is one «Назад»; «Вернуть» takes a press back. Nothing picked — «Эт» is the storey of the next lines (a toast says so):
+ * a gutter drawn with the button on 2 is on story 2.
  * Every view. Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
-const { openProps, sheetGone, skipLength, pickAttr, winSave, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pressUndo } = require("../gutters.cjs");
+const xsStory1 = (xs) => xs.length === 2 && xs.every((e) => Number(e.attrs?.story ?? 1) === 1);
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // about the automatic downspouts (the runner switches them off for the others)
@@ -43,37 +45,56 @@ exports.run = async (h) => {
   await waitStored((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").length === 2, KEY, "two gutters");
   await dsCount(1, "a corner of two gutters has ONE downspout");
 
-  // the story button four times with the gutter just drawn picked: the button says the story, the gutters stay on story 1
+  // #4156 (founder 10.12; it replaces #1608): the story button four times with the gutter just drawn picked — it and the gutter joined to it
+  // by the corner go 2 → 3 → 4 → 1 together, the button says the picked one's storey, the one downspout stays; one toast that grows
   h.expect((await tid("draw-selected").count()) === 1, "the gutter just drawn is picked");
   const story = tid("draw-story").getByRole("button");
   const runs = () => els().then((xs) => xs.filter((e) => e.kind === "run"));
+  const runsOn = (n, what) => waitStored(([k, want]) => { const r = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run"); return r.length >= 2 && r.slice(0, 2).every((e) => Number(e.attrs?.story ?? 1) === want); }, [KEY, n], what);
   for (const want of [2, 3, 4, 1]) {
     await story.click();
     await p.waitForFunction((n) => [...document.querySelectorAll('[data-testid="draw-story"]')].some((e) => e.offsetParent && (e.textContent || "").includes(String(n))), want, { timeout: 5000 });
-    h.expect(!/эт/.test(await tid("draw-selected").innerText()), `«Эт» → ${want}: the picked gutter stays on one storey — no «эт N» in the summary (#1666)`);
-    const xs = await runs();
-    h.expect(xs.length === 2 && xs.every((e) => Number(e.attrs?.story ?? 1) === 1), `«Эт» → ${want}: the gutters stay on story 1 (${JSON.stringify(xs.map((e) => e.attrs?.story ?? 1))})`);
+    await runsOn(want, `«Эт» → ${want}: both gutters of the corner on story ${want}`);
     h.expect((await els()).filter((e) => e.kind === "downspout").length === 1, `«Эт» → ${want}: still one downspout`);
+    const ts = await p.getByTestId("toast-text").locator("visible=true").allInnerTexts();
+    h.expect(ts.filter((x) => /Этаж/.test(x)).length === 1 && ts.some((x) => x.includes(`Этаж ${want} · gutter: 2`)), `«Эт» → ${want}: one toast «Этаж ${want} · gutter: 2» (${JSON.stringify(ts)})`);
+    h.expect(!ts.some((x) => /Downspout стало|downspouts|bajantes/i.test(x)), `no toast «Downspout стало N» after the story button (${JSON.stringify(ts)})`);
   }
-  // nothing was edited: no toast about a count of downspouts, and «Назад» has nothing of the story button's to take back
-  const toasts = await p.getByTestId("toast-text").locator("visible=true").allInnerTexts();
-  h.expect(!toasts.some((x) => /Downspout стало|downspouts|bajantes/i.test(x)), `no toast «Downspout стало N» after the story button (${JSON.stringify(toasts)})`);
-  await h.shot("story-back");
-
-  // a gutter goes to another story by its properties (the «Этаж» row): the picked one → 2, the button follows; «Назад» takes it back
-  await openProps(p);
-  await pickAttr(p, "attr-story", "2"); // a field (#2412 G1): its menu, the key of storey 2
-  await waitStored((k) => { const r = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run"); return r.filter((e) => Number(e.attrs?.story ?? 1) === 2).length === 1 && r.filter((e) => Number(e.attrs?.story ?? 1) === 1).length === 1; }, KEY, "the properties moved the picked gutter to story 2");
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-story"]')].some((e) => e.offsetParent && (e.textContent || "").includes("2")), null, { timeout: 5000 });
-  if ((p.viewportSize()?.width ?? 0) <= 390) await winSave(p); // the window's own «Сохранить» (DS §7.3, #2412 PR3)
+  await h.shot("story-series");
+  // the series is ONE step of «Назад»: 2 → 3 → 4 → 1 ended on 1 — go to 3 and back with one «Назад»
+  await story.click();
+  await story.click();
+  await runsOn(3, "«Эт» ×2 → story 3");
   await tid("draw-undo").getByRole("button").click();
-  await waitStored((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").every((e) => Number(e.attrs?.story ?? 1) === 1), KEY, "«Назад»: both gutters back on story 1");
+  await runsOn(1, "one «Назад» takes the whole series back: story 1");
+  // «Вернуть» on the toast takes the press back («Назад» unpicked: the first gutter picked again by a tap on its middle)
+  const mid = await svg().locator("line:not([id^=halo]):not([id^=grid])").first().evaluate((l) => { const r = l.getBoundingClientRect(); return [r.x + r.width * 0.4, r.y + r.height / 2]; });
+  await p.mouse.click(mid[0], mid[1]);
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent && /Gutter/.test(e.textContent || "")), null, { timeout: 5000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-story"]')].some((e) => e.offsetParent && (e.textContent || "").includes("1")), null, { timeout: 5000 });
+  await story.click();
+  await runsOn(2, "«Эт» → 2");
+  await pressUndo(p, "Этаж 2");
+  await runsOn(1, "«Вернуть» puts them back on story 1");
   await dsCount(1, "back on one story: one downspout");
 
-  // the button stays on 2 — it is for what comes next: a new gutter well apart is on story 2, the two first ones stay on 1
-  h.expect(/2/.test(await tid("draw-story").innerText()), "the story button says 2");
-  const y2 = b.y + b.height * 0.75;
-  await stroke([b.x + b.width * 0.15, y2], [b.x + b.width * 0.45, y2]);
-  await waitStored((k) => { const r = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run"); return r.length === 3 && r.filter((e) => Number(e.attrs?.story ?? 1) === 2).length === 1 && r.filter((e) => Number(e.attrs?.story ?? 1) === 1).length === 2; }, KEY, "the new gutter on story 2, the first two on story 1");
+  // nothing picked: «Эт» is the storey of the next lines — a toast says so (no «Вернуть»: the drawing is the same); the gutters stay
+  await p.mouse.click(b.x + b.width * 0.85, b.y + b.height * 0.55);
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent && /Gutter/.test(e.textContent || "")), null, { timeout: 5000 });
+  const n0 = Number(/(\d)/.exec(await tid("draw-story").innerText())[1]);
+  const n1 = (n0 % 4) + 1;
+  await story.click();
+  await p.getByTestId("toast-text").locator("visible=true").filter({ hasText: `Новые линии — этаж ${n1}` }).first().waitFor({ timeout: 5000 });
+  h.expect(xsStory1(await runs()), "nothing picked: the gutters stay on story 1");
+  if (n1 !== 2) {
+    for (let k = n1; k !== 2; k = (k % 4) + 1) await story.click();
+  }
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-story"]')].some((e) => e.offsetParent && (e.textContent || "").includes("2")), null, { timeout: 5000 });
+
+  // the button on 2 is for what comes next: a new gutter well apart is on story 2, the two first ones stay on 1
+  // above the toast and the summary (they lie over the lower third)
+  const y2 = b.y + b.height * 0.6;
+  await stroke([b.x + b.width * 0.55, y2], [b.x + b.width * 0.85, y2]);
+  await waitStored((k) => { const r = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run"); return r.length === 3 && r.filter((e) => Number(e.attrs?.story ?? 1) === 2).length === 1; }, KEY, "the new gutter is on story 2");
   await h.shot("new-on-2");
 };

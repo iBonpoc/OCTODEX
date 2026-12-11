@@ -23,7 +23,7 @@ import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture 
 import { computeGutterParts, resolveGutterRules } from "@octo/estimating-engine";
 import { breakpoint, component, drawing as dt, motion, radius, size as sizes, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import { useI18n } from "@/i18n";
+import { useI18n, type DictKey } from "@/i18n";
 import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, IconButton, StatusChip, Toggle } from "@/ui/controls";
@@ -52,9 +52,9 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
-import { dsKindOf, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 import { ghostChipAt } from "./ghostChip";
@@ -1359,9 +1359,57 @@ function DrawCanvas() {
     // «Отменить» puts back what was deleted and keeps what was drawn since
     toast.show(t("mod.gutters.draw.deleted"), localUndo(() => commit(restoreRemoved(cur.current.drawing, before, gone), cur.current.drawing, true))); // put back as it was: no recount (#1264)
   };
-  // «Эт» only switches the story the next gutter is drawn on; what is picked stays where it is (#1608, founder 15.11, README §12 п.19).
-  // A gutter goes to another story by its own properties (the «Этаж» row), not by this button
-  const nextStory = () => setStoryN(nextStoryOf(story));
+  /** a series of «Эт» on one picked thing (#4156): the drawing before the first press, the drawing after the last, its toast */
+  const storySeries = useRef<{ id: string; before: Drawing; after: Drawing; toast: number } | null>(null);
+  // «Эт» (#4156, founder 10.12; it replaces #1608): a picked gutter — it and its chain through corners go one storey up (1→2→3→4→1);
+  // a picked downspout — its own «Этаж» (the key goes when it is its gutter's). Presses in a row on the same thing are ONE step of «Назад»
+  // and one toast «Этаж N · Вернуть» that takes the whole series back; the series ends when the pick changes, the toast is gone or another
+  // edit came between. The storey of the next lines follows (as the «Этаж» row of the window does). Nothing picked, a corner or an end cap —
+  // the storey of the next lines only, said by a toast with no «Вернуть» (nothing on the drawing changed — rule 5 is not about it).
+  /** what «Эт» shows (#4156): the storey of the picked gutter or downspout, else of the next lines — and says which (design-review (д)) */
+  const storyShown: { n: Story; say: DictKey } = (() => {
+    const r = sel && "a" in sel && !capPicked ? sel : undefined;
+    if (r) return { n: storyOf(r.attrs.story), say: "mod.gutters.draw.storyPickedRun" };
+    const s = sel && !("a" in sel) ? sel : undefined;
+    if (s) return { n: storyOf(dsStoryShown(s, storyOf(drawing.runs.find((x) => x.id === s.runId)?.attrs.story))), say: "mod.gutters.draw.storyPickedDs" };
+    return { n: story, say: "mod.gutters.draw.storyNewA11y" };
+  })();
+  const nextStory = () => {
+    const d = cur.current.drawing;
+    const id = cur.current.selected;
+    const run = id && !capPicked ? d.runs.find((r) => r.id === id) : undefined;
+    const ds = id && !run && !capPicked ? d.downspouts.find((s) => s.id === id) : undefined;
+    if (!run && !ds) {
+      const n = nextStoryOf(story);
+      setStoryN(n);
+      storySeries.current = null;
+      const what = cur.current.pickedCorner ? "mod.gutters.draw.storyNewNotCorner" : capPicked ? "mod.gutters.draw.storyNewNotCap" : "mod.gutters.draw.storyNew";
+      toast.show(t(what, { n }));
+      return;
+    }
+    const s0 = storySeries.current;
+    // an open draft of the window (820/1280: the column beside the canvas) ends the series — its own step must not mix with it (code-review №2)
+    const goOn = !!s0 && s0.id === id && s0.after === d && toast.showing(s0.toast) && !winRef.current;
+    const before = goOn ? s0!.before : d;
+    const runStory = (rid: string) => storyOf(d.runs.find((r) => r.id === rid)?.attrs.story);
+    const n = run ? nextStoryOf(storyOf(run.attrs.story)) : nextStoryOf(storyOf(dsStoryShown(ds!, runStory(ds!.runId))));
+    const next = run ? setStoryChain(d, run.id, n) : setDsAttrs(d, ds!.id, dsStoryPatch(runStory(ds!.runId), n), cur.current.ch);
+    if (next === d) return;
+    // the series is one step: the press before it is taken off the history and this one stands on the drawing before the series
+    if (goOn) setHist((h) => ({ ...h, past: h.past.slice(0, -1) }));
+    commit(next, before);
+    const after = cur.current.drawing;
+    if (run) setStoryN(n);
+    const lines = run ? d.runs.filter((r) => r.attrs.story !== after.runs.find((x) => x.id === r.id)?.attrs.story).length : 0;
+    const taller = dsHeightsChanged(before, after);
+    const text = [
+      t(ds ? "mod.gutters.draw.storyDs" : lines > 1 ? "mod.gutters.draw.storyChain" : "mod.gutters.draw.storyRun", { n, m: lines }),
+      ...(taller ? [t("mod.gutters.draw.storyDsHeight", { k: taller })] : []),
+    ].join(" · ");
+    // «Вернуть» takes the storeys of the series back and keeps what was drawn after it (code-review №1)
+    const tid = toast.show(text, localUndo(() => { const now = cur.current.drawing; commit(restoreStories(now, before, after), now, true); }), goOn ? { grow: s0!.toast } : undefined);
+    storySeries.current = { id: id!, before, after, toast: tid };
+  };
   /** how far the toolbar is dragged by its grip, px */
   const [gripAt, setGripAt] = useState<[number, number]>([0, 0]);
   /** the toolbar is being dragged by its grip: it stands out and says where to let go (founder 09.11) */
@@ -1657,7 +1705,7 @@ function DrawCanvas() {
       {grip}
       <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon={lineIcon} label={t("mod.gutters.draw.line")} active={tool === "line"} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
       <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon={dsIcon} label={t("mod.gutters.draw.downspout")} active={tool === "ds"} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-story" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell body={t("mod.gutters.draw.storyShort", { n: story })} ring={c.drawing.story[story - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t("mod.gutters.draw.story", { n: story })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-story" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
       <View testID="draw-undo" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolCell icon="undo" label={t("mod.gutters.draw.undo")} onPress={doUndo} grow={grow} below={at === "top"} /></View>
       {/* «Вперёд» beside «Назад» (founder 09.11): «Ещё» is gone — how it was measured and the toolbar's place open from
           the accuracy mark at the top */}

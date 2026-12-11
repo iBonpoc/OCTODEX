@@ -42,6 +42,9 @@ exports.run = async (h) => {
   await summaryIs(/^Gutter · [^·]+$/, "one storey: «Gutter · <length>», no «эт 1»");
 
   // the next gutter on storey 2: now two storeys — the word is there
+  // #4156: «Эт» with a gutter picked moves that gutter — the storey of the NEXT one is set with nothing picked (a tap on the empty canvas)
+  await p.mouse.click(b.x + b.width * 0.85, b.y + b.height * 0.42);
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent && /Gutter/.test(e.textContent || "")), null, { timeout: 5000 });
   await tid("draw-story").click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-story"]')].some((e) => e.offsetParent && (e.textContent || "").includes("2")), null, { timeout: 5000 });
   await stroke(y2);
