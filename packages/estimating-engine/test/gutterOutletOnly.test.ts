@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { gutterPreview } from "../src/gutterPreview.js";
 import { computeGutterParts, type MeasuredRun, type MeasuredDownspout, type MeasurementInput, type PartQty } from "../src/gutterParts.js";
 
 /**
@@ -65,10 +66,23 @@ describe("unit:gutterOutletOnly — an outlet with no downspout (#4160)", () => 
     expect(part(a, "end_cap")).toBe(part(b, "end_cap"));
   });
 
-  it("С3: an old drawing (no field) counts as before — the field set to nothing changes nothing", () => {
+  // the sample rates under the drawing (apps/mobile canvas/testRates.ts): cents per unit by section and unit
+  const RATES = { "gutter.ft": 1000, "corners_caps.ea": 1500, "downspouts.ft": 900, "downspouts.ea": 600, "adapters.ea": 500, "guards.ea": 0, "ds_bottom.ea": 800, "ds_bottom.ft": 500, "fasteners.ea": 0, "fasteners.ft": 0, "consumables.ea": 0, "consumables.lb": 0, "labor.ft": 300, "labor.ea": 2500 };
+  it("С3: an old drawing (no field) counts as before — the same parts, the same cents", () => {
     const old = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u" })] });
     const same = calc({ runs: [upper], downspouts: [{ ...ds({ id: "d", runId: "u" }), outletOnly: undefined }] });
     expect(same.parts).toEqual(old.parts);
+    expect(gutterPreview(same.parts, RATES).totalCents).toBe(gutterPreview(old.parts, RATES).totalCents);
+  });
+
+  it("С1: the same gutter with a downspout and with an outlet only — the cents (sample rates): the pipe's money goes, «Outlet cut» comes", () => {
+    const withPipe = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u" })] }).parts;
+    const outletOnly = calc({ runs: [upper], downspouts: [ds({ id: "d", runId: "u", outletOnly: true })] }).parts;
+    const gutterOnly = calc({ runs: [upper] }).parts;
+    const c = (x: PartQty[]) => gutterPreview(x, RATES).totalCents;
+    // a gutter with an outlet only = the gutter + the outlet ($5) + «Outlet cut» ($25); the gutter's own lines are the same
+    expect(c(outletOnly)).toBe(c(gutterOnly) + 500 + 2500);
+    expect(c(withPipe)).toBeGreaterThan(c(outletOnly));
   });
 
   it("С4: the gutter is drained — no «run_without_downspout»; no false advice of a pipe (wall kit, lower roof, copper on aluminium)", () => {
