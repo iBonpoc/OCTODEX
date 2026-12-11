@@ -87,8 +87,7 @@ export function PartsObject() {
             <T v="body">{t("ds.proto.detailsText")}</T>
           </View>
         }
-        onEdit={said(t("ds.proto.edit"))}
-        labels={{ expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }), edit: t("ds.proto.edit") }}
+        labels={{ expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) }}
       />
       <IconRow testID="showcase-icon-row" actions={row} />
       {/* #4015: the one head's parts 3 and 4 — the contact row (call · SMS · route; the row opens the person) and the summary (the sum

@@ -1,5 +1,5 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
-import { recordOver } from "@/ui/recordLine";
+import { recordOverKeepNumber } from "@/ui/recordLine";
 import { visitDueCents } from "@/features/visitDue";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Platform, View } from "react-native";
@@ -182,7 +182,6 @@ export default function JobScreen() {
     .map((mid) => memberName(db, mid, t))
     .filter(Boolean)
     .join(", ");
-  const jobNo = j.number ? t("job3.title", { no: j.number }) : t("job3.newJob");
   const addr = [p?.address, p?.city].filter(Boolean).join(", ");
   const gate = p ? canSeeGateCode(db, store.role, p.id) : false;
 
@@ -312,7 +311,7 @@ export default function JobScreen() {
     if (m?.href) router.push(m.href as never);
     else if (m?.act === "changeOrder") setChangeOrderOpen(true);
   };
-  // «⋯»: rare and dangerous; the number of the job first (wireframe №6 «номер JOB — в ⋯»), «Отменить работу…» red and last
+  // «⋯»: rare and dangerous, «Отменить работу…» red and last; #4102 п.2: the number left it (it stands over the name) — 6 items, DS menuMaxRows
   const more: MoreAction = [
     ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, testID: "job-act-enRoute" }] : []),
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
@@ -325,8 +324,7 @@ export default function JobScreen() {
   ];
   const onMore = (k: string) => {
     if (k === "look.plain" || k === "look.line") return setLook(k === "look.line" ? "line" : "plain");
-    if (k === "number") toast.show(jobNo);
-    else if (k === "enRoute") enRoute();
+    if (k === "enRoute") enRoute();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();
     else if (k === "cancel") {
@@ -758,8 +756,8 @@ export default function JobScreen() {
           // #3770 (the founder 03.12: «В работах я вообще не увидел статус»): the status under the name in its tone, as on every
           // object (§12.13) and in both looks — it left the «Сейчас» card (nothing twice, #2350)
           status: { name: st.status, label: t(st.label) },
-          // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open)
-          record: recordOver(headName, t("rec.kind.job"), j.number),
+          // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open); #4102 п.2: the only place of the number
+          record: recordOverKeepNumber(headName, t("rec.kind.job"), j.number),
           // the client and the address are the contact row's, the sum the summary's (DS §12.13.0; nothing twice, #2350)
           labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },
         }}

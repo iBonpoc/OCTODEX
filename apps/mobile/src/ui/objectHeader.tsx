@@ -24,8 +24,6 @@ export interface ObjectHeaderLabels {
   collapse: string;
   /** «ещё 2» — what MetaLine's «+N» reads */
   more: (n: number) => string;
-  /** «Изменить» — the panel's «✎» button (with `onEdit`) */
-  edit?: string;
 }
 
 export interface ObjectHeaderProps {
@@ -53,7 +51,6 @@ export interface ObjectHeaderProps {
   actions?: IconRowItem[];
   /** the panel under the header: «Контакты · N», «Адреса · N», «Сведения» (Collapsible / ListRow of the screen) */
   details?: ReactNode;
-  onEdit?: () => void;
   /** controlled: open + onToggle; else the header keeps its own state */
   open?: boolean;
   defaultOpen?: boolean;
@@ -251,7 +248,12 @@ export function ObjectHeader(p: ObjectHeaderProps) {
               {/* DS §6.1а (#4045 п.9): the panel is an outer (a card on the ground) — its fields and cells round by it, 22 − 16 = 6 */}
               <NestRadius r={NEST_OUTERS.card.r} pad={NEST_OUTERS.card.pad}>
               {p.details}
-              {null}
+              {/* #4102 п.3 (design- and crm-review 11.12): no «✎ Изменить» here — it is in every screen's «⋯»; «⌃» by the name folds.
+                  Only the long contacts panel (a client: contacts, addresses, facts) keeps one «⌃ Свернуть» at its foot — the «⌃» by
+                  the name has scrolled away by then and a swipe is never the only way (П8) */}
+              {p.contacts ? (
+                <ButtonPair main={{ testID: id("collapse"), label: p.labels.collapse, icon: "chevronUp", variant: "secondary", onPress: () => setOpen(false) }} />
+              ) : null}
               </NestRadius>
             </View>
           </Animated.View>

@@ -459,8 +459,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
 
   const details = (
     <View style={{ gap: space[2] }}>
-      {/* the work's title: the line under the name keeps only who and the deposit — never cut (#2997) */}
-      {e.number && e.title ? <T v="body">{e.title}</T> : null}
+      {/* #4093 (the founder: «в ⌄ сметы убрать повтор названия»): the work's title is the big name over it — not said again here */}
       {/* the address, the deposit and the options are said once already (the contact row, the summary) */}
       {margin?.kind === "pct" ? (
         <View testID="est-margin">
