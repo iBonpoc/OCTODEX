@@ -4315,6 +4315,8 @@ export const ru = {
   "mod.gutters.check.ds_bottom_no_len": "{b} без длины",
   "mod.gutters.check.ds_bottom_no_lenWhere": "Downspout №\u00a0{n} · Gutter №\u00a0{m}",
   "mod.gutters.check.ds_bottom_no_lenEst": "В смете — нет",
+  "mod.gutters.check.outlet_nowhere": "Под outlet нет gutter — воде некуда уйти",
+  "mod.gutters.check.outlet_nowhereWhere": "Outlet №\u00a0{n} · Gutter №\u00a0{m}",
   "mod.gutters.check.drawing": "Чертёж",
   "mod.gutters.check.priceHint": "Смету не отправить, пока нет цен, — поставьте их",
   // spec 51 §14 (#3321): suppliers by group

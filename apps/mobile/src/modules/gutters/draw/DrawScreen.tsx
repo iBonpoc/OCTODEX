@@ -65,6 +65,7 @@ import { SAVE_ICON, markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
 import { partNos } from "../canvas/partNo";
+import { lowerGutter } from "../canvas/water";
 import { AttrBody, CornerMethodPick, DsAttrsView, DsKindPage, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
 import { QuickLength } from "./LengthBody";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
@@ -1262,7 +1263,7 @@ function DrawCanvas() {
           ) : null}
           {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={!!sel.outletOnly && !lowerGutter(drawing, sel)} />}
       {/* #4160: an outlet only is not a kind of downspout for the next ones («Новые — так же» does not carry `outletOnly`) */}
       {canSave && !kindPage && ("a" in sel || !sel.outletOnly) ? (
         <ToggleRow
@@ -2280,13 +2281,14 @@ function DrawCanvas() {
           setChecksOpen(false);
           // #4189 (design / crm review 11.12): a bottom with no length — the downspout itself picked, brought into sight and its window
           // opened on the length's field once the sheet has gone (2 presses to fix instead of 4)
-          if (h.code === "ds_bottom_no_len" && h.downspoutId) {
+          // #4197: an outlet with no gutter under it — the outlet picked and brought into sight (no window: «Всё верно» or a fix on the canvas)
+          if ((h.code === "ds_bottom_no_len" || h.code === "outlet_nowhere") && h.downspoutId) {
             const d = cur.current.drawing;
             const x = d.downspouts.find((y) => y.id === h.downspoutId);
             const r = x && d.runs.find((y) => y.id === x.runId);
             if (!x || !r) return;
             setSelected(x.id);
-            dsAfterChecks.current = x.id;
+            if (h.code === "ds_bottom_no_len") dsAfterChecks.current = x.id;
             const t = Math.min(1, Math.max(0, x.atIn / (runLengthIn(r) || 1)));
             const v = cur.current.view;
             if (v && cur.current.size.w) {
