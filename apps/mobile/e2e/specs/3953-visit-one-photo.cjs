@@ -1,10 +1,11 @@
 /**
  * e2e 3953 — пачка 4 «Выезд» (#3780 п.4, DS §9 А4, А8 З19). Every view. Found by testID.
- * 1. The row's photo button says WHICH photos — «Фото до» on site, «Фото после» at work: not a second bare «Фото» beside the
+ * 1. The row's photo button says WHICH photos — «Фото до» on site, «Фото во время» at work (#4185; was «Фото после»): not a second bare «Фото» beside the
  *    checklist's photo tile.
  * 2. «Сделано» is one kind of mark: a photo item done by its photo shows the same circle as a done tick item (the same fill),
  *    not a green ✓; an open photo item — the same open ring as an open tick item.
- * 1а. #4185: a shot «во время» shows in its own block «Фото во время» at work and does not close the «после» minimum.
+ * 1а. #4185: at work the row's button says «Фото во время»; a shot «во время» shows in its own block and does not close the «после»
+ *     minimum; «Перенести в „После“» in the viewer moves it on purpose and closes it.
  * 3. «Начало» of the visit form is ONE field: no «− time +» buttons under it; its list is one, in time order, every start says what it
  *    is (свободно / занято / нерабочее время); a time that is not free can be picked and stands in the field.
  */
@@ -47,7 +48,7 @@ exports.run = async (h) => {
   h.expect(openPhoto && openTick && openPhoto.bw === openTick.bw && openPhoto.w === openTick.w && !openPhoto.check, `2 an open photo item — the ring of an open tick item (${JSON.stringify({ openPhoto, openTick })})`);
   await h.shot("visit");
 
-  // at work: «Фото после»
+  // at work: «Фото во время» (#4185)
   {
     const now = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
     const w = now.db.visits.find((x) => x.id === id);
@@ -65,8 +66,15 @@ exports.run = async (h) => {
   h.expect(/Фото во время/.test(duringText), `#4185 the «во время» shot has its own block «Фото во время» (${duringText.slice(0, 60)})`);
   h.expect(/ещё 1/.test(afterText), `#4185 a «во время» shot does not close the «после» minimum (${afterText.slice(0, 80)})`);
   const pairAfter = await p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="visit-step-pair"]')].find((x) => x.getClientRects().length); return e && getComputedStyle(e).flexDirection; });
-  if (h.layout.width === 390) h.expect(pairRow === "row" && pairAfter === "row", `1 «Фото до | Начать | ✎» and «Фото после | Завершить | ✎» keep one row on 390 (${pairRow}, ${pairAfter})`);
-  h.expect(/Фото после/.test(camAfter), `1 at work the row's button says «Фото после» (${camAfter})`);
+  if (h.layout.width === 390) h.expect(pairRow === "row" && pairAfter === "row", `1 «Фото до | Начать | ✎» and «Фото во время | Завершить | ✎» keep one row on 390 (${pairRow}, ${pairAfter})`);
+  h.expect(/Фото во время/.test(camAfter), `1 at work the row's button says «Фото во время» (#4185; ${camAfter})`);
+  // #4185 (а): a «во время» shot that is the finished work goes to «После» on purpose — the viewer's row; the minimum is closed
+  await vis("visit-photos-during").getByTestId("photo-thumb-e4185-during").click();
+  await p.getByTestId("photo-move-after").locator("visible=true").first().click();
+  await p.waitForFunction((vid) => JSON.parse(localStorage.getItem("octo.db.v5")).db.visits.find((x) => x.id === vid).photos.some((x) => x.id === "e4185-during" && x.kind === "after"), id, { timeout: 5000 });
+  await p.getByTestId("toast").locator("visible=true").first().waitFor({ timeout: 5000 });
+  const afterMoved = await vis("visit-photos-after").innerText();
+  h.expect(!/ещё \d/.test(afterMoved), `#4185 (а) moved to «После» — the minimum is closed (${afterMoved.slice(0, 80)})`);
 
   // 3. the visit form: «Начало» one field — the company works every day (the spec checks the field, not the hours)
   {

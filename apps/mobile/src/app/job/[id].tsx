@@ -113,7 +113,7 @@ export default function JobScreen() {
     const v = shotTo.current && store.db.visits.find((x) => x.id === shotTo.current!.visitId);
     toast.show(store.online ? (prep ? t("photoUp.prep.toast") : t("ph4140.added", { what, date: v ? day(v.start) : "" })) : t("offline.queued"), undo);
   };
-  const shotWhat = () => t(shotTo.current?.kind === "after" ? "visit.photosAfter" : "visit.photosBefore");
+  const shotWhat = () => t(shotTo.current?.kind === "after" ? "visit.photosAfter" : shotTo.current?.kind === "during" ? "c4185.photosDuring" : "visit.photosBefore");
   const takeShot = usePhotoPick(
     (uri, small) => {
       const to = shotTo.current;
@@ -320,7 +320,7 @@ export default function JobScreen() {
   const createItems = [
     ...makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })),
     // #4140 (design-review): the camera step says what it takes — «Фото до» / «Фото после», as the visit's own button; else «Добавить фото»
-    { key: "photo", label: photoTarget.to === "camera" ? t(photoTarget.kind === "after" ? "visit.photosAfter" : "visit.photosBefore") : t("path.photoAdd"), icon: "camera" as const, testID: "job-photo" },
+    { key: "photo", label: photoTarget.to === "camera" ? t(photoTarget.kind === "after" ? "visit.photosAfter" : photoTarget.kind === "during" ? "c4185.photosDuring" : "visit.photosBefore") : t("path.photoAdd"), icon: "camera" as const, testID: "job-photo" },
     ...modules.map((a) => ({ key: `module:${a.module}:${a.id}`, label: t(a.labelKey), icon: a.icon, testID: `module-${a.module}-${a.id}` })),
   ];
   const create = { a11y: `${t("proto.job.create")}: ${j.title}`, items: createItems };

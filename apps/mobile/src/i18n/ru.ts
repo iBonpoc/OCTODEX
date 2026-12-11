@@ -6453,6 +6453,11 @@ export const ru = {
   "c4185.during": "Во время",
   "c4185.photosDuring": "Фото во время",
   "c4185.propDuring": "Во время работы",
+  "c4185.moved": "Перенесено в «После»",
+  "c4185.moveAfter": "Перенести в «После»",
+  "c4185.snap": "Снять",
+  "c4185.add": "Добавить",
+  "c4185.snapA11y": "Снять фото после",
 } as const;
 
 export type DictKey = keyof typeof ru;

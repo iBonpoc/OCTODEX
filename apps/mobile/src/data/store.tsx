@@ -334,6 +334,8 @@ interface StoreCtx {
   removeClientFile: (id: ID) => Undo;
   toggleCheck: (visitId: ID, itemId: ID) => Undo;
   removePhoto: (visitId: ID, photoId: ID) => Undo;
+  /** #4185: a photo moved to another stage on purpose («Перенести в „После“»); «Вернуть» takes it back */
+  setPhotoStage: (visitId: ID, photoId: ID, stage: Photo["kind"]) => Undo;
   /** #1431 «Повторить»: a photo the cloud refused is sent again — made anew first (#1558: the file on this phone may be
    * an original), «preparing» until then; nothing to send — no-op */
   retryPhoto: (visitId: ID, photoId: ID) => Undo;
@@ -2074,6 +2076,15 @@ export function StoreProvider({
         return mutate("company.visitSettings", (d) => (d.company ? { ...d, company: { ...d.company, visitSettings: settings } } : d), { k: "company.visitSettings", settings });
       },
       // a photo removed leaves its items too: a photo item without a live photo is «not done» again (itemDone)
+      setPhotoStage: (visitId, photoId, stage) => {
+        const p = visitOf(visitId)?.photos.find((x) => x.id === photoId);
+        if (!p || p.kind === stage) return noop;
+        return mutate(
+          "photo.stage",
+          (d) => patchVisit(d, visitId, (x) => ({ ...x, photos: x.photos.map((y) => (y.id === photoId ? { ...y, kind: stage } : y)) })),
+          { k: "photo.stage", id: photoId, stage },
+        );
+      },
       removePhoto: (visitId, photoId) =>
         mutate(
           "photo.remove",

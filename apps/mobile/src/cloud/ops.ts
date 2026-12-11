@@ -33,6 +33,8 @@ export type Op =
   // #1521 `at`: the moment the photo was taken on the phone (its files.taken_at); an op queued by an older build has none — now
   | { k: "photo.add"; id: string; visitId: string; jobId?: string; stage: Photo["kind"]; uri?: string; at?: string }
   | { k: "photo.remove"; id: string }
+  /** #4185: a photo moved to another stage on purpose («Перенести в „После“») — only files.stage changes */
+  | { k: "photo.stage"; id: string; stage: Photo["kind"] }
   /** #3085: a photo of the client, no visit (files.customer_id); its bytes go the photo's way (uploadPhoto) */
   | { k: "file.add"; id: string; customerId: string; uri?: string; at?: string }
   /** #1431 «Повторить»: the file of a photo the cloud refused, sent again (its files row is already there) */
@@ -664,6 +666,9 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return { receipt: { expenseId: op.expenseId, failed: await uploadPhoto(c, op.id, op.uri) } };
     case "photo.remove":
       return run(supabase.from("files").update({ deleted_at: new Date().toISOString() }).eq("id", op.id));
+    case "photo.stage":
+      // files_update: the author of the row (the tech who took it) or the office; no trigger reads `stage` (#4185)
+      return run(supabase.from("files").update({ stage: op.stage }).eq("id", op.id));
     case "visit.checklist":
       return run(supabase.from("visits").update({ checklist: op.checklist }).eq("id", op.visitId));
     case "chk.item.set": {

@@ -4,7 +4,7 @@
  * Filters: Всё · Действия · Заметки · Звонки. Amounts only for roles that see job money (canSeeProfit); the technician
  * sees the events of his job without sums. Private notes of others are left out.
  */
-import type { DB, Role, Visit } from "@/data/types";
+import type { DB, Photo, Role, Visit } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import type { IconKey } from "@/ui/primitives";
 import { findJob } from "@/data/jobs";
@@ -100,7 +100,7 @@ export function lateSms(db: DB, customerId: string | undefined): string {
  *  - no open visit — the job's «Фото».
  * Pure: the visit and who is looking in, the way out.
  */
-export type JobPhotoTarget = { to: "camera"; visitId: string; kind: "before" | "after" } | { to: "visit"; visitId: string } | { to: "photos" };
+export type JobPhotoTarget = { to: "camera"; visitId: string; kind: Photo["kind"] } | { to: "visit"; visitId: string } | { to: "photos" };
 
 export function jobPhotoTarget(next: Visit | undefined, me: string | null | undefined): JobPhotoTarget {
   if (!next) return { to: "photos" };

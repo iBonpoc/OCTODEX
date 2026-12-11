@@ -190,8 +190,10 @@ export function jobServices(
   return [...new Set(ids)];
 }
 
-/** the photo stage of a photo item by the visit's step (§11.5 №27): before work — «before», then «after» */
-export const photoStageOf = (v: Pick<Visit, "step">): "before" | "after" => (v.step === "working" || v.step === "signed" || v.step === "paid" ? "after" : "before");
+/** the photo stage by the visit's step (§11.5 №27, corrected by §11.13 #4185) */
+/** #4185: at work a shot is «во время» — it never closes the «после» minimum; «после» is taken only on purpose (the «Фото после»
+ *  block, «Снять» in «Не заполнено», «Перенести в „После“») — or after the signature */
+export const photoStageOf = (v: Pick<Visit, "step">): Photo["kind"] => (v.step === "working" ? "during" : v.step === "signed" || v.step === "paid" ? "after" : "before");
 
 /* ---- who may do what (docs/specs/08 §8, §11.6; the server checks the same — a refusal would hold the queue) ---- */
 
