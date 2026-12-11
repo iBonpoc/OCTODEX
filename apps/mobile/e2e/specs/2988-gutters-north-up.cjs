@@ -39,7 +39,7 @@ exports.run = async (h) => {
   const stored = await runs();
   // #4161: the compass stands as soon as there is a line, north up
   await tid("draw-north").waitFor({ timeout: 5000 });
-  h.expect(/север/.test((await tid("draw-north").getByRole("button").getAttribute("aria-label")) || ""), "not turned: the compass says north is on top");
+  h.expect(/север/.test((await tid("draw-north").getByRole("button").getAttribute("aria-valuetext")) || ""), "not turned: the compass says north is on top");
 
   // two fingers about the middle turn ~50° (past the 10° threshold, clear of the 90° snap), then let go
   const mid = [b.x + b.width / 2, b.y + b.height / 2];
@@ -63,6 +63,6 @@ exports.run = async (h) => {
 
   // #4161: ~50° by the fingers, then a press — on counter-clockwise to the next side: north up again (the compass stays)
   await tid("draw-north").getByRole("button").click();
-  await until(async () => /север/.test((await tid("draw-north").getByRole("button").getAttribute("aria-label")) || ""), "pressed: on to the next side — north on top again, the compass stays");
+  await until(async () => /север/.test((await tid("draw-north").getByRole("button").getAttribute("aria-valuetext")) || ""), "pressed: on to the next side — north on top again, the compass stays");
   h.expect((await runs()) === stored, "north up: the stored gutter is still the same");
 };

@@ -242,6 +242,15 @@ export function nextQuarter(r: number): number {
   return (Math.ceil(r / QUARTER - 1e-6) - 1) * QUARTER;
 }
 
+/**
+ * #4210: «север вверх» by a long press on the compass — the full turn nearest to `r`, so the view goes back the short way (never more than
+ * 180°, either way); `normAngle` of the result is 0. Not normalised, as `nextQuarter`: the needle turns from where it is.
+ */
+export function northTurn(r: number): number {
+  "worklet";
+  return r - normAngle(r);
+}
+
 export type SideUp = "n" | "e" | "s" | "w";
 /** the side of the drawing at the top of the screen for a view turned by `r` (the nearest right angle): a view turned counter-clockwise by
  *  90° shows the east at the top */

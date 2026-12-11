@@ -18,7 +18,8 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const stroke = async (a, b) => { await p.mouse.move(a[0], a[1]); await p.mouse.down(); for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12); await p.mouse.up(); await skipLength(p); };
   const runs = () => p.evaluate((k) => JSON.stringify(((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").map((e) => e.geom || e.attrs)), KEY);
-  const label = async () => (await tid("draw-north").getByRole("button").getAttribute("aria-label")) || "";
+  // #4210: the name is the action («Повернуть чертёж»), the side on top is its value (`aria-valuetext` on the web)
+  const label = async () => { const bt = tid("draw-north").getByRole("button"); return `${(await bt.getAttribute("aria-label")) || ""} · ${(await bt.getAttribute("aria-valuetext")) || ""}`; };
 
   await h.go("/company/modules/gutters");
   await enableGutters(p);
@@ -44,8 +45,8 @@ exports.run = async (h) => {
     await tid("draw-north").getByRole("button").click();
     await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0 && (e.textContent || "").includes(`Сверху: ${w}`)), side, { timeout: 5000 })
       .catch(() => h.expect(false, `the toast says «Сверху: ${side}»`));
-    await p.waitForFunction((w) => { const e = [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].find((x) => x.getClientRects().length > 0); return !!e && (e.getAttribute("aria-label") || "").includes(w); }, side, { timeout: 5000 })
-      .catch(async () => h.expect(false, `the button's name says ${side} on top («${await label()}»)`));
+    await p.waitForFunction((w) => { const e = [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].find((x) => x.getClientRects().length > 0); return !!e && (e.getAttribute("aria-valuetext") || "").includes(w); }, side, { timeout: 5000 })
+      .catch(async () => h.expect(false, `the button's value says ${side} on top («${await label()}»)`));
     // the turn has come (motion.durBase): the layer stands at the side's angle; then every mark of the drawing is on the canvas
     let at = null;
     for (let i = 0; i < 50; i++) { at = await layerDeg(); const d = Math.abs((((at - want[side]) % 360) + 540) % 360 - 180); if (d < 0.5) break; await p.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true)))); }

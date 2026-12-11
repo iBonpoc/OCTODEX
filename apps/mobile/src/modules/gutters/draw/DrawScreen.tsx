@@ -40,7 +40,7 @@ import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { fillStyle } from "@/ui/fill";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { fitTurned, labelTurnDeg, toInner, toOuter, turned, turnPad } from "../canvas/outerTurn";
-import { nextQuarter, normAngle, sideUp } from "../canvas/viewRotate";
+import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
@@ -431,11 +431,15 @@ function DrawCanvas() {
    *  compass turns the view on to the next side, counter-clockwise (N → E → S → W at the top) — four presses bring north up again; the whole
    *  drawing is fitted into the turned canvas (about the canvas's centre it left the screen), a tick, the toast names the side at the top.
    *  Only the view turns: the drawing, its L / R and every PDF stay as they are */
-  const turnNext = () => {
-    const to = nextQuarter(live.r.value);
+  const turnNext = () => turnTo(nextQuarter(live.r.value));
+  /** #4210 (Maps: a tap on its compass is north at once): a long press on the compass — north up, the short way; one press of «ещё раз» not
+   *  needed. North already up — the view stays, the tick and the toast still say it */
+  const turnNorth = () => turnTo(northTurn(live.r.value), true);
+  const turnTo = (to: number, long = false) => {
     const end = normAngle(to) || 0; // a full round gives −0: north is 0
     const { drawing: d, size: s } = cur.current;
-    if (s.w > 0 && d.runs.length) {
+    const moves = (normAngle(live.r.value) || 0) !== end;
+    if (moves && s.w > 0 && d.runs.length) {
       touched.current = true; // the person's view now: it does not fit itself back unturned
       // room for the labels, which stay level on a turned canvas (both reviewers 11.12: «№ 1 · 34′ 11″» beside an upright gutter was
       // cut by the edge): the widest label on each side, two of the tallest above and below (a length over a downspout's «AAA» — 1280,
@@ -445,11 +449,15 @@ function DrawCanvas() {
       const m = freeInsets();
       setView(fitTurned(d.runs.flatMap((r) => [r.a, r.b]), s, { t: m.t + 2 * lh, r: m.r + lw, b: m.b + 2 * lh, l: m.l + lw }, end));
     }
-    live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
-      if (done) live.r.value = end;
-    });
-    setTurnRad(end);
-    haptics.selection();
+    if (moves) {
+      live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
+        if (done) live.r.value = end;
+      });
+      setTurnRad(end);
+    }
+    // a long press is felt when it fires, as every long press (DS §15.6 «Действие по долгому нажатию»); a press — the light tick
+    if (long) haptics.medium();
+    else haptics.selection();
     // one toast for a series of presses (both reviewers 11.12: three «Сверху: …» stacked over the drawing) — the next press takes it over
     const prev = turnToast.current;
     turnToast.current = toast.show(t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(end)}`) }), undefined, prev !== null && toast.showing(prev) ? { grow: prev } : undefined);
@@ -2221,13 +2229,25 @@ function DrawCanvas() {
         {row || at === "top" ? null : <View pointerEvents="box-none" style={{ alignItems: grow ? "stretch" : "center" }}>{tools}</View>}
       </View>
 
-      {/* «Север вверх» (#2988, spec 33 П39): only while the view is turned — one press brings it back to 0°. On the canvas, in the top right
+      {/* The compass (#2988, spec 33 П39): shown whenever there is a drawing; a press — the next side up (#4161), a long press — north up at once
+          (#4210; VoiceOver: the action «Север вверх», the side on top is its value). On the canvas, in the top right
           corner under the header, as the compass in Maps: in the header it took the room of «Привязать» («При…» at 390, review of #3014).
           A compass (#4101, founder 10.12: «должен быть компас. Такой, как в картах»): its needle turns with the view (`live.r`, the same
           value that turns the layer) and points to the drawing's north */}
       {drawing.runs.length ? (
         <View pointerEvents="box-none" style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
-          <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.turn", { side: t(`mod.gutters.draw.side.${sideUp(turnRad)}`) })} onPress={turnNext} /></View>
+          <View testID="draw-north"><IconButton
+            icon="compass"
+            iconTurn={live.r}
+            label={t("mod.gutters.draw.turn")}
+            accessibilityValue={{ text: t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(turnRad)}`) }) }}
+            accessibilityHint={(normAngle(turnRad) || 0) === 0 ? undefined : t("mod.gutters.draw.northUpHint")}
+            // its own name (not «longpress»): VoiceOver puts it in the rotor's «Действия» (design-review #4210); hidden while north is up (DS Б5)
+            accessibilityActions={(normAngle(turnRad) || 0) === 0 ? undefined : [{ name: "northUp", label: t("mod.gutters.draw.northUp") }]}
+            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === "northUp") turnNorth(); }}
+            onPress={turnNext}
+            onLongPress={turnNorth}
+          /></View>
         </View>
       ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
