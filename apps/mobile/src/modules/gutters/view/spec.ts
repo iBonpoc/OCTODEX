@@ -6,7 +6,7 @@
  * drawn (as the corner sheet says «Желоб n»), DS n the n-th downspout (as the canvas label).
  */
 import { partNos } from "../canvas/partNo";
-import { bendOf, dec, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { bendOf, dec, outletSplashRun, defaultOffsetsFor, downspoutLengthIn, fieldBendOf, type Dec, type GutterSection, resolveGutterRules, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { cornerCut, findCorners, toMeasurement, type Drawing, type FoundCorner } from "../geometry";
 import { manyStories, storyOf, type Story } from "../canvas/scene";
@@ -134,9 +134,11 @@ export function measureSpec(d: Drawing, parts: readonly PartQty[], opts: { rules
       lengthIn: (md ? downspoutLengthIn(md, mRun.get(md.runId)?.story ?? story, rules) : story * rules.storyHeightIn + rules.dsExtensionIn) + fieldBendOf(s, rules).addedIn,
     };
   });
+  // #4228: the engine's own rule (`outletSplashRun`) — the crew is told exactly what the estimate counts
   const splashOf = (s: (typeof d.downspouts)[number]): { splashOn?: number } => {
-    const below = mRun.get(mDs.get(s.id)?.splashGuardOn ?? "");
-    const n = below && below.size && below.install !== false && s.install !== false ? nOf.get(below.id) : undefined;
+    const md = mDs.get(s.id);
+    const below = md ? outletSplashRun(md, mRun) : undefined;
+    const n = below ? nOf.get(below.id) : undefined;
     return n ? { splashOn: n } : {};
   };
   const outlets = d.downspouts.filter((s) => nos.outlet.has(s.id)).map((s): SpecOutlet => ({
