@@ -22,7 +22,7 @@ import { StatusPill } from "./statusPill";
 import { CountPill, TimeStack, type FigureCol } from "./figures";
 import { SwipeRow, type SwipeAction } from "./swipeRow";
 import type { IconAction } from "./templates/types";
-import { rowActions, rowSaid } from "./groupedListLogic";
+import { rowActions, rowLines, rowSaid } from "./groupedListLogic";
 
 /** A column of groups, `rhythm.blockGap` 20 apart (DS §12.12 «Поля и ритм»). */
 export function GroupedList({ children, testID }: { children: ReactNode; testID?: string }) {
@@ -221,9 +221,11 @@ export interface GroupRowProps {
   onPress?: () => void;
   /** a 40 row (`rowCompact`): small lists inside an object */
   compact?: boolean;
-  /** #2363 F21/F24: the title and the line may take 2 lines each (a note, «работа · мастер» beside a pill) — never cut mid-word on one line */
+  /** #2363 F21/F24, #4168 (DS §8 «имя 2 + подзаголовок 1»): the name may take 2 lines (a long name beside a pill), the subtitle stays 1 —
+   *  3 lines of text at most; a long subtitle (a link, a note's first words, a sum in the line) — `subtitleLines={2}` instead */
   wrap?: boolean;
-  /** #4141 (DS §8 «имя 1 + подзаголовок 2»): the subtitle may take 2 lines, the name stays 1 — the contact row's street; 3 lines at most */
+  /** #4141, #4168 (DS §8 «имя 1 + подзаголовок 2»): the subtitle may take 2 lines, the name then stays 1 whatever else asks for 2
+   *  (`wrap`, a status-word column, `titleNote`) — the contact row's street, a link; 3 lines at most */
   subtitleLines?: 1 | 2;
   /** 1280: the row whose record is open in the panel beside the list (`aria-current`, a tinted row; the focus returns to it, spec 06) */
   selected?: boolean;
@@ -284,6 +286,8 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
   ) : null;
   /** a column with a status word («Просрочен 9 дн», DS §3.3) is wide and never shrinks: the name takes a second line, the subtitle is cut first */
   const wordCol = !!cols?.some((x) => x.tone);
+  // #4168 (DS §8): 3 lines of text at most — the name 2 + the subtitle 1, or the name 1 + the subtitle 2; never 2 + 2
+  const lines2 = rowLines({ wrap, subtitleLines, wordCol, titleNote: !!titleNote });
   const pad = { minHeight: compact ? component.rowCompact : component.listRow.h, paddingVertical: space[2], gap: space[3] };
   return (
     <RowView style={[pad, { paddingLeft: check ? 0 : space[4], paddingRight: padRight }]}>
@@ -334,7 +338,7 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
         {/* #3033 (founder 27.11: «имя в одной строке и сумма в другом углу»): with an icon-only status the sum and its icon stand in the
             name's own line, at the right end; lines 2–3 keep the whole width */}
         <View testID={ids?.title} style={titleNote ? { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space[2] } : top ? { flexDirection: "row", alignItems: "center", gap: space[2] } : undefined}>
-          <T v="body" w="semibold" tone={check?.done || quiet ? "mut" : "ink"} numberOfLines={wrap || wordCol || titleNote ? 2 : 1} style={[check?.done ? { textDecorationLine: "line-through" } : null, titleNote || top ? { flexShrink: 1 } : null]}>
+          <T v="body" w="semibold" tone={check?.done || quiet ? "mut" : "ink"} numberOfLines={lines2.name} style={[check?.done ? { textDecorationLine: "line-through" } : null, titleNote || top ? { flexShrink: 1 } : null]}>
             {title}
           </T>
           {titleNote ? (
@@ -378,7 +382,7 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
                   </T>
                 </View>
               ) : subtitle ? (
-                <T v="caption" tone="mut" tabular numberOfLines={wrap ? 2 : (subtitleLines ?? 1)}>
+                <T v="caption" tone="mut" tabular numberOfLines={lines2.subtitle}>
                   {subtitle}
                 </T>
               ) : null}

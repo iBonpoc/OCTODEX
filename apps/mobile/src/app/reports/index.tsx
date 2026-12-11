@@ -53,8 +53,8 @@ export default function Reports() {
       value={head[id].value}
       valueTop
       chevron
-      // a sum in the line («просрочено $1,840.00») and a long name are never cut (Д-строка-2, rule 31)
-      wrap
+      // a sum in the line («просрочено $1,840.00») is never cut (Д-строка-2, rule 31): the line takes 2, the name 1 (#4168, DS §8)
+      subtitleLines={2}
       onPress={() => router.push(`/reports/${id}`)}
     />
   );

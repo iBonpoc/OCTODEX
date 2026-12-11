@@ -21,3 +21,14 @@ export function rowSaid(p: { title: string; subtitle?: string; value?: string; s
 export function outerPressRole(os: string, hasInnerButtons: boolean): "button" | "group" {
   return os === "web" && hasInnerButtons ? "group" : "button";
 }
+
+/**
+ * #4168 (DS §8 «Сколько строк у имени и подзаголовка»): a list row holds 3 lines of text at most —
+ * the name 2 + the subtitle 1 (`wrap`, a status-word column, a fact beside the name), or the name 1 + the subtitle 2 (`subtitleLines={2}`:
+ * a street, a link, a note's first words, a sum in the line). Never 2 + 2: `subtitleLines={2}` wins and the name stays 1.
+ * Pure: what the row asks for in, how many lines the name and the subtitle may take out.
+ */
+export function rowLines(a: { wrap?: boolean; subtitleLines?: 1 | 2; wordCol?: boolean; titleNote?: boolean }): { name: 1 | 2; subtitle: 1 | 2 } {
+  if (a.subtitleLines === 2) return { name: 1, subtitle: 2 };
+  return { name: a.wrap || a.wordCol || a.titleNote ? 2 : 1, subtitle: 1 };
+}
