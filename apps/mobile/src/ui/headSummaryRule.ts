@@ -14,7 +14,7 @@ export type SummaryStep = { label: string; onPress: () => void; testID: string; 
  * (`equal`: the reading order stays, DS §7.4). The note square (`HeadSummary square`) stands at the row's end; it makes no card.
  */
 
-export function headSummaryParts(p: { figure?: string; main?: SummaryStep | null; second?: SummaryStep | null; filledBelow?: boolean }): {
+export function headSummaryParts(p: { figure?: string; main?: SummaryStep | null; second?: SummaryStep | null; filledBelow?: boolean; square?: boolean }): {
   shown: boolean;
   figure: boolean;
   /** the card under it — only with the figure */
@@ -25,7 +25,8 @@ export function headSummaryParts(p: { figure?: string; main?: SummaryStep | null
   equal: boolean;
 } {
   const steps = p.main ? (p.second ? "pair" : "one") : "none";
-  return { shown: !!p.figure || steps !== "none", figure: !!p.figure, plate: !!p.figure, steps, mainVariant: p.filledBelow || p.main?.outline ? "secondary" : "primary", equal: !!p.main?.outline && steps === "pair" };
+  // #4093 п.б: the square alone (the document's «PDF» when no step is left — a signed, scheduled estimate; a paid invoice) still stands
+  return { shown: !!p.figure || steps !== "none" || !!p.square, figure: !!p.figure, plate: !!p.figure, steps, mainVariant: p.filledBelow || p.main?.outline ? "secondary" : "primary", equal: !!p.main?.outline && steps === "pair" };
 }
 
 /** the figure is a sum without its cents on a button: the button says only the step («Принять оплату», not «· $1,840.00») */

@@ -65,7 +65,9 @@ exports.run = async (h) => {
   const inMenu = await p.evaluate(() =>
     [...document.querySelectorAll('[data-testid="menu-items"] [data-testid]')].filter((e) => e.offsetParent !== null).map((e) => e.getAttribute("data-testid")).filter((x) => /^invoice-/.test(x)),
   );
-  for (const id of ["invoice-act-pdf", "invoice-act-email", "invoice-act-sms"]) h.expect(inMenu.includes(id), `«⋯» has «${id}» (${inMenu.join(", ")})`);
+  for (const id of ["invoice-act-email", "invoice-act-sms"]) h.expect(inMenu.includes(id), `«⋯» has «${id}» (${inMenu.join(", ")})`);
+  // #4093 п.б (founder 11.12): the PDF is the summary's round «PDF», not in «⋯»
+  h.expect(!inMenu.includes("invoice-act-pdf"), `«⋯» has no «PDF» (${inMenu.join(", ")})`);
   h.expect(!inMenu.some((x) => /^invoice-remind/.test(x)), `«Напомнить» is the pair's, not «⋯»'s (${inMenu.join(", ")})`);
   h.expect(inMenu[inMenu.length - 1] === "invoice-void-item", `«Аннулировать…» is the last (${inMenu.join(", ")})`);
   await h.shot("menu");

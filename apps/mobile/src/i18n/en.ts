@@ -6421,4 +6421,7 @@ export const en: Dict = {
   "cam4186.text": "Allow GoRix to use the camera in your phone's settings — or choose a shot from your photos.",
   "cam4186.settings": "Open settings",
   "cam4186.library": "Choose from photos",
+  // #4093 п.б: why «Подписать здесь» is grey
+  "pdf4093.signNoPrice": "You can sign here once every line has a price.",
+  "pdf4093.open": "Open PDF",
 };

@@ -120,6 +120,16 @@ export function PartsObject() {
         second={{ label: t("proto.money.main.remind"), onPress: said(t("proto.money.main.remind")), testID: "showcase-head-second" }}
         main={{ label: t("proto.money.main.pay", { amount: "$1,840.00" }), onPress: said(t("inv.takePayment")), testID: "showcase-head-main" }}
       />
+      {/* #4093 п.б: a step that cannot be done yet stands greyed, the reason under the pair; no step left — the PDF the whole width */}
+      <HeadSummary
+        testID="showcase-head-summary-why"
+        label={t("ue.total")}
+        figure="$772.36"
+        main={{ label: t("proto.est.second.signHere"), outline: true, disabled: true, onPress: () => {}, testID: "showcase-head-why-main" }}
+        reason={t("est.signOnSite.afterSend")}
+        square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: said(t("pdf4093.open")), testID: "showcase-head-why-pdf" }}
+      />
+      <HeadSummary testID="showcase-head-summary-done" label={t("ue.total")} figure="$772.36" square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: said(t("pdf4093.open")), testID: "showcase-head-done-pdf" }} />
       {/* #4015 PR 7б: without a sum — the step alone, no card (the technician on a job) */}
       <HeadSummary testID="showcase-head-summary-bare" main={{ label: t("proto.visit.arrive"), onPress: said(t("proto.visit.arrive")), testID: "showcase-head-bare-main" }} />
       {/* the visit: «Фото до» left, the outline step right (two equals), the notes square at the end; and a step not yet possible */}
