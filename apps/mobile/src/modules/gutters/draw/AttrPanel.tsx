@@ -348,7 +348,8 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       {onOutlet ? (
         <View testID="attr-outlet-pipe">
           <ActionRow testID="attr-outlet-unmake" icon="downspout" label={t("mod.gutters.outlet.unmake")} onPress={onOutlet} />
-          <T v="caption" tone="mut">{t("mod.gutters.outlet.unmakeHint")}</T>
+          {/* design-review #4160: the words under the row's words, not under its icon (the icon's width and the row's gap) */}
+          <T v="caption" tone="mut" style={{ paddingLeft: component.valueIcon + space[2] }}>{t("mod.gutters.outlet.unmakeHint")}</T>
         </View>
       ) : null}
       <More open0={!!ds.outletScreen} id={ds.id} label={t(k("moreDs"))}>
