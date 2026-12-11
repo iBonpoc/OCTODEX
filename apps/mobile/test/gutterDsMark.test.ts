@@ -56,7 +56,7 @@ describe("the mark of a downspout by its kind (#4157)", () => {
   it("С4. the PDF drawing: a square (a paper box and four lines) or a circle; ribs — two lines inside the square, ticks round the circle", () => {
     const one = (shape: "rect" | "round", dsStyle: "plain" | "corrugated"): DocPrim[] => {
       const d: Drawing = { runs: [{ id: "a", a: [0, 0], b: [240, 0], attrs: DEFAULT_RUN_ATTRS }], downspouts: [{ ...DEFAULT_DS_ATTRS, shape, dsStyle, id: "d1", runId: "a", atIn: 120 }] };
-      return blueprint(d, tFor("en"), { company: "Test Gutters LLC", address: "1 Main St", date: "12/11/2026" }).items;
+      return blueprint(d, tFor("en"), { company: "Test Gutters LLC", address: "1 Main St", date: "12/11/2026", rough: true }).items;
     };
     const circles = (xs: DocPrim[]) => xs.filter((p) => p.t === "c" && p.r === DP.dsR).length;
     const thin = (xs: DocPrim[]) => xs.filter((p) => p.t === "l" && p.ink === "ink" && p.sw === DP.thinW).length;
