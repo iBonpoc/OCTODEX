@@ -908,6 +908,13 @@ export function dsHeightsChanged(before: Drawing, after: Drawing): number {
   }).length;
 }
 
+/**
+ * A series of «Эт» came back to where it began (#4175 code-review №3: 1 → 2 → 3 → 4 → 1): no storey of a gutter or a downspout differs
+ * from the drawing before the series — the series is no change and leaves no step in «Назад». A downspout that lost its own storey on the
+ * way (it equalled its gutter's) is a change: false.
+ */
+export const storyCircled = (before: Drawing, after: Drawing): boolean => restoreStories(after, before, after) === after && !dsHeightsChanged(before, after);
+
 /** a run's attributes changed in the panel (П21.8): the same drawing back when nothing changes */
 export function setRunAttrs(d: Drawing, id: string, patch: Partial<DrawnRun["attrs"]>, ch?: Choices): Drawing {
   const r = d.runs.find((x) => x.id === id);
