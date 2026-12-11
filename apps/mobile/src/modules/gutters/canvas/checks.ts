@@ -53,6 +53,9 @@ export const FALL_IN_PER_10FT = 0.25;
 export const NEAR_CORNER_MIN_IN = 12;
 /** ends this close are one point (the drawing's joins — geometry's `tolIn`) */
 const JOIN_IN = 1;
+/** how close two free ends must be for «Концы почти сходятся»: max(12″, ¼ of the shorter DRAWN gutter) — spec 79 §5.1; «Соединить углом»
+ *  (#4212, canvas/edit.ts `joinEnds`) moves the ends no farther */
+export const nearCornerLimIn = (A: DrawnRun, B: DrawnRun) => Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(drawnLengthIn(A), drawnLengthIn(B)));
 
 const dist = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 const eighth = (n: number) => Math.round(n * 8) / 8;
@@ -229,7 +232,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
       // one chain already (joined at the other end): not a forgotten corner (review 79-1 №7)
       if (!sameStory(A, B) || chainOfRun.get(A.id) === chainOfRun.get(B.id)) continue;
       // the gap is the drawing's, so is its limit: a quarter of the shorter DRAWN gutter (spec 79 §5.1)
-      const lim = Math.max(NEAR_CORNER_MIN_IN, 0.25 * Math.min(drawnLengthIn(A), drawnLengthIn(B)));
+      const lim = nearCornerLimIn(A, B);
       let pick: { ea: 0 | 1; eb: 0 | 1; gap: number } | null = null;
       for (const ea of [0, 1] as const) {
         for (const eb of [0, 1] as const) {

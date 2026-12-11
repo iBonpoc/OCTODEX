@@ -53,7 +53,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -1842,6 +1842,25 @@ function DrawCanvas() {
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
   const noPrice = useMemo(() => canvasNoPrice(store.role, settledParts.length ? measurementTotal(settledParts, store.db.catalog).noPrice : 0), [store.role, settledParts, store.db.catalog]);
   const checksN = checksCount(hints.length, noPrice);
+  // #4212 «Соединить углом»: the picked gutter has «Концы почти сходятся» (not kept) and its ends can meet in a corner — the chip under it
+  const joinable = useMemo(() => {
+    if (!selected || !canSave) return null;
+    for (const h of hints) {
+      if (h.code !== "near_corner" || !h.ends || !h.runIds.includes(selected)) continue;
+      const ids = [h.runIds[0]!, h.runIds[1]!] as const, ends = [h.ends[0], h.ends[1]] as const;
+      if (joinEnds(drawing, ids, ends)) return { ids, ends, other: nos.run.get(ids[0] === selected ? ids[1] : ids[0]) ?? 0 };
+    }
+    return null;
+  }, [selected, canSave, hints, drawing, nos]);
+  /** the two ends go to their corner: one step of «Назад»; «Вернуть» puts the whole drawing back (and so the estimate's corner) */
+  const joinNow = () => {
+    if (!joinable) return;
+    const before = cur.current.drawing;
+    const j = joinEnds(before, joinable.ids, joinable.ends);
+    if (!j) return;
+    commit(j);
+    toast.show(t("mod.gutters.check.joinDone"), localUndo(() => commit(before, cur.current.drawing, true)));
+  };
   const showChecks = canSave && !gripping && !ghost && checksN > 0;
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
@@ -2174,6 +2193,15 @@ function DrawCanvas() {
             ) : null}
             </View>
 
+            {/* #4212: «Соединить углом» under the picked gutter whose ends almost meet another's (the hint's row shows the place and picks it) */}
+            {summary?.kind === "selected" && joinable && !flat ? (
+              <Press testID="draw-join" onPress={joinNow} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.join", { n: joinable.other })} style={SUMMARY_CHIP(c)}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                  <Icon name="cornerOut" s={sizes.iconSm} color={c.ink} />
+                  <T v="caption" w="semibold">{t("mod.gutters.check.join", { n: joinable.other })}</T>
+                </View>
+              </Press>
+            ) : null}
             {/* a picked one hides nothing: «Дальше: водостоки» stays under it until the first downspout is there (founder 12.11) */}
             {summary?.kind === "selected" && summary.next !== null && !flat && canSave ? (
               <Press testID="draw-summary-next" onPress={() => pick("ds")} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.draw.nextDs")} style={SUMMARY_CHIP(c)}>

@@ -9,6 +9,7 @@ import { changeDs, changeRun, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attr
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
 import { deg1 } from "./cornerAngle";
+import { nearCornerLimIn } from "./checks";
 
 /** shorter than this is a slip of the finger, not a line */
 export const MIN_RUN_IN = 12;
@@ -1298,4 +1299,44 @@ export function setCornerSplash(d: Drawing, corner: Pick<FoundCorner, "runs">, o
     return { ...r, attrs: Object.keys(next).length ? { ...rest, noSplash: next } : rest };
   });
   return changed ? { ...d, runs } : d;
+}
+
+/**
+ * «Соединить углом» (#4212, spec 79 §5.1): the two ends of «Концы почти сходятся» (`near_corner`: two free ends of gutters of one storey)
+ * go to the point where their lines cross — the corner the drawing meant, found then by `findCorners` as one drawn so. Only a corner (a
+ * turn of MIN_TURN_DEG and more): ends almost in one line are no corner — none. The crossing must lie within the hint's own reach of both
+ * ends (`nearCornerLimIn`) and ahead of both gutters' other ends; a gutter laid on another (#1256) — none. A typed length (the tape)
+ * stays: the measure is the site's, the drawing only pictures it; a downspout stays on its gutter (at most its length). Null — no join.
+ */
+export function joinEnds(d: Drawing, runIds: readonly [string, string], ends: readonly [0 | 1, 0 | 1]): Drawing | null {
+  const A = d.runs.find((r) => r.id === runIds[0]), B = d.runs.find((r) => r.id === runIds[1]);
+  if (!A || !B || A.id === B.id || !sameStory(A, B)) return null;
+  const [ea, eb] = ends;
+  const pa = ea ? A.b : A.a, fa = ea ? A.a : A.b, pb = eb ? B.b : B.a, fb = eb ? B.a : B.b;
+  const u: P = [pa[0] - fa[0], pa[1] - fa[1]], v: P = [pb[0] - fb[0], pb[1] - fb[1]];
+  // walking A into its end, then out along B (as findCorners turns)
+  const out: P = [-v[0], -v[1]];
+  const turn = Math.abs(Math.atan2(u[0] * out[1] - u[1] * out[0], u[0] * out[0] + u[1] * out[1])) * 180 / Math.PI;
+  if (turn < MIN_TURN_DEG) return null;
+  const den = u[0] * v[1] - u[1] * v[0];
+  if (!den) return null;
+  // fa + s·u = fb + t·v
+  const w: P = [fb[0] - fa[0], fb[1] - fa[1]];
+  const s = (w[0] * v[1] - w[1] * v[0]) / den, t = (w[0] * u[1] - w[1] * u[0]) / den;
+  const at: P = [Math.round(fa[0] + s * u[0]), Math.round(fa[1] + s * u[1])];
+  const lim = nearCornerLimIn(A, B);
+  if (Math.hypot(at[0] - pa[0], at[1] - pa[1]) > lim || Math.hypot(at[0] - pb[0], at[1] - pb[1]) > lim) return null;
+  if (Math.hypot(at[0] - fa[0], at[1] - fa[1]) < MIN_RUN_IN || Math.hypot(at[0] - fb[0], at[1] - fb[1]) < MIN_RUN_IN || s <= 0 || t <= 0) return null;
+  const put = (r: DrawnRun, e: 0 | 1): DrawnRun => (e ? { ...r, b: at } : { ...r, a: at });
+  const A2 = put(A, ea), B2 = put(B, eb);
+  const others = { runs: d.runs.filter((r) => r.id !== A.id && r.id !== B.id) };
+  const story = Number(A.attrs.story) || 1;
+  if (wouldDuplicate(others, A2.a, A2.b, story) || wouldDuplicate(others, B2.a, B2.b, story)) return null;
+  const runs = d.runs.map((r) => (r.id === A.id ? A2 : r.id === B.id ? B2 : r));
+  const len = new Map([[A.id, runLengthIn(A2)], [B.id, runLengthIn(B2)]]);
+  return {
+    ...d,
+    runs,
+    downspouts: d.downspouts.map((x) => (len.has(x.runId) && x.atIn > len.get(x.runId)! ? { ...x, atIn: Math.floor(len.get(x.runId)!) } : x)),
+  };
 }
