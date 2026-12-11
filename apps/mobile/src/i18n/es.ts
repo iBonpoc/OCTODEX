@@ -4045,6 +4045,8 @@ export const es: Dict = {
   "mod.gutters.outlet.crew": "SOLO OUTLET — sin downspout, desagua al gutter de abajo",
   "mod.gutters.outlet.list": "Outlets sin downspout",
   "mod.gutters.outlet.what": "Outlet {size} · Gutter n.º\u00a0{run}",
+  "mod.gutters.outlet.splash": "Splash guard en el gutter de abajo",
+  "mod.gutters.outlet.splashOn": "Gutter №\u00a0{n}",
   "mod.gutters.win.corner": "Corner {n}",
   "mod.gutters.win.end": "Gutter end · {s}",
   "mod.gutters.win.newRun": "Para nuevos gutter",

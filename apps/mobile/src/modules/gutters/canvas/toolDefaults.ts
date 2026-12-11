@@ -51,10 +51,10 @@ export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; att
   if (el.kind === "run") return patchRun(ch, nd, el.attrs);
   // #4160 (code-review of the stage 0): what this one IS, not what it looks like, never goes to the next ones — an «outlet only» would
   // silently drop the pipe of every downspout drawn after it (a smaller estimate); «auto» and «Так задумано» are this one's own
-  const { outletOnly: _o, auto: _a, checkOk: _c, ...looks } = el.attrs;
+  const { outletOnly: _o, auto: _a, checkOk: _c, splashGuard: _s, ...looks } = el.attrs; // #4197: a splash guard is this outlet's own place
   const next = patchDs(ch, nd, looks);
   if (!next.ds) return next;
-  const { outletOnly: _o2, auto: _a2, checkOk: _c2, ...ds } = next.ds;
+  const { outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, ...ds } = next.ds;
   return { ...next, ds: ds as DsAttrs };
 }
 
