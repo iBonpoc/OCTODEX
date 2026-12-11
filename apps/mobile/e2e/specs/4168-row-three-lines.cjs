@@ -3,7 +3,8 @@
  * name 2 lines AND the subtitle 2 lines — up to 4). Every view.
  * - the showcase's `wrap` row: the name at most 2 lines, the subtitle 1 line (a long «работа · адрес · выезды» is cut, not wrapped);
  * - the showcase's `subtitleLines={2}` row: the name 1 line, the long hint whole on at most 2 lines;
- * - the reports' row «Кто должен»: the name 1 line, the line with the sum at most 2 (`subtitleLines={2}`, the sum is never cut).
+ * - the reports' row «Кто должен»: the name 1 line, the line with the sum at most 2 (`subtitleLines={2}`, the sum is never cut);
+ * - the client's line look, «Идут»: the job's line is one line now — the sum stands first, so «…» never takes it (crm-review #4168).
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -45,4 +46,11 @@ exports.run = async (h) => {
   const r = await words("rpt-row-owed");
   h.expect(r.length >= 1 && r[0] === 1, `reports: the name one line (${JSON.stringify(r)})`);
   h.expect(r.reduce((a, b) => a + b, 0) <= 3, `reports: 3 lines of text at most (${JSON.stringify(r)})`);
+
+  await h.go("/client/c1");
+  await p.evaluate(() => localStorage.setItem("octo.client.look.v1", "line"));
+  await h.go("/client/c1");
+  await tid("client-line-job-j1").waitFor({ timeout: 8000 });
+  const line = await tid("client-line-job-j1").evaluate((el) => [...el.querySelectorAll("*")].filter((d) => d.childElementCount === 0).map((d) => d.textContent.trim()).find((x) => / · /.test(x) && /\$/.test(x)) ?? "");
+  h.expect(/^\$[\d,.]+ · /.test(line), `client line: the job's sum first in its line («${line}»)`);
 };
