@@ -18,6 +18,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Collapsible } from "@/ui/collapsible";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet } from "@/ui/overlays";
+import { StatusNote } from "@/ui/statusNote";
 import { T } from "@/ui/primitives";
 import { useDevice } from "@/theme/ThemeProvider";
 import type { LenFormat } from "../canvas/format";
@@ -117,9 +118,16 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
             <GroupHead title={t(k("drawing"))} />
           </>
         ) : null}
-        <T v="caption" tone="mut">{t(k("hint"))}</T>
-        {/* #4251: nothing to check — an empty state with its sign (DS: an empty state has an icon; rule 2: a sign and a word) */}
-        {draw.length ? list(draw, false) : <ListGroup><GroupRow testID="draw-check-none" lead={{ icon: "check" }} title={t(k("none"))} /></ListGroup>}
+        {/* #4251 (design-review): nothing to check — a fact, not a record: the ok sign and the word (rule 2), no frame to press; and no
+            «Нажмите на подсказку…» over it, there is nothing to press */}
+        {draw.length ? (
+          <>
+            <T v="caption" tone="mut">{t(k("hint"))}</T>
+            {list(draw, false)}
+          </>
+        ) : (
+          <StatusNote tone="ok" v="body" testID="draw-check-none">{t(k("none"))}</StatusNote>
+        )}
         {kept.length ? (
           <Collapsible title={t(k("kept"))} count={kept.length} testID="draw-checks-kept">
             {list(kept, true)}
