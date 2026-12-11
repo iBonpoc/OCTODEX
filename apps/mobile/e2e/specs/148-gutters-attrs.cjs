@@ -3,7 +3,8 @@
  * - 390: «Свойства» in the picked bar opens the sheet; 820/1280: the panel is a column right of the canvas (not over
  *   it: drawing goes on beside it), says how to pick when nothing is picked, no «Свойства» button, «Закрыть» unpicks;
  * - a run: drawn → profile «Полукруглый» (size 5″, hanger Shank #10 follow), colour «Коричневый», the tape
- *   25′ 6″ → «По рисунку» offered, the label follows; a bad tape (12 in) says so and changes nothing;
+ *   25′ 6″ → «Длина с чертежа» under the fields goes, the label follows; a bad tape (12 in) says so and changes nothing; #4163: no
+ *   reset button — the fields emptied give the line's own length back (the note returns, nothing in the store);
  *   «Назад» on the canvas takes the tape back;
  * - a downspout: «Круглый» → size 3″; wall «Кирпич» → its default wall kit;
  * - every value is a field (SelectField, #2412 G1): the field shows the value, a menu or a list picks it; «Ещё» on every width;
@@ -88,7 +89,9 @@ exports.run = async (h) => {
   if (!wide) await h.shot("props");
   await more();
   for (const id of ["attr-hanger", "attr-material", "attr-mount"]) h.expect((await tid(id).count()) === 1, `«Ещё»: ${id}`);
-  h.expect((await tid("attr-length-reset").count()) === 0, "a drawn length: no «По рисунку» (П20.16: the accuracy is the drawing's, not a line's)");
+  // #4163: no reset button — the line under the fields says the length is the drawing's
+  h.expect((await tid("attr-length-reset").count()) === 0, "#4163: no reset button");
+  h.expect(/^Длина с чертежа/.test((await tid("attr-length-note").innerText()).trim()), "a drawn length: «Длина с чертежа» under the fields (#4163)");
   h.expect((await chosen("attr-profile")) === "K-Style", "K-Style by default");
   // #4154: on the page «Вид gutter» — the profile tiles with icons (#2986), «only this line»
   h.expect((await tid("attr-profile-k").count()) === 1 && (await tid("attr-profile-button").count()) === 0, "the profile: tiles with icons (#2986)");
@@ -106,11 +109,12 @@ exports.run = async (h) => {
   await tid("attr-length-in").locator("input").fill("12"); // inches first: a valid foot typed first is a length already (v43: read at once)
   await tid("attr-length-ft").locator("input").fill("25");
   await tid("attr-length-bad").waitFor({ timeout: 3000 });
-  h.expect((await tid("attr-length-reset").count()) === 0, "a bad tape keeps the drawn length");
+  h.expect(!(await stored()).some((e) => e.kind === "run" && e.geom.lengthIn !== undefined), "a bad tape keeps the drawn length");
   // the tape
   await tid("attr-length-in").locator("input").fill("6");
   h.expect((await tid("attr-length-apply").count()) === 0, "v43: no «Применить» at the length — the field is read at once");
-  await waitFor(async () => (await tid("attr-length-reset").count()) === 1, "taped: «По рисунку» puts the drawn one back"); // i18n-old: ok — «taped» is the data value, not a label
+  // crm-review #4163: a length by hand — the way back is said: «Очистите поля — вернётся длина с чертежа»
+  await waitFor(async () => /^Очистите поля/.test(((await tid("attr-length-note").count()) ? await tid("attr-length-note").innerText() : "").trim()), "typed: the way back is said under the fields (#4163)");
   h.expect((await tid("attr-length-bad").count()) === 0, "the warning is gone");
   await waitFor(async () => (await labels()).some((t) => /^(№\s\d+ · )?25′ 6″/.test(t)), "the label shows the taped length"); // i18n-old: ok — «taped» is the data value, not a label
   await waitFor(async () => {
@@ -193,6 +197,14 @@ exports.run = async (h) => {
   await waitFor(async () => /Gutter/.test((await tid("draw-selected").count()) ? await tid("draw-selected").innerText() : ""), "the run picked");
   await openAttrs();
   await more();
-  h.expect((await tid("attr-length-reset").count()) === 1, "after a reload: still taped"); // i18n-old: ok — «taped» is the data value, not a label
+  h.expect(/^Очистите поля/.test((await tid("attr-length-note").innerText()).trim()), "after a reload: still typed — «Очистите поля…»");
   h.expect((await chosen("attr-profile")) === "Half Round" && (await chosen("attr-color")) === "Brown", "after a reload: profile and colour");
+  // #4163 (the reset button gone — its way back): the fields emptied → the line's own length again, the note back, no error
+  for (const f of ["attr-length-ft", "attr-length-in", "attr-length-frac"]) await tid(f).locator("input").fill("");
+  await waitFor(async () => /^Длина с чертежа/.test(((await tid("attr-length-note").count()) ? await tid("attr-length-note").innerText() : "").trim()), "emptied: «Длина с чертежа» is back");
+  h.expect((await tid("attr-length-bad").count()) === 0, "emptied: no warning");
+  await waitFor(async () => {
+    const r = (await stored()).find((e) => e.kind === "run");
+    return r && r.geom.lengthIn === undefined && r.confidence !== "taped"; // i18n-old: ok — «taped» is the data value, not a label
+  }, "the store: the length by hand is gone");
 };

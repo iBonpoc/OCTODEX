@@ -110,6 +110,9 @@ export function valsMm(v: LenVals, unit: "m" | "cm" | "mm"): number {
   return whole(v.m) * (unit === "m" ? 1000 : 0) + whole(v.cm) * (unit === "mm" ? 0 : 10) + whole(v.mm);
 }
 
+/** #4163: every field of the unit left empty — in the gutter's window this is «no length by hand»: the line's own length again */
+export const blankVals = (v: LenVals, unit: LenUnit): boolean => FIELDS_OF[unit].every((f) => !(v[f] ?? "").trim());
+
 /**
  * The fields read back (every keystroke): the length in inches to 1/16″, or why not. The parts are checked first, so the warning
  * names the field (crm-review 09.12: «12″+, 3/17, 5/0 — подсказка, „Применить“ не даёт»); then the length itself (0 or over the limit).
