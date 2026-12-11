@@ -30,11 +30,11 @@ exports.run = async (h) => {
   await skipLength(p);
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] text').length >= 1, null, { timeout: 8000 });
   h.expect((await words()).length >= 1, "a length word is on the canvas");
-  // a downspout on the run (the downspout tool, a tap on the run): its mark is a circle
+  // a downspout on the run (the downspout tool, a tap on the run): its mark (a square or a disc by its kind, #4157) is found by `mark-<id>`
   const run0 = await svg().locator("line:not([id^=halo])").first().evaluate((l) => { const r = l.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click(run0[0], run0[1]);
-  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] circle').length >= 1, null, { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length >= 1, null, { timeout: 5000 });
   if (!wide) {
     await pressEscUntilClosed(p); // its menu is a sheet on the phone, the side panel on a wide screen
     await sheetGone(p);
@@ -65,7 +65,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => !!document.querySelector('[data-testid="draw-grid"] #grid-minor'), null, { timeout: 5000 });
   // the downspouts: the mark goes, the downspout stays in the store; a touch on its place picks the gutter, not the hidden one
   await tid("draw-layer-ds").getByRole("switch").click();
-  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] circle').length === 0, null, { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length === 0, null, { timeout: 5000 });
   h.expect((await dsCount()) === 1, "the downspout is still in the store (hidden, not deleted)");
   await pressEscUntilClosed(p);
   await sheetGone(p);
@@ -80,7 +80,7 @@ exports.run = async (h) => {
   if (!wide) await pressEscUntilClosed(p);
   await sheetGone(p).catch(() => {});
   await tid("draw-tool-ds").getByRole("button").click();
-  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] circle').length >= 1, null, { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length >= 1, null, { timeout: 5000 });
   h.expect(true, "the downspout tool shows the downspouts again");
 
   // the store keeps the drawing whatever the layers were

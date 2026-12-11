@@ -10,7 +10,7 @@
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore } = require("../gutters.cjs");
+const { openProps, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -151,7 +151,7 @@ exports.run = async (h) => {
   // a downspout on the run
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click(b.x + b.width * 0.25, y + 3);
-  await waitFor(async () => (await svg().locator("circle").count()) === 1, "a downspout");
+  await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout");
   await openAttrs();
   // spec 72 С3 (#3300): set down — the height and «Ещё свойства ›» only; it unfolds the whole window
   h.expect((await tid("attr-ds-more").count()) === 1 && (await tid("attr-ds-kind").count()) === 0, "С3: a downspout just set down — the height only");
