@@ -4303,9 +4303,6 @@ export const en: Dict = {
   "mod.gutters.check.joinDone": "Joined as a corner",
   "mod.gutters.check.ds_off_run": "The downspout is not on a gutter",
   // #4177: a corner of two kinds (the drawing's check) — the estimate counts the first one's corner, said under it
-  "mod.gutters.check.corner_mixed": "Corner {a} ↔ {b}",
-  "mod.gutters.check.corner_mixedWhere": "Gutter {n} and Gutter {m}",
-  "mod.gutters.check.corner_mixedEst": "In the estimate: a {a} corner",
   "mod.gutters.check.where": "Gutter {n} · {len}",
   "mod.gutters.check.whereDs": "Downspout",
   "mod.gutters.check.ok": "Looks right",

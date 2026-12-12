@@ -160,8 +160,8 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-checks").filter({ hasText: "Проверить: 2" }).waitFor({ timeout: 8000 });
 
-  // С12, С13 (#4177, spec 79 §5.5): a corner of K-Style 5″ and Half Round 6″ — its own hint, first in the list: both kinds, both gutters,
-  // what the estimate counts; a press → the sheet closes, the first gutter is picked; the estimate is not changed (a hint only)
+  // #4257 (founder 12.12; was С12, С13 of #4177): a corner of K-Style 5″ and Half Round 6″ — no hint of it (different kinds on a corner do
+  // not happen: they are repairs, not counted). The sheet's rows are read once it has them (the price item: the demo prices are empty)
   {
     const M2 = `${M}-mix`;
     const st2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
@@ -177,22 +177,12 @@ exports.run = async (h) => {
     await h.seed(KEY, st2);
     await h.go(`/module/gutters/draw?m=${M2}&checks=1`);
     await tid("draw-checks-sheet").waitFor({ timeout: 8000 });
-    const MIX = `corner_mixed:${M2}-a:${M2}-b:10:k/5|half_round/6`;
-    const mix = tid(`draw-check-${MIX}`).first();
-    await mix.waitFor({ timeout: 5000 });
-    const said = (await mix.innerText()).replace(/[\u00A0\u2011]/g, (c) => (c === "\u00A0" ? " " : "-"));
-    h.expect(/Угол K-Style 5″ ↔ Half Round 6″/.test(said), `С12: both kinds said (${said})`);
-    h.expect(/Gutter 1 и Gutter 2/.test(said), `С12: both gutters (${said})`);
-    h.expect(/В смете — угол K-Style 5″/.test(said), `С12: what the estimate counts (${said})`);
-    const firstRow = await p.locator('[data-testid^="draw-check-"]').locator("visible=true").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")).find((id) => /^draw-check-(no_ds|far_ds|near_corner|ds_off_run|corner_mixed):/.test(id || "")));
-    h.expect(firstRow === `draw-check-${MIX}`, `С12: first in the list (${firstRow})`);
-    const cut = await mix.evaluate((el) => [...el.querySelectorAll("div")].filter((x) => x.childElementCount === 0 && /Угол/.test(x.textContent || "")).some((x) => x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1));
-    h.expect(!cut, "С12: the corner's words are whole, not cut with «…»");
+    const rows = p.locator('[data-testid="draw-checks-sheet"] [data-testid^="draw-check-"]').locator("visible=true");
+    await rows.first().waitFor({ timeout: 5000 });
+    const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") || ""));
+    h.expect(!ids.some((id) => id.startsWith("draw-check-corner_mixed")), `#4257: no hint of a corner of two kinds (${ids.join(", ")})`);
+    h.expect(!/↔/.test(await tid("draw-checks-sheet").innerText()), "#4257: no «Угол … ↔ …» words");
     await h.shot("mixed");
-    await mix.click({ position: { x: 40, y: 12 } });
-    await sheetGone(p);
-    await tid("draw-selected").waitFor({ timeout: 5000 });
-    h.expect(/Gutter/.test(await tid("draw-selected").innerText()), "С13: the press picked the corner's gutter");
   }
 
   // the review before the estimate: one line with the finding, «Показать» → the canvas with the sheet open

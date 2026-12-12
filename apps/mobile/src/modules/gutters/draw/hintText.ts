@@ -9,7 +9,6 @@ import { fmtLen, type LenFormat } from "../canvas/format";
 import { partNos } from "../canvas/partNo";
 import { runLengthIn, type Drawing } from "../geometry";
 import { sizeText } from "../sizeText";
-import { runKindText, unbroken } from "./kindText";
 
 const k = (s: string) => `mod.gutters.check.${s}` as DictKey;
 
@@ -33,17 +32,6 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
       const x = d.downspouts.find((y) => y.id === h.downspoutId);
       const what = x ? [t(`mod.gutters.attr.kind.${dsKindOf(x.shape, x.dsStyle).key}` as DictKey).replace("\n", " "), sizeText(x.size)].filter(Boolean).join(" · ") : "";
       return { title: t(k("ds_off_run")), where: what ? `${t(k("whereDs"))} · ${what}` : whereOne };
-    }
-    case "corner_mixed": {
-      // the corner's first gutter is the one the estimate takes its kind from (`toMeasurement`: the corner of `findCorners`' first run)
-      const [a, b] = h.runIds.map((id) => d.runs.find((r) => r.id === id));
-      const kind = (r: typeof a) => (r ? unbroken(runKindText(t, r.attrs)) : "");
-      const j = no(h.runIds[1]);
-      return {
-        title: t(k("corner_mixed"), { a: kind(a), b: kind(b) }),
-        where: i >= 0 && j >= 0 ? t(k("corner_mixedWhere"), { n: i + 1, m: j + 1 }) : whereOne,
-        est: t(k("corner_mixedEst"), { a: kind(a) }),
-      };
     }
     case "ds_bottom_no_len": {
       // #4189: the bottom's own name (English, rule 7) and the downspout's number as on the canvas and its window («Downspout № 2», as the window's head)
