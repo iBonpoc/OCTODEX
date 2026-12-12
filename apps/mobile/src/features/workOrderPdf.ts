@@ -1,7 +1,7 @@
 /**
  * #4260 «Наряд» — the job's PDF for the crew and a subcontractor (founder 12.12, #4093 п.4): where, how to get in, whom to call,
  * what to do, the checklist and the notes — and NO money at all: no sums, no unit prices, no cost, no margin, no totals, for any role.
- * In the language of the app of the one who makes it (the crew's paper; the company has no per-member language — as the Gutters crew
+ * In the language of the app of the one who makes it (the crew's paper; the company has no per-member language — as the module crew
  * PDF). What the maker may not see stays out: the gate code only by `canSeeGateCode` (a tech or sales only on a visit there today or
  * tomorrow — else «on the visit day»), the client's phone only to a role that sees the job's client, other people's private notes never.
  * Pure: `workOrderData` decides what goes in (tested, `test/workOrderPdf.test.ts`); `workOrderHtml` only draws it.
