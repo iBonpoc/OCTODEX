@@ -7,8 +7,8 @@
  *  - `near_corner` two free ends of different gutters almost meet (closer than max(12″, ¼ of the shorter one)) and are not
  *                  joined: a corner the contractor forgot to close;
  *  - `ds_off_run`  a downspout on no gutter (its gutter deleted);
- *  - `corner_mixed` a corner of two gutters of a different kind (profile or size; #4177): the estimate counts the first one's corner —
- *                  said, never fixed (what goes on that corner is the contractor's; the money waits for the founder's word).
+ *  (`corner_mixed`, a corner of two kinds (#4177), is gone: founder 12.12, #4257 — different profiles or sizes on a corner do not
+ *  happen, they are repairs; not counted. A stored «Всё верно» of it is never read.)
  *  - `ds_bottom_no_len` a downspout's Flex extension / Drain with no length (#4189: a drawing before #4193, a length field emptied, the
  *                  «Новые — так же» kept before it): the engine counts them by the foot, a zero line leaves the estimate — no flex /
  *                  drain in it at all. Said, never filled in silently; no «Всё верно» (an empty length is never right — design / crm review).
@@ -19,9 +19,9 @@
  * gutter for the water.
  */
 import { outletNowhere } from "./water";
-import { drawnLengthIn, findCorners, isOpenEnd, runLengthIn, sameStory, withoutDuplicates, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 
-export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "corner_mixed" | "ds_bottom_no_len" | "outlet_nowhere";
+export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere";
 /** the hints of the estimate, not of the drawing (#4189): never «Всё верно» — the sheet's group «Смета» (spec 79 §5.6) */
 export const ESTIMATE_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["ds_bottom_no_len"]);
 /** the bottoms the engine counts by the foot (`gutterParts.ts`: flex, drain — `ft(bottom.lengthIn)`) */
@@ -41,7 +41,7 @@ export interface DrawingHint {
   lengthIn?: number;
   /** far_ds: the drop over the path at 1/4″ per 10 ft, to 1/8″ */
   dropIn?: number;
-  /** near_corner, corner_mixed: which ends (0 = start, 1 = end) of runIds[0] and runIds[1] */
+  /** near_corner: which ends (0 = start, 1 = end) of runIds[0] and runIds[1] */
   ends?: [0 | 1, 0 | 1];
   /** near_corner: the gap, inches */
   gapIn?: number;
@@ -180,19 +180,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   const ok = okOf(d);
   const out: DrawingHint[] = [];
   const runIds = new Set(d.runs.map((r) => r.id));
-  // #4177: a corner of two kinds — first in the list (it changes the estimate). The corners as the estimate sees them (a gutter lying on
-  // another counted once, as `toMeasurement`); one that only comes off is no corner; a gutter with no size (an old drawing) is not judged.
-  // The key is the two gutters (sorted), their ends and kinds — never the corner's id (the runs' order in the drawing); a kind changed is
-  // a new place, the same kind back — the old «Всё верно» again (as `far_ds`)
   const byId = new Map(d.runs.map((r) => [r.id, r]));
-  const kindOf = (r: DrawnRun) => `${r.attrs.profile}/${r.attrs.size}`;
-  for (const f of findCorners(withoutDuplicates(d))) {
-    const [x, y] = f.runs;
-    const A = byId.get(x.id), B = byId.get(y.id);
-    if (!A || !B || !water(A) || !water(B) || !A.attrs.size || !B.attrs.size || kindOf(A) === kindOf(B)) continue;
-    const [lo, hi] = A.id < B.id ? [{ r: A, e: x.end }, { r: B, e: y.end }] : [{ r: B, e: y.end }, { r: A, e: x.end }];
-    out.push({ code: "corner_mixed", key: `corner_mixed:${lo.r.id}:${hi.r.id}:${lo.e}${hi.e}:${kindOf(lo.r)}|${kindOf(hi.r)}`, holder: lo.r.id, runIds: [x.id, y.id], ends: [x.end, y.end] });
-  }
   // #4189: flex / drain with no length — the estimate has none of it. Only what the engine counts: on a gutter of the drawing (one off
   // every gutter is `ds_off_run`), a pipe (not an outlet only), put up (neither the downspout nor its gutter «Только снять»)
   for (const x of d.downspouts) {
