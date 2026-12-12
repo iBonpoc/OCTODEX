@@ -13,6 +13,8 @@ import { Button } from "@/ui/controls";
 import { OptionRows } from "@/ui/optionRow";
 import { Sheet, useToast } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
+import { GroupRow } from "@/ui/groupedList";
+import type { ReactNode } from "react";
 
 export function jobTypeName(db: Pick<DB, "jobTypes">, id: string | undefined, t: (k: DictKey) => string): string | undefined {
   const jt = (db.jobTypes ?? []).find((x) => x.id === id);
@@ -23,7 +25,11 @@ export function jobTypeName(db: Pick<DB, "jobTypes">, id: string | undefined, t:
 /** «Без типа» in the list of types */
 const NONE = "__none";
 
-export function JobTypeTags({ job, canEdit }: { job: Job; canEdit: boolean }) {
+/**
+ * `group` (#4259, design review PR2): the two rows as `GroupRow`s handed to the caller, who puts them in its one `ListGroup` with the
+ * other facts («Команда · Тип работы · Метки · Направление» of the job's «⌄»); the sheets stay here.
+ */
+export function JobTypeTags({ job, canEdit, group }: { job: Job; canEdit: boolean; group?: (type: ReactNode, tags: ReactNode) => ReactNode }) {
   const store = useStore();
   const { db } = store;
   const { t } = useI18n();
@@ -43,13 +49,18 @@ export function JobTypeTags({ job, canEdit }: { job: Job; canEdit: boolean }) {
     setSheet(null);
     toast.show(queued(t("job5.tags.saved")), store.setJobTags(job.id, sel));
   };
-  const row = (label: string, value: string, onPress?: () => void) => (
-    <ListRow title={label} subtitle={value} onPress={onPress} />
-  );
+  const row = (label: string, value: string, onPress: (() => void) | undefined, testID: string) =>
+    group ? <GroupRow key={testID} compact testID={testID} title={label} subtitle={value} chevron={!!onPress} onPress={onPress} /> : <ListRow title={label} subtitle={value} onPress={onPress} />;
+  const typeRow = row(t("job3.type"), jobTypeName(db, job.jobTypeId, t) ?? t("job3.noType"), canEdit ? () => setSheet("type") : undefined, "job-type");
+  const tagsRow = row(t("job5.tags"), tagNames.join(", ") || t("job5.tags.none"), canEdit ? () => { setSel(job.tagIds ?? []); setSheet("tags"); } : undefined, "job-tags");
   return (
     <>
-      {row(t("job3.type"), jobTypeName(db, job.jobTypeId, t) ?? t("job3.noType"), canEdit ? () => setSheet("type") : undefined)}
-      {row(t("job5.tags"), tagNames.join(", ") || t("job5.tags.none"), canEdit ? () => { setSel(job.tagIds ?? []); setSheet("tags"); } : undefined)}
+      {group ? group(typeRow, tagsRow) : (
+        <>
+          {typeRow}
+          {tagsRow}
+        </>
+      )}
       <Sheet visible={sheet === "type"} onClose={() => setSheet(null)} title={t("job5.type.pick")}>
         {/* the sheet's one question — rows, a tap picks and closes, `CheckMark` at the chosen (spec 56 §3 row 5) */}
         <OptionRows<string>

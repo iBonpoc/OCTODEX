@@ -19,6 +19,9 @@ describe("«⌄» panel (#4259)", () => {
     expect(p.phones.map((x) => [x.number, x.sms])).toEqual([["(626) 555-0142", true], ["(626) 555-0143", false]]);
     expect(p.email).toBe("sarah@example.com");
     expect(p.others.map((o) => [o.name, o.phones.map((x) => x.number)])).toEqual([["Tom Mitchell", ["(626) 555-0144"]]]);
+    // crm review PR2: a row calls its own person — the job writes the call on whom it called
+    expect(p.phones.map((x) => x.personId)).toEqual(["c1-main", "c1-main"]);
+    expect(p.others[0]!.phones[0]!.personId).toBe("p2");
   });
   it("no people — nothing; a nameless person takes the object's name", () => {
     expect(foldPeople([], "X")).toEqual({ phones: [], email: undefined, others: [] });

@@ -39,7 +39,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
-import { GroupHead, GroupRow } from "@/ui/groupedList";
+import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { ContactRow } from "@/ui/contactRow";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { propertyTitle } from "@/features/properties";
@@ -477,7 +477,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       related={{ of: { type: "estimate", id: e.id }, hide: ["estimate", "property", "customer"] }}
       facts={
         e.validUntil && (e.status === "draft" || e.status === "sent") ? (
-          <GroupRow testID="est-fold-valid" lead={{ icon: "calendar" }} title={day(e.validUntil)} subtitle={t("card.fact.valid")} />
+          <ListGroup>
+            <GroupRow testID="est-fold-valid" lead={{ icon: "calendar" }} title={day(e.validUntil)} subtitle={t("card.fact.valid")} />
+          </ListGroup>
         ) : undefined
       }
     />
