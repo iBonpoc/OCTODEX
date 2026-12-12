@@ -513,6 +513,7 @@ export const en: Dict = {
   "est.margin": "Margin {p}%",
   // «Сметы» №2: the office sees why the margin is not counted (debt 5)
   "est.marginMissing": "Margin not counted · lines without a cost: {n}",
+  "est.marginNoCost": "Margin not counted · no cost: {n}",
   "est.deposit": "Deposit {amount}",
   "est.lines": "Line items",
   "est.optional": "optional",

@@ -30,7 +30,7 @@ export function ContactRow({
   initials?: string;
   contact: Contact;
   kind: ContactRowKind;
-  /** a document whose place matters (a job): the route circle too */
+  /** #4259: the route circle stands whenever there is an address; `false` — a screen with no place */
   route?: boolean;
   /** the row opens the person */
   onOpen?: () => void;

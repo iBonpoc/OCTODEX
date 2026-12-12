@@ -32,7 +32,8 @@ exports.run = async (h) => {
     const right = (b) => Math.round(b.x + b.width);
     // the inner right edge of each block (a card's padding is the same): the row's last round button, the summary, a card below
     const contact = await box("invoice-contact");
-    const contactEnd = await box("invoice-contact-sms");
+    // #4259: the route is the row's last circle now (call · SMS · route on every object)
+    const contactEnd = await box("invoice-contact-map");
     const sum = await box("invoice-balance");
     const card = await box("invoice-auto-remind");
     h.expect(Math.abs(right(contactEnd) - right(card)) <= 1, `${w}: the person's row ends where the cards do (${right(contactEnd)} vs ${right(card)})`);

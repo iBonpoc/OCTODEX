@@ -25,7 +25,7 @@ import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms }
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
 import { estimateNotes, type ModuleNote } from "@/modules/registry";
-import { docLanguageFor } from "@/data/people";
+import { docLanguageFor, peopleOf } from "@/data/people";
 import { termsForClient } from "@/features/estimateTerms";
 import { Button, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
@@ -39,8 +39,10 @@ import { StatusNote } from "@/ui/statusNote";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
-import { GroupHead } from "@/ui/groupedList";
+import { GroupHead, GroupRow } from "@/ui/groupedList";
 import { ContactRow } from "@/ui/contactRow";
+import { ObjectFold } from "@/features/objectFold/ObjectFold";
+import { propertyTitle } from "@/features/properties";
 import { HeadSummary } from "@/ui/headSummary";
 import { Banner } from "@/ui/banner";
 import { estimateNoPrice, noPriceIds, totalShown } from "./estimate/noPrice";
@@ -424,7 +426,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       testID="est-contact"
       // DS §12.13.0 п.3: the name — the big title is the work, not the person (the invoice shows the phone: its big title is the client)
       title={who || customer.phone}
-      subtitle={addr}
+      // #4259 (founder via #4093 п.1): the address is in «⌄» on the estimate; the route circle still takes it
       initials={initialsOf(who)}
       kind="document"
       contact={{ phone: customer.phone, email: customer.email, addr }}
@@ -435,9 +437,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     // #4093 п.б (founder 11.12: «кнопка PDF у нас почему-то где-то в жопе»): the PDF is the summary's round «PDF», not in «⋯»
     ...actions.filter((x) => x.key !== "pdf").map(({ key, label, icon, destructive, testID }) => ({ key, label, icon, destructive, testID })),
     // DS §12.13.0 part 3: the e-mail is not in the head — the phone's own mail app to the client, from «⋯»
-    ...(mail ? [{ key: "mailClient", label: t("cl6.writeMail"), icon: "mail" as const, testID: "est-client-mail" }] : []),
+    ...(mail ? [{ key: "mailClient", label: t("cl6.writeMail"), icon: "mail" as const, place: "send" as const, testID: "est-client-mail" }] : []),
     // MAP §4: the link — only in «⋯» and only from «sent» on (the draft has none); a plain copy: nothing is sent, the status stays
-    ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, testID: "est-act-copy-link" }] : []),
+    ...(universal && maySend && e.token && !e.linkRevokedAt && e.status !== "draft" && e.status !== "declined" ? [{ key: "copyLink", label: t("est.menu.copyLink"), icon: "link" as const, place: "send" as const, testID: "est-act-copy-link" }] : []),
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
     ...(e.status === "approved" && job && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
     // «Подписать здесь» keeps its place in «⋯» when «Позвонить» holds the second step
@@ -462,25 +464,23 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     act(key);
   };
 
+  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's people, the estimate's place (its route), «Связано», «Действует до»;
+  // no title (the head says it), no sums, no margin (the summary's line) and no direction (the card's row)
+  const place = property ?? null;
   const details = (
-    <View style={{ gap: space[2] }}>
-      {/* #4093 (the founder: «в ⌄ сметы убрать повтор названия»): the work's title is the big name over it — not said again here */}
-      {/* the address, the deposit and the options are said once already (the contact row, the summary) */}
-      {margin?.kind === "pct" ? (
-        <View testID="est-margin">
-          <T v="caption" tone="mut">
-            {t("est.margin", { p: margin.pct })}
-          </T>
-        </View>
-      ) : null}
-      {margin?.kind === "missing" ? (
-        <View testID="est-margin-missing" style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
-          <StatusChip status="warn" soft label={t("est.marginMissing", { n: margin.lines })} />
-        </View>
-      ) : null}
-      {/* T2 (S16): the direction of the business; read-only once the client signed — the job keeps its own */}
-      <ServiceCategoryRow value={e.serviceCategoryId} readOnly={!canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
-    </View>
+    <ObjectFold
+      testID="est-fold"
+      people={customer ? peopleOf(customer) : []}
+      name={who}
+      places={place ? [{ id: place.id, title: propertyTitle(place), sub: place.city || undefined, addr: [place.address, place.city].filter(Boolean).join(", ") }] : []}
+      // the client is the contact row right under the panel (it opens the client) — not twice (design review PR1)
+      related={{ of: { type: "estimate", id: e.id }, hide: ["estimate", "property", "customer"] }}
+      facts={
+        e.validUntil && (e.status === "draft" || e.status === "sent") ? (
+          <GroupRow testID="est-fold-valid" lead={{ icon: "calendar" }} title={day(e.validUntil)} subtitle={t("card.fact.valid")} />
+        ) : undefined
+      }
+    />
   );
 
   // DS §12.13.0 part 4 (#4015 PR 5): the total once (it stood in the line under the name), under it the deposit and the options; the
@@ -507,6 +507,15 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       note={[shown?.kind === "sum" && shown.noPrice > 0 ? t("est.np.part", { n: shown.noPrice }) : undefined, e.depositCents && shown?.kind !== "noPrice" ? t("proto.est.depositShort", { amount: money(e.depositCents) }) : undefined, options > 1 ? t("ue.nOptions", { n: options }) : undefined].filter(Boolean).join(" · ") || undefined}
       main={headMain ? { label: headMain.label, onPress: headMain.onPress, testID: headMain.testID, idle: heldStep(headMain.testID), disabled: headMain.testID === "est-sign-here" && !!signWhy, outline: headMain.testID === "est-sign-here" } : null}
       second={headSecond ? { label: headSecond.label, onPress: headSecond.onPress, testID: headSecond.testID, disabled: heldStep(headSecond.testID) || (headSecond.testID === "est-sign-here" && !!signWhy) } : null}
+      // #4259 (founder via #4093): the margin — a line of the summary, only for who sees costs (`margin` is null for the others);
+      // not counted — the warn line with the way to the lines without a cost (the editor), for who edits the estimate
+      row={
+        margin?.kind === "pct"
+          ? { label: t("est.margin", { p: margin.pct }), testID: "est-margin" }
+          : margin?.kind === "missing"
+            ? { label: t("est.marginNoCost", { n: margin.lines }), tone: "warn", onPress: canEdit ? () => router.push(`/estimate/new?id=${e.id}&noCost=1`) : undefined, testID: "est-margin-missing" }
+            : null
+      }
       // the greyed «Подписать здесь» says why under the pair (#4093 п.б)
       reason={signShownGrey ? (signWhy ?? t("pdf4093.signNoPrice")) : undefined}
       // #4093 п.б: the PDF — a round «PDF» at the pair's end, the same before and after the signature (the signed one carries it)
@@ -545,6 +554,12 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
           </T>
         </View>
       ) : null}
+      {/* #4259 (founder via #4093): «Направление» — a row of the estimate's card, out of «⌄» (T2, S16: read-only once signed) */}
+      {onSign ? null : (
+        <View testID="est-direction">
+          <ServiceCategoryRow value={e.serviceCategoryId} readOnly={!canChangeEstimateCategory(e.status, store.role)} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} />
+        </View>
+      )}
       {onSign ? (countersign ? <CountersignCard e={e} onAsk={setAsk} /> : <OnSiteSign e={e} />) : docView}
       {/* #2997: before the work is done the rest is not billed from the estimate — the statement's buttons are quiet (one accent) */}
       {!onSign && job && e.status === "approved" ? <ContractStatement jobId={job.id} quiet={job.status !== "done"} /> : null}

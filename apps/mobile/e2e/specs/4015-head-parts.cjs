@@ -12,7 +12,7 @@ exports.run = async (h) => {
   await row.scrollIntoViewIfNeeded();
   h.expect((await p.getByTestId("showcase-contact-row-call").locator("visible=true").count()) === 1, "ContactRow: the call circle");
   h.expect((await p.getByTestId("showcase-contact-row-sms").locator("visible=true").count()) === 1, "ContactRow: the SMS circle");
-  h.expect((await p.getByTestId("showcase-contact-row-map").count()) === 0, "ContactRow: a document has no route unless asked");
+  h.expect((await p.getByTestId("showcase-contact-row-map").locator("visible=true").count()) === 1, "#4259: ContactRow: a document has its route too when there is an address (call · SMS · route)");
   h.expect((await p.getByTestId("showcase-contact-row-email").count()) === 0, "ContactRow: no e-mail in the head");
 
   const sum = vis("showcase-head-summary");
