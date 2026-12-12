@@ -48,7 +48,8 @@ exports.run = async (h) => {
   await tid("gpr-missing-n").waitFor({ timeout: 8000 });
   h.expect((await banners()) === 1, `one state banner (${await banners()})`);
   h.expect(/Нет в прайсе: \d+/.test(await tid("gpr-missing-n").innerText()), "the banner says how many are missing");
-  await tid("gpr-missing-n-action").getByRole("button", { name: /Создать позиции сразу \(\d+\)/ }).waitFor({ timeout: 3000 });
+  // #1498 п.4 (DS Б9): the number once — in the title «Нет в прайсе: N», not again on the button
+  await tid("gpr-missing-n-action").getByRole("button", { name: "Создать позиции сразу", exact: true }).waitFor({ timeout: 3000 });
   const misses = await p.locator('[data-testid^="gpr-miss-"]').locator("visible=true").count();
   h.expect(misses > 10, `the cards are there (${misses})`);
   h.expect(!/нет в прайсе/.test(await text()), "no card repeats «нет в прайсе» (the banner says it once)"); // i18n-old: ok — the old chip must be gone
