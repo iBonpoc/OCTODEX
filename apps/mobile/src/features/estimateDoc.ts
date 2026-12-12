@@ -414,6 +414,14 @@ export function sendIssues(doc: EstimateDoc, opts: { firstSend?: boolean } = {})
 export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n + i[k].length, 0);
 
 /**
+ * #4259 (crm review PR1): «Маржа не посчитана ›» opens the editor on the first line the margin waits for — a counted line with no
+ * cost (the same lines `marginView` counts); none — null.
+ */
+export function firstNoCostLine(o: Pick<CustomOption, "lines">): string | null {
+  return activeLines(o.lines).find((l) => (!l.optional || l.selected) && !zeroQty(l) && l.unitCostCents === undefined)?.id ?? null;
+}
+
+/**
  * The margin the office sees on the estimate screen (debt 5 of «Сметы» №1). The server's margin is gone after a tech
  * changed prices or lines (spec 19 §9.1: only who sees costs writes it): the office counts it from its own copy of the
  * document — the lines keep their costs (migration 20261108180000). A line without a cost → «not counted» with how many,

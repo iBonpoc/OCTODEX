@@ -13,7 +13,7 @@
  *   «Месяц» (the grid is the days); the Week, the Month and the board stand as the `view` body instead of the day's rows.
  * A second step whose label does not fit the bar's pair goes into «⋯» (mainStepLayout); a dangerous item of «⋯» is the last one.
  */
-import type { MenuItem } from "../overlays";
+import type { MenuItem, MorePlace } from "../overlays";
 import { mainStepLayout } from "../mainStepRules";
 import type { MainAction } from "./types";
 
@@ -124,7 +124,18 @@ export function moreItems(items: MenuItem<string>[] | undefined, second?: (MainA
   const extra: MenuItem<string>[] =
     second && (always || mainStepLayout({ second, total, reason }).secondInMore) ? [{ key: SECOND_KEY, label: second.label, icon: second.icon, testID: second.testID }] : [];
   const all = [...own, ...extra];
-  return [...all.filter((i) => !i.destructive), ...all.filter((i) => i.destructive)];
+  return [...orderMore(all.filter((i) => !i.destructive)), ...all.filter((i) => i.destructive)];
+}
+
+/**
+ * #4259 (founder via #4093; DS §12.13.0 «Порядок «⋯»»): one order of an object's «⋯» on all six screens — «Изменить» → sending and
+ * contact → the kind's rare things → the look; then the line and the dangerous, red, last (`moreItems`). Stable: items of one place
+ * keep the screen's order; an item with no place is `rare`, a key `edit` with none is `edit`.
+ */
+const PLACE_RANK: Record<MorePlace, number> = { edit: 0, send: 1, rare: 2, view: 3 };
+export function orderMore<I extends { key: string; place?: MorePlace }>(items: I[]): I[] {
+  const rank = (i: I) => PLACE_RANK[i.place ?? (i.key === "edit" ? "edit" : "rare")];
+  return items.map((i, n) => ({ i, n })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).map((x) => x.i);
 }
 
 /** a dangerous item asks first (the template's confirm sheet); the rest run at once; one that asks its own question (`ownAsk`) — not twice */

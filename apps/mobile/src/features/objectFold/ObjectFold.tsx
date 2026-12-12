@@ -1,0 +1,115 @@
+/**
+ * ObjectFold — the one «⌄» panel of every object screen (#4259, DS §12.13.0 «Что в «⌄»»; rule `./rule.ts`). Groups of the one list
+ * (`ListGroup` + `GroupRow`, as the client's panel — the pattern for all): Контакты · Адреса · Связано · Сведения. Nothing of its own.
+ * testIDs: `<testID>`, `<testID>-people|places|links|facts`, `<testID>-phone-<i>` (+`-call`, `-sms`), `<testID>-mail`,
+ * `<testID>-person-<id>`, `<testID>-place-<id>` (+`-route`), «Связано» — `related-line`, `related-<kind>`.
+ */
+import type { ReactNode } from "react";
+import { Platform, View } from "react-native";
+import { space } from "@octo/design-tokens";
+import type { Person } from "@/data/types";
+import { useStore } from "@/data/store";
+import { RelatedBlock } from "@/features/RelatedBlock";
+import { relatedOf, type RelatedKind, type RelatedOf } from "@/features/related";
+import { useI18n, type DictKey } from "@/i18n";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { openContact } from "@/ui/listCard";
+import { contactActions, type ContactAction, type OS } from "@/ui/listCardLayout";
+import { foldGroups, foldPeople } from "./rule";
+
+const PHONE_KEY: Record<string, DictKey> = { mobile: "phone.mobile", home: "phone.home", work: "phone.work", other: "phone.other" };
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+
+export type FoldPlace = { id: string; title: string; sub?: string; addr: string };
+
+export function ObjectFold({
+  people,
+  name,
+  places = [],
+  related,
+  facts,
+  onContact,
+  testID,
+}: {
+  /** the client's (or the lead's) people — `peopleOf` / `leadPeopleOf` */
+  people: Person[];
+  /** the name to say when a person has none */
+  name: string;
+  places?: FoldPlace[];
+  /** «Связано»: client → lead → estimate → job → invoice (`RelatedBlock`, its testIDs `related-<kind>`); `hide` — the object itself */
+  related?: { of: RelatedOf; hide?: RelatedKind[] };
+  /** the kind's facts — `GroupRow`s of the screen («Действует до», «Тип работы»…) */
+  facts?: ReactNode;
+  /** the screen writes the contact down (a job: the call's outcome) — else the phone's own app */
+  onContact?: (a: ContactAction) => void;
+  testID: string;
+}) {
+  const { t } = useI18n();
+  const { db, role } = useStore();
+  const hasLinks = !!related && relatedOf(db, related.of, role).some((l) => !(related.hide ?? []).includes(l.kind));
+  const os = Platform.OS as OS;
+  const p = foldPeople(people, name);
+  const open = (a: ContactAction | undefined) => a && (onContact ? onContact(a) : openContact(a));
+  const ways = (phone: string) => contactActions({ phone }, os);
+  const groups = foldGroups({ people: p.phones.length > 0 || !!p.email || p.others.length > 0, places: places.length > 0, links: hasLinks, facts: !!facts });
+  if (!groups.length) return null;
+  return (
+    <View testID={testID} style={{ gap: space[3] }}>
+      {groups.includes("people") ? (
+        <ListGroup title={t("proto.client.contacts")} testID={`${testID}-people`}>
+          {p.phones.map((ph, i) => {
+            const w = ways(ph.number);
+            return (
+              <GroupRow
+                key={ph.key}
+                testID={`${testID}-phone-${i}`}
+                lead={{ icon: "phone" }}
+                title={ph.number}
+                subtitle={t(PHONE_KEY[ph.label] ?? "phone.other")}
+                actions={[
+                  { icon: "phone", a11y: `${t("client.call")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-call`, onPress: () => open(w.find((a) => a.kind === "call")) },
+                  ...(ph.sms ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-sms`, onPress: () => open(w.find((a) => a.kind === "sms")) }] : []),
+                ]}
+              />
+            );
+          })}
+          {p.email ? <GroupRow testID={`${testID}-mail`} lead={{ icon: "mail" }} title={p.email} subtitle={t("co.email")} onPress={() => open(contactActions({ email: p.email }, os).find((a) => a.kind === "email"))} /> : null}
+          {p.others.map((o) => {
+            const ph = o.phones[0];
+            return (
+              <GroupRow
+                key={o.key}
+                testID={`${testID}-person-${o.key}`}
+                lead={{ initials: initials(o.name) }}
+                title={o.name}
+                subtitle={[t(`person.role.${o.role}` as DictKey), ph?.number].filter(Boolean).join(" · ")}
+                actions={ph ? [{ icon: "phone", a11y: `${t("client.call")} ${o.name}: ${ph.number}`, testID: `${testID}-person-${o.key}-call`, onPress: () => open(ways(ph.number).find((a) => a.kind === "call")) }] : []}
+              />
+            );
+          })}
+        </ListGroup>
+      ) : null}
+      {groups.includes("places") ? (
+        <ListGroup title={t("proto.client.addresses")} testID={`${testID}-places`}>
+          {places.map((pl) => (
+            <GroupRow
+              key={pl.id}
+              testID={`${testID}-place-${pl.id}`}
+              lead={{ icon: "pin" }}
+              title={pl.title}
+              subtitle={pl.sub}
+              subtitleLines={2}
+              actions={[{ icon: "route", a11y: `${t("client.route")}: ${pl.addr}`, testID: `${testID}-place-${pl.id}-route`, onPress: () => open(contactActions({ addr: pl.addr }, os).find((a) => a.kind === "map")) }]}
+            />
+          ))}
+        </ListGroup>
+      ) : null}
+      {groups.includes("links") && related ? <RelatedBlock of={related.of} hide={related.hide} ordered /> : null}
+      {groups.includes("facts") ? (
+        <ListGroup title={t("proto.client.facts")} testID={`${testID}-facts`}>
+          {facts}
+        </ListGroup>
+      ) : null}
+    </View>
+  );
+}

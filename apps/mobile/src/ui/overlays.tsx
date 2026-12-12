@@ -62,6 +62,9 @@ export function Scrim({ onPress }: { onPress: () => void }) {
 /* ---------- Menu: iOS-style menu that opens right at the control (not a sheet from the bottom) ----------
  * `anchor` = the control's frame in the window (measureInWindow). Tap outside or Android back closes.
  */
+/** #4259: the places of an object's «⋯», top to bottom (`moreItems`) */
+export type MorePlace = "edit" | "send" | "rare" | "view";
+
 export interface MenuItem<K extends string> {
   key: K;
   label: string;
@@ -75,6 +78,10 @@ export interface MenuItem<K extends string> {
   dim?: boolean;
   /** the first item of its own group (after a line): actions after the choices of a label menu — «Сделать основным» (DS §9 А14а) */
   group?: boolean;
+  /** #4259 (DS §12.13.0 «Порядок «⋯»»): where an object's «⋯» item stands — `edit` («Изменить»), `send` (sending and contact: mail,
+   *  copy the link, SMS, «В пути»), `rare` (the kind's rare things — the default), `view` (the look: plain / job line); the dangerous
+   *  (`destructive`) always last, red, after a line. Ordered by `moreItems`; a key `edit` with no place is `edit` */
+  place?: MorePlace;
   /** what stands before the word (a person's `Avatar` in `PeopleField`, DS §9 А3) — the caller draws it, the menu gives it its place */
   lead?: ReactNode;
   /** the item opens the next step (a sheet with the reason, a page): «›» after its icon, as `ActionList` (DS §9в, А10) */

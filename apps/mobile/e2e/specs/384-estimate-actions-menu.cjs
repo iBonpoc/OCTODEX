@@ -44,13 +44,13 @@ exports.run = async (h) => {
   h.expect(!(await visible("est-view-actionbar")), "no pinned bar");
   await h.shot("card");
 
-  // «⋯»: the dangerous one last
+  // «⋯»: one order on every object (#4259, DS §12.13.0 «Порядок «⋯»»): «Изменить» → sending and contact → the rare → the dangerous last
   await tid("estimate-screen-more").getByRole("button").first().click();
   await tid("menu-items").waitFor({ timeout: 3000 });
   const order = await tid("menu-items").evaluate((m) =>
     [...m.querySelectorAll('[role="menuitem"]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => ({ id: e.getAttribute("data-testid"), y: e.getBoundingClientRect().y })).sort((a, b) => a.y - b.y).map((x) => x.id),
   );
-  h.expect(JSON.stringify(order) === JSON.stringify(["est-act-edit", "est-act-client", "est-act-template", "est-client-mail", "est-act-copy-link", "est-act-revoke"]), `the menu: ${order.join(", ")}`);
+  h.expect(JSON.stringify(order) === JSON.stringify(["est-act-edit", "est-client-mail", "est-act-copy-link", "est-act-client", "est-act-template", "est-act-revoke"]), `the menu: ${order.join(", ")}`);
   await h.shot("menu");
 
   // «Скопировать ссылку» (#2652): a plain copy — the link is copied, nothing is sent again, the status and the date stay

@@ -512,6 +512,7 @@ export const ru = {
   "est.margin": "Маржа {p}%",
   // «Сметы» №2: the office sees why the margin is not counted (debt 5)
   "est.marginMissing": "Маржа не посчитана · строк без себестоимости: {n}",
+  "est.marginNoCost": "Маржа не посчитана · без себестоимости: {n}",
   "est.deposit": "Депозит {amount}",
   "est.lines": "Позиции",
   "est.optional": "по желанию",
