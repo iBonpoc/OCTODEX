@@ -31,10 +31,10 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const s = await p.getByTestId("draw-surface").boundingBox();
   // «Примерно — не для резки» is gone from the top (#681); the save mark is there instead
-  // #1274: the save mark is gone when all is saved; the live length must stay clear of what the top row has (back, the mark if it is there)
+  // #1274: the save mark is gone when all is saved; the live length must stay clear of what the top row has (back, «Готово»; #4129: the no-network banner under it, if it is there)
   const topBoxes = async () => {
     const out = [];
-    for (const id of ["draw-back", "draw-local", "draw-done"]) if (await tid(id).count()) out.push(await tid(id).first().boundingBox());
+    for (const id of ["draw-back", "draw-offline", "draw-done"]) if (await tid(id).count()) out.push(await tid(id).first().boundingBox());
     return out;
   };
 
