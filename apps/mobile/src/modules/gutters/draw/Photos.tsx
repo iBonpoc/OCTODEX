@@ -16,7 +16,7 @@ import { T } from "@/ui/primitives";
 import { Card, SectionTitle } from "@/ui/surfaces";
 import { useToast } from "@/ui/overlays";
 import { addPhoto, photosOf, removePhoto, retryPhoto } from "../data";
-import { madeHere } from "../photoUri";
+import { madeHere } from "@/features/photoUri";
 
 export function MeasurePhotos({ measurementId, elementId, testID, onRemoved, readOnly, framed }: { measurementId: string; elementId?: string; testID: string; readOnly?: boolean; /** on a screen of cards («Просмотр замера»): a heading and a card like its neighbours; the count only when there are photos */ framed?: boolean; /** a sheet that holds the strip closes: the toast with «Отменить» is under it otherwise */ onRemoved?: () => void }) {
   const store = useStore();
