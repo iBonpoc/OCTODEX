@@ -2,7 +2,9 @@
  * ObjectFold — the one «⌄» panel of every object screen (#4259, DS §12.13.0 «Что в «⌄»»; rule `./rule.ts`). Groups of the one list
  * (`ListGroup` + `GroupRow`, as the client's panel — the pattern for all): Контакты · Адреса · Связано · Сведения. Nothing of its own.
  * testIDs: `<testID>`, `<testID>-people|places|links|facts`, `<testID>-phone-<i>` (+`-call`, `-sms`), `<testID>-mail`,
- * `<testID>-person-<id>`, `<testID>-place-<id>` (+`-route`), «Связано» — `related-line`, `related-<kind>`.
+ * `<testID>-person-<id>`, `<testID>-place-<id>` (+`-route`), `<testID>-mail-send`. #4283: no icon on the left of the phones, the mail
+ * and the places (the phone's kind is the line under it, the action is the circle on the right — never the same picture twice);
+ * initials only for another person, «Связано» — `related-line`, `related-<kind>`.
  */
 import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
@@ -67,7 +69,6 @@ export function ObjectFold({
               <GroupRow
                 key={ph.key}
                 testID={`${testID}-phone-${i}`}
-                lead={{ icon: "phone" }}
                 title={ph.number}
                 subtitle={t(PHONE_KEY[ph.label] ?? "phone.other")}
                 actions={[
@@ -77,7 +78,15 @@ export function ObjectFold({
               />
             );
           })}
-          {p.email ? <GroupRow testID={`${testID}-mail`} lead={{ icon: "mail" }} title={p.email} subtitle={t("co.email")} onPress={() => { const m = contactActions({ email: p.email }, os).find((a) => a.kind === "email"); if (m && onMail) onMail(m.url); else open(m); }} /> : null}
+          {p.email ? (
+            <GroupRow
+              testID={`${testID}-mail`}
+              title={p.email}
+              subtitle={t("co.email")}
+              // #4283 (design review): the mail as the client's panel — its circle on the right, the same action as the phones'
+              actions={[{ icon: "mail", a11y: `${t("cl6.writeMail")}: ${p.email}`, testID: `${testID}-mail-send`, onPress: () => { const m = contactActions({ email: p.email }, os).find((a) => a.kind === "email"); if (m && onMail) onMail(m.url); else open(m); } }]}
+            />
+          ) : null}
           {p.others.map((o) => {
             const ph = o.phones[0];
             return (
@@ -99,7 +108,6 @@ export function ObjectFold({
             <GroupRow
               key={pl.id}
               testID={`${testID}-place-${pl.id}`}
-              lead={{ icon: "pin" }}
               title={pl.title}
               subtitle={pl.sub}
               subtitleLines={2}

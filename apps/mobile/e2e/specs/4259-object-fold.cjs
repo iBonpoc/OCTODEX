@@ -171,6 +171,13 @@ exports.run = async (h) => {
   h.expect(/Thumbtack/.test(await tid("lead-fold-facts").innerText()), "«Сведения»: the source");
   h.expect(!/Water heater is leaking/.test(await tid("lead-fold").innerText()), "the request is not in «⌄»");
   await h.shot("lead-fold");
+  // #4283: 1280 — no summary, so the right 360 is kept empty: the lead's contact row and «⌄» end where the other screens' left column ends
+  if (h.layout.width >= 1280) {
+    const room = await tid("lead-screen-room").boundingBox();
+    const fold = await tid("lead-fold").boundingBox();
+    const row = await tid("lead").boundingBox();
+    h.expect(room && room.width >= 359 && fold.x + fold.width <= room.x + 0.5 && row.x + row.width <= room.x + 0.5, `the lead at 1280: «⌄» and the row left of the empty 360 (${JSON.stringify({ room, fold: fold.x + fold.width, row: row.x + row.width })})`);
+  } else h.expect((await p.getByTestId("lead-screen-room").count()) === 0, "390 / 820: no empty room on the right");
   await tid("lead-screen-more").getByRole("button").first().click();
   await tid("menu-items").waitFor({ timeout: 3000 });
   const items = await p.locator('[data-testid="menu-items"] [data-testid^="lead-"]').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.dataset.testid));

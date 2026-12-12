@@ -11,8 +11,9 @@ describe("objectColumns (#4015)", () => {
     for (const device of ["phone", "tablet"] as const)
       for (const summary of [true, false]) for (const framed of [true, false]) expect(objectColumns(device, { summary, framed })).toBe("one");
   });
-  it("no summary (a screen not moved to the slot yet) — one column on a desktop too", () => {
-    expect(objectColumns("desktop", { summary: false, framed: false })).toBe("one");
+  it("#4283: no summary (the client, the lead) on a desktop — one column as wide as the left one, the right 360 kept empty", () => {
+    expect(objectColumns("desktop", { summary: false, framed: false })).toBe("room");
+    expect(objectColumns("desktop", { summary: false, framed: true })).toBe("one");
   });
   it("the showcase frame / the list panel — one column (the panel is 360 itself)", () => {
     expect(objectColumns("desktop", { summary: true, framed: true })).toBe("one");
