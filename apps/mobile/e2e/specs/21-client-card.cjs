@@ -24,7 +24,8 @@ exports.run = async (h) => {
   await expectOneAccent(h, "client card");
   // the header's panel (contacts, addresses, facts) — the number, the main person's phones first, then the spouse
   h.expect(/CLT-0001/.test(await inner("client-facts")), "client number in the header's panel");
-  h.expect(/VIP/.test(await vis("screen-head-big").innerText()), "the first tag beside the name");
+  // #4259: the status a line under the name — «◷ Активный · VIP» (no column right of the rule)
+  h.expect(/VIP/.test(await vis("client-screen-subtitle").innerText()), "the first tag in the status line under the name");
   const people = await inner("client-people");
   h.expect(/Контакты · 2[\s\S]*\(626\) 555-0142[\s\S]*\(626\) 555-0143[\s\S]*Tom Mitchell/.test(people), `the main person's contacts first, then Tom («Контакты · 2»): ${people.slice(0, 200)}`); // i18n-old: ok — demo data, not the removed trial look
 
@@ -81,7 +82,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   // the store is written to disk a moment after the tap: wait for the saved tags (VIP, Постоянный, Избранный — in order)
   h.expect(await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === "c1")?.tagIds?.length === 3, null, { timeout: 5000 }).then(() => true, () => false), "three tags saved");
-  h.expect(/VIP/.test(await vis("screen-head-big").innerText()), "the first tag still beside the name");
+  h.expect(/VIP/.test(await vis("client-screen-subtitle").innerText()), "the first tag still in the status line (#4259)");
 
   // the status at the header — the one StatusPicker (DS §9 А10): archive at once; "do not service" asks for a reason
   await vis("client-header-status").click();

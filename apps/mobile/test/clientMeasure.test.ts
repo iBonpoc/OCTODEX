@@ -38,10 +38,10 @@ describe("the client's «Замер» (#2996)", () => {
     expect(clientMeasureHref(db, "director", ctx, NOW)).toBeUndefined();
   });
 
-  it("the card's icon presses the module's own action (#3247: its sheet of addresses, its line), not the estimate item of «＋»", () => {
+  it("«Замер» (in «＋» since #4259) presses the module's own action (#3247: its sheet of addresses, its line), not the estimate item", () => {
     const src = readFileSync(new URL("../src/features/client/ClientCard.tsx", import.meta.url), "utf8");
-    const line = src.split("\n").find((l) => l.includes('testID: "client-measure"')) ?? "";
-    expect(line).toContain("measure.press(measureAct)");
+    expect(src).toMatch(/key: "measure",[^\n]*testID: "client-measure"/);
+    expect(src).toMatch(/if \(k === "measure" && measureAct\) return measure\.press\(measureAct\);/);
     expect(src).not.toMatch(/estimateHref as Href\), testID: "client-measure"/);
   });
 });
