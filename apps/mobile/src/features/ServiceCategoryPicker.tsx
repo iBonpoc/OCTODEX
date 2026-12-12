@@ -2,7 +2,7 @@
  * Direction of the business (docs/specs/11-trade.md): a row with a picker sheet for a lead / job / estimate,
  * and the company's list editor in settings. Picker menus are rows (rule 12), the list itself is cards.
  */
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -18,6 +18,7 @@ import { CardGrid, ListCard } from "@/ui/listCard";
 import { StatusNote } from "@/ui/statusNote";
 import { OptionRows } from "@/ui/optionRow";
 import { SelectField } from "@/ui/selectField";
+import { GroupRow } from "@/ui/groupedList";
 
 /** «Без направления» in the list */
 const NONE = "__none";
@@ -28,12 +29,15 @@ export function ServiceCategoryRow({
   onChange,
   readOnly,
   bare,
+  group,
 }: {
   value?: ID;
   onChange: (id: ID | undefined) => void;
   readOnly?: boolean;
   /** a field of a form: the row straight on the background, no card (DS §11 п.17, #1411); a record's card keeps its card */
   bare?: boolean;
+  /** #4259 (design review PR2): a `GroupRow` of the caller's `ListGroup` (the job's «⌄» «Сведения») — no card of its own */
+  group?: boolean;
 }) {
   const { db } = useStore();
   const { t } = useI18n();
@@ -44,7 +48,7 @@ export function ServiceCategoryRow({
   const options = choosable(list, value);
   const fixed = readOnly || (options.length === 1 && options[0].id === value);
   const label = cur ? categoryLabel(cur, t) : t("dir.none");
-  const Box = bare ? View : Card;
+  const Box = bare ? View : group ? Fragment : Card;
   return (
     <Box>
       {bare ? (
@@ -60,6 +64,8 @@ export function ServiceCategoryRow({
           opens="list"
           disabled={fixed}
         />
+      ) : group ? (
+        <GroupRow compact testID="dir-row" title={t("dir.title")} subtitle={label} chevron={!fixed} onPress={fixed ? undefined : () => setOpen(true)} />
       ) : (
         <ListRow title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : () => setOpen(true)} />
       )}
