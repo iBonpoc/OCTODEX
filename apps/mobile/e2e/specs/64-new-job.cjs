@@ -8,7 +8,6 @@
 const { minuteOf, workdayOffset, addDays, todayKey } = require("../companyTime.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
-const { objMoreText } = require("../objectScreen.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 
 const { pickVisitDay, pickVisitStart } = require("../visitForm.cjs");
@@ -69,11 +68,11 @@ exports.run = async (h) => {
   const v = db.visits.find((x) => x.jobId === job.id);
   h.expect(v && v.techId === "m-ivan" && minuteOf(v.start) === 13 * 60, `its visit, 1:00 PM of the company: ${v && v.start}`);
   h.expect(path(h) === `/job/${job.id}`, `opens the new job (${p.url()})`);
-  // DS (#2350): the job's title is its name, its number in «⋯» (wireframe №6)
+  // DS (#2350): the job's title is its name; its number over the name (#4102 п.2 — it left «⋯»)
   await p.getByTestId("job-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("screen-title").locator("visible=true").first().innerText()).includes("Downspout reattach"), "the job's header names it");
-  const num = await objMoreText(p, "job-screen", "job-act-number");
-  h.expect(num.includes(`Работа ${job.number}`), `its number in «⋯» (${num})`);
+  const num = await p.getByTestId("screen-head-kicker").locator("visible=true").first().innerText();
+  h.expect(num.includes(job.number), `its number over the name (${num})`);
   await h.go("/plan");
   // v2 «Календарь»: the day is a pill of the strip (`plan-strip-<day>`); the strip may show the next week first
   const target = addDays(todayKey(), dayOffset);

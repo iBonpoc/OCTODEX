@@ -32,7 +32,7 @@ import { ActionRow } from "@/ui/multiValueField";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Anchored, useRequiredForm } from "@/ui/requiredForm";
-import { Card, Divider, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
+import { Card, Divider, FieldGroup, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import {
   addLabel,
   overRemoveLimit,
@@ -283,23 +283,21 @@ export function ChangeOrderSheet({
                     />
                   ) : (
                     // the tech (spec 82 §7: no sums): the line's name and its quantity only — no price, no sum
-                    <Card key={l.id}>
-                      <View
-                        testID={`chg-line-${l.id}`}
-                        style={{ gap: space[2] }}
-                      >
-                        <RowView style={{ justifyContent: "space-between" }}>
-                          <T v="body" w="semibold" style={{ flex: 1 }}>
-                            {l.name}
-                          </T>
-                          {/* a wrong pick goes as on the office's LineRow: the trash of the line (design review) */}
+                    // DS §11 п.17 (#1411, #4120): the field straight on the sheet's glass — the line's name is its group's title
+                    <View key={l.id} testID={`chg-line-${l.id}`}>
+                      <FieldGroup
+                        under
+                        title={l.name}
+                        right={
+                          // a wrong pick goes as on the office's LineRow: the trash of the line (design review)
                           <IconButton
                             icon="trash"
                             label={t("job5.lines.remove")}
                             onPress={() => api.action(l.id, "delete")}
                             testID={`chg-line-del-${l.id}`}
                           />
-                        </RowView>
+                        }
+                      >
                         <NumberField
                           kind="qty"
                           label={t("chg.qty")}
@@ -309,8 +307,8 @@ export function ChangeOrderSheet({
                             api.change(l.id, { quantity })
                           }
                         />
-                      </View>
-                    </Card>
+                      </FieldGroup>
+                    </View>
                   ),
                 )}
               </View>

@@ -52,7 +52,7 @@ import { totalShown } from "./totalShown";
 import { dsLine, PART_WORDS, partName, partQty, partView, sizeText } from "../prices";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { LinkSheet } from "../draw/LinkSheet";
-import { dsNumbers, dsTotals, measureSpec, partGroups } from "./spec";
+import { bottomsText, dsNumbers, dsTotals, measureSpec, partGroups } from "./spec";
 import { drawingPdfHtml, drawingPdfName } from "./drawingPdf";
 import { shopFileName, shopHtml, shopJob, shopPagePt, shopSheets } from "./shop";
 import { openShopPdf, saveShopPdf } from "./shop/savePdf";
@@ -524,7 +524,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           </Card>
         ) : null}
 
-        {on("overview") && details && spec.ds.length ? (
+        {on("overview") && details && (spec.ds.length || spec.outlets.length) ? (
           <Card style={{ gap: space[2], ...(cols ? { maxWidth: layout.formMax } : {}) }}>
             <T v="heading" w="semibold">{t("mod.gutters.view.ds")}</T>
             {/* #1800 (founder 16.11: «водостоки — общее количество»): one row per kind of downspout — the supplier's name,
@@ -533,7 +533,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
               const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.material ? { material: g.material } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
               const how = [
                 dsLine(t, { shape: g.shape, ...(g.bent ? { bent: true } : {}), elbows: g.elbows, offsets: g.offsets }),
-                ...g.bottoms.map((b) => `${PART_WORDS.has(b.kind) ? t(`mod.gutters.pr.p.${b.kind}` as DictKey) : word(`mod.gutters.attr.b.${b.kind}`, b.kind)} × ${b.qty}`),
+                ...bottomsText((kind) => (PART_WORDS.has(kind) ? t(`mod.gutters.pr.p.${kind}` as DictKey) : word(`mod.gutters.attr.b.${kind}`, kind)), g.bottoms, fmt),
               ].filter(Boolean).join(" · ");
               const n0 = g.ns[0]!;
               return (
@@ -549,6 +549,18 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
                 </View>
               );
             })}
+            {/* #4160: an outlet only — a row of its own: «O1 · Outlet 2×3 · Gutter № 1», and that there is no pipe (the crew's words) */}
+            {spec.outlets.map((o, i) => (
+              <View key={o.id} testID={`view-outlet-${o.n}`} style={{ gap: space[2] }}>
+                {i || spec.ds.length ? <Divider /> : null}
+                <PartLine
+                  title={`${t("mod.gutters.outlet.no", { n: o.n })} · ${t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run })}`}
+                  props={[...(o.screen ? [t("mod.gutters.attr.outletScreen")] : []), ...(o.splashOn ? [t("mod.gutters.outlet.splashCrew", { n: o.splashOn })] : [])] /* #4228: the crew sees the splash guard under the outlet */}
+                  more={<T v="caption" tone="mut" numberOfLines={2}>{t("mod.gutters.outlet.crew")}</T>}
+                  qty=""
+                />
+              </View>
+            ))}
           </Card>
         ) : null}
 

@@ -109,6 +109,15 @@ describe("one window for one and for new ones (#2987, founder 27.11)", () => {
     expect(dsFor(ch, nd).color).toBe("brown");
     expect(nd.run).toEqual(newRunAttrs(ch, 1));
   });
+  it("#4160: «Новые — так же» on an outlet only — the next ones take its looks, never «outlet only», «auto» or «Так задумано» (a smaller estimate by stealth)", () => {
+    const ds = { ...newDsAttrs(ch), color: "brown", outletOnly: true, auto: true, checkOk: ["far_ds"] } as ReturnType<typeof dsFor>;
+    const nd = likeElement(ch, {}, { kind: "ds", attrs: ds });
+    const next = dsFor(ch, nd);
+    expect(next.color).toBe("brown");
+    expect(next.outletOnly).toBeUndefined();
+    expect(next.auto).toBeUndefined();
+    expect(next.checkOk).toBeUndefined();
+  });
   it("the window «Новые …» is dirty only when its draft differs (Закрыть asks only then)", () => {
     const now: NewDefaults = patchRun(ch, {}, { color: "white" });
     expect(newDirty(null, now)).toBe(false);

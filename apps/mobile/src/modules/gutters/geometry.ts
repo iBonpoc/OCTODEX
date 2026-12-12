@@ -17,6 +17,8 @@ export interface DrawnRun {
   lengthIn?: number;
   /** auto: from the house centre; the user can flip it */
   houseSide?: "L" | "R";
+  /** #4230 Б: the part's ordinal (attrs.seq on the server, canvas/seq.ts): its number and place in the drawing on every phone; none — an old drawing */
+  seq?: number;
   attrs: Omit<MeasuredRun, "id" | "lengthIn" | "ends" | "houseSide"> & {
     /** how the corner at this run's start (a) / end (b) is made (M7c, spec 33 П22.2 №15); none — the company's default */
     cornerMethod?: { a?: CornerChoice["method"]; b?: CornerChoice["method"] };
@@ -40,10 +42,15 @@ export interface DrawnRun {
   unit?: "in" | "m" | "cm" | "mm";
 }
 
-export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId"> {
+export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splashGuardOn"> {
   runId: string;
+  /** #4197 PR-2b: «Splash guard на нижнем gutter» on an outlet only (rule 16: a new optional field) — the engine gets the lower gutter's id
+   *  (`splashGuardOn`, `toMeasurement`); off, no gutter below or a pipe — none */
+  splashGuard?: true;
   /** distance from the run's start, inches */
   atIn: number;
+  /** #4230 Б: the downspout's ordinal (attrs.seq, canvas/seq.ts) — never the engine's */
+  seq?: number;
   /** put by the program (spec 33-gutters-ds-auto, #1246), not by hand: it is recounted when the chain changes; moved or edited by hand — it is yours */
   auto?: true;
   /** «Так задумано» on the drawing's checks (spec 79 §5.2) for a downspout off every gutter */
@@ -271,7 +278,7 @@ export function overlapsRun(d: Pick<Drawing, "runs">, a: P, b: P, story: number,
 
 /**
  * the groups of gutters that lie on each other: none in a sound drawing, but an old one may have them. The one kept is the
- * one with the smallest id — NOT the first in the array: a saved row moves to the end of it (`putElement`) and a sync reorders it,
+ * one with the smallest id — NOT the first in the array: a sync reorders it (and a saved row went to the end before #4230),
  * so «the first» would change under the user's hands and an edit of the kept gutter would be dropped from the material (#1314 review)
  */
 export function duplicateRuns(d: Pick<Drawing, "runs">, tolIn = 1): string[][] {
@@ -477,7 +484,12 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   // own colour; the drawing never set it. A splash block, flex or drain is no colour of the downspout's (concrete, pipe)
   const footColor = (x: { color?: string; bottom: MeasuredDownspout["bottom"] }): MeasuredDownspout["bottom"] =>
     x.bottom?.kind === "extension" && x.color && !x.bottom.color ? { ...x.bottom, color: x.color } : x.bottom;
-  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map(({ atIn: _at, auto: _auto, checkOk: _ok, ...x }) => ({ ...x, bottom: footColor(x) }));
+  // #4197 PR-2b: the switch of an outlet only goes to the engine as the gutter it falls on (none below — no part)
+  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map((x0) => {
+    const { atIn: _at, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, ...x } = x0;
+    const on = x0.outletOnly && x0.splashGuard ? runBelow(d, x0)?.id : undefined;
+    return { ...x, bottom: footColor(x), ...(on ? { splashGuardOn: on } : {}) };
+  });
   return { runs, corners, downspouts };
 }
 
@@ -491,4 +503,68 @@ export function angleFromTriangle(a: number, b: number, c: number): number | nul
   const cos = (a * a + b * b - c * c) / (2 * a * b);
   if (cos < -1 || cos > 1) return null;
   return Math.round(((Math.acos(cos) * 180) / Math.PI) * 10) / 10;
+}
+
+// #4197 (spec 79 §5.7): where an outlet's water falls (canvas/water.ts re-exports) — here, so toMeasurement uses it without an import cycle
+/** a storey as the drawing keeps it (geometry's `sameStory`: no storey — the first) */
+const storyNo = (r: Pick<DrawnRun, "attrs">): number => Number(r.attrs.story) || 1;
+
+/** the point of a downspout (an outlet) on its gutter, plan inches */
+export function pointOn(r: DrawnRun, atIn: number): P {
+  const t = Math.min(1, Math.max(0, atIn / (runLengthIn(r) || 1)));
+  return [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t];
+}
+
+/** the perpendicular from `p` onto the gutter's line: its distance, or null when its foot is not between the ends (or the gutter has no length) */
+export function overRun(p: P, r: Pick<DrawnRun, "a" | "b">): number | null {
+  const dx = r.b[0] - r.a[0], dy = r.b[1] - r.a[1];
+  const len2 = dx * dx + dy * dy;
+  if (!len2) return null;
+  const t = ((p[0] - r.a[0]) * dx + (p[1] - r.a[1]) * dy) / len2;
+  if (t < 0 || t > 1) return null;
+  return Math.hypot(p[0] - (r.a[0] + dx * t), p[1] - (r.a[1] + dy * t));
+}
+/** the point of `r` straight across from `p` (its run's line; `overRun` said it is on the run) */
+function footOn(p: P, r: Pick<DrawnRun, "a" | "b">): P {
+  const dx = r.b[0] - r.a[0], dy = r.b[1] - r.a[1];
+  const t = ((p[0] - r.a[0]) * dx + (p[1] - r.a[1]) * dy) / (dx * dx + dy * dy || 1);
+  return [r.a[0] + dx * t, r.a[1] + dy * t];
+}
+/** a lower gutter right under the upper one (plan inches): on its line, no side to tell */
+const SAME_LINE_IN = 1;
+
+/**
+ * #4225: how far out (plan inches) a lower gutter may lie from the outlet's point and still take its water. The water falls on the lower
+ * roof under the outlet and runs to that roof's edge: a porch or an awning stands 6–12 ft out from the wall; the far side of the house is
+ * 20 ft and more away. 15 ft keeps the first and never takes the second (the back porch under a front outlet — the founder's drawing of
+ * two lines). Spec 79 «#4225».
+ */
+export const MAX_BELOW_IN = 15 * 12;
+
+/**
+ * The gutter under an outlet (or any downspout), or undefined: none put up a storey lower under its point, at most `MAX_BELOW_IN` out
+ * from it (#4225). A gutter whose house side the contractor set by hand (`houseSide`) takes no water from the house's side of it — the
+ * program's own guess of the side is not trusted here (a drawing of two lines, #4223). A downspout off every gutter has no place —
+ * undefined too (that is `ds_off_run`'s).
+ */
+export function runBelow(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, "runId" | "atIn">): DrawnRun | undefined {
+  const own = d.runs.find((r) => r.id === x.runId);
+  if (!own) return undefined;
+  const s = storyNo(own);
+  const p = pointOn(own, x.atIn);
+  // the house's side of the outlet's gutter, only when the contractor set it (a flip): + left of a→b, − right
+  const inward = own.houseSide ? (own.houseSide === "L" ? 1 : -1) : 0;
+  const dir = sub(own.b, own.a);
+  let best: { r: DrawnRun; s: number; dist: number } | undefined;
+  for (const r of d.runs) {
+    if (r.attrs.install === false) continue;
+    const rs = storyNo(r);
+    if (rs >= s) continue;
+    const dist = overRun(p, r);
+    if (dist === null || dist > MAX_BELOW_IN) continue;
+    if (inward && dist > SAME_LINE_IN && Math.sign(cross(dir, sub(footOn(p, r), p))) === inward) continue;
+    // the storey right under first (the higher of the lower ones), then the nearest on it
+    if (!best || rs > best.s || (rs === best.s && dist < best.dist)) best = { r, s: rs, dist };
+  }
+  return best?.r;
 }

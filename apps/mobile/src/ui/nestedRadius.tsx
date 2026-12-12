@@ -23,3 +23,19 @@ export function useNestedRadius(own: number): number {
 export function useOuterNest(): number | null {
   return useContext(Nest);
 }
+
+/**
+ * A sheet's glass (DS §6.1 «L1 в шторке», #4120 вариант Г): `Sheet` tells the `Card` lying straight on its glass that it does,
+ * and that card draws `surf` with a hairline `bd` frame and no shadow (a shadow under a card on glass is lost on the light theme).
+ * A `Card` hands `false` on to its own content: only the sheet's own L1 card changes.
+ */
+const OnSheet = createContext(false);
+
+export function SheetGround({ on = true, children }: { on?: boolean; children: ReactNode }) {
+  return <OnSheet.Provider value={on}>{children}</OnSheet.Provider>;
+}
+
+/** true for a surface lying straight on a sheet's glass */
+export function useOnSheet(): boolean {
+  return useContext(OnSheet);
+}

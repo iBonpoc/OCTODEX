@@ -324,7 +324,7 @@ interface StoreCtx {
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
-  addPhoto: (visitId: ID, kind: "before" | "after", photo?: string | PickedPhoto) => Undo;
+  addPhoto: (visitId: ID, kind: Photo["kind"], photo?: string | PickedPhoto) => Undo;
   /** #3085: a photo of the client (from the client by SMS or mail): on the client, no visit; only a file made anew here (`prepPicked`) */
   addClientFile: (customerId: ID, uri: string) => Undo;
   /** #3161 «Повторить» on a client's photo without a visit the cloud refused: its row and bytes are sent again (file.add —
@@ -334,6 +334,8 @@ interface StoreCtx {
   removeClientFile: (id: ID) => Undo;
   toggleCheck: (visitId: ID, itemId: ID) => Undo;
   removePhoto: (visitId: ID, photoId: ID) => Undo;
+  /** #4185: a photo moved to another stage on purpose («Перенести в „После“»); «Вернуть» takes it back */
+  setPhotoStage: (visitId: ID, photoId: ID, stage: Photo["kind"]) => Undo;
   /** #1431 «Повторить»: a photo the cloud refused is sent again — made anew first (#1558: the file on this phone may be
    * an original), «preparing» until then; nothing to send — no-op */
   retryPhoto: (visitId: ID, photoId: ID) => Undo;
@@ -1740,7 +1742,7 @@ export function StoreProvider({
   };
 
   mutateRef.current = mutate;
-  const addPhotoFn = (visitId: ID, kind: "before" | "after", photo?: string | PickedPhoto): Undo => {
+  const addPhotoFn = (visitId: ID, kind: Photo["kind"], photo?: string | PickedPhoto): Undo => {
     const id = uid();
     const v = dbRef.current.visits.find((x) => x.id === visitId);
     const at = new Date().toISOString();
@@ -2074,6 +2076,15 @@ export function StoreProvider({
         return mutate("company.visitSettings", (d) => (d.company ? { ...d, company: { ...d.company, visitSettings: settings } } : d), { k: "company.visitSettings", settings });
       },
       // a photo removed leaves its items too: a photo item without a live photo is «not done» again (itemDone)
+      setPhotoStage: (visitId, photoId, stage) => {
+        const p = visitOf(visitId)?.photos.find((x) => x.id === photoId);
+        if (!p || p.kind === stage) return noop;
+        return mutate(
+          "photo.stage",
+          (d) => patchVisit(d, visitId, (x) => ({ ...x, photos: x.photos.map((y) => (y.id === photoId ? { ...y, kind: stage } : y)) })),
+          { k: "photo.stage", id: photoId, stage },
+        );
+      },
       removePhoto: (visitId, photoId) =>
         mutate(
           "photo.remove",

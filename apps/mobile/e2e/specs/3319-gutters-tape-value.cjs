@@ -149,7 +149,7 @@ exports.run = async (h) => {
   await tid("quick-length-m").waitFor({ timeout: 3000 });
   await tid("quick-length-cancel").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "detached", timeout: 5000 });
-  const undo = p.getByRole("button", { name: "Вернуть" }).locator("visible=true").first();
+  const undo = p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first();
   await undo.waitFor({ timeout: 3000 });
   h.expect(/Gutter удалён/.test(await p.locator("body").innerText()), "the toast says «Gutter удалён»");
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 0, KEY, { timeout: 5000 }).catch(async () => { throw new Error(`С7б: the gutter is still in the store (${await runs()})`); });

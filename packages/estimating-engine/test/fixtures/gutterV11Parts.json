@@ -1,0 +1,1819 @@
+{
+ "version": "11",
+ "from": "main c763974",
+ "parts": {
+  "rich": {
+   "parts": [
+    {
+     "key": "coil.half_round.6.copper.-",
+     "section": "gutter",
+     "unit": "ft",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "profile": "half_round",
+      "size": "6",
+      "material": "copper",
+      "buy": "coil"
+     },
+     "coilBreakdown": {
+      "drawnIn": 240,
+      "cornersIn": 0,
+      "wasteIn": 120
+     },
+     "qty": "30",
+     "why": {
+      "rule": "coil_reserve",
+      "params": {
+       "runs": 1,
+       "reserveFt": 10
+      },
+      "setting": "wasteFt"
+     }
+    },
+    {
+     "key": "coil.k.6.alu_032.white",
+     "section": "gutter",
+     "unit": "ft",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white",
+      "buy": "coil",
+      "blankIn": "15"
+     },
+     "coilBreakdown": {
+      "drawnIn": 1996,
+      "cornersIn": 20,
+      "wasteIn": 120
+     },
+     "qty": "178",
+     "why": {
+      "rule": "coil_reserve",
+      "params": {
+       "runs": 4,
+       "reserveFt": 10
+      },
+      "setting": "wasteFt",
+      "also": [
+       {
+        "rule": "corner_allowance",
+        "params": {
+         "outCount": 1,
+         "outIn": 14,
+         "inCount": 1,
+         "inIn": 6
+        }
+       }
+      ]
+     }
+    },
+    {
+     "key": "gutter.half_round.6.copper.-",
+     "section": "gutter",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "profile": "half_round",
+      "size": "6",
+      "material": "copper"
+     },
+     "qty": "20"
+    },
+    {
+     "key": "gutter.k.6.alu_032.white",
+     "section": "gutter",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white"
+     },
+     "qty": "166.3333333333333333333333333333333333333"
+    },
+    {
+     "key": "endcap.L.k.6.alu_032.white",
+     "section": "corners_caps",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white",
+      "part": "end_cap",
+      "side": "L"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "endcap_free_end",
+      "params": {
+       "side": "L",
+       "ends": 2
+      }
+     }
+    },
+    {
+     "key": "endcap.R.k.6.alu_032.white",
+     "section": "corners_caps",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white",
+      "part": "end_cap",
+      "side": "R"
+     },
+     "qty": "3",
+     "why": {
+      "rule": "endcap_free_end",
+      "params": {
+       "side": "R",
+       "ends": 3
+      }
+     }
+    },
+    {
+     "key": "stripmiter.k.6.alu_032.white",
+     "section": "corners_caps",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white",
+      "part": "strip_miter"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "ds_strap.aluminum.rect.3x4",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "ds_strap",
+      "shape": "rect",
+      "size": "3x4",
+      "metal": "aluminum"
+     },
+     "qty": "4",
+     "why": {
+      "rule": "ds_straps_per_ds",
+      "params": {
+       "downspouts": 2,
+       "lengthIn": 240,
+       "everyIn": 60,
+       "straps": 4
+      },
+      "setting": "dsFastenerSpacingIn"
+     }
+    },
+    {
+     "key": "ferrule.aluminum.k.6",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "ferrule",
+      "profile": "k",
+      "size": "6",
+      "metal": "aluminum"
+     },
+     "qty": "6",
+     "why": {
+      "rule": "kit_per_hanger",
+      "params": {
+       "part": "ferrule",
+       "hangers": 6,
+       "per": 1
+      }
+     }
+    },
+    {
+     "key": "hanger.hidden.aluminum.k.6",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "hanger",
+      "hanger": "hidden",
+      "profile": "k",
+      "size": "6",
+      "metal": "aluminum"
+     },
+     "qty": "76",
+     "why": {
+      "rule": "hangers_spacing",
+      "params": {
+       "runs": 2,
+       "lengthIn": 1780,
+       "spacingIn": 24,
+       "atEnds": 1,
+       "hangers": 76
+      },
+      "setting": "hangerSpacingIn"
+     }
+    },
+    {
+     "key": "hanger.hidden.copper.half_round.6",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "hanger",
+      "hanger": "hidden",
+      "profile": "half_round",
+      "size": "6",
+      "metal": "copper"
+     },
+     "qty": "11",
+     "why": {
+      "rule": "hangers_spacing",
+      "params": {
+       "runs": 1,
+       "lengthIn": 240,
+       "spacingIn": 24,
+       "atEnds": 1,
+       "hangers": 11
+      },
+      "setting": "hangerSpacingIn"
+     }
+    },
+    {
+     "key": "hanger.no_such_kit.k.6",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "hanger",
+      "hanger": "no_such_kit",
+      "profile": "k",
+      "size": "6"
+     },
+     "qty": "5",
+     "why": {
+      "rule": "hangers_spacing",
+      "params": {
+       "runs": 1,
+       "lengthIn": 96,
+       "spacingIn": 24,
+       "atEnds": 1,
+       "hangers": 5
+      },
+      "setting": "hangerSpacingIn"
+     }
+    },
+    {
+     "key": "hinged_hook.aluminum.round.3",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "hinged_hook",
+      "shape": "round",
+      "size": "3",
+      "metal": "aluminum"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "ds_straps_per_ds",
+      "params": {
+       "downspouts": 1,
+       "lengthIn": 120,
+       "everyIn": 60,
+       "straps": 2
+      },
+      "setting": "dsFastenerSpacingIn"
+     }
+    },
+    {
+     "key": "hinged_hook.copper.round.3",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "hinged_hook",
+      "shape": "round",
+      "size": "3",
+      "metal": "copper"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "ds_straps_per_ds",
+      "params": {
+       "downspouts": 1,
+       "lengthIn": 120,
+       "everyIn": 60,
+       "straps": 2
+      },
+      "setting": "dsFastenerSpacingIn"
+     }
+    },
+    {
+     "key": "spike.aluminum.k.6",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "spike",
+      "profile": "k",
+      "size": "6",
+      "metal": "aluminum"
+     },
+     "qty": "6",
+     "why": {
+      "rule": "hangers_spacing",
+      "params": {
+       "runs": 1,
+       "lengthIn": 120,
+       "spacingIn": 24,
+       "atEnds": 1,
+       "hangers": 6
+      },
+      "setting": "hangerSpacingIn"
+     }
+    },
+    {
+     "key": "wedge.k.6",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "wedge",
+      "profile": "k",
+      "size": "6"
+     },
+     "qty": "55",
+     "why": {
+      "rule": "kit_per_hanger",
+      "params": {
+       "part": "wedge",
+       "hangers": 55,
+       "per": 1
+      }
+     }
+    },
+    {
+     "key": "ds.rect.3x4.alu.white",
+     "section": "downspouts",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "shape": "rect",
+      "size": "3x4",
+      "material": "alu",
+      "color": "white"
+     },
+     "qty": "20",
+     "why": {
+      "rule": "ds_round_up",
+      "params": {
+       "downspouts": 2,
+       "lengthIn": 240,
+       "stepFt": 10,
+       "ft": 20
+      },
+      "setting": "dsRoundUpFt"
+     }
+    },
+    {
+     "key": "ds.round.3.alu.white",
+     "section": "downspouts",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "shape": "round",
+      "size": "3",
+      "material": "alu",
+      "color": "white"
+     },
+     "qty": "10",
+     "why": {
+      "rule": "ds_round_up",
+      "params": {
+       "downspouts": 1,
+       "lengthIn": 120,
+       "stepFt": 10,
+       "ft": 10
+      },
+      "setting": "dsRoundUpFt"
+     }
+    },
+    {
+     "key": "ds.round.3.copper.-",
+     "section": "downspouts",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "shape": "round",
+      "size": "3",
+      "material": "copper"
+     },
+     "qty": "10",
+     "why": {
+      "rule": "ds_round_up",
+      "params": {
+       "downspouts": 1,
+       "lengthIn": 120,
+       "stepFt": 10,
+       "ft": 10
+      },
+      "setting": "dsRoundUpFt"
+     }
+    },
+    {
+     "key": "dsstick.rect.3x4.alu.white",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "shape": "rect",
+      "size": "3x4",
+      "material": "alu",
+      "color": "white",
+      "stickIn": "120"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "ds_sticks",
+      "params": {
+       "downspouts": 2,
+       "lengthIn": 240,
+       "stickIn": 120,
+       "shared": 1,
+       "sticks": 2
+      },
+      "setting": "dsStickIn"
+     }
+    },
+    {
+     "key": "dsstick.round.3.alu.white",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "shape": "round",
+      "size": "3",
+      "material": "alu",
+      "color": "white",
+      "stickIn": "120"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "ds_sticks",
+      "params": {
+       "downspouts": 1,
+       "lengthIn": 120,
+       "stickIn": 120,
+       "shared": 1,
+       "sticks": 1
+      },
+      "setting": "dsStickIn"
+     }
+    },
+    {
+     "key": "dsstick.round.3.copper.-",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "shape": "round",
+      "size": "3",
+      "material": "copper",
+      "stickIn": "120"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "ds_sticks",
+      "params": {
+       "downspouts": 1,
+       "lengthIn": 120,
+       "stickIn": 120,
+       "shared": 1,
+       "sticks": 1
+      },
+      "setting": "dsStickIn"
+     }
+    },
+    {
+     "key": "elbow.75.round.3.alu.white",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "shape": "round",
+      "size": "3",
+      "material": "alu",
+      "color": "white",
+      "part": "elbow",
+      "style": "75"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "elbow.A.rect.3x4.alu.white",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "shape": "rect",
+      "size": "3x4",
+      "material": "alu",
+      "color": "white",
+      "part": "elbow",
+      "style": "A"
+     },
+     "qty": "6"
+    },
+    {
+     "key": "elbow.A.round.3.copper.-",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "shape": "round",
+      "size": "3",
+      "material": "copper",
+      "part": "elbow",
+      "style": "A"
+     },
+     "qty": "3"
+    },
+    {
+     "key": "offset.2.round.3.alu.white",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "shape": "round",
+      "size": "3",
+      "material": "alu",
+      "color": "white",
+      "part": "offset",
+      "lengthIn": "2"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "offset.2.round.3.copper.-",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "shape": "round",
+      "size": "3",
+      "material": "copper",
+      "part": "offset",
+      "lengthIn": "2"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "rainchain",
+     "section": "downspouts",
+     "unit": "ft",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "rain_chain"
+     },
+     "qty": "10"
+    },
+    {
+     "key": "endoutlet.half_round.6.copper.-.round.3",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "half_round",
+      "size": "3",
+      "material": "copper",
+      "part": "end_outlet",
+      "gutterSize": "6",
+      "shape": "round"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "outlet_per_ds",
+      "params": {
+       "downspouts": 1
+      }
+     }
+    },
+    {
+     "key": "outlet.k.6.alu_032.white.rect.3x4",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "3x4",
+      "material": "alu_032",
+      "color": "white",
+      "part": "outlet",
+      "gutterSize": "6",
+      "shape": "rect"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "outlet_per_ds",
+      "params": {
+       "downspouts": 2
+      }
+     }
+    },
+    {
+     "key": "outlet.k.6.alu_032.white.round.3",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "3",
+      "material": "alu_032",
+      "color": "white",
+      "part": "outlet",
+      "gutterSize": "6",
+      "shape": "round"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "outlet_per_ds",
+      "params": {
+       "downspouts": 1
+      }
+     }
+    },
+    {
+     "key": "rainchain_adapter.k.6",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "rain_chain_adapter",
+      "profile": "k",
+      "size": "6"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "adapter_per_bottom",
+      "params": {
+       "part": "rain_chain_adapter",
+       "bottoms": 1
+      }
+     }
+    },
+    {
+     "key": "splashguard.k.6",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "splash_guard",
+      "profile": "k",
+      "size": "6"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "splash_guard_inside",
+      "params": {
+       "corners": 1
+      }
+     }
+    },
+    {
+     "key": "wye.rect.3x4.alu.white",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "wye",
+      "shape": "rect",
+      "size": "3x4",
+      "material": "alu",
+      "color": "white"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "guard.micromesh.k.6",
+     "section": "guards",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "guard": "micromesh",
+      "profile": "k",
+      "size": "6"
+     },
+     "qty": "20"
+    },
+    {
+     "key": "guardpiece.micromesh.k.6",
+     "section": "guards",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "guard",
+      "guard": "micromesh",
+      "profile": "k",
+      "size": "6",
+      "lengthIn": "48"
+     },
+     "qty": "5",
+     "why": {
+      "rule": "guard_pieces",
+      "params": {
+       "runs": 1,
+       "coveredIn": 240,
+       "pieceIn": 48,
+       "pieces": 5
+      }
+     }
+    },
+    {
+     "key": "bottom.extension.rect.3x4",
+     "section": "ds_bottom",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "extension",
+      "shape": "rect",
+      "size": "3x4"
+     },
+     "qty": "2"
+    },
+    {
+     "key": "bottom.extension.round.3",
+     "section": "ds_bottom",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "extension",
+      "shape": "round",
+      "size": "3"
+     },
+     "qty": "2"
+    },
+    {
+     "key": "anchor.masonry",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "anchor",
+      "anchor": "masonry"
+     },
+     "qty": "4",
+     "why": {
+      "rule": "kit_anchors",
+      "params": {
+       "wall": "stucco",
+       "units": 2,
+       "perUnit": 2,
+       "anchors": 4
+      },
+      "setting": "anchor"
+     }
+    },
+    {
+     "key": "paint.white",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "touch_up_paint",
+      "color": "white"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "touch_up_per_color",
+      "params": {
+       "color": "white"
+      },
+      "setting": "touchUpPaint"
+     }
+    },
+    {
+     "key": "rivet.42.aluminum.painted.white",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "rivet",
+      "rivet": "42",
+      "material": "aluminum",
+      "finish": "painted",
+      "color": "white"
+     },
+     "qty": "64",
+     "why": {
+      "rule": "rivets_per_joints",
+      "params": {
+       "endcaps": 5,
+       "perEndcap": 2,
+       "rivets": 64,
+       "cutCorners": 1,
+       "perCutCorner": 6,
+       "stripCorners": 1,
+       "perStripCorner": 8,
+       "outlets": 3,
+       "perOutlet": 4,
+       "dsJoints": 14,
+       "perDsJoint": 2
+      },
+      "setting": "joints"
+     }
+    },
+    {
+     "key": "rivet.42.copper.mill.-",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "rivet",
+      "rivet": "42",
+      "material": "copper",
+      "finish": "mill"
+     },
+     "qty": "16",
+     "why": {
+      "rule": "rivets_per_joints",
+      "params": {
+       "outlets": 1,
+       "perOutlet": 4,
+       "rivets": 16,
+       "dsJoints": 6,
+       "perDsJoint": 2
+      },
+      "setting": "joints"
+     }
+    },
+    {
+     "key": "screw.10x15",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "screw",
+      "screw": "10x1.5"
+     },
+     "qty": "12",
+     "why": {
+      "rule": "kit_screws",
+      "params": {
+       "part": "ds_strap",
+       "screw": "10x1.5",
+       "units": 4,
+       "perUnit": 2,
+       "screws": 8
+      },
+      "setting": "woodScrew",
+      "also": [
+       {
+        "rule": "kit_screws",
+        "params": {
+         "part": "hinged_hook",
+         "screw": "10x1.5",
+         "units": 2,
+         "perUnit": 2,
+         "screws": 4
+        },
+        "setting": "woodScrew"
+       }
+      ]
+     }
+    },
+    {
+     "key": "screw.8x05",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "screw",
+      "screw": "8x0.5"
+     },
+     "qty": "23",
+     "why": {
+      "rule": "kit_screws",
+      "params": {
+       "part": "guard",
+       "screw": "8x0.5",
+       "units": 5,
+       "perUnit": 3,
+       "screws": 15
+      },
+      "also": [
+       {
+        "rule": "kit_screws",
+        "params": {
+         "part": "ds_strap",
+         "screw": "8x0.5",
+         "units": 4,
+         "perUnit": 2,
+         "screws": 8
+        }
+       }
+      ]
+     }
+    },
+    {
+     "key": "screw.copper.10x15",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "screw",
+      "metal": "copper",
+      "screw": "10x1.5"
+     },
+     "qty": "4",
+     "why": {
+      "rule": "kit_screws",
+      "params": {
+       "part": "hinged_hook",
+       "screw": "10x1.5",
+       "units": 2,
+       "perUnit": 2,
+       "screws": 4
+      },
+      "setting": "woodScrew"
+     }
+    },
+    {
+     "key": "sealant",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "sealant"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "sealant_points",
+      "params": {
+       "endcaps": 5,
+       "perEndcap": 1,
+       "points": 12,
+       "cutCorners": 1,
+       "perCutCorner": 2,
+       "stripCorners": 1,
+       "perStripCorner": 2,
+       "outlets": 3,
+       "perOutlet": 1,
+       "perTube": 8,
+       "tubes": 2
+      },
+      "setting": "jointsPerSealantTube"
+     }
+    },
+    {
+     "key": "soldering_kit",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "soldering_kit"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "soldering_kit",
+      "params": {
+       "points": 7,
+       "solderLb": 1,
+       "fluxCans": 1,
+       "gasCylinders": 1,
+       "abrasivePacks": 1,
+       "soda": 1,
+       "perLb": 10
+      },
+      "setting": "solderPointsPerLb",
+      "also": [
+       {
+        "rule": "solder_points",
+        "params": {
+         "outlets": 1,
+         "perOutlet": 1,
+         "points": 1
+        },
+        "also": [
+         {
+          "rule": "solder_points",
+          "params": {
+           "dsJoints": 6,
+           "perDsJoint": 1,
+           "points": 6
+          },
+          "setting": "solderPointsPerDsJoint"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "key": "labor.corner_cut",
+     "section": "labor",
+     "unit": "ea",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "corner_cut"
+     },
+     "qty": "2"
+    },
+    {
+     "key": "labor.downspout.story1",
+     "section": "labor",
+     "unit": "ea",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "downspout",
+      "story": "1"
+     },
+     "qty": "4"
+    },
+    {
+     "key": "labor.guard_install",
+     "section": "labor",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "guard_install"
+     },
+     "qty": "20"
+    },
+    {
+     "key": "labor.install.story1",
+     "section": "labor",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "install",
+      "story": "1"
+     },
+     "qty": "186.3333333333333333333333333333333333333"
+    },
+    {
+     "key": "labor.solder",
+     "section": "labor",
+     "unit": "ea",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "solder"
+     },
+     "qty": "7",
+     "why": {
+      "rule": "solder_work",
+      "params": {
+       "points": 7
+      }
+     }
+    }
+   ],
+   "advice": [
+    {
+     "code": "hanger_kit_unknown",
+     "runId": "u",
+     "hanger": "no_such_kit"
+    },
+    {
+     "code": "expansion_joint",
+     "runId": "b",
+     "joints": 2
+    },
+    {
+     "code": "run_without_downspout",
+     "runId": "s"
+    },
+    {
+     "code": "run_without_downspout",
+     "runId": "u"
+    },
+    {
+     "code": "run_long_for_downspouts",
+     "runId": "b",
+     "lengthIn": 1300,
+     "downspouts": 2
+    },
+    {
+     "code": "galvanic_pair",
+     "ids": [
+      "b",
+      "c"
+     ],
+     "metals": [
+      "aluminum",
+      "copper"
+     ]
+    }
+   ]
+  },
+  "outlets": {
+   "parts": [
+    {
+     "key": "coil.k.5.alu_032.white",
+     "section": "gutter",
+     "unit": "ft",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "5",
+      "material": "alu_032",
+      "color": "white",
+      "buy": "coil",
+      "blankIn": "11.875"
+     },
+     "coilBreakdown": {
+      "drawnIn": 360,
+      "cornersIn": 0,
+      "wasteIn": 120
+     },
+     "qty": "40",
+     "why": {
+      "rule": "coil_reserve",
+      "params": {
+       "runs": 1,
+       "reserveFt": 10
+      },
+      "setting": "wasteFt"
+     }
+    },
+    {
+     "key": "coil.k.6.alu_032.white",
+     "section": "gutter",
+     "unit": "ft",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white",
+      "buy": "coil",
+      "blankIn": "15"
+     },
+     "coilBreakdown": {
+      "drawnIn": 720,
+      "cornersIn": 0,
+      "wasteIn": 120
+     },
+     "qty": "70",
+     "why": {
+      "rule": "coil_reserve",
+      "params": {
+       "runs": 2,
+       "reserveFt": 10
+      },
+      "setting": "wasteFt"
+     }
+    },
+    {
+     "key": "gutter.k.5.alu_032.white",
+     "section": "gutter",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "5",
+      "material": "alu_032",
+      "color": "white"
+     },
+     "qty": "30"
+    },
+    {
+     "key": "gutter.k.6.alu_032.white",
+     "section": "gutter",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white"
+     },
+     "qty": "60"
+    },
+    {
+     "key": "corner.in.k.6.alu_032.white",
+     "section": "corners_caps",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white",
+      "part": "miter",
+      "corner": "in"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "endcap.L.k.5.alu_032.white",
+     "section": "corners_caps",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "5",
+      "material": "alu_032",
+      "color": "white",
+      "part": "end_cap",
+      "side": "L"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "endcap_free_end",
+      "params": {
+       "side": "L",
+       "ends": 1
+      }
+     }
+    },
+    {
+     "key": "endcap.L.k.6.alu_032.white",
+     "section": "corners_caps",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white",
+      "part": "end_cap",
+      "side": "L"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "endcap_free_end",
+      "params": {
+       "side": "L",
+       "ends": 1
+      }
+     }
+    },
+    {
+     "key": "endcap.R.k.5.alu_032.white",
+     "section": "corners_caps",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "5",
+      "material": "alu_032",
+      "color": "white",
+      "part": "end_cap",
+      "side": "R"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "endcap_free_end",
+      "params": {
+       "side": "R",
+       "ends": 1
+      }
+     }
+    },
+    {
+     "key": "endcap.R.k.6.alu_032.white",
+     "section": "corners_caps",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "6",
+      "material": "alu_032",
+      "color": "white",
+      "part": "end_cap",
+      "side": "R"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "endcap_free_end",
+      "params": {
+       "side": "R",
+       "ends": 1
+      }
+     }
+    },
+    {
+     "key": "ds_strap.aluminum.rect.3x4",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "ds_strap",
+      "shape": "rect",
+      "size": "3x4",
+      "metal": "aluminum"
+     },
+     "qty": "6",
+     "why": {
+      "rule": "ds_straps_per_ds",
+      "params": {
+       "downspouts": 2,
+       "lengthIn": 360,
+       "everyIn": 60,
+       "straps": 6
+      },
+      "setting": "dsFastenerSpacingIn"
+     }
+    },
+    {
+     "key": "hanger.hidden.aluminum.k.5",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "hanger",
+      "hanger": "hidden",
+      "profile": "k",
+      "size": "5",
+      "metal": "aluminum"
+     },
+     "qty": "16",
+     "why": {
+      "rule": "hangers_spacing",
+      "params": {
+       "runs": 1,
+       "lengthIn": 360,
+       "spacingIn": 24,
+       "atEnds": 1,
+       "hangers": 16
+      },
+      "setting": "hangerSpacingIn"
+     }
+    },
+    {
+     "key": "hanger.hidden.aluminum.k.6",
+     "section": "fasteners",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "hanger",
+      "hanger": "hidden",
+      "profile": "k",
+      "size": "6",
+      "metal": "aluminum"
+     },
+     "qty": "32",
+     "why": {
+      "rule": "hangers_spacing",
+      "params": {
+       "runs": 2,
+       "lengthIn": 720,
+       "spacingIn": 24,
+       "atEnds": 1,
+       "hangers": 32
+      },
+      "setting": "hangerSpacingIn"
+     }
+    },
+    {
+     "key": "ds.rect.3x4.alu.white",
+     "section": "downspouts",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "material",
+     "attrs": {
+      "shape": "rect",
+      "size": "3x4",
+      "material": "alu",
+      "color": "white"
+     },
+     "qty": "30",
+     "why": {
+      "rule": "ds_round_up",
+      "params": {
+       "downspouts": 2,
+       "lengthIn": 360,
+       "stepFt": 10,
+       "ft": 30
+      },
+      "setting": "dsRoundUpFt"
+     }
+    },
+    {
+     "key": "dsstick.rect.3x4.alu.white",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "shape": "rect",
+      "size": "3x4",
+      "material": "alu",
+      "color": "white",
+      "stickIn": "120"
+     },
+     "qty": "3",
+     "why": {
+      "rule": "ds_sticks",
+      "params": {
+       "downspouts": 2,
+       "lengthIn": 360,
+       "stickIn": 120,
+       "shared": 1,
+       "sticks": 3
+      },
+      "setting": "dsStickIn"
+     }
+    },
+    {
+     "key": "elbow.A.rect.3x4.alu.white",
+     "section": "downspouts",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "shape": "rect",
+      "size": "3x4",
+      "material": "alu",
+      "color": "white",
+      "part": "elbow",
+      "style": "A"
+     },
+     "qty": "6"
+    },
+    {
+     "key": "outlet.k.5.alu_032.white.rect.3x4",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "3x4",
+      "material": "alu_032",
+      "color": "white",
+      "part": "outlet",
+      "gutterSize": "5",
+      "shape": "rect"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "outlet_per_ds",
+      "params": {
+       "downspouts": 2
+      }
+     }
+    },
+    {
+     "key": "outlet.k.6.alu_032.white.rect.3x4",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "profile": "k",
+      "size": "3x4",
+      "material": "alu_032",
+      "color": "white",
+      "part": "outlet",
+      "gutterSize": "6",
+      "shape": "rect"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "outlet_per_ds",
+      "params": {
+       "downspouts": 2
+      }
+     }
+    },
+    {
+     "key": "splashguard.k.6",
+     "section": "adapters",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "splash_guard",
+      "profile": "k",
+      "size": "6"
+     },
+     "qty": "1",
+     "why": {
+      "rule": "splash_guard_inside",
+      "params": {
+       "corners": 1
+      }
+     }
+    },
+    {
+     "key": "outletscreen.rect.3x4",
+     "section": "guards",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "outlet_screen",
+      "shape": "rect",
+      "size": "3x4"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "bottom.extension.rect.3x4",
+     "section": "ds_bottom",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "extension",
+      "shape": "rect",
+      "size": "3x4"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "bottom.flex.rect.3x4",
+     "section": "ds_bottom",
+     "unit": "ft",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "flex",
+      "shape": "rect",
+      "size": "3x4"
+     },
+     "qty": "4"
+    },
+    {
+     "key": "rivet.42.aluminum.painted.white",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "rivet",
+      "rivet": "42",
+      "material": "aluminum",
+      "finish": "painted",
+      "color": "white"
+     },
+     "qty": "54",
+     "why": {
+      "rule": "rivets_per_joints",
+      "params": {
+       "endcaps": 4,
+       "perEndcap": 2,
+       "rivets": 54,
+       "prefabCorners": 1,
+       "perPrefabCorner": 8,
+       "outlets": 4,
+       "perOutlet": 4,
+       "dsJoints": 11,
+       "perDsJoint": 2
+      },
+      "setting": "joints"
+     }
+    },
+    {
+     "key": "screw.10x15",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "screw",
+      "screw": "10x1.5"
+     },
+     "qty": "12",
+     "why": {
+      "rule": "kit_screws",
+      "params": {
+       "part": "ds_strap",
+       "screw": "10x1.5",
+       "units": 6,
+       "perUnit": 2,
+       "screws": 12
+      },
+      "setting": "woodScrew"
+     }
+    },
+    {
+     "key": "screw.8x05",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "purchase",
+     "kind": "material",
+     "attrs": {
+      "part": "screw",
+      "screw": "8x0.5"
+     },
+     "qty": "12",
+     "why": {
+      "rule": "kit_screws",
+      "params": {
+       "part": "ds_strap",
+       "screw": "8x0.5",
+       "units": 6,
+       "perUnit": 2,
+       "screws": 12
+      }
+     }
+    },
+    {
+     "key": "sealant",
+     "section": "consumables",
+     "unit": "ea",
+     "use": "both",
+     "kind": "material",
+     "attrs": {
+      "part": "sealant"
+     },
+     "qty": "2",
+     "why": {
+      "rule": "sealant_points",
+      "params": {
+       "endcaps": 4,
+       "perEndcap": 1,
+       "points": 10,
+       "prefabCorners": 1,
+       "perPrefabCorner": 2,
+       "outlets": 4,
+       "perOutlet": 1,
+       "perTube": 8,
+       "tubes": 2
+      },
+      "setting": "jointsPerSealantTube"
+     }
+    },
+    {
+     "key": "labor.downspout.story1",
+     "section": "labor",
+     "unit": "ea",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "downspout",
+      "story": "1"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "labor.downspout.story2",
+     "section": "labor",
+     "unit": "ea",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "downspout",
+      "story": "2"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "labor.haul",
+     "section": "labor",
+     "unit": "ea",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "haul"
+     },
+     "qty": "1"
+    },
+    {
+     "key": "labor.install.story1",
+     "section": "labor",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "install",
+      "story": "1"
+     },
+     "qty": "60"
+    },
+    {
+     "key": "labor.install.story2",
+     "section": "labor",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "install",
+      "story": "2"
+     },
+     "qty": "30"
+    },
+    {
+     "key": "labor.outlet_cut",
+     "section": "labor",
+     "unit": "ea",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "outlet_cut"
+     },
+     "qty": "2"
+    },
+    {
+     "key": "labor.tearoff_ds.story1",
+     "section": "labor",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "tearoff_ds",
+      "story": "1"
+     },
+     "qty": "30",
+     "why": {
+      "rule": "ds_round_up",
+      "params": {
+       "downspouts": 3,
+       "lengthIn": 360,
+       "stepFt": 10,
+       "ft": 30
+      },
+      "setting": "dsRoundUpFt"
+     }
+    },
+    {
+     "key": "labor.tearoff.story1",
+     "section": "labor",
+     "unit": "ft",
+     "use": "estimate",
+     "kind": "labor",
+     "attrs": {
+      "work": "tearoff",
+      "story": "1"
+     },
+     "qty": "16.66666666666666666666666666666666666667"
+    }
+   ],
+   "advice": []
+  }
+ }
+}

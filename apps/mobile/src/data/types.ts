@@ -387,7 +387,8 @@ export interface PrepTry {
 
 export interface Photo {
   id: ID;
-  kind: "before" | "after";
+  /** #4185: «during» — a shot of the work in progress; only «after» counts toward the «after» minimum (checklistGate) */
+  kind: "before" | "during" | "after";
   uri?: string;
   /** the cloud refused the file (#1431): shown on the photo with «Повторить»; none — sent, waiting, or never asked */
   upload?: { failed: PhotoFail; at: string };

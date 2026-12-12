@@ -19,7 +19,9 @@ exports.run = async (h) => {
   h.expect(!(await visible("estimate-screen-actions")) && !(await visible("est-call")) && !(await visible("est-client-sms")), "no icon row under the header");
   for (const id of ["est-contact-call", "est-contact-sms"]) h.expect(await visible(id), `«${id}» is a circle of the client's row`);
   for (const id of ["est-act-sms", "est-act-email", "est-act-copy"]) h.expect((await p.getByTestId(id).count()) === 0, `«${id}» is gone: nothing goes out by one tap`);
-  for (const id of ["est-act-edit", "est-act-pdf", "est-act-template", "est-act-revoke", "est-client-mail"]) h.expect(!(await visible(id)), `«${id}» is not on the page (it lives in «⋯»)`);
+  for (const id of ["est-act-edit", "est-act-template", "est-act-revoke", "est-client-mail"]) h.expect(!(await visible(id)), `«${id}» is not on the page (it lives in «⋯»)`);
+  // #4093 п.б (founder 11.12): the PDF is the summary's round «PDF», not in «⋯»
+  h.expect(await visible("est-pdf"), "«PDF» — the round button in the summary");
 
   // the step pair in the summary, ABOVE the sections strip; it stays on «Подпись на месте» too, so the strip never moves; no pinned bar
   await tid("est-send").waitFor({ timeout: 3000 });
@@ -48,7 +50,7 @@ exports.run = async (h) => {
   const order = await tid("menu-items").evaluate((m) =>
     [...m.querySelectorAll('[role="menuitem"]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => ({ id: e.getAttribute("data-testid"), y: e.getBoundingClientRect().y })).sort((a, b) => a.y - b.y).map((x) => x.id),
   );
-  h.expect(JSON.stringify(order) === JSON.stringify(["est-act-edit", "est-act-pdf", "est-act-client", "est-act-template", "est-client-mail", "est-act-copy-link", "est-act-revoke"]), `the menu: ${order.join(", ")}`);
+  h.expect(JSON.stringify(order) === JSON.stringify(["est-act-edit", "est-act-client", "est-act-template", "est-client-mail", "est-act-copy-link", "est-act-revoke"]), `the menu: ${order.join(", ")}`);
   await h.shot("menu");
 
   // «Скопировать ссылку» (#2652): a plain copy — the link is copied, nothing is sent again, the status and the date stay

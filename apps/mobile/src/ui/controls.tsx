@@ -1,7 +1,7 @@
 import { useNestedRadius } from "./nestedRadius";
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
-import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, ScrollView, TextInput, View, type LayoutChangeEvent, type PressableProps, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   type SharedValue,
   useAnimatedStyle,
@@ -155,8 +155,17 @@ export function IconButton({
   size,
   testID,
   iconTurn,
+  glyph,
+  onLongPress,
+  accessibilityValue,
+  accessibilityHint,
+  accessibilityActions,
+  onAccessibilityAction,
 }: {
   icon: IconKey;
+  /** #4093 п.б (founder 11.12: «кнопка PDF… я не могу её найти»): a short word in the circle instead of the icon — «PDF», the
+   *  document the circle opens (DS §9 «IconButton»: ≤ 3 letters, `micro` bold); the icon stays its key for the rules of one icon */
+  glyph?: string;
   onPress?: () => void;
   label: string;
   active?: boolean;
@@ -170,14 +179,26 @@ export function IconButton({
   /** the icon turned by this angle (radians, clockwise on the screen), live on the UI thread — a compass on a turnable drawing: its
    *  needle points to the drawing's north while the view turns (#4101, DS §9 «IconButton»). None — the icon stands upright, as always */
   iconTurn?: SharedValue<number>;
+  /** #4210, DS §9 «IconButton»: an optional long press — a quicker way to what presses reach too (the compass: north up at once), never
+   *  the only way; the press is not fired after it. None — the button has no long press, as always */
+  onLongPress?: () => void;
+  /** what the button stands at, read after its label (the compass: «Сверху: восток») — the label stays the action */
+  accessibilityValue?: PressableProps["accessibilityValue"];
+  accessibilityHint?: string;
+  /** a named action for VoiceOver's rotor / TalkBack's actions (a long press's action has its own name — «longpress» is not in the rotor) */
+  accessibilityActions?: PressableProps["accessibilityActions"];
+  onAccessibilityAction?: PressableProps["onAccessibilityAction"];
 }) {
   const { c, highContrast } = useTheme();
+  // the web: RN Web's Pressable drops `accessibilityValue` — the same text as `aria-valuetext` (as `arcColorPicker`), read by screen readers there
+  const a11y = { onLongPress, accessibilityValue, "aria-valuetext": accessibilityValue?.text, accessibilityHint, accessibilityActions, onAccessibilityAction };
   const s = size === "card" ? component.roundButton.card : component.roundButton.header;
   if (bare)
     return (
       <Press
         testID={testID}
         onPress={onPress}
+        {...a11y}
         visibleHeight={s}
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -193,6 +214,7 @@ export function IconButton({
     <Press
       testID={testID}
       onPress={onPress}
+      {...a11y}
       visibleHeight={s}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -211,7 +233,11 @@ export function IconButton({
         ...(active && !filled ? fillStyle(c) : null),
       }}
     >
-      {iconTurn ? (
+      {glyph ? (
+        <T v="micro" w="bold" style={{ color: filled ? c.onAcc : c.ink }} numberOfLines={1}>
+          {glyph}
+        </T>
+      ) : iconTurn ? (
         <TurnedIcon turn={iconTurn}>
           <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
         </TurnedIcon>

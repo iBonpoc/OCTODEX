@@ -98,12 +98,12 @@ describe("the one kept does not depend on the order of the array (#1314 review: 
       expect(computeGutterParts(toMeasurement({ ...d, runs })).parts).toEqual(a);
     }
   });
-  it("after the cleanup an edit of the kept gutter (its row goes to the end of the array) reaches the material", () => {
+  it("after the cleanup an edit of the kept gutter (its row keeps its place, #4230) reaches the material", () => {
     const clean = withoutDuplicates(dupFirst()); // what the screen does on opening
     const rows = toElements(clean, "m1");
     const edited = { ...rows.find((r) => r.id === "B")!, attrs: { ...rows.find((r) => r.id === "B")!.attrs, size: "6" } };
     const g = putElement(edited)({ measurements: [], elements: rows });
-    expect(g.elements[g.elements.length - 1]!.id).toBe("B"); // B is last now, as in the store
+    expect(g.elements.map((e) => e.id)).toEqual(rows.map((r) => r.id)); // #4230: B keeps its place (it went to the end before)
     const after = fromElements(g.elements.filter((e) => e.measurementId === "m1"));
     const six: Drawing = { ...clean, runs: clean.runs.map((r) => (r.id === "B" ? { ...r, attrs: { ...r.attrs, size: "6" } } : r)) };
     expect(computeGutterParts(toMeasurement(after)).parts).toEqual(computeGutterParts(toMeasurement(six)).parts);

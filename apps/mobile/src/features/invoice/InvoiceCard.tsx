@@ -175,7 +175,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     ...(balance > 0 && sendSms && step !== "send" ? [{ key: "sms", label: t("ue.sendSms"), icon: "sms" as const, testID: "invoice-act-sms" }] : []),
     ...(balance > 0 && sendEmail ? [{ key: "email", label: t("ue.sendEmail"), icon: "mail" as const, testID: "invoice-act-email" }] : []),
     ...(link ? [{ key: "link", label: t("ue.copyLink"), icon: "link" as const, testID: "invoice-act-copy" }] : []),
-    { key: "pdf", label: t("ue.pdf"), icon: "invoice" as const, testID: "invoice-act-pdf" },
+    // #4093 п.б (founder 11.12): the PDF is the summary's round «PDF», not in «⋯»
     ...(voiding.item ? [voiding.item] : []),
   ];
   const onMore = (k: string) => {
@@ -184,7 +184,6 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
     if (k === "sms") return sendSms?.();
     if (k === "email") return sendEmail?.();
     if (k === "link" && link) return void copyText(link).then(() => toast.show(t("team.copied"))).catch(() => {});
-    if (k === "pdf") return void pdf();
   };
 
   const number = inv.number ?? "";
@@ -213,6 +212,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
         .join(" · ")}
       main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : null}
       second={second ? { label: second.label, onPress: second.onPress, testID: second.testID } : null}
+      // #4093 п.б: the PDF — a round «PDF» at the pair's end (alone when no step is left: a paid invoice)
+      square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: () => void pdf(), testID: "invoice-pdf" }}
     />
   );
   const body = (

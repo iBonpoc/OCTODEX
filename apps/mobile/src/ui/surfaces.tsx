@@ -1,5 +1,5 @@
 import { useQueueLineHeight } from "./queueLineHeight";
-import { NestRadius, useOuterNest } from "./nestedRadius";
+import { NestRadius, SheetGround, useOnSheet, useOuterNest } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { BlurView } from "expo-blur";
 import { UpdateBar } from "@/features/UpdateBar";
@@ -94,21 +94,24 @@ export function Card({
   const { c } = useTheme();
   // DS §6.1а (#4045): a card inside another surface rounds by that one's nested radius; its nested ones — by its radius − its padding
   const outer = useOuterNest();
+  // DS §6.1 «L1 в шторке» (#4120, вариант Г): a card straight on a sheet's glass — `surf`, a hairline `bd` frame, no shadow
+  const onSheet = useOnSheet() && !inner;
   const own = inner ? NEST_OUTERS.cardInner : NEST_OUTERS.card;
   const r = outer ?? own.r;
+  const frame = onSheet ? NEST_OUTERS.cardOnSheet.border : 0;
   // DS §12.12 («Слои»): the screen → a card `surf` (22) → a cell `surf2` (14); no frames, a card has a 1-pt highlight along its top
   const base: ViewStyle = {
     backgroundColor: inner ? c.surf2 : c.surf,
-    borderWidth: 0,
+    borderWidth: frame,
     borderTopWidth: inner ? 0 : component.hairline,
-    borderColor: "transparent",
-    borderTopColor: inner ? "transparent" : c.hl,
+    borderColor: onSheet ? c.bd : "transparent",
+    borderTopColor: inner ? "transparent" : onSheet ? c.bd : c.hl,
     borderRadius: r,
     padding: own.pad,
     gap: space[2],
     overflow: "hidden",
     shadowColor: c.shadow.color,
-    shadowOpacity: inner ? 0 : c.shadow.opacity,
+    shadowOpacity: inner || onSheet ? 0 : c.shadow.opacity,
     shadowRadius: c.shadow.radius,
     shadowOffset: { width: 0, height: c.shadow.offsetY },
   };
@@ -120,13 +123,17 @@ export function Card({
     return (
       <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[base, style]} containerStyle={containerStyle}>
         {edge}
-        <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad}>{children}</NestRadius>
+        <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad} border={frame}>
+          <SheetGround on={false}>{children}</SheetGround>
+        </NestRadius>
       </Press>
     );
   return (
     <View style={[base, style]}>
       {edge}
-      <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad}>{children}</NestRadius>
+      <NestRadius r={r} pad={inner ? NEST_OUTERS.cardInner.pad : NEST_OUTERS.card.pad} border={frame}>
+          <SheetGround on={false}>{children}</SheetGround>
+        </NestRadius>
     </View>
   );
 }

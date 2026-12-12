@@ -6,6 +6,7 @@
  */
 import type { PartQty } from "@octo/estimating-engine";
 import { partName } from "../../prices";
+import { extInOf } from "../spec";
 import { B, R, TBT, header, sheetFrame } from "./frame";
 import { SW, attrWord, dsSizeText, lenText, sw, type ShopCtx, type Tr } from "./job";
 import { miterCutDeg, type ShopDs, type ShopEnd, type ShopModel, type ShopSeg } from "./model";
@@ -100,7 +101,8 @@ function partRow(x: ShopCtx, m: ShopModel, p: PartQty): MatRow {
     : part === "outlet" ? sw(t, "b.perDs")
     : part === "elbow" ? sw(t, "b.sched")
     : part === "ds" ? sw(t, "b.drops")
-    : part === "dsstick" ? sw(t, "b.stick", { ft: r.dsStickFt })
+    // #4190: the sticks buy the extension's pipe too — «10' sticks · incl. 4 ft for extension»
+    : part === "dsstick" ? [sw(t, "b.stick", { ft: r.dsStickFt }), ...(extInOf(p) > 0 ? [sw(t, "b.stickExt", { ft: Math.round(extInOf(p) / 6) / 2 })] : [])].join(" · ")
     : sw(t, "b.rules");
   // the app names a part by its properties (the estimate's own line); an end cap's hand is said after it
   const { side, ...named } = rest;
@@ -145,7 +147,7 @@ export function schedulesSheets(x: ShopCtx, m: ShopModel, first: number, of: num
   table(f, `1  ${SW(t, "s1")}`, cont, [{ x: X0, w: 1.0 }, { x: 1.9, w: 6.6 }, { x: X1, w: 1.5, align: "r" }], [SW(t, "h.seg"), SW(t, "h.desc"), SW(t, "h.length")], rows);
 
   if (m.ds.length) {
-    const dsRows: Row[] = m.ds.map((d) => ({ cells: [d.tag, sw(t, "loc", { s: d.seg.tag, d: lenText(d.fromEndIn, fmt) }), dsSizeText(d.size), elbowWord(t, d), offsetWord(t, d), d.dropIn === undefined ? tbd(t) : lenText(d.dropIn, fmt)] }));
+    const dsRows: Row[] = m.ds.map((d) => ({ cells: [d.tag, sw(t, "loc", { s: d.seg.tag, d: lenText(d.fromEndIn, fmt) }), dsSizeText(d.size), elbowWord(t, d), offsetWord(t, d), d.outlet ? "—" : d.dropIn === undefined ? tbd(t) : lenText(d.dropIn, fmt)] })); // #4160: an outlet only — dashes (no pipe)
     table(f, `2  ${SW(t, "s2")}`, cont, [{ x: X0, w: 0.7 }, { x: 1.55, w: 3.2 }, { x: 4.9, w: 1.0 }, { x: 6.0, w: 1.9 }, { x: 8.0, w: 1.1 }, { x: X1, w: 1.1, align: "r" }], [SW(t, "h.ds"), SW(t, "h.location"), SW(t, "h.size"), SW(t, "h.elbows"), SW(t, "h.offset"), SW(t, "h.drop")], dsRows);
     f.y += 0.22;
     const note = wrap(SW(t, "dsNote"), TH.sm, X1 - X0);

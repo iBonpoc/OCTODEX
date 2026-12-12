@@ -220,6 +220,12 @@ export function WindowsSection() {
       </Sheet>
       <Sheet visible={open === "fit"} onClose={close} title={t("ds.sheet.fit")}>
         <T v="body">{t("ds.sheet.body")}</T>
+        {/* DS §6.1 «L1 в шторке» (#4120): a card on the glass — surf, a hairline bd frame, no shadow (SheetGround) */}
+        <View testID="showcase-sheet-card">
+          <Card>
+            <T v="body">{`${t("ds.sheet.line")} 1`}</T>
+          </Card>
+        </View>
       </Sheet>
       <Sheet
         visible={open === "footer"}

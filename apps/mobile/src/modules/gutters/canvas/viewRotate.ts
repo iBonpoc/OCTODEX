@@ -230,6 +230,35 @@ export function northUp(v: ViewR, cx: number, cy: number): ViewR {
   return { ...r, rot: 0 };
 }
 
+/**
+ * #4161 (founder 10.12: «кнопка, которая выравнивает север, юг, запад, восток… я на неё нажимал, и оно постоянно чертеж крутило по
+ * кругу»): the next side up — the right angle after `r` COUNTER-clockwise on the screen, so the sides come to the top as the founder names
+ * them, N → E → S → W → N (leader's decision 11.12 by the design-review: clockwise brought them N → W → S → E). A view turned by fingers
+ * between two sides goes on to the next one that way. Not normalised: the view turns on, never back the short way; `normAngle` the result
+ * when it has come.
+ */
+export function nextQuarter(r: number): number {
+  "worklet";
+  return (Math.ceil(r / QUARTER - 1e-6) - 1) * QUARTER;
+}
+
+/**
+ * #4210: «север вверх» by a long press on the compass — the full turn nearest to `r`, so the view goes back the short way (never more than
+ * 180°, either way); `normAngle` of the result is 0. Not normalised, as `nextQuarter`: the needle turns from where it is.
+ */
+export function northTurn(r: number): number {
+  "worklet";
+  return r - normAngle(r);
+}
+
+export type SideUp = "n" | "e" | "s" | "w";
+/** the side of the drawing at the top of the screen for a view turned by `r` (the nearest right angle): a view turned counter-clockwise by
+ *  90° shows the east at the top */
+export function sideUp(r: number): SideUp {
+  const q = ((Math.round(normAngle(r) / QUARTER) % 4) + 4) % 4;
+  return (["n", "w", "s", "e"] as const)[q]!;
+}
+
 /** the view is turned (the «север вверх» button is shown only then) */
 export function isTurned(v: ViewR): boolean {
   "worklet";

@@ -148,7 +148,7 @@ export function PartsTemplates() {
           meta: [{ id: "vip", label: t("ds.proto.vip") }],
           amount: "$1,840.00",
           address: { text: "1420 Oak St, Austin", onPress: said(t("ds.proto.route")) },
-          labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }), edit: t("ds.proto.edit") },
+          labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
         actions={[
           { icon: "phone", label: t("ds.proto.call"), a11y: `${t("ds.proto.call")} ${DEMO[0]!.name}`, onPress: said(t("ds.proto.call")), testID: "tpl-object-call" },

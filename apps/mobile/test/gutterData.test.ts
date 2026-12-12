@@ -58,7 +58,7 @@ describe("unit:gutterData — the phone's slice", () => {
     d = withGutterData(d, putElement(E));
     d = withGutterData(d, putElement({ ...E, id: "e2" }));
     d = withGutterData(d, putElement({ ...E, attrs: { story: 2 } }));
-    expect(measurementOf(gutterData(d), "m1")?.elements.map((e) => [e.id, e.attrs.story])).toEqual([["e2", 1], ["e1", 2]]);
+    expect(measurementOf(gutterData(d), "m1")?.elements.map((e) => [e.id, e.attrs.story])).toEqual([["e1", 2], ["e2", 1]]); // #4230: e1 saved again keeps its place
     expect(gutterData(withGutterData(d, dropElement("e2"))).elements.map((e) => e.id)).toEqual(["e1"]);
     expect(gutterData(withGutterData(d, dropMeasurement("m1")))).toEqual({ measurements: [], elements: [] });
     expect(db.moduleData).toBeUndefined(); // the seed is not touched

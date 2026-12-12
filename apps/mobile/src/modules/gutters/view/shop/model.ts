@@ -55,6 +55,8 @@ export interface ShopDs {
   /** bent on site (#1973, the engine's `bendOf`): the bends — the elbows are not parts then */
   bends?: number;
   dropIn?: number;
+  /** an outlet only (#4160): no pipe — the tag is «O1» (its own count, canvas/partNo.ts), no elbows, offsets or drop (dashes) */
+  outlet?: true;
 }
 export interface ShopTag { tag: string; kind: "capL" | "capR" | "miter"; cornerKind?: FoundCorner["kind"]; angleDeg?: number; outward: number; inward: number; qty: number; /** of them cut on site from the gutter (the rest are parts of the estimate) */ cut: number }
 export interface ShopModel { chains: ShopChain[]; ds: ShopDs[]; tags: ShopTag[]; stories: number[] }
@@ -155,15 +157,23 @@ export function shopModel(d0: Drawing, storyFt?: number, corner: CornerChoice["m
   for (const t of tags) t.tag = t.kind === "capL" ? "A" : t.kind === "capR" ? "B" : String.fromCharCode(letter++);
   for (const s of all) for (const e of s.ends) e.tag = e.kind === "cap" ? (e.hand === "L" ? "A" : "B") : e.kind === "corner" ? tagOf("miter", e.cornerKind, e.angleDeg).tag : undefined;
 
-  // a downspout whose gutter is gone is not on the sheet; the rest are numbered in a row
-  const ds: ShopDs[] = d.downspouts.filter((x) => all.some((s) => s.id === x.runId)).map((x, i): ShopDs => {
+  // a downspout whose gutter is gone is not on the sheet; the rest are numbered in a row — the pipes «DS1…», an outlet only «O1…» (#4160)
+  let pipes = 0, outlets = 0;
+  const ds: ShopDs[] = d.downspouts.filter((x) => all.some((s) => s.id === x.runId)).map((x): ShopDs => {
     const seg = all.find((s) => s.id === x.runId)!;
     const along = Math.min(seg.lengthIn, Math.max(0, seg.forward ? x.atIn : seg.lengthIn - x.atIn));
     const t = along / (seg.lengthIn || 1);
     const drop = x.heightIn ?? (storyFt ? seg.story * storyFt * 12 : undefined);
+    const at: P = [seg.a[0] + (seg.b[0] - seg.a[0]) * t, seg.a[1] + (seg.b[1] - seg.a[1]) * t];
+    const fromEndIn = Math.min(along, seg.lengthIn - along);
+    if (x.outletOnly) {
+      const n = ++outlets;
+      return { n, tag: `O${n}`, seg, at, fromEndIn, size: String(x.size), color: x.color, material: x.material, outlet: true, elbows: [], offsets: [] };
+    }
+    const n = ++pipes;
     return {
-      n: i + 1, tag: `DS${i + 1}`, seg, at: [seg.a[0] + (seg.b[0] - seg.a[0]) * t, seg.a[1] + (seg.b[1] - seg.a[1]) * t],
-      fromEndIn: Math.min(along, seg.lengthIn - along), size: String(x.size), color: x.color, material: x.material,
+      n, tag: `DS${n}`, seg, at,
+      fromEndIn, size: String(x.size), color: x.color, material: x.material,
       elbows: (x.elbows ?? defaultElbowsFor(x, rules)).filter((e) => e.qty > 0),
       offsets: (x.offsets ?? defaultOffsetsFor(x, rules)).filter((o) => o.qty > 0),
       ...(bendOf(x) === "field" ? { bends: fieldBendOf(x, rules).bends } : {}),

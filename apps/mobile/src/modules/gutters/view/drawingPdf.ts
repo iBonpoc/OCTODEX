@@ -15,7 +15,7 @@ import type { Drawing } from "../geometry";
 import { blueprint } from "./blueprint";
 import { sheetSvg } from "@/features/docPages";
 import { dsLine, PART_WORDS, partQty, partView, sizeText } from "../prices";
-import { dsNumbers, dsTotals, partGroups, type MeasureSpec } from "./spec";
+import { bottomsText, dsNumbers, dsTotals, partGroups, type MeasureSpec } from "./spec";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 
@@ -76,11 +76,17 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
             // how many, the elbows, offsets and feet summed, the total length
             const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.material ? { material: g.material } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
             const what = [...v.props, `${dsNumbers(t, g.ns)} · ${partQty(t, { qty: String(g.ns.length), unit: "ea" }, fmt)}`].join(" · ");
-            const how = [dsLine(t, { shape: g.shape, ...(g.bent ? { bent: true } : {}), elbows: g.elbows, offsets: g.offsets }), ...g.bottoms.map((b) => `${PART_WORDS.has(b.kind) ? t(`mod.gutters.pr.p.${b.kind}` as DictKey) : word(t, `mod.gutters.attr.b.${b.kind}`, b.kind)} × ${b.qty}`)].filter(Boolean).join(" · ");
+            const how = [dsLine(t, { shape: g.shape, ...(g.bent ? { bent: true } : {}), elbows: g.elbows, offsets: g.offsets }), ...bottomsText((kind) => (PART_WORDS.has(kind) ? t(`mod.gutters.pr.p.${kind}` as DictKey) : word(t, `mod.gutters.attr.b.${kind}`, kind)), g.bottoms, fmt)].filter(Boolean).join(" · ");
             return `<tr><td><b>${esc(v.title)}</b><br>${esc(what)}</td><td>${esc(how)}</td><td class="r">${esc(len(g.lengthIn))}</td></tr>`;
           })
           .join("")}</table>`
       : `<p>${esc(t("mod.gutters.pdf.dsCount", { n: spec.ds.length }))}</p>`
+    : "";
+  // #4160: an outlet only — its own rows for the crew: «O1 · Outlet 2×3 · Gutter № 1», and in words that there is no pipe to put
+  const outlets = crew && spec.outlets.length
+    ? `<h2>${esc(t("mod.gutters.outlet.list"))}</h2><table>${spec.outlets
+        .map((o) => `<tr><td><b>${esc(t("mod.gutters.outlet.no", { n: o.n }))}</b> · ${esc(t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run }))}${o.screen ? ` · ${esc(t("mod.gutters.attr.outletScreen"))}` : ""}${o.splashOn ? ` · <b>${esc(t("mod.gutters.outlet.splashCrew", { n: o.splashOn }))}</b>` : ""}</td><td><b>${esc(t("mod.gutters.outlet.crew"))}</b></td></tr>`)
+        .join("")}</table>`
     : "";
   const partsTable = crew && spec.parts.length
     ? `<h2>${esc(t("mod.gutters.view.parts"))}</h2><table>${partGroups(t, spec.parts, fmt)
@@ -95,7 +101,7 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
     : "";
   const title = t(crew ? "mod.gutters.pdf.titleCrew" : "mod.gutters.pdf.title");
   const meta = [`${t("mod.gutters.pdf.date")}: ${x.date}`, x.who, x.address].filter(Boolean) as string[];
-  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${partsTable}`;
+  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${outlets}${partsTable}`;
   return docPage({ title, meta, footer: [title, x.company.name].filter(Boolean).join(" · "), company: x.company, body, opts: x.opts });
 }
 

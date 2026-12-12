@@ -10,7 +10,7 @@
  * - a technician opens the same review: the drawing and the list, no money — no total, no estimate action.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, backToCanvas, pressWhenStill, canEditDrawing, enableGutters } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, backToCanvas, pressWhenStill, canEditDrawing, enableGutters, DS_MARK } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click((x0 + x1) / 2, y + 3);
   await closeDsMenu(p);
-  await waitFor(async () => (await p.getByTestId("draw-svg").first().locator("circle").count()) >= 1, "a downspout");
+  await waitFor(async () => (await p.getByTestId("draw-svg").first().locator(DS_MARK).count()) >= 1, "a downspout");
   h.expect((await tid("draw-money").count()) === 0 && (await tid("draw-total").count()) === 0 && (await p.locator('[data-testid^="draw-estimate-"]').locator("visible=true").count()) === 0, "no total and no estimate button under the drawing (#700)");
   await tid("draw-done").waitFor({ timeout: 8000 });
   const mid = () => new URL(p.url()).searchParams.get("m");

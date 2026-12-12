@@ -30,5 +30,5 @@ export function summaryOf(d: Drawing, parts: readonly Pick<PartQty, "key" | "qty
   if (picked) return { kind: "selected", text: picked.text, dsIcon: picked.dsIcon, next };
   if (!d.runs.length) return null;
   if (!d.downspouts.length) return hideNext ? null : { kind: "nextDs", gutterFt: gutterFeet(d) };
-  return { kind: "total", gutterFt: gutterFeet(d), dsCount: d.downspouts.length, pipeFt: Math.round(pipeFeet(parts)) };
+  return { kind: "total", gutterFt: gutterFeet(d), dsCount: d.downspouts.filter((x) => !x.outletOnly).length /* #4160: an outlet only has no pipe */, pipeFt: Math.round(pipeFeet(parts)) };
 }

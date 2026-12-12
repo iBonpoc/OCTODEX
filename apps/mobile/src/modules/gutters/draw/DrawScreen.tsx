@@ -39,7 +39,9 @@ import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { fillStyle } from "@/ui/fill";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
-import { labelTurnDeg, toInner, toOuter, turned, turnPad } from "../canvas/outerTurn";
+import { fitTurned, hitsBox, labelTurnDeg, toInner, toOuter, turned, turnPad, type FitLabel, type ScreenBox } from "../canvas/outerTurn";
+import { fitLabels } from "../canvas/fitLabels";
+import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
@@ -52,17 +54,21 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
-import { type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
+import { runKindText as kindTextOf } from "./kindText";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 import { ghostChipAt } from "./ghostChip";
 import { haptics } from "@/ui/haptics";
 import { SAVE_ICON, markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
-import { AttrBody, CornerMethodPick, DsAttrsView, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
+import { partNos } from "../canvas/partNo";
+import { numberMissing, withSeq } from "../canvas/seq";
+import { outletNowhere, splashBelow } from "../canvas/water";
+import { AttrBody, CornerMethodPick, DsAttrsView, DsKindPage, RunAttrsView, RunKindPage, WinButtons, type RunCorner } from "./AttrPanel";
 import { QuickLength } from "./LengthBody";
 import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winDraft";
 import { useConfirm } from "@/ui/confirmDialog";
@@ -87,7 +93,7 @@ import { clientLangOf, deleteBlock, estimateAction, estimateOfMeasurement, estim
 import { DeleteMeasurementSheet, NO_ESTIMATES } from "../view/DeleteMeasurementSheet";
 import type { ModuleEstimateStore } from "@/modules/registry";
 import { tFor } from "@/i18n/translate";
-import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type FoundCorner, type P } from "../geometry";
+import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff, runEnds, runLengthIn, toMeasurement, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import { localUndo, type GuardedUndo } from "@/data/undo";
 import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
@@ -264,7 +270,14 @@ function DrawCanvas() {
   }, [canSave, settings]);
   const [askDraft, setAskDraft] = useState<NewDefaults | null>(null);
 
-  const [drawing, setDrawing] = useState<Drawing>(EMPTY);
+  const [drawing, setDrawingRaw] = useState<Drawing>(EMPTY);
+  /** #4230 Б: every drawing the canvas shows has its parts numbered — a new part gets the next ordinal, a part brought back keeps its own,
+   *  in the parts' order (canvas/seq.ts); the numbered drawing is returned for `cur` */
+  const setDrawing = useCallback((next: Drawing): Drawing => {
+    const n = withSeq(next, cur.current.drawing);
+    setDrawingRaw(n);
+    return n;
+  }, []);
   const [hist, setHist] = useState<History>({ past: [], future: [] });
   const histRef = useRef(hist);
   histRef.current = hist;
@@ -337,6 +350,8 @@ function DrawCanvas() {
   const [cornerSheet, setCornerSheet] = useState<string | null>(null);
   /** «Проверка чертежа» (spec 79 §5.2); `?checks=1` (the review's «Показать») opens it with the canvas */
   const [checksOpen, setChecksOpen] = useState(false);
+  // #4189: a downspout whose window opens once «Проверка чертежа» has gone (its bottom has no length — the field is there)
+  const dsAfterChecks = useRef<string | null>(null);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
   /** the gutters whose face was just flipped from the end cap's window (#3830 п.4): lit for `blinkSteps × blinkStepMs` (0.5 s) */
@@ -413,10 +428,41 @@ function DrawCanvas() {
     return [(q.x - live.tx.value) / k, (q.y - live.ty.value) / k];
   };
   /** «Север вверх» (spec 33 П39): back to 0° about the canvas's centre — the point at the centre stays (no shift is needed) */
-  const northUp = () => {
-    live.r.value = withTiming(0, { duration: reduce ? 0 : motion.durBase });
-    setTurnRad(0);
+  /** #4161 (founder 10.12: «я на неё нажимал, и оно… крутило чертеж по кругу»; leader's decisions 11.12 by the design- and crm-review): the
+   *  compass turns the view on to the next side, counter-clockwise (N → E → S → W at the top) — four presses bring north up again; the whole
+   *  drawing is fitted into the turned canvas (about the canvas's centre it left the screen), a tick, the toast names the side at the top.
+   *  Only the view turns: the drawing, its L / R and every PDF stay as they are */
+  const turnNext = () => turnTo(nextQuarter(live.r.value));
+  /** #4210 (Maps: a tap on its compass is north at once): a long press on the compass — north up, the short way; one press of «ещё раз» not
+   *  needed. North already up — the view stays, the tick and the toast still say it */
+  const turnNorth = () => turnTo(northTurn(live.r.value), true);
+  const turnTo = (to: number, long = false) => {
+    const end = normAngle(to) || 0; // a full round gives −0: north is 0
+    const { drawing: d, size: s } = cur.current;
+    const moves = (normAngle(live.r.value) || 0) !== end;
+    if (moves && s.w > 0 && d.runs.length) {
+      touched.current = true; // the person's view now: it does not fit itself back unturned
+      // room for the labels, which stay level on a turned canvas (both reviewers 11.12: «№ 1 · 34′ 11″» beside an upright gutter was
+      // cut by the edge): each label counted where it stands — its point, its offset, its box (#4243: the widest one on every side made
+      // north up on 390 half the size of the opening's fit) — inside the canvas's own insets
+      const pts = d.runs.flatMap((r) => [r.a, r.b]), ls = scene ? fitLabels(scene, d, viewNow, { th: end, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
+      setView(clearOfCompass((m) => fitTurned(pts, s, m, end, ls), pts, end, s));
+    }
+    if (moves) {
+      live.r.value = withTiming(to, { duration: reduce ? 0 : motion.durBase }, (done) => {
+        if (done) live.r.value = end;
+      });
+      setTurnRad(end);
+    }
+    // a long press is felt when it fires, as every long press (DS §15.6 «Действие по долгому нажатию»); a press — the light tick
+    if (long) haptics.medium();
+    else haptics.selection();
+    // one toast for a series of presses (both reviewers 11.12: three «Сверху: …» stacked over the drawing) — the next press takes it over
+    const prev = turnToast.current;
+    turnToast.current = toast.show(t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(end)}`) }), undefined, prev !== null && toast.showing(prev) ? { grow: prev } : undefined);
   };
+  /** the toast of the compass's last press (#4161): the next press takes it over instead of stacking another */
+  const turnToast = useRef<number | null>(null);
 
   // the latest values for gesture callbacks and the delayed save
   const cur = useRef({ drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide });
@@ -447,7 +493,8 @@ function DrawCanvas() {
         // an old drawing may have a gutter lying on another (#1256): cleaned once, here, keeping the one with the smallest id; the write
         // below is a real change, so an estimate made of this drawing says «Чертёж изменён» (#1314 review); «Отменить» puts it back
         const clean = withoutDuplicates(d);
-        setDrawing(clean);
+        // #4230 Б: an old drawing is numbered in the order this phone shows it — written with its first real edit only (canvas/draftStore.ts)
+        setDrawingRaw(numberMissing(clean));
         // read-only (or the module off): nothing is written, so nothing is said — the toast would come at every opening (director, 13.11)
         if (clean !== d && cur.current.canSave) {
           later.current();
@@ -476,7 +523,45 @@ function DrawCanvas() {
     const e = (x: number) => (x > 0 ? x + space[4] : 0);
     return { t: e(c.t) + g, r: e(c.r) + g, b: e(c.b) + g, l: e(c.l) + g };
   }, []);
-  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => fitView(d.runs.flatMap((r) => [r.a, r.b]), s, freeInsets()), [freeInsets]);
+  /** #4244: where the compass stands on the canvas (its own layout, screen px; none — not shown yet) */
+  const [compassAt, setCompassAt] = useState<ScreenBox | null>(null);
+  /** a fit kept clear of the compass (#4244): done as always, and again with the top lower only when a line comes into its corner — the
+   *  corner has the margin the header has (a cover + space[4], + the labels' room space[8], `freeInsets`), so the labels by a line are
+   *  kept off it too; an empty corner costs nothing. The lines, not the labels' boxes: after a turn the labels are laid out again, and their
+   *  places from before the turn put «AAA» into an empty corner (design-review #4244, 390) */
+  const clearOfCompass = useCallback(
+    (made: (m: Insets) => PlanView, pts: readonly (readonly [number, number])[], th: number, s: { w: number; h: number }): PlanView => {
+      const labels: readonly FitLabel[] = [];
+      const m = freeInsets();
+      const v = made(m);
+      if (!compassAt || !pts.length) return v;
+      const g = space[4] + space[8];
+      const corner = { x0: compassAt.x0 - g, y0: 0, x1: s.w, y1: compassAt.y1 + g };
+      if (!hitsBox(pts, labels, v, th, s, corner)) return v;
+      // the least top margin that leaves the corner empty (design-review #4244: all of the compass's height cost 820 a tenth of the size
+      // where the drawing reached in by 3 px) — by halving, below the compass at most
+      const top = Math.max(m.t, compassAt.y1 + g);
+      let lo = m.t, hi = top;
+      for (let i = 0; i < 12 && hi - lo > 1; i++) {
+        const mid = (lo + hi) / 2;
+        if (hitsBox(pts, labels, made({ ...m, t: mid }), th, s, corner)) lo = mid;
+        else hi = mid;
+      }
+      return made({ ...m, t: hi });
+    },
+    [freeInsets, compassAt],
+  );
+  /** #4248: the scene the fit counts the labels by (set below, with the canvas's own label options) */
+  const fitSceneRef = useRef<((d: Drawing, v: PlanView, s: { w: number; h: number }) => Scene) | null>(null);
+  const fit = useCallback((d: Drawing, s: { w: number; h: number }) => {
+    const pts = d.runs.flatMap((r) => [r.a, r.b]);
+    // room for each length and downspout word where it wants to stand — outside from the house (#4248: by the edge a vertical gutter's
+    // length went to the house side); the labels are counted once, at the plain fit: their offsets are px, the same at any scale
+    const v0 = fitView(pts, s, freeInsets());
+    const sc = d.runs.length ? fitSceneRef.current?.(d, v0, s) : undefined;
+    const ls = sc ? fitLabels(sc, d, v0, { th: 0, gap: dt.labelGap, dsPad: DS_MARK_R }) : [];
+    return clearOfCompass((m) => (ls.length ? fitTurned(pts, s, m, 0, ls) : fitView(pts, s, m)), pts, 0, s);
+  }, [clearOfCompass, freeInsets]);
 
   const later = useRef<() => void>(() => {});
   // #1912: «Обновить» must not reload under a stroke or an unwritten change: while one lasts, this screen is a sheet with unsaved work
@@ -549,11 +634,11 @@ function DrawCanvas() {
         setWin(null);
         setHist(pushHistory(winSave(w, prev, histRef.current), prev));
       } else setHist((h) => pushHistory(h, prev));
-      setDrawing(next);
+      const shown = setDrawing(next);
       // written at once, not a second later (founder 09.11: «отвлёкся, смахнул, обновилось — чертёж пропал»; e2e 213):
       // the drawing goes into the phone's copy of the data on every finished edit, and the address names the
       // measurement now — a reload, an update or a killed app opens this one, not a new empty one
-      cur.current = { ...cur.current, drawing: next };
+      cur.current = { ...cur.current, drawing: shown };
       nameIt();
       flush();
     },
@@ -861,7 +946,9 @@ function DrawCanvas() {
       // a tap on a label opens what it says (founder 09.11): a length → its length, a corner → the corner, the
       // fittings word over a downspout → its menu
       const [ex, ey] = pt(e);
-      const lab = cur.current.canSave ? sceneRef.current?.labels.find((l) => Math.abs(ex - l.x) <= l.w / 2 && Math.abs(ey - l.y) <= l.h / 2) : undefined;
+      // (a label is level on the SCREEN: the finger is measured from its centre turned with the layer, #4246)
+      const th = live.r.value;
+      const lab = cur.current.canSave ? sceneRef.current?.labels.find((l) => { const q = th ? toOuter(th, l.x, l.y, ex, ey) : { x: ex, y: ey }; return Math.abs(q.x - l.x) <= l.w / 2 && Math.abs(q.y - l.y) <= l.h / 2; }) : undefined;
       // (the lift of a drag is a tap on the spot on the web: it opens no label it ended over — a downspout dragged under its own word, spec 170)
       if ((lab?.id.startsWith("len:") || lab?.id.startsWith("ds:")) && liftTap.current) return;
       if (lab?.id.startsWith("len:")) {
@@ -979,6 +1066,8 @@ function DrawCanvas() {
             elbowRules,
             view,
             viewport: size,
+            turn: turnRad, // #4246: the labels are laid out where the turned screen shows them
+            apart: space[4], // #4248: «AAA» beside a length never reads as one label
             fontSize: LABEL_FONT,
             padX: space[1],
             gap: dt.labelGap,
@@ -989,7 +1078,10 @@ function DrawCanvas() {
             lenWithStory: true,
             dsPad: DS_MARK_R,
             dsText: (n) => t("mod.gutters.ds", { n }),
+            outletText: (n) => t("mod.gutters.outlet.no", { n }),
             storyText: (n) => t("mod.gutters.story", { n }),
+            // #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): every gutter says its number
+            runText: (n, len) => t("mod.gutters.runLen", { n, len }),
             // only the angle between the walls, «135°» (founder 12.11, #1275): no «наруж./внутр./эркер» on the canvas; the kind and the guard are in the corner's sheet
             cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`,
             faceOff: dt.runW * 2,
@@ -998,9 +1090,11 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules],
+    [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules],
   );
   sceneRef.current = scene;
+  // #4248: the same labels for the fit — no pick, no lift, no blink (the fit is of the drawing, not of what is in the hand)
+  fitSceneRef.current = (d, v, s) => buildScene(d, { fmt: ch.lenFormat, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], gap: dt.labelGap, apart: space[4], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, faceOff: dt.runW * 2, layers });
 
 
   const sel = selected ? drawing.runs.find((r) => r.id === selected) ?? drawing.downspouts.find((s) => s.id === selected) : undefined;
@@ -1009,6 +1103,8 @@ function DrawCanvas() {
   const capPicked = !!sel && "a" in sel && !!pickedEnd && pickedEnd.id === sel.id && hasCap(drawing, pickedEnd.id, pickedEnd.end);
   // a picked corner (#3066): «Corner · Outside · 90°» — the part's name and its kind as the supplier says them (#2979)
   const pickedC = pickedCorner ? scene?.corners.find((k) => k.id === pickedCorner) : undefined;
+  // #4159: one count of the parts' numbers — the canvas, the windows, the chip below and the PDF say the same (canvas/partNo.ts)
+  const nos = useMemo(() => partNos(drawing), [drawing]);
   const selText = pickedC
     ? t("mod.gutters.draw.selCorner", { kind: t(`mod.gutters.attr.ck.${pickedC.kind}`), deg: pickedC.angleDeg })
     : !sel
@@ -1016,10 +1112,13 @@ function DrawCanvas() {
     : capPicked
       ? t("mod.gutters.draw.selCap")
       : "a" in sel
-      ? t(many ? "mod.gutters.draw.selRun" : "mod.gutters.draw.selRunOne", { len: fmtLen(runLengthIn(sel), ch.lenFormat), n: storyOf(sel.attrs.story) })
-      : t(many ? "mod.gutters.draw.selDsKind" : "mod.gutters.draw.selDsKindOne", { kind: t(`mod.gutters.attr.kind.${dsKindOf(sel.shape, sel.dsStyle).key}`).replace("\n", " "), size: dsSizeText(sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) });
+      ? t(many ? "mod.gutters.draw.selRun" : "mod.gutters.draw.selRunOne", { no: nos.run.get(sel.id) ?? 1, len: fmtLen(runLengthIn(sel), ch.lenFormat), n: storyOf(sel.attrs.story) })
+      : sel.outletOnly
+      // #4160: an outlet only — «Outlet № 1 · 2×3», its own count; no kind (the pipe's kind is not there)
+      ? t(many ? "mod.gutters.outlet.sel" : "mod.gutters.outlet.selOne", { no: nos.outlet.get(sel.id) ?? 1, size: dsSizeText(sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) })
+      : t(many ? "mod.gutters.draw.selDsKind" : "mod.gutters.draw.selDsKindOne", { no: nos.ds.get(sel.id) ?? 1, kind: t(`mod.gutters.attr.kind.${dsKindOf(sel.shape, sel.dsStyle).key}`).replace("\n", " "), size: dsSizeText(sel.size), n: storyOf(drawing.runs.find((r) => r.id === sel.runId)?.attrs.story) });
   /** the picked downspout's kind icon on the bottom bar (#929): the kind seen at a glance, no colour */
-  const selDsIcon = pickedC ? (pickedC.kind === "in" ? "cornerIn" : "cornerOut") : sel && !("a" in sel) ? dsKindOf(sel.shape, sel.dsStyle).icon : null;
+  const selDsIcon = pickedC ? (pickedC.kind === "in" ? "cornerIn" : "cornerOut") : sel && !("a" in sel) ? (sel.outletOnly ? "outlet" : dsKindOf(sel.shape, sel.dsStyle).icon) : null;
 
   // the attribute panel (П21.8): every choice shows on the canvas at once; the window's choices are one draft (DS §7.3, winDraft.ts) —
   // «Сохранить» keeps them as one step of «Назад», «Закрыть» with edits asks «Сохранить изменения?»
@@ -1062,8 +1161,7 @@ function DrawCanvas() {
     setWin(null);
     if (!back) return;
     setHist(back.hist);
-    setDrawing(back.drawing);
-    cur.current = { ...cur.current, drawing: back.drawing };
+    cur.current = { ...cur.current, drawing: setDrawing(back.drawing) };
     flush();
   };
   const winEdited = useMemo(() => winDirty(winDraft, drawing), [winDraft, drawing]);
@@ -1184,25 +1282,36 @@ function DrawCanvas() {
     ) : null;
   const photoN = m ? photosOf(store.db, m.id).length : 0;
   const mPhotos = m && mStored && (canSave || has()) ? <MeasurePhotos measurementId={m.id} testID="draw-photos" onRemoved={() => setPhotoSheet(false)} readOnly={!canSave} /> : null;
-  // spec 72 (#3300): one window per kind of part — its title in the sheet's head on the phone, on top of the side column wider
+  // spec 72 (#3300): one window per kind of part — its title in the sheet's head on the phone, on top of the side column wider;
+  // #4159: the numbers are the canvas's and the PDF's (canvas/partNo.ts)
   const selWin = !sel ? null : "a" in sel
-    ? partWindowFor("run", "part", { n: drawing.runs.findIndex((r) => r.id === sel.id) + 1 })
-    : partWindowFor("ds", "part", { n: drawing.downspouts.findIndex((d) => d.id === sel.id) + 1 });
+    ? partWindowFor("run", "part", { n: nos.run.get(sel.id) ?? 1 })
+    : sel.outletOnly
+    ? partWindowFor("ds", "part", { n: nos.outlet.get(sel.id) ?? 1, outlet: true }) // #4160: «Outlet № 1», the outlets' own count
+    : partWindowFor("ds", "part", { n: nos.ds.get(sel.id) ?? 1 });
   // #4155 (founder 10.12: «сверху, где написано, допустим, gutter 1, должно быть написано, какой это стиль гаттера… и размер»): a gutter's
   // window is titled by its kind — «K-Style 5″»; «Gutter N» stays on the canvas and in the estimate
-  const selTitle = sel && "a" in sel
-    ? (sel.attrs.size ? t("mod.gutters.win.runKind", { p: t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`), s: sel.attrs.size }) : t(`mod.gutters.attr.p.${sel.attrs.profile as GutterProfile}`))
-    : selWin ? partTitleText(t, selWin) : undefined;
+  const runKindText = (r: DrawnRun) => kindTextOf(t, r.attrs); // #4177: one function with the drawing's checks (`draw/kindText.ts`)
+  const selTitle = sel && "a" in sel ? runKindText(sel) : selWin ? partTitleText(t, selWin) : undefined;
+  // #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): under a downspout's title — its gutter as the
+  // canvas says it: the number, the kind, the length (design-review #4159: one thing in the title, its gutter in the line under it)
+  const selRun = sel && !("a" in sel) ? drawing.runs.find((r) => r.id === sel.runId) : undefined;
+  // #4160: an outlet only — «Gutter № 1 · K-Style 5″ · без downspout» (the gutter it is cut in, and that there is no pipe)
+  const dsOnRun = !selRun ? undefined
+    : sel && !("a" in sel) && sel.outletOnly ? t("mod.gutters.outlet.on", { n: nos.run.get(selRun.id) ?? 1, kind: runKindText(selRun) })
+    : t("mod.gutters.win.dsOn", { n: nos.run.get(selRun.id) ?? 1, kind: runKindText(selRun), len: fmtLen(runLengthIn(selRun), ch.lenFormat) });
   // #4154: the page «Вид gutter» of the picked line (behind «Сменить вид ›»): «‹ Назад» goes back to the window, the draft stays
   const [kindPage0, setKindPage] = useState(false);
   // the page is left when the pick changes or the window closes (code-review #4154 №1: on 390 «Закрыть» / ✕ / «Сохранить» keep the pick —
   // the window opened again must open on itself, not on the page); a downspout picked never shows it, not even for a frame (№3)
   useEffect(() => setKindPage(false), [selected, sheet]);
-  const kindPage = kindPage0 && !!sel && "a" in sel;
-  const kindTitle = t("mod.gutters.win.kindTitle");
+  // #4158: a downspout has its page «Вид downspout» too (its kind and size behind «Сменить вид ›»); the short window right after it is
+  // set down (`dsBrief`) has none
+  const kindPage = kindPage0 && !!sel && ("a" in sel || dsBrief !== sel.id);
+  const kindTitle = t(sel && !("a" in sel) ? "mod.gutters.win.kindTitleDs" : "mod.gutters.win.kindTitle");
   const attrs = !sel ? null : (
     <>
-      {"a" in sel && kindPage ? (
+      {kindPage ? (
         <>
           {/* 820/1280: the column has no sheet head — the page's own «‹ Назад» and title on top of it (design-review #4154 №4) */}
           {wide ? (
@@ -1211,10 +1320,11 @@ function DrawCanvas() {
               <T v="heading" w="semibold">{kindTitle}</T>
             </View>
           ) : null}
-          <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} />
+          {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} />}
-      {canSave && !kindPage ? (
+      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
+      {/* #4160: an outlet only is not a kind of downspout for the next ones («Новые — так же» does not carry `outletOnly`) */}
+      {canSave && !kindPage && ("a" in sel || !sel.outletOnly) ? (
         <ToggleRow
           testID="attr-also-new"
           label={t("mod.gutters.draw.alsoNew")}
@@ -1352,6 +1462,24 @@ function DrawCanvas() {
     setFaceFlash(flippedRuns(before.runs, next.runs, houseSides(before), houseSides(next)));
     const side = run ? capSide(end, houseSides(next)(run)) : "L";
     toast.show(t("mod.gutters.draw.faceFlipped", { s: side }), localUndo(() => { const now = cur.current.drawing; commit(flipFace(now, id), now, true); }));
+  };
+  /** #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?… через аутлет вода перетекает в нижний гаттерс»): «Убрать downspout,
+   *  оставить outlet» / «Поставить downspout» of a downspout's window — an action, as «Удалить End Cap»: what the window changed before stays
+   *  (DS §7.3), the window closes, the toast «Вернуть» 5 s puts the downspout back as it was (rule 5). Changed by hand it is no more `auto`
+   *  (setDsAttrs): the program would take an automatic one away or move it (autoDs.ts) */
+  const outletNow = (id: string) => {
+    if (winRef.current) saveWin();
+    setSheet(false);
+    const before = cur.current.drawing;
+    const was = before.downspouts.find((x) => x.id === id);
+    if (!was) return;
+    const next = setDsAttrs(before, id, { outletOnly: was.outletOnly ? undefined : true }, cur.current.ch);
+    if (next === before) return;
+    commit(next, before);
+    toast.show(t(was.outletOnly ? "mod.gutters.outlet.unmade" : "mod.gutters.outlet.made"), localUndo(() => {
+      const now = cur.current.drawing;
+      if (now.downspouts.some((x) => x.id === id)) commit({ ...now, downspouts: now.downspouts.map((x) => (x.id === id ? was : x)) }, now, true);
+    }));
   };
   const capNow = (id: string, end: 0 | 1, off: boolean) => {
     if (winRef.current) saveWin();
@@ -1765,23 +1893,45 @@ function DrawCanvas() {
   const settledParts = useMemo(() => (settled.runs.length ? computeGutterParts(toMeasurement(settled, { method: rules.corner }), rules.over).parts : []), [settled, rules]);
   const noPrice = useMemo(() => canvasNoPrice(store.role, settledParts.length ? measurementTotal(settledParts, store.db.catalog).noPrice : 0), [store.role, settledParts, store.db.catalog]);
   const checksN = checksCount(hints.length, noPrice);
+  // #4212 «Соединить углом»: the picked gutter has «Концы почти сходятся» (not kept) and its ends can meet in a corner — the chip under it
+  const joinable = useMemo(() => {
+    if (!selected || !canSave) return null;
+    for (const h of hints) {
+      if (h.code !== "near_corner" || !h.ends || !h.runIds.includes(selected)) continue;
+      const ids = [h.runIds[0]!, h.runIds[1]!] as const, ends = [h.ends[0], h.ends[1]] as const;
+      if (joinEnds(drawing, ids, ends)) return { ids, ends, other: nos.run.get(ids[0] === selected ? ids[1] : ids[0]) ?? 0 };
+    }
+    return null;
+  }, [selected, canSave, hints, drawing, nos]);
+  /** the two ends go to their corner: one step of «Назад»; «Вернуть» puts the whole drawing back (and so the estimate's corner) */
+  const joinNow = () => {
+    if (!joinable) return;
+    const before = cur.current.drawing;
+    const j = joinEnds(before, joinable.ids, joinable.ends);
+    if (!j) return;
+    commit(j);
+    toast.show(t("mod.gutters.check.joinDone"), localUndo(() => commit(before, cur.current.drawing, true)));
+  };
   const showChecks = canSave && !gripping && !ghost && checksN > 0;
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
   // an end and a corner are taken, with any tool (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
+  // #4238: not while the length window of a gutter just drawn is open (or going on to the gutter's whole window, «Ещё свойства ›») — under
+  // it the bubble is unseen, and the window's «Применить» with a typed length took it away with its commit before it was ever seen; it comes
+  // once the window is closed
   const movedHint = useRef(false);
   useEffect(() => {
-    if (movedHint.current || !canSave || !selected || !drawing.runs.some((r) => r.id === selected)) return;
+    if (movedHint.current || !canSave || !selected || quickRun || moreAfter.current || !drawing.runs.some((r) => r.id === selected)) return;
     movedHint.current = true;
     setHint("move");
-  }, [selected, canSave, drawing.runs]);
+  }, [selected, canSave, drawing.runs, quickRun]);
   // a mouse draws «мышью», not «пальцем» (#2195 п.3): the pointer of the web page, a phone and a tablet app are fingers
   const fine = useMemo(() => finePointer(), []);
   // «Как рисовать» speaks to the device (#4097): a phone — fingers only; the tablet app — fingers and its trackpad or mouse; a computer — the mouse
   const helpDev = useMemo(() => { const sc = Dimensions.get("screen"); return helpDevice({ os: Platform.OS, isPad: (Platform as { isPad?: boolean }).isPad, w: sc.width, h: sc.height, fine }); }, [fine]);
   const hintText = hint && !(hint === "line" && !drawing.runs.length) ? t(hint === "line" && fine ? "mod.gutters.draw.hint.lineMouse" : `mod.gutters.draw.hint.${hint}`) : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
-  // #4028: from the drawing as the finger left it (spec 79 С7), and «Так задумано» ones left out (`shortChains`)
+  // #4028: from the drawing as the finger left it (spec 79 С7), and the ones marked «Всё верно» left out (`shortChains`)
   const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn) : []), [canSave, autoDs, settled]);
   const shortRun = short[0] ? settled.runs.filter((r) => short[0]!.runIds.includes(r.id)).sort((u, v) => runLengthIn(v) - runLengthIn(u))[0] : undefined;
   // #4028 (founder 09.12: «когда Gutters удаляешь, появляется вот такое уведомление» — with the toast «Удалено · Вернуть» at once): a
@@ -1801,7 +1951,7 @@ function DrawCanvas() {
     quietTimer.current = setTimeout(() => setShortQuiet(false), motion.toastUndoMs);
   }, [short, settled]);
   useEffect(() => () => { if (quietTimer.current) clearTimeout(quietTimer.current); }, []);
-  /** «Так задумано» (#4028: «может быть, там старый даунспот… или не нужно его ставить»): kept on the chain's gutter, one step of «Назад»,
+  /** «Всё верно» (#4163, was «Так задумано»; #4028: «может быть, там старый даунспот… или не нужно его ставить»): kept on the chain's gutter, one step of «Назад»,
    *  «Вернуть» on the toast for 5 s (rule 5) — the same as on «Проверка чертежа» */
   const keepShort = () => {
     const before = cur.current.drawing;
@@ -2097,6 +2247,15 @@ function DrawCanvas() {
             ) : null}
             </View>
 
+            {/* #4212: «Соединить углом» under the picked gutter whose ends almost meet another's (the hint's row shows the place and picks it) */}
+            {summary?.kind === "selected" && joinable && !flat ? (
+              <Press testID="draw-join" onPress={joinNow} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.join", { n: joinable.other })} style={SUMMARY_CHIP(c)}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                  <Icon name="cornerOut" s={sizes.iconSm} color={c.ink} />
+                  <T v="caption" w="semibold">{t("mod.gutters.check.join", { n: joinable.other })}</T>
+                </View>
+              </Press>
+            ) : null}
             {/* a picked one hides nothing: «Дальше: водостоки» stays under it until the first downspout is there (founder 12.11) */}
             {summary?.kind === "selected" && summary.next !== null && !flat && canSave ? (
               <Press testID="draw-summary-next" onPress={() => pick("ds")} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.draw.nextDs")} style={SUMMARY_CHIP(c)}>
@@ -2113,13 +2272,25 @@ function DrawCanvas() {
         {row || at === "top" ? null : <View pointerEvents="box-none" style={{ alignItems: grow ? "stretch" : "center" }}>{tools}</View>}
       </View>
 
-      {/* «Север вверх» (#2988, spec 33 П39): only while the view is turned — one press brings it back to 0°. On the canvas, in the top right
+      {/* The compass (#2988, spec 33 П39): shown whenever there is a drawing; a press — the next side up (#4161), a long press — north up at once
+          (#4210; VoiceOver: the action «Север вверх», the side on top is its value). On the canvas, in the top right
           corner under the header, as the compass in Maps: in the header it took the room of «Привязать» («При…» at 390, review of #3014).
           A compass (#4101, founder 10.12: «должен быть компас. Такой, как в картах»): its needle turns with the view (`live.r`, the same
           value that turns the layer) and points to the drawing's north */}
-      {turned(turnRad) ? (
-        <View pointerEvents="box-none" style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
-          <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.northUp")} onPress={northUp} /></View>
+      {drawing.runs.length ? (
+        <View pointerEvents="box-none" onLayout={(e) => { const l = e.nativeEvent.layout; setCompassAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }} style={{ position: "absolute", top: lay.current.header + space[2], right: ins.right + space[3] + panelSide }}>
+          <View testID="draw-north"><IconButton
+            icon="compass"
+            iconTurn={live.r}
+            label={t("mod.gutters.draw.turn")}
+            accessibilityValue={{ text: t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(turnRad)}`) }) }}
+            accessibilityHint={(normAngle(turnRad) || 0) === 0 ? undefined : t("mod.gutters.draw.northUpHint")}
+            // its own name (not «longpress»): VoiceOver puts it in the rotor's «Действия» (design-review #4210); hidden while north is up (DS Б5)
+            accessibilityActions={(normAngle(turnRad) || 0) === 0 ? undefined : [{ name: "northUp", label: t("mod.gutters.draw.northUp") }]}
+            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === "northUp") turnNorth(); }}
+            onPress={turnNext}
+            onLongPress={turnNorth}
+          /></View>
         </View>
       ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
@@ -2200,10 +2371,34 @@ function DrawCanvas() {
         }}
         drawing={drawing}
         fmt={ch.lenFormat}
-        onClose={() => setChecksOpen(false)}
+        onClose={() => { dsAfterChecks.current = null; setChecksOpen(false); }}
+        onExited={() => {
+          const id = dsAfterChecks.current;
+          dsAfterChecks.current = null;
+          // picked something else meanwhile: the person's wish is no longer this window
+          if (id && cur.current.selected === id) { setDsBrief(null); setSheet(true); }
+        }}
         // the place on the canvas: its gutter picked (a downspout off every gutter has no place — the sheet only closes)
         onGo={(h: DrawingHint) => {
           setChecksOpen(false);
+          // #4189 (design / crm review 11.12): a bottom with no length — the downspout itself picked, brought into sight and its window
+          // opened on the length's field once the sheet has gone (2 presses to fix instead of 4)
+          // #4197 PR-2a: an outlet with nowhere for its water — the same: the outlet picked, its window («Поставить downspout») after the sheet
+          if ((h.code === "ds_bottom_no_len" || h.code === "outlet_nowhere") && h.downspoutId) {
+            const d = cur.current.drawing;
+            const x = d.downspouts.find((y) => y.id === h.downspoutId);
+            const r = x && d.runs.find((y) => y.id === x.runId);
+            if (!x || !r) return;
+            setSelected(x.id);
+            dsAfterChecks.current = x.id;
+            const t = Math.min(1, Math.max(0, x.atIn / (runLengthIn(r) || 1)));
+            const v = cur.current.view;
+            if (v && cur.current.size.w) {
+              const next = showPlace(v, [[r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t]], cur.current.size, freeInsets());
+              if (next !== v) onTouchView(next);
+            }
+            return;
+          }
           if (h.runIds[0]) setSelected(h.runIds[0]);
           // #4162 (founder 10.12: «Мне ж чертёж весь придется искать?»): the place is brought into sight — its gutters (two almost-meeting
           // ends: those ends) — at the person's scale; already seen — nothing moves
@@ -2218,7 +2413,7 @@ function DrawCanvas() {
             if (next !== v) onTouchView(next);
           }
         }}
-        // «Так задумано»: kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
+        // «Всё верно» (#4163): kept in the drawing (one step of «Назад»), «Вернуть» on the toast for 5 s (rule 5)
         onKeep={(h: DrawingHint) => {
           const before = cur.current.drawing;
           const kept = markOk(before, h);

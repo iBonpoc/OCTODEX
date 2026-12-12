@@ -27,11 +27,12 @@ exports.run = async (h) => {
   h.expect((await callRow.count()) === 1, "it is in «Звонки», «Поговорили»");
   await h.expectText(/Booked for Monday/, "with its note");
 
-  // a client without people (an old one): the app makes up a «main» person — it is never sent as the call's person
+  // a client without people (an old one): the app makes up a «main» person — it is never sent as the call's person;
+  // and without an email (#3230: the demo's David has one now — the spec takes it away for «Почта» dimmed below)
   await p.evaluate(() => {
     const k = "octo.db.v5";
     const s = JSON.parse(localStorage.getItem(k));
-    s.db.customers = s.db.customers.map((c) => (c.id === "c2" ? { ...c, people: undefined } : c));
+    s.db.customers = s.db.customers.map((c) => (c.id === "c2" ? { ...c, people: undefined, email: undefined } : c));
     localStorage.setItem(k, JSON.stringify(s));
   });
   await h.go("/client/c2");
