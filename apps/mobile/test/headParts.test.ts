@@ -16,6 +16,12 @@ describe("ContactRow rule (DS §12.13 часть 3)", () => {
     expect(kinds(contactRowActions(full, "ios", { kind: "document", route: false }))).toEqual(["call", "sms"]);
     expect(kinds(contactRowActions({ ...full, addr: null }, "ios", { kind: "document" }))).toEqual(["call", "sms"]);
   });
+  it("#4259 PR6 `mail`: no phone — the mail circle first, then the route; with a phone the mail stays in «⌄»", () => {
+    expect(kinds(contactRowActions({ ...full, phone: null }, "ios", { kind: "person", mail: true }))).toEqual(["email", "map"]);
+    expect(contactRowActions({ ...full, phone: null }, "ios", { kind: "person", mail: true }).addPhone).toBe(true);
+    expect(kinds(contactRowActions(full, "ios", { kind: "person", mail: true }))).toEqual(["call", "sms", "map"]);
+    expect(kinds(contactRowActions({ ...full, phone: null }, "ios", { kind: "person" }))).toEqual(["map"]);
+  });
   it("a person: call · SMS · route, in that order", () => {
     expect(kinds(contactRowActions(full, "android", { kind: "person" }))).toEqual(["call", "sms", "map"]);
   });

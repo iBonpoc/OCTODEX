@@ -15,6 +15,9 @@
  *   Связано (the job; the client is the row), Сведения (sent, due, reminded) — the quiet line at the end left the body.
  * - PR5, the client CLT-0001: the contact row (phone, ☎ · SMS · route) instead of the row of five icons; the status a line under the
  *   name; «⌄» — the client's panel (contacts, addresses, facts), no «Свернуть»; «Замер» is not on the screen (it is in «＋»).
+ * - PR6, the lead l1: the contact row `lead` is the phone with the circles call · SMS · route (no row of four words); «⌄» opens
+ *   `lead-fold` — Контакты (phone, mail), Адреса (the lead's address with its route), «Сведения» — «Кто ведёт» (moved from «Обзор»,
+ *   once on the screen); «⋯»: «Статус» first group, «Закрыть лид» last, red.
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -142,4 +145,29 @@ exports.run = async (h) => {
   await tid("client-details").waitFor({ timeout: 5000 });
   h.expect((await count("client-header-collapse")) === 0, "the client's «⌄» — no «Свернуть»");
   await h.shot("client-fold");
+  // PR6 — the lead (director)
+  await h.seed("octo.role.v1", "director");
+  await h.go("/lead/l1");
+  await tid("lead").waitFor({ timeout: 8000 });
+  h.expect(/555-0170/.test(await tid("lead").innerText()), "the lead's contact row: the phone (the name is the big title)");
+  for (const c of ["call", "sms", "map"]) h.expect((await count(`lead-${c}`)) === 1, `the lead's row: the ${c} circle`);
+  h.expect((await count("lead-mail")) === 0, "no row of four words: the mail is in «⌄»");
+  h.expect(/Новый/.test(await tid("lead-screen-subtitle").innerText()), "the lead's status a line under the name (design review PR6)");
+  {
+    const w = await inFold("lead-work", "lead-fold");
+    h.expect(w.all === 1 && w.fold === 1, `«Кто ведёт» left «Обзор» — only in «⌄» (${JSON.stringify(w)})`);
+  }
+  await tid("lead-header-toggle").click();
+  await tid("lead-fold").waitFor({ timeout: 5000 });
+  for (const g of ["people", "places", "facts"]) h.expect((await count(`lead-fold-${g}`)) === 1, `the lead's «⌄»: ${g}`);
+  h.expect((await count("lead-fold-mail")) === 1 && (await count("lead-fold-phone-0-call")) === 1, "the lead's phone and mail in «⌄»");
+  h.expect(/Ventura/.test(await tid("lead-fold-places").innerText()), "the lead's address in «⌄»");
+  h.expect(/Thumbtack/.test(await tid("lead-fold-facts").innerText()), "«Сведения»: the source");
+  h.expect(!/Water heater is leaking/.test(await tid("lead-fold").innerText()), "the request is not in «⌄»");
+  await h.shot("lead-fold");
+  await tid("lead-screen-more").getByRole("button").first().click();
+  await tid("menu-items").waitFor({ timeout: 3000 });
+  const items = await p.locator('[data-testid="menu-items"] [data-testid^="lead-"]').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.dataset.testid));
+  h.expect(items[items.length - 1] === "lead-act-close", `«Закрыть лид» last (${items.join(", ")})`);
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items"));
 };
