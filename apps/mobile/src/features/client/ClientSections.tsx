@@ -901,16 +901,26 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
   return (
     <View style={{ gap: space[4] }} testID="client-details">
       <ListGroup title={`${t("proto.client.contacts")} · ${people.length}`} testID="client-people">
-        {people.flatMap((p, pi) => [
+        {people.flatMap((p, pi) => {
           // the client himself is the header's name: his phones come first, without his name again (#2350, audit 2.4)
-          pi === 0 && (!p.name || p.name === c.name) ? null : <GroupRow
+          const self = pi === 0 && (!p.name || p.name === c.name);
+          // #4259 (design review PR5): another person is ONE row with his first phone and its circles — «Tom Mitchell · Супруг(а) ·
+          // (626) 555-0144» ☎ · SMS; on its own line under him the number read as the client's third phone
+          const first = self ? undefined : p.phones[0];
+          return [
+          self ? null : <GroupRow
             key={`h${p.id}`}
             compact
+            testID={`client-person-${p.id}`}
             lead={{ initials: initials(p.name || c.name) }}
             title={p.name || c.name}
-            subtitle={[t(`person.role.${p.role}` as DictKey), p.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null].filter(Boolean).join(" · ")}
+            subtitle={[t(`person.role.${p.role}` as DictKey), p.language ? t("proto.client.docLang", { lang: p.language.toUpperCase() }) : null, first?.number].filter(Boolean).join(" · ")}
+            actions={first ? [
+              { icon: "phone", a11y: `${t("client.call")} ${p.name || c.name}: ${first.number}`, testID: `client-phone-call-${p.id}-0`, onPress: () => dial(first.number, () => onCall(p, first.number)) },
+              ...(first.label === "mobile" ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${p.name || c.name}: ${first.number}`, testID: `client-phone-sms-${p.id}-0`, onPress: () => onSms(p) }] : []),
+            ] : undefined}
           />,
-          ...p.phones.map((ph, i) => (
+          ...p.phones.map((ph, i) => (first && i === 0 ? null : 
             <GroupRow
               key={`${p.id}-ph${i}`}
               compact
@@ -932,7 +942,8 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
               actions={[{ icon: "mail", a11y: `${t("visit.message")}: ${e.address}`, testID: `client-mail-${p.id}-${i}`, onPress: () => { const u = mailtoHref(e.address); if (u) Linking.openURL(u).catch(() => {}); } }]}
             />
           )),
-        ])}
+        ];
+        })}
       </ListGroup>
       <ListGroup title={`${t("proto.client.addresses")} · ${r.properties.length}`} testID="client-addresses">
         {r.properties.map((p) => (

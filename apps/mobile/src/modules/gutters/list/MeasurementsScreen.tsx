@@ -127,15 +127,11 @@ export default function MeasurementsScreen() {
   };
   const pick = (x: MeasurementFilter) => setKept(x);
   const startNew = () => router.push(draw as Href);
-  // «＋» in the header is secondary (DS §12.2, #1426): an icon of 36 on the phone, the word from 820; yellow is only the
-  // screen's main action — on an empty list that is the empty state's own «Новый замер»
+  // «＋» in the header — the round button 40 without a word on every width (DS §3.1 п.3, §12.2, Д-шапка-6 #2935; #2599): its
+  // name is read aloud (and a tooltip on the web); yellow is only the screen's main action — on an empty list the empty state's «Новый замер»
   const add = (
     <View testID="measurements-new">
-      {device === "phone" ? (
-        <IconButton icon="plus" label={t("mod.gutters.list.new")} onPress={startNew} />
-      ) : (
-        <Button label={t("mod.gutters.list.new")} icon="plus" size="sm" variant="secondary" onPress={startNew} />
-      )}
+      <IconButton icon="plus" label={t("mod.gutters.list.new")} onPress={startNew} />
     </View>
   );
 
