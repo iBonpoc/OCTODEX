@@ -40,8 +40,9 @@ export function ObjectFold({
   related?: { of: RelatedOf; hide?: RelatedKind[] };
   /** the kind's facts — whole groups of the screen (`ListGroup` of rows, or its card: «Действует до», «Тип работы · Метки»…) */
   facts?: ReactNode;
-  /** the screen writes the contact down (a job: the call's outcome) — else the phone's own app */
-  onContact?: (a: ContactAction) => void;
+  /** the screen writes the contact down (a job: the call's outcome on that person, the SMS to that person) — else the phone's own
+   *  app; `personId` — whose row was pressed (its own number is `a.value`); the mail and the route always open the phone's own app */
+  onContact?: (a: ContactAction, personId?: string) => void;
   testID: string;
 }) {
   const { t } = useI18n();
@@ -49,7 +50,7 @@ export function ObjectFold({
   const hasLinks = !!related && relatedOf(db, related.of, role).some((l) => !(related.hide ?? []).includes(l.kind));
   const os = Platform.OS as OS;
   const p = foldPeople(people, name);
-  const open = (a: ContactAction | undefined) => a && (onContact ? onContact(a) : openContact(a));
+  const open = (a: ContactAction | undefined, personId?: string) => a && (onContact && (a.kind === "call" || a.kind === "sms") ? onContact(a, personId) : openContact(a));
   const ways = (phone: string) => contactActions({ phone }, os);
   const groups = foldGroups({ people: p.phones.length > 0 || !!p.email || p.others.length > 0, places: places.length > 0, links: hasLinks, facts: !!facts });
   if (!groups.length) return null;
@@ -67,8 +68,8 @@ export function ObjectFold({
                 title={ph.number}
                 subtitle={t(PHONE_KEY[ph.label] ?? "phone.other")}
                 actions={[
-                  { icon: "phone", a11y: `${t("client.call")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-call`, onPress: () => open(w.find((a) => a.kind === "call")) },
-                  ...(ph.sms ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-sms`, onPress: () => open(w.find((a) => a.kind === "sms")) }] : []),
+                  { icon: "phone", a11y: `${t("client.call")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-call`, onPress: () => open(w.find((a) => a.kind === "call"), ph.personId) },
+                  ...(ph.sms ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-sms`, onPress: () => open(w.find((a) => a.kind === "sms"), ph.personId) }] : []),
                 ]}
               />
             );
@@ -83,7 +84,7 @@ export function ObjectFold({
                 lead={{ initials: initials(o.name) }}
                 title={o.name}
                 subtitle={[t(`person.role.${o.role}` as DictKey), ph?.number].filter(Boolean).join(" · ")}
-                actions={ph ? [{ icon: "phone", a11y: `${t("client.call")} ${o.name}: ${ph.number}`, testID: `${testID}-person-${o.key}-call`, onPress: () => open(ways(ph.number).find((a) => a.kind === "call")) }] : []}
+                actions={ph ? [{ icon: "phone", a11y: `${t("client.call")} ${o.name}: ${ph.number}`, testID: `${testID}-person-${o.key}-call`, onPress: () => open(ways(ph.number).find((a) => a.kind === "call"), ph.personId) }] : []}
               />
             );
           })}
