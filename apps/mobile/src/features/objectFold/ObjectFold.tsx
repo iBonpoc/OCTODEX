@@ -12,7 +12,7 @@ import { useStore } from "@/data/store";
 import { RelatedBlock } from "@/features/RelatedBlock";
 import { relatedOf, type RelatedKind, type RelatedOf } from "@/features/related";
 import { useI18n, type DictKey } from "@/i18n";
-import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { openContact } from "@/ui/listCard";
 import { contactActions, type ContactAction, type OS } from "@/ui/listCardLayout";
 import { foldGroups, foldPeople } from "./rule";
@@ -38,7 +38,7 @@ export function ObjectFold({
   places?: FoldPlace[];
   /** «Связано»: client → lead → estimate → job → invoice (`RelatedBlock`, its testIDs `related-<kind>`); `hide` — the object itself */
   related?: { of: RelatedOf; hide?: RelatedKind[] };
-  /** the kind's facts — `GroupRow`s of the screen («Действует до», «Тип работы»…) */
+  /** the kind's facts — whole groups of the screen (`ListGroup` of rows, or its card: «Действует до», «Тип работы · Метки»…) */
   facts?: ReactNode;
   /** the screen writes the contact down (a job: the call's outcome) — else the phone's own app */
   onContact?: (a: ContactAction) => void;
@@ -106,9 +106,11 @@ export function ObjectFold({
       ) : null}
       {groups.includes("links") && related ? <RelatedBlock of={related.of} hide={related.hide} ordered /> : null}
       {groups.includes("facts") ? (
-        <ListGroup title={t("proto.client.facts")} testID={`${testID}-facts`}>
+        // the kind's facts come whole from the screen (a group of rows, or a card of its own rows — the job's type, tags, direction)
+        <View testID={`${testID}-facts`} style={{ gap: space[2] }}>
+          <GroupHead title={t("proto.client.facts")} />
           {facts}
-        </ListGroup>
+        </View>
       ) : null}
     </View>
   );

@@ -95,7 +95,9 @@ exports.run = async (h) => {
 
   // a job takes the direction of its estimate (demo job j1 of estimate e5); changing the job's touches nothing else
   await h.go("/job/j1");
-  await p.getByRole("button", { name: "Направление" }).first().click();
+  // #4259: the job's direction is in its «⌄» (the panel's «Сведения»)
+  await require("../objectScreen.cjs").objOpenHead(p, "job-head");
+  await p.getByRole("button", { name: "Направление" }).locator("visible=true").first().click();
   await p.waitForTimeout(300);
   await h.sheet().getByRole("radio", { name: "Кровля" }).click();
   await p.waitForTimeout(350);

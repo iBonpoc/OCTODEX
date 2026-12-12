@@ -28,7 +28,8 @@ import { canPlan, isAssigned, visitWhen } from "@/features/schedule";
 import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
 import { contractToInvoiceCents, restInvoiceKind } from "@/features/contractKind";
-import { RelatedBlock } from "@/features/RelatedBlock";
+import { ObjectFold } from "@/features/objectFold/ObjectFold";
+import { propertyTitle } from "@/features/properties";
 import { JobLinesBlock, canEditJobLines } from "@/features/JobLinesBlock";
 import { JobTypeTags } from "@/features/JobTypeTags";
 import { jobChecklistVisit } from "@/features/checklist";
@@ -341,7 +342,7 @@ export default function JobScreen() {
   };
   // «⋯»: rare and dangerous, «Отменить работу…» red and last; #4102 п.2: the number left it (it stands over the name) — 6 items, DS menuMaxRows
   const more: MoreAction = [
-    ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, testID: "job-act-enRoute" }] : []),
+    ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)
@@ -380,6 +381,33 @@ export default function JobScreen() {
         onOpen={c && canOpen(store.role, `/client/${c.id}`) ? () => router.push(`/client/${c.id}`) : undefined}
       />
     ) : null;
+
+  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's people, the job's place (its route), «Связано» (the lead, the
+  // estimate, the invoices…; the client is the contact row), «Сведения»: the team and «Тип работы · Метки · Направление»
+  const details = (
+    <ObjectFold
+      testID="job-fold"
+      people={c ? peopleOf(c) : []}
+      name={who ?? ""}
+      places={p ? [{ id: p.id, title: propertyTitle(p), sub: p.city || undefined, addr }] : []}
+      onContact={onContact}
+      related={{ of: { type: "job", id: j.id }, hide: ["customer", "property", "job"] }}
+      facts={
+        <>
+          <ListGroup>
+            <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
+          </ListGroup>
+          {/* «Тип работы · Метки · Направление» — one card, not two loose rows and a third in a card (audit 2.4) */}
+          <View testID="job-kind">
+            <Card>
+              <JobTypeTags job={j} canEdit={canEditJobLines(store.role)} />
+              <ServiceCategoryRow bare value={j.serviceCategoryId} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
+            </Card>
+          </View>
+        </>
+      }
+    />
+  );
 
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
@@ -523,10 +551,9 @@ export default function JobScreen() {
       <JobLinesBlock job={j} />
       {/* #3849 (decision #3848): the job's change orders on its main page — the tech finds his own here («Сметы» is hidden from him) */}
       {coSection}
-      {/* связанное: what the header does not name already (смета, задаток, расход, заказ) */}
-      <RelatedBlock of={{ type: "job", id: j.id }} hide={["customer", "property", "estimate", "invoice"]} />
+      {/* #4259: «Связано», the team and «Тип работы · Метки · Направление» are in «⌄» (one panel on every object) */}
+      {showMoney && j.amountCents > 0 ? (
       <ListGroup testID="job-facts" inset={space[4]}>
-        <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
         {showMoney && j.amountCents > 0 ? (
           <GroupRow
             compact
@@ -537,19 +564,13 @@ export default function JobScreen() {
           />
         ) : null}
       </ListGroup>
+      ) : null}
       {j.description ? (
         <View style={{ gap: space[1] }}>
           <SectionTitle title={t("job3.desc")} />
           <T v="body">{j.description}</T>
         </View>
       ) : null}
-      {/* «Тип работы · Метки · Направление» — one card, not two loose rows and a third in a card (audit 2.4) */}
-      <View testID="job-kind">
-        <Card>
-          <JobTypeTags job={j} canEdit={canEditJobLines(store.role)} />
-          <ServiceCategoryRow bare value={j.serviceCategoryId} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
-        </Card>
-      </View>
     </>
   );
 
@@ -787,6 +808,7 @@ export default function JobScreen() {
           // #3850: «Работа · JOB-0006» over the name (the founder did not see what was open); #4102 п.2: the only place of the number
           record: recordOverKeepNumber(headName, t("rec.kind.job"), j.number),
           // the client and the address are the contact row's, the sum the summary's (DS §12.13.0; nothing twice, #2350)
+          details,
           labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n) => t("proto.job.moreN", { n }) },
         }}
         // DS §12.13.0 part 2 (#3770: the status under the name in its tone): «◷ Запланирована · Ближайший выезд: …» — one whole line

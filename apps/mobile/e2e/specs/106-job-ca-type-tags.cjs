@@ -1,3 +1,4 @@
+const { objOpenHead } = require("../objectScreen.cjs");
 /**
  * 3b-2 (docs/specs/17-job.md §11.1): the CA written-contract warning (a CA company, a home, no estimate, the lines over
  * $500.00 — engine caWrittenContractRequired; a commercial property — none); «Тип работы» and «Метки» on «Обзор».
@@ -49,15 +50,16 @@ exports.run = async (h) => {
   await h.expectText(/\$500\.05/, "the lines are there");
   h.expect((await p.getByText("Нужен договор", { exact: true }).count()) === 0, "a commercial property — no warning");
 
-  // «Тип работы»: Ремонт → Гарантия
+  // «Тип работы»: Ремонт → Гарантия — in the job's «⌄» (#4259: the type, the tags and the direction are the panel's «Сведения»)
   await tab("Обзор");
-  await p.getByText("Тип работы", { exact: true }).first().click(); await p.waitForTimeout(400);
+  await objOpenHead(p, "job-head");
+  await p.getByText("Тип работы", { exact: true }).locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.sheet().getByText("Гарантия", { exact: true }).click(); await p.waitForTimeout(500);
   h.expect((await h.db()).jobs.find((j) => j.id === "j3").jobTypeId === "jt-warranty", "the job type changed");
   await h.expectText(/Гарантия/, "the details show the new type");
 
   // «Метки»
-  await p.getByText("Метки", { exact: true }).first().click(); await p.waitForTimeout(400);
+  await p.getByText("Метки", { exact: true }).locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.sheet().getByText("VIP", { exact: true }).click(); await p.waitForTimeout(200);
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(500);
   h.expect(((await h.db()).jobs.find((j) => j.id === "j3").tagIds || []).includes("tag-vip"), "the tag is on the job");
@@ -74,7 +76,8 @@ exports.run = async (h) => {
   h.expect((await p.getByRole("button", { name: "Удалить позицию" }).count()) === 0, "a line does not open for the technician");
   h.expect((await p.getByRole("switch", { name: "Налог с продаж" }).count()) === 0, "no tax switch for the technician");
   await tab("Обзор");
-  await p.getByText("Тип работы", { exact: true }).first().click(); await p.waitForTimeout(300);
+  await objOpenHead(p, "job-head");
+  await p.getByText("Тип работы", { exact: true }).locator("visible=true").first().click(); await p.waitForTimeout(300);
   h.expect((await p.getByText("Обслуживание", { exact: true }).count()) === 0, "the technician does not get the type sheet");
   await h.shot("tech");
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
@@ -82,7 +85,8 @@ exports.run = async (h) => {
   // sales change the type and tags too (the server's is_staff, S17); the lines and the tax are the office's (#2075, spec 494)
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("sales")));
   await h.go("/job/j3");
-  await p.getByText("Тип работы", { exact: true }).first().click(); await p.waitForTimeout(400);
+  await objOpenHead(p, "job-head");
+  await p.getByText("Тип работы", { exact: true }).locator("visible=true").first().click(); await p.waitForTimeout(400);
   await h.sheet().getByText("Ремонт", { exact: true }).click(); await p.waitForTimeout(500);
   h.expect((await h.db()).jobs.find((j) => j.id === "j3").jobTypeId === "jt-repair", "sales change the job type");
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("director")));
