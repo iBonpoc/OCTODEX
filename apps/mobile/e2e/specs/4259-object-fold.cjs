@@ -9,6 +9,8 @@
  * - PR2, the job JOB-0001: «⌄» opens `job-fold` — Контакты, Адреса, «Сведения» with the team and «Тип работы · Метки · Направление»
  *   (they left the overview); the street stays under the name in the contact row (the crew checks the house); «⋯» has no number;
  *   the technician sees no profit.
+ * - PR3, the visit V1: «⌄» opens `visit-fold` — Контакты, Адреса, «Сведения» (when, crew); the street stays in the contact row and the
+ *   access note stays on the screen.
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -87,4 +89,15 @@ exports.run = async (h) => {
   await h.go("/job/j1");
   await tid("job-contact").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-profit").count()) === 0, "the technician sees no profit on the job");
+
+  // PR3 — the visit (director)
+  await h.seed("octo.role.v1", "director");
+  await h.go("/visit/v1");
+  await tid("visit-contact").waitFor({ timeout: 8000 });
+  h.expect(/Oak Grove/.test(await tid("visit-contact").innerText()), "the visit: the street stays under the name");
+  await tid("visit-head-toggle").click();
+  await tid("visit-fold").waitFor({ timeout: 5000 });
+  for (const g of ["people", "places", "facts"]) h.expect((await count(`visit-fold-${g}`)) === 1, `the visit's «⌄»: ${g}`);
+  h.expect((await shown("visit-fold-when")) === 1 && (await shown("visit-fold-crew")) === 1, "the window and the crew in «⌄»");
+  await h.shot("visit-fold");
 };
