@@ -1,8 +1,9 @@
 import { View } from "react-native";
-import { layout, space } from "@octo/design-tokens";
-import { useDevice } from "@/theme/ThemeProvider";
+import { layout, size, space, type StatusName } from "@octo/design-tokens";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { ButtonPair } from "./pairs";
-import { T, type IconKey } from "./primitives";
+import { Icon, Press, T, type IconKey } from "./primitives";
+import { StatusNote } from "./statusNote";
 import type { IconAction } from "./templates/types";
 import { Card } from "./surfaces";
 import { headSummaryParts, stepWords, summaryPairMax } from "./headSummaryRule";
@@ -31,6 +32,7 @@ export function HeadSummary({
   square,
   pairTestID,
   reason,
+  row,
   testID,
 }: {
   label?: string;
@@ -46,9 +48,14 @@ export function HeadSummary({
   pairTestID?: string;
   /** #4093 п.б: why a greyed step cannot be done yet — one quiet line under the pair (DS §4 «причина шага рядом с кнопкой — до 2 строк») */
   reason?: string;
+  /** #4259 (founder via #4093: «Маржа — строкой в итогах»): one quiet line of the figure's card under its note — the estimate's
+   *  margin; a `tone` (warn: «Маржа не посчитана · строк без себестоимости: 4») — its icon and words (StatusNote, rule 2); `onPress`
+   *  — the line is a link with «›» (to the lines without a cost), the zone 44. Only with the figure */
+  row?: { label: string; tone?: Exclude<StatusName, "neutral">; onPress?: () => void; testID: string } | null;
   testID: string;
 }) {
   const { wide } = useDevice();
+  const { c } = useTheme();
   const parts = headSummaryParts({ figure, main, second, filledBelow, square: !!square });
   const pairMax = summaryPairMax({ wide, plate: parts.plate, formMax: layout.formMax });
   if (!parts.shown) return null;
@@ -70,6 +77,28 @@ export function HeadSummary({
               <T v="caption" tone="mut" numberOfLines={2}>
                 {note}
               </T>
+            ) : null}
+            {row ? (
+              <Press
+                testID={row.testID}
+                onPress={row.onPress}
+                disabled={!row.onPress}
+                accessibilityRole={row.onPress ? "link" : "text"}
+                accessibilityLabel={row.label}
+                // the «›» stays by the words — on 820 a line the width of the card tore it off to the edge (design review PR1)
+                style={{ minHeight: size.hitMin, flexDirection: "row", alignItems: "center", gap: space[2], alignSelf: "flex-start", maxWidth: "100%" }}
+              >
+                <View style={{ flexShrink: 1, minWidth: 0 }}>
+                  {row.tone ? (
+                    <StatusNote tone={row.tone}>{row.label}</StatusNote>
+                  ) : (
+                    <T v="caption" tone="mut">
+                      {row.label}
+                    </T>
+                  )}
+                </View>
+                {row.onPress ? <Icon name="chevronRight" s={size.iconXs} color={c.mut} /> : null}
+              </Press>
             ) : null}
           </View>
         ) : null}

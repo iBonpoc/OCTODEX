@@ -126,6 +126,8 @@ export function PartsObject() {
         figure="$772.36"
         main={{ label: t("proto.est.second.signHere"), outline: true, disabled: true, onPress: () => {}, testID: "showcase-head-why-main" }}
         reason={t("est.signOnSite.afterSend")}
+        // #4259: the margin — a line of the summary; not counted — warn words and «›» to the lines without a cost
+        row={{ label: t("est.marginNoCost", { n: 4 }), tone: "warn", onPress: said(t("est.marginNoCost", { n: 4 })), testID: "showcase-head-margin" }}
         square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: said(t("pdf4093.open")), testID: "showcase-head-why-pdf" }}
       />
       <HeadSummary testID="showcase-head-summary-done" label={t("ue.total")} figure="$772.36" square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: said(t("pdf4093.open")), testID: "showcase-head-done-pdf" }} />

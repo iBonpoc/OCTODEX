@@ -1,7 +1,8 @@
 /**
  * e2e 4102 — the client's row of a document shows only the street, whole (DS §12.13.0 ч.3 «Строка контакта», `contactStreet`;
  * #4102 п.1, design- and crm-reviewer 10.12: was «2207 Ocean …, Santa Monica» — the town whole, the street cut). Every view.
- * - the estimate EST-0006 and the invoice INV-0102: the row's address line is the street, no town, not cut by «…»;
+ * - the invoice INV-0102: the row's address line is the street, no town, not cut by «…»;
+ * - #4259 (DS §12.13.0 «Что в «⌄»»): the estimate's row is the name only — its address is in «⌄» (the route circle still takes it);
  * - the job's row is as before (only the street).
  * Finds things by testID; waits on what it checks.
  */
@@ -19,8 +20,8 @@ exports.run = async (h) => {
   await h.go("/estimate/e6");
   await tid("est-contact").waitFor({ timeout: 8000 });
   const est = await line("est-contact");
-  h.expect(est.text === "2207 Ocean Park Blvd" && est.cut === false, `the estimate: the street whole (${JSON.stringify(est)})`);
-  h.expect(!/Santa Monica/.test(est.row), `the estimate: no town in the row (${est.row})`);
+  h.expect(est.text === "Linda Alvarez" && !/Ocean Park|Santa Monica/.test(est.row), `#4259: the estimate's row — the name only, the address in «⌄» (${JSON.stringify(est)})`);
+  h.expect((await p.getByTestId("est-contact-map").locator("visible=true").count()) === 1, "#4259: the route circle stays in the estimate's row");
   await h.shot("estimate");
   await h.go("/invoice/i2");
   await tid("invoice-contact").waitFor({ timeout: 8000 });

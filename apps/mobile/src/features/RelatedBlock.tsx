@@ -21,6 +21,9 @@ const WORD: Record<RelatedKind, DictKey> = {
 const NAMED: RelatedKind[] = ["customer", "property"];
 const ICON: Record<RelatedKind, IconKey> = { lead: "inbox", customer: "user", property: "property", estimate: "invoice", job: "wrench", invoice: "dollar" };
 
+/** #4259: the order of «Связано» in an object's «⌄» — the chain client → lead → estimate → job → invoice (the place by its client) */
+export const RELATED_ORDER: RelatedKind[] = ["customer", "property", "lead", "estimate", "job", "invoice"];
+
 /**
  * «Связано» (13 §2.7): a group «Связано» of rows «Работа JOB-0012 ›», «Smith ›», «12 Oak St ›», and the one thing it lacks, if the
  * screen names it (`action`). Rows, not chip-buttons: DS §7.5 and rule 12 (founder 27.11.2026, #3064: no column or canvas of
@@ -33,15 +36,19 @@ export function RelatedBlock({
   action,
   line,
   hide = [],
+  ordered,
 }: {
   of: RelatedOf;
+  /** #4259 (DS §12.13.0 «Что в «⌄»»): the one order client → property → lead → estimate → job → invoice (the object's «⌄») */
+  ordered?: boolean;
   action?: { label: string; onPress: () => void; testID: string };
   line?: boolean;
   hide?: RelatedKind[];
 }) {
   const { db, role } = useStore();
   const { t } = useI18n();
-  const links = relatedOf(db, of, role).filter((l) => !hide.includes(l.kind));
+  const all = relatedOf(db, of, role).filter((l) => !hide.includes(l.kind));
+  const links = ordered ? [...all].sort((a, b) => RELATED_ORDER.indexOf(a.kind) - RELATED_ORDER.indexOf(b.kind)) : all;
   if (!links.length && !action) return null;
   const parts = links.map((l) => {
     const label = [t(WORD[l.kind]), l.text].filter(Boolean).join(" ");

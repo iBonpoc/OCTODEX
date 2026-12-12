@@ -11,16 +11,19 @@ const full = { phone: "+1 818 555 0187", email: "d@kim.us", addr: "4512 Ventura 
 const kinds = (r: { actions: { kind: string }[] }) => r.actions.map((a) => a.kind);
 
 describe("ContactRow rule (DS §12.13 часть 3)", () => {
-  it("a document: call and SMS — no route unless asked, never e-mail", () => {
-    expect(kinds(contactRowActions(full, "ios", { kind: "document" }))).toEqual(["call", "sms"]);
-    expect(kinds(contactRowActions(full, "ios", { kind: "document", route: true }))).toEqual(["call", "sms", "map"]);
+  it("#4259: a document: call · SMS · route whenever there is an address (all six object screens), never e-mail", () => {
+    expect(kinds(contactRowActions(full, "ios", { kind: "document" }))).toEqual(["call", "sms", "map"]);
+    expect(kinds(contactRowActions(full, "ios", { kind: "document", route: false }))).toEqual(["call", "sms"]);
+    expect(kinds(contactRowActions({ ...full, addr: null }, "ios", { kind: "document" }))).toEqual(["call", "sms"]);
   });
   it("a person: call · SMS · route, in that order", () => {
     expect(kinds(contactRowActions(full, "android", { kind: "person" }))).toEqual(["call", "sms", "map"]);
   });
-  it("no phone: a document has no circles; a person gets «Добавить телефон»", () => {
+  it("no phone: a document has no call/SMS circles (the route stays, #4259); a person gets «Добавить телефон»", () => {
     const none = { addr: full.addr };
-    expect(contactRowActions(none, "ios", { kind: "document" })).toEqual({ actions: [], addPhone: false });
+    const d = contactRowActions(none, "ios", { kind: "document" });
+    expect(kinds(d)).toEqual(["map"]);
+    expect(d.addPhone).toBe(false);
     const p = contactRowActions(none, "ios", { kind: "person" });
     expect(kinds(p)).toEqual(["map"]);
     expect(p.addPhone).toBe(true);
