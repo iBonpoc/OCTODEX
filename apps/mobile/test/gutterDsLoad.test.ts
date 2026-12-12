@@ -83,6 +83,8 @@ describe("unit:gutterDsLoad — «Воды больше — поставьте d
       expect(dict["mod.gutters.check.ds_load"]).toBeTruthy();
       expect(dict["mod.gutters.check.ds_loadWhere"]).toMatch(/\{m\}.*\{have\}.*\{need\}/);
       expect(dict["mod.gutters.check.ds_loadPut"]).toMatch(/downspout/);
+      // the part's name is English in every language (rule 7), as the hints next to it — never «bajantes»
+      expect(dict["mod.gutters.check.ds_loadWhere"]).toMatch(/downspout/);
     }
   });
 });

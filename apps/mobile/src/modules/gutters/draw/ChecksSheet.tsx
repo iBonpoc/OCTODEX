@@ -62,7 +62,7 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
         <GroupRow
           key={h.key}
           testID={`draw-check-${h.key}`}
-          lead={{ icon: "warn" }}
+          lead={{ icon: "warn", tone: "warn" }}
           title={x.title}
           wrap
           subtitle={x.where}
@@ -83,7 +83,8 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
       <GroupRow
         key={h.key}
         testID={`draw-check-${h.key}`}
-        lead={{ icon: "warn" }}
+        // #4253: the triangle in the warn tone (GroupRow lead tone, DS §8) — a finding to look at; one marked «Всё верно» stays neutral
+        lead={isKept ? { icon: "warn" } : { icon: "warn", tone: "warn" }}
         title={x.title}
         wrap
         subtitle={x.where}
@@ -111,7 +112,7 @@ export function ChecksSheet({ visible, hints, kept, noPrice = 0, drawing, fmt, o
             <GroupHead title={t(k("estimate"))} />
             <View testID="draw-check-prices">
               <ListGroup separate>
-                {noPrice > 0 ? <GroupRow testID="draw-check-price" lead={{ icon: "warn" }} title={t("mod.gutters.view.noPriceTitle", { n: noPrice })} subtitleLines={2} chevron subtitle={t(k("priceHint"))} onPress={onPrices} /> : null}
+                {noPrice > 0 ? <GroupRow testID="draw-check-price" lead={{ icon: "warn", tone: "warn" }} title={t("mod.gutters.view.noPriceTitle", { n: noPrice })} subtitleLines={2} chevron subtitle={t(k("priceHint"))} onPress={onPrices} /> : null}
                 {est.map((h) => row(h, false))}
               </ListGroup>
             </View>
