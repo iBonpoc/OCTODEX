@@ -5,7 +5,7 @@
  * - a tap on the corner → the sheet «Угол» has «Раскрой»: «угол 90°», for each gutter along the wall and along the face;
  *   the face differs from the wall by the gutter size (5″): longer on an outside corner, shorter on an inside one;
  * - the other kind → the face lengths follow;
- * - the corner's small drawing is there; the triangle: 10′, 10′ 1/8″ and between the ends for 110° → «угол 110°», the
+ * - the corner's small drawing is there; the triangle («Три стороны», #3442): 10′, 10′ 1/8″ and between the ends for 110° → «угол 110°», the
  *   drawing turns, the face differs by 5·tan 35° = 3 1/2″; «90°» puts it back.
  * Finds things by testID; waits on what it checks.
  */
@@ -114,17 +114,27 @@ exports.run = async (h) => {
   await tid("corner-sketch").waitFor({ timeout: 3000 });
   h.expect((await tid("corner-sketch").count()) === 1, "the corner's small drawing");
 
-  // the triangle: the two gutters (prefilled) and straight between their ends for 110° — its section opened first (spec 72 §4.5)
-  if (!(await tid("tri-c").count())) await tid("corner-sec-tri").click();
+  // the triangle: «Три стороны» (#3442: «Отметки на стенах» by default; the legs 3 ft by default, never the whole gutters) — here the two
+  // gutters' lengths typed as the legs, and straight between their ends for 110° — its section opened first (spec 72 §4.5)
+  if (!(await tid("tri-way").count())) await tid("corner-sec-tri").click();
+  await tid("tri-way").waitFor({ timeout: 3000 });
+  await pickAttr(p, "tri-way", "tri");
   await tid("tri-c").waitFor({ timeout: 3000 });
+  await tid("tri-a").locator("input").first().fill("10");
+  await tid("tri-a").locator("input").nth(1).fill("0");
+  await tid("tri-b").locator("input").first().fill("10");
+  await tid("tri-b").locator("input").nth(1).fill("0");
+  await pickAttr(p, "tri-b-frac", "2");
+  // an outside corner is measured from the extension of wall A: the legs then make the turn, 180° − 110° (spec 77 §4.1)
+  const legs = kind1 === "Outside" ? 70 : 110;
   const a = 120, bb = 120.125;
-  const c = Math.sqrt(a * a + bb * bb - 2 * a * bb * Math.cos((110 * Math.PI) / 180));
+  const c = Math.sqrt(a * a + bb * bb - 2 * a * bb * Math.cos((legs * Math.PI) / 180));
   await tid("tri-c").locator("input").first().fill(String(Math.floor(c / 12)));
   // the inches whole, the fraction from its menu (#3071: fractions as in the length window, not «4.75»)
   const e8 = Math.round((c % 12) * 8);
   await tid("tri-c").locator("input").nth(1).fill(String(Math.floor(e8 / 8)));
   if (e8 % 8) await pickAttr(p, "tri-c-frac", String((e8 % 8) * 2));
-  h.expect(!/\.\d/.test(await tid("tri-b").innerText()), `B prefilled with a fraction, no decimal inches (${(await tid("tri-b").innerText()).replace(/\s+/g, " ")})`);
+  h.expect(!/\.\d/.test(await tid("tri-b").innerText()), `B with a fraction, no decimal inches (${(await tid("tri-b").innerText()).replace(/\s+/g, " ")})`);
   await tid("tri-count").getByRole("button").click();
   await waitFor(async () => /110/.test(await tid("corner-cut-angle").innerText()), "the corner is 110° now");
   h.expect(/110/.test(await tid("tri-result").innerText()), "the triangle says 110°");
