@@ -1,6 +1,6 @@
 /**
- * #4189 (spec 79 §5.6): a downspout's Flex extension / Drain with no length — the engine counts them by the foot, a zero line leaves the
- * estimate. The drawing's check says it (`ds_bottom_no_len`), never fills it in; the check and the engine agree on every case (С1–С4).
+ * #4189 (spec 79 §5.6): a downspout's Drain with no length — the engine counts it by the foot, a zero line leaves the estimate
+ * (#4191, founder 12.12: a Flex extension is one piece — counted with no length too, never said). The drawing's check says it (`ds_bottom_no_len`), never fills it in; the check and the engine agree on every case (С1–С4).
  */
 import { describe, expect, it } from "vitest";
 import { computeGutterParts } from "@octo/estimating-engine";
@@ -21,14 +21,17 @@ const hints = (x: Drawing) => drawingChecks(x).filter((h) => h.code === "ds_bott
 /** the engine's lines of the bottom, by the kind */
 const bottomLines = (x: Drawing, kind: string) => computeGutterParts(toMeasurement(x)).parts.filter((p) => p.key.startsWith(`bottom.${kind}.`));
 
-describe("unit:gutterChecksBottomLen — С1: flex / drain with no length is said", () => {
-  it.each(["flex", "drain"] as const)("%s with no length: one hint on the downspout, its gutter, the kind in the key", (kind) => {
+describe("unit:gutterChecksBottomLen — С1: a drain with no length is said", () => {
+  it.each(["drain"] as const)("%s with no length: one hint on the downspout, its gutter, the kind in the key", (kind) => {
     const x: Drawing = { runs: [R1], downspouts: [ds("d1", "r1", { kind })] };
     expect(hints(x)).toEqual([{ code: "ds_bottom_no_len", key: `ds_bottom_no_len:d1:${kind}`, runIds: ["r1"], downspoutId: "d1" }]);
   });
   it.each([0, 0.4, -12, Number.NaN])("a length the engine takes as 0 (%s) is no length", (lengthIn) => {
-    expect(hints({ runs: [R1], downspouts: [ds("d1", "r1", { kind: "flex", lengthIn })] })).toHaveLength(1);
+    expect(hints({ runs: [R1], downspouts: [ds("d1", "r1", { kind: "drain", lengthIn })] })).toHaveLength(1);
     expect(bottomLenOf(lengthIn)).toBe(0);
+  });
+  it("#4191: a flex extension with no length — no hint (one piece in the estimate, its length is the crew's)", () => {
+    expect(hints({ runs: [R1], downspouts: [ds("d1", "r1", { kind: "flex" })] })).toEqual([]);
   });
   it("first in the list (it changes the estimate), and counted by «Проверить» and the review's banner (`shownHints`)", () => {
     const x: Drawing = { runs: [R1, run("r2", [0, 600], [360, 600])], downspouts: [ds("d1", "r1", { kind: "drain" })] };
@@ -46,13 +49,13 @@ describe("unit:gutterChecksBottomLen — С2: nothing said where the estimate is
     expect(hints({ runs: [R1], downspouts: [ds("d1", "r1", undefined)] })).toEqual([]);
   });
   it("an outlet only, a downspout that only comes off, one on a gutter that only comes off — the engine puts no bottom", () => {
-    const flex = { kind: "flex" as const };
+    const flex = { kind: "drain" as const };
     expect(hints({ runs: [R1], downspouts: [ds("d1", "r1", flex, { outletOnly: true } as Partial<DrawnDownspout>)] })).toEqual([]);
     expect(hints({ runs: [R1], downspouts: [ds("d1", "r1", flex, { install: false } as Partial<DrawnDownspout>)] })).toEqual([]);
     expect(hints({ runs: [run("r1", [0, 0], [360, 0], { install: false })], downspouts: [ds("d1", "r1", flex)] })).toEqual([]);
   });
   it("a downspout off every gutter: only «Downspout не стоит на gutter», not two hints on one downspout", () => {
-    const x: Drawing = { runs: [R1], downspouts: [ds("d1", "r1", { kind: "flex", lengthIn: 48 }), ds("d2", "gone", { kind: "flex" })] };
+    const x: Drawing = { runs: [R1], downspouts: [ds("d1", "r1", { kind: "drain", lengthIn: 48 }), ds("d2", "gone", { kind: "drain" })] };
     expect(drawingChecks(x).map((h) => h.code)).toEqual(["ds_off_run"]);
   });
 });
@@ -79,12 +82,10 @@ describe("unit:gutterChecksBottomLen — С3: the check and the engine agree", (
 
 describe("unit:gutterChecksBottomLen — С4: no «Всё верно»; the words in three languages", () => {
   it("a «Всё верно» key never hides it (none is ever written; even a stray one: the kind is part of the key)", () => {
-    const x: Drawing = { runs: [R1], downspouts: [ds("d1", "r1", { kind: "flex" })] };
-    const h = hints(x)[0]!;
-    const kept = markOk(x, h);
-    // were it kept — a changed bottom (drain) is a new place, said again
-    const changed: Drawing = { ...kept, downspouts: kept.downspouts.map((y) => ({ ...y, bottom: { kind: "drain" } })) };
-    expect(hints(changed).map((y) => y.key)).toEqual(["ds_bottom_no_len:d1:drain"]);
+    const x: Drawing = { runs: [R1], downspouts: [ds("d1", "r1", { kind: "drain" })] };
+    // a stray key of another kind (an old flex one, before #4191) — the drain is a new place, said
+    const kept = markOk(x, { key: "ds_bottom_no_len:d1:flex", downspoutId: "d1" });
+    expect(hints(kept).map((y) => y.key)).toEqual(["ds_bottom_no_len:d1:drain"]);
   });
   it("RU / EN / ES: the finding names the bottom, where — the downspout and its gutter, the estimate's line; the group «Смета»", () => {
     for (const dict of [ru, en, es] as Record<string, string>[]) {
