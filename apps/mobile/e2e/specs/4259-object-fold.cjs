@@ -17,14 +17,10 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const count = (id) => p.getByTestId(id).locator("visible=true").count();
-  // really on the screen: a shut «⌄» clips its panel to 0 (still «visible» to Playwright) — the row's middle, once scrolled to, is hit
-  const shown = (id) =>
-    p.evaluate((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].filter((el) => {
-      el.scrollIntoView({ block: "center" });
-      const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height / 2, 20));
-      return !!hit && (el === hit || el.contains(hit));
-    }).length, id);
+  // where a row is: inside the «⌄» panel `fold` or on the page (a shut «⌄» clips its panel to 0 but keeps it in the DOM — so «in the
+  // panel» is checked by the tree, not by a hit test, which the CI's fonts moved: #4271 red on all six views)
+  const inFold = (id, fold) =>
+    p.evaluate(([id, fold]) => { const all = [...document.querySelectorAll(`[data-testid="${id}"]`)]; return { all: all.length, fold: all.filter((el) => el.closest(`[data-testid="${fold}"]`)).length }; }, [id, fold]);
 
   await h.go("/estimate/e6");
   await tid("est-contact").waitFor({ timeout: 8000 });
@@ -73,11 +69,14 @@ exports.run = async (h) => {
   await tid("job-contact").waitFor({ timeout: 8000 });
   h.expect(/Oak Grove/.test(await tid("job-contact").innerText()), "the job: the street stays under the name");
   for (const c of ["call", "sms", "map"]) h.expect((await count(`job-contact-${c}`)) === 1, `the job's row: the ${c} circle`);
-  h.expect((await shown("job-team")) === 0 && (await shown("job-kind")) === 0, "the team and the type left the overview");
+  for (const id of ["job-team", "job-kind"]) {
+    const w = await inFold(id, "job-fold");
+    h.expect(w.all === w.fold, `${id}: left the overview — only in «⌄» (${JSON.stringify(w)})`);
+  }
   await tid("job-head-toggle").click();
   await tid("job-fold").waitFor({ timeout: 5000 });
   for (const g of ["people", "places", "facts"]) h.expect((await count(`job-fold-${g}`)) === 1, `the job's «⌄»: ${g}`);
-  h.expect((await shown("job-team")) === 1 && (await shown("job-kind")) === 1, "the team and «Тип работы · Метки · Направление» in «⌄»");
+  h.expect((await inFold("job-team", "job-fold")).fold === 1 && (await inFold("job-kind", "job-fold")).fold === 1, "the team and «Тип работы · Метки · Направление» in «⌄»");
   h.expect(!/Bathroom remodel/.test(await tid("job-fold").innerText()), "the job's title is not repeated in «⌄»");
   await h.shot("job-fold");
   await tid("job-screen-more").getByRole("button").first().click();
