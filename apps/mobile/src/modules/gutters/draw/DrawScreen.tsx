@@ -2404,8 +2404,7 @@ function DrawCanvas() {
           // ends: those ends) — at the person's scale; already seen — nothing moves
           const d = cur.current.drawing;
           const runOf = (id: string) => d.runs.find((r) => r.id === id);
-          // #4177: a corner of two kinds — its point (the two gutters' ends), as two almost-meeting ends
-          const pts: P[] = (h.code === "near_corner" || h.code === "corner_mixed") && h.ends
+          const pts: P[] = h.code === "near_corner" && h.ends
             ? h.runIds.slice(0, 2).flatMap((id, i) => { const r = runOf(id); return r ? [h.ends![i] ? r.b : r.a] : []; })
             : h.runIds.flatMap((id) => { const r = runOf(id); return r ? [r.a, r.b] : []; });
           const v = cur.current.view;
