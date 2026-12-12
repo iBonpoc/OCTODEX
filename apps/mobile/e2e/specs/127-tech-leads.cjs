@@ -8,6 +8,7 @@
  * The subcontractor (no «Лиды») is the unit test sections.test.ts: in the demo «me» is never a subcontractor.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
+const { objOpenHead } = require("../objectScreen.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
 const { menuApi } = require("../menu.cjs");
@@ -27,7 +28,9 @@ exports.run = async (h) => {
   await setRole(h, "director");
   await h.go("/lead/l2");
   await h.clickText("Обзор");
-  await p.getByRole("button", { name: "Alex Petrov" }).last().click();
+  // #4259 PR6: «Кто ведёт» is the lead's «Сведения» in «⌄»
+  await objOpenHead(p, "lead-header");
+  await p.getByTestId("lead-assignee-row").locator("visible=true").first().click();
   await h.sheet().getByRole("button", { name: "Ivan Sokolov" }).waitFor({ timeout: 3000 });
   await h.sheet().getByRole("button", { name: "Ivan Sokolov" }).click();
   const db = await waitDb((d) => d.leads.find((l) => l.id === "l2")?.assigneeId === "m-ivan", "l2 is Ivan's");
