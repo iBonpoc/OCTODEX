@@ -7,7 +7,7 @@
  */
 import type { Person } from "@/data/types";
 
-export type FoldPhone = { key: string; number: string; label: string; sms: boolean; who: string };
+export type FoldPhone = { key: string; number: string; label: string; sms: boolean; who: string; personId?: string };
 export type FoldPerson = { key: string; name: string; role: string; phones: FoldPhone[]; email?: string };
 
 /**
@@ -16,10 +16,10 @@ export type FoldPerson = { key: string; name: string; role: string; phones: Fold
  */
 export function foldPeople(people: Person[], fallbackName: string): { phones: FoldPhone[]; email?: string; others: FoldPerson[] } {
   const [me, ...rest] = people;
-  const phones = (me?.phones ?? []).filter((p) => p.number.trim()).map((p, i) => ({ key: `ph${i}`, number: p.number, label: p.label, sms: p.label === "mobile", who: me?.name || fallbackName }));
+  const phones = (me?.phones ?? []).filter((p) => p.number.trim()).map((p, i) => ({ key: `ph${i}`, number: p.number, label: p.label, sms: p.label === "mobile", who: me?.name || fallbackName, personId: me?.id }));
   const email = me?.emails.find((e) => e.address.trim())?.address;
   const others = rest.map((p) => {
-    const ph = p.phones.filter((x) => x.number.trim()).map((x, i) => ({ key: `${p.id}-${i}`, number: x.number, label: x.label, sms: x.label === "mobile", who: p.name || fallbackName }));
+    const ph = p.phones.filter((x) => x.number.trim()).map((x, i) => ({ key: `${p.id}-${i}`, number: x.number, label: x.label, sms: x.label === "mobile", who: p.name || fallbackName, personId: p.id }));
     return { key: p.id, name: p.name || fallbackName, role: p.role, phones: ph.slice(0, 1), email: p.emails[0]?.address };
   });
   return { phones, email, others };

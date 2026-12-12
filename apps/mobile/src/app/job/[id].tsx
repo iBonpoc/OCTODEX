@@ -206,16 +206,19 @@ export default function JobScreen() {
   const addr = [p?.address, p?.city].filter(Boolean).join(", ");
   const gate = p ? canSeeGateCode(db, store.role, p.id) : false;
 
-  const call = () => {
-    const href = telHref(tel);
+  // #4259 (crm review PR2): «⌄» calls and writes the person and the number of the pressed row; the contact row — the main person
+  const personOf = (id?: string) => (c && id ? peopleOf(c).find((x) => x.id === id) : undefined) ?? main;
+  const call = (number?: string, personId?: string) => {
+    const href = telHref(number ? cleanPhone(number) : tel);
     if (href) Linking.openURL(href).catch(() => {});
-    // wave 6: after «Позвонить» the call is written on this job (the sheet asks the outcome)
-    setCalling({ subjectType: "job", subjectId: j.id, contactId: main?.id });
+    // wave 6: after «Позвонить» the call is written on this job (the sheet asks the outcome) — on the person called
+    setCalling({ subjectType: "job", subjectId: j.id, contactId: personOf(personId)?.id });
   };
-  const sms = () => {
+  const sms = (number?: string, personId?: string) => {
     // wave 6-3: a ready text in the client's language through the messages sheet; without a person — the phone's SMS
-    if (c && main) return setWriting({ owner: { type: "customer", id: c.id }, person: main });
-    Linking.openURL(smsWithBody(tel, "")).catch(() => {});
+    const who = personOf(personId);
+    if (c && who) return setWriting({ owner: { type: "customer", id: c.id }, person: who });
+    Linking.openURL(smsWithBody(number ? cleanPhone(number) : tel, "")).catch(() => {});
   };
   // «Маршрут»: the platform's own maps (#2353) through the one shared rule
   const route = () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
@@ -366,6 +369,8 @@ export default function JobScreen() {
   const who = c?.name ?? tel;
   // the job writes the contact down (wave 6: the call's outcome on this job; 6-3: the SMS in the client's language) — the row only shows it
   const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : route());
+  // «⌄»: the row's own number and person (its mail and route open the phone's own app — ObjectFold)
+  const onFoldContact = (a: ContactAction, personId?: string) => (a.kind === "call" ? call(a.value, personId) : sms(a.value, personId));
   const contact =
     c || tel || addr ? (
       <ContactRow
@@ -383,14 +388,14 @@ export default function JobScreen() {
     ) : null;
 
   // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's people, the job's place (its route), «Связано» (the lead, the
-  // estimate, the invoices…; the client is the contact row), «Сведения»: the team and «Тип работы · Метки · Направление»
+  // estimate — `relatedOf`; the invoices are the «Счета» section, the client is the contact row), «Сведения»: the team and «Тип работы · Метки · Направление»
   const details = (
     <ObjectFold
       testID="job-fold"
       people={c ? peopleOf(c) : []}
       name={who ?? ""}
       places={p ? [{ id: p.id, title: propertyTitle(p), sub: p.city || undefined, addr }] : []}
-      onContact={onContact}
+      onContact={onFoldContact}
       related={{ of: { type: "job", id: j.id }, hide: ["customer", "property", "job"] }}
       facts={
         <>
