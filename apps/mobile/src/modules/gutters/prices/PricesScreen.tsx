@@ -19,13 +19,12 @@ import type { CatalogItem } from "@/data/types";
 import { catalogUnitPrice } from "@/features/estimateDoc";
 import { useI18n, type DictKey } from "@/i18n";
 import { moduleState, moduleUsable } from "@/modules/registry";
-import { useDevice } from "@/theme/ThemeProvider";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/controls";
-import { CardGrid, ListCard, ListCardHeader } from "@/ui/listCard";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast, Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
-import { CardList, ListRow, Screen } from "@/ui/surfaces";
+import { ListRow, Screen } from "@/ui/surfaces";
 import { bindable, bindItem, findPriced, laborRows, materialRows, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
 import { withAfter } from "@/data/undo";
 import { QuickPriceSheet } from "@/features/QuickPriceSheet";
@@ -43,7 +42,6 @@ export default function GutterPricesScreen() {
   const store = useStore();
   const { t, money } = useI18n();
   const toast = useToast();
-  const { device } = useDevice();
   const cm = store.db.company?.modules?.gutters;
   const raw = cm?.settings;
   const access = moduleState(cm).access;
@@ -128,64 +126,55 @@ export default function GutterPricesScreen() {
 
   /** «Монтаж водостока · эт 1»: the storey's number never wraps away from its word (design review #1426, 820) */
   const keep = (x: string) => x.replace(/ · /g, "\u00a0· ").replace(/ (\d+)$/, "\u00a0$1");
-  const desktop = device === "desktop";
+  // #3983 (#2600, #1828, #1498): each item its own row of a ListGroup (rule 12, as the core's price list `catalog`), «›» — it opens
+  // the quick price (or the sheet that binds a missing one); one look on every width, the column `Screen form` from 820
   const card = (row: PriceRow) => {
     // a part priced only by another degree's elbow (§2.7) is shown missing here: the company prices its own
     // #2227: a coloured part is priced by the one item of every colour (findPriced), as its estimate line is
     const it = priceFromOtherDegree(catalog, row.part) ? undefined : findPriced(catalog, row.part).it;
     const title = keep(it ? it.name : nameOf(row.part));
     const unit = row.part.unit;
+    const lead = { icon: row.part.kind === "labor" ? ("wrench" as const) : ("box" as const) };
     if (it) {
+      const open = ro ? undefined : () => (it.kind === "kit" ? router.push(`/catalog/${it.id}`) : setQuickId(it.id));
       return (
-        <ListCard
+        <GroupRow
           key={row.key}
           testID={`gpr-${it.placeholder ? "test" : "found"}-${row.part.key}`}
           title={title}
-          lead={{ kind: "icon", icon: row.part.kind === "labor" ? "wrench" : "box" }}
+          wrap
+          lead={lead}
           value={`${money(catalogUnitPrice(it))} / ${unit}`}
           // #1873 (the founder 16.11: «Везде убираем… Нигде нет её. Надписи этой»): a sample price is a price like any other —
           // no mark; the testID keeps the state for the tests only
-          status={{ tone: "ok", label: t(k("found")) }}
-          density={desktop ? "row" : "rich"}
-          edge={null}
-          onPress={ro ? undefined : () => (it.kind === "kit" ? router.push(`/catalog/${it.id}`) : setQuickId(it.id))}
+          status={{ status: "ok", label: t(k("found")) }}
+          chevron={!!open}
+          onPress={open}
         />
       );
     }
     return (
-      <ListCard
+      <GroupRow
         key={row.key}
         testID={`gpr-miss-${row.part.key}`}
         title={title}
-        lead={{ kind: "icon", icon: row.part.kind === "labor" ? "wrench" : "box" }}
+        wrap
+        lead={lead}
+        // «нет в прайсе» is said once, by the banner above with its number (#1426: 24 same chips were a wall); the row shows «—»
         value={`— / ${unit}`}
-        density={desktop ? "row" : "rich"}
-        // «нет в прайсе» is said once, by the banner above with its number (#1426: 24 same chips were a wall); the card shows «—»
-        edge={null}
-        // no «Создать» with a sample price on every row (#1426, the director's look at the shots: the banner's «Создать позиции сразу»
-        // is the same action 24 times over); one row is made from its card: a tap opens the sheet with that action (DS Б9)
+        // no «Создать» with a sample price on every row (#1426): one row is made from its own sheet (DS Б9)
+        chevron={!ro}
         onPress={ro ? undefined : () => setBindFor(row)}
       />
     );
   };
-  // DS §5.5: from 1280 a list is rows (ListCard «row» under its header), a grid only on the tablet (design review #1426)
-  const list = (rows: PriceRow[]) =>
-    desktop ? (
-      <>
-        <ListCardHeader title={t(k("colItem"))} columns={[]} value={t(k("colPrice"))} />
-        <CardList>{rows.map(card)}</CardList>
-      </>
-    ) : device === "phone" ? (
-      <CardList>{rows.map(card)}</CardList>
-    ) : (
-      <CardGrid>{rows.map(card)}</CardGrid>
-    );
+  const list = (rows: PriceRow[]) => <ListGroup separate>{rows.map(card)}</ListGroup>;
   const binds = bindFor ? bindable(catalog, bindFor.part) : [];
 
+  // #3983 (#2125 п.10, #2600): what the screen is — under «?» in the header (DS §12.2), not a paragraph before the list; the column 560
   return (
-    <Screen title={t(k("title"))} back={back} subtitle={t("mod.gutters.title")}>
+    <Screen title={t(k("title"))} back={back} subtitle={t("mod.gutters.title")} help={t(k("intro"))} form>
       <View style={{ gap: space[4] }} testID="gpr-screen">
-        <T v="body" tone="mut">{t(k("intro"))}</T>
         {/* the screen's state — ONE banner, the most urgent (DS Б9, §15.3; #1426): off → read only; not staff → ask; missing → the
             number and «Создать позиции сразу»; all there → said once, with the sample prices still to set */}
         {!active ? (
