@@ -65,6 +65,15 @@ export function canManageLink(d: Pick<DB, "members">, userId: ID): boolean {
   return !!m && (m.roles.includes("director") || m.roles.includes("dispatcher"));
 }
 
+/**
+ * #4266: what a SCREEN offers — the link and the company's signature are the office's (director, dispatcher) both by the person
+ * (`canManageLink`, as the server) AND by the role the app shows: the demo's person is the director whatever role is picked, so a
+ * technician's view never offers «Отозвать ссылку», «Не подписывать — изменить», «Отказать» or the company's signature.
+ */
+export function canManageLinkAs(d: Pick<DB, "members">, userId: ID, role: Role): boolean {
+  return (role === "director" || role === "dispatcher") && canManageLink(d, userId);
+}
+
 /** The company's signature (S8b): one function for the whole deal. Repeating it changes nothing. */
 export function companySigned(
   d: DB,
