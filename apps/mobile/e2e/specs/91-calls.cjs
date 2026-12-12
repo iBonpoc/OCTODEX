@@ -86,7 +86,8 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(s));
   });
   await h.go("/lead/l1");
-  await p.getByRole("button", { name: "Позвонить" }).first().click(); await p.waitForTimeout(500);
+  // #4259 PR6: the contact row's circle by its testID — the word also stands in the folded «⌄» (CHECKS §9 №167)
+  await p.getByTestId("lead-call").locator("visible=true").first().click(); await p.waitForTimeout(500);
   await h.expectText(/Дозвонились\?/, "a closed lead asks «Дозвонились?» too");
   await h.sheet().getByRole("button", { name: "Не ответил" }).click(); await p.waitForTimeout(500);
   db = await h.db();
