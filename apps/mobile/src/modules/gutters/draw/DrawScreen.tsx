@@ -10,7 +10,7 @@
  * trial draws but saves nothing, and says so before the work starts (§6, founder О2). Delete → «Отменить» 5 s (rule 5).
  */
 import { canvasUnsaved, unsentAfter } from "./unsent";
-import { registerDirtySheet } from "@/ui/dirtySheets";
+import { registerDirtySheet, settleDirtySheets } from "@/ui/dirtySheets";
 import { sizeText } from "../sizeText";
 import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Dimensions, Platform, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
@@ -52,6 +52,7 @@ import { adopt, dsFor, likeElement, newDirty, patchDs, patchRun, pruneStored, re
 import { ToggleRow } from "@/ui/toggleRow";
 import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
+import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, autoManaged, commitAuto, loadChain, refillChain, shortChains } from "../canvas/autoDs";
 import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
@@ -1309,6 +1310,21 @@ function DrawCanvas() {
   // set down (`dsBrief`) has none
   const kindPage = kindPage0 && !!sel && ("a" in sel || dsBrief !== sel.id);
   const kindTitle = t(sel && !("a" in sel) ? "mod.gutters.win.kindTitleDs" : "mod.gutters.win.kindTitle");
+  // #4100 (founder 10.12: «в троеточии не всё нужно»): «Gutter end · L/R» of the picked gutter's free ends — rows of its «Свойства»
+  // window, not of «⋯» (a screen reader still has the way: «⋯ → Свойства → Gutter end»). On the phone the window goes first (its own
+  // question when it holds changes), the end's window opens once it is gone — one sheet at a time; from 820 the column stays
+  const ends = canSave && sel && "a" in sel ? endRows(drawing, sel) : [];
+  const endAfter = useRef<{ id: string; end: 0 | 1 } | null>(null);
+  const openEnd = (id: string, end: 0 | 1) => {
+    if (wide) return setEndSheet({ id, end });
+    if (!winEdited) {
+      endAfter.current = { id, end };
+      discardWin();
+      return setSheet(false);
+    }
+    // the window's own «Сохранить изменения?»: saved or not — the end's window next; «Продолжить правку» — nothing
+    void settleDirtySheets().then((ok) => { if (ok) endAfter.current = { id, end }; });
+  };
   const attrs = !sel ? null : (
     <>
       {kindPage ? (
@@ -1322,7 +1338,7 @@ function DrawCanvas() {
           ) : null}
           {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
       {/* #4160: an outlet only is not a kind of downspout for the next ones («Новые — так же» does not carry `outletOnly`) */}
       {canSave && !kindPage && ("a" in sel || !sel.outletOnly) ? (
         <ToggleRow
@@ -1708,22 +1724,14 @@ function DrawCanvas() {
   // «⋯» (founder 09.11, #692 #690; spec 33 П24 Б5, Б6): link to another, unlink back to the drafts, delete the measurement
   const whoRef = useRef<React.ComponentRef<typeof View>>(null);
   const [whoAt, setWhoAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  type WhoKey = "fit" | "newdef" | "props" | "end0" | "end1" | "acc" | "layers" | "autods" | "relink" | "unlink" | "delete";
+  type WhoKey = "fit" | "newdef" | "props" | "acc" | "layers" | "autods" | "relink" | "unlink" | "delete";
   const linked = !!leadId || !!placeId;
-  // the free ends of the picked gutter (a corner and a butted end have no cap to talk about; «без заглушки» stays one)
-  const endRun0 = canSave ? drawing.runs.find((r) => r.id === selected) : undefined;
-  const endRows = (() => {
-    if (!endRun0) return [] as { end: 0 | 1; side: string }[];
-    const found = findCorners(drawing), kinds = runEnds(drawing, found)[endRun0.id], hs = houseSides(drawing)(endRun0);
-    return ([0, 1] as const).filter((e) => !!endRun0.noCap?.[e] || kinds?.[e]?.kind === "cap").map((e) => ({ end: e, side: capSide(e, hs) }));
-  })();
   const whoItems: { key: WhoKey; label: string; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
     { key: "fit", label: t("mod.gutters.draw.fit") },
-    // what a double tap opens, as rows too (a screen reader has no double tap, a phone on its side has no panel): the properties of the picked
-    // gutter / downspout, and «Конец желоба» of each of its free ends (named by the letter the cap carries on the canvas)
+    // what a double tap opens, as a row too (a screen reader has no double tap, a phone on its side has no panel): the properties of the
+    // picked gutter / downspout; «Gutter end · L/R» are rows of that window (#4100), not of this menu
     ...(canSave && sel && !wide ? [{ key: "props" as const, label: t("mod.gutters.attr.props") }] : []),
-    ...endRows.map((r) => ({ key: `end${r.end}` as const, label: t("mod.gutters.win.end", { s: r.side }) })),
     // «Как рисовать новые» (#2987): what two taps on «Желоб» / «Водосток» in the toolbar open, as a row — no need to know the double tap
     ...(canSave ? [{ key: "newdef" as const, label: t("mod.gutters.draw.newDefaults.item"), testID: "draw-who-newdef" }] : []),
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
@@ -1737,7 +1745,6 @@ function DrawCanvas() {
     if (k === "fit") { if (size.w) setView(fit(drawing, size)); return; }
     if (k === "props") { setDsBrief(null); return setSheet(true); } // the whole window (spec 72 С1)
     if (k === "newdef") return openNew(cur.current.tool);
-    if (k === "end0" || k === "end1") return setEndSheet(endRun0 ? { id: endRun0.id, end: k === "end1" ? 1 : 0 } : null);
     if (k === "layers") return setMoreSheet(k);
     if (k === "autods") return placeAutoDs();
     if (!m) return;
@@ -2359,6 +2366,11 @@ function DrawCanvas() {
         onBack={kindPage ? () => setKindPage(false) : undefined}
         visible={!wide && sheet && !!attrs && !newSheet}
         onClose={() => { discardWin(); setSheet(false); }}
+        onExited={() => {
+          const e = endAfter.current;
+          endAfter.current = null;
+          if (e) setEndSheet(e);
+        }}
         dirty={winEdited}
         onSave={() => { saveObj(); setSheet(false); }}
         footer={<WinButtons onClose={() => { discardWin(); setSheet(false); }} onSave={() => { saveObj(); setSheet(false); }} dirty={winEdited || alsoNew} />}
