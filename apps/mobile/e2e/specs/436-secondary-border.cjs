@@ -11,7 +11,9 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   await h.go("/invoice/i1");
-  for (const k of ["job", "customer"]) {
+  // #4259: «Связано» is in the invoice's «⌄»; its client is the contact row
+  await require("../objectScreen.cjs").objOpenHead(p, "invoice-head");
+  for (const k of ["job"]) {
     await tid(`related-${k}`).waitFor({ timeout: 8000 });
     const r = await tid(`related-${k}`).evaluate((e) => {
       const all = [e, ...e.querySelectorAll("*")];

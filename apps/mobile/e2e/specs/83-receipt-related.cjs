@@ -27,7 +27,8 @@ exports.run = async (h) => {
   await p.waitForTimeout(700);
   h.expect(p.url().endsWith(`/invoice/${inv.id}`), `receipt → its invoice (${p.url()})`);
 
-  // invoice → job, client, estimate: «Связано» is at the end of the invoice (DS §12.13.0, #4015 PR 4 — the head has no «⌄»)
+  // invoice → job, estimate: «Связано» is in the invoice's «⌄» (#4259); the client — its contact row «Клиент»
+  await require("../objectScreen.cjs").objOpenHead(p, "invoice-head");
   await row("job").first().waitFor({ timeout: 8000 });
   // #3065: «Связано» is the same group of rows here — by testID
   if (job.estimateId) h.expect((await row("estimate").count()) === 1, "office: the invoice links its estimate");
@@ -36,9 +37,9 @@ exports.run = async (h) => {
   await p.waitForTimeout(700);
   h.expect(p.url().endsWith(`/job/${job.id}`), `invoice → its job (${p.url()})`);
   await h.go(`/invoice/${inv.id}`);
-  await row("customer").first().waitFor({ timeout: 8000 });
-  h.expect((await row("customer").first().innerText()).includes(cust.name), "invoice: the client by name");
-  await row("customer").first().click();
+  // #4259: the client is the contact row (its word «Клиент», the big title is the client's name)
+  await p.getByTestId("invoice-contact").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByTestId("invoice-contact").locator("visible=true").first().click({ position: { x: 40, y: 20 } });
   await p.waitForTimeout(700);
   h.expect(p.url().endsWith(`/client/${cust.id}`), `invoice → its client (${p.url()})`);
 
@@ -47,6 +48,9 @@ exports.run = async (h) => {
   await h.go(`/invoice/${inv.id}`);
   // the invoice of a job of his — its screen («Связано» at its end); not his — «нет доступа», no links at all
   await p.locator('[data-testid="invoice-screen"], [data-testid="no-access"]').locator("visible=true").first().waitFor({ timeout: 8000 });
-  if (await p.getByTestId("invoice-screen").locator("visible=true").count()) await row("job").first().waitFor({ timeout: 8000 });
+  if (await p.getByTestId("invoice-screen").locator("visible=true").count()) {
+    await require("../objectScreen.cjs").objOpenHead(p, "invoice-head");
+    await row("job").first().waitFor({ timeout: 8000 });
+  }
   h.expect((await row("estimate").count()) === 0, "tech: no estimate link on the invoice");
 };
