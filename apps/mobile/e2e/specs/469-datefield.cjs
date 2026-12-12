@@ -9,7 +9,7 @@
  */
 const { todayKey, addDays, dayKey, minuteOf, weekday } = require("../companyTime.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
-const { visitAct } = require("../visitScreen.cjs");
+const { visitAct, visitMove } = require("../visitScreen.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -138,7 +138,7 @@ exports.run = async (h) => {
 
   // С10: in a sheet («Перенести»), the first Esc closes the open calendar, not the sheet; the next one the sheet
   await h.go(`/visit/${made.id}`);
-  await p.getByRole("button", { name: "Перенести", exact: true }).first().click();
+  await visitMove(p);
   await tid("vf-date-row-button").waitFor({ timeout: 5000 });
   h.expect((await p.getByTestId("vf-date-today").locator("visible=true").count()) === 0, "С10 «Перенести» has one row of quick dates (its own), no «Сегодня · Завтра»");
   await tid("vf-date-row-button").click();

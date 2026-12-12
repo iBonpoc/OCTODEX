@@ -6,7 +6,7 @@ const { objMore } = require("../objectScreen.cjs");
  *   kind; «⊕ Добавить телефон» adds a row; «⊖» removes it (its undo toast over the sheet — the separate PR); «Сделать основным» moves a number up and
  *   the saved primary is the first one;
  * - the client form: «Источник» is a SelectField row; «Счета на другой адрес» shows and hides the address fields under it;
- * - the client card (DS): «Клиент · VIP» and the status — two lines right of the name, each one line; «⋯ → Контакты» opens the sheet.
+ * - the client card (DS, #4259 PR5): «◷ Активный · VIP» — the status with the first tag, one line under the name; «⋯ → Контакты» opens the sheet.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -14,20 +14,18 @@ exports.run = async (h) => {
   const shown = (id, timeout = 4000) => p.waitForFunction((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout });
   const gone = (id) => p.waitForFunction((id) => ![...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.offsetParent !== null), id, { timeout: 4000 });
 
-  // the card (DS #2350, ObjectScreen): right of the name's rule two lines — «Клиент · VIP» (what it is and the first tag, never
-  // «VIP · Постоя…»; all the tags are in «⋯ → Метки») and under it the status «◷ Активный»; each line one line, never wrapped
+  // the card (#4259 PR5, DS §12.13.0): the status a line under the name with the first tag — «◷ Активный · VIP» (never «Клиент»:
+  // «‹ Клиенты» says it, #3023; never all the tags: they are in «⋯ → Метки»); one line, never wrapped
   const lines = async () =>
     p.evaluate(() => {
-      const rule = [...document.querySelectorAll('[data-testid="screen-head-rule"]')].find((e) => e.offsetParent !== null);
-      const box = rule?.nextElementSibling;
-      const kids = [...(box?.children ?? [])];
-      return { n: kids.length, texts: kids.map((e) => e.innerText.trim()), hs: kids.map((e) => Math.round(e.getBoundingClientRect().height)) };
+      const el = [...document.querySelectorAll('[data-testid="client-screen-subtitle"]')].find((e) => e.offsetParent !== null);
+      return { text: el ? el.innerText.replace(/\s+/g, " ").trim() : "", h: el ? Math.round(el.getBoundingClientRect().height) : 0 };
     });
   await h.go("/client/c1");
   await vis("client-header-status").waitFor({ timeout: 8000 });
   const one = await lines();
-  h.expect(one.n === 2 && /^VIP$/.test(one.texts[0]) && /Активный/.test(one.texts[1]), `«VIP» over «Активный» (#3023: no «Клиент» — «‹ Клиенты» says it) (${JSON.stringify(one)})`);
-  h.expect(one.hs.every((x) => x <= 26), `each line is one line (${one.hs})`);
+  h.expect(/Активный/.test(one.text) && /VIP/.test(one.text) && !/Клиент/.test(one.text), `«Активный · VIP» under the name (#3023: no «Клиент») (${JSON.stringify(one)})`);
+  h.expect(one.h > 0 && one.h <= 26, `one line (${one.h})`);
   // more tags than fit: the line still says the first one only, on one line
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   const extra = ["Pool", "Solar panels", "Two dogs", "Gate code", "Spanish speaking", "Weekends only"].map((name, i) => ({ id: `t-w4-${i}`, name, active: true, position: 100 + i }));
@@ -37,7 +35,7 @@ exports.run = async (h) => {
   await h.go("/client/c1");
   await vis("client-header-status").waitFor({ timeout: 8000 });
   const many = await lines();
-  h.expect(/^VIP$/.test(many.texts[0]) && many.hs.every((x) => x <= 26), `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
+  h.expect(/VIP/.test(many.text) && !/Pool|Solar/.test(many.text) && many.h <= 26, `eight tags: still one line with the first tag (${JSON.stringify(many)})`);
 
   // «⋯ → Контакты» opens the sheet; the panel says «Контакты · 2» with Tom
   h.expect(/Контакты · 2[\s\S]*Tom Mitchell/.test(await p.getByTestId("client-people").first().innerText()), "the panel's «Контакты · 2»");
