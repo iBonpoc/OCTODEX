@@ -195,6 +195,8 @@ export function ChoiceSection() {
         />
         {/* the red row of a dangerous action (iOS «Контакты»: «Удалить контакт»), with «Вернуть» in the toast */}
         <ActionRow testID="showcase-action-row-bad" tone="bad" label={t("cw4.deleteContact")} onPress={() => toast.show(t("cw4.contactRemoved"), localUndo(() => undefined))} />
+        {/* #3995 (DS §7.5): a row with a word of what it means under its words — `hint`, on the words' edge, not under the icon */}
+        <ActionRow testID="showcase-action-row-hint" icon="plusCircle" label={t("ds.ch.actionHint.label")} hint={t("ds.ch.actionHint.hint")} hintTestID="showcase-action-row-hint-text" onPress={() => toast.show(t("ds.ch.actionHint.label"))} />
       </Card>
       <Card>
         <T v="heading">{t("ds.ch.meta.title")}</T>
