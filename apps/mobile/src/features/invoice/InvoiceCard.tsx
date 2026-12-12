@@ -13,13 +13,14 @@ import { companyForPortal } from "@/cloud/portal";
 import { invoiceChip } from "@/features/ContractStatement";
 import { invoiceHeadFact } from "@/features/invoice/invoiceNext";
 import { invoiceHtml, invoiceMessage, invoicePageToken, paymentHow } from "@/features/docPdf";
-import { docLanguageFor } from "@/data/people";
+import { docLanguageFor, peopleOf } from "@/data/people";
 import { saveEstimatePdf } from "@/features/estimatePdf";
 import { clientLink, copyText, openEmail, openSms } from "@/features/sendEstimate";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { remindersOf } from "@/features/invoiceRemind";
 import { DOC_LANG_LABEL } from "@/i18n/translate";
-import { RelatedBlock } from "@/features/RelatedBlock";
+import { ObjectFold } from "@/features/objectFold/ObjectFold";
+import { propertyTitle } from "@/features/properties";
 import { useVoidInvoice } from "@/features/invoice/VoidInvoice";
 import { initialsOf, invoiceStep } from "@/features/invoice/moneySummary";
 import { useInvoiceRemind } from "@/features/invoice/useRemind";
@@ -159,22 +160,42 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   // DS §12.13.0 part 3: the client as one row — the phone (the name is already the big title) and the address; ☎ · SMS; the tap
   // opens the client (it was «Открыть клиента ›» and three loose circles). The e-mail is not in the head: sending is in «⋯»
   const addr = cust ? clientListAddress(cust.billing, db.properties.filter((p) => p.customerId === cust.id), (n) => t("lst.moreN", { n })) : undefined;
+  // #4259 (founder via #4093 п.1, page Ls55…): the row says «Клиент» — the name is the big title; the phone and the address are in «⌄»
+  // (the circles still take them)
   const contact = cust ? (
     <ContactRow
       testID="invoice-contact"
-      title={cust.phone || who}
-      subtitle={addr}
+      title={who ? t("card.fact.client") : cust.phone || ""}
       initials={initialsOf(who)}
       kind="document"
       contact={{ phone: cust.phone, email: cust.email, addr }}
       onOpen={canOpen(store.role, `/client/${cust.id}`) ? () => router.push(`/client/${cust.id}`) : undefined}
     />
   ) : null;
+  const place = job ? db.properties.find((p) => p.id === job.propertyId) : db.properties.find((p) => p.customerId === cust?.id);
+  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's people, the address with its route, «Связано» (the job, the
+  // estimate, the client's lead — out of the body's end), «Сведения»: sent, due, the last reminder (they were the quiet line at the end)
+  const details = cust ? (
+    <ObjectFold
+      testID="invoice-fold"
+      people={peopleOf(cust)}
+      name={who}
+      places={place ? [{ id: place.id, title: propertyTitle(place), sub: place.city || undefined, addr: [place.address, place.city].filter(Boolean).join(", ") }] : []}
+      related={{ of: { type: "invoice", id: inv.id }, hide: ["invoice", "property", "customer"] }}
+      facts={
+        <ListGroup testID="invoice-next">
+          {sent ? <GroupRow compact testID="invoice-fold-sent" lead={{ icon: "send" }} title={sent} /> : null}
+          <GroupRow compact testID="invoice-fold-due" lead={{ icon: "calendar" }} title={t("money.due", { date: day(inv.dueDate) })} />
+          {lastReminder ? <GroupRow compact testID="invoice-fold-reminded" lead={{ icon: "bell" }} title={t("mny.remind.last", { date: day(lastReminder.at) })} /> : null}
+        </ListGroup>
+      }
+    />
+  ) : undefined;
   const moreList = [
-    ...(canRemind && second?.testID !== "invoice-remind-main" && main?.testID !== "invoice-remind-main" ? [{ key: "remind", label: t("mny.remind"), icon: "bell" as const, testID: "invoice-remind" }] : []),
-    ...(balance > 0 && sendSms && step !== "send" ? [{ key: "sms", label: t("ue.sendSms"), icon: "sms" as const, testID: "invoice-act-sms" }] : []),
-    ...(balance > 0 && sendEmail ? [{ key: "email", label: t("ue.sendEmail"), icon: "mail" as const, testID: "invoice-act-email" }] : []),
-    ...(link ? [{ key: "link", label: t("ue.copyLink"), icon: "link" as const, testID: "invoice-act-copy" }] : []),
+    ...(canRemind && second?.testID !== "invoice-remind-main" && main?.testID !== "invoice-remind-main" ? [{ key: "remind", label: t("mny.remind"), icon: "bell" as const, place: "send" as const, testID: "invoice-remind" }] : []),
+    ...(balance > 0 && sendSms && step !== "send" ? [{ key: "sms", label: t("ue.sendSms"), icon: "sms" as const, place: "send" as const, testID: "invoice-act-sms" }] : []),
+    ...(balance > 0 && sendEmail ? [{ key: "email", label: t("ue.sendEmail"), icon: "mail" as const, place: "send" as const, testID: "invoice-act-email" }] : []),
+    ...(link ? [{ key: "link", label: t("ue.copyLink"), icon: "link" as const, place: "send" as const, testID: "invoice-act-copy" }] : []),
     // #4093 п.б (founder 11.12): the PDF is the summary's round «PDF», not in «⋯»
     ...(voiding.item ? [voiding.item] : []),
   ];
@@ -294,16 +315,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
           <ToggleRow variant="row" testID="invoice-auto-remind" label={t("proto.money.autoRemind")} caption={t("proto.money.autoRemindCaption")} value={auto} onChange={setAuto} />
         </Card>
       ) : null}
-      {/* who and what it is tied to, and its dates — once, at the end (DS §12.13.0: the head has no «⌄»; П7, П9) */}
-      <View style={{ gap: space[2] }}>
-        <RelatedBlock of={{ type: "invoice", id: inv.id }} />
-        <View testID="invoice-next" style={{ paddingHorizontal: space[1] }}>
-          <T v="caption" tone="mut">
-            {/* the dates only: what next is the head's line (design review #4015 PR 4 — one fact, one word, once on the screen) */}
-            {[sent, t("money.due", { date: day(inv.dueDate) }), lastReminder ? t("mny.remind.last", { date: day(lastReminder.at) }) : undefined].filter(Boolean).join(" · ")}
-          </T>
-        </View>
-      </View>
+      {/* #4259: who and what it is tied to, and its dates — in «⌄» (Связано, Сведения) */}
     </GroupedList>
   );
 
@@ -379,6 +391,7 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
           title: who || t("inv.title"),
           record: who ? recordLine(t("rec.kind.invoice"), number) : number || undefined,
           status: { name: chip.s, label: statusLabel },
+          details,
           labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
         }}
         // DS §12.13.0 part 2 (#2995: one whole line under the name, never cut): the status and one fact of what next
