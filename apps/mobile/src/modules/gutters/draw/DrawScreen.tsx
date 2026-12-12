@@ -2509,10 +2509,10 @@ function DrawCanvas() {
           {moreSheet === "layers" ? (
             <View testID="draw-layers" style={{ gap: space[2] }}>
               <T v="heading">{t("mod.gutters.draw.layersTitle")}</T>
-              {/* #3983 (#1206, DS Н-48 «строка с переключателем»): the whole row flips its layer — ToggleRow, not a lone Toggle */}
+              {/* #3983 (#1206, DS Н-48 «строка с переключателем»): the whole row flips its layer — ToggleRow in the field's frame (DS §11 п.17а), not a lone Toggle */}
               {(["grid", "labels", "ds"] as const).map((l) => (
                 <View key={l} testID={`draw-layer-${l}`}>
-                  <ToggleRow variant="row" label={t(`mod.gutters.draw.layer.${l}`)} caption={l === "ds" ? t("mod.gutters.draw.layer.dsHint") : undefined} value={layers[l]} onChange={(on) => toggleLayer(l, on)} />
+                  <ToggleRow label={t(`mod.gutters.draw.layer.${l}`)} caption={l === "ds" ? t("mod.gutters.draw.layer.dsHint") : undefined} value={layers[l]} onChange={(on) => toggleLayer(l, on)} />
                 </View>
               ))}
               <View testID="draw-layers-hint"><T v="caption" tone="mut">{t("mod.gutters.draw.layersHint")}</T></View>

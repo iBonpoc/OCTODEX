@@ -9,7 +9,7 @@ const screen = readFileSync(new URL("../src/modules/gutters/draw/DrawScreen.tsx"
 
 describe("unit:gutterLayersUndo (#3983)", () => {
   it("«Слои»: a ToggleRow per layer, no lone Toggle", () => {
-    expect(screen).toContain('<ToggleRow variant="row" label={t(`mod.gutters.draw.layer.${l}`)}');
+    expect(screen).toContain('<ToggleRow label={t(`mod.gutters.draw.layer.${l}`)}');
     expect(screen).not.toMatch(/<Toggle\s/);
   });
   it("↶ off with no past and no open window; ↷ off with no future or an open window", () => {
