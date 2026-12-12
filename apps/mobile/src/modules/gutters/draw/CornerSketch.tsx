@@ -190,7 +190,7 @@ export function CornerTriangle({ f, onAngle, bare }: { d?: Drawing; f: FoundCorn
           <Len label={t("mod.gutters.draw.triC")} value={c3} onChange={setC} testID="tri-c" />
         </>
       ) : (
-        <View testID="tri-deg"><TextField type="number" value={deg} onChangeText={setDeg} label={t("mod.gutters.draw.triDeg")} suffix="°" /></View>
+        <View testID="tri-deg"><TextField type="number" float value={deg} onChangeText={setDeg} label={t("mod.gutters.draw.triDeg")} suffix="°" /></View>
       )}
       <RowView style={{ gap: space[2], flexWrap: "wrap" }}>
         {/* secondary, not the accent (design-review #3066 №18, rule 2 «one accent»): the window's yellow is «Сохранить»; the on Splash guard is the switch's own `acc` (DS А5) */}

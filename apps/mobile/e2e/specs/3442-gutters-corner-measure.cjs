@@ -74,7 +74,7 @@ exports.run = async (h) => {
   const kind = (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim();
   const outside = kind === "Outside";
   const hint = await tid("tri-hint").innerText();
-  h.expect(outside ? /продолжении стены A/.test(hint) : /по 3 ft от угла по каждой стене/.test(hint), `the hint for ${kind} (${hint})`);
+  h.expect(outside ? /продолжении стены A/.test(hint) : /по 3 фута от угла на каждой стене/.test(hint), `the hint for ${kind} (${hint})`);
   await h.shot("marks");
 
   // С1 / С2: between the marks (an eighth): the angle from the marks, the outside one from the extension of wall A
@@ -88,7 +88,7 @@ exports.run = async (h) => {
   const kind1 = outside ? "Inside" : "Outside";
   await tid("corner-kind").getByRole("radio", { name: kind1, exact: true }).click();
   await waitFor(async () => (await tid("corner-kind").locator('[aria-checked="true"]').innerText()).trim() === kind1, `${kind1} picked`);
-  await waitFor(async () => (kind1 === "Outside" ? /продолжении стены A/ : /по 3 ft от угла по каждой стене/).test(await tid("tri-hint").innerText()), `the hint follows ${kind1}`);
+  await waitFor(async () => (kind1 === "Outside" ? /продолжении стены A/ : /по 3 фута от угла на каждой стене/).test(await tid("tri-hint").innerText()), `the hint follows ${kind1}`);
   await typeC(66.5);
   await tid("tri-count").getByRole("button").click();
   const want1 = fromMarks(36, c, kind1 === "Outside");
