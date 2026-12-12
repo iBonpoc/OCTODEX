@@ -3904,6 +3904,7 @@ export const es: Dict = {
   "mod.gutters.draw.expired": "La prueba terminó — el dibujo no se guardará",
   "mod.gutters.draw.off": "El módulo está apagado — el dibujo no se guardará",
   "mod.gutters.draw.notSavedHint": "Conecte el módulo para guardar mediciones",
+  "mod.gutters.notOnHintStaff": "El dueño activa el módulo",
   "mod.gutters.draw.connect": "Activar",
   "mod.gutters.measure": "Medición de gutters",
   "mod.gutters.measureOpen": "Abrir medición",
@@ -4300,7 +4301,7 @@ export const es: Dict = {
   "mod.gutters.pr.lockedHint": "Los precios son solo de lectura. Conecte el módulo para cambiarlos.",
   "mod.gutters.pr.colItem": "Artículo",
   "mod.gutters.pr.colPrice": "Precio",
-  "mod.gutters.pr.makeAll": "Crear artículos ahora ({n})",
+  "mod.gutters.pr.makeAll": "Crear artículos ahora",
   "mod.gutters.pr.makeOne": "Crear artículo",
   "mod.gutters.pr.made": "Artículos creados: {n}",
   // spec 79 (#3449): the drawing's checks
