@@ -26,7 +26,6 @@ import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { clientSectionKeys, jobChain, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
-import { ClientContacts } from "@/features/client/ClientContacts";
 import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientNowCard, ClientOverview, ClientPlaces, ClientVisits, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
@@ -37,7 +36,8 @@ import { fabItems } from "@/nav/sections";
 import { StatusPicker } from "@/ui/listCard";
 import { useToast } from "@/ui/overlays";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
-import type { IconRowItem } from "@/ui/iconRow";
+import { ContactRow } from "@/ui/contactRow";
+import type { ContactAction } from "@/ui/listCardLayout";
 
 const SECTION_LABEL: Record<ClientSectionKey, DictKey> = {
   overview: "client.tab.overview",
@@ -91,15 +91,20 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const measureAct = canServe(db, c.id) ? clientMeasureAction(db, role, clientPlaceCtx(db, c.id, r.leadIds, r.properties)) : undefined;
   const measureActs = measureAct ? [measureAct] : [];
   const measure = useModulePress(measureActs);
-  /** v2 «быстрые действия»: five icons 44 with their words — one order on every object (#2995): Позвонить · SMS · Почта · Маршрут · Замер;
-   *  what cannot be done is dimmed with the reason (VoiceOver) */
-  const quick: IconRowItem[] = [
-    { icon: "phone", label: t("client.call"), a11y: `${t("client.call")} ${c.name}`, onPress: call, testID: "client-call", disabled: !tel, reason: t("w2b.client.noPhone") },
-    { icon: "message", label: t("cc.sms"), a11y: `${t("cc.sms")} ${c.name}`, onPress: () => sms(), testID: "client-write", disabled: !tel || !main, reason: t("w2b.client.noPhone") },
-    { icon: "mail", label: t("cl6.writeMail"), a11y: `${t("cl6.writeMail")} ${c.name}`, onPress: () => mail && Linking.openURL(mail).catch(() => {}), testID: "client-mail", disabled: !mail, reason: t("w2b.client.noMail") },
-    { icon: "route", label: t("client.route"), a11y: place ? `${t("client.route")}: ${place.address}` : t("client.route"), onPress: () => place && route(place), testID: "client-route", disabled: !place, reason: t("w2b.client.noPlace") },
-    ...(measureAct ? [{ icon: "measure" as const, label: t("w2b.client.measure"), a11y: `${t("w2b.client.measure")}: ${c.name}`, onPress: () => measure.press(measureAct), testID: "client-measure" }] : []),
-  ];
+  // #4259 (founder via #4093 «на экране оставить только значки»): the row of five words-and-icons became the contact row — the phone
+  // (the name is the big title) and the circles ☎ · SMS · route; the mail and the addresses are in «⌄», «Замер» is in «＋»
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? sms() : place ? route(place) : undefined);
+  const contact = (
+    <ContactRow
+      testID="client-contact"
+      title={c.phone || main?.phones[0]?.number || c.email || c.name}
+      initials={initials(c.name)}
+      kind="person"
+      contact={{ phone: tel || undefined, addr: place ? propertyMapQuery(place) : undefined }}
+      onContact={onContact}
+      onAddPhone={office ? () => router.push(`/client/edit?id=${c.id}`) : undefined}
+    />
+  );
 
   /* ---------- status ---------- */
   const statusOptions = statusChoices(status, role);
@@ -156,6 +161,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           { key: "task", label: t("task.new"), icon: "check" as const, testID: "client-create-task" },
           { key: "note", label: t("proto.client.note"), icon: "note" as const, testID: "client-create-note" },
           { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
+          // #4259: «Замер» left the head's row of icons for «＋» (what is made for the client)
+          ...(measureAct ? [{ key: "measure", label: t("w2b.client.measure"), icon: "measure" as const, testID: "client-measure" }] : []),
         ],
       }
     : undefined;
@@ -165,6 +172,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     if (k === "task") return setTaskEdit({ subjectType: "customer", subjectId: c.id, title: "", assigneeId: db.me });
     if (k === "note") return look === "line" ? setPanel("log") : onSection("log");
     if (k === "property") return setNewProp(newProperty(c.id));
+    if (k === "measure" && measureAct) return measure.press(measureAct);
   };
   const more: MoreAction = [
     ...(office
@@ -243,12 +251,14 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           // #3023 (founder: «дублируется слово клиент»): no kind word — «‹ Клиенты» says it; the first tag only
           meta: headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1),
           details: <ClientDetails c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} />,
-          // v2 «⌄ в свёрнутой»: the contacts, one row 48 each, over the page
-          contacts: <ClientContacts c={c} f={f} onCall={(p) => callDone(p)} onSms={(p) => sms(p)} onRoute={route} />,
+          // #4259: one «⌄» on every object — the same panel in place and over the page (no separate contacts strip)
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
           labels: { expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
         }}
-        actions={quick}
+        contact={look === "line" ? undefined : contact}
+        // #4259: the status a line under the name (no column right of the rule) — «◷ Активный · VIP»: the first tag after it
+        statusLine
+        subtitle={headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1)[0]?.label}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
         // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the row of actions
         now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientNowCard f={f} main={mainStep} /></>}
