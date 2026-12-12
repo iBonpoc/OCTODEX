@@ -177,7 +177,7 @@ export function GroupHairline({ inset = space[4] }: { inset?: number }) {
  * «8:30 AM», drawn by `TimeStack` `lg` (the digits, «AM» two small letters in a column beside them), `listRow.timeStackW` wide.
  * The column is a MINIMUM width: with a larger system text (DS §4.3) it grows with the hour and pushes the name, never runs into it.
  */
-export type RowLead = { initials: string } | { icon: IconKey } | { time: string; sub?: string; stack?: boolean } | RowDone;
+export type RowLead = { initials: string } | { icon: IconKey; /** #4253: a hint row («Проверка чертежа») — the icon in a status tone; the row's words say it (rule 2) */ tone?: StatusName } | { time: string; sub?: string; stack?: boolean } | RowDone;
 /**
  * A task's row: the DoneCircle 22 on the left (`done`, `onToggle`; `label` — what is read: «Сделано: Позвонить Смитам»). The circle is
  * the row's NEIGHBOUR, not inside its press (no button in a button); done — the title `mut` and struck through.
@@ -298,7 +298,7 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
             <Avatar initials={lead.initials} s={component.avatar.md} />
           ) : (
             <View style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
-              <Icon name={(lead as { icon: IconKey }).icon} s={size.iconMd} color={c.ink} />
+              <Icon name={(lead as { icon: IconKey; tone?: StatusName }).icon} s={size.iconMd} color={(lead as { tone?: StatusName }).tone ? c.status[(lead as { tone: StatusName }).tone].text : c.ink} />
             </View>
           )}
           {/* the short form under the lead — «0008», the lead and the list already say what it is (#3046; «CLT-0008» was wider than the
@@ -330,8 +330,8 @@ export function GroupRowBody({ title, titleNote, extra, figureRight, valueTop, r
           ) : null}
         </View>
       ) : "icon" in lead ? (
-        <View style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
-          <Icon name={lead.icon} s={size.iconMd} color={c.ink} />
+        <View testID={lead.tone ? `row-lead-${lead.tone}` : undefined} style={{ width: component.avatar.md, height: component.avatar.md, borderRadius: radius.pill, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
+          <Icon name={lead.icon} s={size.iconMd} color={lead.tone ? c.status[lead.tone].text : c.ink} />
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>

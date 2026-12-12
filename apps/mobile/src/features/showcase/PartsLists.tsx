@@ -139,6 +139,7 @@ export function PartsLists() {
               `subtitleLines={2}` the name 1 + the subtitle 2; never 2 + 2 */}
           <GroupRow title={t("att.overdue", { name: DEMO[1]!.name })} subtitle={`${DEMO[1]!.line} · ${t("ds.proto.separateExtra")}`} lead={{ initials: DEMO[1]!.initials }} value={DEMO[1]!.cents} wrap onPress={said(DEMO[1]!.name)} testID="showcase-row-wrap" />
           <GroupRow title={t("intake.set.copyCode")} subtitle={t("intake.set.codeHint")} lead={{ icon: "doc" }} subtitleLines={2} onPress={said(t("intake.set.copyCode"))} testID="showcase-row-sub2" />
+          <GroupRow title={t("mod.gutters.view.noPriceTitle", { n: 2 })} subtitle={t("mod.gutters.check.priceHint")} lead={{ icon: "warn", tone: "warn" }} subtitleLines={2} onPress={said(t("mod.gutters.check.priceHint"))} testID="showcase-row-warn" />
         </ListGroup>
         {/* DS §5.5 (#3519, review of #3566): a row with a decision — the ONE step that settles it is a WORD (`verb`: on 390 under the
             words, from 820 at the right end), the contact ways are icons; the sum and the StatusPill the last line (`statusBelow`); a
