@@ -6484,6 +6484,22 @@ export const ru = {
   "c4185.snap": "Снять",
   "c4185.add": "Добавить",
   "c4185.snapA11y": "Снять фото после",
+  // #4260 «Наряд» — PDF работы без цен для бригады (wo.*)
+  "wo.title": "Наряд",
+  "wo.open": "Наряд — PDF без цен",
+  "wo.address": "Адрес",
+  "wo.access": "Доступ",
+  "wo.gate": "Код ворот",
+  "wo.gateLater": "Код ворот — в день выезда",
+  "wo.contact": "Контакт",
+  "wo.lines": "Что сделать",
+  "wo.qty": "Кол-во",
+  "wo.checklist": "Чек-лист",
+  "wo.notes": "Заметки",
+  "wo.when": "Когда",
+  "wo.crew": "Бригада",
+  "wo.noPrices": "Без цен — для бригады",
+  "wo.none": "Нет",
 } as const;
 
 export type DictKey = keyof typeof ru;

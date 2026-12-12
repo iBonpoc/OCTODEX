@@ -1,0 +1,103 @@
+/**
+ * #4260 «Наряд» (features/workOrderPdf.ts): the job's PDF for the crew — no money of any kind for any role (no sums, no unit price,
+ * no cost, no margin, no totals), the gate code only by `canSeeGateCode`, the client's phone only to a role that sees the job,
+ * the team's notes (pinned first), never another person's private note.
+ */
+import { describe, expect, it, vi } from "vitest";
+
+// docPdf pulls the portal (and through it the phone's modules): stubbed, as test/invoicePdfParts.test.ts
+vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
+vi.mock("expo-print", () => ({}));
+vi.mock("expo-sharing", () => ({}));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
+import { makeSeed } from "../src/data/seed";
+import type { DB, Role } from "../src/data/types";
+import { workOrderData, workOrderHtml } from "../src/features/workOrderPdf";
+
+const ROLES: Role[] = ["director", "dispatcher", "sales", "tech"];
+type Company = Parameters<typeof workOrderHtml>[1];
+const company = { name: "Demo Co", phone: "", address: "", contacts: [], licenses: [] } as unknown as Company;
+const who = (d: DB, role: Role) => ({ role, mode: "demo" as const, me: d.me });
+
+function seed(): DB {
+  const d = makeSeed();
+  d.properties = d.properties.map((p) => (p.id === "p1" ? { ...p, gateCode: "4512", accessNotes: "Small dog in the backyard" } : p));
+  d.notes = [
+    ...d.notes,
+    { id: "n-team", subjectType: "job", subjectId: "j1", body: "Shut the water at the main first", visibility: "team", pinned: false, authorId: d.me, at: "2026-12-01T10:00:00Z" },
+    { id: "n-pin", subjectType: "job", subjectId: "j1", body: "Park on the street", visibility: "team", pinned: true, authorId: d.me, at: "2026-12-02T10:00:00Z" },
+    { id: "n-priv", subjectType: "job", subjectId: "j1", body: "Owes us from last year", visibility: "private", pinned: false, authorId: "m-ivan", at: "2026-12-03T10:00:00Z" },
+  ];
+  return d;
+}
+
+describe("workOrderData / workOrderHtml (#4260)", () => {
+  it("no money for any role: no $, no sum, no unit price, no cost, no margin of the job's lines or its estimate", () => {
+    const d = seed();
+    for (const jobId of ["j1", "j2", "j4"]) {
+      const job = d.jobs.find((j) => j.id === jobId)!;
+      const est = job.estimateId ? d.estimates.find((e) => e.id === job.estimateId) : undefined;
+      const lines = (d.jobLines ?? []).filter((l) => l.jobId === jobId);
+      for (const role of ROLES) {
+        const w = workOrderData(d, jobId, who(d, role));
+        if (!w) continue; // a tech not on this job sees nothing at all (tested below)
+        const html = workOrderHtml(w, company, { lang: "en" });
+        expect(html, `${jobId} ${role}`).not.toMatch(/\$/);
+        expect(JSON.stringify(w)).not.toMatch(/Cents|price|cost|margin/i);
+        const money = [job.amountCents, est?.totalCents, est?.depositCents, ...lines.flatMap((l) => [l.unitPriceCents, l.totalCents]), ...(est?.lines ?? []).map((l) => l.totalCents)]
+          .filter((c): c is number => !!c)
+          .map((c) => (c / 100).toFixed(2));
+        for (const m of money) expect(html, `${jobId} ${role}: ${m}`).not.toContain(m);
+      }
+    }
+  });
+  it("the lines are there by name and quantity: the job's own, or the estimate's taken lines (no optional one)", () => {
+    const d = seed();
+    const own = workOrderData(d, "j2", who(d, "director"))!;
+    expect(own.lines.map((l) => l.name)).toEqual((d.jobLines ?? []).filter((l) => l.jobId === "j2").sort((a, b) => a.position - b.position).map((l) => l.name));
+    const e5 = d.estimates.find((e) => e.id === "e5")!;
+    d.estimates = d.estimates.map((e) => (e.id === "e5" ? { ...e, lines: [{ name: "Vanity", qty: "1", totalCents: 90000 }, { name: "Heated floor", qty: "1", totalCents: 50000, optional: true }] } : e));
+    d.jobLines = (d.jobLines ?? []).filter((l) => l.jobId !== "j1");
+    expect(e5).toBeTruthy();
+    expect(workOrderData(d, "j1", who(d, "director"))!.lines).toEqual([{ name: "Vanity", qty: "1" }]);
+  });
+  it("the gate code: the office always; a tech only on a visit there today or tomorrow — else «on the visit day»", () => {
+    const d = seed();
+    expect(workOrderData(d, "j1", who(d, "director"))).toMatchObject({ gate: "4512", gateLater: false, access: "Small dog in the backyard" });
+    // the demo's tech (me) has V1 at this house today
+    expect(workOrderData(d, "j1", who(d, "tech"))).toMatchObject({ gate: "4512", gateLater: false });
+    // his visits moved a week ahead: the code is not his yet
+    const later = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    d.visits = d.visits.map((v) => (v.jobId === "j1" || v.propertyId === "p1" ? { ...v, start: later } : v));
+    const w = workOrderData(d, "j1", who(d, "tech"))!;
+    expect(w.gate).toBeUndefined();
+    expect(w.gateLater).toBe(true);
+    expect(workOrderHtml(w, company, { lang: "en" })).not.toContain("4512");
+  });
+  it("a tech not on the job gets nothing (canSeeJob)", () => {
+    const d = seed();
+    d.visits = d.visits.map((v) => (v.jobId === "j2" ? { ...v, techId: "m-ivan", assigneeIds: ["m-ivan"] } : v));
+    expect(workOrderData(d, "j2", who(d, "tech"))).toBeNull();
+  });
+  it("the contact: the job's client with the phone, for every role that sees the job", () => {
+    const d = seed();
+    const c1 = d.customers.find((c) => c.id === "c1")!;
+    for (const role of ROLES) expect(workOrderData(d, "j1", who(d, role))?.contact).toEqual({ name: c1.name, phone: c1.phone });
+  });
+  it("the team's notes, pinned first; another person's private note never", () => {
+    const d = seed();
+    const w = workOrderData(d, "j1", who(d, "director"))!;
+    expect(w.notes.slice(0, 2)).toEqual(["Park on the street", "Shut the water at the main first"]);
+    expect(w.notes.join(" ")).not.toContain("Owes us");
+    expect(workOrderHtml(w, company, { lang: "ru" })).toContain("Наряд");
+  });
+  it("the checklist of the next visit, in the paper", () => {
+    const d = seed();
+    d.visits = d.visits.map((v) => (v.id === "v1" ? { ...v, checklist: [{ id: "c1", label: "Photos before", done: true }, { id: "c2", label: "Test for leaks", done: false }] } : v));
+    const html = workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, company, { lang: "en" });
+    expect(html).toContain("☑ Photos before");
+    expect(html).toContain("☐ Test for leaks");
+  });
+});

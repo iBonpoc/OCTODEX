@@ -39,6 +39,10 @@ import { PhotoStrip } from "@/features/PhotoStrip";
 import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
 import { useToast, useToastShown } from "@/ui/overlays";
+import { workOrderData, workOrderHtml } from "@/features/workOrderPdf";
+import { saveEstimatePdf } from "@/features/estimatePdf";
+import { companyForPortal } from "@/cloud/portal";
+import { APP_NAME } from "@/config/product";
 import { CreditNoteChoice } from "@/features/payments/CreditNoteChoice";
 import { useConfirm } from "@/ui/confirmDialog";
 import { visitStatus } from "@/features/visits";
@@ -97,7 +101,7 @@ export default function JobScreen() {
   const { id, co } = useLocalSearchParams<{ id: string; co?: string }>();
   const store = useStore();
   const { db } = store;
-  const { t, moneyWhole, day, time, duration } = useI18n();
+  const { t, moneyWhole, day, time, duration, lang } = useI18n();
   const toast = useToast();
   const [dialog, ask] = useConfirm();
   const [tab, setTab] = useState<Section>("overview");
@@ -425,6 +429,12 @@ export default function JobScreen() {
   const figs = exact ? wholeFigures(exact) : null;
   const owedToClient = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft));
   const e0 = estimates[0];
+  const workOrder = () => {
+    const w = workOrderData(db, j.id, { role: store.role, mode: store.mode, me: db.me });
+    if (!w) return;
+    const html = workOrderHtml(w, companyForPortal(db, store.companyName ?? APP_NAME), { lang });
+    return saveEstimatePdf(html, `${t("wo.title")} ${j.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
+  };
   const summary = (
     <HeadSummary
       testID="job-now"
@@ -445,6 +455,8 @@ export default function JobScreen() {
       }
       main={step ? { label: step.main.label, onPress: step.main.onPress, testID: step.main.testID } : null}
       second={step?.second ? { label: step.second.label, onPress: step.second.onPress, testID: step.second.testID } : null}
+      // #4260: «Наряд» — the job's paper for the crew, no prices (as the estimate's and the invoice's PDF circle); in the app's language
+      square={{ icon: "doc", glyph: "PDF", a11y: t("wo.open"), onPress: () => void workOrder(), testID: "job-pdf" }}
     />
   );
   // DS §12.13.0 part 2: the status and ONE fact of what next — the next visit and who, or why this step; without the sums (the tech)
