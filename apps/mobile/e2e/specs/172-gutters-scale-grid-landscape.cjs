@@ -63,7 +63,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("side-nav").count()) === 0, "on its side: no app menu");
   h.expect((await tid("draw-panel").count()) === 0, "on its side: no side panel");
   // wait on it (rule 19): the header row goes with the layout's next render, not with the menu
-  await waitFor(async () => (await tid("draw-local").count()) === 0 && (await tid("draw-to-lead").count()) === 0, "on its side: no «Сохранено» / «Привязать»");
+  await waitFor(async () => (await tid("draw-offline").count()) === 0 && (await tid("draw-to-lead").count()) === 0, "on its side: no «Сохранено» / «Привязать»");
   h.expect((await tid("draw-back").count()) === 1 && (await tid("draw-fit").count()) === 0 && (await tid("draw-toolbar").count()) === 1, "back and the toolbar stay; no «fit» in the header (#1273)");
   // «вписать»: a double tap on the empty place (the header has no button, a phone on its side has no «⋯»)
   const sb = await tid("draw-surface").boundingBox();

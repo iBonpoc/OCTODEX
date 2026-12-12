@@ -62,7 +62,7 @@ import { runKindText as kindTextOf } from "./kindText";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 import { ghostChipAt } from "./ghostChip";
 import { haptics } from "@/ui/haptics";
-import { SAVE_ICON, markShown, saveMark } from "./saveMark";
+import { markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
 import { partTitleText, partWindowFor } from "./partWindow";
 import { partNos } from "../canvas/partNo";
@@ -1970,6 +1970,8 @@ function DrawCanvas() {
     commit(kept);
     toast.show(t("mod.gutters.check.okDone"), localUndo(() => { const now = cur.current.drawing; commit(short.reduce((d, c) => unmarkOk(d, c), now), now, true); }));
   };
+  /** the banner «Не хватает downspout» is on the screen (warn): then it is the one banner (DS Б9 — the most urgent), not «Нет сети» (#4129) */
+  const shortShown = !!(short.length && shortRun && !gripping && !ghost && !shortQuiet);
   const refill = () => {
     const o = cur.current.autoDs;
     const s0 = short[0];
@@ -2059,12 +2061,6 @@ function DrawCanvas() {
             <View style={{ marginLeft: space[3] }}>
               <HelpButton title={t("mod.gutters.draw.help.q")} text={helpText(t, helpDev)} testID="draw-help" />
             </View>
-            {/* no cloud when all is saved and sent: only «on the phone» (not sent yet / no connection), a tap says it in words (#507 → #1274) */}
-            {canSave && !flat && markShown(mark) ? (
-              <View testID="draw-local">
-                <IconButton icon={SAVE_ICON[mark]} label={t(`mod.gutters.draw.save.${mark}`)} onPress={() => toast.show(t(`mod.gutters.draw.save.${mark}`))} />
-              </View>
-            ) : null}
           </View>
           {mPhotos && !wide && !flat && canSave ? (
             <View testID="draw-photos-open">
@@ -2088,6 +2084,14 @@ function DrawCanvas() {
             <View testID="draw-done"><Button label={t("mod.gutters.view.done")} variant={winShown ? "secondary" : "primary"} size="phone" onPress={() => void done()} /></View>
           ) : null}
         </RowView>
+        {/* #4129 (B′, founder 12.12 «придумай, как красиво сделать», the leader's choice by design review) + #4125: no network and the
+            drawing waits on the phone — the shared Banner under the header (DS Б9, §19а), in words; one banner: «Не хватает downspout» (warn) wins; the round mark in the header is gone, the
+            client's name is whole. Nothing when all is saved and sent (no cloud, #1274); none while the module is off (its own banner) */}
+        {canSave && !flat && markShown(mark) && !shortShown ? (
+          <View testID="draw-offline">
+            <Banner tone="info" testID="draw-offline-banner" title={t("mod.gutters.draw.offline.title")} hint={t("mod.gutters.draw.offline.hint")} />
+          </View>
+        ) : null}
         {canSave ? null : (
           // #3583 (audit #3565, the leader's choice Б): the shared Banner (DS Б9), not a box of its own (rule 29) — on the demo site the
           // module is off until «Подключить», and the canvas says so with the way there
@@ -2110,7 +2114,7 @@ function DrawCanvas() {
           </View>
         )}
         {/* a chain short of downspouts (#1570): under the header, as a banner stands (DS) — not at the bottom, where the hand draws */}
-        {short.length && shortRun && !gripping && !ghost && !shortQuiet ? (
+        {shortShown ? (
           <Banner
             tone="warn"
             compact
