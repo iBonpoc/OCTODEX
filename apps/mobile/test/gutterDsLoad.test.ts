@@ -48,17 +48,17 @@ describe("unit:gutterDsLoad — the water from above (water.ts inflowByChain)", 
 });
 
 describe("unit:gutterDsLoad — «Воды больше — поставьте downspout» (ds_load)", () => {
-  it("35 ft + 15 ft from above > 40 ft: the lower chain wants 2, has 1 — one hint, on the lower gutter, have/need, key with need", () => {
+  it("С42: 35 ft + 15 ft from above > 40 ft: the lower chain wants 2, has 1 — one hint, on the lower gutter, have/need, key with need", () => {
     const hs = load(base());
     expect(hs).toHaveLength(1);
     expect(hs[0]).toEqual(expect.objectContaining({ code: "ds_load", key: "ds_load:low:2", holder: "low", runIds: ["low"], have: 1, need: 2 }));
   });
-  it("no hint: enough downspouts; the water fits (25 ft + 15 ft = 40 ft); a company spacing that holds it", () => {
+  it("С43: no hint: enough downspouts; the water fits (25 ft + 15 ft = 40 ft); a company spacing that holds it", () => {
     expect(load(base({}, [ds("p2", "low", 0), ds("p3", "low", 420)]))).toEqual([]);
     expect(load({ ...base(), runs: [run("up", [0, 0], [360, 0], { story: 2 }), run("low", [0, 120], [300, 120])] })).toEqual([]);
     expect(drawingChecks(base(), 60).filter((h) => h.code === "ds_load")).toEqual([]);
   });
-  it("one hint a chain: with no downspout it is «no_ds», not «Воды больше»; the program's chain short by its own length — the canvas says it", () => {
+  it("С44: one hint a chain: with no downspout it is «no_ds», not «Воды больше»; the program's chain short by its own length — the canvas says it", () => {
     const none = drawingChecks(base({}, []));
     expect(none.map((h) => h.code)).toContain("no_ds");
     expect(none.filter((h) => h.code === "ds_load")).toEqual([]);
@@ -66,7 +66,7 @@ describe("unit:gutterDsLoad — «Воды больше — поставьте d
     const shortOwn: Drawing = { ...base({ dsAuto: true }), runs: [run("up", [0, 0], [360, 0], { story: 2 }), run("low", [0, 120], [1020, 120], { dsAuto: true })] };
     expect(load(shortOwn)).toEqual([]);
   });
-  it("«Всё верно» keeps it; more water (a need that grew) — a new place, said again", () => {
+  it("С45: «Всё верно» keeps it; more water (a need that grew) — a new place, said again", () => {
     const d = base();
     const kept = markOk(d, load(d)[0]!);
     expect(load(kept)).toEqual([]);
@@ -88,7 +88,7 @@ describe("unit:gutterDsLoad — «Воды больше — поставьте d
 });
 
 describe("unit:gutterDsLoad — «Поставить downspout» (autoDs.ts loadChain); the estimate never by itself", () => {
-  it("a chain of the contractor's own: the lacking downspout is put as his (no `auto`), nothing marked; the hint is gone", () => {
+  it("С46: a chain of the contractor's own: the lacking downspout is put as his (no `auto`), nothing marked; the hint is gone", () => {
     const d = base();
     const next = loadChain(d, ["low"], opts);
     const low = next.downspouts.filter((x) => x.runId === "low");
@@ -98,7 +98,7 @@ describe("unit:gutterDsLoad — «Поставить downspout» (autoDs.ts load
     expect(load(next)).toEqual([]);
     expect(loadChain(next, ["low"], opts)).toBe(next);
   });
-  it("the program's chain: marked `dsLoad`, its automatic downspouts count the water — the next pass keeps two, not one", () => {
+  it("С46: the program's chain: marked `dsLoad`, its automatic downspouts count the water — the next pass keeps two, not one", () => {
     const d = autoDownspouts(base({ dsAuto: true }, []), opts, undefined, true, new Set(["low"]));
     expect(d.downspouts.filter((x) => x.runId === "low")).toHaveLength(1);
     expect(load(d)).toHaveLength(1);

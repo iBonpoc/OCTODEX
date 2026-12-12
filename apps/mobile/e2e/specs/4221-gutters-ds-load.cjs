@@ -2,10 +2,10 @@
  * e2e 4221 — «Воды больше — поставьте downspout» (#4221, founder 12.12: «давай подсказку только»; spec 79 §5.8).
  * The drawing (put in before the app loads): Gutter № 1 on the 2nd storey (30 ft) with its pipe and Outlet № 1 at 20 ft over Gutter № 2
  * (1st storey, 40 ft, one downspout). The outlet brings 15 ft of water (30 ft ÷ two drains): 40 + 15 ft wants two downspouts.
- * - «Проверка чертежа»: «Воды больше — поставьте downspout» · «Gutter № 2 · downspout 1 из 2»; the drawing is not changed by itself
+ * - С42 «Проверка чертежа»: «Воды больше — поставьте downspout» · «Gutter № 2 · downspout 1 из 2»; the drawing is not changed by itself
  *   (still one downspout on Gutter № 2 in the store — the estimate as it was);
  * - a press on the row: the sheet closes, Gutter № 2 is picked, under it the chip «Поставить downspout»;
- * - the chip: a second downspout on Gutter № 2 in the store, the hint gone («Проверить» one less), no chip.
+ * - С46 the chip: a second downspout on Gutter № 2 in the store, the hint gone («Проверить» one less), no chip.
  * Every view. Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
