@@ -9,6 +9,8 @@
  * - PR2, the job JOB-0001: «⌄» opens `job-fold` — Контакты, Адреса, «Сведения» with the team and «Тип работы · Метки · Направление»
  *   (they left the overview); the street stays under the name in the contact row (the crew checks the house); «⋯» has no number;
  *   the technician sees no profit.
+ * - PR3, the visit V1: «⌄» opens `visit-fold` — Контакты, Адреса, «Сведения» (when, crew); the street stays in the contact row and the
+ *   access note stays on the screen.
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -87,4 +89,27 @@ exports.run = async (h) => {
   await h.go("/job/j1");
   await tid("job-contact").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("job-profit").count()) === 0, "the technician sees no profit on the job");
+
+  // PR3 — the visit (director)
+  await h.seed("octo.role.v1", "director");
+  await h.go("/visit/v1");
+  await tid("visit-contact").waitFor({ timeout: 8000 });
+  h.expect(/Oak Grove/.test(await tid("visit-contact").innerText()), "the visit: the street stays under the name");
+  await tid("visit-head-toggle").click();
+  await tid("visit-fold").waitFor({ timeout: 5000 });
+  for (const g of ["people", "places", "facts"]) h.expect((await count(`visit-fold-${g}`)) === 1, `the visit's «⌄»: ${g}`);
+  // the office: «Когда и кто» (its sheets) is the panel's «Сведения» — moved, not repeated in the body (design review PR3)
+  h.expect(/Когда и кто/.test(await tid("visit-fold-facts").innerText()), "the office's «Когда и кто» in «⌄»");
+  const body = await tid("visit-screen").evaluate((el) => (el.innerText.match(/Когда и кто/g) || []).length);
+  h.expect(body === 1, `«Когда и кто» once on the screen (${body})`);
+  // «Связано»: the job and the job's estimate (design- and crm-review PR3)
+  h.expect((await count("related-job")) === 1 && (await count("related-estimate")) === 1, "the visit's «Связано»: the job and its estimate");
+  await h.shot("visit-fold");
+  // the technician: the window and the crew as rows, no estimate (money)
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/visit/v1");
+  await tid("visit-head-toggle").click();
+  await tid("visit-fold").waitFor({ timeout: 5000 });
+  h.expect((await inFold("visit-fold-when", "visit-fold")).fold === 1 && (await inFold("visit-fold-crew", "visit-fold")).fold === 1, "the technician: the window and the crew in «⌄»");
+  h.expect((await count("related-estimate")) === 0, "the technician: no estimate in «Связано»");
 };
