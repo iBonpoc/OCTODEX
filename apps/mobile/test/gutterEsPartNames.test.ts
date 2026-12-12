@@ -1,17 +1,23 @@
 /**
- * Rule 7 (CLAUDE.md: «Названия деталей Gutters в интерфейсе — английские»): the Spanish strings of the module call the part «downspout»,
- * as ru and en do — never «bajante» (the leader's word 12.12, #3995 follow-up).
+ * Rule 7 (CLAUDE.md): «Названия деталей Gutters в ИНТЕРФЕЙСЕ — английские», but everything the client gets (the estimate's lines, PDF,
+ * /p/) is in the client's language. So the module's Spanish interface says «downspout», never «bajante»; the estimate's words — the
+ * parts (`pr.p.*`), the works (`pr.w.*`) and the starter estimates (`est.tpl.*`) — stay Spanish for a Spanish client (#1766; the
+ * leader's word 12.12).
  */
 import { describe, expect, it } from "vitest";
 import { es } from "../src/i18n/es";
 
-describe("unit:gutterEsPartNames — es says «downspout» (rule 7)", () => {
-  it("no «bajante» in the module's Spanish strings", () => {
-    const bad = Object.entries(es as Record<string, string>).filter(([k, v]) => k.startsWith("mod.gutters.") && /bajante/i.test(v));
+const CLIENT = ["mod.gutters.pr.p.", "mod.gutters.pr.w.", "mod.gutters.est.tpl."];
+const d = es as Record<string, string>;
+
+describe("unit:gutterEsPartNames — es: «downspout» in the interface, the client's words in the estimate", () => {
+  it("no «bajante» in the module's Spanish interface", () => {
+    const bad = Object.entries(d).filter(([k, v]) => k.startsWith("mod.gutters.") && !CLIENT.some((p) => k.startsWith(p)) && /bajante/i.test(v));
     expect(bad).toEqual([]);
   });
-  it("the price list's part names are the English ones", () => {
-    const d = es as Record<string, string>;
-    expect([d["mod.gutters.pr.p.downspout"], d["mod.gutters.pr.p.extension"], d["mod.gutters.pr.p.ds_strap"]]).toEqual(["Downspout", "Downspout Extension", "Downspout Band"]);
+  it("the estimate's lines for a Spanish client stay Spanish", () => {
+    expect([d["mod.gutters.pr.p.downspout"], d["mod.gutters.pr.p.extension"], d["mod.gutters.pr.w.downspout"], d["mod.gutters.est.tpl.clean.l2"]]).toEqual([
+      "Bajante", "Extensión de bajante", "Instalación de bajante", "Lavado de bajantes",
+    ]);
   });
 });
