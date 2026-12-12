@@ -24,7 +24,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Sheet, useToast } from "@/ui/overlays";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { SelectField } from "@/ui/selectField";
-import { Card, ListRow, RowView, Screen } from "@/ui/surfaces";
+import { Card, RowView, Screen } from "@/ui/surfaces";
 import { DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, WALLS } from "../canvas/attrs";
 import { fmtLen, LEN_FORMATS } from "../canvas/format";
 import { useColorLabel } from "../draw/AttrPanel";
@@ -229,11 +229,11 @@ export default function GutterSettingsScreen() {
   const runGauges = offer.gauges[ch.run.material] ?? [];
   const dsGauges = offer.gauges[ch.ds.material] ?? [];
 
+  // #3983 (#1828, #2125 п.9–10): the column 560 from 820 (DS «Экраны настроек на 820/1280»), what the screen is — under «?»
   return (
     <WarnCtx.Provider value={warn}>
-    <Screen title={t(k("title"))} back={back} subtitle={t("mod.gutters.title")}>
+    <Screen title={t(k("title"))} back={back} subtitle={t("mod.gutters.title")} help={t(k("intro"))} form>
       <View style={{ gap: space[4] }} testID="gset-screen">
-        <T v="body" tone="mut">{t(k("intro"))}</T>
         {/* the screen's state — one banner, not a chip (DS Б9, §15.3; #1426): «Подключить» is its one action */}
         {!active ? (
           <Banner
@@ -249,11 +249,10 @@ export default function GutterSettingsScreen() {
 
         {/* M7d (spec П22.10): prices live in the company's price list — their own page */}
         {/* #1919: the most frequent change first — a row that opens the price list (a row with «›», DS §12.2), not a card with a button */}
-        <View testID="gset-prices">
-          <Card>
-            <ListRow title={t("mod.gutters.pr.title")} subtitle={t("mod.gutters.pr.fromSettings")} lines={2} left={<Icon name="box" />} onPress={() => router.push(moduleHref("gutters", "prices"))} />
-          </Card>
-        </View>
+        {/* #3983 (#2125 п.12): a menu row of a ListGroup (DS §12.2), not a ListRow in a Card */}
+        <ListGroup testID="gset-prices">
+          <GroupRow title={t("mod.gutters.pr.title")} subtitle={t("mod.gutters.pr.fromSettings")} subtitleLines={2} lead={{ icon: "box" }} chevron onPress={() => router.push(moduleHref("gutters", "prices"))} />
+        </ListGroup>
 
         <ReadOnly value={ro}>
           {/* #1919: what changes often first — what we install and the colours; the defaults of new parts; how parts are counted;

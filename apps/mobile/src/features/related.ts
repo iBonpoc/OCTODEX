@@ -56,6 +56,8 @@ export function relatedOf(db: D, of: RelatedOf, role: Role): RelatedLink[] {
       if (!v) break;
       add("job", findJob(db, v.jobId)?.id);
       add("lead", v.leadId);
+      // #4259 (design- and crm-review PR3): the chain behind the job too — its estimate and the lead of that estimate
+      fromJob(v.jobId);
       const pid = visitPropertyId(db, v) ?? (v.jobId ? findJob(db, v.jobId)?.propertyId : undefined);
       add("customer", db.properties.find((p) => p.id === pid)?.customerId ?? (v.leadId ? db.leads.find((l) => l.id === v.leadId)?.customerId : undefined));
       add("property", pid);

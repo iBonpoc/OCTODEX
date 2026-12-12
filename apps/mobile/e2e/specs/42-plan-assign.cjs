@@ -18,6 +18,8 @@ exports.run = async (h) => {
 
   // the office: «Когда и кто» → «Назначить» → Ivan and me
   await h.go("/visit/v6");
+  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   await p.getByRole("button", { name: "Назначить", exact: true }).first().click(); await p.waitForTimeout(400);
   await h.expectText(/Кому назначить/, "the assign sheet");
   await expectOneAccent(h, "assign sheet", '[aria-modal="true"]');
@@ -39,6 +41,8 @@ exports.run = async (h) => {
 
   // «Снять всех»: nobody left → «Не назначено» in the Plan; «Отменить» brings both back
   await h.go("/visit/v6");
+  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   await p.getByRole("button", { name: "Назначить", exact: true }).first().click(); await p.waitForTimeout(400);
   await h.sheet().getByRole("button", { name: "Снять всех", exact: true }).click(); await p.waitForTimeout(500);
   db = await h.db();
@@ -49,6 +53,8 @@ exports.run = async (h) => {
   v = db.visits.find((x) => x.id === "v6");
   h.expect(v.assigneeIds.length === 2, "undo: both are back");
   await h.go("/visit/v6");
+  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   await p.getByRole("button", { name: "Назначить", exact: true }).first().click(); await p.waitForTimeout(400);
   await h.sheet().getByRole("button", { name: "Снять всех", exact: true }).click(); await p.waitForTimeout(500);
   await h.go("/plan");
@@ -56,5 +62,7 @@ exports.run = async (h) => {
 
   // on site: people do not change (demo v4 is working)
   await h.go("/visit/v4");
+  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   h.expect((await p.getByRole("button", { name: "Назначить", exact: true }).count()) === 0, "on site: no «Назначить»");
 };
