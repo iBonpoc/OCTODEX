@@ -53,7 +53,7 @@ import { ToggleRow } from "@/ui/toggleRow";
 import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { flippedRuns } from "./endCapAction";
-import { autoDownspouts, autoManaged, commitAuto, refillChain, shortChains } from "../canvas/autoDs";
+import { autoDownspouts, autoManaged, commitAuto, loadChain, refillChain, shortChains } from "../canvas/autoDs";
 import { joinEnds, type Lift, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, moveDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
@@ -1912,6 +1912,16 @@ function DrawCanvas() {
     commit(j);
     toast.show(t("mod.gutters.check.joinDone"), localUndo(() => commit(before, cur.current.drawing, true)));
   };
+  // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the chip under it, as «Соединить углом»
+  const loadable = useMemo(() => (selected && canSave ? hints.find((h) => h.code === "ds_load" && h.runIds.includes(selected)) ?? null : null), [selected, canSave, hints]);
+  /** the chain gets the downspouts its water wants (`loadChain`): one step of «Назад», no second pass of the automatic ones (`placed`) */
+  const loadNow = () => {
+    if (!loadable) return;
+    const r = readRules(settings);
+    const before = cur.current.drawing;
+    const next = loadChain(before, loadable.runIds, { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() });
+    if (next !== before) commit(next, before, true);
+  };
   const showChecks = canSave && !gripping && !ghost && checksN > 0;
   const summaryA11y = !summary ? "" : summary.kind === "selected" ? summary.text : summary.kind === "nextDs" ? t("mod.gutters.draw.nextDs") : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»): once per opening of the canvas, when a gutter is first picked, the hint bubble says how
@@ -2253,6 +2263,15 @@ function DrawCanvas() {
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
                   <Icon name="cornerOut" s={sizes.iconSm} color={c.ink} />
                   <T v="caption" w="semibold">{t("mod.gutters.check.join", { n: joinable.other })}</T>
+                </View>
+              </Press>
+            ) : null}
+            {/* #4221: «Поставить downspout» under the picked gutter the water from above falls on (the hint's row shows the place and picks it) */}
+            {summary?.kind === "selected" && loadable && !flat ? (
+              <Press testID="draw-ds-load" onPress={loadNow} visibleHeight={component.button.phone} accessibilityRole="button" accessibilityLabel={t("mod.gutters.check.ds_loadPut")} style={SUMMARY_CHIP(c)}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                  <Icon name="plus" s={sizes.iconSm} color={c.ink} />
+                  <T v="caption" w="semibold">{t("mod.gutters.check.ds_loadPut")}</T>
                 </View>
               </Press>
             ) : null}

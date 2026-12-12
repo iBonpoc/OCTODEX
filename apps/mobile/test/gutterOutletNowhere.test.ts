@@ -53,7 +53,8 @@ describe("unit:gutterOutletNowhere — the gutter below (water.ts)", () => {
 
 describe("unit:gutterOutletNowhere — the drawing's check (С25–С27)", () => {
   it("С25: an outlet over a gutter a storey lower — no hint", () => {
-    const d: Drawing = { runs: [upper(), run("low", [0, 120], [480, 120]), ], downspouts: [pipe, outlet("o1", "up", 240), ds("p2", "low", 0)] };
+    // #4221: the lower gutter 25 ft + the upper's water 15 ft (30 ft ÷ two drains) — one downspout is enough, no «Воды больше» either
+    const d: Drawing = { runs: [upper(), run("low", [0, 120], [300, 120]), ], downspouts: [pipe, outlet("o1", "up", 240), ds("p2", "low", 0)] };
     expect(codes(d)).toEqual([]);
   });
   it("С25: an outlet on the first storey (or a drawing with no storeys) — «Под outlet нет gutter»", () => {

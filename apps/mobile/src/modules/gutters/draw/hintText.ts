@@ -60,6 +60,9 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
       const n = h.downspoutId ? partNos(d).outlet.get(h.downspoutId) : undefined;
       return { title: t(k("outlet_nowhere")), where: n !== undefined && i >= 0 ? t(k("outlet_nowhereWhere"), { n, m: i + 1 }) : whereOne };
     }
+    case "ds_load":
+      // #4221: the gutter the water from above falls on, and its downspouts against what its water wants
+      return { title: t(k("ds_load")), where: i >= 0 ? t(k("ds_loadWhere"), { m: i + 1, have: h.have ?? 0, need: h.need ?? 0 }) : whereOne };
     default: {
       const never: never = h.code;
       return never;

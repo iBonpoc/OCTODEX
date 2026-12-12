@@ -7,7 +7,7 @@
  * downspout's own `story`. A gutter that only comes off («Только снять», spec 73) takes no water. Pure; unit-tested
  * (test/gutterOutletNowhere.test.ts).
  */
-import { runBelow, type Drawing, type DrawnDownspout } from "../geometry";
+import { runBelow, runLengthIn, type Drawing, type DrawnDownspout } from "../geometry";
 
 export { overRun, pointOn, runBelow } from "../geometry";
 
@@ -27,4 +27,30 @@ export function outletNowhere(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, 
 export function splashBelow(d: Pick<Drawing, "runs">, x: Pick<DrawnDownspout, "runId" | "atIn" | "outletOnly">, nos: ReadonlyMap<string, number>): number | undefined {
   const r = x.outletOnly ? runBelow(d, x) : undefined;
   return r?.attrs.size ? nos.get(r.id) : undefined;
+}
+
+/**
+ * #4221 (founder 12.12: «давай подсказку только»): the water an upper gutter pours onto a lower one through its outlets (an outlet only,
+ * #4160: no pipe). Per chain of `chains` (the caller's chains of put-up gutters — `waterChains` of the checks, `chains` of the automatic
+ * downspouts: passed in, so this file imports neither), inches of gutter: every outlet put up on a put-up chain brings its share of that
+ * chain's water — the chain's length ÷ its drains put up (downspouts and outlets) — to the chain of the gutter below it (`runBelow`).
+ * One storey of it: what the lower chain sends on is its own outlets' business, not counted again. A chain's own outlet onto itself — none.
+ */
+export function inflowByChain(d: Pick<Drawing, "runs" | "downspouts">, chains: readonly (readonly string[])[]): number[] {
+  const out = chains.map(() => 0);
+  const chainOf = new Map<string, number>();
+  chains.forEach((c, i) => c.forEach((id) => chainOf.set(id, i)));
+  const putUp = (x: { install?: boolean }) => x.install !== false;
+  for (const x of d.downspouts) {
+    if (!x.outletOnly || !putUp(x)) continue;
+    const up = chainOf.get(x.runId);
+    const below = runBelow(d, x);
+    const low = below ? chainOf.get(below.id) : undefined;
+    if (up === undefined || low === undefined || up === low) continue;
+    const ids = new Set(chains[up]);
+    const drains = d.downspouts.filter((y) => ids.has(y.runId) && putUp(y)).length;
+    const len = d.runs.filter((r) => ids.has(r.id)).reduce((n, r) => n + runLengthIn(r), 0);
+    if (drains > 0) out[low] += len / drains;
+  }
+  return out.map((n) => Math.round(n));
 }
