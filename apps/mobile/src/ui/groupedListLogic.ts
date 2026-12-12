@@ -1,4 +1,5 @@
 /** The rules of GroupRow (src/ui/groupedList.tsx, BUILD-SPEC §1 «GroupedList / ListRow 56»). */
+import type { StatusName } from "@octo/design-tokens";
 import type { SwipeAction } from "./swipeRow";
 
 /** all the row's swiped actions in one list (a long press menu, the screen reader's actions): the left ones first, no repeats */
@@ -31,4 +32,14 @@ export function outerPressRole(os: string, hasInnerButtons: boolean): "button" |
 export function rowLines(a: { wrap?: boolean; subtitleLines?: 1 | 2; wordCol?: boolean; titleNote?: boolean }): { name: 1 | 2; subtitle: 1 | 2 } {
   if (a.subtitleLines === 2) return { name: 1, subtitle: 2 };
   return { name: a.wrap || a.wordCol || a.titleNote ? 2 : 1, subtitle: 1 };
+}
+
+/**
+ * #4253 (DS §8 «Тон ведущего значка»): the colour of a row's leading type icon — `ink`, or a status tone's text colour for a hint row
+ * («Проверка чертежа»: the `warn` triangle). The circle stays `surf2` (design review: a `status.fill` circle merges with the card and
+ * reads as a status); the row's words say the tone (rule 2). Only an icon lead has a tone; initials, the hour and a task's circle do not.
+ */
+export function leadIconTone(lead: unknown): StatusName | undefined {
+  if (!lead || typeof lead !== "object" || !("icon" in lead)) return undefined;
+  return (lead as { tone?: StatusName }).tone;
 }

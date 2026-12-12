@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { outerPressRole, rowActions, rowSaid } from "../src/ui/groupedListLogic";
+import { leadIconTone, outerPressRole, rowActions, rowSaid } from "../src/ui/groupedListLogic";
 
 const a = (key: string) => ({ key, label: key, icon: "check" as const, onPress: () => undefined });
 const src = (f: string) => readFileSync(join(__dirname, "..", "src", "ui", f), "utf8");
@@ -121,5 +121,14 @@ describe("StatusPill (DS §12.12 «Плашка статуса», 21.11)", () =>
       expect(read(f)).not.toMatch(/w2m\.col\.sum/);
     }
     expect(read("features/moneyTabs.tsx")).toMatch(/<SummaryLine testID="money-tiles"/);
+  });
+  it("#4253: a hint row's icon takes a status tone; only an icon lead has one, the icon is drawn in it on both lead paths", () => {
+    expect(leadIconTone({ icon: "warn", tone: "warn" })).toBe("warn");
+    expect(leadIconTone({ icon: "warn" })).toBeUndefined();
+    expect(leadIconTone({ initials: "SM" })).toBeUndefined();
+    expect(leadIconTone(undefined)).toBeUndefined();
+    const s = src("groupedList.tsx");
+    expect(s.match(/color=\{leadColor\}/g)?.length).toBe(2);
+    expect(s).toMatch(/c\.status\[tone\]\.text/);
   });
 });
