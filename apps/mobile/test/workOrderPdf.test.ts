@@ -57,6 +57,9 @@ describe("workOrderData / workOrderHtml (#4260)", () => {
     const d = seed();
     const own = workOrderData(d, "j2", who(d, "director"))!;
     expect(own.lines.map((l) => l.name)).toEqual((d.jobLines ?? []).filter((l) => l.jobId === "j2").sort((a, b) => a.position - b.position).map((l) => l.name));
+    // the unit beside the quantity (design review #4260): a job line's from its catalog item
+    for (const l of own.lines) expect(l.unit, l.name).toBeTruthy();
+    expect(workOrderHtml(own, company, { lang: "en" })).toMatch(new RegExp(`${own.lines[0]!.qty} ${own.lines[0]!.unit}`));
     const e5 = d.estimates.find((e) => e.id === "e5")!;
     d.estimates = d.estimates.map((e) => (e.id === "e5" ? { ...e, lines: [{ name: "Vanity", qty: "1", totalCents: 90000 }, { name: "Heated floor", qty: "1", totalCents: 50000, optional: true }] } : e));
     d.jobLines = (d.jobLines ?? []).filter((l) => l.jobId !== "j1");

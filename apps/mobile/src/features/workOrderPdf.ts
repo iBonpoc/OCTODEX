@@ -28,7 +28,7 @@ export interface WorkOrder {
   gateLater: boolean;
   contact?: { name: string; phone?: string };
   /** what to do: name, quantity, description — never a price */
-  lines: { name: string; qty: string; description?: string }[];
+  lines: { name: string; qty: string; unit?: string; description?: string }[];
   checklist: { label: string; done: boolean }[];
   notes: string[];
   /** the next visit's window and its crew */
@@ -45,10 +45,16 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
   const c = db.customers.find((x) => x.id === (j.customerId ?? p?.customerId));
   const est = j.estimateId ? db.estimates.find((e) => e.id === j.estimateId) : undefined;
   // the job's own lines; a job from an estimate — the estimate's lines the client took (an optional one not taken is not work)
+  // the unit always beside the quantity (design review: «20» of what — the subcontractor orders by it): a job line's from its catalog
+  // item, an estimate line's from the estimate's document (the same line by name)
   const own = linesOf(db, j.id);
+  const docLines = (est?.doc?.options ?? []).flatMap((o) => o.lines);
+  const docOf = (name: string) => docLines.find((l) => l.name === name);
   const lines = own.length
-    ? own.map((l) => ({ name: l.name, qty: l.quantity, description: l.description || undefined }))
-    : (est?.lines ?? []).filter((l) => !l.optional).map((l) => ({ name: l.name, qty: l.qty }));
+    ? own.map((l) => ({ name: l.name, qty: l.quantity, unit: db.catalog.find((c) => c.id === l.catalogItemId)?.unit || undefined, description: l.description || undefined }))
+    : (est?.lines ?? [])
+        .filter((l) => !l.optional || !!docOf(l.name)?.selected)
+        .map((l) => ({ name: l.name, qty: l.qty, unit: docOf(l.name)?.unit || undefined, description: docOf(l.name)?.description || undefined }));
   const visits = db.visits.filter((v) => v.jobId === j.id && !v.closed).sort((a, b) => a.start.localeCompare(b.start));
   const next = visits[0];
   const gateOk = !!p && canSeeGateCode(db, role, p.id, now);
@@ -93,7 +99,7 @@ ${section(
   t("wo.lines"),
   w.lines.length
     ? `<table><tr><td></td><td class="r mut">${esc(t("wo.qty"))}</td></tr>${w.lines
-        .map((l) => `<tr><td>${esc(l.name)}${l.description ? `<br><span class="mut">${esc(l.description)}</span>` : ""}</td><td class="r">${esc(l.qty)}</td></tr>`)
+        .map((l) => `<tr><td>${esc(l.name)}${l.description ? `<br><span class="mut">${esc(l.description)}</span>` : ""}</td><td class="r">${esc([l.qty, l.unit].filter(Boolean).join(" "))}</td></tr>`)
         .join("")}</table>`
     : `<p class="mut">${esc(t("wo.none"))}</p>`,
 )}
