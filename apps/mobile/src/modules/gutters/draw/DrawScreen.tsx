@@ -1726,20 +1726,21 @@ function DrawCanvas() {
   const [whoAt, setWhoAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   type WhoKey = "fit" | "newdef" | "props" | "acc" | "layers" | "autods" | "relink" | "unlink" | "delete";
   const linked = !!leadId || !!placeId;
-  const whoItems: { key: WhoKey; label: string; destructive?: boolean; testID?: string }[] = [
+  // #4281 (rule 32): every item its own drawing (icons.json); the dangerous one — `trash`, never `close`
+  const whoItems: { key: WhoKey; label: string; icon: IconKey; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
-    { key: "fit", label: t("mod.gutters.draw.fit") },
+    { key: "fit", label: t("mod.gutters.draw.fit"), icon: "expand" },
     // what a double tap opens, as a row too (a screen reader has no double tap, a phone on its side has no panel): the properties of the
     // picked gutter / downspout; «Gutter end · L/R» are rows of that window (#4100), not of this menu
-    ...(canSave && sel && !wide ? [{ key: "props" as const, label: t("mod.gutters.attr.props") }] : []),
+    ...(canSave && sel && !wide ? [{ key: "props" as const, label: t("mod.gutters.attr.props"), icon: "sliders" as const }] : []),
     // «Как рисовать новые» (#2987): what two taps on «Желоб» / «Водосток» in the toolbar open, as a row — no need to know the double tap
-    ...(canSave ? [{ key: "newdef" as const, label: t("mod.gutters.draw.newDefaults.item"), testID: "draw-who-newdef" }] : []),
+    ...(canSave ? [{ key: "newdef" as const, label: t("mod.gutters.draw.newDefaults.item"), icon: "settings" as const, testID: "draw-who-newdef" }] : []),
     // no «Где панель» (founder 18.11, #2156: «Зачем она там?») — the toolbar moves by its grip; no «Точность замера» (#768, #1764)
-    { key: "layers", label: t("mod.gutters.draw.layersItem") },
+    { key: "layers", label: t("mod.gutters.draw.layersItem"), icon: "layers" },
     // a measurement from before the automatic downspouts gets them only when asked (#1246): not silently, the estimate would change
-    ...(canSave && autoDs && drawing.runs.length > 0 && !autoManaged(drawing) ? [{ key: "autods" as const, label: t("mod.gutters.draw.autoDsItem") }] : []),
-    ...(linked ? [{ key: "relink" as const, label: t("mod.gutters.link.relink") }, { key: "unlink" as const, label: t("mod.gutters.link.unlink") }] : []),
-    ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), destructive: true }] : []),
+    ...(canSave && autoDs && drawing.runs.length > 0 && !autoManaged(drawing) ? [{ key: "autods" as const, label: t("mod.gutters.draw.autoDsItem"), icon: "downspout" as const }] : []),
+    ...(linked ? [{ key: "relink" as const, label: t("mod.gutters.link.relink"), icon: "link" as const }, { key: "unlink" as const, label: t("mod.gutters.link.unlink"), icon: "unlink" as const }] : []),
+    ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
   ];
   const onWho = (k: WhoKey) => {
     if (k === "fit") { if (size.w) setView(fit(drawing, size)); return; }

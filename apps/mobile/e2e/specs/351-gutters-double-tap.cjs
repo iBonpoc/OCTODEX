@@ -125,6 +125,9 @@ exports.run = async (h) => {
   h.expect(!/Gutter end/.test(items), `#4100: no «Gutter end» in «⋯» (${items})`);
   // #4100 (в): «Удалить замер» is the last item, red, after a line (DS Б4)
   const last = await tid("menu-items").evaluate((m) => { const xs = [...m.querySelectorAll('[role="menuitem"]')]; return { text: (xs[xs.length - 1]?.textContent || "").trim(), line: !!m.querySelector('[data-testid="menu-divider"]') }; });
+  // #4281 (rule 32): every item has its own icon
+  const bare = await tid("menu-items").evaluate((m) => [...m.querySelectorAll('[role="menuitem"]')].filter((e) => !e.querySelector("svg")).map((e) => (e.textContent || "").trim()));
+  h.expect(bare.length === 0, `#4281: every item of «⋯» has its icon (without: ${bare.join(", ")})`);
   if (/Удалить замер/.test(items)) h.expect(last.text === "Удалить замер" && last.line, `#4100: «Удалить замер» last, after a line (${JSON.stringify(last)})`);
   if (!wide) await p.getByText(/^Свойства$/).last().click();
   else await pressEscUntilClosed(p, tid("menu-items"));
