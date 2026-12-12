@@ -110,6 +110,6 @@ exports.run = async (h) => {
   await h.go("/visit/v1");
   await tid("visit-head-toggle").click();
   await tid("visit-fold").waitFor({ timeout: 5000 });
-  h.expect((await shown("visit-fold-when")) === 1 && (await shown("visit-fold-crew")) === 1, "the technician: the window and the crew in «⌄»");
+  h.expect((await inFold("visit-fold-when", "visit-fold")).fold === 1 && (await inFold("visit-fold-crew", "visit-fold")).fold === 1, "the technician: the window and the crew in «⌄»");
   h.expect((await count("related-estimate")) === 0, "the technician: no estimate in «Связано»");
 };
