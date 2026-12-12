@@ -4,7 +4,7 @@
  * testIDs: `<testID>`, `<testID>-people|places|links|facts`, `<testID>-phone-<i>` (+`-call`, `-sms`), `<testID>-mail`,
  * `<testID>-person-<id>`, `<testID>-place-<id>` (+`-route`), `<testID>-mail-send`. #4283: no icon on the left of the phones, the mail
  * and the places (the phone's kind is the line under it, the action is the circle on the right — never the same picture twice);
- * initials only for another person, «Связано» — `related-line`, `related-<kind>`.
+ * initials only for another person; the hairlines start at the text (`inset` 16), not past an icon that is gone, «Связано» — `related-line`, `related-<kind>`.
  */
 import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
@@ -62,7 +62,7 @@ export function ObjectFold({
   return (
     <View testID={testID} style={{ gap: space[3] }}>
       {groups.includes("people") ? (
-        <ListGroup title={t("proto.client.contacts")} testID={`${testID}-people`}>
+        <ListGroup title={t("proto.client.contacts")} testID={`${testID}-people`} inset={space[4]}>
           {p.phones.map((ph, i) => {
             const w = ways(ph.number);
             return (
@@ -96,14 +96,18 @@ export function ObjectFold({
                 lead={{ initials: initials(o.name) }}
                 title={o.name}
                 subtitle={[t(`person.role.${o.role}` as DictKey), ph?.number].filter(Boolean).join(" · ")}
-                actions={ph ? [{ icon: "phone", a11y: `${t("client.call")} ${o.name}: ${ph.number}`, testID: `${testID}-person-${o.key}-call`, onPress: () => open(ways(ph.number).find((a) => a.kind === "call"), ph.personId) }] : []}
+                // #4283 (design review): another person's mobile gets the SMS circle too — as in the client's panel
+                actions={ph ? [
+                  { icon: "phone", a11y: `${t("client.call")} ${o.name}: ${ph.number}`, testID: `${testID}-person-${o.key}-call`, onPress: () => open(ways(ph.number).find((a) => a.kind === "call"), ph.personId) },
+                  ...(ph.sms ? [{ icon: "sms" as const, a11y: `${t("cc.sms")} ${o.name}: ${ph.number}`, testID: `${testID}-person-${o.key}-sms`, onPress: () => open(ways(ph.number).find((a) => a.kind === "sms"), ph.personId) }] : []),
+                ] : []}
               />
             );
           })}
         </ListGroup>
       ) : null}
       {groups.includes("places") ? (
-        <ListGroup title={t("proto.client.addresses")} testID={`${testID}-places`}>
+        <ListGroup title={t("proto.client.addresses")} testID={`${testID}-places`} inset={space[4]}>
           {places.map((pl) => (
             <GroupRow
               key={pl.id}
