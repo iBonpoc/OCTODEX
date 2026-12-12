@@ -398,18 +398,21 @@ export default function JobScreen() {
       onContact={onFoldContact}
       related={{ of: { type: "job", id: j.id }, hide: ["customer", "property", "job"] }}
       facts={
-        <>
-          <ListGroup>
-            <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
-          </ListGroup>
-          {/* «Тип работы · Метки · Направление» — one card, not two loose rows and a third in a card (audit 2.4) */}
-          <View testID="job-kind">
-            <Card>
-              <JobTypeTags job={j} canEdit={canEditJobLines(store.role)} />
-              <ServiceCategoryRow bare value={j.serviceCategoryId} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
-            </Card>
-          </View>
-        </>
+        // one group of rows (design review PR2): «Команда · Тип работы · Метки · Направление»
+        <View testID="job-kind">
+          <JobTypeTags
+            job={j}
+            canEdit={canEditJobLines(store.role)}
+            group={(type, tags) => (
+              <ListGroup>
+                <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
+                {type}
+                {tags}
+                <ServiceCategoryRow group value={j.serviceCategoryId} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
+              </ListGroup>
+            )}
+          />
+        </View>
       }
     />
   );
