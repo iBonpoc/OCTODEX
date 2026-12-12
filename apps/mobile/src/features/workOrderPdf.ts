@@ -92,7 +92,7 @@ ${when || w.crew.length ? section(t("wo.when"), `<p>${[when, w.crew.length ? `${
 ${section(
   t("wo.lines"),
   w.lines.length
-    ? `<table><tr><td class="mut">${esc(t("wo.lines"))}</td><td class="r mut">${esc(t("wo.qty"))}</td></tr>${w.lines
+    ? `<table><tr><td></td><td class="r mut">${esc(t("wo.qty"))}</td></tr>${w.lines
         .map((l) => `<tr><td>${esc(l.name)}${l.description ? `<br><span class="mut">${esc(l.description)}</span>` : ""}</td><td class="r">${esc(l.qty)}</td></tr>`)
         .join("")}</table>`
     : `<p class="mut">${esc(t("wo.none"))}</p>`,
