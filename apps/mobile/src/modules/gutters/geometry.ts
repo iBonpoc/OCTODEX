@@ -33,6 +33,10 @@ export interface DrawnRun {
     dsAuto?: true;
     /** how many downspouts the program had put on this gutter the user took off by hand (#1246): the chain wants that many less (a count, not a ban: one removal never removes the rest) */
     dsAutoOff?: number;
+    /** #4221 (founder 12.12: a hint only): the contractor pressed «Поставить downspout» on «Воды больше» — the program's downspouts of this
+     *  chain count the water an upper gutter pours in through its outlets too (`canvas/water.ts` `inflowByChain`); rule 16: optional, an old
+     *  drawing (none) counts its own length only, as before */
+    dsLoad?: true;
     /** «Так задумано» on the drawing's checks (spec 79 §5.2, #3449): the keys of the hints the user kept — not shown again */
     checkOk?: string[];
   };
@@ -466,7 +470,7 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   const ends = runEnds(d, found);
   const runs: MeasuredRun[] = d.runs.map((r) => {
     // the corner methods are the drawing's, not the engine's run input
-    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, checkOk: _ok, ...attrs } = r.attrs;
+    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, dsLoad: _dl, checkOk: _ok, ...attrs } = r.attrs;
     return { ...attrs, id: r.id, lengthIn: runLengthIn(r), houseSide: side(r), ends: ends[r.id]! };
   });
   const byId = new Map(d.runs.map((r) => [r.id, r]));
