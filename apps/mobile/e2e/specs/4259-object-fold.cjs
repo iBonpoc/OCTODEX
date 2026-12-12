@@ -13,6 +13,8 @@
  *   access note stays on the screen.
  * - PR4, the invoice INV-0102: the contact row says «Клиент» (no phone, no address); «⌄» opens `invoice-fold` — Контакты, Адреса,
  *   Связано (the job; the client is the row), Сведения (sent, due, reminded) — the quiet line at the end left the body.
+ * - PR5, the client CLT-0001: the contact row (phone, ☎ · SMS · route) instead of the row of five icons; the status a line under the
+ *   name; «⌄» — the client's panel (contacts, addresses, facts), no «Свернуть»; «Замер» is not on the screen (it is in «＋»).
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -129,4 +131,15 @@ exports.run = async (h) => {
   h.expect((await inFold("invoice-fold-due", "invoice-fold")).fold === 1, "«Срок …» in «⌄»");
   h.expect((await inFold("related-customer", "invoice-fold")).all === 0, "the client is not repeated in «Связано»");
   await h.shot("invoice-fold");
+
+  // PR5 — the client (director)
+  await h.go("/client/c1");
+  await tid("client-contact").waitFor({ timeout: 8000 });
+  for (const c of ["call", "sms", "map"]) h.expect((await count(`client-contact-${c}`)) === 1, `the client's row: the ${c} circle`);
+  h.expect((await count("client-screen-actions")) === 0 && (await count("client-measure")) === 0, "no row of five icons, no «Замер» on the screen");
+  h.expect(/Активный/.test(await tid("client-screen-subtitle").innerText()), "the status a line under the name");
+  await tid("client-header-toggle").click();
+  await tid("client-details").waitFor({ timeout: 5000 });
+  h.expect((await count("client-header-collapse")) === 0, "the client's «⌄» — no «Свернуть»");
+  await h.shot("client-fold");
 };
