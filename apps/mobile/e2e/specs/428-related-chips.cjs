@@ -9,6 +9,8 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const check = async (path, kinds) => {
     await h.go(path);
+    // #4259: an invoice's «Связано» is a group of its «⌄»
+    if (path.startsWith("/invoice/")) await require("../objectScreen.cjs").objOpenHead(p, "invoice-head");
     await tid("related-line").waitFor({ timeout: 8000 });
     h.expect(/Связано/.test(await tid("related-line").innerText()), `${path}: the group is titled «Связано»`);
     for (const k of kinds) {
@@ -19,7 +21,8 @@ exports.run = async (h) => {
       h.expect(r.text.length > 0 && !/›\s*$/.test(r.text), `${path}: the «${k}» row has its words, the «›» is the row's chevron, not a chip's text (${r.text})`);
     }
   };
-  await check("/invoice/i1", ["job", "customer"]);
+  // #4259: the invoice's client is its contact row («Клиент»), not twice in «Связано»
+  await check("/invoice/i1", ["job"]);
   await h.shot("invoice");
   await check("/receipt/pay3", ["invoice", "job", "customer"]);
   // a row still opens its parent

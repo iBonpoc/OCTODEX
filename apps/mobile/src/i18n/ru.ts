@@ -5636,6 +5636,8 @@ export const ru = {
   "ds.ch.pct.secondPct": "= +$10.00 / hr · клиенту $35.00 / hr",
   "ds.ch.pct.secondUsd": "= 40 % · клиенту $35.00 / hr",
   "ds.ch.pct.inexact": "Показать вопрос $ → %",
+  "ds.ch.actionHint.label": "Добавить контакт",
+  "ds.ch.actionHint.hint": "Подпись под строкой — что будет; по краю слов, не под значком",
   "ds.ch.mv.title": "Повторяемые значения (А14а)",
   "ds.ch.mv.hint": "Как в «Контактах» iPhone: ⊖ удаляет, метка — меню, «⊕ Добавить» всегда внизу.",
   "ds.ch.mv.add": "Добавить телефон",

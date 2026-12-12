@@ -89,6 +89,16 @@ exports.run = async (h) => {
   await textIs(wide ? "attr-title" : "sheet-title", "^Outlet №\\s1$", "С11в: the window is titled «Outlet № 1»");
   await textIs("attr-ds-on", "^Gutter №\\s1 · K-Style 5″ · без downspout$", "С11в: under the title — «Gutter № 1 · K-Style 5″ · без downspout»");
   for (const id of ["attr-bottom", "attr-ds-story", "attr-also-new"]) h.expect((await tid(id).count()) === 0, `С11в: the outlet's window has no «${id}»`);
+  // #3995 (DS §7.5): the words under «Поставить downspout» are the row's own hint — on the words' edge, not under the icon
+  {
+    const row = await tid("attr-outlet-unmake").boundingBox();
+    const hint = tid("attr-outlet-hint").or(tid("attr-outlet-nowhere")).first();
+    await hint.waitFor({ timeout: 5000 });
+    const hb = await hint.boundingBox();
+    const word = await tid("attr-outlet-unmake").getByText("Поставить downspout").boundingBox();
+    h.expect(Math.abs(hb.x - word.x) <= 2 && hb.x > row.x + 4, `#3995: the hint on the words' edge (${Math.round(hb.x)} vs ${Math.round(word.x)}, row ${Math.round(row.x)})`);
+    h.expect(hb.y >= word.y + word.height - 1 && hb.y + hb.height <= row.y + row.height + 1, "#3995: under the words, inside the row");
+  }
   await h.shot("outlet-window");
   await press("attr-outlet-unmake");
   await dsStored("ds.every((a) => !a.outletOnly)", "С11в: «Поставить downspout» — a downspout again");

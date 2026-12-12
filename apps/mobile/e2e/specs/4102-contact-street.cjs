@@ -1,7 +1,7 @@
 /**
  * e2e 4102 — the client's row of a document shows only the street, whole (DS §12.13.0 ч.3 «Строка контакта», `contactStreet`;
  * #4102 п.1, design- and crm-reviewer 10.12: was «2207 Ocean …, Santa Monica» — the town whole, the street cut). Every view.
- * - the invoice INV-0102: the row's address line is the street, no town, not cut by «…»;
+ * - #4259: the invoice INV-0102's row says «Клиент» (the client is the big title) — no phone, no address: they are in «⌄»;
  * - #4259 (DS §12.13.0 «Что в «⌄»»): the estimate's row is the name only — its address is in «⌄» (the route circle still takes it);
  * - the job's row is as before (only the street).
  * Finds things by testID; waits on what it checks.
@@ -26,5 +26,5 @@ exports.run = async (h) => {
   await h.go("/invoice/i2");
   await tid("invoice-contact").waitFor({ timeout: 8000 });
   const inv = await line("invoice-contact");
-  h.expect(!!inv.text && inv.cut === false && !/,\s*[A-Z][a-z]+( [A-Z][a-z]+)*$/.test(inv.text), `the invoice: the street whole, no town (${JSON.stringify(inv)})`);
+  h.expect(inv.text === "Клиент" && !/\d{3}|Ave|St\b|Blvd/.test(inv.row), `#4259: the invoice's row — «Клиент», no phone, no address (${JSON.stringify(inv)})`);
 };
