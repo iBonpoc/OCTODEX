@@ -189,7 +189,7 @@ export default function GutterPricesScreen() {
           <Banner tone="info" testID="gpr-ro" title={t(k("askOffice"))} />
         ) : missing.length ? (
           // the most urgent first (DS §15.3, design review of #1913 PR3): parts with no item (warn) before «one price» (info)
-          <Banner tone="warn" testID="gpr-missing-n" title={t(k("missingN"), { n: missing.length })} hint={t(k("makeHint"))} action={{ label: t(k("makeAll"), { n: missing.length }), onPress: () => make(missing) }} />
+          <Banner tone="warn" testID="gpr-missing-n" title={t(k("missingN"), { n: missing.length })} hint={t(k("makeHint"))} action={{ label: t(k("makeAll")), onPress: () => make(missing) }} />
         ) : groups.length && !canGroup ? (
           // the transition is the owner's or the office's (it moves prices with our costs): the others are told who does it
           <Banner tone="info" testID="gpr-pg-ask" title={t("mod.gutters.pg.askOwner")} />

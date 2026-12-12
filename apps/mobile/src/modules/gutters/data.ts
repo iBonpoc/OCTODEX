@@ -23,7 +23,7 @@ import type { ModuleOpHandler, ModuleRead, ModuleStore } from "../registry";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { type GuardedUndo, markOf, NO_UNDO, TOO_LATE } from "@/data/undo";
 import { canRetry, markPhoto } from "@/data/photoUpload";
-import { liveUri } from "./photoUri";
+import { liveUri } from "@/features/photoUri";
 
 export const KEY = "gutters";
 export const K = { mSave: "measurement.save", mRemove: "measurement.remove", eSave: "element.save", eRemove: "element.remove", pAdd: "photo.add", pRemove: "photo.remove", pRetry: "photo.retry", rAdd: "revision.add" } as const;

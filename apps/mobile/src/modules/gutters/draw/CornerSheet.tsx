@@ -16,8 +16,8 @@ import { Collapsible } from "@/ui/collapsible";
 import { T } from "@/ui/primitives";
 import { Card, ListRow, RowView } from "@/ui/surfaces";
 import { fmtLen, type LenFormat } from "../canvas/format";
-import { fmtDeg } from "../canvas/cornerPlan";
-import { cutAngleDeg, runLengthIn, type CornerCutRun, type Drawing, type FoundCorner } from "../geometry";
+import { cutDeg } from "../canvas/cornerAngle";
+import { runLengthIn, type CornerCutRun, type Drawing, type FoundCorner } from "../geometry";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 
 export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, onSplit, onAngle, method, joint, onDetach }: {
@@ -107,7 +107,8 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
                 </View>
                 <View style={{ flex: 1 }}>
                   <T v="caption" tone="mut">{t("mod.gutters.draw.cutMiter")}</T>
-                  <View testID="cut-miter"><T v="body" tabular>{`${fmtDeg(cutAngleDeg(180 - cut.angleDeg))}°`}</T></View>
+                  {/* spec 77 §4.2 (#3442): the cut to 0.1° («46.4°»), not to a half — the saw is set by it */}
+                  <View testID="cut-miter"><T v="body" tabular>{`${cutDeg(cut.angleDeg)}°`}</T></View>
                 </View>
               </RowView>
             </Card></View>
@@ -116,20 +117,21 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
         </View>
         </Collapsible>
       ) : null}
+      <Collapsible title={t("mod.gutters.draw.triTitle")} testID="corner-sec-tri">
+        <CornerTriangle key={f.id} d={d} f={f} onAngle={onAngle} bare />
+      </Collapsible>
+      {/* spec 77 §4.4 С6 (#3442): the small drawing at the bottom — under «Раскрой» and «Угол по замеру»; only the letters and the degrees on it */}
       {cut ? (
         <Collapsible title={t("mod.gutters.win.sketch")} testID="corner-sec-sketch">
           <View style={{ gap: space[2] }}>
             <View onLayout={(e) => setSketchW(e.nativeEvent.layout.width)}>
               {sketchW > 0 ? <CornerSketch d={d} f={f} cut={cut.runs} w={sketchW} angleDeg={cut.angleDeg} fmt={fmt} /> : null}
             </View>
-            {/* the key of the drawing (#3078): its numbers are the gutters of «Раскрой» below, where the lengths are */}
+            {/* the key of the drawing (#3078): its numbers are the gutters of «Раскрой» above, where the lengths are */}
             <View testID="corner-sketch-key"><T v="caption" tone="mut">{t("mod.gutters.draw.sketchKey")}</T></View>
           </View>
         </Collapsible>
       ) : null}
-      <Collapsible title={t("mod.gutters.draw.triTitle")} testID="corner-sec-tri">
-        <CornerTriangle key={f.id} d={d} f={f} onAngle={onAngle} bare />
-      </Collapsible>
     </View>
   );
 }

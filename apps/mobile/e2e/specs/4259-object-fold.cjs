@@ -112,6 +112,12 @@ exports.run = async (h) => {
   // «Связано»: the job and the job's estimate (design- and crm-review PR3)
   h.expect((await count("related-job")) === 1 && (await count("related-estimate")) === 1, "the visit's «Связано»: the job and its estimate");
   await h.shot("visit-fold");
+  // main red after #4275 (CHECKS §9 №167): «Перенести» is never only in the folded «⌄» — the office has it as the step or in «⋯»
+  {
+    const { visitHas } = require("../visitScreen.cjs");
+    const step = await count("visit-main-reschedule");
+    h.expect(step === 1 || (await visitHas(p, "visit-act-reschedule")), "the office: «Перенести» as the step or in «⋯»");
+  }
   // the technician: the window and the crew as rows, no estimate (money)
   await h.seed("octo.role.v1", "tech");
   await h.go("/visit/v1");
