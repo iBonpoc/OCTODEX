@@ -4700,7 +4700,7 @@ export const es: Dict = {
   "mod.gutters.draw.side.w": "oeste",
   "mod.gutters.draw.dsShort.title": "Falta una bajante",
   "mod.gutters.draw.dsShort.titleMany": "Faltan bajantes · {n}",
-  "mod.gutters.draw.dsShort.hint": "{run}: bajantes {have} de {need}",
+  "mod.gutters.draw.dsShort.hint": "{run}: downspouts {have} de {need}",
   "mod.gutters.draw.dsShort.action": "Poner",
   "mod.gutters.draw.dsShort.actionMany": "Poner",
   "mod.gutters.draw.dsShort.run": "Gutter {len}",
