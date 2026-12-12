@@ -15,7 +15,7 @@ import { useI18n } from "@/i18n";
 import { CancelNotifySheet, CancelVisitSheet, WhenWho } from "@/features/VisitForm";
 import { NotesBlock } from "@/features/NotesBlock";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
-import { canCancel, canNoShow, canPlan, mayMarkNoShow, visitEnd } from "@/features/schedule";
+import { canCancel, canNoShow, canPlan, canReschedule, mayMarkNoShow, visitEnd } from "@/features/schedule";
 import { visitServable } from "@/features/jobs";
 import { leadPeopleOf, peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
@@ -62,7 +62,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
 
 const haptic = () => haptics.medium();
-type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute";
+type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute" | "reschedule";
 
 /**
  * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», design/gorix-ds/GORIX-DS.md §12.11 №7; Jobber's visit:
@@ -305,6 +305,9 @@ export default function VisitScreen() {
     ...(mayAddItem ? [{ key: "addItem" as const, label: t("visit.addCheckItem"), icon: "plus" as const, testID: "visit-act-add-item" }] : []),
     // #2799: the office's main step is «Перенести» — «В пути» for a tech who called stays one tap away
     ...(v.step === "scheduled" && startStep === "reschedule" ? [{ key: "enRoute" as const, label: t("proto.visit.enRoute"), icon: "route" as const, place: "send" as const, testID: "visit-act-en-route" }] : []),
+    // main red after #4275 (founder's rule: nothing the office does often hides in «⌄»): «Когда и кто» went into «⌄», so «Перенести»
+    // stands in «⋯» too whenever it is not the main step — one tap from «⋯», never only inside the folded panel
+    ...(office && canReschedule(v) && step?.testID !== "visit-main-reschedule" ? [{ key: "reschedule" as const, label: t("vw.reschedule"), icon: "calendar" as const, place: "edit" as const, testID: "visit-act-reschedule" }] : []),
     ...(noShowOk ? [{ key: "noShow" as const, label: t("noShow.btn"), icon: "alert" as const, testID: "visit-no-show" }] : []),
     ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, testID: "visit-act-cancel" }] : []),
   ];
@@ -315,6 +318,7 @@ export default function VisitScreen() {
     else if (k === "enRoute") enRoute();
     else if (k === "backToWork") setSigning(false);
     else if (k === "cancel") setCancelling(true);
+    else if (k === "reschedule") setMoving(true);
   };
   // «＋»: photo · estimate (an inspection) · lead · expense (the visit's set, nav/sections)
   const makes = fabItems("visit", store.role, { visitId: v.id, customerId: servable ? customer?.id : undefined, propertyId: property?.id, leadId: v.leadId, inspection: v.kind === "inspection" });
