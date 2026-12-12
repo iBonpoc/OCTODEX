@@ -2114,7 +2114,8 @@ function DrawCanvas() {
               tone="warn"
               testID="draw-not-saved-banner"
               title={t(access === "expired" ? "mod.st.expired" : "mod.gutters.set.locked")}
-              hint={t("mod.gutters.draw.notSavedHint")}
+              // #3808: «Подключить» is the director's alone — the others are told who turns it on, not asked to do it
+              hint={t(store.role === "director" ? "mod.gutters.draw.notSavedHint" : "mod.gutters.notOnHintStaff")}
               action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
             />
             {/* past the trial a draft opens for reading — its photos too (founder О2) */}

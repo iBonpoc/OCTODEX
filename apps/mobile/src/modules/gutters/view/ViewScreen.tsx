@@ -262,7 +262,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
             tone="warn"
             testID="view-locked"
             title={t(moduleState(store.db.company?.modules?.[KEY]).access === "expired" ? "mod.st.expired" : "mod.gutters.set.locked")}
-            hint={t("mod.gutters.view.lockedHint")}
+            hint={t(store.role === "director" ? "mod.gutters.view.lockedHint" : "mod.gutters.notOnHintStaff")}
             action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
           />
         )}

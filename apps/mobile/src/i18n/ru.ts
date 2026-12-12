@@ -3893,6 +3893,7 @@ export const ru = {
   "mod.gutters.draw.expired": "Пробный период закончился — рисунок не сохранится",
   "mod.gutters.draw.off": "Модуль не подключён — рисунок не сохранится",
   "mod.gutters.draw.notSavedHint": "Подключите модуль, чтобы сохранять замеры",
+  "mod.gutters.notOnHintStaff": "Модуль подключает директор",
   "mod.gutters.draw.connect": "Подключить",
   "mod.gutters.measure": "Замер gutter",
   "mod.gutters.measureOpen": "Открыть замер",
@@ -4289,7 +4290,7 @@ export const ru = {
   "mod.gutters.pr.lockedHint": "Цены только для просмотра. Подключите модуль, чтобы менять их.",
   "mod.gutters.pr.colItem": "Позиция",
   "mod.gutters.pr.colPrice": "Цена",
-  "mod.gutters.pr.makeAll": "Создать позиции сразу ({n})",
+  "mod.gutters.pr.makeAll": "Создать позиции сразу",
   "mod.gutters.pr.makeOne": "Создать позицию",
   "mod.gutters.pr.made": "Создано позиций: {n}",
   // spec 79 (#3449): the drawing's checks
