@@ -72,6 +72,9 @@ exports.run = async (h) => {
     h.expect(name.includes(w), `${id} is named «${w}» (${name})`);
   }
   h.expect(!bar.includes("Выбрать"), "no «Выбрать» (#687): a tap picks with any tool");
+  // #3983 (#1498 п.7): the empty canvas has nothing to step back or forward to — ↶ and ↷ look off
+  h.expect((await tid("draw-undo").getAttribute("aria-disabled")) === "true", "#3983: ↶ off on the empty canvas");
+  h.expect((await tid("draw-redo").getAttribute("aria-disabled")) === "true", "#3983: ↷ off on the empty canvas");
   const cut = await p.getByTestId("draw-toolbar").locator("visible=true").first().evaluate((el) => [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent));
   h.expect(cut.length === 0, `no word is cut off (${cut.join(", ")})`);
   // the bin is on the toolbar always (#1274), dimmed and not pressable while nothing is picked

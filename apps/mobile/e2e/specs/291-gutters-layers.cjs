@@ -54,9 +54,10 @@ exports.run = async (h) => {
   await tid("draw-layer-labels").getByRole("switch").click();
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-svg"] text')].some((t) => /′|″/.test(t.textContent || "")), null, { timeout: 5000 });
   h.expect((await svg().locator("line:not([id^=halo])").count()) === 1, "the gutter stays when the labels are hidden");
-  await tid("draw-layer-labels").getByRole("switch").click();
+  // #3983 (#1206): the whole row flips its layer — a press on the row's words, not only on the switch
+  await tid("draw-layer-labels").getByText("Подписи (длины, углы)", { exact: true }).first().click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-svg"] text')].some((t) => /′|″/.test(t.textContent || "")), null, { timeout: 5000 });
-  h.expect(true, "the labels are back");
+  h.expect(true, "the labels are back (a press on the row's words)");
   // the grid: its paths go and come back
   h.expect((await p.getByTestId("draw-grid").locator("#grid-minor").count()) === 1, "the grid is drawn (its own layer, #1434)");
   await tid("draw-layer-grid").getByRole("switch").click();
