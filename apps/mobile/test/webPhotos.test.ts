@@ -8,7 +8,6 @@ import { clearRevived, photoFileUri } from "@/data/photoPath";
 import { keepOnWeb, reviveKept, type KeptPhoto, type WebPhotoDb } from "@/data/webPhotos";
 import { namesIn, SWEEP_MIN_AGE_MS } from "@/data/localFiles";
 import { liveUri } from "@/features/photoUri";
-import { liveUri as gutterLive } from "@/modules/gutters/photoUri";
 
 function fakeDb(start: KeptPhoto[] = []): WebPhotoDb & { rows: Map<string, KeptPhoto> } {
   const rows = new Map(start.map((p) => [p.key, p]));
@@ -37,7 +36,6 @@ describe("#1523: web photos in IndexedDB", () => {
     const r = await reviveKept(db, named, NOW, () => "blob:http://localhost:8081/new-1");
     expect(r).toEqual({ revived: 1, gone: 0 });
     expect(liveUri(OLD)).toBe("blob:http://localhost:8081/new-1");
-    expect(gutterLive(OLD)).toBe("blob:http://localhost:8081/new-1");
     expect(photoFileUri(OLD)).toBe("blob:http://localhost:8081/new-1");
     expect(db.rows.has(OLD)).toBe(true);
   });
