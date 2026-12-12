@@ -7,7 +7,8 @@
  */
 const { skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");
 
-const COMPASS = "M2.5 12a9.5 9.5 0 1 0 19 0";
+// #3995 (B′): the needle with no circle — the round button is the circle (it read as an «eye» turned east or west)
+const COMPASS = "M2.5 12h2M19.5 12h2M12 2.75";
 
 exports.run = async (h) => {
   const p = h.page;
