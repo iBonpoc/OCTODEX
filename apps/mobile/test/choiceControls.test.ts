@@ -86,7 +86,6 @@ describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
     "features/PushSettings.tsx": 2,
     "features/estimate/LineRow.tsx": 1,
     "features/showcase/Haptics.tsx": 1,
-    "modules/gutters/draw/DrawScreen.tsx": 1,
     "modules/gutters/settings/SettingsScreen.tsx": 1,
   };
   it("п.27.6: <Toggle only inside ToggleRow; the old places only go down", () => {
