@@ -97,7 +97,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const contact = (
     <ContactRow
       testID="client-contact"
-      title={c.phone || main?.phones[0]?.number || c.email || c.name}
+      // no phone: the mail; neither — «Нет телефона» (never the big title again)
+      title={c.phone || main?.phones[0]?.number || c.email || t("w2b.client.noPhone")}
       initials={initials(c.name)}
       kind="person"
       contact={{ phone: tel || undefined, addr: place ? propertyMapQuery(place) : undefined }}
@@ -153,8 +154,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   /* ---------- «＋» and «⋯» ---------- */
   // «Не обслуживаем» (04 §12): no new estimate or job for the client — «＋» keeps the task, the note and the property
   const made = canServe(db, c.id) ? fabItems("client", role, { customerId: c.id }) : [];
-  const create = office
-    ? {
+  // #4259 (crm review PR5): «Замер» left the head's row for «＋» — the technician measures too (the module gives him the action), so
+  // he gets «＋» with that one item
+  const create = !office
+    ? measureAct
+      ? { a11y: t("proto.client.createFor", { name: c.name }), items: [{ key: "measure", label: t("w2b.client.measure"), icon: "measure" as const, testID: "client-measure" }] }
+      : undefined
+    : {
         a11y: t("proto.client.createFor", { name: c.name }),
         items: [
           ...made.map((i) => ({ key: i.id, label: t(i.label), icon: i.icon, testID: `client-create-${i.id}` })),
@@ -164,8 +170,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           // #4259: «Замер» left the head's row of icons for «＋» (what is made for the client)
           ...(measureAct ? [{ key: "measure", label: t("w2b.client.measure"), icon: "measure" as const, testID: "client-measure" }] : []),
         ],
-      }
-    : undefined;
+      };
   const onCreate = (k: string) => {
     const item = made.find((i) => i.id === k);
     if (item?.href) return router.push(item.href as Href);
@@ -178,7 +183,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     ...(office
       ? [
           { key: "edit", label: t("ue.edit"), icon: "pencil" as const, testID: "client-act-edit" },
-          ...(statusOptions.length ? [{ key: "status", label: t("client.statusTitle"), icon: "tag" as const, testID: "client-act-status" }] : []),
+          ...(statusOptions.length ? [{ key: "status", label: t("client.statusTitle"), icon: "flag" as const, testID: "client-act-status" }] : []),
           { key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" },
           { key: "people", label: t("client.people"), icon: "users" as const, testID: "client-act-people" },
         ]
@@ -255,7 +260,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
           labels: { expand: t("hdr.contacts"), collapse: t("hdr.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
         }}
-        contact={look === "line" ? undefined : contact}
+        // the contact row stays in the line look too (crm review PR5: the call is one tap in both looks)
+        contact={contact}
         // #4259: the status a line under the name (no column right of the rule) — «◷ Активный · VIP»: the first tag after it
         statusLine
         subtitle={headTags([...tags.map((x) => ({ id: x.id, label: tagLabel(x, t) })), ...(noLateCallsNow(db, c) ? [{ id: "late", label: t("client.lateCalls") }] : [])]).slice(0, 1)[0]?.label}
