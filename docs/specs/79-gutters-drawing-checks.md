@@ -155,6 +155,8 @@
 **Файлы (A).** `src/modules/gutters/canvas/checks.ts`, `draw/ChecksSheet.tsx` (`hintText`, `runKindText`), `draw/DrawScreen.tsx` (показ точки угла, `runKindText` из общей функции), `test/gutterDrawingChecks.test.ts`, `e2e/specs/3449-gutters-drawing-checks.cjs`; общие — `src/i18n/{ru,en,es}.ts` (3 ключа); эта спека. Один PR.
 
 ### 5.6. Flex extension / Drain без длины — `ds_bottom_no_len` (#4189, К1; этап 0 и «да» руководителя 11.12.2026 — вариант A, Gutters №22)
+
+> **12.12.2026 (#4191).** Основатель: «Гибкий удлинитель штуками». Flex extension в смете и заказе — одна штука, длина только бригаде; без длины он в смете есть, находки нет. `ds_bottom_no_len` остаётся только у Drain (`BOTTOM_BY_FT = {drain}`); e2e 4189 переведена на Drain и проверяет, что у Flex без длины находки нет. Ниже — история решения #4189.
 Откуда: Gutters №18 при #4158 — с #4193 окно downspout спрашивает «Длина <низ>, ft», а новый downspout пишет длину компании явно; без длины остаются чертежи до #4193, очищенное поле и «Новые — так же», сохранённые до #4193 (`toolDefaults.ts`).
 
 **Что есть (проверено кодом).** Движок считает Flex extension и Drain футами (`gutterParts.ts`, `ft(bottom.lengthIn)`; `whole` — NaN, < 0,5″ и отрицательное → 0). Строка с нулём **выпадает из сметы целиком** (`Acc.list` убирает нулевые) — Flex / Drain нет ни в смете, ни в заказе, ни в PDF бригады; у Drain остаётся переходник `drain_adapter` 1 шт. Советы движка нигде не показываются.

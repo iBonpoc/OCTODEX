@@ -490,7 +490,8 @@ function DsSize({ ds, onAttrs, ch }: { ds: DrawnDownspout; onAttrs: (p: Partial<
 }
 
 /** «Длина extension / flex extension / drain, ft» (#4158, founder 10.12: «когда я выбираю внизу extension, то оно должно спросить, сколько feet»):
- *  under «Низ» when the bottom has a length; whole inches in the drawing (the engine counts flex and drain by it) */
+ *  under «Низ» when the bottom has a length; whole inches in the drawing (the engine counts a drain by it; #4191: an extension and a
+ *  flex extension are one piece — their length is the crew's: the crew's PDF and the review say it, #4218) */
 function BottomLen({ ds, onAttrs }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void }) {
   const { t } = useI18n();
   const ft0 = ds.bottom.lengthIn ? Math.round((ds.bottom.lengthIn / 12) * 2) / 2 : null;

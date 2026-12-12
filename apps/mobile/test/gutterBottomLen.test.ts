@@ -19,12 +19,13 @@ const bottomFt = (d: Drawing, part: string) => {
 };
 
 describe("the length of a downspout's bottom (#4158)", () => {
-  it("С1. the money: a new downspout with the company's bottom «Flex extension» — 4 ft in the estimate (it was 0)", () => {
+  it("С1. the money: a new downspout with the company's bottom «Flex extension» — 4 ft for the crew, one piece in the estimate (#4191)", () => {
     const ch = choicesFor({ ds: { bottom: "flex" } });
     expect(ch.ds.bottomLenFt).toBe(4);
     const a = newDsAttrs(ch);
     expect(a.bottom).toEqual({ kind: "flex", lengthIn: 48 });
-    expect(bottomFt(withDs({ ...DEFAULT_DS_ATTRS, ...a }), "flex")).toBe(4);
+    // #4191 (founder 12.12: «Гибкий удлинитель штуками»): one piece, its length the crew's only
+    expect(bottomFt(withDs({ ...DEFAULT_DS_ATTRS, ...a }), "flex")).toBe(1);
     // a drain too, by the company's own length
     const d = newDsAttrs(choicesFor({ ds: { bottom: "drain", bottomLenFt: 10 } }));
     expect(bottomFt(withDs({ ...DEFAULT_DS_ATTRS, ...d }), "drain")).toBe(10);
@@ -35,7 +36,7 @@ describe("the length of a downspout's bottom (#4158)", () => {
     expect(bottomPicked({ kind: "flex", lengthIn: 72 }, "drain", 4)).toEqual({ kind: "drain", lengthIn: 72 });
     expect(bottomPicked({ kind: "extension", lengthIn: 72, color: "white" }, "splash_block", 4)).toEqual({ kind: "splash_block", color: "white" });
     expect([...BOTTOM_HAS_LEN].sort()).toEqual(["drain", "extension", "flex"]);
-    expect(bottomFt(withDs({ ...DEFAULT_DS_ATTRS, bottom: bottomPicked(none, "flex", 6) }), "flex")).toBe(6);
+    expect(bottomFt(withDs({ ...DEFAULT_DS_ATTRS, bottom: bottomPicked(none, "drain", 6) }), "drain")).toBe(6);
   });
   it("С3. the field: feet to a half foot, 0.5–50; empty — no length; anything else is said, not written", () => {
     expect([bottomLenFt("4"), bottomLenFt("2.5"), bottomLenFt("2,5"), bottomLenFt("3.3"), bottomLenFt("")]).toEqual([4, 2.5, 2.5, 3.5, null]);

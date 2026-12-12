@@ -9,7 +9,7 @@
  *  - `ds_off_run`  a downspout on no gutter (its gutter deleted);
  *  (`corner_mixed`, a corner of two kinds (#4177), is gone: founder 12.12, #4257 — different profiles or sizes on a corner do not
  *  happen, they are repairs; not counted. A stored «Всё верно» of it is never read.)
- *  - `ds_bottom_no_len` a downspout's Flex extension / Drain with no length (#4189: a drawing before #4193, a length field emptied, the
+ *  - `ds_bottom_no_len` a downspout's Drain with no length (#4191: a Flex extension is one piece — not here) (#4189: a drawing before #4193, a length field emptied, the
  *                  «Новые — так же» kept before it): the engine counts them by the foot, a zero line leaves the estimate — no flex /
  *                  drain in it at all. Said, never filled in silently; no «Всё верно» (an empty length is never right — design / crm review).
  *  - `outlet_nowhere` an outlet only (#4160: no pipe) with no gutter put up under it a storey lower (#4197 PR-2a, `water.ts`): the water
@@ -24,8 +24,9 @@ import { drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type Dr
 export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere";
 /** the hints of the estimate, not of the drawing (#4189): never «Всё верно» — the sheet's group «Смета» (spec 79 §5.6) */
 export const ESTIMATE_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["ds_bottom_no_len"]);
-/** the bottoms the engine counts by the foot (`gutterParts.ts`: flex, drain — `ft(bottom.lengthIn)`) */
-export const BOTTOM_BY_FT: ReadonlySet<string> = new Set(["flex", "drain"]);
+/** the bottoms the engine counts by the foot (`gutterParts.ts`: drain — `ft(bottom.lengthIn)`); #4191: a flex extension is one piece
+ *  (founder 12.12: «Гибкий удлинитель штуками») — counted with no length too, its length is the crew's only */
+export const BOTTOM_BY_FT: ReadonlySet<string> = new Set(["drain"]);
 /** the bottom's length as the engine takes it (`whole`: a finite number rounded to whole inches, else 0) — 0 leaves the estimate */
 export const bottomLenOf = (v: number | undefined): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
 export interface DrawingHint {
@@ -181,7 +182,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   const out: DrawingHint[] = [];
   const runIds = new Set(d.runs.map((r) => r.id));
   const byId = new Map(d.runs.map((r) => [r.id, r]));
-  // #4189: flex / drain with no length — the estimate has none of it. Only what the engine counts: on a gutter of the drawing (one off
+  // #4189: a drain with no length — the estimate has none of it (#4191: flex is one piece, counted). Only what the engine counts: on a gutter of the drawing (one off
   // every gutter is `ds_off_run`), a pipe (not an outlet only), put up (neither the downspout nor its gutter «Только снять»)
   for (const x of d.downspouts) {
     const run = byId.get(x.runId);
