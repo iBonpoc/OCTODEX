@@ -1,5 +1,5 @@
 /**
- * e2e 554 — «Замер» in the client's header icons opens the MEASUREMENT, not a new estimate (#2996, founder 27.11: «открыл
+ * e2e 554 — «Замер» (the client's «＋» since #4259; was a header icon) opens the MEASUREMENT, not a new estimate (#2996, founder 27.11: «открыл
  * клиента, нажал замеры … открылась не карточка замер … а карточка создания нового эстимейта»). Every view.
  * - Gutters off: no «Замер» icon (the core does not pretend to measure); the main step still makes an estimate;
  * - Gutters on, a client with one address: the icon → that address's measurement on the module's canvas, never /estimate/new.
@@ -21,17 +21,20 @@ exports.run = async (h) => {
 
   // Gutters off — no «Замер» icon at all
   await h.go(`/client/${one.id}`);
-  await tid("client-call").first().waitFor({ timeout: 8000 });
-  h.expect((await tid("client-measure").count()) === 0, "no measuring module — no «Замер» icon");
+  // #4259: «Замер» is an item of the client's «＋» — Gutters off: not in it
+  await tid("client-screen-create").first().getByRole("button").first().click();
+  await tid("menu-items").first().waitFor({ timeout: 3000 });
+  h.expect((await tid("client-measure").count()) === 0, "no measuring module — no «Замер» in «＋»");
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items").first());
 
   // Gutters on — the icon is the address's measurement
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await tid("module-gutters-status").waitFor({ timeout: 8000 });
   await h.go(`/client/${one.id}`);
-  await tid("client-measure").first().waitFor({ timeout: 8000 });
+  await tid("client-screen-create").waitFor({ timeout: 8000 }); // #4259: «Замер» is an item of «＋»
   await h.shot("client-icons");
-  await tid("client-measure").first().click();
+  await require("../objectScreen.cjs").objCreate(p, "client-screen", "client-measure");
   await p.waitForURL((u) => u.pathname.startsWith("/module/gutters/"), { timeout: 8000 });
   const u = new URL(p.url());
   h.expect(!u.pathname.startsWith("/estimate"), `«Замер» is not a new estimate (${u.pathname})`);

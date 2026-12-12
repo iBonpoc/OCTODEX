@@ -32,10 +32,10 @@ exports.run = async (h) => {
   // one address → straight to its canvas
   await h.go(`/client/${one.id}`);
   // #3247 (founder 01.12): the client's «Замер» is the icon of the row of actions — no second row of the same thing
-  await tid("client-measure").waitFor({ timeout: 8000 });
+  await tid("client-screen-create").waitFor({ timeout: 8000 }); // #4259: «Замер» is an item of «＋»
   h.expect((await tid("module-place-client").count()) === 0, "no module row on the client's card");
   await h.shot("client");
-  await tid("client-measure").click();
+  await require("../objectScreen.cjs").objCreate(p, "client-screen", "client-measure");
   await waitFor(() => /\/module\/gutters\/draw/.test(p.url()) && qp("property") === place.id, `the canvas of the client's address (${p.url()})`);
 
   // several addresses → a sheet of them on the client's card (#2271), from the «Замер» icon
@@ -43,7 +43,7 @@ exports.run = async (h) => {
   if (many) {
     const second = d0.properties.filter((q) => q.customerId === many.id)[1];
     await h.go(`/client/${many.id}`);
-    await tid("client-measure").click();
+    await require("../objectScreen.cjs").objCreate(p, "client-screen", "client-measure");
     await tid(`module-gutters-measure-pick-${second.id}`).waitFor({ timeout: 8000 });
     await h.shot("pick");
     await tid(`module-gutters-measure-pick-${second.id}`).click();

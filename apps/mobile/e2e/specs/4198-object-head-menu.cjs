@@ -59,7 +59,8 @@ exports.run = async (h) => {
   await h.go("/client/c1");
   await tid("client-header-toggle").waitFor({ timeout: 8000 });
   await tid("client-header-toggle").click();
-  await tid("client-header-collapse").waitFor({ timeout: 3000 });
-  h.expect((await count("client-header-collapse")) === 1 && (await count("client-header-edit")) === 0, "С3: the client's long panel keeps one «Свернуть», no «Изменить»");
+  await tid("client-details").waitFor({ timeout: 3000 });
+  // #4259 (founder: «⌄» on all six screens the same — no «Свернуть»): the client's panel too; «⌃» by the name folds it
+  h.expect((await count("client-header-collapse")) === 0 && (await count("client-header-edit")) === 0, "С3: the client's panel — no «Свернуть», no «Изменить»");
   await h.shot("client-open");
 };

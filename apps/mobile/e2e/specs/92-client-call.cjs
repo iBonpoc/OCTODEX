@@ -2,13 +2,13 @@
  * Wave 6-2 (docs/specs/20 §5, §8): «Позвонить» on a client asks «Чем кончился?» and writes the call on the client with
  * its person; it shows in «Звонки». The technician cannot write on a client (RLS): his «Записать звонок» offers only
  * his jobs and leads.
- * DS (#2350): the client's quick actions «Позвонить · SMS · Маршрут · Почта» — «SMS» goes straight to the message (no choice
- * sheet any more: the email is its own «Почта»); «Почта» is dimmed for a client with no email.
+ * #4259: the client's contact row ☎ · SMS · маршрут (it was the quick actions «Позвонить · SMS · Маршрут · Почта») — «SMS» goes
+ * straight to the message; the mail is a row of the «⌄» panel — there for a client with an email, none for one without.
  */
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/client/c1");
-  await p.getByTestId("client-call").locator("visible=true").first().click(); await p.waitForTimeout(500);
+  await p.getByTestId("client-contact-call").locator("visible=true").first().click(); await p.waitForTimeout(500);
   const sheet = h.sheet();
   await h.expectText(/Записать звонок/, "after «Позвонить» — the call sheet");
   await h.expectText(/Кому.*Sarah Mitchell/, "the call goes to the client");
@@ -36,7 +36,7 @@ exports.run = async (h) => {
     localStorage.setItem(k, JSON.stringify(s));
   });
   await h.go("/client/c2");
-  await p.getByTestId("client-call").locator("visible=true").first().click(); await p.waitForTimeout(500);
+  await p.getByTestId("client-contact-call").locator("visible=true").first().click(); await p.waitForTimeout(500);
   await h.sheet().getByText("Не ответил", { exact: true }).last().click();
   await h.sheet().getByRole("button", { name: "Сохранить звонок" }).click(); await p.waitForTimeout(600);
   const db2 = await h.db();
@@ -59,12 +59,15 @@ exports.run = async (h) => {
   // «SMS»: Linda (c3) has a phone and an email — straight to the message, «Почта» is there; David (c2) has a phone only — «Почта» dimmed
   await h.seed("octo.role.v1", "director"); // from a page without the app (CHECKS §9 №12)
   await h.go("/client/c3");
-  await p.getByTestId("client-write").locator("visible=true").first().click();
+  await p.getByTestId("client-contact-sms").locator("visible=true").first().click();
   await p.getByTestId("msg-sheet").locator("visible=true").first().waitFor({ timeout: 4000 });
   await h.shot("write");
-  h.expect((await p.getByTestId("client-mail").locator("visible=true").first().isDisabled()) === false, "Linda: «Почта» is on");
+  await require("../sheet.cjs").pressEscUntilClosed(p);
+  const mailRows = () => p.evaluate(() => document.querySelectorAll('[data-testid^="client-mail-"]').length);
+  h.expect((await mailRows()) > 0, "Linda: her mail is a row of «⌄»");
   await h.go("/client/c2");
-  h.expect(await p.getByTestId("client-mail").locator("visible=true").first().isDisabled(), "David, no email: «Почта» is dimmed");
-  await p.getByTestId("client-write").locator("visible=true").first().click();
+  await p.getByTestId("client-contact").locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect((await mailRows()) === 0, "David, no email: no mail row");
+  await p.getByTestId("client-contact-sms").locator("visible=true").first().click();
   await p.getByTestId("msg-sheet").locator("visible=true").first().waitFor({ timeout: 4000 });
 };
