@@ -56,7 +56,7 @@ import { HeadSummary } from "@/ui/headSummary";
 import type { ContactAction } from "@/ui/listCardLayout";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { memberLabel, memberName } from "@/features/team";
-import { canSeeJob } from "@/features/access";
+import { canSeeJob, canChangeJobCategory } from "@/features/access";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { signedText } from "@/i18n/translate";
 import { jobCancelRefusal } from "@/features/jobCancel";
@@ -408,7 +408,7 @@ export default function JobScreen() {
                 <GroupRow compact testID="job-team" title={t("job3.team")} subtitle={team || t("job3.noTeam")} />
                 {type}
                 {tags}
-                <ServiceCategoryRow group value={j.serviceCategoryId} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
+                <ServiceCategoryRow group value={j.serviceCategoryId} readOnly={!canChangeJobCategory(store.role)} onChange={(cid) => toast.show(t("dir.changed"), store.setJobCategory(j.id, cid))} />
               </ListGroup>
             )}
           />

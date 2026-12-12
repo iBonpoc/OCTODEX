@@ -93,3 +93,9 @@ export function serverSaysCosts(db: Pick<DB, "costsVisible">, mode: Mode): boole
 }
 export const seeCosts = (db: Pick<DB, "costsVisible">, role: Role, mode: Mode): boolean => role !== "tech" && serverSaysCosts(db, mode);
 export const keepCosts = (db: Pick<DB, "costsVisible">): boolean => db.costsVisible !== false;
+
+/**
+ * #4266 (lead, from #4271): the direction of a job is the office's — the director, the dispatcher and sales change it; the technician
+ * reads it (as the estimate's: `canChangeEstimateCategory`, a tech only on a draft). The screen shows the row read-only to the tech.
+ */
+export const canChangeJobCategory = (role: Role): boolean => role !== "tech";

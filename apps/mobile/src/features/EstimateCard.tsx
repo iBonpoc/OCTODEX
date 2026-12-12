@@ -33,7 +33,7 @@ import { Menu, Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
 import { canChangeEstimateCategory, draftSendKey, draftWentOut, estimateStatusView, estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
-import { canCountersign, canManageLink, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
+import { canCountersign, canManageLinkAs, canSeeClientLink, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
@@ -127,7 +127,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   // sending (and its «Copy link») is the office side's: a tech with the link could sign as the client (spec 35 §4д п.10)
   const canSend = universal && (e.status === "draft" || e.status === "sent") && maySend;
   // E2b: only an unsigned link can be revoked (the signed client keeps their copy); director and office
-  const canRevoke = universal && !!e.token && !e.linkRevokedAt && (e.status === "sent" || e.status === "draft") && canManageLink(store.db, store.db.me);
+  const canRevoke = universal && !!e.token && !e.linkRevokedAt && (e.status === "sent" || e.status === "draft") && canManageLinkAs(store.db, store.db.me, store.role);
   const actions: { key: EstAction; label: string; icon: "pencil" | "user" | "copy" | "invoice" | "close"; destructive?: boolean; testID: string }[] = [
     ...(canEdit ? [{ key: "edit" as const, label: t("ue.edit"), icon: "pencil" as const, testID: "est-act-edit" }] : []),
     ...(universal ? [{ key: "pdf" as const, label: t("ue.pdf"), icon: "invoice" as const, testID: "est-act-pdf" }] : []),
@@ -349,7 +349,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const visits = job ? db.visits.filter((v) => v.jobId === job.id) : [];
   const mine = mySignature(db, db.me);
   const signer = canCountersign(db, db.me);
-  const manage = canManageLink(db, db.me);
+  const manage = canManageLinkAs(db, db.me, store.role);
   const a = e.approval;
   // the client signs on this phone: an unsigned universal estimate; the company signs: one the client signed (S8b)
   const signHere = universal && (e.status === "draft" || e.status === "sent");
@@ -1044,7 +1044,7 @@ function CountersignCard({ e, onAsk }: { e: Estimate; onAsk?: (k: "reopen" | "de
   const a = e.approval;
   const company = store.companyName ?? APP_NAME;
   const option = a && e.doc ? e.doc.options.find((o) => o.id === a.optionId)?.name ?? "" : "";
-  const manage = canManageLink(store.db, store.db.me);
+  const manage = canManageLinkAs(store.db, store.db.me, store.role);
   const mine = mySignature(store.db, store.db.me);
   return (
     <>
