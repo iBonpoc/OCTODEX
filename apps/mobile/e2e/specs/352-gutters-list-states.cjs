@@ -37,6 +37,8 @@ exports.run = async (h) => {
   // the header's «＋» is there and is not yellow (DS §12.2: creating is secondary in the header)
   await tid("measurements-new").getByRole("button", { name: "Новый замер" }).waitFor({ timeout: 5000 });
   h.expect((await yellowIn("measurements-new")) === false, "the header's «Новый замер» is secondary, not acc");
+  // #2599 (DS §12.2, Д-шапка-6): the header's «＋» is a circle without a word on every width — its name is only read aloud
+  h.expect((await tid("measurements-new").innerText()).trim() === "", `the header's «＋» has no word (${(await tid("measurements-new").innerText()).trim()})`);
   await p.getByRole("button", { name: "Справка: Gutters" }).locator("visible=true").first().waitFor({ timeout: 5000 });
   await h.shot("empty");
 
