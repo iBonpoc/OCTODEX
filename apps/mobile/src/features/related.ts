@@ -23,7 +23,8 @@ export type RelatedOf =
   | { type: "visit"; id: string }
   | { type: "estimate"; id: string }
   | { type: "invoice"; id: string }
-  | { type: "receipt"; id: string };
+  | { type: "receipt"; id: string }
+  | { type: "lead"; id: string };
 
 type D = Pick<DB, "jobs" | "cancelledJobs" | "visits" | "leads" | "customers" | "properties" | "estimates" | "invoices" | "payments">;
 
@@ -89,6 +90,10 @@ export function relatedOf(db: D, of: RelatedOf, role: Role): RelatedLink[] {
       add("customer", p.customerId);
       break;
     }
+    case "lead":
+      // #4259 PR6: the lead's «⌄» — its client, once it has one (its estimates are the lead's own section «Сметы»)
+      add("customer", db.leads.find((x) => x.id === of.id)?.customerId);
+      break;
   }
   // the technician: no estimate (company money) and no lead behind a job (its estimates); the lead of an inspection
   // he is on stays (15-flows §2 «Выезд → Лид у осмотра»)

@@ -17,11 +17,13 @@ import { Image, Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { visitPropertyId } from "@/data/selectors";
+import { peopleForLead } from "@/data/people";
+import { PeopleEditSheet } from "@/features/client/ClientSheets";
 import { useStore } from "@/data/store";
 import type { Estimate, Lead, Photo, Task, Visit } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import {
-  isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
+  canSeeLeadCost, isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
   MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type ManualWinReason,
 } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
@@ -42,15 +44,16 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, TextField } from "@/ui/controls";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { useOpening } from "@/ui/heldSheet";
-import type { IconRowItem } from "@/ui/iconRow";
-import { mapsUrl, type OS } from "@/ui/listCardLayout";
+import { ContactRow } from "@/ui/contactRow";
+import { mapsUrl, type ContactAction, type OS } from "@/ui/listCardLayout";
+import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Icon, T } from "@/ui/primitives";
 import { Empty, Grid } from "@/ui/surfaces";
 import { NowCard } from "@/ui/nowCard";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
 import { dayAtHour } from "./bookRules";
-import { CloseSheet, LeadHistory, LeadOverview } from "./LeadParts";
+import { CloseSheet, LeadHistory, LeadOverview, LeadWho } from "./LeadParts";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, NextStepSheet, SnoozeSheet, StatusSheet } from "./LeadSheets";
 import { fmtWait, leadStepOf, type LeadStep } from "./leadRows";
 
@@ -114,12 +117,47 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     store.touchLead(l.id, kind);
   };
   const call = () => tel && dial(tel, () => setSheet("call"));
-  const actions: IconRowItem[] = [
-    { icon: "phone", label: t("client.call"), a11y: `${t("client.call")} ${l.name}`, onPress: call, disabled: !tel, reason: t("proto.leads.noPhone"), testID: "lead-call" },
-    { icon: "sms", label: t("cc.sms"), a11y: `${t("cc.sms")} ${l.name}`, onPress: () => touch("sms", smsHref(l.phone)), disabled: !tel, reason: t("proto.leads.noPhone"), testID: "lead-sms" },
-    { icon: "mail", label: t("proto.leads.mail"), a11y: `${t("lead.emailTo")} ${l.name}`, onPress: () => touch("email", mail), disabled: !mail, reason: t("proto.leads.noEmail"), testID: "lead-mail" },
-    ...(addr ? [{ icon: "navigate" as const, label: t("client.route"), a11y: `${t("client.route")}: ${addr}`, onPress: () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {}), testID: "lead-route" }] : []),
-  ];
+  const route = () => addr && Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
+  // #4259 (founder via #4093 «на экране оставить только значки»): the row of four words-and-icons became the contact row, as the
+  // client's — the phone (the name is the big title) and the circles ☎ · SMS · route; the mail, the people and the address are in «⌄»
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? touch("sms", smsHref(l.phone)) : a.kind === "email" ? touch("email", a.url) : route());
+  // crm review PR6: a lead with no phone is no dead end — the mail circle (it marks «написал») and «Добавить телефон» (the people sheet)
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const leadClient = l.customerId ? db.customers.find((c) => c.id === l.customerId) : undefined;
+  const canEditPeople = !l.customerId || (!!leadClient && canSeeLeadCost(role));
+  const contact = (
+    <ContactRow
+      // the circles keep their names `lead-call`, `lead-sms` (+ `lead-map`) — the row itself is `lead`
+      testID="lead"
+      // no phone: the mail; neither — «Телефон не указан» (never the big title again)
+      title={l.phone || l.email || t("proto.leads.noPhone")}
+      initials={initials(l.name)}
+      kind="person"
+      mail
+      contact={{ phone: tel || undefined, email: l.email || undefined, addr: addr || undefined }}
+      onContact={onContact}
+      onAddPhone={canEditPeople ? () => setPeopleOpen(true) : undefined}
+    />
+  );
+  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the lead's people (the client's, once it has one: `peopleForLead`), the address
+  // whole with its route, «Связано» (the client), «Сведения» — «Кто ведёт» (who works it, the source, the cost) moved from «Обзор»
+  const people = peopleForLead(db, l);
+  const onFoldContact = (a: ContactAction) => {
+    if (a.kind === "call") return dial(a.value, () => setSheet("call"));
+    if (a.kind === "sms") return touch("sms", a.url);
+  };
+  const fold = (
+    <ObjectFold
+      testID="lead-fold"
+      people={people}
+      name={l.name}
+      places={addr ? [{ id: "addr", title: l.address || l.city || addr, sub: [l.address ? l.city : undefined, [l.state, l.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || undefined, addr }] : []}
+      related={{ of: { type: "lead", id: l.id }, hide: ["lead"] }}
+      onContact={onFoldContact}
+      onMail={(url) => touch("email", url)}
+      facts={<LeadWho l={l} inFold />}
+    />
+  );
 
   /* ---------- the one main step ---------- */
   const makeEstimate = () => {
@@ -203,7 +241,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     : undefined;
   const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : setSheet("book"));
   const more: MoreAction = [
-    { key: "status", label: t("lead.status.title"), icon: "tag", testID: "lead-act-status" },
+    { key: "status", label: t("lead.status.title"), icon: "flag", testID: "lead-act-status" },
     ...(open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
     ...(open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("lead.snooze.title"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
@@ -262,6 +300,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
             measurement was two buttons under every event — not seen without scrolling) */}
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
         <LeadOverview l={l} />
+        {/* the list's panel at 1280 has no head and no «⌄»: «Кто ведёт» stays in its body */}
+        {frame ? <LeadWho l={l} /> : null}
         <ServiceCategoryRow value={l.serviceCategoryId} onChange={(id) => toast.show(t("dir.changed"), store.updateLead(l.id, { serviceCategoryId: id }))} />
         <ListGroup title={t("lead.recent")} all={events.length > 3 ? { label: t("lead.recent.all"), onPress: () => onSection("history"), testID: "lead-recent-all" } : undefined} testID="lead-recent">
           {events.slice(0, 3).map((e) => (
@@ -313,6 +353,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         />
       </Sheet>
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
+      <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={peopleForLead(db, l)} onSave={(p) => store.saveLeadPeople(l.id, p)} onClose={() => setPeopleOpen(false)} />
     </>
   );
   if (frame)
@@ -339,9 +380,14 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           record: l.number?.trim() || undefined,
           avatar: initials(l.name),
           status: { name: sv.status, label: statusLabel, onPress: () => setSheet("status") },
-          labels: { expand: t("proto.client.expand"), collapse: t("proto.client.collapse"), more: (n) => t("cw4.moreTags", { n }) },
+          // #4259: one «⌄» on every object — the same panel in place and over the page; it says what it opens (founder 21.11)
+          details: fold,
+          labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("cw4.moreTags", { n }) },
         }}
-        actions={actions}
+        contact={contact}
+        // #4259 PR6 (design review): the status a line under the name, as the client's — the «⌄» by the name left no room for the
+        // column right of the rule (390: «Смета отпра…»)
+        statusLine
         now={nowCard}
         sections={sections}
         section={section}

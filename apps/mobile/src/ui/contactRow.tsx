@@ -20,6 +20,7 @@ export function ContactRow({
   contact,
   kind,
   route,
+  mail,
   onOpen,
   onAddPhone,
   onContact,
@@ -32,6 +33,8 @@ export function ContactRow({
   kind: ContactRowKind;
   /** #4259: the route circle stands whenever there is an address; `false` — a screen with no place */
   route?: boolean;
+  /** #4259 PR6: no phone — the mail circle stands (the lead) */
+  mail?: boolean;
   /** the row opens the person */
   onOpen?: () => void;
   /** a person with no phone: the quiet «Добавить телефон» circle */
@@ -41,8 +44,8 @@ export function ContactRow({
   testID: string;
 }) {
   const { t } = useI18n();
-  const { actions, addPhone } = contactRowActions(contact, Platform.OS as OS, { kind, route });
-  const word = { call: t("client.call"), sms: t("cc.sms"), map: t("client.route"), email: "" } as const;
+  const { actions, addPhone } = contactRowActions(contact, Platform.OS as OS, { kind, route, mail });
+  const word = { call: t("client.call"), sms: t("cc.sms"), map: t("client.route"), email: t("cl6.writeMail") } as const;
   const icons: IconAction[] = actions.map((a) => ({
     icon: a.kind === "map" ? "route" : a.icon,
     a11y: `${word[a.kind]}: ${a.value}`,

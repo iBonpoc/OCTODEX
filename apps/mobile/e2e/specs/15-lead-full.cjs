@@ -1,5 +1,5 @@
 const { listSearch, listSearchClear } = require("../listSearch.cjs");
-const { objSection } = require("../objectScreen.cjs");
+const { objSection, objOpenHead } = require("../objectScreen.cjs");
 const { listChip } = require("../listScreen.cjs");
 /**
  * Full lead: quick lead (duplicate warning, a new person source), call → history, task, contact edit, declined → reopen, filters,
@@ -148,6 +148,8 @@ exports.run = async (h) => {
 
   // hand a lead to Ivan; a tech who is neither its owner nor its creator does not see it (demo "me" = Alex)
   await h.go("/lead/l2");
+  // #4259 PR6: «Кто ведёт» is the lead's «Сведения» in «⌄» — open it first
+  await objOpenHead(p, "lead-header");
   await tid("lead-assignee-row").click();
   await h.sheet().getByRole("button", { name: "Ivan Sokolov" }).click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === "l2")?.assigneeId === "m-ivan", null, { timeout: 5000 });

@@ -10,10 +10,13 @@ import { contactActions, type Contact, type ContactAction, type OS } from "./lis
  */
 export type ContactRowKind = "document" | "person";
 
-export function contactRowActions(c: Contact, os: OS, o: { kind: ContactRowKind; route?: boolean }): { actions: ContactAction[]; addPhone: boolean } {
-  const all = contactActions(c, os).filter((a) => a.kind !== "email");
+export function contactRowActions(c: Contact, os: OS, o: { kind: ContactRowKind; route?: boolean; mail?: boolean }): { actions: ContactAction[]; addPhone: boolean } {
+  // #4259 PR6 (crm review): `mail` — a person with no phone keeps the mail circle (a lead from a form often has only the mail)
+  const noPhone = !contactActions(c, os).some((a) => a.kind === "call");
+  const all = contactActions(c, os).filter((a) => a.kind !== "email" || (o.mail && noPhone));
   // #4259: the route circle on every object screen when there is an address; `route: false` — a screen that has no place
-  const actions = all.filter((a) => a.kind !== "map" || o.route !== false);
+  // the mail where the phone would be: before the route
+  const actions = [...all.filter((a) => a.kind === "email"), ...all.filter((a) => a.kind !== "email" && (a.kind !== "map" || o.route !== false))];
   const hasPhone = actions.some((a) => a.kind === "call");
   return { actions, addPhone: o.kind === "person" && !hasPhone };
 }

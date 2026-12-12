@@ -169,3 +169,17 @@ describe("#3786 the property's icon", () => {
     expect(read("src/app/search.tsx")).toMatch(/kind: "w6\.task\.kind\.property", icon: "property"/);
   });
 });
+
+describe("relatedOf: lead (#4259 PR6 — the lead's «⌄»)", () => {
+  it("a lead with a client: the client only (its estimates are the lead's own section)", () => {
+    const d = makeSeed();
+    d.leads = d.leads.map((l) => (l.id === "l1" ? { ...l, customerId: "c1" } : l));
+    for (const r of ROLES) expect(kinds(d, { type: "lead", id: "l1" }, r)).toEqual(["customer"]);
+  });
+  it("a lead without a client, or unknown: nothing — no «Связано» group", () => {
+    const d = makeSeed();
+    d.leads = d.leads.map((l) => (l.id === "l1" ? { ...l, customerId: undefined } : l));
+    expect(kinds(d, { type: "lead", id: "l1" })).toEqual([]);
+    expect(kinds(d, { type: "lead", id: "nope" })).toEqual([]);
+  });
+});

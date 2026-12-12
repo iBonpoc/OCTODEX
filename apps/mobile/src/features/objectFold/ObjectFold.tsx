@@ -29,6 +29,7 @@ export function ObjectFold({
   related,
   facts,
   onContact,
+  onMail,
   testID,
 }: {
   /** the client's (or the lead's) people — `peopleOf` / `leadPeopleOf` */
@@ -43,6 +44,8 @@ export function ObjectFold({
   /** the screen writes the contact down (a job: the call's outcome on that person, the SMS to that person) — else the phone's own
    *  app; `personId` — whose row was pressed (its own number is `a.value`); the mail and the route always open the phone's own app */
   onContact?: (a: ContactAction, personId?: string) => void;
+  /** the screen writes the mail down (a lead: «написал» moves its turn) — else the phone's own mail app; `url` — the mailto */
+  onMail?: (url: string) => void;
   testID: string;
 }) {
   const { t } = useI18n();
@@ -74,7 +77,7 @@ export function ObjectFold({
               />
             );
           })}
-          {p.email ? <GroupRow testID={`${testID}-mail`} lead={{ icon: "mail" }} title={p.email} subtitle={t("co.email")} onPress={() => open(contactActions({ email: p.email }, os).find((a) => a.kind === "email"))} /> : null}
+          {p.email ? <GroupRow testID={`${testID}-mail`} lead={{ icon: "mail" }} title={p.email} subtitle={t("co.email")} onPress={() => { const m = contactActions({ email: p.email }, os).find((a) => a.kind === "email"); if (m && onMail) onMail(m.url); else open(m); }} /> : null}
           {p.others.map((o) => {
             const ph = o.phones[0];
             return (

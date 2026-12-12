@@ -6,6 +6,7 @@
  * - the card (or «Передать» on the top card) → the lead → «Кто ведёт» → me: the card is gone;
  * - the task's sheet: the gone person is not chosen and «Сохранить» asks for a choice (#2220: said after a try) → me → the card is gone.
  */
+const { objOpenHead } = require("../objectScreen.cjs");
 const LEAD = "E2E Orphan Lead";
 const TASK = "E2E orphan task";
 const path = (h) => new URL(h.page.url()).pathname;
@@ -41,7 +42,8 @@ exports.run = async (h) => {
   await h.go("/triage");
   await p.getByText(new RegExp(`${LEAD}: ответственный не работает`)).locator("visible=true").first().click(); await p.waitForTimeout(700);
   h.expect(path(h) === "/lead/e2e-orph", `the card opens the lead (${p.url()})`);
-  // DS: «Кто ведёт» is a group of the lead's overview; its row `lead-assignee-row` opens the choice
+  // DS: «Кто ведёт» is the lead's «Сведения» in «⌄» (#4259 PR6); its row `lead-assignee-row` opens the choice
+  await objOpenHead(p, "lead-header");
   await p.getByTestId("lead-assignee-row").locator("visible=true").first().click();
   await h.sheet().getByRole("button", { name: me.name }).first().click();
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((l) => l.id === "e2e-orph")?.assigneeId === id, me.id, { timeout: 5000 });

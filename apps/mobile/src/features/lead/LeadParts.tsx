@@ -93,7 +93,6 @@ export function LeadOverview({ l }: { l: Lead }) {
   const openContact = useOpening(edit === "contact");
   const openAddress = useOpening(edit === "address");
   const openRequest = useOpening(edit === "request");
-  const openCost = useOpening(edit === "cost");
   const [peopleOpen, setPeopleOpen] = useState(false);
   // the lead's people, or the client's once the lead has one (S3); a tech who cannot open the client does not edit them
   const people = peopleForLead(db, l);
@@ -104,10 +103,7 @@ export function LeadOverview({ l }: { l: Lead }) {
   const client = l.customerId ? db.customers.find((c) => c.id === l.customerId) : undefined;
   const canEditPeople = !l.customerId || (!!client && canSeeLeadCost(role));
   const src = sourceOf(db, l.sourceId);
-  const assignee = db.members.find((m) => m.id === l.assigneeId);
   const item = db.catalog.find((x) => x.id === l.serviceItemId);
-  // the source, the price and «Ведёт» are the office's: the server refuses them to a tech (#2075, t12_lead_member_guard)
-  const staff = canSeeLeadCost(role);
   const edit_ = (k: EditKind, label = t("common.edit")) => ({ label, onPress: () => setEdit(k), testID: `lead-edit-${k}` });
   const what = item?.name ?? l.service;
   const when = l.timeframe ? (l.timeframe === "date" && l.timeframeDate ? day(l.timeframeDate) : t(`lead.tf.${l.timeframe}` as DictKey)) : undefined;
@@ -169,39 +165,11 @@ export function LeadOverview({ l }: { l: Lead }) {
         />
       </ListGroup>
 
-      <ListGroup title={t("lead.assignee")} testID="lead-work">
-        <GroupRow
-          lead={assignee ? { initials: assignee.initials } : { icon: "user" }}
-          title={assignee ? t("lead.worksOn", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")}
-          onPress={staff ? () => setEdit("assignee") : undefined}
-          testID="lead-assignee-row"
-        />
-        <GroupRow
-          lead={{ icon: "star" }}
-          title={src?.name ?? "—"}
-          subtitle={src ? t(sourceKindLabel(src.kind)) : undefined}
-          onPress={staff ? () => setEdit("source") : undefined}
-          testID="lead-source-row"
-        />
-        {staff ? <GroupRow lead={{ icon: "wallet" }} title={t("lead.cost")} subtitle={t("lead.costHint")} value={money(l.costCents ?? 0)} onPress={() => setEdit("cost")} testID="lead-cost-row" /> : null}
-      </ListGroup>
-
       <InterestPicker l={l} />
 
       <ContactSheet key={`ContactSheet-${openContact}`} l={l} visible={edit === "contact"} onClose={() => setEdit(null)} />
       <AddressSheet key={`AddressSheet-${openAddress}`} l={l} visible={edit === "address"} onClose={() => setEdit(null)} />
       <RequestSheet key={`RequestSheet-${openRequest}`} l={l} visible={edit === "request"} onClose={() => setEdit(null)} />
-      <CostSheet key={`CostSheet-${openCost}`} l={l} visible={edit === "cost"} onClose={() => setEdit(null)} />
-      <AssigneeSheet l={l} visible={edit === "assignee"} onClose={() => setEdit(null)} />
-      <SourceSheet
-        visible={edit === "source"}
-        value={l.sourceId}
-        onClose={() => setEdit(null)}
-        onPick={(id) => {
-          setEdit(null);
-          if (id !== l.sourceId) store.updateLead(l.id, { sourceId: id });
-        }}
-      />
       <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={people} onSave={(p) => store.saveLeadPeople(l.id, p)} onClose={() => setPeopleOpen(false)} />
     </View>
   );
@@ -345,6 +313,55 @@ const usToIso = (s: string) => {
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   return m ? `${m[3]}-${m[1]}-${m[2]}` : undefined;
 };
+
+/**
+ * «Кто ведёт» — who works the lead, where it came from, what it cost (the office's: the server refuses the source and the cost to a
+ * tech, #2075). #4259 (DS §12.13.0 «Что в «⌄»»): the lead's «Сведения» — the group moved from «Обзор» into the one «⌄» panel whole,
+ * with its sheets, not repeated in the body (as the visit's «Когда и кто», PR3).
+ */
+/** `inFold` — the panel says «Сведения» over it: the group has no title of its own (one heading, not two) */
+export function LeadWho({ l, inFold }: { l: Lead; inFold?: boolean }) {
+  const store = useStore();
+  const { db, role } = store;
+  const { t, money } = useI18n();
+  const [edit, setEdit] = useState<EditKind>(null);
+  const openCost = useOpening(edit === "cost");
+  const src = sourceOf(db, l.sourceId);
+  const assignee = db.members.find((m) => m.id === l.assigneeId);
+  const staff = canSeeLeadCost(role);
+  return (
+    <>
+      <ListGroup title={inFold ? undefined : t("lead.assignee")} testID="lead-work">
+        <GroupRow
+          lead={assignee ? { initials: assignee.initials } : { icon: "user" }}
+          title={assignee ? t("lead.worksOn", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")}
+          onPress={staff ? () => setEdit("assignee") : undefined}
+          testID="lead-assignee-row"
+        />
+        <GroupRow
+          lead={{ icon: "star" }}
+          title={src?.name ?? "—"}
+          subtitle={src ? t(sourceKindLabel(src.kind)) : undefined}
+          onPress={staff ? () => setEdit("source") : undefined}
+          testID="lead-source-row"
+        />
+        {staff ? <GroupRow lead={{ icon: "wallet" }} title={t("lead.cost")} subtitle={t("lead.costHint")} value={money(l.costCents ?? 0)} onPress={() => setEdit("cost")} testID="lead-cost-row" /> : null}
+      </ListGroup>
+
+      <CostSheet key={`CostSheet-${openCost}`} l={l} visible={edit === "cost"} onClose={() => setEdit(null)} />
+      <AssigneeSheet l={l} visible={edit === "assignee"} onClose={() => setEdit(null)} />
+      <SourceSheet
+        visible={edit === "source"}
+        value={l.sourceId}
+        onClose={() => setEdit(null)}
+        onPick={(id) => {
+          setEdit(null);
+          if (id !== l.sourceId) store.updateLead(l.id, { sourceId: id });
+        }}
+      />
+    </>
+  );
+}
 
 function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
   const store = useStore();
