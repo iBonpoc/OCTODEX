@@ -21,3 +21,33 @@ export function countOnKeyboardHide(a: Len, b: Len, c: Len, lastKey: string | nu
   if (!/\d/.test(c.ft + c.inch)) return false;
   return triKey(a, b, c) !== lastKey;
 }
+
+/**
+ * «Как мерили» (spec 77 §4.1, #3442): the three ways to measure the corner on site, one result — the angle between the walls θ.
+ * - `marks` (default): one length L from the corner along each wall (3 ft by default), `c` between the marks — θ = 2·arcsin(c / 2L);
+ * - `tri`: a and b along the walls (3 ft by default, not the whole gutter) and `c` between their ends — the law of cosines;
+ * - `finder`: θ as an angle finder reads it, to 0.1°.
+ * An outside corner is measured from the extension of wall A (marks and triangle alike): what they give is the turn, θ = 180° − it.
+ * null — the lengths make no triangle, or θ is out of 20°…180° (the window says so; the angle does not change).
+ */
+export type Way = "marks" | "tri" | "finder";
+export const WAYS: readonly Way[] = ["marks", "tri", "finder"];
+/** the marks' and the legs' length by default, inches (spec 77 §4.1: «по умолчанию 3 ft»; the example L = 36″) */
+export const MARK_IN = 36;
+
+export function measuredAngle(m: { way: Way; outside: boolean; a?: number | null; b?: number | null; c?: number | null; deg?: number | null }): number | null {
+  const ok = (th: number | null) => (th !== null && th >= 20 && th <= 180 ? Math.round(th * 10) / 10 : null);
+  if (m.way === "finder") return m.deg != null && Number.isFinite(m.deg) ? ok(m.deg) : null;
+  const a = m.a ?? 0, c = m.c ?? 0, b = m.way === "marks" ? a : (m.b ?? 0);
+  if (!(a > 0 && b > 0 && c > 0)) return null;
+  const cos = (a * a + b * b - c * c) / (2 * a * b);
+  if (!(cos > -1 && cos < 1)) return null;
+  const legs = (Math.acos(cos) * 180) / Math.PI;
+  return ok(m.outside ? 180 - legs : legs);
+}
+
+/** an angle as typed («87.3», «87,3», «87°») — degrees, or null */
+export function degIn(s: string): number | null {
+  const v = Number(s.replace(",", ".").replace(/[°\s]/g, ""));
+  return s.trim() && Number.isFinite(v) ? v : null;
+}
