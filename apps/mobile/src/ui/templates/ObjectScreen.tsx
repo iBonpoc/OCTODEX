@@ -99,7 +99,8 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const [open, setOpen] = useHeaderOpen(p.header);
   // 1280: the summary moves to the right column and is not repeated on the left (DS §12.13.0 «Ширины», #4015)
   const { device } = useDevice();
-  const aside = objectColumns(device, { summary: !!p.summary, framed: !!p.preview }) === "aside";
+  const cols = objectColumns(device, { summary: !!p.summary, framed: !!p.preview });
+  const aside = cols === "aside";
   const layout = templateLayout("object", { back: true, create: !!p.create, more: true, main: p.main, second: p.second, total: p.total, sections: p.sections.length > 0 });
   const items = useMemo(() => moreItems(p.more, p.second, p.total, true), [p.more, p.second, p.total]);
   const onMore = (k: string) => (k === SECOND_KEY ? p.second?.onPress() : p.onMore(k));
@@ -189,7 +190,9 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // DS §12.12 «Десктоп» (#4114 п.1): the right column is the summary — the person's row (☎ · SMS · маршрут) over the money and the
   // step; it moves there, not repeated on the left (the column under a lone «Итого» stood empty)
   const side = aside ? { node: <>{p.contact ?? null}{p.summary}</>, testID: `${p.testID}-side` } : undefined;
-  return { right, tabs, top, head, under: (underStrip ? step : null) as ReactNode, bar, side };
+  // #4283: no summary on a desktop — the right 360 kept empty, the column as wide as the left one of the other four screens
+  const room = cols === "room";
+  return { right, tabs, top, head, under: (underStrip ? step : null) as ReactNode, bar, side, room };
 }
 
 /**
@@ -210,11 +213,11 @@ function ObjectRight({ create, onCreate, items, onMore, testID }: { create?: Cre
 }
 
 function ObjectLive<S extends string>(p: ObjectScreenProps<S>) {
-  const { right, tabs, top, head, under, bar, side } = useObjectParts(p);
+  const { right, tabs, top, head, under, bar, side, room } = useObjectParts(p);
   return (
     <Screen
       footer={bar ?? undefined}
-      side={side}
+      side={side ?? (room ? { node: null, testID: `${p.testID}-room`, empty: true } : undefined)}
       testID={p.testID}
       title={p.header.title}
       subtitle={p.statusLine && p.header.status ? undefined : p.subtitle}

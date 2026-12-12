@@ -638,7 +638,7 @@ export function Screen({
    * panel, its own scroll (always seen while the body scrolls), its top on the content's first line. The template asks for it
    * (`objectColumns`), a screen never does.
    */
-  side?: { node: ReactNode; testID: string };
+  side?: { node: ReactNode; testID: string; /** #4283: the room kept empty — no hairline, nothing inside */ empty?: boolean };
   /** the screen's content, for the tests (a record that opened: its own testID, not its words — CHECKS §9 п.2) */
   testID?: string;
   /**
@@ -1326,9 +1326,13 @@ export function Screen({
         ) : null}
         </View>
         {side ? (
+          side.empty ? (
+            <View testID={side.testID} style={{ width: layout.sidePanel }} />
+          ) : (
           <View testID={side.testID} style={{ width: layout.sidePanel, borderLeftWidth: component.hairline, borderLeftColor: c.bd }}>
             <ScrollView contentContainerStyle={{ paddingTop: top, paddingHorizontal: space[4], paddingBottom: navInsets.bottom + space[4], gap: space[3] }}>{side.node}</ScrollView>
           </View>
+          )
         ) : null}
         {aside}
         </View>
