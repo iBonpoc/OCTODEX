@@ -61,7 +61,7 @@ export const __resetClientLook = () => {
  * first cut — DS Б0 `select.menuMaxItems`). Its own group at the end of the menu. `where` names the testID: `client-look-line`…
  */
 export const lookItems = (look: ClientLook, t: (k: "line.look.line") => string, where: "client" | "job") => [
-  { key: "look.toggle", label: t("line.look.line"), icon: "layers" as const, selected: look === "line", group: true, testID: `${where}-look-line` },
+  { key: "look.toggle", label: t("line.look.line"), icon: "layers" as const, selected: look === "line", place: "view" as const, group: true, testID: `${where}-look-line` },
 ];
 /** the look after a press on `lookItems`' one item */
 export const lookAfterToggle = (look: ClientLook): ClientLook => (look === "line" ? "plain" : "line");
