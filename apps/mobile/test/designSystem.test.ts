@@ -473,7 +473,6 @@ describe("design system: tokens only", () => {
       "features/ServiceCategoryPicker.tsx", "features/client/ClientDuplicates.tsx", "features/client/PropertySections.tsx",
       "features/invoice/VoidInvoice.tsx",
       "features/listCards.tsx", "features/payments/AdvancesBlock.tsx",
-      "modules/gutters/prices/PricesScreen.tsx",
     ]);
     const using = outsideUi
       .filter((f) => /<ListCard\b/.test(readFileSync(f, "utf8")))
