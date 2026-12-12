@@ -430,7 +430,8 @@ export function makeSeed(lang: Lang = "en"): DB {
     ],
     expenses: [
       { id: "x1", jobId: "j5", vendor: "Home Depot", category: "materials", amountCents: 41260, at: minutesAgo(300), memberId: "m-ivan" },
-      { id: "x2", jobId: "j1", vendor: "ABC Supply", category: "materials", amountCents: 88400, at: daysAgo(1), memberId: "m-alex" },
+      // #4276: a crew member's receipt on the owner's job — the technician's view shows it without its sum (only his own receipt has one, spec 53 §484)
+      { id: "x2", jobId: "j1", vendor: "ABC Supply", category: "materials", amountCents: 88400, at: daysAgo(1), memberId: "m-ivan" },
       { id: "x3", jobId: null, vendor: "Chevron", category: "fuel", amountCents: 7850, at: minutesAgo(200), memberId: "m-alex" },
     ],
     voidInvoices: [],
