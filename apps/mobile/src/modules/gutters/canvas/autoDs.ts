@@ -16,6 +16,7 @@
  * explicit «Расставить водостоки» (`force`). Pure functions: the same drawing back when nothing changes.
  */
 import { addDownspout } from "./edit";
+import { inflowByChain } from "./water";
 import { isOpenEnd, runLengthIn, sameStory, type Drawing, type DrawnDownspout, type DrawnRun } from "../geometry";
 import type { Choices } from "../settings";
 
@@ -149,12 +150,16 @@ function atFreeEnd(d: Drawing, s: DrawnDownspout, edgeIn: number): boolean {
  * do not stand at a free end and nearest the middle first. No place for one is never a reason to take one off. Nothing is put in a
  * drawing the program does not manage (`autoManaged`) unless `force`.
  */
-export function autoDownspouts(d: Drawing, o: AutoDsOptions, before?: Drawing, force = false): Drawing {
+export function autoDownspouts(d: Drawing, o: AutoDsOptions, before?: Drawing, force = false, only?: ReadonlySet<string>): Drawing {
   if (!force && !autoManaged(before)) return d;
   const hot = before && !force ? touched(before, d) : null;
   let next = d;
-  for (const ids of chains(liveRuns(d))) {
+  const all = chains(liveRuns(d));
+  // #4221: a chain marked «Поставить downspout» on «Воды больше» (`dsLoad`) counts the water poured in from above too
+  const inflow = d.runs.some((r) => r.attrs.dsLoad) ? inflowByChain(d, all) : null;
+  for (const [ci, ids] of all.entries()) {
     if (hot && !ids.some((id) => hot.has(id))) continue;
+    if (only && !ids.some((id) => only.has(id))) continue;
     const set = new Set(ids);
     // two chains joined into one (the sign: its gutters came from two different chains before): the counts of removed downspouts are
     // zeroed — the person took one off in the OLD chain, the new one is another (decision of the director 12.11); the ones that stand stay
@@ -162,8 +167,9 @@ export function autoDownspouts(d: Drawing, o: AutoDsOptions, before?: Drawing, f
       next = { ...next, runs: next.runs.map((r) => { if (!set.has(r.id) || !offOf(r)) return r; const { dsAutoOff: _o, ...rest } = r.attrs; return { ...r, attrs: rest }; }) };
     }
     const runs = next.runs.filter((r) => set.has(r.id));
-    const total = runs.reduce((n, r) => n + runLengthIn(r), 0);
-    if (total <= 0) continue;
+    const own = runs.reduce((n, r) => n + runLengthIn(r), 0);
+    if (own <= 0) continue;
+    const total = own + (inflow && runs.some((r) => r.attrs.dsLoad) ? inflow[ci]! : 0);
     // #4197: one that only comes off drains nothing — not counted, not moved, never taken off (its tear-off is money)
     const here = next.downspouts.filter((s) => set.has(s.runId) && putUp(s));
     const manual = here.filter((s) => !s.auto);
@@ -229,6 +235,40 @@ export function commitAuto(made: Drawing, prev: Drawing, placed: boolean, o: Aut
 /** a chain short of downspouts (#1570): its gutters, how many it needs by the company's spacing, how many stand on it; #4028: the key
  *  «Так задумано» keeps on the chain's head (`holder`, the least id) — `need` is part of it: a chain that grew to need more speaks again */
 export interface ShortChain { runIds: string[]; need: number; have: number; key: string; holder: string }
+
+/**
+ * «Поставить downspout» on «Воды больше» (#4221, founder 12.12: a hint only — the estimate changes by this press, never by itself): the chain
+ * of these gutters gets the downspouts its water wants, ⌈(its length + the water from above) ÷ spacing⌉ (`water.ts` `inflowByChain`).
+ * A chain of the program's downspouts (`dsAuto`) is marked `dsLoad` — its automatic downspouts count that water from now on (a manual one
+ * would be taken off by the next pass: `want` counts the manual ones); only this chain is put again. A chain of the contractor's own gets
+ * the lacking ones as his — the program never manages a drawing that did not begin so. Pure; the same drawing back when nothing lacks.
+ */
+export function loadChain(d: Drawing, runIds: readonly string[], o: AutoDsOptions): Drawing {
+  const set = new Set(runIds);
+  const all = chains(liveRuns(d));
+  const ids = all.find((c) => c.some((id) => set.has(id)));
+  if (!ids) return d;
+  const chain = new Set(ids);
+  const runs = d.runs.filter((r) => chain.has(r.id));
+  if (runs.some((r) => r.attrs.dsAuto)) {
+    const marked: Drawing = runs.every((r) => r.attrs.dsLoad) ? d : { ...d, runs: d.runs.map((r) => (chain.has(r.id) && !r.attrs.dsLoad ? { ...r, attrs: { ...r.attrs, dsLoad: true as const } } : r)) };
+    return autoDownspouts(marked, o, undefined, true, chain);
+  }
+  const inflow = inflowByChain(d, all)[all.indexOf(ids)] ?? 0;
+  const here = d.downspouts.filter((s) => chain.has(s.runId) && putUp(s));
+  const want = Math.ceil((runs.reduce((n, r) => n + runLengthIn(r), 0) + inflow) / o.spacingIn) - here.length;
+  let next = d;
+  for (const sl of want > 0 ? slotsFor(d, runs, want, o.edgeIn, here) : []) {
+    const r = next.runs.find((x) => x.id === sl.runId)!;
+    const L = runLengthIn(r);
+    const t = L > 0 ? sl.atIn / L : 0;
+    const id = o.newId();
+    const added = addDownspout(next, id, [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t], 1.5, o.attrs, o.ch);
+    const s = added.downspouts.find((x) => x.id === id);
+    if (s && s.runId === sl.runId) next = { ...added, downspouts: added.downspouts.map((x) => (x.id === id ? { ...x, atIn: sl.atIn } : x)) };
+  }
+  return next;
+}
 
 /**
  * The chains with fewer downspouts than ⌈length ÷ spacing⌉ (#1570, founder 14.11: «если я удалил водосток откуда-то, чтобы писало, что не
