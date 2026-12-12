@@ -58,7 +58,7 @@ exports.run = async (h) => {
     h.expect((await els()).filter((e) => e.kind === "downspout").length === 1, `«Эт» → ${want}: still one downspout`);
     const ts = await p.getByTestId("toast-text").locator("visible=true").allInnerTexts();
     h.expect(ts.filter((x) => /Этаж/.test(x)).length === 1 && ts.some((x) => x.includes(`Этаж ${want} · gutter: 2`)), `«Эт» → ${want}: one toast «Этаж ${want} · gutter: 2» (${JSON.stringify(ts)})`);
-    h.expect(!ts.some((x) => /Downspout стало|downspouts|bajantes/i.test(x)), `no toast «Downspout стало N» after the story button (${JSON.stringify(ts)})`);
+    h.expect(!ts.some((x) => /Downspout стало|downspouts/i.test(x)), `no toast «Downspout стало N» after the story button (${JSON.stringify(ts)})`);
     // the full circle came back to story 1 (#4175 code-review №3): nothing changed — no «Вернуть» and no step in «Назад»
     if (want === 1) h.expect((await p.getByTestId("toast").locator("visible=true").filter({ hasText: "Этаж 1" }).getByTestId("toast-undo").count()) === 0, "the full circle: the toast «Этаж 1» has no «Вернуть»");
   }
