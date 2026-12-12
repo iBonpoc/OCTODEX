@@ -50,8 +50,10 @@ exports.run = async (h) => {
   // the office: inspection → lead
   await setRole(h, "director");
   await h.go(`/visit/${insp.id}`);
+  // #4259: «Связано» is a group of the visit's «⌄» (rows «Лид LEA-… ›»)
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   await tid("related-lead").waitFor({ timeout: 8000 });
-  h.expect((await tid("related-lead").getAttribute("aria-label")) === `Связано: Лид ${lead.number}`, "the inspection names its lead");
+  h.expect((await tid("related-lead").innerText()).includes(lead.number), "the inspection names its lead");
   await tid("related-lead").click();
   await p.waitForURL((u) => u.pathname === `/lead/${lead.id}`, { timeout: 8000 });
 

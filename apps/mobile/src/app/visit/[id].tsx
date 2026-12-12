@@ -14,14 +14,14 @@ import type { PaymentMethod, Photo } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { CancelNotifySheet, CancelVisitSheet, WhenWho } from "@/features/VisitForm";
 import { NotesBlock } from "@/features/NotesBlock";
-import { RelatedBlock } from "@/features/RelatedBlock";
+import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { canCancel, canNoShow, canPlan, mayMarkNoShow, visitEnd } from "@/features/schedule";
 import { visitServable } from "@/features/jobs";
-import { peopleOf } from "@/data/people";
+import { leadPeopleOf, peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
 import { smsWithBody } from "@/features/sms";
 import { enRouteSms } from "@/features/jobHistory";
-import { canSeeGateCode } from "@/features/properties";
+import { canSeeGateCode, propertyTitle } from "@/features/properties";
 import { linesOf } from "@/features/jobLines";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
@@ -300,11 +300,11 @@ export default function VisitScreen() {
   const mayCancel = office && canCancel(v);
   const mayAddItem = (v.step === "working" || (v.step === "on_site" && isInspection)) && canAddItem(store.role, v, false);
   const more: MenuItem<MoreKey>[] = [
-    ...(signing && v.step === "working" ? [{ key: "backToWork" as const, label: t("proto.visit.backToWork"), icon: "undo" as const, testID: "visit-act-back-to-work" }] : []),
-    ...(mayEditChecklist ? [{ key: "checklist" as const, label: t("visit.editChecklist"), icon: "pencil" as const, testID: "visit-act-checklist" }] : []),
+    ...(signing && v.step === "working" ? [{ key: "backToWork" as const, label: t("proto.visit.backToWork"), icon: "undo" as const, place: "edit" as const, testID: "visit-act-back-to-work" }] : []),
+    ...(mayEditChecklist ? [{ key: "checklist" as const, label: t("visit.editChecklist"), icon: "pencil" as const, place: "edit" as const, testID: "visit-act-checklist" }] : []),
     ...(mayAddItem ? [{ key: "addItem" as const, label: t("visit.addCheckItem"), icon: "plus" as const, testID: "visit-act-add-item" }] : []),
     // #2799: the office's main step is «Перенести» — «В пути» for a tech who called stays one tap away
-    ...(v.step === "scheduled" && startStep === "reschedule" ? [{ key: "enRoute" as const, label: t("proto.visit.enRoute"), icon: "route" as const, testID: "visit-act-en-route" }] : []),
+    ...(v.step === "scheduled" && startStep === "reschedule" ? [{ key: "enRoute" as const, label: t("proto.visit.enRoute"), icon: "route" as const, place: "send" as const, testID: "visit-act-en-route" }] : []),
     ...(noShowOk ? [{ key: "noShow" as const, label: t("noShow.btn"), icon: "alert" as const, testID: "visit-no-show" }] : []),
     ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, testID: "visit-act-cancel" }] : []),
   ];
@@ -395,6 +395,35 @@ export default function VisitScreen() {
   // v2 макет 4 «Выезд | Sarah Mitchell / 8:30–12:30 · Alex»: the object is the visit; the client and the hours with the tech right of
   // the rule; the sum only on the payment step, another day than today says its date
   const whoLine = customer?.name ?? db.leads.find((l) => l.id === v.leadId)?.name ?? day(v.start);
+  // #4259 (DS §12.13.0 «Что в «⌄»»): the one panel — the client's (or the lead's) people, the place whole with its route,
+  // «Связано» (the job, the lead, the estimate; the client is the contact row), «Сведения»: the window and the crew. The street and
+  // the access stay on the screen (the tech at the gate). The rows call and write their own person (as the job, crm review PR2)
+  const crew = (v.assigneeIds ?? (v.techId ? [v.techId] : [])).map((id) => memberName(db, id, t)).filter(Boolean).join(", ");
+  const personOf = (id?: string) => (customer && id ? peopleOf(customer).find((x) => x.id === id) : undefined);
+  const onFoldContact = (a: ContactAction, personId?: string) => {
+    const who = personOf(personId);
+    if (a.kind === "sms" && customer && who) return setWriting({ owner: { type: "customer", id: customer.id }, person: who });
+    void Linking.openURL(a.url).catch(() => {});
+    // wave 6: the call is written on the visit's job (an inspection — on its lead), on the person called
+    if (a.kind === "call" && v.jobId) setCalling({ subjectType: "job", subjectId: v.jobId, contactId: who?.id ?? main?.id });
+    else if (a.kind === "call" && v.leadId) setCalling({ subjectType: "lead", subjectId: v.leadId });
+  };
+  const details = (
+    <ObjectFold
+      testID="visit-fold"
+      people={customer ? peopleOf(customer) : leadOf ? leadPeopleOf(leadOf) : []}
+      name={personName ?? ""}
+      places={property ? [{ id: property.id, title: propertyTitle(property), sub: property.city || undefined, addr }] : []}
+      onContact={onFoldContact}
+      related={{ of: { type: "visit", id: v.id }, hide: ["customer", "property"] }}
+      facts={
+        <ListGroup>
+          <GroupRow compact testID="visit-fold-when" title={t("card.fact.when")} subtitle={v.allDay ? `${capFirst(day(v.start))} · ${t("plan5.allDay")}` : `${capFirst(day(v.start))} · ${time(v.start)}–${time(visitEnd(v))}`} />
+          <GroupRow compact testID="visit-fold-crew" title={t("job3.team")} subtitle={crew || t("job3.noTeam")} />
+        </ListGroup>
+      }
+    />
+  );
   const header = {
     testID: "visit-head",
     // DS §12.13 «Шапка», вариант B (founder 09.12.2026, #3892, #3975): big — the day («Fri, Nov 6», the app's day format),
@@ -405,6 +434,7 @@ export default function VisitScreen() {
     // the status of the moment — «Идёт» while the work goes (it was the lead's pill, DS §12.13.0 part 2: one place)
     status: going ? { name: "info" as const, label: t("px2.cv.going") } : { name: st.status, label: stWord },
     amount: v.step === "signed" && due > 0 ? money(due) : undefined,
+    details,
     labels: { expand: t("proto.job.expand"), collapse: t("proto.job.collapse"), more: (n: number) => t("proto.job.moreN", { n }) },
   };
   // under the name, a whole line (no column right of the rule, no «…»): «8:30–12:30 · Alex · Sarah Mitchell»; the sum on the payment step
@@ -666,8 +696,7 @@ export default function VisitScreen() {
         {/* add-on modules' place (spec 33 П24 А7): nothing unless a module is switched on */}
         <ModulePlaces place="visit" ctx={{ visitId: v.id, leadId: v.leadId, customerId: servable ? customer?.id : undefined, propertyId: property?.id }} />
         {job ? <NotesBlock subjectType="job" subjectId={job.id} /> : v.leadId ? <NotesBlock subjectType="lead" subjectId={v.leadId} /> : null}
-        {/* one quiet line; the client, the job and the address are the header already */}
-        <RelatedBlock line hide={["customer", "property", "job"]} of={{ type: "visit", id: v.id }} />
+        {/* #4259: «Связано» is in «⌄» */}
       </ObjectScreen>
 
       <Sheet visible={notesOpen} onClose={() => setNotesOpen(false)} title={t("px2.cv.notes")}>
