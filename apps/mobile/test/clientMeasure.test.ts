@@ -42,6 +42,8 @@ describe("the client's «Замер» (#2996)", () => {
     const src = readFileSync(new URL("../src/features/client/ClientCard.tsx", import.meta.url), "utf8");
     expect(src).toMatch(/key: "measure",[^\n]*testID: "client-measure"/);
     expect(src).toMatch(/if \(k === "measure" && measureAct\) return measure\.press\(measureAct\);/);
+    // crm review PR5: the technician measures too — not only the office gets «＋ → Замер»
+    expect(src).toMatch(/const create = !office\s*\?\s*measureAct[\s\S]{0,200}key: "measure"/);
     expect(src).not.toMatch(/estimateHref as Href\), testID: "client-measure"/);
   });
 });
