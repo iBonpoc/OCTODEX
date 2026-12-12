@@ -237,3 +237,14 @@ describe("#4177 — the kind as the app says it, one function for the window and
     for (const dict of [ru, en, es] as unknown as Record<string, string>[]) expect(Object.keys(dict).filter((k) => k.startsWith("mod.gutters.check.corner_mixed"))).toEqual([]);
   });
 });
+
+// #4253 (GroupRow lead tone, DS §8): the sheet's findings carry the triangle in the warn tone; one marked «Всё верно» stays neutral
+describe("#4253 — the warn tone of the hints' triangle (ChecksSheet)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/modules/gutters/draw/ChecksSheet.tsx", import.meta.url), "utf8");
+  it("the estimate's hint, the price item and a hint not kept — warn; a kept one — no tone", () => {
+    expect(src.match(/lead=\{\{ icon: "warn", tone: "warn" \}\}/g)).toHaveLength(2);
+    expect(src).toContain('lead={isKept ? { icon: "warn" } : { icon: "warn", tone: "warn" }}');
+    expect(src).not.toMatch(/lead=\{\{ icon: "warn" \}\}/);
+  });
+});
