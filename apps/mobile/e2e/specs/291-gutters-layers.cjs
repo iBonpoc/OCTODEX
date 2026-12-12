@@ -51,6 +51,7 @@ exports.run = async (h) => {
     await tid("draw-layers").waitFor({ timeout: 5000 });
   };
   await layers();
+  await h.shot("layers");
   await tid("draw-layer-labels").getByRole("switch").click();
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-svg"] text')].some((t) => /′|″/.test(t.textContent || "")), null, { timeout: 5000 });
   h.expect((await svg().locator("line:not([id^=halo])").count()) === 1, "the gutter stays when the labels are hidden");
