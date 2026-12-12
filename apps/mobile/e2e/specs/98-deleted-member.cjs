@@ -80,6 +80,8 @@ exports.run = async (h) => {
 
   // the visit names them; «Назначить» does not keep them
   await h.go("/visit/v6");
+  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   await h.expectText(new RegExp(GONE), "«Когда и кто» names «Удалённый пользователь»");
   await h.expectText(/Не назначен(?!о)/, "the visit's chip: «Не назначен» (one rule with the Plan)");
   await p.getByRole("button", { name: "Назначить", exact: true }).first().click();
