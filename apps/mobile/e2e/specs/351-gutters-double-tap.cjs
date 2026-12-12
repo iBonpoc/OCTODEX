@@ -6,6 +6,7 @@
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
 const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave } = require("../gutters.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -116,19 +117,23 @@ exports.run = async (h) => {
   await p.locator('[data-testid="toast-text"]', { hasText: /End [Cc]ap/ }).last().locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 }).catch(() => h.expect(false, "«Отменить»: the cap is back"));
 
-  // the same as rows of «⋯» (a screen reader has no double tap): «Конец желоба · L/R» of the picked gutter's free ends, and «Свойства» on the phone
-  const menuRow = async (re) => {
-    await p.getByTestId("draw-who").locator("visible=true").getByRole("button").click();
-    await p.getByText(re).last().click();
-  };
-  await menuRow(/^Gutter end · [LR]$/);
+  // the same without a double tap (a screen reader has none): «Свойства» in «⋯» on the phone, and in its window (the column from 820)
+  // «Gutter end · L/R» of the picked gutter's free ends — #4100: those rows are no longer in «⋯»
+  await p.getByTestId("draw-who").locator("visible=true").getByRole("button").click();
+  await tid("menu-items").waitFor({ timeout: 3000 });
+  const items = (await tid("menu-items").innerText()).replace(/\s+/g, " ");
+  h.expect(!/Gutter end/.test(items), `#4100: no «Gutter end» in «⋯» (${items})`);
+  // #4100 (в): «Удалить замер» is the last item, red, after a line (DS Б4)
+  const last = await tid("menu-items").evaluate((m) => { const xs = [...m.querySelectorAll('[role="menuitem"]')]; return { text: (xs[xs.length - 1]?.textContent || "").trim(), line: !!m.querySelector('[data-testid="menu-divider"]') }; });
+  if (/Удалить замер/.test(items)) h.expect(last.text === "Удалить замер" && last.line, `#4100: «Удалить замер» last, after a line (${JSON.stringify(last)})`);
+  if (!wide) await p.getByText(/^Свойства$/).last().click();
+  else await pressEscUntilClosed(p, tid("menu-items"));
+  await tid("attr-ends").waitFor({ timeout: 5000 });
+  h.expect(/^Gutter end · [LR]$/.test((await tid("attr-end-0").or(tid("attr-end-1")).first().innerText()).trim()), "#4100: «Gutter end · L/R» rows in the gutter's window");
+  await tid("attr-end-0").or(tid("attr-end-1")).first().getByRole("button").first().click();
   await tid("end-sheet").waitFor({ timeout: 5000 });
+  if (!wide) await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getClientRects().length), null, { timeout: 5000 }).catch(() => h.expect(false, "#4100: the gutter's window is gone under the end's (one sheet at a time)"));
   await closeSheet();
-  if (!wide) {
-    await menuRow(/^Свойства$/);
-    await tid("attr-panel").waitFor({ timeout: 5000 });
-    await closeSheet();
-  }
 
   // — a corner: a single tap picks, the second opens the corner's sheet
   await pastDoubleTap(p);
