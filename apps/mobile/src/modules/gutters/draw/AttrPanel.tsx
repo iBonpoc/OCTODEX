@@ -347,10 +347,10 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       {onKind ? <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View> : null}
       {onOutlet ? (
         <View testID="attr-outlet-pipe">
-          <ActionRow testID="attr-outlet-unmake" icon="downspout" label={t("mod.gutters.outlet.unmake")} onPress={onOutlet} />
-          {/* design-review #4160: the words under the row's words, not under its icon (the icon's width and the row's gap) */}
-          {/* #4197 PR-2a: no gutter below — the words say so (the same as «Проверка чертежа»), not «вода уходит в нижний gutter» */}
-          <View testID={nowhere ? "attr-outlet-nowhere" : "attr-outlet-hint"}><T v="caption" tone="mut" style={{ paddingLeft: component.valueIcon + space[2] }}>{t(nowhere ? "mod.gutters.check.outlet_nowhereWin" : "mod.gutters.outlet.unmakeHint")}</T></View>
+          {/* design-review #4160: the words under the row's words, not under its icon — the row's own `hint` (#3995, DS §7.5);
+              #4197 PR-2a: no gutter below — the words say so (the same as «Проверка чертежа»), not «вода уходит в нижний gutter» */}
+          <ActionRow testID="attr-outlet-unmake" icon="downspout" label={t("mod.gutters.outlet.unmake")} onPress={onOutlet}
+            hint={t(nowhere ? "mod.gutters.check.outlet_nowhereWin" : "mod.gutters.outlet.unmakeHint")} hintTestID={nowhere ? "attr-outlet-nowhere" : "attr-outlet-hint"} />
         </View>
       ) : null}
       {/* #4197 PR-2b (stage 0 design- / crm-review): on sight, off by default; under it the gutter it goes on; no gutter below — no row */}

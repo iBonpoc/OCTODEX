@@ -211,11 +211,15 @@ export function MultiValueField<L extends string>({
  * the words in `ink` (green is a status colour, never an action, rule 2); «Удалить контакт» — `tone="bad"`, the words in
  * `status.bad.text`, no icon (iOS Contacts' red row). The zone is 44; it is a `button`.
  */
-export function ActionRow({ label, onPress, icon, tone, inGroup, testID }: {
+export function ActionRow({ label, onPress, icon, tone, inGroup, hint, hintTestID, testID }: {
   label: string;
   onPress: () => void;
   icon?: IconKey;
   tone?: "bad";
+  /** #3995 (DS §7.5): what the action means, `caption` `mut` under the words — on the words' left edge, not under the icon; read aloud as
+   *  the button's hint. Not a second action */
+  hint?: string;
+  hintTestID?: string;
   /** #3065 (DS §7.5): a row of a ListGroup — the group's own side inset `space[4]` («Отключить», «Новая ссылка» — the last red row) */
   inGroup?: boolean;
   testID?: string;
@@ -231,13 +235,18 @@ export function ActionRow({ label, onPress, icon, tone, inGroup, testID }: {
       visibleHeight={size.hitMin}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={{ minHeight: size.hitMin, flexDirection: "row", alignItems: "center", gap: space[2], ...(inGroup ? { paddingHorizontal: space[4] } : null) }}
+      accessibilityHint={hint}
+      style={{ minHeight: size.hitMin, flexDirection: "row", alignItems: hint ? "flex-start" : "center", gap: space[2], ...(hint ? { paddingVertical: space[2] } : null), ...(inGroup ? { paddingHorizontal: space[4] } : null) }}
     >
       {/* #3065 (leader 27.11, design review): the icon stands on the left edge of the fields above, not centred in a 40 column */}
       {icon ? <Icon name={icon} s={component.valueIcon} color={color} /> : null}
-      <T v="body" style={{ color }}>
-        {label}
-      </T>
+      <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
+        <T v="body" style={{ color }}>
+          {label}
+        </T>
+        {/* #3995: the hint under the words, on their edge (the icon's width and the gap are the row's, not the caller's) */}
+        {hint ? <View testID={hintTestID}><T v="caption" tone="mut">{hint}</T></View> : null}
+      </View>
     </Press>
   );
 }

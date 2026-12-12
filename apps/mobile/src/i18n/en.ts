@@ -5635,6 +5635,8 @@ export const en: Dict = {
   "ds.ch.pct.secondPct": "= +$10.00 / hr · client pays $35.00 / hr",
   "ds.ch.pct.secondUsd": "= 40% · client pays $35.00 / hr",
   "ds.ch.pct.inexact": "Show the $ → % question",
+  "ds.ch.actionHint.label": "Add contact",
+  "ds.ch.actionHint.hint": "The words under the row say what happens — on the words' edge, not under the icon",
   "ds.ch.mv.title": "Repeated values (A14a)",
   "ds.ch.mv.hint": "As in iPhone Contacts: ⊖ removes, the label is a menu, «⊕ Add» is always at the bottom.",
   "ds.ch.mv.add": "Add phone",
