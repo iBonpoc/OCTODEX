@@ -62,6 +62,13 @@ describe("relatedOf: visit", () => {
       expect(links[0]).toMatchObject({ href: "/job/j2", text: "JOB-0002" });
     }
   });
+  it("#4259 PR3: a job visit also names the job's estimate (and its lead) — the office; the technician not the estimate", () => {
+    const d = makeSeed();
+    const v = d.visits.find((x) => x.jobId === "j1")!;
+    const est = d.jobs.find((j) => j.id === "j1")!.estimateId!;
+    expect(relatedOf(d, { type: "visit", id: v.id }, "director").some((l) => l.kind === "estimate" && l.id === est)).toBe(true);
+    expect(relatedOf(d, { type: "visit", id: v.id }, "tech").some((l) => l.kind === "estimate")).toBe(false);
+  });
   it("an inspection: lead, client (once the lead has one), property — no job", () => {
     const d = makeSeed();
     d.visits = d.visits.map((v) => (v.id === "v6" ? { ...v, leadId: "l1" } : v));

@@ -98,6 +98,18 @@ exports.run = async (h) => {
   await tid("visit-head-toggle").click();
   await tid("visit-fold").waitFor({ timeout: 5000 });
   for (const g of ["people", "places", "facts"]) h.expect((await count(`visit-fold-${g}`)) === 1, `the visit's «⌄»: ${g}`);
-  h.expect((await shown("visit-fold-when")) === 1 && (await shown("visit-fold-crew")) === 1, "the window and the crew in «⌄»");
+  // the office: «Когда и кто» (its sheets) is the panel's «Сведения» — moved, not repeated in the body (design review PR3)
+  h.expect(/Когда и кто/.test(await tid("visit-fold-facts").innerText()), "the office's «Когда и кто» in «⌄»");
+  const body = await tid("visit-screen").evaluate((el) => (el.innerText.match(/Когда и кто/g) || []).length);
+  h.expect(body === 1, `«Когда и кто» once on the screen (${body})`);
+  // «Связано»: the job and the job's estimate (design- and crm-review PR3)
+  h.expect((await count("related-job")) === 1 && (await count("related-estimate")) === 1, "the visit's «Связано»: the job and its estimate");
   await h.shot("visit-fold");
+  // the technician: the window and the crew as rows, no estimate (money)
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/visit/v1");
+  await tid("visit-head-toggle").click();
+  await tid("visit-fold").waitFor({ timeout: 5000 });
+  h.expect((await shown("visit-fold-when")) === 1 && (await shown("visit-fold-crew")) === 1, "the technician: the window and the crew in «⌄»");
+  h.expect((await count("related-estimate")) === 0, "the technician: no estimate in «Связано»");
 };

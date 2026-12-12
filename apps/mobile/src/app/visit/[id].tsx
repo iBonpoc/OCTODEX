@@ -399,28 +399,36 @@ export default function VisitScreen() {
   // «Связано» (the job, the lead, the estimate; the client is the contact row), «Сведения»: the window and the crew. The street and
   // the access stay on the screen (the tech at the gate). The rows call and write their own person (as the job, crm review PR2)
   const crew = (v.assigneeIds ?? (v.techId ? [v.techId] : [])).map((id) => memberName(db, id, t)).filter(Boolean).join(", ");
-  const personOf = (id?: string) => (customer && id ? peopleOf(customer).find((x) => x.id === id) : undefined);
+  // an inspection without a client: the lead's people (crm review PR3: the call on that person, the SMS in the lead's language)
+  const foldPeople = customer ? peopleOf(customer) : leadOf ? leadPeopleOf(leadOf) : [];
   const onFoldContact = (a: ContactAction, personId?: string) => {
-    const who = personOf(personId);
-    if (a.kind === "sms" && customer && who) return setWriting({ owner: { type: "customer", id: customer.id }, person: who });
+    const who = foldPeople.find((x) => x.id === personId);
+    const owner = customer ? { type: "customer" as const, id: customer.id } : leadOf ? { type: "lead" as const, id: leadOf.id } : null;
+    if (a.kind === "sms" && owner && who) return setWriting({ owner, person: who });
     void Linking.openURL(a.url).catch(() => {});
     // wave 6: the call is written on the visit's job (an inspection — on its lead), on the person called
     if (a.kind === "call" && v.jobId) setCalling({ subjectType: "job", subjectId: v.jobId, contactId: who?.id ?? main?.id });
-    else if (a.kind === "call" && v.leadId) setCalling({ subjectType: "lead", subjectId: v.leadId });
+    else if (a.kind === "call" && v.leadId) setCalling({ subjectType: "lead", subjectId: v.leadId, contactId: who?.id });
   };
   const details = (
     <ObjectFold
       testID="visit-fold"
-      people={customer ? peopleOf(customer) : leadOf ? leadPeopleOf(leadOf) : []}
+      people={foldPeople}
       name={personName ?? ""}
       places={property ? [{ id: property.id, title: propertyTitle(property), sub: property.city || undefined, addr }] : []}
       onContact={onFoldContact}
       related={{ of: { type: "visit", id: v.id }, hide: ["customer", "property"] }}
       facts={
+        // the office's «Когда и кто» (its sheets: move, assign, notify) is the panel's «Сведения» — moved, not repeated in the body
+        // (design review PR3); the technician reads the window and the crew as rows
+        office ? (
+          <WhenWho visitId={v.id} />
+        ) : (
         <ListGroup>
           <GroupRow compact testID="visit-fold-when" title={t("card.fact.when")} subtitle={v.allDay ? `${capFirst(day(v.start))} · ${t("plan5.allDay")}` : `${capFirst(day(v.start))} · ${time(v.start)}–${time(visitEnd(v))}`} />
           <GroupRow compact testID="visit-fold-crew" title={t("job3.team")} subtitle={crew || t("job3.noTeam")} />
         </ListGroup>
+        )
       }
     />
   );
@@ -690,7 +698,6 @@ export default function VisitScreen() {
           </View>
         ) : null}
 
-        {office ? <WhenWho visitId={v.id} /> : null}
         {office ? <OfficeLocation v={v} geo={property?.geo} /> : null}
         <TechLocation v={v} geo={property?.geo} />
         {/* add-on modules' place (spec 33 П24 А7): nothing unless a module is switched on */}

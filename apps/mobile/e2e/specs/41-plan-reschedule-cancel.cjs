@@ -27,6 +27,8 @@ exports.run = async (h) => {
 
   // «Когда и кто» on the visit card; move it to another day — the status stays
   await h.go(`/visit/${v.id}`);
+  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   await h.expectText(/Когда и кто/, "when and who block for the office");
   await expectOneAccent(h, "visit card (office)");
   const before = v.start;
@@ -60,6 +62,8 @@ exports.run = async (h) => {
   // S9a: the only visit of a scheduled job (demo j2) — the job waits for a date again
   h.expect(db.jobs.find((j) => j.id === "j2").status === "scheduled" && db.visits.filter((x) => x.jobId === "j2").length === 1, "j2 has one visit");
   await h.go("/visit/v2");
+  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   // DS: «Отменить выезд» is the red item of the header's «⋯»
   await visitAct(p, "visit-act-cancel"); await p.waitForTimeout(400);
   await h.expectText(/Работа снова будет ждать даты/, "the cancel sheet tells the job consequence");
@@ -76,6 +80,8 @@ exports.run = async (h) => {
 
   // a visit already on site: no move, no cancel (demo v4 is working)
   await h.go("/visit/v4");
+  // #4259 PR3: «Когда и кто» is the office's «Сведения» in the visit's «⌄»
+  await require("../objectScreen.cjs").objOpenHead(p, "visit-head");
   await p.getByTestId("visit-screen").first().waitFor();
   h.expect(!(await visitHas(p, "visit-act-cancel")), "on site: no cancel");
   h.expect((await p.getByRole("button", { name: "Перенести", exact: true }).count()) === 0, "on site: no move");
