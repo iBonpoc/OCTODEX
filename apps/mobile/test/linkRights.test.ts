@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canManageLink, canManageLinkAs } from "../src/features/estimateSign";
+import { canChangeJobCategory } from "../src/features/access";
+import { canSeeProfit } from "../src/nav/roles";
 
 const db = { members: [{ id: "u1", roles: ["director"] }, { id: "u2", roles: ["tech"] }] } as never;
 
@@ -25,5 +27,16 @@ describe("link rights (#4266)", () => {
     const src = readFileSync(join(__dirname, "..", "src", "features", "EstimateCard.tsx"), "utf8");
     expect(src).not.toMatch(/canManageLink\(/);
     expect(src.match(/canManageLinkAs\(/g)?.length).toBe(3);
+  });
+  it("the job: the direction and «Прибыль сейчас» are the office's — never the technician's (lead, #4266)", () => {
+    expect(canChangeJobCategory("tech")).toBe(false);
+    for (const r of ["director", "dispatcher", "sales"] as const) expect(canChangeJobCategory(r)).toBe(true);
+    expect(canSeeProfit("tech")).toBe(false);
+    expect(canSeeProfit("director") && canSeeProfit("dispatcher")).toBe(true);
+    const job = readFileSync(join(__dirname, "..", "src", "app", "job", "[id].tsx"), "utf8");
+    // the profit row only under `showMoney = canSeeProfit(role)`; the direction row read-only for whom `canChangeJobCategory` says no
+    expect(job).toMatch(/const showMoney = canSeeProfit\(store\.role\);/);
+    expect(job).toMatch(/showMoney && j\.amountCents > 0 \? \(\s*<GroupRow[\s\S]{0,80}testID="job-profit"/);
+    expect(job).toMatch(/<ServiceCategoryRow[^>]*readOnly=\{!canChangeJobCategory\(store\.role\)\}/);
   });
 });

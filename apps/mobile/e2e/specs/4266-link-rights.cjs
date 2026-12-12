@@ -1,6 +1,7 @@
 /**
  * e2e 4266 — the client's link is the office's (crm review of #4265): the technician's view of the sent estimate EST-0006 has no
- * «Отозвать ссылку» in «⋯», the director's has it (red, last). Every view. Finds things by testID; waits on what it checks.
+ * «Отозвать ссылку» in «⋯», the director's has it (red, last); on the job JOB-0001 the technician sees no «Прибыль сейчас» and
+ * cannot change «Направление» (lead, #4266). Every view. Finds things by testID; waits on what it checks.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
 
@@ -28,4 +29,16 @@ exports.run = async (h) => {
     h.expect(!tech.includes("est-act-revoke"), `the technician: no «Отозвать ссылку» (${tech.join(", ")})`);
   }
   await h.shot("tech");
+
+  // the job: no profit, the direction read-only (its row may be in «⌄» — #4259)
+  await h.go("/job/j1");
+  await tid("job-contact").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("job-profit").count()) === 0, "the technician: no «Прибыль сейчас» on the job");
+  if (await p.getByTestId("job-head-toggle").locator("visible=true").count()) await require("../objectScreen.cjs").objOpenHead(p, "job-head");
+  // the row is there and cannot be pressed: the form's field disabled, or the panel's row with no press (no button)
+  await p.locator('[data-testid="dir-field"], [data-testid="dir-row"]').locator("visible=true").first().waitFor({ timeout: 5000 });
+  const live = await p.evaluate(() =>
+    document.querySelectorAll('[data-testid="dir-field-button"]:not([aria-disabled="true"]), [data-testid="dir-row"][role="button"]:not([aria-disabled="true"])').length,
+  );
+  h.expect(live === 0, "the technician cannot change the job's direction");
 };
