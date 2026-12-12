@@ -7,7 +7,7 @@
  * `visit-act-checklist`, `visit-act-add-item`, `visit-no-show`, `visit-act-back-to-work`, `visit-act-cancel`.
  * `visitStep(p, key)` presses the step (`en-route` | `on-site` | `work` | `finish` | `done` | `estimate` or a full testID);
  * `visitAct(p, testID)` opens «⋯» and presses the item; `visitHas(p, testID)` — the item is in «⋯» (opens and closes it);
- * `visitCreate(p, key)` — an item of «＋»; `visitCameraAdd(p)` — «＋ → Фото» → the sheet's «Добавить фото» (the file chooser).
+ * `visitMove(p)` — «Перенести» (the main step, else «⋯»); `visitCreate(p, key)` — an item of «＋»; `visitCameraAdd(p)` — «＋ → Фото» → the sheet's «Добавить фото» (the file chooser).
  */
 const { pressEscUntilClosed } = require("./sheet.cjs");
 const { settle } = require("./settle.cjs");
@@ -66,4 +66,15 @@ async function visitCameraAdd(p) {
   return Promise.all([p.waitForEvent("filechooser"), sheet.getByRole("button", { name: "Добавить фото" }).first().click()]);
 }
 
-module.exports = { visitStep, visitAct, visitHas, visitCreate, visitCameraAdd };
+/**
+ * «Перенести» the office's way: the main step `visit-main-reschedule` when it is one, else «⋯ → Перенести» (`visit-act-reschedule`).
+ * Never by the word: the folded «⌄» keeps «Когда и кто» (its own «Перенести») clipped to 0 but in the DOM (main red after #4275).
+ */
+async function visitMove(p) {
+  await vis(p, "visit-screen-more").waitFor({ timeout: 8000 });
+  const main = p.getByTestId("visit-main-reschedule").locator("visible=true");
+  if (await main.count()) await main.first().click();
+  else await visitAct(p, "visit-act-reschedule");
+}
+
+module.exports = { visitStep, visitAct, visitHas, visitCreate, visitCameraAdd, visitMove };

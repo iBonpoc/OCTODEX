@@ -16,10 +16,10 @@ import { RowView } from "@/ui/surfaces";
 import { asFields, tapeIn } from "../canvas/attrs";
 import { DENOM, fmtLen, fracLabel, type LenFormat } from "../canvas/format";
 import { labelWidth } from "../canvas/labels";
-import { countOnKeyboardHide, lenFields, triKey, type Len as TriLen } from "./triangleCount";
+import { degIn, lenFields, MARK_IN, measuredAngle, WAYS, type Len as TriLen, type Way } from "./triangleCount";
 import { SelectField } from "@/ui/selectField";
 import { angleArc, cutPoint } from "../canvas/cornerPlan";
-import { angleFromTriangle, houseSides, runLengthIn, type CornerCutRun, type Drawing, type FoundCorner, type P } from "../geometry";
+import { houseSides, type CornerCutRun, type Drawing, type FoundCorner, type P } from "../geometry";
 
 /**
  * The sketch (founder 09.11: «too small, the numbers overlap»): a scheme, not to scale — both gutters drawn the same
@@ -134,44 +134,68 @@ function Len({ label, value, onChange, testID }: { label: string; value: TriLen;
   );
 }
 
-/** the triangle: along gutter 1 and gutter 2 from the corner (the whole gutters by default), and between the marks */
-export function CornerTriangle({ d, f, onAngle, bare }: { d: Drawing; f: FoundCorner; onAngle: (deg: number) => void; /** spec 72 §4.5: inside its section — the section's title says it */ bare?: boolean }) {
+/**
+ * «Угол по замеру» (spec 77 §4.1, #3442; founder 02.12: «как я его могу на объекте высчитать»): «Как мерили» — marks on the walls (by default:
+ * L = 3 ft from the corner along each wall and the distance between the marks), three sides (3 ft along the walls by default — never the
+ * whole gutters: between their far ends a tape does not reach, and an outside corner's diagonal runs through the house), or an angle finder.
+ * An outside corner is measured from the extension of wall A — the window turns that into the angle between the walls (`measuredAngle`).
+ */
+export function CornerTriangle({ f, onAngle, bare }: { d?: Drawing; f: FoundCorner; onAngle: (deg: number) => void; /** spec 72 §4.5: inside its section — the section's title says it */ bare?: boolean }) {
   const { t } = useI18n();
-  const [r1, r2] = f.runs.map(({ id }) => d.runs.find((x) => x.id === id)!);
-  const [a, setA] = useState<TriLen>(lenFields(runLengthIn(r1!)));
-  const [b, setB] = useState<TriLen>(lenFields(runLengthIn(r2!)));
+  const outside = f.kind === "out";
+  const [way, setWay] = useState<Way>("marks");
+  const [L, setL] = useState<TriLen>(lenFields(MARK_IN));
+  const [a, setA] = useState<TriLen>(lenFields(MARK_IN));
+  const [b, setB] = useState<TriLen>(lenFields(MARK_IN));
   const [c3, setC] = useState<TriLen>({ ft: "", inch: "", e16: 0 });
+  const [deg, setDeg] = useState("");
   const [res, setRes] = useState<number | null | "bad">(null);
+  const inches = (x: TriLen) => tapeIn(x.ft, x.inch, x.e16);
+  const key = () => JSON.stringify([way, outside, way === "marks" ? [L, c3] : way === "tri" ? [a, b, c3] : deg]);
   const counted = useRef<string | null>(null);
   const count = () => {
-    counted.current = triKey(a, b, c3);
-    const A = tapeIn(a.ft, a.inch, a.e16), B = tapeIn(b.ft, b.inch, b.e16), C = tapeIn(c3.ft, c3.inch, c3.e16);
-    const deg = A && B && C ? angleFromTriangle(A, B, C) : null;
-    if (deg === null) return setRes("bad");
-    setRes(deg);
-    onAngle(deg);
+    counted.current = key();
+    const th = measuredAngle(way === "finder" ? { way, outside, deg: degIn(deg) } : { way, outside, a: inches(way === "marks" ? L : a), b: inches(b), c: inches(c3) });
+    if (th === null) return setRes("bad");
+    setRes(th);
+    onAngle(th);
   };
-  // the keyboard put away after typing C counts too (#696: the first tap on iPhone only hid the keyboard) — a fallback:
-  // only lengths not counted yet, so an angle set by hand («90°») after them is not overwritten
+  // the keyboard put away after typing counts too (#696: the first tap on iPhone only hid the keyboard) — a fallback: only what was not
+  // counted yet, so an angle set by hand («90°») after it is not overwritten
   const live = useRef(count);
   live.current = () => {
-    if (countOnKeyboardHide(a, b, c3, counted.current)) count();
+    const typed = way === "finder" ? /\d/.test(deg) : /\d/.test(c3.ft + c3.inch);
+    if (typed && key() !== counted.current) count();
   };
   useEffect(() => {
     const sub = Keyboard.addListener("keyboardDidHide", () => live.current());
     return () => sub.remove();
   }, []);
+  const pick = (w: Way) => { setWay(w); setRes(null); };
+  const hint = way === "marks" ? (outside ? "mod.gutters.draw.triHintMarksOut" : "mod.gutters.draw.triHintMarks") : way === "tri" ? (outside ? "mod.gutters.draw.triHintTriOut" : "mod.gutters.draw.triHint") : "mod.gutters.draw.triHintFinder";
   return (
     <View testID="corner-triangle" style={{ gap: space[2] }}>
       {bare ? null : <T v="body" w="semibold">{t("mod.gutters.draw.triTitle")}</T>}
-      <T v="caption" tone="mut">{t("mod.gutters.draw.triHint")}</T>
-      <Len label={t("mod.gutters.draw.triA")} value={a} onChange={setA} testID="tri-a" />
-      <Len label={t("mod.gutters.draw.triB")} value={b} onChange={setB} testID="tri-b" />
-      <Len label={t("mod.gutters.draw.triC")} value={c3} onChange={setC} testID="tri-c" />
+      <SelectField testID="tri-way" label={t("mod.gutters.draw.triWay")} items={WAYS.map((w) => ({ key: w, label: t(`mod.gutters.draw.triWay.${w}`) }))} value={way} onChange={pick} />
+      <View testID="tri-hint"><T v="caption" tone="mut">{t(hint)}</T></View>
+      {way === "marks" ? (
+        <>
+          <Len label={t("mod.gutters.draw.triL")} value={L} onChange={setL} testID="tri-l" />
+          <Len label={t("mod.gutters.draw.triLc")} value={c3} onChange={setC} testID="tri-c" />
+        </>
+      ) : way === "tri" ? (
+        <>
+          <Len label={t("mod.gutters.draw.triA")} value={a} onChange={setA} testID="tri-a" />
+          <Len label={t("mod.gutters.draw.triB")} value={b} onChange={setB} testID="tri-b" />
+          <Len label={t("mod.gutters.draw.triC")} value={c3} onChange={setC} testID="tri-c" />
+        </>
+      ) : (
+        <View testID="tri-deg"><TextField type="number" float value={deg} onChangeText={setDeg} label={t("mod.gutters.draw.triDeg")} suffix="°" /></View>
+      )}
       <RowView style={{ gap: space[2], flexWrap: "wrap" }}>
         {/* secondary, not the accent (design-review #3066 №18, rule 2 «one accent»): the window's yellow is «Сохранить»; the on Splash guard is the switch's own `acc` (DS А5) */}
         <View testID="tri-count"><Button label={t("mod.gutters.draw.triCount")} size="sm" variant="secondary" onPress={count} /></View>
-        <View testID="tri-90"><Button label={t("mod.gutters.draw.tri90")} size="sm" variant="secondary" onPress={() => { counted.current = triKey(a, b, c3); setRes(90); onAngle(90); }} /></View>
+        <View testID="tri-90"><Button label={t("mod.gutters.draw.tri90")} size="sm" variant="secondary" onPress={() => { counted.current = key(); setRes(90); onAngle(90); }} /></View>
         {res === "bad" ? <View testID="tri-bad"><StatusChip status="warn" label={t("mod.gutters.draw.triBad")} soft /></View> : null}
         {typeof res === "number" ? <View testID="tri-result"><StatusChip status="ok" label={t("mod.gutters.draw.cutAngle", { deg: res })} soft /></View> : null}
       </RowView>

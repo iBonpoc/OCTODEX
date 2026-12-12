@@ -5,7 +5,7 @@
  * - «Отменить выезд» with a reason → the job's «История» shows the cancelled visit with the reason.
  */
 const { addDays, dayKey, minuteOf, todayKey, atMinute, weekday } = require("../companyTime.cjs");
-const { visitAct } = require("../visitScreen.cjs");
+const { visitAct, visitMove } = require("../visitScreen.cjs");
 const { pickVisitDay, pickVisitStart } = require("../visitForm.cjs");
 const { objSection } = require("../objectScreen.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
@@ -24,7 +24,7 @@ exports.run = async (h) => {
   await setRole(h, "director");
 
   await h.go("/visit/e2e66");
-  await p.getByRole("button", { name: "Перенести", exact: true }).first().click();
+  await visitMove(p);
   await p.waitForTimeout(400);
   await h.sheet().getByTestId("vf-windows").first().waitFor({ timeout: 5000 });
   h.expect(!/Завтра утром/.test(await h.sheet().innerText()), "one row of quick choices: the free windows, no quick dates (#2208)");

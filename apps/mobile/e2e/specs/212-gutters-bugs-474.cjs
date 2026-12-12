@@ -8,7 +8,7 @@
  * - drawn on from a gutter's free end straight on → one gutter, its length the sum (no second line).
  * Finds things by testID / id; waits on what it checks.
  */
-const { doubleTap, skipLength, canvasAt, fitAll, enableGutters } = require("../gutters.cjs");
+const { doubleTap, skipLength, canvasAt, fitAll, enableGutters, pickAttr } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -179,6 +179,9 @@ exports.run = async (h) => {
   // 4) the triangle in plain words — in its own section «Угол по замеру», folded at first (spec 72 §4.5 С9)
   h.expect((await tid("corner-triangle").count()) === 0, "С9: «Угол по замеру» is folded at first");
   await tid("corner-sec-tri").click();
+  // #3442 (spec 77 §4.1): «Как мерили» — «Отметки на стенах» first; «Три стороны» says A, B, C in plain words
+  await tid("tri-way").waitFor({ timeout: 3000 });
+  await pickAttr(p, "tri-way", "tri");
   await tid("tri-a").waitFor({ timeout: 3000 });
   h.expect(/^A — /.test(await tid("tri-a").innerText()) && /^B — /.test(await tid("tri-b").innerText()) && /^C — /.test(await tid("tri-c").innerText()), "A, B, C in plain words");
   await h.shot("corner");

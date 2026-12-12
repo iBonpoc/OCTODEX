@@ -6,6 +6,7 @@
 
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { objSection } = require("../objectScreen.cjs");
+const { visitMove } = require("../visitScreen.cjs");
 const { dayKey } = require("../companyTime.cjs");
 exports.run = async (h) => {
   const p = h.page;
@@ -89,7 +90,7 @@ exports.run = async (h) => {
 
   // «Перенести»: the switch stays on; back to a time
   await h.go(`/visit/${v.id}`);
-  await p.getByRole("button", { name: "Перенести" }).first().click(); await p.waitForTimeout(500);
+  await visitMove(p); await p.waitForTimeout(500);
   const s = h.sheet();
   await h.expectText(/весь день · /, "the move form keeps «Весь день» (the summary has no hours)");
   h.expect((await s.getByText("Длительность", { exact: false }).count()) === 0, "and no length in the move form");
