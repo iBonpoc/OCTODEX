@@ -54,7 +54,8 @@ exports.run = async (h) => {
   const sum = await box("invoice-balance");
   h.expect(sum.x >= side.x - 1 && sum.x + sum.width <= side.x + side.width + 1, "1280: the summary stands inside the side column");
   h.expect((await visCount("invoice-balance")) === 1, "1280: the summary is not repeated on the left");
-  const body = await box("related-line");
+  // #4259: «Связано» went into «⌄» — the body is read by its auto-reminder card
+  const body = await box("invoice-auto-remind");
   h.expect(body.x + body.width <= side.x + 1, "1280: the body stands left of the side column");
   const vh = p.viewportSize().height;
   const pb = await payBox();

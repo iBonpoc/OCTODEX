@@ -11,6 +11,8 @@
  *   the technician sees no profit.
  * - PR3, the visit V1: «⌄» opens `visit-fold` — Контакты, Адреса, «Сведения» (when, crew); the street stays in the contact row and the
  *   access note stays on the screen.
+ * - PR4, the invoice INV-0102: the contact row says «Клиент» (no phone, no address); «⌄» opens `invoice-fold` — Контакты, Адреса,
+ *   Связано (the job; the client is the row), Сведения (sent, due, reminded) — the quiet line at the end left the body.
  * Finds things by testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -112,4 +114,19 @@ exports.run = async (h) => {
   await tid("visit-fold").waitFor({ timeout: 5000 });
   h.expect((await inFold("visit-fold-when", "visit-fold")).fold === 1 && (await inFold("visit-fold-crew", "visit-fold")).fold === 1, "the technician: the window and the crew in «⌄»");
   h.expect((await count("related-estimate")) === 0, "the technician: no estimate in «Связано»");
+
+  // PR4 — the invoice (director)
+  await h.seed("octo.role.v1", "director");
+  await h.go("/invoice/i2");
+  await tid("invoice-contact").waitFor({ timeout: 8000 });
+  h.expect((await tid("invoice-contact").innerText()).trim().split("\n").pop() === "Клиент", "the invoice's row says «Клиент»");
+  for (const c of ["call", "sms", "map"]) h.expect((await count(`invoice-contact-${c}`)) === 1, `the invoice's row: the ${c} circle`);
+  const nx = await inFold("invoice-next", "invoice-fold");
+  h.expect(nx.all === 1 && nx.fold === 1, `the dates are in «⌄» only (${JSON.stringify(nx)})`);
+  await tid("invoice-head-toggle").click();
+  await tid("invoice-fold").waitFor({ timeout: 5000 });
+  for (const g of ["people", "places", "facts"]) h.expect((await count(`invoice-fold-${g}`)) === 1, `the invoice's «⌄»: ${g}`);
+  h.expect((await inFold("invoice-fold-due", "invoice-fold")).fold === 1, "«Срок …» in «⌄»");
+  h.expect((await inFold("related-customer", "invoice-fold")).all === 0, "the client is not repeated in «Связано»");
+  await h.shot("invoice-fold");
 };
