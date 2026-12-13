@@ -101,6 +101,65 @@ describe("workOrderData / workOrderHtml (#4260)", () => {
     d.visits = d.visits.map((v) => (v.id === "v1" ? { ...v, checklist: [{ id: "c1", label: "Photos before", done: true }, { id: "c2", label: "Test for leaks", done: false }] } : v));
     const html = workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, company, { lang: "en" });
     expect(html).toContain("☑ Photos before");
+    expect(html).toMatch(/<table class="big"><tr><td>☑ Photos before/); // #4295: ticked by pen — as large as the work
     expect(html).toContain("☐ Test for leaks");
+  });
+});
+
+describe("«Наряд» of one visit (#4295)", () => {
+  it("from a visit — that visit's window, crew and checklist, not the job's next open one", () => {
+    const d = seed();
+    d.visits = d.visits.map((v) => (v.id === "v7" ? { ...v, assigneeIds: ["m-ivan"], checklist: [{ id: "x", label: "Second day: downspouts", done: false }] } : v));
+    const v7 = d.visits.find((v) => v.id === "v7")!;
+    const w = workOrderData(d, "j1", { ...who(d, "director"), visitId: "v7" })!;
+    expect(w.when?.start).toBe(v7.start);
+    expect(w.checklist.map((i) => i.label)).toEqual(["Second day: downspouts"]);
+    expect(w.crew).toHaveLength(1);
+    // its day in the title: two visits' papers do not read the same
+    expect(workOrderHtml(w, company, { lang: "en" })).toMatch(/<title>Work order JOB-0001 · \d\d\/\d\d\/\d{4}<\/title>/);
+    // without a visit — the job's next open one (v1), as before
+    expect(workOrderData(d, "j1", who(d, "director"))!.when?.start).toBe(d.visits.find((v) => v.id === "v1")!.start);
+  });
+  it("another job's visit is not taken (the job's next one stays)", () => {
+    const d = seed();
+    const w = workOrderData(d, "j1", { ...who(d, "director"), visitId: "v2" })!;
+    expect(w.when?.start).toBe(d.visits.find((v) => v.id === "v1")!.start);
+  });
+  it("the same rights by visit: no money for any role; the gate code by canSeeGateCode; a tech not on the job — nothing", () => {
+    const d = seed();
+    for (const role of ROLES) {
+      const w = workOrderData(d, "j1", { ...who(d, role), visitId: "v7" });
+      if (!w) continue;
+      expect(workOrderHtml(w, company, { lang: "en" }), role).not.toMatch(/\$/);
+      expect(JSON.stringify(w)).not.toMatch(/Cents|price|cost|margin/i);
+    }
+    const later = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    d.visits = d.visits.map((v) => (v.jobId === "j1" || v.propertyId === "p1" ? { ...v, start: later } : v));
+    const tech = workOrderData(d, "j1", { ...who(d, "tech"), visitId: "v7" })!;
+    expect(tech.gate).toBeUndefined();
+    expect(tech.gateLater).toBe(true);
+    d.visits = d.visits.map((v) => (v.jobId === "j2" ? { ...v, techId: "m-ivan", assigneeIds: ["m-ivan"] } : v));
+    const v2 = d.visits.find((v) => v.jobId === "j2")!;
+    expect(workOrderData(d, "j2", { ...who(d, "tech"), visitId: v2.id })).toBeNull();
+  });
+  it("the head says the office's phone, not the first «on documents» contact; the paper ends with «done — signature / date»", () => {
+    const d = seed();
+    d.company = { ...d.company!, phone: "(555) 777-0000" };
+    const w = workOrderData(d, "j1", who(d, "director"))!;
+    expect(w.office).toBe("(555) 777-0000");
+    const owner = { ...company, phone: "(555) 111-2222", contacts: [{ name: "Owner", phone: "(555) 111-2222" }] } as unknown as Company;
+    const html = workOrderHtml(w, owner, { lang: "en" });
+    expect(html).toContain("(555) 777-0000");
+    expect(html).not.toContain("(555) 111-2222");
+    expect(html).toContain("Completed — signature");
+    expect(html).toContain('class="sigs"');
+    expect(workOrderHtml(w, owner, { lang: "ru" })).toContain("Выполнено — подпись");
+    // no office phone on file — the head as before
+    d.company = { ...d.company!, phone: "" };
+    expect(workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, owner, { lang: "en" })).toContain("(555) 111-2222");
+  });
+  it("the lines are the larger text of the paper (class big)", () => {
+    const d = seed();
+    expect(workOrderHtml(workOrderData(d, "j2", who(d, "director"))!, company, { lang: "en" })).toContain('<table class="big">');
   });
 });

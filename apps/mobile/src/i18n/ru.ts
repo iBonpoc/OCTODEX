@@ -1290,6 +1290,9 @@ export const ru = {
   "inv.next.overdueNoReminder": "Просрочен {d} дн · напоминание не отправлялось",
   "inv.next.waiting": "Ждёт оплаты до {date}",
   "inv.next.notSent": "Ещё не отправлен клиенту · срок {date}",
+  "inv.next.dueReminded": "Срок {date} · напомнили {reminded}",
+  "inv.act.sendSms": "Отправить по SMS",
+  "inv.act.sendEmail": "Отправить на почту",
   "rcpt.noneHint": "Оплата появится здесь после «Принять оплату».",
   "rcpt.received": "Оплата получена",
   "rcpt.receivedFrom": "Получено от",
@@ -6512,6 +6515,8 @@ export const ru = {
   "wo.crew": "Бригада",
   "wo.noPrices": "Без цен — для бригады",
   "wo.none": "Нет",
+  "wo.signLine": "Выполнено — подпись",
+  "wo.signDate": "Дата",
 } as const;
 
 export type DictKey = keyof typeof ru;

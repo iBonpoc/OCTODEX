@@ -24,6 +24,8 @@ describe("invoiceHeadFact", () => {
   it("overdue, never reminded (the status says «Просрочен 9 дн»)", () => expect(invoiceHeadFact({ ...base, dueDate: day(9), sentAt: day(12) }, d, NOON, TZ)).toEqual({ key: "proto.money.reason.noReminder" }));
   it("overdue, reminded: the day", () => expect(invoiceHeadFact({ ...base, dueDate: day(2), sentAt: day(5) }, { ...d, reminded: "Nov 14" }, NOON, TZ)).toEqual({ key: "proto.money.reason.reminded", params: { date: "Nov 14" } }));
   it("sent, not due: the due day", () => expect(invoiceHeadFact({ ...base, dueDate: day(-3), sentAt: day(1) }, d, NOON, TZ)).toEqual({ key: "money.due", params: { date: "Nov 18" } }));
+  it("#4278: sent, not due, already reminded: the due day and the reminder", () => expect(invoiceHeadFact({ ...base, dueDate: day(-3), sentAt: day(1) }, { ...d, reminded: "Nov 14" }, NOON, TZ)).toEqual({ key: "inv.next.dueReminded", params: { date: "Nov 18", reminded: "Nov 14" } }));
+  it("#4278: not sent — no «reminded» even if a day is known (nothing to remind of)", () => expect(invoiceHeadFact({ ...base, dueDate: day(-3) }, { ...d, reminded: "Nov 14" }, NOON, TZ)).toEqual({ key: "inv.next.notSent", params: { date: "Nov 18" } }));
   it("partly paid, not due: the due day", () => expect(invoiceHeadFact({ ...base, paidCents: 4000, dueDate: day(-3), sentAt: day(1) }, d, NOON, TZ)).toEqual({ key: "money.due", params: { date: "Nov 18" } }));
   it("not sent yet: that and the due day", () => expect(invoiceHeadFact({ ...base, dueDate: day(-3) }, d, NOON, TZ)).toEqual({ key: "inv.next.notSent", params: { date: "Nov 18" } }));
 });

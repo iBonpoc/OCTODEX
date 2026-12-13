@@ -38,5 +38,7 @@ export function invoiceHeadFact(
   // «✓ Оплачено · 12 нояб»: the day alone — «Оплачен 12 нояб» would say the state twice
   if (inv.paidCents >= inv.totalCents) return d.paidOn ? { text: d.paidOn } : undefined;
   if (inv.dueDate && isOverdue(inv.dueDate, now, tz)) return d.reminded ? { key: "proto.money.reason.reminded", params: { date: d.reminded } } : { key: "proto.money.reason.noReminder" };
+  // #4278 (crm-review «не взято»): reminded before the due day — said too («Срок 20 дек · напомнили 12 дек»), as Jobber
+  if (inv.sentAt && d.reminded) return { key: "inv.next.dueReminded", params: { date: d.due, reminded: d.reminded } };
   return inv.sentAt ? { key: "money.due", params: { date: d.due } } : { key: "inv.next.notSent", params: { date: d.due } };
 }

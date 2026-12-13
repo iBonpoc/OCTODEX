@@ -1291,6 +1291,9 @@ export const es: Dict = {
   "inv.next.overdueNoReminder": "Vencida hace {d} d · sin recordatorio",
   "inv.next.waiting": "Espera el pago hasta {date}",
   "inv.next.notSent": "Aún no enviada al cliente · vence {date}",
+  "inv.next.dueReminded": "Vence {date} · recordado {reminded}",
+  "inv.act.sendSms": "Enviar por SMS",
+  "inv.act.sendEmail": "Enviar por correo",
   "rcpt.noneHint": "El pago aparecerá aquí tras «Registrar pago».",
   "rcpt.received": "Pago recibido",
   "rcpt.receivedFrom": "Recibido de",
@@ -6511,4 +6514,6 @@ export const es: Dict = {
   "wo.crew": "Equipo",
   "wo.noPrices": "Sin precios — para el equipo",
   "wo.none": "Ninguno",
+  "wo.signLine": "Completado — firma",
+  "wo.signDate": "Fecha",
 };

@@ -4,7 +4,7 @@
  * - the client's row (`ContactRow`): ☎ · SMS round icons with VoiceOver labels; the e-mail is not in the head (sending is in «⋯»);
  * - the summary under it: «К оплате» and the sum once, then the pair «Напомнить» · «Принять оплату» (the column on 390, main on top)
  *   — the button never names the sum;
- * - «⋯»: Отправить по SMS / Email, ссылка, PDF — and «Аннулировать…» red and last; «Напомнить» is the pair's, not «⋯»'s;
+ * - «⋯»: «Отправить по SMS» / «Отправить на почту» (#4278), ссылка, PDF — and «Аннулировать…» red and last; «Напомнить» is the pair's, not «⋯»'s;
  * - «Напомнить» of the pair opens its sheet.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -66,6 +66,11 @@ exports.run = async (h) => {
     [...document.querySelectorAll('[data-testid="menu-items"] [data-testid]')].filter((e) => e.offsetParent !== null).map((e) => e.getAttribute("data-testid")).filter((x) => /^invoice-/.test(x)),
   );
   for (const id of ["invoice-act-email", "invoice-act-sms"]) h.expect(inMenu.includes(id), `«⋯» has «${id}» (${inMenu.join(", ")})`);
+  // #4278: a verb with the way — «Отправить по SMS» / «Отправить на почту», not a bare «SMS» / «Email»
+  for (const [id, w] of [["invoice-act-sms", "Отправить по SMS"], ["invoice-act-email", "Отправить на почту"]]) {
+    const said = (await tid(id).innerText()).trim();
+    h.expect(said.includes(w), `«${w}» in «⋯» (${said})`);
+  }
   // #4093 п.б (founder 11.12): the PDF is the summary's round «PDF», not in «⋯»
   h.expect(!inMenu.includes("invoice-act-pdf"), `«⋯» has no «PDF» (${inMenu.join(", ")})`);
   h.expect(!inMenu.some((x) => /^invoice-remind/.test(x)), `«Напомнить» is the pair's, not «⋯»'s (${inMenu.join(", ")})`);
