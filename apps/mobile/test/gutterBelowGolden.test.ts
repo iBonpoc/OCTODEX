@@ -11,13 +11,15 @@ import { computeGutterParts } from "@octo/estimating-engine";
 import { outletNowhere, runBelow } from "@/modules/gutters/canvas/water";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import { readRules, toRulesOverride } from "@/modules/gutters/settings";
+/** #4334: the frozen output is of rivets for the order only — the new defaults (screws, coloured, in the estimate) are tested apart (gutterJoinFasteners) */
+const OLD = { use: { dsJoin: "rivet", joinInEstimate: false } };
 import { BELOW_GOLDEN } from "./gutterBelowGoldenInputs";
 
 type Out = { below: [string, string | null, boolean][]; parts: { parts: { key: string; attrs: { part?: string } }[] } & Record<string, unknown> };
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterBelowMain.json", import.meta.url), "utf8")) as { out: Record<string, Out> };
 const outOf = (d: Drawing): Out => ({
   below: d.downspouts.map((x) => [x.id, runBelow(d, x)?.id ?? null, outletNowhere(d, x)]),
-  parts: JSON.parse(JSON.stringify(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), toRulesOverride({})))),
+  parts: JSON.parse(JSON.stringify(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), toRulesOverride(OLD)))),
 });
 
 describe("unit:gutterBelowGolden — no estimate changes but the far porch's (#4225)", () => {

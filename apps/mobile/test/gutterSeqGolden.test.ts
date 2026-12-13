@@ -12,13 +12,15 @@ import { partNos } from "@/modules/gutters/canvas/partNo";
 import { numberMissing } from "@/modules/gutters/canvas/seq";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import { readRules, toRulesOverride } from "@/modules/gutters/settings";
+/** #4334: the frozen output is of rivets for the order only — the new defaults (screws, coloured, in the estimate) are tested apart (gutterJoinFasteners) */
+const OLD = { use: { dsJoin: "rivet", joinInEstimate: false } };
 import { SEQ_GOLDEN } from "./gutterSeqGoldenInputs";
 
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterSeqMain.json", import.meta.url), "utf8")) as { out: Record<string, unknown> };
 const json = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const outOf = (d: Drawing) => {
   const n = partNos(d);
-  return { nos: { run: [...n.run], ds: [...n.ds], outlet: [...n.outlet] }, parts: json(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), toRulesOverride({}))) };
+  return { nos: { run: [...n.run], ds: [...n.ds], outlet: [...n.outlet] }, parts: json(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), toRulesOverride(OLD))) };
 };
 const byId = (rows: readonly ElementRow[]) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
 

@@ -214,9 +214,12 @@ describe("M7c: правила и расходники компании → дв�
   };
   const qty = (ps: ReturnType<typeof parts>, pred: (p: ReturnType<typeof parts>[number]) => boolean) => ps.filter(pred).reduce((s, p) => s + Number(p.qty), 0);
 
-  it("пустые настройки считают ровно как движок по умолчанию", () => {
-    expect(parts({})).toEqual(computeGutterParts(toMeasurement(D)).parts);
-    expect(parts({ rules: "junk", use: [1] })).toEqual(computeGutterParts(toMeasurement(D)).parts);
+  it("пустые настройки считают как движок по умолчанию — кроме #4334: стыки на цветных саморезах, в смете", () => {
+    // #4334: on rivets for the order only — exactly the engine's default
+    expect(parts({ use: { dsJoin: "rivet", joinInEstimate: false } })).toEqual(computeGutterParts(toMeasurement(D)).parts);
+    expect(parts({}).some((p) => p.attrs.part === "screw" && p.attrs.screw === "8x0.5" && p.use === "both")).toBe(true);
+    expect(parts({}).some((p) => p.attrs.part === "rivet")).toBe(false);
+    expect(parts({ rules: "junk", use: [1] })).toEqual(parts({}));
   });
   it("чужие и вне диапазона значения — умолчание", () => {
     const r = readRules({ rules: { storyFt: 99, wastePct: -1, hangerSpacingIn: 24.5, dsStickFt: 11, corner: "glue", rainBasis: "x" } });

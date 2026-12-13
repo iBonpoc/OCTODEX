@@ -390,6 +390,8 @@ export const USE_NUMS = {
   rivets: { min: 0, max: 16, def: 0, step: 1 },
   sealant: { min: 0, max: 6, def: 0, step: 1 },
   pointsPerTube: { min: 4, max: 20, def: 8, step: 1 },
+  // #4334 (the founder 13.12: «~20 саморезов на установку одного downspout — 15 и теряются»)
+  dsScrewsPerDs: { min: 4, max: 60, def: 20, step: 1 },
   solderPointsPerLb: { min: 4, max: 20, def: 10, step: 1 },
   guardPieceFt: { min: 3, max: 10, def: 4, step: 1 },
   /** screws a guard piece takes (Н6, spec 73 §4.4); the kit's own number by default */
@@ -423,7 +425,12 @@ export interface Use {
   pointsPerTube: number;
   solderPointsPerLb: number;
   touchUpPaint: boolean;
+  /** the joints of the downspouts AND the gutters (#4334: the founder «саморезы вместо заклёпок», by default screws) */
   dsJoin: "rivet" | "screw";
+  /** #4334: screws a downspout takes (on screws) */
+  dsScrewsPerDs: number;
+  /** #4334: the joints' screws and rivets are lines of the client's estimate (default yes) */
+  joinInEstimate: boolean;
   guardPieceFt: Record<string, number>;
   /** spike lengths by gutter size are on (off by default: a priced spike keeps its price) */
   spikeBySize: boolean;
@@ -505,7 +512,9 @@ export function readUse(raw: unknown): Use {
     pointsPerTube: num(u.pointsPerTube, USE_NUMS.pointsPerTube, DEFAULT_GUTTER_RULES.jointsPerSealantTube),
     solderPointsPerLb: num(u.solderPointsPerLb, USE_NUMS.solderPointsPerLb, DEFAULT_GUTTER_RULES.solderPointsPerLb),
     touchUpPaint: bool(u.touchUpPaint, DEFAULT_GUTTER_RULES.touchUpPaint),
-    dsJoin: u.dsJoin === "screw" ? "screw" : "rivet",
+    dsJoin: u.dsJoin === "rivet" ? "rivet" : "screw",
+    dsScrewsPerDs: num(u.dsScrewsPerDs, USE_NUMS.dsScrewsPerDs, USE_NUMS.dsScrewsPerDs.def),
+    joinInEstimate: bool(u.joinInEstimate, true),
     guardPieceFt: Object.fromEntries(GUARD_KINDS.map((id) => [id, num(g[id], USE_NUMS.guardPieceFt, Math.round(DEFAULT_GUARD_KITS[id]!.pieceIn / 12))])),
     spikeBySize: bool(u.spikeBySize, false),
     spikeLenIn: Object.fromEntries(SPIKE_SIZES.map((sz) => [sz, one(obj(u.spikeLenIn)[sz], SPIKE_LENGTHS, DEFAULT_SPIKE_LENGTH_IN[sz] as (typeof SPIKE_LENGTHS)[number])])),
@@ -551,6 +560,11 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     solderPointsPerLb: u.solderPointsPerLb,
     touchUpPaint: u.touchUpPaint,
     dsJoin: u.dsJoin,
+    // #4334: one choice for the downspouts' and the gutters' joints; the screws in the stock's colour, a downspout by its own count
+    gutterJoin: u.dsJoin,
+    joinColored: true,
+    dsScrewsPerDs: u.dsJoin === "screw" ? u.dsScrewsPerDs : 0,
+    joinInEstimate: u.joinInEstimate,
     // a piece and its screws by the company (Н6): the kit's other parts stay; a kit without screws gets the #8 one when the company sets some
     guardKits: Object.fromEntries(GUARD_KINDS.map((id) => {
       const kit = DEFAULT_GUARD_KITS[id]!;
