@@ -23342,7 +23342,7 @@ select tst.t631_save('b2,b3');
 :as_super
 select tst.ok(tst.t631_cost('b3') = 500, 'T635 sales'' save still keeps the office''s cost (t35 / t95)');
 -- the flag lives only for the lines of the office's call: a bare insert after it (an office build's separate requests,
--- T106 review №1) restores the kept cost as before
+-- (T106, review №1) restores the kept cost as before
 :as_sales_a
 select tst.t631_save('b2');
 :as_office_a
