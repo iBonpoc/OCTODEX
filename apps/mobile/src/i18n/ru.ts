@@ -4312,6 +4312,12 @@ export const ru = {
   "mod.gutters.po.pieces": "куски по {len}: {n}",
   "mod.gutters.pr.makeOne": "Создать позицию",
   "mod.gutters.pr.made": "Создано позиций: {n}",
+  // #4178: «Заменить образцы ценами прайса»
+  "mod.gutters.prices.swapN": "Можно взять цены из прайса поставщика: {n}",
+  "mod.gutters.prices.swapHint": "Себестоимость — из прайса от {date}, ваша наценка остаётся.",
+  "mod.gutters.prices.swapKept": "Не меняем {n} — в их группе уже есть ваша цена.",
+  "mod.gutters.prices.swapDo": "Взять цены из прайса",
+  "mod.gutters.prices.swapDone": "Цены взяты из прайса: {n}",
   // spec 79 (#3449): the drawing's checks
   "mod.gutters.check.row": "Проверить: {n}",
   "mod.gutters.check.title": "Проверка чертежа",
