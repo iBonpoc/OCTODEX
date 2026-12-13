@@ -17,6 +17,7 @@ import { catalogMatch, mergedInto } from "@/features/catalogMatch";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import { TEST_RATES } from "./canvas/testRates";
+import { founderCostCents } from "./founderPrices";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
 import { uuidV5 } from "./uuid5";
 import { priceGroupKey } from "./prices/groups";
@@ -326,15 +327,18 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
     const plain = oneForAll(catalog, part) ? colourlessPart(part) : undefined;
     const id = stableItemId(companyId, plain ? matchKey(plain) : key);
     if (ids.has(id) || out.has(id)) continue;
+    const founder = part.kind === "labor" ? undefined : founderCostCents(matchAttrs(part), part.unit);
     const made: CatalogItem = {
       id,
       kind: part.kind === "labor" ? "labor" : "material",
       name: name(plain ?? part).slice(0, 200),
       unit: part.unit,
-      priceCents: testPriceCents(part),
+      // #4178: the founder's price list is the starting COST (no supplier tax — its prices are final; markup 0 until the company's default,
+      // #2437): the client's price is that cost; an item with no row keeps the sample price, marked as one
+      priceCents: founder ?? testPriceCents(part),
       // a material's price is cost × tax × markup in the core's editor (catalog/[id]): cost = the price, no tax, no markup
-      ...(part.kind === "labor" ? {} : { costCents: testPriceCents(part), vendorTaxBps: 0, markupBps: 0 }),
-      placeholder: true,
+      ...(part.kind === "labor" ? {} : { costCents: founder ?? testPriceCents(part), vendorTaxBps: 0, markupBps: 0 }),
+      placeholder: founder === undefined,
       // review #2249 №1 (§11.6): the item for every colour is in the price group of the old per-colour items — one price for all
       attributes: plain ? { ...matchAttrs(plain), priceGroup: priceGroupKey({ unit: part.unit, attributes: withGroup(part.unit, matchAttrs(part)) }) } : withGroup(part.unit, matchAttrs(part)),
     };
