@@ -197,7 +197,8 @@ describe("estimate PDF: in the client's language for every app language", () => 
     db.estimates = db.estimates.map((x) => (x.id === e.id ? open : x));
     const html = estimateHtml(portalFromEstimate(db, open, "Acme"), { lang: "en" });
     expect(html).toContain(`${word("en", "est.pdf.validUntil")}: 11/12/2026`);
-    expect(html).toContain("(916) 555-0101 · rosa@example.com");
+    // #4319 PR-3: the client's card — name, phone and email each on its line
+    expect(html).toContain("<div>(916) 555-0101</div><div>rosa@example.com</div>");
     const signed = { ...open, status: "awaiting_countersign" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
     expect(estimateHtml(portalFromEstimate(db, signed, "Acme"), { lang: "en" })).not.toContain(word("en", "est.pdf.validUntil"));
   });
@@ -285,10 +286,10 @@ describe("estimate PDF: sections for the client (РС-7b, §5)", () => {
     db.estimates = db.estimates.map((x) => (x.id === e.id ? e2 : x));
     return portalFromEstimate(db, e2, "Acme");
   };
-  it("PDF of an unsigned estimate (the company's own): every add-on is there, «(add-on) + $40.00», and none is in the total", () => {
+  it("PDF of an unsigned estimate (the company's own): every add-on is there, «— optional, not included + $40.00», and none is in the total", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
-    expect(h).toContain("Guards");
-    expect(h).toContain("(add-on)");
+    expect(h).toContain("Guards — optional, not included");
+    expect(h).toContain(`<tr class="opt">`);
     expect(h).toContain(">+ $40.00<");
     expect(h).toContain("$286.50"); // Roof's subtotal without the add-on
     expect(h).toContain("$336.50"); // the total: $286.50 + $50.00 — no add-on
@@ -431,5 +432,68 @@ describe("#1219: a rate with three decimals on the client's document", () => {
     expect(html).toContain("8.875%");
     expect(html).toContain("$88.75");
     expect(html).not.toContain("8.88%");
+  });
+});
+
+describe("#4319 PR-3: the estimate on the document blocks", () => {
+  const taxed = (groups: { service: boolean; labor: boolean; material: boolean }) => {
+    const { db, e } = dbWith("en");
+    const d = {
+      ...doc,
+      options: [
+        {
+          id: "o1", name: "Good", recommended: true,
+          lines: [
+            { id: "l1", group: "labor", name: "Install", quantity: "1", unit: "ea", unitPriceCents: 60000 },
+            { id: "l2", group: "material", name: "Bracket", quantity: "12", unit: "ea", unitPriceCents: 1213 },
+            { id: "l3", group: "material", name: "Bulb", quantity: "1", unit: "ea", unitPriceCents: 728 },
+          ],
+        },
+      ],
+      settings: { ...doc.settings, tax: { enabled: true, rateBps: 950, ratePpm: 95000, groups } },
+    } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: d };
+    return estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? e2 : x)) }, e2, "Acme"), { lang: "en" });
+  };
+  it("a tax on materials only names them and its base — «Sales tax 9.5% on materials ($152.84)»", () => {
+    // 12 × $12.13 + $7.28 = $152.84; 9.5 % of it = $14.52
+    const h = taxed({ service: false, labor: false, material: true });
+    expect(h).toContain(">Sales tax 9.5% on materials ($152.84)<");
+    expect(h).toContain("$14.52");
+  });
+  it("two groups — «on labor and materials»; every group — the plain «Sales tax 9.5%»", () => {
+    expect(taxed({ service: false, labor: true, material: true })).toContain(">Sales tax 9.5% on labor and materials ($752.84)<");
+    const all = taxed({ service: true, labor: true, material: true });
+    expect(all).toContain(">Sales tax 9.5%<");
+    expect(all).not.toContain(" on ");
+  });
+  it("cards «Client / Service address / Job», the table head «Item», no «Right to cancel» (#3358) in any language", () => {
+    for (const lang of DOC_LANGS) {
+      const { db, e } = dbWith(lang);
+      const h = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang });
+      expect(h).toContain(`<div class="cards">`);
+      expect(h).toContain(`>${word(lang, "est.pdf.address")}<`);
+      expect(h).toContain(`>${word(lang, "est.pdf.job")}<`);
+      expect(h).toContain(`>${esc(word(lang, "est.pdf.item"))}<`);
+      expect(h).not.toContain(esc(word(lang, "est.rescission")));
+      expect(h).not.toContain(`class="notice"`);
+      expect(h).toContain(`<div class="sigs">`);
+    }
+  });
+  it("a contract in every style: no font size below 10 pt", () => {
+    const { db, e } = dbWith("en");
+    for (const style of ["classic", "modern", "compact"] as const) {
+      const h = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en", style });
+      const sizes = [...h.matchAll(/font-size:\s*([\d.]+)pt/g)].map((m) => Number(m[1]));
+      expect(sizes.length).toBeGreaterThan(0);
+      expect(Math.min(...sizes), style).toBeGreaterThanOrEqual(10);
+    }
+  });
+  it("the deposit says when it is due", () => {
+    const { db, e } = dbWith("en");
+    const d = { ...doc, settings: { ...doc.settings, deposit: { kind: "pct", bps: 1000 } } } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: d };
+    const h = estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? e2 : x)) }, e2, "Acme"), { lang: "en" });
+    expect(h).toContain(">Deposit due on signing<");
   });
 });

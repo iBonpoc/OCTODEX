@@ -9,7 +9,7 @@ import { APP_NAME } from "@/config/product";
 import { Platform } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
-import { activeLines, ppmToPctText, taxRatePpm } from "@octo/estimating-engine";
+import { LINE_GROUPS, activeLines, ppmToPctText, sumCents, taxRatePpm } from "@octo/estimating-engine";
 import { print as P } from "@octo/design-tokens";
 import { SIG_BOX, fitSignature } from "./signaturePath";
 import { signatureSvg } from "./signatureInk";
@@ -18,6 +18,7 @@ import { tFor } from "@/i18n/translate";
 import type { PortalData } from "@/cloud/portal";
 import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDoc";
 import { docDay, docMoney, docPage, docTime, esc, type DocOpts } from "./docPdf";
+import { docCards, docNote, docSection, docSigs, docTable, docTotals, type DocRow } from "./docBlocks";
 import { pagesHtml } from "./docPages";
 import { clientRows } from "./clientLayout";
 
@@ -46,41 +47,55 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
   const pick = p.approval ? { optionId: p.approval.optionId, addonIds: p.approval.addonIds } : opts.choice;
   const chosen = pick ? options.filter((o) => o.id === pick.optionId) : options;
   const cols = unit ? 4 : 3;
+  const pad = (first: string, last: string) => [first, ...Array<string>(cols - 2).fill(""), last];
   const blocks = chosen
     .map((o0) => {
       const o = pick ? withAddons(o0, pick.addonIds) : o0;
       const tot = optionTotals(doc!, o);
       const act = activeLines(o.lines);
-      const row = (i: number, depth: 0 | 1) => {
+      // #4319 PR-3: an add-on the client has not taken says so in words — «optional, not included» — and its sum is «+ $X» (not
+      // in the total); a taken one keeps «(add-on)»
+      const row = (i: number, depth: 0 | 1): DocRow => {
         const l = act[i]!;
-        return `<tr class="${[l.optional && !l.selected ? "opt" : "", depth ? "d1" : ""].filter(Boolean).join(" ")}"><td>${esc(l.name)}${l.optional ? ` <span class="mut">(${esc(t("ue.addonChip"))})</span>` : ""}${
-          l.description ? `<div class="mut">${esc(l.description)}</div>` : ""
-        }</td><td class="r">${esc(shownQtyUnit(l.quantity, l.unit))}</td>${unit ? `<td class="r">${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${esc(l.unit)}` : ""}</td>` : ""}<td class="r">${l.optional && !l.selected ? "+ " : ""}${money(tot.lineTotals[i] ?? 0)}</td></tr>`;
+        const out = l.optional && !l.selected;
+        const name = out ? `${l.name} — ${t("est.pdf.notIncluded")}` : l.optional ? `${l.name} (${t("ue.addonChip")})` : l.name;
+        const qty = shownQtyUnit(l.quantity, l.unit);
+        const price = `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
+        const sum = `${out ? "+ " : ""}${money(tot.lineTotals[i] ?? 0)}`;
+        return { cells: unit ? [name, qty, price, sum] : [name, qty, sum], sub: l.description || undefined, kind: out ? "opt" : depth ? "d1" : undefined };
       };
       // sections (when the option has them) with their lines, subsections and subtotals, then «Other items»; else the lines by kind.
-      // Every word a person typed (a section's title, a line's name) goes through esc(); the dictionary's words are the client's language.
-      const groups = clientRows(o, doc!.settings, t, p.approval ? "selected" : "all")
-        .map((r) => {
-          if (r.type === "group") return `<tr class="grp"><td colspan="${cols}">${esc(t(`ue.group.${r.group}` as DictKey))}</td></tr>`;
-          if (r.type === "section") return `<tr class="grp${r.depth ? " d1" : ""}"><td colspan="${cols}">${esc(r.title)}</td></tr>`;
-          if (r.type === "other") return `<tr class="grp"><td colspan="${cols}">${esc(r.title)}</td></tr>`;
-          if (r.type === "subtotal") return `<tr class="subt"><td colspan="${cols - 1}">${esc(t("est.client.subtotal", { title: r.title }))}</td><td class="r">${money(r.cents)}</td></tr>`;
-          return row(r.i, r.depth);
-        })
-        .join("");
+      // Every word a person typed is escaped by the blocks; the dictionary's words are the client's language.
+      const rows = clientRows(o, doc!.settings, t, p.approval ? "selected" : "all").map((r): DocRow => {
+        if (r.type === "group") return { cells: [t(`ue.group.${r.group}` as DictKey)], kind: "grp" };
+        if (r.type === "section" || r.type === "other") return { cells: [r.title], kind: "grp" };
+        if (r.type === "subtotal") return { cells: pad(t("est.client.subtotal", { title: r.title }), money(r.cents)), kind: "subt" };
+        return row(r.i, r.depth);
+      });
       const s = doc!.settings;
-      const sums = [
-        `<tr><td>${esc(t("ue.subtotal"))}</td><td class="r">${money(tot.subtotal)}</td></tr>`,
-        tot.discount ? `<tr><td>${esc(t("ue.discount"))}</td><td class="r">−${money(tot.discount)}</td></tr>` : "",
-        tot.tax ? `<tr><td>${esc(t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) }))}</td><td class="r">${money(tot.tax)}</td></tr>` : "",
-        `<tr class="tot"><td>${esc(t("ue.total"))}</td><td class="r">${money(tot.total)}</td></tr>`,
-        tot.deposit ? `<tr><td>${esc(t("ue.deposit"))}</td><td class="r">${money(tot.deposit)}</td></tr>` : "",
-      ].join("");
-      return `<h2>${esc(o.name)}${o.recommended && options.length > 1 ? ` · ${esc(t("ue.recommended"))}` : ""}</h2>
-<table class="lines"><thead><tr><th></th><th class="r">${esc(t("ue.qty"))}</th>${unit ? `<th class="r">${esc(t("ue.price"))}</th>` : ""}<th class="r">${esc(t("ue.total"))}</th></tr></thead><tbody>${groups}</tbody></table>
-<table class="sums">${sums}</table>`;
+      // #4319 PR-3 (CRM review: «9.5 % without a word reads as a mistake»): a tax on some groups only names them and its base —
+      // «Sales tax 9.5% on materials ($152.84)»; the base is the engine's (the taxed lines less their share of the discount)
+      const rate = ppmToPctText(taxRatePpm(s.tax));
+      const taxed = LINE_GROUPS.filter((g) => s.tax.groups[g]);
+      const taxLabel =
+        taxed.length === LINE_GROUPS.length
+          ? t("ue.taxLine", { rate })
+          : t("est.pdf.taxOn", {
+              rate,
+              what: taxed.map((g) => t(`est.pdf.taxGroup.${g}` as DictKey)).join(` ${t("est.pdf.and")} `),
+              base: money(sumCents([tot.taxableSub, -tot.taxableDisc])),
+            });
+      const sums = docTotals([
+        { label: t("ue.subtotal"), value: money(tot.subtotal) },
+        ...(tot.discount ? [{ label: t("ue.discount"), value: `−${money(tot.discount)}` }] : []),
+        ...(tot.tax ? [{ label: taxLabel, value: money(tot.tax) }] : []),
+        { label: t("ue.total"), value: money(tot.total), kind: "tot" as const },
+        ...(tot.deposit ? [{ label: t("est.pdf.depositDue"), value: money(tot.deposit), kind: "mut" as const }] : []),
+      ]);
+      const head = unit ? [t("est.pdf.item"), t("ue.qty"), t("ue.price"), t("ue.total")] : [t("est.pdf.item"), t("ue.qty"), t("ue.total")];
+      return docSection(`${o.name}${o.recommended && options.length > 1 ? ` · ${t("ue.recommended")}` : ""}`) + docTable({ head, rows, right: cols - 1 }) + sums;
     })
-    .join("");
+    .join("\n");
   const a = p.approval;
   // #2215 (founder 02.12: «подпись в пдф должна выглядеть так же, рисуется рукой»): the same ink as the field — smoothed, its width
   // from the pen's speed — not one even line
@@ -88,48 +103,53 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
   const company = p.company.name || APP_NAME;
   // E2b-2: the employee signs in their own name «for the company», with the title and the HIS number when given
   const cs = p.countersign;
-  const companySig = cs
-    ? `<div class="sig"><div class="mut">${esc(t("est.pdf.contractor"))}</div><div class="line">${cs.signature ? sigSvg(cs.signature) : ""}</div><div>${esc(cs.signerName)}${
-        cs.signerTitle ? `, ${esc(cs.signerTitle)}` : ""
-      }</div><div>${esc(t("est.pdf.forCompany", { company }))}</div>${cs.his ? `<div class="mut">${esc(t("est.pdf.his", { n: cs.his }))}</div>` : ""}<div class="mut">${esc(day(cs.signedAt))}</div></div>`
-    : `<div class="sig"><div class="mut">${esc(t("est.pdf.contractor"))}</div><div class="line"></div><div>${esc(t("est.pdf.forCompany", { company }))}</div><div class="mut">${esc(t("est.pdf.awaitingSignature"))}</div></div>`;
-  const signatures = `<div class="sigs">
-<div class="sig"><div class="mut">${esc(t("est.pdf.customer"))}</div><div class="line">${a?.signature ? sigSvg(a.signature) : ""}</div><div>${esc(a?.signerName ?? p.customer.name)}</div><div class="mut">${
-    a ? esc(day(a.signedAt)) : esc(t("est.pdf.awaitingSignature"))
-  }</div></div>
-${companySig}
-</div>`;
-  const record = a
-    ? `<h2>${esc(t("est.pdf.record"))}</h2><table class="record"><thead><tr><th>${esc(t("est.pdf.signer"))}</th><th>${esc(t("est.pdf.when"))}</th><th>${esc(t("est.pdf.how"))}</th></tr></thead><tbody>
-<tr><td>${esc(t("est.pdf.customer"))}: ${esc(a.signerName)}</td><td>${esc(day(a.signedAt))} ${esc(time(a.signedAt))}</td><td>${esc(t("est.pdf.eSignature"))}${
-    a.channel === "on_site" ? ` · ${esc(a.deviceUser ? t("est.pdf.onSiteDevice", { name: a.deviceUser }) : t("est.pdf.onSite"))}` : ""
-  }</td></tr>${
+  const signatures = docSigs([
+    {
+      label: t("est.pdf.customer"),
+      svg: a?.signature ? sigSvg(a.signature) : undefined,
+      under: [a?.signerName ?? p.customer.name, a ? day(a.signedAt) : t("est.pdf.awaitingSignature")],
+    },
     cs
-      ? `<tr><td>${esc(t("est.pdf.contractor"))}: ${esc(cs.signerName)}</td><td>${esc(day(cs.signedAt))} ${esc(time(cs.signedAt))}</td><td>${esc(t("est.pdf.eSignature"))}</td></tr>`
-      : ""
-  }
-</tbody></table>`
+      ? {
+          label: t("est.pdf.contractor"),
+          svg: cs.signature ? sigSvg(cs.signature) : undefined,
+          under: [[cs.signerName, cs.signerTitle].filter(Boolean).join(", "), t("est.pdf.forCompany", { company }), cs.his ? t("est.pdf.his", { n: cs.his }) : undefined, day(cs.signedAt)],
+        }
+      : { label: t("est.pdf.contractor"), under: [t("est.pdf.forCompany", { company }), t("est.pdf.awaitingSignature")] },
+  ]);
+  const how = (onSite: boolean) =>
+    `${t("est.pdf.eSignature")}${onSite ? ` · ${a?.deviceUser ? t("est.pdf.onSiteDevice", { name: a.deviceUser }) : t("est.pdf.onSite")}` : ""}`;
+  const record = a
+    ? docSection(t("est.pdf.record")) +
+      docTable({
+        head: [t("est.pdf.signer"), t("est.pdf.when"), t("est.pdf.how")],
+        rows: [
+          { cells: [`${t("est.pdf.customer")}: ${a.signerName}`, `${day(a.signedAt)} ${time(a.signedAt)}`, how(a.channel === "on_site")] },
+          ...(cs ? [{ cells: [`${t("est.pdf.contractor")}: ${cs.signerName}`, `${day(cs.signedAt)} ${time(cs.signedAt)}`, how(false)] }] : []),
+        ],
+      })
     : "";
+  const title = `${t("portal.estimate")} ${p.number ?? ""}`.trim();
+  // #4319 PR-3: three cards — the client, the service address, the job — as every document (DS §19.2а)
+  const cards = docCards([
+    { label: t("est.pdf.customer"), lines: [p.customer.name, p.customer.phone, p.customer.email] },
+    { label: t("est.pdf.address"), lines: [p.property.address, p.property.city] },
+    { label: t("est.pdf.job"), lines: [p.title] },
+  ]);
   // #1304: «Notes» and «Terms & conditions» under their headings, in the client's language; Terms (the estimate's own text,
   // or the company's default for an older estimate — p.terms) before the signatures, in the document's own font (never the
-  // small grey one); the contractor's text goes through esc()
-  const notesHtml = typeof doc?.note === "string" && doc.note.trim() ? `<h2>${esc(t("est.doc.notes"))}</h2><div class="note">${esc(doc.note)}</div>` : "";
-  const termsHtml = p.terms.trim() ? `<h2>${esc(t("est.doc.terms"))}</h2><div class="note">${esc(p.terms)}</div>` : "";
-  const title = `${t("portal.estimate")} ${p.number ?? ""}`.trim();
-  const contacts = [p.customer.phone, p.customer.email].filter(Boolean).map((x) => esc(x!)).join(" · ");
-  const body = `
-<p><b>${esc(t("portal.for"))}:</b> ${esc(p.customer.name)}<br>${esc(p.property.address)}${p.property.city ? `, ${esc(p.property.city)}` : ""}${
-    contacts ? `<br>${contacts}` : ""
-  }</p>
-${p.title ? `<p><b>${esc(p.title)}</b></p>` : ""}
-${blocks}
-${notesHtml}
-${termsHtml}
-${a ? `<p class="ok">✓ ${esc(t("portal.approved"))}</p>` : ""}
-<div class="signoff"><p class="notice">${esc(t("est.rescission"))}</p>
-${signatures}</div>
-${record}
-${pagesHtml(doc?.pages)}`;
+  // small grey one). #3358 (founder 02.12: «про законы Калифорнии, отказы 3 дня… мы ничего не пишем»): no «Right to cancel» —
+  // the contractor writes their own terms.
+  const body = [
+    cards,
+    blocks,
+    docNote(t("est.doc.notes"), typeof doc?.note === "string" ? doc.note : undefined),
+    docNote(t("est.doc.terms"), p.terms),
+    a ? `<p class="ok">✓ ${esc(t("portal.approved"))}</p>` : "",
+    signatures,
+    record,
+    pagesHtml(doc?.pages),
+  ].join("\n");
   return docPage({
     title,
     // «Valid until» only while it matters: the client has not signed yet (founder 05.11)
@@ -138,8 +158,7 @@ ${pagesHtml(doc?.pages)}`;
     company: p.company,
     body,
     opts,
-    // #1324 (docs/specs/41): an estimate is a CA home-improvement contract — no text below 10 pt; the right to cancel
-    // (.notice, 12 pt bold) stands right before the signatures
+    // #1324 (docs/specs/41): an estimate is a contract — no text below 10 pt (print.contract.minPt), in every style
     contract: true,
   });
 }
