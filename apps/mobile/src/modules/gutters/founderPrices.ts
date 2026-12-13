@@ -14,6 +14,9 @@ import { catalogPrice } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { priceGroupOf, type GroupPriceInput } from "@/data/priceGroup";
 
+/** the price list's date (MM/DD/YYYY parts): what «Взять цены из прайса» names, and what a hidden banner remembers */
+export const PRICE_LIST_DAY = "2026-05-18";
+
 interface CostRow {
   /** the item's properties that must match (the rest may be anything — a colour is a variant) */
   match: Record<string, string>;

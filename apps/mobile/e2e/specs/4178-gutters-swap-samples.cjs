@@ -4,7 +4,7 @@
  *   with «Заменить образцы»;
  * - one press: the default gutter takes the list's cost ($1.68), tax 0, its own markup, no longer a sample; an item with the
  *   company's own price stays as it was; the banner is gone;
- * - «Вернуть» in the toast: the samples are back.
+ * - «Вернуть» in the toast: the samples are back, the banner too; its «✕» hides it for this price list (remembered in the module's settings).
  * Finds things by testID and the store; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
@@ -43,7 +43,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/prices");
   const banner = tid("gpr-swap");
   await banner.waitFor({ timeout: 8000 });
-  h.expect(/Образцы с ценой поставщика: \d+/.test(await banner.innerText()), `the count (${await banner.innerText()})`);
+  h.expect(/Можно взять цены из прайса поставщика: \d+/.test(await banner.innerText()), `the count (${await banner.innerText()})`);
   await h.shot("swap-banner");
 
   await tid("gpr-swap-action").getByRole("button").click();
@@ -58,4 +58,10 @@ exports.run = async (h) => {
   await p.getByTestId("toast-undo").locator("visible=true").first().click();
   await waitDb((db) => (db.catalog || []).some((c) => c.attributes && c.attributes.part === "gutter" && c.attributes.size === "5" && c.attributes.gauge === ".027" && c.attributes.profile === "k" && c.attributes.material === "aluminum" && c.placeholder === true && c.costCents === 1000),
     "«Вернуть»: the gutter is a sample again");
+  const again = tid("gpr-swap");
+  await again.waitFor({ timeout: 8000 });
+  h.expect(/05\/18\/2026/.test(await again.innerText()), "the list's date, US format");
+  await tid("gpr-swap-close").getByRole("button").click();
+  await waitDb((db) => db.company?.modules?.gutters?.settings?.swapHidden === "2026-05-18", "«✕»: hidden for this price list");
+  h.expect((await tid("gpr-swap").count()) === 0, "the banner is gone");
 };
