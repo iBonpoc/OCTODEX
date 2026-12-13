@@ -1,7 +1,6 @@
 /** Estimate list groups: the contractor's turn first (spec 06, PR4). */
 import { addDays } from "../src/features/calendar";
 import { describe, expect, it } from "vitest";
-import { timing } from "@octo/design-tokens";
 import { estimateGroup, inEstimateFilter, inListFilter, invoiceGroup } from "@/features/listGroups";
 
 // 3 PM on Nov 5 in Los Angeles (the demo company), whatever the machine's zone
@@ -12,8 +11,9 @@ describe("estimate groups", () => {
   it("client signed, waits for our signature → needs action (was hidden from «Open» before)", () => {
     expect(estimateGroup({ status: "awaiting_countersign" }, NOW)).toBe("action");
   });
-  it("sent and not answered for estimateWarnDays → needs action; fresh → waiting", () => {
-    expect(estimateGroup({ status: "sent", sentAt: ago(timing.estimateWarnDays) }, NOW)).toBe("action");
+  it("sent and not answered for remindDays (default 3, #2802) → needs action; fresh → waiting", () => {
+    expect(estimateGroup({ status: "sent", sentAt: ago(3) }, NOW)).toBe("action");
+    expect(estimateGroup({ status: "sent", sentAt: ago(2) }, NOW)).toBe("waiting");
     expect(estimateGroup({ status: "sent", sentAt: ago(0) }, NOW)).toBe("waiting");
   });
   it("draft → drafts; approved and declined → done", () => {

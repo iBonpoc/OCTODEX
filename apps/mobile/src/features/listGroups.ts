@@ -2,6 +2,7 @@
  * Groups of list cards (docs/specs/06-list-cards.md): what needs the contractor first, then drafts, then waiting, then done.
  * Pure functions, unit-tested in test/listGroups.test.ts.
  */
+import type { EstimateWait } from "./estimateRemind";
 import type { Estimate, Invoice } from "@/data/types";
 import { estimateSigns, invoiceSigns } from "./listSigns";
 import { invoiceState } from "./invoiceStatus";
@@ -13,8 +14,8 @@ export const ESTIMATE_GROUPS: readonly EstimateGroup[] = ["action", "drafts", "w
  * action  — a sign (no reply N days) or the client signed and waits for the contractor's signature;
  * drafts  — not sent yet; waiting — sent, the client's turn; done — approved, declined and anything closed.
  */
-export function estimateGroup(e: Pick<Estimate, "status" | "sentAt">, now = Date.now()): EstimateGroup {
-  if (e.status === "awaiting_countersign" || estimateSigns(e, now).length) return "action";
+export function estimateGroup(e: Pick<Estimate, "status" | "sentAt">, now = Date.now(), w?: EstimateWait): EstimateGroup {
+  if (e.status === "awaiting_countersign" || estimateSigns(e, now, w).length) return "action";
   if (e.status === "draft") return "drafts";
   if (e.status === "sent") return "waiting";
   return "done";

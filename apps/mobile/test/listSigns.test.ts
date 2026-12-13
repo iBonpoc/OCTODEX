@@ -1,7 +1,6 @@
 /** Computed signs on list cards (map §5 «вычисляемые»): when each appears and when it goes away. */
 import { addDays } from "../src/features/calendar";
 import { describe, expect, it } from "vitest";
-import { timing } from "@octo/design-tokens";
 import { MISSED_CALLS_MIN, estimateSigns, invoiceSigns, leadSigns, overlapSigns, visitSigns } from "@/features/listSigns";
 import type { Visit } from "@/data/types";
 
@@ -12,10 +11,18 @@ const ago = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
 const day = (offset: number) => addDays("2026-11-05", offset);
 
 describe("estimate: no reply N days", () => {
-  it("appears from estimateWarnDays (warn), turns bad at estimateBadDays", () => {
-    expect(estimateSigns({ status: "sent", sentAt: ago(timing.estimateWarnDays - 1) }, NOW)).toEqual([]);
-    expect(estimateSigns({ status: "sent", sentAt: ago(timing.estimateWarnDays) }, NOW)).toEqual([{ key: "att.noReplyDays", params: { d: timing.estimateWarnDays }, tone: "warn" }]);
-    expect(estimateSigns({ status: "sent", sentAt: ago(timing.estimateBadDays) }, NOW)[0]!.tone).toBe("bad");
+  it("#2802: from the company's remindDays (warn), bad from lostOrWaitDays; defaults 3 / 14 from the send", () => {
+    expect(estimateSigns({ status: "sent", sentAt: ago(2) }, NOW)).toEqual([]);
+    expect(estimateSigns({ status: "sent", sentAt: ago(3) }, NOW)).toEqual([{ key: "att.noReplyDays", params: { d: 3 }, tone: "warn" }]);
+    expect(estimateSigns({ status: "sent", sentAt: ago(13) }, NOW)[0]!.tone).toBe("warn");
+    expect(estimateSigns({ status: "sent", sentAt: ago(14) }, NOW)[0]!.tone).toBe("bad");
+    // the company's own days
+    expect(estimateSigns({ status: "sent", sentAt: ago(4) }, NOW, { since: ago(4), remindDays: 5, lostOrWaitDays: 9 })).toEqual([]);
+    expect(estimateSigns({ status: "sent", sentAt: ago(9) }, NOW, { since: ago(9), remindDays: 5, lostOrWaitDays: 9 })[0]!.tone).toBe("bad");
+  });
+  it("#2802: a reminder restarts the count (since the last reminder, not the send)", () => {
+    expect(estimateSigns({ status: "sent", sentAt: ago(10) }, NOW, { since: ago(1), remindDays: 3, lostOrWaitDays: 14 })).toEqual([]);
+    expect(estimateSigns({ status: "sent", sentAt: ago(10) }, NOW, { since: ago(4), remindDays: 3, lostOrWaitDays: 14 })).toEqual([{ key: "att.noReplyDays", params: { d: 4 }, tone: "warn" }]);
   });
   it("goes away when approved or declined", () => {
     expect(estimateSigns({ status: "approved", sentAt: ago(10) }, NOW)).toEqual([]);

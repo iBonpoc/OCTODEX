@@ -1,4 +1,6 @@
 import type { Mode } from "@/data/store";
+import { estimateWaitOf } from "./estimateRemind";
+import { estimateSigns } from "./listSigns";
 import { timing, type StatusName } from "@octo/design-tokens";
 import { canCopyRejectedEstimate, seeCosts } from "./access";
 import { contractStatement, invoiceOwes } from "@octo/estimating-engine";
@@ -359,10 +361,15 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       continue;
     }
     if (!office3 || e.status !== "sent" || !e.sentAt) continue;
-    const d = daysSince(e.sentAt);
-    if (d < timing.estimateWarnDays) continue;
+    // #2802 (спека 68 В8, С8/С9): the company's own days (`remindDays` warn, `lostOrWaitDays` bad) — as the estimate's «Напомнить»
+    // and the sign in the lists (listSigns.estimateSigns), counted from the last reminder of THIS estimate, else from the send
+    const sign = estimateSigns(e, now, estimateWaitOf(db, e, st))[0];
+    if (!sign) continue;
+    const d = sign.params?.d ?? 0;
     const c = db.customers.find((x) => x.id === e.customerId);
-    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: d >= timing.estimateBadDays ? "bad" : "warn", amountCents: e.totalCents, score: 700 + d });
+    // one card for the pair lead + estimate: the estimate's (it has the sum and «Напомнить»); the lead's «напомнить» goes
+    if (e.leadId) for (let i = out.length - 1; i >= 0; i--) if (out[i]!.refId === e.leadId && out[i]!.kind === "leadIdle") out.splice(i, 1);
+    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: sign.tone, amountCents: e.totalCents, score: 700 + d });
   }
   // #3867 (spec 82 §15.7): an open credit note — «Кредит-нота CN-… $X — вернуть или зачесть?» (the office); 30 days without a
   // move — up again («кредит лежит 30 дней — вернуть?»); a refund by it that did not go through — its own words, first

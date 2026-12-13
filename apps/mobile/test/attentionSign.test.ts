@@ -62,7 +62,10 @@ describe("the client signed → «sign the contract»", () => {
       };
     };
     const idle = (s: DB) => buildAttention(s).some((i) => i.refId === s.leads[0]!.id && i.kind === "leadIdle");
-    expect(idle(quiet("sent"))).toBe(true); // the control: without the client's signature it would be reminded
+    // the control: without the client's signature the pair is reminded — by ONE card, the estimate's (#2802: it has the sum and «Напомнить»)
+    const sent = quiet("sent");
+    expect(idle(sent)).toBe(false);
+    expect(buildAttention(sent).filter((i) => i.kind === "estimate" && i.refId === sent.estimates.find((e) => e.leadId === sent.leads[0]!.id)?.id)).toHaveLength(1);
     expect(idle(quiet("awaiting_countersign"))).toBe(false);
   });
 });
@@ -118,5 +121,17 @@ describe("declined by the company → «change it or close the lead»", () => {
   it("declined by the client (no company reason) is not this item", () => {
     const { d, id } = withEstimate({ status: "declined" });
     expect(of(d, id)).toHaveLength(0);
+  });
+});
+
+describe("#2802: «Сметы без ответа» in «Требует внимания»", () => {
+  it("a reminder of the estimate restarts its count: no card the day after «Напомнить», back after remindDays", () => {
+    const { d, id } = withEstimate({ status: "sent", sentAt: ago(10) });
+    const e = d.estimates.find((x) => x.id === id)!;
+    const card = (s: DB) => buildAttention(s).find((i) => i.kind === "estimate" && i.refId === e.id);
+    expect(card(d)?.params.d).toBe(10);
+    const reminded = (daysAgo: number): DB => ({ ...d, activities: [{ id: "r1", subjectType: "customer", subjectId: e.customerId, kind: "sms", direction: "out", meta: { reminder: "1", estimateId: e.id }, at: ago(daysAgo), actorId: d.me }, ...d.activities] });
+    expect(card(reminded(1))).toBeUndefined();
+    expect(card(reminded(4))?.params.d).toBe(4);
   });
 });
