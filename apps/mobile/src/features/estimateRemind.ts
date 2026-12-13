@@ -14,3 +14,27 @@ export function estimateRemind(e: { status: string; sentAt?: string | null }, re
   const days = Math.max(0, daysBetween(dayKeyIn(e.sentAt, tz), dayKeyIn(now, tz)));
   return { days, overdue: days >= Math.max(1, remindDays) };
 }
+
+/**
+ * #2802 (спека 68 В8, С8/С9): сколько смета ждёт ответа — для «Требует внимания» и знака в списках. Отсчёт — от последнего
+ * напоминания по этой смете (activity {reminder:"1", estimateId}, как у счёта), иначе от отправки; пороги — настройка компании:
+ * `remindDays` — пора напомнить (warn), `lostOrWaitDays` — «потерян или ждём?» (bad). Ответ клиента закрывает сам статус сметы.
+ */
+export type EstimateWait = { since?: string; remindDays: number; lostOrWaitDays: number };
+
+export function lastEstimateReminder(db: { activities: { at: string; meta?: Record<string, string> }[] }, estimateId: string): string | undefined {
+  let last: string | undefined;
+  for (const a of db.activities) if (a.meta?.reminder === "1" && a.meta?.estimateId === estimateId && (!last || a.at > last)) last = a.at;
+  return last;
+}
+
+export function estimateWaitOf(
+  db: { activities: { at: string; meta?: Record<string, string> }[] },
+  e: { id: string; sentAt?: string | null },
+  st: { remindDays: number; lostOrWaitDays: number },
+): EstimateWait {
+  const r = lastEstimateReminder(db, e.id);
+  const since = r && (!e.sentAt || r > e.sentAt) ? r : e.sentAt ?? undefined;
+  const remindDays = Math.max(1, st.remindDays);
+  return { since, remindDays, lostOrWaitDays: Math.max(remindDays + 1, st.lostOrWaitDays) };
+}

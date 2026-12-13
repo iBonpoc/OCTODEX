@@ -23273,6 +23273,149 @@ select tst.ok((select status from public.estimates where id = split_part(current
 rollback;
 \echo 'T623-T626 reopen_estimate closed for the app ok'
 
+-- T631–T638 (#543 + #732, migration 20261118040000): a cost the office cleared never comes back; an older build's save
+-- (calc_inputs without the key `pages`) keeps the pages a newer phone attached. Red before the migration: T633, T634,
+-- T636, T638.
+begin;
+:as_super
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('e6310000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T631 sent');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, calc_inputs) values
+  ('f6310000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e6310000-0000-4000-8000-000000000001', 1,
+   '{"options": [], "pages": [{"id": "m:1", "title": "Drawing", "w": 10, "h": 10, "items": [{"t": "l", "x1": 0, "y1": 0, "x2": 1, "y2": 1}]}]}'),
+  ('f6310000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e6310000-0000-4000-8000-000000000001', 2, null);
+insert into public.estimate_options (id, company_id, version_id, name) values
+  ('a6310000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'f6310000-0000-4000-8000-000000000001', 'A');
+insert into public.estimate_line_items (id, company_id, option_id, name, quantity, unit, unit_price_cents) values
+  ('b6310000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'a6310000-0000-4000-8000-0000000000a1', 'Gutter', 10, 'ft', 1200);
+insert into public.estimate_line_costs (line_item_id, company_id, unit_cost_cents) values
+  ('b6310000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 400);
+select tst.server($q$update public.estimate_versions set locked_at = now() where id = 'f6310000-0000-4000-8000-000000000001'$q$);
+update public.estimates set current_version_id = 'f6310000-0000-4000-8000-000000000002' where id = 'e6310000-0000-4000-8000-000000000001';
+-- the save of version 2: the lines (b2 copied from the sent b1 when p_from), the costs, the document
+create function tst.t631_save(p_lines text, p_costs jsonb default '[]', p_doc jsonb default '{"options": []}') returns void language sql as $$
+  select public.save_estimate_version('e6310000-0000-4000-8000-000000000001', 'f6310000-0000-4000-8000-000000000002', 'T631',
+    jsonb_build_object('calc_inputs', p_doc, 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'),
+    '[{"id": "a6310000-0000-4000-8000-0000000000a2", "name": "A", "position": 0}]'::jsonb,
+    (select coalesce(jsonb_agg(jsonb_build_object('id', 'b6310000-0000-4000-8000-0000000000' || x, 'option_id', 'a6310000-0000-4000-8000-0000000000a2',
+                                                  'position', 0, 'line_group', 'labor', 'name', 'Gutter', 'quantity', '12', 'unit', 'ft', 'unit_price_cents', 1300)
+                               || case when x = 'b2' then jsonb_build_object('copied_from_line_id', 'b6310000-0000-4000-8000-0000000000b1') else '{}' end), '[]')
+       from unnest(string_to_array(p_lines, ',')) x),
+    p_costs)
+$$;
+grant execute on function tst.t631_save(text, jsonb, jsonb) to authenticated;
+create function tst.t631_cost(p_line text) returns bigint language sql security definer set search_path = '' as $$
+  select unit_cost_cents from public.estimate_line_costs where line_item_id = ('b6310000-0000-4000-8000-0000000000' || p_line)::uuid
+$$;
+-- #543 (a): sales without view_costs edits the sent estimate — the new line copies the sent line's cost (as T110)
+:as_sales_a
+select tst.t631_save('b2');
+:as_super
+select tst.ok(tst.t631_cost('b2') = 400, 'T631 the first save of the new version copies the sent line''s cost');
+-- the office clears it
+:as_office_a
+select tst.t631_save('b2', '[]');
+:as_super
+select tst.ok(tst.t631_cost('b2') is null, 'T632 the office cleared the cost');
+-- the same save of sales goes again (a lost answer, the queue): the cleared cost does not come back
+:as_sales_a
+select tst.t631_save('b2');
+:as_super
+select tst.ok(tst.t631_cost('b2') is null, 'T633 #543 a repeat of the copying save does not bring the cleared cost back');
+-- #543 (b): the office gives b3 a cost; sales' save leaves b3 out (kept aside, t35); the office's save has b3 again
+-- without a cost (cleared on its phone) — the kept cost does not come back over it
+:as_office_a
+select tst.t631_save('b2,b3', '[{"line_item_id": "b6310000-0000-4000-8000-0000000000b3", "unit_cost_cents": 500}]');
+:as_sales_a
+select tst.t631_save('b2');
+:as_office_a
+select tst.t631_save('b2,b3', '[]');
+:as_super
+select tst.ok(tst.t631_cost('b3') is null, 'T634 #543 the office''s save restores no cost it cleared (t95)');
+select tst.ok(not exists (select 1 from public.estimate_line_costs_kept where line_item_id = 'b6310000-0000-4000-8000-0000000000b3'),
+              'T634 … and the kept row is gone');
+-- … while sales' save of its own draft keeps the office's cost as before (T106)
+:as_office_a
+select tst.t631_save('b2,b3', '[{"line_item_id": "b6310000-0000-4000-8000-0000000000b3", "unit_cost_cents": 500}]');
+:as_sales_a
+select tst.t631_save('b2,b3');
+:as_super
+select tst.ok(tst.t631_cost('b3') = 500, 'T635 sales'' save still keeps the office''s cost (t35 / t95)');
+-- the flag lives only for the lines of the office's call: a bare insert after it (an office build's separate requests,
+-- (T106, review №1) restores the kept cost as before
+:as_sales_a
+select tst.t631_save('b2');
+:as_office_a
+select tst.t631_save('b2', '[{"line_item_id": "b6310000-0000-4000-8000-0000000000b2", "unit_cost_cents": 400}]');
+:as_sales_a
+select tst.t631_save('b2,b3');
+delete from public.estimate_line_items where id = 'b6310000-0000-4000-8000-0000000000b3';
+:as_office_a
+insert into public.estimate_line_items (id, company_id, option_id, name, quantity, unit, unit_price_cents) values
+  ('b6310000-0000-4000-8000-0000000000b3', 'ca000000-0000-0000-0000-000000000000', 'a6310000-0000-4000-8000-0000000000a2', 'Gutter', 12, 'ft', 1300);
+:as_super
+select tst.ok(tst.t631_cost('b3') = 500, 'T635 a bare insert after the office''s call: the kept cost comes back (the flag was reset)');
+-- a repeat of sales' save when nothing was cleared: the copied cost stays, its exact value too
+update public.estimate_line_costs set unit_cost_millicents = 400250 where line_item_id = 'b6310000-0000-4000-8000-0000000000b2';
+:as_sales_a
+select tst.t631_save('b2');
+:as_super
+select tst.ok((select unit_cost_millicents = 400250 and unit_cost_cents = 400 from public.estimate_line_costs where line_item_id = 'b6310000-0000-4000-8000-0000000000b2'),
+              'T635 sales'' repeat when nothing was cleared: the cost stays, to the thousandth of a cent');
+rollback;
+begin;
+:as_super
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('e6360000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T636 pages');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, calc_inputs) values
+  ('f6360000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e6360000-0000-4000-8000-000000000001', 1,
+   '{"options": [], "pages": [{"id": "m:1", "title": "Drawing", "w": 10, "h": 10, "items": []}]}'),
+  ('f6360000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e6360000-0000-4000-8000-000000000001', 2, null);
+select tst.server($q$update public.estimate_versions set locked_at = now() where id = 'f6360000-0000-4000-8000-000000000001'$q$);
+update public.estimates set current_version_id = 'f6360000-0000-4000-8000-000000000002' where id = 'e6360000-0000-4000-8000-000000000001';
+create function tst.t636_save(p_doc jsonb) returns void language sql as $$
+  select public.save_estimate_version('e6360000-0000-4000-8000-000000000001', 'f6360000-0000-4000-8000-000000000002', 'T636',
+    jsonb_build_object('calc_inputs', p_doc, 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'), '[]', '[]', '[]')
+$$;
+grant execute on function tst.t636_save(jsonb) to authenticated;
+create function tst.t636_pages() returns jsonb language sql security definer set search_path = '' as $$
+  select calc_inputs -> 'pages' from public.estimate_versions where id = 'f6360000-0000-4000-8000-000000000002'
+$$;
+:as_office_a
+select tst.t636_save('{"options": [], "note": "old build"}');
+:as_super
+select tst.ok(tst.t636_pages() ->> 0 is not null and tst.t636_pages() -> 0 ->> 'id' = 'm:1',
+              'T636 #732 a new version saved by an older build (no key) takes the pages of the previous version');
+-- the next save of the older build: the pages it had stay
+:as_office_a
+select tst.t636_save('{"options": [], "note": "old build again"}');
+:as_super
+select tst.ok(tst.t636_pages() -> 0 ->> 'id' = 'm:1' and (select calc_inputs ->> 'note' from public.estimate_versions where id = 'f6360000-0000-4000-8000-000000000002') = 'old build again',
+              'T637 an older build''s next save keeps the pages, its own change goes');
+-- a build that knows pages: [] — removed on purpose; its own pages — as sent
+:as_office_a
+select tst.t636_save('{"options": [], "pages": []}');
+:as_super
+select tst.ok(tst.t636_pages() = '[]', 'T638 `pages: []` — removed on purpose, nothing brought back');
+:as_office_a
+select tst.t636_save('{"options": []}');
+:as_super
+select tst.ok(coalesce(jsonb_array_length(tst.t636_pages()), 0) = 0, 'T638 … and a later save without the key brings nothing back (nothing from version 1)');
+-- the pages again, then an older build of sales (no costs) saves: kept for it too
+:as_office_a
+select tst.t636_save('{"options": [], "pages": [{"id": "m:3", "title": "Drawing", "w": 10, "h": 10, "items": []}]}');
+:as_sales_a
+select tst.t636_save('{"options": [], "note": "sales old build"}');
+:as_super
+select tst.ok(tst.t636_pages() -> 0 ->> 'id' = 'm:3', 'T638 an older build of sales keeps the pages too');
+-- a person's save only: the server's own write is as written
+select tst.server($q$update public.estimate_versions set calc_inputs = '{"options": [], "pages": [{"id": "m:2", "title": "D", "w": 1, "h": 1, "items": []}]}' where id = 'f6360000-0000-4000-8000-000000000002'$q$);
+select tst.server($q$update public.estimate_versions set calc_inputs = '{"options": []}' where id = 'f6360000-0000-4000-8000-000000000002'$q$);
+select tst.ok(tst.t636_pages() is null, 'T638 a write without a person (migration, service role): as written');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_doc_pages_keep()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_doc_pages_keep()', 'EXECUTE'), 'T638 rule 18: the trigger function is nobody''s to call');
+rollback;
+\echo 'T631-T638 a cleared cost stays cleared; an older build keeps the pages ok'
 -- T650–T665 (#2437 А, К1): the company's markup on bought materials (default 15 %), «as the company» per item. Red before
 -- 20261118050000 (no company_cost_settings, no markup_from_company, no catalog_set_markup_from_company).
 begin;
