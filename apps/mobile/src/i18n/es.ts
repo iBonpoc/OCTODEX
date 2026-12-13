@@ -3832,6 +3832,16 @@ export const es: Dict = {
   // #4143: «Итого по замеру» — no price at all / some lines without one
   "mod.gutters.view.totalNoPrice": "Sin precio",
   "mod.gutters.view.totalPart": "sin precio: {n} — fuera de la suma",
+  // #4331: the overview — the sum first, the drawing folded, «Что на доме»
+  "mod.gutters.view.house": "En la casa",
+  "mod.gutters.view.houseGutters": "gutters: {n}",
+  "mod.gutters.view.houseDs": "piezas: {n}",
+  "mod.gutters.view.drawingFold": "Plano · gutters: {runs} · {len} · downspouts: {ds} · esquinas: {corners}",
+  "mod.gutters.view.sumNoEst": "Aún sin presupuesto · según sus precios",
+  "mod.gutters.view.sumByPrices": "Según sus precios",
+  "mod.gutters.view.sumNoPrice": "Artículos sin precio: {n}",
+  "mod.gutters.view.sumNoPriceHint": "El total aparece cuando todos los artículos tengan precio.",
+  "mod.gutters.view.sumSetPrices": "Poner precios",
   "mod.gutters.bench.action": "Prueba de velocidad",
   "mod.gutters.bench.title": "Prueba de velocidad del lienzo",
   "mod.gutters.bench.intro": "Dibujo: 50 tramos, 40 downspouts, 150 etiquetas. Toque «Iniciar» y no toque la pantalla unos 20 segundos.",
