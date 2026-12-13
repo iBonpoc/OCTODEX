@@ -108,6 +108,7 @@ import {
   type EstimateApproval,
   type EstimateDoc,
   type Expense,
+  type Customer,
   type Lead,
   type LostReason,
   type Note,
@@ -228,6 +229,10 @@ function assertNormalized(label: string, next: DB, mode: "demo" | "cloud") {
 }
 export type Mode = "demo" | "cloud";
 export type Link = "ok" | "offline" | "server";
+/** #1112: where a lead's estimate goes (store.leadEstimatePlan) — the lead's client, or the prospect it would get */
+export type LeadEstimatePlan =
+  | { pending: false; customerId: ID; propertyId: ID }
+  | { pending: true; customerId: ID; propertyId: ID; customer: Customer; property: Property };
 export interface StuckOp {
   id: ID;
   kind: string;
@@ -519,7 +524,9 @@ interface StoreCtx {
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
   /** client + property for an estimate from a lead (creates a prospect card the first time) */
-  leadEstimateTarget: (leadId: ID) => { customerId: ID; propertyId: ID; undo: Undo } | null;
+  leadEstimateTarget: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }) => { customerId: ID; propertyId: ID; undo: Undo } | null;
+  /** #1112: where a lead's estimate goes, nothing written (the client is made at the save — leadEstimateTarget) */
+  leadEstimatePlan: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }) => LeadEstimatePlan | null;
   /** #1138: may the person make a NEW estimate at this property (a tech: only where he works, as the server) */
   mayMakeEstimateAt: (propertyId: ID | undefined) => boolean;
   /** manual "make a client" with a reason (paper contract, verbal, paid…) */
@@ -1691,8 +1698,31 @@ export function StoreProvider({
     return mutate("lead.touch", (d) => leadTouchNext(d, id, t, ids), leadTouchOp(dbRef.current, id, t, ids));
   };
 
-  /** The lead's client and property; makes a prospect client + property the first time (S3). */
-  const leadTarget = (leadId: ID): { customerId: ID; propertyId: ID; undo: Undo } | null => {
+  /** #1112: the prospect client + property a lead's estimate would get — built, not written (the ids given keep a draft's) */
+  const leadProspect = (l: Lead, ids: { customerId: ID; contactId: ID; propertyId: ID }, d: DB) => ({
+    customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", people: clientPeopleFromLead(l, ids.contactId) } as Customer,
+    property: { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: l.city, stories: 1 } as Property,
+  });
+
+  /**
+   * #1112: where a lead's estimate goes, WITHOUT writing anything — the builder opens on it; the client is made only when
+   * the estimate is saved (leadTarget, one «Вернуть» for both). The lead has a client: its ids. None yet: the prospect
+   * it would get (`pending`), with the ids given (a draft's) or new ones.
+   */
+  const leadPlan = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }): LeadEstimatePlan | null => {
+    const d0 = dbRef.current;
+    const l = d0.leads.find((x) => x.id === leadId);
+    if (!l) return null;
+    if (l.customerId) {
+      const propertyId = leadEstimatePropertyId(d0, l);
+      if (propertyId) return { pending: false, customerId: l.customerId, propertyId };
+    }
+    const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
+    return { pending: true, customerId: ids.customerId, propertyId: ids.propertyId, ...leadProspect(l, ids, d0) };
+  };
+
+  /** The lead's client and property; makes a prospect client + property the first time (S3) — with the ids given (#1112: the builder's). */
+  const leadTarget = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }): { customerId: ID; propertyId: ID; undo: Undo } | null => {
     const d0 = dbRef.current;
     const l = d0.leads.find((x) => x.id === leadId);
     if (!l) return null;
@@ -1700,17 +1730,20 @@ export function StoreProvider({
       const propertyId = leadEstimatePropertyId(d0, l);
       if (propertyId) return { customerId: l.customerId, propertyId, undo: NO_UNDO };
     }
-    const ids = { customerId: uid(), contactId: uid(), propertyId: uid() };
+    const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
     const now = new Date().toISOString();
     const undo = mutate(
       "lead.prospect",
-      (d) => ({
-        ...d,
-        // the lead's people become the client's (S3; the server moves them the same way, app.move_lead_people)
-        customers: [...d.customers, { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", people: clientPeopleFromLead(l, ids.contactId) }],
-        properties: [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: l.city, stories: 1 }],
-        leads: d.leads.map((x) => (x.id === leadId ? { ...x, customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
-      }),
+      (d) => {
+        const made = leadProspect(l, ids, d);
+        return {
+          ...d,
+          // the lead's people become the client's (S3; the server moves them the same way, app.move_lead_people)
+          customers: [...d.customers, made.customer],
+          properties: [...d.properties, made.property],
+          leads: d.leads.map((x) => (x.id === leadId ? { ...x, customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
+        };
+      },
       { k: "lead.prospect", leadId, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city },
     );
     return { customerId: ids.customerId, propertyId: ids.propertyId, undo };
@@ -3011,7 +3044,8 @@ export function StoreProvider({
           k: "estimate.revoke", id,
         });
       },
-      leadEstimateTarget: (leadId) => leadTarget(leadId),
+      leadEstimateTarget: (leadId, want) => leadTarget(leadId, want),
+      leadEstimatePlan: (leadId, want) => leadPlan(leadId, want),
       // #1138: may the person make a new estimate at this property (a tech: where he works — estimates_insert); a module
       // asks before it writes anything for an estimate (review of #1169 Б1)
       mayMakeEstimateAt: (propertyId) => canMakeEstimateAt(dbRef.current, { role, mode, me: dbRef.current.me }, propertyId),
