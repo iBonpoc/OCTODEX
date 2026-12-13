@@ -388,6 +388,8 @@ interface StoreCtx {
   markReminded: (id: ID) => Undo;
   /** S20 (wave 8): «Напомнить» about an invoice — an outgoing SMS / email in the client's feed, linked to the invoice */
   remindInvoice: (invoiceId: ID, channel: "sms" | "email") => Undo;
+  /** #2802: «Напомнить» of a sent estimate went out by SMS / email — an event in the client's feed; «Без ответа» counts from it */
+  remindEstimate: (estimateId: ID, channel: "sms" | "email") => Undo;
   /** answer "wait" to "lost or wait?": ask again in N days */
   waitMore: (id: ID, days: number) => Undo;
   updateLead: (id: ID, patch: LeadPatch) => Undo;
@@ -2184,6 +2186,18 @@ export function StoreProvider({
           "invoice.remind",
           (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: { invoiceId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
           { k: "invoice.remind", activityId, customerId: inv.customerId, invoiceId, channel, at },
+        );
+      },
+      remindEstimate: (estimateId, channel) => {
+        const e = dbRef.current.estimates.find((x) => x.id === estimateId);
+        // only a sent one is reminded (a draft is sent, an answered one is not asked again); a tech never sends (#1113)
+        if (!e || e.status !== "sent" || role === "tech") return NO_UNDO;
+        const activityId = uid();
+        const at = new Date().toISOString();
+        return mutate(
+          "estimate.remind",
+          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: e.customerId, kind: channel, direction: "out", meta: { estimateId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
+          { k: "estimate.remind", activityId, customerId: e.customerId, estimateId, channel, at },
         );
       },
       waitMore: (id, days) => patchLead(id, { askAgainAt: new Date(Date.now() + days * 86_400_000).toISOString() }),

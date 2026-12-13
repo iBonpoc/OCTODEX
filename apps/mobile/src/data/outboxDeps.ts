@@ -92,7 +92,7 @@ const CREATES: Creates = {
   "lead.prospect": (o) => [o.customerId, o.contactId, o.propertyId],
   "lead.convert": (o) => (o.needCustomer ? [o.customerId, o.contactId, o.propertyId, o.noteId] : [o.noteId]),
   "lead.update": none, "lead.touch": (o) => [o.activityId], "activity.message": (o) => [o.activityId],
-  "activity.call": (o) => [o.activityId], "invoice.remind": (o) => [o.activityId], "lead.close": (o) => [o.activityId],
+  "activity.call": (o) => [o.activityId], "invoice.remind": (o) => [o.activityId], "estimate.remind": (o) => [o.activityId], "lead.close": (o) => [o.activityId],
   "lead.reopen": (o) => [o.activityId], "lead.assign": (o) => [o.activityId], "lead.cost": none,
   "lead.contactSave": (o) => [o.contact.id], "lead.contactRemove": none, "task.save": (o) => [o.task.id],
   "calendarEvent.save": (o) => (o.isNew ? [o.event.id] : []), "calendarEvent.remove": none, "me.prefs": none, "attention.snooze": none, "me.location": none, "me.pushKind": none, "me.name": none,
