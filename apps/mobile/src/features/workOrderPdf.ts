@@ -34,6 +34,8 @@ export interface WorkOrder {
   /** the visit's window and its crew: the one asked for (#4295: «Наряд» from the visit), else the job's next open one */
   when?: { start: string; minutes: number; allDay: boolean };
   crew: string[];
+  /** #4295: the paper is one visit's (from its «⋯») — its day goes into the title, so two visits' papers do not read the same */
+  visitDay?: string;
   /** #4295: the office's phone (the company's own line), not the first «on documents» contact (often the owner's cell) */
   office?: string;
 }
@@ -82,6 +84,7 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
     when: next ? { start: next.start, minutes: next.durationMin, allDay: !!next.allDay } : undefined,
     crew: (next ? next.assigneeIds ?? (next.techId ? [next.techId] : []) : []).map((id) => memberName(db, id, "—")).filter((x): x is string => !!x),
     office: db.company?.phone?.trim() || undefined,
+    visitDay: asked ? asked.start : undefined,
   };
 }
 
@@ -108,10 +111,10 @@ ${section(
         .join("")}</table>`
     : `<p class="mut">${esc(t("wo.none"))}</p>`,
 )}
-${w.checklist.length ? section(t("wo.checklist"), `<p>${w.checklist.map((i) => `${i.done ? "☑" : "☐"} ${esc(i.label)}`).join("<br>")}</p>`) : ""}
+${w.checklist.length ? section(t("wo.checklist"), `<table class="big">${w.checklist.map((i) => `<tr><td>${i.done ? "☑" : "☐"} ${esc(i.label)}</td></tr>`).join("")}</table>`) : ""}
 ${w.notes.length ? section(t("wo.notes"), w.notes.map((n) => `<p>${esc(n).replace(/\n/g, "<br>")}</p>`).join("")) : ""}
 <div class="sigs"><div class="sig"><div class="line"></div><div class="mut">${esc(t("wo.signLine"))}</div></div><div class="sig"><div class="line"></div><div class="mut">${esc(t("wo.signDate"))}</div></div></div>`;
-  const title = `${t("wo.title")} ${w.number ?? ""}`.trim();
+  const title = [`${t("wo.title")} ${w.number ?? ""}`.trim(), w.visitDay ? docDay(w.visitDay) : ""].filter(Boolean).join(" · ");
   // #4295: the head says the office's line — the crew calls the office, not the owner's cell from the «on documents» contacts
   const head = w.office ? { ...company, contacts: [], phone: w.office } : company;
   return docPage({ title, meta: [t("wo.noPrices")], footer: [title, company.name].filter(Boolean).join(" · "), company: head, body, opts });

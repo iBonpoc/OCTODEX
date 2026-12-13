@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n";
 import { useToast } from "@/ui/overlays";
 import { companyForPortal } from "@/cloud/portal";
 import { APP_NAME } from "@/config/product";
+import { docDay } from "./docPdf";
 import { saveEstimatePdf } from "./estimatePdf";
 import { workOrderData, workOrderHtml } from "./workOrderPdf";
 
@@ -20,7 +21,9 @@ export function useWorkOrder(): (jobId: ID, visitId?: ID) => Promise<void> | und
     const w = workOrderData(db, jobId, { role: store.role, mode: store.mode, me: db.me, visitId });
     if (!w) return;
     const html = workOrderHtml(w, companyForPortal(db, store.companyName ?? APP_NAME), { lang });
-    return saveEstimatePdf(html, `${t("wo.title")} ${w.number ?? ""}`.trim()).catch(() => {
+    // a visit's paper: its day in the file name too («Наряд JOB-0001 12-14-2026») — two visits' files do not collide
+    const name = [t("wo.title"), w.number, w.visitDay ? docDay(w.visitDay).replace(/\//g, "-") : ""].filter(Boolean).join(" ");
+    return saveEstimatePdf(html, name).catch(() => {
       toast.show(t("err.pdfSave"));
     });
   };

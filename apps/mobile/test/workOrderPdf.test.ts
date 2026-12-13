@@ -101,6 +101,7 @@ describe("workOrderData / workOrderHtml (#4260)", () => {
     d.visits = d.visits.map((v) => (v.id === "v1" ? { ...v, checklist: [{ id: "c1", label: "Photos before", done: true }, { id: "c2", label: "Test for leaks", done: false }] } : v));
     const html = workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, company, { lang: "en" });
     expect(html).toContain("☑ Photos before");
+    expect(html).toMatch(/<table class="big"><tr><td>☑ Photos before/); // #4295: ticked by pen — as large as the work
     expect(html).toContain("☐ Test for leaks");
   });
 });
@@ -114,6 +115,8 @@ describe("«Наряд» of one visit (#4295)", () => {
     expect(w.when?.start).toBe(v7.start);
     expect(w.checklist.map((i) => i.label)).toEqual(["Second day: downspouts"]);
     expect(w.crew).toHaveLength(1);
+    // its day in the title: two visits' papers do not read the same
+    expect(workOrderHtml(w, company, { lang: "en" })).toMatch(/<title>Work order JOB-0001 · \d\d\/\d\d\/\d{4}<\/title>/);
     // without a visit — the job's next open one (v1), as before
     expect(workOrderData(d, "j1", who(d, "director"))!.when?.start).toBe(d.visits.find((v) => v.id === "v1")!.start);
   });
