@@ -345,6 +345,78 @@ export const CACHE_READ_TRIES = 7;
 const pauseOf = (patient: boolean, i: number) => (patient ? Math.min(READ_PAUSE_MS * 2 ** (i - 1), 2000) : READ_PAUSE_MS * i);
 /** a setter's update, bound to the key it was meant for: an update for another key (a late answer for the company's
  *  cache once the hook holds «octo.db.v5») is dropped (19 §6.12) */
+/* ---------- #4363 (К1): another window of the same site wrote the key (web: two tabs, a tab and the home-screen app) ---------- */
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const idOf = (v: unknown): string | null => (isPlain(v) && typeof v.id === "string" && v.id ? v.id : null);
+const byIds = (a: unknown[]) => a.every((x) => idOf(x) !== null) && new Set(a.map(idOf)).size === a.length;
+
+/**
+ * Three-way merge of what this window holds (`mine`) with what another window wrote (`theirs`), from what was on the
+ * device when this window last read or wrote it (`base`). What I changed since `base` wins; everything else is theirs —
+ * so neither window's change is lost (13.12: a measurement drawn in one tab was wiped by the other's next save). Lists of
+ * records with an `id` merge record by record (my new ones kept, my removals kept, a record removed by them but changed
+ * by me stays — nothing of the person's is dropped); plain objects merge field by field; anything else — mine when I
+ * changed it, else theirs. Pure.
+ */
+export function mergeThree(base0: unknown, mine: unknown, theirs: unknown): unknown {
+  // no base (nothing known of the device): an empty record of the same kind — every field and record of mine is mine
+  const base = base0 !== undefined ? base0 : isPlain(mine) && isPlain(theirs) ? {} : Array.isArray(mine) && Array.isArray(theirs) ? [] : undefined;
+  if (base0 !== undefined && same(mine, base)) return theirs;
+  if (same(theirs, base) || same(mine, theirs)) return mine;
+  if (isPlain(base) && isPlain(mine) && isPlain(theirs)) {
+    const out: Record<string, unknown> = {};
+    for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const v = k in mine ? (k in theirs ? mergeThree(base[k], mine[k], theirs[k]) : k in base && same(mine[k], base[k]) ? undefined : mine[k]) : k in base ? undefined : theirs[k];
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs) && byIds(mine) && byIds(theirs) && byIds(base)) {
+    const b = new Map(base.map((x) => [idOf(x)!, x]));
+    const m = new Map(mine.map((x) => [idOf(x)!, x]));
+    const out: unknown[] = [];
+    for (const t of theirs) {
+      const id = idOf(t)!;
+      if (!m.has(id)) {
+        // I removed it: gone, unless they changed it meanwhile; never had it — theirs (new there)
+        if (!b.has(id) || !same(b.get(id), t)) out.push(t);
+        continue;
+      }
+      out.push(b.has(id) ? mergeThree(b.get(id), m.get(id), t) : m.get(id));
+    }
+    const there = new Set(theirs.map(idOf));
+    // mine new since base (in my order); one they removed that I changed stays
+    for (const x of mine) {
+      const id = idOf(x)!;
+      if (!there.has(id) && (!b.has(id) || !same(b.get(id), x))) out.push(x);
+    }
+    return out;
+  }
+  return mine;
+}
+
+/** the same records, whatever their order in a list of records with ids (a merge that only reorders is not a change) */
+const canon = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? (byIds(v) ? [...v].sort((a, b) => (idOf(a)! < idOf(b)! ? -1 : 1)) : v).map(canon)
+    : isPlain(v)
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])]))
+      : v;
+export const sameContent = (a: unknown, b: unknown) => a === b || JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+
+/** the web's localStorage «another window wrote this key» (none on the phone: one app, one window) */
+function onOtherWindowWrite(cb: (key: string | null, raw: string | null) => void): () => void {
+  const w = globalThis as { addEventListener?: (t: string, f: (e: { key: string | null; newValue: string | null; storageArea?: unknown }) => void) => void; removeEventListener?: (t: string, f: never) => void; localStorage?: unknown };
+  if (typeof w.addEventListener !== "function" || typeof w.localStorage === "undefined") return () => {};
+  const f = (e: { key: string | null; newValue: string | null; storageArea?: unknown }) => {
+    if (e.storageArea !== undefined && e.storageArea !== w.localStorage) return;
+    cb(e.key, e.newValue);
+  };
+  w.addEventListener("storage", f);
+  return () => w.removeEventListener?.("storage", f as never);
+}
+
 export function applyUpdate<T>(s: Slot<T>, next: T | ((prev: T) => T), forKey?: string): Slot<T> {
   if (forKey !== undefined && s.key !== forKey) return s;
   const value = typeof next === "function" ? (next as (p: T) => T)(s.value) : next;
@@ -379,9 +451,22 @@ export function usePersistentState<T>(
   const [writeFailed, setWriteFailed] = useState(false);
   const [readTry, setReadTry] = useState(0);
   const writer = useRef<Writer | null>(null);
+  /** #4363: what this window last knew to be on the device under the key (read, written, or another window's write) —
+   *  the base of the merge when another window writes */
+  const disk = useRef<{ key: string; raw: string; known: boolean } | null>(null);
+  /** #4363: what this window last heard from the device under the key (its read, another window's write) — the merge's base */
+  const heard = useRef<{ key: string; value: unknown } | null>(null);
   // `immediate`: written in the same turn — for small state the phone must not lose (the outbox); else after 250 ms
   if (!writer.current)
-    writer.current = createWriter((k, raw) => AsyncStorage.setItem(k, raw), opts?.immediate ? 0 : 250, deviceGeneration, (ok) => setWriteFailed(!ok));
+    writer.current = createWriter(
+      (k, raw) =>
+        AsyncStorage.setItem(k, raw).then(() => {
+          disk.current = { key: k, raw, known: true };
+        }),
+      opts?.immediate ? 0 : 250,
+      deviceGeneration,
+      (ok) => setWriteFailed(!ok),
+    );
   const strict = !!opts?.strict;
   // its copies are never removed for a cache's copy — known from the first render, before any copy runs, in every start
   // of the app (code-reviewer 2nd round №1: a set filled only by «Сохранить копию» was empty after a restart)
@@ -475,6 +560,9 @@ export function usePersistentState<T>(
             return setState({ key, value, loaded: true, forgotten: true });
           }
         }
+        // #4363: the base of a merge with another window's write; what lies on the device only when it was read as it is
+        disk.current = { key, raw: raw != null && !fresh ? raw : JSON.stringify(value), known: raw != null && !fresh };
+        heard.current = { key, value };
         setState({ key, value, loaded: true });
       })
       .catch(() => {
@@ -509,11 +597,54 @@ export function usePersistentState<T>(
     [],
   );
 
+  // #4363 (К1): another window of this site wrote the key (web: a second tab, a tab and the home-screen app). Its record
+  // is merged with this window's (mergeThree) — so this window's next write carries the other's records instead of wiping
+  // them (13.12: a measurement drawn in one tab was gone after the other tab's save). The base of the merge is what this
+  // window last HEARD from the device (its read, or another window's write) — never its own writes: what it wrote that the
+  // other window has not taken yet stays «mine», so two writes that crossed (each window wrote before hearing the other)
+  // keep both. Each event takes its base at once and the updater is pure (two events before a render, StrictMode).
+  // A merge whose content is theirs (the records in another order) is taken as theirs: nothing is written back, the two
+  // windows do not answer each other forever. Not for `strict` keys (the outbox, the queue): both windows would send the
+  // same ops — their merge comes with a lock on sending (the director, #4363 PR-2).
+  useEffect(
+    () =>
+      onOtherWindowWrite((k, raw) => {
+        if (strict || k == null || k !== keyRef.current || raw == null) return;
+        const d = disk.current;
+        if (d?.key === k && d.known && d.raw === raw) return;
+        const h = heard.current;
+        if (!h || h.key !== k) return; // not read yet: its read gets what is on the device
+        let theirs: T;
+        try {
+          theirs = JSON.parse(raw) as T;
+        } catch {
+          return; // not readable: this window keeps its own (its next write is as before)
+        }
+        if (validate.current && !validate.current(theirs)) return;
+        const base = h.value;
+        heard.current = { key: k, value: theirs };
+        disk.current = { key: k, raw, known: true };
+        // what waits to be written is this window's value before the merge: the merged one goes instead
+        writer.current!.forgetKeys((x) => x === k);
+        setState((s) => {
+          // a wiped or not-loaded state stays as it is (a wiped person's records never come back into it)
+          if (s.key !== k || !s.loaded || s.readError || s.forgotten) return s;
+          const merged = mergeThree(base, s.value, theirs) as T;
+          return { key: k, value: sameContent(merged, theirs) ? theirs : merged, loaded: true };
+        });
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   const ready = state.loaded && state.key === key;
   useEffect(() => {
     if (!ready || state.forgotten) return;
     const k = state.key;
     const raw = JSON.stringify(state.value);
+    // #4363: exactly what the device holds (read as it is, or another window's write taken whole) — nothing to write
+    const d = disk.current;
+    if (d?.key === k && d.known && d.raw === raw && copyBeforeWrite.current !== k) return;
     // #1189: the first write after a failed read — what the device holds is read once more and copied first; the writes
     // after it wait for the copy (in order). Read again failed: written all the same (the app must not lock, #910/#926)
     // and the loss is noted (the key, when) so it can be found later
