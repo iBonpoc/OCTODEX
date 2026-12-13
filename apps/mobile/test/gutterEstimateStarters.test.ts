@@ -11,6 +11,7 @@ import { estimateStartersToAdd, fromTemplate, starterAllUnpriced, starterEstimat
 import { tFor } from "@/i18n/translate";
 import { registerModule } from "@/modules/registry";
 import gutters from "../src/modules/gutters/module";
+import { founderCostCents } from "../src/modules/gutters/founderPrices";
 import { laborRows, materialRows, missingItems, partName } from "../src/modules/gutters/prices";
 
 const starters = gutters.estimateTemplates ?? [];
@@ -44,12 +45,13 @@ describe("the Gutters module declares three starter estimates", () => {
 });
 
 describe("the lines are the company's price-list items, priced by test items", () => {
-  it("with the test items made: every line finds its item (by properties and unit), marked as a test price (placeholder)", () => {
+  it("with the test items made: every line finds its item (by properties and unit), a sample (placeholder) unless the founder's list prices it (#4178)", () => {
     const catalog = made();
     for (const l of lines) {
       const it = starterItem(catalog, l.match, l.unit, l.match ? gutters.starterWant!({}, l.match) : undefined); // as the app asks: the module's wish first (spec 73: the tear-off of storey 1)
       expect(it, `${l.s}/${l.key}`).toBeDefined();
-      expect(it!.placeholder).toBe(true);
+      // #4178: an item the founder's list prices is not a sample
+      expect(it!.placeholder, `${l.s}/${l.key}`).toBe(it!.kind === "labor" || founderCostCents(it!.attributes ?? {}, it!.unit) === undefined);
     }
   });
   it("the template takes today's price of the item: change the item's price, the next template line has it (the line's price is the catalog's, not the code's)", () => {
