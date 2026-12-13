@@ -45,9 +45,16 @@ const sameStock = (r: MeasurementInput["runs"][number], a: Record<string, string
  * The lines of one measurement's parts. `m` — the measurement as the engine reads it (its runs give the note's lengths); `catalog` —
  * the company's price list.
  */
-export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, catalog: DB["catalog"]): ModulePurchaseLine[] {
+export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, catalog: DB["catalog"], splashEachIn = 0): ModulePurchaseLine[] {
   const out: ModulePurchaseLine[] = [];
   for (const p of parts) {
+    // #4305: a splash guard made of the coil is bought as coil — its estimate line goes from the order (0 replaces it; the core leaves a
+    // line of 0 out); the client's estimate keeps it as a piece with its price
+    if (splashEachIn > 0 && p.attrs.part === "splash_guard") {
+      const { it, variant } = findPriced(catalog, p);
+      if (it) out.push({ catalogItemId: it.id, qty: "0", ...(variant ? { variant } : {}) });
+      continue;
+    }
     if (p.use !== "purchase") continue;
     const head = p.key.split(".")[0];
     let lookup: PartQty = p;
@@ -64,6 +71,7 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
         runs.length ? en("mod.gutters.po.runs", { list: runs.join(" · ") }) : "",
         b && b.wasteIn > 0 ? en("mod.gutters.po.waste", { len: len(b.wasteIn) }) : "",
         b && b.cornersIn > 0 ? en("mod.gutters.po.corner", { len: len(b.cornersIn) }) : "",
+        b?.splashIn && splashEachIn > 0 ? en("mod.gutters.po.splash", { n: Math.round(b.splashIn / splashEachIn), len: len(splashEachIn) }) : "",
       ].filter(Boolean);
       note = bits.join(" · ");
       if (head === "section") qty *= (Number(secIn) || 120) / 12;
@@ -92,10 +100,11 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   const settings = db.company?.modules?.gutters?.settings;
   const method = readRules(settings).corner;
   const over = toRulesOverride(settings);
+  const splashEachIn = over.splashCoilIn ?? 0;
   return ids.flatMap((id) => {
     const d = fromElements(g.elements.filter((e) => e.measurementId === id));
     if (!d.runs.length) return [];
     const m = toMeasurement(d, { method });
-    return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog);
+    return purchaseLinesOf(computeGutterParts(m, over).parts, m, db.catalog, splashEachIn);
   });
 }
