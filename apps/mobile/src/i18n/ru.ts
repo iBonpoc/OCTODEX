@@ -6556,6 +6556,10 @@ export const ru = {
   "cmk.card.companyUnset": "Как у компании (не задана)",
   "cmk.card.unset": "У компании нет своей наценки: пока считаем {pct}. Задайте её в настройках — цены материалов «как у компании» пересчитаются.",
   "cmk.card.toSettings": "Задать в настройках",
+  // #4317 «Строка объекта» (DS §12.18): the showcase sample
+  "row4317.ds.title": "Строка объекта · §12.18",
+  "row4317.ds.hint": "Тип и номер — заголовок, значок типа слева (у каждого типа свой), название работы ниже, справа статус или сумма целыми $.",
+  "row4317.ds.sample": "Kitchen faucet + garbage disposal",
 } as const;
 
 export type DictKey = keyof typeof ru;

@@ -6555,4 +6555,8 @@ export const es: Dict = {
   "cmk.card.companyUnset": "Como la empresa (sin fijar)",
   "cmk.card.unset": "La empresa no tiene margen propio: {pct} por ahora. Fíjelo en ajustes y los materiales «como la empresa» se recalculan.",
   "cmk.card.toSettings": "Fijar en ajustes",
+  // #4317 «Строка объекта» (DS §12.18): the showcase sample
+  "row4317.ds.title": "Fila de objeto · §12.18",
+  "row4317.ds.hint": "Tipo y número como título, el ícono del tipo a la izquierda (uno por tipo), el nombre del trabajo debajo, a la derecha el estado o la suma en dólares enteros.",
+  "row4317.ds.sample": "Kitchen faucet + garbage disposal",
 };

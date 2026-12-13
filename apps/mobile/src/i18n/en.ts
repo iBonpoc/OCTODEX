@@ -6555,4 +6555,8 @@ export const en: Dict = {
   "cmk.card.companyUnset": "As the company (not set)",
   "cmk.card.unset": "The company has no markup of its own: {pct} for now. Set it in settings and materials “as the company” are priced again.",
   "cmk.card.toSettings": "Set in settings",
+  // #4317 «Строка объекта» (DS §12.18): the showcase sample
+  "row4317.ds.title": "Object row · §12.18",
+  "row4317.ds.hint": "Kind and number as the title, the kind's icon on the left (one per kind), the job's name below, a status or whole-dollar sum on the right.",
+  "row4317.ds.sample": "Kitchen faucet + garbage disposal",
 };
