@@ -121,6 +121,8 @@ ${contract ? `h2 { font-weight: 700; }
 .sig { flex: 1; }
 .sig .line { border-bottom: 1px solid ${P.ink}; min-height: 40pt; display: flex; align-items: flex-end; }
 .record td { font-size: ${fs.small}pt; }
+.big td { font-size: ${fs.heading}pt; }
+.big td .mut { font-size: ${fs.small}pt; }
 .foot { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; color: ${P.mut}; font-size: ${fs.small}pt; }
 .page { padding-bottom: 18pt; }
 </style></head><body>

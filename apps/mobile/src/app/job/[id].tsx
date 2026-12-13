@@ -39,10 +39,7 @@ import { PhotoStrip } from "@/features/PhotoStrip";
 import { estView } from "@/features/boards";
 import { smsWithBody } from "@/features/sms";
 import { useToast, useToastShown } from "@/ui/overlays";
-import { workOrderData, workOrderHtml } from "@/features/workOrderPdf";
-import { saveEstimatePdf } from "@/features/estimatePdf";
-import { companyForPortal } from "@/cloud/portal";
-import { APP_NAME } from "@/config/product";
+import { useWorkOrder } from "@/features/useWorkOrder";
 import { CreditNoteChoice } from "@/features/payments/CreditNoteChoice";
 import { useConfirm } from "@/ui/confirmDialog";
 import { visitStatus } from "@/features/visits";
@@ -101,8 +98,9 @@ export default function JobScreen() {
   const { id, co } = useLocalSearchParams<{ id: string; co?: string }>();
   const store = useStore();
   const { db } = store;
-  const { t, moneyWhole, day, time, duration, lang } = useI18n();
+  const { t, moneyWhole, day, time, duration } = useI18n();
   const toast = useToast();
+  const makeWorkOrder = useWorkOrder();
   const [dialog, ask] = useConfirm();
   const [tab, setTab] = useState<Section>("overview");
   // #3867 (spec 82 §15.7, crm review п.1): the minus just approved left a credit note — its choice opens once the approval's toast
@@ -350,6 +348,8 @@ export default function JobScreen() {
   // «⋯»: rare and dangerous, «Отменить работу…» red and last; #4102 п.2: the number left it (it stands over the name) — 6 items, DS menuMaxRows
   const more: MoreAction = [
     ...(next && (office || mine) ? [{ key: "enRoute", label: t("job3.more.enRoute"), icon: "navigate" as const, place: "send" as const, testID: "job-act-enRoute" }] : []),
+    // #4295: «Наряд» by its name too — the round «PDF» sits by the estimate's sum, a director may expect prices there
+    { key: "workOrder", label: t("wo.open"), icon: "doc" as const, place: "send" as const, testID: "job-act-work-order" },
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)
@@ -361,6 +361,7 @@ export default function JobScreen() {
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "enRoute") enRoute();
+    else if (k === "workOrder") void workOrder();
     else if (k === "pay" && payTo) router.push(payTo as never);
     else if (k === "complete") complete();
     else if (k === "cancel") {
@@ -429,12 +430,7 @@ export default function JobScreen() {
   const figs = exact ? wholeFigures(exact) : null;
   const owedToClient = sumCents((db.creditNotes ?? []).filter((n) => n.jobId === j.id && n.status === "open").map(creditLeft));
   const e0 = estimates[0];
-  const workOrder = () => {
-    const w = workOrderData(db, j.id, { role: store.role, mode: store.mode, me: db.me });
-    if (!w) return;
-    const html = workOrderHtml(w, companyForPortal(db, store.companyName ?? APP_NAME), { lang });
-    return saveEstimatePdf(html, `${t("wo.title")} ${j.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
-  };
+  const workOrder = () => makeWorkOrder(j.id);
   const summary = (
     <HeadSummary
       testID="job-now"
