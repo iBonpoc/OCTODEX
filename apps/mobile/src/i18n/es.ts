@@ -6574,4 +6574,8 @@ export const es: Dict = {
   "row4317.ds.sample": "Kitchen faucet + garbage disposal",
   // #4369 (Лиды): new lead — state, ZIP, email
   "lead4369.zipBad": "ZIP: 5 dígitos, por ejemplo 91103",
+  // #4368 (Лиды): no source by default
+  "lead4368.noSource": "Sin fuente",
+  "lead4368.set": "Indicar",
+  "lead4368.noSourceShort": "Sin indicar",
 };

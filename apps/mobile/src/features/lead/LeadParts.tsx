@@ -346,9 +346,11 @@ export function LeadWho({ l, inFold }: { l: Lead; inFold?: boolean }) {
         />
         <GroupRow
           lead={{ icon: "star" }}
-          title={src?.name ?? "—"}
+          // #4368, rule 33 (DS §13.2): no source — what is wrong and the step right there («Указать» opens the source sheet)
+          title={src?.name ?? t("lead4368.noSource")}
           subtitle={src ? t(sourceKindLabel(src.kind)) : undefined}
           onPress={staff ? () => setEdit("source") : undefined}
+          verb={!src && staff ? { label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => setEdit("source"), testID: "lead-source-set" } : undefined}
           testID="lead-source-row"
         />
         {staff ? <GroupRow lead={{ icon: "wallet" }} title={t("lead.cost")} subtitle={t("lead.costHint")} value={money(l.costCents ?? 0)} onPress={() => setEdit("cost")} testID="lead-cost-row" /> : null}
