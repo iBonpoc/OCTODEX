@@ -1,4 +1,5 @@
 /** Цены модуля Gutters в прайсе компании (docs/specs/33-gutters-settings.md П22.10, M7d): поиск позиции, тестовые позиции без дублей, $ под рисунком. */
+import { founderCostCents } from "../src/modules/gutters/founderPrices";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -88,11 +89,12 @@ describe("поиск позиции", () => {
 
 describe("создать позиции сразу — тестовые цены, без дублей", () => {
   const rows = [...materialRows({}), ...laborRows()];
-  it("каждая — тестовая (placeholder), цена в целых центах из TEST_RATES, свойства детали", () => {
+  it("каждая — образец (placeholder), цена в целых центах из TEST_RATES, свойства детали; #4178: позиция из прайса основателя — его себестоимость, не образец", () => {
     const made = missingItems(C, rows, [], name);
     expect(made.length).toBe(rows.length);
     for (const it of made) {
-      expect(it.placeholder).toBe(true);
+      const founder = it.kind === "labor" ? undefined : founderCostCents(it.attributes ?? {}, it.unit);
+      expect(it.placeholder).toBe(founder === undefined);
       expect(Number.isSafeInteger(it.priceCents) && it.priceCents >= 0).toBe(true);
       expect(it.attributes && Object.keys(it.attributes).length).toBeTruthy();
     }
@@ -100,8 +102,9 @@ describe("создать позиции сразу — тестовые цены
     expect(inst).toMatchObject({ kind: "labor", unit: "ft", priceCents: TEST_RATES["labor.ft"] });
     expect(testPriceCents({ section: "nope" as never, unit: "ea" })).toBe(0);
     // a material opens in the core's editor with the same price (cost × no tax × no markup)
+    // #4178: the default gutter (5″ K .027 aluminum) — the founder's coil cost, 435 ÷ 2.6 rounded up; no tax, no markup (#2437)
     const gut = made.find((x) => x.attributes?.part === "gutter")!;
-    expect(gut).toMatchObject({ kind: "material", unit: "ft", priceCents: TEST_RATES["gutter.ft"], costCents: TEST_RATES["gutter.ft"], vendorTaxBps: 0, markupBps: 0 });
+    expect(gut).toMatchObject({ kind: "material", unit: "ft", priceCents: 168, costCents: 168, vendorTaxBps: 0, markupBps: 0, placeholder: false });
   });
   it("второе нажатие: всё найдено — ничего; найдено частично — только недостающие", () => {
     const made = missingItems(C, rows, [], name);
@@ -157,7 +160,8 @@ describe("$ под рисунком из прайса компании", () => {
     expect(r.totalCents).toBe(billed.reduce((s, l) => s + Math.round(Number(l.quantity) * 1234), 0));
   });
   it("позиции-образцы ($0) в прайсе: «нет цены», как в смете, без признака «тестовая» (#3344, #4133)", () => {
-    const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
+    // #4178: the items of the founder's list have a cost now — the samples alone, as they were before it
+    const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name).map((x) => (x.placeholder ? x : { ...x, priceCents: 0, costCents: 0, placeholder: true }));
     const r = measurementTotal(parts, made);
     // $0 samples are «нет цены» in the estimate — so in the card (#4133)
     expect(r.noPrice).toBeGreaterThan(0);

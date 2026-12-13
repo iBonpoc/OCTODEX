@@ -1,6 +1,6 @@
 /** #2997, спека 68 В8 (в): срок «Напомнить» у отправленной сметы — настройка компании remindDays, отсчёт от отправки */
 import { describe, expect, it } from "vitest";
-import { estimateRemind } from "../src/features/estimateRemind";
+import { estimateRemind, estimateWaitOf, lastEstimateReminder } from "../src/features/estimateRemind";
 
 const NOW = Date.parse("2026-11-27T20:00:00Z"); // noon in Los Angeles
 const LA = "America/Los_Angeles";
@@ -30,4 +30,19 @@ describe("estimateRemind (#2997, В8)", () => {
     // the same moment, another zone: the company's day decides
     expect(estimateRemind({ status: "sent", sentAt: "2026-11-28T07:00:00Z" }, 3, late, "UTC")?.days).toBe(0);
   });
+});
+
+describe("estimateWaitOf (#2802): counted from the last reminder of THIS estimate, else from the send", () => {
+  const st = { remindDays: 3, lostOrWaitDays: 14 };
+  const act = (estimateId: string, at: string) => ({ at, meta: { reminder: "1", estimateId } });
+  it("no reminder — from the send", () => expect(estimateWaitOf({ activities: [] }, { id: "e1", sentAt: ago(5) }, st)).toEqual({ since: ago(5), ...st }));
+  it("the last reminder of this estimate wins; another estimate's and an invoice's do not count", () => {
+    const db = { activities: [act("e1", ago(4)), act("e1", ago(1)), act("e2", ago(0)), { at: ago(0), meta: { reminder: "1", invoiceId: "i1" } }] };
+    expect(estimateWaitOf(db, { id: "e1", sentAt: ago(9) }, st).since).toBe(ago(1));
+    expect(lastEstimateReminder(db, "e1")).toBe(ago(1));
+  });
+  it("a reminder older than a later send does not move the count back", () =>
+    expect(estimateWaitOf({ activities: [act("e1", ago(6))] }, { id: "e1", sentAt: ago(2) }, st).since).toBe(ago(2)));
+  it("the company's days kept sane: remind ≥ 1, lost > remind", () =>
+    expect(estimateWaitOf({ activities: [] }, { id: "e1", sentAt: ago(1) }, { remindDays: 0, lostOrWaitDays: 0 })).toMatchObject({ remindDays: 1, lostOrWaitDays: 2 }));
 });

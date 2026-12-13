@@ -49,7 +49,12 @@ describe("строки сметы из замера", () => {
     expect(l!.source!.noPrice).toBeUndefined();
   });
   it("тестовая цена — пометка testPrice; тестовые $0 — «нет цены»; настоящие $0 компании — цена (ревью №2–3)", () => {
-    const made = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
+    // #4178: the items of the founder's list have a real cost — not a test price; the check below is of the samples alone
+    const made0 = missingItems(C, [...materialRows({}), ...laborRows()], [], name);
+    const withList = linesFromParts(parts, made0, name, uid);
+    expect(testPriceLines(withList).length).toBeGreaterThan(0);
+    expect(testPriceLines(withList).length).toBeLessThan(withList.length);
+    const made = made0.map((x) => (x.placeholder ? x : { ...x, priceCents: 0, costCents: 0, placeholder: true }));
     const lines = linesFromParts(parts, made, name, uid);
     expect(testPriceLines(lines).length).toBe(lines.length);
     const zero = lines.filter((l) => l.unitPriceCents === 0);

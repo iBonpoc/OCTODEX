@@ -5,7 +5,8 @@
  * Unit-tested in test/listSigns.test.ts: when each sign appears and when it goes away.
  */
 import { dayKeyIn, daysBetween, dueDayKey, getZone } from "./zone";
-import { timing } from "@octo/design-tokens";
+import type { EstimateWait } from "./estimateRemind";
+import { LEAD_SETTINGS_DEFAULT } from "./leadSettings";
 import type { DictKey } from "@/i18n";
 import type { DB, Estimate, Invoice, Lead, Visit } from "@/data/types";
 import { assigneesOf, isOpenVisit, lateKind, overlaps, type People } from "./schedule";
@@ -19,12 +20,21 @@ export interface Sign {
 const DAY = 86_400_000;
 const days = (iso: string, now: number) => Math.max(0, Math.floor((now - new Date(iso).getTime()) / DAY));
 
-/** Estimate sent and not answered: from estimateWarnDays (warn), from estimateBadDays (bad). Goes away when it is approved or declined. */
-export function estimateSigns(e: Pick<Estimate, "status" | "sentAt">, now = Date.now()): Sign[] {
+/**
+ * Estimate sent and not answered (#2802): from the company's `remindDays` (warn — time to remind), from `lostOrWaitDays` (bad); counted
+ * from the last reminder of this estimate, else from the send (`estimateWaitOf`). Without `w` — the defaults (3 / 14) from the send.
+ * Goes away when it is approved or declined. The same rule as «Требует внимания» (attention.ts) — a card and the list agree.
+ */
+export function estimateSigns(e: Pick<Estimate, "status" | "sentAt">, now = Date.now(), w?: EstimateWait, tz = getZone()): Sign[] {
   if (e.status !== "sent" || !e.sentAt) return [];
-  const d = days(e.sentAt, now);
-  if (d < timing.estimateWarnDays) return [];
-  return [{ key: "att.noReplyDays", params: { d }, tone: d >= timing.estimateBadDays ? "bad" : "warn" }];
+  const ww = w ?? { since: e.sentAt, remindDays: LEAD_SETTINGS_DEFAULT.remindDays, lostOrWaitDays: LEAD_SETTINGS_DEFAULT.lostOrWaitDays };
+  // #4312 (руководитель): days are the company's calendar days (not 24-hour periods, not UTC); the thresholds count from the last
+  // reminder (a reminder gives the client time again), the number «Без ответа N дн» from the send (how long the client has been silent)
+  const today = dayKeyIn(new Date(now).toISOString(), tz);
+  const since = (iso: string) => Math.max(0, daysBetween(dayKeyIn(iso, tz), today));
+  const waited = since(ww.since ?? e.sentAt);
+  if (waited < ww.remindDays) return [];
+  return [{ key: "att.noReplyDays", params: { d: since(e.sentAt) }, tone: waited >= ww.lostOrWaitDays ? "bad" : "warn" }];
 }
 
 /** Invoice with a balance: overdue N days (bad) after the due day; due today / tomorrow (warn). Goes away when fully paid. */
