@@ -609,7 +609,6 @@ export const ru = {
   "est.pdf.customer": "Клиент",
   "est.pdf.contractor": "Подрядчик",
   "est.pdf.forCompany": "от имени {company}",
-  "est.pdf.awaitingSignature": "Ждёт подписи",
   // РС-7b: what the client's document says about sections (PDF and the page /p/)
   "est.client.subtotal": "Итого: {title}",
   "est.client.other": "Прочее",
@@ -6543,6 +6542,7 @@ export const ru = {
   "est.pdf.and": "и",
   "est.pdf.depositDue": "Предоплата при подписании",
   "est.pdf.address": "Адрес работ",
+  "est.pdf.price": "Цена",
   "est.pdf.job": "Работа",
 } as const;
 

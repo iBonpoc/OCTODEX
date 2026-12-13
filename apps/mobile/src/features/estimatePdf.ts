@@ -90,10 +90,11 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
         ...(tot.discount ? [{ label: t("ue.discount"), value: `−${money(tot.discount)}` }] : []),
         ...(tot.tax ? [{ label: taxLabel, value: money(tot.tax) }] : []),
         { label: t("ue.total"), value: money(tot.total), kind: "tot" as const },
-        ...(tot.deposit ? [{ label: t("est.pdf.depositDue"), value: money(tot.deposit), kind: "mut" as const }] : []),
+        ...(tot.deposit ? [{ label: t("est.pdf.depositDue"), value: money(tot.deposit), kind: "due" as const }] : []),
       ]);
-      const head = unit ? [t("est.pdf.item"), t("ue.qty"), t("ue.price"), t("ue.total")] : [t("est.pdf.item"), t("ue.qty"), t("ue.total")];
-      return docSection(`${o.name}${o.recommended && options.length > 1 ? ` · ${t("ue.recommended")}` : ""}`) + docTable({ head, rows, right: cols - 1 }) + sums;
+      const head = unit ? [t("est.pdf.item"), t("ue.qty"), t("est.pdf.price"), t("ue.total")] : [t("est.pdf.item"), t("ue.qty"), t("ue.total")];
+      // the option's name only when there is a choice between options (one option: its name says nothing — design review)
+      return (options.length > 1 ? docSection(`${o.name}${o.recommended ? ` · ${t("ue.recommended")}` : ""}`) : "") + docTable({ head, rows, right: cols - 1 }) + sums;
     })
     .join("\n");
   const a = p.approval;
@@ -107,7 +108,7 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
     {
       label: t("est.pdf.customer"),
       svg: a?.signature ? sigSvg(a.signature) : undefined,
-      under: [a?.signerName ?? p.customer.name, a ? day(a.signedAt) : t("est.pdf.awaitingSignature")],
+      under: [a?.signerName ?? p.customer.name, a ? day(a.signedAt) : `${t("portal.date")}:`],
     },
     cs
       ? {
@@ -115,7 +116,7 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
           svg: cs.signature ? sigSvg(cs.signature) : undefined,
           under: [[cs.signerName, cs.signerTitle].filter(Boolean).join(", "), t("est.pdf.forCompany", { company }), cs.his ? t("est.pdf.his", { n: cs.his }) : undefined, day(cs.signedAt)],
         }
-      : { label: t("est.pdf.contractor"), under: [t("est.pdf.forCompany", { company }), t("est.pdf.awaitingSignature")] },
+      : { label: t("est.pdf.contractor"), under: [t("est.pdf.forCompany", { company }), `${t("portal.date")}:`] },
   ]);
   const how = (onSite: boolean) =>
     `${t("est.pdf.eSignature")}${onSite ? ` · ${a?.deviceUser ? t("est.pdf.onSiteDevice", { name: a.deviceUser }) : t("est.pdf.onSite")}` : ""}`;

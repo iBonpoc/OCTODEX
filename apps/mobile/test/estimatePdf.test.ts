@@ -129,7 +129,8 @@ describe("estimate PDF: in the client's language for every app language", () => 
     const html = estimateHtml(p, { lang: "es" });
     expect(html).toContain(word("es", "est.pdf.contractor"));
     expect(html).toContain(translate("es", "est.pdf.forCompany", { company: p.company.name }));
-    expect(html.split(word("es", "est.pdf.awaitingSignature")).length - 1).toBe(2);
+    // #4319 PR-3: on paper — a place to write the date by hand under each line, not «Awaiting signature»
+    expect(html.split(`>${word("es", "portal.date")}:<`).length - 1).toBe(2);
   });
 
   it("signed by the client: the signature record names the signer and the time", () => {
@@ -186,7 +187,7 @@ describe("estimate PDF: in the client's language for every app language", () => 
     expect(html).toContain(translate("es", "est.pdf.forCompany", { company: portalFromEstimate(db, signed, "Acme").company.name }));
     expect(html).toContain(translate("es", "est.pdf.his", { n: "HIS-77" }));
     expect(html).toContain("<path d=\"M2 2 L9 9\"");
-    expect(html.split(word("es", "est.pdf.awaitingSignature")).length - 1).toBe(0);
+    expect(html.split(`>${word("es", "portal.date")}:<`).length - 1).toBe(0);
     expect(html).toContain(`${word("es", "est.pdf.contractor")}: Sam Lee`);
   });
 
