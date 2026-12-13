@@ -62,7 +62,9 @@ exports.run = async (h) => {
   const debt = db.invoices.filter((i) => i.customerId === part.customerId).reduce((s, i) => s + owes(i), 0);
   h.expect(debt === 24200, `the client's debt is the partly paid invoice only (${money(debt)}): the overpayment takes nothing off it`);
   await h.go(`/client/${part.customerId}`);
-  await h.expectText(new RegExp(money(debt).replace(/[$,]/g, "\\$&")), `client: the debt is ${money(debt)}`);
+  // #4317 (founder 13.12, rule 31): the client's overview shows whole dollars — $242, not $242.00
+  const whole = `$${Math.round(debt / 100).toLocaleString("en-US")}`;
+  await h.expectText(new RegExp(`${whole.replace(/[$,]/g, "\\$&")}(?![.\\d])`), `client: the debt is ${whole}`);
 
   // the client page: the partly paid invoice shows what is left and the button pays exactly that; the overpaid one owes
   // nothing — «paid», its total, no button, never a negative sum

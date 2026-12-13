@@ -10,7 +10,7 @@ import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder } from "@octo/estimating-engine";
-import { CATALOG_MARKUP_MAX_BPS } from "@octo/estimating-engine";
+import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
@@ -377,6 +377,8 @@ interface StoreCtx {
   /** #2437: «the markup is the company's» for these materials (none given — every material with a cost and no markup) in
    *  one step; `n` — how many changed (0 — nothing to do, a no-op undo). Who sees our costs. No button yet (the founder) */
   applyCompanyMarkup: (ids?: ID[]) => { n: number; undo: Undo };
+  /** #2437 Б: the card's «как у компании / своя» of one material (`bps` — its own markup when `on` is false) */
+  setItemMarkupFromCompany: (id: ID, on: boolean, bps?: number) => Undo;
   /** #2437: the company's markup on materials, bps (owner, admin); every item «as the company» follows */
   setCompanyMaterialMarkup: (bps: number) => Undo;
   signVisit: (visitId: ID, path: string) => Undo;
@@ -2124,6 +2126,21 @@ export function StoreProvider({
         const undo = mutate("catalog.markupFromCompany", (d) => ({ ...d, catalog: d.catalog.map((it) => (set.has(it.id) ? withCompanyMarkup(it, bps) : it)) }),
           { k: "catalog.markupFromCompany", ids: [...set], on: true, markupBps: null, onlyWithoutMarkup: true });
         return { n: set.size, undo };
+      },
+      setItemMarkupFromCompany: (id, on, bps) => {
+        const d0 = dbRef.current;
+        const it0 = d0.catalog.find((x) => x.id === id);
+        if (!sees(d0) || !it0 || it0.kind !== "material") return noop;
+        const own = on ? 0 : bps ?? it0.markupBps ?? 0;
+        if (!on && (!Number.isInteger(own) || own < 0 || own > CATALOG_MARKUP_MAX_BPS)) return noop;
+        if (on ? !!it0.markupFromCompany : !it0.markupFromCompany && (it0.markupBps ?? 0) === own) return noop;
+        const next = (it: CatalogItem): CatalogItem => {
+          if (on) return withCompanyMarkup(it, companyMarkupBps(dbRef.current.company));
+          const { markupFromCompany: _drop, ...rest } = it;
+          return { ...rest, markupBps: own, ...(it.costCents !== undefined ? { priceCents: catalogPrice(it.costCents, it.vendorTaxBps ?? 0, own) } : {}) };
+        };
+        return mutate("catalog.markupFromCompany", (d) => ({ ...d, catalog: d.catalog.map((it) => (it.id === id ? next(it) : it)) }),
+          { k: "catalog.markupFromCompany", ids: [id], on, markupBps: on ? null : own });
       },
       setCompanyMaterialMarkup: (bps) => {
         const d0 = dbRef.current;

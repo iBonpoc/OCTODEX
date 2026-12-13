@@ -67,7 +67,8 @@ interface AuthCtx {
   signInPassword: (email: string, password: string) => Promise<string | null>;
   /** #1822: «Продолжить с Apple / Google» — null signed in; "cancel" / "redirect" / an error's text (cloud/socialAuth.ts) */
   signInSocial: (via: "apple" | "google") => Promise<SocialResult>;
-  createCompany: (name: string) => Promise<string | null>;
+  /** #2437 Б: `materialMarkupBps` — the owner's answer to «Ваша наценка на материалы» (written with the company) */
+  createCompany: (name: string, materialMarkupBps?: number) => Promise<string | null>;
   /** #1662: `wipeDrafts` — «Выйти и стереть» in the sign-out window (the person's estimate drafts go too); otherwise kept */
   signOut: (o?: { wipeDrafts?: boolean }) => Promise<void>;
   /** `prefer` (spec 42 §14, #1673): the company to open after this read — one just joined or created; ignored when the
@@ -488,7 +489,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return (e as Error).message;
         }
       },
-      createCompany: async (name) => {
+      createCompany: async (name, materialMarkupBps) => {
         // The DB trigger makes the creator the active owner and seeds standard lead sources. Since 7а-1 the server
         // refuses without the current consent («legal not accepted»): a tick still on the device goes first.
         if (legalRun.current) await legalRun.current;
@@ -496,6 +497,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase.from("companies").insert({ name }).select("id").maybeSingle();
         const id = (data as { id?: unknown } | null)?.id;
         if (!error) {
+          // #2437 Б (founder 13.12, #4343): the owner's own markup, before the company opens (the store reads it at once). The
+          // creator is the owner and sees our costs (company_cost_settings_insert). Not written (a network drop between the
+          // two calls) — the company has no number of its own: Настройки → Документы asks for it, nothing is lost
+          if (typeof id === "string" && materialMarkupBps !== undefined) {
+            const r = await supabase.from("company_cost_settings").upsert({ company_id: id, material_markup_bps: materialMarkupBps }, { onConflict: "company_id" });
+            if (r.error) console.warn("company markup not saved", r.error.code);
+          }
           await reloadMemberships(typeof id === "string" ? id : undefined, "created");
           // a new phone opens it too (accept_invitation writes it on the server itself; a created company does not)
           const uid = signedUid.current;
