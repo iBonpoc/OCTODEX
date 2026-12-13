@@ -1,0 +1,120 @@
+/**
+ * #4301 (founder 13.12: «я покупаю катушку — мне нужна общая длина, например 300 ft»; coil in feet, never pounds; the waste fixed): the
+ * Gutters lines of a job's supplier order — the engine's purchase parts on the estimate's own items, so they replace its gutter and
+ * downspout lines (the core's rule, draftsForJob); the client's estimate is not touched.
+ */
+import { describe, expect, it } from "vitest";
+import { computeGutterParts, type MeasurementInput } from "@octo/estimating-engine";
+import { draftsForJob } from "../src/features/purchaseOrders";
+import { linesFromParts } from "../src/modules/gutters/estimate";
+import { materialRows, missingItems, partName } from "../src/modules/gutters/prices";
+import { purchaseLinesOf } from "../src/modules/gutters/purchase";
+import { sampleJob } from "../src/modules/gutters/prices";
+import { toRulesOverride } from "../src/modules/gutters/settings";
+import { tFor } from "../src/i18n/translate";
+import type { DB } from "../src/data/types";
+
+const en = tFor("en");
+const name: Parameters<typeof missingItems>[3] = (p) => partName(en, p);
+const catalog = missingItems("co-4301", materialRows(undefined), [], name);
+
+/** the sample job's stock: two runs 34′ and 22′ round an outside corner, one downspout */
+function job(over: Partial<{ color2: string; seamless: boolean }> = {}): MeasurementInput {
+  const s = sampleJob(undefined);
+  const r0 = s.runs[0]!;
+  const runs = [
+    { ...r0, id: "r1", lengthIn: 408 },
+    { ...r0, id: "r2", lengthIn: 264, ...(over.color2 ? { color: over.color2 } : {}) },
+  ];
+  return { ...s, runs, downspouts: s.downspouts.slice(0, 1).map((d) => ({ ...d, runId: "r2" })) } as MeasurementInput;
+}
+const partsOf = (m: MeasurementInput, settings?: unknown) => computeGutterParts(m, toRulesOverride(settings)).parts;
+const itemOf = (id: string) => catalog.find((c) => c.id === id)!;
+
+describe("#4301: the supplier order's gutter lines", () => {
+  it("С1: the coil in feet — the drawn feet, the corner and the 10 ft waste, on the estimate's gutter item; the note names the runs", () => {
+    const m = job();
+    const parts = partsOf(m);
+    const coil = parts.find((p) => p.key.startsWith("coil."))!;
+    const lines = purchaseLinesOf(parts, m, catalog);
+    const est = linesFromParts(parts, catalog, name, () => "x");
+    const gutterLine = est.find((l) => l.catalogItemId && itemOf(l.catalogItemId).attributes?.part === "gutter")!;
+    const g = lines.find((l) => l.catalogItemId === gutterLine.catalogItemId)!;
+    expect(g, "the coil goes on the estimate's gutter item").toBeTruthy();
+    expect(Number(g.qty)).toBe(Number(coil.qty));
+    expect(Number(g.qty)).toBeGreaterThan(Number(gutterLine.quantity)); // 56 ft drawn → more (waste, corner)
+    expect(g.note).toMatch(/^Coil /);
+    expect(g.note).toContain("runs 34′ · 22′");
+    expect(g.note).toContain("waste 10′");
+    expect(g.note).not.toMatch(/lb/);
+  });
+
+  it("С1: in the order it REPLACES the estimate's 56 ft (one line of the item, the coil's feet)", () => {
+    const m = job();
+    const parts = partsOf(m);
+    const est = linesFromParts(parts, catalog, name, () => "x").map((l) => ({ ...l, group: l.group }));
+    const db = {
+      jobs: [{ id: "j1", estimateId: "e1" }],
+      estimates: [{ id: "e1", doc: { options: [{ id: "o1", lines: est }] } }],
+      catalog, jobLines: [], suppliers: [],
+    } as unknown as DB;
+    const lines = purchaseLinesOf(parts, m, catalog);
+    const all = draftsForJob(db, "j1", lines, false).flatMap((g) => g.lines);
+    const gutterId = lines.find((l) => /^Coil /.test(l.note ?? ""))!.catalogItemId;
+    const rows = all.filter((l) => l.catalogItemId === gutterId);
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0]!.bomQty ?? rows[0]!.qty)).toBe(Number(parts.find((p) => p.key.startsWith("coil."))!.qty));
+    expect(rows[0]!.note).toMatch(/runs 34′ · 22′/);
+  });
+
+  it("С2: two colours — two coil lines, each with its own 10 ft waste", () => {
+    const m = job({ color2: "brown" });
+    const parts = partsOf(m);
+    const coils = parts.filter((p) => p.key.startsWith("coil."));
+    expect(coils).toHaveLength(2);
+    const notes = purchaseLinesOf(parts, m, catalog).filter((l) => /^Coil /.test(l.note ?? "")).map((l) => l.note!);
+    expect(notes).toHaveLength(2);
+    expect(notes.every((n) => n.includes("waste 10′"))).toBe(true);
+    expect(notes.some((n) => n.includes("runs 34′") && !n.includes("22′"))).toBe(true);
+    expect(notes.some((n) => n.includes("runs 22′") && !n.includes("34′"))).toBe(true);
+  });
+
+  it("С3: sections (not seamless) — the count of 10′ sections, in the item's feet", () => {
+    const settings = { rules: { seamless: false } };
+    const m = job();
+    const parts = partsOf(m, settings);
+    const sec = parts.find((p) => p.key.startsWith("section."));
+    if (!sec) return expect.fail("the engine gives sections when not seamless");
+    const line = purchaseLinesOf(parts, m, catalog).find((l) => /sections/.test(l.note ?? ""))!;
+    expect(line).toBeTruthy();
+    expect(Number(line.qty)).toBe(Number(sec.qty) * 10);
+    expect(line.note).toContain(`10′ sections: ${sec.qty}`);
+  });
+
+  it("С4: the downspout — whole 10′ sticks in the estimate's downspout feet", () => {
+    const m = job();
+    const parts = partsOf(m);
+    const stick = parts.find((p) => p.key.startsWith("dsstick."))!;
+    const line = purchaseLinesOf(parts, m, catalog).find((l) => /pieces/.test(l.note ?? ""))!;
+    expect(line).toBeTruthy();
+    expect(Number(line.qty)).toBe(Number(stick.qty) * 10);
+    expect(itemOf(line.catalogItemId).attributes?.part).toBe("downspout");
+  });
+
+  it("С5: a part without an item in the price list is left out (rivets, screws, paint of this list)", () => {
+    const m = job();
+    const parts = partsOf(m);
+    const lines = purchaseLinesOf(parts, m, catalog);
+    expect(lines.every((l) => catalog.some((c) => c.id === l.catalogItemId))).toBe(true);
+    expect(purchaseLinesOf(parts, m, [])).toEqual([]);
+  });
+
+  it("С6: the client's estimate is not changed — no purchase part reaches it", () => {
+    const m = job();
+    const parts = partsOf(m);
+    const est = linesFromParts(parts, catalog, name, () => "x");
+    const gutter = est.find((l) => l.catalogItemId && itemOf(l.catalogItemId).attributes?.part === "gutter")!;
+    expect(Number(gutter.quantity)).toBe(56); // 34′ + 22′ as drawn
+    expect(est.some((l) => /^Coil /.test(l.name))).toBe(false);
+  });
+});
