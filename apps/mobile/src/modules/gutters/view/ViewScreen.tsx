@@ -308,15 +308,14 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       cur.n += 1;
       byKind.set(title, cur);
     }
-    [...byKind.values()].forEach((g, i) => rows.push({ key: `gutter-${i}`, title: g.title, sub: t("mod.gutters.view.houseGutters", { n: g.n }), qty: fmtLen(g.inches, fmt) }));
+    [...byKind.values()].forEach((g, i) => rows.push({ key: `gutter-${i}`, title: g.title, sub: t("mod.gutters.view.houseN", { n: g.n }), qty: fmtLen(g.inches, fmt) }));
     dsTotals(spec.ds).forEach((g, i) => {
       const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
-      rows.push({ key: `ds-${i}`, title: v.title, sub: t("mod.gutters.view.houseDs", { n: g.ns.length }), qty: fmtLen(g.lengthIn, fmt) });
+      rows.push({ key: `ds-${i}`, title: v.title, sub: t("mod.gutters.view.houseN", { n: g.ns.length }), qty: fmtLen(g.lengthIn, fmt) });
     });
     if (spec.corners.length) rows.push({ key: "corners", title: t("mod.gutters.view.corners"), qty: String(spec.corners.length) });
     return rows;
   })();
-  const drawingTitle = t("mod.gutters.view.drawingFold", { runs: spec.runs.length, len: fmtLen(spec.runs.reduce((a, r) => a + r.backIn, 0), fmt), ds: spec.ds.length, corners: spec.corners.length });
   /** «Открыть» — look first (#2157), «Отправить» — the file to send at once (a phone) */
   const pdf = (kind: "client" | "crew", how: "open" | "send" = "open") => {
     const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
@@ -369,7 +368,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // the drawing's checks (#3459)
   const priceTop = priceBanner && !(ask && (action.kind === "make" || action.kind === "update")) && !hints.length ? (
     priceBanner.tone === "warn" ? (
-      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.pr.open"), onPress: () => router.push("/module/gutters/prices" as Href) } : undefined} />
+      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) } : undefined} />
     ) : (
       <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
     )
@@ -405,13 +404,13 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {money$ && preview ? (
           <Card style={{ gap: space[1] }}>
             <View testID="view-total" style={{ gap: space[1] }}>
-              <T v="caption" tone="mut">{t(clientEst ? "mod.gutters.view.sumByPrices" : "mod.gutters.view.sumNoEst")}</T>
+              <T v="caption" tone="mut">{t("mod.gutters.view.sumByPrices")}</T>
               {shown!.kind === "sum" && !shown!.noPrice ? (
                 <T v="title" w="bold" tabular>{moneyWholeText(shown!.cents)}</T>
               ) : (
                 <View testID="view-total-noprice" style={{ gap: space[1] }}>
-                  <T v="body" w="semibold">{t("mod.gutters.view.sumNoPrice", { n: preview.noPrice })}</T>
-                  <T v="caption" tone="mut">{t(store.role === "tech" ? "mod.gutters.view.noPriceTech" : "mod.gutters.view.sumNoPriceHint")}</T>
+                  {/* the count is the banner's under «Сейчас» (DS Б9: one signal); here — why there is no sum */}
+                  <T v="body">{t(store.role === "tech" ? "mod.gutters.view.noPriceTech" : "mod.gutters.view.sumNoPriceHint")}</T>
                 </View>
               )}
             </View>
@@ -421,16 +420,6 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
               </View>
             ) : null}
           </Card>
-        ) : null}
-        {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
-            whole, to look at only: no gestures, nothing to tap */}
-        {drawing.runs.length ? (
-          <Collapsible testID="view-drawing-fold" title={drawingTitle} open={drawingOpen} onToggle={setDrawingOpen}>
-            {/* the sheet is built for the width it gets (measured once open) */}
-            <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
-              {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
-            </View>
-          </Collapsible>
         ) : null}
         {!drawing.runs.length ? (
           <View testID="view-empty"><T tone="mut">{t("mod.gutters.view.empty")}</T></View>
@@ -534,6 +523,17 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
               ))}
             </ListGroup>
           </View>
+        ) : null}
+
+        {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
+            whole, to look at only: no gestures, nothing to tap */}
+        {drawing.runs.length ? (
+          <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
+            {/* the sheet is built for the width it gets (measured once open) */}
+            <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+              {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
+            </View>
+          </Collapsible>
         ) : null}
 
         {/* the estimates of this measurement (#707): compact cards */}

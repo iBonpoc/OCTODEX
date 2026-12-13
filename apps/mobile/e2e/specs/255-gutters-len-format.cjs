@@ -76,9 +76,9 @@ exports.run = async (h) => {
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] line:not([id^=halo])').length >= 2, null, { timeout: 8000 });
   await tid("draw-done").waitFor({ timeout: 8000 });
   await openView(p);
-  // #4331: the drawing is folded to one line — its length in mm too; opened, the sheet
+  // #4331: the drawing is folded to «Чертёж» (design review: no numbers that repeat «Что на доме»); opened, the sheet
   const fold = await tid("view-drawing-fold").innerText();
-  h.expect(/\d+ mm/.test(fold) && !/′/.test(fold), "the folded drawing's line in mm: " + fold);
+  h.expect(!/′/.test(fold), "the folded drawing's line has no feet: " + fold);
   await openDrawing(p);
   const mm = await sheetText();
   h.expect(/\d+ mm/.test(mm) && !/\d′/.test(mm), "the sheet: lengths in mm, no feet: " + mm.slice(0, 80));

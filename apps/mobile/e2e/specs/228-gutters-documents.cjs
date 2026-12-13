@@ -96,7 +96,7 @@ exports.run = async (h) => {
   h.expect((await tid("view-photos").count()) === 1, "the photos");
   await showSection(p, "view-house"); // #4331: the drawing (folded) and «Что на доме» on «Обзор»
   await tid("view-house-gutter-0").waitFor({ timeout: 5000 });
-  h.expect(/gutters: 2/.test(await text("view-house-gutter-0")) && (await tid("view-house-ds-0").count()) === 1 && (await tid("view-house-corners").count()) === 1, `#4331 «Что на доме»: the gutters, the downspout, the corner (${await text("view-house")})`);
+  h.expect(/2 шт/.test(await text("view-house-gutter-0")) && (await tid("view-house-ds-0").count()) === 1 && (await tid("view-house-corners").count()) === 1, `#4331 «Что на доме»: the gutters, the downspout, the corner (${await text("view-house")})`);
   h.expect((await p.getByTestId("view-details").count()) === 0 && (await p.getByTestId("view-parts").count()) === 0, "#4331 no «Подробно», no parts list on the card");
   // #3028: on its own screen the documents are a section of their own («Сметы»); two columns are the 1280 panel's (below)
   h.expect((await tid("view-drawing-fold").count()) === 1, "the drawing on «Обзор», folded (#4331)");
