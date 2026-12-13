@@ -51,6 +51,7 @@ exports.run = async (h) => {
   await p.waitForURL(/\/lead\/(?!new)/, { timeout: 8000 });
   const omar = await leadNamed("Omar Reyes");
   h.expect(!!omar && !omar.email, "a lead without an email");
+  h.expect(!omar.state, `no street, city or ZIP: the default state alone is not kept as an address (${omar.state})`);
   await vis("lead-missing-email").waitFor({ timeout: 8000 });
   await vis("lead-missing-email").getByRole("button").first().click();
   await p.waitForFunction(() => {
