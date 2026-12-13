@@ -193,8 +193,8 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   ) : undefined;
   const moreList = [
     ...(canRemind && second?.testID !== "invoice-remind-main" && main?.testID !== "invoice-remind-main" ? [{ key: "remind", label: t("mny.remind"), icon: "bell" as const, place: "send" as const, testID: "invoice-remind" }] : []),
-    ...(balance > 0 && sendSms && step !== "send" ? [{ key: "sms", label: t("ue.sendSms"), icon: "sms" as const, place: "send" as const, testID: "invoice-act-sms" }] : []),
-    ...(balance > 0 && sendEmail ? [{ key: "email", label: t("ue.sendEmail"), icon: "mail" as const, place: "send" as const, testID: "invoice-act-email" }] : []),
+    ...(balance > 0 && sendSms && step !== "send" ? [{ key: "sms", label: t("inv.act.sendSms"), icon: "sms" as const, place: "send" as const, testID: "invoice-act-sms" }] : []),
+    ...(balance > 0 && sendEmail ? [{ key: "email", label: t("inv.act.sendEmail"), icon: "mail" as const, place: "send" as const, testID: "invoice-act-email" }] : []),
     ...(link ? [{ key: "link", label: t("ue.copyLink"), icon: "link" as const, place: "send" as const, testID: "invoice-act-copy" }] : []),
     // #4093 п.б (founder 11.12): the PDF is the summary's round «PDF», not in «⋯»
     ...(voiding.item ? [voiding.item] : []),
