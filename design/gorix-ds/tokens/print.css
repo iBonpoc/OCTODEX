@@ -20,6 +20,30 @@
   --print-contract-heading:10;
   --print-contract-notice:12;
 
+  /* Блоки документа (#4319, один шаблон на все документы): одинаковы во всех трёх видах. pt; линия — px; итоги — % ширины;
+     отступ вложенной строки и верх группы — в отступах строки вида. */
+  --print-block-head-gap:12;
+  --print-block-head-pad:8;
+  --print-block-logo-gap:10;
+  --print-block-title-gap:4;
+  --print-block-heading-gap:4;
+  --print-block-band-gap:6;
+  --print-block-cell-gap:8;
+  --print-block-indent-rows:4;
+  --print-block-group-rows:2;
+  --print-block-sums-w:50;
+  --print-block-sums-top:6;
+  --print-block-sums-pad:2;
+  --print-block-tot-pad:4;
+  --print-block-note-top:10;
+  --print-block-card-gap:8;
+  --print-block-card-pad:8;
+  --print-block-card-radius:4;
+  --print-block-sig-gap:24;
+  --print-block-sig-line:40;
+  --print-block-foot-reserve:18;
+  --print-block-rule-w:1;
+
   /* Классический: логотип слева, тонкая линия под шапкой */
   --print-classic-fs-title:18;
   --print-classic-fs-heading:11;
