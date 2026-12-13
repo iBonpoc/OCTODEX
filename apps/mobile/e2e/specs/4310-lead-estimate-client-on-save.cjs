@@ -3,9 +3,12 @@
  * lead still has no client; «Готово» makes the prospect client + property (S3) with the estimate; one «Вернуть» on the
  * toast takes both back. Both sides of the handoff (the lead's card, the saved data) are checked.
  */
+const { objSection } = require("../objectScreen.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const line = require("../estimateLine.cjs");
+  await h.go("/today");
   const db0 = await h.db();
   const lead = db0.leads.find((l) => !l.customerId && !["won", "lost"].includes(l.status));
   h.expect(!!lead, "a lead without a client in the demo");
@@ -17,9 +20,10 @@ exports.run = async (h) => {
 
   // opened and left without a line: nothing made
   await h.go(`/lead/${lead.id}`);
+  await objSection(p, "lead-screen", "estimates");
   await p.getByTestId("lead-new-estimate").locator("visible=true").first().click();
   await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
-  await p.getByTestId("ue-save").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByTestId("est-add-new").locator("visible=true").first().waitFor({ timeout: 8000 });
   await h.expectText(new RegExp(lead.name), "the builder shows the lead's name as the client");
   let s = await state();
   h.expect(!s.client && s.customers === n.customers && s.properties === n.properties, `opening the builder made no client (${JSON.stringify(s)})`);
@@ -27,9 +31,27 @@ exports.run = async (h) => {
   s = await state();
   h.expect(!s.client && s.customers === n.customers, "left: still no client");
 
-  // «Готово»: the client and the estimate together
+  // a draft (a line, left): still no client; back — it goes on with the lead's client; «Начать заново» keeps that client
+  await objSection(p, "lead-screen", "estimates");
   await p.getByTestId("lead-new-estimate").locator("visible=true").first().click();
   await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
+  await line.addCustom(h, "Gutter cleaning", "250");
+  await p.waitForTimeout(400); // the draft is written
+  await h.go(`/lead/${lead.id}`);
+  s = await state();
+  h.expect(!s.client && s.customers === n.customers, "a draft left: still no client");
+  await objSection(p, "lead-screen", "estimates");
+  await p.getByTestId("lead-new-estimate").locator("visible=true").first().click();
+  await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
+  await p.getByTestId("est-draft-restart").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("est-draft-ask").waitFor({ timeout: 5000 });
+  await p.getByTestId("est-draft-delete").getByRole("button").click();
+  await p.getByTestId("est-draft-ask").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => !document.querySelector('[data-testid="est-draft-restart"]'), null, { timeout: 5000 });
+  await h.expectText(new RegExp(lead.name), "«Начать заново»: the lead's client stays in the builder");
+  h.expect((await p.getByText("Выберите клиента", { exact: true }).locator("visible=true").count()) === 0, "«Начать заново»: no «Выберите клиента»");
+
+  // «Готово»: the client and the estimate together
   await line.addCustom(h, "Gutter cleaning", "250");
   await p.getByTestId("ue-save").locator("visible=true").first().click();
   await p.waitForFunction((lid) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.leadId === lid && e.doc), lead.id, { timeout: 8000 });

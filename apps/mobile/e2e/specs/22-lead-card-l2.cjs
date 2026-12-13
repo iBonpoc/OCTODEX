@@ -33,7 +33,7 @@ exports.run = async (h) => {
   await objSection(p, "lead-screen", "estimates");
   await tid("lead-new-estimate").click();
   await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
-  await p.getByTestId("ue-save").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await p.getByTestId("est-add-new").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect(!(await lead("Tom Becker")).customerId, "#1112: opening the builder made no client");
   await require("../estimateLine.cjs").addCustom(h, "Gutter cleaning", "250");
   await p.getByTestId("ue-save").locator("visible=true").first().click();

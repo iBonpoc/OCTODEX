@@ -250,7 +250,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const restart = () => {
     setAskRestart(false);
     const fromHere = fromTpl ? (JSON.parse(JSON.stringify(fromTpl.doc)) as EstimateDoc) : newDoc(db.company?.estimate.depositBps);
-    const fresh = { estimateId, customerId: params.customerId, propertyId: params.propertyId, title: given?.name ?? "", doc: withNewTerms(fromHere, params.customerId), templateId: given?.id, checkPrice: fromTpl?.checkPrice ?? [] };
+    // #1112: a lead's builder starts again on the lead's client to be (the address has only the lead)
+    const fresh = { estimateId, customerId: params.customerId ?? leadPlan?.customerId, propertyId: params.propertyId ?? leadPlan?.propertyId, title: given?.name ?? "", doc: withNewTerms(fromHere, params.customerId), templateId: given?.id, checkPrice: fromTpl?.checkPrice ?? [] };
     setDraft(undefined);
     setOpened({ snapshot: draftSnapshot(fresh), restored: false });
     setDoc(fresh.doc);
@@ -780,7 +781,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // one rule with the card, /p/ and the PDF: a signature on it, or a status after signing (review of #1376)
   const signed = isSignedEstimate(existing);
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);
-  const mayHere = !!existing || canMakeEstimateAt(db, { role: store.role, mode: store.mode, me: db.me }, property?.id);
+  // #1112: the lead's client to be — as it will be at «Готово» (the lead points at its property: a tech's visit of the lead counts)
+  const hereDb = pendingLead && params.leadId ? { ...db, leads: db.leads.map((l) => (l.id === params.leadId ? { ...l, propertyId: pendingLead.propertyId } : l)) } : db;
+  const mayHere = !!existing || canMakeEstimateAt(hereDb, { role: store.role, mode: store.mode, me: db.me }, property?.id);
   const ok = !!customer && !!property && hasContent(doc);
   /** what a press of «Сохранить» found missing (shown under it, the page scrolls there) and the nudge for the scroll */
   const [missing, setMissing] = useState<null | "client" | "lines">(null);

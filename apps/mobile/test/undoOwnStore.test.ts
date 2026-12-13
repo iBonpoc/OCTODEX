@@ -648,6 +648,20 @@ describe("unit:undoOwnStore — the demo: what an action adds is what the store 
     expect(d().estimates.length).toBe(n.estimates);
     expect(d().leads.find((l) => l.id === lead.id)!.customerId).toBeUndefined();
   });
+  it("#1112: the lead got a client meanwhile (booked, converted on another phone): the save takes that client, nothing made, nothing to undo", async () => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const lead = d().leads.find((l) => !l.customerId && l.status !== "won")!;
+    const plan = call(r, "leadEstimatePlan", lead.id) as { customerId: string; propertyId: string };
+    const first = call(r, "leadEstimateTarget", lead.id) as { customerId: string };
+    await settle();
+    const n = d().customers.length;
+    const t = call(r, "leadEstimateTarget", lead.id, { customerId: plan.customerId, propertyId: plan.propertyId }) as { customerId: string; undo: unknown };
+    await settle();
+    expect(t.customerId).toBe(first.customerId);
+    expect(t.customerId).not.toBe(plan.customerId);
+    expect(d().customers.length).toBe(n);
+  });
   it("#1112: a lead with a client — the plan is that client, nothing pending", async () => {
     const r = await demo();
     const d = () => valueOf(r).db;
