@@ -13,6 +13,7 @@
  */
 import { bendOf, computeGutterParts, DEFAULT_GUTTER_RULES, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
+import type { GuardedUndo } from "@/data/undo";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
@@ -333,8 +334,8 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
       kind: part.kind === "labor" ? "labor" : "material",
       name: name(plain ?? part).slice(0, 200),
       unit: part.unit,
-      // #4178: the founder's price list is the starting COST (no supplier tax — its prices are final; markup 0 until the company's default,
-      // #2437): the client's price is that cost; an item with no row keeps the sample price, marked as one
+      // #4178: the founder's price list is the starting COST (no supplier tax — its prices are final); made with markup 0, then put on the
+      // company's markup by `makeItems` (#4376, #2437); an item with no row keeps the sample price, marked as one
       priceCents: founder ?? testPriceCents(part),
       // a material's price is cost × tax × markup in the core's editor (catalog/[id]): cost = the price, no tax, no markup
       ...(part.kind === "labor" ? {} : { costCents: founder ?? testPriceCents(part), vendorTaxBps: 0, markupBps: 0 }),
@@ -601,4 +602,29 @@ export function partQty(t: (key: DictKey, params?: Record<string, string | numbe
   const u = t(uk) === uk ? p.unit : t(uk);
   if (p.unit === "ft") return fmtLen(n * 12, fmt);
   return `${Math.round(n * 100) / 100} ${u}`;
+}
+
+/* ---------- #4376 (К1, #4370 а): the items made carry the company's markup ---------- */
+
+/** what `makeItems` needs of the store (the core's actions; a test gives its own) */
+export interface MakeItemsStore {
+  saveCatalogItems: (items: CatalogItem[], opts?: { onlyNew?: boolean }) => GuardedUndo;
+  applyCompanyMarkup: (ids?: string[]) => { n: number; undo: GuardedUndo };
+  undoTogether: (undos: readonly (GuardedUndo | null | undefined)[]) => GuardedUndo;
+}
+
+/**
+ * Makes the module's missing items (only the new ones — onlyNew) and puts the materials among them on the company's markup
+ * («как у компании», #2437; 15 % unless the company set its own): before, they were made with markup 0 and the client's price
+ * was the cost — no profit (the founder's estimate of 13.12, #4370 п.4: «$1.68» was the price list's cost). One «Вернуть» for
+ * both. The store's own rule decides what changes (a material with a cost, no markup of its own, and only who sees our costs):
+ * a tech, or an item already there, keeps what it has. Labor is never marked up.
+ */
+export function makeItems(store: MakeItemsStore, items: CatalogItem[]): GuardedUndo {
+  const made = store.saveCatalogItems(items, { onlyNew: true });
+  const ids = items.filter((it) => it.kind === "material").map((it) => it.id);
+  if (!ids.length) return made;
+  const mk = store.applyCompanyMarkup(ids);
+  // nothing marked up (no right to our costs, nothing new): its undo is no store's — the making's own «Вернуть» alone
+  return mk.n ? store.undoTogether([made, mk.undo]) : made;
 }

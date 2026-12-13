@@ -89,7 +89,7 @@ exports.run = async (h) => {
   // #4178: the founder's list is the starting cost — those items are not samples (the default gutter 435¢ ÷ 2.6 ↑ = $1.68/ft, markup 0);
   // the rest stay samples (rule 9)
   const gut = made.find((x) => x.attributes && x.attributes.part === "gutter" && x.attributes.size === "5" && x.attributes.gauge === ".027");
-  h.expect(gut && gut.placeholder === false && gut.costCents === 168 && gut.priceCents === 168 && (gut.markupBps || 0) === 0, `#4178: the default gutter at the founder's cost (${gut && [gut.costCents, gut.priceCents, gut.placeholder]})`);
+  h.expect(gut && gut.placeholder === false && gut.costCents === 168 && gut.markupFromCompany === true && gut.markupBps === 1500 && gut.priceCents === 193, `#4178 + #4376: the default gutter at the founder's cost, the price with the company's 15 % (${gut && [gut.costCents, gut.priceCents, gut.markupBps, gut.placeholder]})`);
   h.expect(made.every((x) => x.placeholder === true || (x.placeholder === false && x.costCents > 0)), "every made item is a sample or the founder's cost");
   await pressUndo(p);
   await waitFor(async () => (await gutterItems()).length === before, "«Отменить»: the made items are gone");

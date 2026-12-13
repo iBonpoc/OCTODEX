@@ -60,7 +60,8 @@ exports.run = async (h) => {
   await tid(`gpr-test-${mat2}`).click();
   await tid("qp-sheet").waitFor({ timeout: 5000 });
   h.expect((await tid("qp-test").count()) === 0, "no sample-price note in the sheet (#1873)");
-  await tid("qp-nomarkup").waitFor({ timeout: 3000 });
+  // #4376: a made item is on the company's markup — no «без наценки» warning (it was made at markup 0 before)
+  h.expect((await tid("qp-nomarkup").count()) === 0, "a made item has the company's markup: no «без наценки» warning");
   await h.shot("sheet");
   await tid("qp-save").getByRole("button").click();
   await sheetGone(p);
