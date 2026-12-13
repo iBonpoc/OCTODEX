@@ -102,7 +102,7 @@ exports.run = async (h) => {
   // from 820 a button beside the words; on the phone's compact line the banner itself is the button
   if (await tid("module-gutters-banner-action").count()) await tid("module-gutters-banner-action").getByRole("button").click();
   else await tid("module-gutters-banner").click();
-  await p.waitForFunction(() => window.__opened.length > 0, null, { timeout: 3000 }).catch(() => {});
+  await p.waitForFunction(() => window.__opened.length > 0, null, { timeout: 3000 });
   const mail = await p.evaluate(() => window.__opened[0] || "");
   h.expect(/^mailto:hello@gorix\.app\?subject=/.test(mail) && /Gutters/.test(decodeURIComponent(mail)) && /ID/.test(decodeURIComponent(mail)), `a letter to support with the module and the company (${mail})`);
   h.expect((await tid("module-gutters-enable").count()) === 0, "no new trial");
