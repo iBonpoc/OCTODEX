@@ -1,7 +1,7 @@
 /**
  * What «Компания → Модули» shows for one module (docs/specs/33-gutters-module.md П15.4 C2b): the status chip (icon + word,
  * rule 2) and the one main action. Founder О1–О2: «Подключить» the first time starts the 7-day trial; after it «Подключить»
- * is a payment — step «Оплаты», not yet: the button is off with «Оплата — скоро».
+ * is a payment — step «Оплаты», not yet: no button, the banner says «Написать нам» (#2166).
  */
 import type { StatusName } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
