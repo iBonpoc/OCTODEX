@@ -107,7 +107,7 @@ begin
   perform set_config('app.cost_list_follows', '', true);
 
   -- the costs: only for who sees costs (anyone else: left out, the estimate itself is saved — as before)
-  if jsonb_array_length(v_costs) > 0 and app.can_view_costs(v_company) then
+  if jsonb_array_length(v_costs) > 0 and v_costs_seen then
     -- #1926 PR 2/4: a cost may carry its exact value (unit_cost_millicents, a new build); it wins over the cents sent
     -- with it (the mirror follows, t08). An old build sends the cents only. A row already there (a cost restored for this
     -- line, t95): the exact value sent replaces it, the cents alone change it only when they differ (t08 — an echo of
