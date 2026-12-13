@@ -59,7 +59,7 @@ import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB } from "../src/data/types";
-import { companyMarkupBps, followCompanyMarkup, markupCandidates, withCompanyMarkup } from "../src/data/companyMarkup";
+import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "../src/data/companyMarkup";
 
 type Value = {
   db: DB;
@@ -121,6 +121,12 @@ describe("unit:companyMarkup — the rules", () => {
     expect(withCompanyMarkup(ITEMS[0]!, 1500)).toMatchObject({ markupFromCompany: true, markupBps: 1500, priceCents: 1150 });
     expect(withCompanyMarkup(ITEMS[2]!, 1500)).toBe(ITEMS[2]);
   });
+  it("a card save with another markup than the company's drops the flag (as the server's t14); an echo keeps it", () => {
+    const flagged = withCompanyMarkup(ITEMS[0]!, 1500);
+    expect(ownMarkupOnSave(flagged, { ...flagged, markupBps: 3000 }, 1500).markupFromCompany).toBeUndefined();
+    expect(ownMarkupOnSave(flagged, { ...flagged, name: "Coil 2" }, 1500).markupFromCompany).toBe(true);
+    expect(ownMarkupOnSave(flagged, { ...flagged, markupBps: 2000 }, 2000).markupFromCompany).toBe(true);
+  });
   it("the number changes: only items «as the company» follow", () => {
     const after = followCompanyMarkup([withCompanyMarkup(ITEMS[0]!, 1500), ITEMS[1]!], 2000);
     expect(after.map((x) => x.priceCents)).toEqual([1200, 1100]);
@@ -146,7 +152,7 @@ describe("unit:companyMarkup — the store", () => {
     valueOf(r).applyCompanyMarkup();
     await settle();
     await tick();
-    expect(server.sends.map((s) => s.op)).toEqual([{ k: "catalog.markupFromCompany", ids: [BARE], on: true, markupBps: null }]);
+    expect(server.sends.map((s) => s.op)).toEqual([{ k: "catalog.markupFromCompany", ids: [BARE], on: true, markupBps: null, onlyWithoutMarkup: true }]);
   });
   it("nothing to apply, or no right to our costs: nothing changes", async () => {
     const r = await signedIn({ costsVisible: false });

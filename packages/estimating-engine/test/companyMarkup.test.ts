@@ -8,6 +8,9 @@ describe("effectiveMarkupBps — the company's markup", () => {
     expect(DEFAULT_COMPANY_MATERIAL_MARKUP_BPS).toBe(1500);
     expect(effectiveMarkupBps({ kind: "material", markupFromCompany: true })).toBe(1500);
   });
+  it("an item of unknown kind is not a material: no company markup", () => {
+    expect(effectiveMarkupBps({ kind: "", markupFromCompany: true, markupBps: 300 }, 1500)).toBe(300);
+  });
   it("a material «as the company» takes the company's number, whatever it holds", () => {
     expect(effectiveMarkupBps({ kind: "material", markupFromCompany: true, markupBps: 9000 }, 2000)).toBe(2000);
     expect(catalogPrice(1000, 0, effectiveMarkupBps({ kind: "material", markupFromCompany: true }, 1500))).toBe(1150);

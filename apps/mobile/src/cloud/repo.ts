@@ -231,7 +231,12 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       // failure fails the load (orNoTable)
       // #2437: markup_from_company is new — a server before the migration is read without it
       every<Row>("catalog_item_costs", "item_id, unit_cost_cents, vendor_tax_bps, markup_bps, markup_from_company", key("item_id"))
-        .catch(() => every<Row>("catalog_item_costs", "item_id, unit_cost_cents, vendor_tax_bps, markup_bps", key("item_id")))
+        .catch((e: unknown) => {
+          // only «no such column» (42703, PGRST204): any other failure fails the load as before — never items read as «own»
+          const code = (e as { code?: string } | null)?.code;
+          if (code !== "42703" && code !== "PGRST204") throw e;
+          return every<Row>("catalog_item_costs", "item_id, unit_cost_cents, vendor_tax_bps, markup_bps", key("item_id"));
+        })
         .catch(orNoTable),
       every<Row>("estimate_version_costs", "version_id, margin_pct", key("version_id")).catch(orNoTable),
     ]);

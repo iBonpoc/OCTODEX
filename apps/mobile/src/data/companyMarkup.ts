@@ -28,6 +28,16 @@ export function withCompanyMarkup(it: CatalogItem, bps: number): CatalogItem {
   };
 }
 
+/**
+ * A save of the card that keeps the flag but changes the markup to another number than the company's: the item's own
+ * markup from now on — the server does the same (t14), the phone must not keep a flag the server dropped (code review п.5)
+ */
+export function ownMarkupOnSave(prev: CatalogItem | undefined, it: CatalogItem, bps: number): CatalogItem {
+  if (!prev?.markupFromCompany || !it.markupFromCompany || it.markupBps === prev.markupBps || it.markupBps === bps) return it;
+  const { markupFromCompany: _drop, ...own } = it;
+  return own;
+}
+
 /** the catalog after the company's number changed: every item «as the company» follows, the rest stay */
 export const followCompanyMarkup = (catalog: readonly CatalogItem[], bps: number): CatalogItem[] =>
   catalog.map((it) => (it.markupFromCompany ? withCompanyMarkup(it, bps) : it));

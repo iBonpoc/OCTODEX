@@ -271,10 +271,10 @@ export const DEFAULT_COMPANY_MATERIAL_MARKUP_BPS = 1500;
  * the same rule (migration 20261118050000, t14: markup_bps of a row «as the company» is the company's number).
  */
 export function effectiveMarkupBps(
-  item: { kind?: string; markupBps?: number | null; markupFromCompany?: boolean },
+  item: { kind: string; markupBps?: number | null; markupFromCompany?: boolean },
   companyMarkupBps: number = DEFAULT_COMPANY_MATERIAL_MARKUP_BPS,
 ): number {
-  if (item.markupFromCompany && (item.kind === undefined || item.kind === "material")) return companyMarkupBps;
+  if (item.markupFromCompany && item.kind === "material") return companyMarkupBps;
   return item.markupBps ?? 0;
 }
 

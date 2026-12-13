@@ -11,7 +11,7 @@ import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder } from "@octo/estimating-engine";
 import { CATALOG_MARKUP_MAX_BPS } from "@octo/estimating-engine";
-import { companyMarkupBps, followCompanyMarkup, markupCandidates, withCompanyMarkup } from "@/data/companyMarkup";
+import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
 import { motion } from "@octo/design-tokens";
@@ -2087,7 +2087,7 @@ export function StoreProvider({
         const bps = companyMarkupBps(d0.company);
         const set = new Set(todo.map((it) => it.id));
         const undo = mutate("catalog.markupFromCompany", (d) => ({ ...d, catalog: d.catalog.map((it) => (set.has(it.id) ? withCompanyMarkup(it, bps) : it)) }),
-          { k: "catalog.markupFromCompany", ids: [...set], on: true, markupBps: null });
+          { k: "catalog.markupFromCompany", ids: [...set], on: true, markupBps: null, onlyWithoutMarkup: true });
         return { n: set.size, undo };
       },
       setCompanyMaterialMarkup: (bps) => {
@@ -3246,7 +3246,8 @@ export function StoreProvider({
       saveCatalogItem: (it0) => {
         const prev = dbRef.current.catalog.find((x) => x.id === it0.id);
         // РС-10: the link, the barcode and the direction as the server will keep them (the phone and the server the same)
-        const it1 = cleanCardFields(cleanSupplierLink(cleanCatalogItem(it0)), prev, dbRef.current);
+        // #2437: another markup than the company's on an item «as the company» — its own from now on (the server's t14)
+        const it1 = ownMarkupOnSave(prev, cleanCardFields(cleanSupplierLink(cleanCatalogItem(it0)), prev, dbRef.current), companyMarkupBps(dbRef.current.company));
         // #1807 (53-0б-2): a material whose price the server counts from a cost this person does not see keeps its price and
         // its kind, from any caller (the server would keep its own; the phone must not show another one meanwhile)
         const locked = !sees() && prev?.kind === "material" && !!prev.priceFromCost;

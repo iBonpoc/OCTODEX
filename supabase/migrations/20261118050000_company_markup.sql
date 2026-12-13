@@ -92,12 +92,22 @@ begin
   if tg_op = 'UPDATE' and new.material_markup_bps is not distinct from old.material_markup_bps then
     return null;
   end if;
+  -- one lock per company, shared with catalog_set_markup_from_company: a material turned «as the company» at the same time
+  -- either waits for the new number or is seen by the update below — never left at the old number (security check, п.1)
+  perform pg_advisory_xact_lock(hashtextextended('company_markup:' || new.company_id::text, 0));
   -- the items first, in one order (id) — as catalog_set_item_costs and the group price lock them — then their costs
   -- (t32 updates the item): a card saved at the same time waits, never deadlocks
+  -- …with their whole price groups (t98 spreads the markup there): the same set catalog_set_group_price locks, so the two
+  -- never hold each other's half (code review п.3)
   perform 1 from public.catalog_items i
-    join public.catalog_item_costs c on c.item_id = i.id and c.company_id = i.company_id
-   where i.company_id = new.company_id and c.markup_from_company
-     and c.markup_bps is distinct from new.material_markup_bps
+   where i.company_id = new.company_id and i.deleted_at is null
+     and (i.id in (select c.item_id from public.catalog_item_costs c
+                    where c.company_id = new.company_id and c.markup_from_company and c.markup_bps is distinct from new.material_markup_bps)
+          or app.price_group(i.attributes) in (select app.price_group(x.attributes) from public.catalog_items x
+                                                 join public.catalog_item_costs c on c.item_id = x.id and c.company_id = x.company_id
+                                                where x.company_id = new.company_id and c.markup_from_company
+                                                  and c.markup_bps is distinct from new.material_markup_bps
+                                                  and app.price_group(x.attributes) is not null))
    order by i.id for update of i;
   update public.catalog_item_costs c
      set markup_bps = new.material_markup_bps
@@ -113,8 +123,12 @@ create trigger t32_company_markup_follow after insert or update of material_mark
 -- ---- «as the company» on or off for N materials --------------------------------------------------------------------
 -- p_on true: the company's number from now on (a material without a cost row gets one: its price follows once it has a
 -- cost). p_on false: its own markup p_markup_bps (null = no markup) — the card's «own», the undo of «apply to N».
--- The answer: how many items changed. Only materials of one company, who sees our costs and edits the price list.
-create or replace function public.catalog_set_markup_from_company(p_item_ids uuid[], p_on boolean, p_markup_bps int default null)
+-- p_only_without_markup (with p_on): only items that still have no markup of their own (null or 0) — «apply to N» queued
+-- offline never puts the company's number over a markup someone set meanwhile (code review п.1); the card's «as the
+-- company» sends false. The answer: how many items changed. Only materials of one company, who sees our costs and edits
+-- the price list.
+create or replace function public.catalog_set_markup_from_company(p_item_ids uuid[], p_on boolean, p_markup_bps int default null,
+                                                                  p_only_without_markup boolean default false)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare
   v_co  uuid;
@@ -138,6 +152,9 @@ begin
   if not app.can_view_costs(v_co) then
     raise exception 'our costs are not this person''s to change' using errcode = '42501', hint = 'no_costs';
   end if;
+  -- the company's markup lock first (the same as t32 of company_cost_settings takes): a change of the number at the same
+  -- time waits for this call, or this call reads the new number (each statement below sees what that change committed)
+  perform pg_advisory_xact_lock(hashtextextended('company_markup:' || v_co::text, 0));
   -- the items and their price groups (the markup spreads to a group, t98), in one order (id)
   perform 1 from public.catalog_items i
    where i.company_id = v_co and i.deleted_at is null
@@ -147,14 +164,15 @@ begin
    order by i.id for update;
   perform set_config('app.cost_source', 'manual', true);
   if p_on then
-    insert into public.catalog_item_costs as c (item_id, company_id, markup_from_company, updated_by)
-    select i.id, v_co, true, auth.uid()
+    -- markup_bps named in SET (not only t14's): t97 «update of markup_bps» writes the history of 0 → 15 % (code review п.2)
+    insert into public.catalog_item_costs as c (item_id, company_id, markup_from_company, markup_bps, updated_by)
+    select i.id, v_co, true, app.company_material_markup_bps(v_co), auth.uid()
       from public.catalog_items i
      where i.id = any(p_item_ids) and i.company_id = v_co and i.deleted_at is null and i.kind = 'material'
      order by i.id
     on conflict (item_id) do update
-      set markup_from_company = true, updated_at = now(), updated_by = auth.uid()
-      where not c.markup_from_company;
+      set markup_from_company = true, markup_bps = excluded.markup_bps, updated_at = now(), updated_by = auth.uid()
+      where not c.markup_from_company and (not coalesce(p_only_without_markup, false) or coalesce(c.markup_bps, 0) = 0);
   else
     update public.catalog_item_costs c
        set markup_from_company = false, markup_bps = p_markup_bps, updated_at = now(), updated_by = auth.uid()
@@ -166,5 +184,5 @@ begin
   return v_n;
 end;
 $$;
-revoke all on function public.catalog_set_markup_from_company(uuid[], boolean, int) from public, anon;
-grant execute on function public.catalog_set_markup_from_company(uuid[], boolean, int) to authenticated;
+revoke all on function public.catalog_set_markup_from_company(uuid[], boolean, int, boolean) from public, anon;
+grant execute on function public.catalog_set_markup_from_company(uuid[], boolean, int, boolean) to authenticated;
