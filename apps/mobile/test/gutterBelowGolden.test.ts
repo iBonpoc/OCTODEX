@@ -11,15 +11,18 @@ import { computeGutterParts } from "@octo/estimating-engine";
 import { outletNowhere, runBelow } from "@/modules/gutters/canvas/water";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import { readRules, toRulesOverride } from "@/modules/gutters/settings";
-/** #4334: the frozen output is of rivets for the order only — the new defaults (screws, coloured, in the estimate) are tested apart (gutterJoinFasteners) */
-const OLD = { use: { dsJoin: "rivet", joinInEstimate: false } };
+/** #4334, #4335: the frozen output is of rivets and the wall's fasteners for the order only, the masonry anchor — the new defaults are tested apart (gutterJoinFasteners, gutterWallEstimate) */
+const OLD = { use: { dsJoin: "rivet", joinInEstimate: false, wallInEstimate: false, anchor: "masonry" } };
 import { BELOW_GOLDEN } from "./gutterBelowGoldenInputs";
 
 type Out = { below: [string, string | null, boolean][]; parts: { parts: { key: string; attrs: { part?: string } }[] } & Record<string, unknown> };
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterBelowMain.json", import.meta.url), "utf8")) as { out: Record<string, Out> };
-const outOf = (d: Drawing): Out => ({
+// #4305: the frozen output predates «splash guard из катушки» (the module's default since): it is compared with a bought splash guard —
+// the same engine output as before; the default changes the purchase coil only (the test at the end)
+const BOUGHT = { rules: { splashCoil: false }, use: OLD.use };
+const outOf = (d: Drawing, settings: unknown = BOUGHT): Out => ({
   below: d.downspouts.map((x) => [x.id, runBelow(d, x)?.id ?? null, outletNowhere(d, x)]),
-  parts: JSON.parse(JSON.stringify(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), toRulesOverride(OLD)))),
+  parts: JSON.parse(JSON.stringify(computeGutterParts(toMeasurement(d, { method: readRules(settings).corner }), toRulesOverride(settings)))),
 });
 
 describe("unit:gutterBelowGolden — no estimate changes but the far porch's (#4225)", () => {
@@ -37,5 +40,15 @@ describe("unit:gutterBelowGolden — no estimate changes but the far porch's (#4
     expect([guard(was).length, guard(now).length]).toEqual([1, 0]);
     const drop = (o: Out) => ({ ...o.parts, parts: o.parts.parts.filter((p) => p.attrs.part !== "splash_guard") });
     expect(drop(now)).toEqual(drop(was));
+  });
+  it("#4305: «из катушки» (the default) changes only the purchase coil — every estimate part is the same", () => {
+    for (const name of ["ref", "hard", "demo", "porch8", "near14", "far30"]) {
+      const d = BELOW_GOLDEN[name]!();
+      const client = (o: Out) => o.parts.parts.filter((p) => (p as { use?: string }).use !== "purchase");
+      const coil = outOf(d, { use: OLD.use }), bought = outOf(d);
+      expect(client(coil), name).toEqual(client(bought));
+      const changed = coil.parts.parts.filter((p) => JSON.stringify(p) !== JSON.stringify(bought.parts.parts.find((x) => x.key === p.key)));
+      expect(changed.every((p) => p.key.startsWith("coil.") || p.key.startsWith("section.")), name).toBe(true);
+    }
   });
 });

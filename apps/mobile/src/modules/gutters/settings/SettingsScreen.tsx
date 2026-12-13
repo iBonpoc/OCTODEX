@@ -40,7 +40,7 @@ const k = (s: string) => `mod.gutters.set.${s}` as DictKey;
 const inch = (s: string) => `${s}″`;
 /** i18n keys of the fastener choices (a value has dots and slashes) */
 const SCREW_KEY = { "10x1": "s10x1", "10x1.5": "s10x15", "10x2": "s10x2" } as const;
-const ANCHOR_KEY = { masonry: "any", "3/16x7/8": "a316", "1/4x1": "a14" } as const;
+const ANCHOR_KEY = { masonry: "any", plastic: "plastic", "3/16x7/8": "a316", "1/4x1": "a14" } as const;
 const dsSize = sizeText; // one format everywhere (#1916)
 
 /** the refusal or note said under one field (by its testID): the last choice, too large, being read again */
@@ -451,6 +451,13 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("r.seamless"))} testID="gset-rule-seamless">
               <ChoiceChips items={[{ key: "1", label: t(k("r.seamlessYes")) }, { key: "0", label: t(k("r.seamlessNo")) }]} value={rules.seamless ? "1" : "0"} onChange={(v) => setRule("seamless", v === "1")} />
             </Field>
+            {/* #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку; кто-то покупает готовый»): only the supplier's order
+                changes — the client's estimate has the splash guard as a piece with its price either way */}
+            <Field label={t(k("splash"))} testID="gset-rule-splashCoil">
+              <ChoiceChips items={[{ key: "1", label: t(k("splashCoil")) }, { key: "0", label: t(k("splashBought")) }]} value={rules.splashCoil ? "1" : "0"} onChange={(v) => setRule("splashCoil", v === "1")} />
+            </Field>
+            {rules.splashCoil ? num("splashCoilIn", t(k("in")), t(k("splashIn"))) : null}
+            <T v="caption" tone="mut">{t(k("splashHint"))}</T>
             {num("runPerDsFt", t(k("ft")), t(k("r.runPerDsFt")))}
             {num("expansionFt", t(k("ft")), t(k("r.expansionFt")))}
             <Switch testID="gset-rule-expansionPart" on={rules.expansionPart} onChange={(v) => setRule("expansionPart", v)} label={t(k("r.expansionPart"))} />
@@ -502,6 +509,8 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("u.anchor"))} testID="gset-use-anchor">
               <ChoiceChips items={ANCHORS.map((x) => ({ key: x, label: t(k(`u.anchor.${ANCHOR_KEY[x]}`)) }))} value={use.anchor} onChange={(x) => put("gset-use-anchor", ["use", "anchor"], x)} />
             </Field>
+            {/* #4335 (the founder 13.12: «шурупы тоже в смету, клиент пусть видит»): the downspout's wall screws and anchors in the estimate */}
+            <Switch testID="gset-use-wallInEstimate" on={use.wallInEstimate} onChange={(v) => put("gset-use-wallInEstimate", ["use", "wallInEstimate"], v)} label={t(k("u.wallInEstimate"))} />
             <Switch testID="gset-use-spikeBySize" on={use.spikeBySize} onChange={(v) => put("gset-use-spikeBySize", ["use", "spikeBySize"], v)} label={t(k("u.spikeBySize"))} />
             {use.spikeBySize && SPIKE_SIZES.map((sz) => (
               <Field key={sz} label={t(k("u.spike"), { size: inch(sz) })} testID={`gset-use-spike-${sz}`}>

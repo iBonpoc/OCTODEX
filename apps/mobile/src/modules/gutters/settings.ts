@@ -285,7 +285,8 @@ export function choicesFor(raw: unknown): Choices {
     ...stock(dr, offer, palette, { material: "aluminum", color: "white" }),
     bottom: one(dr.bottom, offer.bottoms, "none"), // G2: a new downspout has nothing at the bottom unless the company says (founder 23.11 05:25)
     bottomLenFt: lenFtOf(dr.bottomLenFt),
-    wall: one(dr.wall, WALLS, "wood"),
+    // #4335 (the founder 13.12: «стены по умолчанию — штукатурка»): a new downspout's wall
+    wall: one(dr.wall, WALLS, "stucco"),
   };
   return { offer, palette, hangerByMount, wallKitByWall, run, ds, lenFormat: readLenFormat(r.lenFormat), roofOverhangFt: readOverhangFt(r.roofOverhangFt), dsSizeSet: dr.size !== undefined && offer.dsSizes[shape].includes(dr.size as never) };
 }
@@ -385,6 +386,8 @@ export const RULE_NUMS = {
   /** an automatic downspout stands this far from the end of its chain, inches (#1246); 3 ft by default (#1473, founder 14.11: «не на
    *  одном футе от края… а на 3 фута»); a company that saved its own value keeps it (read from its settings) */
   dsEdgeIn: { min: 6, max: 72, def: 36, step: 6 },
+  /** #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку»): gutter stock a splash guard made of the coil takes, inches */
+  splashCoilIn: { min: 6, max: 60, def: 30, step: 6 },
 } as const satisfies Record<string, NumRule>;
 export const USE_NUMS = {
   rivets: { min: 0, max: 16, def: 0, step: 1 },
@@ -419,12 +422,17 @@ export interface Rules {
   askNew: boolean;
   seamless: boolean;
   corner: CornerMethod;
+  /** #4305: a splash guard is made of the coil (its stock goes into the supplier's coil) — else bought ready; the client's estimate line is the same */
+  splashCoil: boolean;
+  splashCoilIn: number;
 }
 export interface Use {
   joints: Record<JointKind, { rivets: number; sealant: number }>;
   pointsPerTube: number;
   solderPointsPerLb: number;
   touchUpPaint: boolean;
+  /** #4335: the screws and anchors holding a downspout to the wall are lines of the client's estimate (default yes, the founder 13.12) */
+  wallInEstimate: boolean;
   /** the joints of the downspouts AND the gutters (#4334: the founder «саморезы вместо заклёпок», by default screws) */
   dsJoin: "rivet" | "screw";
   /** #4334: screws a downspout takes (on screws) */
@@ -483,6 +491,9 @@ export function readRules(raw: unknown): Rules {
     dsEdgeIn: num(r.dsEdgeIn, RULE_NUMS.dsEdgeIn),
     seamless: bool(r.seamless, d.seamless),
     corner: one(r.corner, CORNER_METHODS, "cut"),
+    // #4305: «из катушки» by default (the founder's way); a company that buys them ready switches it off
+    splashCoil: bool(r.splashCoil, true),
+    splashCoilIn: num(r.splashCoilIn, RULE_NUMS.splashCoilIn),
   };
 }
 
@@ -515,12 +526,14 @@ export function readUse(raw: unknown): Use {
     dsJoin: u.dsJoin === "rivet" ? "rivet" : "screw",
     dsScrewsPerDs: num(u.dsScrewsPerDs, USE_NUMS.dsScrewsPerDs, USE_NUMS.dsScrewsPerDs.def),
     joinInEstimate: bool(u.joinInEstimate, true),
+    wallInEstimate: bool(u.wallInEstimate, true),
     guardPieceFt: Object.fromEntries(GUARD_KINDS.map((id) => [id, num(g[id], USE_NUMS.guardPieceFt, Math.round(DEFAULT_GUARD_KITS[id]!.pieceIn / 12))])),
     spikeBySize: bool(u.spikeBySize, false),
     spikeLenIn: Object.fromEntries(SPIKE_SIZES.map((sz) => [sz, one(obj(u.spikeLenIn)[sz], SPIKE_LENGTHS, DEFAULT_SPIKE_LENGTH_IN[sz] as (typeof SPIKE_LENGTHS)[number])])),
     woodScrew: one(u.woodScrew, WOOD_SCREWS, WOOD_SCREW as (typeof WOOD_SCREWS)[number]),
     washer: bool(u.washer, false),
-    anchor: one(u.anchor, ANCHORS, "masonry"),
+    // #4335 (the founder 13.12): a stucco wall takes a plastic anchor and a screw — the default anchor
+    anchor: one(u.anchor, ANCHORS, "plastic"),
     sealantByColor: bool(u.sealantByColor, DEFAULT_GUTTER_RULES.sealantByColor),
     guardScrews: Object.fromEntries(GUARD_KINDS.map((id) => [id, num(obj(u.guardScrews)[id], USE_NUMS.guardScrews, kitScrews(id))])),
     guardOff: readGuardOff(u.guardOff),
@@ -555,6 +568,8 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     dsShareOffcuts: r.dsShareOffcuts,
     dsExtensionIn: r.dsExtensionIn,
     seamless: r.seamless,
+    // #4305: the engine adds it to the coil of the gutter a splash guard stands on (purchase only); bought ready — 0
+    splashCoilIn: r.splashCoil ? r.splashCoilIn : 0,
     joints: Object.fromEntries(JOINT_KINDS.map((k) => [k, u.joints[k]])),
     jointsPerSealantTube: u.pointsPerTube,
     solderPointsPerLb: u.solderPointsPerLb,
@@ -565,6 +580,8 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     joinColored: true,
     dsScrewsPerDs: u.dsJoin === "screw" ? u.dsScrewsPerDs : 0,
     joinInEstimate: u.joinInEstimate,
+    // #4335 (the founder 13.12): the screws and anchors holding a downspout to the wall — the client's estimate lines
+    wallFastenersInEstimate: u.wallInEstimate,
     // a piece and its screws by the company (Н6): the kit's other parts stay; a kit without screws gets the #8 one when the company sets some
     guardKits: Object.fromEntries(GUARD_KINDS.map((id) => {
       const kit = DEFAULT_GUARD_KITS[id]!;

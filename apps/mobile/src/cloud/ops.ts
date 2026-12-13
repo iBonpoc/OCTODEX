@@ -213,6 +213,7 @@ export type Op =
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
   | { k: "activity.call"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; outcome: CallOutcome; contactId?: string; durationMin?: number; note?: string }
   | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email"; at: string }
+  | { k: "estimate.remind"; activityId: string; customerId: string; estimateId: string; channel: "sms" | "email"; at: string }
   | { k: "lead.close"; leadId: string; status: "lost" | "declined"; reason: string; text?: string; activityId: string; from: string }
   | { k: "lead.reopen"; leadId: string; activityId: string; from: string }
   | { k: "lead.assign"; leadId: string; userId: string; activityId: string }
@@ -296,6 +297,11 @@ export type Op =
   /** fields (spec 53-0): the item's columns this save changed (catalogItemChange) — an item already on the server gets only
    *  these (PRD 04 §9, merge by field); none (a new item, an op queued by an older build) — the whole row */
   | { k: "catalog.save"; item: CatalogItem; onlyNew?: true; costs?: CatalogCostChange; costsSeen?: CatalogCostChange; fields?: string[] }
+  /** #2437: «the markup is the company's» on (or off, with the item's own markupBps; null — none) for these materials,
+   *  one step (catalog_set_markup_from_company) */
+  | { k: "catalog.markupFromCompany"; ids: string[]; on: boolean; markupBps: number | null; onlyWithoutMarkup?: true }
+  /** #2437: the company's markup on materials (company_cost_settings; owner / admin) — the server counts every item «as the company» again */
+  | { k: "company.materialMarkup"; bps: number }
   /** #1913 (the price-key spec, §4.6): one price for the whole price group of `itemId` (catalog_set_group_price).
    *  `expected*` — the item's values on the phone before the change: someone else changed them first → 40001
    *  row_version_conflict, nothing written. Costs only for who sees them (absent otherwise). `group` — its priceGroup, for
@@ -742,6 +748,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     }
     case "chk.template.save":
       return run(supabase.from("checklist_templates").upsert(templateToDb(op.template, c), { onConflict: "id", ...(op.ifNew ? { ignoreDuplicates: true } : {}) }));
+    case "catalog.markupFromCompany":
+      return run(supabase.rpc("catalog_set_markup_from_company", { p_item_ids: op.ids, p_on: op.on, p_markup_bps: op.markupBps, p_only_without_markup: !!op.onlyWithoutMarkup }));
+    case "company.materialMarkup":
+      return run(supabase.from("company_cost_settings").upsert({ company_id: c, material_markup_bps: op.bps }, { onConflict: "company_id" }));
     case "company.visitSettings":
       return run(supabase.from("companies").update({ visit_settings: op.settings }).eq("id", c));
     case "visit.sign":
@@ -840,6 +850,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "invoice.remind":
       // S20 (wave 8): a reminder is an outgoing event in the client's feed, linked to the invoice by meta (no migration: check and RLS allow it)
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { invoiceId: op.invoiceId, reminder: "1" } }));
+    case "estimate.remind":
+      // #2802: «Напомнить» of a sent estimate — the same outgoing event in the client's feed, linked to the estimate by meta (no
+      // migration: the activities check and RLS take it as the invoice's); «Без ответа N дн» counts from it (features/estimateRemind.ts)
+      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { estimateId: op.estimateId, reminder: "1" } }));
     case "lead.close":
       await run(supabase.from("leads").update({ status: op.status, lost_reason: op.reason, lost_reason_text: op.text ?? null }).eq("id", op.leadId));
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "lead", subject_id: op.leadId, kind: "status", meta: { from: op.from, to: op.status, reason: op.reason } }));

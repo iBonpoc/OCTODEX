@@ -4205,6 +4205,11 @@ export const ru = {
   "mod.gutters.set.r.seamless": "Gutter",
   "mod.gutters.set.r.seamlessYes": "Бесшовный (из рулона)",
   "mod.gutters.set.r.seamlessNo": "Секциями",
+  "mod.gutters.set.splash": "Splash guard",
+  "mod.gutters.set.splashCoil": "Из катушки",
+  "mod.gutters.set.splashBought": "Покупной",
+  "mod.gutters.set.splashIn": "Катушки на штуку",
+  "mod.gutters.set.splashHint": "Из катушки — длина прибавляется к катушке в «Заказе поставщику». В смете клиенту splash guard — штукой со своей ценой в обоих случаях.",
   "mod.gutters.set.r.runPerDsFt": "Gutter на один downspout, не больше",
   "mod.gutters.set.r.expansionFt": "Компенсатор на алюминии — через",
   "mod.gutters.set.r.expansionPart": "Считать компенсатор деталью (иначе только совет)",
@@ -4274,6 +4279,10 @@ export const ru = {
   "mod.gutters.set.u.anchor.any": "Любой",
   "mod.gutters.set.u.anchor.a316": "3/16 × 7/8″",
   "mod.gutters.set.u.anchor.a14": "1/4 × 1″",
+  "mod.gutters.set.u.anchor.plastic": "Пластиковый дюбель",
+  "mod.gutters.set.u.wallInEstimate": "Шурупы и дюбели крепежа downspout к стене — в смете",
+  "mod.gutters.pr.v.anchor.plastic": "пластиковый",
+  "mod.gutters.pr.v.fastens.ds": "крепёж downspout к стене",
   "mod.gutters.set.u.spikeBySize": "Длина spike по размеру gutter (своя позиция прайса на каждую длину)",
   "mod.gutters.set.u.rebindHint": "Цены деталей с новым свойством (цвет, длина) поставьте заново в «Цены и прайс».",
   "mod.gutters.set.u.spike": "Длина spike для gutter {size}",
@@ -4311,6 +4320,7 @@ export const ru = {
   "mod.gutters.po.runs": "участки {list}",
   "mod.gutters.po.waste": "запас {len}",
   "mod.gutters.po.corner": "угол {len}",
+  "mod.gutters.po.splash": "splash guard {n} × {len}",
   "mod.gutters.po.pieces": "куски по {len}: {n}",
   "mod.gutters.pr.makeOne": "Создать позицию",
   "mod.gutters.pr.made": "Создано позиций: {n}",
@@ -6530,6 +6540,10 @@ export const ru = {
   "wo.none": "Нет",
   "wo.signLine": "Выполнено — подпись",
   "wo.signDate": "Дата",
+  // #4317 «Строка объекта» (DS §12.18): the showcase sample
+  "row4317.ds.title": "Строка объекта · §12.18",
+  "row4317.ds.hint": "Тип и номер — заголовок, значок типа слева (у каждого типа свой), название работы ниже, справа статус или сумма целыми $.",
+  "row4317.ds.sample": "Kitchen faucet + garbage disposal",
 } as const;
 
 export type DictKey = keyof typeof ru;
