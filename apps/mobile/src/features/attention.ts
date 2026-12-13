@@ -1,4 +1,6 @@
 import type { Mode } from "@/data/store";
+import { estimateWaitOf } from "./estimateRemind";
+import { estimateSigns } from "./listSigns";
 import { timing, type StatusName } from "@octo/design-tokens";
 import { canCopyRejectedEstimate, seeCosts } from "./access";
 import { contractStatement, invoiceOwes } from "@octo/estimating-engine";
@@ -154,6 +156,8 @@ export function noShowsToPlan(db: Pick<DB, "visits" | "cancelledVisits" | "jobs"
 export const REJECTED_SCORE = Number.MAX_SAFE_INTEGER;
 export function buildAttention(db: DB, role: Role = "director", now: number = Date.now(), extra: { rejected?: readonly RejectedOp[]; mode?: Mode } = {}): AttentionItem[] {
   const out: AttentionItem[] = [];
+  /** leads whose estimate has its own «без ответа» card (#2802: one card for the pair lead + estimate) */
+  const pairedLeads = new Set<string>();
   // a money change the server refused (the store's list — the signed-in person's own): first, the phone showed it as done
   for (const r of extra.rejected ?? []) {
     out.push({
@@ -359,10 +363,15 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       continue;
     }
     if (!office3 || e.status !== "sent" || !e.sentAt) continue;
-    const d = daysSince(e.sentAt);
-    if (d < timing.estimateWarnDays) continue;
+    // #2802 (спека 68 В8, С8/С9): the company's own days (`remindDays` warn, `lostOrWaitDays` bad) — as the estimate's «Напомнить»
+    // and the sign in the lists (listSigns.estimateSigns), counted from the last reminder of THIS estimate, else from the send
+    const sign = estimateSigns(e, now, estimateWaitOf(db, e, st))[0];
+    if (!sign) continue;
+    const d = sign.params?.d ?? 0;
     const c = db.customers.find((x) => x.id === e.customerId);
-    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: d >= timing.estimateBadDays ? "bad" : "warn", amountCents: e.totalCents, score: 700 + d });
+    // one card for the pair lead + estimate: the estimate's (it has the sum and «Напомнить»); the lead's «напомнить» goes
+    if (e.leadId) pairedLeads.add(e.leadId);
+    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: sign.tone, amountCents: e.totalCents, score: 700 + d });
   }
   // #3867 (spec 82 §15.7): an open credit note — «Кредит-нота CN-… $X — вернуть или зачесть?» (the office); 30 days without a
   // move — up again («кредит лежит 30 дней — вернуть?»); a refund by it that did not go through — its own words, first
@@ -400,7 +409,8 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   }
   out.push(...priceRecalcItems(db, role, now, extra.mode));
   // #2097: a reason the office put off («Позже») is not shown — nor counted — until its day; then it is back by itself
-  return out.filter((x) => !isSnoozed(db, x.id, now)).sort((a, b) => b.score - a.score);
+  // #4312: the lead's «напомнить» goes whenever its estimate has the card — in any order the items were built
+  return out.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && !isSnoozed(db, x.id, now)).sort((a, b) => b.score - a.score);
 }
 
 /** #1807: below an estimate without a reply (700 +) and an inspection without an estimate (680): a price, not a client */

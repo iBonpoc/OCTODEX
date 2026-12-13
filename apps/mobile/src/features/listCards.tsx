@@ -3,6 +3,8 @@
  * of the main lists, shared with the lists behind the «Today» figures. Same facts, same amount, same status — only the screen's
  * own actions (status picker, call result, reply) are passed in by the screen that has them.
  */
+import { estimateWaitOf } from "./estimateRemind";
+import { leadSettingsOf } from "./leadSettings";
 import { findJob } from "@/data/jobs";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
@@ -105,13 +107,14 @@ export function EstimateListCard({ e, density, panel }: { e: Estimate; density: 
   const c = db.customers.find((x) => x.id === e.customerId);
   const prop = db.properties.find((x) => x.id === e.propertyId);
   const v = estimateStatusView(e.status);
-  const sign = estimateSigns(e, Date.now())[0];
+  const wait = estimateWaitOf(db, e, leadSettingsOf(db.company));
+  const sign = estimateSigns(e, Date.now(), wait)[0];
   // amount rule of the estimates chat: signed option / «from» the cheapest / the total (money through the engine)
   const amount = estimateListAmount(e);
   const addr = prop ? `${prop.address}, ${prop.city}` : undefined;
   // the last event under the name: signed / opened / sent
   const when = e.approval ? `${t(v.l)} ${day(e.approval.at)}` : e.viewedAt ? t("ue.viewed", { date: day(e.viewedAt) }) : e.sentAt ? `${t("st.sent")} ${day(e.sentAt)}` : undefined;
-  const open = estimateGroup(e, Date.now()) !== "done";
+  const open = estimateGroup(e, Date.now(), wait) !== "done";
   return (
     <ListCard
       title={c?.name ?? "—"}
