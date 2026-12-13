@@ -10,6 +10,12 @@
  * - A downspout piece is 10 ft; boxes and bags are 100 pieces unless the list says otherwise.
  * - What has no row here keeps the sample price (the list of what did not match — #4178).
  */
+import { catalogPrice } from "@octo/estimating-engine";
+import type { CatalogItem } from "@/data/types";
+import { priceGroupOf, type GroupPriceInput } from "@/data/priceGroup";
+
+/** the price list's date (MM/DD/YYYY parts): what «Взять цены из прайса» names, and what a hidden banner remembers */
+export const PRICE_LIST_DAY = "2026-05-18";
 
 interface CostRow {
   /** the item's properties that must match (the rest may be anything — a colour is a variant) */
@@ -108,4 +114,48 @@ export function founderCostCents(attrs: Readonly<Record<string, string>>, unit: 
   const u = unit.trim().toLowerCase();
   const row = FOUNDER_COSTS.find((r) => r.unit === u && Object.entries(r.match).every(([k, v]) => attrs[k] === v));
   return row ? rowCostCents(row) : undefined;
+}
+
+/**
+ * «Заменить образцы ценами прайса» (#4178, the leader's «да» 13.12): what the button writes. Only the items still a sample
+ * (`placeholder`), materials the list has a row for; the company's own prices (not a sample) and the work are never touched.
+ * - an item: cost = the list's, vendor tax 0, its own markup kept (В1), the price counted from them, no longer a sample;
+ * - an item of a price group («одна цена на все цвета»): the group's price, once — only when EVERY item of the group is a sample;
+ *   else the group is skipped and counted (В2: «N уже с вашей ценой»).
+ */
+export interface FounderSwaps {
+  /** the plain items, as saved */
+  items: CatalogItem[];
+  /** the groups: one item of each and the group's new price */
+  groups: { itemId: string; price: GroupPriceInput }[];
+  /** how many items get the list's cost (a group counts every item of it) */
+  n: number;
+  /** samples skipped: their price group has a company price */
+  kept: number;
+}
+
+export function founderSwaps(catalog: readonly CatalogItem[]): FounderSwaps {
+  const out: FounderSwaps = { items: [], groups: [], n: 0, kept: 0 };
+  const seen = new Set<string>();
+  for (const it of catalog) {
+    if (it.kind !== "material" || !it.placeholder) continue;
+    const cost = founderCostCents(it.attributes ?? {}, it.unit);
+    if (cost === undefined) continue;
+    const markupBps = it.markupBps ?? 0;
+    const price = { priceCents: catalogPrice(cost, 0, markupBps), placeholder: false, costCents: cost, vendorTaxBps: 0, markupBps };
+    const g = priceGroupOf(it);
+    if (!g) {
+      out.items.push({ ...it, ...price });
+      out.n++;
+      continue;
+    }
+    if (seen.has(g)) continue;
+    seen.add(g);
+    const members = catalog.filter((c) => priceGroupOf(c) === g);
+    if (members.every((c) => c.placeholder)) {
+      out.groups.push({ itemId: it.id, price });
+      out.n += members.length;
+    } else out.kept += members.filter((c) => c.placeholder).length;
+  }
+  return out;
 }
