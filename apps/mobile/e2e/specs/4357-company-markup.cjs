@@ -1,5 +1,5 @@
 /**
- * e2e 2437 — the company's markup on materials, part Б (#2437, founder 13.12 #4343), every view, by testID and the store:
+ * e2e 4357 — the company's markup on materials, part Б (#2437, founder 13.12 #4343), every view, by testID and the store:
  * - «Настройки компании → Документы»: «Наценка на материалы, %» with «?» right after its words; a company without its own
  *   number — the field EMPTY and a warning that says what to do (the server's 15 % is never offered as a choice);
  *   18 typed: the way up asks «Выйти без сохранения?»; saved → the company's number 1800, the material «as the company» follows;
@@ -11,8 +11,8 @@
  */
 const { escOnPage } = require("../sheet.cjs");
 const DB_KEY = "octo.db.v5";
-const BARE = "cat-e2e-2437-bare";
-const CO = "cat-e2e-2437-co";
+const BARE = "cat-e2e-4357-bare";
+const CO = "cat-e2e-4357-co";
 
 exports.run = async (h) => {
   const p = h.page;
@@ -28,8 +28,8 @@ exports.run = async (h) => {
   raw.db.costsVisible = true;
   raw.db.catalog = [
     ...raw.db.catalog.filter((x) => x.id !== BARE && x.id !== CO),
-    { id: BARE, kind: "material", name: "Coil 2437", unit: "ft", priceCents: 1000, costCents: 1000, vendorTaxBps: 0, priceFromCost: true },
-    { id: CO, kind: "material", name: "Hanger 2437", unit: "ea", priceCents: 1150, costCents: 1000, vendorTaxBps: 0, markupBps: 1500, markupFromCompany: true, priceFromCost: true },
+    { id: BARE, kind: "material", name: "Coil 4357", unit: "ft", priceCents: 1000, costCents: 1000, vendorTaxBps: 0, priceFromCost: true },
+    { id: CO, kind: "material", name: "Hanger 4357", unit: "ea", priceCents: 1150, costCents: 1000, vendorTaxBps: 0, markupBps: 1500, markupFromCompany: true, priceFromCost: true },
   ];
   await h.seed(DB_KEY, raw);
 
@@ -105,7 +105,7 @@ exports.run = async (h) => {
   await h.go("/auth/company?new=1");
   await tid("company-markup-input").waitFor({ timeout: 8000 });
   h.expect((await tid("company-markup-input").locator("input").first().inputValue()) === "", "the question starts empty (no ready 15 %)");
-  await tid("company-fields").locator("input").first().fill("Acme 2437");
+  await tid("company-fields").locator("input").first().fill("Acme 4357");
   await h.click("Создать компанию");
   await tid("company-markup-need").waitFor({ timeout: 3000 });
   await h.shot("create-need");
