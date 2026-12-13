@@ -6533,4 +6533,8 @@ export const en: Dict = {
   "wo.none": "None",
   "wo.signLine": "Completed — signature",
   "wo.signDate": "Date",
+  // #4317 «Строка объекта» (DS §12.18): the showcase sample
+  "row4317.ds.title": "Object row · §12.18",
+  "row4317.ds.hint": "Kind and number as the title, the kind's icon on the left (one per kind), the job's name below, a status or whole-dollar sum on the right.",
+  "row4317.ds.sample": "Kitchen faucet + garbage disposal",
 };
