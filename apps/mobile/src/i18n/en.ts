@@ -6572,4 +6572,6 @@ export const en: Dict = {
   "row4317.ds.title": "Object row · §12.18",
   "row4317.ds.hint": "Kind and number as the title, the kind's icon on the left (one per kind), the job's name below, a status or whole-dollar sum on the right.",
   "row4317.ds.sample": "Kitchen faucet + garbage disposal",
+  // #4369 (Лиды): new lead — state, ZIP, email
+  "lead4369.zipBad": "ZIP — 5 digits, like 91103",
 };

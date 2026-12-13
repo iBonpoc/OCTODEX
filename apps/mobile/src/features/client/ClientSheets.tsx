@@ -50,12 +50,15 @@ const fromEd = (people: EdPerson[]): Person[] =>
  */
 export function PeopleEditSheet({
   visible,
+  focus,
   mainName,
   people: initial,
   onSave,
   onClose,
 }: {
   visible: boolean;
+  /** #4369: «＋ Email» — the sheet opens on an email field of the main person (a new empty one when it has none), keyboard up */
+  focus?: "email";
   mainName: string;
   people: Person[];
   /** returns the undo for the toast */
@@ -67,12 +70,21 @@ export function PeopleEditSheet({
   const [people, setPeople] = useState<EdPerson[]>(() => toEd(initial));
   const [dirty, setDirty] = useState(false);
   const key = JSON.stringify(initial);
+  // the email row that takes the keyboard at the opening (#4369); a sheet opened with no focus — none
+  const [focusRow, setFocusRow] = useState<string | undefined>();
   useEffect(() => {
     if (visible) {
-      setPeople(toEd(JSON.parse(key) as Person[]));
+      const fresh = toEd(JSON.parse(key) as Person[]);
+      if (focus === "email" && fresh[0]) {
+        const empty = fresh[0].emails.find((x) => !x.address.trim());
+        const row = empty ?? { k: rowKey(), address: "" };
+        if (!empty) fresh[0] = { ...fresh[0], emails: [...fresh[0].emails, row] };
+        setFocusRow(row.k);
+      } else setFocusRow(undefined);
+      setPeople(fresh);
       setDirty(false);
     }
-  }, [visible, key]);
+  }, [visible, key, focus]);
   const edit = (i: number, fn: (p: EdPerson) => EdPerson) => {
     setPeople((ps) => ps.map((p, k) => (k === i ? fn(p) : p)));
     setDirty(true);
@@ -119,6 +131,7 @@ export function PeopleEditSheet({
         rows={p.emails.map((x) => ({ id: x.k, label: "", value: x.address }))}
         labels={[]}
         valueType="email"
+        autoFocusId={focusRow}
         noteFor={(_r, k) => (k === 0 && p.emails.length > 1 ? t("person.primary") : undefined)}
         placeholder={t("person.email")}
         fieldLabel={t("co.email")}

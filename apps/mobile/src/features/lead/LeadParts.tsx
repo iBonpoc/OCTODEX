@@ -94,6 +94,12 @@ export function LeadOverview({ l }: { l: Lead }) {
   const openAddress = useOpening(edit === "address");
   const openRequest = useOpening(edit === "request");
   const [peopleOpen, setPeopleOpen] = useState(false);
+  // #4369: «＋ Email» of «Не хватает» opens the people sheet on a new email field (the plain open — on the phones, as before)
+  const [peopleFocus, setPeopleFocus] = useState<"email" | undefined>();
+  const openPeople = (focus?: "email") => {
+    setPeopleFocus(focus);
+    setPeopleOpen(true);
+  };
   // the lead's people, or the client's once the lead has one (S3); a tech who cannot open the client does not edit them
   const people = peopleForLead(db, l);
   const main = people[0];
@@ -113,7 +119,7 @@ export function LeadOverview({ l }: { l: Lead }) {
 
   return (
     <View style={{ gap: space[6] }}>
-      <MissingBlock l={l} onAdd={(k) => (k === "contact" && canEditPeople ? setPeopleOpen(true) : setEdit(k))} />
+      <MissingBlock l={l} onAdd={(k, m) => (k === "contact" && canEditPeople ? openPeople(m === "email" ? "email" : undefined) : setEdit(k))} />
       <View style={{ gap: space[2] }}>
         <ListGroup title={t("lead.sec.request")} all={edit_("request")} testID="lead-request">
           <GroupRow
@@ -170,7 +176,7 @@ export function LeadOverview({ l }: { l: Lead }) {
       <ContactSheet key={`ContactSheet-${openContact}`} l={l} visible={edit === "contact"} onClose={() => setEdit(null)} />
       <AddressSheet key={`AddressSheet-${openAddress}`} l={l} visible={edit === "address"} onClose={() => setEdit(null)} />
       <RequestSheet key={`RequestSheet-${openRequest}`} l={l} visible={edit === "request"} onClose={() => setEdit(null)} />
-      <PeopleEditSheet visible={peopleOpen} mainName={l.name} people={people} onSave={(p) => store.saveLeadPeople(l.id, p)} onClose={() => setPeopleOpen(false)} />
+      <PeopleEditSheet visible={peopleOpen} focus={peopleFocus} mainName={l.name} people={people} onSave={(p) => store.saveLeadPeople(l.id, p)} onClose={() => setPeopleOpen(false)} />
     </View>
   );
 }
