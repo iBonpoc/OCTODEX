@@ -1,7 +1,7 @@
 /**
  * e2e 4335 — spec 33 П23.18 С4–С6 (the setting): the downspout's wall screws and anchors in the client's estimate (#4335, founder 13.12:
  * «шурупы тоже в смету отдельной строкой, клиент пусть видит»; «стены по умолчанию — штукатурка: пластиковый дюбель»). Every view.
- * - «Настройки» → «Расходники»: «Шурупы и дюбели крепежа трубы к стене — в смете» is on by default; the anchor is «Пластиковый дюбель»;
+ * - «Настройки» → «Расходники»: «Шурупы и дюбели крепежа downspout к стене — в смете» is on by default; the anchor is «Пластиковый дюбель»;
  * - off: the company's settings keep `wallInEstimate: false`; on again — true.
  * Finds things by testID and the store; waits on what it checks.
  */
