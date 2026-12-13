@@ -4307,6 +4307,12 @@ export const es: Dict = {
   "mod.gutters.pr.makeAll": "Crear artículos ahora",
   "mod.gutters.pr.makeOne": "Crear artículo",
   "mod.gutters.pr.made": "Artículos creados: {n}",
+  // #4178: «Заменить образцы ценами прайса»
+  "mod.gutters.prices.swapN": "Muestras con precio del proveedor: {n}",
+  "mod.gutters.prices.swapHint": "El costo viene de la lista del 05/18/2026; su margen no cambia. Los artículos con su propio precio no se tocan.",
+  "mod.gutters.prices.swapKept": "Ya con su precio, sin cambios: {n}",
+  "mod.gutters.prices.swapDo": "Reemplazar las muestras",
+  "mod.gutters.prices.swapDone": "Artículos reemplazados: {n}",
   // spec 79 (#3449): the drawing's checks
   "mod.gutters.check.row": "Revisar: {n}",
   "mod.gutters.check.title": "Revisión del plano",

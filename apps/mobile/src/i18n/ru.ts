@@ -4307,6 +4307,12 @@ export const ru = {
   "mod.gutters.pr.makeAll": "Создать позиции сразу",
   "mod.gutters.pr.makeOne": "Создать позицию",
   "mod.gutters.pr.made": "Создано позиций: {n}",
+  // #4178: «Заменить образцы ценами прайса»
+  "mod.gutters.prices.swapN": "Образцы с ценой поставщика: {n}",
+  "mod.gutters.prices.swapHint": "Себестоимость — из прайса от 18.05.2026, ваша наценка не меняется. Позиции с вашей ценой не трогаем.",
+  "mod.gutters.prices.swapKept": "Уже с вашей ценой, не меняем: {n}",
+  "mod.gutters.prices.swapDo": "Заменить образцы",
+  "mod.gutters.prices.swapDone": "Заменено позиций: {n}",
   // spec 79 (#3449): the drawing's checks
   "mod.gutters.check.row": "Проверить: {n}",
   "mod.gutters.check.title": "Проверка чертежа",

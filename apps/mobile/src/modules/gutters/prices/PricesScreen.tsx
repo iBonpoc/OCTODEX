@@ -26,6 +26,7 @@ import { useToast, Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow, Screen } from "@/ui/surfaces";
 import { bindable, bindItem, findPriced, laborRows, materialRows, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
+import { founderSwaps } from "../founderPrices";
 import { withAfter } from "@/data/undo";
 import { QuickPriceSheet } from "@/features/QuickPriceSheet";
 import { quickSheetKey } from "@/features/quickPrice";
@@ -118,6 +119,19 @@ export default function GutterPricesScreen() {
   useEffect(() => {
     grouping.current = false;
   }, [groups]);
+  // #4178: «Заменить образцы ценами прайса» — by who sees our costs (it writes them); one press, «Вернуть» takes all of it back (rule 5)
+  const swaps = useMemo(() => founderSwaps(catalog), [catalog]);
+  const swapping = useRef(false);
+  const swap = () => {
+    if (swapping.current || !swaps.n) return;
+    swapping.current = true;
+    const undos = [...(swaps.items.length ? [store.saveCatalogItems(swaps.items)] : []), ...swaps.groups.map((g) => store.saveGroupPrice(g.itemId, g.price))];
+    toast.show(store.online ? t("mod.gutters.prices.swapDone", { n: swaps.n }) : t("offline.queued"), withAfter(store.undoTogether(undos), () => { swapping.current = false; }));
+  };
+  // the page has redrawn with what was written: the next press is a new one
+  useEffect(() => {
+    swapping.current = false;
+  }, [swaps]);
   const bind = (it: CatalogItem, row: PriceRow) => {
     setBindFor(null);
     const undo = store.saveCatalogItem(bindItem(it, row.part));
@@ -190,6 +204,9 @@ export default function GutterPricesScreen() {
         ) : missing.length ? (
           // the most urgent first (DS §15.3, design review of #1913 PR3): parts with no item (warn) before «one price» (info)
           <Banner tone="warn" testID="gpr-missing-n" title={t(k("missingN"), { n: missing.length })} hint={t(k("makeHint"))} action={{ label: t(k("makeAll")), onPress: () => make(missing) }} />
+        ) : canGroup && swaps.n ? (
+          // #4178: the samples the founder's list prices — replaced in one go (cost from the list, the item's own markup kept)
+          <Banner tone="info" testID="gpr-swap" title={t("mod.gutters.prices.swapN", { n: swaps.n })} hint={[t("mod.gutters.prices.swapHint"), ...(swaps.kept ? [t("mod.gutters.prices.swapKept", { n: swaps.kept })] : [])].join(" ")} action={{ label: t("mod.gutters.prices.swapDo"), onPress: swap }} />
         ) : groups.length && !canGroup ? (
           // the transition is the owner's or the office's (it moves prices with our costs): the others are told who does it
           <Banner tone="info" testID="gpr-pg-ask" title={t("mod.gutters.pg.askOwner")} />
