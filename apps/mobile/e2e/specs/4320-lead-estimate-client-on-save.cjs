@@ -36,7 +36,6 @@ exports.run = async (h) => {
   await p.getByTestId("lead-new-estimate").locator("visible=true").first().click();
   await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
   await line.addCustom(h, "Gutter cleaning", "250");
-  await p.waitForTimeout(400); // the draft is written
   await h.go(`/lead/${lead.id}`);
   s = await state();
   h.expect(!s.client && s.customers === n.customers, "a draft left: still no client");
@@ -46,7 +45,6 @@ exports.run = async (h) => {
   await p.getByTestId("est-draft-restart").locator("visible=true").first().getByRole("button").click();
   await p.getByTestId("est-draft-ask").waitFor({ timeout: 5000 });
   await p.getByTestId("est-draft-delete").getByRole("button").click();
-  await p.getByTestId("est-draft-ask").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   await p.waitForFunction(() => !document.querySelector('[data-testid="est-draft-restart"]'), null, { timeout: 5000 });
   await h.expectText(new RegExp(lead.name), "«Начать заново»: the lead's client stays in the builder");
   h.expect((await p.getByText("Выберите клиента", { exact: true }).locator("visible=true").count()) === 0, "«Начать заново»: no «Выберите клиента»");
