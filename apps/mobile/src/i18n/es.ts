@@ -6572,4 +6572,6 @@ export const es: Dict = {
   "row4317.ds.title": "Fila de objeto · §12.18",
   "row4317.ds.hint": "Tipo y número como título, el ícono del tipo a la izquierda (uno por tipo), el nombre del trabajo debajo, a la derecha el estado o la suma en dólares enteros.",
   "row4317.ds.sample": "Kitchen faucet + garbage disposal",
+  // #4369 (Лиды): new lead — state, ZIP, email
+  "lead4369.zipBad": "ZIP: 5 dígitos, por ejemplo 91103",
 };

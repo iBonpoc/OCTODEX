@@ -6573,6 +6573,8 @@ export const ru = {
   "row4317.ds.title": "Строка объекта · §12.18",
   "row4317.ds.hint": "Тип и номер — заголовок, значок типа слева (у каждого типа свой), название работы ниже, справа статус или сумма целыми $.",
   "row4317.ds.sample": "Kitchen faucet + garbage disposal",
+  // #4369 (Лиды): new lead — state, ZIP, email
+  "lead4369.zipBad": "ZIP — 5 цифр, например 91103",
 } as const;
 
 export type DictKey = keyof typeof ru;

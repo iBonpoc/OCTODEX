@@ -4,8 +4,11 @@ import * as Clipboard from "expo-clipboard";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { Labeled } from "@/features/fields";
-import { defaultSourceId, findDuplicates, phoneKey } from "@/features/leads";
+import { defaultSourceId, findDuplicates, phoneKey, zipBad } from "@/features/leads";
+import { isOptionalField } from "@/features/requiredFields";
 import { statusOf } from "@/features/clients";
+import { companyState } from "@/features/companySetup";
+import { emailBad } from "@/features/suppliers";
 import { SourceField } from "@/features/lead/SourcePicker";
 import { TextField } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -35,6 +38,10 @@ export default function NewLead() {
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
+  // #4369: email, state (the company's by default — most jobs are in its state) and ZIP, as on the client form
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState(() => companyState(db.company));
+  const [zip, setZip] = useState("");
   const [sourceId, setSourceId] = useState(() => defaultSourceId(db));
   // the form opened before the company's sources arrived (right after sign-in, the first load from the server):
   // take the default as soon as they are here, else «Save» stays off with «Choose a source» (cloud e2e 103, PR #720)
@@ -48,10 +55,12 @@ export default function NewLead() {
   const missing = [
     ...(phoneKey(phone).length === 10 ? [] : [{ id: "phone", text: t("form.req.phone") }]),
     ...(name.trim().length > 1 ? [] : [{ id: "name", text: t("form.req.name") }]),
+    ...(emailBad(email) ? [{ id: "email", text: t("sup.emailBad") }] : []),
+    ...(zipBad(zip) ? [{ id: "zip", text: t("lead4369.zipBad") }] : []),
     ...(sourceId ? [] : [{ id: "source", text: t("form.req.source") }]),
   ];
   const submit = () => form.submit(missing, save);
-  const dirty = !!(phone || name.trim() || address.trim() || city.trim() || message.trim());
+  const dirty = !!(phone || name.trim() || email.trim() || address.trim() || city.trim() || zip.trim() || message.trim());
   const back = () => (router.canGoBack() ? router.back() : router.replace("/leads"));
   const paste = async () => {
     const s = await Clipboard.getStringAsync().catch(() => "");
@@ -63,6 +72,9 @@ export default function NewLead() {
       phone: phone.trim(),
       address: address.trim() || undefined,
       city: city.trim(),
+      email: email.trim() || undefined,
+      state: state.trim().toUpperCase() || undefined,
+      zip: zip.trim() || undefined,
       sourceId,
       message: message.trim(),
       service: undefined,
@@ -99,12 +111,23 @@ export default function NewLead() {
         <Labeled label={t("lead.name")}>
           <TextField type="name" value={name} onChangeText={setName} placeholder={t("lead.name")} icon="user" field={form.field("name")} />
         </Labeled>
+        <Labeled label={t("co.email")} optional={isOptionalField("lead/new.tsx", "email")}>
+          <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
+        </Labeled>
         <FieldRow>
           <Labeled label={t("co.street")}>
             <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
           </Labeled>
           <Labeled label={t("co.city")}>
             <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
+          </Labeled>
+        </FieldRow>
+        <FieldRow>
+          <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
+            <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />
+          </Labeled>
+          <Labeled label={t("lead.missing.zip")} optional={isOptionalField("lead/new.tsx", "zip")}>
+            <TextField type="zip" value={zip} onChangeText={setZip} placeholder="91103" label={t("lead.missing.zip")} field={form.field("zip", (v) => (zipBad(v) ? t("lead4369.zipBad") : undefined))} />
           </Labeled>
         </FieldRow>
       </FieldGroup>
@@ -146,3 +169,4 @@ export default function NewLead() {
     </EditorScreen>
   );
 }
+

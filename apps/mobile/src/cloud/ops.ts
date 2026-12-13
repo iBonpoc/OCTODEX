@@ -199,12 +199,12 @@ export type Op =
   | {
       k: "lead.prospect";
       leadId: string; customerId: string; contactId: string; propertyId: string;
-      name: string; phone: string; email?: string; sourceId: string; address: string; city: string;
+      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string;
     }
   | {
       k: "lead.convert";
       leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
-      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; note: string;
+      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; note: string;
     }
   /** columns of public.leads already in DB names (mapped by the store) */
   | { k: "lead.update"; id: string; cols: Record<string, unknown> }
@@ -1717,14 +1717,16 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
 /** Customer + primary contact + property (lead → prospect / client). */
 async function createCustomer(
   c: string,
-  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string },
+  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string },
   status: "prospect" | "active",
 ) {
   const src = await sourceRef(c, op);
   await run(ins("customers", { id: op.customerId, company_id: c, display_name: op.name, lead_source_id: src || null, status }));
   await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true }));
   await run(supabase.from("customers").update({ primary_contact_id: op.contactId }).eq("id", op.customerId));
-  await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: op.address || op.city || "—", address_city: op.city || "—", stories: 1 }));
+  // #4369: the lead's state and ZIP (S3); an older queued op without them keeps the column's default
+  const place = { ...(op.state?.trim() ? { address_state: op.state.trim().toUpperCase() } : {}), ...(op.zip?.trim() ? { address_zip: op.zip.trim() } : {}) };
+  await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: op.address || op.city || "—", address_city: op.city || "—", ...place, stories: 1 }));
 }
 
 /** wave 7б-2: a location point goes straight away, never through the offline queue — an old point is worthless, and the
