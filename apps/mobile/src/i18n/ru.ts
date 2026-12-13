@@ -6526,8 +6526,14 @@ export const ru = {
   "wo.crew": "Бригада",
   "wo.noPrices": "Без цен — для бригады",
   "wo.none": "Нет",
-  "wo.signLine": "Выполнено — подпись",
   "wo.signDate": "Дата",
+  "wo.job": "Работа",
+  "wo.client": "Клиент",
+  "wo.office": "Офис",
+  "wo.materials": "Материалы",
+  "wo.item": "Что",
+  "wo.signCrew": "Бригада — работа выполнена",
+  "wo.signClient": "Клиент — работа принята",
 } as const;
 
 export type DictKey = keyof typeof ru;

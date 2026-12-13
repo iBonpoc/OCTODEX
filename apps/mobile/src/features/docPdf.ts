@@ -93,6 +93,7 @@ td, th { padding: ${s.rowPadPt}pt 0; border-bottom: ${B.ruleW}px solid ${P.rule}
 th { color: ${P.mut}; font-weight: 500; font-size: ${fs.small}pt; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; page-break-inside: avoid; }
+.box { width: ${B.boxPt}pt; }
 .r { text-align: right; white-space: nowrap; padding-left: ${B.cellGapPt}pt; }
 .grp td { font-weight: 600; padding-top: ${s.rowPadPt * B.groupRows}pt; }
 .opt td { color: ${P.mut}; }

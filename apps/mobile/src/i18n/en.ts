@@ -6525,6 +6525,12 @@ export const en: Dict = {
   "wo.crew": "Crew",
   "wo.noPrices": "No prices — for the crew",
   "wo.none": "None",
-  "wo.signLine": "Completed — signature",
   "wo.signDate": "Date",
+  "wo.job": "Job",
+  "wo.client": "Client",
+  "wo.office": "Office",
+  "wo.materials": "Materials",
+  "wo.item": "Item",
+  "wo.signCrew": "Crew — work completed",
+  "wo.signClient": "Client — work accepted",
 };

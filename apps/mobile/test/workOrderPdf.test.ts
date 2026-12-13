@@ -100,9 +100,8 @@ describe("workOrderData / workOrderHtml (#4260)", () => {
     const d = seed();
     d.visits = d.visits.map((v) => (v.id === "v1" ? { ...v, checklist: [{ id: "c1", label: "Photos before", done: true }, { id: "c2", label: "Test for leaks", done: false }] } : v));
     const html = workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, company, { lang: "en" });
-    expect(html).toContain("☑ Photos before");
-    expect(html).toMatch(/<table class="big"><tr><td>☑ Photos before/); // #4295: ticked by pen — as large as the work
-    expect(html).toContain("☐ Test for leaks");
+    // #4295: ticked by pen — as large as the work (#4319: a box column of the document's table)
+    expect(html).toMatch(/<table class="big"><tbody><tr><td class="box">☑<\/td><td>Photos before<\/td><\/tr><tr><td class="box">☐<\/td><td>Test for leaks/);
   });
 });
 
@@ -142,7 +141,7 @@ describe("«Наряд» of one visit (#4295)", () => {
     const v2 = d.visits.find((v) => v.jobId === "j2")!;
     expect(workOrderData(d, "j2", { ...who(d, "tech"), visitId: v2.id })).toBeNull();
   });
-  it("the head says the office's phone, not the first «on documents» contact; the paper ends with «done — signature / date»", () => {
+  it("the head says the office's phone, not the first «on documents» contact; the paper ends with two signatures: the crew's «done» and the client's «accepted» (#4319)", () => {
     const d = seed();
     d.company = { ...d.company!, phone: "(555) 777-0000" };
     const w = workOrderData(d, "j1", who(d, "director"))!;
@@ -151,9 +150,10 @@ describe("«Наряд» of one visit (#4295)", () => {
     const html = workOrderHtml(w, owner, { lang: "en" });
     expect(html).toContain("(555) 777-0000");
     expect(html).not.toContain("(555) 111-2222");
-    expect(html).toContain("Completed — signature");
-    expect(html).toContain('class="sigs"');
-    expect(workOrderHtml(w, owner, { lang: "ru" })).toContain("Выполнено — подпись");
+    expect(html).toMatch(/class="sigs".*Crew — work completed.*Client — work accepted/s);
+    expect(workOrderHtml(w, owner, { lang: "ru" })).toContain("Клиент — работа принята");
+    expect(html).toContain(`<div class="card"><div class="lbl">Contact</div>`);
+    expect(html).toContain("Office: (555) 777-0000"); // the office's line on the first block, not only in the head
     // no office phone on file — the head as before
     d.company = { ...d.company!, phone: "" };
     expect(workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, owner, { lang: "en" })).toContain("(555) 111-2222");
@@ -161,5 +161,29 @@ describe("«Наряд» of one visit (#4295)", () => {
   it("the lines are the larger text of the paper (class big)", () => {
     const d = seed();
     expect(workOrderHtml(workOrderData(d, "j2", who(d, "director"))!, company, { lang: "en" })).toContain('<table class="big">');
+  });
+  it("#4319: the document blocks — job / address / contact cards, work and materials apart, a box on every line, no money", () => {
+    const w = {
+      number: "J-0007", title: "Gutters", address: "1 Elm St, Austin", access: "Side gate", gate: "1234", gateLater: false,
+      contact: { name: "Kim", phone: "(555) 000-1111" }, office: "(555) 777-0000", crew: ["Alex"], checklist: [], notes: ["Park on the street"],
+      lines: [
+        { name: "Install gutter", qty: "40", unit: "ft", description: "front side" },
+        { name: "5\" K aluminum", qty: "40", unit: "ft", material: true },
+      ],
+    };
+    const html = workOrderHtml(w, company, { lang: "en" });
+    expect(html).toContain(`<div class="lbl">Job</div><div>Gutters</div>`);
+    expect(html).toContain(`<div>Gate code: 1234</div>`); // the gate code on the first block
+    expect(html).toMatch(/<h2>Work to do<\/h2>\s*<table class="big"><thead><tr><th><\/th><th>Item<\/th><th class="r">Qty<\/th><\/tr><\/thead><tbody><tr><td class="box">☐<\/td><td>Install gutter<br><span class="mut">front side<\/span><\/td><td class="r">40 ft<\/td>/);
+    expect(html).toMatch(/<h2>Materials<\/h2><table class="big">.*5&quot; K aluminum/s);
+    expect(html.indexOf("Install gutter")).toBeLessThan(html.indexOf("<h2>Materials</h2>"));
+    expect(html).not.toMatch(/\$\d/);
+    expect(html).toContain(`<p class="note">Park on the street</p>`);
+  });
+  it("#4319: a material is told by the catalog item's kind (a job's line) and by the estimate line's group", () => {
+    const d = seed();
+    const item = d.catalog.find((c) => c.kind === "material")!;
+    d.jobLines = [{ id: "jl1", jobId: "j1", position: 0, name: item.name, catalogItemId: item.id, quantity: "2", unitPriceCents: 100, taxable: false, totalCents: 200 }];
+    expect(workOrderData(d, "j1", who(d, "director"))!.lines).toEqual([expect.objectContaining({ name: item.name, material: true })]);
   });
 });
