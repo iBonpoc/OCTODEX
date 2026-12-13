@@ -25,12 +25,16 @@ const days = (iso: string, now: number) => Math.max(0, Math.floor((now - new Dat
  * from the last reminder of this estimate, else from the send (`estimateWaitOf`). Without `w` — the defaults (3 / 14) from the send.
  * Goes away when it is approved or declined. The same rule as «Требует внимания» (attention.ts) — a card and the list agree.
  */
-export function estimateSigns(e: Pick<Estimate, "status" | "sentAt">, now = Date.now(), w?: EstimateWait): Sign[] {
+export function estimateSigns(e: Pick<Estimate, "status" | "sentAt">, now = Date.now(), w?: EstimateWait, tz = getZone()): Sign[] {
   if (e.status !== "sent" || !e.sentAt) return [];
   const ww = w ?? { since: e.sentAt, remindDays: LEAD_SETTINGS_DEFAULT.remindDays, lostOrWaitDays: LEAD_SETTINGS_DEFAULT.lostOrWaitDays };
-  const d = days(ww.since ?? e.sentAt, now);
-  if (d < ww.remindDays) return [];
-  return [{ key: "att.noReplyDays", params: { d }, tone: d >= ww.lostOrWaitDays ? "bad" : "warn" }];
+  // #4312 (руководитель): days are the company's calendar days (not 24-hour periods, not UTC); the thresholds count from the last
+  // reminder (a reminder gives the client time again), the number «Без ответа N дн» from the send (how long the client has been silent)
+  const today = dayKeyIn(new Date(now).toISOString(), tz);
+  const since = (iso: string) => Math.max(0, daysBetween(dayKeyIn(iso, tz), today));
+  const waited = since(ww.since ?? e.sentAt);
+  if (waited < ww.remindDays) return [];
+  return [{ key: "att.noReplyDays", params: { d: since(e.sentAt) }, tone: waited >= ww.lostOrWaitDays ? "bad" : "warn" }];
 }
 
 /** Invoice with a balance: overdue N days (bad) after the due day; due today / tomorrow (warn). Goes away when fully paid. */

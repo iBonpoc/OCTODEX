@@ -132,6 +132,7 @@ describe("#2802: «Сметы без ответа» in «Требует вним
     expect(card(d)?.params.d).toBe(10);
     const reminded = (daysAgo: number): DB => ({ ...d, activities: [{ id: "r1", subjectType: "customer", subjectId: e.customerId, kind: "sms", direction: "out", meta: { reminder: "1", estimateId: e.id }, at: ago(daysAgo), actorId: d.me }, ...d.activities] });
     expect(card(reminded(1))).toBeUndefined();
-    expect(card(reminded(4))?.params.d).toBe(4);
+    // #4312: the card is back after remindDays from the reminder, its «N дн» — from the send (the client has been silent 10 days)
+    expect(card(reminded(4))?.params.d).toBe(10);
   });
 });

@@ -22,7 +22,17 @@ describe("estimate: no reply N days", () => {
   });
   it("#2802: a reminder restarts the count (since the last reminder, not the send)", () => {
     expect(estimateSigns({ status: "sent", sentAt: ago(10) }, NOW, { since: ago(1), remindDays: 3, lostOrWaitDays: 14 })).toEqual([]);
-    expect(estimateSigns({ status: "sent", sentAt: ago(10) }, NOW, { since: ago(4), remindDays: 3, lostOrWaitDays: 14 })).toEqual([{ key: "att.noReplyDays", params: { d: 4 }, tone: "warn" }]);
+    expect(estimateSigns({ status: "sent", sentAt: ago(10) }, NOW, { since: ago(4), remindDays: 3, lostOrWaitDays: 14 })).toEqual([{ key: "att.noReplyDays", params: { d: 10 }, tone: "warn" }]);
+  });
+  it("#4312: «Без ответа N дн» — N from the send, the thresholds from the last reminder", () => {
+    // sent 13 days ago, reminded 4 days ago: the count says 13 (the client has not answered for 13 days), the tone is from the reminder (warn, not bad)
+    expect(estimateSigns({ status: "sent", sentAt: ago(13) }, NOW, { since: ago(4), remindDays: 3, lostOrWaitDays: 9 })).toEqual([{ key: "att.noReplyDays", params: { d: 13 }, tone: "warn" }]);
+    expect(estimateSigns({ status: "sent", sentAt: ago(20) }, NOW, { since: ago(9), remindDays: 3, lostOrWaitDays: 9 })[0]!.tone).toBe("bad");
+  });
+  it("#4312: days are the company's days (Los Angeles), not 24-hour periods / UTC", () => {
+    // sent Nov 2 at 11:30 PM in LA (Nov 3 in UTC); now Nov 5, 3 PM: three company days (Nov 2 → Nov 5), though only 2 d 15 h have passed
+    const late = new Date("2026-11-02T23:30:00-08:00").toISOString();
+    expect(estimateSigns({ status: "sent", sentAt: late }, NOW)).toEqual([{ key: "att.noReplyDays", params: { d: 3 }, tone: "warn" }]);
   });
   it("goes away when approved or declined", () => {
     expect(estimateSigns({ status: "approved", sentAt: ago(10) }, NOW)).toEqual([]);
