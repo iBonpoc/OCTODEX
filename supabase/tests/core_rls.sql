@@ -4078,7 +4078,7 @@ begin
                         'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
                         'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
-                        'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_variant(uuid,text,text,jsonb)',
+                        'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text)',
                         'record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'refund_record(uuid,bigint,text,text,text)',
@@ -23416,5 +23416,150 @@ select tst.ok(not has_function_privilege('authenticated', 'app.tg_doc_pages_keep
           and not has_function_privilege('anon', 'app.tg_doc_pages_keep()', 'EXECUTE'), 'T638 rule 18: the trigger function is nobody''s to call');
 rollback;
 \echo 'T631-T638 a cleared cost stays cleared; an older build keeps the pages ok'
+-- T650–T665 (#2437 А, К1): the company's markup on bought materials (default 15 %), «as the company» per item. Red before
+-- 20261118050000 (no company_cost_settings, no markup_from_company, no catalog_set_markup_from_company).
+begin;
+:as_office_a
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents) values
+  ('26500000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T650 coil', 'ft', 0),
+  ('26500000-0000-4000-8000-0000000000c2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T650 own', 'ft', 0),
+  ('26500000-0000-4000-8000-0000000000c3', 'ca000000-0000-0000-0000-000000000000', 'labor', 'T650 labor', 'hr', 5000),
+  ('26500000-0000-4000-8000-0000000000c4', 'ca000000-0000-0000-0000-000000000000', 'material', 'T650 no cost yet', 'ea', 700);
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps) values
+  ('26500000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0),
+  ('26500000-0000-4000-8000-0000000000c2', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 1000);
+-- T650: no row — the founder's 15 %; an old row and an old build stay «own»
+:as_super
+select tst.ok(app.company_material_markup_bps('ca000000-0000-0000-0000-000000000000') = 1500, 'T650 no settings row: the company''s markup is 15 %');
+select tst.ok(not (select markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c1'),
+  'T650 a cost row written as before is «own markup» (default false)');
+select tst.ok(not has_function_privilege('authenticated', 'app.company_material_markup_bps(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'app.tg_markup_from_company()', 'execute')
+          and not has_function_privilege('authenticated', 'app.tg_company_markup_follow()', 'execute')
+          and not has_function_privilege('anon', 'public.catalog_set_markup_from_company(uuid[], boolean, int, boolean)', 'execute')
+          and has_function_privilege('authenticated', 'public.catalog_set_markup_from_company(uuid[], boolean, int, boolean)', 'execute'),
+  'T650 rule 18: only the RPC is the app''s, the inner functions nobody''s');
+-- T651: «as the company» on two materials and a labor item: the materials get 15 %, the labor is never touched
+:as_office_a
+select tst.ok(public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c1', '26500000-0000-4000-8000-0000000000c3', '26500000-0000-4000-8000-0000000000c4']::uuid[], true) = 2,
+  'T651 two materials changed, the labor item not counted');
+select tst.ok((select markup_bps = 1500 and markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c1')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c1') = 1150,
+  'T651 $10.00 at the company''s 15 % = $11.50, counted by the server');
+select tst.ok(exists (select 1 from public.catalog_price_history where item_id = '26500000-0000-4000-8000-0000000000c1' and markup_bps = 1500 and prev_markup_bps = 0),
+  'T651 the markup''s history has 0 → 15 % (a row that was there: the flag''s own write names markup_bps)');
+select tst.ok(not exists (select 1 from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c3')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c3') = 5000,
+  'T651 labor: no markup, no cost row, its price as it was');
+select tst.ok((select markup_from_company and unit_cost_cents is null from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c4')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c4') = 700,
+  'T651 a material without a cost: flagged, its hand price stays until it has a cost');
+update public.catalog_item_costs set unit_cost_cents = 2000, vendor_tax_bps = 0 where item_id = '26500000-0000-4000-8000-0000000000c4';
+select tst.ok((select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c4') = 2300,
+  'T651 …its cost set: $20.00 + 15 % = $23.00');
+-- T652: the owner changes the company's number: every item «as the company» follows, with its history; «own» does not
+:as_owner_a
+insert into public.company_cost_settings (company_id, material_markup_bps) values ('ca000000-0000-0000-0000-000000000000', 2000);
+select tst.ok((select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c1') = 1200
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c4') = 2400,
+  'T652 the company''s 20 %: $12.00 and $24.00');
+select tst.ok((select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c2') = 1100,
+  'T652 an item with its own 10 % keeps $11.00');
+select tst.ok(exists (select 1 from public.catalog_price_history where item_id = '26500000-0000-4000-8000-0000000000c1' and unit_price_cents = 1200 and prev_unit_price_cents = 1150)
+          and exists (select 1 from public.catalog_price_history where item_id = '26500000-0000-4000-8000-0000000000c1' and markup_bps = 2000 and prev_markup_bps = 1500),
+  'T652 the price history has the change ($11.50 → $12.00, 15 % → 20 %)');
+update public.company_cost_settings set material_markup_bps = 1500 where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok((select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c1') = 1150, 'T652 back to 15 %: $11.50');
+-- T653: an estimate line already typed keeps its price (the catalog moves, the line does not)
+:as_super
+select tst.ok(not exists (select 1 from pg_trigger t join pg_class c on c.oid = t.tgrelid
+                           where c.relname in ('estimate_line_items', 'estimate_versions') and t.tgfoid = 'app.tg_company_markup_follow()'::regprocedure),
+  'T653 the follow trigger is on company_cost_settings only — no estimate line is counted again');
+-- T654: an old build edits the markup on the card (the flag kept, another number): «own» from now on
+:as_office_a
+update public.catalog_items set markup_bps = 3000 where id = '26500000-0000-4000-8000-0000000000c1';
+select tst.ok((select markup_bps = 3000 and not markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c1')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c1') = 1300,
+  'T654 an old build''s own 30 %: the flag off, $13.00');
+-- T655: an old build's echo of the same number keeps «as the company»
+select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c1']::uuid[], true);
+update public.catalog_items set markup_bps = 1500, unit_cost_cents = 1000, vendor_tax_bps = 0 where id = '26500000-0000-4000-8000-0000000000c1';
+select tst.ok((select markup_bps = 1500 and markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c1'),
+  'T655 an echo of the company''s number keeps the item «as the company»');
+-- T656: the flag is the server's: the app does not write it directly; the server turning it on with any number — the company's wins
+select tst.fails_like($q$update public.catalog_item_costs set markup_from_company = true where item_id = '26500000-0000-4000-8000-0000000000c2'$q$,
+  'permission denied%', 'T656 the app does not write the flag past the RPC');
+:as_super
+update public.catalog_item_costs set markup_from_company = true, markup_bps = 9000 where item_id = '26500000-0000-4000-8000-0000000000c2';
+:as_office_a
+select tst.ok((select markup_bps = 1500 and markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c2')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c2') = 1150,
+  'T656 the flag turned on with 90 % sent: the company''s 15 % (the client never picks the number)');
+-- T657: off with an own number (the undo of «apply to N»: back to none)
+select tst.ok(public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], false, null) = 1, 'T657 one item changed');
+select tst.ok((select markup_bps is null and not markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c2')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c2') = 1000,
+  'T657 off, back to no markup: $10.00');
+select tst.ok(public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], false, null) = 0,
+  'T657 the same call again changes nothing (a retried queue)');
+-- T657б: «apply to N» queued offline does not put 15 % over a markup someone set meanwhile
+update public.catalog_item_costs set markup_bps = 2500 where item_id = '26500000-0000-4000-8000-0000000000c2';
+select tst.ok(public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], true, null, true) = 0,
+  'T657 «only without a markup»: an item with its own 25 % is skipped');
+select tst.ok((select markup_bps = 2500 and not markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c2'),
+  'T657 …its 25 % stays');
+-- T658: who does not see our costs: no number, no flag
+:as_sales_a
+select tst.ok((select count(*) from public.company_cost_settings) = 0, 'T658 sales do not read the company''s markup');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], true)$q$,
+  'our costs are not this person%', 'T658 sales do not turn «as the company» on');
+select tst.fails_like($q$insert into public.company_cost_settings (company_id, material_markup_bps) values ('ca000000-0000-0000-0000-000000000000', 0) on conflict (company_id) do update set material_markup_bps = 0$q$,
+  '%row-level security%', 'T658 sales do not change the company''s markup');
+:as_tech_a
+select tst.ok((select count(*) from public.company_cost_settings) = 0, 'T659 a tech does not read it');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], true)$q$,
+  'catalog item not found', 'T659 a tech: no such item');
+-- T660: another company's items and number — not found / not visible
+:as_owner_b
+select tst.ok((select count(*) from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 0, 'T660 another company does not read it');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], true)$q$,
+  'catalog item not found', 'T660 another company''s item: not found');
+update public.company_cost_settings set material_markup_bps = 0 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_super
+select tst.ok((select material_markup_bps from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 1500, 'T660 …nor changes its number');
+-- T661: a mix of two companies in one call: refused, nothing locked or written
+:as_office_a
+:as_super
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents)
+select '26500000-0000-4000-8000-0000000000d1', c.id, 'material', 'T661 other', 'ea', 100 from public.companies c
+ where c.id <> 'ca000000-0000-0000-0000-000000000000' order by c.id limit 1;
+:as_office_a
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2', '26500000-0000-4000-8000-0000000000d1']::uuid[], true)$q$,
+  'catalog item not found', 'T661 items of two companies: refused');
+-- T662: the input's bounds
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array[]::uuid[], true)$q$, 'items: 1 to 5000 ids', 'T662 no ids');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array[null]::uuid[], true)$q$, 'items: 1 to 5000 ids', 'T662 a null id');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], null)$q$, 'on: true or false', 'T662 no on / off');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], false, -1)$q$, 'markup: 0 to 100000 bps', 'T662 a negative markup');
+-- T663: an office member (sees costs, not owner / admin) reads the number, does not change it
+:as_super
+update public.memberships set role = 'office' where user_id = 'a0000000-0000-0000-0000-000000000002' and company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_office_a
+select tst.ok((select material_markup_bps from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 1500, 'T663 the office reads the number');
+update public.company_cost_settings set material_markup_bps = 0 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_super
+select tst.ok((select material_markup_bps from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 1500,
+  'T663 …but the office''s update changes nothing (owner / admin only)');
+-- T664: the number's bounds; a new table with company_id cannot move to another company
+:as_owner_a
+select tst.fails_like($q$update public.company_cost_settings set material_markup_bps = 100001 where company_id = 'ca000000-0000-0000-0000-000000000000'$q$,
+  '%company_cost_settings_material_markup_bps_check%', 'T664 at most 1000 %');
+:as_super
+select tst.ok(exists (select 1 from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relname = 'company_cost_settings' and t.tgname = 't11_company_id_immutable'),
+  'T664 t11 keeps the row in its company');
+-- T665: the new table is under FORCE RLS (a definer without BYPASSRLS still goes through the policies)
+select tst.ok((select relforcerowsecurity from pg_class where relname = 'company_cost_settings'), 'T665 FORCE RLS on the new table');
+rollback;
+\echo 'T650-T665 the company''s markup ok'
 
 \echo 'ALL TESTS PASSED'
