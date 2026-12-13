@@ -97,20 +97,41 @@ describe("unit:persistTabs — two windows of the web app", () => {
     a.unmount();
   });
 
-  it("the outbox (strict, written at once): an op queued in each window — both stay, by id", async () => {
+  it("two writes that crossed (each window wrote before hearing the other): both measurements stay", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    (a.out as Out)[1](addM("a-drawn"));
+    await settle();
+    await wait(300); // A's record is on the device
+    // B wrote its own, made from the seed (it had not heard of A's write yet)
+    otherWindowWrites(KEY, addM("b-drawn")(seed));
+    await settle();
+    await wait(300);
+    expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
+    a.unmount();
+  });
+
+  it("two writes of the other window before this one renders: a record it removed in the second does not come back", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    const t1 = addM("tmp")(seed);
+    otherWindowWrites(KEY, t1);
+    otherWindowWrites(KEY, { ...t1, db: { ...t1.db, measurements: t1.db.measurements.filter((m) => m.id !== "tmp") } }); // no settle between
+    await settle();
+    expect((a.out as Out)[0].db.measurements.map((m) => m.id)).toEqual(["demo"]);
+    a.unmount();
+  });
+
+  it("the outbox (strict) is not merged here: both windows would send the same ops (the lock comes with PR-2)", async () => {
     const Box = () => usePersistentState<Rec[]>("octo.outbox.v1", [], { immediate: true, strict: true });
     storage.set("octo.outbox.v1", JSON.stringify([{ id: "op1" }]));
     const a = render(Box, {});
     await settle();
     otherWindowWrites("octo.outbox.v1", [{ id: "op1" }, { id: "op-b" }]);
     await settle();
-    (a.out as ReturnType<typeof Box>)[1]((q) => [...q, { id: "op-a" }]);
-    await settle();
-    expect((stored("octo.outbox.v1") as Rec[]).map((x) => x.id)).toEqual(["op1", "op-b", "op-a"]);
-    // the other window sent op1 (removed it): gone here too, op-a stays
-    otherWindowWrites("octo.outbox.v1", [{ id: "op-b" }, { id: "op-a" }]);
-    await settle();
-    expect((a.out as ReturnType<typeof Box>)[0].map((x) => x.id)).toEqual(["op-b", "op-a"]);
+    expect((a.out as ReturnType<typeof Box>)[0].map((x) => x.id)).toEqual(["op1"]);
     a.unmount();
   });
 
@@ -153,6 +174,11 @@ describe("unit:persistTabs — mergeThree", () => {
   it("a field I removed stays removed; one they added comes", () => {
     const { day: _d, ...mine } = base;
     expect(mergeThree(base, mine, { ...base, extra: 1 })).toEqual({ list: base.list, name: "x", extra: 1 });
+  });
+  it("a merge that only reorders records is the same content (no write back, no ping-pong)", async () => {
+    const { sameContent } = await import("../src/data/persist");
+    expect(sameContent({ l: [{ id: "a" }, { id: "b" }], x: 1 }, { x: 1, l: [{ id: "b" }, { id: "a" }] })).toBe(true);
+    expect(sameContent({ l: [{ id: "a" }] }, { l: [{ id: "a" }, { id: "b" }] })).toBe(false);
   });
   it("no base known: nothing of either is dropped", () => {
     expect(mergeThree(undefined, [{ id: "a" }], [{ id: "b" }])).toEqual([{ id: "b" }, { id: "a" }]);

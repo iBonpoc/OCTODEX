@@ -47,8 +47,8 @@ exports.run = async (h) => {
   await a.bringToFront();
   await drawOne(a);
   const ma = await savedHere(a);
-  await a.waitForTimeout(500); // the record is written 250 ms after the change
-
+  // the record is written 250 ms after the change: wait for A's own measurement on the device, then look for B's
+  await a.waitForFunction(([k, id]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements || []).some((x) => x.id === id), [KEY, ma], { timeout: 10000 });
   const after = await ids(a);
   h.expect(after.includes(mb), `B's measurement stays on the device after A's save (#4363): ${JSON.stringify({ before, after, mb, ma })}`);
   h.expect(after.includes(ma) && before.every((id) => after.includes(id)), "A's measurement and the demo's are there too");
