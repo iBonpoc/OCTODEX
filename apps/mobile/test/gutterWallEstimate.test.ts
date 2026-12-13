@@ -36,7 +36,8 @@ describe("#4335: the downspout's wall fasteners in the estimate", () => {
   });
   it("С5 ДАНО настройка «в смете» выключена; КОГДА смета; ТОГДА шурупов и дюбелей в смете нет — только в заказе", () => {
     const ps = partsOf({ use: { wallInEstimate: false } });
-    expect(ps.filter((p) => p.attrs.part === "screw" || p.attrs.part === "anchor").every((p) => p.use === "purchase")).toBe(true);
+    // the wall's wood screws and anchors (the joints' #8 screws are #4334's own setting)
+    expect(ps.filter((p) => (p.attrs.part === "screw" && p.attrs.screw === "10x1.5") || p.attrs.part === "anchor").every((p) => p.use === "purchase")).toBe(true);
     expect(ps.some((p) => p.attrs.fastens)).toBe(false);
   });
   it("С6 ДАНО новая труба без настроек компании; ТОГДА стена — штукатурка, дюбель — пластиковый", () => {

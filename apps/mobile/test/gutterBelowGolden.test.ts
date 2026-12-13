@@ -11,8 +11,8 @@ import { computeGutterParts } from "@octo/estimating-engine";
 import { outletNowhere, runBelow } from "@/modules/gutters/canvas/water";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import { readRules, toRulesOverride } from "@/modules/gutters/settings";
-/** #4335: the frozen output is of the fasteners for the order only and the masonry anchor — the new defaults are tested apart (gutterWallEstimate) */
-const OLD = { use: { wallInEstimate: false, anchor: "masonry" } };
+/** #4334, #4335: the frozen output is of rivets and the wall's fasteners for the order only, the masonry anchor — the new defaults are tested apart (gutterJoinFasteners, gutterWallEstimate) */
+const OLD = { use: { dsJoin: "rivet", joinInEstimate: false, wallInEstimate: false, anchor: "masonry" } };
 import { BELOW_GOLDEN } from "./gutterBelowGoldenInputs";
 
 type Out = { below: [string, string | null, boolean][]; parts: { parts: { key: string; attrs: { part?: string } }[] } & Record<string, unknown> };

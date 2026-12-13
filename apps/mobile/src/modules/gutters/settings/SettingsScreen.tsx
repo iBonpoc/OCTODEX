@@ -492,6 +492,13 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("u.dsJoin"))} testID="gset-use-dsJoin">
               <ChoiceChips items={(["rivet", "screw"] as const).map((x) => ({ key: x, label: t(k(`u.join.${x}`)) }))} value={use.dsJoin} onChange={(x) => put("gset-use-dsJoin", ["use", "dsJoin"], x)} />
             </Field>
+            {/* #4334 (the founder 13.12): on screws — how many a downspout takes; the joints' fasteners in the client's estimate */}
+            {use.dsJoin === "screw" ? (
+              <Step testID="gset-use-dsScrewsPerDs">
+                <Stepper label={t(k("u.dsScrewsPerDs"))} value={use.dsScrewsPerDs} min={USE_NUMS.dsScrewsPerDs.min} max={USE_NUMS.dsScrewsPerDs.max} onChange={(v) => put("gset-use-dsScrewsPerDs", ["use", "dsScrewsPerDs"], v)} />
+              </Step>
+            ) : null}
+            <Switch testID="gset-use-joinInEstimate" on={use.joinInEstimate} onChange={(v) => put("gset-use-joinInEstimate", ["use", "joinInEstimate"], v)} label={t(k("u.joinInEstimate"))} />
             <Switch testID="gset-use-sealantColor" on={use.sealantByColor} onChange={(v) => put("gset-use-sealantColor", ["use", "sealantByColor"], v)} label={t(k("u.sealantColor"))} />
             {use.sealantByColor ? <T v="caption" tone="mut">{t(k("u.rebindHint"))}</T> : null}
             {/* spec П18.15: the supplier's fasteners — sizes only, never a brand; defaults «проверить» */}
