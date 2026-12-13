@@ -9,6 +9,7 @@
  * - the first run «Создать компанию»: the markup field is empty, «Создать» without it says what is missing.
  * Seeded from a page without the app (h.seed, CHECKS §9 №12).
  */
+const { escOnPage } = require("../sheet.cjs");
 const DB_KEY = "octo.db.v5";
 const BARE = "cat-e2e-2437-bare";
 const CO = "cat-e2e-2437-co";
@@ -52,8 +53,8 @@ exports.run = async (h) => {
   // 2. 18 % saved: the company's number, the material «as the company» follows
   await tid("co-markup").locator("input").first().fill("18");
   // a typed markup is not dropped silently: the way up asks first («Остаться» keeps it)
-  await p.locator("body").click({ position: { x: 2, y: 2 } }).catch(() => {});
-  await p.keyboard.press("Escape");
+  await tid("co-markup").locator("input").first().blur();
+  await escOnPage(p);
   await tid("co-leave-ask").waitFor({ timeout: 3000 });
   await h.shot("leave-ask");
   await tid("co-leave-stay").click();
@@ -69,7 +70,6 @@ exports.run = async (h) => {
   h.expect(/18%/.test(applyText) && /1/.test(applyText), `the button names the number and the count (${applyText})`);
   await h.shot("documents-apply");
   // the save's own toast (with its «Вернуть») goes first: the «Вернуть» below is the apply's
-  await p.getByRole("button", { name: "Вернуть", exact: true }).locator("visible=true").first().waitFor({ state: "detached", timeout: 12000 }).catch(() => {});
   await p.waitForFunction(() => ![...document.querySelectorAll('[role="button"]')].some((b) => b.offsetParent && b.textContent.trim() === "Вернуть"), null, { timeout: 12000 });
   await tid("co-markup-apply").getByRole("button").first().click();
   await tid("co-markup-apply-ask").waitFor({ timeout: 3000 });
