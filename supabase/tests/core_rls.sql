@@ -1961,7 +1961,8 @@ begin
 end $$;
 :as_tech_a
 do $$ begin
-  perform tst.fails($q$select public.reopen_signed_estimate('0e1a0000-0000-0000-0000-000000000023', null, gen_random_uuid())$q$, 'tech cannot reopen');
+  perform tst.fails_like($q$select public.reopen_signed_estimate('0e1a0000-0000-0000-0000-000000000023', null, gen_random_uuid())$q$,
+                        'only the director or the office%', 'tech cannot reopen (the role, before the option)');
   perform tst.ok(tst.cnt($q$select 1 from public.member_signatures where user_id <> 'a0000000-0000-0000-0000-000000000003'$q$) = 0, 'tech does not see other people''s signatures');
 end $$;
 :as_owner_a
