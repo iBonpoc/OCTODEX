@@ -40,14 +40,14 @@ exports.run = async (h) => {
 
   await h.go("/module/gutters/settings");
   await tid("gset-use").waitFor({ timeout: 8000 });
-  h.expect((await chosenAt("gset-use-woodScrew")) === 1 && (await chosenAt("gset-use-anchor")) === 0, "defaults: #10 × 1 1/2″, any anchor");
+  h.expect((await chosenAt("gset-use-woodScrew")) === 1 && (await chosenAt("gset-use-anchor")) === 1, "defaults: #10 × 1 1/2″, a plastic anchor (#4335)");
   h.expect((await tid("gset-use-spike-6").count()) === 0, "spike lengths are off by default");
   await tid("gset-use-woodScrew").scrollIntoViewIfNeeded();
   await nth("gset-use-woodScrew", 2).click();
   await waitFor(async () => (await use()).woodScrew === "10x2", "#10 × 2″ saved");
   await flip("gset-use-washer");
   await waitFor(async () => (await use()).washer === true, "the washer saved");
-  await nth("gset-use-anchor", 2).click();
+  await nth("gset-use-anchor", 3).click(); // any · plastic (#4335) · 3/16 × 7/8″ · 1/4 × 1″
   await waitFor(async () => (await use()).anchor === "1/4x1", "1/4 × 1″ anchor saved");
   await flip("gset-use-spikeBySize");
   await waitFor(async () => (await use()).spikeBySize === true, "spike lengths on");

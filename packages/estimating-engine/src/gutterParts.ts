@@ -239,6 +239,10 @@ export interface GutterRules {
   defaultWall: string;
   /** inches of downspout per wall fastener (2 per 10 ft) */
   dsFastenerSpacingIn: number;
+  /** #4335 (the founder 13.12: «хомуты отдельной строкой со своей ценой; шурупы тоже в смету, клиент пусть видит»): the wood
+   *  screws and anchors that hold a downspout to the wall are lines of the client's estimate (`both`, `fastens: "ds"` — apart from the
+   *  same screw of a hanger kit, which stays for the order). The engine's default is false — counted as before; the app turns it on */
+  wallFastenersInEstimate: boolean;
   guardKits: Record<string, GuardKit>;
   /** guard kit for a run with guards but no type */
   defaultGuard: string;
@@ -325,6 +329,7 @@ export const DEFAULT_GUTTER_RULES: GutterRules = {
   wallKitByWall: DEFAULT_WALL_KIT_BY_WALL,
   defaultWall: "wood",
   dsFastenerSpacingIn: 60,
+  wallFastenersInEstimate: false,
   guardKits: DEFAULT_GUARD_KITS,
   defaultGuard: "micromesh",
   haulLine: true,
@@ -849,7 +854,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   };
 
   /** the reason of a kit's part: its main piece by the kit's own rule, a screw / an anchor by the pieces it fastens, the rest one per piece */
-  type KitHost = { main: (n: number) => PartWhy; host: string; wall?: string };
+  type KitHost = { main: (n: number) => PartWhy; host: string; wall?: string; /** #4335: its wood screws and anchors go into the estimate */ toEstimate?: boolean };
   const kitWhy = (p: KitPart, n: number, h: KitHost): PartWhy => {
     if (p.use === "both" || p.part === "hanger") return h.main(n * p.per);
     // only the wood screw is the company's choice (woodScrew); a #8 is not
@@ -859,7 +864,9 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   };
   const kitParts = (parts: KitPart[], section: GutterSection, n: DecLike, ctx: KitCtx, strips?: Map<string, { attrs: Record<string, string>; inches: Dec; straps: number; perStrapIn: number }>, dsId?: string, host?: KitHost) => {
     for (const p of parts) {
-      const { key, attrs } = kitPart(p, ctx, rules);
+      // #4335: a wall kit's wood screw and anchor — the client's lines, apart from a hanger kit's same screw
+      const wallUp = !!host?.toEstimate && ((p.part === "screw" && p.attrs?.screw === WOOD_SCREW) || p.part === "anchor");
+      const { key, attrs } = kitPart(wallUp ? { ...p, attrs: { ...p.attrs, fastens: "ds" } } : p, ctx, rules);
       if (p.stripInBySize) {
         const per = ctx.ds ? p.stripInBySize[ctx.ds.size] : undefined;
         if (per === undefined || !strips) {
@@ -873,7 +880,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
         else strips.set(key, { attrs, inches, straps, perStrapIn: per });
         continue;
       }
-      acc.add({ key, section: CONSUMABLE_PARTS.has(p.part) ? "consumables" : section, unit: "ea", use: p.use ?? "purchase", kind: "material", attrs }, dec(n).mul(p.per), host ? kitWhy(p, dec(n).toNumber(), host) : undefined);
+      acc.add({ key, section: CONSUMABLE_PARTS.has(p.part) ? "consumables" : section, unit: "ea", use: wallUp ? "both" : p.use ?? "purchase", kind: "material", attrs }, dec(n).mul(p.per), host ? kitWhy(p, dec(n).toNumber(), host) : undefined);
     }
   };
 
@@ -1063,7 +1070,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     const wallKitId = rules.wallKitByWall[ds.shape]?.[wall] ?? wall;
     const wk = rules.wallKits[wallKitId];
     const fasteners = Math.max(1, Math.ceil(lenIn / rules.dsFastenerSpacingIn));
-    if (wk) kitParts(wk.parts, "fasteners", fasteners, { ds }, strips, ds.id, { main: (n) => ({ rule: "ds_straps_per_ds", params: { downspouts: 1, lengthIn: lenIn, everyIn: rules.dsFastenerSpacingIn, straps: n }, setting: "dsFastenerSpacingIn" }), host: wk.parts.find((x) => x.use === "both")?.part ?? (wk.parts.some((x) => x.stripInBySize) ? "flat_coil" : "ds_strap"), wall });
+    if (wk) kitParts(wk.parts, "fasteners", fasteners, { ds }, strips, ds.id, { main: (n) => ({ rule: "ds_straps_per_ds", params: { downspouts: 1, lengthIn: lenIn, everyIn: rules.dsFastenerSpacingIn, straps: n }, setting: "dsFastenerSpacingIn" }), host: wk.parts.find((x) => x.use === "both")?.part ?? (wk.parts.some((x) => x.stripInBySize) ? "flat_coil" : "ds_strap"), wall, toEstimate: rules.wallFastenersInEstimate });
     else advice.push({ code: "wall_kit_unknown", downspoutId: ds.id, wall });
 
     outlet(); // the outlet and its joint kit (#4160: one helper with the outlet only)
