@@ -23255,6 +23255,7 @@ select tst.ok(not has_function_privilege('authenticated', 'public.reopen_estimat
               'T624 authenticated and anon do not run reopen_estimate');
 select tst.ok(has_function_privilege('authenticated', 'public.reopen_signed_estimate(uuid,text,uuid)', 'EXECUTE'),
               'T624 … reopen_signed_estimate stays the app''s way');
+select tst.ok(has_function_privilege('service_role', 'public.reopen_estimate(uuid,text)', 'EXECUTE'), 'T624 … service_role keeps reopen_estimate (no drop, rule 16)');
 :as_owner_a
 select tst.fails_like(format($q$select public.reopen_estimate(%L, 'x')$q$, split_part(current_setting('tst.t623'), ',', 1)),
                       'permission denied%', 'T625 the owner: the old door is closed');

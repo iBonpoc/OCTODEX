@@ -62,8 +62,9 @@ describe("unit:opsReopenSignedOption — #2478", () => {
   });
   it("#2656: no fallback to the old function on any error", async () => {
     missing = true;
-    await applyOp(reopen({ signedOptionId: "opt-1" }), "co-1", "u-1").catch(() => undefined);
+    const err = await applyOp(reopen({ signedOptionId: "opt-1" }), "co-1", "u-1").then(() => null, (e: unknown) => e);
     expect(fns()).toEqual(["reopen_signed_estimate"]);
+    expect(err).not.toBeNull(); // the queue keeps it and tries again — no quiet success, no old door
   });
   it("the server refused it (the client signed another version): a card, never silent", () => {
     const rej = rejectedOf({ id: "ob-1", op: reopen({ signedOptionId: "opt-1" }), tries: 4 } as never, "refused", Date.parse("2026-11-25T12:00:00Z"), null, "estimate_signed_meanwhile");
