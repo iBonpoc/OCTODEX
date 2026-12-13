@@ -1,8 +1,8 @@
 /**
  * #2478 (спека 65 §3.5, п.2 и п.4): «Не подписывать — изменить» называет подпись клиента, которую снимает. The cloud
  * calls reopen_signed_estimate with the option the phone saw the client sign (signedOptionId): the server refuses for good
- * when the client signed another one meanwhile (T473), never a quiet loss of a newer signature. An op of an older build
- * (no signedOptionId) keeps the old reopen_estimate (rule 16, step 1); a server without the new function yet (PGRST202) too.
+ * when the client signed another one meanwhile (T473), never a quiet loss of a newer signature. #2656 (rule 16, step 2):
+ * the old reopen_estimate is closed for the app — an op of an older build (no signedOptionId) names none and is refused.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,15 +53,17 @@ describe("unit:opsReopenSignedOption — #2478", () => {
     expect(fns()).toEqual(["reopen_signed_estimate", "save_estimate_version"]);
     expect(rpcs[0]!.args).toEqual({ p_estimate_id: "e-1", p_reason: null, p_signed_option_id: "opt-1" });
   });
-  it("an op of an older build (no signedOptionId): the old reopen_estimate, as before", async () => {
+  it("#2656: an op of an older build (no signedOptionId) never calls the old reopen_estimate — it names no signature", async () => {
     await applyOp(reopen(), "co-1", "u-1");
     await applyOp(save(), "co-1", "u-1");
-    expect(fns()).toEqual(["reopen_estimate", "reopen_estimate", "save_estimate_version"]);
+    expect(fns()).not.toContain("reopen_estimate");
+    expect(rpcs[0]).toEqual({ fn: "reopen_signed_estimate", args: { p_estimate_id: "e-1", p_reason: "gate", p_signed_option_id: null } });
+    expect(rpcs[1]!.args).toMatchObject({ p_signed_option_id: null });
   });
-  it("a server without the new function yet (PGRST202): the old one", async () => {
+  it("#2656: no fallback to the old function on any error", async () => {
     missing = true;
-    await applyOp(reopen({ signedOptionId: "opt-1" }), "co-1", "u-1");
-    expect(fns()).toEqual(["reopen_signed_estimate", "reopen_estimate"]);
+    await applyOp(reopen({ signedOptionId: "opt-1" }), "co-1", "u-1").catch(() => undefined);
+    expect(fns()).toEqual(["reopen_signed_estimate"]);
   });
   it("the server refused it (the client signed another version): a card, never silent", () => {
     const rej = rejectedOf({ id: "ob-1", op: reopen({ signedOptionId: "opt-1" }), tries: 4 } as never, "refused", Date.parse("2026-11-25T12:00:00Z"), null, "estimate_signed_meanwhile");

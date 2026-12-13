@@ -1954,14 +1954,14 @@ begin
                  'on site: the client signature records whose device it was');
   perform tst.ok((select count(*) from public.estimate_approvals where estimate_id = e) = 1, 'one client signature');
   perform tst.ok((select (selection ->> 'total')::bigint from public.estimate_approvals where estimate_id = e) = 15000, 'the server set the total');
-  perform public.reopen_estimate(e, 'client asked for a gate');
+  perform public.reopen_signed_estimate(e, 'client asked for a gate', o);   -- #2656: the old reopen_estimate is closed for the app
   perform tst.ok((select status from public.estimates where id = e) = 'draft', 'don''t sign — change it: back to draft');
   perform tst.ok((select count(*) from public.estimate_approvals where estimate_id = e) = 1, 'the client signature stays in history');
   perform tst.ok((select body from public.activities where subject_id = e and meta ->> 'action' = 'reopened') = 'client asked for a gate', 'the reason is in the history');
 end $$;
 :as_tech_a
 do $$ begin
-  perform tst.fails($q$select public.reopen_estimate('0e1a0000-0000-0000-0000-000000000023')$q$, 'tech cannot reopen');
+  perform tst.fails($q$select public.reopen_signed_estimate('0e1a0000-0000-0000-0000-000000000023', null, gen_random_uuid())$q$, 'tech cannot reopen');
   perform tst.ok(tst.cnt($q$select 1 from public.member_signatures where user_id <> 'a0000000-0000-0000-0000-000000000003'$q$) = 0, 'tech does not see other people''s signatures');
 end $$;
 :as_owner_a
@@ -1971,7 +1971,7 @@ end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$ begin
   perform tst.fails($q$select public.sign_estimate_on_site(gen_random_uuid(), 'X', 'M0 0')$q$, 'anon cannot sign on site');
-  perform tst.fails($q$select public.reopen_estimate(gen_random_uuid())$q$, 'anon cannot reopen');
+  perform tst.fails($q$select public.reopen_signed_estimate(gen_random_uuid(), null, gen_random_uuid())$q$, 'anon cannot reopen');
 end $$;
 -- a company signature needs the client's on the sent version (an "awaiting" without it is refused)
 :as_super
@@ -4081,7 +4081,7 @@ begin
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text)',
                         'record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'refund_record(uuid,bigint,text,text,text)',
-                        'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_estimate(uuid,text)', 'reopen_signed_estimate(uuid,text,uuid)',
+                        'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
                         'save_customer_people(uuid,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)',
                         'save_lead_people(uuid,jsonb)', 'send_estimate(uuid,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
@@ -15097,7 +15097,7 @@ select tst.fails(format($q$select public.countersign_estimate(%L, 'M1 1 L2 2')$q
 :as_super
 select tst.ok((select status = 'awaiting_countersign' from public.estimates where id = split_part(current_setting('tst.t217'), ',', 1)::uuid),
               'T217 the estimate still waits for the company');
--- a waiting client signature is not dropped by a quiet «draft» from the app (reopen_estimate is the way)
+-- a waiting client signature is not dropped by a quiet «draft» from the app (reopen_signed_estimate is the way)
 :as_sales_a
 select tst.fails(format($q$update public.estimates set status = 'draft' where id = %L$q$, split_part(current_setting('tst.t217'), ',', 1)),
                  'T217 the app does not turn a signed estimate back into a draft');
@@ -23221,5 +23221,54 @@ select tst.ok((public.credit_note_apply(:'t616m_cn', tst.co_id('622', 'b1'), 200
 reset role;
 rollback;
 \echo 'T616 the credit note''s job, a closed company ok'
+
+
+-- T623–T626 (#2656, rule 16 step 2 of #2478): the old reopen_estimate — any client signature, unchecked — is closed for
+-- the app (owner, office, tech; anon had none); service_role keeps it. The way left is reopen_signed_estimate with the
+-- option the phone saw signed — right after a signature on the phone that is the version's first option (the app's
+-- signedOption.ts: sign_estimate_on_site signs `order by position` first). Red before 20261118030000.
+begin;
+:as_owner_a
+do $$
+declare e uuid; v uuid; o1 uuid; o2 uuid;
+begin
+  insert into public.estimates (company_id, customer_id, property_id, title) values
+    ('ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T623 on site') returning id into e;
+  insert into public.estimate_versions (company_id, estimate_id, version_no) values ('ca000000-0000-0000-0000-000000000000', e, 1) returning id into v;
+  update public.estimates set current_version_id = v where id = e;
+  -- the second option is inserted first: the server picks by position, not by insertion
+  insert into public.estimate_options (company_id, version_id, name, position) values ('ca000000-0000-0000-0000-000000000000', v, 'Second', 1) returning id into o2;
+  insert into public.estimate_options (company_id, version_id, name, position) values ('ca000000-0000-0000-0000-000000000000', v, 'First', 0) returning id into o1;
+  insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values
+    ('ca000000-0000-0000-0000-000000000000', o1, 'labor', 'Work', 1, 30000), ('ca000000-0000-0000-0000-000000000000', o2, 'labor', 'Work+', 1, 35000);
+  perform public.send_estimate(e);
+  perform tst.ok(public.sign_estimate_on_site(e, 'T623 Client', 'M0 0 L2 2') = 'awaiting_countersign', 'T623 fixture: signed on site');
+  perform set_config('tst.t623', concat_ws(',', e, o1, o2), false);
+end $$;
+:as_super
+select tst.ok((select option_id::text from public.estimate_approvals where estimate_id = split_part(current_setting('tst.t623'), ',', 1)::uuid
+                 and party = 'customer') = split_part(current_setting('tst.t623'), ',', 2),
+              'T623 on site the server signs the first option by position (what the phone names before the read-back)');
+select tst.ok(not has_function_privilege('authenticated', 'public.reopen_estimate(uuid,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'public.reopen_estimate(uuid,text)', 'EXECUTE'),
+              'T624 authenticated and anon do not run reopen_estimate');
+select tst.ok(has_function_privilege('authenticated', 'public.reopen_signed_estimate(uuid,text,uuid)', 'EXECUTE'),
+              'T624 … reopen_signed_estimate stays the app''s way');
+:as_owner_a
+select tst.fails_like(format($q$select public.reopen_estimate(%L, 'x')$q$, split_part(current_setting('tst.t623'), ',', 1)),
+                      'permission denied%', 'T625 the owner: the old door is closed');
+:as_office_a
+select tst.fails_like(format($q$select public.reopen_estimate(%L, 'x')$q$, split_part(current_setting('tst.t623'), ',', 1)),
+                      'permission denied%', 'T625 the office: the old door is closed');
+:as_super
+select tst.ok((select status from public.estimates where id = split_part(current_setting('tst.t623'), ',', 1)::uuid) = 'awaiting_countersign',
+              'T625 the client signature stays');
+:as_office_a
+select public.reopen_signed_estimate(split_part(current_setting('tst.t623'), ',', 1)::uuid, 'T626 gate', split_part(current_setting('tst.t623'), ',', 2)::uuid);
+:as_super
+select tst.ok((select status from public.estimates where id = split_part(current_setting('tst.t623'), ',', 1)::uuid) = 'draft',
+              'T626 the first option named: «don''t sign — change it» works');
+rollback;
+\echo 'T623-T626 reopen_estimate closed for the app ok'
 
 \echo 'ALL TESTS PASSED'
