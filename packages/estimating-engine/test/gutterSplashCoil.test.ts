@@ -26,18 +26,18 @@ const q = (parts: PartQty[], key: string) => parts.find((p) => p.key === key)?.q
 const clientParts = (parts: PartQty[]) => parts.filter((p) => p.use !== "purchase").map((p) => [p.key, p.qty, p.unit, p.use]);
 
 describe("#4305: a splash guard made of the coil", () => {
-  it("the engine's default is 0 — bought: the coil as before", () => {
+  it("С9 the engine's default is 0 — bought: the coil as before", () => {
     expect(resolveGutterRules().splashCoilIn).toBe(0);
     const { parts } = computeGutterParts(inside());
     expect(q(parts, "coil.k.6.alu_032.white")).toBe("50"); // (480 + 120) / 12
     expect(parts.find((p) => p.key.startsWith("coil."))!.coilBreakdown!.splashIn).toBeUndefined();
   });
-  it("30″ each: the coil of the corner's stock gets 30″ (and says so in its breakdown)", () => {
+  it("С8 30″ each: the coil of the corner's stock gets 30″ (and says so in its breakdown)", () => {
     const { parts } = computeGutterParts(inside(), { splashCoilIn: 30 });
     expect(q(parts, "coil.k.6.alu_032.white")).toBe("53"); // (480 + 120 + 30) / 12 = 52.5 → 53
     expect(parts.find((p) => p.key === "coil.k.6.alu_032.white")!.coilBreakdown!.splashIn).toBe(30);
   });
-  it("the client's estimate is the same at 0 and 30 — the splash guard one piece; only the purchase coil changes", () => {
+  it("С7 the client's estimate is the same at 0 and 30 — the splash guard one piece; only the purchase coil changes", () => {
     const a = computeGutterParts(inside()).parts;
     const b = computeGutterParts(inside(), { splashCoilIn: 30 }).parts;
     expect(clientParts(b)).toEqual(clientParts(a));

@@ -1,5 +1,5 @@
 /**
- * e2e 4305 — «Splash guard: из катушки / покупной» in Settings → Gutters (#4305, founder 13.12: «splash guard делаем из катушки — 2,5
+ * e2e 4305 — spec 33 П23.15 С8 (the setting that makes it): «Splash guard: из катушки / покупной» in Settings → Gutters (#4305, founder 13.12: «splash guard делаем из катушки — 2,5
  * фута на штуку; кто-то покупает готовый»). Every view.
  * - by default «Из катушки» with «Катушки на штуку» 30″; the hint says only the supplier's order changes;
  * - «Покупной»: the length row goes, the company's settings keep `splashCoil: false`; back to «Из катушки» — 30″ again.
