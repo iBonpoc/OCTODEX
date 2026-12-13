@@ -10,6 +10,8 @@ import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder } from "@octo/estimating-engine";
+import { CATALOG_MARKUP_MAX_BPS } from "@octo/estimating-engine";
+import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
 import { motion } from "@octo/design-tokens";
@@ -367,6 +369,11 @@ interface StoreCtx {
   saveChecklistTemplate: (t: ChecklistTemplate, opts?: { ifNew?: boolean }) => GuardedUndo;
   /** the company's photo rules (owner, admin) */
   setVisitSettings: (patch: Partial<VisitSettings>) => Undo;
+  /** #2437: «the markup is the company's» for these materials (none given — every material with a cost and no markup) in
+   *  one step; `n` — how many changed (0 — nothing to do, a no-op undo). Who sees our costs. No button yet (the founder) */
+  applyCompanyMarkup: (ids?: ID[]) => { n: number; undo: Undo };
+  /** #2437: the company's markup on materials, bps (owner, admin); every item «as the company» follows */
+  setCompanyMaterialMarkup: (bps: number) => Undo;
   signVisit: (visitId: ID, path: string) => Undo;
   payVisit: (visitId: ID, method: PaymentMethod) => Undo;
   /** "I replied" (no call/SMS from the app): stops the reply timer */
@@ -2071,6 +2078,25 @@ export function StoreProvider({
           { k: "chk.template.save", template: clean, ...(opts?.ifNew ? { ifNew: true } : {}) },
         );
       },
+      applyCompanyMarkup: (ids) => {
+        const d0 = dbRef.current;
+        if (!sees(d0)) return { n: 0, undo: noop };
+        const want = ids ? new Set(ids) : null;
+        const todo = markupCandidates(d0.catalog).filter((it) => !want || want.has(it.id));
+        if (!todo.length) return { n: 0, undo: noop };
+        const bps = companyMarkupBps(d0.company);
+        const set = new Set(todo.map((it) => it.id));
+        const undo = mutate("catalog.markupFromCompany", (d) => ({ ...d, catalog: d.catalog.map((it) => (set.has(it.id) ? withCompanyMarkup(it, bps) : it)) }),
+          { k: "catalog.markupFromCompany", ids: [...set], on: true, markupBps: null, onlyWithoutMarkup: true });
+        return { n: set.size, undo };
+      },
+      setCompanyMaterialMarkup: (bps) => {
+        const d0 = dbRef.current;
+        if (role !== "director" || !sees(d0) || !d0.company || !Number.isInteger(bps) || bps < 0 || bps > CATALOG_MARKUP_MAX_BPS) return noop;
+        if (companyMarkupBps(d0.company) === bps && d0.company.materialMarkupBps !== undefined) return noop;
+        return mutate("company.materialMarkup", (d) => (d.company ? { ...d, company: { ...d.company, materialMarkupBps: bps }, catalog: followCompanyMarkup(d.catalog, bps) } : d),
+          { k: "company.materialMarkup", bps });
+      },
       setVisitSettings: (patch) => {
         if (!canEditVisitSettings(role) || dbRef.current.checklistLegacy) return noop;
         const settings = visitSettingsOf({ visitSettings: { ...visitSettingsOf(dbRef.current.company), ...patch } });
@@ -3220,7 +3246,8 @@ export function StoreProvider({
       saveCatalogItem: (it0) => {
         const prev = dbRef.current.catalog.find((x) => x.id === it0.id);
         // РС-10: the link, the barcode and the direction as the server will keep them (the phone and the server the same)
-        const it1 = cleanCardFields(cleanSupplierLink(cleanCatalogItem(it0)), prev, dbRef.current);
+        // #2437: another markup than the company's on an item «as the company» — its own from now on (the server's t14)
+        const it1 = ownMarkupOnSave(prev, cleanCardFields(cleanSupplierLink(cleanCatalogItem(it0)), prev, dbRef.current), companyMarkupBps(dbRef.current.company));
         // #1807 (53-0б-2): a material whose price the server counts from a cost this person does not see keeps its price and
         // its kind, from any caller (the server would keep its own; the phone must not show another one meanwhile)
         const locked = !sees() && prev?.kind === "material" && !!prev.priceFromCost;
