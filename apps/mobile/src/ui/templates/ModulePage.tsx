@@ -62,9 +62,13 @@ export function ModulePage(p: ModulePageProps) {
               <T v="caption" tone="mut">{p.hint}</T>
             </View>
           </RowView>
-          <View testID={`${p.testID}-status`}>
-            <StatusChip status={p.status.status} label={p.status.label} />
-          </View>
+          {/* DS Б9 «Место»: a card under the banner does not repeat its state as a chip (design-review #2166);
+              a different state («Отключён» after the trial) keeps its chip */}
+          {p.banner?.title === p.status.label ? null : (
+            <View testID={`${p.testID}-status`}>
+              <StatusChip status={p.status.status} label={p.status.label} />
+            </View>
+          )}
           {(p.notes ?? []).map((n) => (
             <T key={n} v="caption" tone="mut">{n}</T>
           ))}

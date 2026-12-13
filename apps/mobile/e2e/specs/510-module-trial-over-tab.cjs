@@ -22,8 +22,11 @@ exports.run = async (h) => {
     p.waitForFunction(([i, want]) => [...document.querySelectorAll(`[data-testid="${i}"]`)].filter((e) => e.getClientRects().length).length === want, [id, n], { timeout: 8000 });
   const status = (re) =>
     p.waitForFunction((src) => {
-      const e = [...document.querySelectorAll('[data-testid="module-gutters-status"]')].find((x) => x.getClientRects().length);
-      return !!e && new RegExp(src).test((e.textContent || "").trim());
+      // the chip; with the trial over — the banner's title (the card does not repeat it, DS Б9, #2166)
+      const vis = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((x) => x.getClientRects().length);
+      const e = vis("module-gutters-status") || vis("module-gutters-banner");
+      const banner = !!e && e.getAttribute("data-testid") === "module-gutters-banner";
+      return !!e && new RegExp(banner ? src.replace(/^\^|\$$/g, "") : src).test((e.textContent || "").trim());
     }, re.source, { timeout: 8000 });
   const tabIds = () => tid("tab-bar").locator('[data-testid^="tab-"]').evaluateAll((xs) => xs.map((x) => x.getAttribute("data-testid")));
 

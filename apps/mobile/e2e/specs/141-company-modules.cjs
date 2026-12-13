@@ -22,7 +22,11 @@ exports.run = async (h) => {
     h.expect(!!db && ok(db), what);
     return db;
   };
-  const status = async () => (await tid("module-gutters-status").innerText()).trim();
+  // the status chip's words; with the trial over the banner says the state and the card has no chip (DS Б9, #2166)
+  const status = async () => {
+    for (const id of ["module-gutters-status", "module-gutters-banner"]) if (await tid(id).count()) return (await tid(id).innerText()).split("\n").map((l) => l.trim()).filter((l) => l && l !== "Предупреждение")[0] ?? ""; // the banner's tone word goes first
+    return "";
+  };
   const waitStatus = async (re, what) => {
     let s = await status();
     for (let i = 0; i < 25 && !re.test(s); i++) { await p.waitForTimeout(200); s = await status(); }
