@@ -9,10 +9,10 @@ import { matchAttrs, materialRows } from "../src/modules/gutters/prices";
 import { readUse, SPIKE_SIZES, toRulesOverride } from "../src/modules/gutters/settings";
 
 describe("readUse: fasteners", () => {
-  it("defaults: spike lengths of the engine, #10 × 1½″ without a washer, any anchor, one plain sealant", () => {
+  it("defaults: spike lengths of the engine, #10 × 1½″ without a washer, a plastic anchor (#4335), one plain sealant", () => {
     const u = readUse({});
     expect(u.spikeLenIn).toEqual(Object.fromEntries(SPIKE_SIZES.map((s) => [s, DEFAULT_SPIKE_LENGTH_IN[s]])));
-    expect([u.woodScrew, u.washer, u.anchor, u.sealantByColor, u.spikeBySize]).toEqual(["10x1.5", false, "masonry", false, false]);
+    expect([u.woodScrew, u.washer, u.anchor, u.sealantByColor, u.spikeBySize]).toEqual(["10x1.5", false, "plastic", false, false]);
     expect(toRulesOverride({}).kitLengthIn).toEqual({ spike: {} });
   });
   it("only the listed values; anything else falls back (an older or a broken setting)", () => {

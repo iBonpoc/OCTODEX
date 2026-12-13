@@ -20,7 +20,8 @@ describe("чтение настроек", () => {
     expect(MODULE_OFFER.materials).toEqual([...MATERIALS]);
     // новая линия и даунспот без настроек — как раньше (DEFAULT_RUN_ATTRS / DEFAULT_DS_ATTRS)
     expect(newRunAttrs(MODULE_CHOICES)).toEqual({ ...DEFAULT_RUN_ATTRS, finish: "painted" });
-    expect(newDsAttrs(MODULE_CHOICES)).toEqual({ ...DEFAULT_DS_ATTRS, dsStyle: "plain", finish: "painted", gauge: ".027" });
+    // #4335 (the founder 13.12): a new downspout is on stucco by default
+    expect(newDsAttrs(MODULE_CHOICES)).toEqual({ ...DEFAULT_DS_ATTRS, dsStyle: "plain", finish: "painted", gauge: ".027", wall: "stucco" });
   });
   it("мусор не роняет и не протекает: чужие значения отбрасываются, пустой список = умолчание модуля", () => {
     const ch = choicesFor({
@@ -214,9 +215,16 @@ describe("M7c: правила и расходники компании → дв�
   };
   const qty = (ps: ReturnType<typeof parts>, pred: (p: ReturnType<typeof parts>[number]) => boolean) => ps.filter(pred).reduce((s, p) => s + Number(p.qty), 0);
 
-  it("пустые настройки считают ровно как движок по умолчанию", () => {
-    expect(parts({})).toEqual(computeGutterParts(toMeasurement(D)).parts);
-    expect(parts({ rules: "junk", use: [1] })).toEqual(computeGutterParts(toMeasurement(D)).parts);
+  it("пустые настройки считают как движок по умолчанию — кроме #4335: шурупы крепежа трубы к стене в смете", () => {
+    // #4335: with the wall's screws for the order only — exactly the engine's default
+    expect(parts({ use: { wallInEstimate: false } })).toEqual(computeGutterParts(toMeasurement(D)).parts);
+    // the default: the same parts, only the wall kit's wood screw is an estimate line under its own key
+    const norm = (ps: ReturnType<typeof parts>) => ps.map((p) => (p.attrs.fastens === "ds" ? { ...p, key: p.key.replace(".ds.", "."), use: "purchase", attrs: Object.fromEntries(Object.entries(p.attrs).filter(([k]) => k !== "fastens")) } : p));
+    const strip = (ps: ReturnType<typeof parts>) => ps.map(({ why: _w, ...p }) => p);
+    const merged = (ps: ReturnType<typeof parts>) => Object.values(strip(norm(ps)).reduce<Record<string, ReturnType<typeof strip>[number]>>((m, p) => { const c = m[p.key]; m[p.key] = c ? { ...c, qty: String(Number(c.qty) + Number(p.qty)) } : p; return m; }, {})).sort((a, b) => a.key.localeCompare(b.key));
+    expect(merged(parts({}))).toEqual(merged(computeGutterParts(toMeasurement(D)).parts));
+    expect(parts({}).some((p) => p.attrs.fastens === "ds" && p.use === "both")).toBe(true);
+    expect(parts({ rules: "junk", use: [1] })).toEqual(parts({}));
   });
   it("чужие и вне диапазона значения — умолчание", () => {
     const r = readRules({ rules: { storyFt: 99, wastePct: -1, hangerSpacingIn: 24.5, dsStickFt: 11, corner: "glue", rainBasis: "x" } });

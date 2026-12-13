@@ -285,7 +285,8 @@ export function choicesFor(raw: unknown): Choices {
     ...stock(dr, offer, palette, { material: "aluminum", color: "white" }),
     bottom: one(dr.bottom, offer.bottoms, "none"), // G2: a new downspout has nothing at the bottom unless the company says (founder 23.11 05:25)
     bottomLenFt: lenFtOf(dr.bottomLenFt),
-    wall: one(dr.wall, WALLS, "wood"),
+    // #4335 (the founder 13.12: «стены по умолчанию — штукатурка»): a new downspout's wall
+    wall: one(dr.wall, WALLS, "stucco"),
   };
   return { offer, palette, hangerByMount, wallKitByWall, run, ds, lenFormat: readLenFormat(r.lenFormat), roofOverhangFt: readOverhangFt(r.roofOverhangFt), dsSizeSet: dr.size !== undefined && offer.dsSizes[shape].includes(dr.size as never) };
 }
@@ -423,6 +424,8 @@ export interface Use {
   pointsPerTube: number;
   solderPointsPerLb: number;
   touchUpPaint: boolean;
+  /** #4335: the screws and anchors holding a downspout to the wall are lines of the client's estimate (default yes, the founder 13.12) */
+  wallInEstimate: boolean;
   dsJoin: "rivet" | "screw";
   guardPieceFt: Record<string, number>;
   /** spike lengths by gutter size are on (off by default: a priced spike keeps its price) */
@@ -505,13 +508,15 @@ export function readUse(raw: unknown): Use {
     pointsPerTube: num(u.pointsPerTube, USE_NUMS.pointsPerTube, DEFAULT_GUTTER_RULES.jointsPerSealantTube),
     solderPointsPerLb: num(u.solderPointsPerLb, USE_NUMS.solderPointsPerLb, DEFAULT_GUTTER_RULES.solderPointsPerLb),
     touchUpPaint: bool(u.touchUpPaint, DEFAULT_GUTTER_RULES.touchUpPaint),
+    wallInEstimate: bool(u.wallInEstimate, true),
     dsJoin: u.dsJoin === "screw" ? "screw" : "rivet",
     guardPieceFt: Object.fromEntries(GUARD_KINDS.map((id) => [id, num(g[id], USE_NUMS.guardPieceFt, Math.round(DEFAULT_GUARD_KITS[id]!.pieceIn / 12))])),
     spikeBySize: bool(u.spikeBySize, false),
     spikeLenIn: Object.fromEntries(SPIKE_SIZES.map((sz) => [sz, one(obj(u.spikeLenIn)[sz], SPIKE_LENGTHS, DEFAULT_SPIKE_LENGTH_IN[sz] as (typeof SPIKE_LENGTHS)[number])])),
     woodScrew: one(u.woodScrew, WOOD_SCREWS, WOOD_SCREW as (typeof WOOD_SCREWS)[number]),
     washer: bool(u.washer, false),
-    anchor: one(u.anchor, ANCHORS, "masonry"),
+    // #4335 (the founder 13.12): a stucco wall takes a plastic anchor and a screw — the default anchor
+    anchor: one(u.anchor, ANCHORS, "plastic"),
     sealantByColor: bool(u.sealantByColor, DEFAULT_GUTTER_RULES.sealantByColor),
     guardScrews: Object.fromEntries(GUARD_KINDS.map((id) => [id, num(obj(u.guardScrews)[id], USE_NUMS.guardScrews, kitScrews(id))])),
     guardOff: readGuardOff(u.guardOff),
@@ -551,6 +556,8 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     solderPointsPerLb: u.solderPointsPerLb,
     touchUpPaint: u.touchUpPaint,
     dsJoin: u.dsJoin,
+    // #4335 (the founder 13.12): the screws and anchors holding a downspout to the wall — the client's estimate lines
+    wallFastenersInEstimate: u.wallInEstimate,
     // a piece and its screws by the company (Н6): the kit's other parts stay; a kit without screws gets the #8 one when the company sets some
     guardKits: Object.fromEntries(GUARD_KINDS.map((id) => {
       const kit = DEFAULT_GUARD_KITS[id]!;
