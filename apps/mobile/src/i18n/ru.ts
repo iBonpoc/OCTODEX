@@ -1138,7 +1138,7 @@ export const ru = {
   "trade.remodeling": "Ремонт под ключ",
   "trade.flooring": "Полы",
   "trade.roofing": "Кровля",
-  "trade.gutters": "Водостоки",
+  "trade.gutters": "Gutters",
   "trade.landscaping": "Ландшафт",
   "trade.fencing": "Заборы",
   "trade.pest": "Борьба с вредителями",
