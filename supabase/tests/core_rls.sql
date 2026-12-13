@@ -23628,12 +23628,30 @@ select tst.fails_like($q$insert into public.company_cost_settings (company_id, m
 select tst.ok((select count(*) from public.company_cost_settings) = 0, 'T672 sales do not read the earlier numbers');
 :as_owner_b
 select tst.ok((select count(*) from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 0, 'T672 another company does not read them');
--- T673: the new build's «own» through the RPC with an earlier number stays own (the flag off by the call, not by t14)
+-- T673: a price group's spread is never an echo — the new build's «own 15 %» on one item of a group (company 18 %, earlier
+-- 15 %): its neighbour «as the company» takes the same 15 %, own, one price for the group (code review of #4353)
 :as_office_a
-select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000e1']::uuid[], false, 1500);
-update public.catalog_item_costs set markup_bps = 1500, unit_cost_cents = 1000 where item_id = '26660000-0000-4000-8000-0000000000e1';
-select tst.ok((select not markup_from_company and markup_bps = 1500 from public.catalog_item_costs where item_id = '26660000-0000-4000-8000-0000000000e1'),
-  'T673 «own 15 %» chosen on the card stays own — an earlier number does not turn the flag back on');
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
+  ('26660000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T673 elbow A', 'ea', 0, '{"priceGroup": "T673"}'),
+  ('26660000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T673 elbow B', 'ea', 0, '{"priceGroup": "T673"}');
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps) values
+  ('26660000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0),
+  ('26660000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0);
+:as_owner_a
+-- 15 % then 18 %: 15 % is the newest earlier number (T670 pushed it out of the list)
+update public.company_cost_settings set material_markup_bps = 1500 where company_id = 'ca000000-0000-0000-0000-000000000000';
+update public.company_cost_settings set material_markup_bps = 1800 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_office_a
+select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000f1', '26660000-0000-4000-8000-0000000000f2']::uuid[], true);
+:as_super
+select tst.ok((select previous_bps[1] = 1500 from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T673 (the case set up: 15 % is an earlier number)');
+:as_office_a
+select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000f1']::uuid[], false, 1500);
+select tst.ok((select not markup_from_company and markup_bps = 1500 from public.catalog_item_costs where item_id = '26660000-0000-4000-8000-0000000000f2')
+          and (select count(distinct unit_price_cents) = 1 and min(unit_price_cents) = 1150 from public.catalog_items
+                where id in ('26660000-0000-4000-8000-0000000000f1', '26660000-0000-4000-8000-0000000000f2')),
+  'T673 the group spreads «own 15 %»: the neighbour is own 15 % too, both $11.50 — never left «as the company» at 18 %');
 -- T674: a first row at the default remembers nothing (nothing earlier than 15 %)
 :as_owner_b
 insert into public.company_cost_settings (company_id, material_markup_bps) values ('cb000000-0000-0000-0000-000000000000', 1500);
