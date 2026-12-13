@@ -1,10 +1,10 @@
 /**
  * e2e 290 — a short gutter on the sheet gets an enlarged inset (#1190, the founder's «David Kim» sample: 3′ 3″ next to 45′).
  * Every view. A long run, a bay of 3′ 3″ at its end and one more run go straight into the store; «Просмотр» shows the
- * short one in a frame «№N» with its length once, and the crew's PDF carries it too.
+ * short one (the drawing opened — folded since #4331) in a frame «№N» with its length once, and the crew's PDF carries it too.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { docsFor, enableGutters } = require("../gutters.cjs");
+const { docsFor, enableGutters, openDrawing } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -29,6 +29,7 @@ exports.run = async (h) => {
   await h.seed(KEY, st);
   await h.go("/module/gutters/view?m=e2e261");
   await tid("view-screen").waitFor({ timeout: 8000 });
+  await openDrawing(p); // #4331: the drawing is folded to one line
   await p.waitForFunction(() => /№2/.test(document.querySelector('[data-testid="view-svg"]')?.textContent ?? ""), null, { timeout: 8000 });
   const s = await tid("view-svg").innerText();
   h.expect((s.match(/№\d/g) || []).length === 1, "one inset: " + s.slice(0, 120));

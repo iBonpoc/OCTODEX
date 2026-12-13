@@ -4,10 +4,11 @@
  * Gutter № 3 on the 1st storey with Outlet № 2 — nothing under it.
  * - Outlet № 1's window: the switch «Splash guard на нижнем gutter», off; under it «Gutter № 2»; on and «Сохранить» — kept in the store;
  * - Outlet № 2's window: no such row (no gutter below).
- * - #4228: the measurement's overview (the crew's list) — Outlet № 1 says «Splash guard на Gutter № 2», Outlet № 2 does not.
+ * - #4228: the crew's list — Outlet № 1 says «Splash guard на Gutter № 2», Outlet № 2 does not; since #4331 (founder 13.12) the overview has no
+ *   outlets' list — it is checked in the crew's PDF («⋯ → Документы бригады»).
  * Every view. Finds things by testID; waits on what it checks.
  */
-const { enableGutters, openDsMenu, winSave, winClose } = require("../gutters.cjs");
+const { enableGutters, openDsMenu, winSave, winClose, crewPdf } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4227";
 const [R1, R2, R3] = [`${M}-r1`, `${M}-r2`, `${M}-r3`];
@@ -69,14 +70,13 @@ exports.run = async (h) => {
   h.expect((await tid("attr-outlet-splash-row").count()) === 0, "С30: no gutter below — no splash guard row");
   await winClose(p);
 
-  // #4228: the crew sees it — the overview's outlet line (the same rule as the estimate)
+  // #4228 / #4331: the crew sees it — the outlets' rows of the crew's PDF (the same rule as the estimate)
   await h.go(`/module/gutters/view?m=${M}`);
-  await tid("view-details").waitFor({ timeout: 8000 });
-  await tid("view-details").getByRole("button").click();
+  await tid("view-screen").waitFor({ timeout: 8000 });
+  h.expect((await p.locator('[data-testid^="view-outlet-"]').count()) === 0 && (await p.getByTestId("view-details").count()) === 0, "#4331 no outlets' list on the overview");
+  const { text } = await crewPdf(p);
   // the outlets' numbers follow the drawing's order (a saved window may move one — #4159 «не взято»): each is found by its own gutter
-  await tid("view-outlet-2").waitFor({ timeout: 8000 });
-  await tid("view-outlet-2").scrollIntoViewIfNeeded();
-  const lines = (await p.locator('[data-testid^="view-outlet-"]').locator("visible=true").allInnerTexts()).map((x) => x.replace(/\u00a0/g, " ").replace(/\s+/g, " "));
+  const lines = text.split("\n").map((x) => x.replace(/\s+/g, " ")).filter((x) => /^O\d+ · Outlet/.test(x));
   const onUpper = lines.filter((x) => /Gutter № 1\b/.test(x)), onThird = lines.filter((x) => /Gutter № 3\b/.test(x));
   h.expect(onUpper.length === 1 && /Splash guard на Gutter № 2/.test(onUpper[0]), `#4228: the outlet on Gutter № 1 says the splash guard on Gutter № 2 (${JSON.stringify(lines)})`);
   h.expect(onThird.length === 1 && !/Splash guard/.test(onThird[0]), `#4228: the outlet on Gutter № 3 (nothing below) has none (${JSON.stringify(lines)})`);

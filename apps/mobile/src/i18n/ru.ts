@@ -3832,6 +3832,13 @@ export const ru = {
   // #4143: «Итого по замеру» — no price at all / some lines without one
   "mod.gutters.view.totalNoPrice": "Без цены",
   "mod.gutters.view.totalPart": "без цены: {n} — не в сумме",
+  // #4331: the overview — the sum first, the drawing folded, «Что на доме»
+  "mod.gutters.view.house": "Что на доме",
+  "mod.gutters.view.houseN": "{n} шт",
+  "mod.gutters.view.drawingFold": "Чертёж",
+  "mod.gutters.view.sumByPrices": "Смета по этому чертежу · по вашим ценам",
+  "mod.gutters.view.sumNoPriceHint": "Сумма появится, когда у всех позиций будет цена.",
+  "mod.gutters.view.sumSetPrices": "Назначить цены",
   "mod.gutters.bench.action": "Проверка скорости",
   "mod.gutters.bench.title": "Проверка скорости холста",
   "mod.gutters.bench.intro": "Рисунок: 50 gutter, 40 downspout, 150 подписей. Нажмите «Начать» и не трогайте экран около 20 секунд.",

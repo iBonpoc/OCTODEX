@@ -6,7 +6,8 @@
  * - «Создать позицию» on one row: one item, its data marked placeholder (no mark shown, #1873);
  * - «Создать позиции сразу»: all the missing ones, each a TEST price (placeholder), «Отменить» takes them back; again → made;
  *   a second press is not offered, the catalog has no duplicates (one item per id and per properties);
- * - the $ on «Просмотр замера» (#700): with every item at a real price — no «тестовые цены», and the $ follows the install price;
+ * - the $ on «Просмотр замера» (#700): with every item at a real price — the sum in whole dollars (#4331: a sum only when all are priced),
+ *   no «тестовые цены», and the $ follows the install price;
  * - the office and sales change prices; a tech reads only; the trial over: read only.
  * Finds things by testID and the store; waits on what it checks.
  */
@@ -34,7 +35,7 @@ exports.run = async (h) => {
     s.db = new Function("db", `return (${src})(db)`)(s.db);
     localStorage.setItem(k, JSON.stringify(s));
   }, [KEY, fn.toString()]);
-  // the total is on «Просмотр замера» (#700): «Готово», read it, back to the canvas
+  // the total is on «Просмотр замера» (#700): «Готово», read it, back to the canvas; #4331: null — no sum (a line without a price)
   const money = async () => (await viewTotal(p)).total;
   // a card's testID says its state: gpr-miss-<part> (not in the list), gpr-test-<part> (a test price), gpr-found-<part>
   const card = (state, key) => tid(`gpr-${state}-${key}`);
@@ -121,7 +122,7 @@ exports.run = async (h) => {
   await skipLength(p);
   await waitFor(async () => (await p.getByTestId("draw-svg").first().locator("line:not([id^=halo])").count()) === 1, "one run");
   const v0 = await viewTotal(p);
-  h.expect(v0.total > 0, "a $ on the review");
+  h.expect(v0.total !== null && v0.total > 0, `every item priced: the whole-dollar sum on the review (#4331) (${v0.total})`);
   h.expect(!v0.test, "every part from the price list at a real price: no sample-price mark");
   const m0 = v0.total;
   // the same measurement again (?m=…): «Править чертёж» goes back in history, and the address changes after the screen
