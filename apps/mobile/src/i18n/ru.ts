@@ -6522,6 +6522,10 @@ export const ru = {
   "wo.none": "Нет",
   "wo.signLine": "Выполнено — подпись",
   "wo.signDate": "Дата",
+  // #4317 «Строка объекта» (DS §12.18): the showcase sample
+  "row4317.ds.title": "Строка объекта · §12.18",
+  "row4317.ds.hint": "Тип и номер — заголовок, значок типа слева (у каждого типа свой), название работы ниже, справа статус или сумма целыми $.",
+  "row4317.ds.sample": "Kitchen faucet + garbage disposal",
 } as const;
 
 export type DictKey = keyof typeof ru;
