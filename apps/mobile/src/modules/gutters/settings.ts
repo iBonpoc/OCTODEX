@@ -386,6 +386,8 @@ export const RULE_NUMS = {
   /** an automatic downspout stands this far from the end of its chain, inches (#1246); 3 ft by default (#1473, founder 14.11: «не на
    *  одном футе от края… а на 3 фута»); a company that saved its own value keeps it (read from its settings) */
   dsEdgeIn: { min: 6, max: 72, def: 36, step: 6 },
+  /** #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку»): gutter stock a splash guard made of the coil takes, inches */
+  splashCoilIn: { min: 6, max: 60, def: 30, step: 6 },
 } as const satisfies Record<string, NumRule>;
 export const USE_NUMS = {
   rivets: { min: 0, max: 16, def: 0, step: 1 },
@@ -418,6 +420,9 @@ export interface Rules {
   askNew: boolean;
   seamless: boolean;
   corner: CornerMethod;
+  /** #4305: a splash guard is made of the coil (its stock goes into the supplier's coil) — else bought ready; the client's estimate line is the same */
+  splashCoil: boolean;
+  splashCoilIn: number;
 }
 export interface Use {
   joints: Record<JointKind, { rivets: number; sealant: number }>;
@@ -479,6 +484,9 @@ export function readRules(raw: unknown): Rules {
     dsEdgeIn: num(r.dsEdgeIn, RULE_NUMS.dsEdgeIn),
     seamless: bool(r.seamless, d.seamless),
     corner: one(r.corner, CORNER_METHODS, "cut"),
+    // #4305: «из катушки» by default (the founder's way); a company that buys them ready switches it off
+    splashCoil: bool(r.splashCoil, true),
+    splashCoilIn: num(r.splashCoilIn, RULE_NUMS.splashCoilIn),
   };
 }
 
@@ -551,6 +559,8 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     dsShareOffcuts: r.dsShareOffcuts,
     dsExtensionIn: r.dsExtensionIn,
     seamless: r.seamless,
+    // #4305: the engine adds it to the coil of the gutter a splash guard stands on (purchase only); bought ready — 0
+    splashCoilIn: r.splashCoil ? r.splashCoilIn : 0,
     joints: Object.fromEntries(JOINT_KINDS.map((k) => [k, u.joints[k]])),
     jointsPerSealantTube: u.pointsPerTube,
     solderPointsPerLb: u.solderPointsPerLb,

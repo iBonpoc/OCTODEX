@@ -451,6 +451,13 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("r.seamless"))} testID="gset-rule-seamless">
               <ChoiceChips items={[{ key: "1", label: t(k("r.seamlessYes")) }, { key: "0", label: t(k("r.seamlessNo")) }]} value={rules.seamless ? "1" : "0"} onChange={(v) => setRule("seamless", v === "1")} />
             </Field>
+            {/* #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку; кто-то покупает готовый»): only the supplier's order
+                changes — the client's estimate has the splash guard as a piece with its price either way */}
+            <Field label={t(k("splash"))} testID="gset-rule-splashCoil">
+              <ChoiceChips items={[{ key: "1", label: t(k("splashCoil")) }, { key: "0", label: t(k("splashBought")) }]} value={rules.splashCoil ? "1" : "0"} onChange={(v) => setRule("splashCoil", v === "1")} />
+            </Field>
+            {rules.splashCoil ? num("splashCoilIn", t(k("in")), t(k("splashIn"))) : null}
+            <T v="caption" tone="mut">{t(k("splashHint"))}</T>
             {num("runPerDsFt", t(k("ft")), t(k("r.runPerDsFt")))}
             {num("expansionFt", t(k("ft")), t(k("r.expansionFt")))}
             <Switch testID="gset-rule-expansionPart" on={rules.expansionPart} onChange={(v) => setRule("expansionPart", v)} label={t(k("r.expansionPart"))} />
