@@ -4302,6 +4302,11 @@ export const es: Dict = {
   "mod.gutters.pr.colItem": "Artículo",
   "mod.gutters.pr.colPrice": "Precio",
   "mod.gutters.pr.makeAll": "Crear artículos ahora",
+  "mod.gutters.po.sections": "Secciones de {len}: {n}",
+  "mod.gutters.po.runs": "tramos {list}",
+  "mod.gutters.po.waste": "reserva {len}",
+  "mod.gutters.po.corner": "esquina {len}",
+  "mod.gutters.po.pieces": "piezas de {len}: {n}",
   "mod.gutters.pr.makeOne": "Crear artículo",
   "mod.gutters.pr.made": "Artículos creados: {n}",
   // spec 79 (#3449): the drawing's checks
