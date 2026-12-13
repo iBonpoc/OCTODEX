@@ -4305,6 +4305,11 @@ export const ru = {
   "mod.gutters.pr.colItem": "Позиция",
   "mod.gutters.pr.colPrice": "Цена",
   "mod.gutters.pr.makeAll": "Создать позиции сразу",
+  "mod.gutters.po.sections": "Секции {len}: {n}",
+  "mod.gutters.po.runs": "участки {list}",
+  "mod.gutters.po.waste": "запас {len}",
+  "mod.gutters.po.corner": "угол {len}",
+  "mod.gutters.po.pieces": "куски по {len}: {n}",
   "mod.gutters.pr.makeOne": "Создать позицию",
   "mod.gutters.pr.made": "Создано позиций: {n}",
   // #4178: «Заменить образцы ценами прайса»
