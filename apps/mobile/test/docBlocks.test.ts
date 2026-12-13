@@ -59,7 +59,13 @@ describe("docCss — one stylesheet, every size from the print tokens (#4319, Н
   it("signatures, totals, cards and a table row never split across pages; the footer has its room", () => {
     const css = docCss(P.styles.classic, P.styles.classic.fontPt);
     for (const sel of [".sigs", ".sums", ".cards", "tr"]) expect(css).toMatch(new RegExp(`\\n${sel.replace(".", "\\.")} \\{[^}]*page-break-inside: avoid`));
-    expect(css).toContain(`.page { padding-bottom: ${P.block.footReservePt}pt; }`);
+    // #4352: the room repeats on EVERY page (the frame table's footer row), not only after the last line
+    expect(css).toContain(`.room { height: ${P.block.footReservePt}pt; }`);
+    expect(css).toContain(".frame > tfoot { display: table-footer-group; }");
+    // the frame's own row may break (every other row may not)
+    expect(css).toMatch(/\.frame > tbody > tr, \.frame > tfoot > tr \{ break-inside: auto;/);
+    const html = docPage({ title: "Invoice", meta: [], footer: "Invoice · Co", company, body: "<p>x</p>", opts: { lang: "en" } });
+    expect(html).toMatch(/<table class="frame"><tfoot><tr><td><div class="room"><\/div><\/td><\/tr><\/tfoot><tbody><tr><td>\n<div class="page">/);
   });
   it("the page number where the print engine knows margin boxes (Chromium); iOS WebKit ignores it — no workaround", () =>
     expect(docCss(P.styles.modern, P.styles.modern.fontPt)).toContain(`@bottom-right { content: counter(page) " / " counter(pages);`));
