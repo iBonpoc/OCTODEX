@@ -213,6 +213,10 @@ export interface GutterRules {
   cutCornerAllowanceIn: number;
   /** extra gutter an OUTSIDE field-cut corner uses, inches (#1355, founder 13.11: «для наружного 14 инчей, для внутреннего 6»); a saved company without it gets the default */
   cutCornerOutAllowanceIn: number;
+  /** #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку»): gutter stock a splash guard is made of, inches — every
+   *  splash guard adds it to the coil (or sections) of the gutter it stands on, in the supplier's purchase only; 0 — bought ready (the
+   *  engine's default: nothing changes). The client's estimate line of the splash guard is the same either way */
+  splashCoilIn: number;
   /** downspouts are bought in sticks */
   dsStickIn: number;
   /** offcuts of one downspout go into another of the same kind (first fit decreasing) */
@@ -307,6 +311,7 @@ export const DEFAULT_GUTTER_RULES: GutterRules = {
   wasteFt: 10,
   cutCornerAllowanceIn: 6,
   cutCornerOutAllowanceIn: 14,
+  splashCoilIn: 0,
   dsStickIn: 120,
   dsShareOffcuts: true,
   dsExtensionIn: 0,
@@ -407,6 +412,7 @@ export function resolveGutterRules(over?: GutterRulesOverride): GutterRules {
   if (!Number.isInteger(r.wasteFt) || r.wasteFt < 0) r.wasteFt = d.wasteFt;
   if (!Number.isInteger(r.cutCornerAllowanceIn) || r.cutCornerAllowanceIn < 0) r.cutCornerAllowanceIn = d.cutCornerAllowanceIn;
   if (!Number.isInteger(r.cutCornerOutAllowanceIn) || r.cutCornerOutAllowanceIn < 0) r.cutCornerOutAllowanceIn = d.cutCornerOutAllowanceIn;
+  if (!Number.isFinite(r.splashCoilIn) || r.splashCoilIn < 0 || r.splashCoilIn > 120) r.splashCoilIn = d.splashCoilIn;
   // whole and ≥ 0, else the default (a blank field is 0 — for these 0 is a real choice: no bends, nothing eaten, no rounding)
   const wholeOr = (v: unknown, def: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : def);
   r.fieldBends = wholeOr(r.fieldBends, d.fieldBends);
@@ -484,6 +490,8 @@ export interface CoilBreakdown {
   cornersIn: number;
   /** the reserve */
   wasteIn: number;
+  /** #4305: the splash guards made of this stock (`splashCoilIn` each); absent when none */
+  splashIn?: number;
 }
 
 export type GutterAdvice =
@@ -871,15 +879,16 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
 
   /* gutter by stock: the client sees the installed length; the supplier gets length + corners + waste */
   // by stock: the drawn length, the corner allowances (how many outside / inside, of how much) and the runs — the line's breakdown (§2.12)
-  type Buy = { stock: GutterStock; inches: Dec; drawnIn: number; cornersIn: number; runs: number; outN: number; inN: number };
+  type Buy = { stock: GutterStock; inches: Dec; drawnIn: number; cornersIn: number; splashIn: number; runs: number; outN: number; inN: number };
   const purchaseIn = new Map<string, Buy>();
-  const addPurchase = (s: GutterStock, inches: DecLike, from: "run" | "out" | "in") => {
+  const addPurchase = (s: GutterStock, inches: DecLike, from: "run" | "out" | "in" | "splash") => {
     const k = stockKey(s);
-    const cur = purchaseIn.get(k) ?? { stock: s, inches: dec(0), drawnIn: 0, cornersIn: 0, runs: 0, outN: 0, inN: 0 };
+    const cur = purchaseIn.get(k) ?? { stock: s, inches: dec(0), drawnIn: 0, cornersIn: 0, splashIn: 0, runs: 0, outN: 0, inN: 0 };
     purchaseIn.set(k, cur);
     cur.inches = cur.inches.add(dec(inches));
     const n = dec(inches).toNumber();
     if (from === "run") { cur.drawnIn += n; cur.runs += 1; }
+    else if (from === "splash") cur.splashIn += n;
     else { cur.cornersIn += n; if (from === "out") cur.outN += 1; else cur.inN += 1; }
   };
 
@@ -981,7 +990,11 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
       addPurchase(c, c.kind === "out" ? rules.cutCornerOutAllowanceIn : rules.cutCornerAllowanceIn, c.kind === "out" ? "out" : "in"); // an outside corner takes more than an inside one or a bay (#1355)
       joint(c.method === "strip" ? "corner_strip" : "corner_cut", c);
     }
-    if (c.splashGuard) acc.add({ key: `splashguard.${c.profile}.${c.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { part: "splash_guard", profile: c.profile, size: c.size } }, 1, { rule: "splash_guard_inside", params: { corners: 1 } });
+    if (c.splashGuard) {
+      acc.add({ key: `splashguard.${c.profile}.${c.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { part: "splash_guard", profile: c.profile, size: c.size } }, 1, { rule: "splash_guard_inside", params: { corners: 1 } });
+      // #4305: made of the corner's own stock — its coil buys it
+      if (rules.splashCoilIn > 0) addPurchase(c, rules.splashCoilIn, "splash");
+    }
   }
 
   const dsPerRun = new Map<string, number>();
@@ -1013,7 +1026,11 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
       acc.add({ key: "labor.outlet_cut", section: "labor", unit: "ea", use: "estimate", kind: "labor", attrs: { work: "outlet_cut" } }, 1);
       // #4197 PR-2b: a splash guard on the gutter below, where the outlet's water falls (the same part as an inside corner's)
       const below = outletSplashRun(ds, runs); // gone ones are not in `runs`
-      if (below) acc.add({ key: `splashguard.${below.profile}.${below.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { part: "splash_guard", profile: below.profile, size: below.size } }, 1, { rule: "splash_guard_outlet", params: { outlets: 1 } });
+      if (below) {
+        acc.add({ key: `splashguard.${below.profile}.${below.size}`, section: "adapters", unit: "ea", use: "both", kind: "material", attrs: { part: "splash_guard", profile: below.profile, size: below.size } }, 1, { rule: "splash_guard_outlet", params: { outlets: 1 } });
+        // #4305: made of the lower gutter's stock
+        if (rules.splashCoilIn > 0) addPurchase(below, rules.splashCoilIn, "splash");
+      }
       continue;
     }
     if (ds.bottom.kind === "lower_roof" && dsStoryOf(ds, run.story) <= 1 && ds.heightIn === undefined) advice.push({ code: "lower_roof_from_first_story", downspoutId: ds.id });
@@ -1173,7 +1190,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     const attrs = stockAttrs(stock);
     // the line's inches by where they come from (§2.12: drawn + corners + reserve = the line before rounding up), and why — the reserve,
     // and the corner allowances when there are any
-    const breakdown: CoilBreakdown = { drawnIn: b.drawnIn, cornersIn: b.cornersIn, wasteIn: wasteIn.toNumber() };
+    const breakdown: CoilBreakdown = { drawnIn: b.drawnIn, cornersIn: b.cornersIn, wasteIn: wasteIn.toNumber(), ...(b.splashIn > 0 ? { splashIn: b.splashIn } : {}) };
     const corners: PartWhy[] = b.outN + b.inN > 0 ? [{ rule: "corner_allowance", params: { outCount: b.outN, outIn: rules.cutCornerOutAllowanceIn, inCount: b.inN, inIn: rules.cutCornerAllowanceIn } }] : [];
     const why: PartWhy = { rule: "coil_reserve", params: { runs: b.runs, reserveFt: Number(rules.wasteFt) }, setting: "wasteFt", ...(corners.length ? { also: corners } : {}) };
     if (rules.seamless) {
