@@ -51,6 +51,10 @@ describe("unit:opsEstimateSaveTx", () => {
     // no separate writes of the version's parts
     expect(tables.filter((t) => ["estimate_line_items", "estimate_options", "estimate_line_costs", "estimate_versions"].includes(t.table) && t.kind !== "insert")).toEqual([]);
   });
+  it("#732: a document without pages still names them on the one call — `[]`, never a missing key", async () => {
+    await applyOp(op(), "co-1", "u-1");
+    expect((rpcs[0]!.args as { p_version: { calc_inputs: { pages?: unknown } } }).p_version.calc_inputs.pages).toEqual([]);
+  });
   it("a title past 500 characters is cut to 500 (by character) — never refused for good", async () => {
     await applyOp({ ...(op() as object), title: "😀" + "x".repeat(600) } as unknown as Op, "co-1", "u-1");
     const t = (rpcs[0]!.args as { p_title: string }).p_title;

@@ -1609,7 +1609,7 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
       await run(Promise.resolve(first));
     } catch (e) {
       if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || !sendable.pages.length) throw e;
-      await run(saveTx(withoutPages(op.doc)));
+      await run(saveTx(withEmptyPages(op.doc)));
     }
   } else {
     await saveLegacy(op, c, versionId!, rows, taxOn, s);
@@ -1629,7 +1629,7 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
 export const withPagesKey = <D extends { pages?: unknown }>(doc: D): D & { pages: NonNullable<D["pages"]> | [] } =>
   ({ ...doc, pages: doc.pages ?? [] }) as D & { pages: NonNullable<D["pages"]> | [] };
 /** the estimate without its pages: the key stays, empty (not «an older build's doc») */
-const withoutPages = <D extends { pages?: unknown }>(doc: D): D & { pages: [] } => ({ ...doc, pages: [] });
+const withEmptyPages = <D extends { pages?: unknown }>(doc: D): D & { pages: [] } => ({ ...doc, pages: [] });
 
 /** the separate requests of a save (a server before #1220's public.save_estimate_version) — as they were */
 async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, versionId: string, rows: ReturnType<typeof versionRows>, taxOn: boolean, s: Extract<Op, { k: "estimate.save" }>["doc"]["settings"]) {
@@ -1656,7 +1656,7 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
     await saveVersion(sendable);
   } catch (e) {
     if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || !sendable.pages.length) throw e;
-    await saveVersion(withoutPages(op.doc));
+    await saveVersion(withEmptyPages(op.doc));
   }
   await run(supabase.from("estimates").update({ title: op.title, current_version_id: versionId }).eq("id", op.id));
 
