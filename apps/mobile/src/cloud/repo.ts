@@ -229,7 +229,10 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       // 19 §9: the price list's costs and the estimates' margins — only who sees costs gets rows (RLS); a server before
       // the migration has no such tables: the old columns (catalog_items, totals.marginPct) are read instead; any other
       // failure fails the load (orNoTable)
-      every<Row>("catalog_item_costs", "item_id, unit_cost_cents, vendor_tax_bps, markup_bps", key("item_id")).catch(orNoTable),
+      // #2437: markup_from_company is new — a server before the migration is read without it
+      every<Row>("catalog_item_costs", "item_id, unit_cost_cents, vendor_tax_bps, markup_bps, markup_from_company", key("item_id"))
+        .catch(() => every<Row>("catalog_item_costs", "item_id, unit_cost_cents, vendor_tax_bps, markup_bps", key("item_id")))
+        .catch(orNoTable),
       every<Row>("estimate_version_costs", "version_id, margin_pct", key("version_id")).catch(orNoTable),
     ]);
   // spec 35 §4е (step 2): the client links are not in the estimate row any more — the office side gets them here, a tech
@@ -403,7 +406,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     id: s(r.id), fieldId: s(r.field_id), entityId: s(r.entity_id), value: r.value as CustomFieldValue["value"],
   }));
   const jobLineRows = await live<Row>("job_line_items", "id, job_id, position, name, description, catalog_item_id, quantity, unit_price_cents, taxable, line_total_cents").catch(() => [] as Row[]);
-  const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows] = await Promise.all([
+  const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows, costSettings] = await Promise.all([
     q<Row>(supabase.from("companies").select("*").eq("id", companyId)),
     // EIN: owner/admin only — others get nothing
     q<Row>(supabase.from("company_secrets").select("ein").eq("company_id", companyId)).catch(() => [] as Row[]),
@@ -430,6 +433,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     every<Row>("service_categories", "id, seed_key, name, position, archived_at").catch(() => [] as Row[]),
     // C2: gate codes — RLS gives the office all of them, a tech and sales only on their visit days (app.can_see_gate_code)
     live<Row>("property_secrets", "property_id, gate_code", key("property_id")).catch(() => [] as Row[]),
+    // #2437: the company's markup on materials — only who sees our costs reads it (RLS); none before the migration
+    q<Row>(supabase.from("company_cost_settings").select("material_markup_bps").eq("company_id", companyId)).catch(orNoTable),
   ]);
   const people = peopleByCustomer(contacts, phoneRows, emailRows);
   const gateOf = new Map(gateRows.filter((r) => r.gate_code).map((r) => [s(r.property_id), s(r.gate_code)]));
@@ -446,7 +451,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
   }
   const costOf = new Map(lineCosts.map((r) => [s(r.line_item_id), n(r.unit_cost_cents)]));
   // the side table's row wins over the item's own (blank since 20261108130000) columns
-  const itemCostOf = new Map(itemCosts.map((r) => [s(r.item_id), { unit_cost_cents: r.unit_cost_cents, vendor_tax_bps: r.vendor_tax_bps, markup_bps: r.markup_bps }]));
+  const itemCostOf = new Map(itemCosts.map((r) => [s(r.item_id), { unit_cost_cents: r.unit_cost_cents, vendor_tax_bps: r.vendor_tax_bps, markup_bps: r.markup_bps, markup_from_company: r.markup_from_company }]));
   const withCosts = (doc: unknown): EstimateDoc | undefined => {
     const d = doc as EstimateDoc | null;
     if (!d || !Array.isArray(d.options) || !d.settings) return undefined;
@@ -905,6 +910,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
           ...companyFromDb(companyRows[0], (secrets[0]?.ein as string | null) ?? undefined, licenseRows, contactRows),
           // #2410: the developer's company — its modules without a term (as app.module_active reads the flag)
           modules: companyRows[0].developer_account === true ? (withoutTerm(companyModules) ?? {}) : companyModules,
+          // #2437: only who sees our costs; no row — the default (DEFAULT_COMPANY_MATERIAL_MARKUP_BPS), read where it is used
+          ...(typeof costSettings[0]?.material_markup_bps === "number" ? { materialMarkupBps: costSettings[0].material_markup_bps as number } : {}),
           visitSettings: visitSettingsFromDb(companyRows[0].visit_settings), checklistSince: (companyRows[0].checklist_since as string | null) ?? undefined,
         }
       : null,
@@ -945,6 +952,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
         vendor: (r.vendor as string | null) ?? undefined,
         vendorTaxBps: r.vendor_tax_bps === null || r.vendor_tax_bps === undefined ? undefined : n(r.vendor_tax_bps),
         markupBps: r.markup_bps === null || r.markup_bps === undefined ? undefined : n(r.markup_bps),
+        // #2437: the markup is the company's (the server keeps markup_bps = the company's number); absent — its own
+        ...(r.markup_from_company === true ? { markupFromCompany: true } : {}),
         components: ((r.components as { item_id: string; qty: string }[] | null) ?? []).map((x) => ({ itemId: x.item_id, qty: String(x.qty) })),
         placeholder: !!r.is_placeholder_price,
         // #1807: counted by the server from the cost (absent before the migration)

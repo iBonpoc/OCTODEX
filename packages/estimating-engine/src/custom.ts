@@ -263,6 +263,21 @@ export function catalogPrice(cost: UnitCost, vendorTaxBps = 0, markupBps = 0): n
   return roundCents(unitCostDec(cost).mul(bps(vendorTaxBps).add(1)).mul(bps(markupBps).add(1)));
 }
 
+/** #2437 (the founder, 13.12.2026): the company's markup on bought materials when it has set none — 15 % */
+export const DEFAULT_COMPANY_MATERIAL_MARKUP_BPS = 1500;
+/**
+ * #2437: the markup in force on an item — the company's number for a material «as the company», else its own (none = 0).
+ * Labor, services and subcontract never take the company's markup (the founder: only what is bought). The server keeps
+ * the same rule (migration 20261118050000, t14: markup_bps of a row «as the company» is the company's number).
+ */
+export function effectiveMarkupBps(
+  item: { kind?: string; markupBps?: number | null; markupFromCompany?: boolean },
+  companyMarkupBps: number = DEFAULT_COMPANY_MATERIAL_MARKUP_BPS,
+): number {
+  if (item.markupFromCompany && (item.kind === undefined || item.kind === "material")) return companyMarkupBps;
+  return item.markupBps ?? 0;
+}
+
 /** "12.5" → 1250 cents; "" / garbage → null. Accepts "$1,234.5". */
 export function parseMoneyToCents(input: string): number | null {
   const s = input.replace(/[$,\s]/g, "");
