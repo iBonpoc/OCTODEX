@@ -56,11 +56,16 @@ describe("lead funnel", () => {
     db.tasks = db.tasks.filter((t) => t.subjectId !== "l5");
     db.estimates = db.estimates.map((e) => (e.leadId === "l5" ? { ...e, sentAt: new Date(Date.now() - 4 * 86_400_000).toISOString() } : e));
     l5.lastOutboundAt = new Date(Date.now() - 4 * 86_400_000).toISOString();
-    expect(buildAttention(db).find((a) => a.refId === "l5")?.label).toBe("att.leadRemind");
+    // #2802: the pair lead + sent estimate is ONE card — the estimate's (the sum and «Напомнить»), not the lead's «remind»
+    const est5 = db.estimates.find((e) => e.leadId === "l5" && e.status === "sent")!;
+    expect(est5).toBeTruthy();
+    expect(buildAttention(db).some((a) => a.refId === "l5")).toBe(false);
+    expect(buildAttention(db).find((a) => a.refId === est5.id)).toMatchObject({ kind: "estimate", status: "warn" });
     // the estimate went out 20 days ago, the reminder 15 days ago
     db.estimates = db.estimates.map((e) => (e.leadId === "l5" ? { ...e, sentAt: new Date(Date.now() - 20 * 86_400_000).toISOString() } : e));
     l5.remindedAt = new Date(Date.now() - 15 * 86_400_000).toISOString();
-    expect(buildAttention(db).find((a) => a.refId === "l5")?.label).toBe("att.leadLostOrWait");
+    expect(buildAttention(db).some((a) => a.refId === "l5")).toBe(false);
+    expect(buildAttention(db).find((a) => a.refId === est5.id)).toMatchObject({ kind: "estimate", status: "bad" });
     l5.status = "won";
     expect(buildAttention(db).some((a) => a.refId === "l5")).toBe(false);
   });
