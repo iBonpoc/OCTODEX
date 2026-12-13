@@ -65,6 +65,7 @@ type Value = {
   db: DB;
   applyCompanyMarkup: (ids?: string[]) => { n: number; undo: () => unknown };
   setCompanyMaterialMarkup: (bps: number) => () => unknown;
+  setItemMarkupFromCompany: (id: string, on: boolean, bps?: number) => () => unknown;
 };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
@@ -180,6 +181,51 @@ describe("unit:companyMarkup — the store", () => {
     valueOf(r).setCompanyMaterialMarkup(100001);
     valueOf(r).setCompanyMaterialMarkup(12.5);
     await settle();
+    await tick();
+    expect(server.sends).toEqual([]);
+  });
+  // #2437 Б: the card's «как у компании / своя»
+  it("the card: «как у компании» on one material — its price follows, one op with that id", async () => {
+    const r = await signedIn();
+    valueOf(r).setItemMarkupFromCompany(OWN, true);
+    await settle();
+    expect(item(r, OWN)).toMatchObject({ markupFromCompany: true, markupBps: 1500, priceCents: 1150 });
+    await tick();
+    expect(server.sends.map((s) => s.op)).toEqual([{ k: "catalog.markupFromCompany", ids: [OWN], on: true, markupBps: null }]);
+  });
+  it("the card: «своя» with the company's own number stays own (the flag off on the server too)", async () => {
+    const r = await signedIn();
+    valueOf(r).setItemMarkupFromCompany(BARE, true);
+    await settle();
+    valueOf(r).setItemMarkupFromCompany(BARE, false, 1500);
+    await settle();
+    expect(item(r, BARE).markupFromCompany).toBeUndefined();
+    expect(item(r, BARE)).toMatchObject({ markupBps: 1500, priceCents: 1150 });
+    await tick();
+    server.sends[0]!.d.resolve();
+    await tick();
+    expect(server.sends.map((s) => s.op)[1]).toEqual({ k: "catalog.markupFromCompany", ids: [BARE], on: false, markupBps: 1500 });
+  });
+  it("the card: labor, no right to our costs, a bad number or nothing to change — nothing queued", async () => {
+    const r = await signedIn();
+    valueOf(r).setItemMarkupFromCompany(LABOR, true);
+    valueOf(r).setItemMarkupFromCompany(OWN, false, 1000);
+    valueOf(r).setItemMarkupFromCompany(OWN, false, -5);
+    await settle();
+    await tick();
+    expect(server.sends).toEqual([]);
+    const r2 = await signedIn({ costsVisible: false });
+    valueOf(r2).setItemMarkupFromCompany(BARE, true);
+    await settle();
+    expect(item(r2, BARE)).toEqual(ITEMS[0]);
+  });
+  it("the card: «Вернуть» before it goes — the item as it was, nothing sent", async () => {
+    const r = await signedIn();
+    const undo = valueOf(r).setItemMarkupFromCompany(OWN, true);
+    await settle();
+    undo();
+    await settle();
+    expect(item(r, OWN)).toEqual(ITEMS[1]);
     await tick();
     expect(server.sends).toEqual([]);
   });
