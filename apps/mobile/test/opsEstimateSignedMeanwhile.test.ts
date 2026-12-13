@@ -61,7 +61,7 @@ describe("unit:opsEstimateSignedMeanwhile — #2474", () => {
   });
   it("«Сохранить и снять подпись» (#2381: the phone edited the signed estimate on purpose) — reopened, then saved, as before", async () => {
     await applyOp(op({ fromStatus: "awaiting_countersign" }), "co-1", "u-1");
-    expect(rpcs.map((r) => r.fn)).toEqual(["reopen_estimate", "save_estimate_version"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["reopen_signed_estimate", "save_estimate_version"]);
   });
   it("a sent estimate with no signature: saved as before (no reopen)", async () => {
     found.estimates = { status: "sent", current_version_id: "v-1" };

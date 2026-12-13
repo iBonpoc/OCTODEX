@@ -154,3 +154,17 @@ describe("unit:estimateSaveFromStatusStore — #2478 the signature the phone saw
     expect(server.sends.find((x) => x.op.k === "estimate.save")!.op.signedOptionId).toBe(optionId);
   });
 });
+
+describe("unit:estimateSaveFromStatusStore — #2656 signed on this phone, not read back yet", () => {
+  it("«Не подписывать — изменить» right after the on-site signature names the doc's first option (red before: none)", async () => {
+    const base = company();
+    const e0 = base.estimates.find((e) => e.doc && e.doc.options.length > 0)!;
+    const members = base.members.map((m) => (m.id === "m-alex" ? { ...m, id: "u1" } : m));
+    // the client signed on this phone: awaiting, the signature, no approval until the cloud is read back
+    const r = await signedIn({ members, estimates: base.estimates.map((e) => (e.id === e0.id ? { ...e, status: "awaiting_countersign" as const, signature: "M0 0 L2 2", approval: undefined } : e)) });
+    (valueOf(r).reopenEstimate as (id: string, reason: string) => unknown)(e0.id, "gate");
+    await settle();
+    await tick();
+    expect(server.sends.find((x) => x.op.k === "estimate.reopen")!.op.signedOptionId).toBe(e0.doc!.options[0]!.id);
+  });
+});

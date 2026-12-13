@@ -1511,15 +1511,12 @@ export const withCostsSeen = (prev: CatalogItem | undefined, costs: CatalogCostC
 
 /**
  * #2478: «don't sign — change it» names the client's signature it takes off — the option the phone saw signed. The server
- * refuses for good when the client signed another one meanwhile (22023 + hint estimate_signed_meanwhile, T473). An op of an
- * older build (no option) and a server without the function yet (PGRST202): the old reopen_estimate (rule 16, step 1).
+ * refuses for good when the client signed another one meanwhile, or none is named (22023 + hint estimate_signed_meanwhile,
+ * T473): a card, never a quiet loss of a signature. #2656 (rule 16, step 2): the old reopen_estimate — any signature,
+ * unchecked — is closed for the app; an op of an older build without the option gets that refusal too.
  */
 async function reopenSigned(id: string, reason: string | null, signedOptionId: string | undefined) {
-  if (signedOptionId) {
-    const { error, status } = await supabase.rpc("reopen_signed_estimate", { p_estimate_id: id, p_reason: reason, p_signed_option_id: signedOptionId });
-    if (error?.code !== "PGRST202") return run(Promise.resolve({ error, status }));
-  }
-  const { error, status } = await supabase.rpc("reopen_estimate", { p_estimate_id: id, p_reason: reason });
+  const { error, status } = await supabase.rpc("reopen_signed_estimate", { p_estimate_id: id, p_reason: reason, p_signed_option_id: signedOptionId ?? null });
   return run(Promise.resolve({ error, status }));
 }
 
