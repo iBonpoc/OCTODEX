@@ -155,7 +155,8 @@ exports.run = async (h) => {
     await tid("list-panel").getByTestId("view-docs").waitFor({ timeout: 8000 });
     const a = await tid("list-panel").getByTestId("view-drawing-fold").boundingBox();
     const d = await tid("list-panel").getByTestId("view-docs").boundingBox();
-    h.expect(d.y > a.y + a.height - 2, "the panel: one column (the documents under the sheet)");
+    // #4331: the drawing's line is under «Что на доме» now — one column: the same left edge, one above the other
+    h.expect(Math.abs(d.x - a.x) < 2 && (d.y > a.y + a.height - 2 || a.y > d.y + d.height - 2), "the panel: one column (the documents and the drawing one under the other)");
     await h.shot("panel");
   }
 };
