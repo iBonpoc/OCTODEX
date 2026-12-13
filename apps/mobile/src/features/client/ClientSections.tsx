@@ -982,10 +982,20 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
           {c.taxExempt ? <GroupRow compact title={[t("client.f.taxExempt"), c.taxExemptNote].filter(Boolean).join(" · ")} subtitle={t("proto.client.tax")} /> : null}
         </ListGroup>
       ) : null}
-      {c.number || (office && c.sourceId) ? (
+      {c.number || office ? (
         <ListGroup title={t("proto.client.facts")} testID="client-facts">
           {c.number ? <GroupRow compact title={c.number} subtitle={t("proto.client.number")} /> : null}
           {office && c.sourceId ? <GroupRow compact title={sourceName(db, c.sourceId)} subtitle={t("proto.client.tile.source")} /> : null}
+          {/* #4368, rule 33 (DS §13.2): no source — said, and «Указать» opens the client's form where the source is chosen */}
+          {office && !c.sourceId ? (
+            <GroupRow
+              compact
+              title={t("lead4368.noSource")}
+              subtitle={t("proto.client.tile.source")}
+              verb={{ label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-source-set" }}
+              testID="client-source-none"
+            />
+          ) : null}
         </ListGroup>
       ) : null}
       {statusOf(c) === "do_not_service" ? <StatusChip status="bad" label={t("client.noServiceHint")} /> : null}

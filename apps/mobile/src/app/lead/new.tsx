@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { Labeled } from "@/features/fields";
-import { defaultSourceId, findDuplicates, phoneKey, zipBad } from "@/features/leads";
+import { findDuplicates, phoneKey, zipBad } from "@/features/leads";
 import { isOptionalField } from "@/features/requiredFields";
 import { statusOf } from "@/features/clients";
 import { companyState } from "@/features/companySetup";
@@ -42,13 +42,9 @@ export default function NewLead() {
   const [email, setEmail] = useState("");
   const [state, setState] = useState(() => companyState(db.company));
   const [zip, setZip] = useState("");
-  const [sourceId, setSourceId] = useState(() => defaultSourceId(db));
-  // the form opened before the company's sources arrived (right after sign-in, the first load from the server):
-  // take the default as soon as they are here, else «Save» stays off with «Choose a source» (cloud e2e 103, PR #720)
-  const fallbackSource = defaultSourceId(db);
-  useEffect(() => {
-    if (!sourceId && fallbackSource) setSourceId(fallbackSource);
-  }, [sourceId, fallbackSource]);
+  // #4368 (founder 13.12: «я не сразу знаю, откуда он пришёл»): no source by default — none is guessed; the lead is saved
+  // without one and its card asks «Источник не указан → Указать» (rule 33)
+  const [sourceId, setSourceId] = useState("");
   const [message, setMessage] = useState("");
   const dup = phoneKey(phone).length === 10 ? findDuplicates(db, { phone }) : { customers: [], leads: [] };
   const form = useRequiredForm();
@@ -57,7 +53,6 @@ export default function NewLead() {
     ...(name.trim().length > 1 ? [] : [{ id: "name", text: t("form.req.name") }]),
     ...(emailBad(email) ? [{ id: "email", text: t("sup.emailBad") }] : []),
     ...(zipBad(zip) ? [{ id: "zip", text: t("lead4369.zipBad") }] : []),
-    ...(sourceId ? [] : [{ id: "source", text: t("form.req.source") }]),
   ];
   const submit = () => form.submit(missing, save);
   const dirty = !!(phone || name.trim() || email.trim() || address.trim() || city.trim() || zip.trim() || message.trim());
@@ -162,7 +157,7 @@ export default function NewLead() {
       ) : null}
 
       <FieldGroup title={t("lead.sec.request")}>
-        <SourceField value={sourceId} onChange={setSourceId} field={form.field("source")} />
+        <SourceField value={sourceId} onChange={setSourceId} optional={isOptionalField("lead/new.tsx", "source")} testID="new-lead-source" />
         <Labeled label={t("lead.message")}>
           <TextField type="note" value={message} onChangeText={setMessage} placeholder={t("lead.messagePh")} />
         </Labeled>

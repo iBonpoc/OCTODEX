@@ -534,6 +534,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function sourceRef(companyId: string, op: { sourceId?: string; source?: string }): Promise<string> {
   const v = op.sourceId ?? op.source ?? "";
   if (UUID.test(v)) return v;
+  // #4368: no source chosen — none (null in the row), never «Website» or the first one guessed. An older build always sends one.
+  if (!v.trim()) return "";
   // every source of the company, page by page (they grow with imports and marketplaces; PostgREST gives ≤ 1000 at once)
   const rows = await pages<{ id: string; name: string }>(() => supabase.from("lead_sources").select("id, name").eq("company_id", companyId), [{ col: "id" }]).catch(
     (e: unknown) => {
@@ -827,7 +829,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       const src = await sourceRef(c, op);
       await run(
         ins("leads", {
-          id: op.id, company_id: c, source_id: src, contact_name: op.name, phone: op.phone,
+          id: op.id, company_id: c, source_id: src || null, contact_name: op.name, phone: op.phone,
           address_text: [op.address, op.city].filter(Boolean).join(", "), message: op.message,
           ...(op.cols ?? {}),
         }),

@@ -23675,4 +23675,31 @@ select tst.ok(not has_function_privilege('authenticated', 'app.tg_company_markup
 rollback;
 \echo 'T666-T675 an earlier company number is an echo ok'
 
+-- ---- #4368: a lead without a source (20261118070000) -------------------------------------------------------------------
+begin;
+-- T680: the office saves a lead with no source (the app no longer guesses one)
+:as_office_a
+insert into public.leads (id, company_id, source_id, contact_name, phone) values
+  ('26800000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, 'T680 no source', '+13235554368');
+:as_super
+select tst.ok((select source_id is null from public.leads where id = '26800000-0000-4000-8000-000000000001'),
+  'T680 a lead is saved without a source');
+-- T681: the source is given later — the company's own one is taken
+:as_office_a
+update public.leads set source_id = '1a000000-0000-0000-0000-000000000001' where id = '26800000-0000-4000-8000-000000000001';
+:as_super
+select tst.ok((select source_id = '1a000000-0000-0000-0000-000000000001' from public.leads where id = '26800000-0000-4000-8000-000000000001'),
+  'T681 «Указать» later: the source is set');
+-- T682: another company's source is still refused (the foreign key stays)
+:as_office_a
+select tst.fails($$update public.leads set source_id = '1b000000-0000-0000-0000-000000000001' where id = '26800000-0000-4000-8000-000000000001'$$,
+  'T682 another company''s source is refused');
+-- T683: company B does not see A's lead without a source (RLS as for any lead)
+:as_owner_b
+select tst.ok(tst.cnt($$select 1 from public.leads where id = '26800000-0000-4000-8000-000000000001'$$) = 0,
+  'T683 the lead without a source is not another company''s to see');
+:as_super
+rollback;
+\echo 'T680-T683 a lead without a source ok'
+
 \echo 'ALL TESTS PASSED'

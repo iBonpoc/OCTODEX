@@ -6575,6 +6575,10 @@ export const ru = {
   "row4317.ds.sample": "Kitchen faucet + garbage disposal",
   // #4369 (Лиды): new lead — state, ZIP, email
   "lead4369.zipBad": "ZIP — 5 цифр, например 91103",
+  // #4368 (Лиды): no source by default
+  "lead4368.noSource": "Источник не указан",
+  "lead4368.set": "Указать",
+  "lead4368.noSourceShort": "Не указан",
 } as const;
 
 export type DictKey = keyof typeof ru;
