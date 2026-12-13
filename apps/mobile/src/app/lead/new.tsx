@@ -68,7 +68,8 @@ export default function NewLead() {
       address: address.trim() || undefined,
       city: city.trim(),
       email: email.trim() || undefined,
-      state: state.trim().toUpperCase() || undefined,
+      // the state alone is not an address: kept only with a street, a city or a ZIP (else the card showed «CA» as the address)
+      state: address.trim() || city.trim() || zip.trim() ? state.trim().toUpperCase() || undefined : undefined,
       zip: zip.trim() || undefined,
       sourceId,
       message: message.trim(),
