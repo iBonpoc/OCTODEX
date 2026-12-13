@@ -31,13 +31,17 @@ export interface WorkOrder {
   lines: { name: string; qty: string; unit?: string; description?: string }[];
   checklist: { label: string; done: boolean }[];
   notes: string[];
-  /** the next visit's window and its crew */
+  /** the visit's window and its crew: the one asked for (#4295: «Наряд» from the visit), else the job's next open one */
   when?: { start: string; minutes: number; allDay: boolean };
   crew: string[];
+  /** #4295: the paper is one visit's (from its «⋯») — its day goes into the title, so two visits' papers do not read the same */
+  visitDay?: string;
+  /** #4295: the office's phone (the company's own line), not the first «on documents» contact (often the owner's cell) */
+  office?: string;
 }
 
 /** what goes into the job's «Наряд» for this role; null — the role may not see the job */
-export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: ID }, now = Date.now()): WorkOrder | null {
+export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; me: ID; visitId?: ID }, now = Date.now()): WorkOrder | null {
   const role = who.role;
   const j = findJob(db, jobId);
   if (!j || !canSeeJob(db, who, j.id)) return null;
@@ -56,7 +60,9 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
         .filter((l) => !l.optional || !!docOf(l.name)?.selected)
         .map((l) => ({ name: l.name, qty: l.qty, unit: docOf(l.name)?.unit || undefined, description: docOf(l.name)?.description || undefined }));
   const visits = db.visits.filter((v) => v.jobId === j.id && !v.closed).sort((a, b) => a.start.localeCompare(b.start));
-  const next = visits[0];
+  // #4295: from a visit — that visit (its window, crew, checklist), even a closed one; it must be the job's
+  const asked = who.visitId ? db.visits.find((v) => v.id === who.visitId && v.jobId === j.id) : undefined;
+  const next = asked ?? visits[0];
   const gateOk = !!p && canSeeGateCode(db, role, p.id, now);
   return {
     number: j.number,
@@ -77,6 +83,8 @@ export function workOrderData(db: DB, jobId: ID, who: { role: Role; mode: Mode; 
       .filter(Boolean),
     when: next ? { start: next.start, minutes: next.durationMin, allDay: !!next.allDay } : undefined,
     crew: (next ? next.assigneeIds ?? (next.techId ? [next.techId] : []) : []).map((id) => memberName(db, id, "—")).filter((x): x is string => !!x),
+    office: db.company?.phone?.trim() || undefined,
+    visitDay: asked ? asked.start : undefined,
   };
 }
 
@@ -98,13 +106,16 @@ ${when || w.crew.length ? section(t("wo.when"), `<p>${[when, w.crew.length ? `${
 ${section(
   t("wo.lines"),
   w.lines.length
-    ? `<table><tr><td></td><td class="r mut">${esc(t("wo.qty"))}</td></tr>${w.lines
+    ? `<table class="big"><tr><td></td><td class="r mut">${esc(t("wo.qty"))}</td></tr>${w.lines
         .map((l) => `<tr><td>${esc(l.name)}${l.description ? `<br><span class="mut">${esc(l.description)}</span>` : ""}</td><td class="r">${esc([l.qty, l.unit].filter(Boolean).join(" "))}</td></tr>`)
         .join("")}</table>`
     : `<p class="mut">${esc(t("wo.none"))}</p>`,
 )}
-${w.checklist.length ? section(t("wo.checklist"), `<p>${w.checklist.map((i) => `${i.done ? "☑" : "☐"} ${esc(i.label)}`).join("<br>")}</p>`) : ""}
-${w.notes.length ? section(t("wo.notes"), w.notes.map((n) => `<p>${esc(n).replace(/\n/g, "<br>")}</p>`).join("")) : ""}`;
-  const title = `${t("wo.title")} ${w.number ?? ""}`.trim();
-  return docPage({ title, meta: [t("wo.noPrices")], footer: [title, company.name].filter(Boolean).join(" · "), company, body, opts });
+${w.checklist.length ? section(t("wo.checklist"), `<table class="big">${w.checklist.map((i) => `<tr><td>${i.done ? "☑" : "☐"} ${esc(i.label)}</td></tr>`).join("")}</table>`) : ""}
+${w.notes.length ? section(t("wo.notes"), w.notes.map((n) => `<p>${esc(n).replace(/\n/g, "<br>")}</p>`).join("")) : ""}
+<div class="sigs"><div class="sig"><div class="line"></div><div class="mut">${esc(t("wo.signLine"))}</div></div><div class="sig"><div class="line"></div><div class="mut">${esc(t("wo.signDate"))}</div></div></div>`;
+  const title = [`${t("wo.title")} ${w.number ?? ""}`.trim(), w.visitDay ? docDay(w.visitDay) : ""].filter(Boolean).join(" · ");
+  // #4295: the head says the office's line — the crew calls the office, not the owner's cell from the «on documents» contacts
+  const head = w.office ? { ...company, contacts: [], phone: w.office } : company;
+  return docPage({ title, meta: [t("wo.noPrices")], footer: [title, company.name].filter(Boolean).join(" · "), company: head, body, opts });
 }
