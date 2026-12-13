@@ -74,7 +74,7 @@ describe("unit:opsEstimateSaveTx", () => {
     await applyOp(op(doc(pages)), "co-1", "u-1");
     const tx = rpcs.filter((r) => r.fn === "save_estimate_version");
     expect(tx).toHaveLength(2);
-    expect((tx[1]!.args.p_version as { calc_inputs: { pages?: unknown } }).calc_inputs.pages).toBeUndefined();
+    expect((tx[1]!.args.p_version as { calc_inputs: { pages?: unknown } }).calc_inputs.pages).toEqual([]); // #732: the key goes, empty
   });
   it("a server error without a code, or 5xx: «try later» — never the separate requests", async () => {
     for (const a of [{ error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 }, { error: { message: "upstream", code: "PGRST002" }, status: 503 }]) {

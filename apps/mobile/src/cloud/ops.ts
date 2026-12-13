@@ -1600,15 +1600,16 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
       p_options: op.doc.options.length ? optionRows : [], p_lines: op.doc.options.length ? lineRows : [], p_costs: op.doc.options.length ? costRows : [],
     });
   // pages the server would refuse are left out, the estimate itself goes (spec 33 П24.7; trigger t07_doc_pages)
-  const sendable = withSendablePages(op.doc);
+  // #732: the key always goes — `[]` is «no pages on purpose», a doc without the key is an older build's (the server keeps
+  // the pages it had then)
+  const sendable = withPagesKey(withSendablePages(op.doc));
   const first = await saveTx(sendable);
   if (first.error?.code !== "PGRST202") {
     try {
       await run(Promise.resolve(first));
     } catch (e) {
-      if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || sendable.pages === undefined) throw e;
-      const { pages: _refused, ...bare } = op.doc;
-      await run(saveTx(bare));
+      if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || !sendable.pages.length) throw e;
+      await run(saveTx(withoutPages(op.doc)));
     }
   } else {
     await saveLegacy(op, c, versionId!, rows, taxOn, s);
@@ -1619,6 +1620,16 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
     await run(supabase.from("estimates").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.id).eq("status", "draft"));
   }
 }
+
+/**
+ * #732 (rule 16): a build before #727 does not know `pages` and saves a doc without the key — the server keeps the pages a
+ * newer phone put there (save_estimate_version, step 2 of #543/#732). So this build always names them: its own pages, or
+ * `[]` — removed on purpose (the last page taken off, or pages the server refused).
+ */
+export const withPagesKey = <D extends { pages?: unknown }>(doc: D): D & { pages: NonNullable<D["pages"]> | [] } =>
+  ({ ...doc, pages: doc.pages ?? [] }) as D & { pages: NonNullable<D["pages"]> | [] };
+/** the estimate without its pages: the key stays, empty (not «an older build's doc») */
+const withoutPages = <D extends { pages?: unknown }>(doc: D): D & { pages: [] } => ({ ...doc, pages: [] });
 
 /** the separate requests of a save (a server before #1220's public.save_estimate_version) — as they were */
 async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, versionId: string, rows: ReturnType<typeof versionRows>, taxOn: boolean, s: Extract<Op, { k: "estimate.save" }>["doc"]["settings"]) {
@@ -1640,13 +1651,12 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
     );
   // pages the server would refuse are left out, the estimate itself goes (spec 33 П24.7; trigger t07_doc_pages). The
   // server measures its own text (a number as it keeps it): when it still says no to the pages, the estimate goes without them.
-  const sendable = withSendablePages(op.doc);
+  const sendable = withPagesKey(withSendablePages(op.doc));
   try {
     await saveVersion(sendable);
   } catch (e) {
-    if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || sendable.pages === undefined) throw e;
-    const { pages: _refused, ...bare } = op.doc;
-    await saveVersion(bare);
+    if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || !sendable.pages.length) throw e;
+    await saveVersion(withoutPages(op.doc));
   }
   await run(supabase.from("estimates").update({ title: op.title, current_version_id: versionId }).eq("id", op.id));
 
