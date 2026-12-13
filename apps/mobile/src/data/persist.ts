@@ -159,6 +159,8 @@ export interface Slot<T> {
   loaded: boolean;
   forgotten?: boolean;
   readError?: ReadError;
+  /** #4363: the value is another window's write taken whole — it is what the device holds, so it is not written back */
+  fromOther?: true;
 }
 /** «read» — getItem failed every try; «corrupt» — a strict key (the outbox) holds what is not JSON: kept as it is */
 export type ReadError = "read" | "corrupt";
@@ -560,8 +562,9 @@ export function usePersistentState<T>(
             return setState({ key, value, loaded: true, forgotten: true });
           }
         }
-        // #4363: the base of a merge with another window's write; what lies on the device only when it was read as it is
-        disk.current = { key, raw: raw != null && !fresh ? raw : JSON.stringify(value), known: raw != null && !fresh };
+        // #4363: the base of a merge with another window's write. NOT «known on the device»: the first write after a read goes as
+        // before — it is how a refused write (full storage, A-02) is found and said (e2e 247; the skip of it made main red, 13.12)
+        disk.current = { key, raw: raw != null && !fresh ? raw : JSON.stringify(value), known: false };
         heard.current = { key, value };
         setState({ key, value, loaded: true });
       })
@@ -630,7 +633,7 @@ export function usePersistentState<T>(
           // a wiped or not-loaded state stays as it is (a wiped person's records never come back into it)
           if (s.key !== k || !s.loaded || s.readError || s.forgotten) return s;
           const merged = mergeThree(base, s.value, theirs) as T;
-          return { key: k, value: sameContent(merged, theirs) ? theirs : merged, loaded: true };
+          return sameContent(merged, theirs) ? { key: k, value: theirs, loaded: true, fromOther: true } : { key: k, value: merged, loaded: true };
         });
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -641,10 +644,11 @@ export function usePersistentState<T>(
   useEffect(() => {
     if (!ready || state.forgotten) return;
     const k = state.key;
+    // #4363: another window's write taken whole is what the device holds — not written back (no ping-pong); every other state
+    // is written exactly as before #4363 (a skip by «the same as the device» lost a change that went back and forth within
+    // 250 ms, and hid a refused write after the read — e2e 19 and 247 on main, 13.12)
+    if (state.fromOther) return;
     const raw = JSON.stringify(state.value);
-    // #4363: exactly what the device holds (read as it is, or another window's write taken whole) — nothing to write
-    const d = disk.current;
-    if (d?.key === k && d.known && d.raw === raw && copyBeforeWrite.current !== k) return;
     // #1189: the first write after a failed read — what the device holds is read once more and copied first; the writes
     // after it wait for the copy (in order). Read again failed: written all the same (the app must not lock, #910/#926)
     // and the loss is noted (the key, when) so it can be found later

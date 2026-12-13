@@ -184,3 +184,29 @@ describe("unit:persistTabs — mergeThree", () => {
     expect(mergeThree(undefined, [{ id: "a" }], [{ id: "b" }])).toEqual([{ id: "b" }, { id: "a" }]);
   });
 });
+
+describe("unit:persistTabs — main red 13.12 (e2e 19, 247): everything is written as before #4363 but another window's value", () => {
+  type S = ReturnType<typeof usePersistentState<string>>;
+  const Str = () => usePersistentState<string>("octo.filter.leads.v1.status", "open");
+  it("a change that goes back within 250 ms (A → B → A): A is on the device, never B", async () => {
+    storage.set("octo.filter.leads.v1.status", JSON.stringify("all"));
+    const a = render(Str, {});
+    await settle();
+    (a.out as S)[1]("snoozed");
+    await settle();
+    (a.out as S)[1]("all");
+    await settle();
+    await wait(300);
+    expect(stored("octo.filter.leads.v1.status")).toBe("all");
+    a.unmount();
+  });
+  it("the value read is written after the read as before (a refused write is found so — A-02)", async () => {
+    storage.set("octo.filter.leads.v1.status", JSON.stringify("all"));
+    const a = render(Str, {});
+    await settle();
+    storage.delete("octo.filter.leads.v1.status");
+    await wait(300);
+    expect(stored("octo.filter.leads.v1.status")).toBe("all");
+    a.unmount();
+  });
+});
