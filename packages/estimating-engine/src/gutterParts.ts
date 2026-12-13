@@ -239,12 +239,25 @@ export interface GutterRules {
   defaultWall: string;
   /** inches of downspout per wall fastener (2 per 10 ft) */
   dsFastenerSpacingIn: number;
+  /** #4335 (the founder 13.12: «хомуты отдельной строкой со своей ценой; шурупы тоже в смету, клиент пусть видит»): the wood
+   *  screws and anchors that hold a downspout to the wall are lines of the client's estimate (`both`, `fastens: "ds"` — apart from the
+   *  same screw of a hanger kit, which stays for the order). The engine's default is false — counted as before; the app turns it on */
+  wallFastenersInEstimate: boolean;
   guardKits: Record<string, GuardKit>;
   /** guard kit for a run with guards but no type */
   defaultGuard: string;
   joints: Record<JointKind, JointRule>;
   /** downspout joints: pop rivets or #8 x 1/2 screws */
   dsJoin: "rivet" | "screw";
+  /** #4334 (the founder 13.12: «саморезы вместо заклёпок; окрашенные заклёпки и окрашенные саморезы — разные позиции; обычно саморезы,
+   *  профессионалы — заклёпками»): the gutter's joints (end caps, outlets, corners, sections) on #8 screws or rivets; default rivets (as before) */
+  gutterJoin: "rivet" | "screw";
+  /** #4334: a joint's screws take the painted stock's colour, as its rivets do (a coloured screw is its own item); default false (as before) */
+  joinColored: boolean;
+  /** #4334: screws a downspout takes whatever its joints (the founder: «~20 на установку одного downspout — 15 и теряются»); 0 — by its joints (as before) */
+  dsScrewsPerDs: number;
+  /** #4334: the joints' rivets and screws are lines of the client's estimate; default false — for the order only (as before) */
+  joinInEstimate: boolean;
   /** sealant points per tube (PRD 06: 8 joints a tube) */
   jointsPerSealantTube: number;
   /** sealant in the joint's color (painted stock: one line per color; mill: plain sealant) — spec П18.15. Off by default:
@@ -325,11 +338,16 @@ export const DEFAULT_GUTTER_RULES: GutterRules = {
   wallKitByWall: DEFAULT_WALL_KIT_BY_WALL,
   defaultWall: "wood",
   dsFastenerSpacingIn: 60,
+  wallFastenersInEstimate: false,
   guardKits: DEFAULT_GUARD_KITS,
   defaultGuard: "micromesh",
   haulLine: true,
   joints: DEFAULT_JOINTS,
   dsJoin: "rivet",
+  gutterJoin: "rivet",
+  joinColored: false,
+  dsScrewsPerDs: 0,
+  joinInEstimate: false,
   jointsPerSealantTube: 8,
   sealantByColor: false,
   kitLengthIn: {},
@@ -468,7 +486,7 @@ export interface PartQty {
 /** the closed list of reasons (spec 33-gutters-consumption §2.13: a new rule is a row there first) */
 export const WHY_RULES = [
   "sealant_points", "solder_points", "flux_per_solder", "gas_per_points", "abrasive_per_points", "soda_per_job",
-  "rivets_per_joints", "ds_joint_screws", "joint_screws", "kit_screws", "kit_anchors", "hangers_spacing", "kit_per_hanger",
+  "rivets_per_joints", "ds_joint_screws", "ds_screws_per_ds", "joint_screws", "kit_screws", "kit_anchors", "hangers_spacing", "kit_per_hanger",
   "ds_straps_per_ds", "flat_coil_straps", "touch_up_per_color", "corner_allowance", "coil_reserve", "bend_in_place",
   "ds_round_up", "ds_sticks", "slip_joints", "outlet_per_ds", "endcap_free_end", "splash_guard_inside", "splash_guard_outlet", "expansion_joint",
   "guard_pieces", "adapter_per_bottom", "soldering_kit", "solder_work",
@@ -825,13 +843,22 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     const metal = metalOf(s.material);
     const color = finish === "painted" && s.color ? s.color : "-";
     const [cnt, per] = JW[kind] ?? [`${kind}s`, `per_${kind}`];
-    const screwed = kind === "ds" && rules.dsJoin === "screw";
+    const screwed = kind === "ds" ? rules.dsJoin === "screw" : rules.gutterJoin === "screw";
+    const use = rules.joinInEstimate ? "both" : "purchase";
     if (screwed) {
       const fm = fastenerMetalOf(s.material, rules);
-      acc.add({ key: fm ? `screw.${seg(fm)}.8x05` : "screw.8x05", section: "consumables", unit: "ea", use: "purchase", kind: "material", attrs: { part: "screw", ...(fm ? { metal: fm } : {}), screw: "8x0.5" } }, j.rivets * n,
-        { rule: "ds_joint_screws", params: { joints: n, perJoint: j.rivets, screws: j.rivets * n }, setting: "dsJoin" });
+      // #4334: a coloured screw is its own item (the stock's colour, as the rivet's); a downspout by its own count when the company set one
+      const tint = rules.joinColored && color !== "-" ? { finish, color } : undefined;
+      const per = kind === "ds" && rules.dsScrewsPerDs > 0;
+      const qty = per ? rules.dsScrewsPerDs : j.rivets * n;
+      acc.add({ key: [fm ? `screw.${seg(fm)}.8x05` : "screw.8x05", ...(tint ? [tint.color] : [])].join("."), section: "consumables", unit: "ea", use, kind: "material", attrs: { part: "screw", ...(fm ? { metal: fm } : {}), screw: "8x0.5", ...(tint ?? {}) } }, qty,
+        per
+          ? { rule: "ds_screws_per_ds", params: { downspouts: 1, screws: qty }, setting: "dsScrewsPerDs" }
+          : kind === "ds"
+            ? { rule: "ds_joint_screws", params: { joints: n, perJoint: j.rivets, screws: j.rivets * n }, setting: "dsJoin" }
+            : { rule: "joint_screws", params: { [cnt]: n, perJoint: j.rivets, screws: j.rivets * n }, setting: "gutterJoin" });
     } else if (j.rivets > 0) {
-      acc.add({ key: `rivet.42.${metal}.${finish}.${color}`, section: "consumables", unit: "ea", use: "purchase", kind: "material", attrs: { part: "rivet", rivet: "42", material: metal, finish, ...(color !== "-" ? { color } : {}) } }, j.rivets * n,
+      acc.add({ key: `rivet.42.${metal}.${finish}.${color}`, section: "consumables", unit: "ea", use, kind: "material", attrs: { part: "rivet", rivet: "42", material: metal, finish, ...(color !== "-" ? { color } : {}) } }, j.rivets * n,
         { rule: "rivets_per_joints", params: { [cnt]: n, [per]: j.rivets, rivets: j.rivets * n }, setting: "joints" });
     }
     // a soldered metal by its family too («copper_16oz» is copper — as its fasteners and expansion joints; review PR-2 №4)
@@ -849,7 +876,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   };
 
   /** the reason of a kit's part: its main piece by the kit's own rule, a screw / an anchor by the pieces it fastens, the rest one per piece */
-  type KitHost = { main: (n: number) => PartWhy; host: string; wall?: string };
+  type KitHost = { main: (n: number) => PartWhy; host: string; wall?: string; /** #4335: its wood screws and anchors go into the estimate */ toEstimate?: boolean };
   const kitWhy = (p: KitPart, n: number, h: KitHost): PartWhy => {
     if (p.use === "both" || p.part === "hanger") return h.main(n * p.per);
     // only the wood screw is the company's choice (woodScrew); a #8 is not
@@ -859,7 +886,11 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   };
   const kitParts = (parts: KitPart[], section: GutterSection, n: DecLike, ctx: KitCtx, strips?: Map<string, { attrs: Record<string, string>; inches: Dec; straps: number; perStrapIn: number }>, dsId?: string, host?: KitHost) => {
     for (const p of parts) {
-      const { key, attrs } = kitPart(p, ctx, rules);
+      // #4334: a downspout counted by its own screws (dsScrewsPerDs, «~20 на установку») — the strap's #8 screws are among them
+      if (ctx.ds && rules.dsJoin === "screw" && rules.dsScrewsPerDs > 0 && p.part === "screw" && p.attrs?.screw === "8x0.5") continue;
+      // #4335: a wall kit's wood screw and anchor — the client's lines, apart from a hanger kit's same screw
+      const wallUp = !!host?.toEstimate && ((p.part === "screw" && p.attrs?.screw === WOOD_SCREW) || p.part === "anchor");
+      const { key, attrs } = kitPart(wallUp ? { ...p, attrs: { ...p.attrs, fastens: "ds" } } : p, ctx, rules);
       if (p.stripInBySize) {
         const per = ctx.ds ? p.stripInBySize[ctx.ds.size] : undefined;
         if (per === undefined || !strips) {
@@ -873,7 +904,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
         else strips.set(key, { attrs, inches, straps, perStrapIn: per });
         continue;
       }
-      acc.add({ key, section: CONSUMABLE_PARTS.has(p.part) ? "consumables" : section, unit: "ea", use: p.use ?? "purchase", kind: "material", attrs }, dec(n).mul(p.per), host ? kitWhy(p, dec(n).toNumber(), host) : undefined);
+      acc.add({ key, section: CONSUMABLE_PARTS.has(p.part) ? "consumables" : section, unit: "ea", use: wallUp ? "both" : p.use ?? "purchase", kind: "material", attrs }, dec(n).mul(p.per), host ? kitWhy(p, dec(n).toNumber(), host) : undefined);
     }
   };
 
@@ -1063,7 +1094,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     const wallKitId = rules.wallKitByWall[ds.shape]?.[wall] ?? wall;
     const wk = rules.wallKits[wallKitId];
     const fasteners = Math.max(1, Math.ceil(lenIn / rules.dsFastenerSpacingIn));
-    if (wk) kitParts(wk.parts, "fasteners", fasteners, { ds }, strips, ds.id, { main: (n) => ({ rule: "ds_straps_per_ds", params: { downspouts: 1, lengthIn: lenIn, everyIn: rules.dsFastenerSpacingIn, straps: n }, setting: "dsFastenerSpacingIn" }), host: wk.parts.find((x) => x.use === "both")?.part ?? (wk.parts.some((x) => x.stripInBySize) ? "flat_coil" : "ds_strap"), wall });
+    if (wk) kitParts(wk.parts, "fasteners", fasteners, { ds }, strips, ds.id, { main: (n) => ({ rule: "ds_straps_per_ds", params: { downspouts: 1, lengthIn: lenIn, everyIn: rules.dsFastenerSpacingIn, straps: n }, setting: "dsFastenerSpacingIn" }), host: wk.parts.find((x) => x.use === "both")?.part ?? (wk.parts.some((x) => x.stripInBySize) ? "flat_coil" : "ds_strap"), wall, toEstimate: rules.wallFastenersInEstimate });
     else advice.push({ code: "wall_kit_unknown", downspoutId: ds.id, wall });
 
     outlet(); // the outlet and its joint kit (#4160: one helper with the outlet only)

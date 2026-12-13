@@ -10,7 +10,7 @@ import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder } from "@octo/estimating-engine";
-import { CATALOG_MARKUP_MAX_BPS } from "@octo/estimating-engine";
+import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
@@ -377,6 +377,8 @@ interface StoreCtx {
   /** #2437: «the markup is the company's» for these materials (none given — every material with a cost and no markup) in
    *  one step; `n` — how many changed (0 — nothing to do, a no-op undo). Who sees our costs. No button yet (the founder) */
   applyCompanyMarkup: (ids?: ID[]) => { n: number; undo: Undo };
+  /** #2437 Б: the card's «как у компании / своя» of one material (`bps` — its own markup when `on` is false) */
+  setItemMarkupFromCompany: (id: ID, on: boolean, bps?: number) => Undo;
   /** #2437: the company's markup on materials, bps (owner, admin); every item «as the company» follows */
   setCompanyMaterialMarkup: (bps: number) => Undo;
   signVisit: (visitId: ID, path: string) => Undo;
@@ -400,6 +402,8 @@ interface StoreCtx {
   markReminded: (id: ID) => Undo;
   /** S20 (wave 8): «Напомнить» about an invoice — an outgoing SMS / email in the client's feed, linked to the invoice */
   remindInvoice: (invoiceId: ID, channel: "sms" | "email") => Undo;
+  /** #2802: «Напомнить» of a sent estimate went out by SMS / email — an event in the client's feed; «Без ответа» counts from it */
+  remindEstimate: (estimateId: ID, channel: "sms" | "email") => Undo;
   /** answer "wait" to "lost or wait?": ask again in N days */
   waitMore: (id: ID, days: number) => Undo;
   updateLead: (id: ID, patch: LeadPatch) => Undo;
@@ -2123,6 +2127,21 @@ export function StoreProvider({
           { k: "catalog.markupFromCompany", ids: [...set], on: true, markupBps: null, onlyWithoutMarkup: true });
         return { n: set.size, undo };
       },
+      setItemMarkupFromCompany: (id, on, bps) => {
+        const d0 = dbRef.current;
+        const it0 = d0.catalog.find((x) => x.id === id);
+        if (!sees(d0) || !it0 || it0.kind !== "material") return noop;
+        const own = on ? 0 : bps ?? it0.markupBps ?? 0;
+        if (!on && (!Number.isInteger(own) || own < 0 || own > CATALOG_MARKUP_MAX_BPS)) return noop;
+        if (on ? !!it0.markupFromCompany : !it0.markupFromCompany && (it0.markupBps ?? 0) === own) return noop;
+        const next = (it: CatalogItem): CatalogItem => {
+          if (on) return withCompanyMarkup(it, companyMarkupBps(dbRef.current.company));
+          const { markupFromCompany: _drop, ...rest } = it;
+          return { ...rest, markupBps: own, ...(it.costCents !== undefined ? { priceCents: catalogPrice(it.costCents, it.vendorTaxBps ?? 0, own) } : {}) };
+        };
+        return mutate("catalog.markupFromCompany", (d) => ({ ...d, catalog: d.catalog.map((it) => (it.id === id ? next(it) : it)) }),
+          { k: "catalog.markupFromCompany", ids: [id], on, markupBps: on ? null : own });
+      },
       setCompanyMaterialMarkup: (bps) => {
         const d0 = dbRef.current;
         if (role !== "director" || !sees(d0) || !d0.company || !Number.isInteger(bps) || bps < 0 || bps > CATALOG_MARKUP_MAX_BPS) return noop;
@@ -2243,6 +2262,18 @@ export function StoreProvider({
           "invoice.remind",
           (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: { invoiceId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
           { k: "invoice.remind", activityId, customerId: inv.customerId, invoiceId, channel, at },
+        );
+      },
+      remindEstimate: (estimateId, channel) => {
+        const e = dbRef.current.estimates.find((x) => x.id === estimateId);
+        // only a sent one is reminded (a draft is sent, an answered one is not asked again); a tech never sends (#1113)
+        if (!e || e.status !== "sent" || role === "tech") return NO_UNDO;
+        const activityId = uid();
+        const at = new Date().toISOString();
+        return mutate(
+          "estimate.remind",
+          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: e.customerId, kind: channel, direction: "out", meta: { estimateId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
+          { k: "estimate.remind", activityId, customerId: e.customerId, estimateId, channel, at },
         );
       },
       waitMore: (id, days) => patchLead(id, { askAgainAt: new Date(Date.now() + days * 86_400_000).toISOString() }),

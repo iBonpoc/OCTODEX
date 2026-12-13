@@ -9,10 +9,11 @@ import { ru } from "../src/i18n/ru";
 import { PALETTE_NAMES, PALETTES } from "../src/modules/gutters/settings";
 
 const RU_WORD = /желоб|жёлоб|водост/i;
-/** the whole module (#1885, №13 17.11: «сторож на отсутствие слов желоб / водосток / заглушка в RU модуля»): the core category's
- *  title «Водостоки (Gutters)» is the one exception — it names the module among the others */
-const RU_WORD_ALL = /желоб|жёлоб|водост|заглуш/i;
-const CORE_TITLE = ["mod.gutters.title"];
+/** the whole module (#1885, №13 17.11: «сторож на отсутствие слов желоб / водосток / заглушка в RU модуля»); the founder 13.12: «в русской
+ *  версии не должно быть слова трубы, желоба… downspout должны быть downspout, а не трубами или водостоками» — no «труба» either, and
+ *  the module's own title is «Gutters» now (it had «Водостоки (Gutters)» as the one exception) */
+const RU_WORD_ALL = /желоб|жёлоб|водост|заглуш|труб/i;
+const CORE_TITLE: string[] = [];
 
 describe("#1885 Gutters words", () => {
   it("the module's estimate lines, prices and shop drawings say gutter / downspout in Russian", () => {
@@ -21,7 +22,7 @@ describe("#1885 Gutters words", () => {
     const bad = keys.filter((k) => RU_WORD.test((ru as Record<string, string>)[k]!));
     expect(bad).toEqual([]);
   });
-  it("nowhere in the module's Russian: gutter / downspout / End Cap (the core category's title aside)", () => {
+  it("nowhere in the module's Russian: gutter / downspout / End Cap — no «желоб», «водосток», «труба» (founder 16.11, 13.12)", () => {
     const keys = Object.keys(ru).filter((k) => k.startsWith("mod.gutters.") && !CORE_TITLE.includes(k));
     expect(keys.length).toBeGreaterThan(500);
     const bad = keys.filter((k) => RU_WORD_ALL.test((ru as Record<string, string>)[k]!)).map((k) => `${k}: ${(ru as Record<string, string>)[k]}`);

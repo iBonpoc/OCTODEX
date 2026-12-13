@@ -3495,10 +3495,16 @@ insert into public.activities (id, company_id, subject_type, subject_id, kind, d
   ('a4500000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000002',
    '{"invoiceId": "14500000-0000-4000-8000-000000000001", "reminder": "1"}');
 select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'c4500000-0000-4000-8000-000000000001' and meta ->> 'reminder' = '1'$q$) = 1, 'the office logs a reminder');
+-- #2802: «Напомнить» of a sent estimate — the same event, linked to the estimate by meta (op estimate.remind; no migration)
+insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, actor_id, meta) values
+  ('a4500000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'email', 'out', 'a0000000-0000-0000-0000-000000000002',
+   '{"estimateId": "e4500000-0000-4000-8000-000000000001", "reminder": "1"}');
+select tst.ok(tst.cnt($q$select 1 from public.activities where meta ->> 'estimateId' = 'e4500000-0000-4000-8000-000000000001' and meta ->> 'reminder' = '1'$q$) = 1, 'the office logs an estimate reminder');
 -- the tech: not his payments, no reminders
 :as_tech_a
 select tst.ok(tst.cnt($q$select 1 from public.payments where invoice_id = '14500000-0000-4000-8000-000000000001'$q$) = 0, 'the tech does not read payments he did not take');
 select tst.fails($q$insert into public.activities (company_id, subject_type, subject_id, kind, direction, actor_id, meta) values ('ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000003', '{"invoiceId": "14500000-0000-4000-8000-000000000001", "reminder": "1"}')$q$, 'the tech does not send reminders');
+select tst.fails($q$insert into public.activities (company_id, subject_type, subject_id, kind, direction, actor_id, meta) values ('ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000003', '{"estimateId": "e4500000-0000-4000-8000-000000000001", "reminder": "1"}')$q$, 'the tech does not log estimate reminders');
 -- another company
 :as_owner_b
 select tst.ok(tst.cnt($q$select 1 from public.payments where company_id = 'ca000000-0000-0000-0000-000000000000'$q$) = 0, 'another company does not read our payments');

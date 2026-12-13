@@ -4,6 +4,7 @@
  * The contents of the old tabs (docs/specs/04 §7.3, C2b) moved here unchanged.
  */
 import { visitWhen } from "@/features/schedule";
+import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
 import { useState } from "react";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
@@ -35,7 +36,7 @@ export function propertyRowLabel(row: PropertyRow): DictKey {
 
 export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
   const { db, role } = useStore();
-  const { t, money, day, time } = useI18n();
+  const { t, money, moneyWhole, day, time } = useI18n();
   const office = role !== "tech";
   const r = propertyRecords(db, p, role);
   const [people, setPeople] = useState(false);
@@ -108,10 +109,10 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
                 key={j.id}
                 density="compact"
                 testID={`property-job-${j.id}`}
-                lead={{ kind: "icon", icon: "wrench" }}
-                title={j.title || j.number || ""}
-                when={j.title ? j.number : undefined}
-                value={office ? money(j.amountCents) : undefined}
+                lead={{ kind: "icon", icon: OBJECT_ICON.job }}
+                title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
+                when={j.title || undefined}
+                value={office ? moneyWhole(j.amountCents) : undefined}
                 status={{ tone: v.status, label: t(v.label) }}
                 onPress={() => router.push(`/job/${j.id}`)}
               />
@@ -123,7 +124,7 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
 
     case "estimates":
       return r.estimates.length === 0 ? (
-        <Empty icon="invoice" title={t("client.empty.estimates")} action={<AddObject kind="estimate" customerId={p.customerId} propertyId={p.id} testID="property-section-new-estimate" />} />
+        <Empty icon="estimate" title={t("client.empty.estimates")} action={<AddObject kind="estimate" customerId={p.customerId} propertyId={p.id} testID="property-section-new-estimate" />} />
       ) : (
         <>
         <AddObject kind="estimate" customerId={p.customerId} propertyId={p.id} testID="property-section-new-estimate" inList />
@@ -133,10 +134,10 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
               key={e.id}
               density="compact"
               testID={`property-estimate-${e.id}`}
-              lead={{ kind: "icon", icon: "invoice" }}
-              title={e.title || e.number || ""}
-              when={e.title ? e.number : undefined}
-              value={office ? money(e.totalCents) : undefined}
+              lead={{ kind: "icon", icon: OBJECT_ICON.estimate }}
+              title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
+              when={e.title || undefined}
+              value={office ? moneyWhole(e.totalCents) : undefined}
               status={{ tone: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
               onPress={() => router.push(`/estimate/${e.id}`)}
             />
@@ -147,7 +148,7 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
 
     case "invoices":
       return r.invoices.length === 0 ? (
-        <Empty icon="wallet" title={t("client.empty.invoices")} />
+        <Empty icon="invoice" title={t("client.empty.invoices")} />
       ) : (
         <CardGrid>
           {r.invoices.map((i) => {
@@ -157,10 +158,10 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
                 key={i.id}
                 density="compact"
                 testID={`property-invoice-${i.id}`}
-                lead={{ kind: "icon", icon: "wallet" }}
-                title={(i.title && invoiceTitle(i, t)) || i.number || t("inv.title")}
-                when={i.title ? i.number : undefined}
-                value={money(i.totalCents)}
+                lead={{ kind: "icon", icon: OBJECT_ICON.invoice }}
+                title={objectTitle("invoice", t(OBJECT_WORD.invoice), i.number)}
+                when={i.title ? invoiceTitle(i, t) : undefined}
+                value={moneyWhole(i.totalCents)}
                 status={{ tone: ch.s, label: t(ch.l, ch.p) }}
                 onPress={() => router.push(`/invoice/${i.id}`)}
               />

@@ -401,6 +401,28 @@ describe("П18.7: downspout wall fasteners by wall", () => {
     expect(q(one({}, [{ shape: "round", size: "3" }]).parts, "hinged_hook.aluminum.round.3")).toBe("2");
     expect(q(one({ story: 2 }, [{}]).parts, "ds_strap.aluminum.rect.3x4")).toBe("4");
   });
+  // #4335 (the founder 13.12: «хомуты отдельной строкой; шурупы тоже в смету, клиент пусть видит»; spec 33 П18.7)
+  it("С1 ДАНО штукатурка и правило wallFastenersInEstimate; КОГДА считаем; ТОГДА шурупы и дюбели крепежа трубы — строки сметы (both), отдельно от шурупов крюков", () => {
+    const { parts } = one({ hanger: "wrap_around" } as Partial<MeasuredRun>, [{ wall: "stucco" }], { wallFastenersInEstimate: true, anchor: "plastic" });
+    const screw = parts.find((p) => p.key === "screw.ds.10x15")!;
+    const anchor = parts.find((p) => p.key === "anchor.plastic.ds")!;
+    expect([screw.qty, screw.use, screw.attrs.fastens]).toEqual(["4", "both", "ds"]);
+    expect([anchor.qty, anchor.use, anchor.attrs.anchor]).toEqual(["4", "both", "plastic"]);
+    expect(q(parts, "ds_strap.aluminum.rect.3x4")).toBe("2");
+    // a hanger kit's wood screw stays for the order only, under its own key
+    const hs = parts.find((p) => p.key === "screw.10x15");
+    if (hs) expect(hs.use).toBe("purchase");
+  });
+  it("С2 ДАНО правило выключено (умолчание движка); КОГДА считаем; ТОГДА как раньше — шурупы и анкеры только в заказ", () => {
+    const { parts } = one({}, [{ wall: "stucco" }]);
+    expect(parts.find((p) => p.key === "anchor.masonry")!.use).toBe("purchase");
+    expect(parts.some((p) => p.attrs.fastens)).toBe(false);
+  });
+  it("С3 ДАНО дерево и правило; КОГДА считаем; ТОГДА 2 хомута, 4 шурупа в смете, дюбелей нет", () => {
+    const { parts } = one({}, [{ wall: "wood" }], { wallFastenersInEstimate: true });
+    expect(parts.find((p) => p.key === "screw.ds.10x15")!.qty).toBe("4");
+    expect(parts.some((p) => p.attrs.part === "anchor")).toBe(false);
+  });
   it("an unknown wall is advice", () => {
     expect(one({}, [{ wall: "glass" }]).advice).toContainEqual({ code: "wall_kit_unknown", downspoutId: "d0", wall: "glass" });
   });
