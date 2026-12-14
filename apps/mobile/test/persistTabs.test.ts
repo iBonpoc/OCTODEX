@@ -21,7 +21,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 type Ev = { key: string | null; newValue: string | null; storageArea?: unknown };
 const listeners = new Set<(e: Ev) => void>();
 const g = globalThis as Record<string, unknown>;
-g.localStorage = {};
+g.localStorage = { getItem: (k: string) => storage.get(k) ?? null };
 g.addEventListener = (t: string, f: (e: Ev) => void) => t === "storage" && listeners.add(f);
 g.removeEventListener = (t: string, f: (e: Ev) => void) => t === "storage" && listeners.delete(f);
 /** another window wrote `key` (the browser tells every other window of the site) */
@@ -96,18 +96,18 @@ describe("unit:persistTabs — two windows of the web app", () => {
     a.unmount();
   });
 
-  it("two writes that crossed (each window wrote before hearing the other): both measurements stay", async () => {
+  it("two writes that crossed: the other window wrote while this window's change waited, its event not here yet — both stay", async () => {
     storage.set(KEY, JSON.stringify(seed));
     const a = render(Comp, {});
     await settle();
-    (a.out as Out)[1](addM("a-drawn"));
+    (a.out as Out)[1](addM("a-drawn")); // waits its 250 ms
     await settle();
-    await wait(300); // A's record is on the device
-    // B wrote its own, made from the seed (it had not heard of A's write yet)
-    otherWindowWrites(KEY, addM("b-drawn")(seed));
+    // B wrote its own (made from the seed); the browser has not told A yet
+    storage.set(KEY, JSON.stringify(addM("b-drawn")(seed)));
+    await wait(300); // A writes: it reads the device first and merges
     await settle();
-    await wait(300);
     expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
+    expect((a.out as Out)[0].db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
     a.unmount();
   });
 

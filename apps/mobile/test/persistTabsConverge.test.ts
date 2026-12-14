@@ -11,7 +11,7 @@ type Ev = { key: string | null; newValue: string | null; storageArea?: unknown }
 type Listener = (e: Ev) => void;
 const storage = new Map<string, string>();
 const g = globalThis as Record<string, unknown>;
-const area = {};
+const area = { getItem: (k: string) => storage.get(k) ?? null };
 let writes = 0;
 
 interface Win {
@@ -63,6 +63,41 @@ afterEach(() => {
   writes = 0;
 });
 
+/** two windows on one record; `steps` run one after another, each followed by time for writes and events */
+async function twoWindows<V>(start: V) {
+  storage.set(KEY, JSON.stringify(start));
+  const A = await openWindow();
+  const a = A.render(() => A.usePersistentState<V>(KEY, start), {});
+  const B = await openWindow();
+  const b = B.render(() => B.usePersistentState<V>(KEY, start), {});
+  const pass = async (ms = 300) => {
+    await wait(ms);
+    await A.settle();
+    await B.settle();
+  };
+  await pass(0);
+  type O = [V, (n: V | ((p: V) => V)) => void];
+  return {
+    a: () => (a.out as O)[0],
+    b: () => (b.out as O)[0],
+    setA: (f: (p: V) => V) => (a.out as O)[1](f),
+    setB: (f: (p: V) => V) => (b.out as O)[1](f),
+    pass,
+    device: () => JSON.parse(storage.get(KEY) ?? "null") as V,
+    /** the writes stop: none in 1 s once both hold the same record */
+    quiet: async () => {
+      const n = writes;
+      await pass(500);
+      await pass(500);
+      return writes - n;
+    },
+    close: () => {
+      a.unmount();
+      b.unmount();
+    },
+  };
+}
+
 describe("unit:persistTabsConverge — two windows end with one record and stop writing", () => {
   it("each window draws one measurement at the same time: both stay in both windows and on the device; the writes stop", async () => {
     storage.set(KEY, JSON.stringify(seed));
@@ -93,5 +128,92 @@ describe("unit:persistTabsConverge — two windows end with one record and stop 
     expect(n).toBeLessThan(12);
     a.unmount();
     b.unmount();
+  }, 20000);
+
+  it("one field, changed in A, then in B after it heard A: B's value stays everywhere (review 14.12 №1)", async () => {
+    const t = await twoWindows({ x: 0, y: "keep" });
+    t.setA((v) => ({ ...v, x: 1 }));
+    await t.pass();
+    await t.pass();
+    expect(t.b().x).toBe(1);
+    t.setB((v) => ({ ...v, x: 2 }));
+    await t.pass();
+    await t.pass();
+    expect([t.a().x, t.b().x, t.device().x]).toEqual([2, 2, 2]);
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("a field set back to the start in B after A changed it: the start stays (not A's old value)", async () => {
+    const t = await twoWindows({ on: false });
+    t.setA(() => ({ on: true }));
+    await t.pass();
+    await t.pass();
+    t.setB(() => ({ on: false }));
+    await t.pass();
+    await t.pass();
+    expect([t.a().on, t.b().on, t.device().on]).toEqual([false, false, false]);
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("a measurement made in A and removed in B stays removed — never comes back (review 14.12 №2)", async () => {
+    const t = await twoWindows(seed);
+    t.setA(add("m1"));
+    await t.pass();
+    await t.pass();
+    expect(t.b().db.measurements.map((m) => m.id)).toEqual(["demo", "m1"]);
+    t.setB((d) => ({ db: { ...d.db, measurements: d.db.measurements.filter((m) => m.id !== "m1") } }));
+    await t.pass();
+    await t.pass();
+    const ids = (d: Db) => d.db.measurements.map((m) => m.id);
+    expect([ids(t.a()), ids(t.b()), ids(t.device())]).toEqual([["demo"], ["demo"], ["demo"]]);
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("a field inside a record edited in A, then in B: B's edit stays", async () => {
+    const t = await twoWindows(seed);
+    const setN = (n: number) => (d: Db): Db => ({ db: { ...d.db, measurements: d.db.measurements.map((m) => (m.id === "demo" ? { ...m, n } : m)) } });
+    t.setA(setN(1));
+    await t.pass();
+    await t.pass();
+    t.setB(setN(2));
+    await t.pass();
+    await t.pass();
+    expect([t.a(), t.b(), t.device()].map((d) => d.db.measurements[0].n)).toEqual([2, 2, 2]);
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("the other window removes the key (sign-out, a deleted account): this window drops it and writes nothing of it back", async () => {
+    const t = await twoWindows(seed);
+    t.setA(add("a-private"));
+    await t.pass();
+    await t.pass();
+    // window B wipes the key (its own sign-out) — the browser tells A
+    storage.delete(KEY);
+    for (const w of wins.slice(0, 1)) for (const f of [...w.listeners]) f({ key: KEY, newValue: null, storageArea: area });
+    await t.pass();
+    expect(t.a().db.measurements.map((m) => m.id)).toEqual(["demo"]); // the start, not the old person's records
+    expect(storage.has(KEY)).toBe(false);
+    expect(await t.quiet()).toBe(0);
+    expect(storage.has(KEY)).toBe(false);
+    t.close();
+  }, 20000);
+
+  it("an old event that comes after a newer write does not undo it (the value now on the device is taken)", async () => {
+    const t = await twoWindows({ x: 0 });
+    t.setB(() => ({ x: 1 }));
+    await t.pass();
+    await t.pass();
+    // the device moved on to x=3 (B again) but A is told late about «x changed»: it takes what lies there now
+    t.setB(() => ({ x: 3 }));
+    await t.pass();
+    for (const f of [...wins[0].listeners]) f({ key: KEY, newValue: JSON.stringify({ x: 1 }), storageArea: area });
+    await t.pass();
+    expect([t.a().x, t.b().x, t.device().x]).toEqual([3, 3, 3]);
+    expect(await t.quiet()).toBe(0);
+    t.close();
   }, 20000);
 });

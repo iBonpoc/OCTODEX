@@ -403,13 +403,32 @@ const canon = (v: unknown): unknown =>
       : v;
 export const sameContent = (a: unknown, b: unknown) => a === b || JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 
-/** the web's localStorage «another window wrote this key» (none on the phone: one app, one window) */
-function onOtherWindowWrite(cb: (key: string | null, raw: string | null) => void): () => void {
-  const w = globalThis as { addEventListener?: (t: string, f: (e: { key: string | null; newValue: string | null; storageArea?: unknown }) => void) => void; removeEventListener?: (t: string, f: never) => void; localStorage?: unknown };
-  if (typeof w.addEventListener !== "function" || typeof w.localStorage === "undefined") return () => {};
-  const f = (e: { key: string | null; newValue: string | null; storageArea?: unknown }) => {
+/** the web's localStorage — shared by every window of the site (two tabs, a tab and the home-screen app); none on the
+ *  phone (one app, one window: AsyncStorage is not localStorage there) */
+type WebStore = { getItem: (k: string) => string | null };
+function webStore(): WebStore | null {
+  const ls = (globalThis as { localStorage?: { getItem?: unknown } }).localStorage;
+  return ls && typeof ls.getItem === "function" ? (ls as WebStore) : null;
+}
+const BAD = Symbol("unreadable");
+/** what lies under `k` on the web right now (synchronous); `undefined` — not known (the phone, the browser refused) */
+function readNow(k: string): string | null | undefined {
+  const ls = webStore();
+  if (!ls) return undefined;
+  try {
+    return ls.getItem(k);
+  } catch {
+    return undefined;
+  }
+}
+
+/** the web: «another window wrote or removed this key» (`key` null — it cleared the storage). None on the phone. */
+function onOtherWindowWrite(cb: (key: string | null) => void): () => void {
+  const w = globalThis as { addEventListener?: (t: string, f: (e: { key: string | null; storageArea?: unknown }) => void) => void; removeEventListener?: (t: string, f: never) => void; localStorage?: unknown };
+  if (typeof w.addEventListener !== "function" || !webStore()) return () => {};
+  const f = (e: { key: string | null; storageArea?: unknown }) => {
     if (e.storageArea !== undefined && e.storageArea !== w.localStorage) return;
-    cb(e.key, e.newValue);
+    cb(e.key);
   };
   w.addEventListener("storage", f);
   return () => w.removeEventListener?.("storage", f as never);
@@ -451,12 +470,27 @@ export function usePersistentState<T>(
   const [writeFailed, setWriteFailed] = useState(false);
   const [readTry, setReadTry] = useState(0);
   const writer = useRef<Writer | null>(null);
-  /** #4363: what this window last heard from the device under the key (its read, another window's write) — the merge's base */
-  const heard = useRef<{ key: string; value: unknown } | null>(null);
+  const strict = !!opts?.strict;
+  /** #4363: what this window last KNEW to be on the device under the key — its read, its own write that landed, another
+   *  window's write it heard. The base of every merge with another window (raw null: nothing there). */
+  const known = useRef<{ key: string; value: unknown; raw: string | null } | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
   // `immediate`: written in the same turn — for small state the phone must not lose (the outbox); else after 250 ms
   if (!writer.current)
-    writer.current = createWriter((k, raw) => AsyncStorage.setItem(k, raw), opts?.immediate ? 0 : 250, deviceGeneration, (ok) => setWriteFailed(!ok));
-  const strict = !!opts?.strict;
+    writer.current = createWriter(
+      (k, raw) => {
+        // #4363: the web, right before the write — another window wrote the key since this window last knew it (its event
+        // not here yet): merged first, so what it wrote is carried, not written over (crossed writes)
+        const out = strict ? raw : rebase(k, raw);
+        return AsyncStorage.setItem(k, out).then(() => {
+          known.current = { key: k, value: JSON.parse(out), raw: out };
+        });
+      },
+      opts?.immediate ? 0 : 250,
+      deviceGeneration,
+      (ok) => setWriteFailed(!ok),
+    );
   // its copies are never removed for a cache's copy — known from the first render, before any copy runs, in every start
   // of the app (code-reviewer 2nd round №1: a set filled only by «Сохранить копию» was empty after a restart)
   if (strict) keptWhole.add(key);
@@ -550,7 +584,7 @@ export function usePersistentState<T>(
           }
         }
         // #4363: the base of a merge with another window's write
-        heard.current = { key, value };
+        known.current = { key, value: raw != null && !fresh ? value : undefined, raw: raw ?? null };
         setState({ key, value, loaded: true });
       })
       .catch(() => {
@@ -585,38 +619,67 @@ export function usePersistentState<T>(
     [],
   );
 
-  // #4363 (К1): another window of this site wrote the key (web: a second tab, a tab and the home-screen app). Its record
-  // is merged with this window's (mergeThree) — so this window's next write carries the other's records instead of wiping
-  // them (13.12: a measurement drawn in one tab was gone after the other tab's save). The base of the merge is what this
-  // window last HEARD from the device (its read, or another window's write) — never its own writes: what it wrote that the
-  // other window has not taken yet stays «mine», so two writes that crossed (each window wrote before hearing the other)
-  // keep both. Each event takes its base at once and the updater is pure (two events before a render, StrictMode).
-  // A merge whose content is theirs (the records in another order) is taken as theirs: written back as it is, which wakes
-  // no window (the same value written again sends no «storage» event) — the two windows do not answer each other forever.
-  // Every change is still written (no «the device already holds it» shortcut, 13.12: it lost a write waiting its 250 ms —
-  // the leads chip — and hid a refused write after a read, A-02). The write waiting in the writer is not dropped: the
-  // merged value is written after it (the latest wins). Not for `strict` keys (the outbox, the queue): both windows would send the
-  // same ops — their merge comes with a lock on sending (the director, #4363 PR-2).
+  // #4363 (К1): another window of this site wrote the key (web: a second tab, a tab and the home-screen app). Each window
+  // held its whole record and wrote it whole: the last write won (13.12: a measurement drawn in one tab was gone after
+  // the other tab's save). Now its record is merged with this window's (mergeThree), from what this window last KNEW to
+  // be on the device (`known`: its read, its own write that landed, a write it heard) — so a change made after hearing
+  // the other window's is a change, not a conflict (review 14.12: a base without this window's own writes undid the
+  // other window's later edit and the two wrote at each other forever). Two writes that crossed (the other wrote before
+  // this window's event came) are merged right before the write (`rebase`). The event says only «it changed»: what lies
+  // there NOW is taken (an old event never undoes a newer write). Every change is still written (no «the device already
+  // holds it» shortcut — 13.12: it lost a write waiting its 250 ms, the leads chip, and hid a refused write, A-02); the
+  // same value written again wakes no window (HTML), so the windows go quiet. Not for `strict` keys (the outbox, the
+  // queue): both windows would send the same ops — their merge comes with a lock on sending (#4367).
+  function rebase(k: string, raw: string): string {
+    const kn = known.current;
+    const cur = readNow(k);
+    if (!kn || kn.key !== k || cur == null || cur === kn.raw || cur === raw) return raw;
+    const theirs = parseOk(cur);
+    if (theirs === BAD) return raw;
+    const base = kn.value;
+    const merged = mergeThree(base, JSON.parse(raw), theirs);
+    // what is on screen gets the other window's records too (its next write is the same: no event)
+    setState((s) => (s.key !== k || !s.loaded || s.readError || s.forgotten ? s : { key: k, value: mergeThree(base, s.value, theirs) as T, loaded: true }));
+    return JSON.stringify(sameContent(merged, theirs) ? theirs : merged);
+  }
+  function parseOk(raw: string): unknown {
+    try {
+      const v = JSON.parse(raw) as T;
+      return validate.current && !validate.current(v) ? BAD : v;
+    } catch {
+      return BAD;
+    }
+  }
   useEffect(
     () =>
-      onOtherWindowWrite((k, raw) => {
-        if (strict || k == null || k !== keyRef.current || raw == null) return;
-        const h = heard.current;
-        if (!h || h.key !== k) return; // not read yet: its read gets what is on the device
-        let theirs: T;
-        try {
-          theirs = JSON.parse(raw) as T;
-        } catch {
-          return; // not readable: this window keeps its own (its next write is as before)
+      onOtherWindowWrite((changed) => {
+        const k = keyRef.current;
+        if (strict || (changed !== null && changed !== k)) return;
+        const kn = known.current;
+        if (!kn || kn.key !== k) return; // not read yet: its read gets what is on the device
+        const cur = readNow(k);
+        if (cur === undefined || cur === kn.raw) return;
+        if (cur === null) {
+          // removed by the other window (a sign-out, a deleted account, a wipe): this window keeps none of it — nothing
+          // of the old person is written back from here; its next real change starts from the empty start
+          known.current = { key: k, value: undefined, raw: null };
+          writer.current!.forgetKeys((x) => x === k);
+          setState((s) => (s.key !== k || s.readError ? s : { key: k, value: initRef.current(), loaded: true, forgotten: true }));
+          return;
         }
-        if (validate.current && !validate.current(theirs)) return;
-        const base = h.value;
-        heard.current = { key: k, value: theirs };
+        // a wiped, not-loaded or unread state takes nothing in (a wiped person's records never come back into it); its
+        // base stays, so its next real change is merged with what lies there then (rebase), never written over it
+        const st = stateRef.current;
+        if (st.key !== k || !st.loaded || st.readError || st.forgotten) return;
+        const theirs = parseOk(cur);
+        if (theirs === BAD) return; // not readable: this window keeps its own (its next write is as before)
+        const base = kn.value;
+        known.current = { key: k, value: theirs, raw: cur };
         setState((s) => {
           // a wiped or not-loaded state stays as it is (a wiped person's records never come back into it)
           if (s.key !== k || !s.loaded || s.readError || s.forgotten) return s;
           const merged = mergeThree(base, s.value, theirs) as T;
-          return { key: k, value: sameContent(merged, theirs) ? theirs : merged, loaded: true };
+          return { key: k, value: sameContent(merged, theirs) ? (theirs as T) : merged, loaded: true };
         });
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
