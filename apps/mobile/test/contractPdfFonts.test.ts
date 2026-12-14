@@ -1,7 +1,7 @@
 /**
  * unit:contractPdfFonts — #1324 (docs/specs/41): an estimate's PDF is a CA home-improvement contract — no text below
- * print.contract.minPt (10 pt), section headings at least headingPt (10 pt) bold, the right to cancel noticePt (12 pt)
- * bold right before the signatures, one block with them (B&P §7159; legal-research §1.2). The invoice, the receipt and
+ * print.contract.minPt (10 pt), section headings at least headingPt (10 pt) bold; no right to cancel on the paper (#3358,
+ * founder 02.12 — the contractor writes their own terms). The invoice, the receipt and
  * the purchase order keep their style's sizes. Test data.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -49,21 +49,18 @@ describe("unit:contractPdfFonts — the estimate's PDF is a contract (#1324)", (
   for (const style of STYLES)
     for (const lang of DOC_LANGS)
       for (const signed of [false, true])
-        it(`${style} · ${lang} · ${signed ? "signed" : "unsigned"}: every pt size ≥ 10 (but the title h1, larger); the notice 12 pt bold, right before the signatures`, () => {
+        it(`${style} · ${lang} · ${signed ? "signed" : "unsigned"}: every pt size ≥ 10 (but the title h1, larger); no right to cancel (#3358), the signatures never split`, () => {
           const html = estimateHtml(estimate(lang, signed), { lang: lang as "en", style });
           const small = ptRules(html).filter(([sel, pt]) => sel !== "h1" && pt < print.contract.minPt);
           expect(small, `${style} ${lang}`).toEqual([]);
           expect(ptRules(html).find(([sel]) => sel === "h2")?.[1]).toBeGreaterThanOrEqual(print.contract.headingPt);
           expect(html).toMatch(/h2 \{ font-weight: 700; \}/);
-          expect(ptRules(html).find(([sel]) => sel === ".notice")?.[1]).toBe(print.contract.noticePt);
-          expect(html).toMatch(/\.notice \{[^}]*font-weight: 700/);
-          // the notice and the signatures — one block that is never split across pages
-          expect(html).toMatch(/\.signoff \{ break-inside: avoid; page-break-inside: avoid; \}/);
-          const rescission = tFor(lang as "en")("est.rescission");
-          expect(html).toContain(`<div class="signoff"><p class="notice">${rescission.replace(/&/g, "&amp;").replace(/'/g, "&#39;")}</p>\n<div class="sigs">`);
-          expect(html).not.toMatch(/<p class="mut">[^<]*(Right to cancel|Derecho a cancelar|Право отказа)/);
-          // signed: «approved» stands before the notice
-          if (signed) expect(html.indexOf('<p class="ok">')).toBeLessThan(html.indexOf('<div class="signoff">'));
+          // #3358 (founder 02.12: «про законы Калифорнии, отказы 3 дня… мы ничего не пишем»): no right to cancel on the paper
+          expect(html).not.toContain('class="notice"');
+          for (const l of ["en", "es", "ru"] as const) expect(html).not.toContain(tFor(l)("est.rescission").slice(0, 20));
+          // the signatures — one block never split across pages; signed: «approved» stands before them
+          expect(html).toMatch(/\.sigs \{[^}]*break-inside: avoid/);
+          if (signed) expect(html.indexOf('<p class="ok">')).toBeLessThan(html.indexOf('<div class="sigs">'));
         });
 });
 

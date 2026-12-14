@@ -610,7 +610,6 @@ export const en: Dict = {
   "est.pdf.customer": "Client",
   "est.pdf.contractor": "Contractor",
   "est.pdf.forCompany": "for {company}",
-  "est.pdf.awaitingSignature": "Awaiting signature",
   // РС-7b: what the client's document says about sections (PDF and the page /p/)
   "est.client.subtotal": "{title} subtotal",
   "est.client.other": "Other items",
@@ -6584,4 +6583,15 @@ export const en: Dict = {
   "wo.item": "Item",
   "wo.signCrew": "Crew — work completed",
   "wo.signClient": "Client — work accepted",
+  "est.pdf.item": "Item",
+  "est.pdf.notIncluded": "optional, not included",
+  "est.pdf.taxOn": "Sales tax {rate}% on {what} ({base})",
+  "est.pdf.taxGroup.service": "services",
+  "est.pdf.taxGroup.labor": "labor",
+  "est.pdf.taxGroup.material": "materials",
+  "est.pdf.and": "and",
+  "est.pdf.depositDue": "Deposit due on signing",
+  "est.pdf.address": "Service address",
+  "est.pdf.price": "Price",
+  "est.pdf.job": "Job",
 };

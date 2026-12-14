@@ -26,12 +26,13 @@ export function docCards(cards: DocCard[]): string {
 /** a section heading */
 export const docSection = (title: string): string => `<h2>${esc(title)}</h2>`;
 
-/** a row of the table: `grp` — a group's heading, `d1` — a line inside a group, `opt` — optional (grey), `subt` — a subtotal */
+/** a row of the table: `grp` — a group's heading, `d1` — a line inside a group, `opt` — optional (grey), `opt d1` — optional inside a
+ *  group (grey and indented, #4354), `subt` — a subtotal */
 export interface DocRow {
   cells: string[];
   /** a quieter line under the row's main text (a line's description) */
   sub?: string;
-  kind?: "grp" | "d1" | "opt" | "subt";
+  kind?: "grp" | "d1" | "opt" | "opt d1" | "subt";
 }
 /** The table of lines. `right` — how many last columns are numbers (right-aligned); the head repeats on every page; `big` — the
  *  paper's main text one step larger (the work order's lines and checklist, ticked by pen — #4295). */
@@ -55,11 +56,12 @@ export function docTable({ head, rows, right = 0, big }: { head?: string[]; rows
   return `<table${big ? ` class="big"` : ""}>${th}<tbody>${tr}</tbody></table>`;
 }
 
-/** The totals under the table, on the right: `tot` — bold with a rule above, `mut` — grey (paid, less). */
+/** The totals under the table, on the right: `tot` — bold with a rule above, `mut` — grey (paid, less), `due` — a grey label and
+ *  the sum in ink (money the client pays at a moment: «Deposit due on signing»). */
 export interface DocTotal {
   label: string;
   value: string;
-  kind?: "tot" | "mut";
+  kind?: "tot" | "mut" | "due";
 }
 export function docTotals(rows: DocTotal[]): string {
   if (!rows.length) return "";
@@ -67,7 +69,9 @@ export function docTotals(rows: DocTotal[]): string {
     .map((r) =>
       r.kind === "mut"
         ? `<tr><td class="mut">${esc(r.label)}</td><td class="r mut">${esc(r.value)}</td></tr>`
-        : `<tr${r.kind === "tot" ? ` class="tot"` : ""}><td>${esc(r.label)}</td><td class="r">${esc(r.value)}</td></tr>`,
+        : r.kind === "due"
+          ? `<tr><td class="mut">${esc(r.label)}</td><td class="r">${esc(r.value)}</td></tr>`
+          : `<tr${r.kind === "tot" ? ` class="tot"` : ""}><td>${esc(r.label)}</td><td class="r">${esc(r.value)}</td></tr>`,
     )
     .join("")}</table>`;
 }
