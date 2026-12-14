@@ -759,6 +759,9 @@ export interface CatalogItem {
   vendor?: string;
   vendorTaxBps?: number;
   markupBps?: number;
+  /** #2437: the markup is the company's (Company.materialMarkupBps; the server keeps markupBps equal to it). Materials only.
+   *  Absent — its own markup (old items, old builds) */
+  markupFromCompany?: boolean;
   /** kit: items with quantities */
   components?: { itemId: ID; qty: string }[];
   /** test price (founder rule: real prices never in code) */
@@ -951,6 +954,9 @@ export interface Address {
 }
 export interface Company {
   id: ID;
+  /** #2437: the company's markup on bought materials, bps (company_cost_settings — only who sees our costs). Absent — not
+   *  set (the default 15 %, DEFAULT_COMPANY_MATERIAL_MARKUP_BPS) or not this person's to see */
+  materialMarkupBps?: number;
   /** name on file (legal) is legalName; name = what the app and clients see */
   name: string;
   dba?: string;

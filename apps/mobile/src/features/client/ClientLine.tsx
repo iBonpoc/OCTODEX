@@ -18,6 +18,7 @@ import { LINE_KIND } from "@/features/job/JobLineView";
 import { ClientLog, ClientPlaces, type ClientFacts } from "@/features/client/ClientSections";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
 
 export type ClientLinePanel = null | "places" | "other" | "log";
 
@@ -29,7 +30,7 @@ export function ClientLine({ c, f, panel, onPanel, onRoute }: {
   onPanel: (p: ClientLinePanel) => void;
   onRoute: (p: Property) => void;
 }) {
-  const { t, money, day } = useI18n();
+  const { t, money, moneyWhole, day } = useI18n();
   const { db, r, office } = f;
   const cancelled = (db.cancelledJobs ?? []).filter((j) => j.customerId === c.id || r.properties.some((p) => p.id === j.propertyId));
   const going = r.jobs.filter((j) => j.status !== "done");
@@ -55,14 +56,15 @@ export function ClientLine({ c, f, panel, onPanel, onRoute }: {
       <GroupRow
         key={j.id}
         testID={`client-line-job-${j.id}`}
-        title={j.title}
-        // the sum in the line, not on the right: a StatusPill and a figure beside a long title squeeze it to «Bathroo m…» on 390;
-        // #4168: the line is one line now (the name takes 2) — the sum first, never under «…» (as in «Работы»)
-        subtitle={[office && j.amountCents > 0 ? money(j.amountCents) : null, sub].filter(Boolean).join(" · ")}
+        // #4317 (DS §12.18): the kind and the number are the title, the job's name under it
+        lead={{ icon: OBJECT_ICON.job }}
+        title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
+        // the sum in the line, not on the right: a StatusPill and a figure beside a long title squeeze it on 390; the sum first, never under «…»
+        subtitle={[office && j.amountCents > 0 ? moneyWhole(j.amountCents) : null, j.title, sub].filter(Boolean).join(" · ")}
+        subtitleLines={2}
         status={isCancelled ? { status: "neutral", label: t("line.cancelled") } : { status: st.status, label: t(st.label) }}
         onPress={() => router.push(`/job/${j.id}` as Href)}
         chevron
-        wrap
       />
     );
   };
@@ -82,13 +84,14 @@ export function ClientLine({ c, f, panel, onPanel, onRoute }: {
           <GroupRow
             key={e.id}
             testID={`client-line-est-${e.id}`}
-            title={e.title || e.number || t("line.kind.estimate")}
-            // #4168: one line — the sum first, never under «…»
-            subtitle={[money(e.totalCents), e.number, e.sentAt ? day(e.sentAt) : null].filter(Boolean).join(" · ")}
+            lead={{ icon: OBJECT_ICON.estimate }}
+            title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
+            // the sum first, never under «…»
+            subtitle={[moneyWhole(e.totalCents), e.title, e.sentAt ? day(e.sentAt) : null].filter(Boolean).join(" · ")}
+            subtitleLines={2}
             status={{ status: estView[e.status].s, label: e.status === "draft" ? t(estView[e.status].l) : t("line.awaitSign"), draft: !!estView[e.status].d }}
             onPress={() => router.push(`/estimate/${e.id}` as Href)}
             chevron
-            wrap
           />
         ))}
       </ListGroup>
@@ -103,10 +106,10 @@ export function ClientLine({ c, f, panel, onPanel, onRoute }: {
       {panel === "other" ? (
         <ListGroup title={t("line.noJob")} testID="client-line-other-list">
           {otherVisits.map((v) => (
-            <GroupRow key={v.id} testID={`client-line-visit-${v.id}`} title={t("line.kind.visit")} subtitle={day(v.start)} onPress={() => router.push(`/visit/${v.id}` as Href)} chevron />
+            <GroupRow key={v.id} testID={`client-line-visit-${v.id}`} lead={{ icon: OBJECT_ICON.visit }} title={objectTitle("visit", t(OBJECT_WORD.visit), day(v.start))} onPress={() => router.push(`/visit/${v.id}` as Href)} chevron />
           ))}
           {otherInvoices.map((i) => (
-            <GroupRow key={i.id} testID={`client-line-inv-${i.id}`} title={i.number || invoiceTitle(i, t)} subtitle={invoiceTitle(i, t)} value={money(i.totalCents)} onPress={() => router.push(`/invoice/${i.id}` as Href)} chevron />
+            <GroupRow key={i.id} testID={`client-line-inv-${i.id}`} lead={{ icon: OBJECT_ICON.invoice }} title={objectTitle("invoice", t(OBJECT_WORD.invoice), i.number)} subtitle={invoiceTitle(i, t)} value={moneyWhole(i.totalCents)} onPress={() => router.push(`/invoice/${i.id}` as Href)} chevron />
           ))}
         </ListGroup>
       ) : null}

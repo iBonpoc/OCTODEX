@@ -18,19 +18,22 @@ import { StatusNote } from "@/ui/statusNote";
 export const sourceKindLabel = (k: SourceKind): DictKey => `src.kind.${k}` as DictKey;
 
 /** Field that shows the chosen source; tap opens the picker. */
-export function SourceField({ value, onChange, label, field }: { value: string; onChange: (id: string) => void; label?: string; field?: FieldBinding }) {
+/** `optional` — « · необязательно» after the label (#4368: a new lead / client has no source until it is known) */
+export function SourceField({ value, onChange, label, field, optional, testID }: { value: string; onChange: (id: string) => void; label?: string; field?: FieldBinding; optional?: boolean; testID?: string }) {
   const { db } = useStore();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const s = sourceOf(db, value);
   const body = (
-    <Labeled label={label ?? t("lead.source")}>
-      <ListRow
-        title={s?.name ?? t("src.choose")}
-        subtitle={s ? t(sourceKindLabel(s.kind)) : undefined}
-        left={<Icon name="star" />}
-        onPress={() => setOpen(true)}
-      />
+    <Labeled label={label ?? t("lead.source")} optional={optional}>
+      <View testID={testID}>
+        <ListRow
+          title={s?.name ?? t("src.choose")}
+          subtitle={s ? t(sourceKindLabel(s.kind)) : undefined}
+          left={<Icon name="star" />}
+          onPress={() => setOpen(true)}
+        />
+      </View>
       <SourceSheet visible={open} value={value} onClose={() => setOpen(false)} onPick={(id) => { onChange(id); field?.clear(); setOpen(false); }} />
     </Labeled>
   );

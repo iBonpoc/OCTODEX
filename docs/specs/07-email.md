@@ -41,7 +41,7 @@ countersign_estimate → app.execute_estimate → insert email_outbox (kind 'sig
 
 **Сервис за интерфейсом.** `supabase/functions/_shared/mailer.ts`: `send({to, subject, html, text, replyTo})`. Внутри Resend (REST, `fetch`). Смена сервиса = новый файл, вызовы не меняются.
 
-**Ключ площадки** — секрет функции `RESEND_API_KEY`. Его один раз ставит оператор OCTODEX; компания ключ не видит и не вводит. Отправитель — адрес домена площадки (`no-reply@<домен>`). `Reply-To` — email компании (если он есть и проходит `cleanEmail`), чтобы ответ клиента ушёл подрядчику. Инструкция оператору — `docs/runbooks/email-resend.md`: домен, DNS SPF/DKIM/DMARC, где положить ключ, как проверить тестовым письмом.
+**Ключ площадки** — секрет функции `RESEND_API_KEY`. Его один раз ставит оператор OCTODEX; компания ключ не видит и не вводит. Отправитель — адрес домена площадки (`no-reply@<домен>`). `Reply-To` — email компании (если он есть и проходит `cleanEmail`), чтобы ответ клиента ушёл подрядчику. Инструкция оператору — `docs/runbooks/email-resend.md` (ещё не написана, 13.12; шаги своей почты для писем входа — `docs/guides/resend-email-setup.md`): домен, DNS SPF/DKIM/DMARC, где положить ключ, как проверить тестовым письмом.
 
 **Язык письма = язык клиента.**
 - Язык берём на сервере из `portal_estimate.doc_language`, тот же порядок, что `docLanguageFor` в приложении.

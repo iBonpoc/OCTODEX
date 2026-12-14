@@ -4,7 +4,7 @@ import { makeSeed } from "../src/data/seed";
 import type { DB, Invoice } from "../src/data/types";
 import { setZone } from "../src/features/zone";
 import { periodNumbers } from "../src/features/metrics";
-import { canExportCsv, canSeeReports, categoryReport, collectedReport, NO_CATEGORY, invoiceSource, owedReport, REPEAT, salesReport, sourcesReport, toCsv, UNKNOWN } from "../src/features/reports";
+import { canExportCsv, canSeeReports, categoryReport, collectedReport, NO_CATEGORY, invoiceSource, owedReport, NO_SOURCE, REPEAT, salesReport, sourcesReport, toCsv, UNKNOWN } from "../src/features/reports";
 
 afterEach(() => setZone("America/Los_Angeles"));
 const NOW = Date.parse("2026-11-06T00:30:00Z"); // the 5th in LA
@@ -68,6 +68,16 @@ describe("4. «Источник лида → выручка»", () => {
     const db = base();
     db.invoices = [inv("a", "j2", "2026-10-01T17:00:00Z"), inv("b", "j1", "2026-10-02T17:00:00Z"), inv("c", "j3", "2026-10-03T17:00:00Z")];
     expect(db.invoices.map((i) => invoiceSource(db, i))).toEqual(["src-yelp", "src-google", REPEAT]);
+  });
+  it("#4368: no source (not guessed any more) — «Не указан», never «repeat»; the client's source given later counts", () => {
+    const db = base();
+    db.leads = [{ id: "l", sourceId: "" } as DB["leads"][number]];
+    db.customers = [{ ...db.customers[0]!, sourceId: "" }];
+    db.invoices = [inv("b", "j1", "2026-10-02T17:00:00Z"), inv("a", "j2", "2026-10-01T17:00:00Z")];
+    // the lead's job and the client's first job: neither has a source
+    expect(db.invoices.map((i) => invoiceSource(db, i))).toEqual([NO_SOURCE, NO_SOURCE]);
+    db.customers = [{ ...db.customers[0]!, sourceId: "src-yelp" }];
+    expect(db.invoices.map((i) => invoiceSource(db, i))).toEqual(["src-yelp", "src-yelp"]);
   });
   it("revenue before tax of invoices sent in the period (the company's day); no subtotal → total", () => {
     setZone("America/Los_Angeles");
