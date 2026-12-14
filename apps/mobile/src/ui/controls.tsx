@@ -733,7 +733,7 @@ export function TextField({
   // #4358: in a form block the caption stands small over the value, inside the row (no frame to sit on)
   const capOk = inBlock && !!float && !!label;
   const [focused, setFocused] = useState(false);
-  const blockCap = capOk && (focused || value.length > 0) ? label! : null;
+  const blockCap = capOk ? label! : null;
   const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
@@ -883,7 +883,7 @@ export function TextField({
           {label}
         </Animated.Text>
       ) : null}
-      {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
+      {icon && !inBlock ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
       {prefix ? <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
       <TextInput
         ref={(n) => {
@@ -921,7 +921,7 @@ export function TextField({
           field?.edit(nv);
           onChangeText(nv);
         }}
-        placeholder={capOk && !blockCap ? label : placeholder}
+        placeholder={placeholder}
         // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
         // the attribute stays, so the field is still found by it
         placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}

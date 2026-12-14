@@ -236,8 +236,8 @@ export default function EditClient() {
           onChange={setSourceId}
           onOpen={() => setSourceOpen(true)}
         />
-        <SourceSheet visible={sourceOpen} value={sourceId} onClose={() => setSourceOpen(false)} onPick={(id) => { setSourceId(id); setSourceOpen(false); }} />
       </FieldGroup>
+      <SourceSheet visible={sourceOpen} value={sourceId} onClose={() => setSourceOpen(false)} onPick={(id) => { setSourceId(id); setSourceOpen(false); }} />
 
       {!creating ? (
         <FieldGroup>

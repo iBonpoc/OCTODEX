@@ -110,14 +110,12 @@ export default function NewLead() {
         <Labeled label={t("co.email")} optional={isOptionalField("lead/new.tsx", "email")}>
           <TextField type="email" value={email} onChangeText={setEmail} placeholder="client@example.com" icon="mail" field={form.field("email", (v) => (emailBad(v) ? t("sup.emailBad") : undefined))} />
         </Labeled>
-        <FieldRow>
-          <Labeled label={t("co.street")}>
-            <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
-          </Labeled>
-          <Labeled label={t("co.city")}>
-            <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
-          </Labeled>
-        </FieldRow>
+        <Labeled label={t("co.street")}>
+          <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" />
+        </Labeled>
+        <Labeled label={t("co.city")}>
+          <TextField type="city" value={city} onChangeText={setCity} placeholder="Pasadena" />
+        </Labeled>
         <FieldRow>
           <Labeled label={t("co.state")} optional={isOptionalField("lead/new.tsx", "state")}>
             <TextField type="state" value={state} onChangeText={setState} placeholder="CA" label={t("co.state")} testID="new-lead-state" />

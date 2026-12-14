@@ -142,6 +142,7 @@ export default function CompanySection() {
     <Screen
       form
       title={t(stepTitle(step))}
+      help={step === "documents" ? t(stepHint(step)) : undefined}
       back={back}
       subtitle={isWizard ? t("co.stepOf", { i: idx + 1, n: steps.length }) : undefined}
       // crm-review of #2437 Б: a markup typed and not saved is not dropped silently by «‹» / Esc
