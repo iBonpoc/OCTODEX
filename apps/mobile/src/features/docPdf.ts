@@ -18,6 +18,8 @@ import { licenseLine, type PortalData } from "@/cloud/portal";
 import type { ChangeOrder, CreditNote, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
+import { allModules } from "@/modules/registry";
+import { pagesHtml } from "@/features/docPages";
 import { docCards, docNote, docSection, docTable, docTotals, type DocRow, type DocTotal } from "@/features/docBlocks";
 import { getZone, zonedFormat } from "@/features/zone";
 
@@ -170,6 +172,12 @@ ${body}
 </body></html>`;
 }
 
+/** #4338: the pages the active modules add at the end of an invoice (the core knows no module: it asks each one) */
+export function modulePages(db: DB, job: ReturnType<typeof findJob>, lang: DocLang, invoiceKind?: string): unknown[] {
+  if (!job) return [];
+  return allModules().flatMap((def) => def.docPages?.({ kind: "invoice", job, lang, ...(invoiceKind ? { invoiceKind } : {}) }, db, (db.moduleData as Record<string, unknown> | undefined)?.[def.key]) ?? []);
+}
+
 const kindKey = (i: Invoice): DictKey => (i.kind === "deposit" ? "inv.kind.deposit" : i.kind === "progress" ? "inv.kind.progress" : "inv.kind.final");
 
 export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"], opts: DocOpts): string {
@@ -228,6 +236,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
     docTotals(sums),
     inv.paidCents >= inv.totalCents ? `<p class="ok">✓ ${esc(t("inv.paidInFull"))}</p>` : "",
     payInstructions(db, t),
+    pagesHtml(modulePages(db, job, opts.lang, inv.kind)),
   ].join("\n");
   const title = `${t("inv.title")} ${inv.number ?? ""}`.trim();
   return docPage({

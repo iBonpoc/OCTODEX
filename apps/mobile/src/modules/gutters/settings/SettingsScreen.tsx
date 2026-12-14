@@ -511,6 +511,10 @@ export default function GutterSettingsScreen() {
             </Field>
             {/* #4335 (the founder 13.12: «шурупы тоже в смету, клиент пусть видит»): the downspout's wall screws and anchors in the estimate */}
             <Switch testID="gset-use-wallInEstimate" on={use.wallInEstimate} onChange={(v) => put("gset-use-wallInEstimate", ["use", "wallInEstimate"], v)} label={t(k("u.wallInEstimate"))} />
+            {/* #4338 (the founder 13.12: the full list of materials in the estimate and the invoice): the «Materials» appendix, on by default */}
+            <Switch testID="gset-use-appendixEstimate" on={use.appendixEstimate} onChange={(v) => put("gset-use-appendixEstimate", ["use", "appendixEstimate"], v)} label={t("mod.gutters.docAppx.set.estimate")} />
+            <Switch testID="gset-use-appendixInvoice" on={use.appendixInvoice} onChange={(v) => put("gset-use-appendixInvoice", ["use", "appendixInvoice"], v)} label={t("mod.gutters.docAppx.set.invoice")} />
+            <T v="caption" tone="mut">{t("mod.gutters.docAppx.set.hint")}</T>
             <Switch testID="gset-use-spikeBySize" on={use.spikeBySize} onChange={(v) => put("gset-use-spikeBySize", ["use", "spikeBySize"], v)} label={t(k("u.spikeBySize"))} />
             {use.spikeBySize && SPIKE_SIZES.map((sz) => (
               <Field key={sz} label={t(k("u.spike"), { size: inch(sz) })} testID={`gset-use-spike-${sz}`}>
