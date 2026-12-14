@@ -18,6 +18,7 @@ import { licenseLine, type PortalData } from "@/cloud/portal";
 import type { ChangeOrder, CreditNote, DB, Invoice, Payment } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
+import { docCards, docNote, docSection, docTable, docTotals, type DocRow, type DocTotal } from "@/features/docBlocks";
 import { getZone, zonedFormat } from "@/features/zone";
 
 /** What a document function needs to know: the client's language and the company's print style. Never a translator. */
@@ -189,33 +190,45 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
   // «Договор» line, and «Изменён: +$X (Доп. работы №N)» when a change order changed the invoice after it was sent (§14.3 Ф3)
   const parts = job && showsContractParts(db, inv) ? contractParts(db, job.id) : [];
   const signed = (c: number) => (c < 0 ? `−${money(-c)}` : `+${money(c)}`);
-  const partsHtml =
-    st && hasChangeOrderParts(parts)
-      ? parts
-          .map((p) =>
-            p.kind === "base"
-              ? `<tr class="d1"><td>${esc(p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber"))}</td><td class="r">${money(p.cents)}</td></tr>`
-              : `<tr class="d1"><td>${esc(t("inv.parts.co", { n: p.seq ?? "" }))}${p.number ? ` · ${esc(p.number)}` : ""}</td><td class="r">${signed(p.cents)}</td></tr>`,
-          )
-          .join("") + `<tr><td>${esc(t("inv.parts.total"))}: ${esc(job!.title)}</td><td class="r">${money(st.contract)}</td></tr>`
-      : "";
+  // #4319 PR-4: the job's sum in its parts, the less lines, then the totals — the document's blocks (DS §19.2а); the sums are the same
+  const rows: DocRow[] = [];
+  if (st && hasChangeOrderParts(parts)) {
+    for (const p of parts)
+      rows.push(
+        p.kind === "base"
+          ? { kind: "d1", cells: [p.estimateNumber ? t("inv.parts.estimate", { n: p.estimateNumber }) : t("inv.parts.estimateNoNumber"), money(p.cents)] }
+          : { kind: "d1", cells: [`${t("inv.parts.co", { n: p.seq ?? "" })}${p.number ? ` · ${p.number}` : ""}`, signed(p.cents)] },
+      );
+    rows.push({ cells: [`${t("inv.parts.total")}: ${job!.title}`, money(st.contract)] });
+  } else if (job && st && isContractKind(inv.kind) && inv.kind !== "deposit") rows.push({ cells: [`${t("inv.contract")}: ${job.title}`, money(st.contract)] });
+  if (inv.kind === "final" || inv.kind === undefined)
+    for (const i of prior) rows.push({ kind: "opt", cells: [`${t("inv.less")} ${i.number ?? ""} ${i.title ?? ""}`.trim(), `−${money(i.totalCents)}`] });
+  const sums: DocTotal[] = [
+    { label: t("inv.amount"), value: money(inv.totalCents), kind: "tot" },
+    ...pays.map((p): DocTotal => ({
+      label: `${t("inv.paymentOn", { date: day(p.at) })} · ${t(`pay.${p.method}` as DictKey)}${p.receiptNumber ? ` · ${p.receiptNumber}` : ""}`,
+      value: `−${money(p.amountCents)}`,
+      kind: "mut",
+    })),
+    { label: t("inv.balance"), value: money(invoiceOwes(inv)), kind: "tot" },
+  ];
   const changes = invoiceChanges(db, inv);
   const changedHtml = changes.length
     ? `<p class="changed">${changes.map((c) => esc(t("inv.parts.changed", { amount: signed(c.cents), n: c.seq ?? "" }))).join("<br>")}</p>`
     : "";
-  const body = `
-<p><b>${esc(t("portal.for"))}:</b> ${esc(cust?.name ?? "")}<br>${esc([prop?.address, prop?.city].filter(Boolean).join(", "))}</p>
-<h2>${esc(inv.title || t(kindKey(inv)))}</h2>
-${changedHtml}
-<table>
-${job && st && isContractKind(inv.kind) && inv.kind !== "deposit" ? (partsHtml || `<tr><td>${esc(t("inv.contract"))}: ${esc(job.title)}</td><td class="r">${money(st.contract)}</td></tr>`) : ""}
-${inv.kind === "final" || inv.kind === undefined ? prior.map((i) => `<tr><td class="mut">${esc(t("inv.less"))} ${esc(i.number ?? "")} ${esc(i.title ?? "")}</td><td class="r mut">−${money(i.totalCents)}</td></tr>`).join("") : ""}
-<tr class="tot"><td>${esc(t("inv.amount"))}</td><td class="r">${money(inv.totalCents)}</td></tr>
-${pays.map((p) => `<tr><td class="mut">${esc(t("inv.paymentOn", { date: day(p.at) }))} · ${esc(t(`pay.${p.method}` as DictKey))}${p.receiptNumber ? ` · ${esc(p.receiptNumber)}` : ""}</td><td class="r mut">−${money(p.amountCents)}</td></tr>`).join("")}
-<tr class="tot"><td>${esc(t("inv.balance"))}</td><td class="r">${money(invoiceOwes(inv))}</td></tr>
-</table>
-${inv.paidCents >= inv.totalCents ? `<p class="ok">✓ ${esc(t("inv.paidInFull"))}</p>` : ""}
-${payInstructions(db, t)}`;
+  const body = [
+    docCards([
+      { label: t("est.pdf.customer"), lines: [cust?.name, cust?.phone, cust?.email] },
+      { label: t("est.pdf.address"), lines: [prop?.address, prop?.city] },
+      { label: t("est.pdf.job"), lines: [job?.title] },
+    ]),
+    docSection(inv.title || t(kindKey(inv))),
+    changedHtml,
+    docTable({ rows, right: 1 }),
+    docTotals(sums),
+    inv.paidCents >= inv.totalCents ? `<p class="ok">✓ ${esc(t("inv.paidInFull"))}</p>` : "",
+    payInstructions(db, t),
+  ].join("\n");
   const title = `${t("inv.title")} ${inv.number ?? ""}`.trim();
   return docPage({
     title,
@@ -280,7 +293,7 @@ ${how ? `<p class="ok">✓ ${esc(how)}</p>` : ""}`;
 function payInstructions(db: DB, t: ReturnType<typeof tFor>): string {
   const p = db.company?.payment;
   const lines = [p?.zelle ? `Zelle: ${p.zelle}` : "", p?.checkPayableTo ? `${t("inv.checkTo")} ${p.checkPayableTo}` : ""].filter(Boolean);
-  return lines.length ? `<p class="mut">${lines.map(esc).join("<br>")}</p>` : "";
+  return docNote(undefined, lines.join("\n"));
 }
 
 export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], opts: DocOpts): string {
@@ -290,16 +303,20 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
   const inv = db.invoices.find((i) => i.id === p.invoiceId);
   const cust = db.customers.find((c) => c.id === p.customerId);
   const balance = inv ? invoiceOwes(inv) : 0;
-  const body = `
-<table style="margin-top:10pt">
-<tr><td>${esc(t("rcpt.receivedFrom"))}</td><td class="r">${esc(cust?.name ?? "")}</td></tr>
-<tr><td>${esc(t("rcpt.date"))}</td><td class="r">${day(p.at)}</td></tr>
-<tr><td>${esc(t("rcpt.method"))}</td><td class="r">${esc(t(`pay.${p.method}` as DictKey))}${p.reference ? ` · ${esc(p.reference === "stripe-simulated" ? t("pay.testMode") : p.reference)}` : ""}</td></tr>
-${inv ? `<tr><td>${esc(t("rcpt.forInvoice"))}</td><td class="r">${esc([inv.number, inv.title].filter(Boolean).join(" · "))}</td></tr>` : ""}
-<tr class="tot"><td>${esc(t("rcpt.amount"))}</td><td class="r">${money(p.amountCents)}</td></tr>
-${inv ? `<tr><td>${esc(t("rcpt.balanceAfter"))}</td><td class="r">${money(balance)}</td></tr>` : ""}
-</table>
-<p class="ok">✓ ${esc(t("rcpt.thanks"))}</p>`;
+  const how = `${t(`pay.${p.method}` as DictKey)}${p.reference ? ` · ${p.reference === "stripe-simulated" ? t("pay.testMode") : p.reference}` : ""}`;
+  // #4319 PR-4: «who paid / for what / how and when» as cards, the amount and the balance as the totals (DS §19.2а)
+  const body = [
+    docCards([
+      { label: t("rcpt.receivedFrom"), lines: [cust?.name, cust?.phone, cust?.email] },
+      { label: t("rcpt.forInvoice"), lines: inv ? [[inv.number, inv.title].filter(Boolean).join(" · ")] : [] },
+      { label: t("rcpt.method"), lines: [how] },
+    ]),
+    docTotals([
+      { label: t("rcpt.amount"), value: money(p.amountCents), kind: "tot" },
+      ...(inv ? [{ label: t("rcpt.balanceAfter"), value: money(balance) }] : []),
+    ]),
+    `<p class="ok">✓ ${esc(t("rcpt.thanks"))}</p>`,
+  ].join("\n");
   const title = `${t("rcpt.title")} ${p.receiptNumber ?? ""}`.trim();
   return docPage({ title, meta: [`${t("rcpt.date")}: ${day(p.at)}`], footer: [title, company.name].filter(Boolean).join(" · "), company, body, opts });
 }
