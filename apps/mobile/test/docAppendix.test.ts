@@ -44,6 +44,10 @@ describe("unit:docAppendix — the page", () => {
     expect(asked, "only order-only parts → no page at all").toBeUndefined();
     expect(cells(all)).not.toMatch(/order only/i);
   });
+  it("the work is not a material: no «install» rows in the appendix", () => {
+    expect(parts.some((p) => p.kind === "labor")).toBe(true);
+    expect(cells(appendixPage("x", tFor("en"), parts)!)).not.toMatch(/install/i);
+  });
   it("the client's language: Russian and Spanish words", () => {
     expect(appendixPage("x", tFor("ru"), parts)!.title).toBe("Материалы");
     expect(appendixPage("x", tFor("es"), parts)!.head).toEqual(["Artículo", "Detalles", "Cant."]);

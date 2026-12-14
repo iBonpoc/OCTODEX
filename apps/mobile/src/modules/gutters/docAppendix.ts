@@ -30,7 +30,8 @@ export const appendixIdOf = (measurementId: string) => `${KEY}:materials:${measu
 
 /** the page of what goes on the house, or none when there is nothing to say; no order-only part, no price */
 export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): DocAttachPage | undefined {
-  const groups = partGroups(t, parts, fmt)
+  // materials only: the work (install, haul) is the estimate's lines, never a part that goes on the house
+  const groups = partGroups(t, parts.filter((p) => p.kind !== "labor" && p.section !== "labor"), fmt)
     .map((g) => ({ ...g, rows: g.rows.filter((r) => !r.buy) }))
     .filter((g) => g.rows.length);
   if (!groups.length) return undefined;

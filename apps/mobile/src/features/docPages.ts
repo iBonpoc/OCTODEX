@@ -270,7 +270,7 @@ export function pagesHtml(raw: unknown): string {
     .map((pg) => {
       const svg = pg.items.length ? sheetSvg(pg) : "";
       const head = pg.head?.length ? `<thead><tr>${pg.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>` : "";
-      // a row of one word is a group's heading (#4338: «Gutters», «Downspouts»…): it spans the table
+      // a row of one word is a group's heading (#4338: the module's own group name): it spans the table
       const cols = Math.max(pg.head?.length ?? 0, ...(pg.rows ?? []).map((r) => r.length));
       const rows = pg.rows?.length
         ? `<tbody>${pg.rows.map((r) => (r.length === 1 && cols > 1 ? `<tr class="grp"><td colspan="${cols}">${esc(r[0]!)}</td></tr>` : `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`)).join("")}</tbody>`
