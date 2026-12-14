@@ -6594,4 +6594,15 @@ export const es: Dict = {
   "est.pdf.address": "Dirección del servicio",
   "est.pdf.price": "Precio",
   "est.pdf.job": "Trabajo",
+  // #4338 (#4319 PR-7): the «Materials» appendix of the client's estimate and invoice
+  "mod.gutters.docAppx.title": "Materiales",
+  "mod.gutters.docAppx.item": "Artículo",
+  "mod.gutters.docAppx.details": "Detalles",
+  "mod.gutters.docAppx.qty": "Cant.",
+  "mod.gutters.docAppx.set.estimate": "Lista de materiales en el presupuesto del cliente",
+  "mod.gutters.docAppx.set.invoice": "Lista de materiales en la factura del cliente",
+  "mod.gutters.docAppx.set.hint": "Tipo, color y cantidad, sin precios. No se muestra lo que se compra solo para el pedido al proveedor ni el trabajo. Lo recibe un presupuesto nuevo o actualizado; uno firmado queda como está. También la factura, salvo la de anticipo.",
+  "mod.gutters.docAppx.full": "La lista de materiales no cupo en este presupuesto",
+  "mod.gutters.docAppx.fullHint": "Un presupuesto tiene 4 páginas: los planos y las listas juntos. Abra la medición y desactive la lista en los ajustes, o haga un presupuesto aparte para la otra medición.",
+  "mod.gutters.docAppx.fullAction": "Abrir la medición",
 };
