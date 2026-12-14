@@ -2,7 +2,8 @@
  * e2e 296 — #1246 (spec 33-gutters-ds-auto А1–А3, founder 12.11: «на каждом водостоке по-любому должен быть даунспот»): a downspout
  * stands on a new gutter by itself, 3 ft (#1473; was 12″) from the end it was finished at; a gutter that goes on from its end (a corner) is the same
  * chain — still one; a separate gutter has its own; one taken off by hand is not put back. Every view. Finds things by testID /
- * stored elements; waits on what it checks (no pauses).
+ * stored elements; waits on what it checks (no pauses). The money: the review's total is a whole-dollar sum only when every line is priced
+ * (#4331) — the spec prices them all, so it reads a sum.
  */
 const { skipLength, closeDsMenu, viewTotal, enableGutters, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
@@ -83,12 +84,12 @@ exports.run = async (h) => {
   const target = circles.sort((u, v) => v[1] - u[1])[0]; // the lowest: the third gutter's
   // the money (К1): the automatic downspout is in the estimate — taking it off lowers the total (downspout, its outlet, elbows)
   const withDs = (await viewTotal(p)).total;
-  h.expect(withDs > 0, `the drawing has a total with its automatic downspouts (${withDs})`);
+  h.expect(withDs !== null && withDs > 0, `the drawing has a total (#4331: every line priced — a whole-dollar sum) with its automatic downspouts (${withDs})`);
   await p.mouse.click(target[0], target[1]);
   await tid("draw-delete").getByRole("button").click();
   await waitDs(1, "the downspout is taken off");
   const withoutDs = (await viewTotal(p)).total;
-  h.expect(withoutDs < withDs, `…and taking one off lowers it (${withDs} → ${withoutDs})`);
+  h.expect(withoutDs !== null && withoutDs < withDs, `…and taking one off lowers it (${withDs} → ${withoutDs})`);
   await p.getByTestId("toast-undo").locator("visible=true").last().waitFor({ timeout: 3000 }); // the toast: it is undoable
   // another change, on a free row above the toast: «Удалено · Вернуть» stands over the summary plate, and since #3596 the plate has a
   // second row («Проверить: 1» — the gutter now lacks a downspout), so the toast is higher and covers the third gutter's row — a stroke

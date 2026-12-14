@@ -3,10 +3,11 @@
  * radius − the gap between their edges (24 − 16 = 8 in the input window and the sheet; 22 − 16 = 6 in a card).
  * - the length window of a new gutter (on the phone `InputWindow`, from 820 the `Sheet`): the feet field and the tape round by 8
  *   (they were 12 — `radius.field`);
- * - «Вид» of the measurement: the band of a subgroup of parts in its card rounds by 6 (was 12).
+ * - «Вид» of the measurement: the card with the bands of the parts' subgroups (rounded by 6) left the overview with «Подробно» (#4331,
+ *   founder 13.12) — «Что на доме» stands in its place and no such band is left to round.
  * Every view. Finds things by testID; waits on what it checks.
  */
-const { canvasAt, enableGutters, openView, pressWhenStill, skipLength } = require("../gutters.cjs");
+const { canvasAt, enableGutters, openView, skipLength } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -43,13 +44,10 @@ exports.run = async (h) => {
   await h.shot("window");
   await skipLength(p);
 
-  // «Вид»: the band of the group «Gutter» in its card — 6
+  // «Вид» (#4331): «Что на доме» in place of «Подробно» — no subgroup band of the parts is left
   await tid("draw-done").waitFor({ timeout: 8000 });
   await openView(p);
-  await pressWhenStill(tid("view-details").getByRole("button"));
-  await tid("view-parts-gutter").waitFor({ timeout: 5000 });
-  const band = await tid("view-parts-gutter").first().evaluate((el) => parseFloat(getComputedStyle(el.firstElementChild).borderTopLeftRadius) || 0);
-  h.expect(band === 6, `the band of a subgroup in the card rounds by 6 (${band})`);
-  await tid("view-parts-gutter").first().scrollIntoViewIfNeeded();
+  await tid("view-house-gutter-0").waitFor({ timeout: 5000 });
+  h.expect((await p.getByTestId("view-details").count()) === 0 && (await p.getByTestId("view-parts-gutter").count()) === 0, "#4331 no «Подробно», no parts' subgroup band");
   await h.shot("view");
 };

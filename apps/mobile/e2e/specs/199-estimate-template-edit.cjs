@@ -1,6 +1,6 @@
 /**
  * e2e 199 — E3c and the debts of E3b (docs/specs/07 §12; S5t «Шаблон → смета», S0b). Every view.
- * - a module's template shows the module's NAME («Из модуля Водостоки (Gutters)»), never its key «gutters»;
+ * - a module's template shows the module's NAME («Из модуля Gutters»; founder 13.12: no «водостоки»), never its key «gutters»;
  * - a module switched on: its starters («Чистка желобов», «Только guards», «Замена желобов», #1323) are offered in «Шаблоны модулей» — the core has none (В6);
  *   the section itself with a module's starters — unit:estimateStarters (no stand-in module in the app, §12 №13);
  * - «Копировать»: a new template «… (копия)», the company's own (no module's mark), the original untouched; «Отменить»
@@ -52,13 +52,13 @@ exports.run = async (h) => {
   await h.go("/estimate/templates");
   await tid(`est-tpl-${T_MOD}`).waitFor({ timeout: 8000 });
   const card = await tid(`est-tpl-${T_MOD}`).innerText();
-  h.expect(/Водостоки \(Gutters\)/.test(card) && !/модуля gutters/.test(card), `the module's name on the card: ${card}`);
+  h.expect(/Gutters/.test(card) && !/модуля gutters/.test(card), `the module's name on the card: ${card}`);
   h.expect((await tid("est-starters").count()) === 0, "module off: no «Шаблоны модулей»");
   // the same on a checklist template of the module
   await h.go("/company/checklists");
   await tid("chk-tpl-chk-e2e-199").waitFor({ timeout: 8000 });
   const chk = await tid("chk-tpl-chk-e2e-199").innerText();
-  h.expect(/Водостоки \(Gutters\)/.test(chk) && !/Модуль: gutters/.test(chk), `the module's name on the checklist card: ${chk}`);
+  h.expect(/Gutters/.test(chk) && !/Модуль: gutters/.test(chk), `the module's name on the checklist card: ${chk}`);
 
   // switched on: the module's own starters are offered (the core has none; #1323)
   await h.go("/company/modules/gutters");

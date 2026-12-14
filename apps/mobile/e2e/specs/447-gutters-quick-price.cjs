@@ -44,6 +44,14 @@ exports.run = async (h) => {
   // the test items, as «Создать позиции сразу» makes them (cost = the test price, no markup)
   await tid("gpr-missing-n-action").getByRole("button").click();
   await tid("gpr-all-found").waitFor({ timeout: 8000 });
+  // #4178: the founder's list gives most materials a real cost — this check is of SAMPLE prices: the made materials are samples again
+  // (as before the list), the flow below is the same
+  await waitDb((db) => (db.catalog || []).some((c) => c.placeholder === false && c.attributes && c.attributes.part === "gutter"), "the made items are stored");
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw.db.catalog = raw.db.catalog.map((c) => (c.kind === "material" && c.attributes && c.attributes.part && c.placeholder === false ? { ...c, placeholder: true, priceCents: 1000, costCents: 1000 } : c));
+  await h.seed("octo.db.v5", raw);
+  await h.go("/module/gutters/prices");
+  await tid("gpr-screen").waitFor({ timeout: 5000 });
   const parts = (await keys("test")).filter((k) => !k.startsWith("labor."));
   h.expect(parts.length >= 2, `test-priced parts are there (${parts.length})`);
   const [mat, mat2] = parts;
@@ -52,7 +60,8 @@ exports.run = async (h) => {
   await tid(`gpr-test-${mat2}`).click();
   await tid("qp-sheet").waitFor({ timeout: 5000 });
   h.expect((await tid("qp-test").count()) === 0, "no sample-price note in the sheet (#1873)");
-  await tid("qp-nomarkup").waitFor({ timeout: 3000 });
+  // #4376: a made item is on the company's markup — no «без наценки» warning (it was made at markup 0 before)
+  h.expect((await tid("qp-nomarkup").count()) === 0, "a made item has the company's markup: no «без наценки» warning");
   await h.shot("sheet");
   await tid("qp-save").getByRole("button").click();
   await sheetGone(p);

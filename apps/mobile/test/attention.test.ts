@@ -12,9 +12,12 @@ describe("needs-attention queue", () => {
     const kinds = new Set(items.map((i) => i.kind));
     for (const k of ["overdue", "unassigned", "estimate"]) expect(kinds.has(k as never)).toBe(true);
   });
-  it("estimate 2–4 days = warn, 5+ days = bad (HANDOFF timing rule)", () => {
+  it("#2802: an estimate without reply — warn from the company's remindDays (3), bad from lostOrWaitDays (14)", () => {
     const est = items.filter((i) => i.kind === "estimate");
-    for (const e of est) expect(e.status).toBe(Number(e.params.d) >= 5 ? "bad" : "warn");
+    for (const e of est) {
+      expect(Number(e.params.d)).toBeGreaterThanOrEqual(3);
+      expect(e.status).toBe(Number(e.params.d) >= 14 ? "bad" : "warn");
+    }
   });
   it("lead waiting ≥ 15 min is critical", () => {
     const l = items.find((i) => i.kind === "lead" && Number(i.params.m) >= 15);

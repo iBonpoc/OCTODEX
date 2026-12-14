@@ -13,10 +13,12 @@
  */
 import { bendOf, computeGutterParts, DEFAULT_GUTTER_RULES, type MeasurementInput, type PartQty, type PreviewRates } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
+import type { GuardedUndo } from "@/data/undo";
 import { catalogMatch, mergedInto } from "@/features/catalogMatch";
 import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import { TEST_RATES } from "./canvas/testRates";
+import { founderCostCents } from "./founderPrices";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
 import { uuidV5 } from "./uuid5";
 import { priceGroupKey } from "./prices/groups";
@@ -326,15 +328,18 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
     const plain = oneForAll(catalog, part) ? colourlessPart(part) : undefined;
     const id = stableItemId(companyId, plain ? matchKey(plain) : key);
     if (ids.has(id) || out.has(id)) continue;
+    const founder = part.kind === "labor" ? undefined : founderCostCents(matchAttrs(part), part.unit);
     const made: CatalogItem = {
       id,
       kind: part.kind === "labor" ? "labor" : "material",
       name: name(plain ?? part).slice(0, 200),
       unit: part.unit,
-      priceCents: testPriceCents(part),
+      // #4178: the founder's price list is the starting COST (no supplier tax — its prices are final); made with markup 0, then put on the
+      // company's markup by `makeItems` (#4376, #2437); an item with no row keeps the sample price, marked as one
+      priceCents: founder ?? testPriceCents(part),
       // a material's price is cost × tax × markup in the core's editor (catalog/[id]): cost = the price, no tax, no markup
-      ...(part.kind === "labor" ? {} : { costCents: testPriceCents(part), vendorTaxBps: 0, markupBps: 0 }),
-      placeholder: true,
+      ...(part.kind === "labor" ? {} : { costCents: founder ?? testPriceCents(part), vendorTaxBps: 0, markupBps: 0 }),
+      placeholder: founder === undefined,
       // review #2249 №1 (§11.6): the item for every colour is in the price group of the old per-colour items — one price for all
       attributes: plain ? { ...matchAttrs(plain), priceGroup: priceGroupKey({ unit: part.unit, attributes: withGroup(part.unit, matchAttrs(part)) }) } : withGroup(part.unit, matchAttrs(part)),
     };
@@ -597,4 +602,29 @@ export function partQty(t: (key: DictKey, params?: Record<string, string | numbe
   const u = t(uk) === uk ? p.unit : t(uk);
   if (p.unit === "ft") return fmtLen(n * 12, fmt);
   return `${Math.round(n * 100) / 100} ${u}`;
+}
+
+/* ---------- #4376 (К1, #4370 а): the items made carry the company's markup ---------- */
+
+/** what `makeItems` needs of the store (the core's actions; a test gives its own) */
+export interface MakeItemsStore {
+  saveCatalogItems: (items: CatalogItem[], opts?: { onlyNew?: boolean }) => GuardedUndo;
+  applyCompanyMarkup: (ids?: string[]) => { n: number; undo: GuardedUndo };
+  undoTogether: (undos: readonly (GuardedUndo | null | undefined)[]) => GuardedUndo;
+}
+
+/**
+ * Makes the module's missing items (only the new ones — onlyNew) and puts the materials among them on the company's markup
+ * («как у компании», #2437; 15 % unless the company set its own): before, they were made with markup 0 and the client's price
+ * was the cost — no profit (the founder's estimate of 13.12, #4370 п.4: «$1.68» was the price list's cost). One «Вернуть» for
+ * both. The store's own rule decides what changes (a material with a cost, no markup of its own, and only who sees our costs):
+ * a tech, or an item already there, keeps what it has. Labor is never marked up.
+ */
+export function makeItems(store: MakeItemsStore, items: CatalogItem[]): GuardedUndo {
+  const made = store.saveCatalogItems(items, { onlyNew: true });
+  const ids = items.filter((it) => it.kind === "material").map((it) => it.id);
+  if (!ids.length) return made;
+  const mk = store.applyCompanyMarkup(ids);
+  // nothing marked up (no right to our costs, nothing new): its undo is no store's — the making's own «Вернуть» alone
+  return mk.n ? store.undoTogether([made, mk.undo]) : made;
 }

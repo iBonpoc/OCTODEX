@@ -1,12 +1,13 @@
 /**
  * e2e 255 — one format of lengths for the company (#1092, founder 12.11: «везде так, как выбрано в настройках»). Every view.
  * - director, the trial on, «Настройки» → «Формат длины»: «Миллиметры» chosen — saved in the company's settings, the sample says it;
- * - an L on the canvas → «Просмотр замера»: the sheet's dimension lines and the walls / faces are in mm, no feet;
- * - «PDF клиенту» and «PDF бригаде»: the same, parts too;
+ * - an L on the canvas → «Просмотр замера»: the folded drawing's line, the sheet's dimension lines (opened) and «Что на доме» (#4331) are in mm,
+ *   no feet;
+ * - «PDF клиенту» and «PDF бригаде»: the same — the walls / faces, corners and parts (the crew's numbers left the overview, #4331);
  * - back to «Футы и дюймы»: the review is in feet-inches again (the setting is the company's, one place).
  * Finds things by testID and by the order of the chips (rule 19); waits on what it checks.
  */
-const { skipLength, openView, pressWhenStill, docsFor, enableGutters } = require("../gutters.cjs");
+const { skipLength, openView, docsFor, enableGutters, openDrawing } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -75,13 +76,15 @@ exports.run = async (h) => {
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] line:not([id^=halo])').length >= 2, null, { timeout: 8000 });
   await tid("draw-done").waitFor({ timeout: 8000 });
   await openView(p);
+  // #4331: the drawing is folded to «Чертёж» (design review: no numbers that repeat «Что на доме»); opened, the sheet
+  const fold = await tid("view-drawing-fold").innerText();
+  h.expect(!/′/.test(fold), "the folded drawing's line has no feet: " + fold);
+  await openDrawing(p);
   const mm = await sheetText();
   h.expect(/\d+ mm/.test(mm) && !/\d′/.test(mm), "the sheet: lengths in mm, no feet: " + mm.slice(0, 80));
-  // the lists are folded under «Подробно»
-  await pressWhenStill(tid("view-details").getByRole("button"));
-  await tid("view-parts").waitFor({ timeout: 5000 });
-  const runs = await tid("view-run-1").innerText();
-  h.expect(/mm/.test(runs) && !/′/.test(runs), "the wall and the face in mm: " + runs);
+  // #4331: «Что на доме» — the gutters' one length in mm
+  const runs = await tid("view-house-gutter-0").innerText();
+  h.expect(/\d+ mm/.test(runs.replace(/\u00a0/g, " ")) && !/′/.test(runs), "«Что на доме»: the gutters in mm: " + runs);
   await h.shot("len-format-view");
 
   const client = await printed("view-pdf-client");

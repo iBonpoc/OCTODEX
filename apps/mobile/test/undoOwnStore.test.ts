@@ -614,6 +614,62 @@ describe("unit:undoOwnStore — the demo: what an action adds is what the store 
     await settle();
     expect(valueOf(r).db.customers.length).toBe(n);
   });
+  it("#1112: the builder's plan for a lead without a client writes nothing; the save makes the client with the plan's ids, one «Вернуть» takes both", async () => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const lead = d().leads.find((l) => !l.customerId && l.status !== "won")!;
+    const n = { customers: d().customers.length, properties: d().properties.length, estimates: d().estimates.length };
+    const plan = call(r, "leadEstimatePlan", lead.id) as { pending: boolean; customerId: string; propertyId: string; customer: { name: string }; property: { address: string } };
+    await settle();
+    // opened and closed: nothing made (red before: the builder's opening made the client)
+    expect(plan.pending).toBe(true);
+    expect(plan.customer.name).toBe(lead.name);
+    expect(d().customers.length).toBe(n.customers);
+    expect(d().properties.length).toBe(n.properties);
+    expect(d().leads.find((l) => l.id === lead.id)!.customerId).toBeUndefined();
+    // a draft reopened: the same ids
+    expect((call(r, "leadEstimatePlan", lead.id, { customerId: plan.customerId, propertyId: plan.propertyId }) as { customerId: string }).customerId).toBe(plan.customerId);
+    // «Готово»: the client with the ids the builder showed, then the estimate; one «Вернуть» for both
+    const t = call(r, "leadEstimateTarget", lead.id, { customerId: plan.customerId, propertyId: plan.propertyId }) as { customerId: string; propertyId: string; undo: unknown };
+    expect(t.customerId).toBe(plan.customerId);
+    expect(t.propertyId).toBe(plan.propertyId);
+    const save = call(r, "saveEstimate", {
+      id: "e-1112", customerId: t.customerId, propertyId: t.propertyId, leadId: lead.id, title: "Gutters (test)",
+      doc: { options: [{ id: "o1", name: "A", lines: [{ id: "l1", name: "Work (test)", group: "labor", quantity: "1", unit: "ea", unitPriceCents: 25000 }] }], settings: { tax: { enabled: false, rateBps: 0, groups: {} }, deposit: { kind: "none" }, discount: null } },
+    });
+    await settle();
+    expect(d().customers.length).toBe(n.customers + 1);
+    expect(d().estimates.length).toBe(n.estimates + 1);
+    const both = call(r, "undoTogether", [t.undo, save]) as () => boolean;
+    expect(both()).toBe(true);
+    await settle();
+    expect(d().customers.length).toBe(n.customers);
+    expect(d().properties.length).toBe(n.properties);
+    expect(d().estimates.length).toBe(n.estimates);
+    expect(d().leads.find((l) => l.id === lead.id)!.customerId).toBeUndefined();
+  });
+  it("#1112: the lead got a client meanwhile (booked, converted on another phone): the save takes that client, nothing made, nothing to undo", async () => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const lead = d().leads.find((l) => !l.customerId && l.status !== "won")!;
+    const plan = call(r, "leadEstimatePlan", lead.id) as { customerId: string; propertyId: string };
+    const first = call(r, "leadEstimateTarget", lead.id) as { customerId: string };
+    await settle();
+    const n = d().customers.length;
+    const t = call(r, "leadEstimateTarget", lead.id, { customerId: plan.customerId, propertyId: plan.propertyId }) as { customerId: string; undo: unknown };
+    await settle();
+    expect(t.customerId).toBe(first.customerId);
+    expect(t.customerId).not.toBe(plan.customerId);
+    expect(d().customers.length).toBe(n);
+  });
+  it("#1112: a lead with a client — the plan is that client, nothing pending", async () => {
+    const r = await demo();
+    const d = () => valueOf(r).db;
+    const lead = d().leads.find((l) => l.customerId && d().properties.some((p) => p.customerId === l.customerId))!;
+    const plan = call(r, "leadEstimatePlan", lead.id) as { pending: boolean; customerId: string };
+    expect(plan.pending).toBe(false);
+    expect(plan.customerId).toBe(lead.customerId);
+  });
   it("every action that adds a record: «Отменить» right after it works — mutate's check (normalizeDB changes nothing) passes", async () => {
     const r = await demo();
     const d = () => valueOf(r).db;

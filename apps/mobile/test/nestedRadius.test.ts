@@ -72,7 +72,7 @@ describe("nested corners: nested surfaces take the outer's radius", () => {
       expect(lines.length, lines.join("\n")).toBeLessThanOrEqual(FIXED_LEFT[f] ?? 0);
     });
   // a surface that draws its own outer (the row lies in the FabSheet's own Sheet; the showcase sample in its own Card) takes the pair directly
-  for (const [f, k] of [["nav/Fab.tsx", "sheet"], ["features/showcase/Rows.tsx", "card"], ["modules/gutters/view/ViewScreen.tsx", "card"]] as const)
+  for (const [f, k] of [["nav/Fab.tsx", "sheet"], ["features/showcase/Rows.tsx", "card"]] as const) // #4331: the Gutters overview's parts band is gone
     it(`${f}: rounds by the ${k}'s pair`, () => {
       expect(read(f)).toMatch(new RegExp(`nestedRadius\\(NEST_OUTERS\\.${k}\\.r, NEST_OUTERS\\.${k}\\.pad\\)`));
     });

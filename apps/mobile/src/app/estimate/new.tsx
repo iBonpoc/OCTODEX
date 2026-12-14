@@ -108,8 +108,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [estimateId] = useState(() => existing?.id ?? draft?.estimateId ?? uid());
   // #2381: a saved estimate's edit found on the phone (the app closed by chance, «×» left them): the screen opens ON the edits
   const fromEdit = existing && draft && isEditCtx(ctx) ? draft : undefined;
-  const [customerId, setCustomerId] = useState(fromEdit?.customerId ?? existing?.customerId ?? draft?.customerId ?? params.customerId);
-  const [propertyId, setPropertyId] = useState(fromEdit?.propertyId ?? existing?.propertyId ?? draft?.propertyId ?? params.propertyId);
+  // #1112: opened from a lead without a client — nothing is made now; the client is made at «Готово», with the estimate
+  // (one «Вернуть» for both). A draft keeps the ids it was opened with.
+  const [leadPlan] = useState(() =>
+    !existing && !params.customerId && params.leadId ? store.leadEstimatePlan(params.leadId, draft ? { customerId: draft.customerId, propertyId: draft.propertyId } : undefined) : null,
+  );
+  const [customerId, setCustomerId] = useState(fromEdit?.customerId ?? existing?.customerId ?? draft?.customerId ?? params.customerId ?? leadPlan?.customerId);
+  const [propertyId, setPropertyId] = useState(fromEdit?.propertyId ?? existing?.propertyId ?? draft?.propertyId ?? params.propertyId ?? leadPlan?.propertyId);
   /** #2381: the estimate's `savedAt` when its edit began (kept in the draft): the conflict is «the store's savedAt ≠ this» */
   const [baseSavedAt, setBaseSavedAt] = useState<string | undefined>(() => (existing ? (fromEdit ? fromEdit.baseSavedAt : markOf(existing)) : undefined));
   // E3 (S5t): a template to start from — given by the templates screen, or picked in «С чего начать?»
@@ -245,7 +250,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const restart = () => {
     setAskRestart(false);
     const fromHere = fromTpl ? (JSON.parse(JSON.stringify(fromTpl.doc)) as EstimateDoc) : newDoc(db.company?.estimate.depositBps);
-    const fresh = { estimateId, customerId: params.customerId, propertyId: params.propertyId, title: given?.name ?? "", doc: withNewTerms(fromHere, params.customerId), templateId: given?.id, checkPrice: fromTpl?.checkPrice ?? [] };
+    // #1112: a lead's builder starts again on the lead's client to be (the address has only the lead)
+    const fresh = { estimateId, customerId: params.customerId ?? leadPlan?.customerId, propertyId: params.propertyId ?? leadPlan?.propertyId, title: given?.name ?? "", doc: withNewTerms(fromHere, params.customerId), templateId: given?.id, checkPrice: fromTpl?.checkPrice ?? [] };
     setDraft(undefined);
     setOpened({ snapshot: draftSnapshot(fresh), restored: false });
     setDoc(fresh.doc);
@@ -300,8 +306,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (afterClientPick) afterClient.current = go;
     else afterStart.current = go;
   };
-  const customer = db.customers.find((c) => c.id === customerId);
-  const property = db.properties.find((p) => p.id === propertyId) ?? db.properties.find((p) => p.customerId === customerId);
+  // #1112: the lead's client to be (not in the store until «Готово»)
+  const pendingLead = leadPlan?.pending && customerId === leadPlan.customerId && !db.customers.some((c) => c.id === customerId) ? leadPlan : undefined;
+  const customer = db.customers.find((c) => c.id === customerId) ?? pendingLead?.customer;
+  const property = db.properties.find((p) => p.id === propertyId) ?? db.properties.find((p) => p.customerId === customerId) ?? (pendingLead && propertyId === pendingLead.propertyId ? pendingLead.property : undefined);
   const option = doc.options[Math.min(cur, doc.options.length - 1)]!;
   // #4259 (crm review PR1): from the estimate's «Маржа не посчитана ›» — the first line the margin waits for opens, its cost field in view
   const noCostDone = useRef(false);
@@ -773,7 +781,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // one rule with the card, /p/ and the PDF: a signature on it, or a status after signing (review of #1376)
   const signed = isSignedEstimate(existing);
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);
-  const mayHere = !!existing || canMakeEstimateAt(db, { role: store.role, mode: store.mode, me: db.me }, property?.id);
+  // #1112: the lead's client to be — as it will be at «Готово» (the lead points at its property: a tech's visit of the lead counts)
+  const hereDb = pendingLead && params.leadId ? { ...db, leads: db.leads.map((l) => (l.id === params.leadId ? { ...l, propertyId: pendingLead.propertyId } : l)) } : db;
+  const mayHere = !!existing || canMakeEstimateAt(hereDb, { role: store.role, mode: store.mode, me: db.me }, property?.id);
   const ok = !!customer && !!property && hasContent(doc);
   /** what a press of «Сохранить» found missing (shown under it, the page scrolls there) and the nudge for the scroll */
   const [missing, setMissing] = useState<null | "client" | "lines">(null);
@@ -973,12 +983,18 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     }
     haptics.success();
     const catalogUndos = writeCatalog(settled.newItems);
-    const undo = store.saveEstimate({
-      id: estimateId, customerId: customer.id, propertyId: property.id, doc: clean, leadId: params.leadId, templateId,
-      title: title.trim() || estimateTitle(clean, t("ue.title")),
-    });
+    // #1112: the lead's client is made now, with the estimate (the ids the builder showed; a client made meanwhile — that one)
+    const made = pendingLead && params.leadId ? store.leadEstimateTarget(params.leadId, { customerId: customer.id, propertyId: property.id }) : null;
+    const undo =
+      pendingLead && !made
+        ? NO_UNDO
+        : store.saveEstimate({
+            id: estimateId, customerId: made?.customerId ?? customer.id, propertyId: made?.propertyId ?? property.id, doc: clean, leadId: params.leadId, templateId,
+            title: title.trim() || estimateTitle(clean, t("ue.title")),
+          });
     // #2381 (review 1 №1): the store refused (signed, no right) — the edits stay on the phone, never «Сохранено»
     if (undo === NO_UNDO) {
+      made?.undo();
       for (const u of catalogUndos) u();
       savingRef.current = false;
       return void toast.show(t("k1.refused"));
@@ -988,7 +1004,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     dropDraft();
     const saved = store.online ? t("ue.saved", { name: customer.name }) : t("offline.queued");
     // the estimate and its new price-list items: all of them go back or none (the director's 4th review Б2)
-    toast.show(settled.newItems.length ? `${saved} · ${t("est.row.catalogAdded")}` : saved, store.undoTogether([...catalogUndos, undo]));
+    toast.show(settled.newItems.length ? `${saved} · ${t("est.row.catalogAdded")}` : saved, store.undoTogether([...(made ? [made.undo] : []), ...catalogUndos, undo]));
     router.replace(`/estimate/${estimateId}${send && canSeeClientLink(store.role) ? "?send=1" : ""}`);
   };
 

@@ -37,7 +37,7 @@ exports.run = async (h) => {
   h.expect(/1420 Oak Grove Ave/.test(office), "the paper: the address");
   h.expect(/Без цен — для бригады/.test(office), "the paper says it has no prices");
   h.expect(!/\$/.test(office), "the office's paper: no $ at all");
-  h.expect(/Выполнено — подпись/.test(office) && /Дата/.test(office), "#4295: the paper ends with «Выполнено — подпись · Дата»");
+  h.expect(/Бригада — работа выполнена/.test(office) && /Клиент — работа принята/.test(office) && /Дата/.test(office), "#4319: the paper ends with two signatures — the crew's and the client's, each with «Дата»");
   await h.shot("job");
 
   // #4295: «Наряд» by its name in the job's «⋯»

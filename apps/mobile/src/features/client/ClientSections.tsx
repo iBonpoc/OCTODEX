@@ -36,10 +36,11 @@ import { useDialThenAsk } from "@/features/comms/dial";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { billingLine } from "@/features/clientForm";
 import { canSeeGateCode, propertyPeople, propertyTitle } from "@/features/properties";
-import { isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
+import { canPlan, canReschedule, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { plateHalves } from "@/features/planSlots";
-import { visitStatus } from "@/features/visitStatus";
+import { visitMissed, visitStatus } from "@/features/visitStatus";
+import { OBJECT_ICON, OBJECT_WORD, objectTitle, splitOpenVisits } from "@/features/objectRow";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { invoiceTitle } from "@/features/invoiceTitle";
 import { mailtoHref } from "@/features/contactLinks";
@@ -158,7 +159,10 @@ export function ClientOverview({ c, f, onSection, withNow }: {
   void nowVisitId;
   // #3072 (leader): one visit row for the whole app (useClientVisitRow) and one bound — every open visit (a missed one is «важно
   // сейчас» too), the overview keeps two
-  const ahead = f.visits.filter(isOpenVisit).slice(0, 2);
+  // #4317 (founder: a missed visit is not «впереди»): the open visits whose day is over and nobody started — «Требует внимания»
+  // with «Перенести»; «Впереди» — the next two of the rest
+  const split = splitOpenVisits(f.visits.filter(isOpenVisit), (v) => visitMissed(v, db.members, Date.now(), companyTz(db.company)));
+  const ahead = split.ahead.slice(0, 2);
   const visitRow = useClientVisitRow(f);
   const openTasks = r.tasks.filter((x) => !x.doneAt);
   const dw = useDayWord();
@@ -192,6 +196,9 @@ export function ClientOverview({ c, f, onSection, withNow }: {
       <GroupedList testID="client-top">
         {/* #3068 (founder 27.11: «в обзоре не нравится… важно знать… код ворот… заметка… прикреплена, откреплена»): no «Важно знать» —
             the access, the people and the notes of a place are in «Объекты», the client's pinned notes first in «Журнал» */}
+        <ListGroup separate title={t("today.attention")} testID="client-need-step">
+          {split.needStep.slice(0, 2).map((v) => visitRow(v, `client-need-step-${v.id}`, true))}
+        </ListGroup>
         <ListGroup separate title={t("ov3061.ahead")} testID="client-ahead">
           {ahead.map((v) => visitRow(v, `client-ahead-${v.id}`))}
         </ListGroup>
@@ -221,11 +228,14 @@ export function ClientOverview({ c, f, onSection, withNow }: {
             <GroupRow
               key={j.id}
               testID={`client-job-${j.id}`}
-              lead={{ icon: "wrench" }}
-              title={j.title || j.number || t("cc.kind.job")}
+              lead={{ icon: OBJECT_ICON.job }}
+              // #4317 (DS §12.18): the kind and the number are the title, the job's name and its state the line
+              title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
               // the status as a word of the line: a pill and a sum would leave the title no room at 390
-              subtitle={[t(jobStatusView[j.status].label), j.number, jobVisitLine(f.visits, j, t), r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ")}
-              value={office ? money(j.amountCents) : undefined}
+              subtitle={[j.title, t(jobStatusView[j.status].label), jobVisitLine(f.visits, j, t), r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ")}
+              subtitleLines={2}
+              // rule 31 (founder 13.12: «в обзорах можно не делать центы»): whole dollars on the overview
+              value={office ? moneyWhole(j.amountCents) : undefined}
               onPress={() => router.push(`/job/${j.id}`)}
             />
           ))}
@@ -354,7 +364,7 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
           status={{ status: "bad", label: t(invoiceChip(n.invoice).l, invoiceChip(n.invoice).p) }}
           title={t("proto.client.overdueTitle")}
           // the invoice, its job and the debt once; the step goes without a reason that would name the invoice again
-          sub={[n.invoice.number, money(n.owesCents), findJob(db, n.invoice.jobId)?.title].filter(Boolean).join(" · ")}
+          sub={[n.invoice.number, moneyWhole(n.owesCents), findJob(db, n.invoice.jobId)?.title].filter(Boolean).join(" · ")}
           main={main ? { ...main, reason: undefined } : undefined}
           onPress={() => router.push(`/invoice/${n.invoice.id}`)}
         />
@@ -367,7 +377,7 @@ export function ClientNowCard({ f, main }: { f: ClientFacts; main?: MainAction }
           kicker={t("proto.client.now")}
           status={{ status: estView[n.estimate.status].s, label: t(estView[n.estimate.status].l), draft: estView[n.estimate.status].d }}
           title={n.estimate.title || n.estimate.number || t("cc.kind.estimate")}
-          sub={[n.estimate.number, f.office ? money(n.estimate.totalCents) : null, n.estimate.sentAt ? day(n.estimate.sentAt) : null].filter(Boolean).join(" · ")}
+          sub={[n.estimate.number, f.office ? moneyWhole(n.estimate.totalCents) : null, n.estimate.sentAt ? day(n.estimate.sentAt) : null].filter(Boolean).join(" · ")}
           main={main}
           onPress={() => router.push(`/estimate/${n.estimate.id}`)}
         />
@@ -410,7 +420,7 @@ export function projectStep(e: Estimate | undefined, j: Job, invoices: Invoice[]
 export function useClientVisitRow(f: ClientFacts) {
   const { t, day, time } = useI18n();
   const { db, r } = f;
-  return (v: Visit, testID = `client-visit-${v.id}`) => {
+  return (v: Visit, testID = `client-visit-${v.id}`, step = false) => {
     const job = findJob(db, v.jobId);
     const st = visitStatus(v, db.members, Date.now(), lateAfterOf(db), undefined, companyTz(db.company));
     const people = (v.assigneeIds?.length ? v.assigneeIds : [v.techId]).map((id) => memberName(db, id, t)?.split(" ")[0]).filter(Boolean).join(", ");
@@ -423,8 +433,16 @@ export function useClientVisitRow(f: ClientFacts) {
       <GroupRow
         key={v.id}
         testID={testID}
-        title={job?.title ?? t("visit.title")}
-        subtitle={[v.allDay ? day(v.start) : `${day(v.start)} · ${range}`, people, r.properties.length > 1 && job ? placeName(db, job) : null].filter(Boolean).join(" · ")}
+        // #4317 (DS §12.18): «Выезд · пт, 20 нояб.» — the kind and the day; the job, the time and the people under it
+        lead={{ icon: OBJECT_ICON.visit }}
+        title={objectTitle("visit", t(OBJECT_WORD.visit), day(v.start))}
+        // design + crm review: the time and the people first (a visit's main facts after its day), the job after — on 390 a long job
+        // name gives way, never the time
+        subtitle={[v.allDay ? null : range, people, job?.title, r.properties.length > 1 && job ? placeName(db, job) : null].filter(Boolean).join(" · ")}
+        subtitleLines={2}
+        // a missed visit's one step (DS §5.5 «глагол решения»): «Перенести» opens the visit, whose main step it is
+        // only who can plan (director, dispatcher) moves a visit — the visit screen has «Перенести» only for them (crm review)
+        verb={step && canPlan([f.role]) && canReschedule(v) ? { label: t("vw.reschedule"), onPress: () => router.push(`/visit/${v.id}`), testID: `${testID}-reschedule` } : undefined}
         status={{ status: st.status, label: t(st.label) }}
         wrap
         onPress={() => router.push(`/visit/${v.id}`)}
@@ -441,8 +459,10 @@ export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: s
   // the row (design review): the job is the title, «вс, 29 нояб. · 1:00–3:00 PM · Alex, Dmitry» the line, the status on the right
   // crm review #3072: an open visit (missed, late, signed and waiting for payment) never sinks into «Прошли» — the past is the closed
   // ones only; «Впереди» is every open visit, the earliest first (a missed one on top: it wants a step)
-  const ahead = f.visits.filter(isOpenVisit).sort((a, b) => a.start.localeCompare(b.start));
-  const past = f.visits.filter((v) => !ahead.includes(v)).sort((a, b) => b.start.localeCompare(a.start));
+  // #4317: a missed one (its day over, nobody started) is not «впереди» — its own group «Требует внимания» with «Перенести»
+  const open = f.visits.filter(isOpenVisit);
+  const { ahead, needStep } = splitOpenVisits(open, (v) => visitMissed(v, db.members, Date.now(), companyTz(db.company)));
+  const past = f.visits.filter((v) => !open.includes(v)).sort((a, b) => b.start.localeCompare(a.start));
   const planner = f.role === "director" || f.role === "dispatcher";
   const live = r.jobs.filter((j) => !j.cancelledAt && j.status !== "done");
   // a visit is planned on a job (docs/specs/03): one open job — its schedule; several — which one; none — a new job for the client
@@ -460,6 +480,9 @@ export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: s
       {f.visits.length ? (
         <GroupedList>
           {/* #3022 / #3060: each record its own frame (DS §5.5) */}
+          <ListGroup separate title={t("today.attention")} count={needStep.length || undefined} testID="client-visits-need-step">
+            {needStep.map((v) => row(v, `client-visit-${v.id}`, true))}
+          </ListGroup>
           <ListGroup separate title={t("c3072.ahead")} count={ahead.length || undefined} testID="client-visits-ahead">
             {ahead.map((v) => row(v))}
           </ListGroup>
@@ -483,7 +506,7 @@ export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: s
 }
 
 export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
-  const { t, tn, money, day } = useI18n();
+  const { t, tn, moneyWhole, day } = useI18n();
   const when = useWhen();
   const { db, r, office } = f;
   if (f.role === "tech") {
@@ -507,16 +530,16 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
     <GroupRow
       key={j.id}
       testID={`client-job-${j.id}`}
-      lead={{ icon: "wrench" }}
-      title={j.title || j.number || t("cc.kind.job")}
-      subtitle={[t(jobStatusView[j.status].label), j.number, r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ")}
+      lead={{ icon: OBJECT_ICON.job }}
+      title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
+      subtitle={[j.title, t(jobStatusView[j.status].label), r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ")}
       extra={visitsLine(j)}
       // #3072 (design review, rule 2): the status as an icon — beside the sum in the name's line (#3033) — and its word first in the line
       status={{ status: jobStatusView[j.status].status, label: t(jobStatusView[j.status].label) }}
       // the sum in the name's own line (#3033), so the visits' line under it is not cut on 390
       valueTop
       // #3072: a job without a price is «Без цены», not «$0.00» (reads as «free»)
-      value={office ? (j.amountCents ? money(j.amountCents) : t("c3072.noPrice")) : undefined}
+      value={office ? (j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")) : undefined}
       valueMark={!j.amountCents}
       onPress={() => router.push(`/job/${j.id}`)}
     />
@@ -534,13 +557,12 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
             <GroupRow
               key={j.id}
               testID={`client-job-${j.id}`}
-              lead={{ icon: "wrench" }}
-              title={j.title || j.number || ""}
-              titleNote={j.title ? j.number : undefined}
-              subtitle={r.properties.length > 1 ? placeName(db, j) ?? undefined : undefined}
+              lead={{ icon: OBJECT_ICON.job }}
+              title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
+              subtitle={[j.title, r.properties.length > 1 ? placeName(db, j) : null].filter(Boolean).join(" · ") || undefined}
               status={{ status: jobStatusView[j.status].status, label: t(jobStatusView[j.status].label) }}
               figureRight
-              value={j.amountCents ? money(j.amountCents) : t("c3072.noPrice")}
+              value={j.amountCents ? moneyWhole(j.amountCents) : t("c3072.noPrice")}
               valueMark={!j.amountCents}
               onPress={() => router.push(`/job/${j.id}`)}
             />
@@ -551,10 +573,9 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
             <GroupRow
               key={l.id}
               testID={`client-lead-${l.id}`}
-              lead={{ icon: "inbox" }}
-              title={l.service ?? l.name ?? l.number ?? ""}
-              titleNote={l.service || l.name ? l.number : undefined}
-              subtitle={day(l.receivedAt)}
+              lead={{ icon: OBJECT_ICON.lead }}
+              title={objectTitle("lead", t(OBJECT_WORD.lead), l.number)}
+              subtitle={[l.service ?? l.name, day(l.receivedAt)].filter(Boolean).join(" · ")}
               status={{ status: leadStatusView[l.status].status, label: t(leadStatusView[l.status].label) }}
               onPress={() => router.push(`/lead/${l.id}`)}
             />
@@ -581,10 +602,9 @@ export function ClientEstimates({ f }: { f: ClientFacts }) {
             <GroupRow
               key={e.id}
               testID={`client-estimate-${e.id}`}
-              lead={{ icon: "doc" }}
-              title={e.title || e.number || t("cc.kind.estimate")}
-              titleNote={e.title ? e.number : undefined}
-              subtitle={e.sentAt ? day(e.sentAt) : undefined}
+              lead={{ icon: OBJECT_ICON.estimate }}
+              title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
+              subtitle={[e.title, e.sentAt ? day(e.sentAt) : null].filter(Boolean).join(" · ") || undefined}
               figureRight
               value={moneyWhole(e.totalCents)}
               status={{ status: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
@@ -644,10 +664,9 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
               <GroupRow
                 key={inv.id}
                 testID={`client-invoice-${inv.id}`}
-                lead={{ icon: "invoice" }}
-                title={(inv.title && invoiceTitle(inv, t)) || inv.number || t("cc.kind.invoice")}
-                titleNote={inv.title ? inv.number : undefined}
-                subtitle={[findJob(db, inv.jobId)?.title, inv.sentAt ? day(inv.sentAt) : null].filter(Boolean).join(" · ")}
+                lead={{ icon: OBJECT_ICON.invoice }}
+                title={objectTitle("invoice", t(OBJECT_WORD.invoice), inv.number)}
+                subtitle={[inv.title ? invoiceTitle(inv, t) : null, findJob(db, inv.jobId)?.title, inv.sentAt ? day(inv.sentAt) : null].filter(Boolean).join(" · ")}
                 figureRight
                 value={moneyWhole(inv.totalCents)}
                 status={{ status: ic.s, label: t(ic.l, ic.p) }}
@@ -661,10 +680,9 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
             <GroupRow
               key={p.id}
               testID={`client-receipt-${p.id}`}
-              lead={{ icon: "dollar" }}
-              title={t(`pay.${p.method}` as DictKey)}
-              titleNote={p.receiptNumber ?? t("rcpt.title")}
-              subtitle={[day(p.at), p.receivedBy ? t("proto.client.takenBy", { who: memberName(db, p.receivedBy, t) ?? "—" }) : null].filter(Boolean).join(" · ")}
+              lead={{ icon: OBJECT_ICON.payment }}
+              title={objectTitle("payment", t(OBJECT_WORD.payment), p.receiptNumber)}
+              subtitle={[t(`pay.${p.method}` as DictKey), day(p.at), p.receivedBy ? t("proto.client.takenBy", { who: memberName(db, p.receivedBy, t) ?? "—" }) : null].filter(Boolean).join(" · ")}
               figureRight
               value={moneyWhole(p.amountCents)}
               onPress={() => router.push(`/receipt/${p.id}`)}
@@ -964,10 +982,20 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute }: { c: Customer; f
           {c.taxExempt ? <GroupRow compact title={[t("client.f.taxExempt"), c.taxExemptNote].filter(Boolean).join(" · ")} subtitle={t("proto.client.tax")} /> : null}
         </ListGroup>
       ) : null}
-      {c.number || (office && c.sourceId) ? (
+      {c.number || office ? (
         <ListGroup title={t("proto.client.facts")} testID="client-facts">
           {c.number ? <GroupRow compact title={c.number} subtitle={t("proto.client.number")} /> : null}
           {office && c.sourceId ? <GroupRow compact title={sourceName(db, c.sourceId)} subtitle={t("proto.client.tile.source")} /> : null}
+          {/* #4368, rule 33 (DS §13.2): no source — said, and «Указать» opens the client's form where the source is chosen */}
+          {office && !c.sourceId ? (
+            <GroupRow
+              compact
+              title={t("lead4368.noSource")}
+              subtitle={t("proto.client.tile.source")}
+              verb={{ label: t("lead4368.set"), a11y: `${t("lead4368.set")}: ${t("lead.source")}`, onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-source-set" }}
+              testID="client-source-none"
+            />
+          ) : null}
         </ListGroup>
       ) : null}
       {statusOf(c) === "do_not_service" ? <StatusChip status="bad" label={t("client.noServiceHint")} /> : null}
