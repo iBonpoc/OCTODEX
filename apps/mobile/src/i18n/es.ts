@@ -4321,6 +4321,9 @@ export const es: Dict = {
   "mod.gutters.pr.lockedHint": "Los precios son solo de lectura. Conecte el módulo para cambiarlos.",
   "mod.gutters.pr.colItem": "Artículo",
   "mod.gutters.pr.colPrice": "Precio",
+  // #4373: «Нет цены» on a measurement — make the items of this drawing
+  "mod.gutters.pr.makeN": "Crear artículos ({n})",
+  "mod.gutters.pr.makeNHint": "El presupuesto no se puede enviar hasta que tengan precio. Crearemos los artículos con precios de ejemplo; ponga los reales en Precios.",
   "mod.gutters.pr.makeAll": "Crear artículos ahora",
   "mod.gutters.po.sections": "Secciones de {len}: {n}",
   "mod.gutters.po.runs": "tramos {list}",

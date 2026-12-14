@@ -25,7 +25,8 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast, Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow, Screen } from "@/ui/surfaces";
-import { bindable, bindItem, findPriced, laborRows, makeItems, materialRows, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
+import { priceRows } from "../priceRows";
+import { bindable, bindItem, findPriced, laborRows, makeItems, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
 import { founderSwaps, PRICE_LIST_DAY } from "../founderPrices";
 import { formatDateUS } from "@/ui/inputFormat";
 import { withAfter } from "@/data/undo";
@@ -36,8 +37,8 @@ import { seeCosts } from "@/features/access";
 import { groupPriceOf, transitionGroups, transitionWrites } from "./groups";
 import { TransitionSheet } from "./TransitionSheet";
 import { SupplierGroups } from "./SupplierGroups";
-import { groupItems, groupOf, groupSupplier, readSuppliers, withItemSupplier } from "./suppliers";
-import { canSeeSuppliers, supplierOf } from "@/features/suppliers";
+import { supplierForParts, withSuppliers } from "./makeMissing";
+import { canSeeSuppliers } from "@/features/suppliers";
 
 const k = (s: string) => `mod.gutters.pr.${s}` as DictKey;
 export default function GutterPricesScreen() {
@@ -56,7 +57,8 @@ export default function GutterPricesScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules/gutters"));
 
   const labor = useMemo(() => laborRows(), []);
-  const parts = useMemo(() => materialRows(raw), [raw]);
+  // #4373: the sample job's parts AND the parts of the company's drawn measurements
+  const parts = useMemo(() => priceRows(store.db, raw), [store.db.moduleData, raw]); // eslint-disable-line react-hooks/exhaustive-deps
   const [bindFor, setBindFor] = useState<PriceRow | null>(null);
   /** spec 53 §6.3 (53-1): the price of a found item in a sheet — two taps (a kit keeps the full editor) */
   const [quickId, setQuickId] = useState<string | null>(null);
@@ -69,27 +71,14 @@ export default function GutterPricesScreen() {
   /** the item's name in the app's language at the moment it is made: company data from then on (the owner renames it) */
   const nameOf = (p: PartQty): string => partName(t, p);
   // spec 51 §14 С4 (#3321): a new item takes the supplier its group has (the module's choice, else the one all its items have)
-  const supplierFor = useMemo(() => {
-    const chosen = readSuppliers(raw);
-    const items = groupItems(catalog);
-    return (p: PartQty) => {
-      const g = groupOf(p.section);
-      return g ? groupSupplier(items.get(g) ?? [], chosen[g]) : undefined;
-    };
-  }, [raw, catalog]);
+  const supplierFor = useMemo(() => supplierForParts(raw, catalog), [raw, catalog]);
   const missing = useMemo(() => missingItems(companyId, [...labor, ...parts], catalog, nameOf, supplierFor), [companyId, labor, parts, catalog, t, supplierFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** ids made from this page and not taken back: a second press before the page redraws makes nothing and never puts
    *  an empty «Отменить» in place of the first one's (review M7d №2, rule 5) */
   const made = useRef(new Set<string>());
   const make = (items: CatalogItem[]) => {
-    // С4: the supplier's link and name (its tax is not copied: the item's price as made); an archived or gone supplier — none
-    const fresh = items.filter((it) => !made.current.has(it.id)).map((it) => {
-      if (!it.supplierId) return it;
-      const s = supplierOf(store.db, it.supplierId);
-      const { supplierId: _gone, ...plain } = it;
-      return s?.active ? withItemSupplier(plain, s) : plain;
-    });
+    const fresh = withSuppliers(store.db, items.filter((it) => !made.current.has(it.id)));
     if (!fresh.length) return;
     fresh.forEach((it) => made.current.add(it.id));
     // #4376: the materials made take the company's markup (one «Вернуть» with the making)

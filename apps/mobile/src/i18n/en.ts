@@ -4321,6 +4321,9 @@ export const en: Dict = {
   "mod.gutters.pr.lockedHint": "The prices are view only. Connect the module to change them.",
   "mod.gutters.pr.colItem": "Item",
   "mod.gutters.pr.colPrice": "Price",
+  // #4373: «Нет цены» on a measurement — make the items of this drawing
+  "mod.gutters.pr.makeN": "Create items ({n})",
+  "mod.gutters.pr.makeNHint": "The estimate can’t be sent until they have a price. We’ll create the items at sample prices — set the real prices in Prices.",
   "mod.gutters.pr.makeAll": "Create items now",
   "mod.gutters.po.sections": "{len} sections: {n}",
   "mod.gutters.po.runs": "runs {list}",
