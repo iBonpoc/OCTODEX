@@ -16,7 +16,7 @@ import { memberName } from "@/features/team";
 import type { PortalData } from "@/cloud/portal";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { docDay, docPage, docTime, esc, type DocOpts } from "./docPdf";
-import { docCards, docNote, docSection, docSigs, docTable } from "./docBlocks";
+import { docCards, docKeep, docNote, docSection, docSigs, docTable } from "./docBlocks";
 
 export interface WorkOrder {
   number?: string;
@@ -115,24 +115,28 @@ export function workOrderHtml(w: WorkOrder, company: PortalData["company"], opts
     },
     {
       label: t("wo.contact"),
-      lines: [w.contact ? `${t("wo.client")}: ${[w.contact.name, w.contact.phone].filter(Boolean).join(" · ")}` : undefined, w.office ? `${t("wo.office")}: ${w.office}` : undefined],
+      lines: [w.contact ? `${t("wo.client")}: ${[w.contact.name, w.contact.phone?.replace(/-/g, "\u2011").replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}` : undefined, w.office ? `${t("wo.office")}: ${w.office}` : undefined],
     },
   ]);
   const head = ["", t("wo.item"), t("wo.qty")];
   const rows = (ls: WorkOrder["lines"]) => ls.map((l) => ({ cells: ["☐", l.name, [l.qty, l.unit].filter(Boolean).join(" ")], sub: l.description }));
   const work = w.lines.filter((l) => !l.material);
   const mats = w.lines.filter((l) => l.material);
+  const checklist = w.checklist.length ? docSection(t("wo.checklist")) + docTable({ rows: w.checklist.map((i) => ({ cells: [i.done ? "☑" : "☐", i.label] })), big: true }) : "";
   const body = [
     cards,
     docSection(t("wo.lines")),
     work.length ? docTable({ head, right: 1, rows: rows(work), big: true }) : `<p class="mut">${esc(t("wo.none"))}</p>`,
     mats.length ? docSection(t("wo.materials")) + docTable({ head, right: 1, rows: rows(mats), big: true }) : "",
-    w.checklist.length ? docSection(t("wo.checklist")) + docTable({ rows: w.checklist.map((i) => ({ cells: [i.done ? "☑" : "☐", i.label] })), big: true }) : "",
-    docNote(w.notes.length ? t("wo.notes") : undefined, w.notes.join("\n\n")),
-    docSigs([
-      { label: t("wo.signCrew"), under: [`${t("wo.signDate")}:`] },
-      { label: t("wo.signClient"), under: [`${t("wo.signDate")}:`] },
-    ]),
+    w.notes.length ? checklist : "",
+    // #4384: the last section stays with the signatures — they never stand alone on a page
+    docKeep(
+      w.notes.length ? docNote(t("wo.notes"), w.notes.join("\n\n")) : checklist,
+      docSigs([
+        { label: t("wo.signCrew"), date: `${t("wo.signDate")}:` },
+        { label: t("wo.signClient"), date: `${t("wo.signDate")}:` },
+      ]),
+    ),
   ].join("\n");
   const title = [`${t("wo.title")} ${w.number ?? ""}`.trim(), w.visitDay ? docDay(w.visitDay) : ""].filter(Boolean).join(" · ");
   // #4295: the head says the office's line — the crew calls the office, not the owner's cell from the «on documents» contacts
