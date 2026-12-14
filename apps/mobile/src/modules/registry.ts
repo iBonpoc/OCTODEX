@@ -247,7 +247,7 @@ export interface ModuleDef {
    * DB.moduleData[key]; `lang` — the CLIENT's language (rule 7). The core never knows what is in them; none — no pages. (The estimate's
    * own pages travel inside the estimate's document — the page /p/ has no phone data — the module writes them when it makes the estimate.)
    */
-  docPages?: (x: { kind: "invoice"; job: import("@/data/types").Job; lang: import("@/i18n/translate").DocLang }, db: import("@/data/types").DB, data: unknown) => import("@/features/docPages").DocAttachPage[];
+  docPages?: (x: { kind: "invoice"; job: import("@/data/types").Job; lang: import("@/i18n/translate").DocLang; invoiceKind?: string }, db: import("@/data/types").DB, data: unknown) => import("@/features/docPages").DocAttachPage[];
   /**
    * #2227: the module's word for an item's variant property it uses (a module: «color» → «Color»), in the language asked —
    * the supplier order names it («Color code not set»). Undefined — not the module's property

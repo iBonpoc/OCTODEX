@@ -173,9 +173,9 @@ ${body}
 }
 
 /** #4338: the pages the active modules add at the end of an invoice (the core knows no module: it asks each one) */
-export function modulePages(db: DB, job: ReturnType<typeof findJob>, lang: DocLang): unknown[] {
+export function modulePages(db: DB, job: ReturnType<typeof findJob>, lang: DocLang, invoiceKind?: string): unknown[] {
   if (!job) return [];
-  return allModules().flatMap((def) => def.docPages?.({ kind: "invoice", job, lang }, db, (db.moduleData as Record<string, unknown> | undefined)?.[def.key]) ?? []);
+  return allModules().flatMap((def) => def.docPages?.({ kind: "invoice", job, lang, ...(invoiceKind ? { invoiceKind } : {}) }, db, (db.moduleData as Record<string, unknown> | undefined)?.[def.key]) ?? []);
 }
 
 const kindKey = (i: Invoice): DictKey => (i.kind === "deposit" ? "inv.kind.deposit" : i.kind === "progress" ? "inv.kind.progress" : "inv.kind.final");
@@ -236,7 +236,7 @@ export function invoiceHtml(db: DB, inv: Invoice, company: PortalData["company"]
     docTotals(sums),
     inv.paidCents >= inv.totalCents ? `<p class="ok">✓ ${esc(t("inv.paidInFull"))}</p>` : "",
     payInstructions(db, t),
-    pagesHtml(modulePages(db, job, opts.lang)),
+    pagesHtml(modulePages(db, job, opts.lang, inv.kind)),
   ].join("\n");
   const title = `${t("inv.title")} ${inv.number ?? ""}`.trim();
   return docPage({

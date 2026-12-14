@@ -6599,7 +6599,7 @@ export const es: Dict = {
   "mod.gutters.docAppx.item": "Artículo",
   "mod.gutters.docAppx.details": "Detalles",
   "mod.gutters.docAppx.qty": "Cant.",
-  "mod.gutters.docAppx.set.estimate": "Anexo «Materiales» en el presupuesto del cliente",
-  "mod.gutters.docAppx.set.invoice": "Anexo «Materiales» en la factura del cliente",
-  "mod.gutters.docAppx.set.hint": "Lo que se instala en la casa: tipo, color, cantidad. Sin precios; no se muestra lo que se compra solo para el pedido al proveedor. Lo recibe un presupuesto nuevo o actualizado; uno ya firmado queda como está.",
+  "mod.gutters.docAppx.set.estimate": "Lista de materiales en el presupuesto del cliente",
+  "mod.gutters.docAppx.set.invoice": "Lista de materiales en la factura del cliente",
+  "mod.gutters.docAppx.set.hint": "Tipo, color y cantidad, sin precios. No se muestra lo que se compra solo para el pedido al proveedor ni el trabajo. Lo recibe un presupuesto nuevo o actualizado; uno firmado queda como está. También la factura, salvo la de anticipo.",
 };

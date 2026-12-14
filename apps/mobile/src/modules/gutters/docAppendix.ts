@@ -18,7 +18,7 @@ import type { LenFormat } from "./canvas/format";
 import { fromElements, type ElementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { jobMeasurements } from "./purchase";
-import { readRules, readUse, toRulesOverride } from "./settings";
+import { readLenFormat, readRules, readUse, toRulesOverride } from "./settings";
 import { partGroups } from "./view/spec";
 import { KEY } from "./data";
 import { moduleActive } from "../registry";
@@ -47,8 +47,10 @@ export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: 
 }
 
 /** the invoice's pages (`ModuleDef.docPages`): one appendix page for each measurement of the job's estimate, in the client's language */
-export function gutterDocPages(x: { job: Job; lang: DocLang }, db: DB, data: unknown): DocAttachPage[] {
+export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: string }, db: DB, data: unknown): DocAttachPage[] {
   if (!moduleActive(db.company, KEY)) return [];
+  // a deposit invoice asks for money up front: the list of what goes on the house is for the progress and the final ones
+  if (x.invoiceKind === "deposit") return [];
   const settings = db.company?.modules?.[KEY]?.settings;
   if (!readUse(settings).appendixInvoice) return [];
   const ids = jobMeasurements(db, x.job);
@@ -58,10 +60,12 @@ export function gutterDocPages(x: { job: Job; lang: DocLang }, db: DB, data: unk
   const method = readRules(settings).corner;
   const over = toRulesOverride(settings);
   const t = tFor(x.lang) as Tr;
+  // the same length format as in the estimate's page (ViewScreen)
+  const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
   return ids.flatMap((id) => {
     const d = fromElements(els.filter((e) => e.measurementId === id));
     if (!d.runs.length) return [];
-    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), over).parts);
+    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), over).parts, fmt);
     return page ? [page] : [];
   });
 }

@@ -95,6 +95,15 @@ describe("unit:docAppendix — the invoice's pages and the switches", () => {
     expect(pages[0]!.title).toBe("Materiales");
     expect(cells(pages[0]!)).not.toContain("$");
   });
+  it("a deposit invoice has no appendix; the length format of the company's settings is the estimate's too", () => {
+    const { db, job, data } = world();
+    expect(gutterDocPages({ job, lang: "en", invoiceKind: "deposit" }, db, data)).toEqual([]);
+    expect(gutterDocPages({ job, lang: "en", invoiceKind: "final" }, db, data)).toHaveLength(1);
+    const dec = world({ v: 1, lenFormat: "m" });
+    const ft = gutterDocPages({ job: dec.job, lang: "en" }, dec.db, dec.data)[0]!.rows!.flat().join("|");
+    const ftin = gutterDocPages({ job, lang: "en" }, db, data)[0]!.rows!.flat().join("|");
+    expect(ft).not.toBe(ftin);
+  });
   it("«in the invoice» off — no appendix; a company without the module — none", () => {
     const off = world({ v: 1, use: { appendixInvoice: false } });
     expect(gutterDocPages({ job: off.job, lang: "en" }, off.db, off.data)).toEqual([]);

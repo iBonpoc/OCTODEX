@@ -6600,9 +6600,9 @@ export const ru = {
   "mod.gutters.docAppx.item": "Позиция",
   "mod.gutters.docAppx.details": "Параметры",
   "mod.gutters.docAppx.qty": "Кол-во",
-  "mod.gutters.docAppx.set.estimate": "Приложение «Материалы» в смете клиента",
-  "mod.gutters.docAppx.set.invoice": "Приложение «Материалы» в счёте клиента",
-  "mod.gutters.docAppx.set.hint": "Что ставим на дом: вид, цвет, количество. Без цен; то, что куплено только для заказа поставщику, не показывается. Попадает в новую или обновлённую смету; подписанная остаётся как есть.",
+  "mod.gutters.docAppx.set.estimate": "Список материалов в смете клиента",
+  "mod.gutters.docAppx.set.invoice": "Список материалов в счёте клиента",
+  "mod.gutters.docAppx.set.hint": "Вид, цвет и количество, без цен. Закупка только для заказа поставщику и работы не показываются. Попадает в новые и обновлённые сметы; подписанная не меняется. В счёт — тоже, кроме счёта на предоплату.",
 } as const;
 
 export type DictKey = keyof typeof ru;

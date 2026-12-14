@@ -6599,7 +6599,7 @@ export const en: Dict = {
   "mod.gutters.docAppx.item": "Item",
   "mod.gutters.docAppx.details": "Details",
   "mod.gutters.docAppx.qty": "Qty",
-  "mod.gutters.docAppx.set.estimate": "“Materials” appendix in the client's estimate",
-  "mod.gutters.docAppx.set.invoice": "“Materials” appendix in the client's invoice",
-  "mod.gutters.docAppx.set.hint": "What goes on the house: type, colour, quantity. No prices; parts bought only for the supplier's order are left out. A new or updated estimate gets it; one already signed stays as it is.",
+  "mod.gutters.docAppx.set.estimate": "Materials list in the client's estimate",
+  "mod.gutters.docAppx.set.invoice": "Materials list in the client's invoice",
+  "mod.gutters.docAppx.set.hint": "Type, color and quantity — no prices. What is bought only for the supplier's order is not shown, and neither is the work. New and updated estimates get it; a signed one stays as it is. The invoice gets it too, except a deposit invoice.",
 };
