@@ -73,4 +73,10 @@ describe("unit:poPdf", () => {
     expect(html).toContain("Will call (pickup)");
     expect(html).not.toContain("Deliver to");
   });
+  it("самовывоз без названия компании и доставка без адреса: карточка не пропадает", () => {
+    const d = db();
+    const co = { ...companyForPortal(d, "Test Co"), name: "" };
+    expect(poHtml(d, order({ fulfillment: "pickup" }), co, { lang: "en" })).toContain("Will call (pickup)");
+    expect(poHtml(d, order({ deliverTo: undefined }), companyForPortal(d, "Test Co"), { lang: "en" })).toContain("Deliver to");
+  });
 });

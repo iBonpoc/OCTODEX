@@ -35,7 +35,8 @@ export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"],
   const body = [
     docCards([
       { label: t("po.pdf.to"), lines: [...to, sup?.accountNumber ? `${t("po.pdf.account")}: ${sup.accountNumber}` : undefined] },
-      o.fulfillment === "pickup" ? { label: t("po.pdf.pickup"), lines: [company.name] } : { label: t("po.pdf.deliver"), lines: [o.deliverTo] },
+      // never an empty card: the supplier must see whether the order is picked up or delivered
+      o.fulfillment === "pickup" ? { label: t("po.pdf.pickup"), lines: [company.name || "—"] } : { label: t("po.pdf.deliver"), lines: [o.deliverTo || "—"] },
     ]),
     docTable({ head: [t("po.pdf.sku"), t("po.pdf.item"), `${t("po.pdf.qty")} / ${t("po.pdf.unit")}`, ...(prices ? [t("po.pdf.price"), t("po.pdf.amount")] : [])], rows, right: prices ? 3 : 1 }),
     total !== undefined ? docTotals([{ label: t("po.pdf.total"), value: docMoney(total), kind: "tot" }]) : "",
