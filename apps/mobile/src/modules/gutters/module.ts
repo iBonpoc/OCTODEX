@@ -12,7 +12,7 @@ import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
 import { gutterPurchaseLines } from "./purchase";
-import { gutterDocPages } from "./docAppendix";
+import { appendixDropped, gutterDocPages } from "./docAppendix";
 
 const draw = moduleHref("gutters", "draw");
 /** «Просмотр замера» (#698): the drawing whole, its list, the estimate by the state; estimate=1 asks to make / update it (a press writes) */
@@ -190,6 +190,9 @@ const gutters: ModuleDef = {
     if (m) notes.push({ id: "stale", labelKey: "mod.gutters.est.stale" as const, hintKey: "mod.gutters.est.staleHint" as const, action: { id: "stale-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1` } });
     // #1165: the engine's rule changed since the estimate was computed → «Обновить» (a signed estimate is not offered notes at all)
     if (eng) notes.push({ id: "engine", labelKey: "mod.gutters.est.engine" as const, hintKey: "mod.gutters.est.engineHint" as const, action: { id: "engine-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(eng.id)}&estimate=1` } });
+    // #4338 (rule 33): an estimate holds 4 pages — a measurement's «Materials» list that did not fit is said, never dropped in silence
+    const dropped = appendixDropped(e, db);
+    if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.docAppx.fullAction" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });
     return notes;
   },
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),

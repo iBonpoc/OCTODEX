@@ -10,8 +10,8 @@
  * (`ModuleDef.docPages`, the setting «in the invoice»). Both are on by default.
  */
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
-import type { DB, Job } from "@/data/types";
-import type { DocAttachPage } from "@/features/docPages";
+import type { DB, Estimate, Job } from "@/data/types";
+import { PAGE_LIMITS, type DocAttachPage } from "@/features/docPages";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
@@ -68,4 +68,22 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
     const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), over).parts, fmt);
     return page ? [page] : [];
   });
+}
+
+/**
+ * #4338: the estimate's document holds 4 pages at most (the server's rule): the drawings and the appendixes together. A measurement whose
+ * appendix did not fit is never dropped in silence — the estimate says so (`ModuleDef.estimateNotes`, rule 33): the first such measurement,
+ * or none. Only while the setting «in the estimate» is on.
+ */
+export function appendixDropped(e: Pick<Estimate, "doc">, db: Pick<DB, "company">): string | undefined {
+  if (!readUse(db.company?.modules?.[KEY]?.settings).appendixEstimate) return undefined;
+  const pages = Array.isArray(e.doc?.pages) ? e.doc!.pages! : [];
+  if (pages.length < PAGE_LIMITS.pages) return undefined;
+  const have = new Set(pages.map((pg) => pg?.id));
+  const ids = new Set<string>();
+  for (const o of e.doc?.options ?? []) for (const l of o.lines) {
+    const src = (l as { source?: { module?: unknown; measurementId?: unknown } }).source;
+    if (src?.module === KEY && typeof src.measurementId === "string") ids.add(src.measurementId);
+  }
+  return [...ids].find((id) => !have.has(appendixIdOf(id)));
 }

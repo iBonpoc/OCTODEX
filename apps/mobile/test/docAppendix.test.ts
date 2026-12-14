@@ -19,7 +19,7 @@ import { invoiceHtml } from "../src/features/docPdf";
 import { pagesHtml } from "../src/features/docPages";
 import { registerModule } from "../src/modules/registry";
 import { toElements, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
-import { appendixPage, gutterDocPages } from "../src/modules/gutters/docAppendix";
+import { appendixDropped, appendixPage, gutterDocPages } from "../src/modules/gutters/docAppendix";
 import { withPageId } from "../src/modules/gutters/estimateLink";
 import { sampleJob } from "../src/modules/gutters/prices";
 import { tFor } from "../src/i18n/translate";
@@ -123,5 +123,20 @@ describe("unit:docAppendix — the estimate's document", () => {
     expect(again.pages).toHaveLength(2);
     const gone = withPageId(one as never, "gutters:materials:m1", undefined) as { pages: { id: string }[] };
     expect(gone.pages.map((p) => p.id)).toEqual(["gutters:m1"]);
+  });
+});
+
+describe("unit:docAppendix — never dropped in silence (rule 33)", () => {
+  const page = (id: string) => ({ id, title: "P", w: 1, h: 1, items: [] });
+  const est = (pages: unknown[]) => ({ doc: { options: [{ id: "o", name: "O", lines: ["m1", "m2", "m3"].map((m) => ({ id: m, name: "G", group: "material", quantity: "1", unit: "ft", unitPriceCents: 1, source: { module: "gutters", measurementId: m } })) }], pages } }) as never;
+  const co = (settings?: unknown) => ({ company: { modules: { gutters: { enabled: true, unlimited: true, settings: settings ?? {}, rowVersion: 0 } } } }) as never;
+  it("3 measurements: 3 drawings + the appendixes do not fit in 4 pages — the estimate says which one", () => {
+    const e = est([page("gutters:m1"), page("gutters:m2"), page("gutters:m3"), page("gutters:materials:m1")]);
+    expect(appendixDropped(e, co())).toBe("m2");
+  });
+  it("room left, or every appendix there, or the setting off — nothing to say", () => {
+    expect(appendixDropped(est([page("gutters:m1")]), co())).toBeUndefined();
+    expect(appendixDropped(est([page("gutters:materials:m1"), page("gutters:materials:m2"), page("gutters:materials:m3"), page("x")]), co())).toBeUndefined();
+    expect(appendixDropped(est([page("a"), page("b"), page("c"), page("d")]), co({ v: 1, use: { appendixEstimate: false } }))).toBeUndefined();
   });
 });
