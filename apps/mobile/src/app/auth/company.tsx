@@ -13,6 +13,7 @@ import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { BrandMark } from "@/ui/brand";
 import { StatusNote } from "@/ui/statusNote";
+import { MarkupInput, MarkupTitle } from "@/features/CompanyMarkupField";
 
 /** First run after sign-in: create the company (the creator becomes the owner, lead sources are seeded). */
 export default function CompanySetup() {
@@ -24,6 +25,10 @@ export default function CompanySetup() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // #2437 Б (founder 13.12, #4343): «Ваша наценка на материалы» — asked, never filled for the owner (no ready 15 %)
+  const [markup, setMarkup] = useState<number | null>(null);
+  const [markupBad, setMarkupBad] = useState(false);
+  const [need, setNeed] = useState(false);
   useEffect(() => {
     if (auth.company && !busy && !another) router.replace("/");
   }, [auth.company, busy, another]);
@@ -46,6 +51,16 @@ export default function CompanySetup() {
         <T v="caption" tone="mut">
           {t("company.hint")}
         </T>
+      </FieldGroup>
+      <FieldGroup testID="company-markup">
+        <MarkupTitle title={t("cmk.help.title")} testID="company-markup-help" />
+        <MarkupInput bps={markup} onChange={setMarkup} onBad={setMarkupBad} label={t("cmk.ask")} testID="company-markup-input" />
+        <T v="caption" tone="mut">
+          {t("cmk.hint")}
+        </T>
+        {need && (markup === null || markupBad) ? (
+          <StatusNote tone="warn" testID="company-markup-need">{t("cmk.need")}</StatusNote>
+        ) : null}
         {err ? (
           <StatusNote tone="bad">{err}</StatusNote>
         ) : null}
@@ -56,8 +71,10 @@ export default function CompanySetup() {
           full
           disabled={name.trim().length < 2 || busy}
           onPress={async () => {
+            // the markup is a required answer: the button says what is missing (DS §11 п.3), the company is not made without it
+            if (markup === null || markupBad) return setNeed(true);
             setBusy(true);
-            const e = await auth.createCompany(name.trim());
+            const e = await auth.createCompany(name.trim(), markup);
             setBusy(false);
             // no consent (7а-1): the gate asks for it; an old app with an old text — «update the app»
             const k = legalErrorKey(e);

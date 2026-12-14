@@ -117,11 +117,15 @@ async function backToCanvas(p) {
   await p.getByTestId("view-screen").locator("visible=true").first().waitFor({ state: "detached", timeout: 8000 });
 }
 
-// the total is on the review now, not under the drawing (#700): «Готово», read it, «Править чертёж» — the canvas again
+// the total is on the review now, not under the drawing (#700): «Готово», read it, «Править чертёж» — the canvas again.
+// #4331: the card says a caption and then the sum in whole dollars («$1,234») — only when every line has a price; a line without one →
+// no sum at all («У позиций нет цены: N»): `total` is then null (as it is with no card — a technician)
 async function viewTotal(p) {
   await openView(p);
   const tot = p.getByTestId("view-total").locator("visible=true");
-  const total = (await tot.count()) ? Number((await tot.first().innerText()).replace(/[^\d.]/g, "")) : 0;
+  await tot.first().waitFor({ timeout: 3000 }).catch(() => {});
+  const sum = (await tot.count()) ? /\$([\d,]+(?:\.\d+)?)/.exec(await tot.first().innerText()) : null;
+  const total = sum ? Number(sum[1].replace(/,/g, "")) : null;
   const test = (await p.getByTestId("view-test-prices").locator("visible=true").count()) > 0;
   await backToCanvas(p);
   return { total, test };
@@ -476,6 +480,42 @@ async function docsFor(p, id) {
   if (!crew) await showSection(p, id);
 }
 
+// #4331: the drawing on the measurement's overview is folded to one line («Чертёж · gutters: N · …»): opened, the sheet is built for the
+// width it gets — waits for the sheet itself
+async function openDrawing(p, root = p) {
+  const fold = root.getByTestId("view-drawing-fold").locator("visible=true").first();
+  await fold.waitFor({ timeout: 8000 });
+  if ((await fold.getAttribute("aria-expanded")) !== "true") await pressWhenStill(fold);
+  await root.getByTestId("view-svg").locator("visible=true").first().waitFor({ timeout: 8000 });
+}
+
+// #4331: the crew's numbers (along the wall / the face, the corners, the downspouts with their bottoms, the outlets, the parts) left the
+// overview — they are in the crew's PDF («⋯ → Документы бригады» → «Открыть»). The PDF's frame is caught before it prints (no print
+// dialog); returns its text (rows of the tables one per line, no-break spaces as spaces) and its HTML
+async function crewPdf(p) {
+  await docsFor(p, "view-pdf-crew");
+  await p.evaluate(() => {
+    window.__pdf = null;
+    for (const f of document.querySelectorAll("iframe")) f.dataset.seen = "1";
+    if (window.__printHooked) return;
+    window.__printHooked = true;
+    const add = document.body.appendChild.bind(document.body);
+    document.body.appendChild = (el) => {
+      const r = add(el);
+      if (el.tagName === "IFRAME") el.contentWindow.print = () => {};
+      return r;
+    };
+  });
+  await p.getByTestId("view-pdf-crew").locator("visible=true").first().getByRole("button").click();
+  await p.waitForFunction(() => {
+    const f = [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg"));
+    if (f) window.__pdf = { html: f.contentDocument.documentElement.outerHTML, text: f.contentDocument.body.innerText };
+    return !!window.__pdf;
+  }, null, { timeout: 10000 });
+  const doc = await p.evaluate(() => window.__pdf);
+  return { html: doc.html, text: doc.text.replace(/\u00a0/g, " ") };
+}
+
 /** #3027: a lead with nothing open of its own — its «Готово» makes a NEW estimate (a lead with an open one gets the drawing in it, e2e 3027 B) */
 function freeLead(d) {
   const free = (l) => !d.estimates.some((e) => e.status !== "declined" && ((e.leadId && e.leadId === l.id) || (l.propertyId && e.propertyId === l.propertyId)));
@@ -535,4 +575,4 @@ async function enableGutters(p) {
 }
 
 module.exports = {
-  DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf };
+  DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };

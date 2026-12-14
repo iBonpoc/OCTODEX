@@ -7,6 +7,7 @@
  * list at /property/<id>?s=<row>: people of the property, leads, jobs, estimates, invoices, visits, tasks, notes, files, history.
  */
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
+import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -49,7 +50,7 @@ export default function PropertyScreen() {
   const { id, s: sec } = useLocalSearchParams<{ id: string; s?: string }>();
   const store = useStore();
   const { db, role } = store;
-  const { t, tn, money, day, time } = useI18n();
+  const { t, tn, money, moneyWhole, day, time } = useI18n();
   const [sheet, setSheet] = useState<"edit" | "access" | null>(null);
   const [inspect, setInspect] = useState(false);
   const toast = useToast();
@@ -173,9 +174,9 @@ export default function PropertyScreen() {
                     key={j.id}
                     density="compact"
                     testID={`property-now-job-${j.id}`}
-                    lead={{ kind: "icon", icon: "wrench" }}
-                    title={j.title || j.number || ""}
-                    when={j.title ? j.number : undefined}
+                    lead={{ kind: "icon", icon: OBJECT_ICON.job }}
+                    title={objectTitle("job", t(OBJECT_WORD.job), j.number)}
+                    when={j.title || undefined}
                     status={{ tone: jobStatusView[j.status].status, label: t(jobStatusView[j.status].label) }}
                     onPress={() => router.push(`/job/${j.id}`)}
                   />
@@ -185,10 +186,10 @@ export default function PropertyScreen() {
                     key={e.id}
                     density="compact"
                     testID={`property-now-estimate-${e.id}`}
-                    lead={{ kind: "icon", icon: "invoice" }}
-                    title={e.title || e.number || ""}
-                    when={e.title ? e.number : undefined}
-                    value={office ? money(e.totalCents) : undefined}
+                    lead={{ kind: "icon", icon: OBJECT_ICON.estimate }}
+                    title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
+                    when={e.title || undefined}
+                    value={office ? moneyWhole(e.totalCents) : undefined}
                     status={{ tone: estView[e.status].s, label: t(estView[e.status].l), draft: estView[e.status].d }}
                     onPress={() => router.push(`/estimate/${e.id}`)}
                   />

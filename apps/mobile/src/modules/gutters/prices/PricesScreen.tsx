@@ -25,7 +25,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast, Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow, Screen } from "@/ui/surfaces";
-import { bindable, bindItem, findPriced, laborRows, materialRows, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
+import { bindable, bindItem, findPriced, laborRows, makeItems, materialRows, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
 import { founderSwaps, PRICE_LIST_DAY } from "../founderPrices";
 import { formatDateUS } from "@/ui/inputFormat";
 import { withAfter } from "@/data/undo";
@@ -92,7 +92,8 @@ export default function GutterPricesScreen() {
     });
     if (!fresh.length) return;
     fresh.forEach((it) => made.current.add(it.id));
-    const undo = store.saveCatalogItems(fresh, { onlyNew: true });
+    // #4376: the materials made take the company's markup (one «Вернуть» with the making)
+    const undo = makeItems(store, fresh);
     // too late (false): the items stay made — a second press must not make them again (#1244)
     toast.show(store.online ? t(k("made"), { n: fresh.length }) : t("offline.queued"), withAfter(undo, () => fresh.forEach((it) => made.current.delete(it.id))));
   };

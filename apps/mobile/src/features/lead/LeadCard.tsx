@@ -162,8 +162,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   /* ---------- the one main step ---------- */
   const makeEstimate = () => {
     if (!mayMakeEstimate) return void toast.show(t("est.tech.notHere"));
-    const target = store.leadEstimateTarget(l.id);
-    if (target) router.push(`/estimate/new?customerId=${target.customerId}&propertyId=${target.propertyId}&leadId=${l.id}`);
+    // #1112: nothing is made by opening the builder — a lead without a client gets one when the estimate is saved
+    const plan = store.leadEstimatePlan(l.id);
+    if (plan) router.push(plan.pending ? `/estimate/new?leadId=${l.id}` : `/estimate/new?customerId=${plan.customerId}&propertyId=${plan.propertyId}&leadId=${l.id}`);
   };
   const remind = () => {
     const e = estimates.find((x) => x.status === "sent");

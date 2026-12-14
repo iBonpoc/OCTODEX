@@ -65,6 +65,7 @@ type Value = {
   db: DB;
   applyCompanyMarkup: (ids?: string[]) => { n: number; undo: () => unknown };
   setCompanyMaterialMarkup: (bps: number) => () => unknown;
+  setItemMarkupFromCompany: (id: string, on: boolean, bps?: number) => () => unknown;
 };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: Value } }).props.value;
@@ -182,5 +183,103 @@ describe("unit:companyMarkup — the store", () => {
     await settle();
     await tick();
     expect(server.sends).toEqual([]);
+  });
+  // #2437 Б: the card's «как у компании / своя»
+  it("the card: «как у компании» on one material — its price follows, one op with that id", async () => {
+    const r = await signedIn();
+    valueOf(r).setItemMarkupFromCompany(OWN, true);
+    await settle();
+    expect(item(r, OWN)).toMatchObject({ markupFromCompany: true, markupBps: 1500, priceCents: 1150 });
+    await tick();
+    expect(server.sends.map((s) => s.op)).toEqual([{ k: "catalog.markupFromCompany", ids: [OWN], on: true, markupBps: null }]);
+  });
+  it("the card: «своя» with the company's own number stays own (the flag off on the server too)", async () => {
+    const r = await signedIn();
+    valueOf(r).setItemMarkupFromCompany(BARE, true);
+    await settle();
+    valueOf(r).setItemMarkupFromCompany(BARE, false, 1500);
+    await settle();
+    expect(item(r, BARE).markupFromCompany).toBeUndefined();
+    expect(item(r, BARE)).toMatchObject({ markupBps: 1500, priceCents: 1150 });
+    await tick();
+    server.sends[0]!.d.resolve();
+    await tick();
+    expect(server.sends.map((s) => s.op)[1]).toEqual({ k: "catalog.markupFromCompany", ids: [BARE], on: false, markupBps: 1500 });
+  });
+  it("the card: labor, no right to our costs, a bad number or nothing to change — nothing queued", async () => {
+    const r = await signedIn();
+    valueOf(r).setItemMarkupFromCompany(LABOR, true);
+    valueOf(r).setItemMarkupFromCompany(OWN, false, 1000);
+    valueOf(r).setItemMarkupFromCompany(OWN, false, -5);
+    await settle();
+    await tick();
+    expect(server.sends).toEqual([]);
+    const r2 = await signedIn({ costsVisible: false });
+    valueOf(r2).setItemMarkupFromCompany(BARE, true);
+    await settle();
+    expect(item(r2, BARE)).toEqual(ITEMS[0]);
+  });
+  it("the card: «Вернуть» before it goes — the item as it was, nothing sent", async () => {
+    const r = await signedIn();
+    const undo = valueOf(r).setItemMarkupFromCompany(OWN, true);
+    await settle();
+    undo();
+    await settle();
+    expect(item(r, OWN)).toEqual(ITEMS[1]);
+    await tick();
+    expect(server.sends).toEqual([]);
+  });
+});
+
+describe("unit:companyMarkup — #4376: the items Gutters makes take the company's markup (#4370 п.4)", () => {
+  // an item «Создать позиции» makes: the price list's cost ($1.68 a foot), no tax, markup 0 — the client's price was the cost
+  const COIL5 = "00000000-0000-4000-8000-00000000b005";
+  const made: CatalogItem = { id: COIL5, kind: "material", name: "5″ K-Style Gutter", unit: "ft", priceCents: 168, costCents: 168, vendorTaxBps: 0, markupBps: 0 };
+  const INSTALL = "00000000-0000-4000-8000-00000000b006";
+  const labor: CatalogItem = { id: INSTALL, kind: "labor", name: "Монтаж gutter", unit: "ft", priceCents: 300 };
+  type MakeValue = Value & import("../src/modules/gutters/prices").MakeItemsStore;
+  const mv = (r: Root<P>) => valueOf(r) as unknown as MakeValue;
+
+  it("made at the company's 15 %: $1.68 → $1.93 (cost × 1.15, the engine's rounding); labor as it is; one «Вернуть» takes both back", async () => {
+    const { makeItems } = await import("../src/modules/gutters/prices");
+    const { catalogPrice } = await import("@octo/estimating-engine");
+    const r = await signedIn();
+    const undo = makeItems(mv(r), [made, labor]);
+    await settle();
+    expect(item(r, COIL5)).toMatchObject({ markupFromCompany: true, markupBps: 1500, costCents: 168, priceCents: catalogPrice(168, 0, 1500) });
+    expect(item(r, COIL5).priceCents).toBeGreaterThan(168);
+    expect(item(r, INSTALL)).toMatchObject({ priceCents: 300 });
+    expect(item(r, INSTALL).markupFromCompany).toBeUndefined();
+    // what was there before is not touched (its own markup 0 stays the person's choice)
+    expect(item(r, BARE)).toEqual(ITEMS[0]);
+    undo();
+    await settle();
+    expect(valueOf(r).db.catalog.some((x) => x.id === COIL5 || x.id === INSTALL)).toBe(false);
+    await tick();
+    expect(server.sends).toEqual([]);
+  });
+
+  it("to the server: the items first, then one markup call with the new materials' ids only", async () => {
+    const { makeItems } = await import("../src/modules/gutters/prices");
+    const r = await signedIn();
+    makeItems(mv(r), [made, labor]);
+    await settle();
+    await tick();
+    const kinds = () => server.sends.map((s) => s.op.k);
+    // one op at a time: let each go
+    for (let i = 0; i < 4 && server.sends.length; i++) {
+      server.sends[server.sends.length - 1]!.d.resolve();
+      await tick();
+    }
+    expect(kinds()).toEqual(["catalog.save", "catalog.save", "catalog.markupFromCompany"]);
+    expect(server.sends[2]!.op).toEqual({ k: "catalog.markupFromCompany", ids: [COIL5], on: true, markupBps: null, onlyWithoutMarkup: true });
+  }, 20000);
+
+  it("who does not see our costs: the items are made, the markup is the office's (nothing more is sent)", async () => {
+    const { makeItems } = await import("../src/modules/gutters/prices");
+    const r = await signedIn({ costsVisible: false });
+    makeItems(mv(r), [made]);
+    await settle();
+    expect(item(r, COIL5)?.markupFromCompany).toBeUndefined();
   });
 });

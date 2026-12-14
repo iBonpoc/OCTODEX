@@ -65,8 +65,8 @@ describe("direction: inheritance company → lead → estimate → job", () => {
 describe("direction: list and labels", () => {
   const t = tFor("ru") as unknown as (k: never) => string;
   it("preset is translated, own name as typed, archived ones out of the active list", () => {
-    expect(categoryLabel(GUT, t)).toBe("Водостоки");
-    expect(categoryLabel(GUT, tFor("es") as unknown as (k: never) => string)).not.toBe("Водостоки");
+    expect(categoryLabel(GUT, t)).toBe("Gutters"); // founder 13.12: «Gutters», not «Водостоки»
+    expect(categoryLabel(GUT, tFor("es") as unknown as (k: never) => string)).not.toBe("Gutters");
     expect(categoryLabel({ ...GUT, name: "Seamless gutters" }, t)).toBe("Seamless gutters");
     expect(categoryLabel(WASH, t)).toBe("Pressure washing");
     const list = [WASH, GUT, { id: "x", name: "Old", position: 2, archivedAt: "2026-11-01" }];
@@ -80,7 +80,7 @@ describe("direction: list and labels", () => {
     expect(nameTaken([WASH], "  pressure WASHING ")).toBe(true);
     expect(nameTaken([{ ...WASH, archivedAt: "2026-11-01" }], "Pressure washing")).toBe(false);
     expect(nameTaken([WASH], "Pressure washing", "w")).toBe(false);
-    expect(nameTaken([GUT], "Водостоки", undefined, t)).toBe(true);
+    expect(nameTaken([GUT], "Gutters", undefined, t)).toBe(true);
   });
 
   it("the settings step is done with at least one active direction", () => {

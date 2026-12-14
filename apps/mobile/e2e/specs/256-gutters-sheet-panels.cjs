@@ -1,12 +1,12 @@
 /**
  * e2e 256 — a small contour next to a big one gets its own panel (#1091, founder 12.11: «всё сбито в кучу»). Every view.
  * A measurement of a 250′ 4″ gutter and a 34′ 5″ · 25′ 4″ · 13′ 5″ contour, put straight into the store:
- * - «Просмотр замера»: the sheet has two panels («Контур 1», «Контур 2»), each with its own scale, the numbers 1–4 once;
+ * - «Просмотр замера»: the drawing opened (folded since #4331), the sheet has two panels («Контур 1», «Контур 2»), each with its own scale, the numbers 1–4 once;
  * - «PDF бригаде»: the same sheet in the document — in the language of the app of the one who opens it (#3524; ru here): «Контур 1», «Контур 2»;
  * - a measurement of one house stays one sheet: no panel titles.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { openView, stands, docsFor, enableGutters } = require("../gutters.cjs");
+const { openView, stands, docsFor, enableGutters, openDrawing } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -39,6 +39,7 @@ exports.run = async (h) => {
     await h.go(`/module/gutters/view?m=${encodeURIComponent(m)}`);
     await tid("view-screen").waitFor({ timeout: 8000 });
     await stands(tid("view-head"));
+    await openDrawing(p); // #4331: the drawing is folded to one line
   };
   const sheetText = () => tid("view-svg").innerText();
   const printed = async (id) => {

@@ -5,7 +5,7 @@
  */
 exports.run = async (h) => {
   const p = h.page;
-  const { escOnPage } = require("../sheet.cjs");
+  const { pressEscUntilClosed } = require("../sheet.cjs");
   await h.go("/today");
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("sales")));
   await h.go("/inbox");
@@ -23,7 +23,9 @@ exports.run = async (h) => {
     await vis("menu-items").first().waitFor({ timeout: 3000 });
     const items = (await vis("menu-items").first().innerText()).replace(/\n/g, " | ");
     for (const name of ["Перенести", "Назначить", "Отменить выезд"]) h.expect(!items.includes(name), `sales: no «${name}» in «⋯» (${items})`);
-    await escOnPage(p);
+    // the menu is open (since #4307 sales have «Наряд — PDF без цен» there): Esc closes the menu itself — escOnPage would wait
+    // for it to be gone first and time out
+    await pressEscUntilClosed(p, p.getByTestId("menu-items").locator("visible=true").first());
   }
   for (const name of ["Перенести", "Назначить", "Отменить выезд"]) {
     h.expect((await p.getByRole("button", { name, exact: true }).count()) === 0, `sales: no «${name}»`);

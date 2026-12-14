@@ -157,7 +157,7 @@ export const GUARD_CHOICES = ["micromesh", "screen", "lock_screen", "hinged", "m
 export const WOOD_SCREW = "10x1.5";
 export const WOOD_SCREWS = ["10x1", "10x1.5", "10x2"] as const;
 /** masonry anchors: any (the default) or a size (spec П18.15) */
-export const ANCHORS = ["masonry", "3/16x7/8", "1/4x1"] as const;
+export const ANCHORS = ["masonry", "plastic", "3/16x7/8", "1/4x1"] as const;
 /** spike lengths, inches, sold by suppliers (spec П18.15) */
 export const SPIKE_LENGTHS = ["6.5", "7", "7.5", "8", "9", "10"] as const;
 /** spike length by gutter size, inches («проверить»): K 5″ → 7″, 6″ → 8″, 7″ → 9″, 8″ → 10″ */
