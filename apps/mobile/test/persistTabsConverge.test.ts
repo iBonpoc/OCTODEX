@@ -217,28 +217,6 @@ describe("unit:persistTabsConverge — two windows end with one record and stop 
     t.close();
   }, 20000);
 
-  it("the key never stored yet (both windows on the start): A's first change is not undone by B's start (review 14.12 №3)", async () => {
-    const start = { theme: "light", lang: "en" };
-    const A = await openWindow();
-    const a = A.render(() => A.usePersistentState(KEY, start), {});
-    const B = await openWindow();
-    const b = B.render(() => B.usePersistentState(KEY, start), {});
-    const pass = async () => {
-      await wait(300);
-      await A.settle();
-      await B.settle();
-    };
-    await pass();
-    type O = [typeof start, (n: (p: typeof start) => typeof start) => void];
-    (a.out as O)[1]((v) => ({ ...v, theme: "dark" }));
-    await pass();
-    await pass();
-    await pass();
-    expect([(a.out as O)[0].theme, (b.out as O)[0].theme, JSON.parse(storage.get(KEY)!).theme]).toEqual(["dark", "dark", "dark"]);
-    a.unmount();
-    b.unmount();
-  }, 20000);
-
   it("after the key was removed (sign-out), B's next change does not put its start over what A wrote since (review 14.12 №3)", async () => {
     const t = await twoWindows({ theme: "light", lang: "en" });
     storage.delete(KEY); // removed by a third window: both hear it

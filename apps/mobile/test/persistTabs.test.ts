@@ -142,6 +142,42 @@ describe("unit:persistTabs — two windows of the web app", () => {
     a.unmount();
   });
 
+  it("a change made here after hearing the other window, while the first write still waits: the later change stays (review 14.12 P2)", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    await wait(300);
+    (a.out as Out)[1](addM("a-drawn")); // waits
+    await settle();
+    otherWindowWrites(KEY, addM("b")(seed)); // heard and rendered
+    await settle();
+    (a.out as Out)[1]((d) => ({ ...d, db: { ...d.db, measurements: d.db.measurements.filter((m) => m.id !== "b") } })); // removed here
+    await settle();
+    flushAllWriters();
+    await settle();
+    expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "demo"]);
+    expect((a.out as Out)[0].db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "demo"]);
+    a.unmount();
+  });
+
+  it("two writes of the other window heard while this window's write waits, the tab closed before the second renders: its edit stays (review 14.12 P1)", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    await wait(300);
+    (a.out as Out)[1](addM("a-drawn"));
+    await settle();
+    const b1 = addM("b")(seed);
+    otherWindowWrites(KEY, b1);
+    await settle();
+    otherWindowWrites(KEY, { ...b1, db: { ...b1.db, measurements: b1.db.measurements.map((m) => (m.id === "b" ? { ...m, n: 2 } : m)) } });
+    flushAllWriters(); // before the second merge renders
+    await Promise.resolve();
+    const b = (stored(KEY) as Db).db.measurements.find((m) => m.id === "b");
+    expect(b?.n).toBe(2);
+    a.unmount();
+  });
+
   it("two writes of the other window before this one renders: a record it removed in the second does not come back", async () => {
     storage.set(KEY, JSON.stringify(seed));
     const a = render(Comp, {});

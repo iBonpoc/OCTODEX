@@ -741,6 +741,8 @@ export function usePersistentState<T>(
         ),
       );
     }
+    // #4363: this value is made on what this window knows now — the base kept for the write it replaces is done with
+    if (pendingBase.current?.key === k) pendingBase.current = null;
     writer.current!.schedule(k, raw);
   }, [state, ready]);
 
