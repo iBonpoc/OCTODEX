@@ -54,13 +54,11 @@ export default function CompanySetup() {
       </FieldGroup>
       <FieldGroup testID="company-markup">
         <MarkupTitle title={t("cmk.help.title")} testID="company-markup-help" />
-        <MarkupInput bps={markup} onChange={setMarkup} onBad={setMarkupBad} label={t("cmk.ask")} testID="company-markup-input" />
+        {/* the missing answer is the field's own error, under the field itself — the way out is the field (DS §13.2) */}
+        <MarkupInput bps={markup} onChange={setMarkup} onBad={setMarkupBad} label={t("cmk.ask")} testID="company-markup-input" error={need && markup === null ? t("cmk.need") : undefined} />
         <T v="caption" tone="mut">
           {t("cmk.hint")}
         </T>
-        {need && (markup === null || markupBad) ? (
-          <StatusNote tone="warn" testID="company-markup-need">{t("cmk.need")}</StatusNote>
-        ) : null}
         {err ? (
           <StatusNote tone="bad">{err}</StatusNote>
         ) : null}

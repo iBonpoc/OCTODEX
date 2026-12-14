@@ -7,7 +7,7 @@ vi.mock("expo-clipboard", () => ({}));
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { print as P } from "@octo/design-tokens";
-import { docCards, docNote, docSection, docSigs, docTable, docTotals } from "@/features/docBlocks";
+import { docCards, docKeep, docNote, docSection, docSigs, docTable, docTotals } from "@/features/docBlocks";
 import { docCss, docPage } from "@/features/docPdf";
 
 // #4319: one set of document blocks for every PDF; their look — one stylesheet from the print tokens (DS §19.2)
@@ -43,6 +43,17 @@ describe("docBlocks — the blocks of every document (#4319)", () => {
     expect(docNote("Notes", "  ")).toBe("");
     expect(docNote("Terms", "a\nb")).toBe(`${docSection("Terms")}<p class="note">a\nb</p>`);
   });
+  it("#4384 table: a box to tick is drawn (a frame, no glyph), a ticked one has the check mark; the sub-line goes under the first text, not the box; `big` marks the table", () => {
+    const h = docTable({ big: true, rows: [{ cells: ["☐", "Install", "40 ft"], sub: "front side" }, { cells: ["☑", "Done"] }] });
+    expect(h).toContain(`<table class="big">`);
+    expect(h).toContain(`<td class="box"><span class="tick"></span></td><td>Install<br><span class="mut">front side</span></td>`);
+    expect(h).toMatch(/<td class="box"><span class="tick"><svg[^>]*><path[^>]*><\/svg><\/span><\/td><td>Done<\/td>/);
+    expect(h).not.toMatch(/[☐☑]/);
+  });
+  it("#4384 signatures: the date has its own line; keep holds blocks on one page", () => {
+    expect(docSigs([{ label: "Crew", date: "Date:" }])).toContain(`<div class="mut">Crew</div><div class="dateline"><span class="mut">Date:</span></div></div>`);
+    expect(docKeep("<p>a</p>", "<p>b</p>")).toBe(`<div class="keep"><p>a</p>\n<p>b</p></div>`);
+  });
   it("signatures: a line with the drawn signature, the label and the lines under it", () => {
     const h = docSigs([{ label: "Customer", svg: "<svg></svg>", under: ["Kim", undefined] }, { label: "Crew" }]);
     expect(h).toContain(`<div class="sig"><div class="line"><svg></svg></div><div class="mut">Customer</div><div class="mut">Kim</div></div>`);
@@ -69,6 +80,16 @@ describe("docCss — one stylesheet, every size from the print tokens (#4319, Н
   });
   it("the page number where the print engine knows margin boxes (Chromium); iOS WebKit ignores it — no workaround", () =>
     expect(docCss(P.styles.modern, P.styles.modern.fontPt)).toContain(`@bottom-right { content: counter(page) " / " counter(pages);`));
+  it("#4384: nothing printed is smaller than 8 pt (9 in classic and modern); the drawn box, the date line and the keep block are in the sheet", () => {
+    for (const k of ["classic", "modern", "compact"] as const) {
+      const css = docCss(P.styles[k], P.styles[k].fontPt);
+      expect(Math.min(...fontSizes(css))).toBeGreaterThanOrEqual(k === "compact" ? 8 : 9);
+      expect(css).toContain(`.tick { display: inline-block; box-sizing: border-box; width: ${P.block.tickPt}pt; height: ${P.block.tickPt}pt;`);
+      expect(css).toContain(`.sig .dateline {`);
+      expect(css).toMatch(/\.keep \{ break-inside: avoid/);
+    }
+    expect(P.block.sigLinePt).toBeGreaterThanOrEqual(34); // ≥ 12 mm of room to sign
+  });
   it("no size written in place: every pt / px / % in the sheet is a print token's value", () => {
     const allowed = new Set<number>([
       ...Object.values(P.block),

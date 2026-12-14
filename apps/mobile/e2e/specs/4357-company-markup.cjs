@@ -37,7 +37,7 @@ exports.run = async (h) => {
   await h.go("/company/documents");
   await tid("co-group-markup").waitFor({ timeout: 8000 });
   h.expect((await tid("co-markup").locator("input").first().inputValue()) === "", "the markup field starts empty (no ready 15 %)");
-  await tid("co-markup-unset").waitFor({ timeout: 3000 });
+  await tid("co-markup-error").waitFor({ timeout: 3000 });
   h.expect((await tid("co-markup-help").count()) === 1, "«?» stands by «Наценка на материалы»");
   h.expect((await p.getByTestId("co-markup-apply").locator("visible=true").count()) === 0, "no «Применить» before the company has its own number");
   await h.shot("documents-unset");
@@ -107,6 +107,6 @@ exports.run = async (h) => {
   h.expect((await tid("company-markup-input").locator("input").first().inputValue()) === "", "the question starts empty (no ready 15 %)");
   await tid("company-fields").locator("input").first().fill("Acme 4357");
   await h.click("Создать компанию");
-  await tid("company-markup-need").waitFor({ timeout: 3000 });
+  await tid("company-markup-input-error").waitFor({ timeout: 3000 });
   await h.shot("create-need");
 };
