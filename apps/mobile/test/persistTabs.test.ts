@@ -9,10 +9,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("react", () => import("./support/miniReact"));
 const storage = new Map<string, string>();
+const written: string[] = [];
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: {
     getItem: async (key: string) => storage.get(key) ?? null,
     setItem: async (k: string, v: string) => {
+      written.push(k);
       storage.set(k, v);
     },
   },
@@ -21,7 +23,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 type Ev = { key: string | null; newValue: string | null; storageArea?: unknown };
 const listeners = new Set<(e: Ev) => void>();
 const g = globalThis as Record<string, unknown>;
-g.localStorage = {};
+g.localStorage = { getItem: (k: string) => storage.get(k) ?? null };
 g.addEventListener = (t: string, f: (e: Ev) => void) => t === "storage" && listeners.add(f);
 g.removeEventListener = (t: string, f: (e: Ev) => void) => t === "storage" && listeners.delete(f);
 /** another window wrote `key` (the browser tells every other window of the site) */
@@ -32,7 +34,7 @@ const otherWindowWrites = (key: string, value: unknown) => {
 };
 
 import { render, settle } from "./support/miniReact";
-import { mergeThree, usePersistentState } from "../src/data/persist";
+import { flushAllWriters, mergeThree, usePersistentState } from "../src/data/persist";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stored = (k: string) => JSON.parse(storage.get(k) ?? "null");
@@ -43,6 +45,8 @@ const KEY = "octo.db.v5";
 const seed: Db = { day: "2026-12-13", db: { measurements: [{ id: "demo" }], elements: [], company: { name: "Demo" } } };
 type Out = ReturnType<typeof usePersistentState<Db>>;
 const Comp = () => usePersistentState<Db>(KEY, seed);
+const Str = () => usePersistentState<string>("octo.filter.leads.v1.status", "all");
+type S = ReturnType<typeof usePersistentState<string>>;
 const addM = (id: string) => (d: Db): Db => ({ ...d, db: { ...d.db, measurements: [...d.db.measurements, { id }], elements: [...d.db.elements, { id: `${id}-e1` }] } });
 
 beforeEach(() => {
@@ -83,7 +87,7 @@ describe("unit:persistTabs — two windows of the web app", () => {
     a.unmount();
   });
 
-  it("nothing changed here: the other window's record is taken as it is and not written back", async () => {
+  it("nothing changed here: the other window's record is taken as it is and written back unchanged (no event, no ping-pong)", async () => {
     storage.set(KEY, JSON.stringify(seed));
     const a = render(Comp, {});
     await settle();
@@ -91,24 +95,113 @@ describe("unit:persistTabs — two windows of the web app", () => {
     otherWindowWrites(KEY, theirs);
     await settle();
     expect((a.out as Out)[0]).toEqual(theirs);
-    storage.delete(KEY); // a write-back would put it here again
     await wait(300);
-    expect(storage.has(KEY)).toBe(false);
+    expect(storage.get(KEY)).toBe(JSON.stringify(theirs)); // the same raw: the browser wakes no window for it
     a.unmount();
   });
 
-  it("two writes that crossed (each window wrote before hearing the other): both measurements stay", async () => {
+  it("two writes that crossed: the other window wrote while this window's change waited, its event not here yet — both stay", async () => {
     storage.set(KEY, JSON.stringify(seed));
     const a = render(Comp, {});
     await settle();
-    (a.out as Out)[1](addM("a-drawn"));
+    (a.out as Out)[1](addM("a-drawn")); // waits its 250 ms
     await settle();
-    await wait(300); // A's record is on the device
-    // B wrote its own, made from the seed (it had not heard of A's write yet)
-    otherWindowWrites(KEY, addM("b-drawn")(seed));
+    // B wrote its own (made from the seed); the browser has not told A yet
+    storage.set(KEY, JSON.stringify(addM("b-drawn")(seed)));
+    await wait(300); // A writes: it reads the device first and merges
+    await settle();
+    expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
+    expect((a.out as Out)[0].db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
+    a.unmount();
+  });
+
+  it("the other window's write heard while this window's change waits, and the wait ends before a render: both stay (review 14.12 №2)", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    (a.out as Out)[1](addM("a-drawn")); // waits its 250 ms
+    await settle();
+    otherWindowWrites(KEY, addM("b-drawn")(seed)); // heard…
+    flushAllWriters(); // …and the wait ends before this window renders the merge (the tab is closed right then)
+    await Promise.resolve();
+    expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
     await settle();
     await wait(300);
     expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
+    a.unmount();
+  });
+
+  it("the key was removed by the other window while this window's change waited (its event not here yet): nothing of it is written back", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    await wait(300);
+    (a.out as Out)[1](addM("a-private"));
+    await settle();
+    storage.delete(KEY); // a sign-out in the other window; the browser has not told this one yet
+    await wait(300);
+    await settle();
+    expect(storage.has(KEY)).toBe(false);
+    expect((a.out as Out)[0].db.measurements.map((m) => m.id)).toEqual(["demo"]);
+    a.unmount();
+  });
+
+  it("a change made here after hearing the other window, while the first write still waits: the later change stays (review 14.12 P2)", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    await wait(300);
+    (a.out as Out)[1](addM("a-drawn")); // waits
+    await settle();
+    otherWindowWrites(KEY, addM("b")(seed)); // heard and rendered
+    await settle();
+    (a.out as Out)[1]((d) => ({ ...d, db: { ...d.db, measurements: d.db.measurements.filter((m) => m.id !== "b") } })); // removed here
+    await settle();
+    flushAllWriters();
+    await settle();
+    expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "demo"]);
+    expect((a.out as Out)[0].db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "demo"]);
+    a.unmount();
+  });
+
+  it("two writes of the other window heard while this window's write waits, the tab closed before the second renders: its edit stays (review 14.12 P1)", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    await wait(300);
+    (a.out as Out)[1](addM("a-drawn"));
+    await settle();
+    const b1 = addM("b")(seed);
+    otherWindowWrites(KEY, b1);
+    await settle();
+    otherWindowWrites(KEY, { ...b1, db: { ...b1.db, measurements: b1.db.measurements.map((m) => (m.id === "b" ? { ...m, n: 2 } : m)) } });
+    flushAllWriters(); // before the second merge renders
+    await Promise.resolve();
+    const b = (stored(KEY) as Db).db.measurements.find((m) => m.id === "b");
+    expect(b?.n).toBe(2);
+    a.unmount();
+  });
+
+  it("a change that goes back within 250 ms (A → B → A): A is on the device, never B", async () => {
+    storage.set("octo.filter.leads.v1.status", JSON.stringify("all"));
+    const a = render(Str, {});
+    await settle();
+    (a.out as S)[1]("snoozed");
+    await settle();
+    (a.out as S)[1]("all");
+    await settle();
+    await wait(300);
+    expect(stored("octo.filter.leads.v1.status")).toBe("all");
+    a.unmount();
+  });
+
+  it("the value read is written after the read as before (a refused write is found so — A-02)", async () => {
+    storage.set("octo.filter.leads.v1.status", JSON.stringify("all"));
+    const a = render(Str, {});
+    await settle();
+    written.length = 0;
+    await wait(300);
+    expect(written).toEqual(["octo.filter.leads.v1.status"]);
     a.unmount();
   });
 
@@ -182,31 +275,5 @@ describe("unit:persistTabs — mergeThree", () => {
   });
   it("no base known: nothing of either is dropped", () => {
     expect(mergeThree(undefined, [{ id: "a" }], [{ id: "b" }])).toEqual([{ id: "b" }, { id: "a" }]);
-  });
-});
-
-describe("unit:persistTabs — main red 13.12 (e2e 19, 247): everything is written as before #4363 but another window's value", () => {
-  type S = ReturnType<typeof usePersistentState<string>>;
-  const Str = () => usePersistentState<string>("octo.filter.leads.v1.status", "open");
-  it("a change that goes back within 250 ms (A → B → A): A is on the device, never B", async () => {
-    storage.set("octo.filter.leads.v1.status", JSON.stringify("all"));
-    const a = render(Str, {});
-    await settle();
-    (a.out as S)[1]("snoozed");
-    await settle();
-    (a.out as S)[1]("all");
-    await settle();
-    await wait(300);
-    expect(stored("octo.filter.leads.v1.status")).toBe("all");
-    a.unmount();
-  });
-  it("the value read is written after the read as before (a refused write is found so — A-02)", async () => {
-    storage.set("octo.filter.leads.v1.status", JSON.stringify("all"));
-    const a = render(Str, {});
-    await settle();
-    storage.delete("octo.filter.leads.v1.status");
-    await wait(300);
-    expect(stored("octo.filter.leads.v1.status")).toBe("all");
-    a.unmount();
   });
 });
