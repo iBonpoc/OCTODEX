@@ -719,10 +719,10 @@ export const print = {
   contract: { minPt: 10, headingPt: 10, noticePt: 12 },
   /** #4319 (founder 13.12.2026: «все документы по одному шаблону»): the sizes of the document's blocks — the same in every style
    *  (a style changes fonts, row padding, rules, the band and the logo). Was ~50 numbers written into docPdf.ts (Н-34).
-   *  pt unless named; `ruleW` px; `sumsW` — the totals' share of the width, %; `indentRows` / `groupRows` — in row paddings. */
+   *  pt unless named; `boxPt` — the column of boxes to tick (the work order); `ruleW` px; `sumsW` — the totals' share of the width, %; `indentRows` / `groupRows` — in row paddings. */
   block: {
     headGapPt: 12, headPadPt: 8, logoGapPt: 10, titleGapPt: 4, headingGapPt: 4, bandGapPt: 6,
-    cellGapPt: 8, indentRows: 4, groupRows: 2,
+    cellGapPt: 8, indentRows: 4, groupRows: 2, boxPt: 16,
     sumsW: 50, sumsTopPt: 6, sumsPadPt: 2, totPadPt: 4,
     noteTopPt: 10,
     cardGapPt: 8, cardPadPt: 8, cardRadiusPt: 4,

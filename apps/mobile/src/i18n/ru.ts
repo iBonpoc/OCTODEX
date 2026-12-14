@@ -6545,7 +6545,6 @@ export const ru = {
   "wo.crew": "Бригада",
   "wo.noPrices": "Без цен — для бригады",
   "wo.none": "Нет",
-  "wo.signLine": "Выполнено — подпись",
   "wo.signDate": "Дата",
   // #2437 Б: the company's markup on materials (cmk.*)
   "cmk.label": "Наценка на материалы, %",
@@ -6579,6 +6578,13 @@ export const ru = {
   "lead4368.noSource": "Источник не указан",
   "lead4368.set": "Указать",
   "lead4368.noSourceShort": "Не указан",
+  "wo.job": "Работа",
+  "wo.client": "Клиент",
+  "wo.office": "Офис",
+  "wo.materials": "Материалы",
+  "wo.item": "Что",
+  "wo.signCrew": "Бригада — работа выполнена",
+  "wo.signClient": "Клиент — работа принята",
 } as const;
 
 export type DictKey = keyof typeof ru;

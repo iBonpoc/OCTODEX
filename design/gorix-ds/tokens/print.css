@@ -30,6 +30,7 @@
   --print-block-band-gap:6;
   --print-block-cell-gap:8;
   --print-block-indent-rows:4;
+  --print-block-box:16;
   --print-block-group-rows:2;
   --print-block-sums-w:50;
   --print-block-sums-top:6;

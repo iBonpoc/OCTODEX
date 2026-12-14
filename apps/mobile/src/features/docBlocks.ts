@@ -29,22 +29,30 @@ export const docSection = (title: string): string => `<h2>${esc(title)}</h2>`;
 /** a row of the table: `grp` — a group's heading, `d1` — a line inside a group, `opt` — optional (grey), `subt` — a subtotal */
 export interface DocRow {
   cells: string[];
+  /** a quieter line under the row's main text (a line's description) */
+  sub?: string;
   kind?: "grp" | "d1" | "opt" | "subt";
 }
-/** The table of lines. `right` — how many last columns are numbers (right-aligned); the head repeats on every page. */
-export function docTable({ head, rows, right = 0 }: { head?: string[]; rows: DocRow[]; right?: number }): string {
+/** The table of lines. `right` — how many last columns are numbers (right-aligned); the head repeats on every page; `big` — the
+ *  paper's main text one step larger (the work order's lines and checklist, ticked by pen — #4295). */
+export function docTable({ head, rows, right = 0, big }: { head?: string[]; rows: DocRow[]; right?: number; big?: boolean }): string {
   if (!rows.length) return "";
   const cols = Math.max(head?.length ?? 0, ...rows.map((r) => r.cells.length));
   const cls = (i: number) => (i >= cols - right ? ` class="r"` : "");
+  // a box to tick by pen — its own narrow column, the same width in every table of the paper
+  const box = (c: string) => c === "☐" || c === "☑";
   const th = head ? `<thead><tr>${head.map((h, i) => `<th${cls(i)}>${esc(h)}</th>`).join("")}</tr></thead>` : "";
   const tr = rows
     .map((r) => {
       // a group's heading spans the whole row
       if (r.kind === "grp" && r.cells.length === 1) return `<tr class="grp"><td colspan="${cols}">${esc(r.cells[0]!)}</td></tr>`;
-      return `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map((c, i) => `<td${cls(i)}>${esc(c)}</td>`).join("")}</tr>`;
+      // the sub-line goes under the first column that has words (not a check box)
+      const main = r.cells.findIndex((c) => c.length > 1);
+      const cell = (c: string, i: number) => `${esc(c)}${r.sub && i === main ? `<br><span class="mut">${esc(r.sub)}</span>` : ""}`;
+      return `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map((c, i) => `<td${box(c) ? ` class="box"` : cls(i)}>${cell(c, i)}</td>`).join("")}</tr>`;
     })
     .join("");
-  return `<table>${th}<tbody>${tr}</tbody></table>`;
+  return `<table${big ? ` class="big"` : ""}>${th}<tbody>${tr}</tbody></table>`;
 }
 
 /** The totals under the table, on the right: `tot` — bold with a rule above, `mut` — grey (paid, less). */

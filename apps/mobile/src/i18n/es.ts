@@ -6544,7 +6544,6 @@ export const es: Dict = {
   "wo.crew": "Equipo",
   "wo.noPrices": "Sin precios — para el equipo",
   "wo.none": "Ninguno",
-  "wo.signLine": "Completado — firma",
   "wo.signDate": "Fecha",
   // #2437 Б: the company's markup on materials (cmk.*)
   "cmk.label": "Margen sobre materiales, %",
@@ -6578,4 +6577,11 @@ export const es: Dict = {
   "lead4368.noSource": "Sin fuente",
   "lead4368.set": "Indicar",
   "lead4368.noSourceShort": "Sin indicar",
+  "wo.job": "Trabajo",
+  "wo.client": "Cliente",
+  "wo.office": "Oficina",
+  "wo.materials": "Materiales",
+  "wo.item": "Concepto",
+  "wo.signCrew": "Equipo — trabajo terminado",
+  "wo.signClient": "Cliente — trabajo aceptado",
 };
