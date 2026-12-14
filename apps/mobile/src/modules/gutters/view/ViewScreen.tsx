@@ -49,7 +49,10 @@ import { toMeasurement } from "../geometry";
 import { measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
-import { partName, partView, sizeText } from "../prices";
+import { makeItems, missingItems, partName, partView, sizeText } from "../prices";
+import { rowsOfParts } from "../priceRows";
+import { supplierForParts, withSuppliers } from "../prices/makeMissing";
+import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, readUse, toRulesOverride } from "../settings";
 import { appendixIdOf, appendixPage } from "../docAppendix";
 import { LinkSheet } from "../draw/LinkSheet";
@@ -370,9 +373,26 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // sections (DS Б9), not in the total's card under the drawing (unseen on the first screen). Those who change prices — warn with «Открыть
   // цены» (only while the module is on); the technician — info, «Цены ставит офис». One banner at a time: after the estimate question and
   // the drawing's checks (#3459)
+  // #4373: the parts of THIS drawing that have no item in the price list at all — «Создать» makes them (sample or founder's price, rule 9)
+  // right here, one «Вернуть»; what is left without a price (a sample $0) goes on to «Цены». Who changes prices, module on, only.
+  const missingHere = useMemo(
+    () => (priceBanner?.tone === "warn" && parts.length ? missingItems(store.db.company?.id ?? "demo", rowsOfParts(parts), store.db.catalog, (p) => partName(t, p, fmt), supplierForParts(settings, store.db.catalog)) : []),
+    [priceBanner, parts, store.db.catalog, store.db.company?.id, settings, t, fmt], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const madeHere = useRef(false);
+  const makeHere = () => {
+    if (madeHere.current || !missingHere.length) return;
+    madeHere.current = true;
+    const n = missingHere.length;
+    const undo = makeItems(store, withSuppliers(store.db, missingHere));
+    toast.show(store.online ? t("mod.gutters.pr.made", { n }) : t("offline.queued"), withAfter(undo, () => { madeHere.current = false; }));
+  };
+  useEffect(() => {
+    madeHere.current = false;
+  }, [missingHere]);
   const priceTop = priceBanner && !(ask && (action.kind === "make" || action.kind === "update")) && !hints.length ? (
     priceBanner.tone === "warn" ? (
-      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) } : undefined} />
+      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={!moduleActive(store.db.company, KEY) ? undefined : missingHere.length ? { label: t("mod.gutters.pr.makeAll"), onPress: makeHere } : { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) }} />
     ) : (
       <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
     )
