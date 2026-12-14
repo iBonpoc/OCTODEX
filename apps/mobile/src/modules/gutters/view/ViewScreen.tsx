@@ -176,8 +176,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         )
       : undefined;
     // #3027 (spec 70 §4.3): the measurement's own section in the estimate, in the client's language — «Gutters · по замеру 11/26»
+    const where = placeText(tc);
     const section = tc("mod.gutters.est.section", { d: docDay(new Date().toISOString(), companyTz) });
-    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}) });
+    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), title: where ? `${tc("mod.gutters.title")} — ${where}` : undefined, section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}) });
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);
