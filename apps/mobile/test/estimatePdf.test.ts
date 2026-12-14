@@ -478,7 +478,7 @@ describe("#4319 PR-3: the estimate on the document blocks", () => {
     expect(taxed({ service: false, labor: true, material: true })).toContain(">Sales tax 9.5% on labor and materials ($752.84)<");
     const all = taxed({ service: true, labor: true, material: true });
     expect(all).toContain(">Sales tax 9.5%<");
-    expect(all).not.toContain(" on ");
+    expect(all).not.toContain("% on ");
   });
   it("cards «Client / Service address / Job», the table head «Item», no «Right to cancel» (#3358) in any language", () => {
     for (const lang of DOC_LANGS) {
