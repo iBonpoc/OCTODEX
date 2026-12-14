@@ -201,7 +201,9 @@ describe("«Наряд» of one visit (#4295)", () => {
     // the last section (the notes) and the signatures are in one keep-together block
     expect(html).toMatch(/<div class="keep"><h2>Notes<\/h2><p class="note">Park on the street<\/p>\s*<div class="sigs">/);
     // without notes the checklist goes with the signatures
-    expect(workOrderHtml({ ...w, notes: [] }, company, { lang: "en" })).toMatch(/<div class="keep"><h2>Checklist<\/h2>.*<div class="sigs">/s);
+    expect(workOrderHtml({ ...w, notes: [] }, company, { lang: "en" })).toMatch(/<div class="keep"><div class="keep"><h2>Checklist<\/h2>.*<div class="sigs">/s);
+    // with notes the checklist is its own keep block (a heading and one item are never left alone on a page)
+    expect(html).toMatch(/<div class="keep"><h2>Checklist<\/h2>\s*<table class="big">.*<\/table><\/div>/s);
     expect(html).toContain("555\u20110142"); // a non-breaking hyphen: «555-/0142» is not torn
   });
   it("#4384: an estimate line of the «material» group is a thing to bring, not work", () => {

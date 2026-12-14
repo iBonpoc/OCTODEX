@@ -122,7 +122,8 @@ export function workOrderHtml(w: WorkOrder, company: PortalData["company"], opts
   const rows = (ls: WorkOrder["lines"]) => ls.map((l) => ({ cells: ["☐", l.name, [l.qty, l.unit].filter(Boolean).join(" ")], sub: l.description }));
   const work = w.lines.filter((l) => !l.material);
   const mats = w.lines.filter((l) => l.material);
-  const checklist = w.checklist.length ? docSection(t("wo.checklist")) + docTable({ rows: w.checklist.map((i) => ({ cells: [i.done ? "☑" : "☐", i.label] })), big: true }) : "";
+  // the checklist is short and goes whole: never a heading and one item on a page and the rest on the next (design review #4384)
+  const checklist = w.checklist.length ? docKeep(docSection(t("wo.checklist")), docTable({ rows: w.checklist.map((i) => ({ cells: [i.done ? "☑" : "☐", i.label] })), big: true })) : "";
   const body = [
     cards,
     docSection(t("wo.lines")),
