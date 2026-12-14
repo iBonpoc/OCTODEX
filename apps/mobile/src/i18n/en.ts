@@ -4674,6 +4674,8 @@ export const en: Dict = {
   "mod.gutters.est.engineHint": "The parts rule changed after this estimate was made: it may hold old parts. Update it from the measurement.",
   "mod.gutters.est.open": "Open estimate",
   "mod.gutters.est.signed": "Estimate signed",
+  // #4374: the title of an estimate made from a measurement — «Gutters — address»
+  "mod.gutters.est.title": "{name} — {place}",
   "mod.gutters.est.section": "Gutters · per measurement {d}",
   "mod.gutters.est.joined": "Measurement added to estimate {n}",
   "mod.gutters.est.madeAuto": "Estimate from the measurement is ready — a draft",
