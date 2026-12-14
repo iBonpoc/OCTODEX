@@ -32,7 +32,7 @@ const otherWindowWrites = (key: string, value: unknown) => {
 };
 
 import { render, settle } from "./support/miniReact";
-import { mergeThree, usePersistentState } from "../src/data/persist";
+import { flushAllWriters, mergeThree, usePersistentState } from "../src/data/persist";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stored = (k: string) => JSON.parse(storage.get(k) ?? "null");
@@ -108,6 +108,37 @@ describe("unit:persistTabs — two windows of the web app", () => {
     await settle();
     expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
     expect((a.out as Out)[0].db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
+    a.unmount();
+  });
+
+  it("the other window's write heard while this window's change waits, and the wait ends before a render: both stay (review 14.12 №2)", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    (a.out as Out)[1](addM("a-drawn")); // waits its 250 ms
+    await settle();
+    otherWindowWrites(KEY, addM("b-drawn")(seed)); // heard…
+    flushAllWriters(); // …and the wait ends before this window renders the merge (the tab is closed right then)
+    await Promise.resolve();
+    expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
+    await settle();
+    await wait(300);
+    expect((stored(KEY) as Db).db.measurements.map((m) => m.id).sort()).toEqual(["a-drawn", "b-drawn", "demo"]);
+    a.unmount();
+  });
+
+  it("the key was removed by the other window while this window's change waited (its event not here yet): nothing of it is written back", async () => {
+    storage.set(KEY, JSON.stringify(seed));
+    const a = render(Comp, {});
+    await settle();
+    await wait(300);
+    (a.out as Out)[1](addM("a-private"));
+    await settle();
+    storage.delete(KEY); // a sign-out in the other window; the browser has not told this one yet
+    await wait(300);
+    await settle();
+    expect(storage.has(KEY)).toBe(false);
+    expect((a.out as Out)[0].db.measurements.map((m) => m.id)).toEqual(["demo"]);
     a.unmount();
   });
 
