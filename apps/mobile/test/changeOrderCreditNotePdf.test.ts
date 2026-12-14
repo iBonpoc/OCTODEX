@@ -75,4 +75,13 @@ describe("unit:changeOrderCreditNotePdf", () => {
     expect(h).toContain("Rosa &lt;Diaz&gt; &amp; Sons");
     expect(creditNoteHtml(db, { ...cn, autoCredit: true }, c, { lang: "en" })).toContain("Will be applied to your next invoice");
   });
+  it("язык клиента и многострочная причина: по-русски — «Подытог», «Налог»; перенос строки — <br>", () => {
+    const { db, co } = world();
+    const c = companyForPortal(db, "Acme");
+    const ru = changeOrderHtml(db, { ...co, reason: "first\nsecond" }, c, { lang: "ru" });
+    expect(ru).toContain("Подытог");
+    expect(ru).toContain("Налог");
+    expect(ru).toContain("first<br>second");
+    expect(ru).toContain("Согласовано");
+  });
 });

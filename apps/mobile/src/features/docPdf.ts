@@ -271,6 +271,8 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   const rows: DocRow[] = lines.map((l) => ({
     cells: [coNameOf(l.name), [l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" "), signed(l.unitPriceCents), signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))],
   }));
+  // the last three columns are numbers
+  const numbers = 3;
   const sums: DocTotal[] = [
     ...(co.taxCents
       ? [
@@ -287,7 +289,7 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
       { label: t("est.pdf.job"), lines: [job?.title] },
     ]),
     reason ? `<p>${esc(reason).replace(/\r\n?|\n/g, "<br>")}</p>` : "",
-    docTable({ head: [t("chg.pdf.item"), t("chg.pdf.qty"), t("chg.pdf.price"), t("chg.total")], rows, right: 3 }),
+    docTable({ head: [t("chg.pdf.item"), t("chg.pdf.qty"), t("chg.pdf.price"), t("chg.total")], rows, right: numbers }),
     docTotals(sums),
     how ? `<p class="ok">✓ ${esc(how)}</p>` : "",
   ].join("\n");
