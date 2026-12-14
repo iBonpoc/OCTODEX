@@ -1,3 +1,4 @@
+import { useInBlock } from "./inBlock";
 import { type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { component, radius, size, space } from "@octo/design-tokens";
@@ -44,6 +45,7 @@ export function ToggleRow({
   // #4098: the field frame in a form — in a sheet the sheet's pair (24 − 16 = 8), on the screen's ground its own 12
   const frameR = useNestedRadius(radius.field);
   const framed = variant === "field";
+  const inBlock = useInBlock();
   const ro = useReadOnly();
   const off = !!(disabled || ro);
   const h = wide ? component.field.h : size.hitMin;
@@ -66,7 +68,7 @@ export function ToggleRow({
             } as object)
           : null)}
         // #3970: in a form — the field's frame around the row (the frame is a View: the Press stays a switch, not a button)
-        style={framed ? { borderRadius: frameR, borderWidth: 1, borderColor: c.bdField, backgroundColor: c.in } : undefined}
+        style={framed && !inBlock ? { borderRadius: frameR, borderWidth: 1, borderColor: c.bdField, backgroundColor: c.in } : undefined}
       >
         <Press
           testID={testID}

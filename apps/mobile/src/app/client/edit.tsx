@@ -156,7 +156,7 @@ export default function EditClient() {
       // the step stays pressable (DS §11 п.3): the first thing missing is said over it once something is typed; a press shows them all
       save={{ testID: "client-save", label: creating ? t("clients.create") : t("ue.save"), reason: dirty ? missing[0]?.text : undefined, onPress: () => form.submit(missing, save) }}
     >
-      <FieldGroup title={t("proto.client.form.who")}>
+      <FieldGroup block title={t("proto.client.form.who")}>
         {/* #3772: «Имя», «Фамилия», «Компания» — each its own row, as iPhone «Контакты» (a half row cut «Фамилия · необяз…» at 390);
             a name OR a company is required (one of two) — neither says «необязательно», the last name does */}
         <Labeled label={t("client.f.first")}>
@@ -170,7 +170,7 @@ export default function EditClient() {
         </Labeled>
       </FieldGroup>
 
-      <FieldGroup title={t("proto.client.form.reachTitle")}>
+      <FieldGroup block title={t("proto.client.form.reachTitle")}>
         {/* as iPhone «Контакты» (spec 56 §3а.5, DS §9 А14а): ⊖ removes (the form is saved or left as a whole — no toast here),
             the label is a menu, «Сделать основным» moves a number up; the first one is the primary */}
         {/* #3760: the wrong frame is on the first phone's own field (as «Имя», «Улица»), not around the row; the words under the group */}
@@ -214,7 +214,7 @@ export default function EditClient() {
       </FieldGroup>
 
       {p || creating ? (
-        <FieldGroup title={t("proto.client.form.addressTitle")}>
+        <FieldGroup block title={t("proto.client.form.addressTitle")}>
           <Labeled label={t("co.street")}>
             <TextField type="street" value={address} onChangeText={setAddress} placeholder={t("co.street")} icon="pin" field={creating ? form.field("address") : undefined} />
           </Labeled>
@@ -225,7 +225,7 @@ export default function EditClient() {
         </FieldGroup>
       ) : null}
 
-      <FieldGroup title={t("proto.client.form.more")}>
+      <FieldGroup block title={t("proto.client.form.more")}>
         {/* «Источник · Google ⌄» (spec 56 §3а.5): a row of a form; the company's list with its groups and «＋ Новый источник» is the sheet */}
         <SelectField
           testID="client-source"

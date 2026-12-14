@@ -148,9 +148,11 @@ export default function CompanySection() {
       onLeave={markupDirty ? (proceed) => void askLeave(proceed) : undefined}
     >
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
-      <T v="body" tone="mut">
-        {t(stepHint(step))}
-      </T>
+      {step === "documents" ? null : (
+        <T v="body" tone="mut">
+          {t(stepHint(step))}
+        </T>
+      )}
       <ReadOnly value={ro}>
 
       {step === "profile" ? (
@@ -252,13 +254,13 @@ export default function CompanySection() {
 
       {step === "documents" ? (
         <>
-          <FieldGroup title={t("co.docLanguage")} testID="co-group-doclang">
+          <FieldGroup block title={t("co.docLanguage")} testID="co-group-doclang">
             <T v="caption" tone="mut">
               {t("co.docLanguageHint")}
             </T>
             <ChoiceChips<DocLang> value={draft.docLanguage ?? "en"} onChange={(v) => set({ docLanguage: v })} items={DOC_LANGS.map((k) => ({ key: k, label: DOC_LANG_LABEL[k] }))} />
           </FieldGroup>
-          <FieldGroup testID="co-group-estimate">
+          <FieldGroup block testID="co-group-estimate">
             <Stepper label={t("co.validDays")} value={draft.estimate.validDays} min={1} max={180} step={5} onChange={(v) => set({ estimate: { ...draft.estimate, validDays: v } })} />
             <T v="body">{t("co.defaultDeposit")}</T>
             <Segmented
@@ -275,8 +277,7 @@ export default function CompanySection() {
             ) : null}
           </FieldGroup>
           {seesCosts ? (
-            <FieldGroup testID="co-group-markup">
-              <MarkupTitle title={t("cmk.help.title")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" />
+            <FieldGroup block testID="co-group-markup" head={<MarkupTitle title={t("cmk.help.title")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" />}>
               <MarkupInput bps={mk} onChange={setMk} onBad={setMkBad} label={t("cmk.label")} testID="co-markup" />
               {/* the founder (#4343): a company without its own number is asked for one — the fallback is said, not offered */}
               {!ro && mk === null && c.materialMarkupBps === undefined ? (
@@ -295,10 +296,10 @@ export default function CompanySection() {
               ) : null}
             </FieldGroup>
           ) : null}
-          <FieldGroup testID="co-group-terms">
-            <CompanyTerms est={draft.estimate} onChange={(estimate) => set({ estimate })} />
+          <FieldGroup block title={t("co.tl.title")} testID="co-group-terms">
+            <CompanyTerms noTitle est={draft.estimate} onChange={(estimate) => set({ estimate })} />
           </FieldGroup>
-          <FieldGroup title={t("co.payment")} testID="co-group-payment">
+          <FieldGroup block title={t("co.payment")} testID="co-group-payment">
             {/* #3866 (spec 82 §6, §14.3): «Срок оплаты счетов» — a change order's new invoice is due by it */}
             <T v="body">{t("co.invoiceDue")}</T>
             <T v="caption" tone="mut">

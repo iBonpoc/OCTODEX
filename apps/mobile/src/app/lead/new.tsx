@@ -91,7 +91,7 @@ export default function NewLead() {
       save={{ testID: "lead-save", label: t("lead.save"), reason: dirty ? missing[0]?.text : undefined, onPress: submit }}
     >
       {/* «Вставить» an icon inside the phone field (DS §11 п.17–18, #1411) */}
-      <FieldGroup title={t("proto.leads.form.who")} under testID="new-lead-fields">
+      <FieldGroup block title={t("proto.leads.form.who")} under testID="new-lead-fields">
         <Labeled label={t("lead.phone")}>
           <TextField
             type="phone"
@@ -156,7 +156,7 @@ export default function NewLead() {
         </ListGroup>
       ) : null}
 
-      <FieldGroup title={t("lead.sec.request")}>
+      <FieldGroup block title={t("lead.sec.request")}>
         <SourceField value={sourceId} onChange={setSourceId} optional={isOptionalField("lead/new.tsx", "source")} testID="new-lead-source" />
         <Labeled label={t("lead.message")}>
           <TextField type="note" value={message} onChangeText={setMessage} placeholder={t("lead.messagePh")} />

@@ -1,3 +1,4 @@
+import { useInBlock } from "./inBlock";
 import { useNestedRadius } from "./nestedRadius";
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
@@ -727,8 +728,12 @@ export function TextField({
   const f = FIELD[type];
   const multi = multiline ?? f.multiline ?? false;
   // #3430: the floating label — only with a label, never on the one big value of a sheet
-  const isFloat = !!float && !!label && !big;
+  const inBlock = useInBlock() && !big;
+  const isFloat = !!float && !!label && !big && !inBlock;
+  // #4358: in a form block the caption stands small over the value, inside the row (no frame to sit on)
+  const capOk = inBlock && !!float && !!label;
   const [focused, setFocused] = useState(false);
+  const blockCap = capOk && (focused || value.length > 0) ? label! : null;
   const h = big ? component.button.hit : wide ? component.field.h : component.field.phone;
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
@@ -808,9 +813,19 @@ export function TextField({
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
-    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0 }}>
+    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, paddingTop: 0 }}>
+    {blockCap ? <T v="caption" tone="mut">{blockCap}</T> : null}
     <View
-      style={{
+      style={inBlock ? {
+        minHeight: blockCap ? line : h - 2 * spaceHalf.tight,
+        borderWidth: badFrame ? 1 : 0,
+        borderRadius: nestField,
+        borderColor: badFrame ? c.status.bad.text : "transparent",
+        flexDirection: "row",
+        alignItems: multi ? "flex-start" : "center",
+        paddingVertical: multi ? space[2] : 0,
+        gap: space[2],
+      } : {
         minHeight: h,
         borderRadius: nestField,
         borderWidth: 1,
@@ -877,8 +892,8 @@ export function TextField({
         }}
         value={value}
         editable={!ro}
-        onFocus={selectOnFocus || onFocus || isFloat ? () => {
-          if (isFloat) setFocused(true);
+        onFocus={selectOnFocus || onFocus || isFloat || capOk ? () => {
+          if (isFloat || capOk) setFocused(true);
           onFocus?.();
           if (!selectOnFocus || ro) return;
           // all selected AT the focus (a digit typed at once replaces it), again a moment later (Safari's click, iOS) — but only while
@@ -891,7 +906,7 @@ export function TextField({
             if (lateSelectOk(typed.current, isFocused())) selectNow();
           }, 0);
         } : undefined}
-        onBlur={field || onBlurText || isFloat ? () => { if (isFloat) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
+        onBlur={field || onBlurText || isFloat || capOk ? () => { if (isFloat || capOk) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
         inputAccessoryViewID={accessoryID}
         aria-disabled={ro || undefined}
         // a key counts as typed even when it leaves the same text («1» over «1»: React sends no change then — code review of #2469)
@@ -906,7 +921,7 @@ export function TextField({
           field?.edit(nv);
           onChangeText(nv);
         }}
-        placeholder={placeholder}
+        placeholder={capOk && !blockCap ? label : placeholder}
         // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
         // the attribute stays, so the field is still found by it
         placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
