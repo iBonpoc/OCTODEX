@@ -19,6 +19,7 @@ import { UNITS } from "@/features/estimate/LineRow";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { StatusNote } from "@/ui/statusNote";
+import { Banner } from "@/ui/banner";
 import { Card, Divider, Empty, FieldGroup, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { canSeeSuppliers, historyOf, pickSupplier, supplierOf, supplierTaxAsk, type SupplierTaxAsk as SupplierTaxAskData } from "@/features/suppliers";
 import { SupplierTaxAsk } from "@/features/SupplierTaxAsk";
@@ -229,8 +230,11 @@ export default function CatalogItemScreen() {
           {/* the founder (#4343): the server's 15 % is a fallback, never a choice — said, with the way to set the company's own */}
           {fromCo && !coSet ? (
             <View testID="catalog-markup-unset" style={{ gap: space[2] }}>
-              <StatusNote tone="warn">{t("cmk.card.unset", { pct: markupPct(coBps) })}</StatusNote>
-              <Button label={t("cmk.card.toSettings")} icon="chevronRight" variant="secondary" full onPress={() => router.push("/company/documents")} />
+              <Banner
+                tone="warn"
+                title={t("cmk.card.unset", { pct: markupPct(coBps) })}
+                action={{ label: t("cmk.card.toSettings"), icon: "chevronRight", onPress: () => router.push("/company/documents") }}
+              />
             </View>
           ) : null}
           <RowView style={{ alignItems: "flex-end" }}>

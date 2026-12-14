@@ -277,11 +277,15 @@ export default function CompanySection() {
           {seesCosts ? (
             <FieldGroup testID="co-group-markup">
               <MarkupTitle title={t("cmk.help.title")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" />
-              <MarkupInput bps={mk} onChange={setMk} onBad={setMkBad} label={t("cmk.label")} testID="co-markup" />
-              {/* the founder (#4343): a company without its own number is asked for one — the fallback is said, not offered */}
-              {!ro && mk === null && c.materialMarkupBps === undefined ? (
-                <StatusNote tone="warn" testID="co-markup-unset">{t("cmk.unset", { pct: markupPct(companyMarkupBps(c)) })}</StatusNote>
-              ) : null}
+              {/* the founder (#4343): a company without its own number is asked for one — the fallback is said, not offered; said at the field itself (DS §13.2) */}
+              <MarkupInput
+                bps={mk}
+                onChange={setMk}
+                onBad={setMkBad}
+                label={t("cmk.label")}
+                testID="co-markup"
+                error={!ro && mk === null && c.materialMarkupBps === undefined ? t("cmk.unset", { pct: markupPct(companyMarkupBps(c)) }) : undefined}
+              />
               {/* the founder 13.12: materials with markup 0 get the company's number only by this button — asked, with «Вернуть» */}
               {!ro && c.materialMarkupBps !== undefined && mk === c.materialMarkupBps && candidates > 0 ? (
                 <View testID="co-markup-apply">
