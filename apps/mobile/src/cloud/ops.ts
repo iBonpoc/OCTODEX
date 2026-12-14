@@ -199,12 +199,12 @@ export type Op =
   | {
       k: "lead.prospect";
       leadId: string; customerId: string; contactId: string; propertyId: string;
-      name: string; phone: string; email?: string; sourceId: string; address: string; city: string;
+      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string;
     }
   | {
       k: "lead.convert";
       leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
-      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; note: string;
+      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; note: string;
     }
   /** columns of public.leads already in DB names (mapped by the store) */
   | { k: "lead.update"; id: string; cols: Record<string, unknown> }
@@ -213,6 +213,7 @@ export type Op =
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
   | { k: "activity.call"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; outcome: CallOutcome; contactId?: string; durationMin?: number; note?: string }
   | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email"; at: string }
+  | { k: "estimate.remind"; activityId: string; customerId: string; estimateId: string; channel: "sms" | "email"; at: string }
   | { k: "lead.close"; leadId: string; status: "lost" | "declined"; reason: string; text?: string; activityId: string; from: string }
   | { k: "lead.reopen"; leadId: string; activityId: string; from: string }
   | { k: "lead.assign"; leadId: string; userId: string; activityId: string }
@@ -533,6 +534,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function sourceRef(companyId: string, op: { sourceId?: string; source?: string }): Promise<string> {
   const v = op.sourceId ?? op.source ?? "";
   if (UUID.test(v)) return v;
+  // #4368: no source chosen — none (null in the row), never «Website» or the first one guessed. An older build always sends one.
+  if (!v.trim()) return "";
   // every source of the company, page by page (they grow with imports and marketplaces; PostgREST gives ≤ 1000 at once)
   const rows = await pages<{ id: string; name: string }>(() => supabase.from("lead_sources").select("id, name").eq("company_id", companyId), [{ col: "id" }]).catch(
     (e: unknown) => {
@@ -826,7 +829,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       const src = await sourceRef(c, op);
       await run(
         ins("leads", {
-          id: op.id, company_id: c, source_id: src, contact_name: op.name, phone: op.phone,
+          id: op.id, company_id: c, source_id: src || null, contact_name: op.name, phone: op.phone,
           address_text: [op.address, op.city].filter(Boolean).join(", "), message: op.message,
           ...(op.cols ?? {}),
         }),
@@ -849,6 +852,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "invoice.remind":
       // S20 (wave 8): a reminder is an outgoing event in the client's feed, linked to the invoice by meta (no migration: check and RLS allow it)
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { invoiceId: op.invoiceId, reminder: "1" } }));
+    case "estimate.remind":
+      // #2802: «Напомнить» of a sent estimate — the same outgoing event in the client's feed, linked to the estimate by meta (no
+      // migration: the activities check and RLS take it as the invoice's); «Без ответа N дн» counts from it (features/estimateRemind.ts)
+      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { estimateId: op.estimateId, reminder: "1" } }));
     case "lead.close":
       await run(supabase.from("leads").update({ status: op.status, lost_reason: op.reason, lost_reason_text: op.text ?? null }).eq("id", op.leadId));
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "lead", subject_id: op.leadId, kind: "status", meta: { from: op.from, to: op.status, reason: op.reason } }));
@@ -1712,14 +1719,16 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
 /** Customer + primary contact + property (lead → prospect / client). */
 async function createCustomer(
   c: string,
-  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string },
+  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string },
   status: "prospect" | "active",
 ) {
   const src = await sourceRef(c, op);
   await run(ins("customers", { id: op.customerId, company_id: c, display_name: op.name, lead_source_id: src || null, status }));
   await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true }));
   await run(supabase.from("customers").update({ primary_contact_id: op.contactId }).eq("id", op.customerId));
-  await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: op.address || op.city || "—", address_city: op.city || "—", stories: 1 }));
+  // #4369: the lead's state and ZIP (S3); an older queued op without them keeps the column's default
+  const place = { ...(op.state?.trim() ? { address_state: op.state.trim().toUpperCase() } : {}), ...(op.zip?.trim() ? { address_zip: op.zip.trim() } : {}) };
+  await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: op.address || op.city || "—", address_city: op.city || "—", ...place, stories: 1 }));
 }
 
 /** wave 7б-2: a location point goes straight away, never through the offline queue — an old point is worthless, and the

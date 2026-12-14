@@ -1,12 +1,12 @@
 /**
  * e2e 224 — «чертёж как на бумаге» (основатель 10.11, #739; docs/specs/33-gutters-workflow.md П24.8). Every view.
- * - «Готово» → «Просмотр замера»: the drawing is a sheet — white paper in both themes, the gutters' numbers, every
+ * - «Готово» → «Просмотр замера»: the drawing (folded to one line since #4331 — opened by a press) is a sheet — white paper in both themes, the gutters' numbers, every
  *   length on a dimension line, «D1», the corner with its angle, the title block with the scale and «примерно»;
  * - none of the canvas's own marks («R», the fittings code) on the sheet;
  * - the sheet is the same in the client's PDF.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters, openDrawing, DS_MARK } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -43,6 +43,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await p.getByTestId("draw-svg").first().locator(DS_MARK).count()) >= 1, "a downspout");
   await tid("draw-done").waitFor({ timeout: 8000 });
   await openView(p);
+  await openDrawing(p);
 
   const sheet = tid("view-svg");
   await sheet.waitFor({ timeout: 5000 });

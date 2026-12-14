@@ -73,8 +73,14 @@ async function objCreate(p, screen, itemId) {
 async function objOpenHead(p, head) {
   const t = vis(p, `${head}-toggle`);
   await t.waitFor({ timeout: 8000 });
-  if ((await t.getAttribute("aria-label")) === "Раскрыть") await t.click();
-  await p.locator(`[data-testid="${head}-toggle"][aria-label="Свернуть"]`).locator("visible=true").first().waitFor({ timeout: 3000 });
+  const open = p.locator(`[data-testid="${head}-toggle"][aria-label="Свернуть"]`).locator("visible=true").first();
+  // a press while the screen is still coming in (1280: «Открыть» from the list's panel on a slow runner) can be lost — the panel
+  // stays shut (full matrix on main 3ff7721, spec 16 @1280): press again until it says «Свернуть», at most three times
+  for (let i = 0; i < 3; i++) {
+    if ((await t.getAttribute("aria-label")) === "Раскрыть") await t.click();
+    if (await open.waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
+  }
+  await open.waitFor({ timeout: 3000 });
 }
 
 module.exports = { objSection, objMore, objMoreHas, objMoreText, objCreate, objOpenHead };

@@ -2,9 +2,12 @@
  * e2e 3615 — the demo opens with Gutters on and one example measurement (#3615 from #3583; founder: the site showed an empty canvas
  * because the module was off). Every view. The demo as the site shows it (`moduleDemo = "on"`):
  * - «Компания → Модули»: «Без срока», no «Подключить» to press;
- * - «Замеры»: the example at the first demo client's house (1420 Oak Grove Ave); its card shows the drawing.
+ * - «Замеры»: the example at the first demo client's house (1420 Oak Grove Ave); its card shows «Что на доме» and the drawing — folded to one
+ *   line since #4331, opened by a press.
  * Finds things by testID; waits on what it checks.
  */
+const { openDrawing } = require("../gutters.cjs");
+
 exports.moduleDemo = "on";
 
 exports.run = async (h) => {
@@ -23,7 +26,8 @@ exports.run = async (h) => {
   await h.shot("list-example");
 
   await h.go("/module/gutters/view?m=gm-demo-1");
-  await tid("view-drawing").waitFor({ timeout: 8000 });
+  await tid("view-house-gutter-0").waitFor({ timeout: 8000 });
+  await openDrawing(p);
   const runs = await p.getByTestId("view-drawing").locator("visible=true").first().locator("line, path, polyline").count();
   h.expect(runs > 0, `its card shows the drawing (${runs} strokes)`);
   await h.shot("card-example");

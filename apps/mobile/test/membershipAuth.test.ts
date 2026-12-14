@@ -33,6 +33,7 @@ const query = (table = "memberships") => {
     maybeSingle: () => q,
     insert: (v: unknown) => (srv.updates.push(v), q),
     update: (v: unknown) => (srv.updates.push(v), q),
+    upsert: (v: unknown) => (srv.updates.push(v), q),
     eq: (c: string, v: string) => (srv.filters.push(`${c}=${v}`), q),
     is: (c: string, v: unknown) => (srv.filters.push(`${c} is ${v}`), q),
     then: (ok: (a: Answer) => unknown, bad: (e: unknown) => unknown) => {
@@ -63,7 +64,7 @@ import { render, settle, type Root } from "./support/miniReact";
 import { AuthProvider, forgetAuthMemory } from "../src/cloud/auth";
 import { lastCompanyKey } from "../src/cloud/membershipSync";
 
-type V = { createCompany: (name: string) => Promise<string | null>; switchCompany: (id: string) => boolean; switched: { to: { companyId: string }; back: { companyId: string } | null; why: string } | null; accessDenied: () => void; membershipCheckedAt: number | null; memberships: { companyId: string }[]; company: { companyId: string } | null; membershipsFor: string | null; membershipStamp: number; reloadMemberships: (prefer?: string, why?: "joined" | "created") => Promise<unknown> };
+type V = { createCompany: (name: string, materialMarkupBps?: number) => Promise<string | null>; switchCompany: (id: string) => boolean; switched: { to: { companyId: string }; back: { companyId: string } | null; why: string } | null; accessDenied: () => void; membershipCheckedAt: number | null; memberships: { companyId: string }[]; company: { companyId: string } | null; membershipsFor: string | null; membershipStamp: number; reloadMemberships: (prefer?: string, why?: "joined" | "created") => Promise<unknown> };
 type P = { children: null };
 const valueOf = (r: Root<P>) => (r.out as { props: { value: V } }).props.value;
 const row = (c: string, role = "tech") => ({ company_id: c, role, status: "active", companies: { name: c } });
@@ -288,6 +289,19 @@ describe("unit:companySwitch — the company switcher in the sign-in (spec 42 S3
     expect(valueOf(r).company?.companyId).toBe("c2");
     expect(valueOf(r).switched).toMatchObject({ to: { companyId: "c2" }, back: { companyId: "c1" }, why: "created" });
     expect(srv.updates).toContainEqual({ last_active_company_id: "c2" });
+  });
+  it("#2437 Б: the owner's markup is written with the company, before it opens (never the 15 % fallback)", async () => {
+    const r = await start({ data: [], error: null });
+    const made = valueOf(r).createCompany("New Co", 1800);
+    await settle();
+    lastOf("companies").resolve({ data: { id: "c2" }, error: null });
+    await settle();
+    expect(srv.tables.at(-1)).toBe("company_cost_settings");
+    expect(srv.updates).toContainEqual({ company_id: "c2", material_markup_bps: 1800 });
+    lastOf("company_cost_settings").resolve({ data: null, error: null });
+    await settle();
+    lastOf("memberships").resolve({ data: [row("c2", "owner")], error: null });
+    expect(await made).toBeNull();
   });
   it("one company: the server is not asked (nothing to choose)", async () => {
     await start({ data: [row("c1")], error: null });

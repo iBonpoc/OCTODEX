@@ -779,6 +779,8 @@ function useSendGo(e: Estimate, force: boolean) {
     const q = queue();
     if (!q) return false;
     if (!(await deliver(how, q.url))) return false;
+    // #2802: a sent estimate sent again by SMS / email is «Напомнить» — logged in the client's feed; «Без ответа» counts from it
+    if (e.status === "sent" && how !== "copy") store.remindEstimate(e.id, how);
     // rule 6: without the network the send waits in the queue — the toast says so, not «Отправлено» (crm-reviewer, #3388)
     toast.show(how === "copy" ? t("ue.linkCopied") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
     return true;
