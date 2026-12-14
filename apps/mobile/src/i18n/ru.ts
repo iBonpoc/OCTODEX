@@ -6595,6 +6595,14 @@ export const ru = {
   "est.pdf.address": "Адрес работ",
   "est.pdf.price": "Цена",
   "est.pdf.job": "Работа",
+  // #4338 (#4319 PR-7): the «Materials» appendix of the client's estimate and invoice
+  "mod.gutters.docAppx.title": "Материалы",
+  "mod.gutters.docAppx.item": "Позиция",
+  "mod.gutters.docAppx.details": "Параметры",
+  "mod.gutters.docAppx.qty": "Кол-во",
+  "mod.gutters.docAppx.set.estimate": "Приложение «Материалы» в смете клиента",
+  "mod.gutters.docAppx.set.invoice": "Приложение «Материалы» в счёте клиента",
+  "mod.gutters.docAppx.set.hint": "Что ставим на дом: вид, цвет, количество. Без цен; то, что куплено только для заказа поставщику, не показывается. Попадает в новую или обновлённую смету; подписанная остаётся как есть.",
 } as const;
 
 export type DictKey = keyof typeof ru;

@@ -6594,4 +6594,12 @@ export const es: Dict = {
   "est.pdf.address": "Dirección del servicio",
   "est.pdf.price": "Precio",
   "est.pdf.job": "Trabajo",
+  // #4338 (#4319 PR-7): the «Materials» appendix of the client's estimate and invoice
+  "mod.gutters.docAppx.title": "Materiales",
+  "mod.gutters.docAppx.item": "Artículo",
+  "mod.gutters.docAppx.details": "Detalles",
+  "mod.gutters.docAppx.qty": "Cant.",
+  "mod.gutters.docAppx.set.estimate": "Anexo «Materiales» en el presupuesto del cliente",
+  "mod.gutters.docAppx.set.invoice": "Anexo «Materiales» en la factura del cliente",
+  "mod.gutters.docAppx.set.hint": "Lo que se instala en la casa: tipo, color, cantidad. Sin precios; no se muestra lo que se compra solo para el pedido al proveedor. Lo recibe un presupuesto nuevo o actualizado; uno ya firmado queda como está.",
 };

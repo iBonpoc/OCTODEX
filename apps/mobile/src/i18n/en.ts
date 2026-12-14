@@ -6594,4 +6594,12 @@ export const en: Dict = {
   "est.pdf.address": "Service address",
   "est.pdf.price": "Price",
   "est.pdf.job": "Job",
+  // #4338 (#4319 PR-7): the «Materials» appendix of the client's estimate and invoice
+  "mod.gutters.docAppx.title": "Materials",
+  "mod.gutters.docAppx.item": "Item",
+  "mod.gutters.docAppx.details": "Details",
+  "mod.gutters.docAppx.qty": "Qty",
+  "mod.gutters.docAppx.set.estimate": "“Materials” appendix in the client's estimate",
+  "mod.gutters.docAppx.set.invoice": "“Materials” appendix in the client's invoice",
+  "mod.gutters.docAppx.set.hint": "What goes on the house: type, colour, quantity. No prices; parts bought only for the supplier's order are left out. A new or updated estimate gets it; one already signed stays as it is.",
 };

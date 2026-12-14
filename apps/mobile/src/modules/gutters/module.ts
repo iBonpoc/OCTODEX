@@ -12,6 +12,7 @@ import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
 import { gutterPurchaseLines } from "./purchase";
+import { gutterDocPages } from "./docAppendix";
 
 const draw = moduleHref("gutters", "draw");
 /** «Просмотр замера» (#698): the drawing whole, its list, the estimate by the state; estimate=1 asks to make / update it (a press writes) */
@@ -177,6 +178,8 @@ const gutters: ModuleDef = {
   // #4301 (founder 13.12: «я покупаю катушку — мне нужна общая длина»): the supplier order's coil / sections in feet, the downspout
   // sticks, the parts bought only — the engine's purchase parts (purchase.ts); they replace the estimate's gutter and downspout lines
   purchaseLines: (job, db, data) => gutterPurchaseLines(job, db, data),
+  // #4338: the «Materials» appendix at the end of the client's invoice (the estimate's own page is written when it is made)
+  docPages: (x, db, data) => gutterDocPages(x, db, data),
   rejectedKey: "mod.gutters.rejected",
   // C5b (spec 33 П23.11): the drawing changed after the estimate → «Обновить из замера» (the review's «Перенести изменения в смету»)
   estimateNotes: (e, db) => {

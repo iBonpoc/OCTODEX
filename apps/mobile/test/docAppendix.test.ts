@@ -1,0 +1,114 @@
+/**
+ * unit:docAppendix — #4338 / #4319 PR-7 (founder 13.12: «полный список материалов должен быть в смете, в эстимейте, в инвойсе»): the «Materials»
+ * appendix — what goes on the house, in the CLIENT's language, no prices, no order-only parts; the core prints a module's pages without
+ * knowing the module; both switches are on by default and off means no appendix.
+ */
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
+vi.mock("expo-print", () => ({}));
+vi.mock("expo-sharing", () => ({}));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
+import { computeGutterParts } from "@octo/estimating-engine";
+import { makeSeed } from "../src/data/seed";
+import type { DB, Estimate, Invoice } from "../src/data/types";
+import { companyForPortal } from "../src/cloud/portal";
+import { invoiceHtml } from "../src/features/docPdf";
+import { pagesHtml } from "../src/features/docPages";
+import { registerModule } from "../src/modules/registry";
+import { toElements, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
+import { appendixPage, gutterDocPages } from "../src/modules/gutters/docAppendix";
+import { withPageId } from "../src/modules/gutters/estimateLink";
+import { sampleJob } from "../src/modules/gutters/prices";
+import { tFor } from "../src/i18n/translate";
+
+const parts = computeGutterParts(sampleJob({})).parts;
+const cells = (p: NonNullable<ReturnType<typeof appendixPage>>) => (p.rows ?? []).flat().join(" | ");
+
+describe("unit:docAppendix — the page", () => {
+  it("what goes on the house: groups as one-word rows, rows «name · details · qty»; no prices", () => {
+    const p = appendixPage("gutters:materials:m1", tFor("en"), parts)!;
+    expect(p.title).toBe("Materials");
+    expect(p.head).toEqual(["Item", "Details", "Qty"]);
+    expect(p.rows!.some((r) => r.length === 1)).toBe(true);
+    expect(p.rows!.filter((r) => r.length === 3).every((r) => r[0] && r[2])).toBe(true);
+    expect(cells(p)).not.toContain("$");
+  });
+  it("the parts bought only for the supplier's order are not printed (coil, rivets, screws, paint)", () => {
+    const purchase = parts.filter((p) => p.use === "purchase");
+    expect(purchase.length).toBeGreaterThan(0);
+    const all = appendixPage("x", tFor("en"), parts)!;
+    const asked = appendixPage("x", tFor("en"), purchase);
+    expect(asked, "only order-only parts → no page at all").toBeUndefined();
+    expect(cells(all)).not.toMatch(/order only/i);
+  });
+  it("the client's language: Russian and Spanish words", () => {
+    expect(appendixPage("x", tFor("ru"), parts)!.title).toBe("Материалы");
+    expect(appendixPage("x", tFor("es"), parts)!.head).toEqual(["Artículo", "Detalles", "Cant."]);
+  });
+});
+
+describe("unit:docAppendix — the core prints a module's pages", () => {
+  it("pagesHtml: a row of one word is a heading that spans the table", () => {
+    const h = pagesHtml([{ id: "a", title: "Materials", w: 1, h: 1, items: [], head: ["Item", "Qty"], rows: [["Gutters"], ["Coil", "2"]] }]);
+    expect(h).toContain(`<tr class="grp"><td colspan="2">Gutters</td></tr>`);
+    expect(h).toContain("<td>Coil</td><td>2</td>");
+  });
+  it("invoiceHtml asks every module for its pages and prints them at the end — the core knows no trade", () => {
+    registerModule({
+      key: "testmod", titleKey: "mod.gutters.title", hintKey: "mod.gutters.hint", trialDays: 7, priceCentsMonthly: 0,
+      docPages: (x) => [{ id: "t:1", title: `Appendix of ${x.job.id} in ${x.lang}`, w: 1, h: 1, items: [], head: ["A"], rows: [["B"]] }],
+    });
+    const db = makeSeed();
+    const job = db.jobs.find((j) => j.customerId)!;
+    const inv: Invoice = { id: "i", customerId: job.customerId!, jobId: job.id, kind: "final", number: "INV-1", totalCents: 1000, paidCents: 0, dueDate: "2026-12-30" };
+    db.invoices = [inv];
+    const h = invoiceHtml(db, inv, companyForPortal(db, "Acme"), { lang: "es" });
+    expect(h).toContain(`Appendix of ${job.id} in es`);
+    const en = invoiceHtml(db, inv, companyForPortal(db, "Acme"), { lang: "en" });
+    expect(en.indexOf("Appendix of")).toBeGreaterThan(en.indexOf("Balance due"));
+  });
+});
+
+describe("unit:docAppendix — the invoice's pages and the switches", () => {
+  const world = (settings?: unknown) => {
+    const db = makeSeed();
+    const job = db.jobs.find((j) => j.customerId)!;
+    job.estimateId = "e1";
+    db.estimates = [{ id: "e1", customerId: job.customerId!, propertyId: job.propertyId, title: "E", totalCents: 0, status: "approved",
+      doc: { options: [{ id: "o1", name: "O", lines: [{ id: "l1", name: "Gutter", group: "material", quantity: "1", unit: "ft", unitPriceCents: 100, source: { module: "gutters", measurementId: "m1" } }] }] } } as unknown as Estimate];
+    db.company = { ...db.company!, modules: { gutters: { enabled: true, unlimited: true, settings: (settings ?? {}) as Record<string, unknown>, rowVersion: 0 } } };
+    const run = { id: "r1", a: [0, 0], b: [408, 0], lengthIn: 408, attrs: DEFAULT_RUN_ATTRS };
+    const data = { elements: toElements({ runs: [run], downspouts: [] } as never, "m1") };
+    return { db: db as DB, job, data };
+  };
+  it("on by default: one page for the job's measurement, in the client's language", () => {
+    const { db, job, data } = world();
+    const pages = gutterDocPages({ job, lang: "es" }, db, data);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.title).toBe("Materiales");
+    expect(cells(pages[0]!)).not.toContain("$");
+  });
+  it("«in the invoice» off — no appendix; a company without the module — none", () => {
+    const off = world({ v: 1, use: { appendixInvoice: false } });
+    expect(gutterDocPages({ job: off.job, lang: "en" }, off.db, off.data)).toEqual([]);
+    const w = world();
+    w.db.company = { ...w.db.company!, modules: {} };
+    expect(gutterDocPages({ job: w.job, lang: "en" }, w.db, w.data)).toEqual([]);
+  });
+});
+
+describe("unit:docAppendix — the estimate's document", () => {
+  it("the page is put in the estimate's document by its id (replaced, not doubled), and taken out", () => {
+    const page = appendixPage("x", tFor("en"), parts)!;
+    const doc = { options: [], pages: [{ id: "gutters:m1", title: "Drawing", w: 1, h: 1, items: [] }] } as never;
+    const one = withPageId(doc, "gutters:materials:m1", page) as { pages: { id: string }[] };
+    expect(one.pages.map((p) => p.id)).toEqual(["gutters:m1", "gutters:materials:m1"]);
+    const again = withPageId(one as never, "gutters:materials:m1", page) as { pages: { id: string }[] };
+    expect(again.pages).toHaveLength(2);
+    const gone = withPageId(one as never, "gutters:materials:m1", undefined) as { pages: { id: string }[] };
+    expect(gone.pages.map((p) => p.id)).toEqual(["gutters:m1"]);
+  });
+});

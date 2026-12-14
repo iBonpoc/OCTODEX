@@ -1,0 +1,66 @@
+/**
+ * The «Materials» appendix of the client's estimate and invoice (#4338, founder 13.12: «полный список материалов должен быть в смете, в
+ * эстимейте, в инвойсе»; #4319 PR-7). What goes on the house — the gutters, the downspouts, the fasteners — as words and quantities: no
+ * prices, no cost, and not the parts bought only for the supplier's order (the coil, rivets, screws, paint: `buy`). The rows are the
+ * measurement's own list (`partGroups`, view/spec.ts); this file only turns them into the core's attached page (features/docPages): a
+ * table of words, the group's name on a row of its own. The core knows nothing of what is in it.
+ *
+ * Two ways in (the page /p/ has no phone data, an invoice has): the ESTIMATE's page is written into its document when the estimate is
+ * made or updated (`makeEstimate`, the setting «in the estimate»); the INVOICE's pages are asked by the core when it prints
+ * (`ModuleDef.docPages`, the setting «in the invoice»). Both are on by default.
+ */
+import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
+import type { DB, Job } from "@/data/types";
+import type { DocAttachPage } from "@/features/docPages";
+import type { DictKey } from "@/i18n";
+import { tFor, type DocLang } from "@/i18n/translate";
+import type { LenFormat } from "./canvas/format";
+import { fromElements, type ElementRow } from "./canvas/model";
+import { toMeasurement } from "./geometry";
+import { jobMeasurements } from "./purchase";
+import { readRules, readUse, toRulesOverride } from "./settings";
+import { partGroups } from "./view/spec";
+import { KEY } from "./data";
+import { moduleActive } from "../registry";
+
+type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
+
+/** the id of a measurement's appendix page in the estimate's document (next to its drawing's page, `pageIdOf`) */
+export const appendixIdOf = (measurementId: string) => `${KEY}:materials:${measurementId}`;
+
+/** the page of what goes on the house, or none when there is nothing to say; no order-only part, no price */
+export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): DocAttachPage | undefined {
+  const groups = partGroups(t, parts, fmt)
+    .map((g) => ({ ...g, rows: g.rows.filter((r) => !r.buy) }))
+    .filter((g) => g.rows.length);
+  if (!groups.length) return undefined;
+  return {
+    id,
+    title: t("mod.gutters.docAppx.title"),
+    w: 1,
+    h: 1,
+    items: [],
+    head: [t("mod.gutters.docAppx.item"), t("mod.gutters.docAppx.details"), t("mod.gutters.docAppx.qty")],
+    rows: groups.flatMap((g) => [[g.title], ...g.rows.map((r) => [r.title, r.props.join(" · "), r.qty])]),
+  };
+}
+
+/** the invoice's pages (`ModuleDef.docPages`): one appendix page for each measurement of the job's estimate, in the client's language */
+export function gutterDocPages(x: { job: Job; lang: DocLang }, db: DB, data: unknown): DocAttachPage[] {
+  if (!moduleActive(db.company, KEY)) return [];
+  const settings = db.company?.modules?.[KEY]?.settings;
+  if (!readUse(settings).appendixInvoice) return [];
+  const ids = jobMeasurements(db, x.job);
+  if (!ids.length) return [];
+  const all = (data as { elements?: unknown } | undefined)?.elements;
+  const els = (Array.isArray(all) ? all : []) as ElementRow[];
+  const method = readRules(settings).corner;
+  const over = toRulesOverride(settings);
+  const t = tFor(x.lang) as Tr;
+  return ids.flatMap((id) => {
+    const d = fromElements(els.filter((e) => e.measurementId === id));
+    if (!d.runs.length) return [];
+    const page = appendixPage(`${KEY}:materials:${id}`, t, computeGutterParts(toMeasurement(d, { method }), over).parts);
+    return page ? [page] : [];
+  });
+}

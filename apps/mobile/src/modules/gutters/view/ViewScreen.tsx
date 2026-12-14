@@ -50,7 +50,8 @@ import { measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
 import { partName, partView, sizeText } from "../prices";
-import { readLenFormat, readRules, toRulesOverride } from "../settings";
+import { readLenFormat, readRules, readUse, toRulesOverride } from "../settings";
+import { appendixIdOf, appendixPage } from "../docAppendix";
 import { LinkSheet } from "../draw/LinkSheet";
 import { dsTotals, measureSpec } from "./spec";
 import { drawingPdfHtml, drawingPdfName } from "./drawingPdf";
@@ -175,9 +176,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           blueprint(drawing, tc, { company: company.name, address: placeText(tc), date: docDay(new Date().toISOString(), company.timezone), rough: m.accuracy !== "tape", fmt }, DP.pageW),
         )
       : undefined;
+    // #4338: the «Materials» appendix — what goes on the house, no prices; the company's setting «in the estimate» (on by default)
+    const appendixFor = (tt: (k: DictKey, p?: Record<string, string | number>) => string) =>
+      readUse(store.db.company?.modules?.gutters?.settings).appendixEstimate ? appendixPage(appendixIdOf(m.id), tt, parts, fmt) ?? null : null;
     // #3027 (spec 70 §4.3): the measurement's own section in the estimate, in the client's language — «Gutters · по замеру 11/26»
     const section = tc("mod.gutters.est.section", { d: docDay(new Date().toISOString(), companyTz) });
-    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}) });
+    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}), appendix: appendixFor(tc) });
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);
