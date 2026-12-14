@@ -484,7 +484,8 @@ export function usePersistentState<T>(
         // not here yet): merged first, so what it wrote is carried, not written over (crossed writes)
         const out = strict ? raw : rebase(k, raw);
         return AsyncStorage.setItem(k, out).then(() => {
-          known.current = { key: k, value: JSON.parse(out), raw: out };
+          // a late write of the old key (the key changed meanwhile) says nothing of the new one
+          if (keyRef.current === k) known.current = { key: k, value: JSON.parse(out), raw: out };
         });
       },
       opts?.immediate ? 0 : 250,
@@ -584,7 +585,9 @@ export function usePersistentState<T>(
           }
         }
         // #4363: the base of a merge with another window's write
-        known.current = { key, value: raw != null && !fresh ? value : undefined, raw: raw ?? null };
+        // nothing there (or unreadable): the base is the start this window holds — its untouched fields never go over
+        // another window's (review 14.12 №3)
+        known.current = { key, value, raw: raw ?? null };
         setState({ key, value, loaded: true });
       })
       .catch(() => {
@@ -639,7 +642,11 @@ export function usePersistentState<T>(
     const base = kn.value;
     const merged = mergeThree(base, JSON.parse(raw), theirs);
     // what is on screen gets the other window's records too (its next write is the same: no event)
-    setState((s) => (s.key !== k || !s.loaded || s.readError || s.forgotten ? s : { key: k, value: mergeThree(base, s.value, theirs) as T, loaded: true }));
+    setState((s) => {
+      if (s.key !== k || !s.loaded || s.readError || s.forgotten) return s;
+      const m = mergeThree(base, s.value, theirs) as T;
+      return { key: k, value: sameContent(m, theirs) ? (theirs as T) : m, loaded: true };
+    });
     return JSON.stringify(sameContent(merged, theirs) ? theirs : merged);
   }
   function parseOk(raw: string): unknown {
@@ -662,7 +669,7 @@ export function usePersistentState<T>(
         if (cur === null) {
           // removed by the other window (a sign-out, a deleted account, a wipe): this window keeps none of it — nothing
           // of the old person is written back from here; its next real change starts from the empty start
-          known.current = { key: k, value: undefined, raw: null };
+          known.current = { key: k, value: initRef.current(), raw: null };
           writer.current!.forgetKeys((x) => x === k);
           setState((s) => (s.key !== k || s.readError ? s : { key: k, value: initRef.current(), loaded: true, forgotten: true }));
           return;
