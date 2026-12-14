@@ -13,7 +13,7 @@
   --print-fs-title:18;
   --print-fs-heading:11;
   --print-fs-body:9.5;
-  --print-fs-small:8;
+  --print-fs-small:9;
   /* Смета — договор CA HIC (#1324, docs/specs/41): ни один текст не мельче 10 pt, раздел — от 10 pt bold,
      статутная фраза (право отказа у подписей) — 12 pt bold (B&P §7159). Вид документа сохраняет свои размеры выше порога. */
   --print-contract-min:10;
@@ -42,6 +42,8 @@
   --print-block-card-radius:4;
   --print-block-sig-gap:24;
   --print-block-sig-line:40;
+  --print-block-sig-date:22;
+  --print-block-tick:10;
   --print-block-foot-reserve:18;
   --print-block-rule-w:1;
 
@@ -49,7 +51,7 @@
   --print-classic-fs-title:18;
   --print-classic-fs-heading:11;
   --print-classic-fs-body:9.5;
-  --print-classic-fs-small:8;
+  --print-classic-fs-small:9;
   --print-classic-row-pad:4;
   --print-classic-head-rule:1;
   --print-classic-brand-band:2;
@@ -61,7 +63,7 @@
   --print-modern-fs-title:20;
   --print-modern-fs-heading:12;
   --print-modern-fs-body:10;
-  --print-modern-fs-small:8;
+  --print-modern-fs-small:9;
   --print-modern-row-pad:6;
   --print-modern-head-rule:0;
   --print-modern-brand-band:6;
@@ -73,7 +75,7 @@
   --print-compact-fs-title:14;
   --print-compact-fs-heading:10;
   --print-compact-fs-body:8.5;
-  --print-compact-fs-small:7.5;
+  --print-compact-fs-small:8;
   --print-compact-row-pad:2;
   --print-compact-head-rule:1;
   --print-compact-brand-band:0;

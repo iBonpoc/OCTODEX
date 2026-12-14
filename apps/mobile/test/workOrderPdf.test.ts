@@ -101,7 +101,7 @@ describe("workOrderData / workOrderHtml (#4260)", () => {
     d.visits = d.visits.map((v) => (v.id === "v1" ? { ...v, checklist: [{ id: "c1", label: "Photos before", done: true }, { id: "c2", label: "Test for leaks", done: false }] } : v));
     const html = workOrderHtml(workOrderData(d, "j1", who(d, "director"))!, company, { lang: "en" });
     // #4295: ticked by pen — as large as the work (#4319: a box column of the document's table)
-    expect(html).toMatch(/<table class="big"><tbody><tr><td class="box">☑<\/td><td>Photos before<\/td><\/tr><tr><td class="box">☐<\/td><td>Test for leaks/);
+    expect(html).toMatch(/<table class="big"><tbody><tr><td class="box"><span class="tick"><svg[^>]*><path[^>]*><\/svg><\/span><\/td><td>Photos before<\/td><\/tr><tr><td class="box"><span class="tick"><\/span><\/td><td>Test for leaks/);
   });
 });
 
@@ -174,7 +174,7 @@ describe("«Наряд» of one visit (#4295)", () => {
     const html = workOrderHtml(w, company, { lang: "en" });
     expect(html).toContain(`<div class="lbl">Job</div><div>Gutters</div>`);
     expect(html).toContain(`<div>Gate code: 1234</div>`); // the gate code on the first block
-    expect(html).toMatch(/<h2>Work to do<\/h2>\s*<table class="big"><thead><tr><th><\/th><th>Item<\/th><th class="r">Qty<\/th><\/tr><\/thead><tbody><tr><td class="box">☐<\/td><td>Install gutter<br><span class="mut">front side<\/span><\/td><td class="r">40 ft<\/td>/);
+    expect(html).toMatch(/<h2>Work to do<\/h2>\s*<table class="big"><thead><tr><th><\/th><th>Item<\/th><th class="r">Qty<\/th><\/tr><\/thead><tbody><tr><td class="box"><span class="tick"><\/span><\/td><td>Install gutter<br><span class="mut">front side<\/span><\/td><td class="r">40 ft<\/td>/);
     expect(html).toMatch(/<h2>Materials<\/h2><table class="big">.*5&quot; K aluminum/s);
     expect(html.indexOf("Install gutter")).toBeLessThan(html.indexOf("<h2>Materials</h2>"));
     expect(html).not.toMatch(/\$\d/);
@@ -185,5 +185,37 @@ describe("«Наряд» of one visit (#4295)", () => {
     const item = d.catalog.find((c) => c.kind === "material")!;
     d.jobLines = [{ id: "jl1", jobId: "j1", position: 0, name: item.name, catalogItemId: item.id, quantity: "2", unitPriceCents: 100, taxable: false, totalCents: 200 }];
     expect(workOrderData(d, "j1", who(d, "director"))!.lines).toEqual([expect.objectContaining({ name: item.name, material: true })]);
+  });
+  it("#4384: the paper — drawn boxes (no ☐ glyph), the date on its own line, the signatures kept with the last section, the client's phone not broken", () => {
+    const w = {
+      title: "Gutters", address: "1 Main St", gateLater: false, notes: ["Park on the street"], crew: [],
+      contact: { name: "Kim", phone: "555-0142" },
+      checklist: [{ label: "Photos before", done: true }],
+      lines: [{ name: "Install gutter", qty: "40", unit: "ft" }],
+    };
+    const html = workOrderHtml(w, company, { lang: "en" });
+    expect(html).not.toMatch(/[☐☑]/);
+    expect(html).toContain('<span class="tick">');
+    expect(html).toContain('<div class="dateline"><span class="mut">Date:</span></div>');
+    expect(html.match(/class="dateline"/g)).toHaveLength(2); // the crew's and the client's, each its own line
+    // the last section (the notes) and the signatures are in one keep-together block
+    expect(html).toMatch(/<div class="keep"><h2>Notes<\/h2><p class="note">Park on the street<\/p>\s*<div class="sigs">/);
+    // without notes the checklist goes with the signatures
+    expect(workOrderHtml({ ...w, notes: [] }, company, { lang: "en" })).toMatch(/<div class="keep"><div class="keep"><h2>Checklist<\/h2>.*<div class="sigs">/s);
+    // with notes the checklist is its own keep block (a heading and one item are never left alone on a page)
+    expect(html).toMatch(/<div class="keep"><h2>Checklist<\/h2>\s*<table class="big">.*<\/table><\/div>/s);
+    expect(html).toContain("555\u20110142"); // a non-breaking hyphen: «555-/0142» is not torn
+  });
+  it("#4384: an estimate line of the «material» group is a thing to bring, not work", () => {
+    const d = seed();
+    const est = d.estimates[0]!;
+    d.jobs.find((j) => j.id === "j1")!.estimateId = est.id;
+    d.jobLines = [];
+    const base = est.lines![0]!;
+    est.lines = [{ ...base, name: "Hangers", optional: false }, { ...base, name: "Install", optional: false }];
+    est.doc = { ...(est.doc ?? ({} as never)), options: [{ id: "o1", name: "A", lines: [{ name: "Hangers", group: "material" }, { name: "Install", group: "labor" }] }] } as never;
+    const lines = workOrderData(d, "j1", who(d, "director"))!.lines;
+    expect(lines.find((l) => l.name === "Hangers")?.material).toBe(true);
+    expect(lines.find((l) => l.name === "Install")?.material).toBeUndefined();
   });
 });

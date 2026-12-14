@@ -113,6 +113,10 @@ ${contract ? `h2 { font-weight: 700; }
 .sig { flex: 1; }
 .sig .line { border-bottom: ${B.ruleW}px solid ${P.ink}; height: ${B.sigLinePt}pt; display: flex; align-items: flex-end; }
 .sig .line svg { height: 100%; width: auto; }
+.sig .dateline { border-bottom: ${B.ruleW}px solid ${P.ink}; height: ${B.sigDatePt}pt; display: flex; align-items: flex-end; margin-top: ${B.titleGapPt}pt; }
+.keep { break-inside: avoid; page-break-inside: avoid; }
+.tick { display: inline-block; box-sizing: border-box; width: ${B.tickPt}pt; height: ${B.tickPt}pt; border: ${B.ruleW}px solid ${P.ink}; vertical-align: middle; }
+.tick svg { display: block; width: 100%; height: 100%; }
 .record td { font-size: ${fs.small}pt; }
 .big td { font-size: ${fs.heading}pt; }
 .big td .mut { font-size: ${fs.small}pt; }

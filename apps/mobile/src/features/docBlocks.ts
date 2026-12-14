@@ -34,6 +34,11 @@ export interface DocRow {
   sub?: string;
   kind?: "grp" | "d1" | "opt" | "opt d1" | "subt";
 }
+/** #4384: the box to tick is DRAWN (a frame `print.block.tickPt`), not a font glyph — the glyph came out as a different size in every font and
+ *  was cut on some printers; a ticked one has the check mark drawn in it. */
+const tick = (on: boolean): string =>
+  `<span class="tick">${on ? `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5.5 4 8 8.5 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>` : ""}</span>`;
+
 /** The table of lines. `right` — how many last columns are numbers (right-aligned); the head repeats on every page; `big` — the
  *  paper's main text one step larger (the work order's lines and checklist, ticked by pen — #4295). */
 export function docTable({ head, rows, right = 0, big }: { head?: string[]; rows: DocRow[]; right?: number; big?: boolean }): string {
@@ -50,7 +55,7 @@ export function docTable({ head, rows, right = 0, big }: { head?: string[]; rows
       // the sub-line goes under the first column that has words (not a check box)
       const main = r.cells.findIndex((c) => c.length > 1);
       const cell = (c: string, i: number) => `${esc(c)}${r.sub && i === main ? `<br><span class="mut">${esc(r.sub)}</span>` : ""}`;
-      return `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map((c, i) => `<td${box(c) ? ` class="box"` : cls(i)}>${cell(c, i)}</td>`).join("")}</tr>`;
+      return `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map((c, i) => (box(c) ? `<td class="box">${tick(c === "☑")}</td>` : `<td${cls(i)}>${cell(c, i)}</td>`)).join("")}</tr>`;
     })
     .join("");
   return `<table${big ? ` class="big"` : ""}>${th}<tbody>${tr}</tbody></table>`;
@@ -82,19 +87,24 @@ export function docNote(title: string | undefined, text: string | undefined): st
   return `${title ? docSection(title) : ""}<p class="note">${esc(text.trim())}</p>`;
 }
 
+/** #4384: blocks that stay on one page together — the last section and the signatures (the signatures never stand alone on a page) */
+export const docKeep = (...blocks: string[]): string => `<div class="keep">${blocks.join("\n")}</div>`;
+
 /** Signatures side by side, never split across pages: a line (with the signature on it, once signed), the label, the name and date under it. */
 export interface DocSig {
   label: string;
   /** the signature drawn: markup from `signatureSvg` (built from the stored path, no outside text in it) */
   svg?: string;
   under?: (string | undefined)[];
+  /** #4384: the date's OWN line — its word at the line's left, room to write above it (the work order's «Date:») */
+  date?: string;
 }
 export function docSigs(sigs: DocSig[]): string {
   if (!sigs.length) return "";
   return `<div class="sigs">${sigs
     .map((s) => {
       const under = (s.under ?? []).filter((u): u is string => !!u);
-      return `<div class="sig"><div class="line">${s.svg ?? ""}</div><div class="mut">${esc(s.label)}</div>${under.map((u) => `<div class="mut">${esc(u)}</div>`).join("")}</div>`;
+      return `<div class="sig"><div class="line">${s.svg ?? ""}</div><div class="mut">${esc(s.label)}</div>${under.map((u) => `<div class="mut">${esc(u)}</div>`).join("")}${s.date ? `<div class="dateline"><span class="mut">${esc(s.date)}</span></div>` : ""}</div>`;
     })
     .join("")}</div>`;
 }
