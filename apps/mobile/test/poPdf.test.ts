@@ -51,4 +51,26 @@ describe("unit:poPdf", () => {
     expect(html).toContain("Will call (pickup)");
     expect(html).not.toContain("12 Oak St");
   });
+  it("#4319 PR-5: на блоках — карточки, таблица, итог; деньги те же, что до перехода; текст экранируется", () => {
+    const d = db();
+    const o = order({ printPrices: true, revision: 2, note: "Call <first>" });
+    o.lines[0] = { ...o.lines[0]!, note: "galvanized" };
+    const html = poHtml(d, o, companyForPortal(d, "Test Co"), { lang: "en" });
+    const sums = (html.replace(/<style[\s\S]*?<\/style>/g, "").match(/\$[\d,]+\.\d\d/g) ?? []).sort();
+    expect(sums).toEqual(["$18.50", "$3.33", "$37.00", "$42.00", "$5.00"]);
+    expect(html).toContain(`class="cards"`);
+    expect(html).toContain(`class="sums"`);
+    expect(html).toContain("Revision 2");
+    expect(html).toContain(`Hanger (test)<br><span class="mut">galvanized</span>`);
+    expect(html).toContain("2 box");
+    expect(html).toContain("Call &lt;first&gt;");
+    expect(html).not.toContain("<first>");
+  });
+  it("самовывоз: карточка «Will call» с названием нашей компании, адреса доставки нет", () => {
+    const d = db();
+    const html = poHtml(d, order({ fulfillment: "pickup" }), companyForPortal(d, "Test Co"), { lang: "en" });
+    expect(html).toContain(`class="cards"`);
+    expect(html).toContain("Will call (pickup)");
+    expect(html).not.toContain("Deliver to");
+  });
 });

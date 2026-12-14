@@ -32,6 +32,8 @@ export interface DocRow {
   cells: string[];
   /** a quieter line under the row's main text (a line's description) */
   sub?: string;
+  /** the column the sub-line goes under (default: the first column with words) */
+  subAt?: number;
   kind?: "grp" | "d1" | "opt" | "opt d1" | "subt";
 }
 /** #4384: the box to tick is DRAWN (a frame `print.block.tickPt`), not a font glyph — the glyph came out as a different size in every font and
@@ -53,7 +55,7 @@ export function docTable({ head, rows, right = 0, big }: { head?: string[]; rows
       // a group's heading spans the whole row
       if (r.kind === "grp" && r.cells.length === 1) return `<tr class="grp"><td colspan="${cols}">${esc(r.cells[0]!)}</td></tr>`;
       // the sub-line goes under the first column that has words (not a check box)
-      const main = r.cells.findIndex((c) => c.length > 1);
+      const main = r.subAt ?? r.cells.findIndex((c) => c.length > 1);
       const cell = (c: string, i: number) => `${esc(c)}${r.sub && i === main ? `<br><span class="mut">${esc(r.sub)}</span>` : ""}`;
       return `<tr${r.kind ? ` class="${r.kind}"` : ""}>${r.cells.map((c, i) => (box(c) ? `<td class="box">${tick(c === "☑")}</td>` : `<td${cls(i)}>${cell(c, i)}</td>`)).join("")}</tr>`;
     })
