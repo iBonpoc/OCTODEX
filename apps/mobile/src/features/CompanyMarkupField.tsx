@@ -33,7 +33,7 @@ export function MarkupTitle({ title, to, toLabel, testID }: { title: string; to?
  * The markup field: empty when no number is chosen (null), a percent otherwise. `onChange(null)` — emptied or not a
  * percent yet; `onBad` — the text is not a percent (the caller's «Сохранить» waits).
  */
-export function MarkupInput({ bps, onChange, label, testID, onBad }: { bps: number | null; onChange: (b: number | null) => void; label: string; testID?: string; onBad?: (bad: boolean) => void }) {
+export function MarkupInput({ bps, onChange, label, testID, onBad, error }: { bps: number | null; onChange: (b: number | null) => void; label: string; testID?: string; onBad?: (bad: boolean) => void; error?: string }) {
   const { t } = useI18n();
   const [text, setText] = useState(bps === null ? "" : formatBps(bps));
   const [bad, setBad] = useState(false);
@@ -52,7 +52,7 @@ export function MarkupInput({ bps, onChange, label, testID, onBad }: { bps: numb
       placeholder=""
       suffix="%"
       testID={testID}
-      error={bad ? t("num.bad.percent") : undefined}
+      error={bad ? t("num.bad.percent") : error}
       onChangeText={(v) => {
         setText(v);
         const r = readMarkup(v);
