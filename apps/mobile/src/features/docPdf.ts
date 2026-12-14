@@ -117,7 +117,13 @@ ${contract ? `h2 { font-weight: 700; }
 .big td { font-size: ${fs.heading}pt; }
 .big td .mut { font-size: ${fs.small}pt; }
 .foot { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; color: ${P.mut}; font-size: ${fs.small}pt; }
-.page { padding-bottom: ${B.footReservePt}pt; }`;
+/* #4352: the page's own frame — a table whose footer row repeats on every page (Chromium and WebKit), an empty room as tall
+   as the fixed footer line, so the last row of a page never lies under «kind · number · company» */
+.frame { width: 100%; }
+.frame > tbody > tr, .frame > tfoot > tr { break-inside: auto; page-break-inside: auto; }
+.frame > tbody > tr > td, .frame > tfoot > tr > td { padding: 0; border: 0; }
+.frame > tfoot { display: table-footer-group; }
+.room { height: ${B.footReservePt}pt; }`;
 }
 
 /** One page shell for every client document: header (logo, company, licenses), body, repeated footer. */
@@ -148,11 +154,13 @@ export function docPage({ title, meta, footer, company: c, body, opts, contract 
 <style>
 ${docCss(s, fs, contract)}
 </style></head><body>
+<table class="frame"><tfoot><tr><td><div class="room"></div></td></tr></tfoot><tbody><tr><td>
 <div class="page">
 <div class="head">${who}${what}</div>
 ${s.brandBandPt && brand ? `<div class="band" style="background: ${brand}"></div>` : ""}
 ${body}
 </div>
+</td></tr></tbody></table>
 <div class="foot">${esc(footer)}</div>
 </body></html>`;
 }
