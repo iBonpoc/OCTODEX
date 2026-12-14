@@ -62,7 +62,7 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
         const qty = shownQtyUnit(l.quantity, l.unit);
         const price = `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
         const sum = `${out ? "+ " : ""}${money(tot.lineTotals[i] ?? 0)}`;
-        return { cells: unit ? [name, qty, price, sum] : [name, qty, sum], sub: l.description || undefined, kind: out ? "opt" : depth ? "d1" : undefined };
+        return { cells: unit ? [name, qty, price, sum] : [name, qty, sum], sub: l.description || undefined, kind: out ? (depth ? "opt d1" : "opt") : depth ? "d1" : undefined };
       };
       // sections (when the option has them) with their lines, subsections and subtotals, then «Other items»; else the lines by kind.
       // Every word a person typed is escaped by the blocks; the dictionary's words are the client's language.

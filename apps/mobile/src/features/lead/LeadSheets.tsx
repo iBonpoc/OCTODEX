@@ -233,7 +233,8 @@ const MISSING_KEYS: Record<MissingItem, DictKey> = {
   phone: "lead.missing.phone", email: "lead.missing.email", address: "lead.missing.address", zip: "lead.missing.zip", request: "lead.missing.request",
 };
 /** What the lead still needs for an estimate (Р8) — each item opens the sheet that fills it. */
-export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | "address" | "request") => void }) {
+/** `item` — what was pressed: «＋ Email» opens the people sheet on a new email, not on the phone (#4369) */
+export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | "address" | "request", item: MissingItem) => void }) {
   const { t } = useI18n();
   const missing = missingForEstimate(l);
   if (!missing.length || !isOpenLead(l)) return null;
@@ -245,7 +246,7 @@ export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | 
       <View testID="lead-missing">
         {missing.map((m) => (
           <View key={m} testID={`lead-missing-${m}`}>
-            <ActionRow label={t(MISSING_KEYS[m])} icon="plusCircle" onPress={() => onAdd(sheetOf(m))} />
+            <ActionRow label={t(MISSING_KEYS[m])} icon="plusCircle" onPress={() => onAdd(sheetOf(m), m)} />
           </View>
         ))}
       </View>

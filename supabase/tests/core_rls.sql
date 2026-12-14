@@ -3495,10 +3495,16 @@ insert into public.activities (id, company_id, subject_type, subject_id, kind, d
   ('a4500000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000002',
    '{"invoiceId": "14500000-0000-4000-8000-000000000001", "reminder": "1"}');
 select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'c4500000-0000-4000-8000-000000000001' and meta ->> 'reminder' = '1'$q$) = 1, 'the office logs a reminder');
+-- #2802: «Напомнить» of a sent estimate — the same event, linked to the estimate by meta (op estimate.remind; no migration)
+insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, actor_id, meta) values
+  ('a4500000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'email', 'out', 'a0000000-0000-0000-0000-000000000002',
+   '{"estimateId": "e4500000-0000-4000-8000-000000000001", "reminder": "1"}');
+select tst.ok(tst.cnt($q$select 1 from public.activities where meta ->> 'estimateId' = 'e4500000-0000-4000-8000-000000000001' and meta ->> 'reminder' = '1'$q$) = 1, 'the office logs an estimate reminder');
 -- the tech: not his payments, no reminders
 :as_tech_a
 select tst.ok(tst.cnt($q$select 1 from public.payments where invoice_id = '14500000-0000-4000-8000-000000000001'$q$) = 0, 'the tech does not read payments he did not take');
 select tst.fails($q$insert into public.activities (company_id, subject_type, subject_id, kind, direction, actor_id, meta) values ('ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000003', '{"invoiceId": "14500000-0000-4000-8000-000000000001", "reminder": "1"}')$q$, 'the tech does not send reminders');
+select tst.fails($q$insert into public.activities (company_id, subject_type, subject_id, kind, direction, actor_id, meta) values ('ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000003', '{"estimateId": "e4500000-0000-4000-8000-000000000001", "reminder": "1"}')$q$, 'the tech does not log estimate reminders');
 -- another company
 :as_owner_b
 select tst.ok(tst.cnt($q$select 1 from public.payments where company_id = 'ca000000-0000-0000-0000-000000000000'$q$) = 0, 'another company does not read our payments');
@@ -23561,5 +23567,139 @@ select tst.ok(exists (select 1 from pg_trigger t join pg_class c on c.oid = t.tg
 select tst.ok((select relforcerowsecurity from pg_class where relname = 'company_cost_settings'), 'T665 FORCE RLS on the new table');
 rollback;
 \echo 'T650-T665 the company''s markup ok'
+
+-- T666–T675 (#4353, К1): an old build's stale card with an EARLIER company number keeps the item «as the company». T666 red
+-- before 20261118060000 (t14 dropped the flag: the item became «own 15 %»).
+begin;
+:as_office_a
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents) values
+  ('26660000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T666 coil', 'ft', 0),
+  ('26660000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T666 hanger', 'ea', 0);
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps) values
+  ('26660000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0),
+  ('26660000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0);
+select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000e1', '26660000-0000-4000-8000-0000000000e2']::uuid[], true);
+-- the owner changes the number 15 % → 18 %: both follow
+:as_owner_a
+insert into public.company_cost_settings (company_id, material_markup_bps) values ('ca000000-0000-0000-0000-000000000000', 1800);
+-- T666: the old build's card queued at 15 % arrives now: an echo — «as the company» stays, at 18 %
+:as_office_a
+update public.catalog_item_costs set unit_cost_cents = 1000, vendor_tax_bps = 0, markup_bps = 1500 where item_id = '26660000-0000-4000-8000-0000000000e1';
+select tst.ok((select markup_from_company and markup_bps = 1800 from public.catalog_item_costs where item_id = '26660000-0000-4000-8000-0000000000e1')
+          and (select unit_price_cents from public.catalog_items where id = '26660000-0000-4000-8000-0000000000e1') = 1180,
+  'T666 a stale card with the earlier 15 %: still «as the company», $11.80 at 18 %');
+-- T667: another number is still the writer's own markup
+update public.catalog_item_costs set markup_bps = 3000 where item_id = '26660000-0000-4000-8000-0000000000e2';
+select tst.ok((select not markup_from_company and markup_bps = 3000 from public.catalog_item_costs where item_id = '26660000-0000-4000-8000-0000000000e2')
+          and (select unit_price_cents from public.catalog_items where id = '26660000-0000-4000-8000-0000000000e2') = 1300,
+  'T667 an own 30 % (never a company number): «own», $13.00');
+-- T668: the first row remembers the default; each change puts the old number first, once, never the new one
+:as_super
+select tst.ok((select previous_bps = array[1500] from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T668 a first row of 18 %: the earlier number is the default 15 %');
+:as_owner_a
+update public.company_cost_settings set material_markup_bps = 2000 where company_id = 'ca000000-0000-0000-0000-000000000000';
+update public.company_cost_settings set material_markup_bps = 1800 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_super
+select tst.ok((select previous_bps = array[2000, 1500] from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T668 15 → 18 → 20 → 18 %: earlier {20, 15}, newest first, the current one not in it');
+-- T669: an update that keeps the number keeps the list
+:as_owner_a
+update public.company_cost_settings set material_markup_bps = 1800 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_super
+select tst.ok((select previous_bps = array[2000, 1500] from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T669 the same number again: the list as it was');
+-- T670: at most 10 earlier numbers
+:as_owner_a
+do $$ begin for i in 1..12 loop
+  update public.company_cost_settings set material_markup_bps = 3000 + i * 100 where company_id = 'ca000000-0000-0000-0000-000000000000';
+end loop; end $$;
+:as_super
+select tst.ok((select cardinality(previous_bps) = 10 and previous_bps[1] = 4100 from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T670 twelve changes: the 10 newest earlier numbers are kept');
+-- past t13 (it keeps the list on an update without a number change): the table's own check
+set local session_replication_role = replica;
+select tst.fails_like($q$update public.company_cost_settings set previous_bps = array[1,2,3,4,5,6,7,8,9,10,11] where company_id = 'ca000000-0000-0000-0000-000000000000'$q$,
+  '%company_cost_settings_previous_bps_check%', 'T670 the table holds no more than 10');
+set local session_replication_role = origin;
+-- T671: the list is the server's: the app writes neither it nor a first row with it
+:as_owner_a
+select tst.fails_like($q$update public.company_cost_settings set previous_bps = array[2500] where company_id = 'ca000000-0000-0000-0000-000000000000'$q$,
+  'permission denied%', 'T671 the owner does not write the earlier numbers');
+:as_owner_b
+select tst.fails_like($q$insert into public.company_cost_settings (company_id, material_markup_bps, previous_bps) values ('cb000000-0000-0000-0000-000000000000', 1500, array[2500])$q$,
+  'permission denied%', 'T671 …nor sends them with a first row');
+-- T672: who does not see our costs does not read them; another company does not either
+:as_sales_a
+select tst.ok((select count(*) from public.company_cost_settings) = 0, 'T672 sales do not read the earlier numbers');
+:as_owner_b
+select tst.ok((select count(*) from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 0, 'T672 another company does not read them');
+-- T673: a price group's spread is never an echo — the new build's «own 15 %» on one item of a group (company 18 %, earlier
+-- 15 %): its neighbour «as the company» takes the same 15 %, own, one price for the group (code review of #4353)
+:as_office_a
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
+  ('26660000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T673 elbow A', 'ea', 0, '{"priceGroup": "T673"}'),
+  ('26660000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T673 elbow B', 'ea', 0, '{"priceGroup": "T673"}');
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps) values
+  ('26660000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0),
+  ('26660000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0);
+:as_owner_a
+-- 15 % then 18 %: 15 % is the newest earlier number (T670 pushed it out of the list)
+update public.company_cost_settings set material_markup_bps = 1500 where company_id = 'ca000000-0000-0000-0000-000000000000';
+update public.company_cost_settings set material_markup_bps = 1800 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_office_a
+select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000f1', '26660000-0000-4000-8000-0000000000f2']::uuid[], true);
+:as_super
+select tst.ok((select previous_bps[1] = 1500 from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T673 (the case set up: 15 % is an earlier number)');
+:as_office_a
+select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000f1']::uuid[], false, 1500);
+select tst.ok((select not markup_from_company and markup_bps = 1500 from public.catalog_item_costs where item_id = '26660000-0000-4000-8000-0000000000f2')
+          and (select count(distinct unit_price_cents) = 1 and min(unit_price_cents) = 1150 from public.catalog_items
+                where id in ('26660000-0000-4000-8000-0000000000f1', '26660000-0000-4000-8000-0000000000f2')),
+  'T673 the group spreads «own 15 %»: the neighbour is own 15 % too, both $11.50 — never left «as the company» at 18 %');
+-- T674: a first row at the default remembers nothing (nothing earlier than 15 %)
+:as_owner_b
+insert into public.company_cost_settings (company_id, material_markup_bps) values ('cb000000-0000-0000-0000-000000000000', 1500);
+:as_super
+select tst.ok((select previous_bps = '{}' from public.company_cost_settings where company_id = 'cb000000-0000-0000-0000-000000000000'),
+  'T674 a first row of 15 %: no earlier numbers');
+-- T675: rule 18 — the new functions are nobody's
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_company_markup_previous()', 'execute')
+          and not has_function_privilege('anon', 'app.tg_company_markup_previous()', 'execute')
+          and not has_function_privilege('authenticated', 'app.company_markup_previous(uuid)', 'execute')
+          and not has_function_privilege('anon', 'app.company_markup_previous(uuid)', 'execute')
+          and not has_column_privilege('authenticated', 'public.company_cost_settings', 'previous_bps', 'update')
+          and not has_column_privilege('authenticated', 'public.company_cost_settings', 'previous_bps', 'insert'),
+  'T675 rule 18: the trigger and the reader are the server''s, the column is not the app''s to write');
+rollback;
+\echo 'T666-T675 an earlier company number is an echo ok'
+
+-- ---- #4368: a lead without a source (20261118070000) -------------------------------------------------------------------
+begin;
+-- T680: the office saves a lead with no source (the app no longer guesses one)
+:as_office_a
+insert into public.leads (id, company_id, source_id, contact_name, phone) values
+  ('26800000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, 'T680 no source', '+13235554368');
+:as_super
+select tst.ok((select source_id is null from public.leads where id = '26800000-0000-4000-8000-000000000001'),
+  'T680 a lead is saved without a source');
+-- T681: the source is given later — the company's own one is taken
+:as_office_a
+update public.leads set source_id = '1a000000-0000-0000-0000-000000000001' where id = '26800000-0000-4000-8000-000000000001';
+:as_super
+select tst.ok((select source_id = '1a000000-0000-0000-0000-000000000001' from public.leads where id = '26800000-0000-4000-8000-000000000001'),
+  'T681 «Указать» later: the source is set');
+-- T682: another company's source is still refused (the foreign key stays)
+:as_office_a
+select tst.fails($$update public.leads set source_id = '1b000000-0000-0000-0000-000000000001' where id = '26800000-0000-4000-8000-000000000001'$$,
+  'T682 another company''s source is refused');
+-- T683: company B does not see A's lead without a source (RLS as for any lead)
+:as_owner_b
+select tst.ok(tst.cnt($$select 1 from public.leads where id = '26800000-0000-4000-8000-000000000001'$$) = 0,
+  'T683 the lead without a source is not another company''s to see');
+:as_super
+rollback;
+\echo 'T680-T683 a lead without a source ok'
 
 \echo 'ALL TESTS PASSED'

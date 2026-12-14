@@ -205,7 +205,7 @@ export function missingForEstimate(l: Lead): MissingItem[] {
   if (phoneKey(l.phone).length !== 10) out.push("phone");
   if (!l.email?.trim()) out.push("email");
   if (!l.address?.trim()) out.push("address");
-  if (!/^\d{5}$/.test((l.zip ?? "").trim())) out.push("zip");
+  if (zipBad(l.zip) || !l.zip?.trim()) out.push("zip"); // ZIP+4 counts too (formatZip types it; #4369)
   if (!(l.service?.trim() || l.serviceItemId || l.message?.trim())) out.push("request");
   return out;
 }
@@ -329,3 +329,6 @@ export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = "")
 export function leadReplyDraft(db: DB, leadId: string): string {
   return tFor(docLanguageFor(db, { leadId }))("inbox.autoReply");
 }
+
+/** #4369: a ZIP is optional; typed — 5 digits (ZIP+4 «91103-1234» too) */
+export const zipBad = (v: string | undefined) => !!v?.trim() && !/^\d{5}(-\d{4})?$/.test(v.trim());

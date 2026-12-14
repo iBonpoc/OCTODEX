@@ -29,10 +29,14 @@ exports.run = async (h) => {
   await tid("lead-interest-hot").click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.name === "Tom Becker")?.interest === "hot", null, { timeout: 5000 });
 
-  // the estimate first: it makes the prospect client + property (S3)
+  // the estimate first: its save makes the prospect client + property (S3); opening the builder makes nothing (#1112)
   await objSection(p, "lead-screen", "estimates");
   await tid("lead-new-estimate").click();
   await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
+  await p.getByTestId("est-add-new").locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect(!(await lead("Tom Becker")).customerId, "#1112: opening the builder made no client");
+  await require("../estimateLine.cjs").addCustom(h, "Gutter cleaning", "250");
+  await p.getByTestId("ue-save").locator("visible=true").first().click();
   await p.waitForFunction(() => { const l = JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.name === "Tom Becker"); return !!l?.customerId && !!l?.propertyId; }, null, { timeout: 5000 });
   tom = await lead("Tom Becker");
   const clients0 = (await h.db()).customers.length;

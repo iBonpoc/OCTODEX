@@ -3,7 +3,7 @@ import { AGING_BUCKETS, type AgingBucket, type CentsTotal } from "@octo/estimati
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
 import { asPaymentPeriod, PAYMENT_PERIODS, type PaymentPeriod } from "@/features/moneyLists";
-import { asReport, canExportCsv, canSeeReports, categoryReport, collectedReport, NO_CATEGORY, csvMoney, owedReport, REPEAT, salesReport, sourcesReport, toCsv, UNKNOWN, type ReportId, REPORT_TITLE } from "@/features/reports";
+import { asReport, canExportCsv, canSeeReports, categoryReport, collectedReport, NO_CATEGORY, csvMoney, owedReport, NO_SOURCE, REPEAT, salesReport, sourcesReport, toCsv, UNKNOWN, type ReportId, REPORT_TITLE } from "@/features/reports";
 import { shareCsv } from "@/features/csvShare";
 import { useDevice } from "@/theme/ThemeProvider";
 import { Button } from "@/ui/controls";
@@ -36,7 +36,7 @@ export default function Report() {
   const p = asPaymentPeriod(pParam);
   const custName = (cid: string) => db.customers.find((c) => c.id === cid)?.name ?? "—";
   const personName = (k: string) => (k === UNKNOWN ? t("rpt.unknownPerson") : (memberName(db, k, t) ?? "—"));
-  const sourceName = (k: string) => (k === REPEAT ? t("rpt.repeat") : (db.sources.find((s) => s.id === k)?.name ?? "—"));
+  const sourceName = (k: string) => (k === REPEAT ? t("rpt.repeat") : k === NO_SOURCE ? t("lead4368.noSourceShort") : (db.sources.find((s) => s.id === k)?.name ?? "—"));
   const method = (k: string) => t(`pay.${k}` as DictKey);
   const csvBtn = (rows: (string | number)[][], header: string[]) =>
     canExportCsv(db, role) ? (

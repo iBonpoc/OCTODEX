@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { computeGutterParts, type MeasurementInput } from "@octo/estimating-engine";
 import { draftsForJob } from "../src/features/purchaseOrders";
 import { linesFromParts } from "../src/modules/gutters/estimate";
-import { materialRows, missingItems, partName } from "../src/modules/gutters/prices";
+import { matchKey, materialRows, missingItems, partName } from "../src/modules/gutters/prices";
 import { purchaseLinesOf } from "../src/modules/gutters/purchase";
 import { sampleJob } from "../src/modules/gutters/prices";
 import { toRulesOverride } from "../src/modules/gutters/settings";
@@ -116,5 +116,51 @@ describe("#4301: the supplier order's gutter lines", () => {
     const gutter = est.find((l) => l.catalogItemId && itemOf(l.catalogItemId).attributes?.part === "gutter")!;
     expect(Number(gutter.quantity)).toBe(56); // 34′ + 22′ as drawn
     expect(est.some((l) => /^Coil /.test(l.name))).toBe(false);
+  });
+});
+
+// #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку; кто-то покупает готовый»; the leader: the estimate the same in
+// both ways, only the supplier's order changes)
+describe("#4305: a splash guard made of the coil — the supplier's order only", () => {
+  const withSplash = (): MeasurementInput => {
+    const s = sampleJob(undefined);
+    return { ...s, corners: s.corners.map((c) => (c.kind === "in" ? { ...c, splashGuard: true } : c)) } as MeasurementInput;
+  };
+  // the price list with the splash guard's item too (as «Создать позиции сразу» makes it for such a job)
+  const cat = missingItems("co-4305", partsOf(withSplash(), { rules: { splashCoil: false } }).filter((p) => p.kind !== "labor" && p.use !== "purchase").map((p) => ({ key: matchKey(p), part: p })), [], name);
+  const sgItem = cat.find((c) => c.attributes?.part === "splash_guard")!;
+  const coilPart = (parts: ReturnType<typeof partsOf>) => parts.find((p) => p.key.startsWith("coil."))!;
+  const est = (parts: ReturnType<typeof partsOf>) => linesFromParts(parts, cat, name, () => "x").map((l) => [l.name, l.quantity, l.unit, l.catalogItemId, l.unitPriceCents]);
+
+  it("the price list has the splash guard's item", () => expect(sgItem).toBeTruthy());
+
+  it("С7: the client's estimate lines are the same «из катушки» and «покупной» — the splash guard one piece with its price", () => {
+    const m = withSplash();
+    const coil = partsOf(m, { rules: { splashCoil: true } });
+    const bought = partsOf(m, { rules: { splashCoil: false } });
+    expect(est(coil)).toEqual(est(bought));
+    expect(linesFromParts(coil, cat, name, () => "x").find((l) => l.catalogItemId === sgItem.id)?.quantity).toBe("1");
+  });
+
+  it("С8: «из катушки» (the default, 2′ 6″): +30″ to the coil of its stock; the splash guard's line leaves the order", () => {
+    const m = withSplash();
+    const coil = partsOf(m); // the module's default: from the coil, 30″
+    const c = coilPart(coil);
+    const b = c.coilBreakdown!;
+    expect(b.splashIn).toBe(30);
+    expect(Number(c.qty)).toBe(Math.ceil((b.drawnIn + b.cornersIn + b.wasteIn + 30) / 12));
+    const lines = purchaseLinesOf(coil, m, cat, 30);
+    expect(lines.find((l) => l.catalogItemId === sgItem.id)?.qty).toBe("0");
+    expect(lines.find((l) => /^Coil /.test(l.note ?? ""))!.note).toContain("splash guards 1 × 2′ 6″");
+  });
+
+  it("С9: «покупной» — the coil as without a splash guard; the splash guard stays the estimate's piece in the order", () => {
+    const m = withSplash();
+    const bought = partsOf(m, { rules: { splashCoil: false } });
+    const none = partsOf({ ...m, corners: m.corners.map((c) => ({ ...c, splashGuard: false })) } as MeasurementInput, { rules: { splashCoil: false } });
+    expect(coilPart(bought).qty).toBe(coilPart(none).qty);
+    const lines = purchaseLinesOf(bought, m, cat, 0);
+    expect(lines.some((l) => l.catalogItemId === sgItem.id)).toBe(false); // the core keeps the estimate's 1
+    expect(lines.find((l) => /^Coil /.test(l.note ?? ""))!.note).not.toContain("splash");
   });
 });

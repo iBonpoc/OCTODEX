@@ -208,8 +208,9 @@ export default function VisitScreen() {
   };
   const makeEstimate = () => {
     if (v.leadId) {
-      const target = store.leadEstimateTarget(v.leadId);
-      if (target) return router.push(`/estimate/new?customerId=${target.customerId}&propertyId=${target.propertyId}&leadId=${v.leadId}`);
+      // #1112: nothing is made by opening the builder — a lead without a client gets one when the estimate is saved
+      const plan = store.leadEstimatePlan(v.leadId);
+      if (plan) return router.push(plan.pending ? `/estimate/new?leadId=${v.leadId}` : `/estimate/new?customerId=${plan.customerId}&propertyId=${plan.propertyId}&leadId=${v.leadId}`);
     } else if (customer && property) return router.push(`/estimate/new?customerId=${customer.id}&propertyId=${property.id}`);
     // nothing to tie the estimate to: say so instead of a silent button
     router.push("/estimate/new");

@@ -8,7 +8,7 @@
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
-const RU = { handyman: "Хендимен", plumbing: "Сантехника", electrical: "Электрика", painting: "Покраска", cleaning: "Уборка", flooring: "Полы", roofing: "Кровля", gutters: "Водостоки", landscaping: "Ландшафт", fencing: "Заборы" };
+const RU = { handyman: "Хендимен", plumbing: "Сантехника", electrical: "Электрика", painting: "Покраска", cleaning: "Уборка", flooring: "Полы", roofing: "Кровля", gutters: "Gutters", landscaping: "Ландшафт", fencing: "Заборы" };
 
 exports.run = async (h) => {
   const p = h.page;

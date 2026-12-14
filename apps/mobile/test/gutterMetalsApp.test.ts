@@ -58,7 +58,8 @@ describe("версия 6: черновик меди получает «Расч�
     runs: [{ id: "r1", a: [0, 0], b: [240, 0], attrs: { profile: "k", size: "6", material, ...(material === "copper" ? {} : { color: "white" }), story: 1, mount: "fascia", hanger: "hidden" } }],
     downspouts: [],
   });
-  const dbOf = (d: Drawing) => ({ moduleData: { gutters: { measurements: [{ id: M, label: null, status: "ready", propertyId: null, leadId: "l" }], elements: toElements(d, M) } } }) as unknown as Partial<DB>;
+  // #4334: the company counts the joints as the engine's default (rivets, for the order) — this test is of the version 6 change alone
+  const dbOf = (d: Drawing) => ({ company: { modules: { gutters: { enabled: true, settings: { use: { dsJoin: "rivet", joinInEstimate: false } } } } }, moduleData: { gutters: { measurements: [{ id: M, label: null, status: "ready", propertyId: null, leadId: "l" }], elements: toElements(d, M) } } }) as unknown as Partial<DB>;
   /** the estimate's lines as version 5 wrote them: copper had solder (lb) and flux, no kit and no soldering work */
   const v5Lines = (d: Drawing): ModuleLine[] => {
     const now = computeGutterParts(toMeasurement(d, { method: "cut" })).parts;

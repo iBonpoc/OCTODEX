@@ -10,7 +10,7 @@ import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder } from "@octo/estimating-engine";
-import { CATALOG_MARKUP_MAX_BPS } from "@octo/estimating-engine";
+import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
@@ -110,6 +110,7 @@ import {
   type EstimateApproval,
   type EstimateDoc,
   type Expense,
+  type Customer,
   type Lead,
   type LostReason,
   type Note,
@@ -230,6 +231,10 @@ function assertNormalized(label: string, next: DB, mode: "demo" | "cloud") {
 }
 export type Mode = "demo" | "cloud";
 export type Link = "ok" | "offline" | "server";
+/** #1112: where a lead's estimate goes (store.leadEstimatePlan) — the lead's client, or the prospect it would get */
+export type LeadEstimatePlan =
+  | { pending: false; customerId: ID; propertyId: ID }
+  | { pending: true; customerId: ID; propertyId: ID; customer: Customer; property: Property };
 export interface StuckOp {
   id: ID;
   kind: string;
@@ -372,6 +377,8 @@ interface StoreCtx {
   /** #2437: «the markup is the company's» for these materials (none given — every material with a cost and no markup) in
    *  one step; `n` — how many changed (0 — nothing to do, a no-op undo). Who sees our costs. No button yet (the founder) */
   applyCompanyMarkup: (ids?: ID[]) => { n: number; undo: Undo };
+  /** #2437 Б: the card's «как у компании / своя» of one material (`bps` — its own markup when `on` is false) */
+  setItemMarkupFromCompany: (id: ID, on: boolean, bps?: number) => Undo;
   /** #2437: the company's markup on materials, bps (owner, admin); every item «as the company» follows */
   setCompanyMaterialMarkup: (bps: number) => Undo;
   signVisit: (visitId: ID, path: string) => Undo;
@@ -395,6 +402,8 @@ interface StoreCtx {
   markReminded: (id: ID) => Undo;
   /** S20 (wave 8): «Напомнить» about an invoice — an outgoing SMS / email in the client's feed, linked to the invoice */
   remindInvoice: (invoiceId: ID, channel: "sms" | "email") => Undo;
+  /** #2802: «Напомнить» of a sent estimate went out by SMS / email — an event in the client's feed; «Без ответа» counts from it */
+  remindEstimate: (estimateId: ID, channel: "sms" | "email") => Undo;
   /** answer "wait" to "lost or wait?": ask again in N days */
   waitMore: (id: ID, days: number) => Undo;
   updateLead: (id: ID, patch: LeadPatch) => Undo;
@@ -526,7 +535,9 @@ interface StoreCtx {
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
   /** client + property for an estimate from a lead (creates a prospect card the first time) */
-  leadEstimateTarget: (leadId: ID) => { customerId: ID; propertyId: ID; undo: Undo } | null;
+  leadEstimateTarget: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }) => { customerId: ID; propertyId: ID; undo: Undo } | null;
+  /** #1112: where a lead's estimate goes, nothing written (the client is made at the save — leadEstimateTarget) */
+  leadEstimatePlan: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }) => LeadEstimatePlan | null;
   /** #1138: may the person make a NEW estimate at this property (a tech: only where he works, as the server) */
   mayMakeEstimateAt: (propertyId: ID | undefined) => boolean;
   /** manual "make a client" with a reason (paper contract, verbal, paid…) */
@@ -1698,8 +1709,32 @@ export function StoreProvider({
     return mutate("lead.touch", (d) => leadTouchNext(d, id, t, ids), leadTouchOp(dbRef.current, id, t, ids));
   };
 
-  /** The lead's client and property; makes a prospect client + property the first time (S3). */
-  const leadTarget = (leadId: ID): { customerId: ID; propertyId: ID; undo: Undo } | null => {
+  /** #1112: the prospect client + property a lead's estimate would get — built, not written (the ids given keep a draft's) */
+  const leadProspect = (l: Lead, ids: { customerId: ID; contactId: ID; propertyId: ID }, d: DB) => ({
+    customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", people: clientPeopleFromLead(l, ids.contactId) } as Customer,
+    // #4369: the lead's state and ZIP go to the property (S3), as its «City, ST zip» line and its place
+    property: { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 } as Property,
+  });
+
+  /**
+   * #1112: where a lead's estimate goes, WITHOUT writing anything — the builder opens on it; the client is made only when
+   * the estimate is saved (leadTarget, one «Вернуть» for both). The lead has a client: its ids. None yet: the prospect
+   * it would get (`pending`), with the ids given (a draft's) or new ones.
+   */
+  const leadPlan = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }): LeadEstimatePlan | null => {
+    const d0 = dbRef.current;
+    const l = d0.leads.find((x) => x.id === leadId);
+    if (!l) return null;
+    if (l.customerId) {
+      const propertyId = leadEstimatePropertyId(d0, l);
+      if (propertyId) return { pending: false, customerId: l.customerId, propertyId };
+    }
+    const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
+    return { pending: true, customerId: ids.customerId, propertyId: ids.propertyId, ...leadProspect(l, ids, d0) };
+  };
+
+  /** The lead's client and property; makes a prospect client + property the first time (S3) — with the ids given (#1112: the builder's). */
+  const leadTarget = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }): { customerId: ID; propertyId: ID; undo: Undo } | null => {
     const d0 = dbRef.current;
     const l = d0.leads.find((x) => x.id === leadId);
     if (!l) return null;
@@ -1707,18 +1742,21 @@ export function StoreProvider({
       const propertyId = leadEstimatePropertyId(d0, l);
       if (propertyId) return { customerId: l.customerId, propertyId, undo: NO_UNDO };
     }
-    const ids = { customerId: uid(), contactId: uid(), propertyId: uid() };
+    const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
     const now = new Date().toISOString();
     const undo = mutate(
       "lead.prospect",
-      (d) => ({
-        ...d,
-        // the lead's people become the client's (S3; the server moves them the same way, app.move_lead_people)
-        customers: [...d.customers, { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", people: clientPeopleFromLead(l, ids.contactId) }],
-        properties: [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: l.city, stories: 1 }],
-        leads: d.leads.map((x) => (x.id === leadId ? { ...x, customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
-      }),
-      { k: "lead.prospect", leadId, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city },
+      (d) => {
+        const made = leadProspect(l, ids, d);
+        return {
+          ...d,
+          // the lead's people become the client's (S3; the server moves them the same way, app.move_lead_people)
+          customers: [...d.customers, made.customer],
+          properties: [...d.properties, made.property],
+          leads: d.leads.map((x) => (x.id === leadId ? { ...x, customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
+        };
+      },
+      { k: "lead.prospect", leadId, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip },
     );
     return { customerId: ids.customerId, propertyId: ids.propertyId, undo };
   };
@@ -2090,6 +2128,21 @@ export function StoreProvider({
           { k: "catalog.markupFromCompany", ids: [...set], on: true, markupBps: null, onlyWithoutMarkup: true });
         return { n: set.size, undo };
       },
+      setItemMarkupFromCompany: (id, on, bps) => {
+        const d0 = dbRef.current;
+        const it0 = d0.catalog.find((x) => x.id === id);
+        if (!sees(d0) || !it0 || it0.kind !== "material") return noop;
+        const own = on ? 0 : bps ?? it0.markupBps ?? 0;
+        if (!on && (!Number.isInteger(own) || own < 0 || own > CATALOG_MARKUP_MAX_BPS)) return noop;
+        if (on ? !!it0.markupFromCompany : !it0.markupFromCompany && (it0.markupBps ?? 0) === own) return noop;
+        const next = (it: CatalogItem): CatalogItem => {
+          if (on) return withCompanyMarkup(it, companyMarkupBps(dbRef.current.company));
+          const { markupFromCompany: _drop, ...rest } = it;
+          return { ...rest, markupBps: own, ...(it.costCents !== undefined ? { priceCents: catalogPrice(it.costCents, it.vendorTaxBps ?? 0, own) } : {}) };
+        };
+        return mutate("catalog.markupFromCompany", (d) => ({ ...d, catalog: d.catalog.map((it) => (it.id === id ? next(it) : it)) }),
+          { k: "catalog.markupFromCompany", ids: [id], on, markupBps: on ? null : own });
+      },
       setCompanyMaterialMarkup: (bps) => {
         const d0 = dbRef.current;
         if (role !== "director" || !sees(d0) || !d0.company || !Number.isInteger(bps) || bps < 0 || bps > CATALOG_MARKUP_MAX_BPS) return noop;
@@ -2210,6 +2263,18 @@ export function StoreProvider({
           "invoice.remind",
           (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: { invoiceId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
           { k: "invoice.remind", activityId, customerId: inv.customerId, invoiceId, channel, at },
+        );
+      },
+      remindEstimate: (estimateId, channel) => {
+        const e = dbRef.current.estimates.find((x) => x.id === estimateId);
+        // only a sent one is reminded (a draft is sent, an answered one is not asked again); a tech never sends (#1113)
+        if (!e || e.status !== "sent" || role === "tech") return NO_UNDO;
+        const activityId = uid();
+        const at = new Date().toISOString();
+        return mutate(
+          "estimate.remind",
+          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: e.customerId, kind: channel, direction: "out", meta: { estimateId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
+          { k: "estimate.remind", activityId, customerId: e.customerId, estimateId, channel, at },
         );
       },
       waitMore: (id, days) => patchLead(id, { askAgainAt: new Date(Date.now() + days * 86_400_000).toISOString() }),
@@ -3037,7 +3102,8 @@ export function StoreProvider({
           k: "estimate.revoke", id,
         });
       },
-      leadEstimateTarget: (leadId) => leadTarget(leadId),
+      leadEstimateTarget: (leadId, want) => leadTarget(leadId, want),
+      leadEstimatePlan: (leadId, want) => leadPlan(leadId, want),
       // #1138: may the person make a new estimate at this property (a tech: where he works — estimates_insert); a module
       // asks before it writes anything for an estimate (review of #1169 Б1)
       mayMakeEstimateAt: (propertyId) => canMakeEstimateAt(dbRef.current, { role, mode, me: dbRef.current.me }, propertyId),
@@ -3055,12 +3121,12 @@ export function StoreProvider({
             customers: needCustomer
               ? [...d.customers, { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "active", people: clientPeopleFromLead(l, ids.contactId) }]
               : d.customers.map((c) => (c.id === ids.customerId ? { ...c, status: statusAfterManualWin(c.status) } : c)),
-            properties: needCustomer ? [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: l.city, stories: 1 }] : d.properties,
+            properties: needCustomer ? [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 }] : d.properties,
             leads: d.leads.map((x) => (x.id === leadId ? { ...x, status: "won", wonVia: "manual", customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
             notes: [{ id: ids.noteId, subjectType: "customer", subjectId: ids.customerId, body: reasonText, visibility: "team", pinned: false, authorId: d.me, at: now }, ...d.notes],
           }),
           {
-            k: "lead.convert", leadId, needCustomer, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, note: reasonText,
+            k: "lead.convert", leadId, needCustomer, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip, note: reasonText,
           },
         );
       },
