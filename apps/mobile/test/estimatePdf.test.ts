@@ -5,7 +5,7 @@
  * Also: one header for estimate / invoice / receipt, no costs, own text goes as typed, two signatures, file name.
  */
 import { inkPaths } from "../src/features/signatureInk";
-import { component } from "@octo/design-tokens";
+import { component, print } from "@octo/design-tokens";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
@@ -129,7 +129,8 @@ describe("estimate PDF: in the client's language for every app language", () => 
     const html = estimateHtml(p, { lang: "es" });
     expect(html).toContain(word("es", "est.pdf.contractor"));
     expect(html).toContain(translate("es", "est.pdf.forCompany", { company: p.company.name }));
-    expect(html.split(word("es", "est.pdf.awaitingSignature")).length - 1).toBe(2);
+    // #4319 PR-3: on paper — a place to write the date by hand under each line, not «Awaiting signature»
+    expect(html.split(`>${word("es", "portal.date")}:<`).length - 1).toBe(2);
   });
 
   it("signed by the client: the signature record names the signer and the time", () => {
@@ -186,7 +187,7 @@ describe("estimate PDF: in the client's language for every app language", () => 
     expect(html).toContain(translate("es", "est.pdf.forCompany", { company: portalFromEstimate(db, signed, "Acme").company.name }));
     expect(html).toContain(translate("es", "est.pdf.his", { n: "HIS-77" }));
     expect(html).toContain("<path d=\"M2 2 L9 9\"");
-    expect(html.split(word("es", "est.pdf.awaitingSignature")).length - 1).toBe(0);
+    expect(html.split(`>${word("es", "portal.date")}:<`).length - 1).toBe(0);
     expect(html).toContain(`${word("es", "est.pdf.contractor")}: Sam Lee`);
   });
 
@@ -197,7 +198,8 @@ describe("estimate PDF: in the client's language for every app language", () => 
     db.estimates = db.estimates.map((x) => (x.id === e.id ? open : x));
     const html = estimateHtml(portalFromEstimate(db, open, "Acme"), { lang: "en" });
     expect(html).toContain(`${word("en", "est.pdf.validUntil")}: 11/12/2026`);
-    expect(html).toContain("(916) 555-0101 · rosa@example.com");
+    // #4319 PR-3: the client's card — name, phone and email each on its line
+    expect(html).toContain("<div>(916) 555-0101</div><div>rosa@example.com</div>");
     const signed = { ...open, status: "awaiting_countersign" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
     expect(estimateHtml(portalFromEstimate(db, signed, "Acme"), { lang: "en" })).not.toContain(word("en", "est.pdf.validUntil"));
   });
@@ -285,14 +287,26 @@ describe("estimate PDF: sections for the client (РС-7b, §5)", () => {
     db.estimates = db.estimates.map((x) => (x.id === e.id ? e2 : x));
     return portalFromEstimate(db, e2, "Acme");
   };
-  it("PDF of an unsigned estimate (the company's own): every add-on is there, «(add-on) + $40.00», and none is in the total", () => {
+  it("PDF of an unsigned estimate (the company's own): every add-on is there, «— optional, not included + $40.00», and none is in the total", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
-    expect(h).toContain("Guards");
-    expect(h).toContain("(add-on)");
+    expect(h).toContain("Guards — optional, not included");
+    expect(h).toContain(`<tr class="opt d1">`); // #4354: grey and still indented in its section
     expect(h).toContain(">+ $40.00<");
     expect(h).toContain("$286.50"); // Roof's subtotal without the add-on
     expect(h).toContain("$336.50"); // the total: $286.50 + $50.00 — no add-on
     expect(h).not.toContain("$376.50");
+  });
+  it("#4354: an add-on not taken inside a section keeps the section's indent — both marks, «opt» and «d1»", () => {
+    const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
+    const guards = h.match(/<tr class="([^"]*)"><td>Guards — optional, not included/);
+    expect(guards?.[1].split(" ").sort()).toEqual(["d1", "opt"]);
+    // a line of the section that is not an add-on keeps only the indent
+    expect(h).toMatch(/<tr class="d1"><td>Board</);
+  });
+  it("#4354: the optional line is not in Total — the Total row says the sum without it", () => {
+    const h = estimateHtml(portal(sectioned("Roof")), { lang: "en" });
+    const total = h.match(/<tr class="tot"><td>Total<\/td><td class="r">([^<]+)</);
+    expect(total?.[1]).toBe("$336.50");
   });
   it("PDF of the client's page repeats their choice: the chosen add-on is in the lines and the total, like on the page", () => {
     const h = estimateHtml(portal(sectioned("Roof")), { lang: "en", choice: { optionId: "o1", addonIds: ["l3"] } });
@@ -431,5 +445,93 @@ describe("#1219: a rate with three decimals on the client's document", () => {
     expect(html).toContain("8.875%");
     expect(html).toContain("$88.75");
     expect(html).not.toContain("8.88%");
+  });
+});
+
+describe("#4319 PR-3: the estimate on the document blocks", () => {
+  const taxed = (groups: { service: boolean; labor: boolean; material: boolean }) => {
+    const { db, e } = dbWith("en");
+    const d = {
+      ...doc,
+      options: [
+        {
+          id: "o1", name: "Good", recommended: true,
+          lines: [
+            { id: "l1", group: "labor", name: "Install", quantity: "1", unit: "ea", unitPriceCents: 60000 },
+            { id: "l2", group: "material", name: "Bracket", quantity: "12", unit: "ea", unitPriceCents: 1213 },
+            { id: "l3", group: "material", name: "Bulb", quantity: "1", unit: "ea", unitPriceCents: 728 },
+          ],
+        },
+      ],
+      settings: { ...doc.settings, tax: { enabled: true, rateBps: 950, ratePpm: 95000, groups } },
+    } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: d };
+    return estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? e2 : x)) }, e2, "Acme"), { lang: "en" });
+  };
+  it("a tax on materials only names them and its base — «Sales tax 9.5% on materials ($152.84)»", () => {
+    // 12 × $12.13 + $7.28 = $152.84; 9.5 % of it = $14.52
+    const h = taxed({ service: false, labor: false, material: true });
+    expect(h).toContain(">Sales tax 9.5% on materials ($152.84)<");
+    expect(h).toContain("$14.52");
+  });
+  it("two groups — «on labor and materials»; every group — the plain «Sales tax 9.5%»", () => {
+    expect(taxed({ service: false, labor: true, material: true })).toContain(">Sales tax 9.5% on labor and materials ($752.84)<");
+    const all = taxed({ service: true, labor: true, material: true });
+    expect(all).toContain(">Sales tax 9.5%<");
+    expect(all).not.toContain(" on ");
+  });
+  it("cards «Client / Service address / Job», the table head «Item», no «Right to cancel» (#3358) in any language", () => {
+    for (const lang of DOC_LANGS) {
+      const { db, e } = dbWith(lang);
+      const h = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang });
+      expect(h).toContain(`<div class="cards">`);
+      expect(h).toContain(`>${word(lang, "est.pdf.address")}<`);
+      expect(h).toContain(`>${word(lang, "est.pdf.job")}<`);
+      expect(h).toContain(`>${esc(word(lang, "est.pdf.item"))}<`);
+      expect(h).not.toContain(esc(word(lang, "est.rescission")));
+      expect(h).not.toContain(`class="notice"`);
+      expect(h).toContain(`<div class="sigs">`);
+    }
+  });
+  it("a contract in every style: no font size below 10 pt", () => {
+    const { db, e } = dbWith("en");
+    for (const style of ["classic", "modern", "compact"] as const) {
+      const h = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en", style });
+      const sizes = [...h.matchAll(/font-size:\s*([\d.]+)pt/g)].map((m) => Number(m[1]));
+      expect(sizes.length).toBeGreaterThan(0);
+      expect(Math.min(...sizes), style).toBeGreaterThanOrEqual(10);
+    }
+  });
+  it("the deposit says when it is due", () => {
+    const { db, e } = dbWith("en");
+    const d = { ...doc, settings: { ...doc.settings, deposit: { kind: "pct", bps: 1000 } } } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: d };
+    const h = estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? e2 : x)) }, e2, "Acme"), { lang: "en" });
+    expect(h).toContain(">Deposit due on signing<");
+  });
+  it("#4354: the deposit is a sum of its own under Total — 10% of Total, and Total does not grow by it", () => {
+    const { db, e } = dbWith("en");
+    const d = { ...doc, settings: { ...doc.settings, deposit: { kind: "pct", bps: 1000 } } } as unknown as EstimateDoc;
+    const e2 = { ...e, doc: d };
+    const h = estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? e2 : x)) }, e2, "Acme"), { lang: "en" });
+    const cents = (s: string) => Math.round(Number(s.replace(/[$,]/g, "")) * 100);
+    const total = cents(h.match(/<tr class="tot"><td>Total<\/td><td class="r">([^<]+)</)![1]);
+    const dep = cents(h.match(/>Deposit due on signing<\/td><td class="r">([^<]+)</)![1]);
+    expect(dep).toBe(Math.round(total / 10));
+    // the same estimate without a deposit has the same Total: the deposit is a part of it, not added to it
+    const plain = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en" });
+    expect(cents(plain.match(/<tr class="tot"><td>Total<\/td><td class="r">([^<]+)</)![1])).toBe(total);
+    // the deposit row comes after Total
+    expect(h.indexOf(">Deposit due on signing<")).toBeGreaterThan(h.indexOf(`<tr class="tot">`));
+  });
+  it("#4354: the shared paper style — a heading never stays alone at a page's foot; the signature line is one height, signed or not", () => {
+    const { db, e } = dbWith("en");
+    const blank = estimateHtml(portalFromEstimate(db, e, "Acme"), { lang: "en" });
+    expect(blank).toMatch(/h2 \{[^}]*break-after: avoid;[^}]*page-break-after: avoid;/);
+    const lineCss = (h: string) => h.match(/\.sig \.line \{[^}]*\}/)?.[0];
+    expect(lineCss(blank)).toMatch(new RegExp(`height: ${print.block.sigLinePt}pt`));
+    const signed = { ...e, status: "approved" as const, approval: { optionId: "o1", addonIds: [], signerName: "Rosa Diaz", signature: "M0 0 L10 10", at: "2026-11-05T21:05:00Z", channel: "portal" as const, totalCents: 28650, depositCents: 0 } };
+    const h2 = estimateHtml(portalFromEstimate({ ...db, estimates: db.estimates.map((x) => (x.id === e.id ? signed : x)) }, signed, "Acme"), { lang: "en" });
+    expect(lineCss(h2)).toBe(lineCss(blank));
   });
 });

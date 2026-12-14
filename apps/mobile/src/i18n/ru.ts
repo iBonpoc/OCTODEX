@@ -609,7 +609,6 @@ export const ru = {
   "est.pdf.customer": "Клиент",
   "est.pdf.contractor": "Подрядчик",
   "est.pdf.forCompany": "от имени {company}",
-  "est.pdf.awaitingSignature": "Ждёт подписи",
   // РС-7b: what the client's document says about sections (PDF and the page /p/)
   "est.client.subtotal": "Итого: {title}",
   "est.client.other": "Прочее",
@@ -6585,6 +6584,17 @@ export const ru = {
   "wo.item": "Что",
   "wo.signCrew": "Бригада — работа выполнена",
   "wo.signClient": "Клиент — работа принята",
+  "est.pdf.item": "Позиция",
+  "est.pdf.notIncluded": "на выбор, не включено",
+  "est.pdf.taxOn": "Налог с продаж {rate}% на {what} ({base})",
+  "est.pdf.taxGroup.service": "услуги",
+  "est.pdf.taxGroup.labor": "работы",
+  "est.pdf.taxGroup.material": "материалы",
+  "est.pdf.and": "и",
+  "est.pdf.depositDue": "Предоплата при подписании",
+  "est.pdf.address": "Адрес работ",
+  "est.pdf.price": "Цена",
+  "est.pdf.job": "Работа",
 } as const;
 
 export type DictKey = keyof typeof ru;

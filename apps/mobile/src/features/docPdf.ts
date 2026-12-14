@@ -76,7 +76,7 @@ export function docCss(s: PrintStyle, fs: DocFont, contract?: boolean): string {
   return `@page { margin: ${P.pagePadMm}mm; @bottom-right { content: counter(page) " / " counter(pages); font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: ${fs.small}pt; color: ${P.mut}; } }
 body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${P.ink}; background: ${P.paper}; font-size: ${fs.body}pt; margin: 0; }
 h1 { font-size: ${fs.title}pt; margin: 0 0 ${B.titleGapPt}pt; }
-h2 { font-size: ${fs.heading}pt; margin: ${s.sectionGapPt}pt 0 ${B.headingGapPt}pt; }
+h2 { font-size: ${fs.heading}pt; margin: ${s.sectionGapPt}pt 0 ${B.headingGapPt}pt; break-after: avoid; page-break-after: avoid; }
 .mut { color: ${P.mut}; font-size: ${fs.small}pt; }
 .head { display: flex; flex-direction: ${flip ? "row-reverse" : "row"}; justify-content: space-between; gap: ${B.headGapPt}pt; padding-bottom: ${B.headPadPt}pt;${
     s.headRulePx ? ` border-bottom: ${s.headRulePx}px solid ${P.rule};` : ""
@@ -85,8 +85,8 @@ h2 { font-size: ${fs.heading}pt; margin: ${s.sectionGapPt}pt 0 ${B.headingGapPt}
 .what { text-align: ${flip ? "left" : "right"}; }
 .logo { width: ${s.logoPt}pt; height: ${s.logoPt}pt; object-fit: contain; }
 .band { height: ${s.brandBandPt}pt; margin-bottom: ${B.bandGapPt}pt; }
-.cards { display: flex; gap: ${B.cardGapPt}pt; margin-top: ${s.sectionGapPt}pt; break-inside: avoid; page-break-inside: avoid; }
-.card { flex: 1; border: ${B.ruleW}px solid ${P.rule}; border-radius: ${B.cardRadiusPt}pt; padding: ${B.cardPadPt}pt; }
+.cards { display: flex; gap: ${B.cardGapPt}pt; margin: ${s.sectionGapPt}pt 0; break-inside: avoid; page-break-inside: avoid; }
+.card { flex: 1; min-width: 0; box-sizing: border-box; border: ${B.ruleW}px solid ${P.rule}; border-radius: ${B.cardRadiusPt}pt; padding: ${B.cardPadPt}pt; }
 .card .lbl { color: ${P.mut}; font-size: ${fs.small}pt; margin-bottom: ${B.titleGapPt}pt; }
 table { width: 100%; border-collapse: collapse; }
 td, th { padding: ${s.rowPadPt}pt 0; border-bottom: ${B.ruleW}px solid ${P.rule}; text-align: left; vertical-align: top; }
@@ -111,7 +111,8 @@ ${contract ? `h2 { font-weight: 700; }
 .changed { font-weight: 600; }
 .sigs { display: flex; gap: ${B.sigGapPt}pt; margin-top: ${s.sectionGapPt}pt; break-inside: avoid; page-break-inside: avoid; }
 .sig { flex: 1; }
-.sig .line { border-bottom: ${B.ruleW}px solid ${P.ink}; min-height: ${B.sigLinePt}pt; display: flex; align-items: flex-end; }
+.sig .line { border-bottom: ${B.ruleW}px solid ${P.ink}; height: ${B.sigLinePt}pt; display: flex; align-items: flex-end; }
+.sig .line svg { height: 100%; width: auto; }
 .record td { font-size: ${fs.small}pt; }
 .big td { font-size: ${fs.heading}pt; }
 .big td .mut { font-size: ${fs.small}pt; }
