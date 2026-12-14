@@ -392,7 +392,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   }, [missingHere]);
   const priceTop = priceBanner && !(ask && (action.kind === "make" || action.kind === "update")) && !hints.length ? (
     priceBanner.tone === "warn" ? (
-      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={!moduleActive(store.db.company, KEY) ? undefined : missingHere.length ? { label: t("mod.gutters.pr.makeAll"), onPress: makeHere } : { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) }} />
+      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t(missingHere.length && moduleActive(store.db.company, KEY) ? "mod.gutters.pr.makeNHint" : "mod.gutters.view.noPriceHint")} action={!moduleActive(store.db.company, KEY) ? undefined : missingHere.length ? { label: t("mod.gutters.pr.makeN", { n: missingHere.length }), onPress: makeHere } : { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) }} />
     ) : (
       <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
     )
@@ -438,7 +438,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
                 </View>
               )}
             </View>
-            {preview.noPrice && store.role !== "tech" && moduleActive(store.db.company, KEY) ? (
+            {/* #4373: while the banner above offers «Создать», this is not a second way — one action at a time (DS §13.2) */}
+            {preview.noPrice && store.role !== "tech" && moduleActive(store.db.company, KEY) && !(priceTop && missingHere.length) ? (
               <View testID="view-total-prices" style={{ alignItems: "flex-start" }}>
                 <Button label={t("mod.gutters.view.sumSetPrices")} variant="secondary" size="sm" onPress={() => router.push("/module/gutters/prices" as Href)} />
               </View>

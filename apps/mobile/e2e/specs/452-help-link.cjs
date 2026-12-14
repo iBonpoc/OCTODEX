@@ -54,6 +54,9 @@ exports.run = async (h) => {
   await skipLength(p);
   await tid("draw-done").waitFor({ timeout: 8000 });
   await openView(p);
+  // #4373: the banner «Создать позиции» makes the drawing's items first; a part still at $0 afterwards keeps the total's «Назначить цены» — the way on
+  await tid("view-noprice").getByRole("button").first().click();
+  await p.waitForFunction(() => ((JSON.parse(localStorage.getItem("octo.db.v5") || "null") || {}).db?.catalog || []).some((x) => x.attributes && x.attributes.part === "gutter"), null, { timeout: 8000 });
   await tid("view-total-prices").waitFor({ timeout: 5000 });
   for (const id of ["view-details", "view-parts-gutter-help", "view-parts-help"]) h.expect((await p.getByTestId(id).count()) === 0, `#4331 no ${id} on the overview`);
   await h.shot("help");
