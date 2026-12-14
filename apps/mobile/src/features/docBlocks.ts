@@ -26,12 +26,13 @@ export function docCards(cards: DocCard[]): string {
 /** a section heading */
 export const docSection = (title: string): string => `<h2>${esc(title)}</h2>`;
 
-/** a row of the table: `grp` — a group's heading, `d1` — a line inside a group, `opt` — optional (grey), `subt` — a subtotal */
+/** a row of the table: `grp` — a group's heading, `d1` — a line inside a group, `opt` — optional (grey), `opt d1` — optional inside a
+ *  group (grey and indented, #4354), `subt` — a subtotal */
 export interface DocRow {
   cells: string[];
   /** a quieter line under the row's main text (a line's description) */
   sub?: string;
-  kind?: "grp" | "d1" | "opt" | "subt";
+  kind?: "grp" | "d1" | "opt" | "opt d1" | "subt";
 }
 /** The table of lines. `right` — how many last columns are numbers (right-aligned); the head repeats on every page; `big` — the
  *  paper's main text one step larger (the work order's lines and checklist, ticked by pen — #4295). */
