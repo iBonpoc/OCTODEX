@@ -5,8 +5,8 @@
  * - the estimate's own Terms (typed with markup): shown as text, and they stay when the company's default changes after;
  * - the PDF: the headings in Spanish, the text escaped, Terms before the signatures;
  * - on site: the same Terms above «Client signs on site»;
- * - #1324: the PDF is a contract — the right to cancel 12 pt bold right before the signatures, no text below 10 pt;
- *   at signing (/p/) the right to cancel is large and bold, right before the signature pad.
+ * - #1324: the PDF is a contract — no text below 10 pt; the PDF prints no right to cancel (#3358, DS §19.2а: the contractor
+ *   writes their own terms); at signing (/p/) the right to cancel is large and bold, right before the signature pad.
  */
 const TOKEN = "demo0handyman0estimate0000000001";
 const DB_KEY = "octo.db.v5";
@@ -79,9 +79,10 @@ exports.run = async (h) => {
   h.expect(pdf.includes("<h2>Términos y condiciones</h2>") && pdf.includes("<h2>Notas</h2>"), "the PDF: the headings in the client's language");
   h.expect(pdf.includes("Pay in 30 days &lt;b&gt;net&lt;/b&gt; (test).") && !pdf.includes("<b>net</b>"), "the PDF escapes the Terms");
   h.expect(pdf.indexOf("Términos y condiciones") < pdf.indexOf('class="sigs"'), "the PDF: Terms before the signatures");
-  // #1324: a contract — the right to cancel is the 12 pt bold notice right before the signatures, no text below 10 pt
-  h.expect(/<p class="notice">[^<]+<\/p>\s*<div class="sigs">/.test(pdf), "the PDF: the right to cancel stands right before the signatures (#1324)");
-  h.expect(/\.notice \{ font-size: 12pt; font-weight: 700/.test(pdf) && /\.mut \{[^}]*font-size: (1\d|[2-9]\d)(\.\d+)?pt/.test(pdf), "the PDF: the notice 12 pt bold, the small text ≥ 10 pt (#1324)");
+  // #1324: a contract — no text below 10 pt; #3358 (DS §19.2а): the PDF prints no right to cancel, the Terms come right before the signatures
+  h.expect(!/class="notice"/.test(pdf) && !/Derecho a cancelar/.test(pdf), "the PDF: no right to cancel (#3358)");
+  h.expect(/<p class="note">[^<]*<\/p>\s*(<p class="ok">[^<]*<\/p>\s*)?<div class="sigs">/.test(pdf), "the PDF: the Terms stand right before the signatures");
+  h.expect(/\.mut \{[^}]*font-size: (1\d|[2-9]\d)(\.\d+)?pt/.test(pdf), "the PDF: the small text ≥ 10 pt (#1324)");
 
   // on site: the same Terms above «Client signs on site»
   await h.go("/estimate/e6");

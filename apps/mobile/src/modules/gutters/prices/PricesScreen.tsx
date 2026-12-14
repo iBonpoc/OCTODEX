@@ -25,7 +25,9 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast, Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow, Screen } from "@/ui/surfaces";
-import { bindable, bindItem, findPriced, laborRows, materialRows, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
+import { bindable, bindItem, findPriced, laborRows, makeItems, materialRows, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
+import { founderSwaps, PRICE_LIST_DAY } from "../founderPrices";
+import { formatDateUS } from "@/ui/inputFormat";
 import { withAfter } from "@/data/undo";
 import { QuickPriceSheet } from "@/features/QuickPriceSheet";
 import { quickSheetKey } from "@/features/quickPrice";
@@ -90,7 +92,8 @@ export default function GutterPricesScreen() {
     });
     if (!fresh.length) return;
     fresh.forEach((it) => made.current.add(it.id));
-    const undo = store.saveCatalogItems(fresh, { onlyNew: true });
+    // #4376: the materials made take the company's markup (one «Вернуть» with the making)
+    const undo = makeItems(store, fresh);
     // too late (false): the items stay made — a second press must not make them again (#1244)
     toast.show(store.online ? t(k("made"), { n: fresh.length }) : t("offline.queued"), withAfter(undo, () => fresh.forEach((it) => made.current.delete(it.id))));
   };
@@ -118,6 +121,21 @@ export default function GutterPricesScreen() {
   useEffect(() => {
     grouping.current = false;
   }, [groups]);
+  // #4178: «Заменить образцы ценами прайса» — by who sees our costs (it writes them); one press, «Вернуть» takes all of it back (rule 5)
+  const swaps = useMemo(() => founderSwaps(catalog), [catalog]);
+  const swapping = useRef(false);
+  const swap = () => {
+    if (swapping.current || !swaps.n) return;
+    swapping.current = true;
+    const undos = [...(swaps.items.length ? [store.saveCatalogItems(swaps.items)] : []), ...swaps.groups.map((g) => store.saveGroupPrice(g.itemId, g.price))];
+    toast.show(store.online ? t("mod.gutters.prices.swapDone", { n: swaps.n }) : t("offline.queued"), withAfter(store.undoTogether(undos), () => { swapping.current = false; }));
+  };
+  // the page has redrawn with what was written: the next press is a new one
+  useEffect(() => {
+    swapping.current = false;
+  }, [swaps]);
+  /** «✕» (an info banner, §15.3): not now — remembered for this price list; a newer list asks again */
+  const hideSwap = () => store.saveModuleSettings("gutters", { ...(raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}), swapHidden: PRICE_LIST_DAY });
   const bind = (it: CatalogItem, row: PriceRow) => {
     setBindFor(null);
     const undo = store.saveCatalogItem(bindItem(it, row.part));
@@ -190,6 +208,9 @@ export default function GutterPricesScreen() {
         ) : missing.length ? (
           // the most urgent first (DS §15.3, design review of #1913 PR3): parts with no item (warn) before «one price» (info)
           <Banner tone="warn" testID="gpr-missing-n" title={t(k("missingN"), { n: missing.length })} hint={t(k("makeHint"))} action={{ label: t(k("makeAll")), onPress: () => make(missing) }} />
+        ) : canGroup && swaps.n && raw?.swapHidden !== PRICE_LIST_DAY ? (
+          // #4178: the samples the founder's list prices — replaced in one go (cost from the list, the item's own markup kept)
+          <Banner tone="info" testID="gpr-swap" title={t("mod.gutters.prices.swapN", { n: swaps.n })} hint={[t("mod.gutters.prices.swapHint", { date: formatDateUS(PRICE_LIST_DAY.slice(5, 7) + PRICE_LIST_DAY.slice(8) + PRICE_LIST_DAY.slice(0, 4)) }), ...(swaps.kept ? [t("mod.gutters.prices.swapKept", { n: swaps.kept })] : [])].join(" ")} action={{ label: t("mod.gutters.prices.swapDo"), onPress: swap }} onClose={hideSwap} />
         ) : groups.length && !canGroup ? (
           // the transition is the owner's or the office's (it moves prices with our costs): the others are told who does it
           <Banner tone="info" testID="gpr-pg-ask" title={t("mod.gutters.pg.askOwner")} />

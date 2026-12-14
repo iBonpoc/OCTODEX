@@ -47,6 +47,9 @@ exports.run = async (h) => {
   await objSection(p, "lead-screen", "estimates");
   await tid("lead-new-estimate").click();
   await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
+  // #1112: the client comes with the saved estimate, not with the open builder
+  await require("../estimateLine.cjs").addCustom(h, "Gutter cleaning", "250");
+  await p.getByTestId("ue-save").locator("visible=true").first().click();
   await p.waitForFunction((id) => !!JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === id)?.customerId, tom.id, { timeout: 5000 });
   const db = await h.db();
   tom = db.leads.find((x) => x.id === tom.id);

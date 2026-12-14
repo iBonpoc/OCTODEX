@@ -144,7 +144,7 @@ describe("loadCompanyDB: a company with more than 1000 rows", () => {
   it("every read of the company is paged (except one-row reads and the 50 latest notices)", async () => {
     await loadCompanyDB(CO, "u1");
     const unpaged = [...new Set(calls.filter((c) => !c.range).map((c) => c.table))].sort();
-    expect(unpaged).toEqual(["companies", "company_secrets", "notifications"]);
+    expect(unpaged).toEqual(["companies", "company_cost_settings", "company_secrets", "notifications"]);
   });
 
   it("a fallback to the old columns still works when the new column is missing", async () => {

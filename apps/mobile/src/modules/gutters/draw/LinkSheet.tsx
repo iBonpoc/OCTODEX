@@ -5,7 +5,8 @@
  * ListRow (rule 12); every link can be undone for 5 s (rule 5).
  */
 import * as Clipboard from "expo-clipboard";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { router, useIsFocused } from "expo-router";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -20,6 +21,11 @@ import { ListRow } from "@/ui/surfaces";
 import { linkChoices, relink, undoAll } from "../data";
 import type { Customer, Property } from "@/data/types";
 import { type GuardedUndo } from "@/data/undo";
+import { takeNewClient } from "@/features/estimate/newClientHandoff";
+
+/** #4364 (founder 13.12): «＋ Новый клиент» of this sheet opens the client form with this key; the form leaves the client
+ *  made here (#2887's handoff), the screen under the sheet takes it on its focus and links the measurement to its address */
+export const linkHandoffKey = (measurementId: string) => `gutters:${measurementId}`;
 
 type Tab = "leads" | "clients";
 
@@ -61,6 +67,31 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visib
     reset();
     onClose();
   };
+  // #4364: back from «Новый клиент» — the client made for THIS measurement; it is linked to the client's address at once (one
+  // «Вернуть» for the link; the client itself is made by the form, as from an estimate — #2887 crm-reviewer №1). The sheet
+  // stays mounted on its screen while the form is over it, so it is the one that takes it. Back without a client: nothing.
+  const focused = useIsFocused();
+  /** this sheet opened the form (a screen may hold more than one of these sheets: only the one asked takes the client) */
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!focused || !asked.current) return;
+    asked.current = false;
+    const made = takeNewClient(linkHandoffKey(measurementId));
+    if (!made) return;
+    const c = store.db.customers.find((x) => x.id === made.customerId);
+    const p = store.db.properties.find((x) => x.id === made.propertyId);
+    if (c && p) toPlace(c, p);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, measurementId]);
+  /** «＋ Новый клиент» (#4364, as in the estimate's client sheet #2887): the form over this screen with what was typed in the search */
+  const newClient = () => {
+    const typed = q.trim();
+    asked.current = true;
+    close();
+    router.push(`/client/edit?for=${encodeURIComponent(linkHandoffKey(measurementId))}${typed ? `&name=${encodeURIComponent(typed)}` : ""}`);
+  };
+  // not for the tech: no client form for him (as the estimate's sheet)
+  const mayNewClient = store.role !== "tech";
   // a new lead by its phone (founder: «создать новый лид — можно ввести телефон»); the name is the phone if none
   const phoneOk = phoneKey(phone).length === 10;
   const newLead = () => {
@@ -108,6 +139,11 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visib
               </>
             ) : (
               <>
+                {mayNewClient ? (
+                  <View testID="link-client-new">
+                    <ListRow title={q.trim() ? t("pick.newClientQ", { q: q.trim() }) : t("clients.new")} left={<Icon name="users" />} onPress={newClient} />
+                  </View>
+                ) : null}
                 {clients.map((x) => (
                   <View key={x.c.id} testID={`link-client-${x.c.id}`}>
                     <ListRow

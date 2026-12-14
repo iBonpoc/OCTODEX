@@ -28,7 +28,7 @@ const chain = (table: string): Record<string, unknown> => {
   for (const k of ["insert", "upsert", "update", "delete"])
     c[k] = (row?: unknown) => {
       write = true;
-      if (refusePages && table === "estimate_versions" && k === "update" && (row as { calc_inputs?: { pages?: unknown } })?.calc_inputs?.pages !== undefined) refused = true;
+      if (refusePages && table === "estimate_versions" && k === "update" && ((row as { calc_inputs?: { pages?: unknown[] } })?.calc_inputs?.pages?.length ?? 0) > 0) refused = true; // [] passes (app.doc_pages_problem)
       writes.push({ table, kind: k, row });
       return c;
     };
@@ -68,7 +68,7 @@ describe("unit:opsDocPages — the pages to the server", () => {
   it("pages the server would refuse (five) are not sent; the estimate and its lines go", async () => {
     await applyOp(save(["1", "2", "3", "4", "5"].map(page)), "co-1", "u-1");
     expect(versionDocs()).toHaveLength(1);
-    expect("pages" in versionDocs()[0]!).toBe(false);
+    expect(versionDocs()[0]!.pages).toEqual([]); // #732: the key goes, empty
     expect(writes.some((w) => w.table === "estimate_line_items" && w.kind === "insert")).toBe(true);
   });
   it("the server still says no to the pages: the estimate goes again without them, its lines too", async () => {
@@ -76,7 +76,7 @@ describe("unit:opsDocPages — the pages to the server", () => {
     await applyOp(save([page("m:1")]), "co-1", "u-1");
     const docs = versionDocs();
     expect(docs).toHaveLength(2);
-    expect("pages" in docs[1]!).toBe(false);
+    expect(docs[1]!.pages).toEqual([]);
     expect(docs[1]!.options).toEqual(docs[0]!.options);
     expect(writes.some((w) => w.table === "estimate_line_items" && w.kind === "insert")).toBe(true);
   });
@@ -84,5 +84,10 @@ describe("unit:opsDocPages — the pages to the server", () => {
     refusePages = true;
     await applyOp(save(), "co-1", "u-1");
     expect(versionDocs()).toHaveLength(1);
+  });
+  it("#732: a document without pages still names them — `[]`, never a missing key (the server keeps an older build's pages only for a missing key)", async () => {
+    await applyOp(save(), "co-1", "u-1");
+    await applyOp(save([]), "co-1", "u-1");
+    expect(versionDocs().map((d) => d.pages)).toEqual([[], []]);
   });
 });

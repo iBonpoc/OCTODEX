@@ -1,4 +1,6 @@
 /** «Сметы» (a section of its own, spec 31 §7а): estimates as cards with the list filters. Invoices — /invoice. */
+import { estimateWaitOf } from "./estimateRemind";
+import { leadSettingsOf } from "./leadSettings";
 import { type StatusName } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { DB, Estimate, EstimateStatus } from "@/data/types";
@@ -48,10 +50,11 @@ export function useEstimateList(q: string, allDone: boolean, onAllDone: () => vo
   const { db, role, mode } = useStore();
   const { t, money, day, moneyWhole } = useI18n();
   const now = Date.now();
+  const st = leadSettingsOf(db.company);
   const list = db.estimates
     .filter((e) => canSeeEstimate(db, { role, mode, me: db.me }, e.id))
     .filter((e) => matchEstimate(db, e, q))
-    .map((e) => ({ e, g: estimateGroup(e, now) }))
+    .map((e) => ({ e, g: estimateGroup(e, now, estimateWaitOf(db, e, st)) }))
     .sort((a, b) => (b.e.sentAt ?? b.e.approvedAt ?? "").localeCompare(a.e.sentAt ?? a.e.approvedAt ?? ""));
   const groups = ESTIMATE_GROUPS.map((g) => {
     const rows = list.filter((x) => x.g === g).map((x) => x.e);
@@ -66,7 +69,7 @@ export function useEstimateList(q: string, allDone: boolean, onAllDone: () => vo
   const row = (e: Estimate): GroupRowProps & { key: string } => {
     const c = db.customers.find((x) => x.id === e.customerId);
     const prop = db.properties.find((x) => x.id === e.propertyId);
-    const sign = estimateSigns(e, now)[0];
+    const sign = estimateSigns(e, now, estimateWaitOf(db, e, st))[0];
     const amount = estimateListAmount(e);
     // what is with it now, once: the sign («Без ответа 6 дн»), else the last event, else its status word
     // an estimate waiting for OUR signature says so first: it is in «Нужно действие» for that, not for how long it was silent

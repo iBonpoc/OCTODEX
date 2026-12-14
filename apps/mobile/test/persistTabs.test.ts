@@ -9,10 +9,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("react", () => import("./support/miniReact"));
 const storage = new Map<string, string>();
+const written: string[] = [];
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: {
     getItem: async (key: string) => storage.get(key) ?? null,
     setItem: async (k: string, v: string) => {
+      written.push(k);
       storage.set(k, v);
     },
   },
@@ -43,6 +45,8 @@ const KEY = "octo.db.v5";
 const seed: Db = { day: "2026-12-13", db: { measurements: [{ id: "demo" }], elements: [], company: { name: "Demo" } } };
 type Out = ReturnType<typeof usePersistentState<Db>>;
 const Comp = () => usePersistentState<Db>(KEY, seed);
+const Str = () => usePersistentState<string>("octo.filter.leads.v1.status", "all");
+type S = ReturnType<typeof usePersistentState<string>>;
 const addM = (id: string) => (d: Db): Db => ({ ...d, db: { ...d.db, measurements: [...d.db.measurements, { id }], elements: [...d.db.elements, { id: `${id}-e1` }] } });
 
 beforeEach(() => {
@@ -175,6 +179,29 @@ describe("unit:persistTabs — two windows of the web app", () => {
     await Promise.resolve();
     const b = (stored(KEY) as Db).db.measurements.find((m) => m.id === "b");
     expect(b?.n).toBe(2);
+    a.unmount();
+  });
+
+  it("a change that goes back within 250 ms (A → B → A): A is on the device, never B", async () => {
+    storage.set("octo.filter.leads.v1.status", JSON.stringify("all"));
+    const a = render(Str, {});
+    await settle();
+    (a.out as S)[1]("snoozed");
+    await settle();
+    (a.out as S)[1]("all");
+    await settle();
+    await wait(300);
+    expect(stored("octo.filter.leads.v1.status")).toBe("all");
+    a.unmount();
+  });
+
+  it("the value read is written after the read as before (a refused write is found so — A-02)", async () => {
+    storage.set("octo.filter.leads.v1.status", JSON.stringify("all"));
+    const a = render(Str, {});
+    await settle();
+    written.length = 0;
+    await wait(300);
+    expect(written).toEqual(["octo.filter.leads.v1.status"]);
     a.unmount();
   });
 

@@ -700,9 +700,9 @@ export interface PrintStyle {
   sectionGapPt: number;
 }
 const printStyles: Record<PrintStyleName, PrintStyle> = {
-  classic: { fontPt: { title: 18, heading: 11, body: 9.5, small: 8 }, rowPadPt: 4, headRulePx: 1, brandBandPt: 2, logoPt: 48, logoSide: "left", sectionGapPt: 14 },
-  modern: { fontPt: { title: 20, heading: 12, body: 10, small: 8 }, rowPadPt: 6, headRulePx: 0, brandBandPt: 6, logoPt: 56, logoSide: "left", sectionGapPt: 18 },
-  compact: { fontPt: { title: 14, heading: 10, body: 8.5, small: 7.5 }, rowPadPt: 2, headRulePx: 1, brandBandPt: 0, logoPt: 32, logoSide: "right", sectionGapPt: 8 },
+  classic: { fontPt: { title: 18, heading: 11, body: 9.5, small: 9 }, rowPadPt: 4, headRulePx: 1, brandBandPt: 2, logoPt: 48, logoSide: "left", sectionGapPt: 14 },
+  modern: { fontPt: { title: 20, heading: 12, body: 10, small: 9 }, rowPadPt: 6, headRulePx: 0, brandBandPt: 6, logoPt: 56, logoSide: "left", sectionGapPt: 18 },
+  compact: { fontPt: { title: 14, heading: 10, body: 8.5, small: 8 }, rowPadPt: 2, headRulePx: 1, brandBandPt: 0, logoPt: 32, logoSide: "right", sectionGapPt: 8 },
 };
 export const print = {
   paper: "#FFFFFF",
@@ -711,12 +711,24 @@ export const print = {
   rule: "rgba(20,22,30,0.14)",
   okText: "#176428",
   pagePadMm: 14,
-  fontPt: { title: 18, heading: 11, body: 9.5, small: 8 },
+  fontPt: { title: 18, heading: 11, body: 9.5, small: 9 },
   styles: printStyles,
   /** #1324 (docs/specs/41): an estimate's PDF is a CA home-improvement contract — no text below minPt, a section heading at
    *  least headingPt bold, a statutory phrase (the right to cancel, next to the signatures) noticePt bold
    *  (B&P §7159, docs/legal/legal-research.md §1.2). The document's style keeps its own sizes above the floor. */
   contract: { minPt: 10, headingPt: 10, noticePt: 12 },
+  /** #4319 (founder 13.12.2026: «все документы по одному шаблону»): the sizes of the document's blocks — the same in every style
+   *  (a style changes fonts, row padding, rules, the band and the logo). Was ~50 numbers written into docPdf.ts (Н-34).
+   *  pt unless named; `boxPt` — the column of boxes to tick (the work order), `tickPt` — the drawn box in it; `sigDatePt` — the height of the date's own line under a signature; `ruleW` px; `sumsW` — the totals' share of the width, %; `indentRows` / `groupRows` — in row paddings. */
+  block: {
+    headGapPt: 12, headPadPt: 8, logoGapPt: 10, titleGapPt: 4, headingGapPt: 4, bandGapPt: 6,
+    cellGapPt: 8, indentRows: 4, groupRows: 2, boxPt: 16,
+    sumsW: 50, sumsTopPt: 6, sumsPadPt: 2, totPadPt: 4,
+    noteTopPt: 10,
+    cardGapPt: 8, cardPadPt: 8, cardRadiusPt: 4,
+    sigGapPt: 24, sigLinePt: 40, sigDatePt: 22, tickPt: 10,
+    footReservePt: 18, ruleW: 1,
+  },
 } as const;
 
 /** Status glyph (DS: always icon + word): its own glyph in a circle (ok ✓, info i, warn △, bad ×, neutral — an empty circle; #2350). */

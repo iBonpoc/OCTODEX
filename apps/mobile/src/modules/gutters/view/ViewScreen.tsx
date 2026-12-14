@@ -7,14 +7,13 @@
  * total, the estimates, the estimate action — canSeeClientMoney).
  */
 import { APP_NAME } from "@/config/product";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
-import { component, drawingPrint as DP, layout, nestedRadius, radius, space } from "@octo/design-tokens";
-import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
+import { drawingPrint as DP, layout, radius, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import { useDevice, useTheme } from "@/theme/ThemeProvider";
+import { useDevice } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
 import { moneyWholeText, tFor } from "@/i18n/translate";
 import { canSeeClientMoney } from "@/features/clients";
@@ -22,11 +21,12 @@ import { EstimateListCard } from "@/features/listCards";
 import { moduleActive, moduleHref, moduleState } from "@/modules/registry";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { Banner } from "@/ui/banner";
+import { Collapsible } from "@/ui/collapsible";
 import { shownHints } from "../canvas/checks";
 import { hintText } from "../draw/ChecksSheet";
 import { Icon, T, type IconKey } from "@/ui/primitives";
-import { HelpButton, Sheet, useToast } from "@/ui/overlays";
-import { Card, CardList, Divider, ListRow, RowView, Screen } from "@/ui/surfaces";
+import { Sheet, useToast } from "@/ui/overlays";
+import { Card, CardList, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { NotFound } from "@/ui/emptyStates";
 import { blueprint, sheetPage } from "./blueprint";
 import { DocSheet } from "@/features/DocPagesView";
@@ -49,10 +49,11 @@ import { toMeasurement } from "../geometry";
 import { measurementTotal } from "../estimate";
 import { noPriceBanner } from "./noPriceBanner";
 import { totalShown } from "./totalShown";
-import { dsLine, PART_WORDS, partName, partQty, partView, sizeText } from "../prices";
-import { readLenFormat, readRules, toRulesOverride } from "../settings";
+import { partName, partView, sizeText } from "../prices";
+import { readLenFormat, readRules, readUse, toRulesOverride } from "../settings";
+import { appendixIdOf, appendixPage } from "../docAppendix";
 import { LinkSheet } from "../draw/LinkSheet";
-import { bottomsText, dsNumbers, dsTotals, measureSpec, partGroups } from "./spec";
+import { dsTotals, measureSpec } from "./spec";
 import { drawingPdfHtml, drawingPdfName } from "./drawingPdf";
 import { shopFileName, shopHtml, shopJob, shopPagePt, shopSheets } from "./shop";
 import { openShopPdf, saveShopPdf } from "./shop/savePdf";
@@ -97,7 +98,6 @@ type LinkDone = { undo: GuardedUndo | null; who: string };
 export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGone, panel, route }: { mid: string; estimate?: boolean; from?: string; /** #3247: opened from a job — «Документы бригады» at once (the drawing, the cut G-1, the shop drawings G-2) */ crew?: boolean; /** the measurement was deleted from its card */ onGone: () => void; /** in the 1280 panel beside «Замеры»: one column */ panel?: boolean; /** its own screen (#2995): the object frame — the name, the row of actions, the one step, «⋯» */ route?: { back: () => void } }) {
   const store = useStore();
   const { device } = useDevice();
-  const { c } = useTheme();
   const cols = device !== "phone" && !panel;
   /** its own screen (#2995): the head, the step and the actions are the object frame's, not the body's */
   const obj = !!route;
@@ -129,7 +129,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // the paper menu of «Рабочие чертежи» (#1349): its button's place. Hooks stand above the «not found» return below —
   // a measurement that goes (deleted, a copy undone) must not change their count
   // «Подробно» (П25.3 Б7): what the drawing is made of — folded; the sheet, the action and the documents come first
-  const [details, setDetails] = useState(false);
+  /** #4331: the drawing folded by default; open for the visit (a phone keeps it while the screen is there) */
+  const [drawingOpen, setDrawingOpen] = useState(false);
   /** «⋯ → Документы бригады» (#2989) */
   const [crewDocs, setCrewDocs] = useState(!!crew);
   /** its own screen (#3028, spec 67 §8.9 п.3): the sections «Обзор · Фото · Сметы · История» */
@@ -175,9 +176,12 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           blueprint(drawing, tc, { company: company.name, address: placeText(tc), date: docDay(new Date().toISOString(), company.timezone), rough: m.accuracy !== "tape", fmt }, DP.pageW),
         )
       : undefined;
+    // #4338: the «Materials» appendix — what goes on the house, no prices; the company's setting «in the estimate» (on by default)
+    const appendixFor = (tt: (k: DictKey, p?: Record<string, string | number>) => string) =>
+      readUse(store.db.company?.modules?.gutters?.settings).appendixEstimate ? appendixPage(appendixIdOf(m.id), tt, parts, fmt) ?? null : null;
     // #3027 (spec 70 §4.3): the measurement's own section in the estimate, in the client's language — «Gutters · по замеру 11/26»
     const section = tc("mod.gutters.est.section", { d: docDay(new Date().toISOString(), companyTz) });
-    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}) });
+    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}), appendix: appendixFor(tc) });
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);
@@ -245,7 +249,6 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const v = t(key as DictKey);
     return v === key ? raw : v;
   };
-  const kindWord = (k: string) => t(k === "in" ? "mod.gutters.draw.cornerIn" : k === "out" ? "mod.gutters.draw.cornerOut" : "mod.gutters.draw.cornerBay");
 
   // DS §13 «Не найдено» (#1426): the one screen for every object — the words and the way back to the list (the panel: closes)
   if (!m) {
@@ -298,6 +301,25 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         }
       : null;
   const clientLang = clientLangOf(store.db, m);
+  // #4331: «Что на доме» — gutters by kind (the length along the wall, how many), downspouts by kind, the corners
+  const house = (() => {
+    const rows: { key: string; title: string; sub?: string; qty: string }[] = [];
+    const byKind = new Map<string, { title: string; inches: number; n: number }>();
+    for (const r of spec.runs) {
+      const title = [`${sizeText(r.size)} ${word(`mod.gutters.pr.prof.${r.profile}`, r.profile)}`, r.color ? word(`mod.gutters.attr.c.${r.color}`, r.color) : null].filter(Boolean).join(" · ");
+      const cur = byKind.get(title) ?? { title, inches: 0, n: 0 };
+      cur.inches += r.backIn;
+      cur.n += 1;
+      byKind.set(title, cur);
+    }
+    [...byKind.values()].forEach((g, i) => rows.push({ key: `gutter-${i}`, title: g.title, sub: t("mod.gutters.view.houseN", { n: g.n }), qty: fmtLen(g.inches, fmt) }));
+    dsTotals(spec.ds).forEach((g, i) => {
+      const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
+      rows.push({ key: `ds-${i}`, title: v.title, sub: t("mod.gutters.view.houseN", { n: g.ns.length }), qty: fmtLen(g.lengthIn, fmt) });
+    });
+    if (spec.corners.length) rows.push({ key: "corners", title: t("mod.gutters.view.corners"), qty: String(spec.corners.length) });
+    return rows;
+  })();
   /** «Открыть» — look first (#2157), «Отправить» — the file to send at once (a phone) */
   const pdf = (kind: "client" | "crew", how: "open" | "send" = "open") => {
     const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
@@ -350,7 +372,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // the drawing's checks (#3459)
   const priceTop = priceBanner && !(ask && (action.kind === "make" || action.kind === "update")) && !hints.length ? (
     priceBanner.tone === "warn" ? (
-      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.pr.open"), onPress: () => router.push("/module/gutters/prices" as Href) } : undefined} />
+      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceHint")} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) } : undefined} />
     ) : (
       <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
     )
@@ -381,10 +403,28 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         ) : null}
         {/* #4143: the 1280 panel has no «Сейчас» — the price banner leads the body there (on its own screen it is under «Сейчас») */}
         {!obj ? priceTop : null}
-        {/* the drawing whole — to look at only: no gestures, nothing to tap */}
-        <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
-          {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
-        </View>
+        {/* #4331 (founder 13.12, #4308 А1: «если у позиции нет цены — предупреждение и решение, что с ними делать»): what the estimate
+            will be, first — a whole sum by the company's prices; lines without a price — no sum (it would mislead), «Назначить цены» */}
+        {money$ && preview ? (
+          <Card style={{ gap: space[1] }}>
+            <View testID="view-total" style={{ gap: space[1] }}>
+              <T v="caption" tone="mut">{t("mod.gutters.view.sumByPrices")}</T>
+              {shown!.kind === "sum" && !shown!.noPrice ? (
+                <T v="title" w="bold" tabular>{moneyWholeText(shown!.cents)}</T>
+              ) : (
+                <View testID="view-total-noprice" style={{ gap: space[1] }}>
+                  {/* the count is the banner's under «Сейчас» (DS Б9: one signal); here — why there is no sum */}
+                  <T v="body">{t(store.role === "tech" ? "mod.gutters.view.noPriceTech" : "mod.gutters.view.sumNoPriceHint")}</T>
+                </View>
+              )}
+            </View>
+            {preview.noPrice && store.role !== "tech" && moduleActive(store.db.company, KEY) ? (
+              <View testID="view-total-prices" style={{ alignItems: "flex-start" }}>
+                <Button label={t("mod.gutters.view.sumSetPrices")} variant="secondary" size="sm" onPress={() => router.push("/module/gutters/prices" as Href)} />
+              </View>
+            ) : null}
+          </Card>
+        ) : null}
         {!drawing.runs.length ? (
           <View testID="view-empty"><T tone="mut">{t("mod.gutters.view.empty")}</T></View>
         ) : null}
@@ -475,119 +515,29 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           </View>
         ) : null}
 
-        {on("overview") && money$ && preview ? (
-          <Card style={{ gap: space[1] }}>
-            <View testID="view-total" style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space[2] }}>
-              <T v="caption" tone="mut">{t("mod.gutters.draw.moneyCaption")}</T>
-              {/* #4143: no price at all — the quiet word, never $0.00 («free») or «—» («fold»); else the priced lines in whole dollars (rule 31) */}
-              {shown!.kind === "noPrice" ? <T v="body" tone="mut">{t("mod.gutters.view.totalNoPrice")}</T> : <T v="heading" w="bold" tabular>{moneyWholeText(shown!.cents)}</T>}
-            </View>
-            {/* #4133: a line with no price is not in the sum — a bare sum would look like the whole estimate */}
-            {shown!.kind === "sum" && shown!.noPrice ? <View testID="view-total-noprice"><T v="caption" tone="mut">{t("mod.gutters.view.totalPart", { n: shown!.noPrice })}</T></View> : null}
-            {/* #3459 (design review): «Примерно… по прайсу компании» argued with the warning — not shown while lines have no price */}
-            {preview.noPrice ? null : <T v="micro" tone="mut">{t("mod.gutters.draw.totalNote")}</T>}
-          </Card>
-        ) : null}
-
-        {on("overview") && spec.runs.length ? (
-          <View testID="view-details">
-            <Button label={t(details ? "mod.gutters.card.detailsHide" : "mod.gutters.card.details")} icon={details ? "chevronRight" : "chevronDown"} variant="ghost" onPress={() => setDetails((x) => !x)} />
+        {/* #4331 (founder 13.12, #4308: «Подробно — не понимаю», «по лицевой / по стене не нужны»): what is on the house — a few rows,
+            one length each; the cut (along the wall / the face, the corners) is the crew's, in their sheet; the full list of materials —
+            in the documents (the estimate, the order; founder: «полный список материалов должен быть в смете, в инвойсе, в заказе») */}
+        {on("overview") && house.length ? (
+          <View testID="view-house" style={{ gap: space[2], ...(cols ? { maxWidth: layout.formMax } : {}) }}>
+            <T v="heading" w="semibold">{t("mod.gutters.view.house")}</T>
+            <ListGroup>
+              {house.map((r) => (
+                <GroupRow key={r.key} compact testID={`view-house-${r.key}`} title={r.title} subtitle={r.sub} value={r.qty.replace(/ /g, "\u00a0")} />
+              ))}
+            </ListGroup>
           </View>
         ) : null}
 
-        {on("overview") && details && spec.runs.length ? (
-          <Card style={{ gap: space[2] }}>
-            <T v="heading" w="semibold">{t("mod.gutters.view.runs")}</T>
-            {spec.runs.map((r) => (
-              <View key={r.id} testID={`view-run-${r.n}`} style={{ gap: space[1] }}>
-                <RowView style={{ justifyContent: "space-between", gap: space[2] }}>
-                  <T v="body" w="semibold">{t("mod.gutters.view.runN", { n: r.n })}</T>
-                  <T v="caption" tone="mut">{[spec.manyStories ? t("mod.gutters.story", { n: r.story }) : null, `${sizeText(r.size)} ${word(`mod.gutters.pr.prof.${r.profile}`, r.profile)}`, r.color ? word(`mod.gutters.attr.c.${r.color}`, r.color) : null].filter(Boolean).join(" · ")}</T>
-                </RowView>
-                <T v="body">{t("mod.gutters.view.runLine", { back: fmtLen(r.backIn, fmt), front: fmtLen(r.frontIn, fmt) })}</T>
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
-        {on("overview") && details && spec.corners.length ? (
-          <Card style={{ gap: space[2] }}>
-            <T v="heading" w="semibold">{t("mod.gutters.view.corners")}</T>
-            {spec.corners.map((c) => (
-              <View key={c.id} testID={`view-corner-${c.id}`} style={{ gap: space[1] }}>
-                <T v="body" w="semibold">{t("mod.gutters.view.cornerTitle", { k: kindWord(c.kind), deg: c.angleDeg })}</T>
-                {c.runs.map((x) => (
-                  <T key={x.n} v="caption">{t("mod.gutters.view.cornerRun", { n: x.n, back: fmtLen(x.backIn, fmt), front: fmtLen(x.frontIn, fmt) })}</T>
-                ))}
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
-        {on("overview") && details && (spec.ds.length || spec.outlets.length) ? (
-          <Card style={{ gap: space[2], ...(cols ? { maxWidth: layout.formMax } : {}) }}>
-            <T v="heading" w="semibold">{t("mod.gutters.view.ds")}</T>
-            {/* #1800 (founder 16.11: «водостоки — общее количество»): one row per kind of downspout — the supplier's name,
-                the total length on the right, how many; below, the elbows by style, the offsets and what is at the feet */}
-            {dsTotals(spec.ds).map((g, i) => {
-              const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.material ? { material: g.material } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
-              const how = [
-                dsLine(t, { shape: g.shape, ...(g.bent ? { bent: true } : {}), elbows: g.elbows, offsets: g.offsets }),
-                ...bottomsText((kind) => (PART_WORDS.has(kind) ? t(`mod.gutters.pr.p.${kind}` as DictKey) : word(`mod.gutters.attr.b.${kind}`, kind)), g.bottoms, fmt),
-              ].filter(Boolean).join(" · ");
-              const n0 = g.ns[0]!;
-              return (
-                <View key={g.key} testID={`view-ds-${n0}`} style={{ gap: space[2] }}>
-                  {i ? <Divider /> : null}
-                  <PartLine
-                    title={v.title}
-                    props={[...v.props, `${dsNumbers(t, g.ns)} · ${partQty(t, { qty: String(g.ns.length), unit: "ea" }, fmt)}`]}
-                    more={how ? <View testID={`view-ds-line-${n0}`}><T v="caption" tone="mut" numberOfLines={2}>{how}</T></View> : null}
-                    qty={fmtLen(g.lengthIn, fmt)}
-                    testID={`view-ds-${n0}`}
-                  />
-                </View>
-              );
-            })}
-            {/* #4160: an outlet only — a row of its own: «O1 · Outlet 2×3 · Gutter № 1», and that there is no pipe (the crew's words) */}
-            {spec.outlets.map((o, i) => (
-              <View key={o.id} testID={`view-outlet-${o.n}`} style={{ gap: space[2] }}>
-                {i || spec.ds.length ? <Divider /> : null}
-                <PartLine
-                  title={`${t("mod.gutters.outlet.no", { n: o.n })} · ${t("mod.gutters.outlet.what", { size: sizeText(o.size), run: o.run })}`}
-                  props={[...(o.screen ? [t("mod.gutters.attr.outletScreen")] : []), ...(o.splashOn ? [t("mod.gutters.outlet.splashCrew", { n: o.splashOn })] : [])] /* #4228: the crew sees the splash guard under the outlet */}
-                  more={<T v="caption" tone="mut" numberOfLines={2}>{t("mod.gutters.outlet.crew")}</T>}
-                  qty=""
-                />
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
-        {on("overview") && details && spec.parts.length ? (
-          <Card style={{ gap: space[5], ...(cols ? { maxWidth: layout.formMax } : {}) }}>
-            <View testID="view-parts"><RowView style={{ alignItems: "center", gap: space[2] }}>
-              <T v="heading" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{t("mod.gutters.view.parts")}</T>
-              {/* the list's «?», right after its title (DS Б7, #1843): what the list is, and what «для заказа» means (#1800) */}
-              <HelpButton title={t("mod.gutters.view.parts")} text={t("mod.gutters.view.partsHelp")} to={{ href: "/module/gutters/prices" }} testID="view-parts-help" />
-            </RowView></View>
-            {/* DS §8.14 (#1766): three groups, a name in one line, the properties below, the quantity on its own column */}
-            {partGroups(t, spec.parts, fmt).map((g) => (
-              <View key={g.key} testID={`view-parts-${g.key}`} style={{ gap: space[2] }}>
-                {/* a subgroup stands out (founder 16.11): its own band, the title as a section's, not a grey caption; its corner — by the card (DS §6.1а, #4045 п.52: 22 − 16 = 6) */}
-                <RowView style={{ alignItems: "center", gap: space[2], backgroundColor: c.surf2, borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad), paddingHorizontal: space[2], paddingVertical: space[1] }}>
-                  <T v="body" w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{g.title}</T>
-                  <HelpButton title={g.title} text={g.help} to={{ href: "/module/gutters/settings" }} testID={`view-parts-${g.key}-help`} />
-                </RowView>
-                {g.rows.map((r, i) => (
-                  <View key={r.key} testID={`view-part-${r.key}`} style={{ gap: space[2] }}>
-                    {i ? <Divider /> : null}
-                    <PartLine title={r.title} props={r.props} qty={r.qty} testID={`view-part-${r.key}`} />
-                  </View>
-                ))}
-              </View>
-            ))}
-          </Card>
+        {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
+            whole, to look at only: no gestures, nothing to tap */}
+        {drawing.runs.length ? (
+          <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
+            {/* the sheet is built for the width it gets (measured once open) */}
+            <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+              {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
+            </View>
+          </Collapsible>
         ) : null}
 
         {/* the estimates of this measurement (#707): compact cards */}
@@ -674,21 +624,3 @@ function DocRow({ id, title, sub, openTestID, onOpen, onSend, icon = "invoice" }
   );
 }
 
-/**
- * A row of «Состав замера» / «Водостоки» (DS §8.14, #1766): the name in one line, the properties grey below (up to two
- * lines), the quantity in its own column — never wrapped, the number and its unit held together.
- */
-function PartLine({ title, props, qty, more, testID }: { title: string; props: string[]; qty: string; more?: ReactNode; testID?: string }) {
-  return (
-    <RowView style={{ alignItems: "flex-start", gap: space[3] }}>
-      <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
-        <View testID={testID ? `${testID}-title` : undefined}><T v="body" w="semibold" numberOfLines={1}>{title}</T></View>
-        {props.length ? <T v="caption" tone="mut" numberOfLines={2}>{props.join(" · ")}</T> : null}
-        {more}
-      </View>
-      <View testID={testID ? `${testID}-qty` : undefined} style={{ minWidth: component.estRow.qty, flexShrink: 0 }}>
-        <T v="body" w="semibold" tabular numberOfLines={1} style={{ textAlign: "right" }}>{qty.replace(/ /g, "\u00a0")}</T>
-      </View>
-    </RowView>
-  );
-}

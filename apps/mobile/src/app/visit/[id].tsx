@@ -50,6 +50,7 @@ import { useAgo } from "@/features/client/ClientSections";
 import { SelectField } from "@/ui/selectField";
 import { Icon, Press, T } from "@/ui/primitives";
 import { Sheet, useToast, type MenuItem } from "@/ui/overlays";
+import { useWorkOrder } from "@/features/useWorkOrder";
 import { Card, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { AccessNote } from "@/ui/accessNote";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -62,7 +63,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
 
 const haptic = () => haptics.medium();
-type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute" | "reschedule";
+type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute" | "reschedule" | "workOrder";
 
 /**
  * Выезд — the «Объект» template, the field one (BUILD-SPEC §2.6, object-cards.html «Выезд», design/gorix-ds/GORIX-DS.md §12.11 №7; Jobber's visit:
@@ -82,6 +83,7 @@ export default function VisitScreen() {
   const { t, time, day, money, duration } = useI18n();
   const { c } = useTheme();
   const toast = useToast();
+  const makeWorkOrder = useWorkOrder();
   const [method, setMethod] = useState<PaymentMethod>("card");
   // the «Не заполнено» sheet before the next step (docs/specs/08 §4): which step asks, and the signature it holds
   const [ask, setAsk] = useState<null | { step: "work" } | { step: "done" } | { step: "sign"; path: string }>(null);
@@ -206,8 +208,9 @@ export default function VisitScreen() {
   };
   const makeEstimate = () => {
     if (v.leadId) {
-      const target = store.leadEstimateTarget(v.leadId);
-      if (target) return router.push(`/estimate/new?customerId=${target.customerId}&propertyId=${target.propertyId}&leadId=${v.leadId}`);
+      // #1112: nothing is made by opening the builder — a lead without a client gets one when the estimate is saved
+      const plan = store.leadEstimatePlan(v.leadId);
+      if (plan) return router.push(plan.pending ? `/estimate/new?leadId=${v.leadId}` : `/estimate/new?customerId=${plan.customerId}&propertyId=${plan.propertyId}&leadId=${v.leadId}`);
     } else if (customer && property) return router.push(`/estimate/new?customerId=${customer.id}&propertyId=${property.id}`);
     // nothing to tie the estimate to: say so instead of a silent button
     router.push("/estimate/new");
@@ -308,6 +311,8 @@ export default function VisitScreen() {
     // main red after #4275 (founder's rule: nothing the office does often hides in «⌄»): «Когда и кто» went into «⌄», so «Перенести»
     // stands in «⋯» too whenever it is not the main step — one tap from «⋯», never only inside the folded panel
     ...(office && canReschedule(v) && step?.testID !== "visit-main-reschedule" ? [{ key: "reschedule" as const, label: t("vw.reschedule"), icon: "calendar" as const, place: "edit" as const, testID: "visit-act-reschedule" }] : []),
+    // #4295: «Наряд» of THIS visit — its window, crew and checklist; the same rights as the job's (no money, the gate code by role)
+    ...(v.jobId ? [{ key: "workOrder" as const, label: t("wo.open"), icon: "doc" as const, place: "send" as const, testID: "visit-act-work-order" }] : []),
     ...(noShowOk ? [{ key: "noShow" as const, label: t("noShow.btn"), icon: "alert" as const, testID: "visit-no-show" }] : []),
     ...(mayCancel ? [{ key: "cancel" as const, label: t("vc.title"), icon: "close" as const, destructive: true, testID: "visit-act-cancel" }] : []),
   ];
@@ -319,6 +324,7 @@ export default function VisitScreen() {
     else if (k === "backToWork") setSigning(false);
     else if (k === "cancel") setCancelling(true);
     else if (k === "reschedule") setMoving(true);
+    else if (k === "workOrder" && v.jobId) void makeWorkOrder(v.jobId, v.id);
   };
   // «＋»: photo · estimate (an inspection) · lead · expense (the visit's set, nav/sections)
   const makes = fabItems("visit", store.role, { visitId: v.id, customerId: servable ? customer?.id : undefined, propertyId: property?.id, leadId: v.leadId, inspection: v.kind === "inspection" });

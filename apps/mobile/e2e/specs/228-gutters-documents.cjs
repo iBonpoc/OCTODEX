@@ -5,7 +5,8 @@
  * - the head says whom for and where (the client's name, the address), the state («Подписан» — the same word as on
  *   «Замеры») and how it was measured («Рулетка»);
  * - «Документы» (#2989, founder 27.11): with an estimate — «Прикреплено к смете …»: the estimate's row opens it, «Чертёж» — «Уходит клиенту со
- *   сметой … · EN»; «Для бригады» (the cut and the number of parts) is in «⋯ → Документы бригады»; the photos strip; the parts folded under «Подробно»;
+ *   сметой … · EN»; «Для бригады» (the cut and the number of parts) is in «⋯ → Документы бригады»; the photos strip; #4331: on «Обзор»
+ *   the drawing folded to one line and «Что на доме» (the gutters, the downspout, the corner) — no «Подробно» any more;
  * - 820 / 1280 on its own page: two columns (the documents right of the sheet); the 1280 panel of «Замеры» — one column;
  * - no «Рулетка / Примерно» and no «Точность замера» (#768, #1764); «Дублировать» → the copy's card, «Без сметы», «Отменить» —
  *   the copy is gone; a press on whom → «Отвязать (в черновики)» → «Без клиента», «Черновик»; «Удалить» under a signed
@@ -18,7 +19,6 @@ const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
   const p = h.page;
-  const wide = h.layout.width > 390;
   const desktop = h.layout.width >= 1280;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const waitFor = async (ok, what, tries = 40) => {
@@ -94,15 +94,12 @@ exports.run = async (h) => {
   await docsFor(p, "view-docs");
   await showSection(p, "view-photos"); // #3028: the photos on «Фото»
   h.expect((await tid("view-photos").count()) === 1, "the photos");
-  await showSection(p, "view-details"); // the drawing and the parts on «Обзор»
-  h.expect((await tid("view-parts").count()) === 0, "the parts are folded");
-  await pressWhenStill(tid("view-details").getByRole("button"));
-  await tid("view-parts").waitFor({ timeout: 5000 });
-  h.expect((await tid("view-run-2").count()) === 1, "«Подробно»: the gutters, the parts");
-  if (wide) {
-    // #3028: on its own screen the documents are a section of their own («Сметы»); two columns are the 1280 panel's (below)
-    h.expect((await tid("view-drawing").count()) === 1, "820 / 1280: the drawing on «Обзор»");
-  }
+  await showSection(p, "view-house"); // #4331: the drawing (folded) and «Что на доме» on «Обзор»
+  await tid("view-house-gutter-0").waitFor({ timeout: 5000 });
+  h.expect(/2 шт/.test(await text("view-house-gutter-0")) && (await tid("view-house-ds-0").count()) === 1 && (await tid("view-house-corners").count()) === 1, `#4331 «Что на доме»: the gutters, the downspout, the corner (${await text("view-house")})`);
+  h.expect((await p.getByTestId("view-details").count()) === 0 && (await p.getByTestId("view-parts").count()) === 0, "#4331 no «Подробно», no parts list on the card");
+  // #3028: on its own screen the documents are a section of their own («Сметы»); two columns are the 1280 panel's (below)
+  h.expect((await tid("view-drawing-fold").count()) === 1, "the drawing on «Обзор», folded (#4331)");
   await h.shot("card");
   // the estimate's row: the estimate
   await showSection(p, "view-doc-estimate"); // #3028: on «Сметы»
@@ -156,9 +153,10 @@ exports.run = async (h) => {
     await h.go("/module/gutters/list");
     await tid("measurement-e2e228-signed").click();
     await tid("list-panel").getByTestId("view-docs").waitFor({ timeout: 8000 });
-    const a = await tid("list-panel").getByTestId("view-drawing").boundingBox();
+    const a = await tid("list-panel").getByTestId("view-drawing-fold").boundingBox();
     const d = await tid("list-panel").getByTestId("view-docs").boundingBox();
-    h.expect(d.y > a.y + a.height - 2, "the panel: one column (the documents under the sheet)");
+    // #4331: the drawing's line is under «Что на доме» now — one column: the same left edge, one above the other
+    h.expect(Math.abs(d.x - a.x) < 2 && (d.y > a.y + a.height - 2 || a.y > d.y + d.height - 2), "the panel: one column (the documents and the drawing one under the other)");
     await h.shot("panel");
   }
 };

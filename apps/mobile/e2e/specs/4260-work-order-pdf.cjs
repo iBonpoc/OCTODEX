@@ -4,13 +4,16 @@
  * - the job JOB-0001: the round «PDF» button `job-pdf` beside the step, VoiceOver «Наряд — PDF без цен»;
  * - pressed (web: the print frame): the paper says «Наряд JOB-0001», the address, «Без цен — для бригады», and no $ at all;
  * - the technician on the job: the same circle, the same paper without a $.
+ * - #4295: «Наряд» by its name in the job's «⋯» (`job-act-work-order`); the visit's «⋯» (`visit-act-work-order`) makes THAT visit's
+ *   paper — V7 (tomorrow) shows its own checklist item, not V1's; the paper ends with «Выполнено — подпись» and «Дата»; no $.
  * Finds things by testID; waits on what it checks (the print frame's text).
  */
+const { visitAct } = require("../visitScreen.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   // the print frame lives a moment (saveEstimatePdf, web): keep its text when it is written
-  const paper = async () => {
+  const paper = async (press = () => tid("job-pdf").click()) => {
     await p.evaluate(() => {
       window.__paper = null;
       new MutationObserver((_, o) => {
@@ -20,7 +23,7 @@ exports.run = async (h) => {
         read();
       }).observe(document.body, { childList: true, subtree: true });
     });
-    await tid("job-pdf").click();
+    await press();
     await p.waitForFunction(() => !!window.__paper, null, { timeout: 5000 });
     return p.evaluate(() => window.__paper);
   };
@@ -34,7 +37,24 @@ exports.run = async (h) => {
   h.expect(/1420 Oak Grove Ave/.test(office), "the paper: the address");
   h.expect(/Без цен — для бригады/.test(office), "the paper says it has no prices");
   h.expect(!/\$/.test(office), "the office's paper: no $ at all");
+  h.expect(/Бригада — работа выполнена/.test(office) && /Клиент — работа принята/.test(office) && /Дата/.test(office), "#4319: the paper ends with two signatures — the crew's and the client's, each with «Дата»");
   await h.shot("job");
+
+  // #4295: «Наряд» by its name in the job's «⋯»
+  const byMenu = await paper(async () => {
+    await tid("job-screen-more").getByRole("button").first().click();
+    await tid("job-act-work-order").click();
+  });
+  h.expect(/Наряд JOB-0001/.test(byMenu) && !/\$/.test(byMenu), "the job's «⋯ → Наряд — PDF без цен»: the same paper, no $");
+
+  // #4295: the visit's «⋯» — THAT visit's paper (V7 tomorrow: its own checklist item, not V1's)
+  const raw = JSON.parse(await p.evaluate(() => localStorage.getItem("octo.db.v5")));
+  raw.db.visits = raw.db.visits.map((v) => (v.id === "v7" ? { ...v, checklist: [{ id: "k7", label: "Second day: downspouts", done: false }] } : v));
+  await h.seed("octo.db.v5", raw);
+  await h.go("/visit/v7");
+  const visitPaper = await paper(() => visitAct(p, "visit-act-work-order"));
+  h.expect(/Наряд JOB-0001/.test(visitPaper) && /Second day: downspouts/.test(visitPaper), `the visit's «Наряд»: its own checklist (${visitPaper.slice(0, 200)})`);
+  h.expect(!/\$/.test(visitPaper), "the visit's paper: no $");
 
   // the technician on the job (the demo's me, on V1 today)
   await h.seed("octo.role.v1", "tech");
