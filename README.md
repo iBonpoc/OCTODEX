@@ -1,2 +1,0 @@
-# OCTODEX
-iOS android application 
