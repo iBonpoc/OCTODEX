@@ -309,7 +309,7 @@ export function receiptHtml(db: DB, p: Payment, company: PortalData["company"], 
     docCards([
       { label: t("rcpt.receivedFrom"), lines: [cust?.name, cust?.phone, cust?.email] },
       { label: t("rcpt.forInvoice"), lines: inv ? [[inv.number, inv.title].filter(Boolean).join(" · ")] : [] },
-      { label: t("rcpt.method"), lines: [how, `${t("rcpt.date")}: ${day(p.at)}`] },
+      { label: t("rcpt.method"), lines: [how] },
     ]),
     docTotals([
       { label: t("rcpt.amount"), value: money(p.amountCents), kind: "tot" },

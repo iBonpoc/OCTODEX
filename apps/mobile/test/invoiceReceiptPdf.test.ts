@@ -62,4 +62,24 @@ describe("unit:invoiceReceiptPdf", () => {
       expect(sums(receiptHtml(db, db.payments[0]!, co, { lang }))).toEqual(RCP_SUMS);
     }
   });
+  it("ничего не потеряно: Less, оплачено полностью, Zelle и чек, тестовый режим, остаток, экранирование", () => {
+    const { db, fin } = world();
+    const co = companyForPortal(db, "Acme");
+    db.company!.payment = { ...(db.company!.payment ?? {}), zelle: "pay@acme.test", checkPayableTo: "Acme <Inc>" } as NonNullable<DB["company"]>["payment"];
+    db.customers.find((c) => c.id === fin.customerId)!.name = "Smith & <Sons>";
+    const h = invoiceHtml(db, fin, co, { lang: "en" });
+    expect(h).toContain("Less INV-0001");
+    expect(h).toContain("Zelle: pay@acme.test");
+    expect(h).toContain("Acme &lt;Inc&gt;");
+    expect(h).toContain("Smith &amp; &lt;Sons&gt;");
+    expect(h).not.toContain("<Sons>");
+    expect(h).not.toContain("✓ Paid in full");
+    fin.paidCents = fin.totalCents;
+    expect(invoiceHtml(db, fin, co, { lang: "en" })).toContain(`class="ok"`);
+    db.payments[0]!.reference = "stripe-simulated";
+    const r = receiptHtml(db, db.payments[0]!, co, { lang: "en" });
+    expect(r).toContain("INV-0002");
+    expect(r).not.toContain("stripe-simulated");
+    expect((r.match(/12\/05\/2026/g) ?? []).length).toBe(1);
+  });
 });
