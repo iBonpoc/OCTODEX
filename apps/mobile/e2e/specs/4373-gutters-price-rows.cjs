@@ -7,7 +7,6 @@
  */
 const { skipLength, enableGutters, openView } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
-const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
 exports.run = async (h) => {
   const p = h.page;
@@ -19,7 +18,7 @@ exports.run = async (h) => {
   };
 
   await h.go("/today");
-  await setRole(h, "director");
+  await h.seed("octo.role.v1", "director");
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   // a measurement with one run of the company's defaults
@@ -42,12 +41,9 @@ exports.run = async (h) => {
   const n0 = await missingCards();
 
   // the run becomes a 6″ one: a size the sample has not
-  await p.evaluate((k) => {
-    const s = JSON.parse(localStorage.getItem(k));
-    const g = s.db.moduleData.gutters;
-    g.elements = g.elements.map((e) => (e.kind === "run" ? { ...e, attrs: { ...e.attrs, size: "6" } } : e));
-    localStorage.setItem(k, JSON.stringify(s));
-  }, KEY);
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  raw.db.moduleData.gutters.elements = raw.db.moduleData.gutters.elements.map((e) => (e.kind === "run" ? { ...e, attrs: { ...e.attrs, size: "6" } } : e));
+  await h.seed(KEY, raw);
   await toPrices();
   await tid("gpr-missing-n").waitFor({ timeout: 5000 });
   const n1 = await missingCards();
