@@ -192,8 +192,6 @@ exports.run = async (h) => {
   h.expect((await p.locator('[data-testid^="est-name-"]').count()) === 0, "after the drop no row is open");
 
   // the module leads its own: its line has no handle; a drop into its section is refused with a toast
-  // #4403: rows without a cost carry a chip and the banner stands over them — the page is longer: «Итого» may be the capsule (a tap opens the bar)
-  if (await tid("ue-save-capsule").locator("visible=true").count()) await tid("ue-save-capsule").locator("visible=true").first().click();
   await tid("ue-save").click();
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).some((e) => e.customerId === "c2" && e.doc?.options?.[0]?.lines?.length >= 25), null, { timeout: 8000 });
   const est = (await h.db()).estimates.find((e) => e.customerId === "c2" && e.doc?.options?.[0]?.lines?.length >= 25);

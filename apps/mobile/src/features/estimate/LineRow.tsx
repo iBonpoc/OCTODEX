@@ -14,8 +14,7 @@ import type { RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { RowView } from "@/ui/surfaces";
 import { shownQty, lineMarks } from "@/features/estimateDoc";
-import { lineProblems } from "./lineProblems";
-import { canHide, hiddenSpend, isHidden, rowActions, rowFigures, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
+import { canHide, hiddenSpend, isHidden, noPrice, rowActions, rowFigures, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
 import { SwipeRow, type SwipeBtn } from "./SwipeRow";
@@ -68,7 +67,7 @@ export interface LineRowProps {
   form: RequiredForm;
   api: RowApi;
   /** the field that takes the cursor when the row opens */
-  autoFocus?: "name" | "qty" | "price" | "cost";
+  autoFocus?: "name" | "qty";
   /** a line from a template with another after it: «›» (Enter on the web) in «Кол-во» goes to that line's «Кол-во» */
   qtyNext?: string;
   checkPrice?: boolean;
@@ -171,10 +170,6 @@ function LineRowView(p: LineRowProps) {
   const full = p.view === "full";
   const hidden = isHidden(l);
   const spend = hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen });
-  // #4403: the problems of the line — a chip with the word on the folded row too (no figure of the cost, DS §8.3)
-  const probs = lineProblems(l, { costsVisible: p.costsVisible, clientScreen: p.clientScreen });
-  const hasNoPrice = probs.includes("noPrice");
-  const hasNoCost = probs.includes("noCost");
   // the right side of a folded row: the line's sum ($0 for a hidden line — the client pays nothing for it); the hidden
   // line's «расход» goes under the name, by its mark, for who sees costs — the name keeps its width
   const right = hidden ? rowSum(0) : rowSum(p.total);
@@ -207,14 +202,9 @@ function LineRowView(p: LineRowProps) {
           </RowView>
         </View>
       ) : null}
-      {hasNoPrice ? (
+      {noPrice(l) ? (
         <View testID={`est-noprice-${l.id}`}>
           <StatusChip status="warn" label={t("est2.row.noPrice")} />
-        </View>
-      ) : null}
-      {hasNoCost ? (
-        <View testID={`est-nocost-${l.id}`}>
-          <StatusChip status="warn" label={t("est.prob.chipNoCost")} />
         </View>
       ) : null}
       {p.unhiddenMark ? (
@@ -278,7 +268,7 @@ function LineRowView(p: LineRowProps) {
             ids={{ title: `est-title-${l.id}`, subtitle: `est-times-${l.id}`, subtitleInner: l.optional ? `est-optional-${l.id}` : undefined, value: `est-sum-${l.id}` }}
             below={
               <>
-                {hidden || hasNoPrice || hasNoCost || p.unhiddenMark || p.checkPrice ? <RowView style={{ flexWrap: "wrap", marginTop: space[1] }}>{briefChips}</RowView> : null}
+                {hidden || noPrice(l) || p.unhiddenMark || p.checkPrice ? <RowView style={{ flexWrap: "wrap", marginTop: space[1] }}>{briefChips}</RowView> : null}
                 <LineMarks marks={marks} lineId={l.id} />
               </>
             }
@@ -373,7 +363,7 @@ function LineRowView(p: LineRowProps) {
           />
         </View>
         <View style={{ flex: 1 }}>
-          <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus testID={`est-price-${l.id}`} />
+          <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} selectOnFocus testID={`est-price-${l.id}`} />
         </View>
       </RowView>
       {ownUnit ? <TextField type="unit" value={l.unit} onChangeText={(v) => p.api.change(l.id, { unit: v })} placeholder="ea" label={t("est.row.unitOwn")} testID={`est-unit-own-${l.id}`} /> : null}
@@ -385,7 +375,7 @@ function LineRowView(p: LineRowProps) {
         </View>
         {p.costsVisible && !p.clientScreen ? (
           <View style={{ flex: 1 }}>
-            <NumberField kind="money" label={t("est.row.cost")} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus testID={`est-cost-${l.id}`} />
+            <NumberField kind="money" label={t("est.row.cost")} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} placeholder="" selectOnFocus testID={`est-cost-${l.id}`} />
           </View>
         ) : null}
       </RowView>
