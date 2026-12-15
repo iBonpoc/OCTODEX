@@ -51,6 +51,9 @@ export interface Writer {
    *  scheduling, a key change and a flush stay as they are — a write is never dropped while it waits, only one made
    *  before a wipe is (its generation) */
   hold: (run: () => Promise<unknown>) => void;
+  /** #4367: settles once every write started so far has landed or failed (a window that sends holds the lock until its
+   *  outbox is on the device) */
+  idle: () => Promise<void>;
 }
 /**
  * `ms` — how long a change waits for the next one before it is written (one write for a burst of changes). 0 — written
@@ -69,6 +72,8 @@ export function createWriter(
   let seq = 0;
   /** the writes wait for this (hold) */
   let gate: Promise<unknown> | null = null;
+  /** #4367: the last write started (in order: it settles after every earlier one) */
+  let last: Promise<void> = Promise.resolve();
   const write = () => {
     const p = pending;
     if (timer) clearTimeout(timer);
@@ -97,6 +102,7 @@ export function createWriter(
         if (gate === g) gate = null;
       });
     }
+    last = done.catch(() => {});
     const told = (ok: boolean) => my === seq && p.gen === gen() && onResult?.(ok);
     done.then(
       () => told(true),
@@ -129,6 +135,7 @@ export function createWriter(
       if (pending) write();
     },
     waiting: (key) => pending?.key === key,
+    idle: () => last,
     hold: (run) => {
       // started after what waits already (a write of this key still under way: it is the record copied — 2nd round №6)
       const g = (gate ?? Promise.resolve()).then(run).catch(() => {});
@@ -152,6 +159,13 @@ export function flushAllWriters(): void {
 /** #1633: the pending writes of the keys `drop` names are dropped in every mounted writer (the sign-out wipe) */
 export function forgetPendingWrites(drop: (key: string) => boolean): void {
   for (const w of [...live]) w.forgetKeys(drop);
+}
+
+/** #4367: `pull` — merge in what another window wrote (now, not when its event comes); `commit` — write this value now,
+ *  settled once it is on the device */
+export interface SharedTabs<T> {
+  pull: () => void;
+  commit: (v: T) => Promise<void>;
 }
 
 /** the hook's state; `forgotten` — reset by a wipe, or a cache started empty after a failed read (#926): not written until the next real change; `readError` — the device
@@ -466,6 +480,12 @@ export function usePersistentState<T>(
     /** nothing under `key` yet: an older key's value is taken if `ok` says it is this state's (#864: the person-less
      *  cloud cache of an older version — the same person's only), written under `key` at once (the old one stays) */
     adopt?: { from: string; ok: (v: T) => boolean };
+    /** #4367: a `strict` key merged with another window's writes too (the outbox, the queue, the refused list — records
+     *  with ids): only for a key whose sending is under the lock across windows (sendLock.ts), or both would send */
+    shared?: boolean;
+    /** #4367: another window's record merged in — `merge` applied right away to what the caller keeps outside the state
+     *  (the store's outboxRef), so a whole value it sets afterwards never drops the other window's records */
+    sync?: (merge: (v: T) => T) => void;
   },
 ) {
   const init = () => (typeof initial === "function" ? (initial as () => T)() : initial);
@@ -474,6 +494,10 @@ export function usePersistentState<T>(
   const [readTry, setReadTry] = useState(0);
   const writer = useRef<Writer | null>(null);
   const strict = !!opts?.strict;
+  /** #4367: merged with another window's writes (every non-strict key; a strict one only when `shared`) */
+  const merges = !strict || !!opts?.shared;
+  const syncRef = useRef(opts?.sync);
+  syncRef.current = opts?.sync;
   /** #4363: what this window last KNEW to be on the device under the key — its read, its own write that landed, another
    *  window's write it heard. The base of every merge with another window (raw null: nothing there). */
   const known = useRef<{ key: string; value: unknown; raw: string | null } | null>(null);
@@ -487,7 +511,7 @@ export function usePersistentState<T>(
       (k, raw) => {
         // #4363: the web, right before the write — another window wrote the key since this window last knew it (its event
         // not here yet): merged first, so what it wrote is carried, not written over (crossed writes)
-        const out = strict ? raw : rebase(k, raw);
+        const out = merges ? rebase(k, raw) : raw;
         // removed by the other window (a sign-out) before its event came: nothing of it is written back
         if (out === null) return Promise.resolve();
         return AsyncStorage.setItem(k, out).then(() => {
@@ -658,6 +682,8 @@ export function usePersistentState<T>(
     const base = kn.value;
     const merged = mergeThree(base, JSON.parse(raw), theirs);
     // what is on screen gets the other window's records too (its next write is the same: no event)
+    const st = stateRef.current;
+    if (st.key === k && st.loaded && !st.readError && !st.forgotten) syncRef.current?.((v) => mergedWith(base, v, theirs));
     setState((s) => {
       if (s.key !== k || !s.loaded || s.readError || s.forgotten) return s;
       const m = mergeThree(base, s.value, theirs) as T;
@@ -671,7 +697,14 @@ export function usePersistentState<T>(
     known.current = { key: k, value: initRef.current(), raw: null };
     pendingBase.current = null;
     writer.current!.forgetKeys((x) => x === k);
+    const st = stateRef.current;
+    if (st.key === k && !st.readError) syncRef.current?.(() => initRef.current());
     setState((s) => (s.key !== k || s.readError ? s : { key: k, value: initRef.current(), loaded: true, forgotten: true }));
+  }
+  /** mine with theirs merged from `base`; theirs itself when they are the same records (no write back, no ping-pong) */
+  function mergedWith(base: unknown, mine: T, theirs: unknown): T {
+    const m = mergeThree(base, mine, theirs) as T;
+    return sameContent(m, theirs) ? (theirs as T) : m;
   }
   function parseOk(raw: string): unknown {
     try {
@@ -681,34 +714,39 @@ export function usePersistentState<T>(
       return BAD;
     }
   }
+  /** what lies under `k` now, written by another window since this window last knew it, is merged in (its event, or
+   *  `pull` — the event may not be here yet) */
+  function takeTheirs(k: string) {
+    const kn = known.current;
+    if (!kn || kn.key !== k) return; // not read yet: its read gets what is on the device
+    const cur = readNow(k);
+    if (cur === undefined || cur === kn.raw) return;
+    if (cur === null) return droppedElsewhere(k);
+    // a wiped, not-loaded or unread state takes nothing in (a wiped person's records never come back into it); its
+    // base stays, so its next real change is merged with what lies there then (rebase), never written over it
+    const st = stateRef.current;
+    if (st.key !== k || !st.loaded || st.readError || st.forgotten) return;
+    const theirs = parseOk(cur);
+    if (theirs === BAD) return; // not readable: this window keeps its own (its next write is as before)
+    const base = kn.value;
+    // a write of this window still waiting was made on the old base: it keeps that base (pendingBase), so right before
+    // it is written it is merged with what lies there from it (rebase) — never written over theirs (review 14.12: the
+    // tab closed before the merge rendered lost the other's measurement). The next events merge from what was heard.
+    if (writer.current!.waiting(k) && pendingBase.current?.key !== k) pendingBase.current = kn;
+    known.current = { key: k, value: theirs, raw: cur };
+    syncRef.current?.((v) => mergedWith(base, v, theirs));
+    setState((s) => {
+      // a wiped or not-loaded state stays as it is (a wiped person's records never come back into it)
+      if (s.key !== k || !s.loaded || s.readError || s.forgotten) return s;
+      return { key: k, value: mergedWith(base, s.value, theirs), loaded: true };
+    });
+  }
   useEffect(
     () =>
       onOtherWindowWrite((changed) => {
         const k = keyRef.current;
-        if (strict || (changed !== null && changed !== k)) return;
-        const kn = known.current;
-        if (!kn || kn.key !== k) return; // not read yet: its read gets what is on the device
-        const cur = readNow(k);
-        if (cur === undefined || cur === kn.raw) return;
-        if (cur === null) return droppedElsewhere(k);
-        // a wiped, not-loaded or unread state takes nothing in (a wiped person's records never come back into it); its
-        // base stays, so its next real change is merged with what lies there then (rebase), never written over it
-        const st = stateRef.current;
-        if (st.key !== k || !st.loaded || st.readError || st.forgotten) return;
-        const theirs = parseOk(cur);
-        if (theirs === BAD) return; // not readable: this window keeps its own (its next write is as before)
-        const base = kn.value;
-        // a write of this window still waiting was made on the old base: it keeps that base (pendingBase), so right before
-        // it is written it is merged with what lies there from it (rebase) — never written over theirs (review 14.12: the
-        // tab closed before the merge rendered lost the other's measurement). The next events merge from what was heard.
-        if (writer.current!.waiting(k) && pendingBase.current?.key !== k) pendingBase.current = kn;
-        known.current = { key: k, value: theirs, raw: cur };
-        setState((s) => {
-          // a wiped or not-loaded state stays as it is (a wiped person's records never come back into it)
-          if (s.key !== k || !s.loaded || s.readError || s.forgotten) return s;
-          const merged = mergeThree(base, s.value, theirs) as T;
-          return { key: k, value: sameContent(merged, theirs) ? (theirs as T) : merged, loaded: true };
-        });
+        if (!merges || (changed !== null && changed !== k)) return;
+        takeTheirs(k);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -769,7 +807,25 @@ export function usePersistentState<T>(
   }, []);
   const readError = state.key === key ? (state.readError ?? null) : null;
   const health: StorageHealth = { readError, writeFailed, retry, salvage: readError === "corrupt" ? salvage : null };
-  return [state.value, setValue, ready, health] as const;
+  /** #4367 (`shared`): the window that sends — under the lock across windows — reads the device first and writes its
+   *  record before it lets the lock go (the next window must find the ops sent here gone) */
+  const tabs = useRef<SharedTabs<T>>({
+    pull: () => {
+      if (merges) takeTheirs(keyRef.current);
+    },
+    commit: (v) => {
+      const k = keyRef.current;
+      const s = stateRef.current;
+      // not loaded, unread, or a read still owed a copy (#1189): the state's own write comes in turn — nothing now
+      if (s.key !== k || !s.loaded || s.readError || copyBeforeWrite.current === k) return Promise.resolve();
+      if (pendingBase.current?.key === k) pendingBase.current = null;
+      setState((x) => applyUpdate(x, v, k));
+      writer.current!.schedule(k, JSON.stringify(v));
+      writer.current!.flush();
+      return writer.current!.idle();
+    },
+  }).current;
+  return [state.value, setValue, ready, health, tabs] as const;
 }
 
 /** the day the demo was seeded: the demo company's calendar day (its «today» is built from its midnight, seed.ts —
