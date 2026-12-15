@@ -21,12 +21,15 @@ export const PROFILES: readonly GutterProfile[] = ["k", "half_round", "fascia", 
 export const PROFILE_ICON = { k: "xsK", half_round: "xsHalf", fascia: "xsFascia", box: "xsBox", euro: "xsEuro" } as const satisfies Record<GutterProfile, string>;
 /** nominal sizes, inches, by profile (until M7) */
 export const SIZES_BY_PROFILE: Record<GutterProfile, readonly string[]> = {
-  k: ["5", "6", "7", "8"],
-  half_round: ["5", "6", "7"],
-  fascia: ["6", "7"],
-  box: ["6", "7", "8"],
-  euro: ["5", "6"],
+  // #4402 (founder 14.12: «Да, давай дадим 4, 5, 6, 7, 8»): every profile offers 4–8″; the company's settings narrow the list
+  k: ["4", "5", "6", "7", "8"],
+  half_round: ["4", "5", "6", "7", "8"],
+  fascia: ["4", "5", "6", "7", "8"],
+  box: ["4", "5", "6", "7", "8"],
+  euro: ["4", "5", "6", "7", "8"],
 };
+/** the size a profile starts at when nothing is chosen (#4402: 4″ is the first of the list, but the starting size stays what it was) */
+export const DEFAULT_SIZE: Record<GutterProfile, string> = { k: "5", half_round: "5", fascia: "6", box: "6", euro: "5" };
 export const MATERIALS = ["aluminum", "steel", "galvalume", "copper", "zinc"] as const;
 /** thickness by material; the first one is the default (until M7: by material, profile and size) */
 export const GAUGES_BY_MATERIAL: Record<string, readonly string[]> = {
@@ -146,7 +149,7 @@ export function changeRun(a: RunAttrs, patch: Partial<RunAttrs>, ch?: Choices): 
   n.profile = profile;
   // a size of its own (#2981) stays while the profile does
   const ownKept = isOwnRunSize(n.size) && (patch.profile === undefined || patch.profile === a.profile);
-  if (!SIZES_BY_PROFILE[profile].includes(n.size) && !ownKept) n.size = firstOf(ch?.offer.sizes[profile], SIZES_BY_PROFILE[profile], ch?.run.profile === profile ? ch.run.size : undefined);
+  if (!SIZES_BY_PROFILE[profile].includes(n.size) && !ownKept) n.size = firstOf(ch?.offer.sizes[profile], SIZES_BY_PROFILE[profile], ch?.run.profile === profile ? ch.run.size : DEFAULT_SIZE[profile]);
   const gauges = GAUGES_BY_MATERIAL[n.material];
   if (gauges) {
     if (!gauges.length) delete n.gauge;
@@ -165,7 +168,7 @@ export function changeRun(a: RunAttrs, patch: Partial<RunAttrs>, ch?: Choices): 
 
 /** a replacement value: the company's default if it fits, else the first the company installs, else the module's first */
 function firstOf(offered: readonly string[] | undefined, known: readonly string[], def?: string): string {
-  const ok = (offered ?? []).filter((x) => known.includes(x));
+  const ok = offered ? offered.filter((x) => known.includes(x)) : [...known];
   if (def && ok.includes(def)) return def;
   return ok[0] ?? known[0]!;
 }
