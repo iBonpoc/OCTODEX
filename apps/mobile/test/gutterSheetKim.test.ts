@@ -21,12 +21,12 @@ describe("the founder's sample on the sheet", () => {
       const s = blueprint(kim, tFor("ru"), stamp, width);
       const tx = texts(s.items);
       // five contours; the cross one (69′) and the broken line (45′ + 25′) are of one size and share a panel: three or four
-      // panels (the wider the sheet, the more of the small ones fit one scale), each with its own scale bar
+      // panels (the wider the sheet, the more of the small ones fit one scale) — «Участок N», no scale bar (#4333)
       expect(contours(kim)).toHaveLength(5);
-      const panels = tx.filter((x) => /^Контур \d/.test(x)).length;
+      const panels = tx.filter((x) => /^Участок \d/.test(x)).length;
       expect(panels).toBeGreaterThanOrEqual(3);
       expect(panels).toBeLessThanOrEqual(4);
-      expect(tx.filter((x) => x.startsWith("Масштаб"))).toHaveLength(panels);
+      expect(tx.filter((x) => x.startsWith("Масштаб"))).toHaveLength(0);
       for (let n = 1; n <= 10; n++) expect(tx.filter((x) => x === String(n)), `№${n}`).toHaveLength(1);
       for (const len of ["300′ 5″", "69′ 3″", "45′ 3″", "25′ 7″", "3′ 5″", "3′ 8″", "1′ 10″", "3′ 7″", "1′ 6″"]) expect(tx, len).toContain(len);
       const rs = rects(s.items);
@@ -66,8 +66,9 @@ describe("the founder's sample on the sheet", () => {
     for (const width of [390, DP.pageW, DP.sheetW]) {
       it(`width ${width}: no circle or label in a panel's header row; circles clear of labels and of each other; each number nearest its own gutter`, () => {
         const items = blueprint(kim, tFor("ru"), stamp, width).items;
-        const titles = items.filter((p): p is Extract<DocPrim, { t: "x" }> => p.t === "x" && /^Контур \d/.test(p.s));
-        const bands = titles.map((x) => ({ y0: x.y - DP.fontSm * 1.2, y1: x.y - DP.fontSm * 1.2 + DP.fontSm * 3.4 }));
+        const titles = items.filter((p): p is Extract<DocPrim, { t: "x" }> => p.t === "x" && /^Участок \d/.test(p.s));
+        // the header row: the title only since #4333 (no scale bar under it) — `titleH` 2 × fontSm
+        const bands = titles.map((x) => ({ y0: x.y - DP.fontSm * 1.2, y1: x.y - DP.fontSm * 1.2 + DP.fontSm * 2 }));
         const circles = circlesOf(items);
         const rs = rects(items);
         const inBand = (y0: number, y1: number) => bands.some((b) => y0 < b.y1 && b.y0 < y1);
@@ -89,7 +90,7 @@ describe("the founder's sample on the sheet", () => {
     }
     it("the rectangle (gutters 7–10) has exactly three «наруж. 90°», the open corner none", () => {
       const items = sheet();
-      const titles = items.filter((p): p is Extract<DocPrim, { t: "x" }> => p.t === "x" && /^Контур \d/.test(p.s));
+      const titles = items.filter((p): p is Extract<DocPrim, { t: "x" }> => p.t === "x" && /^Участок \d/.test(p.s));
       const at = titles.findIndex((x) => /\b10\b/.test(x.s));
       expect(at).toBeGreaterThanOrEqual(0);
       const y0 = titles[at]!.y, y1 = titles[at + 1] ? titles[at + 1]!.y : Infinity;
