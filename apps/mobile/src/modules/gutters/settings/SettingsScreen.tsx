@@ -7,6 +7,7 @@
  * Colours are words, never swatches (rule 2).
  */
 import { sizeText } from "../sizeText";
+import { blankOf, pairKey, readBlank, type BlankPair } from "../coilBlank";
 import { createContext, useContext, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -96,6 +97,32 @@ function Switch({ label, on, onChange, testID }: { label: string; on: boolean; o
   );
 }
 
+/** #4406: one pair's coil blank width — saved when the field is left; a blank field clears the company's width; a broken one is said */
+function BlankField({ pair, own, label, onSave }: { pair: BlankPair; own: Record<string, string>; label: string; onSave: (w: string | undefined) => void }) {
+  const { t } = useI18n();
+  const now = blankOf(own, pair) ?? "";
+  const [text, setText] = useState(now);
+  const [bad, setBad] = useState(false);
+  const seen = useRef(now);
+  if (seen.current !== now) { seen.current = now; setText(now); }
+  const id = `gset-blank-${pair.profile}-${pair.size}`;
+  const leave = () => {
+    const v = text.trim();
+    if (v === now) return setBad(false);
+    if (v === "") { setBad(false); return own[pairKey(pair)] !== undefined ? onSave(undefined) : undefined; }
+    const w = readBlank(v);
+    if (!w) return setBad(true);
+    setBad(false);
+    if (w !== now) onSave(w);
+  };
+  return (
+    <View testID={id}>
+      <TextField testID={`${id}-in`} float label={label} type="number" suffix={t("mod.gutters.blank.in")} value={text} onChangeText={(v) => { setBad(false); setText(v); }} onBlurText={leave} onSubmit={leave}
+        placeholder={t("mod.gutters.blank.none")} error={bad ? t("mod.gutters.blank.bad") : undefined} />
+      <FieldWarn at={id} />
+    </View>
+  );
+}
 function Field({ label, children, testID }: { label: string; children: React.ReactNode; testID: string }) {
   return (
     <View style={{ gap: space[2] }} testID={testID}>
@@ -451,6 +478,17 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("r.seamless"))} testID="gset-rule-seamless">
               <ChoiceChips items={[{ key: "1", label: t(k("r.seamlessYes")) }, { key: "0", label: t(k("r.seamlessNo")) }]} value={rules.seamless ? "1" : "0"} onChange={(v) => setRule("seamless", v === "1")} />
             </Field>
+            {/* #4406: the coil blank width of each offered profile × size (inches, the supplier's); empty — the engine says so on the
+                measurement (rule 33) and the order has no width; the figures are the company's — none is guessed (#4411) */}
+            {rules.seamless ? (
+              <Field label={t(k("blank"))} testID="gset-blank">
+                <T v="caption" tone="mut">{t(k("blankHint"))}</T>
+                {offer.profiles.flatMap((p) => offer.sizes[p].map((sz) => (
+                  <BlankField key={`${p}.${sz}`} pair={{ profile: p, size: sz }} own={rules.coilBlankIn} label={`${t(a(`p.${p}`))} ${inch(sz)}`}
+                    onSave={(w) => put(`gset-blank-${p}-${sz}`, ["rules", "coilBlankIn", `${p}.${sz}`], w)} />
+                )))}
+              </Field>
+            ) : null}
             {/* #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку; кто-то покупает готовый»): only the supplier's order
                 changes — the client's estimate has the splash guard as a piece with its price either way */}
             <Field label={t(k("splash"))} testID="gset-rule-splashCoil">

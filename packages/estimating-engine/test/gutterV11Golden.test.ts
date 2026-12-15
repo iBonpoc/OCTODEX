@@ -4,6 +4,8 @@
  * The expected output was frozen by the engine of main c763974 (version 11) on the inputs of `fixtures/gutterGoldenInputs.ts`.
  * #4191 (version 13, founder 12.12: «Гибкий удлинитель штуками»): the one change since — a flex extension is one piece. Golden
  * было | стало: «bottom.flex.rect.3x4 · 4 ft» → «· 1 ea»; every other part, quantity, reason and advice — version 11's to the letter.
+ * #4406: a coil of a profile × size without a blank width is said — advice `coil_blank_missing` (once a pair). No part or quantity
+ * changes; было | стало: «rich» — + advice half_round 6 (its coil had no `blankIn` before either, silently); the others — none.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -15,6 +17,9 @@ const plain = (x: unknown) => JSON.parse(JSON.stringify(x));
 type Part = { key: string; unit: string; qty: string };
 /** #4191: what version 13 changed in the frozen output — a flex extension's line by the piece (one a downspout), nothing else */
 const flexByPiece = (out: { parts: Part[] }) => ({ ...out, parts: out.parts.map((p) => (p.key.startsWith("bottom.flex.") ? { ...p, unit: "ea", qty: "1" } : p)) });
+/** #4406: the one advice added since — no blank width of these pairs (the parts are the frozen ones) */
+const BLANK_MISSING: Record<string, { code: "coil_blank_missing"; profile: string; size: string }[]> = { rich: [{ code: "coil_blank_missing", profile: "half_round", size: "6" }] };
+const withoutBlank = (out: { advice: { code: string }[] }) => ({ ...out, advice: out.advice.filter((a) => a.code !== "coil_blank_missing") });
 
 describe("unit:gutterV11Golden — no estimate changes without the switch (#4197 PR-2b)", () => {
   it("the frozen parts are version 11's, the engine is 13", () => {
@@ -24,7 +29,9 @@ describe("unit:gutterV11Golden — no estimate changes without the switch (#4197
   });
   for (const [name, input] of Object.entries(GOLDEN)) {
     it(`${name}: the parts, quantities, reasons and advice are version 11's to the letter (a flex extension by the piece, #4191)`, () => {
-      expect(plain(computeGutterParts(structuredClone(input)))).toEqual(flexByPiece(frozen.parts[name] as { parts: Part[] }));
+      const out = plain(computeGutterParts(structuredClone(input)));
+      expect(withoutBlank(out)).toEqual(flexByPiece(frozen.parts[name] as { parts: Part[] }));
+      expect(out.advice.filter((a: { code: string }) => a.code === "coil_blank_missing")).toEqual(BLANK_MISSING[name] ?? []);
     });
   }
   it("the same outlets with the switch on — one splash guard more (the frozen output is not a test that passes by itself)", () => {

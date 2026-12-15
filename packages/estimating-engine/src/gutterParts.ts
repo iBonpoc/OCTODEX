@@ -407,7 +407,8 @@ export function resolveGutterRules(over?: GutterRulesOverride): GutterRules {
     wallKitByWall,
     guardKits: { ...d.guardKits, ...o.guardKits },
     joints,
-    coilBlankIn: { ...d.coilBlankIn, ...o.coilBlankIn },
+    // #4406: only a written width (a positive decimal in inches as text); a blank or broken field is no width — `coil_blank_missing`
+    coilBlankIn: Object.fromEntries(Object.entries({ ...d.coilBlankIn, ...o.coilBlankIn }).filter(([, v]) => typeof v === "string" && /^\d+(\.\d+)?$/.test(v.trim()) && Number(v) > 0).map(([k, v]) => [k, v.trim()])),
     // only text lengths (a number would break the key); a copy, never the caller's object (review V1 №4, №7)
     kitLengthIn: Object.fromEntries(
       Object.entries({ ...d.kitLengthIn, ...o.kitLengthIn }).map(([part, t]) => [part, Object.fromEntries(Object.entries(t ?? {}).filter(([, v]) => typeof v === "string" && v.trim() !== ""))]),
@@ -530,6 +531,9 @@ export type GutterAdvice =
   | { code: "strip_size_unknown"; downspoutId: string; size: string }
   /** copper next to aluminum or steel (a downspout on a gutter, two gutters at a corner): the metals corrode each other (§2.7) */
   | { code: "galvanic_pair"; ids: [string, string]; metals: [string, string] }
+  /** #4406: a seamless coil of this profile × size has no blank width in `coilBlankIn` — the coil line goes without `blankIn` and says
+   *  so here, once a pair (never a guessed number: the width is the company's to write, #4411) */
+  | { code: "coil_blank_missing"; profile: string; size: string }
   /** a length or spacing that was not a whole number of inches ≥ 0 (or > 0 for spacing) was fixed */
   | { code: "input_fixed"; id: string; field: string };
 
@@ -1214,6 +1218,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
   // purchase: gutter stock with corner allowance and waste, whole feet (seamless coil) or sections.
   // Waste (#1355, founder 14.11: «на каждый вид желоба берём 10 фит запас»): a FIXED length for every stock (profile, size, material, gauge, colour — each coil or
   // section line); 0 — none.
+  const blankMissing = new Set<string>();
   for (const b of purchaseIn.values()) {
     const { stock, inches: base } = b;
     const wasteIn = dec(rules.wasteFt).mul(12);
@@ -1225,7 +1230,12 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     const corners: PartWhy[] = b.outN + b.inN > 0 ? [{ rule: "corner_allowance", params: { outCount: b.outN, outIn: rules.cutCornerOutAllowanceIn, inCount: b.inN, inIn: rules.cutCornerAllowanceIn } }] : [];
     const why: PartWhy = { rule: "coil_reserve", params: { runs: b.runs, reserveFt: Number(rules.wasteFt) }, setting: "wasteFt", ...(corners.length ? { also: corners } : {}) };
     if (rules.seamless) {
-      const blank = rules.coilBlankIn[`${stock.profile}.${stock.size}`];
+      const pair = `${stock.profile}.${stock.size}`;
+      const blank = rules.coilBlankIn[pair];
+      if (!blank && !blankMissing.has(pair)) {
+        blankMissing.add(pair);
+        advice.push({ code: "coil_blank_missing", profile: stock.profile, size: stock.size });
+      }
       acc.add({ key: `coil.${stockKey(stock)}`, section: "gutter", unit: "ft", use: "purchase", kind: "material", attrs: { ...attrs, buy: "coil", ...(blank ? { blankIn: blank } : {}) }, coilBreakdown: breakdown }, ft(inches).ceil(), why);
     } else {
       acc.add({ key: `section.${stockKey(stock)}`, section: "gutter", unit: "ea", use: "purchase", kind: "material", attrs: { ...attrs, buy: "section", lengthIn: String(rules.sectionLengthIn) }, coilBreakdown: breakdown }, inches.div(rules.sectionLengthIn).ceil(), why);

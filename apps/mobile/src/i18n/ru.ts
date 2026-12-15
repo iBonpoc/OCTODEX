@@ -6624,6 +6624,21 @@ export const ru = {
   "mod.gutters.pdf.specG.screws": "Саморезы",
   "mod.gutters.pdf.specEvery": "шаг {len}",
   "mod.gutters.pdf.specNoGauge": "толщина не указана",
+  // #4406 (mod): ширина заготовки coil
+  "mod.gutters.blank.title": "Нет ширины заготовки coil: {what}",
+  "mod.gutters.blank.titleN": "Нет ширины заготовки coil у {n} размеров",
+  "mod.gutters.blank.hint": "Без неё в заказе поставщику у катушки нет ширины. Впишите ширину в дюймах, как продаёт поставщик.",
+  "mod.gutters.blank.askOwner": "Без неё в заказе поставщику у катушки нет ширины. Её вписывает владелец компании в настройках модуля.",
+  "mod.gutters.blank.do": "Вписать ширину",
+  "mod.gutters.blank.sheetTitle": "Ширина заготовки coil",
+  "mod.gutters.blank.sheetHint": "Сохраняется в настройках модуля и действует для всех замеров.",
+  "mod.gutters.blank.save": "Сохранить",
+  "mod.gutters.blank.saved": "Ширина сохранена",
+  "mod.gutters.blank.in": "in",
+  "mod.gutters.blank.none": "Не задана",
+  "mod.gutters.blank.bad": "Впишите число дюймов, например 11.875",
+  "mod.gutters.set.blank": "Ширина заготовки coil",
+  "mod.gutters.set.blankHint": "В дюймах, по виду и размеру gutter. Пусто — замер предупредит, а в заказе поставщику ширины не будет.",
 } as const;
 
 export type DictKey = keyof typeof ru;

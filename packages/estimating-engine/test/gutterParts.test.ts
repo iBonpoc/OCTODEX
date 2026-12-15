@@ -263,6 +263,28 @@ describe("П18: stock — material, gauge, finish; coil blank", () => {
     expect(one({ size: "5" }).parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBe("11.875");
     expect(one({ profile: "half_round" }).parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBeUndefined();
   });
+  // #4406: a pair without a width is said, never a number nor a silent rule
+  it("#4406: K 4 in has no blank — the coil line has no width and the advice names the pair once", () => {
+    const r = computeGutterParts({ runs: [run({ id: "1", lengthIn: 240, size: "4" }), run({ id: "2", lengthIn: 240, size: "4", color: "brown" })], corners: [], downspouts: [] });
+    const coils = r.parts.filter((p) => p.key.startsWith("coil."));
+    expect(coils).toHaveLength(2);
+    for (const c of coils) expect(c.attrs.blankIn).toBeUndefined();
+    expect(r.advice.filter((a) => a.code === "coil_blank_missing")).toEqual([{ code: "coil_blank_missing", profile: "k", size: "4" }]);
+  });
+  it("#4406: K 5 and 6 have their width — no advice; half round 6 — the advice", () => {
+    expect(one({ size: "5" }).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+    expect(one({}).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+    expect(one({ profile: "half_round" }).advice).toContainEqual({ code: "coil_blank_missing", profile: "half_round", size: "6" });
+  });
+  it("#4406: the company's width wins; a blank or broken field is no width", () => {
+    const own = one({ size: "4" }, [], { coilBlankIn: { "k.4": " 9.5 " } });
+    expect(own.parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBe("9.5");
+    expect(own.advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+    for (const bad of ["", "0", "abc", "-3"]) expect(one({ size: "4" }, [], { coilBlankIn: { "k.4": bad } }).advice).toContainEqual({ code: "coil_blank_missing", profile: "k", size: "4" });
+  });
+  it("#4406: sections (not seamless) take no blank — no advice", () => {
+    expect(one({ size: "4" }, [], { seamless: false }).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+  });
 });
 
 describe("П18.6: hanger kits", () => {
