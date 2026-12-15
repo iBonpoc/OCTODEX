@@ -34,13 +34,20 @@ export function pdfSpecRows(t: Tr, spec: Pick<MeasureSpec, "parts" | "corners" |
   };
   for (const p of spec.parts) {
     if (p.kind !== "material") continue;
-    if (p.key.startsWith("coil.")) one("coil", p, "");
+    // the coil says its gauge (founder: «ширина, металл, толщина, цвет»); none drawn — said so, never a blank place
+    if (p.key.startsWith("coil.")) one("coil", p, "", p.attrs.gauge ? [] : [t("mod.gutters.pdf.specNoGauge")]);
     else if (p.key.startsWith("gutter.") && p.use !== "purchase") one("gutter", p);
     else if (p.section === "corners_caps") one("corners", p);
     else if (p.key.startsWith("hanger.")) {
       const sp = Number(p.why?.params?.spacingIn);
       one("hangers", p, undefined, sp > 0 ? [t("mod.gutters.pdf.specEvery", { len: fmtLen(sp, fmt) })] : []);
-    } else if (isJointScrew(p)) one("screws", p);
+    } else if (isJointScrew(p)) {
+      // the client reads the screw and its colour (#4346), not the crew's «metal to metal: joints, elbows…»
+      const v = partView(t, p, fmt);
+      const c = p.attrs.color;
+      const cw = c ? t(`mod.gutters.attr.c.${c}` as DictKey) : "";
+      rows.push({ group: "screws", title: v.title, props: c ? [cw === `mod.gutters.attr.c.${c}` ? c : cw] : [], qty: partQty(t, p, fmt) });
+    }
   }
   // the corners cut on site have no part of their own: «outside 90°» and how many, by kind and angle
   const cut = new Map<string, { kind: string; deg: number; n: number }>();
@@ -55,7 +62,7 @@ export function pdfSpecRows(t: Tr, spec: Pick<MeasureSpec, "parts" | "corners" |
   // the downspouts by kind: «2 × 10′» — how many and the length of them all
   for (const g of dsTotals(spec.ds)) {
     const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.material ? { material: g.material } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
-    rows.push({ group: "ds", title: v.title, props: v.props.filter(Boolean), qty: t("mod.gutters.pdf.specDs", { n: g.ns.length, len: fmtLen(g.lengthIn, fmt) }) });
+    rows.push({ group: "ds", title: v.title, props: v.props.filter(Boolean), qty: `${partQty(t, { qty: String(g.ns.length), unit: "ea" }, fmt)} · ${fmtLen(g.lengthIn, fmt)}` });
   }
   return GROUPS.flatMap((g) => rows.filter((r) => r.group === g));
 }

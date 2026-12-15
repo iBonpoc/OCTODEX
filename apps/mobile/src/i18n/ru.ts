@@ -6623,7 +6623,7 @@ export const ru = {
   "mod.gutters.pdf.specG.hangers": "Hangers",
   "mod.gutters.pdf.specG.screws": "Саморезы",
   "mod.gutters.pdf.specEvery": "шаг {len}",
-  "mod.gutters.pdf.specDs": "{n} шт · {len}",
+  "mod.gutters.pdf.specNoGauge": "толщина не указана",
 } as const;
 
 export type DictKey = keyof typeof ru;

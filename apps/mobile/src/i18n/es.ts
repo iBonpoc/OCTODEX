@@ -6622,5 +6622,5 @@ export const es: Dict = {
   "mod.gutters.pdf.specG.hangers": "Hangers",
   "mod.gutters.pdf.specG.screws": "Tornillos",
   "mod.gutters.pdf.specEvery": "cada {len}",
-  "mod.gutters.pdf.specDs": "{n} pzas · {len}",
+  "mod.gutters.pdf.specNoGauge": "calibre sin indicar",
 };

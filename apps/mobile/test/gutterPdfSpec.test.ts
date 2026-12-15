@@ -37,15 +37,15 @@ describe("unit:gutterPdfSpec — the drawing PDF ends with the specification (#4
     expect([...new Set(rows.map((x) => x.group))]).toEqual(["coil", "gutter", "corners", "ds", "hangers", "screws"]);
     const coil = rows.find((x) => x.group === "coil")!;
     expect(coil.title).toBe("Coil 11 7/8″");
-    expect(coil.props).toEqual(expect.arrayContaining(["Aluminum", "White"]));
+    expect(coil.props).toEqual(expect.arrayContaining(["Aluminum", "White", "gauge not set"])); // no gauge drawn — said so
     expect(coil.qty).toBe("");
     expect(rows.find((x) => x.group === "gutter")!.title).toBe("5″ K-Style Gutter");
     const corners = rows.filter((x) => x.group === "corners");
     expect(corners.map((x) => x.qty)).toEqual(["1 ea", "1 ea", "1 ea"]); // L and R caps, one corner
     expect(new Set(corners.map((x) => [x.title, ...x.props].join(" · "))).size).toBe(3); // the caps say their side — no two rows alike
-    expect(rows.find((x) => x.group === "ds")!.qty).toMatch(/^1 pcs · /);
+    expect(rows.find((x) => x.group === "ds")!.qty).toMatch(/^1 ea · \d/);
     expect(rows.find((x) => x.group === "hangers")!.props.join(" ")).toMatch(/every \d/);
-    expect(rows.find((x) => x.group === "screws")!.props).toContain("White");
+    expect(rows.find((x) => x.group === "screws")!.props).toEqual(["White"]); // the client: the screw and its colour only
   });
   it("the client's document: the specification at the end, in the client's language, no prices", () => {
     const en = pdf("client");
