@@ -3,8 +3,8 @@
  * that behaves as the spec says: one holder per name; `ifAvailable` and held — the callback gets null at once; the lock
  * goes when the callback's promise settles, fulfilled or rejected.
  */
-import { afterEach, describe, expect, it } from "vitest";
-import { SEND_LOCK, withSendLock } from "../src/data/sendLock";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { clearSent, hasSendLock, keepMarked, markSending, noteSent, resetSendLock, SEND_LOCK, SENDING_KEY, sendingElsewhere, SENDING_STALE_MS, sentOwed, withSendLock } from "../src/data/sendLock";
 
 const held = new Set<string>();
 const asked: { name: string; ifAvailable?: boolean }[] = [];
@@ -23,6 +23,9 @@ const locks = {
 const setNavigator = (v: unknown) => Object.defineProperty(globalThis, "navigator", { value: v, configurable: true, writable: true });
 
 afterEach(() => {
+  resetSendLock();
+  vi.useRealTimers();
+  delete (globalThis as Record<string, unknown>).localStorage;
   held.clear();
   asked.length = 0;
   setNavigator(undefined);
@@ -80,10 +83,11 @@ describe("unit:sendLock — one window sends at a time (#4367)", () => {
     let ran = false;
     expect(await withSendLock(async () => void (ran = true))).toBe(true);
     expect(ran).toBe(true);
+    // from then on: no lock in this window, so its outbox is not merged across windows either (review of #4422 №3)
+    expect(hasSendLock()).toBe(false);
   });
 
   it("the mark of a send: seen by the other windows, cleared, old marks (a tab closed mid-send) not taken", async () => {
-    const { markSending, sendingElsewhere, SENDING_STALE_MS } = await import("../src/data/sendLock");
     const ls = new Map<string, string>();
     (globalThis as Record<string, unknown>).localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) };
     setNavigator({ locks });
@@ -96,6 +100,37 @@ describe("unit:sendLock — one window sends at a time (#4367)", () => {
     markSending("o2", 1000);
     expect(ls.size).toBe(0);
     delete (globalThis as Record<string, unknown>).localStorage;
+  });
+
+  const withLs = () => {
+    const ls = new Map<string, string>();
+    (globalThis as Record<string, unknown>).localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) };
+    setNavigator({ locks });
+    return ls;
+  };
+
+  it("a send longer than SENDING_STALE_MS (a photo on a slow network): the mark is kept fresh — the other window still sees it (review of #4422 №2)", () => {
+    vi.useFakeTimers();
+    withLs();
+    const stop = keepMarked("o1");
+    vi.advanceTimersByTime(SENDING_STALE_MS + 60_000);
+    expect(sendingElsewhere()).toBe("o1");
+    stop();
+    vi.advanceTimersByTime(SENDING_STALE_MS + 1);
+    expect(sendingElsewhere()).toBe(null); // the sender's tab closed: not taken after the stale time
+  });
+
+  it("ops owed (the sender's outbox write refused): kept across marks, cleared once written", () => {
+    const ls = withLs();
+    noteSent(["o1"]);
+    markSending("o2");
+    markSending(null);
+    noteSent(["o3", "o1"]);
+    expect(sentOwed()).toEqual(["o1", "o3"]);
+    expect(sendingElsewhere()).toBe(null);
+    clearSent();
+    expect(sentOwed()).toEqual([]);
+    expect(ls.has(SENDING_KEY)).toBe(false);
   });
 });
 

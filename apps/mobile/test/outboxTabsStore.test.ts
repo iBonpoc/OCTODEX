@@ -15,6 +15,8 @@ const g = globalThis as Record<string, unknown>;
 // the browser's localStorage of the site (the mark of a send is written to it directly — no event needed here)
 const area = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) };
 let writes = 0;
+/** the windows whose writes of the outbox the device refuses (full storage) */
+const refuseOutbox = new Set<number>();
 
 /** the browser's lock manager of the site: one holder of a name; `ifAvailable` — null at once when it is held */
 const held = new Set<string>();
@@ -68,6 +70,7 @@ async function openWindow(): Promise<Win> {
     default: {
       getItem: async (k: string) => storage.get(k) ?? null,
       setItem: async (k: string, v: string) => {
+        if (k === "octo.outbox.v1" && refuseOutbox.has(n)) throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
         writes++;
         const was = storage.get(k);
         storage.set(k, v);
@@ -107,6 +110,7 @@ async function openWindow(): Promise<Win> {
   g.removeEventListener = (t: string, f: Listener) => t === "storage" && listeners.delete(f);
   const mini = await import("./support/miniReact");
   const { StoreProvider } = await import("../src/data/store");
+  (await import("../src/data/sendLock")).resetSendLock();
   const root = mini.render(StoreProvider as (p: P) => unknown, { children: null });
   const w: Win = { n, listeners, root, settle: mini.settle };
   wins.push(w);
@@ -129,6 +133,7 @@ const op = (id: string) => ({ id, op: { k: "lead.update", id: `l-${id}`, cols: {
 beforeEach(() => {
   storage.clear();
   held.clear();
+  refuseOutbox.clear();
   server.sends.length = 0;
   server.loads = 0;
   writes = 0;
@@ -312,4 +317,26 @@ describe("unit:outboxTabsStore — two windows, one outbox (#4367)", () => {
     expect(storage.has("octo.outbox.sending.v1")).toBe(false);
     expect(device()).toEqual([]);
   });
+
+  it("the sender's outbox write refused (full storage): the other window never sends the op again (review of #4422 №1)", { timeout: 20_000 }, async () => {
+    storage.set("octo.outbox.v1", JSON.stringify([op("o1")]));
+    await openWindow();
+    await openWindow();
+    await settleAll();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    const s = server.sends[0]!.win;
+    refuseOutbox.add(s); // the device is full for the sender's outbox
+    server.sends[0]!.d.resolve();
+    await tick(300);
+    expect(device().map((x) => x.id)).toEqual(["o1"]); // its removal did not land
+    expect(JSON.parse(storage.get("octo.outbox.sending.v1")!).sent).toEqual(["o1"]);
+    wins[s]!.root.unmount(); // the sender's tab is closed
+    await tick();
+    await tick();
+    expect(server.sends).toHaveLength(1); // never again
+    expect(device()).toEqual([]); // the other window wrote it without o1
+    expect(storage.has("octo.outbox.sending.v1")).toBe(false); // nothing owed now
+  });
 });
+

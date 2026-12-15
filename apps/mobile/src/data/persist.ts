@@ -51,9 +51,9 @@ export interface Writer {
    *  scheduling, a key change and a flush stay as they are — a write is never dropped while it waits, only one made
    *  before a wipe is (its generation) */
   hold: (run: () => Promise<unknown>) => void;
-  /** #4367: settles once every write started so far has landed or failed (a window that sends holds the lock until its
-   *  outbox is on the device) */
-  idle: () => Promise<void>;
+  /** #4367: settles once every write started so far has landed or failed — true: the last one landed (a window that sends
+   *  holds the lock until its outbox is on the device; refused — it says so, review of #4422 №1) */
+  idle: () => Promise<boolean>;
 }
 /**
  * `ms` — how long a change waits for the next one before it is written (one write for a burst of changes). 0 — written
@@ -73,7 +73,7 @@ export function createWriter(
   /** the writes wait for this (hold) */
   let gate: Promise<unknown> | null = null;
   /** #4367: the last write started (in order: it settles after every earlier one) */
-  let last: Promise<void> = Promise.resolve();
+  let last: Promise<boolean> = Promise.resolve(true);
   const write = () => {
     const p = pending;
     if (timer) clearTimeout(timer);
@@ -102,7 +102,10 @@ export function createWriter(
         if (gate === g) gate = null;
       });
     }
-    last = done.catch(() => {});
+    last = done.then(
+      () => true,
+      () => false,
+    );
     const told = (ok: boolean) => my === seq && p.gen === gen() && onResult?.(ok);
     done.then(
       () => told(true),
@@ -165,7 +168,8 @@ export function forgetPendingWrites(drop: (key: string) => boolean): void {
  *  settled once it is on the device */
 export interface SharedTabs<T> {
   pull: () => void;
-  commit: (v: T) => Promise<void>;
+  /** true — on the device (or nothing of it owed now); false — the device refused the write (full) */
+  commit: (v: T) => Promise<boolean>;
 }
 
 /** the hook's state; `forgotten` — reset by a wipe, or a cache started empty after a failed read (#926): not written until the next real change; `readError` — the device
@@ -505,6 +509,9 @@ export function usePersistentState<T>(
   const strict = !!opts?.strict;
   /** #4367: merged with another window's writes (every non-strict key; a strict one only when `shared`) */
   const merges = !strict || !!opts?.shared;
+  // read when it is used (the writer and the listeners are made once): `shared` may go off (the lock refused, sendLock.ts)
+  const mergesRef = useRef(merges);
+  mergesRef.current = merges;
   const syncRef = useRef(opts?.sync);
   syncRef.current = opts?.sync;
   const changedRef = useRef(opts?.changed);
@@ -523,7 +530,7 @@ export function usePersistentState<T>(
       (k, raw) => {
         // #4363: the web, right before the write — another window wrote the key since this window last knew it (its event
         // not here yet): merged first, so what it wrote is carried, not written over (crossed writes)
-        const out = merges ? rebase(k, raw) : raw;
+        const out = mergesRef.current ? rebase(k, raw) : raw;
         // removed by the other window (a sign-out) before its event came: nothing of it is written back
         if (out === null) return Promise.resolve();
         return AsyncStorage.setItem(k, out).then(() => {
@@ -756,7 +763,7 @@ export function usePersistentState<T>(
     () =>
       onOtherWindowWrite((changed) => {
         const k = keyRef.current;
-        if (!merges || (changed !== null && changed !== k)) return;
+        if (!mergesRef.current || (changed !== null && changed !== k)) return;
         takeTheirs(k);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -822,14 +829,14 @@ export function usePersistentState<T>(
    *  record before it lets the lock go (the next window must find the ops sent here gone) */
   const tabs = useRef<SharedTabs<T>>({
     pull: () => {
-      if (merges) takeTheirs(keyRef.current);
+      if (mergesRef.current) takeTheirs(keyRef.current);
     },
     commit: (v) => {
       const k = keyRef.current;
       const s = stateRef.current;
       // not loaded, unread, or a read still owed a copy (#1189): the state's own write comes in turn — nothing now
       // forgotten (wiped here or removed by another window): nothing of it is written back until a real change
-      if (s.key !== k || !s.loaded || s.readError || s.forgotten || copyBeforeWrite.current === k) return Promise.resolve();
+      if (s.key !== k || !s.loaded || s.readError || s.forgotten || copyBeforeWrite.current === k) return Promise.resolve(true);
       // the same as the state holds: its own write is done or under way — nothing more (no write each round, review №Ж2)
       if (same(v, s.value) && !writer.current!.waiting(k)) return writer.current!.idle();
       if (pendingBase.current?.key === k) pendingBase.current = null;
