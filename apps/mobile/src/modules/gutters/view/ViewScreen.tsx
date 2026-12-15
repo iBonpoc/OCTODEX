@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
-import { drawingPrint as DP, layout, radius, space } from "@octo/design-tokens";
+import { drawingPrint as DP, layout, motion, radius, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useDevice } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
@@ -51,9 +51,12 @@ import { noPriceBanner } from "./noPriceBanner";
 import { CoilBlankSheet } from "./CoilBlankSheet";
 import { blankMissing, pairsText } from "../coilBlank";
 import { totalShown } from "./totalShown";
-import { makeItems, missingItems, partName, partView, sizeText } from "../prices";
+import { findPriced, makeItems, missingItems, partName, partView, priceFromOtherDegree, sizeText } from "../prices";
 import { rowsOfParts } from "../priceRows";
-import { madeSummary, madeText, supplierForParts, withSuppliers } from "../prices/makeMissing";
+import { madeSummary, madeText, sampleItems, samplesKept, supplierForParts, withSuppliers } from "../prices/makeMissing";
+import { QuickPriceSheet } from "@/features/QuickPriceSheet";
+import { quickSheetKey } from "@/features/quickPrice";
+import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, readUse, toRulesOverride } from "../settings";
 import { appendixIdOf, appendixPage } from "../docAppendix";
@@ -108,7 +111,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const obj = !!route;
   /** a block of this section: the panel and the old card show every block, the object screen only its section's */
   const on = (k: MSection) => !obj || section === k;
-  const { t, money, day, lang } = useI18n();
+  const { t, tn, money, day, lang } = useI18n();
   const toast = useToast();
   const g = gutterData(store.db);
   const found = mid ? measurementOf(g, mid) : null;
@@ -387,11 +390,23 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     [priceBanner, parts, store.db.catalog, store.db.company?.id, settings, t, fmt], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const madeHere = useRef(false);
+  /** #4364: after «Создать позиции» the banner there («Назначить цены» or the samples') — its buttons `toastArmMs` later: the second tap
+   *  of a double one opens no price and leaves not for «Цены» */
+  const [armed, setArmed] = useState(true);
+  useEffect(() => {
+    if (armed) return;
+    const id = setTimeout(() => setArmed(true), motion.toastArmMs);
+    return () => clearTimeout(id);
+  }, [armed]);
+  /** the price sheet of a sample, held while it goes out (DS Б1) */
+  const [quickId, setQuickId] = useState<string | null>(null);
+  const quick = useHeldSheet(quickId ? store.db.catalog.find((x) => x.id === quickId) ?? null : null);
   const makeHere = () => {
     if (madeHere.current || !missingHere.length) return;
     madeHere.current = true;
     const items = withSuppliers(store.db, missingHere);
     const undo = makeItems(store, items);
+    setArmed(false);
     // #4364: how many, which prices, and where they are now (the founder 13.12: «непонятно, что произошло»)
     toast.show(madeText(t, madeSummary(items), "prices", store.online), withAfter(undo, () => { madeHere.current = false; }));
   };
@@ -401,7 +416,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const asking = ask && (action.kind === "make" || action.kind === "update");
   const priceTop = priceBanner && !asking && !hints.length ? (
     priceBanner.tone === "warn" ? (
-      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t(missingHere.length && moduleActive(store.db.company, KEY) ? "mod.gutters.pr.makeNHint" : "mod.gutters.view.noPriceHint")} action={!moduleActive(store.db.company, KEY) ? undefined : missingHere.length ? { label: t("mod.gutters.pr.makeN", { n: missingHere.length }), onPress: makeHere } : { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) }} />
+      <Banner tone="warn" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t(missingHere.length && moduleActive(store.db.company, KEY) ? "mod.gutters.pr.makeNHint" : "mod.gutters.view.noPriceHint")} action={!moduleActive(store.db.company, KEY) || !armed ? undefined : missingHere.length ? { label: t("mod.gutters.pr.makeN", { n: missingHere.length }), onPress: makeHere } : { label: t("mod.gutters.view.sumSetPrices"), onPress: () => router.push("/module/gutters/prices" as Href) }} />
     ) : (
       <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: preview!.noPrice })} hint={t("mod.gutters.view.noPriceTech")} />
     )
@@ -410,6 +425,35 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   // width (it leaves only the supplier's coil without its size; a missing price holds the estimate). Its place is the price banner's. Who changes the module's settings (the director, module on) — «Вписать ширину» here;
   // anyone else — whom to ask (DS §13.2), info
   const canBlank = store.role === "director" && moduleActive(store.db.company, KEY);
+  // #4364 PR-В (crm review of PR-Б №3): the parts of THIS drawing priced by a sample — the estimate would go on example prices; who
+  // changes prices sets them here (DS §13.2: the price sheet right here), or keeps them («Всё верно» — the same `samplesOk` as «Цены и прайс»).
+  // The least urgent: after no price and no blank width. Its buttons come `toastArmMs` after «Создать позиции» (the banner takes its place)
+  const canPrice = store.role !== "tech" && moduleActive(store.db.company, KEY);
+  const samples = useMemo(() => {
+    if (!canPrice || !parts.length) return [];
+    const kept = samplesKept(settings);
+    const cat = store.db.catalog;
+    return sampleItems(rowsOfParts(parts), (p) => (priceFromOtherDegree(cat, p) ? undefined : findPriced(cat, p).it)).filter((it) => !kept.has(it.id));
+  }, [canPrice, parts, settings, store.db.catalog]);
+  const setSample = () => {
+    const it = samples[0];
+    if (it) (it.kind === "kit" ? router.push(`/catalog/${it.id}` as Href) : setQuickId(it.id));
+  };
+  const keepSamples = () => {
+    const base = settings && typeof settings === "object" ? (settings as Record<string, unknown>) : {};
+    const undo = store.saveModuleSettings("gutters", { ...base, samplesOk: [...new Set([...samplesKept(settings), ...samples.map((it) => it.id)])] });
+    if (undo) toast.show(store.online ? t("mod.gutters.pr.samplesOkDone") : t("offline.queued"), undo);
+  };
+  const samplesTop = !asking && !hints.length && !priceTop && !blanks.length && samples.length ? (
+    <Banner
+      tone="warn"
+      testID="view-samples"
+      title={tn("mod.gutters.pr.samples", samples.length)}
+      hint={t("mod.gutters.pr.samplesHint")}
+      action={armed ? { label: t("mod.gutters.pr.samplesSet"), onPress: setSample } : undefined}
+      dismiss={armed ? { label: t("mod.gutters.check.ok"), onPress: keepSamples } : undefined}
+    />
+  ) : null;
   const blankWhat = pairsText(blanks, (p) => t(`mod.gutters.attr.p.${p}` as never));
   const blankTop = !asking && !hints.length && !priceTop && blanks.length ? (
     <Banner
@@ -445,7 +489,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           <Banner tone="warn" testID="view-checks" title={t("mod.gutters.check.viewRow", { n: hints.length })} hint={hints.length === 1 ? hintText(t, hints[0]!, drawing, fmt).title : undefined} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.check.show"), onPress: showChecks } : undefined} />
         ) : null}
         {/* #4143: the 1280 panel has no «Сейчас» — the price banner leads the body there (on its own screen it is under «Сейчас») */}
-        {!obj ? priceTop ?? blankTop : null}
+        {!obj ? priceTop ?? blankTop ?? samplesTop : null}
         {/* #4331 (founder 13.12, #4308 А1: «если у позиции нет цены — предупреждение и решение, что с ними делать»): what the estimate
             will be, first — a whole sum by the company's prices; lines without a price — no sum (it would mislead), «Назначить цены» */}
         {money$ && preview ? (
@@ -599,7 +643,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         </View>
       </View>
       <CoilBlankSheet visible={blankOpen} pairs={blanks} onClose={() => setBlankOpen(false)} />
-      <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} onLinked={(undo, w) => { linkDone.current = { undo, who: w }; }} />
+      <QuickPriceSheet key={quickSheetKey(quick.opening, quick.value)} item={quick.value} visible={quick.visible} onExited={quick.onExited} onClose={() => setQuickId(null)} />
+      <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} start="clients" onLinked={(undo, w) => { linkDone.current = { undo, who: w }; }} />
       {/* «Документы бригады» (#2989): the cut, off the card — kept until the job's card has it (#2729); the shop drawings G-1/G-2 are gone (#3526) */}
       <Sheet visible={crewDocs} onClose={() => setCrewDocs(false)} title={t("mod.gutters.card.crewDocs")}>
         <View testID="view-crew-docs" style={{ gap: space[1] }}>
@@ -632,7 +677,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")
     : t("mod.gutters.view.empty");
   const nowCard = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
-  const topBanner = priceTop ?? blankTop;
+  const topBanner = priceTop ?? blankTop ?? samplesTop;
   const now = topBanner ? <>{nowCard}{topBanner}</> : nowCard;
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },

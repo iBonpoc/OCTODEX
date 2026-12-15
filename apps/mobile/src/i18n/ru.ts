@@ -3978,7 +3978,8 @@ export const ru = {
   "mod.gutters.card.kindM": "Замер",
   "mod.gutters.card.kindMLead": "Замер · лид",
   "mod.gutters.card.kindMClient": "Замер · клиент",
-  "mod.gutters.now.needLead": "Замер без клиента — привяжите лида или клиента",
+  // #4364 PR-В (the founder 13.12: «не вижу, как создать смету из чертежа»): the step said by its goal
+  "mod.gutters.now.needLead": "Чтобы сделать смету, выберите клиента",
   "mod.gutters.now.make": "Чертёж готов — сделайте смету",
   "mod.gutters.now.update": "Чертёж изменён после сметы — перенесите изменения",
   "mod.gutters.now.open": "Смета из замера готова",
@@ -4327,7 +4328,7 @@ export const ru = {
   "mod.gutters.pr.colPrice": "Цена",
   // #4373: «Нет цены» on a measurement — make the items of this drawing
   "mod.gutters.pr.makeN": "Создать позиции ({n})",
-  "mod.gutters.pr.makeNHint": "Смету нельзя отправить, пока у них нет цены. Создадим позиции по примерным ценам — настоящие поставьте в «Цены».",
+  "mod.gutters.pr.makeNHint": "Смету нельзя отправить, пока у них нет цены. Создадим их с ценой поставщика, где она есть, иначе с образцом.",
   "mod.gutters.pr.makeAll": "Создать позиции",
   "mod.gutters.po.sections": "Секции {len}: {n}",
   "mod.gutters.po.runs": "участки {list}",
@@ -4730,7 +4731,7 @@ export const ru = {
   "mod.gutters.view.askMake": "Сделать смету из этого замера?",
   "mod.gutters.view.askUpdate": "Обновить смету из этого замера?",
   "mod.gutters.view.stale": "Чертёж правили после сметы: количества обновятся, ваши ручные правки останутся",
-  "mod.gutters.view.link": "Привязать к клиенту или лиду",
+  "mod.gutters.view.link": "Выбрать клиента",
   "mod.gutters.view.empty": "Чертёж пуст — нарисуйте gutters",
   "mod.gutters.view.notFound": "Замер не найден",
   "mod.gutters.view.lockedHint": "Подключите модуль, чтобы сохранять замеры",

@@ -3978,7 +3978,8 @@ export const es: Dict = {
   "mod.gutters.card.kindM": "Medición",
   "mod.gutters.card.kindMLead": "Medición · prospecto",
   "mod.gutters.card.kindMClient": "Medición · cliente",
-  "mod.gutters.now.needLead": "Sin cliente — vincule un prospecto o cliente",
+  // #4364 PR-В (the founder 13.12: «не вижу, как создать смету из чертежа»): the step said by its goal
+  "mod.gutters.now.needLead": "Para hacer un presupuesto, elija un cliente",
   "mod.gutters.now.make": "El dibujo está listo — haga el presupuesto",
   "mod.gutters.now.update": "El dibujo cambió después del presupuesto — pase los cambios",
   "mod.gutters.now.open": "El presupuesto de la medición está listo",
@@ -4327,7 +4328,7 @@ export const es: Dict = {
   "mod.gutters.pr.colPrice": "Precio",
   // #4373: «Нет цены» on a measurement — make the items of this drawing
   "mod.gutters.pr.makeN": "Crear artículos ({n})",
-  "mod.gutters.pr.makeNHint": "El presupuesto no se puede enviar hasta que tengan precio. Crearemos los artículos con precios de ejemplo; ponga los reales en Precios.",
+  "mod.gutters.pr.makeNHint": "No se puede enviar el presupuesto hasta que tengan precio. Los crearemos con el precio del proveedor donde lo haya; si no, con uno de muestra.",
   "mod.gutters.pr.makeAll": "Crear artículos",
   "mod.gutters.po.sections": "Secciones de {len}: {n}",
   "mod.gutters.po.runs": "tramos {list}",
@@ -4730,7 +4731,7 @@ export const es: Dict = {
   "mod.gutters.view.askMake": "¿Hacer el presupuesto con esta medición?",
   "mod.gutters.view.askUpdate": "¿Actualizar el presupuesto con esta medición?",
   "mod.gutters.view.stale": "El dibujo cambió después del presupuesto: las cantidades se actualizarán, sus cambios manuales se quedan",
-  "mod.gutters.view.link": "Vincular a un cliente o prospecto",
+  "mod.gutters.view.link": "Elegir cliente",
   "mod.gutters.view.empty": "Aún no hay dibujo: dibuje los gutters",
   "mod.gutters.view.notFound": "Medición no encontrada",
   "mod.gutters.view.lockedHint": "Conecte el módulo para guardar mediciones",

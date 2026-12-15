@@ -34,11 +34,11 @@ type Tab = "leads" | "clients";
  * comes by itself right after the link, ONE toast with ONE «Вернуть» takes back the estimate, the link and the new lead together
  * (never an estimate left on a lead that is gone). None — the sheet says it, as before.
  */
-export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visible: boolean; onClose: () => void; measurementId: string; onLinked?: (undo: GuardedUndo | null, who: string) => void }) {
+export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "leads" }: { visible: boolean; onClose: () => void; measurementId: string; onLinked?: (undo: GuardedUndo | null, who: string) => void; /** #4364 PR-В: «Выбрать клиента» opens on the clients */ start?: Tab }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>("leads");
+  const [tab, setTab] = useState<Tab>(start);
   const [q, setQ] = useState("");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
@@ -50,7 +50,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked }: { visib
     if (s) setPhone(formatPhoneUS(s));
   };
   const reset = () => {
-    setTab("leads");
+    setTab(start);
     setClient(null);
     setQ("");
     setPhone("");

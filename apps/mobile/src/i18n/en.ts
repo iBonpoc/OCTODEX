@@ -3978,7 +3978,8 @@ export const en: Dict = {
   "mod.gutters.card.kindM": "Measurement",
   "mod.gutters.card.kindMLead": "Measurement · lead",
   "mod.gutters.card.kindMClient": "Measurement · client",
-  "mod.gutters.now.needLead": "No client yet — link a lead or a client",
+  // #4364 PR-В (the founder 13.12: «не вижу, как создать смету из чертежа»): the step said by its goal
+  "mod.gutters.now.needLead": "To make an estimate, choose a client",
   "mod.gutters.now.make": "The drawing is ready — make the estimate",
   "mod.gutters.now.update": "The drawing changed after the estimate — move the changes",
   "mod.gutters.now.open": "The estimate from the measurement is ready",
@@ -4327,7 +4328,7 @@ export const en: Dict = {
   "mod.gutters.pr.colPrice": "Price",
   // #4373: «Нет цены» on a measurement — make the items of this drawing
   "mod.gutters.pr.makeN": "Create items ({n})",
-  "mod.gutters.pr.makeNHint": "The estimate can’t be sent until they have a price. We’ll create the items at sample prices — set the real prices in Prices.",
+  "mod.gutters.pr.makeNHint": "The estimate can't be sent until they have a price. We'll create them with the supplier's price where there is one, otherwise a sample price.",
   "mod.gutters.pr.makeAll": "Create items",
   "mod.gutters.po.sections": "{len} sections: {n}",
   "mod.gutters.po.runs": "runs {list}",
@@ -4730,7 +4731,7 @@ export const en: Dict = {
   "mod.gutters.view.askMake": "Make the estimate from this measurement?",
   "mod.gutters.view.askUpdate": "Update the estimate from this measurement?",
   "mod.gutters.view.stale": "The drawing changed after the estimate: quantities will update, your own edits stay",
-  "mod.gutters.view.link": "Link to a client or lead",
+  "mod.gutters.view.link": "Choose a client",
   "mod.gutters.view.empty": "Nothing drawn yet — draw the gutters",
   "mod.gutters.view.notFound": "Measurement not found",
   "mod.gutters.view.lockedHint": "Connect the module to save measurements",
