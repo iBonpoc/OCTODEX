@@ -4674,7 +4674,7 @@ export const ru = {
   "mod.gutters.est.engineHint": "Правило расчёта деталей изменилось после того, как сделана смета: в ней могут быть старые детали. Обновите её из замера.",
   "mod.gutters.est.open": "Открыть смету",
   "mod.gutters.est.signed": "Смета подписана",
-  // #4374: the title of an estimate made from a measurement — «Gutters — address»
+  // #4374: the title of an estimate made from a measurement — name and address
   "mod.gutters.est.title": "{name} — {place}",
   "mod.gutters.est.section": "Gutters · по замеру {d}",
   "mod.gutters.est.joined": "Замер добавлен в смету {n}",
