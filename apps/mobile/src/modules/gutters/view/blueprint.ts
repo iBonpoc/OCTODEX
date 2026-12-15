@@ -2,7 +2,7 @@
  * «Чертёж как на бумаге» (founder 10.11, #739; spec 33 П24.8): the measurement as a drawing sheet — white paper, thin
  * black lines, a dimension line beside every gutter (extension lines, slash ticks, the length over it), the gutter's
  * number in a circle, downspouts «D1», corners «outside 90°», end caps as a tick across the end, and a title block
- * (company, address, date, rough / tape, a scale bar). One sheet for «Просмотр замера», both PDFs and the estimate's
+ * (company, address, date). No scale bar (#4333, founder 13.12: «масштаб не указывать» — the lengths are written). One sheet for «Просмотр замера», both PDFs and the estimate's
  * page: pure data — the core's attached-page shapes (features/docPages, П24.7), drawn by the core on screen and paper.
  * No prices. Sizes are tokens (drawingPrint), colours are print ink names; the storey is a word («эт 2»), never a colour.
  */
@@ -11,7 +11,7 @@ import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import type { DocAttachPage, DocPrim } from "@/features/docPages";
 import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, type Drawing, type P } from "../geometry";
-import { fmtLen, MM_PER_IN, type LenFormat } from "../canvas/format";
+import { fmtLen, type LenFormat } from "../canvas/format";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
 
@@ -40,24 +40,6 @@ const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y
 /** a text's width in sheet units: the same estimate the canvas uses (labels.ts), no measuring on a server */
 const textW = (s: string, fs: number) => Math.ceil(Array.from(s).length * fs * 0.6);
 const r1 = (x: number) => Math.round(x * 10) / 10;
-
-/** a nice length for the scale bar: the one of 1, 2, 5 × 10ⁿ feet nearest to `scalePx` on the sheet */
-export function scaleBarFt(k: number): number {
-  const want = DP.scalePx / (k * 12);
-  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500];
-  return steps.reduce((best, s) => (Math.abs(Math.log(s / want)) < Math.abs(Math.log(best / want)) ? s : best), steps[0]!);
-}
-
-/** the scale bar in the company's format (#1092): feet in the US formats, metres (half to a hundred) in the metric ones — inches */
-export function scaleBarIn(k: number, fmt: LenFormat = "ftin"): number {
-  if (fmt === "m" || fmt === "cm" || fmt === "mm") {
-    const want = DP.scalePx / (k * (1000 / MM_PER_IN));
-    const steps = [0.5, 1, 2, 5, 10, 20, 50, 100];
-    const m = steps.reduce((best, s) => (Math.abs(Math.log(s / want)) < Math.abs(Math.log(best / want)) ? s : best), steps[0]!);
-    return (m * 1000) / MM_PER_IN;
-  }
-  return scaleBarFt(k) * 12;
-}
 
 /** two gutters whose ends are this close (inches) are one contour: a corner, a bay, a gap for a downspout */
 const SAME_CONTOUR_IN = 36;
@@ -125,7 +107,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   // room around the drawing for the dimension lines and their texts (both sides)
   const pad = DP.dimOff + DP.font * 2.2;
   // one scale for all, unless a contour would come out too small to read next to a big one (#1091): then every contour
-  // gets its own panel and its own scale bar
+  // gets its own panel — a «Участок N» (#4333, #4327: a part of the house); parts that fit share one
   const all = contours(d);
   const kAll = fitView(pts, { w: inner, h: inner }, pad).k;
   const spanOf = (ix: number[]) => {
@@ -161,7 +143,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   const panels = split ? panelRuns : [d.runs.map((_, i) => i)];
   const panelOf: number[] = [];
   panels.forEach((g, pi) => g.forEach((i) => (panelOf[i] = pi)));
-  const titleH = split ? DP.fontSm * 3.4 : 0;
+  const titleH = split ? DP.fontSm * 2 : 0;
   const drawHs = panels.map((g) => (g.length ? areaH(g) : areaH([])));
   // the frame of a short gutter's inset (#1190) is at most half a narrow sheet wide; a panel that has such a gutter gets a strip
   // under its drawing for it, so the drawing keeps its scale and the frame always has a place
@@ -195,16 +177,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
     const s = toScreen(views[pi]!, p);
     return [s[0] + m, s[1] + tops[pi]! + titleH + (stripTop[pi] ? strip[pi]! : 0)];
   };
-  /** the scale bar from (x1, y) to the left: a nice length near scalePx, its ends and middle ticked */
-  const scaleBar = (view: (typeof views)[number], x1: number, y: number) => {
-    const barIn = scaleBarIn(view.k, fmt);
-    const x0 = x1 - barIn * view.k;
-    line([x0, y], [x1, y], DP.thinW * 1.5);
-    for (const x of [x0, (x0 + x1) / 2, x1]) line([x, y - DP.tick], [x, y + DP.tick], DP.thinW);
-    text(x0 - DP.extGap * 2, y + DP.fontSm * 0.35, t("mod.gutters.sheet.scale", { len: fmtLen(barIn, fmt) }), DP.fontSm, "end");
-  };
-
-  // a panel's title row (its name and scale bar) is taken: no word or number is put there (#1091)
+  // a panel's title row (its name) is taken: no word or number is put there (#1091)
   if (split) tops.forEach((y0) => boxes.push({ x0: 0, y0: y0 - DP.thinW, x1: W, y1: y0 + titleH }));
 
   // the frame and the title block's line
@@ -218,7 +191,6 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
       const nums = g.map((i) => i + 1);
       const first = nums[0]!, last = nums[nums.length - 1]!;
       text(m, tops[pi]! + DP.fontSm * 1.2, t("mod.gutters.sheet.panel", { n: pi + 1, runs: nums.length > 1 && last - first === nums.length - 1 ? `${first}–${last}` : nums.join(", ") }), DP.fontSm, "start");
-      scaleBar(views[pi]!, W - m, tops[pi]! + DP.fontSm * 2.6);
     });
 
   const sideOf = houseSides(d);
@@ -488,7 +460,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
     label(q[0], q[1], s, DP.fontSm);
   }
 
-  // the title block, a row each (a phone is narrow): company, address, how it was measured; the date and the scale bar
+  // the title block, a row each (a phone is narrow): company, address, the date
   const rows = [stamp.company && { s: stamp.company, fs: DP.font }, stamp.address && { s: stamp.address, fs: DP.fontSm }].filter(Boolean) as { s: string; fs: number }[];
   let y = stampY + DP.font * 1.5;
   for (const r of rows) {
@@ -496,8 +468,6 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
     y += r.fs * 1.5;
   }
   if (stamp.date) text(m, y, stamp.date, DP.fontSm, "start");
-  // the scale bar on the date's row, right (one scale for the sheet); with panels each has its own, under its title
-  if (!split) scaleBar(views[0]!, W - m, y - DP.fontSm * 0.3);
 
   return { w: W, h: Math.round(H), items };
 }

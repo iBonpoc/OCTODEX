@@ -1,9 +1,9 @@
 /**
  * e2e 224 — «чертёж как на бумаге» (основатель 10.11, #739; docs/specs/33-gutters-workflow.md П24.8). Every view.
  * - «Готово» → «Просмотр замера»: the drawing (folded to one line since #4331 — opened by a press) is a sheet — white paper in both themes, the gutters' numbers, every
- *   length on a dimension line, «D1», the corner with its angle, the title block with the scale and «примерно»;
+ *   length on a dimension line, «D1», the corner with its angle, the title block — no scale bar (#4333, founder 13.12: «масштаб не указывать»);
  * - none of the canvas's own marks («R», the fittings code) on the sheet;
- * - the sheet is the same in the client's PDF.
+ * - the sheet is the same in the client's PDF; the PDF ends with the specification (#4333).
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, closeDsMenu, openView, pressWhenStill, showSection, enableGutters, openDrawing, DS_MARK } = require("../gutters.cjs");
@@ -54,7 +54,7 @@ exports.run = async (h) => {
   h.expect(words.filter((w) => /′|″/.test(w)).length >= 2, "every gutter's length");
   h.expect(words.includes("D1"), "the downspout «D1»");
   h.expect(words.some((w) => /^(наруж\.|внутр\.) \d+°$/.test(w)), "the corner with its angle");
-  h.expect(words.some((w) => /^Масштаб: /.test(w)), "the scale in the title block");
+  h.expect(!words.some((w) => /^Масштаб/.test(w)), "no scale bar (#4333)"); // i18n-old: ok — checks the old word is gone
   h.expect(!words.some((w) => /промер|перемер|можно резать|Рулетка/.test(w)), "nothing about how it was measured in the title block (#768, #1764)"); // i18n-old: ok — checks the old words are gone
   h.expect(!words.includes("R") && !words.some((w) => /^[AB]+O?\d*$/.test(w)), "none of the canvas's own marks");
   // a dimension line by every gutter: two grey extension lines each
@@ -76,5 +76,10 @@ exports.run = async (h) => {
   await pressWhenStill(tid("view-pdf-client").getByRole("button"));
   await p.waitForFunction(() => [...document.querySelectorAll("iframe:not([data-seen])")].some((x) => x.contentDocument?.body?.innerHTML.includes("<svg")), null, { timeout: 8000 });
   const pdf = await p.evaluate(() => [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("<svg")).contentDocument.documentElement.outerHTML);
-  h.expect(/Scale: /.test(pdf) && />D1</.test(pdf), "the client's PDF carries the sheet (in the client's language: en)");
+  h.expect(/>D1</.test(pdf) && !/Scale: /.test(pdf), "the client's PDF carries the sheet, no scale bar (in the client's language: en)"); // i18n-old: ok — «Scale» must be absent
+  // #4333 (founder 13.12): the specification at the end — coil, gutter, corners and caps, downspouts, hangers, screws; no prices
+  const spec = pdf.slice(pdf.indexOf("Specification"));
+  h.expect(pdf.indexOf("Specification") > pdf.indexOf("<svg"), "the specification comes after the drawing");
+  for (const g of ["Coil", "Gutter", "Corners and end caps", "Downspouts", "Hangers", "Screws"]) h.expect(spec.includes(`<b>${g}</b>`), `the specification has «${g}»`);
+  h.expect(!/\$\d/.test(spec), "no prices in the specification");
 };
