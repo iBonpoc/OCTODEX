@@ -71,6 +71,8 @@ exports.run = async (h) => {
   const sec = (e0.doc.options[0].sections || []).find((x) => x.id === `gutters:${mid}`);
   h.expect(!!sec && /^Gutters · (per measurement|по замеру|según medición) \d\d\/\d\d\/\d{4}$/.test(sec.title), `the measurement's section, in the client's language (${sec && sec.title})`);
   h.expect(e0.doc.options[0].lines.filter((l) => ofM(l, mid)).every((l) => l.sectionId === sec.id), "its lines in it");
+  // #4374: a new estimate from a measurement is titled «Gutters — address (or name)», not by its first lines' names
+  h.expect(/^Gutters — \S/.test(e0.title || ""), `the estimate's title: «Gutters — …» (${e0.title})`);
   await h.go(`/estimate/new?id=${encodeURIComponent(eid)}`);
   await p.locator('[data-testid^="ue-line-mark-module-"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   await h.shot("estimate");
