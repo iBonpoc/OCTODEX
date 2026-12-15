@@ -64,12 +64,12 @@ afterEach(() => {
 });
 
 /** two windows on one record; `steps` run one after another, each followed by time for writes and events */
-async function twoWindows<V>(start: V) {
-  storage.set(KEY, JSON.stringify(start));
+async function twoWindows<V>(start: V, key = KEY) {
+  storage.set(key, JSON.stringify(start));
   const A = await openWindow();
-  const a = A.render(() => A.usePersistentState<V>(KEY, start), {});
+  const a = A.render(() => A.usePersistentState<V>(key, start), {});
   const B = await openWindow();
-  const b = B.render(() => B.usePersistentState<V>(KEY, start), {});
+  const b = B.render(() => B.usePersistentState<V>(key, start), {});
   const pass = async (ms = 300) => {
     await wait(ms);
     await A.settle();
@@ -83,7 +83,7 @@ async function twoWindows<V>(start: V) {
     setA: (f: (p: V) => V) => (a.out as O)[1](f),
     setB: (f: (p: V) => V) => (b.out as O)[1](f),
     pass,
-    device: () => JSON.parse(storage.get(KEY) ?? "null") as V,
+    device: () => JSON.parse(storage.get(key) ?? "null") as V,
     /** the writes stop: none in 1 s once both hold the same record */
     quiet: async () => {
       const n = writes;
@@ -232,85 +232,107 @@ describe("unit:persistTabsConverge — two windows end with one record and stop 
   }, 20000);
 });
 
-/* #4397: lists without ids — strings or numbers, none twice — merge as a set (the dismissed hints, a filter's people,
-   a client's tags inside the company's record) */
-describe("unit:persistTabsConverge — a list of strings (#4397)", () => {
-  type Tags = { hints: string[]; client: { tagIds: string[]; name: string } };
-  const start: Tags = { hints: ["h0"], client: { tagIds: ["t0"], name: "Kim" } };
-  const addHint = (h: string) => (v: Tags): Tags => ({ ...v, hints: [...v.hints, h] });
-  const dropHint = (h: string) => (v: Tags): Tags => ({ ...v, hints: v.hints.filter((x) => x !== h) });
-
-  it("С1: each window adds a string at the same time: both in both windows and on the device; quiet", async () => {
-    const t = await twoWindows(start);
-    t.setA(addHint("ha"));
-    t.setB(addHint("hb"));
-    await t.pass();
-    await t.pass();
-    expect([...t.device().hints].sort()).toEqual(["h0", "ha", "hb"]);
-    expect([...t.a().hints].sort()).toEqual(["h0", "ha", "hb"]);
-    expect([...t.b().hints].sort()).toEqual(["h0", "ha", "hb"]);
-    expect(t.a().hints).toEqual(t.b().hints); // one list in the end
+/* #4397: sets of strings — known by name (SET_FIELD: tagIds, photoIds, roles…; SET_KEY: the dismissed hints, a filter's
+   people) — merge as a set; any other list without ids stays «mine» (a point [x, y], an ordered text) */
+describe("unit:persistTabsConverge — a set of strings (#4397)", () => {
+  type Rec = { photoIds: string[]; client: { tagIds: string[]; name: string }; a: number[]; scope: string[] };
+  const start: Rec = { photoIds: ["h0"], client: { tagIds: ["t0"], name: "Kim" }, a: [10, 20], scope: ["s1", "s2"] };
+  const addP = (h: string) => (v: Rec): Rec => ({ ...v, photoIds: [...v.photoIds, h] });
+  const dropP = (h: string) => (v: Rec): Rec => ({ ...v, photoIds: v.photoIds.filter((x) => x !== h) });
+  const settled = async (t: { pass: () => Promise<void>; quiet: () => Promise<number> }) => {
     await t.pass(); // the last merge written back
     expect(await t.quiet()).toBe(0);
+  };
+
+  it("С1: each window adds an id at the same time: both in both windows and on the device; quiet", async () => {
+    const t = await twoWindows(start);
+    t.setA(addP("ha"));
+    t.setB(addP("hb"));
+    await t.pass();
+    await t.pass();
+    expect([...t.device().photoIds].sort()).toEqual(["h0", "ha", "hb"]);
+    expect([...t.a().photoIds].sort()).toEqual(["h0", "ha", "hb"]);
+    expect(t.a().photoIds).toEqual(t.b().photoIds); // one list in the end
+    await settled(t);
+    t.close();
+  }, 20000);
+
+  it("the dismissed hints (a stored list, octo.hints.v1): a hint dismissed in each window — both stay dismissed", async () => {
+    const t = await twoWindows<string[]>(["h0"], "octo.hints.v1");
+    t.setA((v) => [...v, "ha"]);
+    t.setB((v) => [...v, "hb"]);
+    await t.pass();
+    await t.pass();
+    expect([...t.device()].sort()).toEqual(["h0", "ha", "hb"]);
+    expect(t.a()).toEqual(t.b());
+    await settled(t);
     t.close();
   }, 20000);
 
   it("the order: my list as it is, the other window's additions at the end", async () => {
-    const t = await twoWindows({ ...start, hints: ["h0", "h1", "h2"] });
-    t.setB((v) => ({ ...v, hints: [...v.hints, "hb"] }));
-    t.setA((v) => ({ ...v, hints: ["h2", "h1", "h0", "ha"] })); // A reordered and added
+    const t = await twoWindows({ ...start, photoIds: ["h0", "h1", "h2"] });
+    t.setB(addP("hb"));
+    t.setA((v) => ({ ...v, photoIds: ["h2", "h1", "h0", "ha"] })); // A reordered and added
     await t.pass();
     await t.pass();
-    expect(t.a().hints).toEqual(["h2", "h1", "h0", "ha", "hb"]);
-    expect(t.device().hints).toEqual(t.a().hints);
-    expect(t.b().hints).toEqual(t.a().hints);
-    await t.pass(); // the last merge written back
-    expect(await t.quiet()).toBe(0);
+    expect(t.a().photoIds).toEqual(["h2", "h1", "h0", "ha", "hb"]);
+    expect(t.device().photoIds).toEqual(t.a().photoIds);
+    expect(t.b().photoIds).toEqual(t.a().photoIds);
+    await settled(t);
+    t.close();
+  }, 20000);
+
+  it("a reorder only in A while B adds: A's order stays, B's id at the end (review of #4397 №2)", async () => {
+    const t = await twoWindows({ ...start, photoIds: ["a", "b"] });
+    t.setA((v) => ({ ...v, photoIds: ["b", "a"] }));
+    t.setB(addP("t"));
+    await t.pass();
+    await t.pass();
+    expect(t.device().photoIds).toEqual(["b", "a", "t"]);
+    expect(t.b().photoIds).toEqual(["b", "a", "t"]);
+    await settled(t);
     t.close();
   }, 20000);
 
   it("in turn: A adds, B hears and adds, A adds again — all stay; quiet", async () => {
     const t = await twoWindows(start);
-    t.setA(addHint("a1"));
+    t.setA(addP("a1"));
     await t.pass();
-    t.setB(addHint("b1"));
+    t.setB(addP("b1"));
     await t.pass();
-    t.setA(addHint("a2"));
+    t.setA(addP("a2"));
     await t.pass();
-    expect(t.device().hints).toEqual(["h0", "a1", "b1", "a2"]);
-    expect(t.b().hints).toEqual(["h0", "a1", "b1", "a2"]);
-    await t.pass(); // the last merge written back
-    expect(await t.quiet()).toBe(0);
+    expect(t.device().photoIds).toEqual(["h0", "a1", "b1", "a2"]);
+    expect(t.b().photoIds).toEqual(["h0", "a1", "b1", "a2"]);
+    await settled(t);
     t.close();
   }, 20000);
 
-  it("made → removed: a string added in A and removed in B never comes back — A's next change neither", async () => {
+  it("made → removed: an id added in A and removed in B never comes back — A's next change neither", async () => {
     const t = await twoWindows(start);
-    t.setA(addHint("x"));
+    t.setA(addP("x"));
     await t.pass();
-    t.setB(dropHint("x"));
+    t.setB(dropP("x"));
     await t.pass();
-    t.setA(addHint("a2"));
+    t.setA(addP("a2"));
     await t.pass();
-    expect(t.device().hints).toEqual(["h0", "a2"]);
-    expect(t.a().hints).toEqual(["h0", "a2"]);
-    expect(t.b().hints).toEqual(["h0", "a2"]);
-    await t.pass(); // the last merge written back
-    expect(await t.quiet()).toBe(0);
+    expect(t.device().photoIds).toEqual(["h0", "a2"]);
+    expect(t.a().photoIds).toEqual(["h0", "a2"]);
+    expect(t.b().photoIds).toEqual(["h0", "a2"]);
+    await settled(t);
     t.close();
   }, 20000);
 
   it("С2: one removed in A, another added in B at the same time: both changes stay", async () => {
-    const t = await twoWindows({ ...start, hints: ["h0", "h1"] });
-    t.setA(dropHint("h0"));
-    t.setB(addHint("hb"));
+    const t = await twoWindows({ ...start, photoIds: ["h0", "h1"] });
+    t.setA(dropP("h0"));
+    t.setB(addP("hb"));
     await t.pass();
     await t.pass();
-    expect(t.device().hints).toEqual(["h1", "hb"]);
-    expect(t.a().hints).toEqual(["h1", "hb"]);
-    expect(t.b().hints).toEqual(["h1", "hb"]);
-    await t.pass(); // the last merge written back
-    expect(await t.quiet()).toBe(0);
+    expect(t.device().photoIds).toEqual(["h1", "hb"]);
+    expect(t.a().photoIds).toEqual(["h1", "hb"]);
+    expect(t.b().photoIds).toEqual(["h1", "hb"]);
+    await settled(t);
     t.close();
   }, 20000);
 
@@ -323,23 +345,20 @@ describe("unit:persistTabsConverge — a list of strings (#4397)", () => {
     expect([...t.device().client.tagIds].sort()).toEqual(["t0", "ta", "tb"]);
     expect(t.device().client.name).toBe("Kim A");
     expect(t.a().client).toEqual(t.b().client);
-    await t.pass(); // the last merge written back
-    expect(await t.quiet()).toBe(0);
+    await settled(t);
     t.close();
   }, 20000);
 
-  it("the key removed by the other window: this window drops its list and writes nothing of it back", async () => {
+  it("not a set — a point [x, y] moved in both windows, an ordered text: one window's whole, never mixed (review of #4397 №1)", async () => {
     const t = await twoWindows(start);
-    t.setA(addHint("a-private"));
+    t.setA((v) => ({ ...v, a: [10, 25], scope: ["s1", "s2", "sa"] }));
+    t.setB((v) => ({ ...v, a: [15, 20], scope: ["s1", "s2", "sb"] }));
     await t.pass();
-    storage.delete(KEY);
-    for (const w of wins.slice(0, 1)) for (const f of [...w.listeners]) f({ key: KEY, newValue: null, storageArea: area });
     await t.pass();
-    expect(t.a().hints).toEqual(["h0"]);
-    expect(storage.has(KEY)).toBe(false);
-    await t.pass(); // the last merge written back
-    expect(await t.quiet()).toBe(0);
+    expect([[10, 25], [15, 20]]).toContainEqual(t.device().a); // never [25, 15]
+    expect([["s1", "s2", "sa"], ["s1", "s2", "sb"]]).toContainEqual(t.device().scope);
+    expect(t.a()).toEqual(t.b());
+    await settled(t);
     t.close();
   }, 20000);
 });
-

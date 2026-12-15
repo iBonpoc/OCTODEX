@@ -368,8 +368,13 @@ const pauseOf = (patient: boolean, i: number) => (patient ? Math.min(READ_PAUSE_
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const idOf = (v: unknown): string | null => (isPlain(v) && typeof v.id === "string" && v.id ? v.id : null);
-/** #4397: strings or numbers, none twice */
-const isSet = (a: unknown[]) => a.every((x) => typeof x === "string" || typeof x === "number") && new Set(a).size === a.length;
+/** #4397: strings, none twice */
+const isSet = (a: unknown[]) => a.every((x) => typeof x === "string") && new Set(a).size === a.length;
+/** #4397: the fields that hold a set of ids or names (types.ts: tagIds, photoIds, assigneeIds, contactIds, addonIds, roles,
+ *  licenses' classes, visitKinds, trades, skipped…) — an order there means nothing to the person */
+export const SET_FIELD = /^(\w*Ids|roles|classes|visitKinds|trades|skipped)$/;
+/** #4397: stored lists that are sets — the dismissed hints, a filter's people and trades (jobs) */
+export const SET_KEY = /^octo\.hints\.|\.(people|trades)$/;
 const byIds = (a: unknown[]) => a.every((x) => idOf(x) !== null) && new Set(a.map(idOf)).size === a.length;
 
 /**
@@ -387,6 +392,8 @@ export function mergeThree(
   /** #4367: a record of the top list they removed stays when I changed it — `changed` says what counts (the outbox: the
    *  op itself, never its tries or error — an op sent or taken back there never comes back by a refusal here) */
   changed: (base: unknown, mine: unknown) => boolean = (b, m) => !same(b, m),
+  /** #4397: this value is a set (SET_FIELD — a field by its name; SET_KEY — a stored list by its key) */
+  asSet = false,
 ): unknown {
   // no base (nothing known of the device): an empty record of the same kind — every field and record of mine is mine
   const base = base0 !== undefined ? base0 : isPlain(mine) && isPlain(theirs) ? {} : Array.isArray(mine) && Array.isArray(theirs) ? [] : undefined;
@@ -395,7 +402,7 @@ export function mergeThree(
   if (isPlain(base) && isPlain(mine) && isPlain(theirs)) {
     const out: Record<string, unknown> = {};
     for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
-      const v = k in mine ? (k in theirs ? mergeThree(base[k], mine[k], theirs[k]) : k in base && same(mine[k], base[k]) ? undefined : mine[k]) : k in base ? undefined : theirs[k];
+      const v = k in mine ? (k in theirs ? mergeThree(base[k], mine[k], theirs[k], undefined, SET_FIELD.test(k)) : k in base && same(mine[k], base[k]) ? undefined : mine[k]) : k in base ? undefined : theirs[k];
       if (v !== undefined) out[k] = v;
     }
     return out;
@@ -421,17 +428,25 @@ export function mergeThree(
     }
     return out;
   }
-  // #4397: a list of strings or numbers without repeats (tags, roles, dismissed hints, a filter's people) is a set: my
-  // list as it is, without what they removed, and what they added at the end — neither window's change is lost (before:
-  // mine whole, their additions gone). Nothing of mine to add or remove against theirs — theirs (its order): the two
-  // windows end on one list and stop writing. Repeats, or anything else without ids — mine as before (#4424).
-  if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs) && isSet(base) && isSet(mine) && isSet(theirs)) {
+  // #4397: a set of strings (tags, roles, dismissed hints, a filter's people — known by name: SET_FIELD, SET_KEY), none
+  // twice: my list (or theirs, when only they reordered), without what either removed, the other's additions at the end —
+  // neither window's change is lost
+  // (before: mine whole, their additions gone). Any other list without ids — mine as before: a point [x, y], a range, an
+  // ordered text has its place in the order (review of #4397 №1); objects without ids — #4424.
+  if (asSet && Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs) && isSet(base) && isSet(mine) && isSet(theirs)) {
     const b = new Set<unknown>(base);
     const m = new Set<unknown>(mine);
     const t = new Set<unknown>(theirs);
-    const out: unknown[] = mine.filter((x) => !(b.has(x) && !t.has(x)));
-    for (const x of theirs) if (!b.has(x) && !m.has(x)) out.push(x);
-    return out.length === theirs.length && out.every((x) => t.has(x)) ? theirs : out;
+    // the order: whose list leads — mine, unless only they moved what both still have (then theirs: a reorder there is a
+    // change too — review of #4397 №2); the other's additions go at the end
+    const common = (l: unknown[]) => l.filter((x) => b.has(x) && m.has(x) && t.has(x));
+    const theyLead = same(common(mine), common(base)) && !same(common(theirs), common(base));
+    const [lead, other] = theyLead ? [theirs, mine] : [mine, theirs];
+    const led = new Set<unknown>(lead);
+    // removed in either window: gone (made → removed never comes back)
+    const out: unknown[] = lead.filter((x) => !(b.has(x) && (!m.has(x) || !t.has(x))));
+    for (const x of other) if (!b.has(x) && !led.has(x)) out.push(x);
+    return out;
   }
   return mine;
 }
@@ -530,7 +545,7 @@ export function usePersistentState<T>(
   syncRef.current = opts?.sync;
   const changedRef = useRef(opts?.changed);
   changedRef.current = opts?.changed;
-  const merge3 = (b: unknown, m: unknown, t: unknown) => mergeThree(b, m, t, changedRef.current);
+  const merge3 = (b: unknown, m: unknown, t: unknown) => mergeThree(b, m, t, changedRef.current, SET_KEY.test(keyRef.current));
   /** #4363: what this window last KNEW to be on the device under the key — its read, its own write that landed, another
    *  window's write it heard. The base of every merge with another window (raw null: nothing there). */
   const known = useRef<{ key: string; value: unknown; raw: string | null } | null>(null);
