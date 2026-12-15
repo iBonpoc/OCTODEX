@@ -4708,8 +4708,7 @@ export const ru = {
   "mod.gutters.view.grp.ds": "Downspout",
   "mod.gutters.view.grp.fix": "Fasteners & Supplies",
   "mod.gutters.view.parts": "Детали",
-  "mod.gutters.sheet.scale": "Масштаб: {len}",
-  "mod.gutters.sheet.panel": "Контур {n} · gutter {runs}",
+  "mod.gutters.sheet.panel": "Участок {n} · gutter {runs}",
   "mod.gutters.view.estimates": "Сметы по замеру",
   "mod.gutters.view.askMake": "Сделать смету из этого замера?",
   "mod.gutters.view.askUpdate": "Обновить смету из этого замера?",
@@ -6615,6 +6614,16 @@ export const ru = {
   "mod.gutters.docAppx.full": "Список материалов не поместился в эту смету",
   "mod.gutters.docAppx.fullHint": "В смете 4 страницы: чертежи и списки вместе. Откройте замер и выключите список в настройках или сделайте отдельную смету для другого замера.",
   "mod.gutters.docAppx.fullAction": "Открыть замер",
+  // #4333 (mod): спецификация в PDF чертежа
+  "mod.gutters.pdf.spec": "Спецификация",
+  "mod.gutters.pdf.specG.coil": "Coil",
+  "mod.gutters.pdf.specG.gutter": "Gutter",
+  "mod.gutters.pdf.specG.corners": "Углы и End Caps",
+  "mod.gutters.pdf.specG.ds": "Downspouts",
+  "mod.gutters.pdf.specG.hangers": "Hangers",
+  "mod.gutters.pdf.specG.screws": "Саморезы",
+  "mod.gutters.pdf.specEvery": "шаг {len}",
+  "mod.gutters.pdf.specDs": "{n} шт · {len}",
 } as const;
 
 export type DictKey = keyof typeof ru;
