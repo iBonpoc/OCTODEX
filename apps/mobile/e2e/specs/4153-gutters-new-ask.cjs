@@ -9,6 +9,7 @@
  * - #4402 (founder 14.12): the first question is «Какой размер, дюймов?» — 4–8″ and NO answer picked; «Начать» waits for it.
  * Finds things by testID / stored elements; waits on what it checks.
  */
+const { settle } = require("../settle.cjs");
 const { skipLength, closeDsMenu, pickAttr, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
@@ -40,17 +41,16 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("draw-ask").locator("visible=true").getByTestId("attr-profile-k").getAttribute("aria-checked")) === "true", "filled by the company's settings: K-style");
   // #4402: the size question first, 4–8″, nothing picked; «Начать» does not answer until a size is
   h.expect(/Выберите размер|Pick a size|Elija/.test(await tid("draw-ask-size-pick-button").innerText()), "the size field says «pick a size»: nothing picked");
-  await tid("draw-ask-size-pick-button").click();
-  const sizeItem = (sz) => p.locator(`[data-testid="draw-ask-size-pick-${sz}"], [data-testid="draw-ask-size-pick-picker-${sz}"]`).locator("visible=true");
-  await sizeItem("4").first().waitFor({ timeout: 5000 });
-  for (const sz of ["4", "5", "6", "7", "8"]) h.expect((await p.locator(`[data-testid="draw-ask-size-pick-${sz}"], [data-testid="draw-ask-size-pick-picker-${sz}"]`).locator("visible=true").count()) >= 1, `the size ${sz}″ is offered`);
-  await p.keyboard.press("Escape");
   h.expect(await tid("draw-ask-start").getByRole("button").isDisabled(), "«Начать» waits for the size");
   h.expect((await tid("draw-ask-size").count()) === 1 && (await p.getByTestId("draw-ask").locator("visible=true").getByTestId("attr-size").count()) === 0, "the size is asked once: no second size field below");
   await h.shot("ask");
+  await tid("draw-ask-size-pick-button").click();
+  const sizeItem = (sz) => p.locator(`[data-testid="draw-ask-size-pick-${sz}"], [data-testid="draw-ask-size-pick-picker-${sz}"]`).locator("visible=true");
+  await sizeItem("4").first().waitFor({ timeout: 5000 });
+  for (const sz of ["4", "5", "6", "7", "8"]) h.expect((await sizeItem(sz).count()) >= 1, `the size ${sz}″ is offered`);
+  await sizeItem("4").first().click(); // the answer: 4″ — the field is asked once, before the profile (any profile has 4–8″)
   await pickAttr(p, "attr-profile", "fascia");
   await pickAttr(p, "attr-ds-kind", "roundPlain");
-  await pickAttr(p, "draw-ask-size-pick", "4");
   await tid("draw-ask-start").getByRole("button").click();
   await sheetGone();
   const b = await p.getByTestId("draw-surface").boundingBox();
@@ -73,8 +73,9 @@ exports.run = async (h) => {
   // С3: ✕ with no edit — closed, the company's gutter
   await h.go("/module/gutters/draw");
   await tid("draw-ask").waitFor({ timeout: 8000 });
-  await p.keyboard.press("Escape"); // #4402: no size answered — it does not close
-  await p.waitForTimeout(600);
+  await tid("draw-ask").waitFor({ timeout: 8000 });
+  await p.getByTestId("sheet-panel").locator("visible=true").getByRole("button", { name: "Закрыть", exact: true }).click(); // #4402: no size answered — ✕ does not close
+  await settle(p);
   h.expect((await tid("draw-ask").count()) === 1, "С3: no size answered — Esc does not close the question");
   await pickAttr(p, "draw-ask-size-pick", "6");
   await tid("draw-ask-start").getByRole("button").click(); // answered: «Начать» (✕ of an edited sheet asks «Сохранить?» first — DS Б1)
