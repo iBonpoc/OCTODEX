@@ -4,12 +4,10 @@
  * - С1: a NEW drawing opens with the sheet «Новый чертёж»: the groups Gutter and Downspout, filled by the company's settings; Fascia and
  *   a round downspout picked → «Начать» → the line drawn is Fascia, the downspout put is round;
  * - С2: the same drawing opened again (`?m=`) asks nothing;
- * - С3: Esc (as ✕) with no answer to the size does not close it (#4402); with the size answered it closes — the drawing goes on with the
- *   company's gutter (K-style) of that size.
+ * - С3: ✕ with no answer to the size leaves the drawing — nothing is made (#4402); С4: with the size answered — K-style of that size.
  * - #4402 (founder 14.12): the first question is «Какой размер, дюймов?» — 4–8″ and NO answer picked; «Начать» waits for it.
  * Finds things by testID / stored elements; waits on what it checks.
  */
-const { settle } = require("../settle.cjs");
 const { skipLength, closeDsMenu, pickAttr, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
@@ -70,17 +68,21 @@ exports.run = async (h) => {
   await tid("draw-story").waitFor({ timeout: 8000 });
   h.expect((await tid("draw-ask").count()) === 0, "С2: a drawing opened again asks nothing");
 
-  // С3: ✕ with no edit — closed, the company's gutter
+  // С3 (#4402, crm-review): ✕ with no size answered — the drawing is left, nothing is made (no dead end, no line without a size)
+  const runs0 = (await els()).filter((e) => e.kind === "run").length;
   await h.go("/module/gutters/draw");
   await tid("draw-ask").waitFor({ timeout: 8000 });
+  await p.getByTestId("sheet-panel").locator("visible=true").getByRole("button", { name: "Закрыть", exact: true }).click();
+  await p.waitForFunction(() => !location.pathname.includes("/gutters/draw"), null, { timeout: 8000 });
+  h.expect((await els()).filter((e) => e.kind === "run").length === runs0, "С3: left without an answer — no line was made");
+
+  // С4: answered — «Начать»: the company's K-style of that size
+  await h.go("/module/gutters/draw");
   await tid("draw-ask").waitFor({ timeout: 8000 });
-  await p.getByTestId("sheet-panel").locator("visible=true").getByRole("button", { name: "Закрыть", exact: true }).click(); // #4402: no size answered — ✕ does not close
-  await settle(p);
-  h.expect((await tid("draw-ask").count()) === 1, "С3: no size answered — Esc does not close the question");
   await pickAttr(p, "draw-ask-size-pick", "6");
-  await tid("draw-ask-start").getByRole("button").click(); // answered: «Начать» (✕ of an edited sheet asks «Сохранить?» first — DS Б1)
+  await tid("draw-ask-start").getByRole("button").click();
   await sheetGone();
   const n0 = (await els()).filter((e) => e.kind === "run").length;
   await stroke([x0, y], [x1, y]);
-  await waitEls(new Function("xs", `return xs.filter((e) => e.kind === "run").length === ${n0 + 1} && xs.some((e) => e.kind === "run" && e.attrs.profile === "k" && e.attrs.size === "6")`), "С3: after the answer — the line is the company's K-style, 6″");
+  await waitEls(new Function("xs", `return xs.filter((e) => e.kind === "run").length === ${n0 + 1} && xs.some((e) => e.kind === "run" && e.attrs.profile === "k" && e.attrs.size === "6")`), "С4: after the answer — the line is the company's K-style, 6″");
 };

@@ -51,7 +51,8 @@ describe("the size question of a new drawing (#4402)", () => {
   it("the sheet: the question first with nothing picked, «Начать» and closing wait for it, the field is not asked twice", () => {
     const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/NewDrawingAsk.tsx"), "utf8");
     expect(src).toContain('useState<string | null>(null)');
-    expect(src).toContain("canClose={asked !== null}");
+    expect(src).not.toContain("canClose");
+    expect(src).toContain("onClose={() => onClose(asked !== null)}");
     expect(src).toContain("disabled={asked === null}");
     expect(src).toContain("noSize");
     expect(src.indexOf("draw-ask-size")).toBeLessThan(src.indexOf("draw-ask-run"));

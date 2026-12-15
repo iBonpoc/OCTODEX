@@ -4,8 +4,8 @@
  * Downspout (kind, size, colour) — the fields of the «Для новых» windows (`brief`: nothing under «Ещё»). The fields come filled by the
  * company's settings, so one «Начать» starts as usual; the answers are this drawing's «для новых» (the same store, `toolDefaults`).
  * ✕, the swipe, Esc and Android «Назад» close it with what is in the fields; with an edit the sheet asks first (DS Б1).
- * #4402 (founder 14.12): the first question is «Какой размер, дюймов?» — 4–8″, NO answer picked; «Начать» waits for it and the sheet does
- * not close without it (`canClose`); the answer is the size of this drawing's new gutters.
+ * #4402 (founder 14.12): the first question is «Какой размер, дюймов?» — 4–8″, NO answer picked; «Начать» waits for it and the sheet may
+ * be left without it (✕ / «Назад»: the drawing is not made, #4402 crm-review); the answer is the size of this drawing's new gutters.
  */
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -32,8 +32,8 @@ export function NewDrawingAsk({ visible, draft, was, ch, story, onDraft, onStart
   onDraft: (nd: NewDefaults) => void;
   /** «Начать» (and «Сохранить» of the question about an edit): the answers are kept */
   onStart: () => void;
-  /** closed with nothing to keep (or «Не сохранять») */
-  onClose: () => void;
+  /** closed with nothing to keep (or «Не сохранять»); `answered` — the size was answered (#4402: not — the drawing is left, nothing is made) */
+  onClose: (answered: boolean) => void;
 }) {
   const { t } = useI18n();
   const run = runFor(ch, story, draft);
@@ -48,10 +48,9 @@ export function NewDrawingAsk({ visible, draft, was, ch, story, onDraft, onStart
       title={t("mod.gutters.draw.ask.title")}
       visible={visible}
       height="large"
-      onClose={onClose}
-      dirty={newDirty(draft, was)}
+      onClose={() => onClose(asked !== null)}
+      dirty={asked !== null && newDirty(draft, was)}
       onSave={start}
-      canClose={asked !== null}
       footer={<View testID="draw-ask-start"><Button label={t("mod.gutters.draw.ask.start")} size="bar" full disabled={asked === null} onPress={start} /></View>}
     >
       <AttrBody inSheet>

@@ -2397,7 +2397,7 @@ function DrawCanvas() {
         story={story}
         onDraft={setAskDraft}
         onStart={() => { if (askDraft) setNewDef(askDraft); setAskDraft(null); setAsking(false); }}
-        onClose={() => { setAskDraft(null); setAsking(false); }}
+        onClose={(answered) => { setAskDraft(null); setAsking(false); if (!answered) back(); }}
       />
       {m ? <LinkSheet visible={linkSheet} onClose={() => setLinkSheet(false)} measurementId={m.id} /> : null}
       <ChecksSheet
