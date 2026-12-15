@@ -53,7 +53,7 @@ import { blankMissing, pairsText } from "../coilBlank";
 import { totalShown } from "./totalShown";
 import { makeItems, missingItems, partName, partView, sizeText } from "../prices";
 import { rowsOfParts } from "../priceRows";
-import { supplierForParts, withSuppliers } from "../prices/makeMissing";
+import { madeSummary, madeText, supplierForParts, withSuppliers } from "../prices/makeMissing";
 import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, readUse, toRulesOverride } from "../settings";
 import { appendixIdOf, appendixPage } from "../docAppendix";
@@ -390,9 +390,10 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const makeHere = () => {
     if (madeHere.current || !missingHere.length) return;
     madeHere.current = true;
-    const n = missingHere.length;
-    const undo = makeItems(store, withSuppliers(store.db, missingHere));
-    toast.show(store.online ? t("mod.gutters.pr.made", { n }) : t("offline.queued"), withAfter(undo, () => { madeHere.current = false; }));
+    const items = withSuppliers(store.db, missingHere);
+    const undo = makeItems(store, items);
+    // #4364: how many, which prices, and where they are now (the founder 13.12: «непонятно, что произошло»)
+    toast.show(madeText(t, madeSummary(items), "prices", store.online), withAfter(undo, () => { madeHere.current = false; }));
   };
   useEffect(() => {
     madeHere.current = false;

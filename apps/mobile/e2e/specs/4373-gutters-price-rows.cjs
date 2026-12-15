@@ -1,11 +1,14 @@
 /**
  * e2e 4373 (#4370 б) — «Цены и прайс» по настоящим чертежам. Every view.
  * С1 ДАНО замер с gutter 6″ (его нет в образце) и пустой прайс КОГДА «Цены и прайс» ТОГДА «Нет в прайсе» больше, чем с образцом.
- * С2 КОГДА на обзоре замера плашка «Нет цены» → «Создать позиции» ТОГДА созданы позиции этого замера (тост «Создано позиций»).
+ * С2 КОГДА на обзоре замера плашка «Нет цены» → «Создать позиции» ТОГДА созданы позиции этого замера (тост «Создано N … — в «Цены и прайс»», #4364).
  * С3 КОГДА «Цены и прайс» → «Создать позиции сразу» ТОГДА «Всё есть в прайсе» (баннер gpr-all-found) — только теперь, не раньше.
+ * С4 (#4364) КОГДА «Создать позиции» ТОГДА тост говорит, сколько с ценой поставщика / с образцом и где они («ниже в списке»).
+ * С5 (#4364) КОГДА баннер «цена-образец» → «Назначить цены» ТОГДА шторка цены первой позиции-образца.
+ * С6 (#4364) КОГДА «Всё верно» ТОГДА баннер уходит («Всё есть»), «Вернуть» — снова «цена-образец».
  * By testID (rule 19): `draw-surface`, `draw-done`, `view-noprice`, `gpr-missing-n`, `gpr-all-found`, `gpr-miss-*`.
  */
-const { skipLength, enableGutters, openView } = require("../gutters.cjs");
+const { skipLength, enableGutters, openView, sheetGone, pressUndo } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -58,12 +61,41 @@ exports.run = async (h) => {
   await h.shot("view-noprice");
   await tid("view-noprice").getByRole("button").first().click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.catalog || []).some((x) => x.attributes?.size === "6"), KEY, { timeout: 8000 });
+  const viewSaid = await p.getByTestId("toast-text").locator("visible=true").first().innerText();
+  h.expect(/^Создано \d+/.test(viewSaid) && /в «Цены и прайс»/.test(viewSaid), `С2 (#4364): the toast says where the items are (${viewSaid})`);
   h.expect(true, "С2: items of the 6″ parts are in the price list");
 
   // С3: what is left, made from the list; only then «Всё есть»
   await toPrices();
   const left = await p.getByTestId("gpr-missing-n").locator("visible=true").count();
-  if (left) await tid("gpr-missing-n").getByRole("button").first().click();
+  if (left) {
+    await tid("gpr-missing-n").getByRole("button").first().click();
+    // С4: the toast says which prices and where they are
+    const toast = p.getByTestId("toast-text").locator("visible=true").first();
+    await toast.waitFor({ timeout: 5000 });
+    const said = await toast.innerText();
+    h.expect(/^Создано \d+ \(ниже\)/.test(said) && /по цене поставщика|с образцом|ценой-образцом/.test(said), `С4: the toast says what was made and where (${said})`);
+  }
+  await tid("gpr-samples").waitFor({ timeout: 8000 });
+  h.expect(true, "С3: nothing is missing — said only now (#4364: the samples left to set)");
+  await h.shot("samples");
+
+  // С5: «Назначить цены» opens the first sample's price, right here
+  await tid("gpr-samples-action").getByRole("button").click();
+  await tid("qp-sheet").waitFor({ timeout: 8000 });
+  h.expect(true, "С5: the price sheet of a sample is open");
+  await tid("sheet-close").click();
+  await sheetGone(p);
+
+  // С6: «Всё верно» keeps the samples; «Вернуть» asks again
+  if (await p.getByTestId("gpr-samples-dismiss").locator("visible=true").count()) await tid("gpr-samples-dismiss").getByRole("button").click();
+  else {
+    await tid("gpr-samples-more").click();
+    await tid("gpr-samples-dismiss").click();
+  }
   await tid("gpr-all-found").waitFor({ timeout: 8000 });
-  h.expect(true, "С3: everything is in the price list — said only now");
+  h.expect((await p.getByTestId("gpr-samples").locator("visible=true").count()) === 0, "С6: «Всё верно» — the banner is gone");
+  await pressUndo(p);
+  await tid("gpr-samples").waitFor({ timeout: 8000 });
+  h.expect(true, "С6: «Вернуть» — the samples banner is back");
 };

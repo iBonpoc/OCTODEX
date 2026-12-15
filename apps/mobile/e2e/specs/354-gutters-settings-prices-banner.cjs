@@ -17,7 +17,7 @@ exports.moduleDemo = "off";
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
-  const STATES = ["gpr-locked", "gpr-ro", "gpr-missing-n", "gpr-all-found"];
+  const STATES = ["gpr-locked", "gpr-ro", "gpr-missing-n", "gpr-samples", "gpr-all-found"];
   const banners = async () => {
     let n = 0;
     for (const id of STATES) n += await tid(id).count();
@@ -47,9 +47,10 @@ exports.run = async (h) => {
   await h.go("/module/gutters/prices");
   await tid("gpr-missing-n").waitFor({ timeout: 8000 });
   h.expect((await banners()) === 1, `one state banner (${await banners()})`);
-  h.expect(/Нет в прайсе: \d+/.test(await tid("gpr-missing-n").innerText()), "the banner says how many are missing");
-  // #1498 п.4 (DS Б9): the number once — in the title «Нет в прайсе: N», not again on the button
-  await tid("gpr-missing-n-action").getByRole("button", { name: "Создать позиции сразу", exact: true }).waitFor({ timeout: 3000 });
+  // #4364: the company's own prices, said so — «N позиций без цены», not «Нет в прайсе»
+  h.expect(/\d+ позици\S* без цены/.test(await tid("gpr-missing-n").innerText()), "the banner says how many have no price");
+  // #1498 п.4 (DS Б9): the number once — in the title, not again on the button
+  await tid("gpr-missing-n-action").getByRole("button", { name: "Создать позиции", exact: true }).waitFor({ timeout: 3000 });
   const misses = await p.locator('[data-testid^="gpr-miss-"]').locator("visible=true").count();
   h.expect(misses > 10, `the cards are there (${misses})`);
   h.expect(!/нет в прайсе/.test(await text()), "no card repeats «нет в прайсе» (the banner says it once)"); // i18n-old: ok — the old chip must be gone
@@ -66,11 +67,11 @@ exports.run = async (h) => {
   h.expect(/в прайсе/.test(await tid(`gpr-test-${key}`).innerText()) && !/тестовая цена/.test(await tid(`gpr-test-${key}`).innerText()), "a made row: «в прайсе», no «test price» mark"); // i18n-old: ok — the old mark must be gone
   await tid("gpr-missing-n").waitFor({ timeout: 5000 });
 
-  // made: «Всё есть в прайсе» — one banner again
+  // made: #4364 — the sample prices left to set, one banner again
   await tid("gpr-missing-n-action").getByRole("button").click();
-  await tid("gpr-all-found").waitFor({ timeout: 8000 });
+  await tid("gpr-samples").waitFor({ timeout: 8000 });
   h.expect((await banners()) === 1, `one state banner after «Создать» (${await banners()})`);
-  h.expect(/Всё есть в прайсе/.test(await tid("gpr-all-found").innerText()), "the banner: everything is in the price list");
+  h.expect(/цена-образец/.test(await tid("gpr-samples").innerText()), "the banner: the sample prices to set");
   // no card and no banner names a «test price» (#1873)
   h.expect(!/тестов\S* цен/i.test(await text()), "no «test price» anywhere on the screen"); // i18n-old: ok — the old words must be gone
   await h.shot("prices-made");

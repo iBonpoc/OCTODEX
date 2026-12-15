@@ -95,7 +95,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await gutterItems()).length === before, "«Отменить»: the made items are gone");
   await tid("gpr-missing-n-action").getByRole("button").click();
   await waitFor(async () => (await gutterItems()).length > before + 10, "made again");
-  await waitFor(async () => (await tid("gpr-missing-n-action").count()) === 0 && (await tid("gpr-all-found").count()) === 1, "nothing left to make: no second press");
+  await waitFor(async () => (await tid("gpr-missing-n-action").count()) === 0 && (await tid("gpr-samples").count()) === 1, "nothing left to make: no second press; #4364 the sample prices to set");
   h.expect((await missingCards()) === 0, "no row is missing");
   const all = await gutterItems();
   const sig = all.map((x) => `${x.unit}|${JSON.stringify(Object.entries(x.attributes).sort())}`);

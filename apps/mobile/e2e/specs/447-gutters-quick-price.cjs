@@ -43,7 +43,7 @@ exports.run = async (h) => {
   await tid("gpr-screen").waitFor({ timeout: 5000 });
   // the test items, as «Создать позиции сразу» makes them (cost = the test price, no markup)
   await tid("gpr-missing-n-action").getByRole("button").click();
-  await tid("gpr-all-found").waitFor({ timeout: 8000 });
+  await tid("gpr-samples").waitFor({ timeout: 8000 });
   // #4178: the founder's list gives most materials a real cost — this check is of SAMPLE prices: the made materials are samples again
   // (as before the list), the flow below is the same
   await waitDb((db) => (db.catalog || []).some((c) => c.placeholder === false && c.attributes && c.attributes.part === "gutter"), "the made items are stored");

@@ -29,7 +29,8 @@ exports.run = async (h) => {
   await h.go("/module/gutters/prices");
   await tid("gpr-screen").waitFor({ timeout: 8000 });
   await tid("gpr-missing-n-action").getByRole("button").click();
-  await tid("gpr-all-found").waitFor({ timeout: 8000 });
+  // #4364: the labour has no supplier's price — its samples are the banner now
+  await tid("gpr-samples").waitFor({ timeout: 8000 });
   await waitDb((db) => (db.catalog || []).some((c) => c.placeholder === false && c.attributes && c.attributes.part === "gutter"), "the made items are stored");
 
   // as a company made before the list: every made material a sample again, the end caps priced by the company
@@ -51,8 +52,8 @@ exports.run = async (h) => {
     "the default gutter: the list's cost $1.68, tax 0, its markup 15 % kept, price $1.93, not a sample");
   const cat = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).db.catalog, KEY);
   h.expect(cat.filter((c) => c.attributes && c.attributes.part === "end_cap").every((c) => c.priceCents === 777 && !c.placeholder), "the company's own end cap prices untouched");
-  await tid("gpr-all-found").waitFor({ timeout: 5000 });
-  h.expect((await tid("gpr-swap").count()) === 0, "the banner is gone: all found");
+  await tid("gpr-samples").waitFor({ timeout: 5000 });
+  h.expect((await tid("gpr-swap").count()) === 0, "the banner is gone: what is left — the samples the list has not (#4364)");
 
   // «Вернуть»: the samples are back
   await p.getByTestId("toast-undo").locator("visible=true").first().click();
