@@ -1,0 +1,38 @@
+/**
+ * #4403 (founder 14.12.2026: «позиции с ошибкой должны как-то подсвечиваться — не открывать каждую»): which lines of the
+ * estimate editor have a problem the office can fix, and by which rule. One place: the folded row's chip, the editor's banners
+ * and the «next» step all read it (none counts for itself).
+ *  - «noPrice» — a line the client sees priced $0 (`estimateRows.noPrice`, the chip «Без цены» that was already there);
+ *  - «noCost» — a counted line with no cost (`unitCostCents` unknown: the lines `marginView` waits for) — a status WITHOUT a sum,
+ *    only for who sees costs and not on «Экран для клиента» (DS §8.3: «через плечо» — no figure of the cost on a folded row);
+ *  - quantity 0 is NOT a problem: such a line never reaches the client and adds $0 (`zeroQty`) — no mark, not in the count.
+ * Pure: the document in, the ids out (test/lineProblems.test.ts).
+ */
+import type { CustomLine } from "@octo/estimating-engine";
+import { activeLines } from "@octo/estimating-engine";
+import type { EstimateDoc } from "@/data/types";
+import { zeroQty } from "../estimateDoc";
+import { noPrice } from "../estimateRows";
+
+export type LineProblem = "noPrice" | "noCost";
+export const LINE_PROBLEMS: LineProblem[] = ["noPrice", "noCost"];
+export type ProblemOpts = { costsVisible: boolean; clientScreen?: boolean };
+
+export function lineProblems(l: CustomLine, o: ProblemOpts): LineProblem[] {
+  if (zeroQty(l)) return [];
+  const out: LineProblem[] = [];
+  if (noPrice(l)) out.push("noPrice");
+  if (o.costsVisible && !o.clientScreen && (!l.optional || l.selected) && l.unitCostCents === undefined) out.push("noCost");
+  return out;
+}
+
+export type ProblemLine = { lineId: string; optionId: string; optionIndex: number };
+
+/** the lines with a problem in EVERY option (the client sees them all), in the order of the document, per kind */
+export function docProblems(doc: Pick<EstimateDoc, "options">, o: ProblemOpts): Record<LineProblem, ProblemLine[]> {
+  const out: Record<LineProblem, ProblemLine[]> = { noPrice: [], noCost: [] };
+  doc.options.forEach((opt, optionIndex) => {
+    for (const l of activeLines(opt.lines)) for (const k of lineProblems(l, o)) out[k].push({ lineId: l.id, optionId: opt.id, optionIndex });
+  });
+  return out;
+}
