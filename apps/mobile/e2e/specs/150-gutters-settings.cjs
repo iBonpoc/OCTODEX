@@ -55,11 +55,13 @@ exports.run = async (h) => {
   await waitFor(async () => (await off("profiles")).join() === "box", "Box off again");
 
   // the last size of fascia stays: refused under the field, nothing saved
-  await tid("gset-sizes-fascia-7").click();
-  await waitFor(async () => (await off("sizes", "fascia")).join() === "7", "fascia 7″ off");
+  // #4402: fascia has 4–8″ — all but 6″ off first
+  const offFascia = async () => [...(await off("sizes", "fascia"))].sort().join();
+  for (const s of ["4", "5", "7", "8"]) await tid(`gset-sizes-fascia-${s}`).click();
+  await waitFor(async () => (await offFascia()) === "4,5,7,8", "fascia 4, 5, 7, 8″ off");
   await tid("gset-sizes-fascia-6").click();
   await tid("gset-sizes-fascia-warn").waitFor({ timeout: 3000 });
-  h.expect((await off("sizes", "fascia")).join() === "7" && (await checked("gset-sizes-fascia-6")), "fascia keeps 6″");
+  h.expect((await offFascia()) === "4,5,7,8" && (await checked("gset-sizes-fascia-6")), "fascia keeps 6″");
 
   // the palette: Berger's; the default run colour — its 5th
   // #3065: the supplier's palette is one choice (a field and its menu), not three buttons
