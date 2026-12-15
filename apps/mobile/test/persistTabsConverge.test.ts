@@ -231,3 +231,115 @@ describe("unit:persistTabsConverge — two windows end with one record and stop 
     t.close();
   }, 20000);
 });
+
+/* #4397: lists without ids — strings or numbers, none twice — merge as a set (the dismissed hints, a filter's people,
+   a client's tags inside the company's record) */
+describe("unit:persistTabsConverge — a list of strings (#4397)", () => {
+  type Tags = { hints: string[]; client: { tagIds: string[]; name: string } };
+  const start: Tags = { hints: ["h0"], client: { tagIds: ["t0"], name: "Kim" } };
+  const addHint = (h: string) => (v: Tags): Tags => ({ ...v, hints: [...v.hints, h] });
+  const dropHint = (h: string) => (v: Tags): Tags => ({ ...v, hints: v.hints.filter((x) => x !== h) });
+
+  it("С1: each window adds a string at the same time: both in both windows and on the device; quiet", async () => {
+    const t = await twoWindows(start);
+    t.setA(addHint("ha"));
+    t.setB(addHint("hb"));
+    await t.pass();
+    await t.pass();
+    expect([...t.device().hints].sort()).toEqual(["h0", "ha", "hb"]);
+    expect([...t.a().hints].sort()).toEqual(["h0", "ha", "hb"]);
+    expect([...t.b().hints].sort()).toEqual(["h0", "ha", "hb"]);
+    expect(t.a().hints).toEqual(t.b().hints); // one list in the end
+    await t.pass(); // the last merge written back
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("the order: my list as it is, the other window's additions at the end", async () => {
+    const t = await twoWindows({ ...start, hints: ["h0", "h1", "h2"] });
+    t.setB((v) => ({ ...v, hints: [...v.hints, "hb"] }));
+    t.setA((v) => ({ ...v, hints: ["h2", "h1", "h0", "ha"] })); // A reordered and added
+    await t.pass();
+    await t.pass();
+    expect(t.a().hints).toEqual(["h2", "h1", "h0", "ha", "hb"]);
+    expect(t.device().hints).toEqual(t.a().hints);
+    expect(t.b().hints).toEqual(t.a().hints);
+    await t.pass(); // the last merge written back
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("in turn: A adds, B hears and adds, A adds again — all stay; quiet", async () => {
+    const t = await twoWindows(start);
+    t.setA(addHint("a1"));
+    await t.pass();
+    t.setB(addHint("b1"));
+    await t.pass();
+    t.setA(addHint("a2"));
+    await t.pass();
+    expect(t.device().hints).toEqual(["h0", "a1", "b1", "a2"]);
+    expect(t.b().hints).toEqual(["h0", "a1", "b1", "a2"]);
+    await t.pass(); // the last merge written back
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("made → removed: a string added in A and removed in B never comes back — A's next change neither", async () => {
+    const t = await twoWindows(start);
+    t.setA(addHint("x"));
+    await t.pass();
+    t.setB(dropHint("x"));
+    await t.pass();
+    t.setA(addHint("a2"));
+    await t.pass();
+    expect(t.device().hints).toEqual(["h0", "a2"]);
+    expect(t.a().hints).toEqual(["h0", "a2"]);
+    expect(t.b().hints).toEqual(["h0", "a2"]);
+    await t.pass(); // the last merge written back
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("С2: one removed in A, another added in B at the same time: both changes stay", async () => {
+    const t = await twoWindows({ ...start, hints: ["h0", "h1"] });
+    t.setA(dropHint("h0"));
+    t.setB(addHint("hb"));
+    await t.pass();
+    await t.pass();
+    expect(t.device().hints).toEqual(["h1", "hb"]);
+    expect(t.a().hints).toEqual(["h1", "hb"]);
+    expect(t.b().hints).toEqual(["h1", "hb"]);
+    await t.pass(); // the last merge written back
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("С4: a client's tags inside the record — a tag added in each window: both; the name changed in A stays", async () => {
+    const t = await twoWindows(start);
+    t.setA((v) => ({ ...v, client: { ...v.client, tagIds: [...v.client.tagIds, "ta"], name: "Kim A" } }));
+    t.setB((v) => ({ ...v, client: { ...v.client, tagIds: [...v.client.tagIds, "tb"] } }));
+    await t.pass();
+    await t.pass();
+    expect([...t.device().client.tagIds].sort()).toEqual(["t0", "ta", "tb"]);
+    expect(t.device().client.name).toBe("Kim A");
+    expect(t.a().client).toEqual(t.b().client);
+    await t.pass(); // the last merge written back
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+
+  it("the key removed by the other window: this window drops its list and writes nothing of it back", async () => {
+    const t = await twoWindows(start);
+    t.setA(addHint("a-private"));
+    await t.pass();
+    storage.delete(KEY);
+    for (const w of wins.slice(0, 1)) for (const f of [...w.listeners]) f({ key: KEY, newValue: null, storageArea: area });
+    await t.pass();
+    expect(t.a().hints).toEqual(["h0"]);
+    expect(storage.has(KEY)).toBe(false);
+    await t.pass(); // the last merge written back
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  }, 20000);
+});
+

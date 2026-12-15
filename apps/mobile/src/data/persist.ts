@@ -368,6 +368,8 @@ const pauseOf = (patient: boolean, i: number) => (patient ? Math.min(READ_PAUSE_
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const idOf = (v: unknown): string | null => (isPlain(v) && typeof v.id === "string" && v.id ? v.id : null);
+/** #4397: strings or numbers, none twice */
+const isSet = (a: unknown[]) => a.every((x) => typeof x === "string" || typeof x === "number") && new Set(a).size === a.length;
 const byIds = (a: unknown[]) => a.every((x) => idOf(x) !== null) && new Set(a.map(idOf)).size === a.length;
 
 /**
@@ -418,6 +420,18 @@ export function mergeThree(
       if (!there.has(id) && (!b.has(id) || changed(b.get(id), x))) out.push(x);
     }
     return out;
+  }
+  // #4397: a list of strings or numbers without repeats (tags, roles, dismissed hints, a filter's people) is a set: my
+  // list as it is, without what they removed, and what they added at the end — neither window's change is lost (before:
+  // mine whole, their additions gone). Nothing of mine to add or remove against theirs — theirs (its order): the two
+  // windows end on one list and stop writing. Repeats, or anything else without ids — mine as before (#4424).
+  if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs) && isSet(base) && isSet(mine) && isSet(theirs)) {
+    const b = new Set<unknown>(base);
+    const m = new Set<unknown>(mine);
+    const t = new Set<unknown>(theirs);
+    const out: unknown[] = mine.filter((x) => !(b.has(x) && !t.has(x)));
+    for (const x of theirs) if (!b.has(x) && !m.has(x)) out.push(x);
+    return out.length === theirs.length && out.every((x) => t.has(x)) ? theirs : out;
   }
   return mine;
 }

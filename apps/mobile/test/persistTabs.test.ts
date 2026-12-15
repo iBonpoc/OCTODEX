@@ -250,6 +250,22 @@ describe("unit:persistTabs — two windows of the web app", () => {
 });
 
 describe("unit:persistTabs — mergeThree", () => {
+  it("#4397 a list of strings: my list as it is, without what they removed, their additions at the end", () => {
+    expect(mergeThree(["a", "b"], ["b", "a", "m"], ["a", "b", "t"])).toEqual(["b", "a", "m", "t"]);
+    expect(mergeThree(["a", "b"], ["a", "b", "m"], ["b"])).toEqual(["b", "m"]); // they removed a
+    expect(mergeThree(["a", "b"], ["b"], ["a", "b", "t"])).toEqual(["b", "t"]); // I removed a
+    expect(mergeThree([1, 2], [1, 2, 3], [2, 4])).toEqual([2, 3, 4]); // numbers too
+    expect(mergeThree(undefined, ["m"], ["t"])).toEqual(["m", "t"]); // no base: nothing of either dropped
+  });
+  it("#4397 the same set in another order: theirs (the windows end on one list)", () => {
+    const theirs = ["b", "a", "c"];
+    expect(mergeThree(["b", "c"], ["c", "b", "a"], theirs)).toBe(theirs);
+  });
+  it("#4397 repeats, or objects without ids: mine as before (#4424)", () => {
+    expect(mergeThree(["a"], ["a", "a", "m"], ["a", "t"])).toEqual(["a", "a", "m"]);
+    const phones = (n: string[]) => n.map((number) => ({ number }));
+    expect(mergeThree(phones(["1"]), phones(["1", "2"]), phones(["1", "3"]))).toEqual(phones(["1", "2"]));
+  });
   const base = { list: [{ id: "a", n: 1 }, { id: "b", n: 1 }], name: "x", day: "1" };
   it("only theirs changed → theirs; only mine → mine", () => {
     const theirs = { ...base, name: "y" };
