@@ -4740,7 +4740,7 @@ export const ru = {
   "mod.gutters.draw.ask.start": "Начать",
   // #4402: the first question of a new drawing — no answer picked
   "mod.gutters.draw.ask.size": "Какой размер, дюймов?",
-  "mod.gutters.draw.ask.sizeNeed": "Выберите размер gutter — без него чертёж не начать.",
+  "mod.gutters.draw.ask.sizeNeed": "Без размера чертёж не начать.",
   "mod.gutters.draw.ask.sizePick": "Выберите размер",
   "mod.gutters.draw.turn": "Повернуть чертёж",
   "mod.gutters.draw.northUp": "Север вверх",

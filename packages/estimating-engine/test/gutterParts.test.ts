@@ -570,6 +570,12 @@ describe("edge cases", () => {
   it("a coil strap for a size without a strip length is advice", () => {
     expect(one({}, [{ size: "4x5", wall: "coil_strap" }]).advice).toContainEqual({ code: "strip_size_unknown", downspoutId: "d0", size: "4x5" });
   });
+  it("#4402: a coiled gutter of a size with no blank width (4″) is advice, once; 5″ and 6″ have a width", () => {
+    const four = one({ size: "4" });
+    expect(four.advice.filter((x) => x.code === "coil_blank_unknown")).toEqual([{ code: "coil_blank_unknown", profile: "k", size: "4" }]);
+    expect(one({ size: "5" }).advice.some((x) => x.code === "coil_blank_unknown")).toBe(false);
+    expect(one({ size: "6" }).advice.some((x) => x.code === "coil_blank_unknown")).toBe(false);
+  });
   it("a Y on one downspout twice is advice, not a part", () => {
     const r = computeGutterParts({ runs: [run({ id: "1", lengthIn: 480 })], corners: [], downspouts: [ds({ id: "a", runId: "1" })], wyes: [{ id: "y", dsIds: ["a", "a"] }] });
     expect(keys(r.parts).some((k) => k.startsWith("wye."))).toBe(false);

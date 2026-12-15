@@ -528,6 +528,8 @@ export type GutterAdvice =
   | { code: "wye_same_downspout"; wyeId: string }
   | { code: "end_outlet_taken"; downspoutId: string }
   | { code: "strip_size_unknown"; downspoutId: string; size: string }
+  /** #4402: a coiled gutter of a profile×size with no blank width in `coilBlankIn` (4″ …) — the coil goes out without one; rule 33: the screen says what to set and where */
+  | { code: "coil_blank_unknown"; profile: string; size: string }
   /** copper next to aluminum or steel (a downspout on a gutter, two gutters at a corner): the metals corrode each other (§2.7) */
   | { code: "galvanic_pair"; ids: [string, string]; metals: [string, string] }
   /** a length or spacing that was not a whole number of inches ≥ 0 (or > 0 for spacing) was fixed */
@@ -1226,6 +1228,7 @@ export function computeGutterParts(input: MeasurementInput, over?: GutterRulesOv
     const why: PartWhy = { rule: "coil_reserve", params: { runs: b.runs, reserveFt: Number(rules.wasteFt) }, setting: "wasteFt", ...(corners.length ? { also: corners } : {}) };
     if (rules.seamless) {
       const blank = rules.coilBlankIn[`${stock.profile}.${stock.size}`];
+      if (!blank && !advice.some((a) => a.code === "coil_blank_unknown" && a.profile === stock.profile && a.size === stock.size)) advice.push({ code: "coil_blank_unknown", profile: stock.profile, size: stock.size });
       acc.add({ key: `coil.${stockKey(stock)}`, section: "gutter", unit: "ft", use: "purchase", kind: "material", attrs: { ...attrs, buy: "coil", ...(blank ? { blankIn: blank } : {}) }, coilBreakdown: breakdown }, ft(inches).ceil(), why);
     } else {
       acc.add({ key: `section.${stockKey(stock)}`, section: "gutter", unit: "ea", use: "purchase", kind: "material", attrs: { ...attrs, buy: "section", lengthIn: String(rules.sectionLengthIn) }, coilBreakdown: breakdown }, inches.div(rules.sectionLengthIn).ceil(), why);

@@ -4740,7 +4740,7 @@ export const en: Dict = {
   "mod.gutters.draw.ask.start": "Start",
   // #4402: the first question of a new drawing — no answer picked
   "mod.gutters.draw.ask.size": "What size, inches?",
-  "mod.gutters.draw.ask.sizeNeed": "Pick the gutter size — the drawing cannot start without it.",
+  "mod.gutters.draw.ask.sizeNeed": "The drawing cannot start without a size.",
   "mod.gutters.draw.ask.sizePick": "Pick a size",
   "mod.gutters.draw.turn": "Turn the drawing",
   "mod.gutters.draw.northUp": "North up",
