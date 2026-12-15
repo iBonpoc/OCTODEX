@@ -65,6 +65,7 @@ import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
 import { markNotDuplicateDb, mergeCustomersDb } from "@/features/clientDuplicates";
 import { canRetry, keepPhotoLocal, keepReceiptLocal, markPhoto, markReceipt } from "./photoUpload";
 import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePersistentState } from "./persist";
+import { withSendLock } from "./sendLock";
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
@@ -821,10 +822,16 @@ export function StoreProvider({
   };
   // small and only on the phone until sent: written at once, not after 250 ms (rule 6 — a crash right after a change)
   // `strict`: what the phone has only here is never «started fresh» from a broken record — its copy is kept first (A-01)
-  const [queue, setQueue, queueReady, queueHealth] = usePersistentState<QueuedAction[]>("octo.queue.v1", [], { immediate: true, strict: true });
-  const [outbox, setOutbox, outboxReady, outboxHealth] = usePersistentState<OwnedItem[]>(OUTBOX_KEY, [], { immediate: true, strict: true });
+  // #4367: two windows of the web share them — merged by id; the outbox is sent by one window at a time (sendLock.ts)
+  const [queue, setQueue, queueReady, queueHealth] = usePersistentState<QueuedAction[]>("octo.queue.v1", [], { immediate: true, strict: true, shared: true });
+  const [outbox, setOutbox, outboxReady, outboxHealth, outboxTabs] = usePersistentState<OwnedItem[]>(OUTBOX_KEY, [], {
+    immediate: true,
+    strict: true,
+    shared: true,
+    sync: (m) => (outboxRef.current = m(outboxRef.current)),
+  });
   // money changes the server refused (docs/specs/23 §3): kept until «Понятно»
-  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true });
+  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
   // the device storage (A-01, A-02): a read that failed holds the app on «Повторить»; a refused write is shown
   const health = [dbHealth, roleHealth, queueHealth, outboxHealth, rejectedHealth];
   const notSavedOnDevice = health.some((h) => h.writeFailed);
@@ -1125,7 +1132,8 @@ export function StoreProvider({
     };
   }, [prepRound]);
   const flushing = useRef(false);
-  const flush = useCallback(async () => {
+  /** one round of sending, under the lock across windows (#4367); what to do once the lock is let go — the reload */
+  const sendRound = useCallback(async (): Promise<(() => Promise<void>) | null | undefined> => {
     // the person and the company this send is for: chosen once, sent to the same, never to whoever is signed in by the
     // time an answer comes (review #240 №1); another person or company signs in meanwhile → the loop stops
     const w = whoRef.current;
@@ -1135,6 +1143,8 @@ export function StoreProvider({
     if (stale(gen)) return;
     const still = () => sameOwner(whoRef.current, w);
     flushing.current = true;
+    // #4367: another window may have sent or added ops since its last event came here — what the device holds first
+    outboxTabs.pull();
     let sentAny = false;
     let dropped = false;
     // an op that got the server's error that may be its own (500, a timeout) waits for its pause; the next op that does
@@ -1365,10 +1375,20 @@ export function StoreProvider({
       flushing.current = false;
       sendWaitingPoints();
     }
+    // #4367: the ops sent here are off the device before the lock goes (the next window never sends them again)
+    await outboxTabs.commit(outboxRef.current);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
-    if ((sentAny && !pendingLive()) || dropped) await refresh();
-  }, [setOutbox, setRejected, refresh, sendWaitingPoints]);
+    if ((sentAny && !pendingLive()) || dropped) return refresh;
+  }, [setOutbox, setRejected, refresh, sendWaitingPoints, outboxTabs]);
+  // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
+  const flush = useCallback(async () => {
+    let reload: (() => Promise<void>) | null | undefined = null;
+    await withSendLock(async () => {
+      reload = await sendRound();
+    });
+    if (reload) await (reload as () => Promise<void>)();
+  }, [sendRound]);
 
   useEffect(() => {
     if (mode !== "cloud") return;
