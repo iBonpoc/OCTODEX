@@ -4,6 +4,7 @@
  */
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB } from "@/data/types";
+import type { DictKey } from "@/i18n";
 import { supplierOf } from "@/features/suppliers";
 import { groupItems, groupOf, groupSupplier, readSuppliers, withItemSupplier } from "./suppliers";
 
@@ -25,4 +26,35 @@ export function withSuppliers(db: DB, items: readonly CatalogItem[]): CatalogIte
     const { supplierId: _gone, ...plain } = it;
     return s?.active ? withItemSupplier(plain, s) : plain;
   });
+}
+
+/** #4364 (the founder 13.12: «нажал «Создать позиции» и непонятно, что произошло»): what a «Создать» made — how many took the supplier's
+ *  cost (the founder's price list, #4178) and how many a sample price to set */
+export function madeSummary(items: readonly Pick<CatalogItem, "placeholder">[]): { n: number; priced: number; sample: number } {
+  const sample = items.filter((it) => it.placeholder).length;
+  return { n: items.length, priced: items.length - sample, sample };
+}
+
+/** #4364: the items with a sample price behind the screen's rows, once each, in the rows' order — «Назначить цены» opens the first */
+export function sampleItems(rows: readonly { part: PartQty }[], found: (p: PartQty) => CatalogItem | undefined): CatalogItem[] {
+  const out = new Map<string, CatalogItem>();
+  for (const { part } of rows) {
+    const it = found(part);
+    if (it?.placeholder && !out.has(it.id)) out.set(it.id, it);
+  }
+  return [...out.values()];
+}
+
+/** #4364: «Всё верно» on the sample prices — the ids kept as they are (module settings `samplesOk`); a new sample asks again */
+export function samplesKept(raw: unknown): ReadonlySet<string> {
+  const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>).samplesOk : undefined;
+  return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+}
+
+/** #4364: the toast of a «Создать позиции» — how many, which prices, and where they are now (DS §13.2: «сказать, куда они делись»);
+ *  offline the same count, «отправится, когда будет сеть» (rule 6) */
+export function madeText(t: (key: DictKey, params?: Record<string, string | number>) => string, s: { n: number; priced: number; sample: number }, where: "list" | "prices", online: boolean): string {
+  if (!online) return t("mod.gutters.pr.madeOffline", { n: s.n });
+  const at = t(where === "list" ? "mod.gutters.pr.madeBelow" : "mod.gutters.pr.madeInPrices");
+  return !s.sample ? t("mod.gutters.pr.madePriced", { n: s.n, where: at }) : !s.priced ? t("mod.gutters.pr.madeSample", { n: s.n, where: at }) : t("mod.gutters.pr.madeMix", { n: s.n, where: at, k: s.priced, m: s.sample });
 }

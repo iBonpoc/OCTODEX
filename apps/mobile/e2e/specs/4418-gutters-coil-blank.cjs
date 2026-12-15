@@ -53,7 +53,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/prices");
   await tid("gpr-screen").waitFor({ timeout: 8000 });
   if (await p.getByTestId("gpr-missing-n").locator("visible=true").count()) await tid("gpr-missing-n").getByRole("button").first().click();
-  await tid("gpr-all-found").waitFor({ timeout: 8000 });
+  await tid("gpr-samples").waitFor({ timeout: 8000 });
   // the store's own write of the new items lands first (a seed before it would be written over)
   await h.go("/today");
   const priced = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
