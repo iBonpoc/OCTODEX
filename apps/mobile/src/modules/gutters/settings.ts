@@ -21,7 +21,7 @@ import {
 } from "@octo/estimating-engine";
 import { moduleUsable, type ModuleAccess } from "@/modules/registry";
 import { isLenFormat, type LenFormat } from "./canvas/format";
-import { COLORS, DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, wallValue, WALLS, type Wall } from "./canvas/attrs";
+import { COLORS, DEFAULT_SIZE, DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, wallValue, WALLS, type Wall } from "./canvas/attrs";
 
 export type DsShape = (typeof DS_SHAPES)[number];
 
@@ -272,7 +272,7 @@ export function choicesFor(raw: unknown): Choices {
   const profile = one(ru.profile, offer.profiles, "k");
   const run: RunDefaults = {
     profile,
-    size: one(ru.size, offer.sizes[profile], offer.sizes[profile][0]!),
+    size: one(ru.size, offer.sizes[profile], DEFAULT_SIZE[profile]),
     ...stock(ru, offer, palette, { material: "aluminum", color: "white" }),
     mount: one(ru.mount, GUTTER_MOUNTS, "fascia"),
   };

@@ -44,8 +44,10 @@ describe("changeRun: зависимые поля", () => {
     expect(changeRun(run.attrs, { size: "5" })).toBe(run.attrs);
   });
   it("полукруглый: размер 8 → первый допустимый, крепление — shank по краю крыши", () => {
-    const a = changeRun({ ...run.attrs, size: "8" }, { profile: "half_round" });
+    // 8″ — свой размер K (не из списка): новый профиль ставит первый допустимый; 4–8″ есть у всех видов (#4402), свой — 9″
+    const a = changeRun({ ...run.attrs, size: "9" }, { profile: "half_round" });
     expect(a.size).toBe("5");
+    expect(changeRun({ ...run.attrs, size: "8" }, { profile: "half_round" }).size).toBe("8");
     // 7″ есть и у полукруглого (#2986): размер держится
     expect(changeRun({ ...run.attrs, size: "7" }, { profile: "half_round" }).size).toBe("7");
     expect(a.hanger).toBe("hr_shank_fascia");

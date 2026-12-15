@@ -93,7 +93,7 @@ describe("запись настроек", () => {
     expect(a.off).toEqual({ sizes: { k: ["9", "7"], box: ["8"] } });
     const b = toggleOffer(a, "sizes", "k", "7")!;
     expect(b.off).toEqual({ sizes: { k: ["9"], box: ["8"] } });
-    expect(choicesFor(a).offer.sizes.k).toEqual(["5", "6", "8"]);
+    expect(choicesFor(a).offer.sizes.k).toEqual(["4", "5", "6", "8"]); // #4402: 4″ есть у каждого вида
   });
   it("новые размеры модуля появляются сами: хранится только снятое (ревью #372 №3)", () => {
     // компания сняла K 7″; модуль потом добавит K 8″ — в «не ставим» его нет, значит он будет предложен
@@ -103,10 +103,10 @@ describe("запись настроек", () => {
   });
   it("последнюю галочку списка снять нельзя — null; у креплений — по семейству", () => {
     let raw: Record<string, unknown> | null = {};
-    for (const s of ["6", "7"]) raw = toggleOffer(raw, "sizes", "fascia", s);
-    expect(raw).toBeNull(); // fascia: 6, 7 — второй снять нельзя
-    const one = toggleOffer({}, "sizes", "fascia", "6")!;
-    expect(toggleOffer(one, "sizes", "fascia", "7")).toBeNull();
+    for (const s of ["4", "5", "6", "7", "8"]) raw = toggleOffer(raw, "sizes", "fascia", s);
+    expect(raw).toBeNull(); // fascia: 4–8 — пятый снять нельзя (#4402)
+    const four = ["4", "5", "6", "7"].reduce<Record<string, unknown>>((r, s) => toggleOffer(r, "sizes", "fascia", s)!, {});
+    expect(toggleOffer(four, "sizes", "fascia", "8")).toBeNull();
     let h: Record<string, unknown> | null = {};
     const hr = ["hr_shank_fascia", "hr_shank_rafter", "hr_shank_sheathing", "hr_shank_crown", "hr_shank_angled", "hr_rival_strap", "hr_regal_bar", "hr_face_clip"];
     for (const id of hr.slice(0, -1)) h = toggleOffer(h, "hangers", null, id, hr);
@@ -166,7 +166,7 @@ describe("шторка и новые элементы по настройкам 
     const r = changeRun({ ...DEFAULT_RUN_ATTRS, profile: "half_round", size: "5" }, { profile: "k" }, ch);
     expect(r.size).toBe("5"); // 5″ — размер K, остаётся
     const box = changeRun({ ...DEFAULT_RUN_ATTRS }, { profile: "fascia" }, ch);
-    expect(box.size).toBe("6"); // 5″ не fascia: первый размер fascia, что есть
+    expect(box.size).toBe("5"); // 5″ есть и у fascia (#4402: 4–8 у всех видов) — размер остаётся
     const m = changeRun({ ...DEFAULT_RUN_ATTRS, hanger: "hidden" }, { mount: "rafter" }, ch);
     expect(m.hanger).toBe("rafter");
     const f = changeRun({ ...DEFAULT_RUN_ATTRS, hanger: "rafter", mount: "rafter" }, { mount: "fascia" }, ch);

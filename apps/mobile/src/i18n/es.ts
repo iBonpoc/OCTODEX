@@ -4738,6 +4738,10 @@ export const es: Dict = {
   "mod.gutters.draw.ask.run": "Gutter",
   "mod.gutters.draw.ask.ds": "Downspout",
   "mod.gutters.draw.ask.start": "Empezar",
+  // #4402: the first question of a new drawing — no answer picked
+  "mod.gutters.draw.ask.size": "¿Qué tamaño, en pulgadas?",
+  "mod.gutters.draw.ask.sizeNeed": "Elija el tamaño de los canalones: sin él no se puede empezar el dibujo.",
+  "mod.gutters.draw.ask.sizePick": "Elija un tamaño",
   "mod.gutters.draw.turn": "Girar el dibujo",
   "mod.gutters.draw.northUp": "Norte arriba",
   "mod.gutters.draw.northUpHint": "Mantenga pulsado para poner el norte arriba",

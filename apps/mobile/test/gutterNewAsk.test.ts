@@ -32,3 +32,28 @@ describe("asksNew — when a drawing asks its questions (#4153)", () => {
     expect(src).toMatch(/onStart=\{\(\) => \{ if \(askDraft\) setNewDef\(askDraft\)/);
   });
 });
+
+// #4402 (founder 14.12: «Да, давай дадим 4, 5, 6, 7, 8»): the first question — «Какой размер, дюймов?», no default
+import { askSizes, keptAnswer } from "../src/modules/gutters/draw/newAsk";
+describe("the size question of a new drawing (#4402)", () => {
+  it("askSizes: what the company installs, in the module's order; nothing left — the module's whole list", () => {
+    const known = ["4", "5", "6", "7", "8"];
+    expect(askSizes(["7", "5"], known)).toEqual(["5", "7"]);
+    expect(askSizes(undefined, known)).toEqual(known);
+    expect(askSizes([], known)).toEqual(known);
+    expect(askSizes(["9"], known)).toEqual(known);
+  });
+  it("keptAnswer: the answer lives only while the draft's gutter has that size; never a default", () => {
+    expect(keptAnswer(null, "5")).toBeNull();
+    expect(keptAnswer("5", "5")).toBe("5");
+    expect(keptAnswer("5", "6")).toBeNull();
+  });
+  it("the sheet: the question first with nothing picked, «Начать» and closing wait for it, the field is not asked twice", () => {
+    const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/NewDrawingAsk.tsx"), "utf8");
+    expect(src).toContain('useState<string | null>(null)');
+    expect(src).toContain("canClose={asked !== null}");
+    expect(src).toContain("disabled={asked === null}");
+    expect(src).toContain("noSize");
+    expect(src.indexOf("draw-ask-size")).toBeLessThan(src.indexOf("draw-ask-run"));
+  });
+});
