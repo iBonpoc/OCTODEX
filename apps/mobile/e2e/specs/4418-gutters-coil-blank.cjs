@@ -1,5 +1,5 @@
 /**
- * e2e 9999 — #4406 (rule 33, DS §13.2): a coil of a profile × size with no blank width is said on the measurement, with the way to fix it.
+ * e2e 4418 — #4406 (rule 33, DS §13.2): a coil of a profile × size with no blank width is said on the measurement, with the way to fix it.
  * Every view.
  * С0 ДАНО замер с gutter K-Style 4″ без цен ТОГДА сначала «нет цены» (срочнее, DS §15.3), баннера ширины нет; позиции созданы, цены есть.
  * С1 ДАНО замер с gutter K-Style 4″ (ширины заготовки нет), роль «техник» КОГДА обзор замера ТОГДА баннер «Нет ширины заготовки:
