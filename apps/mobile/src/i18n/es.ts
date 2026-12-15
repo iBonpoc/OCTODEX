@@ -4678,6 +4678,8 @@ export const es: Dict = {
   "mod.gutters.est.engineHint": "La regla de piezas cambió después de hacer este estimado: puede tener piezas anteriores. Actualícelo desde la medición.",
   "mod.gutters.est.open": "Abrir estimado",
   "mod.gutters.est.signed": "Estimado firmado",
+  // #4374: the title of an estimate made from a measurement — name and address
+  "mod.gutters.est.title": "{name} — {place}",
   "mod.gutters.est.section": "Gutters · según medición {d}",
   "mod.gutters.est.joined": "Medición añadida al estimado {n}",
   "mod.gutters.est.madeAuto": "Estimado de la medición listo — borrador",
