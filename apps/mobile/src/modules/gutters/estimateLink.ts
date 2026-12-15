@@ -272,6 +272,8 @@ export interface MakeInput {
   name: (p: PartQty) => string;
   /** the estimate's title when it has no lines to name it */
   fallbackTitle: string;
+  /** #4374: the title of a NEW estimate — «Gutters — address» (the job's address, else its name); none — named by its lines. An existing estimate keeps its own */
+  title?: string;
   /** the clock (tests) */
   now?: () => string;
   /** #3027: the title of the measurement's section in the estimate, in the CLIENT's language («Gutters · по замеру 11/26») */
@@ -371,7 +373,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
     id: estimateId,
     customerId: t.customerId,
     propertyId: t.propertyId,
-    title: e?.title ?? estimateTitle(doc, x.fallbackTitle),
+    title: e?.title ?? x.title ?? estimateTitle(doc, x.fallbackTitle),
     doc,
     ...(t.leadId ? { leadId: t.leadId } : {}),
   });
