@@ -374,7 +374,14 @@ const byIds = (a: unknown[]) => a.every((x) => idOf(x) !== null) && new Set(a.ma
  * by me stays — nothing of the person's is dropped); plain objects merge field by field; anything else — mine when I
  * changed it, else theirs. Pure.
  */
-export function mergeThree(base0: unknown, mine: unknown, theirs: unknown): unknown {
+export function mergeThree(
+  base0: unknown,
+  mine: unknown,
+  theirs: unknown,
+  /** #4367: a record of the top list they removed stays when I changed it — `changed` says what counts (the outbox: the
+   *  op itself, never its tries or error — an op sent or taken back there never comes back by a refusal here) */
+  changed: (base: unknown, mine: unknown) => boolean = (b, m) => !same(b, m),
+): unknown {
   // no base (nothing known of the device): an empty record of the same kind — every field and record of mine is mine
   const base = base0 !== undefined ? base0 : isPlain(mine) && isPlain(theirs) ? {} : Array.isArray(mine) && Array.isArray(theirs) ? [] : undefined;
   if (base0 !== undefined && same(mine, base)) return theirs;
@@ -395,7 +402,7 @@ export function mergeThree(base0: unknown, mine: unknown, theirs: unknown): unkn
       const id = idOf(t)!;
       if (!m.has(id)) {
         // I removed it: gone, unless they changed it meanwhile; never had it — theirs (new there)
-        if (!b.has(id) || !same(b.get(id), t)) out.push(t);
+        if (!b.has(id) || changed(b.get(id), t)) out.push(t);
         continue;
       }
       out.push(b.has(id) ? mergeThree(b.get(id), m.get(id), t) : m.get(id));
@@ -404,7 +411,7 @@ export function mergeThree(base0: unknown, mine: unknown, theirs: unknown): unkn
     // mine new since base (in my order); one they removed that I changed stays
     for (const x of mine) {
       const id = idOf(x)!;
-      if (!there.has(id) && (!b.has(id) || !same(b.get(id), x))) out.push(x);
+      if (!there.has(id) && (!b.has(id) || changed(b.get(id), x))) out.push(x);
     }
     return out;
   }
@@ -486,6 +493,8 @@ export function usePersistentState<T>(
     /** #4367: another window's record merged in — `merge` applied right away to what the caller keeps outside the state
      *  (the store's outboxRef), so a whole value it sets afterwards never drops the other window's records */
     sync?: (merge: (v: T) => T) => void;
+    /** #4367: passed to mergeThree — what counts as «changed here» for a record the other window removed */
+    changed?: (base: unknown, mine: unknown) => boolean;
   },
 ) {
   const init = () => (typeof initial === "function" ? (initial as () => T)() : initial);
@@ -498,6 +507,9 @@ export function usePersistentState<T>(
   const merges = !strict || !!opts?.shared;
   const syncRef = useRef(opts?.sync);
   syncRef.current = opts?.sync;
+  const changedRef = useRef(opts?.changed);
+  changedRef.current = opts?.changed;
+  const merge3 = (b: unknown, m: unknown, t: unknown) => mergeThree(b, m, t, changedRef.current);
   /** #4363: what this window last KNEW to be on the device under the key — its read, its own write that landed, another
    *  window's write it heard. The base of every merge with another window (raw null: nothing there). */
   const known = useRef<{ key: string; value: unknown; raw: string | null } | null>(null);
@@ -680,14 +692,13 @@ export function usePersistentState<T>(
     const theirs = parseOk(cur);
     if (theirs === BAD) return raw;
     const base = kn.value;
-    const merged = mergeThree(base, JSON.parse(raw), theirs);
+    const merged = merge3(base, JSON.parse(raw), theirs);
     // what is on screen gets the other window's records too (its next write is the same: no event)
     const st = stateRef.current;
     if (st.key === k && st.loaded && !st.readError && !st.forgotten) syncRef.current?.((v) => mergedWith(base, v, theirs));
     setState((s) => {
       if (s.key !== k || !s.loaded || s.readError || s.forgotten) return s;
-      const m = mergeThree(base, s.value, theirs) as T;
-      return { key: k, value: sameContent(m, theirs) ? (theirs as T) : m, loaded: true };
+      return { key: k, value: mergedWith(base, s.value, theirs), loaded: true };
     });
     return JSON.stringify(sameContent(merged, theirs) ? theirs : merged);
   }
@@ -703,7 +714,7 @@ export function usePersistentState<T>(
   }
   /** mine with theirs merged from `base`; theirs itself when they are the same records (no write back, no ping-pong) */
   function mergedWith(base: unknown, mine: T, theirs: unknown): T {
-    const m = mergeThree(base, mine, theirs) as T;
+    const m = merge3(base, mine, theirs) as T;
     return sameContent(m, theirs) ? (theirs as T) : m;
   }
   function parseOk(raw: string): unknown {
@@ -817,7 +828,10 @@ export function usePersistentState<T>(
       const k = keyRef.current;
       const s = stateRef.current;
       // not loaded, unread, or a read still owed a copy (#1189): the state's own write comes in turn — nothing now
-      if (s.key !== k || !s.loaded || s.readError || copyBeforeWrite.current === k) return Promise.resolve();
+      // forgotten (wiped here or removed by another window): nothing of it is written back until a real change
+      if (s.key !== k || !s.loaded || s.readError || s.forgotten || copyBeforeWrite.current === k) return Promise.resolve();
+      // the same as the state holds: its own write is done or under way — nothing more (no write each round, review №Ж2)
+      if (same(v, s.value) && !writer.current!.waiting(k)) return writer.current!.idle();
       if (pendingBase.current?.key === k) pendingBase.current = null;
       setState((x) => applyUpdate(x, v, k));
       writer.current!.schedule(k, JSON.stringify(v));

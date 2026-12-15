@@ -74,4 +74,28 @@ describe("unit:sendLock — one window sends at a time (#4367)", () => {
     setNavigator(undefined);
     expect(await withSendLock(async () => {})).toBe(true);
   });
+
+  it("the browser refuses the lock itself (a sandboxed frame): sent as without Web Locks — never no send at all", async () => {
+    setNavigator({ locks: { request: async () => Promise.reject(Object.assign(new Error("denied"), { name: "SecurityError" })) } });
+    let ran = false;
+    expect(await withSendLock(async () => void (ran = true))).toBe(true);
+    expect(ran).toBe(true);
+  });
+
+  it("the mark of a send: seen by the other windows, cleared, old marks (a tab closed mid-send) not taken", async () => {
+    const { markSending, sendingElsewhere, SENDING_STALE_MS } = await import("../src/data/sendLock");
+    const ls = new Map<string, string>();
+    (globalThis as Record<string, unknown>).localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) };
+    setNavigator({ locks });
+    markSending("o1", 1000);
+    expect(sendingElsewhere(1000)).toBe("o1");
+    expect(sendingElsewhere(1000 + SENDING_STALE_MS + 1)).toBe(null);
+    markSending(null);
+    expect(sendingElsewhere(1000)).toBe(null);
+    setNavigator({}); // no Web Locks: no marks at all (the phone)
+    markSending("o2", 1000);
+    expect(ls.size).toBe(0);
+    delete (globalThis as Record<string, unknown>).localStorage;
+  });
 });
+

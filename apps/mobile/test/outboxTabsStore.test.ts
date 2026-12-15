@@ -12,7 +12,8 @@ type Ev = { key: string | null; newValue: string | null; storageArea?: unknown }
 type Listener = (e: Ev) => void;
 const storage = new Map<string, string>();
 const g = globalThis as Record<string, unknown>;
-const area = { getItem: (k: string) => storage.get(k) ?? null };
+// the browser's localStorage of the site (the mark of a send is written to it directly — no event needed here)
+const area = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) };
 let writes = 0;
 
 /** the browser's lock manager of the site: one holder of a name; `ifAvailable` — null at once when it is held */
@@ -43,7 +44,7 @@ const deferred = <T,>(): Deferred<T> => {
 const server = { sends: [] as { op: { k: string; id?: string }; win: number; d: Deferred<void> }[], loads: 0 };
 const auth = { ready: true, session: {} as object | null, userId: "u1" as string | null, company: { companyId: "c1", role: "owner", companyName: "Co" } as object | null };
 
-type Value = { db: { company?: { name: string } | null }; queue: { id: string }[]; mode: string; saveCompany: (p: object) => unknown; setOnline: (v: boolean) => number };
+type Value = { db: { company?: { name: string } | null }; queue: { id: string }[]; mode: string; saveCompany: (p: object) => unknown; setOnline: (v: boolean) => number; discardOp: (id: string) => boolean };
 type P = { children: null };
 interface Win {
   n: number;
@@ -257,5 +258,58 @@ describe("unit:outboxTabsStore — two windows, one outbox (#4367)", () => {
     await tick();
     // the cache and the outbox are not written back and forth (the poll/refresh may write the cache once)
     expect(writes - before).toBeLessThanOrEqual(2);
+  });
+
+  it("«Убрать» in the other window of the op this window is sending: refused (it would reach the server); after the send it is gone (review №1)", { timeout: 20_000 }, async () => {
+    storage.set("octo.outbox.v1", JSON.stringify([op("o1")]));
+    const A = await openWindow();
+    const B = await openWindow();
+    await settleAll();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    const other = wins[server.sends[0]!.win] === A ? B : A;
+    expect(valueOf(other).discardOp("o1")).toBe(false); // on its way in the sender's window
+    expect(device().map((x) => x.id)).toEqual(["o1"]);
+    server.sends[0]!.d.resolve();
+    await tick();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    expect(device()).toEqual([]);
+    expect(valueOf(other).queue).toEqual([]);
+  });
+
+  it("a refused try in the sender does not bring back an op taken back in the other window before the send (review №1)", { timeout: 20_000 }, async () => {
+    storage.set("octo.outbox.v1", JSON.stringify([op("o1"), op("o2")]));
+    const A = await openWindow();
+    const B = await openWindow();
+    await settleAll();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    const sentId = (server.sends[0]!.op as { id: string }).id; // l-o1
+    expect(sentId).toBe("l-o1");
+    const other = wins[server.sends[0]!.win] === A ? B : A;
+    expect(valueOf(other).discardOp("o2")).toBe(true); // not on its way: taken back
+    await tick(100);
+    // o1 refused (a try is noted on it): o2 never comes back with it
+    server.sends[0]!.d.reject(Object.assign(new Error("new row violates row-level security policy"), { name: "PermanentError", status: 400, code: "23514" }));
+    await tick();
+    expect(device().map((x) => x.id)).not.toContain("o2");
+    expect(valueOf(A).queue.map((x) => x.id)).not.toContain("o2");
+    expect(valueOf(B).queue.map((x) => x.id)).not.toContain("o2");
+    expect(server.sends.map((x) => (x.op as { id: string }).id)).not.toContain("l-o2");
+  });
+
+  it("the mark of a send left by a window closed mid-send: the next window to take the lock clears it and sends the op", { timeout: 20_000 }, async () => {
+    storage.set("octo.outbox.v1", JSON.stringify([op("o1")]));
+    storage.set("octo.outbox.sending.v1", JSON.stringify({ id: "o1", at: Date.now() }));
+    await openWindow();
+    await settleAll();
+    await tick();
+    expect(server.sends).toHaveLength(1);
+    expect(JSON.parse(storage.get("octo.outbox.sending.v1")!).id).toBe("o1"); // its own mark now
+    server.sends[0]!.d.resolve();
+    await tick();
+    expect(storage.has("octo.outbox.sending.v1")).toBe(false);
+    expect(device()).toEqual([]);
   });
 });

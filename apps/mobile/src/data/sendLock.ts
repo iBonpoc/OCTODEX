@@ -24,10 +24,60 @@ export async function withSendLock(run: () => Promise<void>): Promise<boolean> {
     return true;
   }
   let ran = false;
-  await l.request(SEND_LOCK, { ifAvailable: true }, async (lock) => {
-    if (!lock) return;
-    ran = true;
+  try {
+    await l.request(SEND_LOCK, { ifAvailable: true }, async (lock) => {
+      if (!lock) return;
+      ran = true;
+      await run();
+    });
+  } catch (e) {
+    // the send itself threw: the error comes out (the lock is gone already)
+    if (ran) throw e;
+    // the browser refused the lock itself (a sandboxed frame — SecurityError): the send runs as without Web Locks —
+    // never no send at all (review №М1)
     await run();
-  });
+    return true;
+  }
   return ran;
+}
+
+/** this platform has the lock (the web of today): only then is the outbox merged across windows — without it both windows
+ *  would send each other's ops (review of #4367 №3) */
+export const hasSendLock = (): boolean => locks() !== null;
+
+/**
+ * The op the window holding the lock is sending now, on the device (review of #4367 №1, №2): another window must not
+ * take it back («Убрать», «Отменить») nor fold a newer write into it — its own `inFlight` says nothing of the other
+ * window's send. `{ id, at }`; older than SENDING_STALE_MS (the sender's tab closed mid-send) — not taken; the next
+ * window that takes the lock clears it.
+ */
+export const SENDING_KEY = "octo.outbox.sending.v1";
+export const SENDING_STALE_MS = 120_000;
+type Ls = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem: (k: string) => void };
+function ls(): Ls | null {
+  const l = (globalThis as { localStorage?: Partial<Ls> }).localStorage;
+  return l && typeof l.getItem === "function" && typeof l.setItem === "function" && typeof l.removeItem === "function" ? (l as Ls) : null;
+}
+/** the sender: `id` is on its way (null — nothing now); synchronous, the web only */
+export function markSending(id: string | null, now = Date.now()): void {
+  const l = ls();
+  if (!l || !hasSendLock()) return;
+  try {
+    if (id) l.setItem(SENDING_KEY, JSON.stringify({ id, at: now }));
+    else l.removeItem(SENDING_KEY);
+  } catch {
+    /* the device refuses: the guards fall back to this window's own `inFlight` */
+  }
+}
+/** the op another window is sending now (or null) */
+export function sendingElsewhere(now = Date.now()): string | null {
+  const l = ls();
+  if (!l || !hasSendLock()) return null;
+  try {
+    const v = JSON.parse(l.getItem(SENDING_KEY) ?? "null") as { id?: unknown; at?: unknown } | null;
+    if (!v || typeof v.id !== "string" || typeof v.at !== "number" || now - v.at > SENDING_STALE_MS) return null;
+    return v.id;
+  } catch {
+    return null;
+  }
 }

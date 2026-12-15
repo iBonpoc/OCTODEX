@@ -57,7 +57,7 @@ async function openWindow(): Promise<Win> {
   return w;
 }
 
-interface Op { id: string; tries?: number }
+interface Op { id: string; tries?: number; op?: string }
 const KEY = "octo.outbox.v1";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Tabs = { pull: () => void; commit: (v: Op[]) => Promise<void> };
@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 /** two windows on one outbox; each keeps a ref of its own, like the store's outboxRef (`sync`) */
-async function twoWindows(start: Op[] | null, opts: { shared?: boolean } = { shared: true }) {
+async function twoWindows(start: Op[] | null, opts: { shared?: boolean; changed?: (b: unknown, m: unknown) => boolean } = { shared: true }) {
   if (start) storage.set(KEY, JSON.stringify(start));
   const refs = { a: [] as Op[], b: [] as Op[] };
   const A = await openWindow();
@@ -171,7 +171,7 @@ describe("unit:persistTabsQueue — the outbox of two windows merges by id (#436
     t.close();
   });
 
-  it("an op changed in B (a newer full write merged into it) while A sent the old one: B's change stays, to be sent", async () => {
+  it("default `changed` (any field): a record changed in B while A removed it stays", async () => {
     const t = await twoWindows([{ id: "o1", tries: 0 }]);
     t.setB((l) => l.map((x) => (x.id === "o1" ? { ...x, tries: 9 } : x)));
     t.setA(drop("o1"));
@@ -255,4 +255,52 @@ describe("unit:persistTabsQueue — the outbox of two windows merges by id (#436
     expect(await t.quiet()).toBe(0);
     t.close();
   });
+
+  it("`changed` (the outbox: the op itself): removed in B while A noted a try on it — stays removed, in both directions", async () => {
+    const opOnly = (b: unknown, m: unknown) => JSON.stringify({ ...(b as Op), tries: 0 }) !== JSON.stringify({ ...(m as Op), tries: 0 });
+    const t = await twoWindows([{ id: "o1", tries: 0 }, { id: "o2", tries: 0 }], { shared: true, changed: opOnly });
+    t.setB(drop("o1")); // taken back in B
+    t.setA((l) => l.map((x) => (x.id === "o1" ? { ...x, tries: 1 } : x))); // a refusal noted in A at the same time
+    await t.pass();
+    await t.pass();
+    expect(ids(t.device()!)).toEqual(["o2"]);
+    expect(ids(t.a())).toEqual(["o2"]);
+    expect(ids(t.b())).toEqual(["o2"]);
+    expect(await t.quiet()).toBe(0);
+    t.close();
+  });
+
+  it("`changed` (the outbox): a newer full write folded into the op in B while A sent the old one — stays, to be sent", async () => {
+    const opOnly = (b: unknown, m: unknown) => (b as Op).op !== (m as Op).op;
+    const t = await twoWindows([{ id: "o1", op: "v1" }], { shared: true, changed: opOnly });
+    t.setB((l) => l.map((x) => (x.id === "o1" ? { ...x, op: "v2" } : x)));
+    t.setA(drop("o1"));
+    await t.pass();
+    await t.pass();
+    expect(t.device()).toEqual([{ id: "o1", op: "v2" }]);
+    expect(t.a()).toEqual([{ id: "o1", op: "v2" }]);
+    t.close();
+  });
+
+  it("commit of what the state holds already writes nothing (each send round commits — no write each 1.5 s, review Ж2)", async () => {
+    const t = await twoWindows([{ id: "o1" }]);
+    const n = writes;
+    await t.tabsA().commit(t.a());
+    await t.tabsA().commit([...t.a()]);
+    await t.pass();
+    expect(writes - n).toBe(0);
+    t.close();
+  });
+
+  it("commit after the key was removed by the other window: nothing written back (review М2)", async () => {
+    const t = await twoWindows([{ id: "o1" }]);
+    storage.delete(KEY);
+    for (const w of wins) for (const f of [...w.listeners]) f({ key: KEY, newValue: null, storageArea: area });
+    await t.pass();
+    await t.tabsA().commit([]);
+    await t.pass();
+    expect(storage.has(KEY)).toBe(false);
+    t.close();
+  });
 });
+
