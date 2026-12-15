@@ -217,7 +217,7 @@ describe("unit:persistTabs — two windows of the web app", () => {
     a.unmount();
   });
 
-  it("the outbox (strict) is not merged here: both windows would send the same ops (the lock comes with PR-2)", async () => {
+  it("a strict key without `shared` is not merged here (only a key sent under the lock across windows is — #4367)", async () => {
     const Box = () => usePersistentState<Rec[]>("octo.outbox.v1", [], { immediate: true, strict: true });
     storage.set("octo.outbox.v1", JSON.stringify([{ id: "op1" }]));
     const a = render(Box, {});

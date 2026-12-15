@@ -45,31 +45,27 @@ describe("contours", () => {
 
 describe("the sheet", () => {
   for (const lang of ["ru", "en", "es"] as const) {
-    it(`${lang}: two panels with their own scale, numbers through the sheet, no label on another`, () => {
+    it(`${lang}: two panels («Участок N», #4333), no scale bar, numbers through the sheet, no label on another`, () => {
       const s = blueprint(big, tFor(lang), stamp);
       const tx = texts(s.items);
-      expect(tx.filter((x) => /^(Контур|Contour|Contorno) \d/.test(x))).toHaveLength(2);
-      expect(tx.filter((x) => /^(Масштаб|Scale|Escala)/.test(x))).toHaveLength(2);
+      expect(tx.filter((x) => /^(Участок|Section|Sección) \d/.test(x))).toHaveLength(2);
+      expect(tx.filter((x) => /^(Масштаб|Scale|Escala|Контур|Contour|Contorno)/.test(x))).toHaveLength(0);
       expect(tx).toEqual(expect.arrayContaining(["1", "2", "3", "4"]));
       const rs = rects(s.items);
       for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) expect(overlap(rs[i]!, rs[j]!), `labels ${i} and ${j} overlap`).toBe(false);
       expect(tx).toEqual(expect.arrayContaining(["250′ 4″", "34′ 5″", "25′ 4″", "13′ 5″"]));
     });
   }
-  it("the scales differ: the big house's bar is long, the small one's short", () => {
-    const sc = texts(blueprint(big, tFor("en"), stamp).items).filter((x) => x.startsWith("Scale"));
-    expect(sc[0]).not.toBe(sc[1]);
-  });
   it("the second contour reads at its own scale: its dimension line is longer than a fifth of the sheet", () => {
     const s = blueprint(big, tFor("en"), stamp);
     const runs = s.items.filter((p): p is Extract<DocPrim, { t: "l" }> => p.t === "l" && p.sw === DP.runW);
     const lens = runs.map((l) => Math.hypot(l.x2 - l.x1, l.y2 - l.y1));
     expect(Math.min(...lens)).toBeGreaterThan(s.w / 12);
   });
-  it("one contour or similar sizes: the sheet is as before — no panel title, one bar", () => {
+  it("one contour or similar sizes: the sheet is as before — no panel title, no bar (#4333)", () => {
     const one = blueprint({ runs: big.runs.slice(1), downspouts: [] }, tFor("en"), stamp);
-    expect(texts(one.items).filter((x) => /^Contour/.test(x))).toHaveLength(0);
-    expect(texts(one.items).filter((x) => x.startsWith("Scale"))).toHaveLength(1);
+    expect(texts(one.items).filter((x) => /^Section/.test(x))).toHaveLength(0);
+    expect(texts(one.items).filter((x) => x.startsWith("Scale"))).toHaveLength(0);
   });
   it("it is a page the core accepts (estimate, /p/, PDF)", () => {
     const page = sheetPage("p1", "x", blueprint(big, tFor("en"), stamp, DP.pageW));

@@ -2,7 +2,7 @@
  * e2e 223 — чертёж замера страницей в смете (S6g; #705, П24.7; лист «как на бумаге» #739). Every view.
  * - a lead → «Замер желобов» → a run → «Готово» → «Сделать смету»: the estimate's document carries the drawing as its
  *   page «Gutter drawing» (the client's language: en), without a dollar;
- * - the estimate PDF: the page after the lines — the sheet (svg), «Gutter drawing», the scale;
+ * - the estimate PDF: the page after the lines — the sheet (svg), «Gutter drawing», no scale bar (#4333);
  * - the client page /p/: the same page, folded to its title and a small picture (#4022), a tap draws it on white paper (doc-page-gutters:<m>);
  * - «Перенести изменения»: a second run → the same page id, its drawing now has two gutters.
  * Finds things by testID; waits on what it checks (CHECKS §9).
@@ -91,7 +91,7 @@ exports.run = async (h) => {
   if (await tid("pdf-check-force").count()) await pressWhenStill(tid("pdf-check-force").getByRole("button"));
   await p.waitForFunction(() => [...document.querySelectorAll("iframe:not([data-seen])")].some((x) => x.contentDocument?.body?.innerHTML.includes("Gutter drawing")), null, { timeout: 8000 });
   const pdf = await p.evaluate(() => [...document.querySelectorAll("iframe:not([data-seen])")].find((x) => x.contentDocument?.body?.innerHTML.includes("Gutter drawing")).contentDocument.documentElement.outerHTML);
-  h.expect(/class="attach"/.test(pdf) && /<svg/.test(pdf) && /Scale: /.test(pdf), "the estimate PDF: the drawing's page with the sheet");
+  h.expect(/class="attach"/.test(pdf) && /<svg/.test(pdf) && !/Scale: /.test(pdf), "the estimate PDF: the drawing's page with the sheet, no scale bar (#4333)"); // i18n-old: ok — «Scale» must be absent
   h.expect(pdf.indexOf("Gutter drawing") > pdf.indexOf('class="sigs"'), "after the signatures");
 
   // the client page /p/ (demo: the estimate gets a link)

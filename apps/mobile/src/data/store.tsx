@@ -65,6 +65,7 @@ import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
 import { markNotDuplicateDb, mergeCustomersDb } from "@/features/clientDuplicates";
 import { canRetry, keepPhotoLocal, keepReceiptLocal, markPhoto, markReceipt } from "./photoUpload";
 import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePersistentState } from "./persist";
+import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsewhere, sentOwed, withSendLock } from "./sendLock";
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
@@ -821,10 +822,19 @@ export function StoreProvider({
   };
   // small and only on the phone until sent: written at once, not after 250 ms (rule 6 — a crash right after a change)
   // `strict`: what the phone has only here is never «started fresh» from a broken record — its copy is kept first (A-01)
-  const [queue, setQueue, queueReady, queueHealth] = usePersistentState<QueuedAction[]>("octo.queue.v1", [], { immediate: true, strict: true });
-  const [outbox, setOutbox, outboxReady, outboxHealth] = usePersistentState<OwnedItem[]>(OUTBOX_KEY, [], { immediate: true, strict: true });
+  // #4367: two windows of the web share them — merged by id; the outbox is sent by one window at a time (sendLock.ts)
+  const [queue, setQueue, queueReady, queueHealth] = usePersistentState<QueuedAction[]>("octo.queue.v1", [], { immediate: true, strict: true, shared: true });
+  const [outbox, setOutbox, outboxReady, outboxHealth, outboxTabs] = usePersistentState<OwnedItem[]>(OUTBOX_KEY, [], {
+    immediate: true,
+    strict: true,
+    // without the lock (an old Safari) both windows would send each other's ops: written whole as before
+    shared: hasSendLock(),
+    sync: (m) => (outboxRef.current = m(outboxRef.current)),
+    // an op sent or taken back in the other window never comes back by a try or an error noted here
+    changed: (b, m) => JSON.stringify((b as OwnedItem).op) !== JSON.stringify((m as OwnedItem).op),
+  });
   // money changes the server refused (docs/specs/23 §3): kept until «Понятно»
-  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true });
+  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
   // the device storage (A-01, A-02): a read that failed holds the app on «Повторить»; a refused write is shown
   const health = [dbHealth, roleHealth, queueHealth, outboxHealth, rejectedHealth];
   const notSavedOnDevice = health.some((h) => h.writeFailed);
@@ -1125,7 +1135,10 @@ export function StoreProvider({
     };
   }, [prepRound]);
   const flushing = useRef(false);
-  const flush = useCallback(async () => {
+  /** #4367: the op on its way to the server — from this window, or another window of the web that holds the lock */
+  const sendingNow = () => inFlight.current ?? sendingElsewhere();
+  /** one round of sending, under the lock across windows (#4367); what to do once the lock is let go — the reload */
+  const sendRound = useCallback(async (): Promise<(() => Promise<void>) | null | undefined> => {
     // the person and the company this send is for: chosen once, sent to the same, never to whoever is signed in by the
     // time an answer comes (review #240 №1); another person or company signs in meanwhile → the loop stops
     const w = whoRef.current;
@@ -1135,6 +1148,20 @@ export function StoreProvider({
     if (stale(gen)) return;
     const still = () => sameOwner(whoRef.current, w);
     flushing.current = true;
+    // #4367: another window may have sent or added ops since its last event came here — what the device holds first; a
+    // mark of a send left by a window closed mid-send goes (this window holds the lock: nobody else is sending)
+    markSending(null);
+    outboxTabs.pull();
+    // sent by a window whose outbox write the device refused (full): gone here too, never sent again (review of #4422 №1)
+    const owed = sentOwed();
+    if (owed.length && outboxRef.current.some((x) => owed.includes(x.id))) {
+      outboxRef.current = outboxRef.current.filter((x) => !owed.includes(x.id));
+      setOutbox(outboxRef.current);
+    }
+    /** sent in this round: owed in the mark if the outbox write is refused */
+    const sentNow: string[] = [];
+    /** the mark of the op on its way kept fresh while it goes (a photo on a slow network — review of #4422 №2) */
+    let unmark = () => {};
     let sentAny = false;
     let dropped = false;
     // an op that got the server's error that may be its own (500, a timeout) waits for its pause; the next op that does
@@ -1148,12 +1175,26 @@ export function StoreProvider({
         const item = nextToSend(outboxRef.current, w, held, Date.now());
         if (!item) break;
         inFlight.current = item.id;
+        // #4367: the other windows see it is on its way (no «Убрать», no «Отменить», no fold into it there); taken back
+        // there before the mark and already on the device — not sent («Убрать» writes at once; an «Отменить» written
+        // after its render may still cross the mark by milliseconds — as a tap on a send already under way)
+        unmark = keepMarked(item.id);
+        outboxTabs.pull();
+        if (!outboxRef.current.some((x) => x.id === item.id)) {
+          inFlight.current = null;
+          unmark();
+          markSending(null);
+          continue;
+        }
         setSendingId(item.id);
         try {
           // #1913: a group's price write of someone who does not see our costs (now — a role may have changed since it was
           // queued) never carries costs to the server
           const sent = await applyOp(sees() ? item.op : withoutGroupCosts(item.op), w.companyId, w.userId);
           inFlight.current = null;
+          unmark();
+          markSending(null);
+          sentNow.push(item.id);
           setSendingId(null);
           // the device was wiped while it was sent: the outbox is not this person's any more — never write it back
           if (stale(gen)) return;
@@ -1182,6 +1223,8 @@ export function StoreProvider({
           if (!still()) break;
         } catch (e) {
           inFlight.current = null;
+          unmark();
+          markSending(null);
           setSendingId(null);
           // a send that fails because the account is gone must not put the deleted person's op back (review #231)
           if (stale(gen)) return;
@@ -1363,12 +1406,26 @@ export function StoreProvider({
       }
     } finally {
       flushing.current = false;
+      unmark();
+      if (inFlight.current === null) markSending(null);
       sendWaitingPoints();
     }
+    // #4367: the ops sent here are off the device before the lock goes (the next window never sends them again); the
+    // device refused the write — they stay owed in the mark, the next window drops them (review of #4422 №1)
+    if (await outboxTabs.commit(outboxRef.current)) clearSent();
+    else noteSent([...owed, ...sentNow]);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
-    if ((sentAny && !pendingLive()) || dropped) await refresh();
-  }, [setOutbox, setRejected, refresh, sendWaitingPoints]);
+    if ((sentAny && !pendingLive()) || dropped) return refresh;
+  }, [setOutbox, setRejected, refresh, sendWaitingPoints, outboxTabs]);
+  // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
+  const flush = useCallback(async () => {
+    let reload: (() => Promise<void>) | null | undefined = null;
+    await withSendLock(async () => {
+      reload = await sendRound();
+    });
+    if (reload) await (reload as () => Promise<void>)();
+  }, [sendRound]);
 
   useEffect(() => {
     if (mode !== "cloud") return;
@@ -1439,7 +1496,7 @@ export function StoreProvider({
         // an upsert that cannot tell «new» by itself: what it makes is what was not on the phone before (outboxDeps)
         const made = madeOnQueue(op, prev);
         const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}) };
-        const at = coalesceAt(outboxRef.current, op, whoRef.current, inFlight.current);
+        const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
           replaced = outboxRef.current[at]!;
           keepTakenBack({ op: replaced.op }, {});
@@ -1474,7 +1531,7 @@ export function StoreProvider({
         if (oid && (deadOps.current.has(oid) || (live && deadOps.current.has(live)))) return "dead";
         // already on its way to the server or there (sent, being sent): taking it back on the phone only would be undone
         // by the next read — too late (the director's 4th review of #1244)
-        if (live && (inFlight.current === live || !outboxRef.current.some((x) => x.id === live))) return null;
+        if (live && (sendingNow() === live || !outboxRef.current.some((x) => x.id === live))) return null;
         // #1193 п.6: only this action's own changes go back — what came after it (another action, the server's copy) stays;
         // all or nothing: when a part of it was changed since, nothing is taken back and its op stays in the queue (the
         // toast says it is too late — never a half undo, the director's review of #1244 Б2)
@@ -1653,9 +1710,13 @@ export function StoreProvider({
   const discardOp = (id: ID): boolean => {
     const gone = new Set([id, ...dependentsOf(outboxRef.current, whoRef.current, id).map((o) => o.id)]);
     // one of them is on its way to the server: it would get there although the card says it will not (review #259 №5)
-    if (inFlight.current && gone.has(inFlight.current)) return false;
+    // — sent by this window or another (#4367)
+    const busy = sendingNow();
+    if (busy && gone.has(busy)) return false;
     outboxRef.current = outboxRef.current.filter((x) => !gone.has(x.id));
     setOutbox(outboxRef.current);
+    // #4367: on the device now, not after the render — the window that sends reads it right before each send
+    void outboxTabs.commit(outboxRef.current);
     gone.forEach((x) => opPause.current.delete(x));
     // the phone showed the change as done: the server's truth again
     void refresh();
@@ -1690,9 +1751,11 @@ export function StoreProvider({
   // like discardOp: refused while one of them is on its way to the server (it would get there although the card says no)
   const dropUnsentIn = (companyId: ID): boolean => {
     const gone = new Set(unsentInOf(outboxRef.current, auth.userId ?? null, companyId).map((o) => o.id));
-    if (inFlight.current && gone.has(inFlight.current)) return false;
+    const busy = sendingNow();
+    if (busy && gone.has(busy)) return false;
     outboxRef.current = withoutUnsentIn(outboxRef.current, auth.userId ?? null, companyId);
     setOutbox(outboxRef.current);
+    void outboxTabs.commit(outboxRef.current);
     gone.forEach((x) => opPause.current.delete(x));
     return true;
   };

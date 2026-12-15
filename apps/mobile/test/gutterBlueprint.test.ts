@@ -7,7 +7,7 @@ import { drawingPrint as DP } from "@octo/design-tokens";
 import { describe, expect, it } from "vitest";
 import { tFor } from "../src/i18n/translate";
 import type { DrawnRun, Drawing, P } from "../src/modules/gutters/geometry";
-import { blueprint, scaleBarFt, sheetPage } from "../src/modules/gutters/view/blueprint";
+import { blueprint, sheetPage } from "../src/modules/gutters/view/blueprint";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
 import { clientPages, pagesProblem, type DocPrim } from "../src/features/docPages";
 
@@ -56,7 +56,7 @@ describe("unit:gutterBlueprint — the drawing as on paper", () => {
       }
   });
 
-  it("the drawing fits the sheet; the title block: company, address, date, rough, a scale", () => {
+  it("the drawing fits the sheet; the title block: company, address, date — no scale (#4333)", () => {
     expect(s.w).toBe(DP.sheetW);
     for (const p of s.items) {
       const [x, y] = p.t === "l" ? [p.x1, p.y1] : p.t === "c" || p.t === "d" ? [p.cx, p.cy] : [p.x, p.y];
@@ -69,7 +69,8 @@ describe("unit:gutterBlueprint — the drawing as on paper", () => {
     expect(all).toEqual(expect.arrayContaining(["Test Gutters LLC", "4512 Ventura Canyon Ave", "11/10/2026"]));
     // #768, #1764 (founder 16.11: «этой надписи не должно быть»): nothing about how it was measured on the sheet
     expect(all.filter((x) => /промер|перемер|рулетк|можно резать|примерн/i.test(x))).toEqual([]);
-    expect(all.some((x) => x.startsWith("Масштаб:"))).toBe(true);
+    // #4333 (founder 13.12: «масштаб не указывать»): the lengths are written, no scale bar anywhere
+    expect(all.some((x) => /^(Масштаб|Scale|Escala)\b/.test(x))).toBe(false);
     expect(texts(blueprint(d, t, { ...stamp, rough: false }).items)).toEqual(all);
   });
 
@@ -78,7 +79,8 @@ describe("unit:gutterBlueprint — the drawing as on paper", () => {
   });
 
   it("the client's language: the sheet in Spanish has Spanish words", () => {
-    expect(texts(blueprint(d, tFor("es"), stamp).items).join(" ")).toContain("Escala");
+    expect(texts(blueprint(d, tFor("es"), stamp).items).join(" ")).not.toContain("Escala");
+    expect(texts(blueprint(d, tFor("es"), stamp).items)).toEqual(expect.arrayContaining(["Test Gutters LLC"]));
   });
 
   it("the core's attached page: passes the page rules whole (the estimate's page, P4b-2)", () => {
@@ -87,9 +89,4 @@ describe("unit:gutterBlueprint — the drawing as on paper", () => {
     expect(clientPages([page])[0]!.items).toHaveLength(s.items.length);
   });
 
-  it("the scale bar: a round length near its size on the sheet", () => {
-    expect(scaleBarFt(DP.scalePx / 120)).toBe(10);
-    expect(scaleBarFt(DP.scalePx / 12)).toBe(1);
-    expect(scaleBarFt(DP.scalePx / 600)).toBe(50);
-  });
 });
