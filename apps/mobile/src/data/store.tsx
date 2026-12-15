@@ -65,7 +65,7 @@ import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
 import { markNotDuplicateDb, mergeCustomersDb } from "@/features/clientDuplicates";
 import { canRetry, keepPhotoLocal, keepReceiptLocal, markPhoto, markReceipt } from "./photoUpload";
 import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePersistentState } from "./persist";
-import { hasSendLock, markSending, sendingElsewhere, withSendLock } from "./sendLock";
+import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsewhere, sentOwed, withSendLock } from "./sendLock";
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
@@ -1152,6 +1152,16 @@ export function StoreProvider({
     // mark of a send left by a window closed mid-send goes (this window holds the lock: nobody else is sending)
     markSending(null);
     outboxTabs.pull();
+    // sent by a window whose outbox write the device refused (full): gone here too, never sent again (review of #4422 №1)
+    const owed = sentOwed();
+    if (owed.length && outboxRef.current.some((x) => owed.includes(x.id))) {
+      outboxRef.current = outboxRef.current.filter((x) => !owed.includes(x.id));
+      setOutbox(outboxRef.current);
+    }
+    /** sent in this round: owed in the mark if the outbox write is refused */
+    const sentNow: string[] = [];
+    /** the mark of the op on its way kept fresh while it goes (a photo on a slow network — review of #4422 №2) */
+    let unmark = () => {};
     let sentAny = false;
     let dropped = false;
     // an op that got the server's error that may be its own (500, a timeout) waits for its pause; the next op that does
@@ -1168,10 +1178,11 @@ export function StoreProvider({
         // #4367: the other windows see it is on its way (no «Убрать», no «Отменить», no fold into it there); taken back
         // there before the mark and already on the device — not sent («Убрать» writes at once; an «Отменить» written
         // after its render may still cross the mark by milliseconds — as a tap on a send already under way)
-        markSending(item.id);
+        unmark = keepMarked(item.id);
         outboxTabs.pull();
         if (!outboxRef.current.some((x) => x.id === item.id)) {
           inFlight.current = null;
+          unmark();
           markSending(null);
           continue;
         }
@@ -1181,7 +1192,9 @@ export function StoreProvider({
           // queued) never carries costs to the server
           const sent = await applyOp(sees() ? item.op : withoutGroupCosts(item.op), w.companyId, w.userId);
           inFlight.current = null;
+          unmark();
           markSending(null);
+          sentNow.push(item.id);
           setSendingId(null);
           // the device was wiped while it was sent: the outbox is not this person's any more — never write it back
           if (stale(gen)) return;
@@ -1210,6 +1223,7 @@ export function StoreProvider({
           if (!still()) break;
         } catch (e) {
           inFlight.current = null;
+          unmark();
           markSending(null);
           setSendingId(null);
           // a send that fails because the account is gone must not put the deleted person's op back (review #231)
@@ -1392,11 +1406,14 @@ export function StoreProvider({
       }
     } finally {
       flushing.current = false;
+      unmark();
       if (inFlight.current === null) markSending(null);
       sendWaitingPoints();
     }
-    // #4367: the ops sent here are off the device before the lock goes (the next window never sends them again)
-    await outboxTabs.commit(outboxRef.current);
+    // #4367: the ops sent here are off the device before the lock goes (the next window never sends them again); the
+    // device refused the write — they stay owed in the mark, the next window drops them (review of #4422 №1)
+    if (await outboxTabs.commit(outboxRef.current)) clearSent();
+    else noteSent([...owed, ...sentNow]);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
     if ((sentAny && !pendingLive()) || dropped) return refresh;
