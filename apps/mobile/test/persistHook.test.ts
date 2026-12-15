@@ -136,6 +136,36 @@ describe("unit:persistHook — a change in the last 250 ms is not lost (rule 6, 
   });
 });
 
+/* ---------- #4363 PR-1 v2: what #4366's «the device already holds it» shortcut broke (e2e 19 and 247, 13.12) ---------- */
+describe("unit:persistHook — every change is written (no «already on the device» shortcut)", () => {
+  it("two changes within the 250 ms: the last one is on the device (e2e 19: «Отложенные» → «Все» left «snoozed»)", async () => {
+    storage.set("octo.filter.leads.v1.status", JSON.stringify("open"));
+    const root = render(Comp, { k: "octo.filter.leads.v1.status" });
+    answerAll();
+    await settle();
+    await wait(300); // the write after the read has landed
+    (root.out as Out)[1]("snoozed");
+    await settle();
+    (root.out as Out)[1]("open"); // back before «snoozed» was written
+    await settle();
+    await wait(300);
+    expect((root.out as Out)[0]).toBe("open");
+    expect(storage.get("octo.filter.leads.v1.status")).toBe(JSON.stringify("open"));
+    root.unmount();
+  });
+  it("after a read the key is written once, so a device that refuses writes is seen (e2e 247: «Не сохранено на устройстве»)", async () => {
+    storage.set("octo.role.v1", JSON.stringify("director"));
+    refused.add("octo.role.v1");
+    const root = render(Comp, { k: "octo.role.v1" });
+    answerAll();
+    await settle();
+    await wait(300);
+    await settle();
+    expect((root.out as Out)[3].writeFailed).toBe(true);
+    root.unmount();
+  });
+});
+
 
 /* ---------- A-01 / A-02 (#756): the device storage fails ---------- */
 type Ops = { id: string }[];

@@ -32,8 +32,9 @@ exports.run = async (h) => {
   let db = await dbWhen((d) => (d.estimates || []).some((e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source && l.source.module === "gutters"))), "the estimate of the measurement");
   const est = db.estimates.find((e) => (e.doc?.options || []).some((o) => (o.lines || []).some((l) => l.source && l.source.module === "gutters")));
   const gutterItem = db.catalog.find((c) => c.attributes && c.attributes.part === "gutter" && c.attributes.profile);
-  const dsItem = db.catalog.find((c) => c.attributes && c.attributes.part === "downspout");
   const lines = est.doc.options[0].lines;
+  // #4373: «Создать позиции сразу» now makes the parts of every drawn measurement too — several downspout items: the one this estimate uses
+  const dsItem = db.catalog.find((c) => c.attributes && c.attributes.part === "downspout" && lines.some((l) => l.catalogItemId === c.id));
   const estGutter = lines.find((l) => l.catalogItemId === gutterItem.id);
   h.expect(estGutter && Number(estGutter.quantity) === 56, `С6: the client's gutter line is 56 ft, as drawn (${estGutter && estGutter.quantity})`);
   h.expect(!lines.some((l) => /coil/i.test(l.name)), "С6: no coil in the client's estimate");

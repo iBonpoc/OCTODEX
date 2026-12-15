@@ -66,7 +66,8 @@ exports.run = async (h) => {
   h.expect(/Смета по этому чертежу · по вашим ценам/.test(totalText), `#4331 the total's caption: no estimate yet, by your prices (${totalText})`);
   h.expect(/Сумма появится, когда у всех позиций будет цена/.test(totalText) && !/\$/.test(totalText), `#4331 a line without a price: no sum, why (${totalText}); the count is the banner's (DS Б9)`);
   h.expect(!/\$/.test(totalText) && !/Без цены/.test(totalText), `#4331 no «$» and no «Без цены» word in the total (${totalText})`); // i18n-old: ok — the old word must be gone
-  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").getByRole("button").count()) === 1, "#4331 «Назначить цены» in the total");
+  // #4373: while the banner offers «Создать позиции (N)» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
+  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Создать позиции \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373 the banner makes the items; no «Назначить цены» next to it");
   const fold = tid("view-drawing-fold").first();
   h.expect((await tid("view-total").first().boundingBox()).y < (await fold.boundingBox()).y, "#4331 the total comes before the drawing");
   const foldText = (await fold.innerText()).replace(/\u00a0/g, " ");

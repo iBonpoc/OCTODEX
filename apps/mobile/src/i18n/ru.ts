@@ -4321,6 +4321,9 @@ export const ru = {
   "mod.gutters.pr.lockedHint": "Цены только для просмотра. Подключите модуль, чтобы менять их.",
   "mod.gutters.pr.colItem": "Позиция",
   "mod.gutters.pr.colPrice": "Цена",
+  // #4373: «Нет цены» on a measurement — make the items of this drawing
+  "mod.gutters.pr.makeN": "Создать позиции ({n})",
+  "mod.gutters.pr.makeNHint": "Смету нельзя отправить, пока у них нет цены. Создадим позиции по примерным ценам — настоящие поставьте в «Цены».",
   "mod.gutters.pr.makeAll": "Создать позиции сразу",
   "mod.gutters.po.sections": "Секции {len}: {n}",
   "mod.gutters.po.runs": "участки {list}",
