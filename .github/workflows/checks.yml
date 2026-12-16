@@ -438,9 +438,12 @@ jobs:
       # #4506: a nightly that came again on the same commit is the colour of the nightly it repeats (a red one stays red)
       - name: A repeated nightly is the colour of the first one
         if: needs.pause.outputs.nightly_dup == 'true'
+        env:
+          PREV: ${{ needs.pause.outputs.nightly_prev }}
+          PREV_ID: ${{ needs.pause.outputs.nightly_prev_id }}
         run: |
-          echo "the nightly of this commit is run ${{ needs.pause.outputs.nightly_prev_id }}: ${{ needs.pause.outputs.nightly_prev }}"
-          [ "${{ needs.pause.outputs.nightly_prev }}" = "success" ] || { echo "::error::ночь этого коммита (прогон ${{ needs.pause.outputs.nightly_prev_id }}) — ${{ needs.pause.outputs.nightly_prev }}"; exit 1; }
+          echo "the nightly of this commit is run $PREV_ID: $PREV"
+          [ "$PREV" = "success" ] || { echo "::error::ночь этого коммита (прогон $PREV_ID) — $PREV"; exit 1; }
       - name: All checks green
         if: needs.pause.outputs.light != 'true'
         run: |

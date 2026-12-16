@@ -38,9 +38,14 @@ describe("nightlyRun — a nightly that comes again on the same commit", () => {
     expect(N.repeatOf([run({ id: 7, conclusion: "failure" })], me)).toEqual({ id: "7", conclusion: "failure" });
     expect(N.repeatOf([run({ id: 7, event: "schedule", display_title: "Checks · nightly" })], me)?.id).toBe("7");
   });
-  it("the newest finished nightly of the commit is the one repeated", () => {
+  it("two finished nightlies of the commit: a red one wins (red stays red); both green — the newest", () => {
     const r = N.repeatOf([run({ id: 5, conclusion: "failure", created_at: "2026-12-16T09:00:00Z" }), run({ id: 6, created_at: "2026-12-16T12:00:00Z" })], me);
-    expect(r).toEqual({ id: "6", conclusion: "success" });
+    expect(r).toEqual({ id: "5", conclusion: "failure" });
+    expect(N.repeatOf([run({ id: 5, created_at: "2026-12-16T09:00:00Z" }), run({ id: 6, created_at: "2026-12-16T12:00:00Z" })], me)).toEqual({ id: "6", conclusion: "success" });
+  });
+  it("the 24 h window: 23:59 ago repeats, 24:00 ago runs the matrix", () => {
+    expect(N.repeatOf([run({ created_at: "2026-12-16T06:01:00Z" })], me)).not.toBeNull();
+    expect(N.repeatOf([run({ created_at: "2026-12-16T06:00:00Z" })], me)).toBeNull();
   });
   it("runs the matrix: another commit, older than 24 h, still running, cancelled, not a nightly, or itself", () => {
     expect(N.repeatOf([run({ head_sha: "b".repeat(40) })], me)).toBeNull();
@@ -66,7 +71,7 @@ describe("nightlyRun — the wiring", () => {
     expect(yml).toContain("run: node scripts/nightlyRun.cjs dup");
     expect(yml).toMatch(/pause:[\s\S]*?actions: read[\s\S]*?light: \$\{\{ steps\.light\.outputs\.light == 'true' \|\| steps\.nightly\.outputs\.dup == 'true' \}\}/);
     expect(yml).toContain("if: needs.pause.outputs.light == 'true' && needs.pause.outputs.nightly_dup != 'true'");
-    expect(yml).toMatch(/if: needs\.pause\.outputs\.nightly_dup == 'true'\n\s+run: \|[\s\S]*?nightly_prev \}\}" = "success" \]/);
+    expect(yml).toMatch(/if: needs\.pause\.outputs\.nightly_dup == 'true'\n\s+env:\n\s+PREV: \$\{\{ needs\.pause\.outputs\.nightly_prev \}\}[\s\S]*?\[ "\$PREV" = "success" \]/);
   });
   it("checks.yml: a red nightly (cron or nightly=true) opens nightly-red, a repeated one does not", () => {
     expect(yml).toContain("if: failure() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) && needs.pause.outputs.nightly_dup != 'true'");

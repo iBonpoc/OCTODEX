@@ -15,7 +15,8 @@ const isNightly = (run) => !!run && (run.event === "schedule" || (run.event === 
 
 /**
  * The finished nightly this one repeats: the same commit, within the last 24 h, not this run. One still running does not count —
- * its result is not known yet (this run then does the whole matrix: more minutes, never a wrong colour).
+ * its result is not known yet (this run then does the whole matrix: more minutes, never a wrong colour). Two finished on the
+ * commit (both ran whole, side by side) — a red one wins over a green one: red stays red (code review of #4506).
  * @param {Array<{id: number|string, event: string, display_title?: string, head_sha: string, status: string, conclusion: string|null, created_at: string}>} runs
  * @param {{sha: string, ownId: number|string, now: number}} me
  * @returns {{id: string, conclusion: string} | null}
@@ -26,7 +27,8 @@ function repeatOf(runs, { sha, ownId, now }) {
     .filter((r) => r.conclusion !== "cancelled" && r.conclusion !== "skipped")
     .filter((r) => now - Date.parse(r.created_at) < WINDOW_MS)
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-  return done.length ? { id: String(done[0].id), conclusion: String(done[0].conclusion) } : null;
+  const pick = done.find((r) => r.conclusion !== "success") || done[0];
+  return pick ? { id: String(pick.id), conclusion: String(pick.conclusion) } : null;
 }
 
 module.exports = { NIGHTLY_TITLE, WINDOW_MS, isNightly, repeatOf };
@@ -40,9 +42,12 @@ if (require.main === module) {
   const me = { event: env.EVENT_NAME, display_title: env.RUN_TITLE };
   if (!isNightly(me)) { console.log("not the nightly"); out("dup", "false"); process.exit(0); }
   if (!/^[0-9a-f]{40}$/.test(env.HEAD_SHA || "")) { console.error("bad commit"); process.exit(1); }
-  const runs = execFileSync("gh", ["api", `repos/${env.GITHUB_REPOSITORY}/actions/workflows/checks.yml/runs?head_sha=${env.HEAD_SHA}&per_page=50`,
+  const read = () => execFileSync("gh", ["api", `repos/${env.GITHUB_REPOSITORY}/actions/workflows/checks.yml/runs?head_sha=${env.HEAD_SHA}&per_page=50`,
     "--jq", ".workflow_runs[] | {id, event, display_title, head_sha, status, conclusion, created_at} | @json"], { encoding: "utf8" })
     .split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+  // the API failed twice (a limit, a 5xx): not known — the whole matrix (more minutes, never a wrong colour)
+  let runs = [];
+  try { runs = read(); } catch { try { runs = read(); } catch (e) { console.log(`::warning::the runs of this commit could not be read (${String(e && e.message).split("\n")[0]}): the full matrix`); } }
   const prev = repeatOf(runs, { sha: env.HEAD_SHA, ownId: env.GITHUB_RUN_ID, now: Date.now() });
   if (prev) console.log(`the nightly of this commit is done (run ${prev.id}, ${prev.conclusion}): no matrix again — «checks» repeats it`);
   else console.log("the first nightly of this commit today: the full matrix");
