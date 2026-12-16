@@ -17,8 +17,23 @@ exports.run = async (h) => {
   // `target`: a number, or a function that reads the place on the screen AFTER the row is taken (the page may have moved)
   // `bar: false` — let go where it was taken: the bar shows only once the place differs (DS §14.6)
   const drag = async (key, target, { release = true, bar = true } = {}) => {
+    // #4455/#4453 (CHECKS §9 №11): the row is taken once the last drop has landed (its flash is over, the landing's scroll done)
+    // and the row stands still for 10 frames — a box read while the page still moved put the press beside the row: no drag began
+    await p.waitForFunction(() => document.querySelectorAll('[data-testid^="sort-flash-"]').length === 0, null, { timeout: 5000 });
     const hd = await line.grip(h, key);
     await line.toMiddle(h, hd);
+    await p.waitForFunction((el) => new Promise((r) => {
+      let prev = null;
+      let still = 0;
+      const f = () => {
+        const b = el.getBoundingClientRect();
+        const k = `${b.x},${b.y},${b.width},${b.height}`;
+        still = k === prev ? still + 1 : 0;
+        prev = k;
+        still >= 10 ? r(true) : requestAnimationFrame(f);
+      };
+      f();
+    }), await hd.elementHandle(), { timeout: 5000 });
     const b = await hd.boundingBox();
     const x = b.x + b.width / 2;
     await p.mouse.move(x, b.y + b.height / 2);

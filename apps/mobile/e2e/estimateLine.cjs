@@ -37,12 +37,15 @@ exports.fold = async (h) => {
  */
 exports.undo = async (h) => {
   const btn = h.page.getByTestId("toast-undo").locator("visible=true");
-  const n = await btn.count();
-  for (let i = 0; i < 10 && (await btn.count()) >= n && n > 0; i++) {
-    await btn.first().click();
-    if (await h.page.waitForFunction((k) => document.querySelectorAll('[data-testid="toast-undo"]').length < k, n, { timeout: 400 }).then(() => true, () => false)) return true;
+  if ((await btn.count()) === 0) return false;
+  // #4453: THAT toast is pinned — counting toasts lied when an older one ran out while a press came before the newest was armed
+  const el = await btn.first().elementHandle();
+  const gone = () => el.evaluate((e) => !e.isConnected || e.getBoundingClientRect().height === 0);
+  for (let i = 0; i < 10 && !(await gone()); i++) {
+    await el.click().then(() => true, () => false);
+    if (await h.page.waitForFunction((e) => !e.isConnected || e.getBoundingClientRect().height === 0, el, { timeout: 400 }).then(() => true, () => false)) return true;
   }
-  return n > 0 && (await btn.count()) < n;
+  return gone();
 };
 
 /**
