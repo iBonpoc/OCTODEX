@@ -534,7 +534,8 @@ describe("design system: a text under a centred icon is centred", () => {
 });
 
 /**
- * DS §11 п.17–18 (founder 14.11, #1411): a form's fields lie straight on the background — no card around them; the field's helper
+ * DS §11 п.17–18: a form's fields stand in a block (`FieldGroup block`, founder 14.12, #4358) or straight on the background (sheets,
+ * forms not moved yet — п.17б, founder 14.11, #1411) — never in a bare card written on the screen; the field's helper
  * action («Вставить», «Очистить», «Показать») is an icon inside the field (`TextField action`), not a worded button beside it.
  */
 describe("design system: a form's fields have no plate (#1411)", () => {
@@ -572,7 +573,7 @@ describe("design system: a form's fields have no plate (#1411)", () => {
       const allowed = ALLOWED[rel]?.n ?? 0;
       if (n !== allowed) bad.push(`${rel}: ${n} card(s) with a field, the list says ${allowed}`);
     }
-    expect(bad, "DS §11 п.17: a form's fields lie straight on the background (`FieldGroup`), no `Card` around them").toEqual([]);
+    expect(bad, "DS §11 п.17: a form's fields stand in a block (`FieldGroup block`) or on the background (п.17б), never in a bare `Card`").toEqual([]);
   });
   /**
    * Rows of a field and a worded button that SENDS what is typed («Добавить», «Сохранить») — not a helper of the field, so they stay;

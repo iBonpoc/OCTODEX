@@ -8,7 +8,8 @@ import { HeaderIcon } from "./headerIcon";
 import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
 import { gridRows } from "./gridRules";
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Children, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { BLOCK_TOP, FORM_COLUMN_GAP, InBlockCtx } from "./inBlock";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
@@ -156,6 +157,7 @@ export function RowView({ children, style, gap = space[2] }: { children: ReactNo
 const FieldColumnCtx = createContext(false);
 export const useFieldColumn = () => useContext(FieldColumnCtx);
 
+
 export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /** index of the item to draw above siblings (drag) */ raise?: number }) {
   const { device } = useDevice();
   const cols = layout.gridCols[device];
@@ -202,8 +204,11 @@ export function SectionTitle({ title, right }: { title: string; right?: ReactNod
 }
 
 /**
- * A group of a form's fields, straight on the screen's background — no card around them (DS §11 п.17, #1411): the field has its own
- * frame and fill, a second plate only eats the width. The group's title is a `SectionTitle` (a group without one keeps the same room above it); fields inside are `space[3]` apart.
+ * A group of a form's fields. `block` (DS §11 п.17, founder 14.12, #4358 — «формы в блоках»): the fields stand in one card (`Card`,
+ * rows with a hairline between them); a field in it draws no frame and no `in` plate of its own (`InBlockCtx`), its caption stands
+ * small over the value; the title is above the card (`rhythm.headGap`), what the block is for — a caption under it (`note`).
+ * Without `block` (forms not moved yet, sheets — their fields lie on the glass, §11 п.17б): the fields straight on the background,
+ * the title a `SectionTitle` (a group without one keeps the same room above it); fields inside are `space[3]` apart.
  */
 export function FieldGroup({
   title,
@@ -211,6 +216,9 @@ export function FieldGroup({
   children,
   testID,
   under,
+  block,
+  head: ownHead,
+  note,
 }: {
   title?: string;
   right?: ReactNode;
@@ -218,7 +226,14 @@ export function FieldGroup({
   testID?: string;
   /** the group stands right under a title the screen already shows: no room of its own above it */
   under?: boolean;
+  /** DS §11 п.17 (#4358, founder 14.12): the fields stand in one block (`surf`, `radius.card`), rows with hairlines between them */
+  block?: boolean;
+  /** a block's own head in place of the title (a title with its «?») */
+  head?: ReactNode;
+  /** DS §11 п.17 (#4358): what the block is for, a quiet caption under its card (not a row inside it) */
+  note?: string;
 }) {
+  const { c } = useTheme();
   // a group without a title keeps the same room above it as a title would (`SectionTitle` stands `space[3]` lower): groups stay apart;
   // flexShrink 0: the screen's column never squeezes the group
   // #3772 п.2: a wrong first field is scrolled to with this title in sight — the fields learn the group from here
@@ -228,13 +243,32 @@ export function FieldGroup({
   return (
     <FieldColumnCtx.Provider value>
       <FieldGroupAnchorCtx.Provider value={anchor}>
-        <View ref={node} collapsable={false} testID={testID} style={{ gap: space[3], marginTop: title || under ? 0 : space[3], flexShrink: 0 }}>
-          {title ? (
-            <View onLayout={(e) => void (head.current = e.nativeEvent.layout.height + space[3])}>
-              <SectionTitle title={title} right={right} />
+        <View ref={node} collapsable={false} testID={testID} style={{ gap: block ? rhythm.headGap : space[3], marginTop: block ? BLOCK_TOP : title || under ? 0 : space[3], flexShrink: 0 }}>
+          {ownHead ?? (title ? (
+            <View onLayout={(e) => void (head.current = e.nativeEvent.layout.height + (block ? rhythm.headGap : space[3]))}>
+              {block ? (
+                <RowView style={{ justifyContent: "space-between" }}>
+                  <T v="heading">{title}</T>
+                  {right}
+                </RowView>
+              ) : (
+                <SectionTitle title={title} right={right} />
+              )}
             </View>
-          ) : null}
-          {children}
+          ) : null)}
+          {block ? (
+            <InBlockCtx.Provider value>
+              <Card style={{ paddingVertical: 0, paddingHorizontal: rhythm.cardPad, gap: 0 }}>
+                {Children.toArray(children).filter(Boolean).map((ch, i) => (
+                  <View key={i}>
+                    {i ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.bd }} /> : null}
+                    <View style={{ paddingVertical: spaceHalf.tight }}>{ch}</View>
+                  </View>
+                ))}
+              </Card>
+              {note ? <T v="caption" tone="mut">{note}</T> : null}
+            </InBlockCtx.Provider>
+          ) : children}
         </View>
       </FieldGroupAnchorCtx.Provider>
     </FieldColumnCtx.Provider>
@@ -911,7 +945,7 @@ export function Screen({
     );
   const header = (
     // v2 макет 1: the big title → the first card ~12 (the block's own 4 + the column's gap 12); no margin of its own
-    <View style={{ gap: space[2], marginBottom: kind === "editor" ? space[3] : 0 }}>
+    <View style={{ gap: space[2], marginBottom: 0 }}>
       {/* no version line and no «Демо» strip over the header any more (DS «Где строка версии и «Демо»»): the version is at the
           bottom of «Ещё» and in «Настройки → О приложении»; «Демо» is a plate in the header's smallest line */}
       {overlay || pinned ? null : bar}
@@ -970,7 +1004,7 @@ export function Screen({
             }
           : undefined
       }
-      style={{ width: "100%", maxWidth: form ? layout.formMax : layout.contentMax, alignSelf: form && form !== "center" ? "flex-start" : "center", gap: space[3] }}
+      style={{ width: "100%", maxWidth: form ? layout.formMax : layout.contentMax, alignSelf: form && form !== "center" ? "flex-start" : "center", gap: FORM_COLUMN_GAP }}
     >
       {header}
       {children}
