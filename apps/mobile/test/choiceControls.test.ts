@@ -40,7 +40,8 @@ function cutFunction(s: string, name: string): string {
 describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
   // п.27.3: a checkbox — role `checkbox` or `accessibilityState.checked` — only in DoneCircle (a mark of a deed) and the switch
   // (Toggle, and ToggleRow, the row that is the switch). Old places by file: they go with waves 2–6 and G of spec 56.
-  const CHECKED_ALLOWED = ["ui/doneCircle.tsx", "ui/toggleRow.tsx"];
+  // #4416 (DS §8.7а): the totals' tax toggle (two positions) is a switch — `checked` by name
+  const CHECKED_ALLOWED = ["ui/doneCircle.tsx", "ui/toggleRow.tsx", "ui/modeToggle.tsx"];
   const CHECKED_LEGACY: Record<string, number> = {
     "features/LegalAgree.tsx": 2,
     "features/estimate/OptionsCard.tsx": 2,

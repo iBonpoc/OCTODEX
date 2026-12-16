@@ -43,7 +43,7 @@ import { Labeled, MoneyField, PctField, RatePctField } from "@/features/fields";
 import { MONEY_MODES, TAX_MODES, depositFor, depositMode, discountFor, discountMode, remember, totalWhileTyping, type ModeMemo, type TotalsMode, type TotalsRow } from "@/features/estimate/totalsModes";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { ModeRow } from "@/ui/modeRow";
-import { isPartialTax, lastTaxRatePpm, prefillTaxRatePpm, taxChange, wholeTax, type TaxDiff } from "@/features/estimateTax";
+import { isPartialTax, lastTaxRatePpm, prefillTaxRatePpm, taxChange, taxOff, wholeTax, type TaxDiff } from "@/features/estimateTax";
 import { Button, StatusChip, TextField } from "@/ui/controls";
 import { CountPill, FigureRow } from "@/ui/figures";
 import type { IconKey } from "@/ui/primitives";
@@ -1511,7 +1511,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               off="off"
               onMode={(k) => {
                 if (k === "pct") changeTax({ enabled: true, ratePpm: prefillTaxRatePpm(s.tax, lastRate) }); // #2456: the rate of the last estimate is put at once, seen and editable
-                else setSettings({ tax: { ...s.tax, enabled: false } });
+                else {
+                  // #4416: the tax's toggle is a switch (a press anywhere flips it) — an old «по видам» setting turned off cannot be turned
+                  // on as it was (on asks «Пересчитать» to the whole amount), so its off is said with «Вернуть» (rule 5); a plain tax — no toast
+                  const off = taxOff(s.tax);
+                  setSettings({ tax: off.tax });
+                  const back = off.restore;
+                  if (back) toast.show(t("ue.taxOffToast"), localUndo(() => setSettings({ tax: back })));
+                }
                 focusTotals("tax", k);
               }}
               field={

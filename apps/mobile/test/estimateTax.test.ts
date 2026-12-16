@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAX, taxRatePpm, type CustomLine, type CustomOption } from "@octo/estimating-engine";
 import { newDoc, optionTotals } from "../src/features/estimateDoc";
-import { estimateSavedAt, isPartialTax, lastTaxRatePpm, prefillTaxRatePpm, taxChange, wholeTax } from "../src/features/estimateTax";
+import { estimateSavedAt, isPartialTax, lastTaxRatePpm, prefillTaxRatePpm, taxChange, taxOff, wholeTax } from "../src/features/estimateTax";
 import type { Estimate, EstimateDoc } from "../src/data/types";
 
 const L = (id: string, group: CustomLine["group"], cents: number): CustomLine => ({ id, name: id, group, quantity: "1", unit: "ea", unitPriceCents: cents });
@@ -39,6 +39,25 @@ describe("unit:estimateTax — an old estimate with tax only on some kinds", () 
   const partial = { enabled: true, rateBps: 1000, groups: { service: false, labor: false, material: true } };
   it("is recognised", () => {
     expect(isPartialTax(partial)).toBe(true);
+  });
+  it("#4416 the switch turns «by kind» off → «Вернуть» brings back the same kinds and the same tax in cents (the engine)", () => {
+    const doc = docWith(partial);
+    const before = optionTotals(doc, doc.options[0]!);
+    expect(before.tax).toBe(1000); // 10 % of the materials only
+    const off = taxOff(doc.settings.tax);
+    const offDoc = { ...doc, settings: { ...doc.settings, tax: off.tax } };
+    expect(optionTotals(offDoc, offDoc.options[0]!).tax).toBe(0);
+    expect(off.restore).not.toBeNull();
+    const back = { ...doc, settings: { ...doc.settings, tax: off.restore! } };
+    expect(back.settings.tax.groups).toEqual(partial.groups);
+    expect(optionTotals(back, back.options[0]!).tax).toBe(before.tax);
+    expect(optionTotals(back, back.options[0]!).total).toBe(before.total);
+  });
+  it("#4416 a plain tax (every kind) turns off with no «Вернуть»: on again gives it back as it was, no question", () => {
+    const whole = wholeTax(partial, { enabled: true });
+    expect(taxOff(whole).restore).toBeNull();
+    expect(taxOff(whole).tax).toEqual({ ...whole, enabled: false });
+    expect(taxOff({ ...partial, enabled: false }).restore).toBeNull();
   });
   it("turning on / a new rate changes the client's sum: it asks first, with was and will be (the engine's numbers)", () => {
     const doc = docWith(partial);
