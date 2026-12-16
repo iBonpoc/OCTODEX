@@ -14,10 +14,11 @@ import { useI18n } from "@/i18n";
 import { phoneKey } from "@/features/leads";
 import { propertyHead, propertyTitle } from "@/features/properties";
 import { Button, Segmented, TextField } from "@/ui/controls";
+import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { ListRow } from "@/ui/surfaces";
+import { Empty, ListRow } from "@/ui/surfaces";
 import { linkChoices, relink, undoAll } from "../data";
 import type { Customer, Property } from "@/data/types";
 import { type GuardedUndo } from "@/data/undo";
@@ -43,7 +44,13 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [client, setClient] = useState<{ c: Customer; places: Property[] } | null>(null);
-  const { leads, clients } = linkChoices(store.db, q);
+  const { leads, clients, leadsN, clientsN } = linkChoices(store.db, q);
+  // #4428: «Нет адреса · Добавить адрес» — this sheet goes away, the address form comes once it is gone (one sheet at a time); saved —
+  // the measurement is linked to it (one «Вернуть» for both); closed without saving — this sheet comes back as it was
+  const [away, setAway] = useState(false);
+  const [addFor, setAddFor] = useState<Customer | null>(null);
+  const [newPlace, setNewPlace] = useState<Property | null>(null);
+  const placeSaved = useRef(false);
   // the call the contractor is on: the number pasted by an icon inside the field (DS §11 п.18, #1453; as «Новый лид»)
   const paste = async () => {
     const s = await Clipboard.getStringAsync().catch(() => "");
@@ -66,6 +73,20 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
   const close = () => {
     reset();
     onClose();
+  };
+  /** the address form for a client (only the office adds addresses — as on the client's card) */
+  const addPlace = (c: Customer) => {
+    placeSaved.current = false;
+    setAddFor(c);
+    setAway(true);
+  };
+  const placeDone = (p: Property, undo: GuardedUndo) => {
+    placeSaved.current = true;
+    const c = addFor ?? store.db.customers.find((x) => x.id === p.customerId);
+    setAddFor(null);
+    setAway(false);
+    // the address and the link: both or neither (DS §15.2, design + crm review #4428)
+    done(undoAll(store, [undo, relink(store, measurementId, { propertyId: p.id })]), `${c?.name ?? ""} · ${propertyTitle(p)}`);
   };
   // #4364: back from «Новый клиент» — the client made for THIS measurement; it is linked to the client's address at once (one
   // «Вернуть» for the link; the client itself is made by the form, as from an estimate — #2887 crm-reviewer №1). The sheet
@@ -90,8 +111,16 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     close();
     router.push(`/client/edit?for=${encodeURIComponent(linkHandoffKey(measurementId))}${typed ? `&name=${encodeURIComponent(typed)}` : ""}`);
   };
-  // not for the tech: no client form for him (as the estimate's sheet)
+  // not for the tech: no client form for him (as the estimate's sheet), nor an address (the client's card: «＋ адрес» is the office's)
   const mayNewClient = store.role !== "tech";
+  /** a tech (no address for him): to «Заявки» with the search cleared — the leads and «Новая заявка» in sight, never «Найдено в клиентах» back
+   *  here in a circle (code review #4428 №4) */
+  const toLeads = () => {
+    setQ("");
+    setTab("leads");
+  };
+  const onClientRow = (x: { c: Customer; places: Property[] }) =>
+    x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : mayNewClient ? () => addPlace(x.c) : toLeads;
   // a new lead by its phone (founder: «создать новый лид — можно ввести телефон»); the name is the phone if none
   const phoneOk = phoneKey(phone).length === 10;
   const newLead = () => {
@@ -103,16 +132,32 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     done(undoAll(store, [r.undo, linked]), who);
   };
   return (
-    <Sheet visible={visible} onClose={close} title={t(start === "clients" ? "mod.gutters.view.pickTitle" : "mod.gutters.link.title")}>
+    <>
+    <Sheet
+      visible={visible && !away}
+      onClose={close}
+      height="large"
+      // #4428 (design review): the address step is a page of this sheet — «‹ Назад» in its head goes back to the list, the search kept
+      onBack={client ? () => setClient(null) : undefined}
+      onExited={() => {
+        if (away && addFor) setNewPlace(newProperty(addFor.id));
+      }}
+      title={client ? t("mod.gutters.link.pickPlace", { name: client.c.name }) : t(start === "clients" ? "mod.gutters.view.pickTitle" : "mod.gutters.link.title")}
+    >
       <View testID="link-sheet" style={{ gap: space[2] }}>
         {client ? (
           <View testID="link-places">
-            <T v="caption" tone="mut">{t("mod.gutters.link.pickPlace", { name: client.c.name })}</T>
             {client.places.map((p) => (
               <View key={p.id} testID={`link-place-${p.id}`}>
                 <ListRow {...propertyHead(p)} left={<Icon name="property" />} onPress={() => toPlace(client.c, p)} />
               </View>
             ))}
+            {/* #4428 (crm review Ж3): the measurement is at a third address of his — a new one right here (the office) */}
+            {mayNewClient ? (
+              <View testID="link-place-new">
+                <ListRow title={t("mod.gutters.link.newPlace")} left={<Icon name="pin" />} onPress={() => { const c = client.c; setClient(null); addPlace(c); }} />
+              </View>
+            ) : null}
           </View>
         ) : (
           <>
@@ -128,17 +173,19 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
                   <T v="caption" tone="mut">{t("mod.gutters.link.new")}</T>
                   <View testID="link-new-phone"><TextField type="phone" value={phone} onChangeText={setPhone} label={t("mod.gutters.link.newPhone")} placeholder="(555) 555-0100" action={{ icon: "copy", label: t("field.pastePhone"), onPress: paste, testID: "link-phone-paste" }} /></View>
                   <View testID="link-new-name"><TextField type="name" value={name} onChangeText={setName} label={t("mod.gutters.link.newName")} placeholder={t("mod.gutters.link.newName")} /></View>
-                  <View testID="link-new-save"><Button label={t("mod.gutters.link.newSave")} size="sm" disabled={!phoneOk} onPress={newLead} /></View>
+                  <View testID="link-new-save"><Button label={t("mod.gutters.link.newSave")} disabled={!phoneOk} onPress={newLead} /></View>
                 </View>
                 {leads.map((l) => (
                   <View key={l.id} testID={`link-lead-${l.id}`}>
                     <ListRow title={l.name} subtitle={l.address} left={<Icon name="inbox" />} onPress={() => done(relink(store, measurementId, { leadId: l.id }), l.name)} />
                   </View>
                 ))}
-                {!leads.length ? <T tone="mut">{t("mod.gutters.link.none")}</T> : null}
+                {!leads.length ? <NoneFound q={q} n={clientsN} other="inClients" onOther={() => setTab("clients")} testID="link-leads-none" /> : null}
               </>
             ) : (
               <>
+                {/* #4428 (design review №9): what the search finds on «Заявки» stands over «＋ Новый клиент» — no client made twice */}
+                {!clients.length ? <NoneFound q={q} n={leadsN} other="inLeads" onOther={() => setTab("leads")} testID="link-clients-none" /> : null}
                 {mayNewClient ? (
                   <View testID="link-client-new">
                     <ListRow title={q.trim() ? t("pick.newClientQ", { q: q.trim() }) : t("clients.new")} left={<Icon name="users" />} onPress={newClient} />
@@ -148,18 +195,43 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
                   <View key={x.c.id} testID={`link-client-${x.c.id}`}>
                     <ListRow
                       title={x.c.name}
-                      subtitle={x.places.length ? x.places.map(propertyTitle).join(" · ") : t("mod.gutters.link.noPlace")}
+                      // #4428: no address — what to do and the way there (rule 33): the office adds it here, a tech links to a lead
+                      subtitle={x.places.length ? x.places.map(propertyTitle).join(" · ") : t(mayNewClient ? "mod.gutters.link.noPlace" : "mod.gutters.link.noPlaceTech")}
+                      lines={x.places.length ? undefined : 2}
                       left={<Icon name="user" />}
-                      onPress={x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : undefined}
+                      onPress={onClientRow(x)}
                     />
                   </View>
                 ))}
-                {!clients.length ? <T tone="mut">{t("mod.gutters.link.none")}</T> : null}
               </>
             )}
           </>
         )}
       </View>
     </Sheet>
+    <PropertySheet
+      value={newPlace}
+      onSaved={placeDone}
+      onClose={() => setNewPlace(null)}
+      onExited={() => {
+        // closed without saving: back to this sheet, on the clients, the search as it was
+        if (!placeSaved.current && away) {
+          setAddFor(null);
+          setAway(false);
+        }
+      }}
+    />
+    </>
   );
+}
+
+/**
+ * Nothing found here (#4428, DS §13 «Ничего не нашлось по …»): when the other tab has it, «Найдено в … · N» switches to it — the
+ * same `Empty` with a secondary button as the lists' «Найдено во „Все“»; no search — «Никого не нашли».
+ */
+function NoneFound({ q, n, other, onOther, testID }: { q: string; n: number; other: "inLeads" | "inClients"; onOther: () => void; testID: string }) {
+  const { t } = useI18n();
+  if (!q.trim()) return <View testID={testID}><T tone="mut">{t("mod.gutters.link.none")}</T></View>;
+  const action = n > 0 ? <View testID={`${testID}-other`}><Button label={t(`mod.gutters.link.${other}`, { n })} variant="secondary" onPress={onOther} /></View> : undefined;
+  return <Empty icon="search" title={t("empty.search", { q: q.trim() })} testID={testID} action={action} />;
 }
