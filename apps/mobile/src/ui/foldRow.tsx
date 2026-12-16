@@ -1,0 +1,127 @@
+/**
+ * A line of a document that opens in place (#4495, founder 16.12: «каждая позиция — отдельная карточка… понятно, что на них можно нажимать и
+ * они раскрываются»; DS §8.3а). Shut — the line's short look (DS §8.2а «Кратко»): the name (2 lines at most), under it «56′ × $12.50/ft»,
+ * the sum on the right and «⌄»; from 820 the details stand under the name in one line and «кол-во × цена» is a column of its own beside the
+ * sum. A tap opens it under its head (one open at a time is the owner's: `open` + `onToggle`) — the facts in full, never cut.
+ * Stands in `ListGroup separate`: each line its own card (rule 12). `aside` — the line's own control beside it (an add-on's switch), a
+ * neighbour of the press, never inside it (no button in a button). VoiceOver: one button, `expanded`.
+ */
+import type { ReactNode } from "react";
+import { View } from "react-native";
+import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import { component, motion, size, space } from "@octo/design-tokens";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
+import { GroupRowBody } from "./groupedList";
+import { Icon, Press, T } from "./primitives";
+import { RowView } from "./surfaces";
+
+/** one fact of an open line: its word on the left, the value on the right (wraps, never cut) */
+export function FoldFact({ label, value, testID }: { label: string; value: string; testID?: string }) {
+  return (
+    <View testID={testID}>
+      <RowView gap={space[3]} style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+        <T v="caption" tone="mut">
+          {label}
+        </T>
+        <T v="caption" tabular style={{ flexShrink: 1, textAlign: "right" }}>
+          {value}
+        </T>
+      </RowView>
+    </View>
+  );
+}
+
+export function FoldRow({
+  title,
+  qty,
+  detail,
+  figure,
+  figureMark,
+  figureTestID,
+  quiet,
+  open,
+  onToggle,
+  aside,
+  hint,
+  children,
+  testID,
+}: {
+  title: string;
+  /** «56′ × $12.50/ft» — under the name on a phone, its own column from 820 */
+  qty?: string;
+  /** the details in one line under the name from 820 (on a phone — only open) */
+  detail?: string;
+  /** the sum on the right */
+  figure?: string;
+  /** the right side is a quiet word («Без цены»), not a sum */
+  figureMark?: boolean;
+  figureTestID?: string;
+  /** a line that counts for nothing now (an add-on not chosen): the name and the sum `mut` */
+  quiet?: boolean;
+  open: boolean;
+  onToggle: () => void;
+  aside?: ReactNode;
+  /** what the tap does, said to VoiceOver («Показать подробности» / «Скрыть подробности») */
+  hint?: string;
+  /** the open part: `FoldFact`s */
+  children?: ReactNode;
+  testID?: string;
+}) {
+  const { c } = useTheme();
+  const { wide } = useDevice();
+  const said = [title, wide ? detail : undefined, qty, figure].filter(Boolean).join(", ");
+  const sum = figure ? (
+    <View testID={figureTestID} style={{ flexShrink: 0, alignItems: "flex-end" }}>
+      {figureMark ? (
+        <T v="caption" tone="mut" numberOfLines={1}>
+          {figure}
+        </T>
+      ) : (
+        <T v="body" w="semibold" tabular tone={quiet ? "mut" : "ink"} numberOfLines={1}>
+          {figure}
+        </T>
+      )}
+    </View>
+  ) : null;
+  return (
+    <View testID={testID} style={{ backgroundColor: c.surf }}>
+      <RowView gap={0} style={{ alignItems: "flex-start" }}>
+        <Press
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityLabel={said}
+          accessibilityHint={hint}
+          accessibilityState={{ expanded: open }}
+          {...({ "aria-expanded": open } as object)}
+          containerStyle={{ flex: 1, minWidth: 0 }}
+        >
+          <RowView gap={space[3]} style={{ alignItems: "flex-start", paddingRight: aside ? 0 : space[4] }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              {/* the name over «кол-во × цена» (a phone) or over the details (820+) — the row's own body (DS §8 «имя 2 + подзаголовок 1») */}
+              <GroupRowBody title={title} subtitle={wide ? detail : qty} wrap quiet={quiet} padRight={0} />
+            </View>
+            {wide && qty ? (
+              <View style={{ minWidth: component.figureRow.colW, alignItems: "flex-end", paddingTop: space[3], flexShrink: 0 }}>
+                <T v="caption" tone="mut" tabular numberOfLines={1}>
+                  {qty}
+                </T>
+              </View>
+            ) : null}
+            <View style={{ paddingTop: space[3], flexShrink: 0 }}>{sum}</View>
+            <View style={{ paddingTop: space[3], flexShrink: 0 }}>
+              <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
+            </View>
+          </RowView>
+        </Press>
+        {aside ? <View style={{ paddingTop: space[2], paddingLeft: space[3], paddingRight: space[4], flexShrink: 0 }}>{aside}</View> : null}
+      </RowView>
+      {open && children ? (
+        <Animated.View entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(motion.durFast).reduceMotion(ReduceMotion.System)}>
+          <View testID={testID ? `${testID}-open` : undefined} style={{ paddingHorizontal: space[4], paddingBottom: space[3], gap: space[1] }}>
+            {children}
+          </View>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}

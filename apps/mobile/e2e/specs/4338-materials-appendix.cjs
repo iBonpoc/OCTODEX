@@ -5,7 +5,8 @@
  *   «name · details · qty», no dollar, no order-only part;
  * - the estimate PDF prints it after the lines;
  * - the job's invoice PDF prints it at the end (the module's pages, the core asks for them);
- * - the settings «in the invoice» / «in the estimate» are on by default; «in the invoice» off — the invoice PDF has no appendix.
+ * - the settings: «in the invoice» on by default, «in the estimate» OFF (#4495, founder #4496 «А»: one list — the lines carry the details);
+ *   the company that turns it on gets the page; «in the invoice» off — the invoice PDF has no appendix.
  */
 const { autoEstimateOf, skipLength, openView, enableGutters, freeLead } = require("../gutters.cjs");
 const { estAct } = require("../estimateMenu.cjs");
@@ -51,6 +52,13 @@ exports.run = async (h) => {
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
+  // #4495: «in the estimate» is off by default — this spec is about the page, so the company turns it on
+  await h.go("/module/gutters/settings");
+  await tid("gset-use-appendixEstimate").waitFor({ timeout: 8000 });
+  await tid("gset-use-appendixEstimate").scrollIntoViewIfNeeded();
+  h.expect((await tid("gset-use-appendixEstimate").getByRole("switch").getAttribute("aria-checked")) === "false", "«in the estimate» off by default (#4495)");
+  await tid("gset-use-appendixEstimate").getByRole("switch").click();
+  await waitFor(async () => (await use()).appendixEstimate === true, "«in the estimate» on saved");
 
   await h.go(`/lead/${lead.id}`);
   await tid("module-gutters-measure").getByRole("button").click();
@@ -104,12 +112,11 @@ exports.run = async (h) => {
   h.expect(/Materials/.test(on) && on.indexOf("Materials") > on.indexOf("Balance due"), "the invoice PDF: the appendix at the end");
   h.expect(!/order only/i.test(on), "the invoice appendix: no order-only part");
 
-  // the settings: both on by default; «in the invoice» off → no appendix
+  // the settings: «in the invoice» on by default; off → no appendix
   await h.go("/module/gutters/settings");
   await tid("gset-use-appendixInvoice").waitFor({ timeout: 8000 });
   await tid("gset-use-appendixInvoice").scrollIntoViewIfNeeded();
   h.expect((await tid("gset-use-appendixInvoice").getByRole("switch").getAttribute("aria-checked")) === "true", "«in the invoice» on by default");
-  h.expect((await tid("gset-use-appendixEstimate").getByRole("switch").getAttribute("aria-checked")) === "true", "«in the estimate» on by default");
   await h.shot("appendix-settings");
   await tid("gset-use-appendixInvoice").getByRole("switch").click();
   await waitFor(async () => (await use()).appendixInvoice === false, "«in the invoice» off saved");

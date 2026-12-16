@@ -1,7 +1,7 @@
 /**
  * unit:docAppendix — #4338 / #4319 PR-7 (founder 13.12: «полный список материалов должен быть в смете, в эстимейте, в инвойсе»): the «Materials»
  * appendix — what goes on the house, in the CLIENT's language, no prices, no order-only parts; the core prints a module's pages without
- * knowing the module; both switches are on by default and off means no appendix.
+ * knowing the module; the invoice's switch is on by default, the estimate's off (#4495, founder #4496 «А»: one list); off means no appendix.
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -132,11 +132,14 @@ describe("unit:docAppendix — never dropped in silence (rule 33)", () => {
   const co = (settings?: unknown) => ({ company: { modules: { gutters: { enabled: true, unlimited: true, settings: settings ?? {}, rowVersion: 0 } } } }) as never;
   it("3 measurements: 3 drawings + the appendixes do not fit in 4 pages — the estimate says which one", () => {
     const e = est([page("gutters:m1"), page("gutters:m2"), page("gutters:m3"), page("gutters:materials:m1")]);
-    expect(appendixDropped(e, co())).toBe("m2");
+    expect(appendixDropped(e, co({ v: 1, use: { appendixEstimate: true } }))).toBe("m2");
   });
   it("room left, or every appendix there, or the setting off — nothing to say", () => {
-    expect(appendixDropped(est([page("gutters:m1")]), co())).toBeUndefined();
-    expect(appendixDropped(est([page("gutters:materials:m1"), page("gutters:materials:m2"), page("gutters:materials:m3"), page("x")]), co())).toBeUndefined();
+    const on = co({ v: 1, use: { appendixEstimate: true } });
+    expect(appendixDropped(est([page("gutters:m1")]), on)).toBeUndefined();
+    expect(appendixDropped(est([page("gutters:materials:m1"), page("gutters:materials:m2"), page("gutters:materials:m3"), page("x")]), on)).toBeUndefined();
+    // #4495: the estimate's appendix is off by default — a full document says nothing of it
+    expect(appendixDropped(est([page("a"), page("b"), page("c"), page("d")]), co())).toBeUndefined();
     expect(appendixDropped(est([page("a"), page("b"), page("c"), page("d")]), co({ v: 1, use: { appendixEstimate: false } }))).toBeUndefined();
   });
 });

@@ -39,6 +39,9 @@ export interface LineSource extends CoreLineSource {
   /** the client price per unit the module wrote, cents */
   priceCents: number;
   name: string;
+  /** #4495: the line's description the module wrote — what the «Materials» appendix used to add (an end cap's «1 left + 1 right», a
+   *  downspout's «3 × 10′ lengths»), in the client's language; none — the module wrote none */
+  description?: string;
   unit: string;
   /** no price: no item in the price list, or its price is broken, or a $0 sample price — price 0 until someone sets it */
   noPrice?: true;
@@ -71,17 +74,19 @@ export const billQty = (q: string, unit: string) => (unit === "ft" ? jobLineQty(
  * The module's lines for the parts of one measurement: one per item (the same item's parts add up — end caps left and
  * right), in section order. `name(p)` — the part's name in the app's language when no item has one; `uid()` — new ids.
  */
-export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string): ModuleLine[] {
-  const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec> }>();
+export function linesFromParts(parts: readonly PartQty[], catalog: readonly CatalogItem[], name: (p: PartQty) => string, uid: () => string, revisionId?: string, measurementId?: string, at?: string, engineVersion?: string, describe?: LineDescribe): ModuleLine[] {
+  const byKey = new Map<string, { part: PartQty; qty: ReturnType<typeof dec>; members: PartQty[] }>();
   for (const p of parts) {
     if (p.use === "purchase") continue; // the supplier order's (stage 2), never the client's price
     const key = matchKey(p);
     const was = byKey.get(key);
-    if (was) was.qty = was.qty.add(p.qty);
-    else byKey.set(key, { part: p, qty: dec(p.qty) });
+    if (was) {
+      was.qty = was.qty.add(p.qty);
+      was.members.push(p);
+    } else byKey.set(key, { part: p, qty: dec(p.qty), members: [p] });
   }
   const rows = [...byKey.entries()].sort(([, a], [, b]) => sectionAt(a.part.section) - sectionAt(b.part.section));
-  return rows.map(([key, { part, qty }]) => {
+  return rows.map(([key, { part, qty, members }]) => {
     // #2227: the item without a colour (the line's variant is the colour) — or, before the transition, the same colour's own
     const { it, variant } = findPriced(catalog, part);
     const quantity = billQty(qty.toString(), part.unit);
@@ -95,9 +100,11 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
     // #2227: an item for every colour — the part's own name, colour included (the client reads «… · White»)
     const lineName = it && !variant && !priceFromOtherDegree(catalog, part) ? it.name : name(part);
     const cost = it ? catalogUnitCost(it) : undefined;
+    const description = describe?.(members, parts) || undefined;
     return {
       id: uid(),
       name: lineName,
+      ...(description ? { description } : {}),
       group: part.kind === "labor" ? "labor" : it?.kind === "service" ? "service" : "material",
       quantity,
       unit: part.unit,
@@ -105,13 +112,16 @@ export function linesFromParts(parts: readonly PartQty[], catalog: readonly Cata
       ...(cost !== undefined ? { unitCostCents: cost } : {}),
       ...(it ? { catalogItemId: it.id } : {}),
       source: {
-        module: "gutters", key, section: part.section, qty: quantity, priceCents, name: lineName, unit: part.unit,
+        module: "gutters", key, section: part.section, qty: quantity, priceCents, name: lineName, ...(description ? { description } : {}), unit: part.unit,
         ...(variant ? { variant } : {}),
         ...(noPrice ? { noPrice: true as const } : {}), ...(it?.placeholder ? { testPrice: true as const } : {}), ...(revisionId ? { revisionId } : {}), ...(measurementId ? { measurementId } : {}), ...(at ? { at } : {}), ...(engineVersion ? { engineVersion } : {}),
       },
     };
   });
 }
+
+/** #4495: a line's description from the parts it adds up (`members`) and the measurement's whole list (`all`: the sticks to buy are there) */
+export type LineDescribe = (members: readonly PartQty[], all: readonly PartQty[]) => string | undefined;
 
 /**
  * The measurement card's «Итого по замеру» (#4133): the estimate's own lines from the same parts (`linesFromParts`), summed by the
@@ -136,8 +146,10 @@ export function handChanges(l: ModuleLine & { source: LineSource }) {
     qty,
     price: l.unitPriceCents !== l.source.priceCents,
     name: l.name !== l.source.name,
-    // what the module never sets: a description, an add-on, another unit or group
-    other: !!l.description || !!l.optional || (l.source.unit !== undefined && l.unit !== l.source.unit),
+    // #4495: the description is the module's when it is the one the module wrote (none written — none there)
+    desc: (l.description ?? "") !== (l.source.description ?? ""),
+    // what the module never sets: an add-on, another unit or group
+    other: !!l.optional || (l.source.unit !== undefined && l.unit !== l.source.unit),
   };
 }
 const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
@@ -248,6 +260,11 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
       // what the module computed now: the base for the next update
       source: (keep ? { ...src, name: l.name, keepName: true } : src) as LineSource,
     };
+    // #4495: the module's description follows the measurement; one a person wrote stays
+    if (!ch.desc) {
+      if (n.description) merged.description = n.description;
+      else delete merged.description;
+    }
     if (!ch.price) {
       // the item's price, cost and link — or none, when the item is gone from the list (review M8a №8)
       if (n.unitCostCents !== undefined) merged.unitCostCents = n.unitCostCents;

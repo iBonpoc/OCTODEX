@@ -2,19 +2,23 @@
  * Client-facing estimate body (shared by the client page and on-site signing):
  * option cards (when > 1, with "Recommended"), lines by group, add-on switches, totals with tax line and deposit.
  */
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { space, component, size } from "@octo/design-tokens";
+import { space, component } from "@octo/design-tokens";
 import { activeLines, ppmToPctText, taxRatePpm, type CustomOption } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDoc";
 import { totalShown } from "./estimate/noPrice";
-import { clientRows } from "./clientLayout";
+import { clientRows, type ClientRow } from "./clientLayout";
+import { lineDetails, lineTitleParts, totalsShown } from "./estimate/lineCard";
 import { DocPagesView } from "./DocPagesView";
 import { StatusChip, Toggle } from "@/ui/controls";
 import { T } from "@/ui/primitives";
-import { Card, Divider, RowView, SectionTitle } from "@/ui/surfaces";
+import { Card, RowView, SectionTitle } from "@/ui/surfaces";
+import { GroupHead, ListGroup } from "@/ui/groupedList";
+import { FoldFact, FoldRow } from "@/ui/foldRow";
 
 export function EstimateView({
   doc,
@@ -57,6 +61,90 @@ export function EstimateView({
   const shown = noPriceMarks?.size ? totalShown({ totalCents: tot.total, noPrice: counted.filter((l) => noPriceMarks.has(l.id)).length, lines: counted.length }) : null;
   const noPriceLine = (l: (typeof act)[number]) => !!noPriceMarks?.has(l.id);
 
+  const once = totalsShown(rows, tot);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const lineCard = (r: Extract<ClientRow, { type: "line" }>) => {
+    const l = act[r.i]!;
+    const np = noPriceLine(l);
+    const { title } = lineTitleParts(l.name);
+    const details = lineDetails(l.name, l.description);
+    // a length in feet as on the drawing — «40′ 5″ × $12.00/ft» (#1733)
+    const qty = `${l.optional ? `${t("portal.addons")} · ` : ""}${np ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`}`;
+    const sum = np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
+    const open = openId === l.id;
+    const aside = l.optional ? (
+      readOnly || !onAddons ? (
+        l.selected ? <StatusChip status="ok" label={t("est.chosen")} /> : null
+      ) : (
+        <Toggle label={l.name} on={!!l.selected} onChange={(on) => onAddons(on ? [...addonIds, l.id] : addonIds.filter((x) => x !== l.id))} />
+      )
+    ) : null;
+    return (
+      <FoldRow
+        key={l.id}
+        testID={`est-client-line-${l.id}`}
+        title={title}
+        qty={qty}
+        detail={details}
+        figure={sum}
+        figureMark={np}
+        figureTestID={np ? `est-client-line-${l.id}-noprice` : undefined}
+        quiet={!!l.optional && !l.selected}
+        open={open}
+        onToggle={() => setOpenId(open ? null : l.id)}
+        hint={t(open ? "estc.close" : "estc.open")}
+        aside={aside}
+      >
+        {details ? <FoldFact label={t("estc.details")} value={details} testID={`est-client-line-${l.id}-details`} /> : null}
+        <FoldFact label={t("estc.qty")} value={shownQtyUnit(l.quantity, l.unit)} />
+        {np ? null : <FoldFact label={t("estc.price")} value={`${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`} />}
+      </FoldRow>
+    );
+  };
+  // the rows in blocks: a title (a kind's or a section's) and its line cards; a subtotal — a fact card
+  const blocks: ReactNode[] = [];
+  let cards: ReactNode[] = [];
+  let depth = 0;
+  const flush = () => {
+    if (!cards.length) return;
+    blocks.push(
+      <View key={`b${blocks.length}`} style={{ paddingLeft: depth ? space[4] : 0 }}>
+        <ListGroup separate>{cards}</ListGroup>
+      </View>,
+    );
+    cards = [];
+  };
+  rows.forEach((r, k) => {
+    if (r.type === "line") {
+      cards.push(lineCard(r));
+      return;
+    }
+    flush();
+    depth = r.type === "section" ? r.depth : 0;
+    if (r.type === "group") {
+      blocks.push(
+        <View key={`g${r.group}`}>
+          <GroupHead title={t(`ue.group.${r.group}` as DictKey)} />
+        </View>,
+      );
+    } else if (r.type === "section" || r.type === "other") {
+      blocks.push(
+        <View key={r.type === "section" ? `s${r.id}` : "other"} testID={r.type === "section" ? `est-client-section-${r.id}` : "est-client-other"} style={{ paddingLeft: r.type === "section" && r.depth ? space[4] : 0 }}>
+          <GroupHead title={r.title} />
+        </View>,
+      );
+    } else if (r.type === "subtotal" && once.subtotals) {
+      blocks.push(
+        <Card key={`t${k}`}>
+          <View testID={`est-client-subtotal-${r.id}`}>
+            <Line label={t("est.client.subtotal", { title: r.title })} v={money(r.cents)} />
+          </View>
+        </Card>,
+      );
+    }
+  });
+  flush();
+
   return (
     <View style={{ gap: space[3] }}>
       {many ? (
@@ -94,76 +182,13 @@ export function EstimateView({
         </>
       ) : null}
 
+      {many ? <T v="heading">{option.name}</T> : null}
+      {/* #4495 (founder 16.12: «каша, не читается… каждая позиция — отдельная карточка», «понятно, что можно нажимать и они раскрываются»):
+          each line its own card (rule 12, ListGroup separate) that opens in place, one at a time (FoldRow, DS §8.3а); a section's or a
+          kind's title over its cards; a section's subtotal a fact card of its own — only when it is not the whole sum (lineCard.ts) */}
+      {blocks}
       <Card>
-        {many ? <T v="heading">{option.name}</T> : null}
-        {/* the lines by section (own words as written, the dictionary's in the client's language) or by kind; an add-on stands in its own
-            place with its switch (no separate block); a section's subtotal counts the chosen add-ons only */}
-        {rows.map((r, k) => {
-            if (r.type === "group") {
-              return (
-                <View key={`g${r.group}`} style={{ gap: space[1] }}>
-                  {k > 0 ? <Divider /> : null}
-                  <T v="caption" tone="mut" w="semibold">
-                    {t(`ue.group.${r.group}` as DictKey)}
-                  </T>
-                </View>
-              );
-            }
-            if (r.type === "section" || r.type === "other") {
-              return (
-                <View key={r.type === "section" ? `s${r.id}` : "other"} testID={r.type === "section" ? `est-client-section-${r.id}` : "est-client-other"} style={{ paddingLeft: r.type === "section" && r.depth ? space[4] : 0 }}>
-                  <T v="caption" tone="mut" w="semibold">
-                    {r.title}
-                  </T>
-                </View>
-              );
-            }
-            if (r.type === "subtotal") {
-              return (
-                <View key={`t${k}`} testID={`est-client-subtotal-${r.id}`} style={{ gap: space[1] }}>
-                  <Line label={t("est.client.subtotal", { title: r.title })} v={money(r.cents)} />
-                  <Divider />
-                </View>
-              );
-            }
-            const l = act[r.i]!;
-            return (
-              <View key={l.id} testID={`est-client-line-${l.id}`}>
-              <RowView style={{ justifyContent: "space-between", alignItems: "flex-start", minHeight: l.optional && !readOnly && onAddons ? size.hitMin : component.rowCompact, paddingLeft: r.depth ? space[4] : 0 }}>
-                <View style={{ flex: 1 }}>
-                  <T v="body">{l.name}</T>
-                  <T v="caption" tone="mut" tabular>
-                    {l.optional ? `${t("portal.addons")} · ` : ""}
-                    {/* a length in feet as on the drawing — «40′ 5″ × $12.00/ft» (#1733) */}
-                    {noPriceLine(l) ? shownQtyUnit(l.quantity, l.unit) : <>{shownQtyUnit(l.quantity, l.unit)} × {money(l.unitPriceCents)}{isFeetUnit(l.unit) ? `/${l.unit}` : ""}</>}
-                  </T>
-                </View>
-                {noPriceLine(l) ? (
-                  <View testID={`est-client-line-${l.id}-noprice`}>
-                    <T v="caption" tone="mut">
-                      {t("est.np.line")}
-                    </T>
-                  </View>
-                ) : (
-                  <T v="body" tabular>
-                    {l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0)}
-                  </T>
-                )}
-                {l.optional ? (
-                  readOnly || !onAddons ? (
-                    l.selected ? <StatusChip status="ok" label={t("est.chosen")} /> : null
-                  ) : (
-                    <Toggle label={l.name} on={!!l.selected} onChange={(on) => onAddons(on ? [...addonIds, l.id] : addonIds.filter((x) => x !== l.id))} />
-                  )
-                ) : null}
-              </RowView>
-              </View>
-            );
-        })}
-        {/* a kind's group (no sections) ended with a divider; a section ends with its subtotal and its own divider */}
-        {rows.at(-1)?.type === "subtotal" || rows.length === 0 ? null : <Divider />}
-
-        {shown?.kind === "noPrice" ? null : <Line label={t("ue.subtotal")} v={money(tot.subtotal)} />}
+        {shown?.kind === "noPrice" || !once.sum ? null : <Line label={t("ue.subtotal")} v={money(tot.subtotal)} />}
         {tot.discount ? <Line label={t("ue.discount")} v={`−${money(tot.discount)}`} /> : null}
         {tot.tax ? <Line label={t("ue.taxLine", { rate: ppmToPctText(taxRatePpm(s.tax)) })} v={money(tot.tax)} /> : null}
         <RowView style={{ justifyContent: "space-between" }}>

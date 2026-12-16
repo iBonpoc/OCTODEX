@@ -9,7 +9,8 @@ import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg
 import { font, print as P, radius, space } from "@octo/design-tokens";
 import { clientPages, diamondPath, fillOf, inkOf, type DocPrim } from "./docPages";
 import { T } from "@/ui/primitives";
-import { Card, RowView } from "@/ui/surfaces";
+import { Card } from "@/ui/surfaces";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useNestedRadius } from "@/ui/nestedRadius";
 import { Collapsible } from "@/ui/collapsible";
 
@@ -61,12 +62,48 @@ export function DocSheet({ sheet, testID }: { sheet: { w: number; h: number; ite
   );
 }
 
+/** #4495 (founder 16.12: the «Materials» table in three narrow columns — «каша»): a table page as cards — a row of one cell is its group's
+ *  title, every other row its own card (rule 12): the name (2 lines), under it the details, the quantity on the right; no wrapping card
+ *  round them (design review #4495: no card in a card) */
+function TablePage({ pg }: { pg: { id: string; title: string; rows?: string[][] } }) {
+  const groups: { title?: string; rows: string[][] }[] = [];
+  for (const r of pg.rows ?? []) {
+    if (r.length === 1) groups.push({ title: r[0], rows: [] });
+    else {
+      if (!groups.length) groups.push({ rows: [] });
+      groups[groups.length - 1]!.rows.push(r);
+    }
+  }
+  return (
+    <View testID={`doc-page-${pg.id}`}>
+      <Collapsible testID={`doc-page-${pg.id}-toggle`} title={pg.title}>
+        <View style={{ gap: space[3] }}>
+          {groups.map((g, i) => (
+            <View key={i} style={{ gap: space[2] }}>
+              {g.title ? (
+                <T v="caption" w="semibold" tone="mut">
+                  {g.title}
+                </T>
+              ) : null}
+              <ListGroup separate>
+                {g.rows.map((r, j) => (
+                  <GroupRow key={j} title={r[0] ?? ""} subtitle={r.length > 2 ? r[1] || undefined : undefined} value={r[r.length - 1]} wrap />
+                ))}
+              </ListGroup>
+            </View>
+          ))}
+        </View>
+      </Collapsible>
+    </View>
+  );
+}
+
 export function DocPagesView({ pages: raw }: { pages: unknown }) {
   const pages = clientPages(raw);
   if (!pages.length) return null;
   return (
     <View style={{ gap: space[3] }}>
-      {pages.map((pg) => (
+      {pages.map((pg) => (pg.rows?.length && !pg.items.length ? <TablePage key={pg.id} pg={pg} /> : (
         <View key={pg.id} testID={`doc-page-${pg.id}`}>
           <Card>
             {/* #4022 (founder 09.12: «не должны быть все страницы чертежа сразу видно… свернуты, и их можно было бы разворачивать»):
@@ -79,28 +116,10 @@ export function DocPagesView({ pages: raw }: { pages: unknown }) {
                 {pg.note}
               </T>
             ) : null}
-            {pg.head?.length ? (
-              <RowView style={{ gap: space[2] }}>
-                {pg.head.map((h, i) => (
-                  <T key={i} v="caption" tone="mut" style={{ flex: 1 }}>
-                    {h}
-                  </T>
-                ))}
-              </RowView>
-            ) : null}
-            {pg.rows?.map((r, i) => (
-              <RowView key={i} style={{ gap: space[2] }}>
-                {r.map((c, j) => (
-                  <T key={j} v="body" style={{ flex: 1 }}>
-                    {c}
-                  </T>
-                ))}
-              </RowView>
-            ))}
             </Collapsible>
           </Card>
         </View>
-      ))}
+      )))}
     </View>
   );
 }

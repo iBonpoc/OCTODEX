@@ -267,9 +267,11 @@ export const extInOf = (p: Pick<PartQty, "why">): number => {
 /** «в т.ч. 4 ft под extension» — feet to the half (the length field's step) */
 export const stickExtText = (t: Tr, inches: number): string => t("mod.gutters.shop.b.stickExt", { ft: Math.round(inches / 6) / 2 });
 
+/** a downspout kind's key without its stick: the sticks to buy and the pipe they make share it (partGroups; the estimate's line, #4495) */
+export const stickKey = (a: Record<string, string>) => JSON.stringify(Object.entries(a).filter(([k]) => k !== "stickIn" && k !== "part").sort());
+
 export function partGroups(t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin"): PartGroup[] {
   // the sticks of each downspout kind: «2 × 10′ lengths» on that kind's row (key — its properties without the stick)
-  const stickKey = (a: Record<string, string>) => JSON.stringify(Object.entries(a).filter(([k]) => k !== "stickIn" && k !== "part").sort());
   const sticks = new Map<string, { n: Dec; stickIn: string; extIn: number }>();
   for (const p of parts) if (p.attrs.stickIn && p.section === "downspouts") {
     const key = stickKey(p.attrs);

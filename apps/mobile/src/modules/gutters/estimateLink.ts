@@ -19,7 +19,7 @@ import { leadEstimatePropertyId } from "@/features/access";
 import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
-import { linesFromParts, resyncLines, type LineSource, type ModuleLine } from "./estimate";
+import { linesFromParts, resyncLines, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
@@ -280,6 +280,8 @@ export interface MakeInput {
   catalog: readonly CatalogItem[];
   /** a part's name in the CLIENT's language (rule 7) — for a part with no item in the price list */
   name: (p: PartQty) => string;
+  /** #4495: a line's description in the CLIENT's language (the end caps' sides, the downspout's sticks); none — the lines have none */
+  describe?: LineDescribe;
   /** the estimate's title when it has no lines to name it */
   fallbackTitle: string;
   /** #4374: the title of a NEW estimate — «Gutters — address» (the job's address, else its name); none — named by its lines. An existing estimate keeps its own */
@@ -372,7 +374,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const row = { ...ownFields(was), status: "ready" as const };
   const undoReady = store.moduleOp(KEY, { kind: K.mSave, payload: { m: row }, apply: (d) => withGutterData(d, putMeasurement({ ...was, status: "ready" })), coalesceKey: was.id, made: [was.id] });
 
-  const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION);
+  const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION, x.describe);
   const withLines = docWithLines(e?.doc, lines, x.m.id, () => newDoc(db.company?.estimate?.depositBps), x.catalog, x.section);
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
@@ -383,7 +385,8 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
     id: estimateId,
     customerId: t.customerId,
     propertyId: t.propertyId,
-    title: e?.title ?? x.title ?? estimateTitle(doc, x.fallbackTitle),
+    // #4495: an estimate named by its lines before (the title `estimateTitle` made of them, no one typed it) takes the module's title
+    title: e?.title && !(x.title && e.doc && e.title === estimateTitle(e.doc, x.fallbackTitle)) ? e.title : x.title ?? estimateTitle(doc, x.fallbackTitle),
     doc,
     ...(t.leadId ? { leadId: t.leadId } : {}),
   });
