@@ -4040,7 +4040,6 @@ export const es: Dict = {
   "mod.gutters.link.leads": "Prospectos",
   "mod.gutters.link.clients": "Clientes",
   "mod.gutters.link.noPlace": "Sin dirección · Agregar dirección",
-  "mod.gutters.link.noPlaceTech": "Sin dirección — la agrega la oficina; puede vincular a un prospecto",
   "mod.gutters.link.newPlace": "Nueva dirección",
   "mod.gutters.link.inLeads": "Encontrado en prospectos · {n}",
   "mod.gutters.link.inClients": "Encontrado en clientes · {n}",
