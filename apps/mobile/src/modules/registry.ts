@@ -91,6 +91,17 @@ export interface ModuleAction {
   subtitleKey?: DictKey;
 }
 
+/** #4451: the line under a row of a choice — the module's own, else the day of its `at` (DS §4.5 «День в строке») in the
+ *  module's words («Изменён пн, 14 дек.»); neither — none, as before. Pure */
+export function pickLine(
+  it: { subtitle?: string; at?: string },
+  atKey: DictKey | undefined,
+  t: (k: DictKey, p?: Record<string, string>) => string,
+  dayWord: (iso: string, mid?: boolean) => string,
+): string | undefined {
+  return it.subtitle ?? (it.at && atKey ? t(atKey, { day: dayWord(it.at, true) }) : undefined);
+}
+
 /** a module's change as the queue carries it (Op "module.op"): what to do and with what */
 export interface ModuleOpIn {
   kind: string;

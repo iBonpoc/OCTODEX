@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import type { DB, Estimate, EstimateDoc } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
-import { placeActions, registerModule } from "../src/modules/registry";
+import { pickLine, placeActions, registerModule } from "../src/modules/registry";
 import gutters from "../src/modules/gutters/module";
 import { measurementsOfEstimate } from "../src/modules/gutters/estimateLink";
 import type { MeasurementRow } from "../src/modules/gutters/canvas/model";
@@ -84,5 +84,19 @@ describe("#4451: the choice of two drawings says which is which — the day it w
     const items = acts(db, est([line("a", "old"), line("b", "new"), line("c", "bad")]))[0]!.pick!.items;
     expect(items.find((x) => x.id === "old")).toEqual({ id: "old", title: expect.any(String), href: "/module/gutters/view?m=old" });
     expect(items.find((x) => x.id === "bad")?.at).toBeUndefined();
+  });
+});
+
+describe("#4451: the core's line under a row of a choice (registry.pickLine, ModulePlaces' sheet)", () => {
+  const t = (k: string, p?: Record<string, string>) => `${k}:${p?.day ?? ""}`;
+  const day = (iso: string, mid?: boolean) => `${mid ? "mid" : "head"} ${iso}`;
+  it("С10: no `at` → the line as before (the module's subtitle, or none) — the client's addresses are untouched", () => {
+    expect(pickLine({ subtitle: "Austin" }, undefined, t as never, day)).toBe("Austin");
+    expect(pickLine({}, undefined, t as never, day)).toBeUndefined();
+    expect(pickLine({}, "mod.gutters.pick.changed", t as never, day)).toBeUndefined();
+  });
+  it("С11: `at` with the module's key → its words around the core's day in the middle of a line", () => {
+    expect(pickLine({ at: "2026-12-14T20:00:00Z" }, "mod.gutters.pick.changed", t as never, day)).toBe("mod.gutters.pick.changed:mid 2026-12-14T20:00:00Z");
+    expect(pickLine({ at: "2026-12-14T20:00:00Z" }, undefined, t as never, day)).toBeUndefined();
   });
 });

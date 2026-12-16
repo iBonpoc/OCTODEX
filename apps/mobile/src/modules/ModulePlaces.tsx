@@ -14,7 +14,7 @@ import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
 import { useDayWord } from "@/features/useDayWord";
-import { placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
+import { pickLine, placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
 import { placeTrade } from "./placeTrade";
 
 /**
@@ -61,7 +61,7 @@ export function useModulePress(actions: readonly (ModuleAction & { module: strin
       >
         {picking?.pick?.items.map((it) => (
           <View key={it.id} testID={`module-${picking.module}-${picking.id}-pick-${it.id}`}>
-            <ListRow title={it.title} subtitle={it.subtitle ?? (it.at && picking.pick?.atKey ? t(picking.pick.atKey, { day: dayWord(it.at, true) }) : undefined)} lines={2} onPress={() => { goAfter.current = it.href; setPicking(null); }} />
+            <ListRow title={it.title} subtitle={pickLine(it, picking.pick?.atKey, t, dayWord)} lines={2} onPress={() => { goAfter.current = it.href; setPicking(null); }} />
           </View>
         ))}
       </Sheet>
