@@ -113,8 +113,14 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
   };
   // not for the tech: no client form for him (as the estimate's sheet), nor an address (the client's card: «＋ адрес» is the office's)
   const mayNewClient = store.role !== "tech";
+  /** a tech (no address for him): to «Заявки» with the search cleared — the leads and «Новая заявка» in sight, never «Найдено в клиентах» back
+   *  here in a circle (code review #4428 №4) */
+  const toLeads = () => {
+    setQ("");
+    setTab("leads");
+  };
   const onClientRow = (x: { c: Customer; places: Property[] }) =>
-    x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : mayNewClient ? () => addPlace(x.c) : () => setTab("leads");
+    x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : mayNewClient ? () => addPlace(x.c) : toLeads;
   // a new lead by its phone (founder: «создать новый лид — можно ввести телефон»); the name is the phone if none
   const phoneOk = phoneKey(phone).length === 10;
   const newLead = () => {

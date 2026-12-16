@@ -8,14 +8,18 @@
  * С4 КОГДА на «Клиентах» ищут имя, которое есть только в заявках ТОГДА «Найдено в заявках · 1» переключает на «Заявки», лид виден.
  * С5 ДАНО клиент с двумя адресами; КОГДА строку нажали ТОГДА шаг адресов страницей окна («‹ Назад» в шапке) и «Новый адрес»;
  *    КОГДА «‹ Назад» ТОГДА снова список клиентов с тем же поиском.
+ * С7 мастер (tech), окно с холста: строка «Нет адреса — добавит офис; можно привязать к заявке»; нажатие — «Заявки» с пустым
+ *    поиском и «Новая заявка» на виду, шторки адреса нет (код-ревью #4428).
  * С6 (без новых пропов — как было) КОГДА адрес добавляют с карточки клиента ТОГДА тост шторки «Объект сохранён» с «Вернуть».
  * By testID (rule 19); waits on what it checks.
  */
 const { skipLength, enableGutters, openView, pressWhenStill, pressUndo } = require("../gutters.cjs");
 const { objCreate } = require("../objectScreen.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 const NOA = "c-e2e-noa";
 const TWO = "c-e2e-two";
+const UMA = "c-e2e-uma";
 const LEAD = "l-e2e-lia";
 
 exports.run = async (h) => {
@@ -35,6 +39,7 @@ exports.run = async (h) => {
   const base = st.db.customers[0];
   const clean = { people: undefined, phone: "", email: undefined, mergedInto: undefined, archivedAt: undefined };
   st.db.customers.push({ ...base, ...clean, id: NOA, number: "CLT-4428", name: "Noa Eave" });
+  st.db.customers.push({ ...base, ...clean, id: UMA, number: "CLT-4430", name: "Uma Noaddr" });
   st.db.customers.push({ ...base, ...clean, id: TWO, number: "CLT-4429", name: "Tia Twohouse" });
   st.db.properties.push({ ...st.db.properties[0], id: "p-e2e-two-a", customerId: TWO, address: "1 Twin Rd" });
   st.db.properties.push({ ...st.db.properties[0], id: "p-e2e-two-b", customerId: TWO, address: "2 Twin Rd" });
@@ -75,7 +80,7 @@ exports.run = async (h) => {
   const street = () => p.getByPlaceholder("Улица и дом", { exact: true }).locator("visible=true").first();
   await street().waitFor({ timeout: 5000 });
   h.expect(!(await shown("link-sheet")), "С2: one sheet at a time — the link sheet is gone");
-  await p.keyboard.press("Escape");
+  await pressEscUntilClosed(p, street()); // an Esc in the sheet's first frames is lost (CHECKS §9)
   await tid("link-sheet").waitFor({ timeout: 5000 });
   h.expect((await tid("link-search").locator("input").inputValue()) === "Noa", "С2: back in the link sheet, the search kept");
   const m0 = await mOf(m);
@@ -126,12 +131,29 @@ exports.run = async (h) => {
   h.expect((await tid("link-search").locator("input").inputValue()) === "Twohouse", "С5: «‹ Назад» — the clients, the search kept");
 
   // С6: the address form opened elsewhere (no onSaved) says it itself, as before
-  await p.keyboard.press("Escape");
-  await tid("link-sheet").waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+  await pressEscUntilClosed(p, tid("link-sheet"));
   await h.go(`/client/${NOA}`);
   await objCreate(p, "client-screen", "client-create-property");
   await h.sheet().getByPlaceholder("Улица и дом", { exact: true }).fill("6 Card St");
   await p.getByRole("button", { name: "Сохранить" }).locator("visible=true").last().click();
   await p.getByTestId("toast").locator("visible=true").filter({ hasText: "Объект сохранён" }).first().waitFor({ timeout: 5000 });
   h.expect((await p.getByTestId("toast").locator("visible=true").filter({ hasText: "Объект сохранён" }).first().getByTestId("toast-undo").count()) === 1, "С6: the card's form says «Объект сохранён» with «Вернуть», as before");
+
+  // С7: a tech, the sheet from the canvas (no onLinked): no address form for him — the way to «Заявки»
+  await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
+  await h.go(`/module/gutters/draw?m=${encodeURIComponent(m)}`);
+  await tid("draw-to-lead").waitFor({ timeout: 8000 });
+  await tid("draw-to-lead").getByRole("button").click();
+  await tid("link-sheet").waitFor({ timeout: 5000 });
+  await tid("link-tabs").getByRole("tab").nth(1).click();
+  await search("Uma");
+  const uma = () => tid(`link-client-${UMA}`);
+  await uma().waitFor({ timeout: 3000 });
+  h.expect(/добавит офис/.test(await uma().innerText()), "С7: the tech is told the office adds it");
+  h.expect(!(await shown("link-client-new")), "С7: no «Новый клиент» for the tech");
+  await uma().getByRole("button").click();
+  await tid("link-new").waitFor({ timeout: 3000 });
+  h.expect((await tid("link-search").locator("input").inputValue()) === "", "С7: on «Заявки», the search cleared");
+  h.expect((await p.getByPlaceholder("Улица и дом", { exact: true }).locator("visible=true").count()) === 0, "С7: no address form for the tech");
+  await h.shot("tech");
 };

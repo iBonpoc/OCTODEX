@@ -273,12 +273,13 @@ export function linkChoices(db: Pick<DB, "leads" | "customers" | "properties">, 
   const s = q.trim().toLowerCase();
   // #4428 (crm review): a phone is found by its digits from 3 on, as the app's pickers (a tech at the house types what he sees)
   const digits = s.replace(/\D/g, "");
-  const byPhone = (...ps: (string | undefined)[]) => digits.length >= 3 && digits.length * 2 >= s.replace(/\s/g, "").length && ps.some((p) => (p ?? "").replace(/\D/g, "").includes(digits));
+  // only a query of a phone's characters (code review #4428: «123 Elm» is an address, not a phone)
+  const byPhone = (...ps: (string | undefined)[]) => digits.length >= 3 && /^[\d\s()+\-.]+$/.test(s) && ps.some((p) => (p ?? "").replace(/\D/g, "").includes(digits));
   const hit = (...xs: (string | undefined)[]) => !s || xs.some((x) => x?.toLowerCase().includes(s));
   const placesOf = (id: string) => db.properties.filter((p) => p.customerId === id);
   const allLeads = db.leads.filter((l) => l.status !== "won" && l.status !== "lost" && l.status !== "declined" && (hit(l.name, l.address) || byPhone(l.phone)));
-  // #4428: a client by a name, a phone or an address of his (a tech at the house types the street)
-  const allClients = db.customers.filter((c) => hit(c.name) || byPhone(c.phone) || placesOf(c.id).some((p) => hit(p.address, p.city)));
+  // #4428: a client by a name, a phone or an address of his (a tech at the house types the street); a merged one is not offered
+  const allClients = db.customers.filter((c) => !c.mergedIntoId).filter((c) => hit(c.name) || byPhone(c.phone) || placesOf(c.id).some((p) => hit(p.address, p.city)));
   return {
     leads: allLeads.slice(0, max),
     clients: allClients.slice(0, max).map((c) => ({ c, places: placesOf(c.id) })),

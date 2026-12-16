@@ -56,6 +56,9 @@ describe("linkChoices («Привязать замер»)", () => {
     expect(linkChoices(b, "201-33").clients.map((x) => x.c.id)).toEqual(["c1"]);
     expect(linkChoices(b, "201-33").leads.map((x) => x.id)).toEqual(["l1"]);
     expect(linkChoices(b, "20").clients).toEqual([]); // two digits — not a phone yet
+    expect(linkChoices(b, "201 Elm").clients).toEqual([]); // a house number and a street — not a phone (code review #4428)
+    const gone = { ...(b as object), customers: [{ id: "c3", name: "Ann Lee", mergedIntoId: "c9" }] } as never;
+    expect(linkChoices(gone, "ann").clients).toEqual([]); // a merged client is not offered
     expect(linkChoices(b, "oak")).toMatchObject({ leadsN: 1, clientsN: 0 });
     expect(linkChoices(b, "", 1)).toMatchObject({ clientsN: 2 });
   });
