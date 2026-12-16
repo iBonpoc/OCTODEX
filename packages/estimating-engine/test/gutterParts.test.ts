@@ -241,13 +241,14 @@ describe("sizing (spec П4, worked example 1,800 sq ft, 6/12, Los Angeles)", () 
 const one = (r: Partial<MeasuredRun>, d: Partial<MeasuredDownspout>[] = [], over?: Parameters<typeof computeGutterParts>[1]) =>
   computeGutterParts({ runs: [run({ id: "1", lengthIn: 480, ...r })], corners: [], downspouts: d.map((x, i) => ds({ id: `d${i}`, runId: "1", ...x })) }, over);
 
-describe("П18: stock — material, gauge, finish; coil blank", () => {
-  it("gauge is its own key segment and attribute; the coil line carries the blank width", () => {
+describe("П18: stock — material, gauge, finish; no coil blank (#4479)", () => {
+  it("gauge is its own key segment and attribute; the coil line carries no blank width", () => {
     const { parts } = one({ material: "aluminum", gauge: ".032", finish: "painted" });
     expect(q(parts, "gutter.k.6.aluminum.032.white")).toBe("40");
     const coil = parts.find((p) => p.key === "coil.k.6.aluminum.032.white")!;
     expect(coil.qty).toBe("50"); // 40 ft + 10 ft
-    expect(coil.attrs).toMatchObject({ gauge: ".032", finish: "painted", blankIn: "15", buy: "coil" });
+    expect(coil.attrs).toMatchObject({ gauge: ".032", finish: "painted", buy: "coil" });
+    expect("blankIn" in coil.attrs).toBe(false);
   });
   it(".027 and .032 of one color are two coil lines", () => {
     const { parts } = computeGutterParts({
@@ -259,31 +260,19 @@ describe("П18: stock — material, gauge, finish; coil blank", () => {
     expect(q(parts, "coil.k.6.aluminum.027.white")).toBe("30");
     expect(q(parts, "coil.k.6.aluminum.032.white")).toBe("30");
   });
-  it("5 in K coil is 11 7/8 wide; half round has no blank by default", () => {
-    expect(one({ size: "5" }).parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBe("11.875");
-    expect(one({ profile: "half_round" }).parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBeUndefined();
+  // #4479 (founder 16.12, #4411: «Пусть поставщик с этим разбирается»): the coil carries no blank width and nothing is said of one
+  it("#4479: no coil line carries a blank width — K 4/5/6, half round; nothing is advised of it", () => {
+    for (const r of [{ size: "4" }, { size: "5" }, {}, { profile: "half_round" as const }]) {
+      const out = one(r);
+      const coil = out.parts.find((p) => p.key.startsWith("coil."))!;
+      expect(coil.attrs.buy).toBe("coil");
+      expect("blankIn" in coil.attrs).toBe(false);
+      expect(out.advice.some((a) => (a.code as string) === "coil_blank_missing")).toBe(false);
+    }
   });
-  // #4406: a pair without a width is said, never a number nor a silent rule
-  it("#4406: K 4 in has no blank — the coil line has no width and the advice names the pair once", () => {
-    const r = computeGutterParts({ runs: [run({ id: "1", lengthIn: 240, size: "4" }), run({ id: "2", lengthIn: 240, size: "4", color: "brown" })], corners: [], downspouts: [] });
-    const coils = r.parts.filter((p) => p.key.startsWith("coil."));
-    expect(coils).toHaveLength(2);
-    for (const c of coils) expect(c.attrs.blankIn).toBeUndefined();
-    expect(r.advice.filter((a) => a.code === "coil_blank_missing")).toEqual([{ code: "coil_blank_missing", profile: "k", size: "4" }]);
-  });
-  it("#4406: K 5 and 6 have their width — no advice; half round 6 — the advice", () => {
-    expect(one({ size: "5" }).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
-    expect(one({}).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
-    expect(one({ profile: "half_round" }).advice).toContainEqual({ code: "coil_blank_missing", profile: "half_round", size: "6" });
-  });
-  it("#4406: the company's width wins; a blank or broken field is no width", () => {
-    const own = one({ size: "4" }, [], { coilBlankIn: { "k.4": " 9.5 " } });
-    expect(own.parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBe("9.5");
-    expect(own.advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
-    for (const bad of ["", "0", "abc", "-3"]) expect(one({ size: "4" }, [], { coilBlankIn: { "k.4": bad } }).advice).toContainEqual({ code: "coil_blank_missing", profile: "k", size: "4" });
-  });
-  it("#4406: sections (not seamless) take no blank — no advice", () => {
-    expect(one({ size: "4" }, [], { seamless: false }).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+  it("#4479: a width a company saved before (`coilBlankIn`) is no longer read", () => {
+    const own = one({ size: "4" }, [], { coilBlankIn: { "k.4": "9.5" } } as never);
+    expect("blankIn" in own.parts.find((p) => p.key.startsWith("coil."))!.attrs).toBe(false);
   });
 });
 

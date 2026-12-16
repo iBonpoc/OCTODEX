@@ -62,7 +62,7 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
     let note: string | undefined;
     if (head === "coil" || head === "section") {
       // the estimate's gutter item: the stock's properties without the buying ones
-      const { buy: _b, blankIn: _w, lengthIn: secIn, ...attrs } = p.attrs;
+      const { buy: _b, lengthIn: secIn, ...attrs } = p.attrs;
       lookup = { ...p, key: `gutter.${p.key.slice(head.length + 1)}`, unit: "ft", attrs };
       const runs = m.runs.filter((r) => sameStock(r, p.attrs)).map((r) => len(r.lengthIn));
       const b = p.coilBreakdown;

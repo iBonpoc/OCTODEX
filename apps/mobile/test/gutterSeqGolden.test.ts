@@ -3,8 +3,8 @@
  * reasons, advice) of existing drawings do not change. Frozen by main 16ce9ea + #4231 (bb071e8) before the ordinal — `fixtures/gutterSeqMain.json`.
  * Each drawing: the rows as written before (no seq) → the same; numbered on this phone → the same; numbered, read back in the server's
  * order (by id) → the same.
- * #4406: the one advice added since — `coil_blank_missing` of a pair without a blank width (no part or quantity changes); было | стало:
- * «mixed» — + half_round 6 (its coil had no width before either, silently); the others — none.
+ * #4479 (founder 16.12, #4411): the coil line carries no blank width — the frozen output lost its 5 `blankIn` attributes (no part,
+ * quantity, reason or advice changes); #4406's `coil_blank_missing` is gone with it.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -20,13 +20,10 @@ import { SEQ_GOLDEN } from "./gutterSeqGoldenInputs";
 
 const frozen = JSON.parse(readFileSync(new URL("./fixtures/gutterSeqMain.json", import.meta.url), "utf8")) as { out: Record<string, unknown> };
 const json = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
-const BLANK_MISSING: Record<string, unknown[]> = { mixed: [{ code: "coil_blank_missing", profile: "half_round", size: "6" }] };
-let blankSeen: unknown[] = [];
 const outOf = (d: Drawing) => {
   const n = partNos(d);
   const out = json(computeGutterParts(toMeasurement(d, { method: readRules({}).corner }), toRulesOverride(OLD)));
-  blankSeen = out.advice.filter((a) => a.code === "coil_blank_missing");
-  return { nos: { run: [...n.run], ds: [...n.ds], outlet: [...n.outlet] }, parts: { ...out, advice: out.advice.filter((a) => a.code !== "coil_blank_missing") } };
+  return { nos: { run: [...n.run], ds: [...n.ds], outlet: [...n.outlet] }, parts: out };
 };
 const byId = (rows: readonly ElementRow[]) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
 
@@ -37,7 +34,6 @@ describe("unit:gutterSeqGolden — no number and no estimate of an existing draw
     it(`${name}: an old drawing (no seq) — the numbers and the engine's output to the letter`, () => {
       expect(old.every((r) => !("seq" in r.attrs))).toBe(true);
       expect(outOf(fromElements(old))).toEqual(frozen.out[name]);
-      expect(blankSeen).toEqual(BLANK_MISSING[name] ?? []);
     });
     it(`${name}: numbered on this phone — the same`, () => {
       expect(outOf(numberMissing(fromElements(old)))).toEqual(frozen.out[name]);
