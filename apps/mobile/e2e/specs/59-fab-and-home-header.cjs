@@ -2,7 +2,7 @@
  * Wave 2c-1 of the app shell (docs/specs/13 v2 §2.2, §2.4, §2.5, §3.14; 13а §9), DS §12.11 (BUILD-SPEC «Решения по
  * умолчанию»): «＋» is a circle in the header on every width and every screen — nothing floats; it opens a menu of its
  * items (`menu-items`, each by testID — rule 19).
- * - only what works: Главная — Лид · Клиент · Смета · Расход · Работа (tech: Лид · Расход); every «＋» is a neutral circle;
+ * - only what works: Главная — Лид · Клиент · Смета · Расход · Работа (tech: Лид · Клиент · Расход, #4503); every «＋» is a neutral circle;
  * - Plan: planners — Записать в план · Событие · Выходной; the technician has no «＋» on Plan (on Clients — the list's «Новый клиент», #4503);
  * - Client: «＋» → «Создать смету» first, then «Работа без сметы», tied to the client (#1094, S17); Job: «＋» → «Добавить
  *   выезд» to this job, «Создать смету» for its client; tech visit: Фото · Лид · Расход;
@@ -147,7 +147,7 @@ exports.run = async (h) => {
     await pressEscUntilClosed(p);
   }
 
-  // the technician: no «＋» on Plan; on Clients — «Новый клиент» (#4503, founder 16.12); Главная — Лид · Расход; his visit — Фото · Лид · Расход
+  // the technician: no «＋» on Plan; on Clients — «Новый клиент» (#4503, founder 16.12); Главная — Лид · Клиент · Расход; his visit — Фото · Лид · Расход
   await setRole(h, "tech");
   await h.go("/plan");
   await vis("screen-head").first().waitFor({ timeout: 5000 });
@@ -159,7 +159,7 @@ exports.run = async (h) => {
   await vis("visits-create").first().waitFor({ timeout: 5000 });
   h.expect((await vis("home-bell").count()) === 0, "tech: no bell (client and money notices are the office's)");
   await openMenu("visits-create");
-  h.expect((await has("fab-lead", "fab-expense")) && (await lacks("fab-client", "fab-estimate", "fab-job")), "tech Главная «＋»: Лид · Расход");
+  h.expect((await has("fab-lead", "fab-client", "fab-expense")) && (await lacks("fab-estimate", "fab-job")), "tech Главная «＋»: Лид · Клиент · Расход (#4503)");
   await pressEscUntilClosed(p);
   const tdb = await h.db();
   const mine = tdb.visits.find((v) => v.kind !== "inspection" && ((v.assigneeIds ?? []).includes(tdb.me) || v.techId === tdb.me));

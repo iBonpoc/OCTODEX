@@ -343,3 +343,24 @@ describe("unit:outboxDeps — «Доп. работы» (#3131, spec 82 §4.4)", 
     expect(dependentsOf(items, me, "a").map((o) => o.id)).toEqual(["b"]);
   });
 });
+
+describe("unit:outboxDeps — #4503 в: a measurement linked to a client the tech made offline", () => {
+  // the queue in the order LinkSheet writes it: the client, its address, then the measurement's link to that address
+  const cust = () => item({ k: "customer.create", customer: { id: u(41), name: "Tia Tech" } });
+  const prop = () => item({ k: "property.save", property: { id: u(42), customerId: u(41), address: "4503 Tech Ave" }, isNew: true });
+  const link = () => item({ k: "module.op", module: "gutters", kind: "m.save", payload: { m: { id: u(43), propertyId: u(42), leadId: null } }, coalesceKey: u(43), made: [u(43)] });
+  it("in order: the client first, the link never before its address", () => {
+    const q = [cust(), prop(), link()];
+    expect(nextToSend(q, me, none, Date.now())?.id).toBe(q[0]!.id);
+    expect(nextToSend(q.slice(1), me, none, Date.now())?.id).toBe(q[1]!.id);
+  });
+  it("the client is held (a server error): the address and the link wait for it — the link is not sent alone", () => {
+    const q = [cust(), prop(), link()];
+    expect(nextToSend(q, me, heldIs(q[0]!), Date.now())).toBeNull();
+  });
+  it("the address is held: the link waits for it", () => {
+    const q = [prop(), link()];
+    expect(nextToSend(q, me, heldIs(q[0]!), Date.now())).toBeNull();
+    expect(mayPass(q[1]!.op)).toBe(false);
+  });
+});

@@ -250,7 +250,8 @@ const FAB_LOOK: Record<FabId, { label: DictKey; icon: IconKey; hint?: DictKey }>
 };
 
 const lead: FabDef = { id: "lead", href: () => "/lead/new" };
-const client: FabDef = { id: "client", roles: OFFICE, href: () => "/client/edit" };
+// #4503 (founder 16.12, #4440): the technician adds a client too (add_customer) — every role
+const client: FabDef = { id: "client", href: () => "/client/edit" };
 // «Новая работа» one form (S17): tied to the screen's client and property when it has them; not the technician
 const job: FabDef = { id: "job", roles: OFFICE, href: (c) => `/job/new${q({ customerId: c.customerId, propertyId: c.propertyId })}` };
 const expense = (roles?: readonly Role[]): FabDef => ({ id: "expense", roles, href: () => "/expense/new" });

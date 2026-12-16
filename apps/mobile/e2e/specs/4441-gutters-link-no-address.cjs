@@ -8,8 +8,8 @@
  * С4 КОГДА на «Клиентах» ищут имя, которое есть только в заявках ТОГДА «Найдено в заявках · 1» переключает на «Заявки», лид виден.
  * С5 ДАНО клиент с двумя адресами; КОГДА строку нажали ТОГДА шаг адресов страницей окна («‹ Назад» в шапке) и «Новый адрес»;
  *    КОГДА «‹ Назад» ТОГДА снова список клиентов с тем же поиском.
- * С7 мастер (tech), окно с холста: строка «Нет адреса — добавит офис; можно привязать к заявке»; нажатие — «Заявки» с пустым
- *    поиском и «Новая заявка» на виду, шторки адреса нет (код-ревью #4428).
+ * С7 (#4503 в) мастер (tech), окно с холста: как у офиса — «Нет адреса · Добавить адрес», «Новый клиент» есть; нажатие —
+ *    форма адреса; «Сохранить» — замер привязан к новому адресу.
  * С6 (без новых пропов — как было) КОГДА адрес добавляют с карточки клиента ТОГДА тост шторки «Объект сохранён» с «Вернуть».
  * By testID (rule 19); waits on what it checks.
  */
@@ -139,7 +139,7 @@ exports.run = async (h) => {
   await p.getByTestId("toast").locator("visible=true").filter({ hasText: "Объект сохранён" }).first().waitFor({ timeout: 5000 });
   h.expect((await p.getByTestId("toast").locator("visible=true").filter({ hasText: "Объект сохранён" }).first().getByTestId("toast-undo").count()) === 1, "С6: the card's form says «Объект сохранён» with «Вернуть», as before");
 
-  // С7: a tech, the sheet from the canvas (no onLinked): no address form for him — the way to «Заявки»
+  // С7 (#4503 в, founder 16.12): a tech, the sheet from the canvas — he adds the address himself, the measurement is linked to it
   await h.seed("octo.role.v1", "tech");
   await h.go(`/module/gutters/draw?m=${encodeURIComponent(m)}`);
   await tid("draw-to-lead").waitFor({ timeout: 8000 });
@@ -149,11 +149,18 @@ exports.run = async (h) => {
   await search("Uma");
   const uma = () => tid(`link-client-${UMA}`);
   await uma().waitFor({ timeout: 3000 });
-  h.expect(/добавит офис/.test(await uma().innerText()), "С7: the tech is told the office adds it");
-  h.expect(!(await shown("link-client-new")), "С7: no «Новый клиент» for the tech");
+  h.expect(/Добавить адрес/.test(await uma().innerText()), "С7: the tech sees «Нет адреса · Добавить адрес», as the office");
+  h.expect(await shown("link-client-new"), "С7: «Новый клиент» for the tech too");
   await uma().getByRole("button").click();
-  await tid("link-new").waitFor({ timeout: 3000 });
-  h.expect((await tid("link-search").locator("input").inputValue()) === "", "С7: on «Заявки», the search cleared");
-  h.expect((await p.getByPlaceholder("Улица и дом", { exact: true }).locator("visible=true").count()) === 0, "С7: no address form for the tech");
+  await street().waitFor({ timeout: 5000 });
+  await street().fill("4503 Tech St");
+  await p.getByRole("button", { name: "Сохранить" }).locator("visible=true").last().click();
+  await p.waitForFunction(([k, id, c]) => {
+    const s = JSON.parse(localStorage.getItem(k) || "null")?.db;
+    const mm = (s?.moduleData?.gutters?.measurements || []).find((x) => x.id === id);
+    const pr = (s?.properties || []).find((x) => x.customerId === c && x.address === "4503 Tech St");
+    return !!(mm && pr && mm.propertyId === pr.id);
+  }, [KEY, m, UMA], { timeout: 8000 });
+  h.expect(true, "С7: the tech added the address — the measurement is linked to it");
   await h.shot("tech");
 };

@@ -111,16 +111,9 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     close();
     router.push(`/client/edit?for=${encodeURIComponent(linkHandoffKey(measurementId))}${typed ? `&name=${encodeURIComponent(typed)}` : ""}`);
   };
-  // not for the tech: no client form for him (as the estimate's sheet), nor an address (the client's card: «＋ адрес» is the office's)
-  const mayNewClient = store.role !== "tech";
-  /** a tech (no address for him): to «Заявки» with the search cleared — the leads and «Новая заявка» in sight, never «Найдено в клиентах» back
-   *  here in a circle (code review #4428 №4) */
-  const toLeads = () => {
-    setQ("");
-    setTab("leads");
-  };
+  // #4503 в (founder 16.12): the tech too adds a client and an address right here (the base takes them: add_customer / add_property, #4511)
   const onClientRow = (x: { c: Customer; places: Property[] }) =>
-    x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : mayNewClient ? () => addPlace(x.c) : toLeads;
+    x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : () => addPlace(x.c);
   // a new lead by its phone (founder: «создать новый лид — можно ввести телефон»); the name is the phone if none
   const phoneOk = phoneKey(phone).length === 10;
   const newLead = () => {
@@ -153,11 +146,9 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
               </View>
             ))}
             {/* #4428 (crm review Ж3): the measurement is at a third address of his — a new one right here (the office) */}
-            {mayNewClient ? (
-              <View testID="link-place-new">
-                <ListRow title={t("mod.gutters.link.newPlace")} left={<Icon name="pin" />} onPress={() => { const c = client.c; setClient(null); addPlace(c); }} />
-              </View>
-            ) : null}
+            <View testID="link-place-new">
+              <ListRow title={t("mod.gutters.link.newPlace")} left={<Icon name="pin" />} onPress={() => { const c = client.c; setClient(null); addPlace(c); }} />
+            </View>
           </View>
         ) : (
           <>
@@ -186,17 +177,15 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
               <>
                 {/* #4428 (design review №9): what the search finds on «Заявки» stands over «＋ Новый клиент» — no client made twice */}
                 {!clients.length ? <NoneFound q={q} n={leadsN} other="inLeads" onOther={() => setTab("leads")} testID="link-clients-none" /> : null}
-                {mayNewClient ? (
-                  <View testID="link-client-new">
-                    <ListRow title={q.trim() ? t("pick.newClientQ", { q: q.trim() }) : t("clients.new")} left={<Icon name="users" />} onPress={newClient} />
-                  </View>
-                ) : null}
+                <View testID="link-client-new">
+                  <ListRow title={q.trim() ? t("pick.newClientQ", { q: q.trim() }) : t("clients.new")} left={<Icon name="users" />} onPress={newClient} />
+                </View>
                 {clients.map((x) => (
                   <View key={x.c.id} testID={`link-client-${x.c.id}`}>
                     <ListRow
                       title={x.c.name}
-                      // #4428: no address — what to do and the way there (rule 33): the office adds it here, a tech links to a lead
-                      subtitle={x.places.length ? x.places.map(propertyTitle).join(" · ") : t(mayNewClient ? "mod.gutters.link.noPlace" : "mod.gutters.link.noPlaceTech")}
+                      // #4428: no address — what to do and the way there (rule 33): add it here (#4503: the tech too)
+                      subtitle={x.places.length ? x.places.map(propertyTitle).join(" · ") : t("mod.gutters.link.noPlace")}
                       lines={x.places.length ? undefined : 2}
                       left={<Icon name="user" />}
                       onPress={onClientRow(x)}
