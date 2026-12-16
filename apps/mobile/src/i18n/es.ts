@@ -801,6 +801,7 @@ export const es: Dict = {
   "ue.taxWhole": "Aplicar a todo el importe…",
   "ue.taxPartialShort": "parte de las partidas",
   "ue.taxPartial": "Impuesto solo en parte de las partidas (ajuste antiguo)",
+  "ue.taxOffToast": "Impuesto desactivado",
   "ue.deposit": "Depósito",
   "ue.depositPct": "Porcentaje",
   "ue.depositUsd": "Monto",

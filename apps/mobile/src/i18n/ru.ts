@@ -800,6 +800,7 @@ export const ru = {
   "ue.taxWhole": "Считать на всю сумму…",
   "ue.taxPartialShort": "часть позиций",
   "ue.taxPartial": "Налог только на часть позиций (старая настройка)",
+  "ue.taxOffToast": "Налог выключен",
   "ue.deposit": "Депозит",
   "ue.depositPct": "Процент",
   "ue.depositUsd": "Сумма",
