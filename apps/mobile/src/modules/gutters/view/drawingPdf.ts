@@ -1,7 +1,7 @@
 /**
  * «Чертёж в PDF» (founder 09.11, #509; spec 33 П20.25 п.4): two documents of a measurement from «Просмотр замера».
  * - for the client: the drawing and the gutters with their lengths, storey, profile and colour — no prices, no cut,
- *   in the CLIENT's language (rule 7: tFor(clientLangOf));
+ *   in the CLIENT's language (rule 7: tFor(clientLangOf)); at the end the specification (#4333, view/pdfSpec.ts);
  * - for the crew: the drawing, every gutter along the wall and along the face, the corners' cut, the downspouts'
  *   fittings and the parts with their quantities — in the app's language (the company's own people).
  * The drawing is the sheet «как на бумаге» (#739, view/blueprint.ts) — the same one «Просмотр замера» shows — drawn by
@@ -16,6 +16,7 @@ import { blueprint } from "./blueprint";
 import { sheetSvg } from "@/features/docPages";
 import { dsLine, PART_WORDS, partQty, partView, sizeText } from "../prices";
 import { bottomsText, dsNumbers, dsTotals, partGroups, type MeasureSpec } from "./spec";
+import { pdfSpecRows } from "./pdfSpec";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 
@@ -99,9 +100,18 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
         )
         .join("")}</table>`
     : "";
+  // #4333 (founder 13.12): the client's document ends with the specification — what goes on the house, no prices (the crew's has
+  // its full parts list above)
+  const specRows = crew ? [] : pdfSpecRows(t, spec, fmt);
+  const specTable = specRows.length
+    ? `<h2>${esc(t("mod.gutters.pdf.spec"))}</h2><table>${specRows
+        // one line a row, the group named once in its first column (#2416: 15–20 gutters still on 1–2 pages)
+        .map((r, i) => `<tr><td>${i === 0 || specRows[i - 1]!.group !== r.group ? `<b>${esc(t(`mod.gutters.pdf.specG.${r.group}` as DictKey))}</b>` : ""}</td><td>${esc([r.title, ...r.props].join(" · "))}</td><td class="r">${esc(r.qty)}</td></tr>`)
+        .join("")}</table>`
+    : "";
   const title = t(crew ? "mod.gutters.pdf.titleCrew" : "mod.gutters.pdf.title");
   const meta = [`${t("mod.gutters.pdf.date")}: ${x.date}`, x.who, x.address].filter(Boolean) as string[];
-  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${outlets}${partsTable}`;
+  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${outlets}${partsTable}${specTable}`;
   return docPage({ title, meta, footer: [title, x.company.name].filter(Boolean).join(" · "), company: x.company, body, opts: x.opts });
 }
 

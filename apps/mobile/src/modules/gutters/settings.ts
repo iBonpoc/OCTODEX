@@ -21,6 +21,7 @@ import {
 } from "@octo/estimating-engine";
 import { moduleUsable, type ModuleAccess } from "@/modules/registry";
 import { isLenFormat, type LenFormat } from "./canvas/format";
+import { readBlanks } from "./coilBlank";
 import { COLORS, DEFAULT_SIZE, DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, wallValue, WALLS, type Wall } from "./canvas/attrs";
 
 export type DsShape = (typeof DS_SHAPES)[number];
@@ -425,6 +426,8 @@ export interface Rules {
   /** #4305: a splash guard is made of the coil (its stock goes into the supplier's coil) — else bought ready; the client's estimate line is the same */
   splashCoil: boolean;
   splashCoilIn: number;
+  /** #4406: the company's coil blank widths by «profile.size», inches as text (the engine's own K 5″ / 6″ stay unless written) */
+  coilBlankIn: Record<string, string>;
 }
 export interface Use {
   joints: Record<JointKind, { rivets: number; sealant: number }>;
@@ -498,6 +501,7 @@ export function readRules(raw: unknown): Rules {
     // #4305: «из катушки» by default (the founder's way); a company that buys them ready switches it off
     splashCoil: bool(r.splashCoil, true),
     splashCoilIn: num(r.splashCoilIn, RULE_NUMS.splashCoilIn),
+    coilBlankIn: readBlanks(r.coilBlankIn),
   };
 }
 
@@ -576,6 +580,8 @@ export function toRulesOverride(raw: unknown): GutterRulesOverride {
     seamless: r.seamless,
     // #4305: the engine adds it to the coil of the gutter a splash guard stands on (purchase only); bought ready — 0
     splashCoilIn: r.splashCoil ? r.splashCoilIn : 0,
+    // #4406: the widths the company wrote; a pair with none — the engine says `coil_blank_missing`
+    coilBlankIn: { ...r.coilBlankIn },
     joints: Object.fromEntries(JOINT_KINDS.map((k) => [k, u.joints[k]])),
     jointsPerSealantTube: u.pointsPerTube,
     solderPointsPerLb: u.solderPointsPerLb,

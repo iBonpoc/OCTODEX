@@ -41,7 +41,8 @@ describe("unit:gutterEstimatePage — the drawing in the estimate", () => {
   it("in the client's language (rule 7): a Spanish client gets Spanish words", () => {
     const p = withMeasurementPage(newDoc(), "m1", page("es")).pages![0]!;
     expect(p.title).toBe(tFor("es")("mod.gutters.pdf.title"));
-    expect(p.items.some((x) => x.t === "x" && /^Escala/.test(x.s))).toBe(true);
+    // #4333: no scale bar on the sheet — the words of the page are the client's all the same (the title above)
+    expect(p.items.some((x) => x.t === "x" && /^(Escala|Scale|Масштаб)/.test(x.s))).toBe(false);
   });
   it("no money and no notes of the company on the page (security-check #727 №7): only the drawing's words", () => {
     const p = page("en");
