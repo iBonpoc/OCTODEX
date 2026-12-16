@@ -102,7 +102,8 @@ export function pickLine(
   return it.subtitle ?? (it.at && atKey ? t(atKey, { day: dayWord(it.at, true) }) : undefined);
 }
 
-/** #4471: a lead's step a module gives (`ModuleDef.leadStep`): make the estimate of its thing, or update the one made of it */
+/** #4471: a lead's step a module gives (`ModuleDef.leadStep`): make the estimate of its thing, or update the one made of it. Only these
+ *  two — the step after them («Отправить смету») stays the core's (`leadStepOf`); a module never gives it */
 export interface ModuleLeadStep {
   kind: "make" | "update";
   labelKey: DictKey;
