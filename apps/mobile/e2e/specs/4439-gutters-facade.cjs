@@ -1,5 +1,5 @@
 /**
- * e2e — «Сторона дома» of a gutter (#4419, founder 13.12 on #4327: the drawing's parts are the house's sides). Every view.
+ * e2e 4439 — «Сторона дома» of a gutter (#4419, founder 13.12 on #4327: the drawing's parts are the house's sides). Every view.
  * С1 ДАНО a drawn gutter, its window open; КОГДА the person looks; ТОГДА «Этаж · Сторона дома» stand in one row, the side is
  *    «Не указана», the hint «Левая и правая…» is under them.
  * С2 КОГДА «Передняя» is picked and the window saved; ТОГДА the gutter keeps `facade: "front"` and the line under the title says it.
