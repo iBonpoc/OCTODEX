@@ -100,9 +100,12 @@ export interface SortableListProps {
   rowRule?: (row: ViewRow, index: number) => number | null;
   /** #2424: the row is framed by dashes (a hidden estimate line) — drawn by the row WITH its handle, so the frame is around the whole line */
   rowFrame?: (row: ViewRow) => boolean;
+  /** #4497: transparent space over the row's card (each estimate line its own card): part of the row's measured height (so the
+   *  places, the shifts and the fold count it), outside its ground, shadow and frames. None — 0 (every other list as before) */
+  rowGap?: (row: ViewRow, index: number) => number;
 }
 
-export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, beforeBegin, renderRow, quietLines, onHoldStill, rowLook, rowRule, rowFrame }: SortableListProps) {
+export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, beforeBegin, renderRow, quietLines, onHoldStill, rowLook, rowRule, rowFrame, rowGap }: SortableListProps) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const lock = useScrollLock();
@@ -489,7 +492,8 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
   const barY = (() => {
     if (!state.active) return 0;
     const after = rest[state.to];
-    if (after) return layouts.current.get(rowKey(after))?.y ?? 0;
+    // #4497: a row with a gap over its card — the bar stands in the middle of the gap, not on the card above
+    if (after) return (layouts.current.get(rowKey(after))?.y ?? 0) + (rowGap?.(after, rows.indexOf(after)) ?? 0) / 2;
     const last = rest[rest.length - 1];
     const l = last ? layouts.current.get(rowKey(last)) : undefined;
     return l ? l.y + l.h : 0;
@@ -499,7 +503,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
     <SortCtx.Provider value={ctl}>
       <View ref={boxRef} collapsable={false} onLayout={(e) => (box.current.h = e.nativeEvent.layout.height)} style={{ position: "relative" }}>
         {rows.map((r, i) => (
-          <Item key={rowKey(r)} k={rowKey(r)} index={i} dragKind={dragKind(r) ? "x" : null} open={openKey === rowKey(r)} quiet={!!quietLines} look={rowLook?.(r, i)} rule={rowRule?.(r, i) ?? null} framed={!!rowFrame?.(r)}>
+          <Item key={rowKey(r)} k={rowKey(r)} index={i} dragKind={dragKind(r) ? "x" : null} open={openKey === rowKey(r)} quiet={!!quietLines} look={rowLook?.(r, i)} rule={rowRule?.(r, i) ?? null} framed={!!rowFrame?.(r)} gap={rowGap?.(r, i) ?? 0}>
             {renderRow(r, i)}
           </Item>
         ))}
@@ -510,7 +514,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
   );
 }
 
-function Item({ k, index, dragKind, open, quiet, look, rule, framed, children }: { k: string; index: number; dragKind: "x" | null; open: boolean; quiet: boolean; look?: ViewStyle; rule: number | null; framed?: boolean; children: ReactNode }) {
+function Item({ k, index, dragKind, open, quiet, look, rule, framed, gap = 0, children }: { k: string; index: number; dragKind: "x" | null; open: boolean; quiet: boolean; look?: ViewStyle; rule: number | null; framed?: boolean; gap?: number; children: ReactNode }) {
   const ctl = useContext(SortCtx)!;
   const { c } = useTheme();
   const { t } = useI18n();
@@ -598,6 +602,8 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, children }:
     const r = mine && held.value > 0.5 ? radius.inner : null;
     return { borderTopLeftRadius: r ?? clip.borderTopLeftRadius, borderTopRightRadius: r ?? clip.borderTopRightRadius, borderBottomLeftRadius: r ?? clip.borderBottomLeftRadius, borderBottomRightRadius: r ?? clip.borderBottomRightRadius };
   });
+  // #4497: the outer view is what is measured and carried (the move, the layer); the CARD under the row's gap holds the ground,
+  // the corners, the lift's shadow and the frames — a gap is never painted, shadowed or framed (no gap: one box, as before)
   const a = useAnimatedStyle(() => {
     const on = mine;
     return {
@@ -607,6 +613,11 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, children }:
         { rotate: on ? `${motion.liftTilt * lift.value}deg` : "0deg" },
       ],
       zIndex: on ? z.lift : z.under,
+    };
+  });
+  const card = useAnimatedStyle(() => {
+    const on = mine;
+    return {
       shadowOpacity: on ? component.liftShadow * lift.value : 0,
       shadowRadius: c.shadow.radius,
       shadowOffset: { width: 0, height: component.dragHandle },
@@ -661,6 +672,8 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, children }:
   );
   return (
     <Animated.View ref={(n: unknown) => ctl.node(k, n as ComponentRef<typeof View> | null)} collapsable={false} onLayout={(e) => ctl.layout(k, e.nativeEvent.layout.y, e.nativeEvent.layout.height)} style={a}>
+      {gap > 0 ? <View pointerEvents="none" style={{ height: gap }} /> : null}
+      <Animated.View style={[{ position: "relative" }, card]}>
       <Animated.View style={[{ flexDirection: "row", alignItems: "center" }, lookInner, clip, clipStyle]}>
         {canDrag && !open ? <GestureDetector gesture={hold}>{body}</GestureDetector> : body}
         {handleEl}
@@ -674,6 +687,7 @@ function Item({ k, index, dragKind, open, quiet, look, rule, framed, children }:
       {framed && !mine ? <DashedFrame testID={`sort-frame-${k}`} /> : null}
       {mine ? <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.inner, borderWidth: component.selectedBorder, borderColor: c.acc }, frameStyle]} /> : null}
       {flashing ? <Animated.View pointerEvents="none" testID={`sort-flash-${k}`} style={[{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.inner, borderWidth: component.selectedBorder, borderColor: c.acc }, flashStyle]} /> : null}
+      </Animated.View>
     </Animated.View>
   );
 }

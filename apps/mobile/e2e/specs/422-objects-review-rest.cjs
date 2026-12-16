@@ -80,8 +80,10 @@ exports.run = async (h) => {
   h.expect((await vis("job-tab-estimates").count()) === 0 && (await vis("job-rel-new-estimate").count()) === 0, "the technician: no «Сметы», no «Создать смету»");
   // …nor in a client's or an address's list (the header slot stays empty on every width)
   {
+    // #4503 г (founder 16.12, #4517): the technician's «＋» on a client adds an address (and a measurement) — never a job or an estimate
     const m = await clientMenu("/client/c2?s=jobs");
-    h.expect(!m.has, "/client/c2?s=jobs: the technician has no «＋» on a client");
+    h.expect(!m.items.includes("client-create-job") && !m.items.includes("client-create-estimate"), `/client/c2?s=jobs: the technician's «＋» has no job, no estimate (${m.items.join(", ")})`);
+    h.expect(!m.has || m.items.includes("client-create-property"), `/client/c2?s=jobs: the technician's «＋», if shown, adds an address (#4503) (${m.items.join(", ")})`);
     await h.go("/property/p2?s=estimates");
     await h.expectText(/Сметы/, "/property/p2?s=estimates: the list is open");
     h.expect((await vis("property-section-new-estimate").count()) === 0, "/property/p2?s=estimates: the technician has no «＋» in a list");

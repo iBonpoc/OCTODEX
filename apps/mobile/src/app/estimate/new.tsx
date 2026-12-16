@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLink } from "@/features/estimateSign";
-import { Platform, View, type ViewStyle } from "react-native";
+import { Platform, View } from "react-native";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
@@ -50,6 +50,8 @@ import type { IconKey } from "@/ui/primitives";
 import { dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useGroupEdge } from "@/ui/groupedList";
+import { visibleClients } from "@/features/clients";
+import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
 import { foldStart, foldStep, type FoldState } from "@/ui/totalFold";
 import { ButtonPair } from "@/ui/pairs";
 import { useDayWord } from "@/features/useDayWord";
@@ -824,6 +826,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // one rule with the card, /p/ and the PDF: a signature on it, or a status after signing (review of #1376)
   const signed = isSignedEstimate(existing);
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);
+  // #4499: the client's card this row opens — a client that is there (not a lead's one still to be made) and that this role sees
+  // (a tech whose client is not his: no press — never a closed screen)
+  const clientCard = customer && db.customers.some((c) => c.id === customer.id) && visibleClients(db, store.role).some((c) => c.id === customer.id) ? customer.id : undefined;
   // #1112: the lead's client to be — as it will be at «Готово» (the lead points at its property: a tech's visit of the lead counts)
   const hereDb = pendingLead && params.leadId ? { ...db, leads: db.leads.map((l) => (l.id === params.leadId ? { ...l, propertyId: pendingLead.propertyId } : l)) } : db;
   const mayHere = !!existing || canMakeEstimateAt(hereDb, { role: store.role, mode: store.mode, me: db.me }, property?.id);
@@ -1232,6 +1237,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // «＋ Вариант» (Good / Better / Best) — a rare way to add, in «⋯» (the four buttons over the lines are the common ones)
     ...(!signed && !tplEdit && doc.options.length < MAX_OPTIONS ? [{ key: "option", label: t("est.var.add"), icon: "copy" as const, testID: "est-add-option" }] : []),
     ...(option.lines.length ? [{ key: "rows", label: t("proto.est.rowsFull"), icon: "list" as const, selected: rowLook === "full", testID: "est-row-view" }] : []),
+    // #4499 (#4414 «А»): changing the client — a draft with a client chosen; the row itself opens the client's card
+    ...(customer && !clientLocked && !tplEdit ? [{ key: "changeClient", label: t("est.client.change"), icon: "user" as const, testID: "est-change-client" }] : []),
     { key: "client", label: t("est.client.on"), icon: "eye" as const, selected: clientScreen, testID: "est-menu-client" },
     // #2935: the bar holds «Итого · Готово · Отправить» — «Отменить» (only with edits, #2381) is the last item here, after a line (round 2 Ж3; not red: it asks, nothing is lost without the answer)
     ...(bar.cancel === "more" ? [{ key: "cancel", label: t("k1.cancel"), icon: "undo" as const, group: true, testID: "k1-cancel" }] : []),
@@ -1240,6 +1247,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (k === "cancel") void cancelEdits();
     else if (k === "layout") layoutBtn();
     else if (k === "rows") setRowLook(rowLook === "full" ? "brief" : "full");
+    else if (k === "changeClient") setClientPicker(true);
     else if (k === "option") addOption();
     else toggleClientScreen(!clientScreen);
   };
@@ -1346,8 +1354,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             avatar={customer ? { initials: initials(customer.name), name: customer.name } : undefined}
             icon={customer ? undefined : "user"}
             tone={missing === "client" ? "warn" : undefined}
-            // #2406: the client is picked in a draft (or a new estimate) only; one that went out stays with its client
-            onPress={clientLocked ? undefined : () => setClientPicker(true)}
+            // #4499 (founder 16.12, #4414 «А»): a client chosen — the press opens their card (the draft saves itself; «назад» comes back);
+            // none yet — the picker, in a draft only (#2406: one that went out stays with its client; «Сменить клиента» is in «⋯»)
+            onPress={clientCard ? () => router.push(`/client/${clientCard}`) : !customer && !clientLocked ? () => setClientPicker(true) : undefined}
           />
           {missing === "client" ? <FieldError text={t("ue.pickClient")} testID="ue-missing-client" /> : null}
           </View>
@@ -1399,15 +1408,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               />
             ) : null}
           {/* the lines' card only when there are lines: the empty state is its own card, never a card in a card */}
-          {/* #2363 (founder 21.11: «разделители групп некрасиво, непонятно»; both design reviews): with groups each group is a card of
-              its own — the rows draw the card (the ground, the first/last corners), the group's title stands OVER it with its sum; one
-              list still, so a line drags from group to group */}
+          {/* #4497 (founder 16.12, #4495; DS §8.3а): each line is a card of its own (the row draws its ground and four corners), a
+              gap between two lines; a group's title stands OVER its cards with its sum; one list still, so a line drags from group to
+              group */}
           {/* (code review: a section added to an empty estimate must show — the list is there once it has a section, lines or not) */}
           <ListFrame empty={option.lines.length === 0 && !(option.sections ?? []).length} missing={missing === "lines"}>
             <SortableList
-              // #2387: the lines of a group are ONE card (ui/groupedList `useGroupEdge`), the inset hairline between them is the list's
-              rowLook={(r, i) => groupLook(view, r, i, groupEdge)}
-              rowRule={(r, i) => (r.type === "line" && view[i - 1]?.type === "line" ? space[4] : null)}
+              // #4497: each line its own card (ui/groupedList `useGroupEdge`, all corners), `rhythm.cardGap` between two lines — the gap
+              // is part of the row's height (the drag counts it) and outside its card (features/estimate/rowCards)
+              rowLook={(r, i) => rowCardLook(r, i, groupEdge, space[3])}
+              rowGap={(r, i) => rowCardGap(view, r, i, rhythm.cardGap)}
               // #2424: a hidden line's dashed frame goes around the whole line, its «≡» too
               rowFrame={(r) => r.type === "line" && isHidden(r.line)}
               rows={view}
@@ -1789,16 +1799,9 @@ function RevealOnTick({ tick, target }: { tick: number; target: React.RefObject<
 }
 
 
-/** the lines' frame: no card of its own — the rows draw their group's card (`groupLook`); a missing list is framed in `bad` */
+/** the lines' frame: no card of its own — each line draws its own card (`rowCardLook`); a missing list is framed in `bad` */
 function ListFrame({ empty, missing, children }: { empty: boolean; missing: boolean; children: ReactNode }) {
   const { c } = useTheme();
   return <View style={{ gap: 0, ...(empty ? { display: "none" } : null), ...(missing ? { borderWidth: component.hairline, borderColor: c.status.bad.text, borderRadius: radius.card } : null) }}>{children}</View>; // #3772: the missing frame is the error colour, as a wrong field
 }
 
-/** #2387: a line of a group takes the group card's edge (ui/groupedList) — its ground and the corners of the first and the last line */
-function groupLook(view: readonly { type: string }[], r: { type: string }, i: number, edge: (first: boolean, last: boolean) => ViewStyle): ViewStyle | undefined {
-  // the gap over a group's title (not the first row) is the title row's own top margin — the whole row (with its «⠿») moves down,
-  // so the handle stands on the title's line (design review: «ручка выше „⋯“»); the drag measures a row by what it draws
-  if (r.type !== "line") return i > 0 && r.type === "section" ? { marginTop: space[3] } : undefined;
-  return edge(view[i - 1]?.type !== "line", view[i + 1]?.type !== "line");
-}
