@@ -449,8 +449,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       tone="warn"
       testID="view-samples"
       title={tn("mod.gutters.pr.samples", samples.length)}
-      hint={t("mod.gutters.pr.samplesHint")}
-      action={armed ? { label: t("mod.gutters.pr.samplesSet"), onPress: setSample } : undefined}
+      hint={tn("mod.gutters.pr.samplesHint", samples.length)}
+      action={armed ? { label: t(samples.length === 1 ? "mod.gutters.pr.samplesSetOne" : "mod.gutters.pr.samplesSet"), onPress: setSample } : undefined}
       dismiss={armed ? { label: t("mod.gutters.check.ok"), onPress: keepSamples } : undefined}
     />
   ) : null;
@@ -495,7 +495,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {money$ && preview ? (
           <Card style={{ gap: space[1] }}>
             <View testID="view-total" style={{ gap: space[1] }}>
-              <T v="caption" tone="mut">{t("mod.gutters.view.sumByPrices")}</T>
+              <T v="caption" tone="mut">{t(samples.length ? "mod.gutters.view.sumBySamples" : "mod.gutters.view.sumByPrices")}</T>
               {shown!.kind === "sum" && !shown!.noPrice ? (
                 <T v="title" w="bold" tabular>{moneyWholeText(shown!.cents)}</T>
               ) : (
@@ -671,7 +671,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const extra = money$ && other && action.kind === "make" ? { label: t("mod.gutters.card.openEst", { n: other.number ?? "" }), onPress: () => router.push(`/estimate/${other.id}` as Href), testID: "view-open-other" } : undefined;
   // «Сейчас» (#3028, as the lead's and the client's cards): why this step, the one button, a second one beside it
   const reason =
-    action.kind === "needLead" ? t("mod.gutters.now.needLead")
+    action.kind === "needLead" ? t(main ? "mod.gutters.now.needLead" : "mod.gutters.now.needLeadTech")
     : action.kind === "make" ? (other ? t("mod.gutters.card.otherEst", { n: other.number ?? "", state: t(estimateView(other).l) }) : t("mod.gutters.now.make"))
     : action.kind === "update" ? t("mod.gutters.now.update")
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")

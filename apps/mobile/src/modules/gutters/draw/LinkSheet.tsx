@@ -103,7 +103,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     done(undoAll(store, [r.undo, linked]), who);
   };
   return (
-    <Sheet visible={visible} onClose={close} title={t("mod.gutters.link.title")}>
+    <Sheet visible={visible} onClose={close} title={t(start === "clients" ? "mod.gutters.view.pickTitle" : "mod.gutters.link.title")}>
       <View testID="link-sheet" style={{ gap: space[2] }}>
         {client ? (
           <View testID="link-places">
