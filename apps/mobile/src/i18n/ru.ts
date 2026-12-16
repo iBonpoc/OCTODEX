@@ -5559,6 +5559,8 @@ export const ru = {
   "est.view.sendAgain": "Отправить ещё раз",
   "est.view.saveTemplate": "Сохранить как шаблон…",
   "est.actions": "Действия со сметой",
+  // #4499: «⋯ → Сменить клиента» of a draft estimate (the client row opens the client's card)
+  "est.client.change": "Сменить клиента",
   "est.client.on": "Показать клиенту",
   "est.client.off": "Показать клиенту · выйти",
   "est.client.onToast": "Показ клиенту включён",
