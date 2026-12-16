@@ -79,7 +79,8 @@ export default function HangersSettingsPage() {
             ) : null}
             {isDefault(open) ? (
               <View testID="gset-hanger-is-default"><T v="caption" tone="mut">{t(v2("isDefault"))}</T></View>
-            ) : (
+            ) : s.ro ? null : (
+              // code review №1: only the owner / admin changes it (module_save_settings) — no button for the office or a module that is off
               <Button testID="gset-hanger-default" label={t(v2("makeDefault"))} variant="secondary" full onPress={() => makeDefault(open)} />
             )}
             <FieldWarn at="gset-hanger-default" />

@@ -215,7 +215,9 @@ function stock(d: Record<string, unknown>, offer: Offer, palette: string[], fall
   const gauge = gauges.length ? one(d.gauge, gauges, gauges[0]!) : undefined;
   const bare = MILL_ONLY.has(material);
   const finish: "mill" | "painted" = bare ? "mill" : d.finish === "mill" ? "mill" : "painted";
-  const color = finish === "painted" ? one(d.color, palette, palette.includes(fallback.color) ? fallback.color : palette[0]!) : undefined;
+  // #4463 (code review №2): a colour stored from a supplier's palette («Black») is the same name of the one big list («black»), case ignored
+  const named = typeof d.color === "string" ? palette.find((p) => p.toLowerCase() === (d.color as string).trim().toLowerCase()) : undefined;
+  const color = finish === "painted" ? one(named, palette, palette.includes(fallback.color) ? fallback.color : palette[0]!) : undefined;
   return { material, ...(gauge ? { gauge } : {}), finish, ...(color ? { color } : {}) };
 }
 

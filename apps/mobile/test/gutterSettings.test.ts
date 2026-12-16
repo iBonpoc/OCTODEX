@@ -401,3 +401,12 @@ describe("#1355: запас на отход — 10 ft на каждый вид �
     expect(coil({ rules: { wastePct: 0, wasteFt: 10 } })).toBe(310);
   });
 });
+
+describe("#4463: цвет по умолчанию из старой палитры поставщика", () => {
+  it("«Black» (Berger) — это «black» общего списка, не белый (ревью кода №2)", () => {
+    const ch = choicesFor({ palette: ["Black"], run: { color: "Black" }, ds: { color: " LINEN " } });
+    expect(ch.run.color).toBe("black");
+    expect(ch.ds.color).toBe("linen");
+    expect(choicesFor({ run: { color: "Nope" } }).run.color).toBe("white");
+  });
+});

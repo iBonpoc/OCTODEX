@@ -128,7 +128,10 @@ export function summaries(s: GutterSettings) {
   const bottom = ch.ds.bottom === "none" ? t(a("b.none")) : [t(a(`b.${ch.ds.bottom}`)), BOTTOM_HAS_LEN.has(ch.ds.bottom) ? `${ch.ds.bottomLenFt} ft` : ""].filter(Boolean).join(" ");
   const dsColor = ch.ds.finish === "painted" && ch.ds.color ? colorLabel(ch.ds.color) : t(a(`f.${ch.ds.finish}`));
   const downspout = [sizeText(ch.ds.size), dsColor, bottom].join(" · ");
-  const defaults = [...new Set([ch.hangerByMount.k[ch.run.mount], ch.hangerByMount.half_round[ch.run.mount]])];
+  // the half-round family's kit only when the company installs half round or euro (code review №5)
+  const round = ch.offer.profiles.some((p) => p === "half_round" || p === "euro");
+  const square = ch.offer.profiles.some((p) => p !== "half_round" && p !== "euro");
+  const defaults = [...new Set([...(square ? [ch.hangerByMount.k[ch.run.mount]] : []), ...(round ? [ch.hangerByMount.half_round[ch.run.mount]] : [])])];
   const rest = ch.offer.hangers.filter((id) => !defaults.includes(id)).length;
   const hangers = [defaults.map((id) => t(a(`k.${id}`))).join(", "), rest ? `+${rest}` : ""].filter(Boolean).join(" · ");
   const measure = t(v2(rules.dsAuto ? "sumAuto" : "sumHand"), { n: rules.runPerDsFt });
