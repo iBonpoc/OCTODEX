@@ -34,7 +34,7 @@ const otherWindowWrites = (key: string, value: unknown) => {
 };
 
 import { render, settle } from "./support/miniReact";
-import { flushAllWriters, mergeThree, usePersistentState } from "../src/data/persist";
+import { flushAllWriters, mergeThree, SET_FIELD, SET_KEY, usePersistentState } from "../src/data/persist";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stored = (k: string) => JSON.parse(storage.get(k) ?? "null");
@@ -250,6 +250,32 @@ describe("unit:persistTabs — two windows of the web app", () => {
 });
 
 describe("unit:persistTabs — mergeThree", () => {
+  it("#4397 a set (asSet): my list as it is, without what they removed, their additions at the end", () => {
+    const set = (b: unknown, m: unknown, t: unknown) => mergeThree(b, m, t, undefined, true);
+    expect(set(["a", "b"], ["b", "a", "m"], ["a", "b", "t"])).toEqual(["b", "a", "m", "t"]);
+    expect(set(["a", "b"], ["a", "b", "m"], ["b"])).toEqual(["b", "m"]); // they removed a
+    expect(set(["a", "b"], ["b"], ["a", "b", "t"])).toEqual(["b", "t"]); // I removed a
+    expect(set(["a", "b"], ["b", "a"], ["a", "b", "t"])).toEqual(["b", "a", "t"]); // my reorder stays (review №2)
+    expect(set(["a", "b", "c"], ["c", "b", "a"], ["a", "b"])).toEqual(["b", "a"]); // my order, their removal
+    expect(set(undefined, ["m"], ["t"])).toEqual(["m", "t"]); // no base: nothing of either dropped
+    expect(set(["a"], [], ["a", "t"])).toEqual(["t"]); // empty and not empty
+    expect(set([], ["m"], [])).toEqual(["m"]);
+  });
+  it("#4397 which lists are sets: by the field's name (SET_FIELD) and the stored key (SET_KEY)", () => {
+    expect(mergeThree({ tagIds: ["a"] }, { tagIds: ["a", "m"] }, { tagIds: ["a", "t"] })).toEqual({ tagIds: ["a", "m", "t"] });
+    expect(mergeThree({ roles: ["a"] }, { roles: ["a", "m"] }, { roles: ["a", "t"] })).toEqual({ roles: ["a", "m", "t"] });
+    expect(["tagIds", "photoIds", "assigneeIds", "roles", "classes", "visitKinds", "trades", "skipped"].every((k) => SET_FIELD.test(k))).toBe(true);
+    expect(["a", "b", "scope", "options", "lines", "phones"].some((k) => SET_FIELD.test(k))).toBe(false);
+    expect(["octo.hints.v1", "octo.filter.jobs.v1.people", "octo.filter.jobs.v1.trades"].every((k) => SET_KEY.test(k))).toBe(true);
+    expect(["octo.db.v5", "octo.outbox.v1", "octo.filter.leads.v1.status"].some((k) => SET_KEY.test(k))).toBe(false);
+  });
+  it("#4397 not a set — a point [x, y], an ordered text, repeats, objects without ids: mine as before (review №1, #4424)", () => {
+    expect(mergeThree({ a: [10, 20] }, { a: [10, 25] }, { a: [15, 20] })).toEqual({ a: [10, 25] }); // never [25, 15]
+    expect(mergeThree({ scope: ["s1"] }, { scope: ["s1", "m"] }, { scope: ["s1", "t"] })).toEqual({ scope: ["s1", "m"] });
+    expect(mergeThree({ tagIds: ["a"] }, { tagIds: ["a", "a", "m"] }, { tagIds: ["a", "t"] })).toEqual({ tagIds: ["a", "a", "m"] });
+    const phones = (n: string[]) => n.map((number) => ({ number }));
+    expect(mergeThree(phones(["1"]), phones(["1", "2"]), phones(["1", "3"]))).toEqual(phones(["1", "2"]));
+  });
   const base = { list: [{ id: "a", n: 1 }, { id: "b", n: 1 }], name: "x", day: "1" };
   it("only theirs changed → theirs; only mine → mine", () => {
     const theirs = { ...base, name: "y" };
