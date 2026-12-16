@@ -3943,6 +3943,7 @@ export const en: Dict = {
   "mod.gutters.list.new": "New measurement",
   "mod.gutters.job.measure": "Measure",
   "mod.gutters.drawing": "Drawing",
+  "mod.gutters.pick.changed": "Changed {day}",
   "mod.gutters.new.for": "Measurement for whom?",
   "mod.gutters.new.hint": "Pick a client or a lead — the measurement is theirs. No client — a draft, link it later.",
   "mod.gutters.list.empty": "No measurements yet",

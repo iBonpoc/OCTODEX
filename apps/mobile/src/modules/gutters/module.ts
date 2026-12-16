@@ -76,7 +76,8 @@ const gutters: ModuleDef = {
       return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${draw}?property=${encodeURIComponent(ctx.propertyId)}` }];
     },
     // #4435 (DS §12.2а, crm-review): an estimate made of a drawing — «Чертёж» in its row of actions, always in one place; it opens
-    // the measurement's card (not the canvas: one touch there makes it a draft again); two drawings — a choice, the newest first
+    // the measurement's card (not the canvas: one touch there makes it a draft again); two drawings — a choice, the newest first,
+    // each with the day it was changed under the name (#4451: the core writes «Изменён пн, 14 дек.», DS §4.5)
     estimate: (ctx, data) => {
       if (!ctx.estimate) return [];
       const ms = measurementsOfEstimate(data, ctx.estimate);
@@ -84,7 +85,7 @@ const gutters: ModuleDef = {
       const base = { id: "drawing", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, opens: true as const };
       if (ms.length === 0) return [];
       if (ms.length === 1) return [{ ...base, href: href(ms[0]!.id) }];
-      return [{ ...base, href: href(ms[0]!.id), pick: { titleKey: "mod.gutters.drawing" as const, items: ms.map((m, i) => ({ id: m.id, title: m.label || `#${i + 1}`, href: href(m.id) })) } }];
+      return [{ ...base, href: href(ms[0]!.id), pick: { titleKey: "mod.gutters.drawing" as const, atKey: "mod.gutters.pick.changed" as const, items: ms.map((m, i) => ({ id: m.id, title: m.label || `#${i + 1}`, ...(m.updatedAt && !Number.isNaN(Date.parse(m.updatedAt)) ? { at: m.updatedAt } : {}), href: href(m.id) })) } }];
     },
     // #3247: «Ещё → Замеры» (group «Работа»): every measurement, the drafts too
     more: () => [{ id: "list", labelKey: "mod.gutters.list.action", icon: "note", href: moduleHref("gutters", "list") }],
