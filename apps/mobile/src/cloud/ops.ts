@@ -280,7 +280,9 @@ export type Op =
   | { k: "jobType.save"; jobType: JobType; isNew: boolean }
   | { k: "estimate.category"; id: string; serviceCategoryId: string | null }
   | { k: "property.update"; id: string; address?: string; city?: string }
-  | { k: "property.save"; property: Omit<Property, "gateCode"> }
+  /** isNew (#4503): a new address — public.add_property (only an insert: the tech may add one, never change one); none — a save
+   *  of one there (or an op of an older build) — the upsert, as before */
+  | { k: "property.save"; property: Omit<Property, "gateCode">; isNew?: boolean }
   | { k: "property.gate"; id: string; code: string }
   | { k: "note.add"; id: string; subjectType: string; subjectId: string; body: string; visibility: "team" | "private" }
   | { k: "note.update"; id: string; pinned?: boolean; body?: string; deleted?: boolean }
@@ -1107,7 +1109,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       return run(ins("notes", { id: op.noteId, company_id: c, subject_type: "customer", subject_id: op.customerId, body: op.note, visibility: "team" }));
     }
     case "customer.create":
-      return createCustomer(c, op, "active");
+      return addCustomer(c, op);
     case "customer.update": {
       const cols = customerCols(op);
       if (Object.keys(cols).length) await run(supabase.from("customers").update(cols).eq("id", op.id));
@@ -1196,6 +1198,16 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "property.save": {
       const p = op.property;
       const place = p.place ?? { city: p.city };
+      if (op.isNew) {
+        // #4503: one server step that only inserts (a repeat changes nothing); the tech has no right to the upsert below
+        const r = await supabase.rpc("add_property", {
+          p_property_id: p.id, p_customer_id: p.customerId, p_address: p.address || "—", p_unit: p.unit ?? null,
+          p_city: place.city || "—", p_state: place.state || null, p_zip: place.zip || null, p_label: p.label ?? null,
+          p_kind: p.kind ?? null, p_access_notes: p.accessNotes ?? null, p_contact_ids: p.contactIds ?? [], p_stories: p.stories || 1,
+        });
+        // a server before migration 20261118080000 (no such function): the upsert, as before
+        if (r.error?.code !== "PGRST202") return run(Promise.resolve(r));
+      }
       return run(
         supabase.from("properties").upsert(
           {
@@ -1714,6 +1726,23 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
     const r = await supabase.from("estimate_line_costs").upsert(costRows, { onConflict: "line_item_id" });
     if (r.error?.code !== "42501") await run(Promise.resolve(r));
   }
+}
+
+/**
+ * «＋ Новый клиент» (#4503): the client, its main person and the first address in one server step, public.add_customer —
+ * only inserts, for the office and the tech alike (the four writes of createCustomer need the right to change a client,
+ * which the tech has not); a repeat with the same ids changes nothing. A server before migration 20261118080000 (no such
+ * function): the four writes, as before.
+ */
+async function addCustomer(c: string, op: Extract<Op, { k: "customer.create" }>) {
+  const src = await sourceRef(c, op);
+  const r = await supabase.rpc("add_customer", {
+    p_customer_id: op.customerId, p_contact_id: op.contactId, p_property_id: op.propertyId, p_company_id: c, p_name: op.name,
+    p_phone: op.phone || null, p_email: op.email ?? null, p_source_id: src || null, p_address: op.address || op.city || null,
+    p_city: op.city || null, p_state: null, p_zip: null, p_status: "active",
+  });
+  if (r.error?.code === "PGRST202") return createCustomer(c, op, "active");
+  return run(Promise.resolve(r));
 }
 
 /** Customer + primary contact + property (lead → prospect / client). */

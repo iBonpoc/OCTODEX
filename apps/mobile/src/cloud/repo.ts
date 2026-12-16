@@ -865,6 +865,9 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
         // step 17 C3: a server before migration 20261109120000 has no not_duplicate_ids (undefined → none)
         mergedIntoId: (c.merged_into_customer_id as string | null) ?? undefined,
         notDuplicateIds: Array.isArray(c.not_duplicate_ids) && c.not_duplicate_ids.length ? (c.not_duplicate_ids as string[]) : undefined,
+        // #4503: «Клиент добавлен · кто» in the history
+        createdBy: (c.created_by as string | null) ?? undefined,
+        createdAt: (c.created_at as string | null) ?? undefined,
       };
     }),
     serviceCategories: catRows
@@ -887,6 +890,9 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       gateCode: gateOf.get(s(p.id)),
       contactIds: Array.isArray(p.contact_ids) ? (p.contact_ids as string[]) : [],
       geo: geoOf(p),
+      // #4503: «Адрес добавлен · кто» in the history
+      createdBy: (p.created_by as string | null) ?? undefined,
+      createdAt: (p.created_at as string | null) ?? undefined,
     })),
     jobs: mappedJobs,
     cancelledJobs,

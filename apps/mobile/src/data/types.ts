@@ -99,6 +99,9 @@ export interface Customer {
   mergedIntoId?: ID;
   /** clients the office said are not duplicates of this one (server: not_duplicate_ids) */
   notDuplicateIds?: ID[];
+  /** #4503: who added the card and when (server: created_by / created_at, set by the server from the login); absent — unknown (older) */
+  createdBy?: ID;
+  createdAt?: string;
 }
 export interface BillingAddress {
   line1: string;
@@ -161,6 +164,9 @@ export interface Property {
   contactIds?: ID[];
   /** wave П-1: where it is on the map (server: geo_lat / geo_lng), for the map and «distance from me»; absent = unknown */
   geo?: { lat: number; lng: number };
+  /** #4503: who added the address and when (server: created_by / created_at); absent — unknown (older) */
+  createdBy?: ID;
+  createdAt?: string;
 }
 
 /** unscheduled: client signed, the contractor has not picked a date yet (not in the plan) */
