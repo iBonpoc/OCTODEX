@@ -2,7 +2,7 @@
  * e2e 147 — «Замер желобов» (было «Замерить здесь») → «Привязать» (docs/specs/33-gutters-screens.md П21 M5b; стык S1b). Every view.
  * - the home «＋» has «Замер желобов» (было «Замерить здесь») only while the module is active;
  * - it asks «Для кого замер?» (#3247: the one client picker), «Без клиента — черновик» opens a new draft without a lead; before the first save there is no «Привязать»; after it — there is;
- * - «Привязать» → «Привязать замер» → a new lead by its phone right in the sheet (founder 09.11, #688); saved → the new lead's card has «Открыть замер», and the draft
+ * - «Привязать» → «Привязать замер» → a new lead by its phone right in the sheet (founder 09.11, #688); saved → the new lead's card has «Чертёж», and the draft
  *   is now the lead's; the canvas shows the lead.
  * Finds things by testID; waits on what it checks.
  */
@@ -81,7 +81,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await data()).measurements.some((m) => m.id === mid && m.leadId === leadId), "the draft is the new lead's");
   await h.go(`/lead/${leadId}`);
   await tid("module-gutters-measure").waitFor({ timeout: 8000 });
-  h.expect(/Открыть замер/.test(await tid("module-gutters-measure").innerText()), "the lead card: «Открыть замер»");
+  h.expect(/Чертёж/.test(await tid("module-gutters-measure").innerText()), "the lead card: «Чертёж» (#4443)");
   await h.shot("lead");
   await tid("module-gutters-measure").getByRole("button").click();
   // spec 33 П25.3 В: the measurement's card, then «Править чертёж» — its canvas

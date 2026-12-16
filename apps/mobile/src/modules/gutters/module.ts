@@ -22,12 +22,14 @@ function measure(data: unknown, by: { leadId?: string; propertyId?: string; lead
   const g = asGutterData(data);
   const { href, open: m } = measureHref({ draw, view }, g, by);
   if (m) {
-    const open = { id: "measure", labelKey: "mod.gutters.measureOpen" as const, icon: "pencil" as const, href };
+    // #4443 (DS §12.2а п.6): opening what is there — «Чертёж» `ruler`, the one word and icon of the estimate's row (#4435)
+    const open = { id: "measure", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href };
     // M8b (S5g): something is drawn → «Смета из замера»: the measurement's review opens and makes or updates it (П23.8, П20.25)
     const drawn = g.elements.some((e) => e.measurementId === m.id && e.kind === "run");
     return drawn ? [open, { id: "estimate", labelKey: "mod.gutters.est.fromLead" as const, icon: "plus" as const, href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1` }] : [open];
   }
-  return [{ id: "measure", labelKey: "mod.gutters.measure" as const, icon: "pencil" as const, href }];
+  // a new one — «Замер gutter» (founder 09.11, #697) with the mark of «Новый замер» (`measure`); `pencil` is «Изменить» alone (#4443)
+  return [{ id: "measure", labelKey: "mod.gutters.measure" as const, icon: "measure" as const, href }];
 }
 
 const gutters: ModuleDef = {
@@ -50,11 +52,12 @@ const gutters: ModuleDef = {
     // (one), a sheet of addresses (several), a line «add an address» (none). An older core without `places` — the start screen
     client: (ctx, data) => {
       if (!ctx.customerId) return [];
-      const base = { id: "measure", labelKey: "mod.gutters.measure" as const, icon: "pencil" as const };
+      const base = { id: "measure", labelKey: "mod.gutters.measure" as const, icon: "measure" as const };
       const start = `${moduleHref("gutters", "start")}?customer=${encodeURIComponent(ctx.customerId)}`;
       if (!ctx.places) return [{ ...base, href: start }];
       const to = clientStartFor({ draw, view }, asGutterData(data), ctx.places);
-      if (to.kind === "go") return [{ ...base, href: to.href }];
+      // #4443: the address's measurement is there — «Чертёж» opens it; none or several — «Замер gutter» (a new one / a choice)
+      if (to.kind === "go") return [{ ...base, ...(to.href.startsWith(view) ? { labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const } : {}), href: to.href }];
       if (to.kind === "none") return [{ ...base, href: start, noteKey: "mod.gutters.start.noPlace" as const }];
       return [{ ...base, href: start, pick: { titleKey: "mod.gutters.start.pick" as const, items: to.places.map((p) => ({ id: p.id, title: p.address, ...(p.city ? { subtitle: p.city } : {}), href: p.href })) } }];
     },
@@ -68,7 +71,7 @@ const gutters: ModuleDef = {
     job: (ctx, data) => {
       if (!ctx.propertyId) return [];
       const m = latestFor(asGutterData(data), { propertyId: ctx.propertyId });
-      if (m) return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${view}?m=${encodeURIComponent(m.id)}&crew=1` }];
+      if (m) return [{ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: `${view}?m=${encodeURIComponent(m.id)}&crew=1` }];
       if (ctx.estimateId) return [];
       return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${draw}?property=${encodeURIComponent(ctx.propertyId)}` }];
     },
@@ -203,7 +206,7 @@ const gutters: ModuleDef = {
     if (eng) notes.push({ id: "engine", labelKey: "mod.gutters.est.engine" as const, hintKey: "mod.gutters.est.engineHint" as const, action: { id: "engine-update", labelKey: "mod.gutters.est.staleUpdate" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(eng.id)}&estimate=1` } });
     // #4338 (rule 33): an estimate holds 4 pages — a measurement's «Materials» list that did not fit is said, never dropped in silence
     const dropped = appendixDropped(e, db);
-    if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.docAppx.fullAction" as const, icon: "pencil" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });
+    if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });
     return notes;
   },
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),

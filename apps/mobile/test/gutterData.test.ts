@@ -318,12 +318,12 @@ describe("review M5a: fixes", () => {
 describe("unit:gutterData — M5b: places and «Сделать заявкой» (S4g, S1b)", () => {
   const on = { modules: { gutters: { enabled: true, trialEndsAt: new Date(Date.now() + DAY).toISOString(), settings: {}, rowVersion: 1 } } };
   const g = (ms: Partial<MeasurementRow>[]) => ({ measurements: ms.map((m, i) => ({ ...M, id: `m${i}`, leadId: null, ...m })), elements: [] });
-  it("lead: no measurement → «Замер» linked to the lead (and its property); one or more → «Открыть замер» the newest", async () => {
+  it("lead: no measurement → «Замер» linked to the lead (and its property); one or more → «Чертёж» (#4443) the newest", async () => {
     const { placeActions } = await import("../src/modules/registry");
     const ctx = { role: "tech" as const, leadId: "l1", propertyId: "p1" };
-    expect(placeActions("lead", on, ctx, undefined, {})).toEqual([expect.objectContaining({ labelKey: "mod.gutters.measure", href: "/module/gutters/draw?lead=l1&property=p1", module: "gutters" })]);
+    expect(placeActions("lead", on, ctx, undefined, {})).toEqual([expect.objectContaining({ labelKey: "mod.gutters.measure", icon: "measure", href: "/module/gutters/draw?lead=l1&property=p1", module: "gutters" })]);
     const data = { gutters: g([{ leadId: "l1", updatedAt: "2026-11-01" }, { leadId: "l1", updatedAt: "2026-11-05" }, { leadId: "l2", updatedAt: "2026-11-09" }]) };
-    expect(placeActions("lead", on, ctx, undefined, data)).toEqual([expect.objectContaining({ labelKey: "mod.gutters.measureOpen", href: "/module/gutters/view?m=m1" })]); // П25.3 В: the card, not the canvas
+    expect(placeActions("lead", on, ctx, undefined, data)).toEqual([expect.objectContaining({ labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m1" })]); // #4443 «Чертёж»; П25.3 В: the card, not the canvas
     expect(placeActions("lead", on, { role: "director" }, undefined, data)).toEqual([]);
   });
   it("M8b: something drawn on the lead's measurement → also «Смета из замера» (the review makes or updates it, #698)", async () => {
@@ -331,7 +331,7 @@ describe("unit:gutterData — M5b: places and «Сделать заявкой» 
     const ctx = { role: "sales" as const, leadId: "l1" };
     const data = { gutters: { ...g([{ leadId: "l1" }]), elements: [{ ...E, measurementId: "m0" }] } };
     expect(placeActions("lead", on, ctx, undefined, data).map((a) => [a.labelKey, a.href])).toEqual([
-      ["mod.gutters.measureOpen", "/module/gutters/view?m=m0"],
+      ["mod.gutters.drawing", "/module/gutters/view?m=m0"],
       ["mod.gutters.est.fromLead", "/module/gutters/view?m=m0&estimate=1"],
     ]);
   });
@@ -348,7 +348,7 @@ describe("unit:gutterData — M5b: places and «Сделать заявкой» 
   it("#3247 a job: its measurement for the crew (the crew's papers at once); none and no estimate — a new one at the job's address; none but an estimate — nothing", async () => {
     const { placeActions } = await import("../src/modules/registry");
     const data = { gutters: g([{ propertyId: "p1" }]) };
-    expect(placeActions("job", on, { role: "tech", jobId: "j1", propertyId: "p1" }, undefined, data)).toEqual([expect.objectContaining({ id: "measure", icon: "measure", href: "/module/gutters/view?m=m0&crew=1" })]);
+    expect(placeActions("job", on, { role: "tech", jobId: "j1", propertyId: "p1" }, undefined, data)).toEqual([expect.objectContaining({ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m0&crew=1" })]);
     expect(placeActions("job", on, { role: "tech", jobId: "j2", propertyId: "p2" }, undefined, data)).toEqual([expect.objectContaining({ href: "/module/gutters/draw?property=p2" })]);
     expect(placeActions("job", on, { role: "tech", jobId: "j2", propertyId: "p2", estimateId: "e1" }, undefined, data)).toEqual([]);
   });
