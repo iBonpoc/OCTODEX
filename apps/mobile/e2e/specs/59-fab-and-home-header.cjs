@@ -3,7 +3,7 @@
  * умолчанию»): «＋» is a circle in the header on every width and every screen — nothing floats; it opens a menu of its
  * items (`menu-items`, each by testID — rule 19).
  * - only what works: Главная — Лид · Клиент · Смета · Расход · Работа (tech: Лид · Клиент · Расход, #4503); every «＋» is a neutral circle;
- * - Plan: planners — Записать в план · Событие · Выходной; the technician has no «＋» on Plan or Clients;
+ * - Plan: planners — Записать в план · Событие · Выходной; the technician has no «＋» on Plan (on Clients — the list's «Новый клиент», #4503);
  * - Client: «＋» → «Создать смету» first, then «Работа без сметы», tied to the client (#1094, S17); Job: «＋» → «Добавить
  *   выезд» to this job, «Создать смету» for its client; tech visit: Фото · Лид · Расход;
  * - «Главная»: the bell with the unread count → /notifications → a card opens its estimate; the avatar (phone) → «Ещё».
