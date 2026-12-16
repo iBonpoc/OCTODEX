@@ -66,11 +66,13 @@ exports.run = async (h) => {
     h.expect(ban.height <= 64, `the banner is one compact line from 820 (${Math.round(ban.height)} ≤ 64)`);
     // its title is whole — the count is not cut by a button beside it (`wordsInMenu`: the words are in its «⋯»)
     h.expect(/Строк без цены: 1/.test(await tid("est-problem-noPrice").innerText()), "the compact title keeps its count");
-    // both «⋯» in one column at the banners' right end (design review of the compact banners: not stuck after each title)
-    const more = async (k) => (await tid(`est-problem-${k}`).getByRole("button").last().boundingBox());
-    const [m1, m2] = [await more("noPrice"), await more("noCost")];
-    h.expect(Math.abs(m1.x - m2.x) <= 2, `the two «⋯» stand in one column (${Math.round(m1.x)} / ${Math.round(m2.x)})`);
-    h.expect(ban.x + ban.width - (m1.x + m1.width) <= 24, `the «⋯» is at the banner's right end (${Math.round(ban.x + ban.width - (m1.x + m1.width))} ≤ 24)`);
+    // the line leads to the fix: «›» at its right end, both in one column; no «⋯» holding the very press of the line (design review:
+    // rules 33 and 34 — the action seen, in one place)
+    const chev = async (k) => (await tid(`est-problem-${k}-chevron`).boundingBox());
+    const [m1, m2] = [await chev("noPrice"), await chev("noCost")];
+    h.expect(Math.abs(m1.x - m2.x) <= 2, `the two «›» stand in one column (${Math.round(m1.x)} / ${Math.round(m2.x)})`);
+    h.expect(ban.x + ban.width - (m1.x + m1.width) <= 24, `the «›» is at the banner's right end (${Math.round(ban.x + ban.width - (m1.x + m1.width))} ≤ 24)`);
+    h.expect((await tid("est-problem-noPrice").getByRole("button").count()) === 0, "no «⋯» in the compact line: the line itself is the action");
     h.expect(await tid("est-problem-noPrice").evaluate((el) => [...el.querySelectorAll("*")].every((x) => !(x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis"))), "the compact title is not cut with «…»");
     await p.evaluate(() => {
       let e = document.querySelector('[data-testid^="est-line-"]') ?? document.body;
@@ -125,6 +127,19 @@ exports.run = async (h) => {
   await fold();
   h.expect((await count(`[data-testid="est-problem-noPrice"]`)) === 0, "price typed: the banner is gone");
   await h.shot("fixed");
+
+  // from 820, two lines without a cost: the compact line says which one the press opens — «1 из 2», then «2 из 2» (design review)
+  if (h.layout.width >= 820) {
+    await add("Elbows (тестовые)", 3, 15);
+    await add("Straps (тестовые)", 6, 4);
+    await tid("est-problem-noCost-count").waitFor({ timeout: 3000 });
+    h.expect(/1 из 2/.test(await tid("est-problem-noCost-count").innerText()), "the compact line: «1 из 2»");
+    await h.shot("count");
+    await pressBanner("noCost");
+    await p.waitForFunction(() => /2 из 2/.test(document.querySelector('[data-testid="est-problem-noCost-count"]')?.innerText ?? ""), null, { timeout: 3000 });
+    h.expect(true, "after a press the next one: «2 из 2»");
+    await fold();
+  }
 
   // #4415 (founder 15.12: «А зачем тут дважды надпись?»): a line from a measurement at $0 — «Без цены» ONCE on the row (the row's
   // chip), «Из замера» stays beside it

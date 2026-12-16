@@ -45,6 +45,8 @@ type BannerBase = {
   /** #4403: with `compact` — the words go into «⋯» at every width and a press on the line is the action (as on the phone), so the
    *  title keeps the whole line: «Без себестоимости: 3» is never cut to «Без себесто…» by a button beside it (a column of 384 on 1280) */
   wordsInMenu?: boolean;
+  /** #4403: a quiet word at the compact line's end, before «›» («1 из 2» — which of the lines the press opens) */
+  count?: string;
   testID?: string;
 };
 /** only an info banner may be closed; only info and warn may be put away by a decision (§15.3): the type says it */
@@ -77,6 +79,7 @@ export function Banner({
   action,
   compact = false,
   wordsInMenu = false,
+  count,
   dismiss,
   onClose,
   closeLabel,
@@ -210,6 +213,18 @@ export function Banner({
       </View>
       {words && !place.under ? (
         <View style={{ alignSelf: "center" }}>{words}</View>
+      ) : null}
+      {count && compact ? (
+        <View testID={testID ? `${testID}-count` : undefined} style={{ alignSelf: "center" }}>
+          <T v="caption" tone="mut" tabular>
+            {count}
+          </T>
+        </View>
+      ) : null}
+      {place.chevron ? (
+        <View testID={testID ? `${testID}-chevron` : undefined} style={{ alignSelf: "center", paddingRight: space[2] }}>
+          <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+        </View>
       ) : null}
       {place.menu.length ? (
         <BannerMore
