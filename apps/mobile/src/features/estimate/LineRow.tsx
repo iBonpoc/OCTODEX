@@ -14,7 +14,7 @@ import { useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { RowView } from "@/ui/surfaces";
 import { shownQty, lineMarks } from "@/features/estimateDoc";
-import { lineProblems } from "./lineProblems";
+import { lineProblems, marksBeside } from "./lineProblems";
 import { canHide, hiddenSpend, isHidden, rowActions, rowFigures, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
@@ -183,6 +183,8 @@ function LineRowView(p: LineRowProps) {
   const probs = lineProblems(l, { costsVisible: p.costsVisible, clientScreen: p.clientScreen });
   const hasNoPrice = probs.includes("noPrice");
   const hasNoCost = probs.includes("noCost");
+  // #4415: one «Без цены» per row — the module's mark steps aside where the row's chip says it
+  const rowMarks = marksBeside(marks, probs);
   // the right side of a folded row: the line's sum ($0 for a hidden line — the client pays nothing for it); the hidden
   // line's «расход» goes under the name, by its mark, for who sees costs — the name keeps its width
   const right = hidden ? rowSum(0) : rowSum(p.total);
@@ -271,7 +273,7 @@ function LineRowView(p: LineRowProps) {
               {sum}
             </RowView>
             <RowView style={{ flexWrap: "wrap" }}>{chips}</RowView>
-            <LineMarks marks={marks} lineId={l.id} />
+            <LineMarks marks={rowMarks} lineId={l.id} />
           </View>
         ) : (
           // #2387: the folded line is a GroupRow's inside (one look with every list of the app): the name 15/600 over
@@ -287,7 +289,7 @@ function LineRowView(p: LineRowProps) {
             below={
               <>
                 {hidden || hasNoPrice || hasNoCost || p.unhiddenMark || p.checkPrice ? <RowView style={{ flexWrap: "wrap", marginTop: space[1] }}>{briefChips}</RowView> : null}
-                <LineMarks marks={marks} lineId={l.id} />
+                <LineMarks marks={rowMarks} lineId={l.id} />
               </>
             }
           />

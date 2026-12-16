@@ -8,7 +8,8 @@
  * - the banner's button opens the line at the field to fix, the cursor in it, the line on the screen; the line fixed — the chip and
  *   the banner are gone; a phone: at the page's end the last banner's button is over the bottom bar;
  * - «next» by id in the document order (a fixed line does not make it skip one) — the unit test's (test/lineProblems.test.ts);
- * - the technician does not see costs: no cost chip, no cost banner; the price banner stays.
+ * - the technician does not see costs: no cost chip, no cost banner; the price banner stays;
+ * - #4415: a line from a measurement at $0 says «Без цены» once (the row's chip; the module's mark steps aside), «Из замера» stays.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -95,4 +96,24 @@ exports.run = async (h) => {
   await fold();
   h.expect((await count(`[data-testid="est-problem-noPrice"]`)) === 0, "price typed: the banner is gone");
   await h.shot("fixed");
+
+  // #4415 (founder 15.12: «А зачем тут дважды надпись?»): a line from a measurement at $0 — «Без цены» ONCE on the row (the row's
+  // chip), «Из замера» stays beside it
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
+  const base = raw.db.estimates.find((e) => e.doc && e.customerId);
+  const doc = JSON.parse(JSON.stringify(base.doc));
+  doc.options = [{ ...doc.options[0], lines: [
+    { id: "l-4415", group: "material", name: "Outlet 3x4", quantity: "2", unit: "ea", unitPriceCents: 0, unitCostCents: 300, source: { module: "gutters", key: "k.outlet", noPrice: true } },
+  ] }];
+  const eid = "e-4415";
+  raw.db.estimates.push({ ...base, id: eid, number: "EST-4415", title: "4415", status: "draft", approval: undefined, countersign: undefined, doc });
+  await h.seed("octo.db.v5", raw);
+  await h.go(`/estimate/new?id=${eid}`);
+  await tid("est-line-l-4415").waitFor({ timeout: 8000 });
+  const rowText = await tid("est-line-l-4415").innerText();
+  const said = (rowText.match(/Без цены/g) ?? []).length;
+  h.expect(said === 1, `#4415 the line from a measurement says «Без цены» once (${said}: ${rowText.replace(/\n/g, " | ")})`);
+  h.expect((await count(`[data-testid="est-noprice-l-4415"]`)) === 1, "#4415 the one «Без цены» is the row's chip");
+  h.expect((await count(`[data-testid="ue-line-mark-module-l-4415"]`)) > 0, "#4415 «Из замера» stays");
+  await h.shot("from-measure");
 };

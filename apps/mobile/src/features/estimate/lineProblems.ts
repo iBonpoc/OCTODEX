@@ -50,3 +50,12 @@ export function nextProblem(list: ProblemLine[], last: string | null, order: str
   const k = i < 0 ? 0 : i;
   return { line: list[k]!, place: k + 1 };
 }
+
+/**
+ * #4415 (founder 15.12: «А зачем тут дважды надпись?»): the marks a module wrote (`lineMarks`) beside the row's own problem chips —
+ * «Без цены» once per row. The row's chip says it (the editor's rule, #4403), so the module's «noPrice» mark steps aside; where the
+ * row has no such chip (a hidden line) the module's mark stays — the word is never lost. The check before sending is not this.
+ */
+export function marksBeside<M extends string>(marks: M[], problems: LineProblem[]): M[] {
+  return problems.includes("noPrice") ? marks.filter((m) => m !== "noPrice") : marks;
+}
