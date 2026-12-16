@@ -51,11 +51,15 @@ export function bannerLayout(o: {
   side: boolean;
   action: boolean;
   dismiss: boolean;
+  /** #4403: a compact banner whose words go into «⋯» at any width (its title keeps the line — a count in it is never cut) */
+  wordsInMenu?: boolean;
 }): {
   inline: BannerSlot[];
   menu: BannerSlot[];
   under: boolean;
   rowAction: boolean;
+  /** «›» at the line's end instead of «⋯»: the line leads to the fix (one word only — the menu would repeat the line, rule 34) */
+  chevron: boolean;
 } {
   const has: BannerSlot[] = [
     ...(o.action ? (["action"] as const) : []),
@@ -67,8 +71,22 @@ export function bannerLayout(o: {
       menu: [],
       under: !o.side && has.length > 0,
       rowAction: false,
+      chevron: false,
     };
-  if (!o.side)
-    return { inline: [], menu: has, under: false, rowAction: o.action };
-  return { inline: has, menu: [], under: false, rowAction: false };
+  // #4403 (design review): `wordsInMenu` with the action alone — no «⋯» holding the very press of the line (one action, one place,
+  // rule 34; «⋯» means «more», HIG) — «›» says the line leads to the fix, a visible way there in one press (rule 33)
+  if (o.wordsInMenu && o.action && !o.dismiss)
+    return { inline: [], menu: [], under: false, rowAction: true, chevron: true };
+  if (!o.side || o.wordsInMenu)
+    return { inline: [], menu: has, under: false, rowAction: o.action, chevron: false };
+  return { inline: has, menu: [], under: false, rowAction: false, chevron: false };
+}
+
+/**
+ * Does the title take the whole line? Yes, except a compact banner from 820 with words in its line: those stand right after the title
+ * (design review of #4028). With no words in the line (`wordsInMenu`, #4403) the title takes it and «⋯» stands at the right end at
+ * every width — two banners one under another keep their «⋯» in one column (design review of #4403).
+ */
+export function titleGrows(o: { compact: boolean; side: boolean; inline: number }): boolean {
+  return !(o.compact && o.side && o.inline > 0);
 }
