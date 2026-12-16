@@ -14,6 +14,8 @@ import { useI18n, type DictKey } from "@/i18n";
 import { estimateView } from "@/features/estimateStatus";
 import { moduleDef, moduleHref, moduleState, moduleTabs } from "@/modules/registry";
 import { Banner } from "@/ui/banner";
+import { trialEndBanner } from "@/features/trialEnd";
+import { useTrialEndWrite } from "@/features/useTrialEndWrite";
 import { useListPanel } from "@/nav/listPanel";
 import { useDevice } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "@/ui/controls";
@@ -51,6 +53,8 @@ export default function MeasurementsScreen() {
   const asTab = moduleTabs(store.db.company, store.role).some((m) => m.href === moduleHref("gutters", "list"));
   // the trial is over (founder 18.11: the tab stays, never «План» in its place silently): the screen says so and why —
   // drafts open, nothing is saved; the director gets the way to «Компания → Модули»
+  const writeUs = useTrialEndWrite("gutters");
+  const ended = trialEndBanner(store.role === "director", t, writeUs);
   const expired = moduleState(store.db.company?.modules?.gutters).access === "expired";
   const [kept, setKept] = usePersistentState<MeasurementFilter>(`${filterStoreKey("gutters.measurements")}.status`, "all");
   const f = asMeasurementFilter(kept);
@@ -179,13 +183,8 @@ export default function MeasurementsScreen() {
       }
     >
       {expired ? (
-        <Banner
-          tone="warn"
-          testID="measurements-expired"
-          title={t("mod.st.expired")}
-          hint={t("mod.lockedHint")}
-          action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
-        />
+        // #2166: no payment yet — «Написать нам» (the director), «обратитесь к руководителю» (the others); not «Подключить» to a dead end
+        <Banner tone="warn" testID="measurements-expired" title={ended.title} hint={ended.hint} action={ended.action} />
       ) : null}
       {items.length === 0 ? (
         // DS §13 «Пусто — данных нет вообще»: the object's icon, the words, why, and the one button to start
