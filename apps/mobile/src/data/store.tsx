@@ -3195,15 +3195,17 @@ export function StoreProvider({
       },
       addCustomer: (x) => {
         const ids = { customerId: uid(), contactId: uid(), propertyId: uid() };
+        // #4503: the author and the time, as the server will keep them (created_by / created_at) — «Клиент добавлен · кто»
+        const made = { createdBy: dbRef.current.me, createdAt: new Date().toISOString() };
         const undo = mutate(
           "customer.create",
           (d) => ({
             ...d,
             customers: [
               ...d.customers,
-              { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: x.name, phone: x.phone, email: x.email, sourceId: x.sourceId, balanceCents: 0, status: "active" },
+              { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: x.name, phone: x.phone, email: x.email, sourceId: x.sourceId, balanceCents: 0, status: "active", ...made },
             ],
-            properties: [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: x.address, city: x.city, stories: 1 }],
+            properties: [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: x.address, city: x.city, stories: 1, ...made }],
           }),
           { k: "customer.create", ...ids, ...x },
         );
@@ -3336,8 +3338,13 @@ export function StoreProvider({
         const city = p.place ? cityLine(p.place) : p.city;
         // a quick address with no parts (a new job): the server row still gets the company's state, the city line stays as typed
         const opPlace = p.place ?? (cs ? { city: p.city, state: cs } : undefined);
-        const next: Property = { ...p, city, address: p.address.trim(), unit: p.unit?.trim() || undefined, label: p.label?.trim() || undefined, accessNotes: p.accessNotes?.trim() || undefined };
-        const { gateCode: _g, ...row } = next;
+        // #4503: a new address — its author and time (the server keeps the same: created_by / created_at); one there keeps its own
+        const isNew = !dbRef.current.properties.some((x) => x.id === p.id);
+        const next: Property = {
+          ...p, city, address: p.address.trim(), unit: p.unit?.trim() || undefined, label: p.label?.trim() || undefined, accessNotes: p.accessNotes?.trim() || undefined,
+          ...(isNew ? { createdBy: dbRef.current.me, createdAt: new Date().toISOString() } : {}),
+        };
+        const { gateCode: _g, createdBy: _b, createdAt: _a, ...row } = next;
         return mutate(
           "property.save",
           (d) => ({
@@ -3346,7 +3353,8 @@ export function StoreProvider({
               ? d.properties.map((x) => (x.id === p.id ? { ...next, gateCode: x.gateCode } : x))
               : [...d.properties, next],
           }),
-          { k: "property.save", property: opPlace && !row.place ? { ...row, place: opPlace } : row },
+          // isNew: added through public.add_property (only an insert — the tech may add, never change, #4503)
+          { k: "property.save", property: opPlace && !row.place ? { ...row, place: opPlace } : row, ...(isNew ? { isNew: true } : {}) },
         );
       },
       setGateCode: (propertyId, code) =>
