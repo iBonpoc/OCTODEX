@@ -112,3 +112,26 @@ describe("#4473: the estimate's own steps in «Сейчас» (module «Сдел
     expect(leadStepOf(lead({ status: "lost" }), { kind: "done", status: "neutral" }, x)).toBe("reopen");
   });
 });
+
+describe("#4473: the whole order, one step taken away at a time", () => {
+  const o = { servable: true, tech: false };
+  it("reply → client (not served) → task → module → send → the old steps", () => {
+    const all = { ...o, module: "make" as const, draft: true };
+    const reply: LeadTurn = { kind: "reply", minutes: 2, attempts: 0, status: "info" };
+    const task: LeadTurn = { kind: "step", title: "Call back", status: "info" };
+    const none: LeadTurn = { kind: "noStep", status: "warn" };
+    expect(leadStepOf(lead({ status: "replied", customerId: "c1" }), reply, { ...all, servable: false })).toBe("reply");
+    expect(leadStepOf(lead({ status: "replied", customerId: "c1" }), none, { ...all, servable: false })).toBe("client");
+    expect(leadStepOf(lead({ status: "replied" }), task, all)).toBe("tasks");
+    expect(leadStepOf(lead({ status: "replied" }), none, all)).toBe("module");
+    expect(leadStepOf(lead({ status: "replied" }), none, { ...o, draft: true })).toBe("send");
+    expect(leadStepOf(lead({ status: "replied" }), none, o)).toBe("next");
+  });
+  it("a tech without the right: the card passes neither step (mayMakeEstimate / canSeeClientLink) — his own as before", () => {
+    const visit: LeadTurn = { kind: "step", status: "warn" };
+    expect(leadStepOf(lead({ status: "booked" }), visit, { ...o, tech: true })).toBe("tasks");
+    expect(leadStepOf(lead({ status: "replied" }), { kind: "noStep", status: "warn" }, { ...o, tech: true })).toBe("next");
+    // a tech who may make the estimate here gets the module's step («Сделать смету» after his measurement)
+    expect(leadStepOf(lead({ status: "booked" }), visit, { ...o, tech: true, module: "make" })).toBe("module");
+  });
+});
