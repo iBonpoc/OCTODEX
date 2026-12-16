@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLink } from "@/features/estimateSign";
-import { Platform, View, type ViewStyle } from "react-native";
+import { Platform, View } from "react-native";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
@@ -50,6 +50,7 @@ import type { IconKey } from "@/ui/primitives";
 import { dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useGroupEdge } from "@/ui/groupedList";
+import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
 import { foldStart, foldStep, type FoldState } from "@/ui/totalFold";
 import { ButtonPair } from "@/ui/pairs";
 import { useDayWord } from "@/features/useDayWord";
@@ -1399,15 +1400,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               />
             ) : null}
           {/* the lines' card only when there are lines: the empty state is its own card, never a card in a card */}
-          {/* #2363 (founder 21.11: «разделители групп некрасиво, непонятно»; both design reviews): with groups each group is a card of
-              its own — the rows draw the card (the ground, the first/last corners), the group's title stands OVER it with its sum; one
-              list still, so a line drags from group to group */}
+          {/* #4497 (founder 16.12, #4495; DS §8.3а): each line is a card of its own (the row draws its ground and four corners), a
+              gap between two lines; a group's title stands OVER its cards with its sum; one list still, so a line drags from group to
+              group */}
           {/* (code review: a section added to an empty estimate must show — the list is there once it has a section, lines or not) */}
           <ListFrame empty={option.lines.length === 0 && !(option.sections ?? []).length} missing={missing === "lines"}>
             <SortableList
-              // #2387: the lines of a group are ONE card (ui/groupedList `useGroupEdge`), the inset hairline between them is the list's
-              rowLook={(r, i) => groupLook(view, r, i, groupEdge)}
-              rowRule={(r, i) => (r.type === "line" && view[i - 1]?.type === "line" ? space[4] : null)}
+              // #4497: each line its own card (ui/groupedList `useGroupEdge`, all corners), `rhythm.cardGap` between two lines — the gap
+              // is part of the row's height (the drag counts it) and outside its card (features/estimate/rowCards)
+              rowLook={(r, i) => rowCardLook(r, i, groupEdge, space[3])}
+              rowGap={(r, i) => rowCardGap(view, r, i, rhythm.cardGap)}
               // #2424: a hidden line's dashed frame goes around the whole line, its «≡» too
               rowFrame={(r) => r.type === "line" && isHidden(r.line)}
               rows={view}
@@ -1789,16 +1791,9 @@ function RevealOnTick({ tick, target }: { tick: number; target: React.RefObject<
 }
 
 
-/** the lines' frame: no card of its own — the rows draw their group's card (`groupLook`); a missing list is framed in `bad` */
+/** the lines' frame: no card of its own — each line draws its own card (`rowCardLook`); a missing list is framed in `bad` */
 function ListFrame({ empty, missing, children }: { empty: boolean; missing: boolean; children: ReactNode }) {
   const { c } = useTheme();
   return <View style={{ gap: 0, ...(empty ? { display: "none" } : null), ...(missing ? { borderWidth: component.hairline, borderColor: c.status.bad.text, borderRadius: radius.card } : null) }}>{children}</View>; // #3772: the missing frame is the error colour, as a wrong field
 }
 
-/** #2387: a line of a group takes the group card's edge (ui/groupedList) — its ground and the corners of the first and the last line */
-function groupLook(view: readonly { type: string }[], r: { type: string }, i: number, edge: (first: boolean, last: boolean) => ViewStyle): ViewStyle | undefined {
-  // the gap over a group's title (not the first row) is the title row's own top margin — the whole row (with its «⠿») moves down,
-  // so the handle stands on the title's line (design review: «ручка выше „⋯“»); the drag measures a row by what it draws
-  if (r.type !== "line") return i > 0 && r.type === "section" ? { marginTop: space[3] } : undefined;
-  return edge(view[i - 1]?.type !== "line", view[i + 1]?.type !== "line");
-}
