@@ -21,10 +21,10 @@ const routeExists = (href: string) => {
 };
 
 describe("unit:fab — the sets (13 §2.4, only what works)", () => {
-  it("Главная / «＋ Создать»: office — Лид · Клиент · Смета · Расход · Работа без сметы (последней); tech — Лид · Расход", () => {
+  it("Главная / «＋ Создать»: office — Лид · Клиент · Смета · Расход · Работа без сметы (последней); tech — Лид · Клиент · Расход (#4503)", () => {
     for (const r of ["director", "dispatcher", "sales"] as Role[]) expect(ids("home", r), r).toEqual(["lead", "client", "estimate", "expense", "job"]);
     expect(fabItems("home", "director").find((i) => i.id === "job")!.href).toBe("/job/new");
-    expect(ids("home", "tech")).toEqual(["lead", "expense"]);
+    expect(ids("home", "tech")).toEqual(["lead", "client", "expense"]);
   });
   it("План: planners — Работа · Лид · Записать в план · Событие · Выходной; sales — Работа · Лид (без даты, S17); tech — no «＋» (Р7)", () => {
     expect(ids("plan", "director")).toEqual(["lead", "planAdd", "planEvent", "planTimeOff", "job"]);
@@ -35,13 +35,13 @@ describe("unit:fab — the sets (13 §2.4, only what works)", () => {
     expect(fabItems("plan", "director").find((i) => i.id === "planTimeOff")!.act).toBe("planTimeOff");
     expect(ids("plan", "tech")).toEqual([]);
   });
-  it("Клиенты: office — Клиент; tech — none", () => {
+  it("Клиенты: every role — Клиент (#4503: the tech adds a client too)", () => {
     expect(ids("clients", "director")).toEqual(["client"]);
-    expect(ids("clients", "tech")).toEqual([]);
+    expect(ids("clients", "tech")).toEqual(["client"]);
   });
-  it("Звонки: office — Записать звонок · Лид · Клиент; tech — Записать звонок · Лид", () => {
+  it("Звонки: office and tech — Записать звонок · Лид · Клиент (#4503)", () => {
     expect(ids("calls", "dispatcher")).toEqual(["call", "lead", "client"]);
-    expect(ids("calls", "tech")).toEqual(["call", "lead"]);
+    expect(ids("calls", "tech")).toEqual(["call", "lead", "client"]);
   });
   it("Клиент: the job and the estimate are tied to the client; nothing to tie to — no item", () => {
     const [it, jb] = fabItems("client", "director", { customerId: "c1" }); // #1094: the estimate first
