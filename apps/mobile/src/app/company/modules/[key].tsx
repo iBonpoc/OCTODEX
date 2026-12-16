@@ -7,12 +7,12 @@
  */
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import { T } from "@/ui/primitives";
 import { useI18n, type DictKey } from "@/i18n";
 import { moduleDef, modulePageGroups, type ModuleAction } from "@/modules/registry";
 import { moduleView } from "@/modules/moduleView";
+import { trialEndBanner } from "@/features/trialEnd";
+import { useTrialEndWrite } from "@/features/useTrialEndWrite";
 import { Button, StatusChip } from "@/ui/controls";
 import { useConfirm } from "@/ui/confirmDialog";
 import { useToast } from "@/ui/overlays";
@@ -25,6 +25,7 @@ export default function CompanyModulePage() {
   const { t, money } = useI18n();
   const toast = useToast();
   const [dialog, ask] = useConfirm();
+  const write = useTrialEndWrite(key ?? "");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules"));
   const d = key ? moduleDef(key) : undefined;
   const c = store.db.company;
@@ -63,20 +64,14 @@ export default function CompanyModulePage() {
     chevron: true,
     onPress: () => router.push(a.href as Href),
   });
-  // the one main step of a module that is off: «Подключить» / «Включить снова»; the trial over — «Оплатить» (soon: off, secondary)
+  // the one main step of a module that is off: «Подключить» / «Включить снова»; the trial over — no button here (#2166: payment
+  // is later; a disabled «Подключить» was a dead end) — the banner's «Написать нам» is the one way on
   const main = (() => {
     if (ro) return null;
     if (v.main === "start" || v.main === "resume")
       return (
         <View testID={`module-${d.key}-enable`}>
           <Button label={v.main === "start" ? (noTerm ? t("mod.startNoTerm") : t("mod.start", { days: d.trialDays })) : t("mod.resume")} icon="check" onPress={on} />
-        </View>
-      );
-    if (v.main === "pay")
-      return (
-        <View testID={`module-${d.key}-pay`} style={{ gap: space[1] }}>
-          <Button label={t("mod.pay")} icon="wallet" variant="secondary" disabled onPress={() => {}} />
-          <T v="caption" tone="mut">{t("mod.paySoon")}</T>
         </View>
       );
     return null;
@@ -92,8 +87,8 @@ export default function CompanyModulePage() {
         heading={t(d.titleKey)}
         hint={t(d.hintKey)}
         status={{ status: v.status, label: t(v.label, { n: v.n ?? 0 }) }}
-        notes={[...(noTerm || !v.main ? [] : [t("mod.price", { days: d.trialDays, price: money(d.priceCentsMonthly) })])]}
-        banner={v.locked ? { title: t("mod.st.expired"), hint: t("mod.lockedHint") } : undefined}
+        notes={[...(noTerm || !v.main || v.main === "pay" ? [] : [t("mod.price", { days: d.trialDays, price: money(d.priceCentsMonthly) })])]}
+        banner={v.main === "pay" ? trialEndBanner(!ro, t, write) : undefined}
         toggle={!ro && v.canDisable && !v.locked ? { label: t("mod.page.on"), caption: t("mod.page.onHint"), value: true, onChange: (x) => (x ? undefined : void off()) } : undefined}
         main={main}
         groups={groups.map((g) => ({ key: g.key, title: t(g.key), rows: g.rows.map(row) }))}

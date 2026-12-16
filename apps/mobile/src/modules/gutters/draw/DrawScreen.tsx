@@ -29,6 +29,8 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, IconButton, StatusChip } from "@/ui/controls";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { HelpButton, Menu, Sheet, useToast, useToastShown } from "@/ui/overlays";
+import { trialEndBanner } from "@/features/trialEnd";
+import { useTrialEndWrite } from "@/features/useTrialEndWrite";
 import { EmptyHelp, helpDevice, helpText } from "./EmptyHelp";
 import { headTitle } from "./headTitle";
 import { finePointer } from "@/ui/pointer";
@@ -241,12 +243,23 @@ function DrawCanvas() {
   const wide = wideScreen && !flat;
   useHideTabBar(flat);
   const toast = useToast();
+  const writeUs = useTrialEndWrite("gutters");
   const store = useStore();
   /** who deletes a measurement (#2013: a tech changes only the estimates he made) */
   const who = { role: store.role, me: store.db.me };
   const params = useLocalSearchParams<{ m?: string; lead?: string; property?: string; estimate?: string }>();
   const ins = useSafeAreaInsets();
   const access = moduleState(store.db.company?.modules?.gutters).access;
+  // the «not saved» banner (#3583): #3808 — «Подключить» is the director's alone, the others are told who turns it on; #2166 — the
+  // trial over: «Написать нам» (no payment yet), not «Подключить» to a disabled button. Its words and action as props (rule 33 guard)
+  const banner =
+    access === "expired"
+      ? trialEndBanner(store.role === "director", t, writeUs)
+      : {
+          title: t("mod.gutters.set.locked"),
+          hint: t(store.role === "director" ? "mod.gutters.draw.notSavedHint" : "mod.gutters.notOnHintStaff"),
+          action: store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined,
+        };
   const canSave = moduleUsable(access);
   // what the company installs, its palette and defaults (settings M7b): new elements and the attribute panel
   const settings = store.db.company?.modules?.gutters?.settings;
@@ -2113,10 +2126,9 @@ function DrawCanvas() {
             <Banner
               tone="warn"
               testID="draw-not-saved-banner"
-              title={t(access === "expired" ? "mod.st.expired" : "mod.gutters.set.locked")}
-              // #3808: «Подключить» is the director's alone — the others are told who turns it on, not asked to do it
-              hint={t(store.role === "director" ? "mod.gutters.draw.notSavedHint" : "mod.gutters.notOnHintStaff")}
-              action={store.role === "director" ? { label: t("mod.gutters.draw.connect"), onPress: () => router.push("/company/modules/gutters") } : undefined}
+              title={banner.title}
+              hint={banner.hint}
+              action={banner.action}
             />
             {/* past the trial a draft opens for reading — its photos too (founder О2) */}
             {mPhotos && !wide ? (
