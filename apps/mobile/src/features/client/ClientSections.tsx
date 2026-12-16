@@ -19,7 +19,7 @@ import { peopleOf } from "@/data/people";
 import { visitPropertyId } from "@/data/selectors";
 import type { Customer, DB, Estimate, Invoice, Job, Person, Property, Visit } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { canSeeClientMoney, clientHistory, clientMoneyOf, clientOverdueOf, statusOf, type HistoryItem } from "@/features/clients";
+import { canSeeClientMoney, canServe, clientHistory, clientMoneyOf, clientOverdueOf, statusOf, type HistoryItem } from "@/features/clients";
 import { clientRecords } from "@/features/clientRows";
 import { dayOffsetOf, isoDayKey, todayKey } from "@/features/calendar";
 import { invoiceChip } from "@/features/ContractStatement";
@@ -703,7 +703,8 @@ export function ClientPlaces({ c, f, onRoute, onCall, onSms }: { c: Customer; f:
   const { t } = useI18n();
   const { db, r, office } = f;
   const [newProp, setNewProp] = useState<Property | null>(null);
-  const add = office ? () => setNewProp(newProperty(c.id)) : undefined;
+  // #4503 (founder 16.12, #4440): the tech adds an address too (add_property — a client he sees)
+  const add = office || canServe(db, c.id) ? () => setNewProp(newProperty(c.id)) : undefined;
   return (
     <View style={{ gap: space[4] }} testID="client-places">
       {r.properties.length === 0 ? (
@@ -885,10 +886,11 @@ export function ClientLog({ c, f }: { c: Customer; f: ClientFacts }) {
             {hs.map((h) => (
               <GroupRow
                 key={h.id}
-                compact={!h.detail}
+                compact={!h.detail && !h.by}
                 lead={{ icon: h.icon }}
                 title={t(h.title)}
-                subtitle={h.detail}
+                // #4503: «Клиент добавлен · <кто>» — a member who left reads «бывший сотрудник» (memberName)
+                subtitle={[h.detail, memberName(db, h.by, t)].filter(Boolean).join(" · ") || undefined}
                 value={h.cents !== undefined ? money(h.cents) : undefined}
                 onPress={h.href ? () => router.push(h.href as never) : undefined}
               />

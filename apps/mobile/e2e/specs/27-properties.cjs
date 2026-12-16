@@ -99,7 +99,8 @@ exports.run = async (h) => {
   await h.expectText(/Фото с визитов появятся здесь/, "no photos yet");
   await h.go(card);
   await prow("История");
-  await h.expectText(/Здесь пока ничего не было|Заметка/, "history opens");
+  // #4503: a new address's history starts with «Адрес добавлен · кто»
+  await h.expectText(/Здесь пока ничего не было|Заметка|Адрес добавлен/, "history opens");
   await p.getByRole("button", { name: /^Назад/ }).last().click();
   await p.waitForTimeout(600);
   h.expect(p.url().endsWith(card), `back from a row's list → the property (${p.url()})`);

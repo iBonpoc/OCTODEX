@@ -1414,6 +1414,10 @@ export const en: Dict = {
   "client.h.sms": "SMS",
   "client.h.email": "Email",
   "client.h.taskDone": "Task done",
+  // #4503 г: who added the client / the address (History)
+  "client.h.added": "Client added",
+  "client.h.placeAdded": "Address added",
+  "prop.h.added": "Address added",
   "person.role.main": "Main",
   "person.role.spouse": "Spouse",
   "person.role.assistant": "Assistant",
@@ -4699,7 +4703,10 @@ export const en: Dict = {
   "mod.gutters.est.signed": "Estimate signed",
   // #4374: the title of an estimate made from a measurement — name and address
   "mod.gutters.est.title": "{name} — {place}",
-  "mod.gutters.est.section": "Gutters · per measurement {d}",
+  "mod.gutters.est.section": "Gutters · {d}",
+  // #4495: an estimate line's description in the client's language — the end caps' sides (what the «Materials» appendix said)
+  "mod.gutters.est.left": "{n} left",
+  "mod.gutters.est.right": "{n} right",
   "mod.gutters.est.joined": "Measurement added to estimate {n}",
   "mod.gutters.est.madeAuto": "Estimate from the measurement is ready — a draft",
   "mod.gutters.est.addTo": "Add to {n}",
@@ -6189,6 +6196,7 @@ export const en: Dict = {
   "c3060.nextVisit": "next {when}",
   "c3060.lastVisit": "last {when}",
   "ds.proto.separate": "Each record — its own frame",
+  "ds.proto.foldRow": "A document line that opens",
   "ds.proto.separateExtra": "2 visits · next Sun, Nov 29",
   // #3072 the client's «Выезды»
   "c3072.plan": "Schedule a visit",
@@ -6547,6 +6555,12 @@ export const en: Dict = {
   "est.np.total": "No price",
   "est.np.part": "no price: {n} — not in the sum",
   "est.np.line": "No price",
+  // #4495: an estimate line as a card that opens (EstimateView, FoldRow) — the client's language on /p/ and on site
+  "estc.details": "Details",
+  "estc.qty": "Quantity",
+  "estc.price": "Price",
+  "estc.open": "Show details",
+  "estc.close": "Hide details",
   "est.prob.noPriceTitle": "Lines without a price: {n}",
   "est.prob.noPriceHint": "The client will see $0.00. Part not needed — set its quantity to 0.",
   "est.prob.chipNoCost": "No cost",

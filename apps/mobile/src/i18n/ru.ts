@@ -1413,6 +1413,10 @@ export const ru = {
   "client.h.sms": "SMS",
   "client.h.email": "Письмо",
   "client.h.taskDone": "Задача выполнена",
+  // #4503 г: who added the client / the address (History)
+  "client.h.added": "Клиент добавлен",
+  "client.h.placeAdded": "Адрес добавлен",
+  "prop.h.added": "Адрес добавлен",
   "person.role.main": "Основной",
   "person.role.spouse": "Супруг(а)",
   "person.role.assistant": "Помощник",
@@ -4699,7 +4703,10 @@ export const ru = {
   "mod.gutters.est.signed": "Смета подписана",
   // #4374: the title of an estimate made from a measurement — name and address
   "mod.gutters.est.title": "{name} — {place}",
-  "mod.gutters.est.section": "Gutters · по замеру {d}",
+  "mod.gutters.est.section": "Gutters · {d}",
+  // #4495: an estimate line's description in the client's language — the end caps' sides (what the «Materials» appendix said)
+  "mod.gutters.est.left": "{n} лев.",
+  "mod.gutters.est.right": "{n} прав.",
   "mod.gutters.est.joined": "Замер добавлен в смету {n}",
   "mod.gutters.est.madeAuto": "Смета из замера готова — черновик",
   "mod.gutters.est.addTo": "Добавить в {n}",
@@ -6190,6 +6197,7 @@ export const ru = {
   "c3060.nextVisit": "следующий {when}",
   "c3060.lastVisit": "последний {when}",
   "ds.proto.separate": "Каждая запись — своя рамка",
+  "ds.proto.foldRow": "Позиция документа раскрывается",
   "ds.proto.separateExtra": "2 выезда · следующий вс, 29 нояб.",
   // #3072 the client's «Выезды»
   "c3072.plan": "Запланировать выезд",
@@ -6548,6 +6556,12 @@ export const ru = {
   "est.np.total": "Без цены",
   "est.np.part": "без цены: {n} — не в сумме",
   "est.np.line": "Без цены",
+  // #4495: an estimate line as a card that opens (EstimateView, FoldRow) — the client's language on /p/ and on site
+  "estc.details": "Детали",
+  "estc.qty": "Кол-во",
+  "estc.price": "Цена",
+  "estc.open": "Показать подробности",
+  "estc.close": "Скрыть подробности",
   "est.prob.noPriceTitle": "Строк без цены: {n}",
   "est.prob.noPriceHint": "Клиент увидит $0.00. Деталь не нужна — поставьте количество 0.",
   "est.prob.chipNoCost": "Нет себестоимости",

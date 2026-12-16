@@ -18,6 +18,7 @@ import { appendixIdOf, appendixPage } from "../docAppendix";
 import { docWho } from "../docWho";
 import { clientLangOf, makeEstimate, pageIdOf, type MakeResult } from "../estimateLink";
 import { toMeasurement } from "../geometry";
+import { lineDescribe } from "../lineDescribe";
 import { partName } from "../prices";
 import { readLenFormat, readRules, readUse, toRulesOverride } from "../settings";
 import { blueprint, sheetPage } from "./blueprint";
@@ -63,8 +64,11 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
     parts: ps,
     catalog: db.catalog,
     name: (p) => partName(tc, p, fmt),
+    // #4495: what the «Materials» appendix added (the end caps' sides, the downspout's sticks) is the line's own description
+    describe: lineDescribe(tc, fmt),
     fallbackTitle: tc("mod.gutters.title"),
-    title: where ? tc("mod.gutters.est.title", { name: tc("mod.gutters.title"), place: where }) : undefined,
+    // #4495 (founder 16.12: the title said «5″ K-Style Gutter · Aluminum · …»): never named by its lines — «Gutters — address / name», else «Gutters»
+    title: where ? tc("mod.gutters.est.title", { name: tc("mod.gutters.title"), place: where }) : tc("mod.gutters.title"),
     // #3027 (spec 70 §4.3): the measurement's own section in the estimate, in the client's language — «Gutters · по замеру 11/26»
     section: tc("mod.gutters.est.section", { d: today }),
     who: { role: store.role, me: db.me },

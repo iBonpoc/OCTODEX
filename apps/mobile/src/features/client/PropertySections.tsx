@@ -236,6 +236,16 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
                 status={{ tone: estView[h.estimate.status].s, label: t(estView[h.estimate.status].l), draft: estView[h.estimate.status].d }}
                 onPress={() => router.push(`/estimate/${h.estimate.id}`)}
               />
+            ) : h.kind === "added" ? (
+              // #4503: «Адрес добавлен · <кто> · день»
+              <ListCard
+                key="added"
+                testID="prop-h-added"
+                density="compact"
+                lead={{ kind: "icon", icon: "home2" }}
+                title={t("prop.h.added")}
+                when={[memberName(db, h.by, t), day(h.at)].filter(Boolean).join(" · ")}
+              />
             ) : (
               <ListCard key={`n${h.note.id}`} density="compact" lead={{ kind: "icon", icon: "note" }} title={h.note.body} when={`${t("prop.h.note")} · ${day(h.at)}`} />
             ),

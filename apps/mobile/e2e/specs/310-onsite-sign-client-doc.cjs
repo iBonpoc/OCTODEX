@@ -18,14 +18,16 @@ exports.run = async (h) => {
     const base = s.db.estimates.find((e) => e.doc && e.customerId);
     const line = (lid, name, x) => ({ id: lid, group: "service", name, quantity: "1", unit: "ea", unitPriceCents: 5000, sectionId: "S", ...x });
     const doc = JSON.parse(JSON.stringify(base.doc));
-    doc.options = [{ ...doc.options[0], sections: [{ id: "S", title: "Roof" }], lines: [
+    // #4495: two sections — one section's subtotal is the whole sum and is not said (EstimateView, lineCard.ts)
+    doc.options = [{ ...doc.options[0], sections: [{ id: "S", title: "Roof" }, { id: "S2", title: "Gutters" }], lines: [
       line("l-shown", "Shown line", {}),
+      line("l-other", "Second section", { sectionId: "S2" }),
       line("l-hidden", "Hidden freebie", { unitPriceCents: 0, clientVisible: false }),
       line("l-zero", "Zero quantity", { quantity: "0" }),
     ] }];
     const c = s.db.customers.find((x) => x.id === base.customerId);
     c.people = [{ id: `${c.id}-main`, name: c.name, role: "main", phones: [], emails: [], language: "es" }];
-    s.db.estimates.push({ ...base, id: EID, totalCents: 5000, number: "EST-0310", status: "draft", token: undefined, sentAt: undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined, depositPaidAt: undefined, doc });
+    s.db.estimates.push({ ...base, id: EID, totalCents: 10000, number: "EST-0310", status: "draft", token: undefined, sentAt: undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined, depositPaidAt: undefined, doc });
   }
   await h.seed(DB_KEY, s);
   await h.go(`/estimate/${EID}`);
