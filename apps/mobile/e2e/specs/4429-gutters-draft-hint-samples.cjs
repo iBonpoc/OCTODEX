@@ -91,7 +91,6 @@ exports.run = async (h) => {
     await tid("view-samples-more").click();
     await tid("view-samples-dismiss").click();
   }
-  await p.getByTestId("view-samples").locator("visible=true").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="view-samples"]')].some((e) => e.getClientRects().length), null, { timeout: 8000 });
   h.expect(true, "С4: «Всё верно» — the banner is gone");
   await pressUndo(p);
