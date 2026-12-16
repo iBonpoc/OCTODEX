@@ -48,6 +48,15 @@ describe("linkChoices («Привязать замер»)", () => {
     expect(all.clients.map((x) => [x.c.id, x.places.length])).toEqual([["c1", 2], ["c2", 0]]);
     expect(linkChoices(base, "oak").leads.map((l) => l.id)).toEqual(["l1"]);
     expect(linkChoices(base, "zed").clients.map((x) => x.c.id)).toEqual(["c2"]);
-    expect(linkChoices(base, "nobody")).toEqual({ leads: [], clients: [] });
+    expect(linkChoices(base, "nobody")).toEqual({ leads: [], clients: [], leadsN: 0, clientsN: 0 });
+  });
+  it("#4428: a client by his phone (3 digits on) or an address of his; the counts of both tabs", () => {
+    const b = { ...(base as object), customers: [{ id: "c1", name: "Ann Lee", phone: "(555) 201-3344" }, { id: "c2", name: "Zed Zu", phone: "" }], leads: [{ id: "l1", name: "Ann Lee", status: "new", address: "12 Oak St", phone: "5552013344" }] } as never;
+    expect(linkChoices(b, "elm").clients.map((x) => x.c.id)).toEqual(["c1"]);
+    expect(linkChoices(b, "201-33").clients.map((x) => x.c.id)).toEqual(["c1"]);
+    expect(linkChoices(b, "201-33").leads.map((x) => x.id)).toEqual(["l1"]);
+    expect(linkChoices(b, "20").clients).toEqual([]); // two digits — not a phone yet
+    expect(linkChoices(b, "oak")).toMatchObject({ leadsN: 1, clientsN: 0 });
+    expect(linkChoices(b, "", 1)).toMatchObject({ clientsN: 2 });
   });
 });

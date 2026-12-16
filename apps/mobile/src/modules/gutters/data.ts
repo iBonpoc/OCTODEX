@@ -271,13 +271,21 @@ export function duplicateMeasurement(store: ModuleStore, ref: string, newId: () 
 /** what «Привязать» offers for a typed text: open leads and clients by name (and a lead's address), the first few */
 export function linkChoices(db: Pick<DB, "leads" | "customers" | "properties">, q: string, max = 8) {
   const s = q.trim().toLowerCase();
+  // #4428 (crm review): a phone is found by its digits from 3 on, as the app's pickers (a tech at the house types what he sees)
+  const digits = s.replace(/\D/g, "");
+  const byPhone = (...ps: (string | undefined)[]) => digits.length >= 3 && digits.length * 2 >= s.replace(/\s/g, "").length && ps.some((p) => (p ?? "").replace(/\D/g, "").includes(digits));
   const hit = (...xs: (string | undefined)[]) => !s || xs.some((x) => x?.toLowerCase().includes(s));
-  const leads = db.leads.filter((l) => l.status !== "won" && l.status !== "lost" && l.status !== "declined" && hit(l.name, l.address)).slice(0, max);
-  const clients = db.customers
-    .filter((c) => hit(c.name))
-    .slice(0, max)
-    .map((c) => ({ c, places: db.properties.filter((p) => p.customerId === c.id) }));
-  return { leads, clients };
+  const placesOf = (id: string) => db.properties.filter((p) => p.customerId === id);
+  const allLeads = db.leads.filter((l) => l.status !== "won" && l.status !== "lost" && l.status !== "declined" && (hit(l.name, l.address) || byPhone(l.phone)));
+  // #4428: a client by a name, a phone or an address of his (a tech at the house types the street)
+  const allClients = db.customers.filter((c) => hit(c.name) || byPhone(c.phone) || placesOf(c.id).some((p) => hit(p.address, p.city)));
+  return {
+    leads: allLeads.slice(0, max),
+    clients: allClients.slice(0, max).map((c) => ({ c, places: placesOf(c.id) })),
+    /** how many there are on each tab — «Найдено в лидах · N» when the other tab finds none (#4428) */
+    leadsN: allLeads.length,
+    clientsN: allClients.length,
+  };
 }
 
 /* ---------- the server's rows ---------- */

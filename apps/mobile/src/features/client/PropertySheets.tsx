@@ -31,7 +31,15 @@ export const newProperty = (customerId: string): Property => ({
   contactIds: [],
 });
 
-export function PropertySheet({ value, onClose }: { value: Property | null; onClose: () => void }) {
+export function PropertySheet({ value, onClose, onSaved, onExited }: {
+  value: Property | null;
+  onClose: () => void;
+  /** #4428: the owner takes the saved address and its undo and says it itself (one toast, one «Вернуть» with what it does next —
+   *  a module links its record to it); none — the sheet says «Сохранено» itself, as before */
+  onSaved?: (p: Property, undo: GuardedUndo) => void;
+  /** #4428: the sheet has left the screen — the owner opens what was under it again (one sheet at a time) */
+  onExited?: () => void;
+}) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -44,18 +52,20 @@ export function PropertySheet({ value, onClose }: { value: Property | null; onCl
     setD(v);
     setD0(JSON.stringify(v));
   }, [value]);
-  if (!value || !d) return <Sheet visible={false} onClose={onClose}>{null}</Sheet>;
+  if (!value || !d) return <Sheet visible={false} onClose={onClose} onExited={onExited}>{null}</Sheet>;
   const set = (p: Partial<Property>) => setD((x) => (x ? { ...x, ...p } : x));
   const place = d.place ?? { city: "" };
   const setPlace = (p: Partial<NonNullable<Property["place"]>>) => set({ place: { ...place, ...p } });
   const exists = store.db.properties.some((p) => p.id === d.id);
   const ok = canSaveProperty(d);
   const save = () => {
-    toast.show(t("prop.saved"), store.saveProperty(d));
+    const undo = store.saveProperty(d);
+    if (onSaved) onSaved(d, undo);
+    else toast.show(t("prop.saved"), undo);
     onClose();
   };
   return (
-    <Sheet visible={!!value} onClose={onClose} title={exists ? t("prop.edit") : t("prop.new")} dirty={JSON.stringify(d) !== d0} onSave={ok ? save : undefined}>
+    <Sheet visible={!!value} onClose={onClose} onExited={onExited} title={exists ? t("prop.edit") : t("prop.new")} dirty={JSON.stringify(d) !== d0} onSave={ok ? save : undefined}>
       <Labeled label={t("prop.street")}>
         <TextField type="street" value={d.address} onChangeText={(v) => set({ address: v })} placeholder={t("prop.street")} icon="pin" />
       </Labeled>
