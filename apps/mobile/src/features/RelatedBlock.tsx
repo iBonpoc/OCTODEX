@@ -52,7 +52,7 @@ export function RelatedBlock({
   const all = relatedOf(db, of, role).filter((l) => !hide.includes(l.kind));
   const links = ordered ? [...all].sort((a, b) => RELATED_ORDER.indexOf(a.kind) - RELATED_ORDER.indexOf(b.kind)) : all;
   // #4435 (DS §12.2а п.7): the measurement is in the chain lead → measurement → estimate; the core knows no trade — a module's
-  // place `estimate` names it («Чертёж» of Gutters), the same action as the estimate's row
+  // place `estimate` names it (its word and icon), the same action as the estimate's row
   const est = of.type === "estimate" ? db.estimates.find((x) => x.id === of.id) : undefined;
   const mods = est ? placeActions("estimate", db.company, { role, estimateId: est.id, estimate: est }, undefined, db.moduleData) : [];
   const { press, ui } = useModulePress(mods);

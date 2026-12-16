@@ -59,7 +59,6 @@ exports.run = async (h) => {
 
   // С3: an estimate without lines of a drawing — no cell
   await h.go(`/estimate/${PLAIN}`);
-  await tid("est-contact").first().waitFor({ timeout: 8000 }).catch(() => undefined);
   await tid("est-send").first().waitFor({ timeout: 8000 });
   h.expect((await tid("est-act-drawing").count()) === 0, "no «Чертёж» on an estimate not made of a drawing");
 };
