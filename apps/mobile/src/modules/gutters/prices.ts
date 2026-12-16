@@ -448,10 +448,10 @@ export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pic
   let title = word;
   const take = (...keys: string[]) => keys.forEach((x) => used.add(x));
   if (rest.buy === "coil") {
-    // the coil to buy: «Coil 11 7/8″» — not a second «Gutter»
-    title = [word1("buy.coil"), say("blankIn", rest.blankIn)].filter(Boolean).join(" ");
+    // the coil to buy: «Coil 5″ K-Style» — the gutter it is for, not a second «Gutter»; no blank width (#4460, founder 16.12: the supplier picks it
+    // for the gutter — «Поставщик знает, для какого гаттерса какой нужен койл»); `blankIn` is taken so it is not a property either
+    title = [word1("buy.coil"), stock].filter(Boolean).join(" ");
     take("buy", "blankIn", "gutterSize", "profile", "size");
-    lead = stock;
   } else if (rest.buy === "section") {
     title = `${named(stockSize, stockKind)} · ${t(k("sectionOf"), { len: say("lengthIn", rest.lengthIn) })}`;
     take("buy", "lengthIn", "profile", "size");
