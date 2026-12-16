@@ -23,7 +23,7 @@ function measure(data: unknown, by: { leadId?: string; propertyId?: string; lead
   const { href, open: m } = measureHref({ draw, view }, g, by);
   if (m) {
     // #4443 (DS §12.2а п.6): opening what is there — «Чертёж» `ruler`, the one word and icon of the estimate's row (#4435)
-    const open = { id: "measure", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href };
+    const open = { id: "measure", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href, opens: true as const };
     // M8b (S5g): something is drawn → «Смета из замера»: the measurement's review opens and makes or updates it (П23.8, П20.25)
     const drawn = g.elements.some((e) => e.measurementId === m.id && e.kind === "run");
     return drawn ? [open, { id: "estimate", labelKey: "mod.gutters.est.fromLead" as const, icon: "plus" as const, href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1` }] : [open];
@@ -57,7 +57,7 @@ const gutters: ModuleDef = {
       if (!ctx.places) return [{ ...base, href: start }];
       const to = clientStartFor({ draw, view }, asGutterData(data), ctx.places);
       // #4443: the address's measurement is there — «Чертёж» opens it; none or several — «Замер gutter» (a new one / a choice)
-      if (to.kind === "go") return [{ ...base, ...(to.href.startsWith(view) ? { labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const } : {}), href: to.href }];
+      if (to.kind === "go") return [{ ...base, ...(to.href.startsWith(view) ? { labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, opens: true as const } : {}), href: to.href }];
       if (to.kind === "none") return [{ ...base, href: start, noteKey: "mod.gutters.start.noPlace" as const }];
       return [{ ...base, href: start, pick: { titleKey: "mod.gutters.start.pick" as const, items: to.places.map((p) => ({ id: p.id, title: p.address, ...(p.city ? { subtitle: p.city } : {}), href: p.href })) } }];
     },
@@ -71,7 +71,7 @@ const gutters: ModuleDef = {
     job: (ctx, data) => {
       if (!ctx.propertyId) return [];
       const m = latestFor(asGutterData(data), { propertyId: ctx.propertyId });
-      if (m) return [{ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: `${view}?m=${encodeURIComponent(m.id)}&crew=1` }];
+      if (m) return [{ id: "measure", labelKey: "mod.gutters.drawing", icon: "ruler", href: `${view}?m=${encodeURIComponent(m.id)}&crew=1`, opens: true }];
       if (ctx.estimateId) return [];
       return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${draw}?property=${encodeURIComponent(ctx.propertyId)}` }];
     },
@@ -81,7 +81,7 @@ const gutters: ModuleDef = {
       if (!ctx.estimate) return [];
       const ms = measurementsOfEstimate(data, ctx.estimate);
       const href = (id: string) => `${view}?m=${encodeURIComponent(id)}`;
-      const base = { id: "drawing", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const };
+      const base = { id: "drawing", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, opens: true as const };
       if (ms.length === 0) return [];
       if (ms.length === 1) return [{ ...base, href: href(ms[0]!.id) }];
       return [{ ...base, href: href(ms[0]!.id), pick: { titleKey: "mod.gutters.drawing" as const, items: ms.map((m, i) => ({ id: m.id, title: m.label || `#${i + 1}`, href: href(m.id) })) } }];
