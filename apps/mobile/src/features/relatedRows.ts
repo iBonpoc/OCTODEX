@@ -1,6 +1,6 @@
 /**
  * #4450 (rule 34, DS §12.2а п.7): what «Связано» of an object's «⌄» has — its links (client → lead → estimate → job → invoice) and
- * the modules' rows of an estimate (Gutters «Чертёж»). One answer for the panel (`ObjectFold`: draw the group or not) and the group
+ * the modules' rows of an estimate (a drawing). One answer for the panel (`ObjectFold`: draw the group or not) and the group
  * (`RelatedBlock`): an estimate without a lead and a job still shows its drawing. Pure — test `test/relatedRows.test.ts`.
  */
 import type { DB, Role } from "@/data/types";
