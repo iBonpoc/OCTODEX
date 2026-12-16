@@ -24,6 +24,8 @@ export interface ShopJob {
 /** the company's rules a quantity's basis is worded from (Settings → Gutters); the quantities are the engine's */
 export interface ShopRules {
   hangerSpacingIn: number;
+  /** #4463 PR-Б: each hanger's own step (Settings → Gutters → Крепления), inches; unset — `hangerSpacingIn` */
+  hangerStepIn?: Record<string, number>;
   hangerExtra: boolean;
   /** the fixed waste of every gutter stock, feet (#1355); 0 — none */
   wasteFt: number;
@@ -66,3 +68,9 @@ export function shopJob(company: { name: string; address?: string; phone?: strin
   const lines = [company.address, company.phone, ...(company.licenses ?? []).map((l) => `${l.kind} #${l.number}`.trim())].filter((v): v is string => !!v);
   return { company: { name: company.name, lines }, ...(x.client ? { client: x.client } : {}), ...(x.address ? { address: x.address } : {}), date: x.date };
 }
+
+/** #4463 PR-Б: the step the note says for these hanger kits — one number, or the different ones «24/30» (each kit its own step) */
+export const hangerStepText = (r: Pick<ShopRules, "hangerSpacingIn" | "hangerStepIn">, kits: readonly (string | undefined)[]): string => {
+  const steps = [...new Set(kits.map((k) => (k && r.hangerStepIn?.[k]) || r.hangerSpacingIn))].sort((a, b) => a - b);
+  return (steps.length ? steps : [r.hangerSpacingIn]).join("/");
+};

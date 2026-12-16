@@ -350,7 +350,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     const set = shopSheets(drawing, {
       t: tt,
       job: shopJob(company, { client: dw.who, address: dw.address, date: docDay(new Date().toISOString(), company.timezone) }),
-      rules: { hangerSpacingIn: r.hangerSpacingIn, hangerExtra: r.hangerExtra, wasteFt: r.wasteFt, dsStickFt: r.dsStickFt, storyFt: r.storyFt, corner: r.corner, engine: rules.over },
+      rules: { hangerSpacingIn: r.hangerSpacingIn, hangerStepIn: r.hangerStepIn, hangerExtra: r.hangerExtra, wasteFt: r.wasteFt, dsStickFt: r.dsStickFt, storyFt: r.storyFt, corner: r.corner, engine: rules.over },
       parts,
       fmt,
     });

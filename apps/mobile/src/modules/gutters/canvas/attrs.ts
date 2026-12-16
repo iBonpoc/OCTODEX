@@ -156,13 +156,11 @@ export function changeRun(a: RunAttrs, patch: Partial<RunAttrs>, ch?: Choices): 
     else if (!n.gauge || !gauges.includes(n.gauge)) n.gauge = firstOf(ch?.offer.gauges[n.material], gauges, ch?.run.material === n.material ? ch.run.gauge : undefined);
   }
   n = fixFinish(n, defaultColor(ch));
-  // a new roof edge (or a profile whose kits are another family) puts the company's default kit back
-  // a new profile takes a kit the company installs for it (review #372 №6); otherwise only a kit of another family is fixed
+  // #4463 PR-Б (founder 16.12: «крепление индивидуально, не должно зависеть от края крыши»): the roof edge is the drawing's note only and
+  // never changes the hanger. A new profile takes a kit the company installs for it (review #372 №6); a kit of another family — the
+  // company's usual one of the new family
   const kits = patch.profile !== undefined && patch.profile !== a.profile ? hangerKitsFor(profile, ch) : hangerKitsFor(profile);
-  if ((patch.mount !== undefined && patch.mount !== a.mount) || !kits.includes(n.hanger)) {
-    const mount = (n.mount ?? "fascia") as GutterMount;
-    n.hanger = ch ? ch.hangerByMount[profile][mount] : defaultHangerKit(profile, mount);
-  }
+  if (!kits.includes(n.hanger)) n.hanger = ch ? ch.hangerUsual[profile] : defaultHangerKit(profile, "fascia");
   return same(a, n) ? a : n;
 }
 

@@ -71,7 +71,7 @@ export function Step({ id, label, unit, value, range, onChange }: { id: string; 
 
 export function useGutterSettings() {
   const store = useStore();
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const toast = useToast();
   const colorLabel = useColorLabel();
   const cm = store.db.company?.modules?.gutters;
@@ -115,13 +115,13 @@ export function useGutterSettings() {
     }
     return put(`gset-rule-${key}`, ["rules", key], v);
   };
-  return { store, t, raw, ch, rules, use, ro, active, director, warn, setWarn, save, put, setRun, setDs, setRule, lastWaste, colorLabel };
+  return { store, t, tn, raw, ch, rules, use, ro, active, director, warn, setWarn, save, put, setRun, setDs, setRule, lastWaste, colorLabel };
 }
 export type GutterSettings = ReturnType<typeof useGutterSettings>;
 
 /** the summaries under the root's rows: what is chosen now, one line each (never a constant) */
 export function summaries(s: GutterSettings) {
-  const { t, ch, rules, use, colorLabel } = s;
+  const { t, tn, ch, rules, use, colorLabel } = s;
   const stock = (x: { material: string; gauge?: string; finish: string; color?: string }) =>
     [[t(a(`m.${x.material}`)), x.gauge].filter(Boolean).join(" "), x.finish === "painted" && x.color ? colorLabel(x.color) : t(a(`f.${x.finish}`))];
   const gutter = [`${t(a(`p.${ch.run.profile}`))} ${inch(ch.run.size)}`, ...stock(ch.run)].join(" · ");
@@ -131,9 +131,9 @@ export function summaries(s: GutterSettings) {
   // the half-round family's kit only when the company installs half round or euro (code review №5)
   const round = ch.offer.profiles.some((p) => p === "half_round" || p === "euro");
   const square = ch.offer.profiles.some((p) => p !== "half_round" && p !== "euro");
-  const defaults = [...new Set([...(square ? [ch.hangerByMount.k[ch.run.mount]] : []), ...(round ? [ch.hangerByMount.half_round[ch.run.mount]] : [])])];
-  const rest = ch.offer.hangers.filter((id) => !defaults.includes(id)).length;
-  const hangers = [defaults.map((id) => t(a(`k.${id}`))).join(", "), rest ? `+${rest}` : ""].filter(Boolean).join(" · ");
+  const defaults = [...new Set([...(square ? [ch.hangerUsual.k] : []), ...(round ? [ch.hangerUsual.half_round] : [])])];
+  // #4463 «не взято» №1: the count of the hangers the company works with in words («21 крепление»), not a bare «+21»
+  const hangers = [defaults.map((id) => t(a(`k.${id}`))).join(", "), tn("mod.gutters.set.v2.nKits", ch.offer.hangers.length)].filter(Boolean).join(" · ");
   const measure = t(v2(rules.dsAuto ? "sumAuto" : "sumHand"), { n: rules.runPerDsFt });
   const estimate = [rules.wasteFt > 0 ? t(v2("sumWaste"), { n: rules.wasteFt }) : t(v2("sumNoWaste")), use.appendixEstimate ? t(v2("sumAppx")) : ""].filter(Boolean).join(" · ");
   const more = [t(a(`cm.${rules.corner}`)), t(v2("sumExp"), { n: rules.expansionFt }), t(k(`u.anchor.${ANCHOR_KEY[use.anchor]}`))].join(" · ");

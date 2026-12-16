@@ -56,9 +56,13 @@ exports.run = async (h) => {
   await tid("gset-hanger-sheet").waitFor({ timeout: 5000 });
   await tid("gset-hanger-default").click();
   await waitFor(async () => {
-    const m = (await settings()).hangerByMount ?? {};
-    return ["k", "fascia", "box"].every((pr) => m[pr]?.fascia === "rafter");
+    // #4463 PR-Б С6: the family's usual hanger — one key for K-Style, Fascia and Box
+    return (await settings()).hangerUsual?.k === "rafter";
   }, "Rafter hanger saved as the usual one of the K family");
+  // #4463 PR-Б С2: the step is this hanger's own — Spike's step stays 24″
+  await tid("gset-rule-hangerStepIn").getByRole("button", { name: /\+2$/ }).click();
+  await waitFor(async () => (await settings()).rules?.hangerStepIn?.rafter === 26, "Rafter hanger's own step 26″ saved");
+  h.expect(!((await settings()).rules?.hangerStepIn?.spike), "the other hangers keep their step");
   await tid("gset-hanger-is-default").waitFor({ timeout: 5000 });
   await h.shot("hanger-sheet");
   await pressEscUntilClosed(p); // a centred window on 820/1280: its scrim is a «Закрыть» too
