@@ -4088,6 +4088,7 @@ export const ru = {
   "mod.gutters.outlet.splashOn": "Gutter №\u00a0{n}",
   "mod.gutters.outlet.splashCrew": "Splash guard на Gutter №\u00a0{n}",
   "mod.gutters.win.corner": "Corner {n}",
+  "mod.gutters.win.cornerOf": "Corner · №\u00a0{a} и №\u00a0{b}",
   "mod.gutters.win.end": "Gutter end · {s}",
   "mod.gutters.win.newRun": "Для новых gutter",
   "mod.gutters.win.newDs": "Для новых downspout",
