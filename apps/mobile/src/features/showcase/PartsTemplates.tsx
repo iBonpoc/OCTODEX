@@ -5,6 +5,7 @@
  * ONE main button (an object's and an editor's — pinned at the bottom), search as an icon and the chips one strip in a list, the
  * day strip in the calendar. The names and sums are demo data, the words come from i18n.
  */
+import { trialEndBanner } from "@/features/trialEnd";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -233,9 +234,9 @@ export function PartsTemplates() {
           heading={t("ds.tpl.modFull")}
           hint={t("ds.tpl.modWhat")}
           status={st === "on" ? { status: "info", label: t("mod.st.trial", { n: 5 }) } : st === "over" ? { status: "warn", label: t("mod.st.expired") } : { status: "neutral", label: t("mod.st.off") }}
-          banner={st === "over" ? { title: t("mod.st.expired"), hint: t("mod.lockedHint") } : undefined}
+          banner={st === "over" ? trialEndBanner(true, t, said(t("mod.trialEnd.write"))) : undefined}
           toggle={st === "on" ? { label: t("mod.page.on"), caption: t("mod.page.onHint"), value: true, onChange: () => said(t("mod.disable"))() } : undefined}
-          main={st === "off" ? <Button label={t("mod.startNoTerm")} icon="check" onPress={said(t("mod.startNoTerm"))} /> : st === "over" ? <Button label={t("mod.pay")} icon="wallet" disabled onPress={() => {}} /> : undefined}
+          main={st === "off" ? <Button label={t("mod.startNoTerm")} icon="check" onPress={said(t("mod.startNoTerm"))} /> : undefined}
           groups={[
             { key: "work", title: t("mod.page.groupWork"), rows: [{ key: "a", title: t("ds.tpl.modRowA"), lead: { icon: "note" }, chevron: true, onPress: said(t("ds.tpl.modRowA")) }] },
             { key: "set", title: t("mod.page.groupSettings"), rows: [{ key: "b", title: t("ds.tpl.modRowB"), lead: { icon: "box" }, chevron: true, onPress: said(t("ds.tpl.modRowB")) }] },

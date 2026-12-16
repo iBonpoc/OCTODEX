@@ -110,6 +110,8 @@ function LineSample() {
   const [lines, setLines] = useState<CustomLine[]>(() => [
     { id: "ds-l1", name: t("ds.rows.lineA"), description: t("ds.rows.lineADesc"), group: "material", quantity: "86", unit: "LF", unitPriceCents: 1200, unitCostCents: 540 },
     { id: "ds-l2", name: t("ds.rows.lineB"), group: "service", quantity: "2", unit: "hr", unitPriceCents: 0, unitCostCents: 14000, clientVisible: false },
+    // #4403: a line with a problem — «Без цены» and «Нет себестоимости» chips, no frame (DS §8.3)
+    { id: "ds-l3", name: t("ds.rows.lineC"), group: "material", quantity: "12", unit: "ea", unitPriceCents: 0 },
   ]);
   const api: RowApi = {
     open: (id) => setOpen((cur) => (cur === id ? null : id)),

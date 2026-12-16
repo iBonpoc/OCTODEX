@@ -5,7 +5,7 @@
  *   left»); «Отменить» takes it back; on again → «Отключить» → «Отключён» + «Включить снова» → «Без срока» again
  *   (the 7-day trial and «never restarted» are the server's: db T90);
  * - a stored row with a term (unlimited: false — only e2e writes it) whose trial is over → «Пробный период закончился»,
- *   the «nothing is saved» note, «Подключить» off with «Оплата — скоро»;
+ *   the banner «всё сохранено · новое не сохранится · напишите нам» with «Написать нам» (a letter to support, #2166), no dead button;
  * - the step «Направления» links to the page; the office (dispatcher) sees it read-only: the note, no buttons.
  * - #3247 (spec 71 §4.4): «Модули» is a list — one row per module (its mark, name, status) → the module's own page
  *   /company/modules/gutters; «Отключить» asks in the middle (DS Б3) before it switches off.
@@ -22,7 +22,11 @@ exports.run = async (h) => {
     h.expect(!!db && ok(db), what);
     return db;
   };
-  const status = async () => (await tid("module-gutters-status").innerText()).trim();
+  // the status chip's words; with the trial over the banner says the state and the card has no chip (DS Б9, #2166)
+  const status = async () => {
+    for (const id of ["module-gutters-status", "module-gutters-banner"]) if (await tid(id).count()) return (await tid(id).innerText()).split("\n").map((l) => l.trim()).filter((l) => l && l !== "Предупреждение")[0] ?? ""; // the banner's tone word goes first
+    return "";
+  };
   const waitStatus = async (re, what) => {
     let s = await status();
     for (let i = 0; i < 25 && !re.test(s); i++) { await p.waitForTimeout(200); s = await status(); }
@@ -91,10 +95,20 @@ exports.run = async (h) => {
   await tid("module-gutters").waitFor({ timeout: 5000 });
   await waitStatus(/^Пробный период закончился$/, "the trial is over");
   const over = await tid("module-gutters").innerText();
-  h.expect(/ничего не сохраняется/.test(over), `the «nothing is saved» note (${over})`);
-  await tid("module-gutters-pay").waitFor({ timeout: 3000 });
-  h.expect(/Оплата — скоро/.test(await tid("module-gutters-pay").innerText()), "payment is «скоро»");
-  h.expect(await tid("module-gutters-pay").getByRole("button").isDisabled(), "«Подключить» is off until the step «Оплаты»");
+  h.expect(/сохранено/.test(over) && /Новое не сохранится/.test(over) && /напишите нам/.test(over), `the note: data there, nothing new saved, write to us (${over})`);
+  h.expect(!/оплат|Оплата — скоро/i.test(over) && !/в месяц/.test(over), "no payment, no price (#2166: no payment in the app yet)");
+  h.expect((await tid("module-gutters-pay").count()) === 0, "no disabled «Подключить» — the dead end is gone");
+  // «Написать нам» opens a ready letter to support: the subject names the module, the body — the company and its id
+  await p.evaluate(() => {
+    window.__opened = [];
+    window.open = (u) => (window.__opened.push(String(u)), null);
+  });
+  // from 820 a button beside the words; on the phone's compact line the banner itself is the button
+  if (await tid("module-gutters-banner-action").count()) await tid("module-gutters-banner-action").getByRole("button").click();
+  else await tid("module-gutters-banner").click();
+  await p.waitForFunction(() => window.__opened.length > 0, null, { timeout: 3000 });
+  const mail = await p.evaluate(() => window.__opened[0] || "");
+  h.expect(/^mailto:hello@gorix\.app\?subject=/.test(mail) && /Gutters/.test(decodeURIComponent(mail)) && /ID/.test(decodeURIComponent(mail)), `a letter to support with the module and the company (${mail})`);
   h.expect((await tid("module-gutters-enable").count()) === 0, "no new trial");
   await h.shot("expired");
 
@@ -109,6 +123,6 @@ exports.run = async (h) => {
   await h.go("/company/modules/gutters");
   await tid("module-gutters").waitFor({ timeout: 5000 });
   await h.expectText(/Только просмотр — менять может директор/, "the read-only note for the office");
-  h.expect((await tid("module-gutters-pay").count()) === 0 && (await tid("module-gutters-disable").count()) === 0, "no buttons for the office");
+  h.expect((await tid("module-gutters-banner-action").count()) === 0 && (await tid("module-gutters-banner").getByRole("button").count()) === 0 && (await tid("module-gutters-disable").count()) === 0, "no buttons for the office");
   await h.shot("office");
 };

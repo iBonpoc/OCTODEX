@@ -192,7 +192,8 @@ exports.run = async (h) => {
   h.expect((await p.locator('[data-testid^="est-name-"]').count()) === 0, "after the drop no row is open");
 
   // the module leads its own: its line has no handle; a drop into its section is refused with a toast
-  await tid("ue-save").click();
+  // #4403: rows without a cost carry a chip and the banner stands over them — the page is longer: «Итого» may be the capsule (a tap opens the bar)
+  await require("../estimateLine.cjs").save(h); // the page to its top, «Готово» (again if the drop's settling folded the bar)
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).some((e) => e.customerId === "c2" && e.doc?.options?.[0]?.lines?.length >= 25), null, { timeout: 8000 });
   const est = (await h.db()).estimates.find((e) => e.customerId === "c2" && e.doc?.options?.[0]?.lines?.length >= 25);
   const raw2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), "octo.db.v5");
