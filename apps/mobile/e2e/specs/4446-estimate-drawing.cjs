@@ -1,5 +1,5 @@
 /**
- * e2e 4435 — DS §12.2а (rule 34, #4435): an estimate made of a Gutters drawing has «Чертёж» in its row of actions, under the
+ * e2e 4446 — DS §12.2а (rule 34, #4435): an estimate made of a Gutters drawing has «Чертёж» in its row of actions, under the
  * title, at the left edge; the press opens the measurement's card (not the canvas). An estimate without lines of a drawing has
  * no such cell. Every view. The measurement and the two estimates are put in before the app loads (h.seed); finds by testID.
  */
