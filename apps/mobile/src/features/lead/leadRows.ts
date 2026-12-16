@@ -68,17 +68,18 @@ export type LeadStep = "reply" | "client" | "next" | "lowOrWait" | "remind" | "e
 export function leadStepOf(
   l: Pick<Lead, "status" | "customerId" | "receivedAt" | "lastInboundAt">,
   turn: LeadTurn,
-  o: { servable: boolean; tech: boolean; lostReason?: boolean; module?: "make" | "update"; draft?: boolean },
+  o: { servable: boolean; tech: boolean; lostReason?: boolean; module?: "make" | "update"; draft?: boolean; draftEmpty?: boolean },
 ): LeadStep | null {
   if (turn.kind === "reply") {
     // #4498 (founder 16.12 «замер уже сделан, а первым — ответить»): a new lead nobody marked answered, yet measured (the module's
-    // step) or with a draft — we have talked to the client; the estimate is the step. The client wrote again (any message after the
-    // first one) or the lead is past «new» and the client wrote last — «Ответить» stays first (crm review #4498). No time of the work
-    // is compared: a draft's savedAt moves on every edit and would hide a newer message
-    const work = o.module ?? (o.draft ? "send" : undefined);
+    // step) or with a draft — we have talked to the client; the estimate is the step. «Ответить» stays first when the client wrote
+    // again (a message after the first one), when the lead is past «new» (the client wrote last), with nothing made yet, or when the
+    // only thing is an empty draft ($0 — never «Отправить смету» first, manager 16.12). No time of the work is compared: a draft's
+    // savedAt moves on every edit and would hide a newer message (crm review #4498)
     const clientAfter = l.status !== "new" || (!!l.lastInboundAt && l.lastInboundAt > l.receivedAt);
-    if (!work || clientAfter) return "reply";
-    return o.module ? "module" : "send";
+    if (clientAfter) return "reply";
+    if (o.module) return "module";
+    return o.draft && !o.draftEmpty ? "send" : "reply";
   }
   if (!o.servable && l.customerId && !isClosedLead(l as Lead)) return "client";
   // a task the office planned stays the step (it has a title); a visit's step (no title), no step — the estimate's own first. Waiting
