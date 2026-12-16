@@ -3918,7 +3918,6 @@ export const es: Dict = {
   "mod.gutters.notOnHintStaff": "El dueño activa el módulo",
   "mod.gutters.draw.connect": "Activar",
   "mod.gutters.measure": "Medición de gutters",
-  "mod.gutters.measureOpen": "Abrir medición",
   "mod.gutters.measureHere": "Medición de gutters",
   "mod.gutters.start.pick": "¿Para qué dirección es la medición?",
   "mod.gutters.start.noPlace": "El cliente no tiene dirección. Añádala en la ficha del cliente: la medición siempre es de una dirección.",
@@ -6649,7 +6648,6 @@ export const es: Dict = {
   "mod.gutters.docAppx.set.hint": "Tipo, color y cantidad, sin precios. No se muestra lo que se compra solo para el pedido al proveedor ni el trabajo. Lo recibe un presupuesto nuevo o actualizado; uno firmado queda como está. También la factura, salvo la de anticipo.",
   "mod.gutters.docAppx.full": "La lista de materiales no cupo en este presupuesto",
   "mod.gutters.docAppx.fullHint": "Un presupuesto tiene 4 páginas: los planos y las listas juntos. Abra la medición y desactive la lista en los ajustes, o haga un presupuesto aparte para la otra medición.",
-  "mod.gutters.docAppx.fullAction": "Abrir la medición",
   // #4333 (mod): especificación del PDF del dibujo
   "mod.gutters.pdf.spec": "Especificación",
   "mod.gutters.pdf.specG.coil": "Coil",

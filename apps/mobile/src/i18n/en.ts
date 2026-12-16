@@ -3918,7 +3918,6 @@ export const en: Dict = {
   "mod.gutters.notOnHintStaff": "The owner turns the module on",
   "mod.gutters.draw.connect": "Turn on",
   "mod.gutters.measure": "Gutter measure",
-  "mod.gutters.measureOpen": "Open measurement",
   "mod.gutters.measureHere": "Gutter measure",
   "mod.gutters.start.pick": "Which address is the measurement for?",
   "mod.gutters.start.noPlace": "The client has no address. Add one on the client’s card — a measurement always belongs to an address.",
@@ -6649,7 +6648,6 @@ export const en: Dict = {
   "mod.gutters.docAppx.set.hint": "Type, color and quantity — no prices. What is bought only for the supplier's order is not shown, and neither is the work. New and updated estimates get it; a signed one stays as it is. The invoice gets it too, except a deposit invoice.",
   "mod.gutters.docAppx.full": "The materials list did not fit in this estimate",
   "mod.gutters.docAppx.fullHint": "An estimate holds 4 pages: the drawings and the lists together. Open the measurement and turn the list off in the settings, or make a separate estimate for the other measurement.",
-  "mod.gutters.docAppx.fullAction": "Open the measurement",
   // #4333 (mod): the drawing PDF's specification
   "mod.gutters.pdf.spec": "Specification",
   "mod.gutters.pdf.specG.coil": "Coil",

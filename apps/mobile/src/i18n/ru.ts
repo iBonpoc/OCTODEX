@@ -3918,7 +3918,6 @@ export const ru = {
   "mod.gutters.notOnHintStaff": "Модуль подключает директор",
   "mod.gutters.draw.connect": "Подключить",
   "mod.gutters.measure": "Замер gutter",
-  "mod.gutters.measureOpen": "Открыть замер",
   "mod.gutters.measureHere": "Замер gutter",
   "mod.gutters.start.pick": "Для какого адреса замер?",
   "mod.gutters.start.noPlace": "У клиента нет адреса. Добавьте адрес в карточке клиента — замер всегда у адреса.",
@@ -6650,7 +6649,6 @@ export const ru = {
   "mod.gutters.docAppx.set.hint": "Вид, цвет и количество, без цен. Закупка только для заказа поставщику и работы не показываются. Попадает в новые и обновлённые сметы; подписанная не меняется. В счёт — тоже, кроме счёта на предоплату.",
   "mod.gutters.docAppx.full": "Список материалов не поместился в эту смету",
   "mod.gutters.docAppx.fullHint": "В смете 4 страницы: чертежи и списки вместе. Откройте замер и выключите список в настройках или сделайте отдельную смету для другого замера.",
-  "mod.gutters.docAppx.fullAction": "Открыть замер",
   // #4333 (mod): спецификация в PDF чертежа
   "mod.gutters.pdf.spec": "Спецификация",
   "mod.gutters.pdf.specG.coil": "Coil",

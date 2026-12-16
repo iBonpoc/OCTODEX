@@ -34,7 +34,7 @@ describe("S4h (#704): a lead's measurement shows on its address — no write", (
   });
   it("the place on the address opens its card (П25.3 В: the card, not the canvas)", () => {
     const a = placeActions("property", on, { role: "sales", propertyId: "p1", leadIds: ["l1"] }, undefined, { gutters: g });
-    expect(a[0]).toMatchObject({ labelKey: "mod.gutters.measureOpen", href: `${VIEW}?m=mL` });
+    expect(a[0]).toMatchObject({ labelKey: "mod.gutters.drawing", icon: "ruler", href: `${VIEW}?m=mL` });
   });
 });
 
