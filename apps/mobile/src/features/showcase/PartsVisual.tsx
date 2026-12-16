@@ -14,7 +14,7 @@ import { IconButton, ProgressBar, Segmented } from "@/ui/controls";
 import { TextField } from "@/ui/controls";
 import { MonthArrows, MonthPick, useMonthHead } from "@/ui/dayStrip";
 import { CountPill, FigureRow, HatchPlate, IntervalPlate, NumberTrio, ProgressWords, TimeSlot, TimeStack, TimerLine, TonePill } from "@/ui/figures";
-import { GroupHairline, GroupHead, GroupRowBody, ListGroup, useGroupEdge } from "@/ui/groupedList";
+import { GroupHead, GroupRowBody, ListGroup, useGroupEdge } from "@/ui/groupedList";
 import { NowCard } from "@/ui/nowCard";
 import { FitTitle, HeadStatus } from "@/ui/templates/screenHeader";
 import { ViewTabs } from "@/ui/viewTabs";
@@ -187,8 +187,8 @@ export function PartsVisual() {
   );
 }
 
-/** #2387: an estimate's group as the screen draws it — GroupHead with «˅», the kind, the count, the sum and a quiet «⋯»; two rows drawn
- *  one by one (GroupRowBody inside the group edge, an inset GroupHairline between them) — the lines of one estimate section */
+/** #2387: an estimate's group as the screen draws it — GroupHead with «˅», the kind, the count, the sum and a quiet «⋯»; #4497: each line
+ *  a card of its own (GroupRowBody inside the edge with all four corners), `rhythm.cardGap` between them — the lines of one section */
 function ShowEstimateGroup() {
   const { t } = useI18n();
   const edge = useGroupEdge();
@@ -197,12 +197,11 @@ function ShowEstimateGroup() {
     <View testID="showcase-vis-estimate-group" style={{ gap: rhythm.headGap }}>
       <GroupHead title={t("est.sec.material")} icon="box" count={2} value="$152.84" fold={{ open, onToggle: () => setOpen(!open), label: t("est.sec.toggle") }} actions={<IconButton bare icon="more" label={t("est.sec.menu")} />} />
       {open ? (
-        <View>
-          <View style={edge(true, false)}>
+        <View style={{ gap: rhythm.cardGap }}>
+          <View style={edge(true, true)} testID="showcase-vis-estimate-card">
             <GroupRowBody title="Railing bracket" subtitle="12 ea × $12.13" value="$145.56" />
           </View>
-          <View style={edge(false, true)}>
-            <GroupHairline />
+          <View style={edge(true, true)} testID="showcase-vis-estimate-card">
             <GroupRowBody title="LED bulb A19" subtitle="1 ea" value="$7.28" />
           </View>
         </View>
