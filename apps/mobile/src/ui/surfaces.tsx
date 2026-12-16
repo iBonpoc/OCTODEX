@@ -7,6 +7,7 @@ import { ScreenScrollCtx, type ScreenScroll } from "./requiredForm";
 import { HeaderIcon } from "./headerIcon";
 import { coveredBottomOf, scrollTargetY } from "./requiredLogic";
 import { scrollBottom, setFooterInset } from "./footerInset";
+import { gridRows } from "./gridRules";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
@@ -157,7 +158,6 @@ export const useFieldColumn = () => useContext(FieldColumnCtx);
 
 export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /** index of the item to draw above siblings (drag) */ raise?: number }) {
   const { device } = useDevice();
-  const [w, setW] = useState(0);
   const cols = layout.gridCols[device];
   const arr = (Array.isArray(children) ? children : [children]).filter(Boolean);
   if (cols === 1)
@@ -170,15 +170,22 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
         ))}
       </View>
     );
-  const itemW = w ? (w - space[3] * (cols - 1)) / cols : undefined;
+  // #4476: rows of `cols` equal cells (flex 1, the last row filled with empty ones) — the right width from the FIRST frame. It was a
+  // guess (`48%`) until `onLayout` gave the width: a column 19 px narrower for a frame wrapped a hint to one more line, and what stood
+  // under it jumped (the estimate editor's «＋ Позиция», 22 px at 1280: a press in those frames was lost).
   return (
-    <View
-      onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3], alignItems: "flex-start" }}
-    >
-      {arr.map((ch, i) => (
-        <View key={i} style={{ width: itemW ?? `${Math.floor(100 / cols) - 2}%`, zIndex: raise === i ? 10 : 0 }}>
-          {ch}
+    <View style={{ gap: space[3] }}>
+      {gridRows(arr.length, cols).map((row, r) => (
+        <View key={r} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start", zIndex: raise !== undefined && row.includes(raise) ? 10 : 0 }}>
+          {row.map((i, k) =>
+            i === null ? (
+              <View key={`f${k}`} style={{ flex: 1, minWidth: 0 }} />
+            ) : (
+              <View key={i} style={{ flex: 1, minWidth: 0, zIndex: raise === i ? 10 : 0 }}>
+                {arr[i]}
+              </View>
+            ),
+          )}
         </View>
       ))}
     </View>
