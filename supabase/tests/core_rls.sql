@@ -23906,4 +23906,47 @@ select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-000
 rollback;
 \echo 'T691-T709 a tech adds a client and an address ok'
 
+-- ---- #4503 (code review №2): a repeat of add_property after a lost answer is done, even if the client moved meanwhile -------
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a7100000-0000-4000-8000-000000000001', 'tech710@a.test', '{"full_name":"T710 Tech"}'),
+  ('a7100000-0000-4000-8000-000000000002', 'tech710b@a.test', '{"full_name":"T710 Other Tech"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a7100000-0000-4000-8000-000000000001', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a7100000-0000-4000-8000-000000000002', 'tech', 'active');
+\set as_tech710  'reset role; set request.jwt.claim.sub = ''a7100000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_tech710b 'reset role; set request.jwt.claim.sub = ''a7100000-0000-4000-8000-000000000002''; set role authenticated;'
+:as_tech710
+select public.add_customer('c7100000-0000-4000-8000-000000000001', 'b7100000-0000-4000-8000-000000000001', null,
+  'ca000000-0000-0000-0000-000000000000', 'T710 Client');
+select public.add_property('d7100000-0000-4000-8000-000000000001', 'c7100000-0000-4000-8000-000000000001', '1 Lost Reply St', null, 'Pasadena');
+-- T710: the answer was lost; meanwhile the office put the client in the trash — the repeat is done, never «refused»
+:as_office_a
+update public.customers set deleted_at = now() where id = 'c7100000-0000-4000-8000-000000000001';
+:as_tech710
+select public.add_property('d7100000-0000-4000-8000-000000000001', 'c7100000-0000-4000-8000-000000000001', '1 Lost Reply St', null, 'Pasadena');
+select tst.ok(true, 'T710 a repeat of an address already on the server is done after its client went to the trash');
+-- T711: …and after its client was merged into another one (the address moved there)
+:as_office_a
+update public.customers set deleted_at = null where id = 'c7100000-0000-4000-8000-000000000001';
+insert into public.customers (id, company_id, display_name) values ('c7100000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T711 Kept');
+insert into public.contacts (id, company_id, customer_id, name, phone, is_primary) values
+  ('b7100000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'c7100000-0000-4000-8000-000000000002', 'T711 Kept', '+13235550711', true);
+:as_owner_a
+select public.merge_customers('c7100000-0000-4000-8000-000000000002', 'c7100000-0000-4000-8000-000000000001');
+:as_tech710
+select public.add_property('d7100000-0000-4000-8000-000000000001', 'c7100000-0000-4000-8000-000000000001', '1 Lost Reply St', null, 'Pasadena');
+:as_super
+select tst.ok((select customer_id = 'c7100000-0000-4000-8000-000000000002' and address_line1 = '1 Lost Reply St'
+                 from public.properties where id = 'd7100000-0000-4000-8000-000000000001'),
+  'T711 a repeat after a merge is done and changes nothing (the address stays with the kept client)');
+-- T712: the shortcut is only for one's own row: another tech sending that id is still refused, as before
+:as_tech710b
+select tst.fails_like($q$select public.add_property('d7100000-0000-4000-8000-000000000001', 'c7100000-0000-4000-8000-000000000001', '1 x', null, 'y')$q$,
+  'not allowed', 'T712 another one''s address id is refused');
+:as_super
+rollback;
+\echo 'T710-T712 a repeat of add_property after a lost answer ok'
+
 \echo 'ALL TESTS PASSED'
