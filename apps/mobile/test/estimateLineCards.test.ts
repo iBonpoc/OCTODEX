@@ -85,6 +85,18 @@ describe("unit:estimateLineCards — «Обновить смету» and the des
     const typed = old.map((l) => (/End Cap/.test(l.name) ? { ...l, description: "Match the old ones" } : l));
     expect(byName(resyncLines(typed, next), /End Cap/).description).toBe("Match the old ones");
   });
+  it("a line an older app updated (the description kept, the source without it) follows the module again", () => {
+    const more = parts.map((p) => (p.attrs.stickIn ? { ...p, qty: "3" } : p));
+    const old = linesIn("en", more).map((l) => {
+      if (!/Square Downspout/.test(l.name)) return l;
+      const { description: _s, ...src } = l.source!;
+      return { ...l, source: src } as ModuleLine;
+    });
+    // the same now: the module's own — and the next count (one stick) takes it away
+    expect(byName(resyncLines(old, linesIn("en", more)), /Square Downspout/).description).toBe("3 × 10′ lengths");
+    const later = resyncLines(resyncLines(old, linesIn("en", more)), linesIn("en"));
+    expect(byName(later, /Square Downspout/).description).toBeUndefined();
+  });
   it("a line written before #4495 (no description, none in its source) is not «changed by hand»", () => {
     const old = linesIn("en").map(({ description: _d, source, ...l }) => {
       const { description: _s, ...src } = source!;

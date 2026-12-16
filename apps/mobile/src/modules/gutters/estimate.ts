@@ -260,8 +260,11 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
       // what the module computed now: the base for the next update
       source: (keep ? { ...src, name: l.name, keepName: true } : src) as LineSource,
     };
-    // #4495: the module's description follows the measurement; one a person wrote stays
-    if (!ch.desc) {
+    // #4495: the module's description follows the measurement; one a person wrote stays. A description that is what the module
+    // counts now is the module's, whatever the source says (crm review #4495 №2: an older app updated the line and left its source
+    // without the description — it must not stick as a person's)
+    const descHand = ch.desc && (l.description ?? "") !== (n.description ?? "");
+    if (!descHand) {
       if (n.description) merged.description = n.description;
       else delete merged.description;
     }
