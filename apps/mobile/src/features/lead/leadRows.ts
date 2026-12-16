@@ -72,10 +72,13 @@ export function leadStepOf(
 ): LeadStep | null {
   if (turn.kind === "reply") return "reply";
   if (!o.servable && l.customerId && !isClosedLead(l as Lead)) return "client";
-  // a task the office planned stays the step (it has a title); a visit's step (no title), no step, or waiting — the estimate's own first
-  const open = turn.kind === "noStep" || turn.kind === "wait" || (turn.kind === "step" && !turn.title);
-  if (open && o.module) return "module";
-  if (open && o.draft) return "send";
+  // a task the office planned stays the step (it has a title); a visit's step (no title), no step — the estimate's own first. Waiting
+  // (crm review #4491): «Потерян или подождать?» is never hidden; on a sent estimate «Напомнить» stays — only the module's step (its
+  // estimate is behind the thing, e.g. «Обновить смету») goes before it, a forgotten second draft does not
+  const free = turn.kind === "noStep" || (turn.kind === "step" && !turn.title);
+  const waiting = turn.kind === "wait" && turn.action !== "lostOrWait";
+  if ((free || waiting) && o.module) return "module";
+  if ((free || (waiting && turn.about === "message")) && o.draft) return "send";
   if (turn.kind === "noStep") return "next";
   // waiting after only our message (no estimate went out): nothing to remind about yet — the next step is chosen (#2760)
   if (turn.kind === "wait") return turn.action === "lostOrWait" ? "lowOrWait" : turn.about === "estimate" ? "remind" : "next";

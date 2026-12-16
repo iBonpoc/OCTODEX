@@ -92,6 +92,10 @@ describe("#4473: the estimate's own steps in «Сейчас» (module «Сдел
   it("С2: no module step (none, or the module off) — the lead's draft → «Отправить смету»; no draft — the old steps", () => {
     expect(leadStepOf(lead({ status: "booked" }), visit, { ...o, draft: true })).toBe("send");
     expect(leadStepOf(lead({ status: "replied" }), { kind: "noStep", status: "warn" }, { ...o, draft: true })).toBe("send");
+    // waiting on a sent estimate: a forgotten second draft does not hide «Напомнить»; «Потерян или подождать?» is never hidden
+    expect(leadStepOf(lead({ status: "estimate_sent" }), { kind: "wait", days: 3, action: "remind", status: "warn", about: "estimate" }, { ...o, draft: true })).toBe("remind");
+    expect(leadStepOf(lead({ status: "estimate_sent" }), { kind: "wait", days: 20, action: "lostOrWait", status: "warn", about: "estimate" }, { ...o, draft: true, module: "update" })).toBe("lowOrWait");
+    expect(leadStepOf(lead({ status: "replied" }), { kind: "wait", days: 1, action: "none", status: "neutral", about: "message" }, { ...o, draft: true })).toBe("send");
     expect(leadStepOf(lead({ status: "booked" }), visit, o)).toBe("estimate");
     expect(leadStepOf(lead({ status: "replied" }), { kind: "noStep", status: "warn" }, o)).toBe("next");
   });
