@@ -75,7 +75,12 @@ export interface ModuleAction {
   href: string;
   /** #2271: a choice before going (several addresses): the press opens a sheet of rows, a row goes to its `href` — one
    *  transition, no screen in between. `href` is then unused */
-  pick?: { titleKey: DictKey; items: { id: string; title: string; subtitle?: string; href: string }[] };
+  pick?: {
+    titleKey: DictKey;
+    /** #4451: the line under a row that has `at` — `{day}` is the core's day in a line (DS §4.5, `useDayWord`): «Изменён пн, 14 дек.» */
+    atKey?: DictKey;
+    items: { id: string; title: string; subtitle?: string; at?: string; href: string }[];
+  };
   /** #2271: nowhere to go yet (no address): the press shows this line under the buttons instead of a transition */
   noteKey?: DictKey;
   /** #4442 (founder 18.11 «не пропадать молча», О2): the action opens what is already there (a drawing) — it stays after the
@@ -84,6 +89,17 @@ export interface ModuleAction {
   /** #3247, place `page`: the group of the module's page this row stands in («Работа», «Настройки»); a line under its title */
   groupKey?: DictKey;
   subtitleKey?: DictKey;
+}
+
+/** #4451: the line under a row of a choice — the module's own, else the day of its `at` (DS §4.5 «День в строке») in the
+ *  module's words («Изменён пн, 14 дек.»); neither — none, as before. Pure */
+export function pickLine(
+  it: { subtitle?: string; at?: string },
+  atKey: DictKey | undefined,
+  t: (k: DictKey, p?: Record<string, string>) => string,
+  dayWord: (iso: string, mid?: boolean) => string,
+): string | undefined {
+  return it.subtitle ?? (it.at && atKey ? t(atKey, { day: dayWord(it.at, true) }) : undefined);
 }
 
 /** a module's change as the queue carries it (Op "module.op"): what to do and with what */
