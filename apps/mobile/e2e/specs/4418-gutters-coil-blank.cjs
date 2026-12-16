@@ -68,14 +68,14 @@ exports.run = async (h) => {
   await h.go(view);
   await tid("view-screen").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("view-blank").locator("visible=true").count()) === 0, "С1: no blank-width banner for the technician");
-  h.expect(!/ширин[аы] заготовки/i.test(await tid("view-screen").innerText()), "С1: the screen says nothing of a blank width");
+  h.expect(!/ширин[аы] заготовки/i.test(await tid("view-screen").innerText()), "С1: the screen says nothing of a blank width"); // i18n-old: ok — checks the removed words are gone (#4460)
 
   // С2: the owner — no banner, no «Вписать ширину»
   await h.seed("octo.role.v1", "director");
   await h.go(view);
   await tid("view-screen").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("view-blank").locator("visible=true").count()) === 0, "С2: no blank-width banner for the owner");
-  h.expect((await p.getByRole("button", { name: "Вписать ширину" }).count()) === 0, "С2: no «Вписать ширину»");
+  h.expect((await p.getByRole("button", { name: "Вписать ширину" }).count()) === 0, "С2: no «Вписать ширину»"); // i18n-old: ok — checks the removed button is gone (#4460)
   await h.shot("owner");
 
   // С3: the module's settings have no blank widths
