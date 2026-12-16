@@ -799,6 +799,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         key={k}
         testID={`est-problem-${k}`}
         tone="warn"
+        // from 820 (no bottom bar: the main step stands in the totals' column under them) — one line 44 each: two full banners pushed
+        // «Отправить» under the first screen (design review of #4403 №2: 1088 of 900 on 1280). The words go into «⋯» and a press on the
+        // line is the action (`wordsInMenu`): beside a button the title was cut to «Без себесто…», the number lost. The phone — full
+        compact={!barShown}
+        wordsInMenu
         title={t(k === "noPrice" ? "est.prob.noPriceTitle" : "est.prob.noCostTitle", { n })}
         hint={t(k === "noPrice" ? "est.prob.noPriceHint" : "est.prob.noCostHint")}
         action={{ label: n > 1 ? t("est.prob.step", { label, i: nextProblem(problems[k], probLast[k], docOrder)!.place, n }) : label, onPress: () => showProblem(k) }}

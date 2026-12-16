@@ -73,6 +73,17 @@ export function NoticesSection() {
           <T v="heading">{t("ds.banner.title")}</T>
           <T v="caption" tone="mut">{t("ds.banner.hint")}</T>
           <Banner tone="warn" testID="showcase-banner-warn" title={t("ds.banner.warnTitle")} hint={t("ds.banner.warnHint")} action={{ label: t("ds.banner.warnBtn"), onPress: () => setPressed(t("ds.banner.warnBtn")) }} />
+          {/* #4403 (§15.3): compact with `wordsInMenu` — the words in «⋯» at every width, a press on the line is the action: the title
+              with its count stays whole (the estimate editor's problem banners over «Итого» from 820) */}
+          <Banner
+            tone="warn"
+            compact
+            wordsInMenu
+            testID="showcase-banner-words-in-menu"
+            title={t("est.prob.noCostTitle", { n: 3 })}
+            hint={t("est.prob.noCostHint")}
+            action={{ label: t("est.prob.noCostAction"), onPress: () => setPressed(t("est.prob.noCostAction")) }}
+          />
           {/* #4028 (§15.3): one line 44 over a busy screen; the warn is put away by a decision («Так задумано»), on the phone in «⋯» */}
           {compactShown ? (
             <Banner

@@ -4,7 +4,8 @@
  * - a visible $0 line: the chip «Без цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
  *   (quantity 0 cannot be typed by hand — the editor refuses it; that rule is the unit test's, test/lineProblems.test.ts);
  * - one banner per kind with the number — «Строк без цены: 1», «Без себестоимости: 1» — over «Итого», never over the lines (a phone:
- *   under the last line; from 820: in the totals' column beside the list) — a banner that comes or goes moves no row (the redo after #4408);
+ *   under the last line; from 820: in the totals' column beside the list, one compact line each, the title whole — «Отправить»
+ *   stays on the first screen) — a banner that comes or goes moves no row (the redo after #4408);
  * - the banner's button opens the line at the field to fix, the cursor in it, the line on the screen; the line fixed — the chip and
  *   the banner are gone; a phone: at the page's end the last banner's button is over the bottom bar;
  * - «next» by id in the document order (a fixed line does not make it skip one) — the unit test's (test/lineProblems.test.ts);
@@ -32,6 +33,12 @@ exports.run = async (h) => {
     await fold().catch(async (e) => { throw new Error(`fold of «${name}»: ${e.message.split("\n")[0]} — open: ${await vis('[data-testid^="est-collapse-"]').count()}`); });
     return id;
   };
+  // the banner's action: the phone — its button; from 820 the banner is one compact line in the totals' column — a press on the line
+  // itself is the action (DS §15.3 «Компактный баннер», the words are in its «⋯»), pressed by its title, away from the «⋯»
+  const pressBanner = async (k) => {
+    if (h.layout.width < 820) return tid(`est-problem-${k}`).getByRole("button").click();
+    return tid(`est-problem-${k}`).click({ position: { x: 60, y: 22 } });
+  };
   const focusedIn = (id) => p.evaluate((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), id);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
@@ -53,6 +60,28 @@ exports.run = async (h) => {
   const ban = await box("est-problem-noPrice");
   if (h.layout.width < 820) h.expect(ban.y >= lastRow.y + lastRow.height, `the banner is under the last line (${Math.round(ban.y)} ≥ ${Math.round(lastRow.y + lastRow.height)})`);
   else h.expect(ban.x >= lastRow.x + lastRow.width, `the banner is beside the list (${Math.round(ban.x)} ≥ ${Math.round(lastRow.x + lastRow.width)})`);
+  if (h.layout.width >= 820) {
+    // from 820 each banner is one compact line (two full ones pushed «Отправить» under the first screen — design review of #4403 №2):
+    // at the page's top, with both banners, «Отправить» stands whole in the window
+    h.expect(ban.height <= 64, `the banner is one compact line from 820 (${Math.round(ban.height)} ≤ 64)`);
+    // its title is whole — the count is not cut by a button beside it (`wordsInMenu`: the words are in its «⋯»)
+    h.expect(/Строк без цены: 1/.test(await tid("est-problem-noPrice").innerText()), "the compact title keeps its count");
+    // both «⋯» in one column at the banners' right end (design review of the compact banners: not stuck after each title)
+    const more = async (k) => (await tid(`est-problem-${k}`).getByRole("button").last().boundingBox());
+    const [m1, m2] = [await more("noPrice"), await more("noCost")];
+    h.expect(Math.abs(m1.x - m2.x) <= 2, `the two «⋯» stand in one column (${Math.round(m1.x)} / ${Math.round(m2.x)})`);
+    h.expect(ban.x + ban.width - (m1.x + m1.width) <= 24, `the «⋯» is at the banner's right end (${Math.round(ban.x + ban.width - (m1.x + m1.width))} ≤ 24)`);
+    h.expect(await tid("est-problem-noPrice").evaluate((el) => [...el.querySelectorAll("*")].every((x) => !(x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis"))), "the compact title is not cut with «…»");
+    await p.evaluate(() => {
+      let e = document.querySelector('[data-testid^="est-line-"]') ?? document.body;
+      while (e && !(e.scrollHeight > e.clientHeight + 50)) e = e.parentElement;
+      if (e) e.scrollTop = 0;
+    });
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const send = await tid("est-bar-send").boundingBox();
+    const vh = await p.evaluate(() => innerHeight);
+    h.expect(send && send.y + send.height <= vh, `«Отправить» is on the first screen with two banners (${send && Math.round(send.y + send.height)} ≤ ${vh})`);
+  }
   await h.shot("marked");
   // a phone: at the end of the page the last banner's button stands whole over the bottom bar («Итого · Готово»), not under it
   if (h.layout.width < 820) {
@@ -78,7 +107,7 @@ exports.run = async (h) => {
   await tid("est-problem-noCost").waitFor({ timeout: 8000 });
 
   // the cost banner's button: the line opens, the cursor in its cost; typed → the chip and the banner go
-  await tid("est-problem-noCost").getByRole("button").click();
+  await pressBanner("noCost");
   await tid(`est-collapse-${b}`).waitFor({ timeout: 3000 });
   h.expect(await focusedIn(`est-cost-${b}`), "the cursor stands in the cost field of the line");
   // the banner is under the lines: the line it opened is brought onto the screen (its head in the window)
@@ -89,7 +118,7 @@ exports.run = async (h) => {
   h.expect((await count(`[data-testid="est-problem-noCost"]`)) === 0, "cost typed: the banner is gone");
 
   // the price banner's button: the price field
-  await tid("est-problem-noPrice").getByRole("button").click();
+  await pressBanner("noPrice");
   await tid(`est-collapse-${a}`).waitFor({ timeout: 3000 });
   h.expect(await focusedIn(`est-price-${a}`), "the cursor stands in the price field of the line");
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("30");

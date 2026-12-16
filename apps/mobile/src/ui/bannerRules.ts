@@ -51,6 +51,8 @@ export function bannerLayout(o: {
   side: boolean;
   action: boolean;
   dismiss: boolean;
+  /** #4403: a compact banner whose words go into «⋯» at any width (its title keeps the line — a count in it is never cut) */
+  wordsInMenu?: boolean;
 }): {
   inline: BannerSlot[];
   menu: BannerSlot[];
@@ -68,7 +70,16 @@ export function bannerLayout(o: {
       under: !o.side && has.length > 0,
       rowAction: false,
     };
-  if (!o.side)
+  if (!o.side || o.wordsInMenu)
     return { inline: [], menu: has, under: false, rowAction: o.action };
   return { inline: has, menu: [], under: false, rowAction: false };
+}
+
+/**
+ * Does the title take the whole line? Yes, except a compact banner from 820 with words in its line: those stand right after the title
+ * (design review of #4028). With no words in the line (`wordsInMenu`, #4403) the title takes it and «⋯» stands at the right end at
+ * every width — two banners one under another keep their «⋯» in one column (design review of #4403).
+ */
+export function titleGrows(o: { compact: boolean; side: boolean; inline: number }): boolean {
+  return !(o.compact && o.side && o.inline > 0);
 }

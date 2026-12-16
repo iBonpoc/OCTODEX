@@ -20,6 +20,7 @@ import {
   sayChangeBy,
   spoken,
   titleChanged,
+  titleGrows,
   type BannerSlot,
   type BannerTone,
 } from "./bannerRules";
@@ -41,6 +42,9 @@ type BannerBase = {
   action?: Act;
   /** one line 44 (§15.3): over a canvas or a busy screen, where the full two-line banner is too big */
   compact?: boolean;
+  /** #4403: with `compact` — the words go into «⋯» at every width and a press on the line is the action (as on the phone), so the
+   *  title keeps the whole line: «Без себестоимости: 3» is never cut to «Без себесто…» by a button beside it (a column of 384 on 1280) */
+  wordsInMenu?: boolean;
   testID?: string;
 };
 /** only an info banner may be closed; only info and warn may be put away by a decision (§15.3): the type says it */
@@ -72,6 +76,7 @@ export function Banner({
   hint,
   action,
   compact = false,
+  wordsInMenu = false,
   dismiss,
   onClose,
   closeLabel,
@@ -102,6 +107,7 @@ export function Banner({
     side,
     action: !!action,
     dismiss: !!dismiss,
+    wordsInMenu,
   });
   const acts: Record<BannerSlot, Act | undefined> = { action, dismiss };
   // the action — secondary (the one thing to do), the decision — a bare word, the quieter of the two (design review of #4028:
@@ -179,10 +185,11 @@ export function Banner({
           color={c.status[tone].text}
         />
       </View>
-      {/* from 820 the compact line's words stand right after the title, not across the column (design review of #4028) */}
+      {/* from 820 the compact line's words stand right after the title, not across the column (design review of #4028); with no words
+          in the line (`wordsInMenu`, #4403) the title takes the line and «⋯» stands at its right end at every width, as on the phone */}
       <View
         style={
-          compact && side
+          !titleGrows({ compact, side, inline: place.inline.length })
             ? { flexShrink: 1, gap: space[1] }
             : { flex: 1, gap: space[1] }
         }
