@@ -53,20 +53,37 @@ export function leadRowLine(l: Lead, turn: LeadTurn, o: { t: Tr; day: (iso: stri
 }
 
 /** the one main step of the lead (object-cards «Лид», «Порядок главной в коде») */
-export type LeadStep = "reply" | "client" | "next" | "lowOrWait" | "remind" | "estimate" | "tasks" | "unsnooze" | "reopen";
+export type LeadStep = "reply" | "client" | "next" | "lowOrWait" | "remind" | "estimate" | "module" | "send" | "tasks" | "unsnooze" | "reopen";
 
 /**
  * Ответить → Открыть клиента (не обслуживаем) → Что дальше? → Потерян или подождать? → Напомнить про смету → Составить смету
  * (записан на оценку, не мастер) → Задачи → Вернуть сейчас → Вернуть в работу; a won lead — «Открыть клиента». The same order the
  * card had (LeadCardBody before #2350), only one place now: the bar at the bottom.
+ * #4473 (#4461, founder 16.12 «после замера непонятно, как сделать смету»; DS §12.2а п.1): the estimate's own steps come before the
+ * generic ones once nothing more urgent waits (the client's message, a client we do not serve, a planned task, snoozed): `module` — the
+ * step a module gives from its thing («Сделать смету» / «Обновить смету», `moduleLeadStep`; the core never knows what the thing is),
+ * then `send` — the lead's draft goes to the client («Отправить смету», as the client's card). «Открыть смету» is never a step. The
+ * caller passes them only to whom may do them (make an estimate here / send it).
  */
-export function leadStepOf(l: Pick<Lead, "status" | "customerId">, turn: LeadTurn, o: { servable: boolean; tech: boolean; lostReason?: boolean }): LeadStep | null {
+export function leadStepOf(
+  l: Pick<Lead, "status" | "customerId">,
+  turn: LeadTurn,
+  o: { servable: boolean; tech: boolean; lostReason?: boolean; module?: "make" | "update"; draft?: boolean },
+): LeadStep | null {
   if (turn.kind === "reply") return "reply";
   if (!o.servable && l.customerId && !isClosedLead(l as Lead)) return "client";
+  // a task the office planned stays the step (it has a title); a visit's step (no title), no step — the estimate's own first. Waiting
+  // (crm review #4491): «Потерян или подождать?» is never hidden; on a sent estimate «Напомнить» stays — only the module's step (its
+  // estimate is behind the thing, e.g. «Обновить смету») goes before it, a forgotten second draft does not
+  const free = turn.kind === "noStep" || (turn.kind === "step" && !turn.title);
+  const waiting = turn.kind === "wait" && turn.action !== "lostOrWait";
+  if ((free || waiting) && o.module) return "module";
+  if ((free || (waiting && turn.about === "message")) && o.draft) return "send";
   if (turn.kind === "noStep") return "next";
   // waiting after only our message (no estimate went out): nothing to remind about yet — the next step is chosen (#2760)
   if (turn.kind === "wait") return turn.action === "lostOrWait" ? "lowOrWait" : turn.about === "estimate" ? "remind" : "next";
-  if (turn.kind === "step") return l.status === "booked" && !o.tech ? "estimate" : "tasks";
+  // booked: the estimate is the step even beside a task — its own one first (#4473), never a second new estimate over a draft
+  if (turn.kind === "step") return l.status === "booked" && !o.tech ? (o.module ? "module" : o.draft ? "send" : "estimate") : "tasks";
   if (turn.kind === "snoozed") return "unsnooze";
   if (isClosedLead(l as Lead)) return "reopen";
   return l.customerId ? "client" : null;
