@@ -4040,7 +4040,6 @@ export const ru = {
   "mod.gutters.link.leads": "Заявки (лиды)",
   "mod.gutters.link.clients": "Клиенты",
   "mod.gutters.link.noPlace": "Нет адреса · Добавить адрес",
-  "mod.gutters.link.noPlaceTech": "Нет адреса — добавит офис; можно привязать к заявке",
   "mod.gutters.link.newPlace": "Новый адрес",
   "mod.gutters.link.inLeads": "Найдено в заявках · {n}",
   "mod.gutters.link.inClients": "Найдено в клиентах · {n}",
