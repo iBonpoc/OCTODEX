@@ -26,9 +26,12 @@ exports.run = async (h) => {
   g.measurements = [...(g.measurements || []).filter((x) => x.id !== M), { id: M, label: null, status: "ready", propertyId: base.propertyId, leadId: null, accuracy: "tape", updatedAt: now }];
   g.elements = [...(g.elements || []).filter((e) => e.measurementId !== M), { id: `${M}-r1`, measurementId: M, kind: "run", geom: { a: [0, 0], b: [480, 0] }, attrs: {}, confidence: "drawn" }];
   st.db.moduleData = { ...(st.db.moduleData || {}), gutters: g };
+  // a lead on the estimate: «⌄ → Связано» shows (the chain lead → drawing)
+  const lead = st.db.leads.find((l) => l.customerId === base.customerId) || st.db.leads[0];
   const clone = (id, withSource) => ({
     ...JSON.parse(JSON.stringify(base)),
     id,
+    leadId: lead.id,
     number: undefined,
     status: "draft",
     doc: {
@@ -46,12 +49,21 @@ exports.run = async (h) => {
   const cell = tid("est-act-drawing");
   await cell.waitFor({ timeout: 8000 });
   h.expect(/Чертёж|Drawing/.test(await cell.innerText()), "the cell says «Чертёж»");
-  const row = await tid("estimate-screen-actions").boundingBox().catch(() => null);
+  const row = await tid("estimate-screen-actions").boundingBox();
   const box = await cell.boundingBox();
-  if (row && box) h.expect(box.x - row.x <= 8, `the one cell starts at the row's left edge (${Math.round(box.x - row.x)} px)`);
+  h.expect(!!row && !!box, "the row and its cell are drawn");
+  h.expect(box.x - row.x <= 8, `the one cell starts at the row's left edge (${Math.round(box.x - row.x)} px)`);
   await h.shot("drawing");
 
+  // С1а (DS §12.2а п.7): the same drawing in «⌄ → Связано», right after the lead
+  await tid("estimate-head-toggle").click();
+  await tid("est-fold").waitFor({ timeout: 5000 });
+  await tid("related-module-gutters-drawing").waitFor({ timeout: 5000 });
+  const order = await tid("est-fold").evaluate((el) => [...el.querySelectorAll('[data-testid^="related-"]')].map((x) => x.dataset.testid).filter((x) => x !== "related-line"));
+  h.expect(order.indexOf("related-lead") >= 0 && order.indexOf("related-module-gutters-drawing") === order.indexOf("related-lead") + 1, `«Чертёж» right after the lead (${order.join(", ")})`);
+
   // С2: the press opens the measurement's card, not the canvas
+  await cell.scrollIntoViewIfNeeded();
   await cell.click();
   await p.waitForURL(new RegExp(`/module/gutters/view\\?m=${M}`), { timeout: 8000 });
   await tid("view-screen").waitFor({ timeout: 8000 });

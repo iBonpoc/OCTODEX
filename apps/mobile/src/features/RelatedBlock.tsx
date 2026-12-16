@@ -63,29 +63,31 @@ export function RelatedBlock({
   });
   // where the module's rows stand: right after the last of client · address · lead (the chain before the estimate)
   const before = new Set<RelatedKind>(["customer", "property", "lead"]);
-  const lastBefore = parts.reduce((n, p, i) => (before.has(p.l.kind) ? i + 1 : n), 0);
-  const modsAt = lastBefore;
+  const modsAt = parts.reduce((n, p, i) => (before.has(p.l.kind) ? i + 1 : n), 0);
   const modRows = mods.map((a) => (
     <GroupRow key={`${a.module}-${a.id}`} testID={`related-module-${a.module}-${a.id}`} title={t(a.labelKey)} lead={{ icon: a.icon }} chevron onPress={() => press(a)} />
   ));
   // DS §7.5 / rule 12 (#3065): the parents are rows «›» of one group «Связано», not a line of chip-buttons
   if (!line)
     return (
+      <>
       <ListGroup title={t("job3.rel.title")} testID="related-line">
-        {parts.map(({ l, shown, go }, i) => (
-          <Fragment key={l.kind}>
-            {/* the module's rows after the lead (or first, if no lead) — before the estimate's job and invoice */}
-            {mods.length && i === modsAt ? modRows : null}
-            <GroupRow testID={`related-${l.kind}`} title={shown} lead={{ icon: ICON[l.kind] }} chevron onPress={go} />
-          </Fragment>
-        ))}
-        {mods.length && modsAt >= parts.length ? modRows : null}
-        {ui}
+        {/* the module's rows after the lead (or the client · address), before the estimate's job and invoice — one flat list: every
+            child of ListGroup is a row of its own */}
+        {[
+          ...parts.slice(0, modsAt).map(({ l, shown, go }) => <GroupRow key={l.kind} testID={`related-${l.kind}`} title={shown} lead={{ icon: ICON[l.kind] }} chevron onPress={go} />),
+          ...modRows,
+          ...parts.slice(modsAt).map(({ l, shown, go }) => <GroupRow key={l.kind} testID={`related-${l.kind}`} title={shown} lead={{ icon: ICON[l.kind] }} chevron onPress={go} />),
+        ]}
         {/* what is missing here, named in reach of the thumb (#1664) */}
         {action ? <GroupRow key="action" testID={action.testID} title={action.label} lead={{ icon: "plus" }} chevron onPress={action.onPress} /> : null}
       </ListGroup>
+      {/* the choice sheet of a module's row — outside the group: every child of ListGroup is drawn as a row (code review) */}
+      {ui}
+      </>
     );
-  // the quiet line under a block (a visit's notes): small words with their icons, «·» between them, no plates
+  // the quiet line under a block (a visit's notes): small words with their icons, «·» between them, no plates (no module's rows here)
+  if (!links.length && !action) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} testID="related-line">
       <RowView style={{ flexWrap: "nowrap", alignItems: "center" }}>
