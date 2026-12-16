@@ -25,7 +25,7 @@ import { openContact, type CardSign, type CardStatus } from "@/ui/listCard";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
 import { telHref } from "@/features/contactLinks";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
-import { estimateListAmount } from "@/features/estimateDoc";
+import { listSum } from "./listSum";
 import { ListPanel } from "@/ui/listPanel";
 import { Empty, RowView, Screen } from "@/ui/surfaces";
 import { Menu } from "@/ui/overlays";
@@ -100,7 +100,8 @@ export default function MeasurementsScreen() {
   const row = (m: MeasurementItem) => {
     const sign = signsOf(m)?.[0];
     const st = statusOf(m);
-    const sum = office && m.view.estimate ? estimateListAmount(m.view.estimate) : undefined;
+    // #4469: an estimate with no price says «Без цены», never «$0.00» (the core's rule, `listSum`)
+    const sum = office && m.view.estimate ? listSum(m.view.estimate) : undefined;
     const tel = telHref(m.phone ?? undefined);
     return (
       <GroupRow
@@ -115,8 +116,8 @@ export default function MeasurementsScreen() {
         // the state is the icon in line 1 (its word is the screen reader's, #3033): line 3 is what is measured, never cut to «2 do…»
         extra={t("mod.gutters.list.what2", { ft: Math.round(m.lengthIn / 12), ds: m.downspouts })}
         lead={m.forName ? { initials: initialsOf(m.forName) } : { icon: "measure" }}
-        value={sum ? moneyWhole(sum.cents) : m.updatedAt && !m.forName ? day(m.updatedAt) : undefined}
-        valueMark={!sum}
+        value={sum ? (sum.kind === "noPrice" ? t("mod.gutters.view.totalNoPrice") : moneyWhole(sum.cents)) : m.updatedAt && !m.forName ? day(m.updatedAt) : undefined}
+        valueMark={!sum || sum.kind === "noPrice"}
         valueTop
         wrap
         status={sign ? { status: sign.tone, label: sign.label, iconOnly: true } : { status: st.tone, label: st.label, draft: st.draft, iconOnly: true }}

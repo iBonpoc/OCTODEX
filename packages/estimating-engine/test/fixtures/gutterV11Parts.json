@@ -42,8 +42,7 @@
       "size": "6",
       "material": "alu_032",
       "color": "white",
-      "buy": "coil",
-      "blankIn": "15"
+      "buy": "coil"
      },
      "coilBreakdown": {
       "drawnIn": 1996,
@@ -1178,8 +1177,7 @@
       "size": "5",
       "material": "alu_032",
       "color": "white",
-      "buy": "coil",
-      "blankIn": "11.875"
+      "buy": "coil"
      },
      "coilBreakdown": {
       "drawnIn": 360,
@@ -1207,8 +1205,7 @@
       "size": "6",
       "material": "alu_032",
       "color": "white",
-      "buy": "coil",
-      "blankIn": "15"
+      "buy": "coil"
      },
      "coilBreakdown": {
       "drawnIn": 720,

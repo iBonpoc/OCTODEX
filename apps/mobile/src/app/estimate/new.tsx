@@ -1471,6 +1471,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     menuAsk={menuAsk.id === r.line.id ? menuAsk.n : 0}
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     frame={false}
+                    problemHints={!barShown}
                   />
                 </View>
               )

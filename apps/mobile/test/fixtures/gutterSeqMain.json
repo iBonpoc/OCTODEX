@@ -60,8 +60,7 @@
        "gauge": ".032",
        "finish": "painted",
        "color": "black",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 3016,
@@ -628,8 +627,7 @@
        "gauge": ".032",
        "finish": "painted",
        "color": "black",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 1958,
@@ -1139,8 +1137,7 @@
        "material": "aluminum",
        "gauge": ".027",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 672,
@@ -1603,8 +1600,7 @@
        "gauge": ".027",
        "finish": "painted",
        "color": "brown",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 240,
@@ -1634,8 +1630,7 @@
        "gauge": ".027",
        "finish": "painted",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 240,

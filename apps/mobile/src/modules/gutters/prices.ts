@@ -398,7 +398,7 @@ export function dsLine(t: Tr, d: { shape?: string; bent?: boolean; elbows: reado
  * The order a person reads a part's properties in (DS §8.14, #1766): size and profile → material and thickness → colour
  * and finish → the rest. A key not listed goes last, in its own order.
  */
-const HUMAN_ORDER = ["profile", "gutterSize", "size", "shape", "dsStyle", "hanger", "guard", "blankIn", "lengthIn", "stickIn", "material", "metal", "gauge", "color", "finish", "screw", "rivet"];
+const HUMAN_ORDER = ["profile", "gutterSize", "size", "shape", "dsStyle", "hanger", "guard", "lengthIn", "stickIn", "material", "metal", "gauge", "color", "finish", "screw", "rivet"];
 const humanRank = (k: string) => {
   const i = HUMAN_ORDER.indexOf(k);
   return i < 0 ? HUMAN_ORDER.length : i;
@@ -449,7 +449,8 @@ export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pic
   const take = (...keys: string[]) => keys.forEach((x) => used.add(x));
   if (rest.buy === "coil") {
     // the coil to buy: «Coil 5″ K-Style» — the gutter it is for, not a second «Gutter»; no blank width (#4460, founder 16.12: the supplier picks it
-    // for the gutter — «Поставщик знает, для какого гаттерса какой нужен койл»); `blankIn` is taken so it is not a property either
+    // for the gutter — «Поставщик знает, для какого гаттерса какой нужен койл»; the engine stopped writing it, #4479); `blankIn` is
+    // still taken: a line saved before #4479 may carry it, and it is never a property
     title = [word1("buy.coil"), stock].filter(Boolean).join(" ");
     take("buy", "blankIn", "gutterSize", "profile", "size");
   } else if (rest.buy === "section") {
@@ -540,8 +541,8 @@ export function partName(t: Tr, p: PartQty, fmt: LenFormat = "ftin"): string {
 
 /** the dictionary group of an enum property's words: «k» is «K-style», «painted» is «Painted» */
 const ATTR_WORDS: Record<string, string> = { profile: "p", material: "m", metal: "m", color: "c", finish: "f", shape: "sh", hanger: "k", dsStyle: "st" };
-/** a property in inches (a coil's blank, a section's length): feet-inches-sixteenths, as on the drawing */
-const ATTR_IN = new Set(["blankIn", "lengthIn", "stickIn"]);
+/** a property in inches (a section's length, a stick): feet-inches-sixteenths, as on the drawing */
+const ATTR_IN = new Set(["lengthIn", "stickIn"]);
 
 /** a cross-section — one format everywhere (#1916, DS §4.5): «2×3», a round «3″» */
 export { sizeText } from "./sizeText";
