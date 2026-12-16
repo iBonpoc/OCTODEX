@@ -1,11 +1,11 @@
 /**
- * #930: the layers of the canvas — a layer is hidden, not deleted. #932: the roof's overhang, 2 ft until said otherwise.
+ * #930: the layers of the canvas — a layer is hidden, not deleted. (#932 the roof's overhang: removed by #4463 — nothing read it.)
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 import { buildScene, fitView } from "../src/modules/gutters/canvas/scene";
 import { hitTest, withoutDs } from "../src/modules/gutters/canvas/edit";
-import { choicesFor, DEFAULT_OVERHANG_FT, MODULE_CHOICES, OVERHANG_FT, readOverhangFt } from "../src/modules/gutters/settings";
+import { choicesFor } from "../src/modules/gutters/settings";
 import type { Drawing } from "../src/modules/gutters/geometry";
 
 const attrs = { profile: "k" as const, size: "5", material: "aluminum", color: "white", story: 1, hanger: "hidden" as const };
@@ -69,14 +69,8 @@ describe("a hidden downspout cannot be touched (#930 review)", () => {
   });
 });
 
-describe("the roof's overhang (#932)", () => {
-  it("2 ft until the company says otherwise; a wrong stored value is 2 ft too", () => {
-    expect(MODULE_CHOICES.roofOverhangFt).toBe(2);
-    expect(DEFAULT_OVERHANG_FT).toBe(2);
-    for (const bad of [undefined, null, "3", 7, -1, 2.25, NaN]) expect(readOverhangFt(bad), String(bad)).toBe(2);
-  });
-  it("every offered value is kept as it is", () => {
-    for (const n of OVERHANG_FT) expect(choicesFor({ roofOverhangFt: n }).roofOverhangFt).toBe(n);
-    expect(choicesFor({ roofOverhangFt: 0 }).roofOverhangFt).toBe(0);
+describe("the roof's overhang (#932) is gone (#4463: nothing read it)", () => {
+  it("a stored value is ignored: the choices have no overhang", () => {
+    expect(choicesFor({ roofOverhangFt: 4 })).not.toHaveProperty("roofOverhangFt");
   });
 });

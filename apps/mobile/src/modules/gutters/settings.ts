@@ -11,7 +11,7 @@
  * stay untouched (review #372 №2–3): an older phone never deletes a newer phone's settings.
  */
 import {
-  DEFAULT_GUARD_KITS, GUARD_CHOICES, DEFAULT_GUTTER_RULES, DEFAULT_HANGER_BY_MOUNT, DEFAULT_HANGER_KITS, DEFAULT_JOINTS, DEFAULT_WALL_KITS, GUTTER_MOUNTS, type DsBottomKind, type GutterMount, type GutterProfile,
+  DEFAULT_GUARD_KITS, DEFAULT_GUTTER_RULES, DEFAULT_WALL_KIT_BY_WALL, DEFAULT_HANGER_BY_MOUNT, DEFAULT_HANGER_KITS, DEFAULT_JOINTS, DEFAULT_WALL_KITS, GUTTER_MOUNTS, type DsBottomKind, type GutterMount, type GutterProfile,
   type GutterRulesOverride, type JointKind,
   ANCHORS,
   DEFAULT_SPIKE_LENGTH_IN,
@@ -65,18 +65,18 @@ export interface DsDefaults {
 /** everything the canvas needs from the settings, resolved and valid */
 export interface Choices {
   offer: Offer;
-  /** colour names: words, never swatches (rule 2) */
+  /** colour names: words, never swatches (rule 2). #4463 (founder 16.12: «цвета не надо в настройке… стандартные, большой ассортимент,
+   *  в одну кучу, не по поставщикам»): always the one big list `DEFAULT_PALETTE`; a stored `palette` is not read (rule 16 step 1) */
   palette: string[];
   /** hanger kit by profile and roof edge (spec П18.6) */
   hangerByMount: Record<GutterProfile, Record<GutterMount, string>>;
-  /** wall kit by downspout shape and wall (spec П18.7) */
+  /** wall kit by downspout shape and wall (spec П18.7). #4463 (founder 16.12: «стена для даунспот — не надо»): the module's kit for
+   *  each wall; a stored `wallKitByWall` / `off.wallKits` is not read (rule 16 step 1) */
   wallKitByWall: Record<DsShape, Record<Wall, string>>;
   run: RunDefaults;
   ds: DsDefaults;
   /** how every length is shown (#1092): feet-inches by default */
   lenFormat: LenFormat;
-  /** how far the roof stands out past the wall, ft (#932): for the roof / 3D view; kept and shown, the gutter's cut does not use it yet */
-  roofOverhangFt: number;
   /** the company chose a downspout size itself (the key is stored): it stays on a 6″ gutter too (#767) */
   dsSizeSet: boolean;
 }
@@ -205,7 +205,7 @@ function readOffer(raw: Record<string, unknown>): Offer {
     dsSizes: { rect: subset(ds.rect, DS_SIZES.rect), round: subset(ds.round, DS_SIZES.round) },
     dsStyles: subset(o.dsStyles, DS_STYLES),
     bottoms: subset(o.bottoms, DS_BOTTOMS),
-    wallKits: subset(o.wallKits, ALL_WALL_KITS),
+    wallKits: [...ALL_WALL_KITS],
   };
 }
 
@@ -220,11 +220,6 @@ function stock(d: Record<string, unknown>, offer: Offer, palette: string[], fall
   return { material, ...(gauge ? { gauge } : {}), finish, ...(color ? { color } : {}) };
 }
 
-/** the roof's overhang past the wall, feet (#932): half-foot steps up to 3, then whole feet to 6; 2 ft until the company says otherwise */
-export const OVERHANG_FT = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6] as const;
-export const DEFAULT_OVERHANG_FT = 2;
-export const readOverhangFt = (v: unknown): number => (typeof v === "number" && (OVERHANG_FT as readonly number[]).includes(v) ? v : DEFAULT_OVERHANG_FT);
-
 /** the company's format of lengths (#1092): a stored unknown value is feet-inches */
 export const readLenFormat = (v: unknown): LenFormat => (isLenFormat(v) ? v : "ftin");
 
@@ -232,7 +227,7 @@ export const readLenFormat = (v: unknown): LenFormat => (isLenFormat(v) ? v : "f
 export function choicesFor(raw: unknown): Choices {
   const r = obj(raw);
   const offer = readOffer(r);
-  const palette = readPalette(r.palette);
+  const palette = [...DEFAULT_PALETTE];
   const byMount = obj(r.hangerByMount);
   const hangerByMount = Object.fromEntries(
     PROFILES.map((p) => {
@@ -251,21 +246,8 @@ export function choicesFor(raw: unknown): Choices {
       ];
     }),
   ) as Choices["hangerByMount"];
-  const byWall = obj(r.wallKitByWall);
   const wallKitByWall = Object.fromEntries(
-    DS_SHAPES.map((sh) => {
-      const mine = obj(byWall[sh]);
-      return [
-        sh,
-        Object.fromEntries(
-          WALLS.map((w) => {
-            const all = WALL_KITS_BY_WALL[sh][w];
-            const kits = all.filter((id) => offer.wallKits.includes(id));
-            return [w, one(mine[w], kits.length ? kits : all, kits[0] ?? all[0]!)];
-          }),
-        ),
-      ];
-    }),
+    DS_SHAPES.map((sh) => [sh, Object.fromEntries(WALLS.map((w) => [w, DEFAULT_WALL_KIT_BY_WALL[sh]?.[w] ?? WALL_KITS_BY_WALL[sh][w][0]!]))]),
   ) as Choices["wallKitByWall"];
 
   const ru = obj(r.run);
@@ -288,7 +270,7 @@ export function choicesFor(raw: unknown): Choices {
     // #4335 (the founder 13.12: «стены по умолчанию — штукатурка»): a new downspout's wall
     wall: one(dr.wall, WALLS, "stucco"),
   };
-  return { offer, palette, hangerByMount, wallKitByWall, run, ds, lenFormat: readLenFormat(r.lenFormat), roofOverhangFt: readOverhangFt(r.roofOverhangFt), dsSizeSet: dr.size !== undefined && offer.dsSizes[shape].includes(dr.size as never) };
+  return { offer, palette, hangerByMount, wallKitByWall, run, ds, lenFormat: readLenFormat(r.lenFormat), dsSizeSet: dr.size !== undefined && offer.dsSizes[shape].includes(dr.size as never) };
 }
 
 /** the module's choices: what the canvas offered before the company's settings (M5c) */
@@ -365,7 +347,6 @@ export const settingsFit = (raw: unknown) => new TextEncoder().encode(JSON.strin
 
 export type CornerMethod = "cut" | "strip" | "prefab";
 export const CORNER_METHODS: readonly CornerMethod[] = ["cut", "strip", "prefab"];
-export type RainBasis = "smacna" | "code";
 export const STICK_FT = [10, 15, 20] as const;
 
 /** a number rule: whole, its range and default (spec П4 ranges); the screen shows it in `unit` */
@@ -411,7 +392,6 @@ export interface Rules {
   runPerDsFt: number;
   expansionFt: number;
   expansionPart: boolean;
-  rainBasis: RainBasis;
   dsStickFt: (typeof STICK_FT)[number];
   dsShareOffcuts: boolean;
   dsExtensionIn: number;
@@ -455,16 +435,8 @@ export interface Use {
   sealantByColor: boolean;
   /** «Защита и демонтаж» (spec 73 §4.4): screws a guard piece takes, by kind */
   guardScrews: Record<string, number>;
-  /** the guard kinds the company does not offer (left out of the choice on a gutter); one always stays */
-  guardOff: string[];
-  /** the guard of a new gutter: «none» or an offered kind (spec 73 §4.1 «Для новых gutter») */
-  guardNew: string;
-  /** the work of a new gutter and downspout: new, or a replacement (the old one comes off) */
-  workNew: "new" | "replace";
   /** «Вывоз мусора» its own line when anything comes off (§2.15 п.7) */
   haulLine: boolean;
-  /** ask «Нужен демонтаж?» before the estimate when nothing comes off (§2.15 п.10) */
-  askTearOff: boolean;
 }
 /** gutter sizes a spike hangs (K, fascia, box) */
 export const SPIKE_SIZES = Object.keys(DEFAULT_SPIKE_LENGTH_IN);
@@ -486,7 +458,6 @@ export function readRules(raw: unknown): Rules {
     runPerDsFt: num(r.runPerDsFt, RULE_NUMS.runPerDsFt),
     expansionFt: num(r.expansionFt, RULE_NUMS.expansionFt),
     expansionPart: bool(r.expansionPart, d.expansionJointPart),
-    rainBasis: r.rainBasis === "code" ? "code" : "smacna",
     dsStickFt: (STICK_FT as readonly unknown[]).includes(r.dsStickFt) ? (r.dsStickFt as Rules["dsStickFt"]) : 10,
     dsShareOffcuts: bool(r.dsShareOffcuts, d.dsShareOffcuts),
     dsExtensionIn: num(r.dsExtensionIn, RULE_NUMS.dsExtensionIn),
@@ -505,14 +476,6 @@ export const JOINT_KINDS = Object.keys(DEFAULT_JOINTS) as JointKind[];
 export const GUARD_KINDS = Object.keys(DEFAULT_GUARD_KITS);
 /** the kit's own screws a piece (the default of «Винтов на кусок») */
 const kitScrews = (id: string) => DEFAULT_GUARD_KITS[id]?.parts.find((p) => p.part === "screw")?.per ?? 0;
-/** the kinds the company offers on a gutter, in the choice's order (spec 73 §4.4); all off — the first stays */
-export function guardChoices(raw: unknown): string[] {
-  const off = readGuardOff(obj(obj(raw).use).guardOff);
-  const on = GUARD_CHOICES.filter((g) => !off.includes(g));
-  return on.length ? on : [GUARD_CHOICES[0]];
-}
-const readGuardOff = (v: unknown): string[] => (Array.isArray(v) ? (GUARD_CHOICES as readonly string[]).filter((g) => v.includes(g)) : []);
-
 export function readUse(raw: unknown): Use {
   const u = obj(obj(raw).use);
   const j = obj(u.joints);
@@ -542,11 +505,7 @@ export function readUse(raw: unknown): Use {
     anchor: one(u.anchor, ANCHORS, "plastic"),
     sealantByColor: bool(u.sealantByColor, DEFAULT_GUTTER_RULES.sealantByColor),
     guardScrews: Object.fromEntries(GUARD_KINDS.map((id) => [id, num(obj(u.guardScrews)[id], USE_NUMS.guardScrews, kitScrews(id))])),
-    guardOff: readGuardOff(u.guardOff),
-    guardNew: typeof u.guardNew === "string" && guardChoices(raw).includes(u.guardNew) ? u.guardNew : "none",
-    workNew: u.workNew === "replace" ? "replace" : "new",
     haulLine: bool(u.haulLine, DEFAULT_GUTTER_RULES.haulLine),
-    askTearOff: bool(u.askTearOff, true),
   };
 }
 
