@@ -1,9 +1,10 @@
 /**
  * e2e 4463 — «Настройки Gutters» v2 (#4463, founder 16.12 «да»; DS §12.3: the root — rows-summaries «›», a section — a form). Every view.
- * - the root: six rows by testID (Gutter, Downspout, Крепления · Замер, Смета и закупка · Дополнительно), each with what is chosen;
+ * Scenarios of spec 33 П22.11:
+ * - С1 the root: six rows by testID (Gutter, Downspout, Крепления · Замер, Смета и закупка · Дополнительно), each with what is chosen;
  *   no «Прайс» row, no colours / palette, no roof overhang, no rain, no «Защита и демонтаж»;
- * - «Gutter ›» → its page; the size 5″ → 6″: saved (the store, the «Сохранено» toast); «‹» → the root's Gutter row says 6″;
- * - «Крепления ›»: Rafter hanger → its sheet → «Сделать обычным»: saved for the K family, its row says «обычное», Hidden hanger's no more.
+ * - С2 «Gutter ›» → its page; the size 5″ → 6″: saved (the store, the «Сохранено» toast); «‹» → the root's Gutter row says 6″;
+ * - С3 «Крепления ›»: Rafter hanger → its sheet → «Сделать обычным»: saved for the K family, its row says «обычное», Hidden hanger's no more.
  * Finds things by testID and the store; waits on what it checks.
  */
 const { enableGutters, setPick } = require("../gutters.cjs");
