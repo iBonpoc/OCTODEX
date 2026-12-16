@@ -98,7 +98,7 @@ exports.run = async (h) => {
   // #768, #1764 (founder 16.11: «этой надписи не должно быть»): nothing about how it was measured
   h.expect((await tid("view-rough").count()) === 0 && !/промер|перемер|можно резать/.test(await tid("view-screen").innerText()), "no «measure before cutting» note");
   // nobody linked: one main action — link it
-  h.expect((await tid("view-action-link").count()) === 1, "nobody linked → «Привязать к клиенту или лиду»");
+  h.expect((await tid("view-action-link").count()) === 1, "nobody linked → «Выбрать клиента» (#4364)");
   h.expect((await p.locator('[data-testid^="view-action-"]').locator("visible=true").count()) === 1, "one main action");
   h.expect((await tid("view-estimates").count()) === 0, "no estimates yet");
   await h.shot("view");
