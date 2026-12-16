@@ -6,8 +6,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
-import type { Estimate, EstimateDoc } from "../src/data/types";
-import { placeActions, registerModule, type CompanyModule } from "../src/modules/registry";
+import type { DB, Estimate, EstimateDoc } from "../src/data/types";
+import { moduleLeadStep, placeActions, registerModule, type CompanyModule } from "../src/modules/registry";
 import gutters from "../src/modules/gutters/module";
 import { newDoc } from "../src/features/estimateDoc";
 
@@ -28,9 +28,15 @@ const ids = (c: ReturnType<typeof company>, place: Parameters<typeof placeAction
   placeActions(place, c, { role: "director", ...ctx }, undefined, data).map((a) => a.id);
 
 describe("#4442: the trial over — what opens stays, what makes goes", () => {
-  it("С1: a lead — in the trial «Чертёж» and «Смета из замера»; after it only «Чертёж»", () => {
-    expect(ids(TRIAL, "lead", { leadId: "l1" })).toEqual(["measure", "estimate"]);
+  it("С1: a lead — «Чертёж» in the trial and after it (#4472: no «＋ Смета из замера»; the step is `leadStep`, С6)", () => {
+    expect(ids(TRIAL, "lead", { leadId: "l1" })).toEqual(["measure"]);
     expect(ids(EXPIRED, "lead", { leadId: "l1" })).toEqual(["measure"]);
+  });
+  it("С6: the lead's step «Сделать смету» (#4472) — in the trial; after it none (it would make an estimate)", () => {
+    const db = (c: ReturnType<typeof company>) => ({ company: c, leads: [{ id: "l1" }], estimates: [], moduleData: data }) as unknown as DB;
+    expect(moduleLeadStep(db(TRIAL), "l1")).toMatchObject({ module: "gutters", kind: "make", labelKey: "mod.gutters.est.make", href: "/module/gutters/view?m=m1&estimate=1" });
+    expect(moduleLeadStep(db(EXPIRED), "l1")).toBeNull();
+    expect(moduleLeadStep(db(OFF), "l1")).toBeNull();
   });
   it("С2: the estimate's «Чертёж» stays after the trial", () => {
     expect(ids(EXPIRED, "estimate", { estimateId: "e1", estimate: est })).toEqual(["drawing"]);

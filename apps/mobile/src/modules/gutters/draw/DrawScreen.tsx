@@ -14,7 +14,7 @@ import { registerDirtySheet, settleDirtySheets } from "@/ui/dirtySheets";
 import { sizeText } from "../sizeText";
 import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Dimensions, Platform, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
-import { Redirect, router, Stack, useLocalSearchParams, type Href } from "expo-router";
+import { Redirect, router, Stack, useIsFocused, useLocalSearchParams, usePreventRemove, type Href } from "expo-router";
 import * as Crypto from "expo-crypto";
 import Svg, { Line } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -80,6 +80,10 @@ import { fmtLen, type LenUnit } from "../canvas/format";
 import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, relink } from "../data";
+import { joinedSaid } from "../view/autoStep";
+import { exitStep } from "../view/exitStep";
+import { estimateFromDrawing } from "../view/estimateInput";
+import { canSeeClientMoney } from "@/features/clients";
 import { makeSaver } from "../canvas/draftStore";
 import { onAppLeave } from "@/data/appActive";
 import { LinkSheet } from "./LinkSheet";
@@ -1805,11 +1809,55 @@ function DrawCanvas() {
     setToastRight(panelSide);
     return () => setToastRight(0);
   }, [panelSide]);
-  const back = () => {
-    flush();
-    if (router.canGoBack()) router.back();
-    else router.replace("/company/modules");
+  // #4472 (#4461, founder 16.12: «после замера непонятно, как сделать смету»): any way out of the canvas makes or updates the estimate as
+  // «Готово» does — «‹» here, the Android «назад» (held below; the iOS swipe is off on the canvas). The drawing is written first; the step
+  // runs on the next render, with the store that has the write (`exiting`). Its own estimate that went to the client is asked, never
+  // changed by itself — its step «Обновить смету» stands in «Сейчас» of the lead and of the measurement's card (view/exitStep.ts; the
+  // director's call 16.12 on the reviews: no question on the way out, DS Б3, §12.2а п.1). The web's browser «назад» is not held: holding it there asks «leave the page?» on
+  // every reload of a drawing.
+  const [exiting, setExiting] = useState<{ go: () => void } | null>(null);
+  const leaving = useRef(false);
+  const leaveBy = async (go: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    const mm = cur.current.m;
+    try {
+      if (mm && cur.current.canSave) await saver.flush(mm, toElements(cur.current.drawing, mm.id));
+    } finally {
+      // crm-review №6: a write that throws never leaves «‹» dead — the step runs with what the store has
+      setExiting({ go });
+    }
   };
+  const money$ = canSeeClientMoney(store.role);
+  const focused = useIsFocused();
+  const linkedNow = !!(m && (inStore?.leadId ?? m.leadId ?? inStore?.propertyId ?? m.propertyId));
+  const lift = usePreventRemove(Platform.OS !== "web" && !exiting && focused && money$ && linkedNow && drawing.runs.length > 0, ({ repeat }) => void leaveBy(repeat));
+  useEffect(() => {
+    if (!exiting) return;
+    const go = () => {
+      leaving.current = false;
+      setExiting(null);
+      exiting.go();
+    };
+    const row = m ? measurementOf(gutterData(store.db), m.id) : null;
+    if (row && exitStep(store.db, row.m, { drawn: row.elements.some((e) => e.kind === "run"), money: money$ }) === "silent") {
+      const r = estimateFromDrawing(store, row.m, row.elements);
+      if (r.ok) {
+        const n = store.db.estimates.find((e) => e.id === r.estimateId)?.number;
+        toast.show(r.joined ? joinedSaid(t, n) : t(r.updated ? "mod.gutters.est.updated" : "mod.gutters.est.madeAuto"), r.undo);
+      }
+    }
+    go();
+    // the step runs once per way out: `exiting` is its only trigger
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exiting]);
+  const back = () =>
+    void leaveBy(() => {
+      lift();
+      if (router.canGoBack()) router.back();
+      else router.replace("/company/modules");
+    });
 
   // the save mark (#507): saved at all, and whether something still waits to go out
   const mark = saveMark({ saved: savedOnce, online: store.online, pending: store.queue.length });

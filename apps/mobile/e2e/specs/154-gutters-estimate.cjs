@@ -5,7 +5,7 @@
  * - a hand price on one line (the line sheet says «Перенести изменения в смету» keeps what you change) → saved;
  * - the review: «Открыть смету» (nothing changed, the estimates listed); a second run → «Готово» → the DRAFT follows by itself (spec 70
  *   §4.4): the hand price stays, the line's quantity grows (S5g: hand changes and own lines are never touched);
- * - the lead has «Смета из замера»: nothing changed → it opens the same estimate, never a second one.
+ * - #4472: the lead has no «＋ Смета из замера» (the step is the module's `leadStep`); one estimate of the measurement. // i18n-old: ok
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { skipLength, openView, backToCanvas, savedOnce, showSection, enableGutters } = require("../gutters.cjs");
@@ -111,11 +111,10 @@ exports.run = async (h) => {
   h.expect((await estimatesOf(mid)).length === 1, "one estimate of the measurement");
   await waitFor(async () => (await gutters()).measurements.some((m) => m.id === mid && m.status === "ready"), "ready again");
 
-  // the lead: «Смета из замера» → the review opens and, nothing changed, opens the same estimate (once)
+  // #4472 (#4461): the lead has no «＋ Смета из замера» any more — «Чертёж» opens the card; the lead's step is the module's `leadStep`
   await h.go(`/lead/${lead.id}`);
-  await tid("module-gutters-estimate").waitFor({ timeout: 8000 });
+  await tid("module-gutters-measure").waitFor({ timeout: 8000 });
+  h.expect((await tid("module-gutters-estimate").count()) === 0, "no «＋ Смета из замера» on the lead"); // i18n-old: ok
   await h.shot("lead");
-  await tid("module-gutters-estimate").getByRole("button").click();
-  await p.waitForURL(new RegExp(`/estimate/${eid}$`), { timeout: 8000 });
-  h.expect((await estimatesOf(mid)).length === 1, "«Смета из замера» made no second estimate");
+  h.expect((await estimatesOf(mid)).length === 1, "one estimate of the measurement");
 };
