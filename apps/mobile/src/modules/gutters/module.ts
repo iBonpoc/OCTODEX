@@ -7,7 +7,7 @@
  */
 import { moduleHref, type ModuleDef } from "../registry";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp } from "./data";
-import { engineStaleMeasurements, staleMeasurements } from "./estimateLink";
+import { engineStaleMeasurements, measurementsOfEstimate, staleMeasurements } from "./estimateLink";
 import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
@@ -71,6 +71,17 @@ const gutters: ModuleDef = {
       if (m) return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${view}?m=${encodeURIComponent(m.id)}&crew=1` }];
       if (ctx.estimateId) return [];
       return [{ id: "measure", labelKey: "mod.gutters.job.measure", icon: "measure", href: `${draw}?property=${encodeURIComponent(ctx.propertyId)}` }];
+    },
+    // #4435 (DS §12.2а, crm-review): an estimate made of a drawing — «Чертёж» in its row of actions, always in one place; it opens
+    // the measurement's card (not the canvas: one touch there makes it a draft again); two drawings — a choice, the newest first
+    estimate: (ctx, data) => {
+      if (!ctx.estimate) return [];
+      const ms = measurementsOfEstimate(data, ctx.estimate);
+      const href = (id: string) => `${view}?m=${encodeURIComponent(id)}`;
+      const base = { id: "drawing", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const };
+      if (ms.length === 0) return [];
+      if (ms.length === 1) return [{ ...base, href: href(ms[0]!.id) }];
+      return [{ ...base, href: href(ms[0]!.id), pick: { titleKey: "mod.gutters.drawing" as const, items: ms.map((m, i) => ({ id: m.id, title: m.label || `#${i + 1}`, href: href(m.id) })) } }];
     },
     // #3247: «Ещё → Замеры» (group «Работа»): every measurement, the drafts too
     more: () => [{ id: "list", labelKey: "mod.gutters.list.action", icon: "note", href: moduleHref("gutters", "list") }],

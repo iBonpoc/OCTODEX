@@ -3934,6 +3934,7 @@ export const ru = {
   "mod.gutters.list.what": "Gutter: {runs} · {ft} ft · downspout: {ds}",
   "mod.gutters.list.new": "Новый замер",
   "mod.gutters.job.measure": "Замер",
+  "mod.gutters.drawing": "Чертёж",
   "mod.gutters.new.for": "Для кого замер?",
   "mod.gutters.new.hint": "Выберите клиента или лида — замер будет его. Без клиента — черновик, привяжете потом.",
   "mod.gutters.list.empty": "Замеров пока нет",

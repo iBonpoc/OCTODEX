@@ -111,6 +111,16 @@ export function estimateOfMeasurement(db: Pick<DB, "estimates">, measurementId: 
 }
 
 /**
+ * #4435 (DS §12.2а): the measurements this estimate has lines of — the drawings «Чертёж» of the estimate's row opens. Only those
+ * still on the phone (a deleted one is gone: no cell, п.3); the newest first (the menu's first row, п.4).
+ */
+export function measurementsOfEstimate(data: unknown, e: Pick<Estimate, "doc">): MeasurementRow[] {
+  const g = gutterData({ moduleData: { [KEY]: data } });
+  const ids = new Set((e.doc?.options ?? []).flatMap((o) => o.lines.map((l) => sourceOf(l)).filter((s) => s?.module === KEY && typeof s.measurementId === "string").map((s) => s!.measurementId!)));
+  return g.measurements.filter((m) => ids.has(m.id)).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+}
+
+/**
  * C5b (spec 33 П23.11): the measurements this estimate was made of that changed after it — the measurement is a draft
  * again (a real edit of the drawing, П23.8а №7) and this estimate is still its estimate (a newer one took over → not this
  * one's business). Only something drawn: an emptied drawing makes no lines.

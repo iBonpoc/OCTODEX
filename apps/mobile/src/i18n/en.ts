@@ -3934,6 +3934,7 @@ export const en: Dict = {
   "mod.gutters.list.what": "Gutters: {runs} · {ft} ft · downspouts: {ds}",
   "mod.gutters.list.new": "New measurement",
   "mod.gutters.job.measure": "Measure",
+  "mod.gutters.drawing": "Drawing",
   "mod.gutters.new.for": "Measurement for whom?",
   "mod.gutters.new.hint": "Pick a client or a lead — the measurement is theirs. No client — a draft, link it later.",
   "mod.gutters.list.empty": "No measurements yet",
