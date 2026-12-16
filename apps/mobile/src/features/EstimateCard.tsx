@@ -24,7 +24,8 @@ import { estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/esti
 import { beforeSend, clientLink, copyText, estimateMessage, openEmail, openSms } from "@/features/sendEstimate";
 import type { GuardedUndo } from "@/data/undo";
 import { canServe } from "@/features/clients";
-import { estimateNotes, type ModuleNote } from "@/modules/registry";
+import { estimateNotes, placeActions, type ModuleNote } from "@/modules/registry";
+import { useModulePress } from "@/modules/ModulePlaces";
 import { docLanguageFor, peopleOf } from "@/data/people";
 import { termsForClient } from "@/features/estimateTerms";
 import { Button, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
@@ -345,6 +346,9 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const { store, db, t, money, day, toast, method, setMethod, maySend, setSendOpen, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   const [section, setSection] = useState<EstSection>("doc");
   const [ask, setAsk] = useState<"reopen" | "decline" | null>(null);
+  // #4435 (DS §12.2а): the estimate's row of actions — a module's place «estimate» («Чертёж» of a drawing); «Изменить» comes with #4436
+  const mods = placeActions("estimate", db.company, { role: store.role, estimateId: e.id, estimate: e }, undefined, db.moduleData);
+  const modPress = useModulePress(mods);
   const planner = canPlan([store.role]);
   const visits = job ? db.visits.filter((v) => v.jobId === job.id) : [];
   const mine = mySignature(db, db.me);
@@ -589,6 +593,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         // no step (signed and planned, declined): the day it was signed — the status always stands as one line under the title
         subtitle={step?.reason ?? (e.status === "approved" && e.approvedAt ? t("chg.p.signedOn", { date: day(e.approvedAt) }) : undefined)}
         statusLine
+        actions={mods.map((a) => ({ icon: a.icon, label: t(a.labelKey), a11y: t(a.labelKey), onPress: () => modPress.press(a), testID: `est-act-${a.id}` }))}
         contact={contact}
         summary={
           held ? (
@@ -617,6 +622,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         {body}
       </ObjectScreen>
       {sheets}
+      {modPress.ui}
       {countersign ? <ReasonSheets e={e} sheet={ask} onClose={() => setAsk(null)} /> : null}
     </>
   );
