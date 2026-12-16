@@ -145,7 +145,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   const panelOf: number[] = [];
   panels.forEach((g, pi) => g.forEach((i) => (panelOf[i] = pi)));
   // #4419: a panel is named by the house's sides of its gutters («Front · gutter 1–4»); a named drawing gets its title even on one panel
-  const titles = panelTitles(d.runs, panels, t, split);
+  const titles = panelTitles(d.runs, panels, t, split, (s) => textW(s, DP.fontSm) <= inner);
   const titled = titles.some(Boolean);
   const titleH = titled ? DP.fontSm * 2 : 0;
   const drawHs = panels.map((g) => (g.length ? areaH(g) : areaH([])));

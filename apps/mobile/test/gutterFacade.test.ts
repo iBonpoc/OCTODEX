@@ -11,6 +11,9 @@ import { blueprint } from "../src/modules/gutters/view/blueprint";
 import { panelTitles, runsText, sidesLabel } from "../src/modules/gutters/draw/facade";
 import { patchRun } from "../src/modules/gutters/canvas/toolDefaults";
 import { MODULE_CHOICES } from "../src/modules/gutters/settings";
+import { setRunAttrs } from "../src/modules/gutters/canvas/edit";
+import { diffElements, fromElements, toElements } from "../src/modules/gutters/canvas/model";
+import { drawingPrint as DP } from "@octo/design-tokens";
 import type { Facade } from "../src/modules/gutters/draw/facade";
 
 const base = { profile: "k" as const, size: "5", material: "aluminum", color: "white", story: 1, hanger: "hidden" as const };
@@ -62,6 +65,13 @@ describe("panelTitles", () => {
     expect(panelTitles(house([]).runs, [[0, 1, 2, 3]], en, false)).toEqual([null]);
     expect(panelTitles(runs, [[0, 1, 2, 3]], en, false)).toEqual(["Front, Back · gutters 1–4"]);
   });
+  it("a title wider than the sheet is shortened: the sides alone, or «Section N» for two parts of the same sides", () => {
+    const all = house(["front", "back", "left", "right"]).runs.map((x, i) => (i ? x : { ...x, attrs: { ...x.attrs, facade: "front" as const } }));
+    const four = [...all, ...house(["back", "left", "right", "front"]).runs.map((x) => ({ ...x, id: x.id + "2" }))];
+    const narrow = (s: string) => s.length <= 20;
+    expect(panelTitles(four, [[0, 1, 2, 3], [4, 5, 6, 7]], es, true, narrow)).toEqual(["Sección 1 · gutters 1–4", "Sección 2 · gutters 5–8"]);
+    expect(panelTitles(all, [[0, 1, 2, 3]], es, false, narrow)).toEqual(["Frente, Atrás, Izquierda, Derecha"]);
+  });
   it("runsText: a row — «1–4», else a list", () => {
     expect(runsText([1, 2, 3])).toBe("1–3");
     expect(runsText([1, 3])).toBe("1, 3");
@@ -87,7 +97,30 @@ describe("the sheet", () => {
   });
 });
 
+describe("the sheet's width (code review #4419)", () => {
+  it("es, a square house of four sides on the narrowest sheet: the title stays inside the frame", () => {
+    const sq: Drawing = {
+      runs: [r("a", [0, 0], [ft(40), 0], "front"), r("b", [ft(40), 0], [ft(40), ft(30)], "right"), r("c", [ft(40), ft(30)], [0, ft(30)], "back"), r("d", [0, ft(30)], [0, 0], "left")],
+      downspouts: [],
+    };
+    const s = blueprint(sq, es, stamp, DP.sheetW / 3);
+    const title = s.items.filter((p): p is Extract<DocPrim, { t: "x" }> => p.t === "x" && p.s.startsWith("Frente"));
+    expect(title).toHaveLength(1);
+    expect(title[0]!.x + title[0]!.s.length * title[0]!.fs * 0.6, title[0]!.s).toBeLessThanOrEqual(s.w - DP.margin / 2);
+  });
+});
+
 describe("the side is the drawing's only", () => {
+  it("«Не указана» takes it off: the row is saved without it and reads back without it", () => {
+    const d = house(["front", "front", "front", "front"]);
+    const off = setRunAttrs(d, "a", { facade: undefined });
+    const before = toElements(d, "m1"), after = toElements(off, "m1");
+    const diff = diffElements(before, after);
+    expect(diff.save.map((x) => x.id)).toEqual(["a"]);
+    const back = fromElements(after).runs.find((x) => x.id === "a")!;
+    expect(back.attrs.facade).toBeUndefined();
+    expect(fromElements(before).runs.find((x) => x.id === "a")!.attrs.facade).toBe("front");
+  });
   it("never sent to the engine", () => {
     const m = toMeasurement(house(["front", "front", "front", "front"]));
     for (const run of m.runs) expect(run).not.toHaveProperty("facade");

@@ -35,15 +35,20 @@ export function runsText(nums: readonly number[]): string {
  * The titles of the sheet's panels (`groups`: the gutters of each, their indexes in `runs`). A panel whose gutters all have a side is
  * named by them, «Front · gutter 1–4»; two panels of the same sides keep their number, «Front · Участок 2 · gutter 5–6» (design review
  * #4419 №9); a panel not fully named stays «Участок N · gutter …». Null for every panel when one panel has no side — the sheet as before
- * (no title over a single drawing).
+ * (no title over a single drawing). `fits`: whether a title fits the sheet's width — one that does not is shortened.
  */
-export function panelTitles(runs: readonly { attrs: { facade?: unknown } }[], groups: readonly number[][], t: Tr, split: boolean): (string | null)[] {
+export function panelTitles(runs: readonly { attrs: { facade?: unknown } }[], groups: readonly number[][], t: Tr, split: boolean, fits: (s: string) => boolean = () => true): (string | null)[] {
   const labels = groups.map((g) => sidesLabel(g.map((i) => runs[i]!), t));
   if (!split && !labels.some(Boolean)) return groups.map(() => null);
   return groups.map((g, pi) => {
     const p = { n: pi + 1, runs: runsText(g.map((i) => i + 1)) };
     const side = labels[pi];
-    if (!side) return t("mod.gutters.sheet.panel", p);
-    return labels.filter((x) => x === side).length > 1 ? t("mod.gutters.side.panelN", { ...p, side }) : t("mod.gutters.side.panel", { ...p, side });
+    const plain = t("mod.gutters.sheet.panel", p);
+    if (!side) return plain;
+    const twin = labels.filter((x) => x === side).length > 1;
+    const full = twin ? t("mod.gutters.side.panelN", { ...p, side }) : t("mod.gutters.side.panel", { ...p, side });
+    // a title wider than the sheet (code review #4419: four sides in Spanish and a list of numbers): the sides alone; two parts of the
+    // same sides — the plain «Участок N» tells them apart
+    return fits(full) ? full : twin ? plain : side;
   });
 }
