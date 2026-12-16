@@ -1,5 +1,6 @@
 import type { MeasurementInput, MeasuredCorner, MeasuredDownspout, MeasuredRun, RunEnd } from "@octo/estimating-engine";
 import { cornerTolDeg, deg1 } from "./canvas/cornerAngle";
+import type { Facade } from "./draw/facade";
 
 /**
  * Geometry of the gutter drawing (docs/specs/33-gutters-module.md §3, П14.2 «модель замера»).
@@ -39,6 +40,9 @@ export interface DrawnRun {
     dsLoad?: true;
     /** «Так задумано» on the drawing's checks (spec 79 §5.2, #3449): the keys of the hints the user kept — not shown again */
     checkOk?: string[];
+    /** #4419: the side of the house it hangs on (draw/facade.ts; not `houseSide` above — the side of its line the house is on) — the sheet names its panel by it; rule 16: optional, none — not said.
+     *  A word for the drawing only: never sent to the engine (`toMeasurement`), whose strict catalogMatch would lose the price */
+    facade?: Facade;
   };
   /** the user removed the end cap at this end (start, end) */
   noCap?: [boolean, boolean];
@@ -470,7 +474,7 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   const ends = runEnds(d, found);
   const runs: MeasuredRun[] = d.runs.map((r) => {
     // the corner methods are the drawing's, not the engine's run input
-    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, dsLoad: _dl, checkOk: _ok, ...attrs } = r.attrs;
+    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, dsLoad: _dl, checkOk: _ok, facade: _fc, ...attrs } = r.attrs;
     return { ...attrs, id: r.id, lengthIn: runLengthIn(r), houseSide: side(r), ends: ends[r.id]! };
   });
   const byId = new Map(d.runs.map((r) => [r.id, r]));

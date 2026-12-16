@@ -7,6 +7,7 @@
  * No prices. Sizes are tokens (drawingPrint), colours are print ink names; the storey is a word («эт 2»), never a colour.
  */
 import { partNos } from "../canvas/partNo";
+import { panelTitles } from "../draw/facade";
 import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import type { DocAttachPage, DocPrim } from "@/features/docPages";
@@ -143,7 +144,10 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   const panels = split ? panelRuns : [d.runs.map((_, i) => i)];
   const panelOf: number[] = [];
   panels.forEach((g, pi) => g.forEach((i) => (panelOf[i] = pi)));
-  const titleH = split ? DP.fontSm * 2 : 0;
+  // #4419: a panel is named by the house's sides of its gutters («Front · gutter 1–4»); a named drawing gets its title even on one panel
+  const titles = panelTitles(d.runs, panels, t, split, (s) => textW(s, DP.fontSm) <= inner);
+  const titled = titles.some(Boolean);
+  const titleH = titled ? DP.fontSm * 2 : 0;
   const drawHs = panels.map((g) => (g.length ? areaH(g) : areaH([])));
   // the frame of a short gutter's inset (#1190) is at most half a narrow sheet wide; a panel that has such a gutter gets a strip
   // under its drawing for it, so the drawing keeps its scale and the frame always has a place
@@ -178,19 +182,17 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
     return [s[0] + m, s[1] + tops[pi]! + titleH + (stripTop[pi] ? strip[pi]! : 0)];
   };
   // a panel's title row (its name) is taken: no word or number is put there (#1091)
-  if (split) tops.forEach((y0) => boxes.push({ x0: 0, y0: y0 - DP.thinW, x1: W, y1: y0 + titleH }));
+  if (titled) tops.forEach((y0) => boxes.push({ x0: 0, y0: y0 - DP.thinW, x1: W, y1: y0 + titleH }));
 
   // the frame and the title block's line
   const frame: [number, number][] = [[m / 2, m / 2], [W - m / 2, m / 2], [W - m / 2, H - m / 2], [m / 2, H - m / 2]];
   frame.forEach((p, i) => line(p, frame[(i + 1) % 4]!, DP.thinW));
   const stampY = H - m / 2 - stampH;
   line([m / 2, stampY], [W - m / 2, stampY], DP.thinW);
-  if (split)
-    panels.forEach((g, pi) => {
+  if (titled)
+    panels.forEach((_, pi) => {
       if (pi) line([m / 2, tops[pi]! - DP.panelGap / 2], [W - m / 2, tops[pi]! - DP.panelGap / 2], DP.thinW, "mut");
-      const nums = g.map((i) => i + 1);
-      const first = nums[0]!, last = nums[nums.length - 1]!;
-      text(m, tops[pi]! + DP.fontSm * 1.2, t("mod.gutters.sheet.panel", { n: pi + 1, runs: nums.length > 1 && last - first === nums.length - 1 ? `${first}–${last}` : nums.join(", ") }), DP.fontSm, "start");
+      text(m, tops[pi]! + DP.fontSm * 1.2, titles[pi]!, DP.fontSm, "start");
     });
 
   const sideOf = houseSides(d);

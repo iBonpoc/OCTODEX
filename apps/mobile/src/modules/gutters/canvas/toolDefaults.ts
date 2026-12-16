@@ -27,7 +27,7 @@ export function dsFor(ch: Choices, nd?: NewDefaults): DsAttrs {
 
 /** a row of «Новые желоба» changed: the same rules as a gutter's own row (`changeRun`: a new profile takes its size and kit, …) */
 export function patchRun(ch: Choices, nd: NewDefaults, patch: Partial<RunAttrs>): NewDefaults {
-  const { story: _s, ...rest } = patch;
+  const { story: _s, facade: _fc, ...rest } = patch; // #4419: the side is where this one hangs, not what the next ones look like
   return { ...nd, run: changeRun(runFor(ch, 1, nd), rest, ch) };
 }
 
