@@ -91,7 +91,9 @@ export const canSaveProperty = (p: { address: string }) => p.address.trim().leng
 export type PropertyEntry =
   | { kind: "visit"; at: string; visit: Visit }
   | { kind: "estimate"; at: string; estimate: Estimate }
-  | { kind: "note"; at: string; note: DB["notes"][number] };
+  | { kind: "note"; at: string; note: DB["notes"][number] }
+  /** #4503: «Адрес добавлен · кто» */
+  | { kind: "added"; at: string; by?: string };
 /** History of a property, newest first: visits, estimates sent or signed, notes on the property. */
 export function propertyTimeline(db: DB, propertyId: string): PropertyEntry[] {
   const out: PropertyEntry[] = [
@@ -101,6 +103,8 @@ export function propertyTimeline(db: DB, propertyId: string): PropertyEntry[] {
       .map((e) => ({ kind: "estimate" as const, at: (e.approvedAt ?? e.sentAt)!, estimate: e })),
     ...db.notes.filter((n) => n.subjectType === "property" && n.subjectId === propertyId).map((n) => ({ kind: "note" as const, at: n.at, note: n })),
   ];
+  const p = db.properties.find((x) => x.id === propertyId);
+  if (p?.createdAt) out.push({ kind: "added", at: p.createdAt, by: p.createdBy });
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }
 
@@ -125,5 +129,7 @@ export function propertyPhotos(db: DB, propertyId: string): { visit: Visit; phot
  */
 export function canSeeProperty(db: DB, role: Role, p: Property, visible: (db: DB, role: Role) => { id: string }[]): boolean {
   if (visible(db, role).some((c) => c.id === p.customerId)) return true;
+  // #4503: an address the tech added himself (the server: app.tech_additions)
+  if (role === "tech" && !!db.me && p.createdBy === db.me) return true;
   return role === "tech" && db.visits.some((v) => isAssigned(v, db.me) && visitPropertyId(db, v) === p.id);
 }

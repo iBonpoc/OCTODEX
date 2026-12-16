@@ -44,7 +44,14 @@ export function SourceField({ value, onChange, label, field, optional, testID }:
  * The company's own list of sources, grouped: marketplaces, ads, people, own channels.
  * "+ New source" creates an entity in the CRM; "edit" renames / hides it. A source with leads is hidden, never deleted.
  */
-export function SourceSheet({ visible, value, onClose, onPick }: { visible: boolean; value?: string; onClose: () => void; onPick: (id: string) => void }) {
+export function SourceSheet({ visible, value, onClose, onPick, pickOnly }: {
+  visible: boolean;
+  value?: string;
+  onClose: () => void;
+  onPick: (id: string) => void;
+  /** #4503: only choose — no «＋ Новый источник», no edit (the tech: lead_sources_insert/update are the office's; #4516) */
+  pickOnly?: boolean;
+}) {
   const { db } = useStore();
   const { t } = useI18n();
   const [edit, setEdit] = useState<(Omit<Source, "id"> & { id?: string }) | null>(null);
@@ -61,7 +68,7 @@ export function SourceSheet({ visible, value, onClose, onPick }: { visible: bool
       right={
         <RowView gap={space[2]}>
           {s.id === value ? <CheckMark testID={`src-check-${s.id}`} /> : null}
-          <IconButton icon="pencil" label={t("src.edit", { name: s.name })} onPress={() => setEdit(s)} />
+          {!pickOnly ? <IconButton icon="pencil" label={t("src.edit", { name: s.name })} onPress={() => setEdit(s)} /> : null}
         </RowView>
       }
       selected={s.id === value}
@@ -74,7 +81,7 @@ export function SourceSheet({ visible, value, onClose, onPick }: { visible: bool
         <SourceForm value={edit} onDone={(id) => { setEdit(null); if (id) onPick(id); }} />
       ) : (
         <View style={{ gap: space[3] }}>
-          <Button label={t("src.new")} icon="plus" variant="secondary" full onPress={() => setEdit({ name: "", kind: "person", active: true })} />
+          {!pickOnly ? <Button label={t("src.new")} icon="plus" variant="secondary" full onPress={() => setEdit({ name: "", kind: "person", active: true })} /> : null}
           {groups.map((g) => (
             <View key={g.kind} style={{ gap: space[1] }}>
               <T v="micro" tone="mut" w="semibold">

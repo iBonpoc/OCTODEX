@@ -6,7 +6,7 @@ import { useStore } from "@/data/store";
 import { usePersistentState } from "@/data/persist";
 import type { Customer } from "@/data/types";
 import { canImportClients } from "@/features/client/importRun";
-import { canArchive, clientHistory, clientMoneyOf, clientNextVisit, clientOverdueOf, clientStatusChip, matchClient, statusOf, tagLabel, visibleClients } from "@/features/clients";
+import { canArchive, clientHistory, isAddedItem, clientMoneyOf, clientNextVisit, clientOverdueOf, clientStatusChip, matchClient, statusOf, tagLabel, visibleClients } from "@/features/clients";
 import { canSeeClientDups, clientDuplicates } from "@/features/clientDuplicates";
 import { clientListGroups } from "@/features/clientGroups";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
@@ -97,7 +97,8 @@ export default function Clients() {
     const next = clientNextVisit(db, c.id);
     const off = next ? dayOffsetOf(isoDayKey(next.start)) : -1;
     const nextDay = !next ? "" : dw(next.start); // #2363 F46: the one rule (features/dayWords.ts)
-    const last = clientHistory(db, c.id, role)[0];
+    // #4503: «Клиент добавлен» is history, not «what is going on» — the line 3 skips it
+    const last = clientHistory(db, c.id, role).find((h) => !isAddedItem(h));
     const prop = db.properties.find((p) => p.customerId === c.id);
     // #3017 (founder 27.11: «я знаю его по адресу»): line 2 — the address; line 3 — what is going on: the next visit, else what
     // happened last; no line for what is not there (no «—»)
@@ -156,7 +157,8 @@ export default function Clients() {
       // #3017 (founder 27.11, on the stand): each client its own card
       separate
       // #2763 (DS §12 «Список»): the title counts what is shown — the chip and the search, not all of the kind
-      create={office ? { a11y: t("clients.new"), items: [{ key: "new", label: t("path.clientNew"), icon: "user", testID: "clients-create-new" }] } : undefined}
+      // #4503 (founder 16.12, #4440): the tech adds a client too (add_customer)
+      create={{ a11y: t("clients.new"), items: [{ key: "new", label: t("path.clientNew"), icon: "user", testID: "clients-create-new" }] }}
       onCreate={() => router.push("/client/edit")}
       search={{ placeholder: t("clients.search"), value: q, onChange: setQ }}
       chips={office ? { items: filters.map((f) => ({ key: f, label: label(f) })), value: tab, onChange: (k) => setKept(k as Filter) } : undefined}
@@ -171,7 +173,7 @@ export default function Clients() {
           icon="search"
           title={t("clients.empty")}
           hint={q.trim() ? t("clients.emptyHint") : t("card.emptyFilter")}
-          action={office ? <Button testID="clients-empty-new" label={t("clients.new")} icon="plus" variant="secondary" onPress={() => router.push("/client/edit")} /> : undefined}
+          action={<Button testID="clients-empty-new" label={t("clients.new")} icon="plus" variant="secondary" onPress={() => router.push("/client/edit")} />}
         />
       }
     />

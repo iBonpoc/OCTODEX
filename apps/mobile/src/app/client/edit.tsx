@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
+import { View } from "react-native";
 import { offerNewClient, splitTyped } from "@/features/estimate/newClientHandoff";
 import { useStore } from "@/data/store";
 import { companyState } from "@/features/companySetup";
@@ -80,8 +81,11 @@ export default function EditClient() {
   const [first] = useState(snap);
   const dirty = snap !== first;
   const form = useRequiredForm();
-  // the form is the office's: the tech has no «Изменить» and the server refuses his customers update (customers_update)
-  if (store.role === "tech" || (!creating && !c)) {
+  // the form is the office's: the tech has no «Изменить» and the server refuses his customers update (customers_update).
+  // #4503 (founder 16.12, #4440): a NEW client the tech may add — add_customer takes the name, one phone, one email, the
+  // source and the address, nothing more (#4515: name parts, company and people), so his form is that much
+  const tech = store.role === "tech";
+  if ((tech && !creating) || (!creating && !c)) {
     return (
       <Screen title={t("clients.title")} back={back}>
         <Empty icon="user" title={t("clients.empty")} />
@@ -111,10 +115,11 @@ export default function EditClient() {
     const parts = { firstName: name.first, lastName: name.last, companyName: name.company };
     if (creating) {
       const r = store.addCustomer({ name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, address: address.trim(), city: city.trim() });
-      const undos = [r.undo, store.updateCustomer(r.id, parts)];
+      // #4503: the tech's client is add_customer alone — his customers update (name parts) and people would be refused (#4515)
+      const undos = tech ? [r.undo] : [r.undo, store.updateCustomer(r.id, parts)];
       // more than one phone or email, or a label other than «Мобильный»: the main person gets them all (the first is the primary)
       const lines = phones.filter((x) => x.number.trim());
-      if (lines.length > 1 || lines.some((x) => x.label !== "mobile") || emails.filter((e) => e.address.trim()).length > 1) {
+      if (!tech && (lines.length > 1 || lines.some((x) => x.label !== "mobile") || emails.filter((e) => e.address.trim()).length > 1)) {
         const made = { id: r.id, name: shown, phone: filled[0] ?? "", email: email || undefined, sourceId, balanceCents: 0 };
         undos.push(store.saveCustomerPeople(r.id, withMainContactsAll(made, lines, emails.map((e) => e.address))));
       }
@@ -165,15 +170,31 @@ export default function EditClient() {
         <Labeled label={t("client.f.last")} optional={opt()}>
           <TextField type="name" value={name.last} onChangeText={(v) => { setPart("last")(v); form.field("clientName").clear(); }} placeholder={t("client.f.last")} />
         </Labeled>
-        <Labeled label={t("client.f.company")}>
-          <TextField type="text" value={name.company} onChangeText={(v) => { setPart("company")(v); form.field("clientName").clear(); }} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
-        </Labeled>
+        {!tech ? (
+          <Labeled label={t("client.f.company")}>
+            <TextField type="text" value={name.company} onChangeText={(v) => { setPart("company")(v); form.field("clientName").clear(); }} placeholder={t("client.f.companyHint")} label={t("client.f.company")} />
+          </Labeled>
+        ) : null}
       </FieldGroup>
 
       <FieldGroup title={t("proto.client.form.reachTitle")}>
         {/* as iPhone «Контакты» (spec 56 §3а.5, DS §9 А14а): ⊖ removes (the form is saved or left as a whole — no toast here),
             the label is a menu, «Сделать основным» moves a number up; the first one is the primary */}
         {/* #3760: the wrong frame is on the first phone's own field (as «Имя», «Улица»), not around the row; the words under the group */}
+        {tech ? (
+          // #4503: the tech — one phone and one email (add_customer takes one of each; #4515)
+          <>
+            <Anchored field={reach} frame={false}>
+              <View testID="client-phone-one">
+                <TextField type="phone" value={phones[0]?.number ?? ""} onChangeText={(v) => { reach.clear(); setPhones((xs) => [{ ...(xs[0] ?? line({ number: "", label: "mobile" }, "p0")), number: v }]); }} placeholder="(555) 555-0100" icon="phone" label={t("co.phone")} />
+              </View>
+            </Anchored>
+            <View testID="client-email-one">
+              <TextField type="email" value={emails[0]?.address ?? ""} onChangeText={(v) => { reach.clear(); setEmails([{ k: "e0", address: v }]); }} placeholder="client@example.com" icon="mail" label={t("co.email")} />
+            </View>
+          </>
+        ) : (
+        <>
         <Anchored field={reach} frame={false}>
         <MultiValueField<PhoneLabel>
           testID="client-phones"
@@ -211,6 +232,8 @@ export default function EditClient() {
           onAdd={() => setEmails((xs) => [...xs, { k: nextKey("e"), address: "" }])}
           actionsFor={(r, i) => (i > 0 ? [{ key: "primary", label: t("person.makePrimary"), onPress: () => setEmails((xs) => [...xs.filter((x) => x.k === r.id), ...xs.filter((x) => x.k !== r.id)]) }] : [])}
         />
+        </>
+        )}
       </FieldGroup>
 
       {p || creating ? (
@@ -236,7 +259,7 @@ export default function EditClient() {
           onChange={setSourceId}
           onOpen={() => setSourceOpen(true)}
         />
-        <SourceSheet visible={sourceOpen} value={sourceId} onClose={() => setSourceOpen(false)} onPick={(id) => { setSourceId(id); setSourceOpen(false); }} />
+        <SourceSheet visible={sourceOpen} value={sourceId} pickOnly={tech} onClose={() => setSourceOpen(false)} onPick={(id) => { setSourceId(id); setSourceOpen(false); }} />
       </FieldGroup>
 
       {!creating ? (

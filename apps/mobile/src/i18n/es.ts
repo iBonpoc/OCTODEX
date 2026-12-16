@@ -1414,6 +1414,10 @@ export const es: Dict = {
   "client.h.sms": "SMS",
   "client.h.email": "Correo",
   "client.h.taskDone": "Tarea hecha",
+  // #4503 г: who added the client / the address (History)
+  "client.h.added": "Cliente agregado",
+  "client.h.placeAdded": "Dirección agregada",
+  "prop.h.added": "Dirección agregada",
   "person.role.main": "Principal",
   "person.role.spouse": "Cónyuge",
   "person.role.assistant": "Asistente",

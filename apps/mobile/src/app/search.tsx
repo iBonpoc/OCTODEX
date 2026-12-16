@@ -114,7 +114,7 @@ export default function Search() {
             icon="search"
             title={t("nav.search.empty", { q: q.trim() })}
             hint={t("nav.search.emptyHint")}
-            action={role !== "tech" ? <Button testID="search-new-client" label={t("proto.search.newClient", { q: q.trim() })} icon="plus" variant="secondary" onPress={() => router.push("/client/edit")} /> : undefined}
+            action={<Button testID="search-new-client" label={t("proto.search.newClient", { q: q.trim() })} icon="plus" variant="secondary" onPress={() => router.push("/client/edit")} />}
           />
         )
       }

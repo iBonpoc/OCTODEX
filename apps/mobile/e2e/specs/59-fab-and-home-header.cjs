@@ -147,14 +147,14 @@ exports.run = async (h) => {
     await pressEscUntilClosed(p);
   }
 
-  // the technician: no «＋» on Plan and Clients; Главная — Лид · Расход; his visit — Фото · Лид · Расход
+  // the technician: no «＋» on Plan; on Clients — «Новый клиент» (#4503, founder 16.12); Главная — Лид · Расход; his visit — Фото · Лид · Расход
   await setRole(h, "tech");
   await h.go("/plan");
   await vis("screen-head").first().waitFor({ timeout: 5000 });
   h.expect((await vis("plan-create").count()) + (await vis("fab").count()) === 0, "tech: no «＋» on Plan (the office plans)");
   await h.go("/clients");
   await vis("screen-head").first().waitFor({ timeout: 5000 });
-  h.expect((await vis("clients-create").count()) + (await vis("fab").count()) === 0, "tech: no «＋» on Clients");
+  h.expect((await vis("clients-create").count()) > 0 && (await vis("fab").count()) === 0, "tech: «＋» on Clients is the list's «Новый клиент» (#4503), no FAB");
   await h.go("/visits");
   await vis("visits-create").first().waitFor({ timeout: 5000 });
   h.expect((await vis("home-bell").count()) === 0, "tech: no bell (client and money notices are the office's)");
