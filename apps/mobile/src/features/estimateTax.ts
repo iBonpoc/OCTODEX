@@ -73,3 +73,12 @@ export function lastTaxRatePpm(estimates: Estimate[], exceptId?: string): number
 export function prefillTaxRatePpm(current: TaxSettings, last: number | null): number | undefined {
   return taxRatePpm(current) === 0 && last !== null ? last : undefined;
 }
+
+/**
+ * #4416: the tax's toggle is a switch — a press anywhere turns it off. Off keeps the rate and the kinds (`enabled: false` only); an
+ * old «by kind» setting cannot be turned on as it was (on asks «Пересчитать» to the whole amount), so its off brings `restore` — the
+ * exact settings for «Вернуть» (rule 5); a plain tax — `restore: null`, no toast.
+ */
+export function taxOff(t: TaxSettings): { tax: TaxSettings; restore: TaxSettings | null } {
+  return { tax: { ...t, enabled: false }, restore: t.enabled && isPartialTax(t) ? t : null };
+}

@@ -801,6 +801,7 @@ export const en: Dict = {
   "ue.taxWhole": "Charge on the whole amount…",
   "ue.taxPartialShort": "some items",
   "ue.taxPartial": "Tax on only some of the items (an old setting)",
+  "ue.taxOffToast": "Sales tax turned off",
   "ue.deposit": "Deposit",
   "ue.depositPct": "Percent",
   "ue.depositUsd": "Amount",
