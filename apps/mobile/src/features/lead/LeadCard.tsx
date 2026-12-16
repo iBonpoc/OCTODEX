@@ -178,7 +178,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
   const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
   const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft").sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
-  const step = leadStepOf(l, turn, { servable, tech: role === "tech", lostReason: !!l.lostReason, ...(modStep ? { module: modStep.kind } : {}), draft: !!draft });
+  const step = leadStepOf(l, turn, { servable, tech: role === "tech", lostReason: !!l.lostReason, ...(modStep ? { module: modStep.kind } : {}), draft: !!draft, draftEmpty: !!draft && draft.totalCents <= 0 });
   const reasonOf = (s: LeadStep): string | undefined => {
     switch (s) {
       case "reply":
