@@ -4070,6 +4070,7 @@ begin
    where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'EXECUTE')
      and p.oid::regprocedure::text <> all (array[
                         'accept_invitation(text)', 'accept_legal(jsonb,text,text)',
+                        'add_customer(uuid,uuid,uuid,uuid,text,text,text,uuid,text,text,text,text,text)', 'add_property(uuid,uuid,text,text,text,text,text,text,text,text,uuid[],integer)',  -- #4503
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid)',
                         'accept_on_site(uuid,uuid,uuid[],text,text,boolean,uuid,uuid,bigint)', 'advance_apply(uuid,uuid)',
                         'assign_visit(uuid,uuid[])', 'cancel_job(uuid,text)',
@@ -23701,5 +23702,208 @@ select tst.ok(tst.cnt($$select 1 from public.leads where id = '26800000-0000-400
 :as_super
 rollback;
 \echo 'T680-T683 a lead without a source ok'
+
+-- ---- #4503: a tech adds a client and an address; the author is kept (20261118080000) --------------------------------------
+begin;
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a6910000-0000-4000-8000-000000000001', 'tech691@a.test', '{"full_name":"T691 Tech"}'),
+  ('a6910000-0000-4000-8000-000000000002', 'sub691@a.test',  '{"full_name":"T691 Sub"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a6910000-0000-4000-8000-000000000001', 'tech', 'active'),
+  ('ca000000-0000-0000-0000-000000000000', 'a6910000-0000-4000-8000-000000000002', 'subcontractor', 'active');
+\set as_tech691 'reset role; set request.jwt.claim.sub = ''a6910000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_sub691  'reset role; set request.jwt.claim.sub = ''a6910000-0000-4000-8000-000000000002''; set role authenticated;'
+-- T691: a tech adds a client — the client, the main person and the first address at once; he is the author of all three
+:as_tech691
+select public.add_customer('c6910000-0000-4000-8000-000000000001', 'b6910000-0000-4000-8000-000000000001', 'd6910000-0000-4000-8000-000000000001',
+  'ca000000-0000-0000-0000-000000000000', '  T691 New Client ', '(323) 555-0691', null, '1a000000-0000-0000-0000-000000000001',
+  '5 Pine St', 'Pasadena', '', '91101');
+:as_super
+select tst.ok((select c.created_by = 'a6910000-0000-4000-8000-000000000001' and c.display_name = 'T691 New Client' and c.status = 'active'
+                      and c.primary_contact_id = 'b6910000-0000-4000-8000-000000000001' and c.number is not null
+                 from public.customers c where c.id = 'c6910000-0000-4000-8000-000000000001')
+          and (select k.created_by = 'a6910000-0000-4000-8000-000000000001' and k.is_primary and k.phone = '(323) 555-0691'
+                 from public.contacts k where k.id = 'b6910000-0000-4000-8000-000000000001')
+          and (select p.created_by = 'a6910000-0000-4000-8000-000000000001' and p.customer_id = 'c6910000-0000-4000-8000-000000000001'
+                      and p.address_line1 = '5 Pine St' and p.address_zip = '91101'
+                 from public.properties p where p.id = 'd6910000-0000-4000-8000-000000000001'),
+  'T691 a tech adds a client with its person and address; created_by is the tech on all three');
+-- T692: he sees what he added (no visit there)
+:as_tech691
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000001'$q$) = 1
+          and tst.cnt($q$select 1 from public.contacts where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 1
+          and tst.cnt($q$select 1 from public.properties where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 1,
+  'T692 the tech sees his own client, its person and its address');
+-- T693: the same op again (offline queue) changes nothing
+select public.add_customer('c6910000-0000-4000-8000-000000000001', 'b6910000-0000-4000-8000-000000000001', 'd6910000-0000-4000-8000-000000000001',
+  'ca000000-0000-0000-0000-000000000000', 'T691 New Client', '(323) 555-0691', null, '1a000000-0000-0000-0000-000000000001',
+  '5 Pine St', 'Pasadena', '', '91101');
+:as_super
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000001'$q$) = 1
+          and tst.cnt($q$select 1 from public.contacts where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 1
+          and tst.cnt($q$select 1 from public.properties where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 1,
+  'T693 a repeat adds nothing');
+-- T694: adding is all — he changes nothing of it (the office does)
+:as_tech691
+select tst.blocked($q$update public.customers set display_name = 'x' where id = 'c6910000-0000-4000-8000-000000000001'$q$, 'T694 the tech does not rename his client');
+select tst.blocked($q$update public.customers set status = 'do_not_service', do_not_service_reason = 'x' where id = 'c6910000-0000-4000-8000-000000000001'$q$, 'T694 …nor marks it «do not service»');
+select tst.blocked($q$update public.customers set deleted_at = now() where id = 'c6910000-0000-4000-8000-000000000001'$q$, 'T694 …nor deletes it');
+select tst.blocked($q$update public.properties set address_line1 = 'x' where id = 'd6910000-0000-4000-8000-000000000001'$q$, 'T694 …nor changes the address');
+select tst.blocked($q$update public.contacts set phone = 'x' where id = 'b6910000-0000-4000-8000-000000000001'$q$, 'T694 …nor the person');
+select tst.blocked($q$delete from public.properties where id = 'd6910000-0000-4000-8000-000000000001'$q$, 'T694 …nor removes the address');
+-- T695: the tables stay closed to him — only the two functions add
+select tst.fails($q$insert into public.customers (company_id, display_name) values ('ca000000-0000-0000-0000-000000000000', 'T695 x')$q$, 'T695 no direct insert of a client');
+select tst.fails($q$insert into public.properties (company_id, customer_id, address_line1, address_city) values ('ca000000-0000-0000-0000-000000000000', 'c6910000-0000-4000-8000-000000000001', 'x', 'y')$q$, 'T695 no direct insert of an address');
+-- T696: a second address to his own client; the office's address added later to it is his to see too
+select public.add_property('d6910000-0000-4000-8000-000000000002', 'c6910000-0000-4000-8000-000000000001', '7 Pine St', null, 'Pasadena', 'ca', null, 'Back house');
+:as_office_a
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d6910000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'c6910000-0000-4000-8000-000000000001', '9 Pine St', 'Pasadena');
+:as_tech691
+select tst.ok(tst.cnt($q$select 1 from public.properties where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 2
+          and (select address_state = 'CA' and label = 'Back house' and created_by = 'a6910000-0000-4000-8000-000000000001'
+                 from public.properties where id = 'd6910000-0000-4000-8000-000000000002'),
+  'T696 his own client: his second address is his to see');
+select tst.ok(tst.cnt($q$select 1 from public.properties where id = 'd6910000-0000-4000-8000-000000000003'$q$) = 0,
+  'T696 …the office''s address on it is not (only what he added himself, security-check №2)');
+-- T697: a client he neither added nor visits — no address, no peeking
+select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000004', 'c1a00000-0000-0000-0000-000000000002', '1 x', null, 'y')$q$,
+  'not allowed', 'T697 no address to a client not his');
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c1a00000-0000-0000-0000-000000000002'$q$) = 0, 'T697 …and he still does not see that client');
+-- T698: another company — refused both ways, and the other company sees nothing of it
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000009', 'b6910000-0000-4000-8000-000000000009', null, 'cb000000-0000-0000-0000-000000000000', 'T698 x')$q$,
+  'not allowed', 'T698 no client in a company not his');
+:as_owner_b
+select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000009', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y')$q$,
+  'not allowed', 'T698 another company adds no address to A''s client');
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0
+          and tst.cnt($q$select 1 from public.properties where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0,
+  'T698 another company does not see the tech''s client');
+-- T699: a subcontractor adds nothing
+:as_sub691
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000008', 'b6910000-0000-4000-8000-000000000008', null, 'ca000000-0000-0000-0000-000000000000', 'T699 x')$q$,
+  'not allowed', 'T699 no client by a subcontractor');
+select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000008', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y')$q$,
+  'not allowed', 'T699 no address by a subcontractor');
+-- T700: another tech: ids already taken are not his (the same words as «no right»), and he sees nothing of them
+:as_tech2_a
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000001', 'b6910000-0000-4000-8000-000000000007', null, 'ca000000-0000-0000-0000-000000000000', 'T700 x')$q$,
+  'not allowed', 'T700 another one''s client id is refused');
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000007', 'b6910000-0000-4000-8000-000000000001', null, 'ca000000-0000-0000-0000-000000000000', 'T700 y')$q$,
+  'not allowed', 'T700 another one''s person id is refused');
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0
+          and tst.cnt($q$select 1 from public.contacts where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0
+          and tst.cnt($q$select 1 from public.properties where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0,
+  'T700 another tech does not see the first tech''s client');
+:as_tech691
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000006', 'b6910000-0000-4000-8000-000000000006', 'd6910000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'T700 z')$q$,
+  'not allowed', 'T700 an address id the office took is refused (the whole step: no half-made client)');
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000006'$q$) = 0, 'T700 …nothing of it is left');
+-- T701: the office adds through the same function; it is the author
+:as_office_a
+select public.add_customer('c6910000-0000-4000-8000-000000000005', 'b6910000-0000-4000-8000-000000000005', null,
+  'ca000000-0000-0000-0000-000000000000', 'T701 Office Client', null, 'x@t701.test', null, null, null, null, null, 'prospect');
+:as_super
+select tst.ok((select created_by = 'a0000000-0000-0000-0000-000000000002' and status = 'prospect' from public.customers where id = 'c6910000-0000-4000-8000-000000000005')
+          and tst.cnt($q$select 1 from public.properties where customer_id = 'c6910000-0000-4000-8000-000000000005'$q$) = 0,
+  'T701 the office adds a prospect with no address; the author is the office');
+-- T702: the people of an address are the client's own
+:as_tech691
+select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000005', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y', null, null, null, null, null, array['b6910000-0000-4000-8000-000000000005']::uuid[])$q$,
+  'not allowed', 'T702 a person of another client is refused on the address');
+-- T703: what a new client is
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000004', 'b6910000-0000-4000-8000-000000000004', null, 'ca000000-0000-0000-0000-000000000000', '   ')$q$,
+  'a client needs a name', 'T703 no client without a name');
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000004', 'b6910000-0000-4000-8000-000000000004', null, 'ca000000-0000-0000-0000-000000000000', 'T703 x', null, null, '1b000000-0000-0000-0000-000000000001')$q$,
+  'not allowed', 'T703 another company''s source: «not allowed», never a foreign-key text');
+select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000005', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y', null, null, null, 'castle')$q$,
+  'a bad address', 'T703 a kind the table does not know: «a bad address», never a check text');
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000004', 'b6910000-0000-4000-8000-000000000004', null, 'ca000000-0000-0000-0000-000000000000', 'T703 x', null, null, null, null, null, null, null, 'do_not_service')$q$,
+  'a new client is active or a prospect', 'T703 a new client is not born «do not service»');
+-- T704: the office puts his client in the trash — he no longer sees it; his queued repeat is done, nothing comes back
+:as_office_a
+update public.customers set deleted_at = now() where id = 'c6910000-0000-4000-8000-000000000001';
+:as_tech691
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0
+          and tst.cnt($q$select 1 from public.contacts where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0,
+  'T704 a client in the trash is not his to see');
+select public.add_customer('c6910000-0000-4000-8000-000000000001', 'b6910000-0000-4000-8000-000000000001', 'd6910000-0000-4000-8000-000000000001',
+  'ca000000-0000-0000-0000-000000000000', 'T691 New Client');
+select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000006', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y')$q$,
+  'not allowed', 'T704 no new address to a client in the trash');
+:as_super
+select tst.ok((select deleted_at is not null from public.customers where id = 'c6910000-0000-4000-8000-000000000001'), 'T704 the repeat leaves it in the trash');
+-- T705: rule 18 — anon calls nothing; the helpers are the server's
+select tst.ok(not has_function_privilege('anon', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text)', 'execute')
+          and not has_function_privilege('anon', 'public.add_property(uuid, uuid, text, text, text, text, text, text, text, text, uuid[], int)', 'execute')
+          and has_function_privilege('authenticated', 'public.add_customer(uuid, uuid, uuid, uuid, text, text, text, uuid, text, text, text, text, text)', 'execute')
+          and not has_function_privilege('authenticated', 'app.may_add_property(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'app.put_property(uuid, uuid, uuid, text, text, text, text, text, text, text, text, uuid[], int)', 'execute')
+          and not has_function_privilege('anon', 'app.tech_added(uuid, uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'app.note_tech_addition(uuid, uuid, text, boolean)', 'execute')
+          and not has_function_privilege('authenticated', 'app.one_line(text, int)', 'execute')
+          and not has_table_privilege('authenticated', 'app.tech_additions', 'select')
+          and not has_table_privilege('authenticated', 'app.tech_additions', 'insert'),
+  'T705 rule 18: anon calls nothing, the inner steps are the server''s');
+-- T706: a tech of the visit still adds an address to the client of his visit (the measurement on the spot, #4440)
+:as_tech_a
+select public.add_property('d6910000-0000-4000-8000-000000000007', 'c1a00000-0000-0000-0000-000000000001', '3 Elm St', null, 'Pasadena');
+select tst.ok(tst.cnt($q$select 1 from public.properties where id = 'd6910000-0000-4000-8000-000000000007'$q$) = 1,
+  'T706 the tech adds an address to the client of his visit and sees it');
+:as_tech691
+select tst.ok(tst.cnt($q$select 1 from public.properties where id = 'd6910000-0000-4000-8000-000000000007'$q$) = 0,
+  'T706 …another tech does not');
+-- T707: an office worker made a tech does not keep the clients he created as office (security-check №1)
+:as_super
+insert into auth.users (id, email, raw_user_meta_data) values ('a6910000-0000-4000-8000-000000000003', 'office691@a.test', '{"full_name":"T707 Office"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a6910000-0000-4000-8000-000000000003', 'office', 'active');
+\set as_off691 'reset role; set request.jwt.claim.sub = ''a6910000-0000-4000-8000-000000000003''; set role authenticated;'
+:as_off691
+select public.add_customer('c6910000-0000-4000-8000-000000000003', 'b6910000-0000-4000-8000-000000000003', 'd6910000-0000-4000-8000-000000000008',
+  'ca000000-0000-0000-0000-000000000000', 'T707 Office Made');
+:as_super
+do $$ begin
+  set local session_replication_role = replica;
+  update public.memberships set role = 'tech' where user_id = 'a6910000-0000-4000-8000-000000000003';
+  set local session_replication_role = origin;
+end $$;
+:as_off691
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000003'$q$) = 0
+          and tst.cnt($q$select 1 from public.contacts where customer_id = 'c6910000-0000-4000-8000-000000000003'$q$) = 0
+          and tst.cnt($q$select 1 from public.properties where id = 'd6910000-0000-4000-8000-000000000008'$q$) = 0,
+  'T707 made a tech, he no longer sees the client he added as office');
+-- T709: …nor by sending the ids of those old rows again (security-check, round 2): refused, and still nothing to see
+select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000003', 'b6910000-0000-4000-8000-000000000003', 'd6910000-0000-4000-8000-000000000008', 'ca000000-0000-0000-0000-000000000000', 'T707 Office Made')$q$,
+  'not allowed', 'T709 a replay of his old office client is refused');
+select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000000000008', 'c6910000-0000-4000-8000-000000000001', '1 x', null, 'y')$q$,
+  'not allowed', 'T709 his old office address replayed under another client is refused');
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000003'$q$) = 0
+          and tst.cnt($q$select 1 from public.properties where id = 'd6910000-0000-4000-8000-000000000008'$q$) = 0,
+  'T709 …and he still sees none of it');
+-- T708: the office merges another client into the tech's own one — the other card's people and addresses stay the office's
+:as_tech691
+select public.add_customer('c6910000-0000-4000-8000-000000000002', 'b6910000-0000-4000-8000-000000000002', 'd6910000-0000-4000-8000-000000000009',
+  'ca000000-0000-0000-0000-000000000000', 'T708 Tech Kept');
+:as_owner_a
+insert into public.customers (id, company_id, display_name) values ('c6910000-0000-4000-8000-00000000000a', 'ca000000-0000-0000-0000-000000000000', 'T708 Other Card');
+insert into public.contacts (id, company_id, customer_id, name, phone, is_primary) values
+  ('b6910000-0000-4000-8000-00000000000a', 'ca000000-0000-0000-0000-000000000000', 'c6910000-0000-4000-8000-00000000000a', 'T708 Other Person', '+13235550708', true);
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d6910000-0000-4000-8000-00000000000a', 'ca000000-0000-0000-0000-000000000000', 'c6910000-0000-4000-8000-00000000000a', '8 Other St', 'Glendale');
+select public.merge_customers('c6910000-0000-4000-8000-000000000002', 'c6910000-0000-4000-8000-00000000000a');
+:as_super
+select tst.ok((select customer_id = 'c6910000-0000-4000-8000-000000000002' from public.properties where id = 'd6910000-0000-4000-8000-00000000000a'),
+  'T708 (the case set up: the other card''s address moved to the tech''s client)');
+:as_tech691
+select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000002'$q$) = 1
+          and tst.cnt($q$select 1 from public.properties where id = 'd6910000-0000-4000-8000-00000000000a'$q$) = 0
+          and tst.cnt($q$select 1 from public.contacts where id = 'b6910000-0000-4000-8000-00000000000a'$q$) = 0
+          and tst.cnt($q$select 1 from public.properties where customer_id = 'c6910000-0000-4000-8000-000000000002'$q$) = 1,
+  'T708 after a merge into his client he sees his own address, not the merged card''s address or person');
+:as_super
+rollback;
+\echo 'T691-T709 a tech adds a client and an address ok'
 
 \echo 'ALL TESTS PASSED'
