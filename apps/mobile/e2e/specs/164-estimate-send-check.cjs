@@ -74,7 +74,7 @@ exports.run = async (h) => {
   // #4082 (CHECKS §9 №128, №11): the folded row scrolls the page — «Готово» slides in; a press on its tail is eaten by the scroll
   // (no save at all, trace 48170745267). Press it once it stands
   // #4403: the banners over the lines make the page longer — the page may stand scrolled down, «Итого» a capsule: a tap opens the bar
-  if (await tid("ue-save-capsule").locator("visible=true").count()) await tid("ue-save-capsule").locator("visible=true").first().click();
+  await require("../estimateLine.cjs").wholeBar(h); // the page to its top: the bar whole (a click on the animated capsule can wait)
   await stands(tid("ue-save").first());
   await tid("ue-save").first().click();
   await waitFor(async () => (await est())?.doc?.options?.[0]?.lines?.find((l) => l.id === "l-np")?.unitPriceCents === 1200, "the price is saved");

@@ -74,6 +74,7 @@ exports.run = async (h) => {
 
   // saved: its own Terms and Notes
   await line.addCustom(h, "Gutter clean (тестовые)", 100);
+  await line.wholeBar(h); // #4403: a banner over the lines makes the page longer — «Итого» may be the capsule
   await tid("ue-save").click();
   await p.waitForFunction((k) => (JSON.parse(localStorage.getItem(k))?.db?.estimates ?? []).some((e) => e.doc?.note === "Gate code 1234"), DB_KEY, { timeout: 8000 });
   const saved = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.doc?.note === "Gate code 1234"), DB_KEY);

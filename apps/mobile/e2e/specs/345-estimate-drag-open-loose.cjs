@@ -64,21 +64,23 @@ exports.run = async (h) => {
   await h.go(`/estimate/new?id=${est.id}`);
   await tid("est-add-new").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("est-sec-loose").count()) === 0, "no «Без раздела» while nothing is carried");
-  const [first] = await ids();
+  // #4403: the rows carry a chip (taller) — the LAST line of «Roof» is taken: «Без раздела» comes right under it, not down in the edge
+  // zone over the bottom panel (taking the first, the place was ~3 rows lower and the page scrolled under the finger)
+  const moved = (await ids()).at(-1);
   // the list in the middle of the screen: its end is not in the edge zone above the bottom panel (there the page would scroll)
   await tid("est-add-new").evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const t2 = await take(`l:${first}`);
+  const t2 = await take(`l:${moved}`);
   // «Без раздела» is a place while a line is carried
   await tid("est-sec-loose").waitFor({ timeout: 3000 });
   const loose = await tid("est-sec-loose").boundingBox();
   // just below the middle of «Без раздела» (the place after it), not near the screen's edge: there the page would scroll
-  await line.carry(h, `l:${first}`, t2.x, t2.y, loose.y + loose.height / 2 + 12);
+  await line.carry(h, `l:${moved}`, t2.x, t2.y, loose.y + loose.height / 2 + 12);
   await p.getByTestId("sort-bar").first().waitFor({ timeout: 3000 });
   await h.shot("loose-target");
   await p.mouse.up();
   await p.waitForFunction((k) => {
     const o = [...document.querySelectorAll('[data-testid^="est-line-"], [data-testid="est-sec-loose"]')].map((e) => e.getAttribute("data-testid"));
     return o.indexOf("est-sec-loose") >= 0 && o.indexOf(`est-line-${k}`) > o.indexOf("est-sec-loose");
-  }, first, { timeout: 4000 });
+  }, moved, { timeout: 4000 });
   h.expect(true, `the line left its section: ${(await order()).join(" ")}`);
 };

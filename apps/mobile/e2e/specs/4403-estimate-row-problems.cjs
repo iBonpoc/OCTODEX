@@ -3,8 +3,11 @@
  * by testID:
  * - a visible $0 line: the chip «Без цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
  *   (quantity 0 cannot be typed by hand — the editor refuses it; that rule is the unit test's, test/lineProblems.test.ts);
- * - over the lines: one banner per kind with the number — «Строк без цены: 1», «Без себестоимости: 1»;
- * - the banner's button opens the line at the field to fix, the cursor in it; the line fixed — the chip and the banner are gone;
+ * - one banner per kind with the number — «Строк без цены: 1», «Без себестоимости: 1» — over «Итого», never over the lines (a phone:
+ *   under the last line; from 820: in the totals' column beside the list) — a banner that comes or goes moves no row (the redo after #4408);
+ * - the banner's button opens the line at the field to fix, the cursor in it, the line on the screen; the line fixed — the chip and
+ *   the banner are gone; a phone: at the page's end the last banner's button is over the bottom bar;
+ * - «next» by id in the document order (a fixed line does not make it skip one) — the unit test's (test/lineProblems.test.ts);
  * - the technician does not see costs: no cost chip, no cost banner; the price banner stays.
  */
 exports.run = async (h) => {
@@ -43,7 +46,25 @@ exports.run = async (h) => {
   h.expect((await count(`[data-testid="est-nocost-${a}"]`)) === 0, "a line with a cost has no cost chip");
   h.expect(/Строк без цены: 1\b/.test(await tid("est-problem-noPrice").innerText()), "the price banner counts 1");
   h.expect(/Без себестоимости: 1\b/.test(await tid("est-problem-noCost").innerText()), "the cost banner counts 1 ");
+  // the banners stand under the lines (390) or beside them (820/1280) — never over a row
+  const box = async (id) => (await tid(id).boundingBox());
+  const lastRow = await box(`est-line-${b}`);
+  const ban = await box("est-problem-noPrice");
+  if (h.layout.width < 820) h.expect(ban.y >= lastRow.y + lastRow.height, `the banner is under the last line (${Math.round(ban.y)} ≥ ${Math.round(lastRow.y + lastRow.height)})`);
+  else h.expect(ban.x >= lastRow.x + lastRow.width, `the banner is beside the list (${Math.round(ban.x)} ≥ ${Math.round(lastRow.x + lastRow.width)})`);
   await h.shot("marked");
+  // a phone: at the end of the page the last banner's button stands whole over the bottom bar («Итого · Готово»), not under it
+  if (h.layout.width < 820) {
+    await p.evaluate(() => {
+      let e = document.querySelector('[data-testid^="est-line-"]') ?? document.body;
+      while (e && !(e.scrollHeight > e.clientHeight + 50)) e = e.parentElement;
+      if (e) e.scrollTop = e.scrollHeight;
+    });
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const btn = await tid("est-problem-noCost").getByRole("button").boundingBox();
+    const bar = await tid("ue-save").boundingBox();
+    h.expect(btn.y + btn.height <= bar.y, `the last banner's button is over the bar (${Math.round(btn.y + btn.height)} ≤ ${Math.round(bar.y)})`);
+  }
 
   // the technician: no cost chip, no cost banner; the price banner stays
   await h.seed("octo.role.v1", "tech");
@@ -59,6 +80,8 @@ exports.run = async (h) => {
   await tid("est-problem-noCost").getByRole("button").click();
   await tid(`est-collapse-${b}`).waitFor({ timeout: 3000 });
   h.expect(await focusedIn(`est-cost-${b}`), "the cursor stands in the cost field of the line");
+  // the banner is under the lines: the line it opened is brought onto the screen (its head in the window)
+  await p.waitForFunction((id) => { const r = document.querySelector(`[data-testid="est-collapse-${id}"]`)?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight; }, b, { timeout: 3000 });
   await vis(`[data-testid="est-cost-${b}"] input`).first().fill("12");
   await fold();
   h.expect((await count(`[data-testid="est-nocost-${b}"]`)) === 0, "cost typed: the chip is gone");

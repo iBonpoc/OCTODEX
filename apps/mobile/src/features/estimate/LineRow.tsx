@@ -10,7 +10,7 @@ import { IconButton, StatusChip, TextField, Toggle } from "@/ui/controls";
 import { Menu, type MenuItem } from "@/ui/overlays";
 import { NumberField } from "@/ui/numberField";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
-import type { RequiredForm } from "@/ui/requiredForm";
+import { useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { RowView } from "@/ui/surfaces";
 import { shownQty, lineMarks } from "@/features/estimateDoc";
@@ -67,6 +67,8 @@ export interface LineRowProps {
   costsVisible: boolean;
   form: RequiredForm;
   api: RowApi;
+  /** #4403: a counter — each new value scrolls the row into view (the problem banner under the lines opened it) */
+  revealAt?: number;
   /** the field that takes the cursor when the row opens */
   autoFocus?: "name" | "qty" | "price" | "cost";
   /** a line from a template with another after it: «›» (Enter on the web) in «Кол-во» goes to that line's «Кол-во» */
@@ -113,6 +115,12 @@ function LineRowView(p: LineRowProps) {
   const handleInHeader = useRowHandle();
   const setHeadH = useRowHead();
   const rowRef = useRef<ComponentRef<typeof View>>(null);
+  // #4403: the banner opened this row — to it on the page (autoFocus alone does not scroll a native page for sure, rule 27)
+  const screenScroll = useScreenScroll();
+  useEffect(() => {
+    if (p.revealAt && rowRef.current && screenScroll) screenScroll.scrollToNode(rowRef.current, space[6], !reduce);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.revealAt]);
   const openMenuAt = (r: React.RefObject<ComponentRef<typeof View> | null>) => r.current?.measureInWindow((x: number, y: number, w: number, h: number) => setMenu({ x, y, w, h }));
   useEffect(() => {
     if (p.menuAsk) openMenuAt(rowRef);

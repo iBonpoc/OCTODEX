@@ -24,7 +24,8 @@ exports.run = async (h) => {
   }, [id, act]);
   let sendIcon = null;
   for (const id of ids) {
-    await vis(`[data-testid="est-line-${id}"]`).scrollIntoViewIfNeeded();
+    // #4403: the rows carry a chip (taller) — «scroll into view» may leave the last one under the pinned bar («＋ · $70»): to the middle
+    await line.toMiddle(h, vis(`[data-testid="est-line-${id}"]`));
     await line.menu(h, id);
     const r = await p.evaluate((i) => {
       const box = document.querySelector('[data-testid="menu-items"]').getBoundingClientRect();

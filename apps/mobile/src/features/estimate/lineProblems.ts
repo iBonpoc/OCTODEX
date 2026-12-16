@@ -36,3 +36,17 @@ export function docProblems(doc: Pick<EstimateDoc, "options">, o: ProblemOpts): 
   });
   return out;
 }
+
+/**
+ * The «next» step of a banner's button (crm-review #4403): the first line with the problem AFTER the one shown last, in the order of
+ * the document — by id, not by a place in the list (the list shrinks as lines are fixed: by place a fixed line made the step skip
+ * the next one). None after it (or none shown yet / it is gone and nothing follows) — round to the first. `place` — its number among
+ * the lines that still have the problem («· 1 из 2»).
+ */
+export function nextProblem(list: ProblemLine[], last: string | null, order: string[]): { line: ProblemLine; place: number } | null {
+  if (!list.length) return null;
+  const at = last === null ? -1 : order.indexOf(last);
+  const i = at < 0 ? 0 : list.findIndex((x) => order.indexOf(x.lineId) > at);
+  const k = i < 0 ? 0 : i;
+  return { line: list[k]!, place: k + 1 };
+}

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
 import type { EstimateDoc } from "../src/data/types";
-import { docProblems, lineProblems } from "../src/features/estimate/lineProblems";
+import { docProblems, nextProblem, lineProblems } from "../src/features/estimate/lineProblems";
 
 const line = (id: string, x: Partial<CustomLine> = {}) => ({ id, group: "material", name: id, quantity: "10", unit: "ft", unitPriceCents: 500, unitCostCents: 300, ...x }) as CustomLine;
 const doc = (...options: CustomLine[][]) => ({ options: options.map((lines, i) => ({ id: `o${i}`, name: "", lines })) }) as unknown as EstimateDoc;
@@ -39,5 +39,19 @@ describe("unit:lineProblems — the lines marked in the editor (#4403)", () => {
     const r = docProblems(d, own);
     expect(r.noPrice).toEqual([{ lineId: "b", optionId: "o0", optionIndex: 0 }, { lineId: "d", optionId: "o1", optionIndex: 1 }]);
     expect(r.noCost.map((x) => x.lineId)).toEqual(["c"]);
+  });
+  it("nextProblem: by id in the document order — a fixed line does not make the step skip the next one (crm-review)", () => {
+    const pl = (id: string) => ({ lineId: id, optionId: "o0", optionIndex: 0 });
+    const order = ["a", "b", "c", "d"];
+    expect(nextProblem([], null, order)).toBeNull();
+    expect(nextProblem([pl("a"), pl("b"), pl("c")], null, order)).toEqual({ line: pl("a"), place: 1 });
+    // A shown and fixed: the list is [B, C] — the next is B (by place it was C), «1 из 2»
+    expect(nextProblem([pl("b"), pl("c")], "a", order)).toEqual({ line: pl("b"), place: 1 });
+    // B shown, not fixed: the next is C, «2 из 3»
+    expect(nextProblem([pl("a"), pl("b"), pl("c")], "b", order)).toEqual({ line: pl("c"), place: 3 });
+    // the last shown: round to the first
+    expect(nextProblem([pl("a"), pl("c")], "c", order)).toEqual({ line: pl("a"), place: 1 });
+    // the shown line was deleted (not in the document): from the first
+    expect(nextProblem([pl("b")], "zz", order)).toEqual({ line: pl("b"), place: 1 });
   });
 });
