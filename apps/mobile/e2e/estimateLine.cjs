@@ -184,3 +184,19 @@ exports.wholeBar = async (h) => {
   });
   await vis(h, '[data-testid="ue-save"]').first().waitFor({ timeout: 5000 });
 };
+
+/**
+ * «Готово» of the bar, whole (#4403): the page to its top, then the press — again if a late scroll (a drop's settling, a row that
+ * opened) folded «Итого» into the capsule right then (the same tries as 345, #2387). Throws after the last try.
+ */
+exports.save = async (h) => {
+  for (let i = 0; ; i++) {
+    try {
+      await exports.wholeBar(h);
+      await vis(h, '[data-testid="ue-save"]').first().click({ timeout: 2000 });
+      return;
+    } catch (e) {
+      if (i >= 3) throw e;
+    }
+  }
+};

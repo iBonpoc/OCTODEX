@@ -63,6 +63,8 @@ import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
+import { Banner } from "@/ui/banner";
+import { docProblems, nextProblem, type LineProblem } from "@/features/estimate/lineProblems";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -175,7 +177,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const groupEdge = useGroupEdge();
   // a finger went down on the open row: a scroll that starts there leaves it open (DS §8.3, spec §11 п.5)
   const touchInOpen = useRef(0);
-  const [focusRow, setFocusRow] = useState<{ id: string; field: "name" | "qty" } | null>(null);
+  const [focusRow, setFocusRow] = useState<{ id: string; field: "name" | "qty" | "price" | "cost" } | null>(null);
   const [picker, setPicker] = useState<"add" | { replace: string } | { addTo: string } | null>(null);
   // sections (DS §8.5): the folded ones are the phone's own state; the one being renamed in place; the row to move (its sheet)
   const [collapsedIds, setCollapsedIds] = useState<string[]>([]);
@@ -770,6 +772,39 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [fold, setFold] = useState<FoldState>(foldStart);
   /** a folded line asked to show its menu (SortableList onHoldStill): its id and a counter, each ask opens it once */
   const [menuAsk, setMenuAsk] = useState<{ id: string; n: number }>({ id: "", n: 0 });
+  // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one banner per kind here; the button opens the
+  // first such line at the field to fix, the next press the next one (round), in whichever option it stands
+  const problems = useMemo(() => docProblems(doc, { costsVisible: seeCosts, clientScreen }), [doc, seeCosts, clientScreen]);
+  // the line each banner showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
+  const [probLast, setProbLast] = useState<Record<LineProblem, string | null>>({ noPrice: null, noCost: null });
+  // the line the banner opened scrolls into view (the banner stands under the lines: on a phone the line may be off the screen)
+  const [revealRow, setRevealRow] = useState<{ id: string; n: number }>({ id: "", n: 0 });
+  const docOrder = useMemo(() => doc.options.flatMap((o) => o.lines.map((l) => l.id)), [doc]);
+  const showProblem = (k: LineProblem) => {
+    const next = nextProblem(problems[k], probLast[k], docOrder);
+    if (!next) return;
+    const x = next.line;
+    setProbLast((s) => ({ ...s, [k]: x.lineId }));
+    if (x.optionIndex !== cur) setCur(x.optionIndex);
+    setOpenId(x.lineId);
+    setFocusRow({ id: x.lineId, field: k === "noPrice" ? "price" : "cost" });
+    setRevealRow((r) => ({ id: x.lineId, n: r.n + 1 }));
+  };
+  const problemBanner = (k: LineProblem) => {
+    const n = problems[k].length;
+    if (!n || signed || clientScreen) return null;
+    const label = t(k === "noPrice" ? "est.np.action" : "est.prob.noCostAction");
+    return (
+      <Banner
+        key={k}
+        testID={`est-problem-${k}`}
+        tone="warn"
+        title={t(k === "noPrice" ? "est.prob.noPriceTitle" : "est.prob.noCostTitle", { n })}
+        hint={t(k === "noPrice" ? "est.prob.noPriceHint" : "est.prob.noCostHint")}
+        action={{ label: n > 1 ? t("est.prob.step", { label, i: nextProblem(problems[k], probLast[k], docOrder)!.place, n }) : label, onPress: () => showProblem(k) }}
+      />
+    );
+  };
   const totalRows = totalsRows({ totals, allOptional, own: seeCosts && !clientScreen, costKnown: costComplete(option) });
   const toggleClientScreen = (on: boolean) => {
     setClientScreen(on);
@@ -1332,6 +1367,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           />
           ) : null}
 
+
           {/* «Позиции · 7» and ONE «＋» (design/gorix-ds/GORIX-DS.md §12.11 №9): the ways to add are its menu; «Кратко / Подробно» is in «⋯» */}
           {/* DS §12.12 №5: «Позиции  7» and the round 32 on the right — the catalog (the measured things), sections and options,
               a template, «＋» a new line (the ways to add as buttons, not a menu: one press each) */}
@@ -1425,6 +1461,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     onSwipeHintPlayed={onHintPlayed}
                     onTouchOpen={openId === r.line.id ? markTouchInOpen : undefined}
                     menuAsk={menuAsk.id === r.line.id ? menuAsk.n : 0}
+                    revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     frame={false}
                   />
                 </View>
@@ -1437,6 +1474,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         </View>
 
         <View style={{ gap: space[3] }}>
+          {/* #4403: what is wrong with the lines — said once, over «Итого» (a phone: under the list; from 820: beside it), with the way
+              to the first one. Under the lines, never over them: a banner that comes or goes never moves the row under the finger */}
+          {option.lines.length ? (["noPrice", "noCost"] as const).map(problemBanner) : null}
           {/* #2387: the totals are a group of GroupRows (one look with Деньги and a client): the word, the figure on the right, «›» where it opens */}
           <ListGroup inset={space[4]} testID="est-totals">
             <GroupRow title={t("ue.subtotal")} value={docMoney(totals.subtotal)} />
