@@ -53,7 +53,10 @@ exports.run = async (h) => {
   // shut: the title and «кол-во × цена», the sum; no details
   const shut = flat(await tid("est-client-line-cap").innerText());
   h.expect(/5″ K-Style End Cap/.test(shut) && /2 ea × \$9\.00/.test(shut) && /\$18\.00/.test(shut), `the shut card: title, quantity × price, sum (${shut})`);
-  h.expect(!/Aluminum/.test(shut) && (await tid("est-client-line-cap-open").count()) === 0, "shut: the properties wait under «⌄»");
+  // a phone: the properties wait under «⌄»; from 820 they stand under the name in one line (DS §8.3а)
+  const wide = h.layout.width >= 820;
+  h.expect(wide ? /Aluminum · 0\.027″ · White/.test(shut) : !/Aluminum/.test(shut), `shut: the properties ${wide ? "under the name (820+)" : "wait under «⌄» (390)"}`);
+  h.expect((await tid("est-client-line-cap-open").count()) === 0, "shut: nothing open");
   h.expect(!(await expanded("cap")), "shut: aria-expanded false");
   await h.shot("cards-shut");
 
