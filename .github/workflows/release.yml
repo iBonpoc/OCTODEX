@@ -17,8 +17,9 @@ on:
     branches: [main]
   # by hand: the database, the web app and the phone update (a TestFlight batch, #3220)
   workflow_dispatch:
-  # no schedule of its own (#3906): the daily TestFlight batch starts from the green nightly Checks (workflow_run above, event
-  # schedule) — a clock of its own would send a commit the nightly never checked
+  # no schedule of its own (#3906): the daily TestFlight batch starts from the green nightly Checks (workflow_run above: the cron,
+  # or — #4506 — the lead's dispatch at 10:17 UTC, titled «Checks · nightly») — a clock of its own would send a commit the
+  # nightly never checked
 
 # One release at a time; the gate is outside the group so a skipped run never takes a queued release's place
 # (a newer queued release includes the older one's changes).
@@ -55,6 +56,7 @@ jobs:
         env:
           GH_REF: ${{ github.ref }}
           GH_TOKEN: ${{ github.token }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
         run: |
           no() { echo "$1 — no release"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; }
           docs_only() { [ -z "$1" ] || ! echo "$1" | grep -qvE '^docs/|\.md$'; }
@@ -68,6 +70,9 @@ jobs:
           sha="${{ github.event.workflow_run.head_sha }}"; echo "sha=$sha" >> "$GITHUB_OUTPUT"
           ev="${{ github.event.workflow_run.event }}"; res="${{ github.event.workflow_run.conclusion }}"
           [ "$res" = "success" ] || no "checks $res"
+          # #4506: the nightly is the cron or a dispatch titled «Checks · nightly» (nightly=true); another dispatch (a full run by
+          # hand) releases nothing — the batch by hand is Actions → Release → Run workflow
+          [ "$ev" = "workflow_dispatch" ] && [ "$RUN_TITLE" = "Checks · nightly" ] && ev=schedule
           [ "$ev" = "push" ] || [ "$ev" = "schedule" ] || no "checks event $ev"
           web=true; why=""
           docs_only "$(git diff --name-only "$sha" origin/main)" || { web=false; why="a newer app commit on main releases itself"; }

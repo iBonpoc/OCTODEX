@@ -14,6 +14,9 @@
 # (founder 05.11.2026, saves GitHub minutes and the queue). Types, unit and database tests still run — the story-map test
 # reads docs/15-story-map.md.
 name: Checks
+# #4506: the nightly is named «Checks · nightly» — the cron or a dispatch with nightly=true (the lead's task at 10:17 UTC): the API
+# gives no inputs of a run, its title it does; scripts/nightlyRun.cjs and release.yml (the TestFlight batch) know the nightly by it
+run-name: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) && 'Checks · nightly' || '' }}
 
 on:
   pull_request:
@@ -26,9 +29,17 @@ on:
   # Nightly on main: every spec at all 3 widths × 2 themes (docs/ai/CHECKS.md §1). 10:17 UTC = 2:17 AM in Los Angeles,
   # away from the company-midnight window (CHECKS §5). A red nightly opens an issue for the director (nightly-alert below):
   # in fast mode (#3220) it is the only full matrix of the day — the lead fixes it in the morning, one change (rule 30).
+  # #4506: GitHub queues scheduled runs 15–21 h late (16.12: none by 17:00; 01.12 skipped): the nightly starts at 10:17 UTC from
+  # the lead's scheduled task — a dispatch with nightly=true; the cron stays as a fallback, and when it comes on a commit whose
+  # nightly is already done, it does no matrix again and repeats that result (scripts/nightlyRun.cjs)
   schedule:
     - cron: '17 10 * * *'
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: "The nightly run (the TestFlight batch after it is green; a red one opens nightly-red)"
+        type: boolean
+        default: false
 
 # A new push to a PR stops the run of its older version (saves GitHub minutes). #2192: a new push to main stops the
 # older push run of main too (group checks-main): the queue held 26 full push runs. Nothing is lost — release.yml
@@ -60,8 +71,13 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
+      actions: read
     outputs:
-      light: ${{ steps.light.outputs.light }}
+      # a light run does no work: a label other than к-влитию (#3130), or a nightly whose commit already has one (#4506)
+      light: ${{ steps.light.outputs.light == 'true' || steps.nightly.outputs.dup == 'true' }}
+      nightly_dup: ${{ steps.nightly.outputs.dup }}
+      nightly_prev: ${{ steps.nightly.outputs.prev }}
+      nightly_prev_id: ${{ steps.nightly.outputs.prev_id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,6 +93,15 @@ jobs:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/labelRun.cjs light
+      # #4506: a nightly (cron or nightly=true) on a commit whose nightly finished within 24 h repeats it — no second matrix
+      - id: nightly
+        name: The nightly of this commit already done?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_TITLE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) && 'Checks · nightly' || '' }}
+          HEAD_SHA: ${{ github.sha }}
+        run: node scripts/nightlyRun.cjs dup
       - name: No open stop (or the PR is a fix)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -405,11 +430,17 @@ jobs:
         with:
           persist-credentials: false
       - name: A light run repeats the last result of this commit
-        if: needs.pause.outputs.light == 'true'
+        if: needs.pause.outputs.light == 'true' && needs.pause.outputs.nightly_dup != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/labelRun.cjs reflect
+      # #4506: a nightly that came again on the same commit is the colour of the nightly it repeats (a red one stays red)
+      - name: A repeated nightly is the colour of the first one
+        if: needs.pause.outputs.nightly_dup == 'true'
+        run: |
+          echo "the nightly of this commit is run ${{ needs.pause.outputs.nightly_prev_id }}: ${{ needs.pause.outputs.nightly_prev }}"
+          [ "${{ needs.pause.outputs.nightly_prev }}" = "success" ] || { echo "::error::ночь этого коммита (прогон ${{ needs.pause.outputs.nightly_prev_id }}) — ${{ needs.pause.outputs.nightly_prev }}"; exit 1; }
       - name: All checks green
         if: needs.pause.outputs.light != 'true'
         run: |
@@ -440,8 +471,9 @@ jobs:
   # A red nightly run opens (or adds to) one issue, so the director sees it in the morning (docs/ai/CHECKS.md §1).
   nightly-alert:
     name: Nightly alert
-    needs: checks
-    if: failure() && github.event_name == 'schedule'
+    needs: [pause, checks]
+    # the nightly (#4506): the cron or a dispatch with nightly=true; a repeated one (same commit) does not open it again
+    if: failure() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) && needs.pause.outputs.nightly_dup != 'true'
     runs-on: ubuntu-24.04
     permissions:
       issues: write

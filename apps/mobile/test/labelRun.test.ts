@@ -63,7 +63,8 @@ describe("checks.yml wiring of the light run", () => {
   };
   it("pause decides (event, action, the label, the PR's labels) and gives «light»", () => {
     const p = job("pause");
-    expect(p).toContain("light: ${{ steps.light.outputs.light }}");
+    // #4506: a nightly that repeats its commit's finished nightly is light too (scripts/nightlyRun.cjs)
+    expect(p).toContain("light: ${{ steps.light.outputs.light == 'true' || steps.nightly.outputs.dup == 'true' }}");
     expect(p).toContain("run: node scripts/labelRun.cjs light");
     expect(p).toContain("LABEL: ${{ github.event.label.name }}");
     expect(p).toContain("ACTION: ${{ github.event.action }}");
@@ -74,7 +75,7 @@ describe("checks.yml wiring of the light run", () => {
   });
   it("«checks»: on a light run only the reflection, otherwise the usual «all green»", () => {
     const c = job("checks");
-    expect(c).toMatch(/if: needs\.pause\.outputs\.light == 'true'\n\s+env:\n\s+GH_TOKEN[^\n]*\n\s+HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n\s+run: node scripts\/labelRun\.cjs reflect/);
+    expect(c).toMatch(/if: needs\.pause\.outputs\.light == 'true' && needs\.pause\.outputs\.nightly_dup != 'true'\n\s+env:\n\s+GH_TOKEN[^\n]*\n\s+HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n\s+run: node scripts\/labelRun\.cjs reflect/);
     expect(c).toMatch(/- name: All checks green\n\s+if: needs\.pause\.outputs\.light != 'true'/);
     expect(c).toMatch(/checks: read/);
   });

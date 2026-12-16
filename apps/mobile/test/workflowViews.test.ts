@@ -83,7 +83,8 @@ describe("e2eScope.decide: fast mode until the launch (#3220) — a push to main
   });
   it("a red nightly opens an issue the lead sees in the morning (the day's only full matrix)", () => {
     const a = job("nightly-alert");
-    expect(a).toMatch(/if: failure\(\) && github\.event_name == 'schedule'/);
+    // #4506: the nightly is the cron or a dispatch with nightly=true (a repeat of the same commit does not open it again)
+    expect(a).toMatch(/if: failure\(\) && \(github\.event_name == 'schedule' \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.nightly\)\)/);
     expect(a).toContain("--label nightly-red --label ошибка --label проверки");
     expect(yml).toMatch(/schedule:\n\s+- cron: '17 10 \* \* \*'/);
   });
