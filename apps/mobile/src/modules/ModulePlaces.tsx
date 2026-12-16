@@ -13,6 +13,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
+import { useDayWord } from "@/features/useDayWord";
 import { placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
 import { placeTrade } from "./placeTrade";
 
@@ -22,6 +23,7 @@ import { placeTrade } from "./placeTrade";
  */
 export function useModulePress(actions: readonly (ModuleAction & { module: string })[]): { press: (a: ModuleAction & { module: string }) => void; ui: ReactNode } {
   const { t } = useI18n();
+  const dayWord = useDayWord();
   // #2271: the action whose choice sheet is open, the line said instead of a transition, the href to go to once the sheet is gone
   const [picking, setPicking] = useState<(ModuleAction & { module: string }) | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function useModulePress(actions: readonly (ModuleAction & { module: strin
       >
         {picking?.pick?.items.map((it) => (
           <View key={it.id} testID={`module-${picking.module}-${picking.id}-pick-${it.id}`}>
-            <ListRow title={it.title} subtitle={it.subtitle} lines={2} onPress={() => { goAfter.current = it.href; setPicking(null); }} />
+            <ListRow title={it.title} subtitle={it.subtitle ?? (it.at && picking.pick?.atKey ? t(picking.pick.atKey, { day: dayWord(it.at, true) }) : undefined)} lines={2} onPress={() => { goAfter.current = it.href; setPicking(null); }} />
           </View>
         ))}
       </Sheet>

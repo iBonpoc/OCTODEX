@@ -68,3 +68,21 @@ describe("#4435: «Чертёж» of an estimate made of a drawing", () => {
     expect(placeActions("estimate", db.company, { role: "director", estimateId: "e1" }, undefined, db.moduleData)).toEqual([]);
   });
 });
+
+describe("#4451: the choice of two drawings says which is which — the day it was changed under the name", () => {
+  it("С8: each row carries its moment (the core writes the day, DS §4.5) and the line «Изменён {day}»; the newest first, the name stays", () => {
+    const db = dbWith([M("old", "2026-11-03T20:00:00Z", "Front"), M("new", "2026-12-14T20:00:00Z")]);
+    const pick = acts(db, est([line("a", "old"), line("b", "new")]))[0]!.pick!;
+    expect(pick.atKey).toBe("mod.gutters.pick.changed");
+    expect(pick.items.map((x) => [x.id, x.title, x.at])).toEqual([
+      ["new", "#1", "2026-12-14T20:00:00Z"],
+      ["old", "Front", "2026-11-03T20:00:00Z"],
+    ]);
+  });
+  it("С9: a drawing without a time (an old phone draft) or with a broken one — no moment, the name alone (never «Invalid Date»)", () => {
+    const db = dbWith([M("new", "2026-12-14T20:00:00Z"), { ...M("old", ""), updatedAt: undefined }, M("bad", "not a date")]);
+    const items = acts(db, est([line("a", "old"), line("b", "new"), line("c", "bad")]))[0]!.pick!.items;
+    expect(items.find((x) => x.id === "old")).toEqual({ id: "old", title: expect.any(String), href: "/module/gutters/view?m=old" });
+    expect(items.find((x) => x.id === "bad")?.at).toBeUndefined();
+  });
+});
