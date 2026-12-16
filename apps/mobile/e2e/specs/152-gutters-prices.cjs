@@ -1,7 +1,7 @@
 /**
  * e2e 152 — цены модуля Gutters в прайсе компании (docs/specs/33-gutters-settings.md П22.10 M7d; S0b). Every view.
  * - director, the trial on: «Компания → Модули → Gutters → Цены и прайс» → the page; every labor line and part «not in the
- *   price list»; the settings page has its way here too;
+ *   price list»; the module's page has its way here (the settings' root has no «Прайс» row, #4463);
  * - «Привязать»: an own labor item without properties gets the properties of «install, story 4» — found, its price;
  * - «Создать позицию» on one row: one item, its data marked placeholder (no mark shown, #1873);
  * - «Создать позиции сразу»: all the missing ones, each a TEST price (placeholder), «Отменить» takes them back; again → made;
@@ -102,11 +102,13 @@ exports.run = async (h) => {
   h.expect(new Set(all.map((x) => x.id)).size === all.length && new Set(sig).size === sig.length, "no duplicates: one item per id and per properties");
   await h.shot("made");
 
-  // the settings page leads here too
-  await h.go("/module/gutters/settings");
-  await tid("gset-prices").waitFor({ timeout: 5000 });
-  await tid("gset-prices").getByRole("button").click();
+  // the module's page leads here (#4463, founder 16.12: the price list opens from the module's page, the settings' root has no «Прайс» row)
+  await h.go("/company/modules/gutters");
+  await tid("module-gutters-prices").click();
   await p.waitForURL(/\/module\/gutters\/prices$/, { timeout: 5000 });
+  await h.go("/module/gutters/settings");
+  await tid("gset-screen").waitFor({ timeout: 5000 });
+  h.expect((await p.getByTestId("gset-prices").count()) === 0, "the settings' root has no «Прайс» row");
 
   // the $ under the drawing: every item at a real price → no «тестовые цены»; the $ follows the install price
   await h.go("/today");

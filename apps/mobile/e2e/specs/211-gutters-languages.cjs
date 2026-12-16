@@ -90,6 +90,12 @@ exports.run = async (h) => {
     await h.go("/module/gutters/settings");
     await p.waitForTimeout(800);
     await clean("the module's settings", lang);
+    // #4463: the settings' pages behind the root's rows
+    for (const part of ["gutter", "downspout", "hangers", "measure", "estimate", "more"]) {
+      await h.go(`/module/gutters/settings-${part}`);
+      await tid(`gset-page-${part}`).waitFor({ timeout: 8000 });
+      await clean(`the settings' page ${part}`, lang);
+    }
     await h.go("/module/gutters/prices");
     await p.waitForTimeout(800);
     await clean("the module's prices", lang);

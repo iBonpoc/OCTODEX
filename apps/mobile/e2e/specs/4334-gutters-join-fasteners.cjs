@@ -6,7 +6,7 @@
  * - «Заклёпки»: the count row goes, the company's settings keep `dsJoin: rivet`; the estimate switch off — kept.
  * Finds things by testID and the store; waits on what it checks.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { openSetPage, setPick, setShown, enableGutters } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -21,15 +21,15 @@ exports.run = async (h) => {
 
   await h.go("/company/modules/gutters");
   await enableGutters(p);
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "estimate");
   await tid("gset-use-dsJoin").waitFor({ timeout: 8000 });
   await tid("gset-use-dsJoin").scrollIntoViewIfNeeded();
-  h.expect((await tid("gset-use-dsJoin").locator('[aria-checked="true"]').innerText()).trim() === "Саморезы", "screws by default");
+  h.expect(/Саморезы/.test(await setShown(p, "gset-use-dsJoin")), "screws by default");
   h.expect(/20/.test(await tid("gset-use-dsScrewsPerDs").innerText()), "20 a downspout by default");
   h.expect((await tid("gset-use-joinInEstimate").getByRole("switch").getAttribute("aria-checked")) === "true", "in the estimate by default");
   await h.shot("join");
 
-  await tid("gset-use-dsJoin").getByRole("radio", { name: "Заклёпки", exact: true }).click();
+  await setPick(p, "gset-use-dsJoin", "rivet"); // «Заклёпки»
   await waitFor(async () => (await use()).dsJoin === "rivet", "«Заклёпки» kept");
   await waitFor(async () => (await p.getByTestId("gset-use-dsScrewsPerDs").locator("visible=true").count()) === 0, "no screw count on rivets");
   await tid("gset-use-joinInEstimate").getByRole("switch").click();

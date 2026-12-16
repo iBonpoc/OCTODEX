@@ -7,7 +7,7 @@
  * - the job's invoice PDF prints it at the end (the module's pages, the core asks for them);
  * - the settings «in the invoice» / «in the estimate» are on by default; «in the invoice» off — the invoice PDF has no appendix.
  */
-const { autoEstimateOf, skipLength, openView, enableGutters, freeLead } = require("../gutters.cjs");
+const { openSetPage, autoEstimateOf, skipLength, openView, enableGutters, freeLead } = require("../gutters.cjs");
 const { estAct } = require("../estimateMenu.cjs");
 const KEY = "octo.db.v5";
 
@@ -105,7 +105,7 @@ exports.run = async (h) => {
   h.expect(!/order only/i.test(on), "the invoice appendix: no order-only part");
 
   // the settings: both on by default; «in the invoice» off → no appendix
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "estimate");
   await tid("gset-use-appendixInvoice").waitFor({ timeout: 8000 });
   await tid("gset-use-appendixInvoice").scrollIntoViewIfNeeded();
   h.expect((await tid("gset-use-appendixInvoice").getByRole("switch").getAttribute("aria-checked")) === "true", "«in the invoice» on by default");

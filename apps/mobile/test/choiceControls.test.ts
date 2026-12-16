@@ -46,7 +46,6 @@ describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
     "features/LegalAgree.tsx": 2,
     "features/estimate/OptionsCard.tsx": 2,
     "features/showcase/Rows.tsx": 1,
-    "modules/gutters/settings/SettingsScreen.tsx": 2,
     "ui/controls.tsx": 4,
     "ui/filterBar.tsx": 2,
     "ui/listCard.tsx": 2,
@@ -87,7 +86,6 @@ describe("choice controls (DS §21.2 п.27, spec 56 §9.3)", () => {
     "features/PushSettings.tsx": 2,
     "features/estimate/LineRow.tsx": 1,
     "features/showcase/Haptics.tsx": 1,
-    "modules/gutters/settings/SettingsScreen.tsx": 1,
   };
   it("п.27.6: <Toggle only inside ToggleRow; the old places only go down", () => {
     const now: Record<string, number> = {};

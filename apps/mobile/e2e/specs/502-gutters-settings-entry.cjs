@@ -1,7 +1,7 @@
 /**
  * e2e 502 — #1919 (founder 16.11: «настройки модуля спрятаны очень далеко… открываешь Gutters, там сверху»): the Gutters tab's header has
- * «⋯» last (DS §12.2) with «Настройки Gutters» and «Цены и прайс» — the same places and roles as «Компания → Модули»; the settings screen
- * puts what changes often first (prices as a row, what we install, colours) and what is set once last (the length format, the house);
+ * «⋯» last (DS §12.2) with «Настройки Gutters» and «Цены и прайс» — the same places and roles as «Компания → Модули»; the settings' root
+ * (#4463) puts what changes often first (the new gutter, downspout, hangers), then the work (measure, estimate), the rare last;
  * a tech has no «⋯». Every view. By testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
@@ -35,15 +35,13 @@ exports.run = async (h) => {
   await pick(/Настройки/);
   await p.waitForURL((u) => u.pathname.endsWith("/module/gutters/settings"), { timeout: 8000 });
   await tid("gset-screen").waitFor({ timeout: 8000 });
-  // what changes often first: prices, what we install, colours; set once — the length format and the house — last
+  // #4463: what changes often first (the new gutter and downspout, the hangers), the work, the rare last; the price list is not here
   const y = async (id) => (await tid(id).boundingBox()).y;
-  const order = [await y("gset-prices"), await y("gset-offer"), await y("gset-palette"), await y("gset-rules"), await y("gset-len"), await y("gset-house")];
-  h.expect(order.every((v, i) => i === 0 || v > order[i - 1]), `the order: prices, offer, palette … rules … length, house (${order.map(Math.round).join(", ")})`);
+  const order = [];
+  for (const part of ["gutter", "downspout", "hangers", "measure", "estimate", "more"]) order.push(await y(`gset-row-${part}`));
+  h.expect(order.every((v, i) => i === 0 || v > order[i - 1]), `the order: gutter, downspout, hangers, measure, estimate, more (${order.map(Math.round).join(", ")})`);
+  h.expect((await p.getByTestId("gset-prices").count()) === 0, "no «Прайс» row on the settings (the module's page and «⋯» open it)");
   await h.shot("settings");
-
-  // the prices row opens the price list
-  await tid("gset-prices").getByRole("button").click();
-  await p.waitForURL((u) => u.pathname.endsWith("/module/gutters/prices"), { timeout: 8000 });
 
   // «⋯» → «Цены и прайс»
   await h.go("/module/gutters/list");

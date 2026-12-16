@@ -8,7 +8,7 @@
  * С3 КОГДА «Настройки модуля» ТОГДА поля ширины заготовки нет.
  * By testID (rule 19): `draw-surface`, `view-screen`, `view-noprice`, `view-blank` (gone), `gset-rule-seamless`, `gset-blank` (gone).
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { openSetPage, skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -79,7 +79,7 @@ exports.run = async (h) => {
   await h.shot("owner");
 
   // С3: the module's settings have no blank widths
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "estimate");
   await tid("gset-rule-seamless").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("gset-blank").count()) === 0, "С3: no blank-width field in the settings");
   await h.shot("settings");

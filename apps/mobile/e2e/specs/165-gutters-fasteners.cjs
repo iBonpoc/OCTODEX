@@ -5,7 +5,7 @@
  * - «Цены и прайс»: plain sealant before; after the switch the sealant row is the joint's color (white), the plain one gone.
  * Chips by place, not by words (rule 19); waits on what it checks.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { openSetPage, setPick, setShown, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
@@ -19,9 +19,7 @@ exports.run = async (h) => {
   };
   const db = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db || {}, KEY);
   const use = async () => ((await db()).company?.modules?.gutters?.settings?.use) || {};
-  // chips of WOOD_SCREWS 10x1 · 10x1.5 · 10x2; ANCHORS any · 3/16x7/8 · 1/4x1; SPIKE_LENGTHS 6.5 · 7 · 7.5 · 8 · 9 · 10
-  const nth = (field, n) => tid(field).getByRole("radio").nth(n);
-  const chosenAt = (field) => tid(field).getByRole("radio").evaluateAll((rs) => rs.findIndex((r) => r.getAttribute("aria-checked") === "true"));
+  // #4463: the fields are SelectField — WOOD_SCREWS 10x1 · 10x1.5 · 10x2; ANCHORS masonry · plastic · 3/16x7/8 · 1/4x1; SPIKE_LENGTHS 6.5 · 7 · 7.5 · 8 · 9 · 10
   const flip = (field) => tid(field).getByRole("switch").click();
   const prices = async () => {
     await h.go("/module/gutters/prices");
@@ -38,27 +36,32 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("gpr-miss-sealant").count()) === 1, "plain sealant by default");
   h.expect((await tid("gpr-miss-sealant.white").count()) === 0, "no colored sealant by default");
 
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "more");
   await tid("gset-use").waitFor({ timeout: 8000 });
-  h.expect((await chosenAt("gset-use-woodScrew")) === 1 && (await chosenAt("gset-use-anchor")) === 1, "defaults: #10 × 1 1/2″, a plastic anchor (#4335)");
-  h.expect((await tid("gset-use-spike-6").count()) === 0, "spike lengths are off by default");
+  h.expect((await setShown(p, "gset-use-woodScrew")).includes("#10 × 1 1/2″") && /Пластиковый дюбель/.test(await setShown(p, "gset-use-anchor")), "defaults: #10 × 1 1/2″, a plastic anchor (#4335)");
   await tid("gset-use-woodScrew").scrollIntoViewIfNeeded();
-  await nth("gset-use-woodScrew", 2).click();
+  await setPick(p, "gset-use-woodScrew", "10x2");
   await waitFor(async () => (await use()).woodScrew === "10x2", "#10 × 2″ saved");
   await flip("gset-use-washer");
   await waitFor(async () => (await use()).washer === true, "the washer saved");
-  await nth("gset-use-anchor", 3).click(); // any · plastic (#4335) · 3/16 × 7/8″ · 1/4 × 1″
+  await setPick(p, "gset-use-anchor", "1/4x1");
   await waitFor(async () => (await use()).anchor === "1/4x1", "1/4 × 1″ anchor saved");
-  await flip("gset-use-spikeBySize");
-  await waitFor(async () => (await use()).spikeBySize === true, "spike lengths on");
-  await tid("gset-use-spike-6").waitFor({ timeout: 5000 });
-  h.expect((await chosenAt("gset-use-spike-6")) === 3, "the 6″ gutter's spike is 8″ by default");
-  await tid("gset-use-spike-6").scrollIntoViewIfNeeded();
-  await nth("gset-use-spike-6", 2).click();
-  await waitFor(async () => (await use()).spikeLenIn?.["6"] === "7.5", "7 1/2″ spike for a 6″ gutter saved");
   await flip("gset-use-sealantColor");
   await waitFor(async () => (await use()).sealantByColor === true, "sealant by color saved");
   await h.shot("fasteners");
+  // #4463: the spike's lengths are in the spike's own sheet on «Крепления»
+  await openSetPage(h, "hangers");
+  await tid("gset-hanger-spike").click();
+  await tid("gset-hanger-sheet").waitFor({ timeout: 5000 });
+  h.expect((await tid("gset-use-spike-6").count()) === 0, "spike lengths are off by default");
+  await flip("gset-use-spikeBySize");
+  await waitFor(async () => (await use()).spikeBySize === true, "spike lengths on");
+  await tid("gset-use-spike-6").waitFor({ timeout: 5000 });
+  h.expect((await setShown(p, "gset-use-spike-6")).includes("8″"), "the 6″ gutter's spike is 8″ by default");
+  await tid("gset-use-spike-6").scrollIntoViewIfNeeded();
+  await setPick(p, "gset-use-spike-6", "7.5");
+  await waitFor(async () => (await use()).spikeLenIn?.["6"] === "7.5", "7 1/2″ spike for a 6″ gutter saved");
+  await h.shot("spike");
 
   await prices();
   await waitFor(async () => (await tid("gpr-miss-sealant.white").count()) === 1, "the sealant row is the joint's color");

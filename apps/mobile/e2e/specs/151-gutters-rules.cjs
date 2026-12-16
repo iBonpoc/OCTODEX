@@ -1,6 +1,6 @@
 /**
  * e2e 151 — правила и расходники компании, углы, редкие поля водостока (docs/specs/33-gutters-settings.md П22 M7c). Every view.
- * - director, the trial on, «Настройки»: story height 10 → 11 ft, corners by default «Готовый угол», waste 5 → 6 % — saved;
+ * - director, the trial on, «Настройки» (#4463: «Замер», «Смета и закупка», «Дополнительно» pages): story height 10 → 11 ft, corners by default «Готовый угол», waste 5 → 6 % — saved;
  * - the canvas: an L of two runs → the corner of the picked run is «Готовый угол» (the company's), «Вырезать на месте»
  *   on it → both runs keep the method; a downspout (corrugated: the diverter is its part): «Leader head», «Ещё» →
  *   «Отвод в бочку» → in the store;
@@ -8,7 +8,7 @@
  * - the office reads the rules, cannot change them.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave, enableGutters, canvasAt, doubleTap, dsMore, DS_MARK } = require("../gutters.cjs");
+const { openSetPage, setPick, openProps, skipLength, pickAttr, pickDsKind, attrChosen, attrShown, attrClose, openAttrMore, winSave, enableGutters, canvasAt, doubleTap, dsMore, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 
@@ -27,7 +27,6 @@ exports.run = async (h) => {
   const settings = async () => ((await db()).company?.modules?.gutters?.settings) || {};
   const stored = async () => ((await db()).moduleData?.gutters?.elements) || [];
   /** the n-th chip of a settings field (0-based) — by place, not by its words (rule 19) */
-  const nth = (field, n) => tid(field).getByRole("radio").nth(n);
   // a corner (#2412 G1: a field, its menu): default — the company's, cut — field cut, strip — + strip miter, prefab — ready-made
   const svg = () => p.getByTestId("draw-svg").first();
   const panel = () => tid("attr-panel");
@@ -55,13 +54,13 @@ exports.run = async (h) => {
   await enableGutters(p);
   await waitFor(async () => /^Без срока/.test((await tid("module-gutters-status").innerText()).trim()), "trial on");
 
-  // the rules
-  await h.go("/module/gutters/settings");
-  await tid("gset-rules").waitFor({ timeout: 5000 });
+  // the rules (#4463: on their pages)
+  await openSetPage(h, "measure");
   await tid("gset-rule-storyFt").scrollIntoViewIfNeeded();
   h.expect(/10/.test(await tid("gset-rule-storyFt").innerText()), "story height 10 ft by default");
   await tid("gset-rule-storyFt").getByRole("button", { name: "Высота этажа +1" }).click();
   await waitFor(async () => (await settings()).rules?.storyFt === 11, "story height 11 ft saved");
+  await openSetPage(h, "estimate");
   // waste (#1355, founder 14.11): a fixed 10 ft for every gutter stock by default, the number can be changed; a switch takes it away («без запаса» = 0)
   h.expect(/10/.test(await tid("gset-rule-wasteFt").innerText()), "waste: 10 ft by default");
   await tid("gset-rule-wasteFt").getByRole("button", { name: "Запас на отход +1" }).click();
@@ -73,11 +72,12 @@ exports.run = async (h) => {
   await tid("gset-rule-wasteOn").getByRole("switch").click();
   await waitFor(async () => (await settings()).rules?.wasteFt === 11, "on again: the 11 ft the company had, not the default");
   await waitFor(async () => (await settings()).rules?.wastePct === 10, "…and the old field is back to its default 10 %");
+  await openSetPage(h, "more");
   // the corner allowance by kind: an outside corner 14″, an inside one 6″
   h.expect(/14/.test(await tid("gset-rule-cutCornerOutIn").innerText()) && /6/.test(await tid("gset-rule-cutCornerIn").innerText()), "an outside corner 14″, an inside one 6″ by default");
   await tid("gset-rule-cutCornerOutIn").getByRole("button", { name: /\+1$/ }).click();
   await waitFor(async () => (await settings()).rules?.cutCornerOutIn === 15, "outside corner 15″ saved");
-  await nth("gset-rule-corner", 2).click();
+  await setPick(p, "gset-rule-corner", "prefab");
   await waitFor(async () => (await settings()).rules?.corner === "prefab", "corners by default: ready-made");
   await h.shot("rules");
 
@@ -172,8 +172,7 @@ exports.run = async (h) => {
   // the office: read only (the role is switched on a plain page: the canvas page writes the app's state as it leaves)
   await h.go("/today");
   await setRole(h, "dispatcher");
-  await h.go("/module/gutters/settings");
-  await tid("gset-rules").waitFor({ timeout: 5000 });
+  await openSetPage(h, "measure");
   await tid("gset-ro").waitFor({ timeout: 5000 });
   await tid("gset-rule-storyFt").scrollIntoViewIfNeeded();
   h.expect(/11/.test(await tid("gset-rule-storyFt").innerText()), "the office sees 11 ft");

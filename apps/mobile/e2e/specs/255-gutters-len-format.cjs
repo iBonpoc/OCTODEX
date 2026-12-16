@@ -7,7 +7,7 @@
  * - back to «Футы и дюймы»: the review is in feet-inches again (the setting is the company's, one place).
  * Finds things by testID and by the order of the chips (rule 19); waits on what it checks.
  */
-const { skipLength, openView, docsFor, enableGutters, openDrawing } = require("../gutters.cjs");
+const { openSetPage, skipLength, openView, docsFor, enableGutters, openDrawing } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -56,7 +56,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => /^Без срока/.test((document.querySelector('[data-testid="module-gutters-status"]')?.textContent ?? "").trim()), null, { timeout: 8000 });
 
   // the setting: feet-inches by default; «Миллиметры» is the fifth item of the field's menu
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "measure");
   await tid("gset-len-format").waitFor({ timeout: 8000 });
   h.expect((await tid("gset-len-sample").innerText()).includes("′"), "feet and inches is the default (the sample shows feet)");
   await tid("gset-len-format-button").click();
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   h.expect(/\d+ mm/.test(body) && !/\d′/.test(body), "PDF for the crew: mm in the walls, corners and parts");
 
   // back to feet-inches: one setting, one place
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "measure");
   await tid("gset-len-format").waitFor({ timeout: 8000 });
   await tid("gset-len-format-button").click();
   await tid("gset-len-format-ftin").click();
