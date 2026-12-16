@@ -1,31 +1,11 @@
 /**
- * #4406 (Gutters, rule 33 / DS §13.2): a seamless coil of a profile × size with no blank width. The engine says it (advice
- * `coil_blank_missing`, never a guessed number — the widths are the founder's, #4411); the measurement says it with a banner and
- * «Вписать ширину» opens the widths right there; the module's settings keep them (`rules.coilBlankIn`, inches as text).
- * Pure rules — `test/gutterCoilBlank.test.ts`.
+ * #4460 (founder 16.12, #4411: «Зачем тебе ширина заготовки койл? Пусть поставщик с этим разбирается. Поставщик знает, для какого
+ * гаттерса какой нужен койл»): the app no longer asks for the coil's blank width, says nothing of it missing and prints none in the
+ * order — the supplier picks it. What is left: reading the widths a company may have saved before (`rules.coilBlankIn`) for the engine,
+ * until the engine drops `blankIn` / `coil_blank_missing` (the second step, rule 16 in spirit). Pure — `test/gutterCoilBlank.test.ts`.
  */
-import { DEFAULT_GUTTER_RULES, type GutterAdvice } from "@octo/estimating-engine";
-import { sizeText } from "./sizeText";
 
-export type BlankPair = { profile: string; size: string };
-/** the engine's key of a pair: «k.4» */
-export const pairKey = (p: BlankPair) => `${p.profile}.${p.size}`;
-
-/** the pairs the engine found without a width, in its order, once each */
-export function blankMissing(advice: readonly GutterAdvice[]): BlankPair[] {
-  const seen = new Set<string>();
-  const out: BlankPair[] = [];
-  for (const a of advice) {
-    if (a.code !== "coil_blank_missing") continue;
-    const p = { profile: a.profile, size: a.size };
-    if (seen.has(pairKey(p))) continue;
-    seen.add(pairKey(p));
-    out.push(p);
-  }
-  return out;
-}
-
-/** a typed width → the stored text (inches, a positive decimal; «11,875» as «11.875»); anything else — null (not a width) */
+/** a stored width → the text (inches, a positive decimal; «11,875» as «11.875»); anything else — null (not a width) */
 export function readBlank(text: string): string | null {
   const s = text.trim().replace(",", ".");
   if (!/^\d+(\.\d+)?$/.test(s) || !(Number(s) > 0) || Number(s) > 60) return null;
@@ -42,9 +22,3 @@ export function readBlanks(v: unknown): Record<string, string> {
   }
   return out;
 }
-
-/** the width the engine takes for a pair: the company's, else the engine's own (K 5″, 6″), else none */
-export const blankOf = (own: Record<string, string>, p: BlankPair): string | undefined => own[pairKey(p)] ?? DEFAULT_GUTTER_RULES.coilBlankIn[pairKey(p)];
-
-/** «K-Style 4″, Half Round 6″» — the parts' names stay English (rule 7); the profile's label comes from the caller */
-export const pairsText = (pairs: readonly BlankPair[], profileLabel: (p: string) => string) => pairs.map((p) => `${profileLabel(p.profile)} ${sizeText(p.size)}`).join(", ");

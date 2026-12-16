@@ -1,13 +1,12 @@
 /**
- * e2e 4418 — #4406 (rule 33, DS §13.2): a coil of a profile × size with no blank width is said on the measurement, with the way to fix it.
+ * e2e 4418 — #4460 (founder 16.12, #4411: «Пусть поставщик с этим разбирается. Поставщик знает, для какого гаттерса какой нужен
+ * койл»): the coil's blank width is not asked for any more. Was #4406 (a banner «Нет ширины заготовки coil» and «Вписать ширину»).
  * Every view.
- * С0 ДАНО замер с gutter K-Style 4″ без цен ТОГДА сначала «нет цены» (срочнее, DS §15.3), баннера ширины нет; позиции созданы, цены есть.
- * С1 ДАНО замер с gutter K-Style 4″ (ширины заготовки нет), роль «техник» КОГДА обзор замера ТОГДА баннер «Нет ширины заготовки:
- *    K-Style 4″» тона info без кнопки — «вписывает владелец» (у кого просить).
- * С2 роль «владелец» ТОГДА тот же баннер warn с «Вписать ширину» КОГДА вписал 9.5 и «Сохранить» ТОГДА ширина в настройках модуля
- *    (`rules.coilBlankIn["k.4"] = "9.5"`), баннера больше нет.
- * С3 КОГДА «Настройки модуля» ТОГДА поле K-Style 4″ показывает 9.5.
- * By testID (rule 19): `draw-surface`, `view-screen`, `view-blank`, `view-blank-k-4`, `view-blank-save`, `gset-blank-k-4-in`.
+ * С1 ДАНО замер с gutter K-Style 4″ (ширины заготовки у движка нет), у всех позиций цены, роль «техник» КОГДА обзор замера ТОГДА
+ *    баннера о ширине нет.
+ * С2 роль «владелец» ТОГДА баннера о ширине нет (и кнопки «Вписать ширину» нет).
+ * С3 КОГДА «Настройки модуля» ТОГДА поля ширины заготовки нет.
+ * By testID (rule 19): `draw-surface`, `view-screen`, `view-noprice`, `view-blank` (gone), `gset-rule-seamless`, `gset-blank` (gone).
  */
 const { skipLength, enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
@@ -64,36 +63,24 @@ exports.run = async (h) => {
   await tid("view-screen").waitFor({ timeout: 8000 });
   await waitFor(async () => (await p.getByTestId("view-noprice").locator("visible=true").count()) === 0, "С0: every line has a price now");
 
-  // С1: the technician — what is wrong and whom to ask, no button
+  // С1: the technician — no word of the width
   await h.seed("octo.role.v1", "tech");
   await h.go(view);
   await tid("view-screen").waitFor({ timeout: 8000 });
-  await tid("view-blank").waitFor({ timeout: 8000 });
-  const techText = await tid("view-blank").innerText();
-  h.expect(/Нет ширины заготовки coil: K-Style 4″/.test(techText), `С1: the pair is named (${techText.replace(/\s+/g, " ")})`);
-  h.expect(/владелец/.test(techText), "С1: whom to ask");
-  h.expect((await tid("view-blank").getByRole("button").count()) === 0, "С1: no button for the technician");
-  await h.shot("tech");
+  h.expect((await p.getByTestId("view-blank").locator("visible=true").count()) === 0, "С1: no blank-width banner for the technician");
+  h.expect(!/ширин[аы] заготовки/i.test(await tid("view-screen").innerText()), "С1: the screen says nothing of a blank width");
 
-  // С2: the owner — «Вписать ширину» opens the widths right here
+  // С2: the owner — no banner, no «Вписать ширину»
   await h.seed("octo.role.v1", "director");
   await h.go(view);
-  await tid("view-blank").waitFor({ timeout: 8000 });
+  await tid("view-screen").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("view-blank").locator("visible=true").count()) === 0, "С2: no blank-width banner for the owner");
+  h.expect((await p.getByRole("button", { name: "Вписать ширину" }).count()) === 0, "С2: no «Вписать ширину»");
   await h.shot("owner");
-  await tid("view-blank").getByRole("button", { name: "Вписать ширину" }).click();
-  await tid("view-blank-k-4").waitFor({ timeout: 8000 });
-  await tid("view-blank-k-4").locator("input").fill("9.5");
-  await h.shot("sheet");
-  await tid("view-blank-save").getByRole("button").click();
-  await waitFor(async () => ((await h.db())?.company?.modules?.gutters?.settings?.rules?.coilBlankIn ?? {})["k.4"] === "9.5", "С2: the width is in the module's settings");
-  await waitFor(async () => (await p.getByTestId("view-blank").locator("visible=true").count()) === 0, "С2: the banner is gone");
-  await h.shot("fixed");
 
-  // С3: the same width in the module's settings
+  // С3: the module's settings have no blank widths
   await h.go("/module/gutters/settings");
-  await tid("gset-blank-k-4-in").waitFor({ timeout: 8000 });
-  await tid("gset-blank-k-4-in").scrollIntoViewIfNeeded();
-  const v = await tid("gset-blank-k-4-in").locator("input").inputValue();
-  h.expect(v === "9.5", `С3: the settings show 9.5 (${v})`);
+  await tid("gset-rule-seamless").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("gset-blank").count()) === 0, "С3: no blank-width field in the settings");
   await h.shot("settings");
 };
