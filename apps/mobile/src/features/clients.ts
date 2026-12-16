@@ -112,7 +112,8 @@ export function visibleClients(db: DB, role: Role): Customer[] {
       .map((v) => db.properties.find((p) => p.id === db.jobs.find((j) => j.id === v.jobId)?.propertyId)?.customerId)
       .filter(Boolean),
   );
-  return db.customers.filter((c) => mine.has(c.id) && !c.mergedIntoId);
+  // #4503: a client the tech added himself is his too (the server: app.tech_additions — created_by = the tech)
+  return db.customers.filter((c) => (mine.has(c.id) || (!!db.me && c.createdBy === db.me)) && !c.mergedIntoId);
 }
 
 /** Search: name, number, any phone or email of any person, address of any property, number of any document. */
@@ -145,7 +146,15 @@ export interface HistoryItem {
   href?: string;
   /** amount shown on the right (money events, office only) */
   cents?: number;
+  /** #4503: who did it (a member id) — the screen adds the name («Клиент добавлен · <кто>») */
+  by?: ID;
 }
+
+/** #4503: «добавлен» lines are history, not news — the list's «what happened last» skips them */
+export const isAddedItem = (h: Pick<HistoryItem, "id">) => h.id.startsWith("added-");
+/** the address made with the client (same author, the nearest one within a minute — add_customer is one go, the older way
+ *  four requests) is part of «Клиент добавлен», not a line of its own; any other address is its own line */
+const ADDED_TOGETHER_MS = 60_000;
 
 /**
  * One history of the client: their leads, estimates (sent / signed), jobs and visits, invoices, payments, notes,
@@ -186,6 +195,19 @@ export function clientHistory(db: DB, customerId: ID, role: Role): HistoryItem[]
   }
   for (const t of db.tasks.filter((x) => x.subjectType === "customer" && x.subjectId === customerId && x.doneAt)) {
     out.push({ id: `task-${t.id}`, at: t.doneAt!, kind: "talk", icon: "check", title: "client.h.taskDone", detail: t.title });
+  }
+  // #4503 (founder 16.12, #4440: «в истории видно кто это сделал»): the client and each address added — and by whom
+  const cust = db.customers.find((x) => x.id === customerId);
+  if (cust?.createdAt) out.push({ id: `added-c-${cust.id}`, at: cust.createdAt, kind: "docs", icon: "user", title: "client.h.added", by: cust.createdBy });
+  const added = db.properties.filter((x) => x.customerId === customerId && x.createdAt);
+  // the one address made with the client (addCustomer makes exactly one): same author, the nearest to it, within a minute
+  const gap = (p: { createdAt?: string }) => Math.abs(Date.parse(p.createdAt!) - Date.parse(cust?.createdAt ?? ""));
+  const together = cust?.createdAt
+    ? added.filter((p) => p.createdBy === cust.createdBy && gap(p) <= ADDED_TOGETHER_MS).sort((a, b) => gap(a) - gap(b))[0]
+    : undefined;
+  for (const p of added) {
+    if (p === together) continue;
+    out.push({ id: `added-p-${p.id}`, at: p.createdAt!, kind: "docs", icon: "home2", title: "client.h.placeAdded", detail: [p.address, p.city].filter(Boolean).join(", "), href: `/property/${p.id}`, by: p.createdBy });
   }
   return out.filter((x) => !!x.at).sort((a, b) => b.at.localeCompare(a.at));
 }

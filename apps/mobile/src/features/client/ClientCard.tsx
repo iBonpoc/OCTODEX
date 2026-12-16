@@ -156,9 +156,16 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const made = canServe(db, c.id) ? fabItems("client", role, { customerId: c.id }) : [];
   // #4259 (crm review PR5): «Замер» left the head's row for «＋» — the technician measures too (the module gives him the action), so
   // he gets «＋» with that one item
+  // #4503 (founder 16.12, #4440): and «Адрес» — the tech adds an address (add_property)
   const create = !office
-    ? measureAct
-      ? { a11y: t("proto.client.createFor", { name: c.name }), items: [{ key: "measure", label: t("w2b.client.measure"), icon: "measure" as const, testID: "client-measure" }] }
+    ? canServe(db, c.id)
+      ? {
+          a11y: t("proto.client.createFor", { name: c.name }),
+          items: [
+            { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
+            ...(measureAct ? [{ key: "measure", label: t("w2b.client.measure"), icon: "measure" as const, testID: "client-measure" }] : []),
+          ],
+        }
       : undefined
     : {
         a11y: t("proto.client.createFor", { name: c.name }),

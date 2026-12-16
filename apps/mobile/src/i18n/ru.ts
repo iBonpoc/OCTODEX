@@ -1413,6 +1413,10 @@ export const ru = {
   "client.h.sms": "SMS",
   "client.h.email": "Письмо",
   "client.h.taskDone": "Задача выполнена",
+  // #4503 г: who added the client / the address (History)
+  "client.h.added": "Клиент добавлен",
+  "client.h.placeAdded": "Адрес добавлен",
+  "prop.h.added": "Адрес добавлен",
   "person.role.main": "Основной",
   "person.role.spouse": "Супруг(а)",
   "person.role.assistant": "Помощник",

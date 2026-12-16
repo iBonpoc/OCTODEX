@@ -43,7 +43,8 @@ describe("the client's «Замер» (#2996)", () => {
     expect(src).toMatch(/key: "measure",[^\n]*testID: "client-measure"/);
     expect(src).toMatch(/if \(k === "measure" && measureAct\) return measure\.press\(measureAct\);/);
     // crm review PR5: the technician measures too — not only the office gets «＋ → Замер»
-    expect(src).toMatch(/const create = !office\s*\?\s*measureAct[\s\S]{0,200}key: "measure"/);
+    // #4503: the tech's «＋» also has «Адрес»; «Замер» stays there when the module gives it
+    expect(src).toMatch(/const create = !office\s*\?[\s\S]{0,500}measureAct \? \[\{ key: "measure"/);
     expect(src).not.toMatch(/estimateHref as Href\), testID: "client-measure"/);
   });
 });
