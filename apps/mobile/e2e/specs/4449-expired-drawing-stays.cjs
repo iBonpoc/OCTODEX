@@ -1,5 +1,5 @@
 /**
- * e2e 4442 — founder 18.11 «не пропадать молча», О2: the Gutters trial ran out — an estimate made of a drawing keeps «Чертёж» in
+ * e2e 4449 — founder 18.11 «не пропадать молча», О2: the Gutters trial ran out — an estimate made of a drawing keeps «Чертёж» in
  * its row, and the press opens the measurement's card for reading; the lead keeps «Чертёж» but not «Смета из замера» (it would
  * make one). Every view. The stored state is changed on a page where the app does not run (h.seed); finds by testID.
  */
