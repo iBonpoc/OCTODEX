@@ -4724,7 +4724,10 @@ export const es: Dict = {
   "mod.gutters.est.signed": "Estimado firmado",
   // #4374: the title of an estimate made from a measurement — name and address
   "mod.gutters.est.title": "{name} — {place}",
-  "mod.gutters.est.section": "Gutters · según medición {d}",
+  "mod.gutters.est.section": "Gutters · {d}",
+  // #4495: an estimate line's description in the client's language — the end caps' sides (what the «Materials» appendix said)
+  "mod.gutters.est.left": "{n} izq.",
+  "mod.gutters.est.right": "{n} der.",
   "mod.gutters.est.joined": "Medición añadida al estimado {n}",
   "mod.gutters.est.madeAuto": "Estimado de la medición listo — borrador",
   "mod.gutters.est.addTo": "Añadir a {n}",
@@ -6214,6 +6217,7 @@ export const es: Dict = {
   "c3060.nextVisit": "próxima {when}",
   "c3060.lastVisit": "última {when}",
   "ds.proto.separate": "Cada registro — su propio marco",
+  "ds.proto.foldRow": "Línea del documento que se abre",
   "ds.proto.separateExtra": "2 visitas · próxima dom, 29 nov",
   // #3072 the client's «Выезды»
   "c3072.plan": "Programar una visita",
@@ -6572,6 +6576,12 @@ export const es: Dict = {
   "est.np.total": "Sin precio",
   "est.np.part": "sin precio: {n} — no en la suma",
   "est.np.line": "Sin precio",
+  // #4495: an estimate line as a card that opens (EstimateView, FoldRow) — the client's language on /p/ and on site
+  "estc.details": "Detalles",
+  "estc.qty": "Cantidad",
+  "estc.price": "Precio",
+  "estc.open": "Ver detalles",
+  "estc.close": "Ocultar detalles",
   "est.prob.noPriceTitle": "Líneas sin precio: {n}",
   "est.prob.noPriceHint": "El cliente verá $0.00. Si una pieza no hace falta, ponga cantidad 0.",
   "est.prob.chipNoCost": "Sin costo",
