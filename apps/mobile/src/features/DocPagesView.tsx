@@ -87,7 +87,7 @@ function TablePage({ pg }: { pg: { id: string; title: string; rows?: string[][] 
               ) : null}
               <ListGroup separate>
                 {g.rows.map((r, j) => (
-                  <GroupRow key={j} title={r[0] ?? ""} subtitle={r.length > 2 ? r[1] || undefined : undefined} value={r[r.length - 1]} wrap />
+                  <GroupRow key={j} title={r[0] ?? ""} subtitle={r.slice(1, -1).filter(Boolean).join(" · ") || undefined} value={r.length > 1 ? r[r.length - 1] : undefined} wrap />
                 ))}
               </ListGroup>
             </View>

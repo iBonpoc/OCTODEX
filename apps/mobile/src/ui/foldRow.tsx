@@ -16,14 +16,14 @@ import { Icon, Press, T } from "./primitives";
 import { RowView } from "./surfaces";
 
 /** one fact of an open line: its word on the left, the value on the right (wraps, never cut) */
-export function FoldFact({ label, value, testID }: { label: string; value: string; testID?: string }) {
+export function FoldFact({ label, value, numeric, testID }: { label: string; value: string; /** a figure (quantity, price): tabular digits */ numeric?: boolean; testID?: string }) {
   return (
     <View testID={testID}>
       <RowView gap={space[3]} style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <T v="caption" tone="mut">
           {label}
         </T>
-        <T v="caption" tabular style={{ flexShrink: 1, textAlign: "right" }}>
+        <T v="caption" tabular={numeric} style={{ flexShrink: 1, textAlign: "right" }}>
           {value}
         </T>
       </RowView>
@@ -34,6 +34,7 @@ export function FoldFact({ label, value, testID }: { label: string; value: strin
 export function FoldRow({
   title,
   qty,
+  qtyNote,
   detail,
   figure,
   figureMark,
@@ -49,6 +50,9 @@ export function FoldRow({
   title: string;
   /** «56′ × $12.50/ft» — under the name on a phone, its own column from 820 */
   qty?: string;
+  /** a word before «кол-во × цена» (an add-on's «Дополнительно»): in the line under the name on a phone, before the details from 820 —
+   *  never in the figures' column (design review #4495 №4) */
+  qtyNote?: string;
   /** the details in one line under the name from 820 (on a phone — only open) */
   detail?: string;
   /** the sum on the right */
@@ -69,7 +73,8 @@ export function FoldRow({
 }) {
   const { c } = useTheme();
   const { wide } = useDevice();
-  const said = [title, wide ? detail : undefined, qty, figure].filter(Boolean).join(", ");
+  const said = [title, qtyNote, wide ? detail : undefined, qty, figure].filter(Boolean).join(", ");
+  const under = wide ? [qtyNote, detail].filter(Boolean).join(" · ") || undefined : [qtyNote, qty].filter(Boolean).join(" · ") || undefined;
   const sum = figure ? (
     <View testID={figureTestID} style={{ flexShrink: 0, alignItems: "flex-end" }}>
       {figureMark ? (
@@ -98,7 +103,7 @@ export function FoldRow({
           <RowView gap={space[3]} style={{ alignItems: "flex-start", paddingRight: aside ? 0 : space[4] }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               {/* the name over «кол-во × цена» (a phone) or over the details (820+) — the row's own body (DS §8 «имя 2 + подзаголовок 1») */}
-              <GroupRowBody title={title} subtitle={wide ? detail : qty} wrap quiet={quiet} padRight={0} />
+              <GroupRowBody title={title} subtitle={under} wrap quiet={quiet} padRight={0} />
             </View>
             {wide && qty ? (
               <View style={{ minWidth: component.figureRow.colW, alignItems: "flex-end", paddingTop: space[3], flexShrink: 0 }}>
@@ -113,11 +118,12 @@ export function FoldRow({
             </View>
           </RowView>
         </Press>
-        {aside ? <View style={{ paddingTop: space[2], paddingLeft: space[3], paddingRight: space[4], flexShrink: 0 }}>{aside}</View> : null}
+        {/* the control's first line stands with the sum's (design review #4495 №3) */}
+        {aside ? <View style={{ paddingTop: space[3], paddingLeft: space[3], paddingRight: space[4], flexShrink: 0 }}>{aside}</View> : null}
       </RowView>
       {open && children ? (
         <Animated.View entering={FadeIn.duration(motion.durBase).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(motion.durFast).reduceMotion(ReduceMotion.System)}>
-          <View testID={testID ? `${testID}-open` : undefined} style={{ paddingHorizontal: space[4], paddingBottom: space[3], gap: space[1] }}>
+          <View testID={testID ? `${testID}-open` : undefined} accessibilityLiveRegion="polite" style={{ paddingHorizontal: space[4], paddingBottom: space[3], gap: space[1] }}>
             {children}
           </View>
         </Animated.View>

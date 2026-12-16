@@ -159,7 +159,7 @@ export function PartsLists() {
               hint={t(fold === `f${i + 1}` ? "estc.close" : "estc.open")}
             >
               <FoldFact label={t("estc.details")} value={DEMO[2]!.line} />
-              <FoldFact label={t("estc.price")} value={d.cents} />
+              <FoldFact numeric label={t("estc.price")} value={d.cents} />
             </FoldRow>
           ))}
         </ListGroup>

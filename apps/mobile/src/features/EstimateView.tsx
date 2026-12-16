@@ -69,7 +69,7 @@ export function EstimateView({
     const { title } = lineTitleParts(l.name);
     const details = lineDetails(l.name, l.description);
     // a length in feet as on the drawing — «40′ 5″ × $12.00/ft» (#1733)
-    const qty = `${l.optional ? `${t("portal.addons")} · ` : ""}${np ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`}`;
+    const qty = np ? shownQtyUnit(l.quantity, l.unit) : `${shownQtyUnit(l.quantity, l.unit)} × ${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
     const sum = np ? t("est.np.line") : l.optional && !l.selected ? `+ ${money(tot.lineTotals[r.i] ?? 0)}` : money(tot.lineTotals[r.i] ?? 0);
     const open = openId === l.id;
     const aside = l.optional ? (
@@ -85,6 +85,7 @@ export function EstimateView({
         testID={`est-client-line-${l.id}`}
         title={title}
         qty={qty}
+        qtyNote={l.optional ? t("portal.addons") : undefined}
         detail={details}
         figure={sum}
         figureMark={np}
@@ -96,8 +97,8 @@ export function EstimateView({
         aside={aside}
       >
         {details ? <FoldFact label={t("estc.details")} value={details} testID={`est-client-line-${l.id}-details`} /> : null}
-        <FoldFact label={t("estc.qty")} value={shownQtyUnit(l.quantity, l.unit)} />
-        {np ? null : <FoldFact label={t("estc.price")} value={`${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`} />}
+        <FoldFact numeric label={t("estc.qty")} value={shownQtyUnit(l.quantity, l.unit)} />
+        {np ? null : <FoldFact numeric label={t("estc.price")} value={`${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`} />}
       </FoldRow>
     );
   };
