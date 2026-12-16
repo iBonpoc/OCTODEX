@@ -140,7 +140,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("toast").locator("visible=true").filter({ hasText: "Объект сохранён" }).first().getByTestId("toast-undo").count()) === 1, "С6: the card's form says «Объект сохранён» with «Вернуть», as before");
 
   // С7: a tech, the sheet from the canvas (no onLinked): no address form for him — the way to «Заявки»
-  await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
+  await h.seed("octo.role.v1", "tech");
   await h.go(`/module/gutters/draw?m=${encodeURIComponent(m)}`);
   await tid("draw-to-lead").waitFor({ timeout: 8000 });
   await tid("draw-to-lead").getByRole("button").click();
