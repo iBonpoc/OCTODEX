@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
-import { drawingPrint as DP, layout, motion, radius, space } from "@octo/design-tokens";
+import { layout, motion, radius, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useDevice } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
@@ -28,7 +28,7 @@ import { Icon, T, type IconKey } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, CardList, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { NotFound } from "@/ui/emptyStates";
-import { blueprint, sheetPage } from "./blueprint";
+import { blueprint } from "./blueprint";
 import { DocSheet } from "@/features/DocPagesView";
 import { gutterDocLang } from "../docLang";
 import { docWho } from "../docWho";
@@ -36,8 +36,10 @@ import { fmtLen } from "../canvas/format";
 import { fromElements } from "../canvas/model";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
-import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, makeEstimate, ofMeasurement, otherEstimates, pageIdOf } from "../estimateLink";
+import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, ofMeasurement, otherEstimates } from "../estimateLink";
 import { addToLabel, autoStepDecide, autoStepStart, joinedSaid, type AutoStepState } from "./autoStep";
+import { estimateHref } from "./exitStep";
+import { estimateFromDrawing } from "./estimateInput";
 import { estimateView } from "@/features/estimateStatus";
 import { CardHead } from "./CardHead";
 import { MeasurementObject } from "./MeasurementObject";
@@ -56,8 +58,7 @@ import { QuickPriceSheet } from "@/features/QuickPriceSheet";
 import { quickSheetKey } from "@/features/quickPrice";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
-import { readLenFormat, readRules, readUse, toRulesOverride } from "../settings";
-import { appendixIdOf, appendixPage } from "../docAppendix";
+import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { LinkSheet } from "../draw/LinkSheet";
 import { dsTotals, measureSpec } from "./spec";
 import { drawingPdfHtml, drawingPdfName } from "./drawingPdf";
@@ -169,27 +170,10 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
    *  what was done with «Вернуть»; where the person may not make an estimate (a tech, «notHere») — nothing, no false toast */
   const doEstimate = (silent = false, link?: LinkDone) => {
     if (!m || busy.current) return;
-    if (action.kind === "open") return silent ? undefined : router.push(`/estimate/${action.estimateId}` as Href);
+    if (action.kind === "open") return silent ? undefined : router.push(estimateHref(store.db, action.estimateId) as Href);
     busy.current = true;
-    const tc = tFor(clientLangOf(store.db, m));
-    const companyTz = companyForPortal(store.db, store.companyName ?? APP_NAME).timezone;
-    // the drawing as on paper (#739), in the client's language: the estimate's page on /p/ and in its PDF (S6g, #705)
-    const company = companyForPortal(store.db, store.companyName ?? APP_NAME);
-    const page = drawing.runs.length
-      ? sheetPage(
-          pageIdOf(m.id),
-          tc("mod.gutters.pdf.title"),
-          // one sheet for the phone (/p/) and the paper: built for the narrow one (pageW), the PDF scales it up
-          blueprint(drawing, tc, { company: company.name, address: placeText(tc), date: docDay(new Date().toISOString(), company.timezone), rough: m.accuracy !== "tape", fmt }, DP.pageW),
-        )
-      : undefined;
-    // #4338: the «Materials» appendix — what goes on the house, no prices; the company's setting «in the estimate» (on by default)
-    const appendixFor = (tt: (k: DictKey, p?: Record<string, string | number>) => string) =>
-      readUse(store.db.company?.modules?.gutters?.settings).appendixEstimate ? appendixPage(appendixIdOf(m.id), tt, parts, fmt) ?? null : null;
-    // #3027 (spec 70 §4.3): the measurement's own section in the estimate, in the client's language — «Gutters · по замеру 11/26»
-    const where = placeText(tc);
-    const section = tc("mod.gutters.est.section", { d: docDay(new Date().toISOString(), companyTz) });
-    const r = makeEstimate(store, { m, elements: elements ?? [], parts, catalog: store.db.catalog, name: (p) => partName(tc, p, fmt), fallbackTitle: tc("mod.gutters.title"), title: where ? tc("mod.gutters.est.title", { name: tc("mod.gutters.title"), place: where }) : undefined, section, who: { role: store.role, me: store.db.me }, ...(page ? { page } : {}), appendix: appendixFor(tc) });
+    // #4472: one way to make it — the canvas's way out makes it the same (estimateInput.ts)
+    const r = estimateFromDrawing(store, m, elements ?? [], parts);
     if (!r.ok) {
       busy.current = false;
       if (link) return sayLinked(link);
@@ -206,7 +190,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       busy.current = false;
       return;
     }
-    router.push(`/estimate/new?id=${encodeURIComponent(r.estimateId)}` as Href);
+    router.push(estimateHref(store.db, r.estimateId) as Href);
   };
   // «Смета из замера» (the lead) and «Обновить из замера» (the estimate's note) come here with estimate=1. Opening a link never writes:
   // an estimate to open is opened (nothing changes); one to make or update is ASKED — the person presses (the question on top)
@@ -217,6 +201,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const linkDone = useRef<LinkDone | null>(null);
   const sayLinked = (l: LinkDone) => toast.show(t("mod.gutters.link.done", { who: l.who }), l.undo ?? undefined);
   const who = m ? m.leadId ?? m.propertyId ?? null : null;
+  const [ask, setAsk] = useState(false);
   const autoAt = useRef<AutoStepState>(autoStepStart(who, from === "draw"));
   useEffect(() => {
     const link = linkDone.current;
@@ -230,7 +215,6 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     else if (link) sayLinked(link);
   });
   const auto = useRef(!!autoEstimate);
-  const [ask, setAsk] = useState(false);
   useEffect(() => {
     if (!auto.current || !m || !money$) return;
     auto.current = false;

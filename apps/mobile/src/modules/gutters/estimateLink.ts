@@ -18,7 +18,7 @@ import { moduleActive, type ModuleEstimateStore } from "../registry";
 import { leadEstimatePropertyId } from "@/features/access";
 import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
-import { gutterData, K, KEY, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
+import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, removeMeasurement, undoAll, withGutterData } from "./data";
 import { linesFromParts, resyncLines, type LineSource, type ModuleLine } from "./estimate";
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
@@ -454,4 +454,23 @@ export function removeMeasurementDetached(store: ModuleEstimateStore & { role?: 
     store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: detachDoc(e.doc!, measurementId), ...(e.leadId ? { leadId: e.leadId } : {}) }),
   );
   return undoAll(store, [del, ...saves]);
+}
+
+/**
+ * #4472 (#4461, DS §12.2а п.1): the lead's step from its newest drawing — «Сделать смету» / «Обновить смету» (`ModuleDef.leadStep`, #4471).
+ * The card of the measurement opens with estimate=1 and asks (a press writes). Nothing drawn, in step with the drawing, signed — no step:
+ * the core's own («Отправить смету») stands. `view` — the card's route. Pure.
+ */
+export function gutterLeadStep(view: string, lead: { id: string }, db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company">>, data: unknown): import("../registry").ModuleLeadStep | null {
+  const g = asGutterData(data);
+  const m = latestFor(g, { leadId: lead.id });
+  if (!m) return null;
+  const a = estimateAction(db, m, g.elements.some((e) => e.measurementId === m.id && e.kind === "run"));
+  if (a.kind !== "make" && a.kind !== "update") return null;
+  return {
+    kind: a.kind,
+    labelKey: a.kind === "make" ? "mod.gutters.est.make" : "mod.gutters.est.update",
+    icon: a.kind === "make" ? "estimate" : "refresh",
+    href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1`,
+  };
 }
