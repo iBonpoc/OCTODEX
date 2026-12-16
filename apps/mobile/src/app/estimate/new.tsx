@@ -50,6 +50,7 @@ import type { IconKey } from "@/ui/primitives";
 import { dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
 import { GroupHead, GroupRow, ListGroup, useGroupEdge } from "@/ui/groupedList";
+import { visibleClients } from "@/features/clients";
 import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
 import { foldStart, foldStep, type FoldState } from "@/ui/totalFold";
 import { ButtonPair } from "@/ui/pairs";
@@ -825,6 +826,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // one rule with the card, /p/ and the PDF: a signature on it, or a status after signing (review of #1376)
   const signed = isSignedEstimate(existing);
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);
+  // #4499: the client's card this row opens — a client that is there (not a lead's one still to be made) and that this role sees
+  // (a tech whose client is not his: no press — never a closed screen)
+  const clientCard = customer && db.customers.some((c) => c.id === customer.id) && visibleClients(db, store.role).some((c) => c.id === customer.id) ? customer.id : undefined;
   // #1112: the lead's client to be — as it will be at «Готово» (the lead points at its property: a tech's visit of the lead counts)
   const hereDb = pendingLead && params.leadId ? { ...db, leads: db.leads.map((l) => (l.id === params.leadId ? { ...l, propertyId: pendingLead.propertyId } : l)) } : db;
   const mayHere = !!existing || canMakeEstimateAt(hereDb, { role: store.role, mode: store.mode, me: db.me }, property?.id);
@@ -1233,6 +1237,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // «＋ Вариант» (Good / Better / Best) — a rare way to add, in «⋯» (the four buttons over the lines are the common ones)
     ...(!signed && !tplEdit && doc.options.length < MAX_OPTIONS ? [{ key: "option", label: t("est.var.add"), icon: "copy" as const, testID: "est-add-option" }] : []),
     ...(option.lines.length ? [{ key: "rows", label: t("proto.est.rowsFull"), icon: "list" as const, selected: rowLook === "full", testID: "est-row-view" }] : []),
+    // #4499 (#4414 «А»): changing the client — a draft with a client chosen; the row itself opens the client's card
+    ...(customer && !clientLocked && !tplEdit ? [{ key: "changeClient", label: t("est.client.change"), icon: "user" as const, testID: "est-change-client" }] : []),
     { key: "client", label: t("est.client.on"), icon: "eye" as const, selected: clientScreen, testID: "est-menu-client" },
     // #2935: the bar holds «Итого · Готово · Отправить» — «Отменить» (only with edits, #2381) is the last item here, after a line (round 2 Ж3; not red: it asks, nothing is lost without the answer)
     ...(bar.cancel === "more" ? [{ key: "cancel", label: t("k1.cancel"), icon: "undo" as const, group: true, testID: "k1-cancel" }] : []),
@@ -1241,6 +1247,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (k === "cancel") void cancelEdits();
     else if (k === "layout") layoutBtn();
     else if (k === "rows") setRowLook(rowLook === "full" ? "brief" : "full");
+    else if (k === "changeClient") setClientPicker(true);
     else if (k === "option") addOption();
     else toggleClientScreen(!clientScreen);
   };
@@ -1347,8 +1354,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             avatar={customer ? { initials: initials(customer.name), name: customer.name } : undefined}
             icon={customer ? undefined : "user"}
             tone={missing === "client" ? "warn" : undefined}
-            // #2406: the client is picked in a draft (or a new estimate) only; one that went out stays with its client
-            onPress={clientLocked ? undefined : () => setClientPicker(true)}
+            // #4499 (founder 16.12, #4414 «А»): a client chosen — the press opens their card (the draft saves itself; «назад» comes back);
+            // none yet — the picker, in a draft only (#2406: one that went out stays with its client; «Сменить клиента» is in «⋯»)
+            onPress={clientCard ? () => router.push(`/client/${clientCard}`) : !customer && !clientLocked ? () => setClientPicker(true) : undefined}
           />
           {missing === "client" ? <FieldError text={t("ue.pickClient")} testID="ue-missing-client" /> : null}
           </View>

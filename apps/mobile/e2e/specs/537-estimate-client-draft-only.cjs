@@ -1,7 +1,10 @@
 /**
- * e2e 537 — #2406 (+#2383): the client of an estimate is changed only in a draft («Если не черновик — так не должно работать»).
- * С1 ДАНО черновик с клиентом; КОГДА нажать карточку клиента; ТОГДА открывается выбор клиента.
- * С2 ДАНО отправленная смета (e6); КОГДА нажать карточку клиента; ТОГДА выбор не открывается, клиент прежний.
+ * e2e 537 — #2406 (+#2383): the client of an estimate is changed only in a draft («Если не черновик — так не должно работать»);
+ * #4499 (founder 16.12, #4414 «А»): the client row opens the client's card; «Сменить клиента» — «⋯» of a draft.
+ * С1 ДАНО черновик с клиентом; КОГДА нажать строку клиента; ТОГДА открывается карточка этого клиента, выбора нет.
+ * С1а ДАНО тот же черновик; КОГДА «⋯ → Сменить клиента»; ТОГДА открывается выбор клиента.
+ * С2 ДАНО отправленная смета (e6); КОГДА нажать строку клиента; ТОГДА открывается карточка клиента; в «⋯» нет «Сменить клиента»,
+ *    выбор не открывается, клиент прежний.
  * Every view; found by testID (rule 19); seeded from a page without the app (h.seed).
  */
 const { settle } = require("../settle.cjs");
@@ -22,18 +25,34 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
 
+  const line = require("../estimateLine.cjs");
+  const onCard = async (cid, what) => {
+    await p.waitForURL((u) => u.pathname === `/client/${cid}`, { timeout: 8000 });
+    await p.getByTestId("client-screen").locator("visible=true").first().waitFor({ timeout: 8000 });
+    h.expect((await picks()) === 0, `${what}: the client's card, no picker`);
+  };
+
+  // С1: a draft — the client row opens the client's card
   await h.go("/estimate/new?id=e537");
   await card().waitFor({ timeout: 8000 });
   await card().click();
-  await waitFor(async () => (await picks()) > 0, "a draft: the client picker opens");
+  await onCard(sent.customerId, "С1 a draft");
+  await h.shot("draft-card");
+
+  // С1а: «⋯ → Сменить клиента» — the picker
+  await h.go("/estimate/new?id=e537");
+  await card().waitFor({ timeout: 8000 });
+  await line.editorMenu(h, "est-change-client");
+  await waitFor(async () => (await picks()) > 0, "С1а: «Сменить клиента» opens the client picker");
   await h.shot("draft-picker");
 
+  // С2: a sent estimate — the card opens too; no «Сменить клиента», no picker
   await h.go("/estimate/new?id=e6");
   await card().waitFor({ timeout: 8000 });
   const name = await card().innerText();
-  await card().click({ force: true });
-  await settle(p, { quietMs: 400, maxMs: 3000 }); // the page went quiet: a picker would be open by now
-  h.expect((await picks()) === 0, "a sent estimate: the client picker does not open");
-  h.expect((await card().innerText()) === name, "a sent estimate: the client is the same");
-  await h.shot("sent-locked");
+  h.expect(!(await line.editorMenuHas(h, "est-change-client")), "С2: a sent estimate has no «Сменить клиента»");
+  h.expect((await card().innerText()) === name, "С2: a sent estimate: the client is the same");
+  await card().click();
+  await onCard(sent.customerId, "С2 a sent estimate");
+  await h.shot("sent-card");
 };

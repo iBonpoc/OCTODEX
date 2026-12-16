@@ -5559,6 +5559,8 @@ export const es: Dict = {
   "est.view.sendAgain": "Enviar de nuevo",
   "est.view.saveTemplate": "Guardar como plantilla…",
   "est.actions": "Acciones del presupuesto",
+  // #4499: «⋯ → Сменить клиента» of a draft estimate (the client row opens the client's card)
+  "est.client.change": "Cambiar cliente",
   "est.client.on": "Mostrar al cliente",
   "est.client.off": "Mostrar al cliente · salir",
   "est.client.onToast": "Mostrar al cliente activado",
