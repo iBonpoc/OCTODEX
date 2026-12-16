@@ -48,6 +48,8 @@ exports.run = async (h) => {
   const openLink = async () => {
     await pressWhenStill(tid("view-action-link"));
     await tid("link-sheet").waitFor({ timeout: 5000 });
+    // #4364 PR-В: «Выбрать клиента» opens on the clients — the lead is on the first tab
+    await tid("link-tabs").getByRole("tab").nth(0).click();
   };
   const linkLead = async (lead) => {
     await openLink();

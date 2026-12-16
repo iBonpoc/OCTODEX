@@ -238,8 +238,8 @@ export default function GutterPricesScreen() {
             tone="warn"
             testID="gpr-samples"
             title={tn("mod.gutters.pr.samples", samples.length)}
-            hint={t(k("samplesHint"))}
-            action={armed ? { label: t(k("samplesSet")), onPress: setSample } : undefined}
+            hint={tn("mod.gutters.pr.samplesHint", samples.length)}
+            action={armed ? { label: t(samples.length === 1 ? k("samplesSetOne") : k("samplesSet")), onPress: setSample } : undefined}
             dismiss={armed ? { label: t("mod.gutters.check.ok"), onPress: keepSamples } : undefined}
           />
         ) : (
