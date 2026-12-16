@@ -6572,6 +6572,8 @@ export const en: Dict = {
   "est.prob.chipNoCost": "No cost",
   "est.prob.noCostTitle": "Lines without a cost: {n}",
   "est.prob.noCostHint": "The margin isn’t counted while lines have no cost.",
+  "est.prob.rowPriceHint": "Set a price — the estimate can’t go out without it. Part not needed — quantity 0.",
+  "est.prob.rowCostHint": "Enter the cost — without it the estimate’s profit isn’t counted.",
   "est.prob.noCostAction": "Set costs",
   "est.prob.step": "{label} · {i} of {n}",
   // #4186 (DS А12, З26): no access to the camera

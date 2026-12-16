@@ -6573,6 +6573,8 @@ export const ru = {
   "est.prob.chipNoCost": "Нет себестоимости",
   "est.prob.noCostTitle": "Без себестоимости: {n}",
   "est.prob.noCostHint": "Маржа не посчитана, пока у строк нет себестоимости.",
+  "est.prob.rowPriceHint": "Поставьте цену — без неё смету не отправить. Деталь не нужна — количество 0.",
+  "est.prob.rowCostHint": "Укажите себестоимость — без неё прибыль сметы не посчитана.",
   "est.prob.noCostAction": "Указать себестоимость",
   "est.prob.step": "{label} · {i} из {n}",
   // #4186 (DS А12, З26): no access to the camera
