@@ -86,6 +86,26 @@ describe("unit:undoBrand — the toast takes only the store's undo", () => {
     }
     expect(bad).toEqual([]);
   });
+  it("#1329 (б): the Gutters canvas's «Вернуть» is a write of the drawing before — each of its localUndo writes through `commit(`, never the store", () => {
+    // decision of the director (shift 40, 16.12.2026): not the store's undo — the canvas's own «Назад» history and `saver.flush` stay
+    // one path; a failed write stays «не отправлено» and is sent again (test/gutterUndoWrite.test.ts — what it writes)
+    const f = all.find((x) => x.rel === "modules/gutters/draw/DrawScreen.tsx")!;
+    const bodies: string[] = [];
+    for (const m of f.text.matchAll(/localUndo\(/g)) {
+      let depth = 0;
+      let end = m.index! + "localUndo".length;
+      for (let i = end; i < f.text.length; i++) {
+        if (f.text[i] === "(") depth++;
+        else if (f.text[i] === ")" && --depth === 0) {
+          end = i;
+          break;
+        }
+      }
+      bodies.push(f.text.slice(m.index! + "localUndo(".length, end));
+    }
+    expect(bodies.length).toBeGreaterThan(10);
+    expect(bodies.filter((b) => !/\bcommit\(/.test(b) || /\bstore\.|moduleOp|undoTogether|asUndo/.test(b))).toEqual([]);
+  });
   it("no way around the types near the toast: no cast in what toast.show / an onUndo gets; asUndo only in a module's data.ts", () => {
     const bad: string[] = [];
     for (const f of all) {
