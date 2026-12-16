@@ -70,7 +70,7 @@ function repo() {
   const C = commit("notes.md");
   return { d, O, A, B, C };
 }
-type Ev = { event_name: "workflow_run" | "workflow_dispatch"; ev?: string; res?: string; head?: string };
+type Ev = { event_name: "workflow_run" | "workflow_dispatch"; ev?: string; res?: string; head?: string; title?: string };
 function runGate(d: string, main: string, tags: Record<string, string>, e: Ev) {
   git(d, "update-ref", "refs/remotes/origin/main", main);
   for (const [t, sha] of Object.entries(tags)) git(d, "tag", "-f", t, sha);
@@ -86,7 +86,7 @@ function runGate(d: string, main: string, tags: Record<string, string>, e: Ev) {
   });
   const out = join(d, ".out");
   writeFileSync(out, "");
-  const log = execFileSync("bash", ["-e", "-c", script], { cwd: d, encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: out, GH_REF: "refs/heads/main", GH_TOKEN: "x" } });
+  const log = execFileSync("bash", ["-e", "-c", script], { cwd: d, encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: out, GH_REF: "refs/heads/main", GH_TOKEN: "x", RUN_TITLE: e.title ?? "" } });
   const o = Object.fromEntries(readFileSync(out, "utf8").trim().split("\n").filter(Boolean).map((l) => l.split("=") as [string, string]));
   return { ...o, log };
 }
@@ -129,6 +129,22 @@ describe("release.yml gate, run for real: the TestFlight batch = the commit the 
     const { d, A, B } = repo();
     try {
       expect(runGate(d, B, { released: A, "released-native": A }, { event_name: "workflow_run", ev: "push", res: "success", head: B })).toMatchObject({ go: "true", sha: B, native: "false", web: "true" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  // #4506: the nightly starts at 10:17 UTC as a dispatch of Checks titled «Checks · nightly» (nightly=true) — the batch as after the cron
+  it("a green nightly dispatch (titled «Checks · nightly») on A: the phone gets A, as after the cron", () => {
+    const { d, O, A, B } = repo();
+    try {
+      const r = runGate(d, B, { released: B, "released-native": O }, { event_name: "workflow_run", ev: "workflow_dispatch", title: "Checks · nightly", res: "success", head: A });
+      expect(r).toMatchObject({ go: "true", sha: A, native: "true", web: "false" });
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  it("a green full run by hand (a dispatch without nightly) releases nothing — the batch by hand is Release → Run workflow", () => {
+    const { d, O, B } = repo();
+    try {
+      const r = runGate(d, B, { released: O, "released-native": O }, { event_name: "workflow_run", ev: "workflow_dispatch", title: "Checks", res: "success", head: B });
+      expect(r).toMatchObject({ go: "false" });
+      expect(r.log).toContain("checks event workflow_dispatch");
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
   it("by hand: the whole of current main, phone included", () => {
