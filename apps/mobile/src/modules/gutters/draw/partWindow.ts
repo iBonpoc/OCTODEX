@@ -12,7 +12,12 @@ export type PartKind = "run" | "ds" | "corner" | "end";
 export type PartEntry = "drawn" | "part" | "tool";
 
 export type PartTitle =
-  | { key: "mod.gutters.win.run" | "mod.gutters.win.ds" | "mod.gutters.win.corner" | "mod.gutters.outlet.win"; n: number }
+  | { key: "mod.gutters.win.run" | "mod.gutters.win.ds" | "mod.gutters.outlet.win"; n: number }
+  /** #3805 (DS §7.3 таблица окон деталей): a corner has no number on the canvas — its window names it by its two gutters, as the canvas
+   *  labels them («№ 1 · 14′ 4″»): «Corner · № 1 и № 2»; their numbers unknown — «Corner». Its kind and degrees are in the body (tiles,
+   *  «Раскрой»), not the title: the title names the thing, and does not change with the window's draft (design-reviewer #3805) */
+  | { key: "mod.gutters.win.cornerOf"; a: number; b: number }
+  | { key: "mod.gutters.draw.cornerTitle" }
   | { key: "mod.gutters.win.end"; s: "L" | "R" }
   | { key: "mod.gutters.win.newRun" | "mod.gutters.win.newDs" };
 
@@ -38,7 +43,7 @@ export type PartWindow = {
 export const TOOL_PARTS: readonly PartKind[] = ["run", "ds"];
 
 /** `outlet` (#4160): a downspout turned into an outlet only — «Outlet № N» by the outlets' own count (canvas/partNo.ts) */
-export function partWindowFor(kind: PartKind, entry: PartEntry, at: { n?: number; side?: "L" | "R"; outlet?: boolean } = {}): PartWindow | null {
+export function partWindowFor(kind: PartKind, entry: PartEntry, at: { n?: number; side?: "L" | "R"; outlet?: boolean; corner?: [number, number] } = {}): PartWindow | null {
   if (entry === "tool" && !TOOL_PARTS.includes(kind)) return null;
   // corners and end caps are not drawn by themselves: «drawn» for them is their own window
   const e: PartEntry = entry === "drawn" && !TOOL_PARTS.includes(kind) ? "part" : entry;
@@ -47,7 +52,11 @@ export function partWindowFor(kind: PartKind, entry: PartEntry, at: { n?: number
       ? { key: kind === "run" ? "mod.gutters.win.newRun" : "mod.gutters.win.newDs" }
       : kind === "end"
         ? { key: "mod.gutters.win.end", s: at.side ?? "L" }
-        : { key: kind === "run" ? "mod.gutters.win.run" : kind === "ds" ? (at.outlet ? "mod.gutters.outlet.win" : "mod.gutters.win.ds") : "mod.gutters.win.corner", n: at.n ?? 1 };
+        : kind === "corner"
+          ? at.corner
+            ? { key: "mod.gutters.win.cornerOf", a: Math.min(...at.corner), b: Math.max(...at.corner) }
+            : { key: "mod.gutters.draw.cornerTitle" }
+          : { key: kind === "run" ? "mod.gutters.win.run" : at.outlet ? "mod.gutters.outlet.win" : "mod.gutters.win.ds", n: at.n ?? 1 };
   return {
     kind,
     entry: e,
@@ -64,6 +73,7 @@ export function partWindowFor(kind: PartKind, entry: PartEntry, at: { n?: number
 /** the window's title in words (`t` — the interface's; the part's name is English on every language, #2979) */
 export function partTitleText(t: (key: PartTitle["key"], p?: Record<string, string | number>) => string, w: PartWindow): string {
   const x = w.title;
+  if ("a" in x) return t(x.key, { a: x.a, b: x.b });
   if ("n" in x) return t(x.key, { n: x.n });
   if ("s" in x) return t(x.key, { s: x.s });
   return t(x.key);
