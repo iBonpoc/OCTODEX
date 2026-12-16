@@ -4,11 +4,11 @@
  * - С1: a NEW drawing opens with the sheet «Новый чертёж»: the groups Gutter and Downspout, filled by the company's settings; Fascia and
  *   a round downspout picked → «Начать» → the line drawn is Fascia, the downspout put is round;
  * - С2: the same drawing opened again (`?m=`) asks nothing;
- * - С3: Esc (as ✕) with no edit closes it — the drawing goes on with the company's gutter (K-style).
+ * - С3: ✕ with no answer to the size leaves the drawing — nothing is made (#4402); С4: with the size answered — K-style of that size.
+ * - #4402 (founder 14.12): the first question is «Какой размер, дюймов?» — 4–8″ and NO answer picked; «Начать» waits for it.
  * Finds things by testID / stored elements; waits on what it checks.
  */
 const { skipLength, closeDsMenu, pickAttr, enableGutters } = require("../gutters.cjs");
-const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.askNew = true; // the question is this spec's own (the runner switches it off for the others)
@@ -37,7 +37,16 @@ exports.run = async (h) => {
   await tid("draw-ask").waitFor({ timeout: 8000 });
   h.expect((await tid("draw-ask-run").count()) === 1 && (await tid("draw-ask-ds").count()) === 1, "the sheet has the groups Gutter and Downspout");
   h.expect((await p.getByTestId("draw-ask").locator("visible=true").getByTestId("attr-profile-k").getAttribute("aria-checked")) === "true", "filled by the company's settings: K-style");
+  // #4402: the size question first, 4–8″, nothing picked; «Начать» does not answer until a size is
+  h.expect(/Выберите размер|Pick a size|Elija/.test(await tid("draw-ask-size-pick-button").innerText()), "the size field says «pick a size»: nothing picked");
+  h.expect(await tid("draw-ask-start").getByRole("button").isDisabled(), "«Начать» waits for the size");
+  h.expect((await tid("draw-ask-size").count()) === 1 && (await p.getByTestId("draw-ask").locator("visible=true").getByTestId("attr-size").count()) === 0, "the size is asked once: no second size field below");
   await h.shot("ask");
+  await tid("draw-ask-size-pick-button").click();
+  const sizeItem = (sz) => p.locator(`[data-testid="draw-ask-size-pick-${sz}"], [data-testid="draw-ask-size-pick-picker-${sz}"]`).locator("visible=true");
+  await sizeItem("4").first().waitFor({ timeout: 5000 });
+  for (const sz of ["4", "5", "6", "7", "8"]) h.expect((await sizeItem(sz).count()) >= 1, `the size ${sz}″ is offered`);
+  await sizeItem("4").first().click(); // the answer: 4″ — the field is asked once, before the profile (any profile has 4–8″)
   await pickAttr(p, "attr-profile", "fascia");
   await pickAttr(p, "attr-ds-kind", "roundPlain");
   await tid("draw-ask-start").getByRole("button").click();
@@ -45,7 +54,7 @@ exports.run = async (h) => {
   const b = await p.getByTestId("draw-surface").boundingBox();
   const y = b.y + b.height * 0.35, x0 = b.x + b.width * 0.15, x1 = b.x + b.width * 0.6;
   await stroke([x0, y], [x1, y]);
-  await waitEls((xs) => xs.some((e) => e.kind === "run" && e.attrs.profile === "fascia"), "С1: the line drawn is Fascia");
+  await waitEls((xs) => xs.some((e) => e.kind === "run" && e.attrs.profile === "fascia" && e.attrs.size === "4"), "С1: the line drawn is Fascia, 4″ (the answer)");
   await tid("draw-tool-ds").getByRole("button").click();
   await p.mouse.click((x0 + x1) / 2, y + 2);
   await closeDsMenu(p);
@@ -59,12 +68,21 @@ exports.run = async (h) => {
   await tid("draw-story").waitFor({ timeout: 8000 });
   h.expect((await tid("draw-ask").count()) === 0, "С2: a drawing opened again asks nothing");
 
-  // С3: ✕ with no edit — closed, the company's gutter
+  // С3 (#4402, crm-review): ✕ with no size answered — the drawing is left, nothing is made (no dead end, no line without a size)
+  const runs0 = (await els()).filter((e) => e.kind === "run").length;
   await h.go("/module/gutters/draw");
   await tid("draw-ask").waitFor({ timeout: 8000 });
-  await pressEscUntilClosed(p, p.getByTestId("draw-ask").locator("visible=true")); // ✕, the swipe and Esc go one way (useSheetClose)
+  await p.getByTestId("sheet-panel").locator("visible=true").getByRole("button", { name: "Закрыть", exact: true }).click();
+  await p.waitForFunction(() => !location.pathname.includes("/gutters/draw"), null, { timeout: 8000 });
+  h.expect((await els()).filter((e) => e.kind === "run").length === runs0, "С3: left without an answer — no line was made");
+
+  // С4: answered — «Начать»: the company's K-style of that size
+  await h.go("/module/gutters/draw");
+  await tid("draw-ask").waitFor({ timeout: 8000 });
+  await pickAttr(p, "draw-ask-size-pick", "6");
+  await tid("draw-ask-start").getByRole("button").click();
   await sheetGone();
   const n0 = (await els()).filter((e) => e.kind === "run").length;
   await stroke([x0, y], [x1, y]);
-  await waitEls(new Function("xs", `return xs.filter((e) => e.kind === "run").length === ${n0 + 1} && xs.some((e) => e.kind === "run" && e.attrs.profile === "k")`), "С3: ✕ — the line is the company's K-style");
+  await waitEls(new Function("xs", `return xs.filter((e) => e.kind === "run").length === ${n0 + 1} && xs.some((e) => e.kind === "run" && e.attrs.profile === "k" && e.attrs.size === "6")`), "С4: after the answer — the line is the company's K-style, 6″");
 };

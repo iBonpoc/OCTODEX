@@ -7,7 +7,7 @@
  * C) п.4: a draft linked to a CLIENT (by the client's address) → the estimate by itself, at that address;
  * D) С4, п.5: a draft with nobody to bill → «Готово» → no estimate, no toast of one;
  * E) С9, п.5: a tech draws from a lead → «Готово» → no estimate, no toast of one.
- * Finds things by testID; waits on what it checks.
+ * The review is waited on by its folded drawing (#4331). Finds things by testID; waits on what it checks.
  */
 const { skipLength, openView, sheetGone, pressWhenStill, enableGutters, freeLead } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
@@ -48,6 +48,8 @@ exports.run = async (h) => {
   const openLink = async () => {
     await pressWhenStill(tid("view-action-link"));
     await tid("link-sheet").waitFor({ timeout: 5000 });
+    // #4364 PR-В: «Выбрать клиента» opens on the clients — the lead is on the first tab
+    await tid("link-tabs").getByRole("tab").nth(0).click();
   };
   const linkLead = async (lead) => {
     await openLink();
@@ -89,7 +91,7 @@ exports.run = async (h) => {
     await tid("draw-surface").waitFor({ timeout: 8000 });
     await drawRun(0.7);
     await openView(p);
-    await tid("view-drawing").waitFor({ timeout: 8000 });
+    await tid("view-drawing-fold").waitFor({ timeout: 8000 }); // #4331: the drawing folded to one line
     const after = (await db()).estimates.find((e) => e.id === eA.id);
     h.expect(after.status === status, `С4: its own ${status} estimate is not changed by itself (${after.status})`);
     h.expect(JSON.stringify(after.doc.options[0].lines.map(key)) === JSON.stringify(before.doc.options[0].lines.map(key)), `С4: its lines as they were (${status})`);
@@ -131,7 +133,7 @@ exports.run = async (h) => {
   await openView(p);
   await waitFor(() => !!new URL(p.url()).searchParams.get("m"), "the tech's card names the measurement");
   const midE = new URL(p.url()).searchParams.get("m");
-  await tid("view-drawing").waitFor({ timeout: 8000 });
+  await tid("view-drawing-fold").waitFor({ timeout: 8000 }); // #4331: the drawing folded to one line
   h.expect((await measurement(midE))?.leadId === lead2.id, "the tech's measurement is the lead's");
   h.expect((await estimatesOf(midE)).length === 0, "С9: a tech — no estimate by itself");
   h.expect(!/Смета/.test(await toastText()), `С9: no toast of an estimate («${await toastText()}»)`);

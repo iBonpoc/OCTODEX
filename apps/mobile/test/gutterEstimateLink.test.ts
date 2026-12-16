@@ -124,7 +124,7 @@ describe("another measurement in the same estimate (review M8b №5)", () => {
 describe("makeEstimate — through the core's store", () => {
   const harness = (db: DB, active = true) => {
     const sent: { kind: string; payload: Record<string, unknown> }[] = [];
-    const saved: { id: string; customerId: string; propertyId: string; doc: EstimateDoc; leadId?: string }[] = [];
+    const saved: { id: string; customerId: string; propertyId: string; title?: string; doc: EstimateDoc; leadId?: string }[] = [];
     const targets: string[] = [];
     const undone: string[] = [];
     const s = {
@@ -227,6 +227,18 @@ describe("makeEstimate — through the core's store", () => {
     const h2 = harness(on(withGutterData(makeSeed(), putMeasurement(M))));
     ok(makeEstimate(h2.s, input(M)));
     expect("pages" in h2.saved[0]!.doc).toBe(false);
+  });
+  it("#4374: a NEW estimate takes the given title «Gutters — address»; without one, the lines name it; an existing estimate keeps its own", () => {
+    const h = harness(on(withGutterData(makeSeed(), putMeasurement(M))));
+    ok(makeEstimate(h.s, { ...input(M), title: "Gutters — 12 Oak St" }));
+    expect(h.saved[0]!.title).toBe("Gutters — 12 Oak St");
+    // no title given: named by its lines (the core's estimateTitle, untouched)
+    const h2 = harness(on(withGutterData(makeSeed(), putMeasurement(M))));
+    ok(makeEstimate(h2.s, input(M)));
+    expect(h2.saved[0]!.title).not.toContain("—");
+    // the second press updates the same estimate: its title («T» in the harness) is not renamed
+    ok(makeEstimate(h.s, { ...input(M, fewer), title: "Gutters — other" }));
+    expect(h.saved[1]!.title).toBe("T");
   });
   it("«Обновить смету»: the same estimate id, its own client; hand changes stay", () => {
     const h = harness(on(withGutterData(makeSeed(), putMeasurement(M))));

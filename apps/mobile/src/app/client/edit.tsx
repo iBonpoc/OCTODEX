@@ -68,7 +68,8 @@ export default function EditClient() {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [address, setAddress] = useState(p?.address ?? (c ? "" : typed.street));
   const [city, setCity] = useState(p?.city ?? "");
-  const [sourceId, setSourceId] = useState(c?.sourceId ?? store.db.sources.find((x) => x.active && x.name === "Referral")?.id ?? store.db.sources[0]?.id ?? "");
+  // #4368 (founder 13.12): a new client has no source until it is known — none is guessed; the card asks «Источник не указан → Указать»
+  const [sourceId, setSourceId] = useState(c?.sourceId ?? "");
   const [billingOwn, setBillingOwn] = useState(!!c?.billing);
   const [billing, setBilling] = useState<BillingAddress>(c?.billing ?? emptyBilling(companyState(store.db.company)));
   const [taxExempt, setTaxExempt] = useState(!!c?.taxExempt);

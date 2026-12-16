@@ -263,6 +263,28 @@ describe("П18: stock — material, gauge, finish; coil blank", () => {
     expect(one({ size: "5" }).parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBe("11.875");
     expect(one({ profile: "half_round" }).parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBeUndefined();
   });
+  // #4406: a pair without a width is said, never a number nor a silent rule
+  it("#4406: K 4 in has no blank — the coil line has no width and the advice names the pair once", () => {
+    const r = computeGutterParts({ runs: [run({ id: "1", lengthIn: 240, size: "4" }), run({ id: "2", lengthIn: 240, size: "4", color: "brown" })], corners: [], downspouts: [] });
+    const coils = r.parts.filter((p) => p.key.startsWith("coil."));
+    expect(coils).toHaveLength(2);
+    for (const c of coils) expect(c.attrs.blankIn).toBeUndefined();
+    expect(r.advice.filter((a) => a.code === "coil_blank_missing")).toEqual([{ code: "coil_blank_missing", profile: "k", size: "4" }]);
+  });
+  it("#4406: K 5 and 6 have their width — no advice; half round 6 — the advice", () => {
+    expect(one({ size: "5" }).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+    expect(one({}).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+    expect(one({ profile: "half_round" }).advice).toContainEqual({ code: "coil_blank_missing", profile: "half_round", size: "6" });
+  });
+  it("#4406: the company's width wins; a blank or broken field is no width", () => {
+    const own = one({ size: "4" }, [], { coilBlankIn: { "k.4": " 9.5 " } });
+    expect(own.parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBe("9.5");
+    expect(own.advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+    for (const bad of ["", "0", "abc", "-3"]) expect(one({ size: "4" }, [], { coilBlankIn: { "k.4": bad } }).advice).toContainEqual({ code: "coil_blank_missing", profile: "k", size: "4" });
+  });
+  it("#4406: sections (not seamless) take no blank — no advice", () => {
+    expect(one({ size: "4" }, [], { seamless: false }).advice.some((a) => a.code === "coil_blank_missing")).toBe(false);
+  });
 });
 
 describe("П18.6: hanger kits", () => {
@@ -400,6 +422,28 @@ describe("П18.7: downspout wall fasteners by wall", () => {
   it("round on wood: hinged hooks; a 2nd story downspout gets 4", () => {
     expect(q(one({}, [{ shape: "round", size: "3" }]).parts, "hinged_hook.aluminum.round.3")).toBe("2");
     expect(q(one({ story: 2 }, [{}]).parts, "ds_strap.aluminum.rect.3x4")).toBe("4");
+  });
+  // #4335 (the founder 13.12: «хомуты отдельной строкой; шурупы тоже в смету, клиент пусть видит»; spec 33 П18.7)
+  it("С1 ДАНО штукатурка и правило wallFastenersInEstimate; КОГДА считаем; ТОГДА шурупы и дюбели крепежа трубы — строки сметы (both), отдельно от шурупов крюков", () => {
+    const { parts } = one({ hanger: "wrap_around" } as Partial<MeasuredRun>, [{ wall: "stucco" }], { wallFastenersInEstimate: true, anchor: "plastic" });
+    const screw = parts.find((p) => p.key === "screw.ds.10x15")!;
+    const anchor = parts.find((p) => p.key === "anchor.plastic.ds")!;
+    expect([screw.qty, screw.use, screw.attrs.fastens]).toEqual(["4", "both", "ds"]);
+    expect([anchor.qty, anchor.use, anchor.attrs.anchor]).toEqual(["4", "both", "plastic"]);
+    expect(q(parts, "ds_strap.aluminum.rect.3x4")).toBe("2");
+    // a hanger kit's wood screw stays for the order only, under its own key
+    const hs = parts.find((p) => p.key === "screw.10x15");
+    if (hs) expect(hs.use).toBe("purchase");
+  });
+  it("С2 ДАНО правило выключено (умолчание движка); КОГДА считаем; ТОГДА как раньше — шурупы и анкеры только в заказ", () => {
+    const { parts } = one({}, [{ wall: "stucco" }]);
+    expect(parts.find((p) => p.key === "anchor.masonry")!.use).toBe("purchase");
+    expect(parts.some((p) => p.attrs.fastens)).toBe(false);
+  });
+  it("С3 ДАНО дерево и правило; КОГДА считаем; ТОГДА 2 хомута, 4 шурупа в смете, дюбелей нет", () => {
+    const { parts } = one({}, [{ wall: "wood" }], { wallFastenersInEstimate: true });
+    expect(parts.find((p) => p.key === "screw.ds.10x15")!.qty).toBe("4");
+    expect(parts.some((p) => p.attrs.part === "anchor")).toBe(false);
   });
   it("an unknown wall is advice", () => {
     expect(one({}, [{ wall: "glass" }]).advice).toContainEqual({ code: "wall_kit_unknown", downspoutId: "d0", wall: "glass" });

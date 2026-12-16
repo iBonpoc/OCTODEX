@@ -227,6 +227,10 @@ describe("print tokens mirror print.css (docs/specs/07 §2.2 В, §3.4)", () => 
   it("the default style is the base print type (classic)", () => expect(print.styles.classic.fontPt).toEqual(print.fontPt));
   it("#1324: the contract floor (an estimate's PDF) mirrors print.css", () =>
     expect(print.contract).toEqual({ minPt: px("print-contract-min"), headingPt: px("print-contract-heading"), noticePt: px("print-contract-notice") }));
+  it("#4319: the document's blocks mirror print.css (one set for every style)", () => {
+    const kebab = (k: string) => k.replace(/Pt$/, "").replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    for (const [k, val] of Object.entries(print.block)) expect([k, val]).toEqual([k, px(`print-block-${kebab(k)}`)]);
+  });
   it("no colours in the styles: the brand band colour is a company setting", () => {
     expect(JSON.stringify(print.styles)).not.toMatch(/#[0-9a-f]{3,8}|rgba?\(/i);
   });

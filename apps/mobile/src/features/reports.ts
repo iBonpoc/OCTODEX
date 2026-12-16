@@ -58,6 +58,8 @@ export function salesReport(db: Pick<DB, "estimates">, p: PaymentPeriod, today: 
 
 /** the source key of «Повторный клиент» (no lead and not the client's first invoiced job) */
 export const REPEAT = "repeat";
+/** #4368: the source key of «Не указан» — the lead / the client was saved without a source (it is not guessed) */
+export const NO_SOURCE = "no-source";
 /**
  * The source of an invoice (PRD 14 §7): job → estimate → lead → source; no lead → the client's source if this is the client's
  * first invoiced job, else «repeat».
@@ -67,11 +69,14 @@ export function invoiceSource(db: Pick<DB, "jobs" | "estimates" | "leads" | "cus
   const est = job?.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const lead = est?.leadId ? db.leads.find((l) => l.id === est.leadId) : undefined;
   if (lead?.sourceId) return lead.sourceId;
+  const own = db.customers.find((c) => c.id === i.customerId)?.sourceId;
+  // a lead without a source: the client's, if one was given later; else «Не указан» — never «Повторный» (it was the lead's first job)
+  if (lead) return own || NO_SOURCE;
   const firstJob = db.invoices
     .filter((x) => x.customerId === i.customerId)
     .sort((a, b) => (a.sentAt ?? a.dueDate).localeCompare(b.sentAt ?? b.dueDate))[0]?.jobId;
   if (firstJob !== i.jobId) return REPEAT;
-  return db.customers.find((c) => c.id === i.customerId)?.sourceId || REPEAT;
+  return own || NO_SOURCE;
 }
 
 /** 4. «Источник лида → выручка» — Revenue (PRD 14 §7): Σ before tax of invoices sent in the period, by source. Not profit. */

@@ -19,8 +19,8 @@ exports.run = async (h) => {
   await p.getByPlaceholder("Имя", { exact: true }).last().fill("Maria Lopez"); // i18n-old: ok — typed name, not the removed trial look
   await p.getByPlaceholder("Улица, дом, офис").last().fill("45 Oak St");
   await p.getByPlaceholder("Pasadena").last().fill("Glendale");
-  // a new source — a person
-  await p.getByRole("button", { name: "Thumbtack" }).last().click();
+  // a new source — a person (#4368: the field starts empty — «Выберите источник», nothing guessed)
+  await p.getByTestId("new-lead-source").locator("visible=true").first().getByRole("button").first().click();
   await p.waitForTimeout(300);
   await h.sheet().getByRole("button", { name: "Новый источник" }).click();
   await p.waitForTimeout(250);

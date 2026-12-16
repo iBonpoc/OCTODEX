@@ -23,6 +23,7 @@ import { linesFromParts, resyncLines, type LineSource, type ModuleLine } from ".
 import { fromElements, type ElementRow, type MeasurementRow } from "./canvas/model";
 import { toMeasurement } from "./geometry";
 import { readRules, toRulesOverride } from "./settings";
+import { appendixIdOf } from "./docAppendix";
 import { uuidV5 } from "./uuid5";
 import type { CatalogItem } from "@/data/types";
 import { type GuardedUndo, NO_UNDO } from "@/data/undo";
@@ -247,7 +248,10 @@ export function docWithLines(prev: EstimateDoc | undefined, next: readonly Modul
  *  put in (or replaced), other pages stay; a page the server would refuse is left out — the estimate itself goes */
 export const pageIdOf = (measurementId: string) => `${KEY}:${measurementId}`;
 export function withMeasurementPage(doc: EstimateDoc, measurementId: string, page: DocAttachPage | undefined): EstimateDoc {
-  const id = pageIdOf(measurementId);
+  return withPageId(doc, pageIdOf(measurementId), page);
+}
+/** #4338: the same for any page of the module by its id — the «Materials» appendix (docAppendix.ts) is one; none — the page is taken out */
+export function withPageId(doc: EstimateDoc, id: string, page: DocAttachPage | undefined): EstimateDoc {
   const others = (Array.isArray(doc.pages) ? doc.pages : []).filter((p) => p?.id !== id);
   const next = page ? [...others, { ...page, id }] : others;
   if (page && pagesProblem(next) !== null) return others.length ? { ...doc, pages: others } : withoutPages(doc);
@@ -268,6 +272,8 @@ export interface MakeInput {
   name: (p: PartQty) => string;
   /** the estimate's title when it has no lines to name it */
   fallbackTitle: string;
+  /** #4374: the title of a NEW estimate — «Gutters — address» (the job's address, else its name); none — named by its lines. An existing estimate keeps its own */
+  title?: string;
   /** the clock (tests) */
   now?: () => string;
   /** #3027: the title of the measurement's section in the estimate, in the CLIENT's language («Gutters · по замеру 11/26») */
@@ -275,6 +281,9 @@ export interface MakeInput {
   /** the drawing as the client sees it (the sheet, #739) — in the CLIENT's language, no prices; none — the estimate's
    *  page of this measurement is left as it is */
   page?: DocAttachPage;
+  /** #4338: the «Materials» appendix of this measurement (docAppendix.ts) in the CLIENT's language — a page: put in (or replaced); `null`:
+   *  the setting is off or there is nothing to say — an older one is taken out; none — left as it is */
+  appendix?: DocAttachPage | null;
   /** who presses (review K1 #3186 №1): a tech changes only his own draft (the server's app.can_edit_estimate); none — the office */
   who?: { role: import("@/data/types").Role; me?: string };
 }
@@ -356,14 +365,15 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const lines = linesFromParts(x.parts, x.catalog, x.name, uid, revisionId, x.m.id, (x.now ?? (() => new Date().toISOString()))(), GUTTER_PARTS_VERSION);
   const withLines = docWithLines(e?.doc, lines, x.m.id, () => newDoc(db.company?.estimate?.depositBps), x.catalog, x.section);
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
-  const doc = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
+  const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
+  const doc = x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined);
   const estimateId = e?.id ?? newEstimateId(db, x.m.id);
   const t = target;
   const undoSave = store.saveEstimate({
     id: estimateId,
     customerId: t.customerId,
     propertyId: t.propertyId,
-    title: e?.title ?? estimateTitle(doc, x.fallbackTitle),
+    title: e?.title ?? x.title ?? estimateTitle(doc, x.fallbackTitle),
     doc,
     ...(t.leadId ? { leadId: t.leadId } : {}),
   });

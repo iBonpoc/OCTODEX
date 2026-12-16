@@ -4,7 +4,6 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { drawingPrint as DP } from "@octo/design-tokens";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 vi.mock("expo-print", () => ({}));
@@ -20,7 +19,7 @@ import type { DrawnRun, Drawing, P } from "../src/modules/gutters/geometry";
 import { toMeasurement } from "../src/modules/gutters/geometry";
 import { partName, partQty } from "../src/modules/gutters/prices";
 import { choicesFor, readLenFormat } from "../src/modules/gutters/settings";
-import { blueprint, scaleBarIn } from "../src/modules/gutters/view/blueprint";
+import { blueprint } from "../src/modules/gutters/view/blueprint";
 import { drawingPdfHtml } from "../src/modules/gutters/view/drawingPdf";
 import { measureSpec } from "../src/modules/gutters/view/spec";
 import type { DocPrim } from "../src/features/docPages";
@@ -74,22 +73,15 @@ const texts = (items: DocPrim[]) => items.filter((p): p is Extract<DocPrim, { t:
 
 describe("the sheet follows the format", () => {
   for (const f of LEN_FORMATS) {
-    it(`${f}: the dimension lines and the scale bar are in it`, () => {
+    it(`${f}: the dimension lines are in it (no scale bar, #4333)`, () => {
       const tx = texts(blueprint(d, tFor("en"), { ...stamp, fmt: f }).items);
       expect(tx).toContain(fmtLen(ft(73) + 2, f));
       expect(tx).toContain(fmtLen(ft(15), f));
-      const bar = scaleBarIn(1, f);
-      expect(bar).toBeGreaterThan(0);
     });
   }
   it("a run's own old unit no longer changes the sheet", () => {
     const old: Drawing = { ...d, runs: d.runs.map((x) => ({ ...x, unit: "mm" as const })) };
     expect(texts(blueprint(old, tFor("en"), stamp).items)).toContain("73′ 2″");
-  });
-  it("metric formats: the scale bar is whole metres", () => {
-    const k = DP.scalePx / ((5000 / 25.4));
-    expect(scaleBarIn(k, "mm") * 25.4).toBeCloseTo(5000, 3);
-    expect(scaleBarIn(DP.scalePx / 1200, "ftin")).toBe(1200);
   });
 });
 

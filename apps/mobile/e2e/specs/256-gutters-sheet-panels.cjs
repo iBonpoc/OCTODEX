@@ -1,12 +1,12 @@
 /**
  * e2e 256 — a small contour next to a big one gets its own panel (#1091, founder 12.11: «всё сбито в кучу»). Every view.
  * A measurement of a 250′ 4″ gutter and a 34′ 5″ · 25′ 4″ · 13′ 5″ contour, put straight into the store:
- * - «Просмотр замера»: the sheet has two panels («Контур 1», «Контур 2»), each with its own scale, the numbers 1–4 once;
- * - «PDF бригаде»: the same sheet in the document — in the language of the app of the one who opens it (#3524; ru here): «Контур 1», «Контур 2»;
+ * - «Просмотр замера»: the drawing opened (folded since #4331), the sheet has two panels («Участок 1», «Участок 2» — #4333, #4327), no scale bar, the numbers 1–4 once;
+ * - «PDF бригаде»: the same sheet in the document — in the language of the app of the one who opens it (#3524; ru here): «Участок 1», «Участок 2»;
  * - a measurement of one house stays one sheet: no panel titles.
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { openView, stands, docsFor, enableGutters } = require("../gutters.cjs");
+const { openView, stands, docsFor, enableGutters, openDrawing } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -39,6 +39,7 @@ exports.run = async (h) => {
     await h.go(`/module/gutters/view?m=${encodeURIComponent(m)}`);
     await tid("view-screen").waitFor({ timeout: 8000 });
     await stands(tid("view-head"));
+    await openDrawing(p); // #4331: the drawing is folded to one line
   };
   const sheetText = () => tid("view-svg").innerText();
   const printed = async (id) => {
@@ -69,18 +70,18 @@ exports.run = async (h) => {
   };
 
   await view("e2e256-two");
-  await p.waitForFunction(() => /Контур 2/.test(document.querySelector('[data-testid="view-svg"]')?.textContent ?? ""), null, { timeout: 8000 });
+  await p.waitForFunction(() => /Участок 2/.test(document.querySelector('[data-testid="view-svg"]')?.textContent ?? ""), null, { timeout: 8000 });
   const s = await sheetText();
-  h.expect(/Контур 1/.test(s) && /Контур 2/.test(s), "two panels: " + s.slice(0, 80));
-  h.expect((s.match(/Масштаб/g) || []).length === 2, "each panel has its own scale");
+  h.expect(/Участок 1/.test(s) && /Участок 2/.test(s), "two panels: " + s.slice(0, 80));
+  h.expect(!/Масштаб|Контур/.test(s), "no scale bar, no «Контур» (#4333)"); // i18n-old: ok — checks the old words are gone
   for (const n of ["250′ 4″", "34′ 5″", "25′ 4″", "13′ 5″"]) h.expect(s.includes(n), `the length ${n}`);
   await h.shot("panels");
   const pdf = await printed("view-pdf-crew");
   // #3524: the crew's PDF in the language of this app (ru here)
-  h.expect(/Контур 1/.test(pdf) && /Контур 2/.test(pdf), "the crew's PDF has the two panels (in the app's language, #3524)");
-  h.expect(!/Contour \d/.test(pdf), "not in the company's document language (en)"); // i18n-old: ok — the company's words must be absent
+  h.expect(/Участок 1/.test(pdf) && /Участок 2/.test(pdf), "the crew's PDF has the two panels (in the app's language, #3524)");
+  h.expect(!/Section \d/.test(pdf), "not in the company's document language (en)"); // i18n-old: ok — the company's words must be absent
 
   await view("e2e256-one");
   const one = await sheetText();
-  h.expect(!/Контур/.test(one) && (one.match(/Масштаб/g) || []).length === 1, "one house — one sheet, no panels: " + one.slice(0, 60));
+  h.expect(!/Участок|Масштаб/.test(one), "one house — one sheet, no panels, no scale: " + one.slice(0, 60)); // i18n-old: ok — «Масштаб» must be absent
 };

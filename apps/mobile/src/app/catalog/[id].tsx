@@ -12,18 +12,22 @@ import { CatalogPicker, kindLabel } from "@/features/estimatePickers";
 import { attributesLine } from "@/features/catalogMatch";
 import { Labeled, MoneyField, PctField, QtyField } from "@/features/fields";
 import { Button, IconButton, ReadOnly, TextField, useReadOnly } from "@/ui/controls";
+import { ToggleRow } from "@/ui/toggleRow";
 import { SelectField } from "@/ui/selectField";
 import { usePersistentState } from "@/data/persist";
 import { UNITS } from "@/features/estimate/LineRow";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { StatusNote } from "@/ui/statusNote";
+import { Banner } from "@/ui/banner";
 import { Card, Divider, Empty, FieldGroup, ListRow, RowView, Screen } from "@/ui/surfaces";
 import { canSeeSuppliers, historyOf, pickSupplier, supplierOf, supplierTaxAsk, type SupplierTaxAsk as SupplierTaxAskData } from "@/features/suppliers";
 import { SupplierTaxAsk } from "@/features/SupplierTaxAsk";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { CostHistory, SupplierPicker } from "@/features/SupplierParts";
 import { canEditCatalog, seeCosts } from "@/features/access";
+import { companyMarkupBps } from "@/data/companyMarkup";
+import { MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
 
 const KINDS: CatalogKind[] = ["service", "labor", "material", "kit"];
 /** the id of the choice «Своя…» in the unit list (as on an estimate line) */
@@ -71,10 +75,16 @@ export default function CatalogItemScreen() {
   // a cost the phone does not have would overwrite the real price
   const noCosts = !seeCosts(store.db, store.role, store.mode);
   const isMat = countsFromCost(it, noCosts);
+  // #2437 Б (founder 13.12): a material's markup «как у компании (N %)» or «своя»; a new material starts «as the company»
+  const coBps = companyMarkupBps(store.db.company);
+  const coSet = store.db.company?.materialMarkupBps !== undefined;
+  const [fromCo, setFromCo] = useState(found ? !!found.markupFromCompany : true);
+  /** the item as the card counts it: «as the company» carries the company's number */
+  const shown: CatalogItem = isMat && fromCo ? { ...it, markupBps: coBps } : it;
   // by the stored item: switching the kind on this screen does not unlock its price (the store keeps the kind too)
   const locked = priceLocked(found ?? it, noCosts, store.db.catalog);
   const outerRo = useReadOnly();
-  const price = editPrice(it, store.db.catalog, noCosts);
+  const price = editPrice(shown, store.db.catalog, noCosts);
   const ok = editOk(it, noCosts);
   // spec 36: who sees suppliers picks one (the server reads none for sales and the tech)
   const supPick = canSeeSuppliers(store.role) && !store.db.suppliersLegacy;
@@ -88,9 +98,19 @@ export default function CatalogItemScreen() {
   }, [found?.id, noCosts]);
 
   const save = () => {
-    const clean = editClean(it, store.db.catalog, noCosts);
+    const prevCo = !!found?.markupFromCompany;
+    const co = isMat && fromCo;
+    // the flag is the server's (catalog_set_markup_from_company): the save carries it only when it stays on
+    const { markupFromCompany: _f, ...noFlag } = shown;
+    const clean = editClean(co && prevCo ? { ...noFlag, markupFromCompany: true } : noFlag, store.db.catalog, noCosts);
     if (!found) setLastKind(clean.kind);
-    toast.show(t("cat.saved", { name: clean.name }), store.saveCatalogItem(clean));
+    // «своя» from «как у компании»: off first (with the own number), then the save — the same number as the company's stays own
+    const off = isMat && prevCo && !co ? store.setItemMarkupFromCompany(clean.id, false, clean.markupBps ?? 0) : null;
+    const saved = store.saveCatalogItem(clean);
+    // «как у компании» on: after the save (a new item exists on the server first)
+    const on = co && !prevCo ? store.setItemMarkupFromCompany(clean.id, true) : null;
+    // one «Вернуть» for all of it (all or nothing, DS §15.2)
+    toast.show(t("cat.saved", { name: clean.name }), off || on ? store.undoTogether([off, saved, on]) : saved);
     back();
   };
   const remove = () => {
@@ -109,7 +129,7 @@ export default function CatalogItemScreen() {
     );
 
   return (
-    <Screen title={found ? t("cat.edit") : t("cat.new")} back={back}>
+    <Screen form title={found ? t("cat.edit") : t("cat.new")} back={back}>
       <FieldGroup>
         {/* «Тип ⌄» — a value of the form, a row with a menu (spec 56 §3 row 4), not a tab bar; who may not change the price of
             a material counted from its cost may not change its kind either (the server refuses it, #1971) */}
@@ -194,6 +214,29 @@ export default function CatalogItemScreen() {
               <TextField type="identifier" value={it.supplierSku ?? ""} onChangeText={(v) => set({ supplierSku: v })} placeholder={t("sup.sku")} />
             </View>
           ) : null}
+          {/* #2437 Б: whose markup — the company's (follows Настройки → Документы) or this material's own */}
+          <MarkupTitle title={t("cmk.card.title")} to="/company/documents" toLabel={t("cmk.help.toSettings")} testID="catalog-markup-help" />
+          <ToggleRow
+            testID="catalog-markup-co"
+            label={coSet ? t("cmk.card.company", { pct: markupPct(coBps) }) : t("cmk.card.companyUnset")}
+            caption={t("cmk.card.ownHint")}
+            value={fromCo}
+            onChange={(co) => {
+              // «своя» starts from the number in force, not from 0
+              if (!co && fromCo) set({ markupBps: coBps });
+              setFromCo(co);
+            }}
+          />
+          {/* the founder (#4343): the server's 15 % is a fallback, never a choice — said, with the way to set the company's own */}
+          {fromCo && !coSet ? (
+            <View testID="catalog-markup-unset" style={{ gap: space[2] }}>
+              <Banner
+                tone="warn"
+                title={t("cmk.card.unset", { pct: markupPct(coBps) })}
+                action={{ label: t("cmk.card.toSettings"), icon: "chevronRight", onPress: () => router.push("/company/documents") }}
+              />
+            </View>
+          ) : null}
           <RowView style={{ alignItems: "flex-end" }}>
             <Labeled label={t("cat.cost")}>
               <View testID="catalog-cost">
@@ -203,9 +246,13 @@ export default function CatalogItemScreen() {
             <Labeled label={t("cat.vendorTax")}>
               <PctField bps={it.vendorTaxBps ?? 0} maxBps={10000} onChange={(b) => set({ vendorTaxBps: b })} />
             </Labeled>
-            <Labeled label={t("cat.markup")}>
-              <PctField bps={it.markupBps ?? 0} onChange={(b) => set({ markupBps: b })} />
-            </Labeled>
+            {fromCo ? null : (
+              <Labeled label={t("cat.markup")}>
+                <View testID="catalog-markup-own">
+                  <PctField bps={it.markupBps ?? 0} onChange={(b) => set({ markupBps: b })} />
+                </View>
+              </Labeled>
+            )}
           </RowView>
           <T v="caption" tone="mut">
             {t("cat.costWithTax", { amount: money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0)) })}

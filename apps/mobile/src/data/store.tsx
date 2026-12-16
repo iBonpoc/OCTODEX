@@ -10,6 +10,8 @@ import { applyRefund, type RefundError } from "@/features/payments/refund";
 import { applyAdvance, type AdvanceError } from "@/features/payments/advance";
 import { applyCreditRefund, applyCreditToInvoice, creditApplyTargets, mayCredit, type CreditNoteError } from "@/features/payments/creditNote";
 import { autoApplyOrder } from "@octo/estimating-engine";
+import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
+import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
 import { motion } from "@octo/design-tokens";
@@ -63,6 +65,7 @@ import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
 import { markNotDuplicateDb, mergeCustomersDb } from "@/features/clientDuplicates";
 import { canRetry, keepPhotoLocal, keepReceiptLocal, markPhoto, markReceipt } from "./photoUpload";
 import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePersistentState } from "./persist";
+import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsewhere, sentOwed, withSendLock } from "./sendLock";
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backoffMs, classify, isAccessDenied, isModuleInactive, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
@@ -108,6 +111,7 @@ import {
   type EstimateApproval,
   type EstimateDoc,
   type Expense,
+  type Customer,
   type Lead,
   type LostReason,
   type Note,
@@ -152,6 +156,7 @@ import {
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
+import { withSignedOption } from "./signedOption";
 import { canAddItem, canAttachPhoto, canEditTemplates, canEditVisitItems, canEditVisitSettings, canRemoveItem, canReview, canSetRequired, canSkip, canTick, checklistFor, cleanTemplate, cleanText, itemKind, itemRequired, itemsFromTemplate, jobServices, moveItem, PHOTOS_PER_ITEM_MAX, photoStageOf, snapshotPhotoMins, templatesOfActiveModules, visitSettingsOf } from "@/features/checklist";
 
 /** every action's «Отменить» is a GuardedUndo (#1261): true — back, false — too late, undefined — nothing to take back */
@@ -227,6 +232,10 @@ function assertNormalized(label: string, next: DB, mode: "demo" | "cloud") {
 }
 export type Mode = "demo" | "cloud";
 export type Link = "ok" | "offline" | "server";
+/** #1112: where a lead's estimate goes (store.leadEstimatePlan) — the lead's client, or the prospect it would get */
+export type LeadEstimatePlan =
+  | { pending: false; customerId: ID; propertyId: ID }
+  | { pending: true; customerId: ID; propertyId: ID; customer: Customer; property: Property };
 export interface StuckOp {
   id: ID;
   kind: string;
@@ -366,6 +375,13 @@ interface StoreCtx {
   saveChecklistTemplate: (t: ChecklistTemplate, opts?: { ifNew?: boolean }) => GuardedUndo;
   /** the company's photo rules (owner, admin) */
   setVisitSettings: (patch: Partial<VisitSettings>) => Undo;
+  /** #2437: «the markup is the company's» for these materials (none given — every material with a cost and no markup) in
+   *  one step; `n` — how many changed (0 — nothing to do, a no-op undo). Who sees our costs. No button yet (the founder) */
+  applyCompanyMarkup: (ids?: ID[]) => { n: number; undo: Undo };
+  /** #2437 Б: the card's «как у компании / своя» of one material (`bps` — its own markup when `on` is false) */
+  setItemMarkupFromCompany: (id: ID, on: boolean, bps?: number) => Undo;
+  /** #2437: the company's markup on materials, bps (owner, admin); every item «as the company» follows */
+  setCompanyMaterialMarkup: (bps: number) => Undo;
   signVisit: (visitId: ID, path: string) => Undo;
   payVisit: (visitId: ID, method: PaymentMethod) => Undo;
   /** "I replied" (no call/SMS from the app): stops the reply timer */
@@ -387,6 +403,8 @@ interface StoreCtx {
   markReminded: (id: ID) => Undo;
   /** S20 (wave 8): «Напомнить» about an invoice — an outgoing SMS / email in the client's feed, linked to the invoice */
   remindInvoice: (invoiceId: ID, channel: "sms" | "email") => Undo;
+  /** #2802: «Напомнить» of a sent estimate went out by SMS / email — an event in the client's feed; «Без ответа» counts from it */
+  remindEstimate: (estimateId: ID, channel: "sms" | "email") => Undo;
   /** answer "wait" to "lost or wait?": ask again in N days */
   waitMore: (id: ID, days: number) => Undo;
   updateLead: (id: ID, patch: LeadPatch) => Undo;
@@ -518,7 +536,9 @@ interface StoreCtx {
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
   /** client + property for an estimate from a lead (creates a prospect card the first time) */
-  leadEstimateTarget: (leadId: ID) => { customerId: ID; propertyId: ID; undo: Undo } | null;
+  leadEstimateTarget: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }) => { customerId: ID; propertyId: ID; undo: Undo } | null;
+  /** #1112: where a lead's estimate goes, nothing written (the client is made at the save — leadEstimateTarget) */
+  leadEstimatePlan: (leadId: ID, want?: { customerId?: ID; propertyId?: ID }) => LeadEstimatePlan | null;
   /** #1138: may the person make a NEW estimate at this property (a tech: only where he works, as the server) */
   mayMakeEstimateAt: (propertyId: ID | undefined) => boolean;
   /** manual "make a client" with a reason (paper contract, verbal, paid…) */
@@ -802,10 +822,19 @@ export function StoreProvider({
   };
   // small and only on the phone until sent: written at once, not after 250 ms (rule 6 — a crash right after a change)
   // `strict`: what the phone has only here is never «started fresh» from a broken record — its copy is kept first (A-01)
-  const [queue, setQueue, queueReady, queueHealth] = usePersistentState<QueuedAction[]>("octo.queue.v1", [], { immediate: true, strict: true });
-  const [outbox, setOutbox, outboxReady, outboxHealth] = usePersistentState<OwnedItem[]>(OUTBOX_KEY, [], { immediate: true, strict: true });
+  // #4367: two windows of the web share them — merged by id; the outbox is sent by one window at a time (sendLock.ts)
+  const [queue, setQueue, queueReady, queueHealth] = usePersistentState<QueuedAction[]>("octo.queue.v1", [], { immediate: true, strict: true, shared: true });
+  const [outbox, setOutbox, outboxReady, outboxHealth, outboxTabs] = usePersistentState<OwnedItem[]>(OUTBOX_KEY, [], {
+    immediate: true,
+    strict: true,
+    // without the lock (an old Safari) both windows would send each other's ops: written whole as before
+    shared: hasSendLock(),
+    sync: (m) => (outboxRef.current = m(outboxRef.current)),
+    // an op sent or taken back in the other window never comes back by a try or an error noted here
+    changed: (b, m) => JSON.stringify((b as OwnedItem).op) !== JSON.stringify((m as OwnedItem).op),
+  });
   // money changes the server refused (docs/specs/23 §3): kept until «Понятно»
-  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true });
+  const [rejected, setRejected, rejectedReady, rejectedHealth] = usePersistentState<RejectedOp[]>(REJECTED_KEY, [], { immediate: true, strict: true, shared: true });
   // the device storage (A-01, A-02): a read that failed holds the app on «Повторить»; a refused write is shown
   const health = [dbHealth, roleHealth, queueHealth, outboxHealth, rejectedHealth];
   const notSavedOnDevice = health.some((h) => h.writeFailed);
@@ -1106,7 +1135,10 @@ export function StoreProvider({
     };
   }, [prepRound]);
   const flushing = useRef(false);
-  const flush = useCallback(async () => {
+  /** #4367: the op on its way to the server — from this window, or another window of the web that holds the lock */
+  const sendingNow = () => inFlight.current ?? sendingElsewhere();
+  /** one round of sending, under the lock across windows (#4367); what to do once the lock is let go — the reload */
+  const sendRound = useCallback(async (): Promise<(() => Promise<void>) | null | undefined> => {
     // the person and the company this send is for: chosen once, sent to the same, never to whoever is signed in by the
     // time an answer comes (review #240 №1); another person or company signs in meanwhile → the loop stops
     const w = whoRef.current;
@@ -1116,6 +1148,20 @@ export function StoreProvider({
     if (stale(gen)) return;
     const still = () => sameOwner(whoRef.current, w);
     flushing.current = true;
+    // #4367: another window may have sent or added ops since its last event came here — what the device holds first; a
+    // mark of a send left by a window closed mid-send goes (this window holds the lock: nobody else is sending)
+    markSending(null);
+    outboxTabs.pull();
+    // sent by a window whose outbox write the device refused (full): gone here too, never sent again (review of #4422 №1)
+    const owed = sentOwed();
+    if (owed.length && outboxRef.current.some((x) => owed.includes(x.id))) {
+      outboxRef.current = outboxRef.current.filter((x) => !owed.includes(x.id));
+      setOutbox(outboxRef.current);
+    }
+    /** sent in this round: owed in the mark if the outbox write is refused */
+    const sentNow: string[] = [];
+    /** the mark of the op on its way kept fresh while it goes (a photo on a slow network — review of #4422 №2) */
+    let unmark = () => {};
     let sentAny = false;
     let dropped = false;
     // an op that got the server's error that may be its own (500, a timeout) waits for its pause; the next op that does
@@ -1129,12 +1175,26 @@ export function StoreProvider({
         const item = nextToSend(outboxRef.current, w, held, Date.now());
         if (!item) break;
         inFlight.current = item.id;
+        // #4367: the other windows see it is on its way (no «Убрать», no «Отменить», no fold into it there); taken back
+        // there before the mark and already on the device — not sent («Убрать» writes at once; an «Отменить» written
+        // after its render may still cross the mark by milliseconds — as a tap on a send already under way)
+        unmark = keepMarked(item.id);
+        outboxTabs.pull();
+        if (!outboxRef.current.some((x) => x.id === item.id)) {
+          inFlight.current = null;
+          unmark();
+          markSending(null);
+          continue;
+        }
         setSendingId(item.id);
         try {
           // #1913: a group's price write of someone who does not see our costs (now — a role may have changed since it was
           // queued) never carries costs to the server
           const sent = await applyOp(sees() ? item.op : withoutGroupCosts(item.op), w.companyId, w.userId);
           inFlight.current = null;
+          unmark();
+          markSending(null);
+          sentNow.push(item.id);
           setSendingId(null);
           // the device was wiped while it was sent: the outbox is not this person's any more — never write it back
           if (stale(gen)) return;
@@ -1163,6 +1223,8 @@ export function StoreProvider({
           if (!still()) break;
         } catch (e) {
           inFlight.current = null;
+          unmark();
+          markSending(null);
           setSendingId(null);
           // a send that fails because the account is gone must not put the deleted person's op back (review #231)
           if (stale(gen)) return;
@@ -1344,12 +1406,26 @@ export function StoreProvider({
       }
     } finally {
       flushing.current = false;
+      unmark();
+      if (inFlight.current === null) markSending(null);
       sendWaitingPoints();
     }
+    // #4367: the ops sent here are off the device before the lock goes (the next window never sends them again); the
+    // device refused the write — they stay owed in the mark, the next window drops them (review of #4422 №1)
+    if (await outboxTabs.commit(outboxRef.current)) clearSent();
+    else noteSent([...owed, ...sentNow]);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
-    if ((sentAny && !pendingLive()) || dropped) await refresh();
-  }, [setOutbox, setRejected, refresh, sendWaitingPoints]);
+    if ((sentAny && !pendingLive()) || dropped) return refresh;
+  }, [setOutbox, setRejected, refresh, sendWaitingPoints, outboxTabs]);
+  // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
+  const flush = useCallback(async () => {
+    let reload: (() => Promise<void>) | null | undefined = null;
+    await withSendLock(async () => {
+      reload = await sendRound();
+    });
+    if (reload) await (reload as () => Promise<void>)();
+  }, [sendRound]);
 
   useEffect(() => {
     if (mode !== "cloud") return;
@@ -1420,7 +1496,7 @@ export function StoreProvider({
         // an upsert that cannot tell «new» by itself: what it makes is what was not on the phone before (outboxDeps)
         const made = madeOnQueue(op, prev);
         const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}) };
-        const at = coalesceAt(outboxRef.current, op, whoRef.current, inFlight.current);
+        const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
           replaced = outboxRef.current[at]!;
           keepTakenBack({ op: replaced.op }, {});
@@ -1455,7 +1531,7 @@ export function StoreProvider({
         if (oid && (deadOps.current.has(oid) || (live && deadOps.current.has(live)))) return "dead";
         // already on its way to the server or there (sent, being sent): taking it back on the phone only would be undone
         // by the next read — too late (the director's 4th review of #1244)
-        if (live && (inFlight.current === live || !outboxRef.current.some((x) => x.id === live))) return null;
+        if (live && (sendingNow() === live || !outboxRef.current.some((x) => x.id === live))) return null;
         // #1193 п.6: only this action's own changes go back — what came after it (another action, the server's copy) stays;
         // all or nothing: when a part of it was changed since, nothing is taken back and its op stays in the queue (the
         // toast says it is too late — never a half undo, the director's review of #1244 Б2)
@@ -1634,9 +1710,13 @@ export function StoreProvider({
   const discardOp = (id: ID): boolean => {
     const gone = new Set([id, ...dependentsOf(outboxRef.current, whoRef.current, id).map((o) => o.id)]);
     // one of them is on its way to the server: it would get there although the card says it will not (review #259 №5)
-    if (inFlight.current && gone.has(inFlight.current)) return false;
+    // — sent by this window or another (#4367)
+    const busy = sendingNow();
+    if (busy && gone.has(busy)) return false;
     outboxRef.current = outboxRef.current.filter((x) => !gone.has(x.id));
     setOutbox(outboxRef.current);
+    // #4367: on the device now, not after the render — the window that sends reads it right before each send
+    void outboxTabs.commit(outboxRef.current);
     gone.forEach((x) => opPause.current.delete(x));
     // the phone showed the change as done: the server's truth again
     void refresh();
@@ -1671,9 +1751,11 @@ export function StoreProvider({
   // like discardOp: refused while one of them is on its way to the server (it would get there although the card says no)
   const dropUnsentIn = (companyId: ID): boolean => {
     const gone = new Set(unsentInOf(outboxRef.current, auth.userId ?? null, companyId).map((o) => o.id));
-    if (inFlight.current && gone.has(inFlight.current)) return false;
+    const busy = sendingNow();
+    if (busy && gone.has(busy)) return false;
     outboxRef.current = withoutUnsentIn(outboxRef.current, auth.userId ?? null, companyId);
     setOutbox(outboxRef.current);
+    void outboxTabs.commit(outboxRef.current);
     gone.forEach((x) => opPause.current.delete(x));
     return true;
   };
@@ -1690,8 +1772,32 @@ export function StoreProvider({
     return mutate("lead.touch", (d) => leadTouchNext(d, id, t, ids), leadTouchOp(dbRef.current, id, t, ids));
   };
 
-  /** The lead's client and property; makes a prospect client + property the first time (S3). */
-  const leadTarget = (leadId: ID): { customerId: ID; propertyId: ID; undo: Undo } | null => {
+  /** #1112: the prospect client + property a lead's estimate would get — built, not written (the ids given keep a draft's) */
+  const leadProspect = (l: Lead, ids: { customerId: ID; contactId: ID; propertyId: ID }, d: DB) => ({
+    customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", people: clientPeopleFromLead(l, ids.contactId) } as Customer,
+    // #4369: the lead's state and ZIP go to the property (S3), as its «City, ST zip» line and its place
+    property: { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 } as Property,
+  });
+
+  /**
+   * #1112: where a lead's estimate goes, WITHOUT writing anything — the builder opens on it; the client is made only when
+   * the estimate is saved (leadTarget, one «Вернуть» for both). The lead has a client: its ids. None yet: the prospect
+   * it would get (`pending`), with the ids given (a draft's) or new ones.
+   */
+  const leadPlan = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }): LeadEstimatePlan | null => {
+    const d0 = dbRef.current;
+    const l = d0.leads.find((x) => x.id === leadId);
+    if (!l) return null;
+    if (l.customerId) {
+      const propertyId = leadEstimatePropertyId(d0, l);
+      if (propertyId) return { pending: false, customerId: l.customerId, propertyId };
+    }
+    const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
+    return { pending: true, customerId: ids.customerId, propertyId: ids.propertyId, ...leadProspect(l, ids, d0) };
+  };
+
+  /** The lead's client and property; makes a prospect client + property the first time (S3) — with the ids given (#1112: the builder's). */
+  const leadTarget = (leadId: ID, want?: { customerId?: ID; propertyId?: ID }): { customerId: ID; propertyId: ID; undo: Undo } | null => {
     const d0 = dbRef.current;
     const l = d0.leads.find((x) => x.id === leadId);
     if (!l) return null;
@@ -1699,18 +1805,21 @@ export function StoreProvider({
       const propertyId = leadEstimatePropertyId(d0, l);
       if (propertyId) return { customerId: l.customerId, propertyId, undo: NO_UNDO };
     }
-    const ids = { customerId: uid(), contactId: uid(), propertyId: uid() };
+    const ids = { customerId: want?.customerId ?? uid(), contactId: uid(), propertyId: want?.propertyId ?? uid() };
     const now = new Date().toISOString();
     const undo = mutate(
       "lead.prospect",
-      (d) => ({
-        ...d,
-        // the lead's people become the client's (S3; the server moves them the same way, app.move_lead_people)
-        customers: [...d.customers, { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", people: clientPeopleFromLead(l, ids.contactId) }],
-        properties: [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: l.city, stories: 1 }],
-        leads: d.leads.map((x) => (x.id === leadId ? { ...x, customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
-      }),
-      { k: "lead.prospect", leadId, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city },
+      (d) => {
+        const made = leadProspect(l, ids, d);
+        return {
+          ...d,
+          // the lead's people become the client's (S3; the server moves them the same way, app.move_lead_people)
+          customers: [...d.customers, made.customer],
+          properties: [...d.properties, made.property],
+          leads: d.leads.map((x) => (x.id === leadId ? { ...x, customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
+        };
+      },
+      { k: "lead.prospect", leadId, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip },
     );
     return { customerId: ids.customerId, propertyId: ids.propertyId, undo };
   };
@@ -2070,6 +2179,40 @@ export function StoreProvider({
           { k: "chk.template.save", template: clean, ...(opts?.ifNew ? { ifNew: true } : {}) },
         );
       },
+      applyCompanyMarkup: (ids) => {
+        const d0 = dbRef.current;
+        if (!sees(d0)) return { n: 0, undo: noop };
+        const want = ids ? new Set(ids) : null;
+        const todo = markupCandidates(d0.catalog).filter((it) => !want || want.has(it.id));
+        if (!todo.length) return { n: 0, undo: noop };
+        const bps = companyMarkupBps(d0.company);
+        const set = new Set(todo.map((it) => it.id));
+        const undo = mutate("catalog.markupFromCompany", (d) => ({ ...d, catalog: d.catalog.map((it) => (set.has(it.id) ? withCompanyMarkup(it, bps) : it)) }),
+          { k: "catalog.markupFromCompany", ids: [...set], on: true, markupBps: null, onlyWithoutMarkup: true });
+        return { n: set.size, undo };
+      },
+      setItemMarkupFromCompany: (id, on, bps) => {
+        const d0 = dbRef.current;
+        const it0 = d0.catalog.find((x) => x.id === id);
+        if (!sees(d0) || !it0 || it0.kind !== "material") return noop;
+        const own = on ? 0 : bps ?? it0.markupBps ?? 0;
+        if (!on && (!Number.isInteger(own) || own < 0 || own > CATALOG_MARKUP_MAX_BPS)) return noop;
+        if (on ? !!it0.markupFromCompany : !it0.markupFromCompany && (it0.markupBps ?? 0) === own) return noop;
+        const next = (it: CatalogItem): CatalogItem => {
+          if (on) return withCompanyMarkup(it, companyMarkupBps(dbRef.current.company));
+          const { markupFromCompany: _drop, ...rest } = it;
+          return { ...rest, markupBps: own, ...(it.costCents !== undefined ? { priceCents: catalogPrice(it.costCents, it.vendorTaxBps ?? 0, own) } : {}) };
+        };
+        return mutate("catalog.markupFromCompany", (d) => ({ ...d, catalog: d.catalog.map((it) => (it.id === id ? next(it) : it)) }),
+          { k: "catalog.markupFromCompany", ids: [id], on, markupBps: on ? null : own });
+      },
+      setCompanyMaterialMarkup: (bps) => {
+        const d0 = dbRef.current;
+        if (role !== "director" || !sees(d0) || !d0.company || !Number.isInteger(bps) || bps < 0 || bps > CATALOG_MARKUP_MAX_BPS) return noop;
+        if (companyMarkupBps(d0.company) === bps && d0.company.materialMarkupBps !== undefined) return noop;
+        return mutate("company.materialMarkup", (d) => (d.company ? { ...d, company: { ...d.company, materialMarkupBps: bps }, catalog: followCompanyMarkup(d.catalog, bps) } : d),
+          { k: "company.materialMarkup", bps });
+      },
       setVisitSettings: (patch) => {
         if (!canEditVisitSettings(role) || dbRef.current.checklistLegacy) return noop;
         const settings = visitSettingsOf({ visitSettings: { ...visitSettingsOf(dbRef.current.company), ...patch } });
@@ -2183,6 +2326,18 @@ export function StoreProvider({
           "invoice.remind",
           (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: { invoiceId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
           { k: "invoice.remind", activityId, customerId: inv.customerId, invoiceId, channel, at },
+        );
+      },
+      remindEstimate: (estimateId, channel) => {
+        const e = dbRef.current.estimates.find((x) => x.id === estimateId);
+        // only a sent one is reminded (a draft is sent, an answered one is not asked again); a tech never sends (#1113)
+        if (!e || e.status !== "sent" || role === "tech") return NO_UNDO;
+        const activityId = uid();
+        const at = new Date().toISOString();
+        return mutate(
+          "estimate.remind",
+          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: e.customerId, kind: channel, direction: "out", meta: { estimateId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
+          { k: "estimate.remind", activityId, customerId: e.customerId, estimateId, channel, at },
         );
       },
       waitMore: (id, days) => patchLead(id, { askAgainAt: new Date(Date.now() + days * 86_400_000).toISOString() }),
@@ -2931,7 +3086,7 @@ export function StoreProvider({
               : {};
             return { ...d, ...used, estimates: prev ? d.estimates.map((e) => (e.id === id ? next : e)) : [...d.estimates, next] };
           },
-          { k: "estimate.save", id, versionId, customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...(prev.approval ? { signedOptionId: prev.approval.optionId } : {}) } : {}) },
+          { k: "estimate.save", id, versionId, customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
       approveEstimate: (id, a) => {
@@ -2998,7 +3153,7 @@ export function StoreProvider({
       reopenEstimate: (id, reason) => {
         const e = dbRef.current.estimates.find((x) => x.id === id);
         if (!e || e.status !== "awaiting_countersign" || !canManageLink(dbRef.current, dbRef.current.me)) return NO_UNDO;
-        return mutate("estimate.reopen", (d) => reopened(d, id), { k: "estimate.reopen", id, reason: reason.trim(), ...(e.approval ? { signedOptionId: e.approval.optionId } : {}) });
+        return mutate("estimate.reopen", (d) => reopened(d, id), { k: "estimate.reopen", id, reason: reason.trim(), ...withSignedOption(e) });
       },
       revokeEstimateLink: (id) => {
         const e = dbRef.current.estimates.find((x) => x.id === id);
@@ -3010,7 +3165,8 @@ export function StoreProvider({
           k: "estimate.revoke", id,
         });
       },
-      leadEstimateTarget: (leadId) => leadTarget(leadId),
+      leadEstimateTarget: (leadId, want) => leadTarget(leadId, want),
+      leadEstimatePlan: (leadId, want) => leadPlan(leadId, want),
       // #1138: may the person make a new estimate at this property (a tech: where he works — estimates_insert); a module
       // asks before it writes anything for an estimate (review of #1169 Б1)
       mayMakeEstimateAt: (propertyId) => canMakeEstimateAt(dbRef.current, { role, mode, me: dbRef.current.me }, propertyId),
@@ -3028,12 +3184,12 @@ export function StoreProvider({
             customers: needCustomer
               ? [...d.customers, { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "active", people: clientPeopleFromLead(l, ids.contactId) }]
               : d.customers.map((c) => (c.id === ids.customerId ? { ...c, status: statusAfterManualWin(c.status) } : c)),
-            properties: needCustomer ? [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: l.city, stories: 1 }] : d.properties,
+            properties: needCustomer ? [...d.properties, { id: ids.propertyId, customerId: ids.customerId, address: l.address ?? "", city: cityLine({ city: l.city, state: l.state, zip: l.zip }), place: { city: l.city, state: l.state, zip: l.zip }, stories: 1 }] : d.properties,
             leads: d.leads.map((x) => (x.id === leadId ? { ...x, status: "won", wonVia: "manual", customerId: ids.customerId, propertyId: ids.propertyId, lastActivityAt: now } : x)),
             notes: [{ id: ids.noteId, subjectType: "customer", subjectId: ids.customerId, body: reasonText, visibility: "team", pinned: false, authorId: d.me, at: now }, ...d.notes],
           }),
           {
-            k: "lead.convert", leadId, needCustomer, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, note: reasonText,
+            k: "lead.convert", leadId, needCustomer, ...ids, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, address: l.address ?? "", city: l.city, state: l.state, zip: l.zip, note: reasonText,
           },
         );
       },
@@ -3219,7 +3375,8 @@ export function StoreProvider({
       saveCatalogItem: (it0) => {
         const prev = dbRef.current.catalog.find((x) => x.id === it0.id);
         // РС-10: the link, the barcode and the direction as the server will keep them (the phone and the server the same)
-        const it1 = cleanCardFields(cleanSupplierLink(cleanCatalogItem(it0)), prev, dbRef.current);
+        // #2437: another markup than the company's on an item «as the company» — its own from now on (the server's t14)
+        const it1 = ownMarkupOnSave(prev, cleanCardFields(cleanSupplierLink(cleanCatalogItem(it0)), prev, dbRef.current), companyMarkupBps(dbRef.current.company));
         // #1807 (53-0б-2): a material whose price the server counts from a cost this person does not see keeps its price and
         // its kind, from any caller (the server would keep its own; the phone must not show another one meanwhile)
         const locked = !sees() && prev?.kind === "material" && !!prev.priceFromCost;

@@ -54,12 +54,10 @@ describe("«?» — next to its words, with the way to where it is set (DS Б7)"
     expect(Object.keys(ru).some((k) => k === "common.whereToSet")).toBe(false);
     for (const f of files) expect(readFileSync(f, "utf8"), relative(ROOT, f)).not.toMatch(/<HelpButton[^>]*\bwhere=/);
   });
-  it("a «?» about a module's setting in Gutters says where it is set", () => {
+  it("#4331: the Gutters overview has no parts list and so none of its «?» (the founder 13.12: «Подробно — не понимаю»)", () => {
     const src = readFileSync(join(ROOT, "modules", "gutters", "view", "ViewScreen.tsx"), "utf8");
-    const groupHelp = src.match(/<HelpButton[^>]*view-parts-\$\{g\.key\}-help[^>]*>/)?.[0] ?? "";
-    expect(groupHelp).toMatch(/to=\{/);
-    // #2118: the parts' «?» leads where the parts are made and priced — «Цены и прайс»
-    const partsHelp = src.match(/<HelpButton[^>]*testID="view-parts-help"[^>]*>/)?.[0] ?? "";
-    expect(partsHelp).toMatch(/to=\{\{ href: "\/module\/gutters\/prices" \}\}/);
+    expect(src).not.toMatch(/view-parts-help|view-parts-\$\{g\.key\}-help/);
+    expect(src).toMatch(/testID="view-house"/);
   });
+
 });

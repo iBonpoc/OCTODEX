@@ -8,7 +8,8 @@ import { orderCostCents } from "@octo/estimating-engine";
 import type { PortalData } from "@/cloud/portal";
 import type { DB, PurchaseOrder } from "@/data/types";
 import { tFor, type DocLang } from "@/i18n/translate";
-import { docDay, docMoney, docPage, esc, type DocOpts } from "./docPdf";
+import { docCards, docNote, docTable, docTotals, type DocRow } from "./docBlocks";
+import { docDay, docMoney, docPage, type DocOpts } from "./docPdf";
 
 export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"], opts: DocOpts & { lang: DocLang }): string {
   const t = tFor(opts.lang);
@@ -23,25 +24,24 @@ export function poHtml(db: DB, o: PurchaseOrder, company: PortalData["company"],
     ...(job?.number ? [`${t("po.pdf.job")}: ${job.number}`] : []),
     ...(o.neededOn ? [`${t("po.pdf.needed")}: ${docDay(`${o.neededOn}T12:00:00Z`)}`] : []),
   ];
-  const rows = o.lines
-    .map(
-      (l) => `<tr><td>${esc(l.supplierSku ?? "")}</td><td>${esc(l.name)}${l.note ? `<div class="mut">${esc(l.note)}</div>` : ""}</td><td class="r">${esc(l.qty)}</td><td>${esc(l.unit)}</td>${
-        prices ? `<td class="r">${docMoney(l.costCents!)}</td><td class="r">${docMoney(orderCostCents([{ qty: l.qty, costCents: l.costCents! }]))}</td>` : ""
-      }</tr>`,
-    )
-    .join("");
+  // #4319 PR-5: the document's blocks (DS §19.2а) — the supplier and where it goes as cards, the lines as a table (quantity with its
+  // unit in one column), the total under it, the note; prices only as before (print_prices, every line has its cost)
+  const rows: DocRow[] = o.lines.map((l) => ({
+    cells: [l.supplierSku ?? "", l.name, [l.qty, l.unit].filter(Boolean).join(" "), ...(prices ? [docMoney(l.costCents!), docMoney(orderCostCents([{ qty: l.qty, costCents: l.costCents! }]))] : [])],
+    sub: l.note || undefined,
+    subAt: 1,
+  }));
   const total = prices ? orderCostCents(o.lines.map((l) => ({ qty: l.qty, costCents: l.costCents! }))) : undefined;
-  const body = `
-<p><b>${esc(t("po.pdf.to"))}:</b> ${to.map(esc).join("<br>")}${sup?.accountNumber ? `<br><b>${esc(t("po.pdf.account"))}:</b> ${esc(sup.accountNumber)}` : ""}</p>
-<p><b>${esc(o.fulfillment === "pickup" ? t("po.pdf.pickup") : t("po.pdf.deliver"))}${o.fulfillment === "pickup" ? "" : ":"}</b> ${o.fulfillment === "pickup" ? "" : esc(o.deliverTo ?? "")}</p>
-<table>
-<tr><th>${esc(t("po.pdf.sku"))}</th><th>${esc(t("po.pdf.item"))}</th><th class="r">${esc(t("po.pdf.qty"))}</th><th>${esc(t("po.pdf.unit"))}</th>${
-    prices ? `<th class="r">${esc(t("po.pdf.price"))}</th><th class="r">${esc(t("po.pdf.amount"))}</th>` : ""
-  }</tr>
-${rows}
-</table>
-${total !== undefined ? `<table class="sums"><tr class="tot"><td>${esc(t("po.pdf.total"))}</td><td class="r">${docMoney(total)}</td></tr></table>` : ""}
-${o.note ? `<div class="note"><b>${esc(t("po.pdf.note"))}:</b> ${esc(o.note)}</div>` : ""}`;
+  const body = [
+    docCards([
+      { label: t("po.pdf.to"), lines: [...to, sup?.accountNumber ? `${t("po.pdf.account")}: ${sup.accountNumber}` : undefined] },
+      // never an empty card: the supplier must see whether the order is picked up or delivered
+      o.fulfillment === "pickup" ? { label: t("po.pdf.pickup"), lines: [company.name || "—"] } : { label: t("po.pdf.deliver"), lines: [o.deliverTo || "—"] },
+    ]),
+    docTable({ head: [t("po.pdf.sku"), t("po.pdf.item"), `${t("po.pdf.qty")} / ${t("po.pdf.unit")}`, ...(prices ? [t("po.pdf.price"), t("po.pdf.amount")] : [])], rows, right: prices ? 3 : 1 }),
+    total !== undefined ? docTotals([{ label: t("po.pdf.total"), value: docMoney(total), kind: "tot" }]) : "",
+    docNote(t("po.pdf.note"), o.note),
+  ].join("\n");
   return docPage({
     title: t("po.pdf.title", { number }),
     meta,

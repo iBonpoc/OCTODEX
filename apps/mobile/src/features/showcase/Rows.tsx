@@ -23,6 +23,8 @@ import { SelectedCheck } from "@/ui/selectedCheck";
 import { Icon, Press, T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
 
 /** the samples of the estimate editor (DS §8.3–8.5, §8.10–8.13, Б13, §14.6): what is shown now, what comes with its component */
 const PLANNED: { id: string; title: DictKey; hint: DictKey }[] = [
@@ -226,7 +228,7 @@ function LiveDrag() {
 
 /** Estimate rows and lists (DS §8.3): the drag feel is live; the rest are named here and come with their components. */
 export function RowsSection() {
-  const { t } = useI18n();
+  const { t, day, moneyWhole } = useI18n();
   const s = SECTIONS.find((x) => x.id === "rows")!;
   const [last, setLast] = useState<string | null>(null);
   const feel = (id: "light" | "medium" | "selection", label: DictKey) => (
@@ -281,6 +283,19 @@ export function RowsSection() {
               <T v="caption">{t("c4045.ds.nestDeep")}</T>
             </Card>
           </Card>
+        </View>
+      </Card>
+      {/* DS §12.18 (#4317, founder 13.12: «крупно тип и номер»): a row of an object says what it is — its kind's icon, «Тип номер» the title */}
+      <Card>
+        <View testID="showcase-rows-objectRow" style={{ gap: space[2] }}>
+          <T v="heading">{t("row4317.ds.title")}</T>
+          <T v="caption" tone="mut">{t("row4317.ds.hint")}</T>
+          <ListGroup separate>
+            <GroupRow lead={{ icon: OBJECT_ICON.visit }} title={objectTitle("visit", t(OBJECT_WORD.visit), day(new Date().toISOString()))} subtitle={`${t("row4317.ds.sample")} · 1:30–3:30 PM · Alex`} status={{ status: "neutral", label: t("st.scheduled") }} />
+            <GroupRow lead={{ icon: OBJECT_ICON.job }} title={objectTitle("job", t(OBJECT_WORD.job), "JOB-0002")} subtitle={`${t("row4317.ds.sample")} · ${t("st.scheduled")}`} value={moneyWhole(68000)} />
+            <GroupRow lead={{ icon: OBJECT_ICON.estimate }} title={objectTitle("estimate", t(OBJECT_WORD.estimate), "EST-0004")} subtitle={t("row4317.ds.sample")} status={{ status: "ok", label: t(OBJECT_WORD.estimate) }} />
+            <GroupRow lead={{ icon: OBJECT_ICON.invoice }} title={objectTitle("invoice", t(OBJECT_WORD.invoice), "INV-0101")} subtitle={t("row4317.ds.sample")} value={moneyWhole(68000)} />
+          </ListGroup>
         </View>
       </Card>
       <TaxSample />

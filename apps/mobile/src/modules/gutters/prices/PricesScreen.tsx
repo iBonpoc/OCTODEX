@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { space } from "@octo/design-tokens";
+import { motion, space } from "@octo/design-tokens";
 import type { PartQty } from "@octo/estimating-engine";
 import { useStore } from "@/data/store";
 import type { CatalogItem } from "@/data/types";
@@ -25,7 +25,10 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { useToast, Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow, Screen } from "@/ui/surfaces";
-import { bindable, bindItem, findPriced, laborRows, materialRows, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
+import { priceRows } from "../priceRows";
+import { bindable, bindItem, findPriced, laborRows, makeItems, missingItems, partName, type PriceRow, priceFromOtherDegree } from "../prices";
+import { founderSwaps, PRICE_LIST_DAY } from "../founderPrices";
+import { formatDateUS } from "@/ui/inputFormat";
 import { withAfter } from "@/data/undo";
 import { QuickPriceSheet } from "@/features/QuickPriceSheet";
 import { quickSheetKey } from "@/features/quickPrice";
@@ -34,13 +37,13 @@ import { seeCosts } from "@/features/access";
 import { groupPriceOf, transitionGroups, transitionWrites } from "./groups";
 import { TransitionSheet } from "./TransitionSheet";
 import { SupplierGroups } from "./SupplierGroups";
-import { groupItems, groupOf, groupSupplier, readSuppliers, withItemSupplier } from "./suppliers";
-import { canSeeSuppliers, supplierOf } from "@/features/suppliers";
+import { madeSummary, madeText, sampleItems, samplesKept, supplierForParts, withSuppliers } from "./makeMissing";
+import { canSeeSuppliers } from "@/features/suppliers";
 
 const k = (s: string) => `mod.gutters.pr.${s}` as DictKey;
 export default function GutterPricesScreen() {
   const store = useStore();
-  const { t, money } = useI18n();
+  const { t, tn, money } = useI18n();
   const toast = useToast();
   const cm = store.db.company?.modules?.gutters;
   const raw = cm?.settings;
@@ -54,7 +57,8 @@ export default function GutterPricesScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company/modules/gutters"));
 
   const labor = useMemo(() => laborRows(), []);
-  const parts = useMemo(() => materialRows(raw), [raw]);
+  // #4373: the sample job's parts AND the parts of the company's drawn measurements
+  const parts = useMemo(() => priceRows(store.db, raw), [store.db.moduleData, raw]); // eslint-disable-line react-hooks/exhaustive-deps
   const [bindFor, setBindFor] = useState<PriceRow | null>(null);
   /** spec 53 §6.3 (53-1): the price of a found item in a sheet — two taps (a kit keeps the full editor) */
   const [quickId, setQuickId] = useState<string | null>(null);
@@ -67,32 +71,46 @@ export default function GutterPricesScreen() {
   /** the item's name in the app's language at the moment it is made: company data from then on (the owner renames it) */
   const nameOf = (p: PartQty): string => partName(t, p);
   // spec 51 §14 С4 (#3321): a new item takes the supplier its group has (the module's choice, else the one all its items have)
-  const supplierFor = useMemo(() => {
-    const chosen = readSuppliers(raw);
-    const items = groupItems(catalog);
-    return (p: PartQty) => {
-      const g = groupOf(p.section);
-      return g ? groupSupplier(items.get(g) ?? [], chosen[g]) : undefined;
-    };
-  }, [raw, catalog]);
+  const supplierFor = useMemo(() => supplierForParts(raw, catalog), [raw, catalog]);
   const missing = useMemo(() => missingItems(companyId, [...labor, ...parts], catalog, nameOf, supplierFor), [companyId, labor, parts, catalog, t, supplierFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** ids made from this page and not taken back: a second press before the page redraws makes nothing and never puts
    *  an empty «Отменить» in place of the first one's (review M7d №2, rule 5) */
   const made = useRef(new Set<string>());
+  /** #4364: the banner of the samples takes the place of «Создать» under the finger: its buttons come `toastArmMs` later (as the toast's
+   *  «Вернуть»), so the second tap of a double one opens no price */
+  const [armed, setArmed] = useState(true);
+  useEffect(() => {
+    if (armed) return;
+    const id = setTimeout(() => setArmed(true), motion.toastArmMs);
+    return () => clearTimeout(id);
+  }, [armed]);
   const make = (items: CatalogItem[]) => {
-    // С4: the supplier's link and name (its tax is not copied: the item's price as made); an archived or gone supplier — none
-    const fresh = items.filter((it) => !made.current.has(it.id)).map((it) => {
-      if (!it.supplierId) return it;
-      const s = supplierOf(store.db, it.supplierId);
-      const { supplierId: _gone, ...plain } = it;
-      return s?.active ? withItemSupplier(plain, s) : plain;
-    });
+    const fresh = withSuppliers(store.db, items.filter((it) => !made.current.has(it.id)));
     if (!fresh.length) return;
     fresh.forEach((it) => made.current.add(it.id));
-    const undo = store.saveCatalogItems(fresh, { onlyNew: true });
+    setArmed(false);
+    // #4376: the materials made take the company's markup (one «Вернуть» with the making)
+    const undo = makeItems(store, fresh);
     // too late (false): the items stay made — a second press must not make them again (#1244)
-    toast.show(store.online ? t(k("made"), { n: fresh.length }) : t("offline.queued"), withAfter(undo, () => fresh.forEach((it) => made.current.delete(it.id))));
+    // #4364: how many, which prices and where they are now — the banner that asked is gone (DS §13.2)
+    toast.show(madeText(t, madeSummary(fresh), "list", store.online), withAfter(undo, () => fresh.forEach((it) => made.current.delete(it.id))));
+  };
+  // #4364: the rows priced by a sample — «Назначить цены» opens the first one's price (the next press, the next one); «Всё верно» keeps
+  // them as they are (module settings `samplesOk`; a new sample asks again)
+  const samples = useMemo(() => {
+    const kept = samplesKept(raw);
+    const found = (p: PartQty) => (priceFromOtherDegree(catalog, p) ? undefined : findPriced(catalog, p).it);
+    return sampleItems([...labor, ...parts], found).filter((it) => !kept.has(it.id));
+  }, [labor, parts, catalog, raw]);
+  const setSample = () => {
+    const it = samples[0];
+    if (it) (it.kind === "kit" ? router.push(`/catalog/${it.id}`) : setQuickId(it.id));
+  };
+  const keepSamples = () => {
+    const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    const undo = store.saveModuleSettings("gutters", { ...base, samplesOk: [...new Set([...samplesKept(raw), ...samples.map((it) => it.id)])] });
+    if (undo) toast.show(store.online ? t(k("samplesOkDone")) : t("offline.queued"), undo);
   };
   // «Одна цена на все цвета» (#1913 PR3): the company's coloured items gathered into price groups once; done by who sees our costs
   const groups = useMemo(() => (active ? transitionGroups(catalog) : []), [active, catalog]);
@@ -118,6 +136,21 @@ export default function GutterPricesScreen() {
   useEffect(() => {
     grouping.current = false;
   }, [groups]);
+  // #4178: «Заменить образцы ценами прайса» — by who sees our costs (it writes them); one press, «Вернуть» takes all of it back (rule 5)
+  const swaps = useMemo(() => founderSwaps(catalog), [catalog]);
+  const swapping = useRef(false);
+  const swap = () => {
+    if (swapping.current || !swaps.n) return;
+    swapping.current = true;
+    const undos = [...(swaps.items.length ? [store.saveCatalogItems(swaps.items)] : []), ...swaps.groups.map((g) => store.saveGroupPrice(g.itemId, g.price))];
+    toast.show(store.online ? t("mod.gutters.prices.swapDone", { n: swaps.n }) : t("offline.queued"), withAfter(store.undoTogether(undos), () => { swapping.current = false; }));
+  };
+  // the page has redrawn with what was written: the next press is a new one
+  useEffect(() => {
+    swapping.current = false;
+  }, [swaps]);
+  /** «✕» (an info banner, §15.3): not now — remembered for this price list; a newer list asks again */
+  const hideSwap = () => store.saveModuleSettings("gutters", { ...(raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}), swapHidden: PRICE_LIST_DAY });
   const bind = (it: CatalogItem, row: PriceRow) => {
     setBindFor(null);
     const undo = store.saveCatalogItem(bindItem(it, row.part));
@@ -189,12 +222,26 @@ export default function GutterPricesScreen() {
           <Banner tone="info" testID="gpr-ro" title={t(k("askOffice"))} />
         ) : missing.length ? (
           // the most urgent first (DS §15.3, design review of #1913 PR3): parts with no item (warn) before «one price» (info)
-          <Banner tone="warn" testID="gpr-missing-n" title={t(k("missingN"), { n: missing.length })} hint={t(k("makeHint"))} action={{ label: t(k("makeAll")), onPress: () => make(missing) }} />
+          // #4364 (the founder 13.12: «Что значит нет в прайсе?»): the company's own prices, said so — what is wrong, what we make, the button
+          <Banner tone="warn" testID="gpr-missing-n" title={tn("mod.gutters.pr.noPrice", missing.length)} hint={t(k("makeHint"))} action={{ label: t(k("makeAll")), onPress: () => make(missing) }} />
+        ) : canGroup && swaps.n && raw?.swapHidden !== PRICE_LIST_DAY ? (
+          // #4178: the samples the founder's list prices — replaced in one go (cost from the list, the item's own markup kept)
+          <Banner tone="info" testID="gpr-swap" title={t("mod.gutters.prices.swapN", { n: swaps.n })} hint={[t("mod.gutters.prices.swapHint", { date: formatDateUS(PRICE_LIST_DAY.slice(5, 7) + PRICE_LIST_DAY.slice(8) + PRICE_LIST_DAY.slice(0, 4)) }), ...(swaps.kept ? [t("mod.gutters.prices.swapKept", { n: swaps.kept })] : [])].join(" ")} action={{ label: t("mod.gutters.prices.swapDo"), onPress: swap }} onClose={hideSwap} />
         ) : groups.length && !canGroup ? (
           // the transition is the owner's or the office's (it moves prices with our costs): the others are told who does it
           <Banner tone="info" testID="gpr-pg-ask" title={t("mod.gutters.pg.askOwner")} />
         ) : groups.length ? (
           <Banner tone="info" testID="gpr-pg" title={t("mod.gutters.pg.banner", { n: groups.length })} hint={t("mod.gutters.pg.bannerHint")} action={{ label: t("mod.gutters.pg.open"), onPress: () => setPgOpen(true) }} />
+        ) : samples.length ? (
+          // #4364: what «Создать» left to set — the sample prices (after the swap and the one price: both set sample prices themselves); the button opens the first one's price, right here (DS §13.2)
+          <Banner
+            tone="warn"
+            testID="gpr-samples"
+            title={tn("mod.gutters.pr.samples", samples.length)}
+            hint={tn("mod.gutters.pr.samplesHint", samples.length)}
+            action={armed ? { label: t(samples.length === 1 ? k("samplesSetOne") : k("samplesSet")), onPress: setSample } : undefined}
+            dismiss={armed ? { label: t("mod.gutters.check.ok"), onPress: keepSamples } : undefined}
+          />
         ) : (
           // everything is in the price list (#1873: sample prices carry no mark)
           <Banner tone="ok" testID="gpr-all-found" title={t(k("allFound"))} />

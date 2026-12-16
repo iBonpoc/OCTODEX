@@ -199,12 +199,12 @@ export type Op =
   | {
       k: "lead.prospect";
       leadId: string; customerId: string; contactId: string; propertyId: string;
-      name: string; phone: string; email?: string; sourceId: string; address: string; city: string;
+      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string;
     }
   | {
       k: "lead.convert";
       leadId: string; needCustomer: boolean; customerId: string; contactId: string; propertyId: string; noteId: string;
-      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; note: string;
+      name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string; note: string;
     }
   /** columns of public.leads already in DB names (mapped by the store) */
   | { k: "lead.update"; id: string; cols: Record<string, unknown> }
@@ -213,6 +213,7 @@ export type Op =
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
   | { k: "activity.call"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; outcome: CallOutcome; contactId?: string; durationMin?: number; note?: string }
   | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email"; at: string }
+  | { k: "estimate.remind"; activityId: string; customerId: string; estimateId: string; channel: "sms" | "email"; at: string }
   | { k: "lead.close"; leadId: string; status: "lost" | "declined"; reason: string; text?: string; activityId: string; from: string }
   | { k: "lead.reopen"; leadId: string; activityId: string; from: string }
   | { k: "lead.assign"; leadId: string; userId: string; activityId: string }
@@ -296,6 +297,11 @@ export type Op =
   /** fields (spec 53-0): the item's columns this save changed (catalogItemChange) — an item already on the server gets only
    *  these (PRD 04 §9, merge by field); none (a new item, an op queued by an older build) — the whole row */
   | { k: "catalog.save"; item: CatalogItem; onlyNew?: true; costs?: CatalogCostChange; costsSeen?: CatalogCostChange; fields?: string[] }
+  /** #2437: «the markup is the company's» on (or off, with the item's own markupBps; null — none) for these materials,
+   *  one step (catalog_set_markup_from_company) */
+  | { k: "catalog.markupFromCompany"; ids: string[]; on: boolean; markupBps: number | null; onlyWithoutMarkup?: true }
+  /** #2437: the company's markup on materials (company_cost_settings; owner / admin) — the server counts every item «as the company» again */
+  | { k: "company.materialMarkup"; bps: number }
   /** #1913 (the price-key spec, §4.6): one price for the whole price group of `itemId` (catalog_set_group_price).
    *  `expected*` — the item's values on the phone before the change: someone else changed them first → 40001
    *  row_version_conflict, nothing written. Costs only for who sees them (absent otherwise). `group` — its priceGroup, for
@@ -528,6 +534,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function sourceRef(companyId: string, op: { sourceId?: string; source?: string }): Promise<string> {
   const v = op.sourceId ?? op.source ?? "";
   if (UUID.test(v)) return v;
+  // #4368: no source chosen — none (null in the row), never «Website» or the first one guessed. An older build always sends one.
+  if (!v.trim()) return "";
   // every source of the company, page by page (they grow with imports and marketplaces; PostgREST gives ≤ 1000 at once)
   const rows = await pages<{ id: string; name: string }>(() => supabase.from("lead_sources").select("id, name").eq("company_id", companyId), [{ col: "id" }]).catch(
     (e: unknown) => {
@@ -742,6 +750,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     }
     case "chk.template.save":
       return run(supabase.from("checklist_templates").upsert(templateToDb(op.template, c), { onConflict: "id", ...(op.ifNew ? { ignoreDuplicates: true } : {}) }));
+    case "catalog.markupFromCompany":
+      return run(supabase.rpc("catalog_set_markup_from_company", { p_item_ids: op.ids, p_on: op.on, p_markup_bps: op.markupBps, p_only_without_markup: !!op.onlyWithoutMarkup }));
+    case "company.materialMarkup":
+      return run(supabase.from("company_cost_settings").upsert({ company_id: c, material_markup_bps: op.bps }, { onConflict: "company_id" }));
     case "company.visitSettings":
       return run(supabase.from("companies").update({ visit_settings: op.settings }).eq("id", c));
     case "visit.sign":
@@ -817,7 +829,7 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
       const src = await sourceRef(c, op);
       await run(
         ins("leads", {
-          id: op.id, company_id: c, source_id: src, contact_name: op.name, phone: op.phone,
+          id: op.id, company_id: c, source_id: src || null, contact_name: op.name, phone: op.phone,
           address_text: [op.address, op.city].filter(Boolean).join(", "), message: op.message,
           ...(op.cols ?? {}),
         }),
@@ -840,6 +852,10 @@ export async function applyOp(op: Op, companyId: string, userId: string): Promis
     case "invoice.remind":
       // S20 (wave 8): a reminder is an outgoing event in the client's feed, linked to the invoice by meta (no migration: check and RLS allow it)
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { invoiceId: op.invoiceId, reminder: "1" } }));
+    case "estimate.remind":
+      // #2802: «Напомнить» of a sent estimate — the same outgoing event in the client's feed, linked to the estimate by meta (no
+      // migration: the activities check and RLS take it as the invoice's); «Без ответа N дн» counts from it (features/estimateRemind.ts)
+      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { estimateId: op.estimateId, reminder: "1" } }));
     case "lead.close":
       await run(supabase.from("leads").update({ status: op.status, lost_reason: op.reason, lost_reason_text: op.text ?? null }).eq("id", op.leadId));
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "lead", subject_id: op.leadId, kind: "status", meta: { from: op.from, to: op.status, reason: op.reason } }));
@@ -1511,15 +1527,12 @@ export const withCostsSeen = (prev: CatalogItem | undefined, costs: CatalogCostC
 
 /**
  * #2478: «don't sign — change it» names the client's signature it takes off — the option the phone saw signed. The server
- * refuses for good when the client signed another one meanwhile (22023 + hint estimate_signed_meanwhile, T473). An op of an
- * older build (no option) and a server without the function yet (PGRST202): the old reopen_estimate (rule 16, step 1).
+ * refuses for good when the client signed another one meanwhile, or none is named (22023 + hint estimate_signed_meanwhile,
+ * T473): a card, never a quiet loss of a signature. #2656 (rule 16, step 2): the old reopen_estimate — any signature,
+ * unchecked — is closed for the app; an op of an older build without the option gets that refusal too.
  */
 async function reopenSigned(id: string, reason: string | null, signedOptionId: string | undefined) {
-  if (signedOptionId) {
-    const { error, status } = await supabase.rpc("reopen_signed_estimate", { p_estimate_id: id, p_reason: reason, p_signed_option_id: signedOptionId });
-    if (error?.code !== "PGRST202") return run(Promise.resolve({ error, status }));
-  }
-  const { error, status } = await supabase.rpc("reopen_estimate", { p_estimate_id: id, p_reason: reason });
+  const { error, status } = await supabase.rpc("reopen_signed_estimate", { p_estimate_id: id, p_reason: reason, p_signed_option_id: signedOptionId ?? null });
   return run(Promise.resolve({ error, status }));
 }
 
@@ -1600,15 +1613,16 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
       p_options: op.doc.options.length ? optionRows : [], p_lines: op.doc.options.length ? lineRows : [], p_costs: op.doc.options.length ? costRows : [],
     });
   // pages the server would refuse are left out, the estimate itself goes (spec 33 П24.7; trigger t07_doc_pages)
-  const sendable = withSendablePages(op.doc);
+  // #732: the key always goes — `[]` is «no pages on purpose», a doc without the key is an older build's (the server keeps
+  // the pages it had then)
+  const sendable = withPagesKey(withSendablePages(op.doc));
   const first = await saveTx(sendable);
   if (first.error?.code !== "PGRST202") {
     try {
       await run(Promise.resolve(first));
     } catch (e) {
-      if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || sendable.pages === undefined) throw e;
-      const { pages: _refused, ...bare } = op.doc;
-      await run(saveTx(bare));
+      if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || !sendable.pages.length) throw e;
+      await run(saveTx(withEmptyPages(op.doc)));
     }
   } else {
     await saveLegacy(op, c, versionId!, rows, taxOn, s);
@@ -1619,6 +1633,16 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string) 
     await run(supabase.from("estimates").update({ customer_id: op.customerId, property_id: op.propertyId }).eq("id", op.id).eq("status", "draft"));
   }
 }
+
+/**
+ * #732 (rule 16): a build before #727 does not know `pages` and saves a doc without the key — the server keeps the pages a
+ * newer phone put there (save_estimate_version, step 2 of #543/#732). So this build always names them: its own pages, or
+ * `[]` — removed on purpose (the last page taken off, or pages the server refused).
+ */
+export const withPagesKey = <D extends { pages?: unknown }>(doc: D): D & { pages: NonNullable<D["pages"]> | [] } =>
+  ({ ...doc, pages: doc.pages ?? [] }) as D & { pages: NonNullable<D["pages"]> | [] };
+/** the estimate without its pages: the key stays, empty (not «an older build's doc») */
+const withEmptyPages = <D extends { pages?: unknown }>(doc: D): D & { pages: [] } => ({ ...doc, pages: [] });
 
 /** the separate requests of a save (a server before #1220's public.save_estimate_version) — as they were */
 async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, versionId: string, rows: ReturnType<typeof versionRows>, taxOn: boolean, s: Extract<Op, { k: "estimate.save" }>["doc"]["settings"]) {
@@ -1640,13 +1664,12 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
     );
   // pages the server would refuse are left out, the estimate itself goes (spec 33 П24.7; trigger t07_doc_pages). The
   // server measures its own text (a number as it keeps it): when it still says no to the pages, the estimate goes without them.
-  const sendable = withSendablePages(op.doc);
+  const sendable = withPagesKey(withSendablePages(op.doc));
   try {
     await saveVersion(sendable);
   } catch (e) {
-    if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || sendable.pages === undefined) throw e;
-    const { pages: _refused, ...bare } = op.doc;
-    await saveVersion(bare);
+    if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || !sendable.pages.length) throw e;
+    await saveVersion(withEmptyPages(op.doc));
   }
   await run(supabase.from("estimates").update({ title: op.title, current_version_id: versionId }).eq("id", op.id));
 
@@ -1696,14 +1719,16 @@ async function saveLegacy(op: Extract<Op, { k: "estimate.save" }>, c: string, ve
 /** Customer + primary contact + property (lead → prospect / client). */
 async function createCustomer(
   c: string,
-  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string },
+  op: { customerId: string; contactId: string; propertyId: string; name: string; phone: string; email?: string; sourceId: string; address: string; city: string; state?: string; zip?: string },
   status: "prospect" | "active",
 ) {
   const src = await sourceRef(c, op);
   await run(ins("customers", { id: op.customerId, company_id: c, display_name: op.name, lead_source_id: src || null, status }));
   await run(ins("contacts", { id: op.contactId, company_id: c, customer_id: op.customerId, name: op.name, phone: op.phone, email: op.email ?? null, is_primary: true }));
   await run(supabase.from("customers").update({ primary_contact_id: op.contactId }).eq("id", op.customerId));
-  await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: op.address || op.city || "—", address_city: op.city || "—", stories: 1 }));
+  // #4369: the lead's state and ZIP (S3); an older queued op without them keeps the column's default
+  const place = { ...(op.state?.trim() ? { address_state: op.state.trim().toUpperCase() } : {}), ...(op.zip?.trim() ? { address_zip: op.zip.trim() } : {}) };
+  await run(ins("properties", { id: op.propertyId, company_id: c, customer_id: op.customerId, address_line1: op.address || op.city || "—", address_city: op.city || "—", ...place, stories: 1 }));
 }
 
 /** wave 7б-2: a location point goes straight away, never through the offline queue — an old point is worthless, and the

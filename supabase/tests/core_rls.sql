@@ -1954,14 +1954,15 @@ begin
                  'on site: the client signature records whose device it was');
   perform tst.ok((select count(*) from public.estimate_approvals where estimate_id = e) = 1, 'one client signature');
   perform tst.ok((select (selection ->> 'total')::bigint from public.estimate_approvals where estimate_id = e) = 15000, 'the server set the total');
-  perform public.reopen_estimate(e, 'client asked for a gate');
+  perform public.reopen_signed_estimate(e, 'client asked for a gate', o);   -- #2656: the old reopen_estimate is closed for the app
   perform tst.ok((select status from public.estimates where id = e) = 'draft', 'don''t sign — change it: back to draft');
   perform tst.ok((select count(*) from public.estimate_approvals where estimate_id = e) = 1, 'the client signature stays in history');
   perform tst.ok((select body from public.activities where subject_id = e and meta ->> 'action' = 'reopened') = 'client asked for a gate', 'the reason is in the history');
 end $$;
 :as_tech_a
 do $$ begin
-  perform tst.fails($q$select public.reopen_estimate('0e1a0000-0000-0000-0000-000000000023')$q$, 'tech cannot reopen');
+  perform tst.fails_like($q$select public.reopen_signed_estimate('0e1a0000-0000-0000-0000-000000000023', null, gen_random_uuid())$q$,
+                        'only the director or the office%', 'tech cannot reopen (the role, before the option)');
   perform tst.ok(tst.cnt($q$select 1 from public.member_signatures where user_id <> 'a0000000-0000-0000-0000-000000000003'$q$) = 0, 'tech does not see other people''s signatures');
 end $$;
 :as_owner_a
@@ -1971,7 +1972,7 @@ end $$;
 reset role; reset request.jwt.claim.sub; set role anon;
 do $$ begin
   perform tst.fails($q$select public.sign_estimate_on_site(gen_random_uuid(), 'X', 'M0 0')$q$, 'anon cannot sign on site');
-  perform tst.fails($q$select public.reopen_estimate(gen_random_uuid())$q$, 'anon cannot reopen');
+  perform tst.fails($q$select public.reopen_signed_estimate(gen_random_uuid(), null, gen_random_uuid())$q$, 'anon cannot reopen');
 end $$;
 -- a company signature needs the client's on the sent version (an "awaiting" without it is refused)
 :as_super
@@ -3494,10 +3495,16 @@ insert into public.activities (id, company_id, subject_type, subject_id, kind, d
   ('a4500000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000002',
    '{"invoiceId": "14500000-0000-4000-8000-000000000001", "reminder": "1"}');
 select tst.ok(tst.cnt($q$select 1 from public.activities where subject_id = 'c4500000-0000-4000-8000-000000000001' and meta ->> 'reminder' = '1'$q$) = 1, 'the office logs a reminder');
+-- #2802: «Напомнить» of a sent estimate — the same event, linked to the estimate by meta (op estimate.remind; no migration)
+insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, actor_id, meta) values
+  ('a4500000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'email', 'out', 'a0000000-0000-0000-0000-000000000002',
+   '{"estimateId": "e4500000-0000-4000-8000-000000000001", "reminder": "1"}');
+select tst.ok(tst.cnt($q$select 1 from public.activities where meta ->> 'estimateId' = 'e4500000-0000-4000-8000-000000000001' and meta ->> 'reminder' = '1'$q$) = 1, 'the office logs an estimate reminder');
 -- the tech: not his payments, no reminders
 :as_tech_a
 select tst.ok(tst.cnt($q$select 1 from public.payments where invoice_id = '14500000-0000-4000-8000-000000000001'$q$) = 0, 'the tech does not read payments he did not take');
 select tst.fails($q$insert into public.activities (company_id, subject_type, subject_id, kind, direction, actor_id, meta) values ('ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000003', '{"invoiceId": "14500000-0000-4000-8000-000000000001", "reminder": "1"}')$q$, 'the tech does not send reminders');
+select tst.fails($q$insert into public.activities (company_id, subject_type, subject_id, kind, direction, actor_id, meta) values ('ca000000-0000-0000-0000-000000000000', 'customer', 'c4500000-0000-4000-8000-000000000001', 'sms', 'out', 'a0000000-0000-0000-0000-000000000003', '{"estimateId": "e4500000-0000-4000-8000-000000000001", "reminder": "1"}')$q$, 'the tech does not log estimate reminders');
 -- another company
 :as_owner_b
 select tst.ok(tst.cnt($q$select 1 from public.payments where company_id = 'ca000000-0000-0000-0000-000000000000'$q$) = 0, 'another company does not read our payments');
@@ -4077,11 +4084,11 @@ begin
                         'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
                         'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
-                        'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_variant(uuid,text,text,jsonb)',
+                        'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
                         'portal_accept(text,uuid,uuid[],text,text,boolean,text,uuid,uuid,uuid)', 'portal_estimate(text)',
                         'portal_pay_simulated(text,uuid)', 'record_estimate_deposit(uuid,uuid,text)',
                         'record_visit_payment(uuid,uuid,uuid,text,date,bigint)', 'refund_record(uuid,bigint,text,text,text)',
-                        'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_estimate(uuid,text)', 'reopen_signed_estimate(uuid,text,uuid)',
+                        'register_push_device(text,text,text,text)', 'reissue_estimate_link(uuid)', 'report_client_errors(jsonb)', 'reopen_signed_estimate(uuid,text,uuid)',
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
                         'save_customer_people(uuid,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)',
                         'save_lead_people(uuid,jsonb)', 'send_estimate(uuid,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
@@ -15097,7 +15104,7 @@ select tst.fails(format($q$select public.countersign_estimate(%L, 'M1 1 L2 2')$q
 :as_super
 select tst.ok((select status = 'awaiting_countersign' from public.estimates where id = split_part(current_setting('tst.t217'), ',', 1)::uuid),
               'T217 the estimate still waits for the company');
--- a waiting client signature is not dropped by a quiet «draft» from the app (reopen_estimate is the way)
+-- a waiting client signature is not dropped by a quiet «draft» from the app (reopen_signed_estimate is the way)
 :as_sales_a
 select tst.fails(format($q$update public.estimates set status = 'draft' where id = %L$q$, split_part(current_setting('tst.t217'), ',', 1)),
                  'T217 the app does not turn a signed estimate back into a draft');
@@ -23221,5 +23228,478 @@ select tst.ok((public.credit_note_apply(:'t616m_cn', tst.co_id('622', 'b1'), 200
 reset role;
 rollback;
 \echo 'T616 the credit note''s job, a closed company ok'
+
+
+-- T623–T626 (#2656, rule 16 step 2 of #2478): the old reopen_estimate — any client signature, unchecked — is closed for
+-- the app (owner, office, tech; anon had none); service_role keeps it. The way left is reopen_signed_estimate with the
+-- option the phone saw signed — right after a signature on the phone that is the version's first option (the app's
+-- signedOption.ts: sign_estimate_on_site signs `order by position` first). Red before 20261118030000.
+begin;
+:as_owner_a
+do $$
+declare e uuid; v uuid; o1 uuid; o2 uuid;
+begin
+  insert into public.estimates (company_id, customer_id, property_id, title) values
+    ('ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T623 on site') returning id into e;
+  insert into public.estimate_versions (company_id, estimate_id, version_no) values ('ca000000-0000-0000-0000-000000000000', e, 1) returning id into v;
+  update public.estimates set current_version_id = v where id = e;
+  -- the second option is inserted first: the server picks by position, not by insertion
+  insert into public.estimate_options (company_id, version_id, name, position) values ('ca000000-0000-0000-0000-000000000000', v, 'Second', 1) returning id into o2;
+  insert into public.estimate_options (company_id, version_id, name, position) values ('ca000000-0000-0000-0000-000000000000', v, 'First', 0) returning id into o1;
+  insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values
+    ('ca000000-0000-0000-0000-000000000000', o1, 'labor', 'Work', 1, 30000), ('ca000000-0000-0000-0000-000000000000', o2, 'labor', 'Work+', 1, 35000);
+  perform public.send_estimate(e);
+  perform tst.ok(public.sign_estimate_on_site(e, 'T623 Client', 'M0 0 L2 2') = 'awaiting_countersign', 'T623 fixture: signed on site');
+  perform set_config('tst.t623', concat_ws(',', e, o1, o2), false);
+end $$;
+:as_super
+select tst.ok((select option_id::text from public.estimate_approvals where estimate_id = split_part(current_setting('tst.t623'), ',', 1)::uuid
+                 and party = 'customer') = split_part(current_setting('tst.t623'), ',', 2),
+              'T623 on site the server signs the first option by position (what the phone names before the read-back)');
+select tst.ok(not has_function_privilege('authenticated', 'public.reopen_estimate(uuid,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'public.reopen_estimate(uuid,text)', 'EXECUTE'),
+              'T624 authenticated and anon do not run reopen_estimate');
+select tst.ok(has_function_privilege('authenticated', 'public.reopen_signed_estimate(uuid,text,uuid)', 'EXECUTE'),
+              'T624 … reopen_signed_estimate stays the app''s way');
+select tst.ok(has_function_privilege('service_role', 'public.reopen_estimate(uuid,text)', 'EXECUTE'), 'T624 … service_role keeps reopen_estimate (no drop, rule 16)');
+:as_owner_a
+select tst.fails_like(format($q$select public.reopen_estimate(%L, 'x')$q$, split_part(current_setting('tst.t623'), ',', 1)),
+                      'permission denied%', 'T625 the owner: the old door is closed');
+:as_office_a
+select tst.fails_like(format($q$select public.reopen_estimate(%L, 'x')$q$, split_part(current_setting('tst.t623'), ',', 1)),
+                      'permission denied%', 'T625 the office: the old door is closed');
+:as_super
+select tst.ok((select status from public.estimates where id = split_part(current_setting('tst.t623'), ',', 1)::uuid) = 'awaiting_countersign',
+              'T625 the client signature stays');
+:as_office_a
+select public.reopen_signed_estimate(split_part(current_setting('tst.t623'), ',', 1)::uuid, 'T626 gate', split_part(current_setting('tst.t623'), ',', 2)::uuid);
+:as_super
+select tst.ok((select status from public.estimates where id = split_part(current_setting('tst.t623'), ',', 1)::uuid) = 'draft',
+              'T626 the first option named: «don''t sign — change it» works');
+rollback;
+\echo 'T623-T626 reopen_estimate closed for the app ok'
+
+-- T631–T638 (#543 + #732, migration 20261118040000): a cost the office cleared never comes back; an older build's save
+-- (calc_inputs without the key `pages`) keeps the pages a newer phone attached. Red before the migration: T633, T634,
+-- T636, T638.
+begin;
+:as_super
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('e6310000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T631 sent');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, calc_inputs) values
+  ('f6310000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e6310000-0000-4000-8000-000000000001', 1,
+   '{"options": [], "pages": [{"id": "m:1", "title": "Drawing", "w": 10, "h": 10, "items": [{"t": "l", "x1": 0, "y1": 0, "x2": 1, "y2": 1}]}]}'),
+  ('f6310000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e6310000-0000-4000-8000-000000000001', 2, null);
+insert into public.estimate_options (id, company_id, version_id, name) values
+  ('a6310000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'f6310000-0000-4000-8000-000000000001', 'A');
+insert into public.estimate_line_items (id, company_id, option_id, name, quantity, unit, unit_price_cents) values
+  ('b6310000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'a6310000-0000-4000-8000-0000000000a1', 'Gutter', 10, 'ft', 1200);
+insert into public.estimate_line_costs (line_item_id, company_id, unit_cost_cents) values
+  ('b6310000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 400);
+select tst.server($q$update public.estimate_versions set locked_at = now() where id = 'f6310000-0000-4000-8000-000000000001'$q$);
+update public.estimates set current_version_id = 'f6310000-0000-4000-8000-000000000002' where id = 'e6310000-0000-4000-8000-000000000001';
+-- the save of version 2: the lines (b2 copied from the sent b1 when p_from), the costs, the document
+create function tst.t631_save(p_lines text, p_costs jsonb default '[]', p_doc jsonb default '{"options": []}') returns void language sql as $$
+  select public.save_estimate_version('e6310000-0000-4000-8000-000000000001', 'f6310000-0000-4000-8000-000000000002', 'T631',
+    jsonb_build_object('calc_inputs', p_doc, 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'),
+    '[{"id": "a6310000-0000-4000-8000-0000000000a2", "name": "A", "position": 0}]'::jsonb,
+    (select coalesce(jsonb_agg(jsonb_build_object('id', 'b6310000-0000-4000-8000-0000000000' || x, 'option_id', 'a6310000-0000-4000-8000-0000000000a2',
+                                                  'position', 0, 'line_group', 'labor', 'name', 'Gutter', 'quantity', '12', 'unit', 'ft', 'unit_price_cents', 1300)
+                               || case when x = 'b2' then jsonb_build_object('copied_from_line_id', 'b6310000-0000-4000-8000-0000000000b1') else '{}' end), '[]')
+       from unnest(string_to_array(p_lines, ',')) x),
+    p_costs)
+$$;
+grant execute on function tst.t631_save(text, jsonb, jsonb) to authenticated;
+create function tst.t631_cost(p_line text) returns bigint language sql security definer set search_path = '' as $$
+  select unit_cost_cents from public.estimate_line_costs where line_item_id = ('b6310000-0000-4000-8000-0000000000' || p_line)::uuid
+$$;
+-- #543 (a): sales without view_costs edits the sent estimate — the new line copies the sent line's cost (as T110)
+:as_sales_a
+select tst.t631_save('b2');
+:as_super
+select tst.ok(tst.t631_cost('b2') = 400, 'T631 the first save of the new version copies the sent line''s cost');
+-- the office clears it
+:as_office_a
+select tst.t631_save('b2', '[]');
+:as_super
+select tst.ok(tst.t631_cost('b2') is null, 'T632 the office cleared the cost');
+-- the same save of sales goes again (a lost answer, the queue): the cleared cost does not come back
+:as_sales_a
+select tst.t631_save('b2');
+:as_super
+select tst.ok(tst.t631_cost('b2') is null, 'T633 #543 a repeat of the copying save does not bring the cleared cost back');
+-- #543 (b): the office gives b3 a cost; sales' save leaves b3 out (kept aside, t35); the office's save has b3 again
+-- without a cost (cleared on its phone) — the kept cost does not come back over it
+:as_office_a
+select tst.t631_save('b2,b3', '[{"line_item_id": "b6310000-0000-4000-8000-0000000000b3", "unit_cost_cents": 500}]');
+:as_sales_a
+select tst.t631_save('b2');
+:as_office_a
+select tst.t631_save('b2,b3', '[]');
+:as_super
+select tst.ok(tst.t631_cost('b3') is null, 'T634 #543 the office''s save restores no cost it cleared (t95)');
+select tst.ok(not exists (select 1 from public.estimate_line_costs_kept where line_item_id = 'b6310000-0000-4000-8000-0000000000b3'),
+              'T634 … and the kept row is gone');
+-- … while sales' save of its own draft keeps the office's cost as before (T106)
+:as_office_a
+select tst.t631_save('b2,b3', '[{"line_item_id": "b6310000-0000-4000-8000-0000000000b3", "unit_cost_cents": 500}]');
+:as_sales_a
+select tst.t631_save('b2,b3');
+:as_super
+select tst.ok(tst.t631_cost('b3') = 500, 'T635 sales'' save still keeps the office''s cost (t35 / t95)');
+-- the flag lives only for the lines of the office's call: a bare insert after it (an office build's separate requests,
+-- (T106, review №1) restores the kept cost as before
+:as_sales_a
+select tst.t631_save('b2');
+:as_office_a
+select tst.t631_save('b2', '[{"line_item_id": "b6310000-0000-4000-8000-0000000000b2", "unit_cost_cents": 400}]');
+:as_sales_a
+select tst.t631_save('b2,b3');
+delete from public.estimate_line_items where id = 'b6310000-0000-4000-8000-0000000000b3';
+:as_office_a
+insert into public.estimate_line_items (id, company_id, option_id, name, quantity, unit, unit_price_cents) values
+  ('b6310000-0000-4000-8000-0000000000b3', 'ca000000-0000-0000-0000-000000000000', 'a6310000-0000-4000-8000-0000000000a2', 'Gutter', 12, 'ft', 1300);
+:as_super
+select tst.ok(tst.t631_cost('b3') = 500, 'T635 a bare insert after the office''s call: the kept cost comes back (the flag was reset)');
+-- a repeat of sales' save when nothing was cleared: the copied cost stays, its exact value too
+update public.estimate_line_costs set unit_cost_millicents = 400250 where line_item_id = 'b6310000-0000-4000-8000-0000000000b2';
+:as_sales_a
+select tst.t631_save('b2');
+:as_super
+select tst.ok((select unit_cost_millicents = 400250 and unit_cost_cents = 400 from public.estimate_line_costs where line_item_id = 'b6310000-0000-4000-8000-0000000000b2'),
+              'T635 sales'' repeat when nothing was cleared: the cost stays, to the thousandth of a cent');
+rollback;
+begin;
+:as_super
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('e6360000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', 'T636 pages');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, calc_inputs) values
+  ('f6360000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'e6360000-0000-4000-8000-000000000001', 1,
+   '{"options": [], "pages": [{"id": "m:1", "title": "Drawing", "w": 10, "h": 10, "items": []}]}'),
+  ('f6360000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'e6360000-0000-4000-8000-000000000001', 2, null);
+select tst.server($q$update public.estimate_versions set locked_at = now() where id = 'f6360000-0000-4000-8000-000000000001'$q$);
+update public.estimates set current_version_id = 'f6360000-0000-4000-8000-000000000002' where id = 'e6360000-0000-4000-8000-000000000001';
+create function tst.t636_save(p_doc jsonb) returns void language sql as $$
+  select public.save_estimate_version('e6360000-0000-4000-8000-000000000001', 'f6360000-0000-4000-8000-000000000002', 'T636',
+    jsonb_build_object('calc_inputs', p_doc, 'engine_version', 't', 'tax_enabled', false, 'tax_mode', 'added_on_top'), '[]', '[]', '[]')
+$$;
+grant execute on function tst.t636_save(jsonb) to authenticated;
+create function tst.t636_pages() returns jsonb language sql security definer set search_path = '' as $$
+  select calc_inputs -> 'pages' from public.estimate_versions where id = 'f6360000-0000-4000-8000-000000000002'
+$$;
+:as_office_a
+select tst.t636_save('{"options": [], "note": "old build"}');
+:as_super
+select tst.ok(tst.t636_pages() ->> 0 is not null and tst.t636_pages() -> 0 ->> 'id' = 'm:1',
+              'T636 #732 a new version saved by an older build (no key) takes the pages of the previous version');
+-- the next save of the older build: the pages it had stay
+:as_office_a
+select tst.t636_save('{"options": [], "note": "old build again"}');
+:as_super
+select tst.ok(tst.t636_pages() -> 0 ->> 'id' = 'm:1' and (select calc_inputs ->> 'note' from public.estimate_versions where id = 'f6360000-0000-4000-8000-000000000002') = 'old build again',
+              'T637 an older build''s next save keeps the pages, its own change goes');
+-- a build that knows pages: [] — removed on purpose; its own pages — as sent
+:as_office_a
+select tst.t636_save('{"options": [], "pages": []}');
+:as_super
+select tst.ok(tst.t636_pages() = '[]', 'T638 `pages: []` — removed on purpose, nothing brought back');
+:as_office_a
+select tst.t636_save('{"options": []}');
+:as_super
+select tst.ok(coalesce(jsonb_array_length(tst.t636_pages()), 0) = 0, 'T638 … and a later save without the key brings nothing back (nothing from version 1)');
+-- the pages again, then an older build of sales (no costs) saves: kept for it too
+:as_office_a
+select tst.t636_save('{"options": [], "pages": [{"id": "m:3", "title": "Drawing", "w": 10, "h": 10, "items": []}]}');
+:as_sales_a
+select tst.t636_save('{"options": [], "note": "sales old build"}');
+:as_super
+select tst.ok(tst.t636_pages() -> 0 ->> 'id' = 'm:3', 'T638 an older build of sales keeps the pages too');
+-- a person's save only: the server's own write is as written
+select tst.server($q$update public.estimate_versions set calc_inputs = '{"options": [], "pages": [{"id": "m:2", "title": "D", "w": 1, "h": 1, "items": []}]}' where id = 'f6360000-0000-4000-8000-000000000002'$q$);
+select tst.server($q$update public.estimate_versions set calc_inputs = '{"options": []}' where id = 'f6360000-0000-4000-8000-000000000002'$q$);
+select tst.ok(tst.t636_pages() is null, 'T638 a write without a person (migration, service role): as written');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_doc_pages_keep()', 'EXECUTE')
+          and not has_function_privilege('anon', 'app.tg_doc_pages_keep()', 'EXECUTE'), 'T638 rule 18: the trigger function is nobody''s to call');
+rollback;
+\echo 'T631-T638 a cleared cost stays cleared; an older build keeps the pages ok'
+-- T650–T665 (#2437 А, К1): the company's markup on bought materials (default 15 %), «as the company» per item. Red before
+-- 20261118050000 (no company_cost_settings, no markup_from_company, no catalog_set_markup_from_company).
+begin;
+:as_office_a
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents) values
+  ('26500000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T650 coil', 'ft', 0),
+  ('26500000-0000-4000-8000-0000000000c2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T650 own', 'ft', 0),
+  ('26500000-0000-4000-8000-0000000000c3', 'ca000000-0000-0000-0000-000000000000', 'labor', 'T650 labor', 'hr', 5000),
+  ('26500000-0000-4000-8000-0000000000c4', 'ca000000-0000-0000-0000-000000000000', 'material', 'T650 no cost yet', 'ea', 700);
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps) values
+  ('26500000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0),
+  ('26500000-0000-4000-8000-0000000000c2', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 1000);
+-- T650: no row — the founder's 15 %; an old row and an old build stay «own»
+:as_super
+select tst.ok(app.company_material_markup_bps('ca000000-0000-0000-0000-000000000000') = 1500, 'T650 no settings row: the company''s markup is 15 %');
+select tst.ok(not (select markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c1'),
+  'T650 a cost row written as before is «own markup» (default false)');
+select tst.ok(not has_function_privilege('authenticated', 'app.company_material_markup_bps(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'app.tg_markup_from_company()', 'execute')
+          and not has_function_privilege('authenticated', 'app.tg_company_markup_follow()', 'execute')
+          and not has_function_privilege('anon', 'public.catalog_set_markup_from_company(uuid[], boolean, int, boolean)', 'execute')
+          and has_function_privilege('authenticated', 'public.catalog_set_markup_from_company(uuid[], boolean, int, boolean)', 'execute'),
+  'T650 rule 18: only the RPC is the app''s, the inner functions nobody''s');
+-- T651: «as the company» on two materials and a labor item: the materials get 15 %, the labor is never touched
+:as_office_a
+select tst.ok(public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c1', '26500000-0000-4000-8000-0000000000c3', '26500000-0000-4000-8000-0000000000c4']::uuid[], true) = 2,
+  'T651 two materials changed, the labor item not counted');
+select tst.ok((select markup_bps = 1500 and markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c1')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c1') = 1150,
+  'T651 $10.00 at the company''s 15 % = $11.50, counted by the server');
+select tst.ok(exists (select 1 from public.catalog_price_history where item_id = '26500000-0000-4000-8000-0000000000c1' and markup_bps = 1500 and prev_markup_bps = 0),
+  'T651 the markup''s history has 0 → 15 % (a row that was there: the flag''s own write names markup_bps)');
+select tst.ok(not exists (select 1 from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c3')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c3') = 5000,
+  'T651 labor: no markup, no cost row, its price as it was');
+select tst.ok((select markup_from_company and unit_cost_cents is null from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c4')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c4') = 700,
+  'T651 a material without a cost: flagged, its hand price stays until it has a cost');
+update public.catalog_item_costs set unit_cost_cents = 2000, vendor_tax_bps = 0 where item_id = '26500000-0000-4000-8000-0000000000c4';
+select tst.ok((select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c4') = 2300,
+  'T651 …its cost set: $20.00 + 15 % = $23.00');
+-- T652: the owner changes the company's number: every item «as the company» follows, with its history; «own» does not
+:as_owner_a
+insert into public.company_cost_settings (company_id, material_markup_bps) values ('ca000000-0000-0000-0000-000000000000', 2000);
+select tst.ok((select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c1') = 1200
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c4') = 2400,
+  'T652 the company''s 20 %: $12.00 and $24.00');
+select tst.ok((select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c2') = 1100,
+  'T652 an item with its own 10 % keeps $11.00');
+select tst.ok(exists (select 1 from public.catalog_price_history where item_id = '26500000-0000-4000-8000-0000000000c1' and unit_price_cents = 1200 and prev_unit_price_cents = 1150)
+          and exists (select 1 from public.catalog_price_history where item_id = '26500000-0000-4000-8000-0000000000c1' and markup_bps = 2000 and prev_markup_bps = 1500),
+  'T652 the price history has the change ($11.50 → $12.00, 15 % → 20 %)');
+update public.company_cost_settings set material_markup_bps = 1500 where company_id = 'ca000000-0000-0000-0000-000000000000';
+select tst.ok((select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c1') = 1150, 'T652 back to 15 %: $11.50');
+-- T653: an estimate line already typed keeps its price (the catalog moves, the line does not)
+:as_super
+select tst.ok(not exists (select 1 from pg_trigger t join pg_class c on c.oid = t.tgrelid
+                           where c.relname in ('estimate_line_items', 'estimate_versions') and t.tgfoid = 'app.tg_company_markup_follow()'::regprocedure),
+  'T653 the follow trigger is on company_cost_settings only — no estimate line is counted again');
+-- T654: an old build edits the markup on the card (the flag kept, another number): «own» from now on
+:as_office_a
+update public.catalog_items set markup_bps = 3000 where id = '26500000-0000-4000-8000-0000000000c1';
+select tst.ok((select markup_bps = 3000 and not markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c1')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c1') = 1300,
+  'T654 an old build''s own 30 %: the flag off, $13.00');
+-- T655: an old build's echo of the same number keeps «as the company»
+select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c1']::uuid[], true);
+update public.catalog_items set markup_bps = 1500, unit_cost_cents = 1000, vendor_tax_bps = 0 where id = '26500000-0000-4000-8000-0000000000c1';
+select tst.ok((select markup_bps = 1500 and markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c1'),
+  'T655 an echo of the company''s number keeps the item «as the company»');
+-- T656: the flag is the server's: the app does not write it directly; the server turning it on with any number — the company's wins
+select tst.fails_like($q$update public.catalog_item_costs set markup_from_company = true where item_id = '26500000-0000-4000-8000-0000000000c2'$q$,
+  'permission denied%', 'T656 the app does not write the flag past the RPC');
+:as_super
+update public.catalog_item_costs set markup_from_company = true, markup_bps = 9000 where item_id = '26500000-0000-4000-8000-0000000000c2';
+:as_office_a
+select tst.ok((select markup_bps = 1500 and markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c2')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c2') = 1150,
+  'T656 the flag turned on with 90 % sent: the company''s 15 % (the client never picks the number)');
+-- T657: off with an own number (the undo of «apply to N»: back to none)
+select tst.ok(public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], false, null) = 1, 'T657 one item changed');
+select tst.ok((select markup_bps is null and not markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c2')
+          and (select unit_price_cents from public.catalog_items where id = '26500000-0000-4000-8000-0000000000c2') = 1000,
+  'T657 off, back to no markup: $10.00');
+select tst.ok(public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], false, null) = 0,
+  'T657 the same call again changes nothing (a retried queue)');
+-- T657б: «apply to N» queued offline does not put 15 % over a markup someone set meanwhile
+update public.catalog_item_costs set markup_bps = 2500 where item_id = '26500000-0000-4000-8000-0000000000c2';
+select tst.ok(public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], true, null, true) = 0,
+  'T657 «only without a markup»: an item with its own 25 % is skipped');
+select tst.ok((select markup_bps = 2500 and not markup_from_company from public.catalog_item_costs where item_id = '26500000-0000-4000-8000-0000000000c2'),
+  'T657 …its 25 % stays');
+-- T658: who does not see our costs: no number, no flag
+:as_sales_a
+select tst.ok((select count(*) from public.company_cost_settings) = 0, 'T658 sales do not read the company''s markup');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], true)$q$,
+  'our costs are not this person%', 'T658 sales do not turn «as the company» on');
+select tst.fails_like($q$insert into public.company_cost_settings (company_id, material_markup_bps) values ('ca000000-0000-0000-0000-000000000000', 0) on conflict (company_id) do update set material_markup_bps = 0$q$,
+  '%row-level security%', 'T658 sales do not change the company''s markup');
+:as_tech_a
+select tst.ok((select count(*) from public.company_cost_settings) = 0, 'T659 a tech does not read it');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], true)$q$,
+  'catalog item not found', 'T659 a tech: no such item');
+-- T660: another company's items and number — not found / not visible
+:as_owner_b
+select tst.ok((select count(*) from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 0, 'T660 another company does not read it');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], true)$q$,
+  'catalog item not found', 'T660 another company''s item: not found');
+update public.company_cost_settings set material_markup_bps = 0 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_super
+select tst.ok((select material_markup_bps from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 1500, 'T660 …nor changes its number');
+-- T661: a mix of two companies in one call: refused, nothing locked or written
+:as_office_a
+:as_super
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents)
+select '26500000-0000-4000-8000-0000000000d1', c.id, 'material', 'T661 other', 'ea', 100 from public.companies c
+ where c.id <> 'ca000000-0000-0000-0000-000000000000' order by c.id limit 1;
+:as_office_a
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2', '26500000-0000-4000-8000-0000000000d1']::uuid[], true)$q$,
+  'catalog item not found', 'T661 items of two companies: refused');
+-- T662: the input's bounds
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array[]::uuid[], true)$q$, 'items: 1 to 5000 ids', 'T662 no ids');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array[null]::uuid[], true)$q$, 'items: 1 to 5000 ids', 'T662 a null id');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], null)$q$, 'on: true or false', 'T662 no on / off');
+select tst.fails_like($q$select public.catalog_set_markup_from_company(array['26500000-0000-4000-8000-0000000000c2']::uuid[], false, -1)$q$, 'markup: 0 to 100000 bps', 'T662 a negative markup');
+-- T663: an office member (sees costs, not owner / admin) reads the number, does not change it
+:as_super
+update public.memberships set role = 'office' where user_id = 'a0000000-0000-0000-0000-000000000002' and company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_office_a
+select tst.ok((select material_markup_bps from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 1500, 'T663 the office reads the number');
+update public.company_cost_settings set material_markup_bps = 0 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_super
+select tst.ok((select material_markup_bps from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 1500,
+  'T663 …but the office''s update changes nothing (owner / admin only)');
+-- T664: the number's bounds; a new table with company_id cannot move to another company
+:as_owner_a
+select tst.fails_like($q$update public.company_cost_settings set material_markup_bps = 100001 where company_id = 'ca000000-0000-0000-0000-000000000000'$q$,
+  '%company_cost_settings_material_markup_bps_check%', 'T664 at most 1000 %');
+:as_super
+select tst.ok(exists (select 1 from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relname = 'company_cost_settings' and t.tgname = 't11_company_id_immutable'),
+  'T664 t11 keeps the row in its company');
+-- T665: the new table is under FORCE RLS (a definer without BYPASSRLS still goes through the policies)
+select tst.ok((select relforcerowsecurity from pg_class where relname = 'company_cost_settings'), 'T665 FORCE RLS on the new table');
+rollback;
+\echo 'T650-T665 the company''s markup ok'
+
+-- T666–T675 (#4353, К1): an old build's stale card with an EARLIER company number keeps the item «as the company». T666 red
+-- before 20261118060000 (t14 dropped the flag: the item became «own 15 %»).
+begin;
+:as_office_a
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents) values
+  ('26660000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T666 coil', 'ft', 0),
+  ('26660000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T666 hanger', 'ea', 0);
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps) values
+  ('26660000-0000-4000-8000-0000000000e1', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0),
+  ('26660000-0000-4000-8000-0000000000e2', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0);
+select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000e1', '26660000-0000-4000-8000-0000000000e2']::uuid[], true);
+-- the owner changes the number 15 % → 18 %: both follow
+:as_owner_a
+insert into public.company_cost_settings (company_id, material_markup_bps) values ('ca000000-0000-0000-0000-000000000000', 1800);
+-- T666: the old build's card queued at 15 % arrives now: an echo — «as the company» stays, at 18 %
+:as_office_a
+update public.catalog_item_costs set unit_cost_cents = 1000, vendor_tax_bps = 0, markup_bps = 1500 where item_id = '26660000-0000-4000-8000-0000000000e1';
+select tst.ok((select markup_from_company and markup_bps = 1800 from public.catalog_item_costs where item_id = '26660000-0000-4000-8000-0000000000e1')
+          and (select unit_price_cents from public.catalog_items where id = '26660000-0000-4000-8000-0000000000e1') = 1180,
+  'T666 a stale card with the earlier 15 %: still «as the company», $11.80 at 18 %');
+-- T667: another number is still the writer's own markup
+update public.catalog_item_costs set markup_bps = 3000 where item_id = '26660000-0000-4000-8000-0000000000e2';
+select tst.ok((select not markup_from_company and markup_bps = 3000 from public.catalog_item_costs where item_id = '26660000-0000-4000-8000-0000000000e2')
+          and (select unit_price_cents from public.catalog_items where id = '26660000-0000-4000-8000-0000000000e2') = 1300,
+  'T667 an own 30 % (never a company number): «own», $13.00');
+-- T668: the first row remembers the default; each change puts the old number first, once, never the new one
+:as_super
+select tst.ok((select previous_bps = array[1500] from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T668 a first row of 18 %: the earlier number is the default 15 %');
+:as_owner_a
+update public.company_cost_settings set material_markup_bps = 2000 where company_id = 'ca000000-0000-0000-0000-000000000000';
+update public.company_cost_settings set material_markup_bps = 1800 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_super
+select tst.ok((select previous_bps = array[2000, 1500] from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T668 15 → 18 → 20 → 18 %: earlier {20, 15}, newest first, the current one not in it');
+-- T669: an update that keeps the number keeps the list
+:as_owner_a
+update public.company_cost_settings set material_markup_bps = 1800 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_super
+select tst.ok((select previous_bps = array[2000, 1500] from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T669 the same number again: the list as it was');
+-- T670: at most 10 earlier numbers
+:as_owner_a
+do $$ begin for i in 1..12 loop
+  update public.company_cost_settings set material_markup_bps = 3000 + i * 100 where company_id = 'ca000000-0000-0000-0000-000000000000';
+end loop; end $$;
+:as_super
+select tst.ok((select cardinality(previous_bps) = 10 and previous_bps[1] = 4100 from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T670 twelve changes: the 10 newest earlier numbers are kept');
+-- past t13 (it keeps the list on an update without a number change): the table's own check
+set local session_replication_role = replica;
+select tst.fails_like($q$update public.company_cost_settings set previous_bps = array[1,2,3,4,5,6,7,8,9,10,11] where company_id = 'ca000000-0000-0000-0000-000000000000'$q$,
+  '%company_cost_settings_previous_bps_check%', 'T670 the table holds no more than 10');
+set local session_replication_role = origin;
+-- T671: the list is the server's: the app writes neither it nor a first row with it
+:as_owner_a
+select tst.fails_like($q$update public.company_cost_settings set previous_bps = array[2500] where company_id = 'ca000000-0000-0000-0000-000000000000'$q$,
+  'permission denied%', 'T671 the owner does not write the earlier numbers');
+:as_owner_b
+select tst.fails_like($q$insert into public.company_cost_settings (company_id, material_markup_bps, previous_bps) values ('cb000000-0000-0000-0000-000000000000', 1500, array[2500])$q$,
+  'permission denied%', 'T671 …nor sends them with a first row');
+-- T672: who does not see our costs does not read them; another company does not either
+:as_sales_a
+select tst.ok((select count(*) from public.company_cost_settings) = 0, 'T672 sales do not read the earlier numbers');
+:as_owner_b
+select tst.ok((select count(*) from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000') = 0, 'T672 another company does not read them');
+-- T673: a price group's spread is never an echo — the new build's «own 15 %» on one item of a group (company 18 %, earlier
+-- 15 %): its neighbour «as the company» takes the same 15 %, own, one price for the group (code review of #4353)
+:as_office_a
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
+  ('26660000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T673 elbow A', 'ea', 0, '{"priceGroup": "T673"}'),
+  ('26660000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 'material', 'T673 elbow B', 'ea', 0, '{"priceGroup": "T673"}');
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps) values
+  ('26660000-0000-4000-8000-0000000000f1', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0),
+  ('26660000-0000-4000-8000-0000000000f2', 'ca000000-0000-0000-0000-000000000000', 1000, 0, 0);
+:as_owner_a
+-- 15 % then 18 %: 15 % is the newest earlier number (T670 pushed it out of the list)
+update public.company_cost_settings set material_markup_bps = 1500 where company_id = 'ca000000-0000-0000-0000-000000000000';
+update public.company_cost_settings set material_markup_bps = 1800 where company_id = 'ca000000-0000-0000-0000-000000000000';
+:as_office_a
+select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000f1', '26660000-0000-4000-8000-0000000000f2']::uuid[], true);
+:as_super
+select tst.ok((select previous_bps[1] = 1500 from public.company_cost_settings where company_id = 'ca000000-0000-0000-0000-000000000000'),
+  'T673 (the case set up: 15 % is an earlier number)');
+:as_office_a
+select public.catalog_set_markup_from_company(array['26660000-0000-4000-8000-0000000000f1']::uuid[], false, 1500);
+select tst.ok((select not markup_from_company and markup_bps = 1500 from public.catalog_item_costs where item_id = '26660000-0000-4000-8000-0000000000f2')
+          and (select count(distinct unit_price_cents) = 1 and min(unit_price_cents) = 1150 from public.catalog_items
+                where id in ('26660000-0000-4000-8000-0000000000f1', '26660000-0000-4000-8000-0000000000f2')),
+  'T673 the group spreads «own 15 %»: the neighbour is own 15 % too, both $11.50 — never left «as the company» at 18 %');
+-- T674: a first row at the default remembers nothing (nothing earlier than 15 %)
+:as_owner_b
+insert into public.company_cost_settings (company_id, material_markup_bps) values ('cb000000-0000-0000-0000-000000000000', 1500);
+:as_super
+select tst.ok((select previous_bps = '{}' from public.company_cost_settings where company_id = 'cb000000-0000-0000-0000-000000000000'),
+  'T674 a first row of 15 %: no earlier numbers');
+-- T675: rule 18 — the new functions are nobody's
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_company_markup_previous()', 'execute')
+          and not has_function_privilege('anon', 'app.tg_company_markup_previous()', 'execute')
+          and not has_function_privilege('authenticated', 'app.company_markup_previous(uuid)', 'execute')
+          and not has_function_privilege('anon', 'app.company_markup_previous(uuid)', 'execute')
+          and not has_column_privilege('authenticated', 'public.company_cost_settings', 'previous_bps', 'update')
+          and not has_column_privilege('authenticated', 'public.company_cost_settings', 'previous_bps', 'insert'),
+  'T675 rule 18: the trigger and the reader are the server''s, the column is not the app''s to write');
+rollback;
+\echo 'T666-T675 an earlier company number is an echo ok'
+
+-- ---- #4368: a lead without a source (20261118070000) -------------------------------------------------------------------
+begin;
+-- T680: the office saves a lead with no source (the app no longer guesses one)
+:as_office_a
+insert into public.leads (id, company_id, source_id, contact_name, phone) values
+  ('26800000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', null, 'T680 no source', '+13235554368');
+:as_super
+select tst.ok((select source_id is null from public.leads where id = '26800000-0000-4000-8000-000000000001'),
+  'T680 a lead is saved without a source');
+-- T681: the source is given later — the company's own one is taken
+:as_office_a
+update public.leads set source_id = '1a000000-0000-0000-0000-000000000001' where id = '26800000-0000-4000-8000-000000000001';
+:as_super
+select tst.ok((select source_id = '1a000000-0000-0000-0000-000000000001' from public.leads where id = '26800000-0000-4000-8000-000000000001'),
+  'T681 «Указать» later: the source is set');
+-- T682: another company's source is still refused (the foreign key stays)
+:as_office_a
+select tst.fails($$update public.leads set source_id = '1b000000-0000-0000-0000-000000000001' where id = '26800000-0000-4000-8000-000000000001'$$,
+  'T682 another company''s source is refused');
+-- T683: company B does not see A's lead without a source (RLS as for any lead)
+:as_owner_b
+select tst.ok(tst.cnt($$select 1 from public.leads where id = '26800000-0000-4000-8000-000000000001'$$) = 0,
+  'T683 the lead without a source is not another company''s to see');
+:as_super
+rollback;
+\echo 'T680-T683 a lead without a source ok'
 
 \echo 'ALL TESTS PASSED'

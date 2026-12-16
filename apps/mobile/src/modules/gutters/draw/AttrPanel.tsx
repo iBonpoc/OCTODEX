@@ -34,6 +34,7 @@ import { readOwnDsSize, readOwnRunSize } from "../canvas/ownSize";
 import { ColumnLength } from "./LengthBody";
 import { DENOM, fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import { storyOf } from "../canvas/scene";
+import { FACADES, facadeKey, isFacade, type Facade } from "./facade";
 import { dsLengthLine } from "../canvas/dsLength";
 import { resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
 import { ELBOW_ANGLES, offsetRest, offsetRow, offsetsPatch, offsetStylesOf, rectElbowAngle, rectElbowPatch, roundElbow, roundElbowPatch, roundElbowRest, type OffsetStyle } from "../canvas/fittingRows";
@@ -62,6 +63,22 @@ function Choice<K extends string>({ label, testID, items, value, onChange, offer
   const { t } = useI18n();
   const off = (it: PickerItem<K>) => (offered && !it.top && !offered.includes(it.key) ? { ...it, label: `${it.label} · ${t(k("notOffered"))}` } : it);
   return <SelectField labelAbove list={list} label={label} testID={testID} items={items.map(off)} value={value} onChange={onChange} />;
+}
+
+/**
+ * #4419: the side of the house this gutter hangs on — the sheet names its part by it (draw/facade.ts). «Не указана» first, a word
+ * (DS §9б.5); one gutter only — a contour often turns a corner of the house (design + crm review #4419). Saved at once, as the storey.
+ */
+function FacadePick({ a, set }: { a: RunAttrs; set: (p: Partial<RunAttrs>) => void }) {
+  const { t } = useI18n();
+  const items: PickerItem<Facade | "none">[] = [{ key: "none", label: t("mod.gutters.side.none"), top: true }, ...FACADES.map((f) => ({ key: f, label: t(facadeKey(f)) }))];
+  return <Choice label={t("mod.gutters.side.label")} testID="attr-facade" items={items} value={isFacade(a.facade) ? a.facade : "none"} onChange={(v) => set({ facade: v === "none" ? undefined : v })} />;
+}
+
+/** what left and right are counted from (design review #4419 №1: «Gutter end · L / R» of the same window is another thing) */
+function FacadeHint() {
+  const { t } = useI18n();
+  return <View testID="attr-facade-hint"><T v="caption" tone="mut">{t("mod.gutters.side.hint")}</T></View>;
 }
 
 /** 2–3 fields side by side (Размер · Этаж, Вид · Размер): each takes its share of the row */
@@ -168,8 +185,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief, onKind, no, ends,
-}: { /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief, onKind, no, ends, noSize,
+}: { /** #4402: the size is asked above (a new drawing's question «Какой размер, дюймов?») — no size field here */ noSize?: boolean; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -180,7 +197,7 @@ export function RunAttrsView({
       {/* «Новые gutter»: its title, the line under it and «Как в настройках компании» are the owner's (DrawScreen) */}
       {title ? <View testID="attr-title"><T v="heading" w="semibold">{title}</T></View> : null}
       {/* the length of the line in the company's format (and in feet when it is another): the window's title no longer carries it (v43: «линия · 3,810 мм · 12′ 6″») */}
-      {forNew ? null : <View testID="attr-line-len"><T v="caption" tone="mut">{t(no ? k("lineNo") : k("lineLen"), { n: no ?? 0, len: lineLenText(run.lengthIn ?? drawnLengthIn(run), ch.lenFormat) })}</T></View>}
+      {forNew ? null : <View testID="attr-line-len"><T v="caption" tone="mut">{t(no && isFacade(a.facade) ? "mod.gutters.side.lineNo" : no ? k("lineNo") : k("lineLen"), { n: no ?? 0, side: isFacade(a.facade) ? t(facadeKey(a.facade)) : "", len: lineLenText(run.lengthIn ?? drawnLengthIn(run), ch.lenFormat) })}</T></View>}
       {forNew ? null : <ColumnLength run={run} onLength={onLength} fmt={ch.lenFormat} unit={lenUnit} onUnit={onLenUnit} />}
       {/* the profile by its cross-section (#2986): tiles, the names of the supplier's chart; first —
           the sizes offered follow it, and under «Размер» it fell under the window's buttons (crm + design review #3007) */}
@@ -188,7 +205,12 @@ export function RunAttrsView({
         <>
           {/* #4154 (founder 10.12: «я должен разворачивать свойства, если я хочу заменить тип гаттерса… одного»): the kind is the
               window's title (#4155); what is changed on site comes first — the storey, the colour; the kind — a page behind «Сменить вид ›» */}
-          <Choice label={t(k("story"))} testID="attr-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(storyOf(a.story)) as "1"} onChange={(n) => onAttrs({ story: Number(n) })} />
+          {/* #4419: the storey and the side of the house — a pair, the window keeps its height (design review #4419 №6) */}
+          <FieldRow>
+            <Choice label={t(k("story"))} testID="attr-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(storyOf(a.story)) as "1"} onChange={(n) => onAttrs({ story: Number(n) })} />
+            <FacadePick a={a} set={onAttrs} />
+          </FieldRow>
+          <FacadeHint />
           {MILL_ONLY.has(a.material) ? null : <ColorPick a={a} set={onAttrs} ch={ch} />}
           <View testID="attr-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View>
           {/* #4100: «Gutter end · L/R ›» — the transitions of the window, beside «Сменить вид ›» (design review #4100 №1), one group */}
@@ -204,7 +226,7 @@ export function RunAttrsView({
       <>
       <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={a.profile} onChange={(profile) => onAttrs({ profile })} />
       <FieldRow>
-        <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />
+        {noSize ? null : <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />}
         {/* «Для новых»: no storey — the colour takes its place, two short fields in one row (founder 27.11, #3015) */}
         {forNew ? (MILL_ONLY.has(a.material) ? null : <ColorPick a={a} set={onAttrs} ch={ch} />) : <Choice label={t(k("story"))} testID="attr-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(storyOf(a.story)) as "1"} onChange={(n) => onAttrs({ story: Number(n) })} />}
       </FieldRow>

@@ -1,16 +1,19 @@
 /**
- * e2e 220 — «Просмотр замера» (основатель 09.11, #698 #699 #700 #707; docs/specs/33-gutters-canvas.md П20.25). Every view.
+ * e2e 220 — «Просмотр замера» (основатель 09.11, #698 #699 #700 #707; docs/specs/33-gutters-canvas.md П20.25; #4331 founder 13.12). Every view.
  * - the canvas has no total and no estimate button under the drawing (#700); «Готово» at the top → the review;
- * - the review: the drawing whole; under «Подробно» (П25.3 Б7) the gutters by number (along the wall / along the face, storey, size), the corner
- *   with its cut, the downspout, the parts; the total — the estimate's from the same parts (#4133: no item → not in the sum; #4143: none priced → «Без цены»); #3459/#4143 the warning (under «Сейчас») «Без цены в смете: N» with «Открыть цены»; «Замер примерный — перед резкой
- *   промерьте» (the drawing is rough);
- * - nobody linked → the one main action is «Привязать к клиенту или лиду» (#699);
+ * - the review (#4331): the total first, above the drawing — «Смета по этому чертежу · по вашим ценам»; the demo list has no Gutters items, so
+ *   no sum at all (it would mislead): «У позиций нет цены: N», «Сумма появится, когда у всех позиций будет цена.» and «Назначить цены»; no
+ *   «$», no «Без цены» word; #3459/#4143 the warning under «Сейчас» «Без цены в смете: N» with «Открыть цены», one on the screen;
+ * - the drawing folded to one line «Чертёж · gutters: 2 · … · downspouts: 1 · углы: 1»; opened — the sheet whole;
+ * - «Что на доме» (#4331): the gutters «2 шт» with one length, the downspout «1 шт», the corners «1»; «Подробно» and its cards
+ *   (along the wall / the face, the corner's cut, the parts) are gone — they are the crew's PDF;
+ * - no «measure before cutting» note (#768, #1764); nobody linked → the one main action is «Привязать к клиенту или лиду» (#699);
  * - the drawing on the review is only to look at: a tap on it changes nothing in the store;
  * - «Править чертёж» → the canvas again, the drawing as it was;
- * - a technician opens the same review: the drawing and the list, no money — no total, no estimate action.
+ * - a technician opens the same review: the drawing and «Что на доме», no money — no total, no estimate action; «Цены ставит офис».
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, closeDsMenu, openView, backToCanvas, pressWhenStill, canEditDrawing, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { skipLength, closeDsMenu, openView, backToCanvas, canEditDrawing, enableGutters, openDrawing, DS_MARK } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -58,21 +61,29 @@ exports.run = async (h) => {
   await openView(p);
   const m = mid();
   h.expect(!!m, "the review names the measurement");
-  await tid("view-svg").waitFor({ timeout: 5000 });
+  // #4331: the total first — above the folded drawing; no price for the demo's Gutters lines → no sum, the count and «Назначить цены»
+  const totalText = (await tid("view-total").innerText()).replace(/\u00a0/g, " ");
+  h.expect(/Смета по этому чертежу · по вашим ценам/.test(totalText), `#4331 the total's caption: no estimate yet, by your prices (${totalText})`);
+  h.expect(/Сумма появится, когда у всех позиций будет цена/.test(totalText) && !/\$/.test(totalText), `#4331 a line without a price: no sum, why (${totalText}); the count is the banner's (DS Б9)`);
+  h.expect(!/\$/.test(totalText) && !/Без цены/.test(totalText), `#4331 no «$» and no «Без цены» word in the total (${totalText})`); // i18n-old: ok — the old word must be gone
+  // #4373: while the banner offers «Создать позиции (N)» (the demo has no Gutters items), the total has no second way — one action at a time (DS §13.2)
+  h.expect((await tid("view-total-noprice").count()) === 1 && (await tid("view-total-prices").count()) === 0 && /^Создать позиции \(\d+\)$/.test((await tid("view-noprice").getByRole("button").first().innerText()).trim()), "#4373 the banner makes the items; no «Назначить цены» next to it");
+  const fold = tid("view-drawing-fold").first();
+  h.expect((await tid("view-total").first().boundingBox()).y < (await fold.boundingBox()).y, "#4331 the total comes before the drawing");
+  const foldText = (await fold.innerText()).replace(/\u00a0/g, " ");
+  h.expect(/^Чертёж/.test(foldText.trim()), `#4331 the drawing folded to one line (${foldText})`);
+  h.expect((await tid("view-svg").count()) === 0, "#4331 the drawing is folded at first");
+  await openDrawing(p);
   h.expect((await p.getByTestId("view-svg").locator("visible=true").first().locator("line").count()) >= 2, "the drawing whole");
-  // what it is made of is folded under «Подробно» (spec 33 П25.3 Б7)
-  h.expect((await tid("view-parts").count()) === 0, "the parts are folded");
-  await pressWhenStill(tid("view-details").getByRole("button"));
-  await tid("view-parts").waitFor({ timeout: 5000 });
-  for (const id of ["view-run-1", "view-run-2", "view-ds-1", "view-parts"]) h.expect((await tid(id).count()) === 1, `the review has ${id}`);
-  h.expect(/по стене .* по лицевой/.test(await tid("view-run-1").innerText()), "a gutter: along the wall and along the face");
-  // one storey: «эт N» tells nothing and is not written (#1275, #1766)
-  h.expect(!/эт \d/.test(await tid("view-run-1").innerText()), "a gutter of a one-storey drawing: no storey word");
-  h.expect((await p.locator('[data-testid^="view-corner-"]').locator("visible=true").count()) === 1, "the corner with its cut");
-  h.expect(/Угол .*°/.test(await p.locator('[data-testid^="view-corner-"]').locator("visible=true").first().innerText()), "the corner: kind and angle");
-  // #4133: the total is the estimate's — the demo list has no Gutters items. #4143: then the card says «Без цены», never $0.00 («free»)
-  const totalText = await tid("view-total").innerText();
-  h.expect(/Без цены/.test(totalText) && !/\$/.test(totalText), `#4143 no price at all: «Без цены», not $0.00 (${totalText})`);
+  // #4331: «Что на доме» — one length a row; «Подробно» and its cards are gone (the cut is the crew's PDF)
+  await tid("view-house").waitFor({ timeout: 5000 });
+  const row = async (id) => (await tid(id).innerText()).replace(/\u00a0/g, " ").replace(/\s+/g, " ");
+  h.expect(/2 шт/.test(await row("view-house-gutter-0")) && /\d+′/.test(await row("view-house-gutter-0")), `the gutters: how many and one length (${await row("view-house-gutter-0")})`);
+  h.expect(/1 шт/.test(await row("view-house-ds-0")), `the downspout: «1 шт» (${await row("view-house-ds-0")})`);
+  h.expect(/\b1$/.test(await row("view-house-corners")), `the corners: 1 (${await row("view-house-corners")})`);
+  for (const id of ["view-details", "view-parts", "view-run-1", "view-ds-1"]) h.expect((await p.getByTestId(id).count()) === 0, `#4331 no ${id} any more`);
+  h.expect((await p.locator('[data-testid^="view-corner-"]').count()) === 0, "#4331 no corner's card");
+  h.expect(!/по стене|по лицевой|эт \d/.test(await tid("view-screen").innerText()), "no «по стене / по лицевой», no storey word on the screen"); // i18n-old: ok — the old words must be gone
   // #3459 / #4143 (variant B): the director is warned once, at the top right under «Сейчас» (before the sections), with «Открыть цены»
   const warn = tid("view-noprice").first();
   h.expect(/Без цены в смете: \d+/.test(await warn.innerText()), "#3459 the warning «Без цены в смете: N»");
@@ -82,12 +93,12 @@ exports.run = async (h) => {
   h.expect((await tid("view-noprice").count()) === 1, "#4143 one warning on the screen (DS Б9), not a second one in the total's card");
   const nowBox = await tid("view-now").first().boundingBox();
   const warnBox = await warn.boundingBox();
-  h.expect(!!nowBox && !!warnBox && warnBox.y > nowBox.y && (await tid("view-drawing").first().boundingBox()).y > warnBox.y, "#4143 the warning is under «Сейчас», above the drawing");
+  h.expect(!!nowBox && !!warnBox && warnBox.y > nowBox.y && (await tid("view-drawing-fold").first().boundingBox()).y > warnBox.y, "#4143 the warning is under «Сейчас», above the drawing");
   h.expect((await tid("view-test-prices").count()) === 0, "no «test prices» mark on the view (#1873, rule 9)"); // i18n-old: ok — the old mark must be gone
   // #768, #1764 (founder 16.11: «этой надписи не должно быть»): nothing about how it was measured
   h.expect((await tid("view-rough").count()) === 0 && !/промер|перемер|можно резать/.test(await tid("view-screen").innerText()), "no «measure before cutting» note");
   // nobody linked: one main action — link it
-  h.expect((await tid("view-action-link").count()) === 1, "nobody linked → «Привязать к клиенту или лиду»");
+  h.expect((await tid("view-action-link").count()) === 1, "nobody linked → «Выбрать клиента» (#4364)");
   h.expect((await p.locator('[data-testid^="view-action-"]').locator("visible=true").count()) === 1, "one main action");
   h.expect((await tid("view-estimates").count()) === 0, "no estimates yet");
   await h.shot("view");
@@ -115,8 +126,8 @@ exports.run = async (h) => {
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go(`/module/gutters/view?m=${encodeURIComponent(m)}`);
   await tid("view-screen").waitFor({ timeout: 8000 });
-  await pressWhenStill(tid("view-details").getByRole("button"));
-  await tid("view-run-1").waitFor({ timeout: 5000 });
+  await openDrawing(p);
+  await tid("view-house-gutter-0").waitFor({ timeout: 5000 });
   h.expect((await tid("view-total").count()) === 0 && (await tid("view-test-prices").count()) === 0, "a technician sees no total");
   // #3459: the technician is told the office sets the prices — no «Цены» (he cannot change them); one banner at a time (DS Б9);
   // #4171: and that the estimate can not be sent until then (never «it goes out without them»)

@@ -7,6 +7,7 @@
  * Colours are words, never swatches (rule 2).
  */
 import { sizeText } from "../sizeText";
+import { blankOf, pairKey, readBlank, type BlankPair } from "../coilBlank";
 import { createContext, useContext, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -40,7 +41,7 @@ const k = (s: string) => `mod.gutters.set.${s}` as DictKey;
 const inch = (s: string) => `${s}″`;
 /** i18n keys of the fastener choices (a value has dots and slashes) */
 const SCREW_KEY = { "10x1": "s10x1", "10x1.5": "s10x15", "10x2": "s10x2" } as const;
-const ANCHOR_KEY = { masonry: "any", "3/16x7/8": "a316", "1/4x1": "a14" } as const;
+const ANCHOR_KEY = { masonry: "any", plastic: "plastic", "3/16x7/8": "a316", "1/4x1": "a14" } as const;
 const dsSize = sizeText; // one format everywhere (#1916)
 
 /** the refusal or note said under one field (by its testID): the last choice, too large, being read again */
@@ -96,6 +97,32 @@ function Switch({ label, on, onChange, testID }: { label: string; on: boolean; o
   );
 }
 
+/** #4406: one pair's coil blank width — saved when the field is left; a blank field clears the company's width; a broken one is said */
+function BlankField({ pair, own, label, onSave }: { pair: BlankPair; own: Record<string, string>; label: string; onSave: (w: string | undefined) => void }) {
+  const { t } = useI18n();
+  const now = blankOf(own, pair) ?? "";
+  const [text, setText] = useState(now);
+  const [bad, setBad] = useState(false);
+  const seen = useRef(now);
+  if (seen.current !== now) { seen.current = now; setText(now); }
+  const id = `gset-blank-${pair.profile}-${pair.size}`;
+  const leave = () => {
+    const v = text.trim();
+    if (v === now) return setBad(false);
+    if (v === "") { setBad(false); return own[pairKey(pair)] !== undefined ? onSave(undefined) : undefined; }
+    const w = readBlank(v);
+    if (!w) return setBad(true);
+    setBad(false);
+    if (w !== now) onSave(w);
+  };
+  return (
+    <View testID={id}>
+      <TextField testID={`${id}-in`} float label={label} type="number" suffix={t("mod.gutters.blank.in")} value={text} onChangeText={(v) => { setBad(false); setText(v); }} onBlurText={leave} onSubmit={leave}
+        placeholder={t("mod.gutters.blank.none")} error={bad ? t("mod.gutters.blank.bad") : undefined} />
+      <FieldWarn at={id} />
+    </View>
+  );
+}
 function Field({ label, children, testID }: { label: string; children: React.ReactNode; testID: string }) {
   return (
     <View style={{ gap: space[2] }} testID={testID}>
@@ -451,6 +478,24 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("r.seamless"))} testID="gset-rule-seamless">
               <ChoiceChips items={[{ key: "1", label: t(k("r.seamlessYes")) }, { key: "0", label: t(k("r.seamlessNo")) }]} value={rules.seamless ? "1" : "0"} onChange={(v) => setRule("seamless", v === "1")} />
             </Field>
+            {/* #4406: the coil blank width of each offered profile × size (inches, the supplier's); empty — the engine says so on the
+                measurement (rule 33) and the order has no width; the figures are the company's — none is guessed (#4411) */}
+            {rules.seamless ? (
+              <Field label={t(k("blank"))} testID="gset-blank">
+                <T v="caption" tone="mut">{t(k("blankHint"))}</T>
+                {offer.profiles.flatMap((p) => offer.sizes[p].map((sz) => (
+                  <BlankField key={`${p}.${sz}`} pair={{ profile: p, size: sz }} own={rules.coilBlankIn} label={`${t(a(`p.${p}`))} ${inch(sz)}`}
+                    onSave={(w) => put(`gset-blank-${p}-${sz}`, ["rules", "coilBlankIn", `${p}.${sz}`], w)} />
+                )))}
+              </Field>
+            ) : null}
+            {/* #4305 (founder 13.12: «splash guard делаем из катушки — 2,5 фута на штуку; кто-то покупает готовый»): only the supplier's order
+                changes — the client's estimate has the splash guard as a piece with its price either way */}
+            <Field label={t(k("splash"))} testID="gset-rule-splashCoil">
+              <ChoiceChips items={[{ key: "1", label: t(k("splashCoil")) }, { key: "0", label: t(k("splashBought")) }]} value={rules.splashCoil ? "1" : "0"} onChange={(v) => setRule("splashCoil", v === "1")} />
+            </Field>
+            {rules.splashCoil ? num("splashCoilIn", t(k("in")), t(k("splashIn"))) : null}
+            <T v="caption" tone="mut">{t(k("splashHint"))}</T>
             {num("runPerDsFt", t(k("ft")), t(k("r.runPerDsFt")))}
             {num("expansionFt", t(k("ft")), t(k("r.expansionFt")))}
             <Switch testID="gset-rule-expansionPart" on={rules.expansionPart} onChange={(v) => setRule("expansionPart", v)} label={t(k("r.expansionPart"))} />
@@ -485,6 +530,13 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("u.dsJoin"))} testID="gset-use-dsJoin">
               <ChoiceChips items={(["rivet", "screw"] as const).map((x) => ({ key: x, label: t(k(`u.join.${x}`)) }))} value={use.dsJoin} onChange={(x) => put("gset-use-dsJoin", ["use", "dsJoin"], x)} />
             </Field>
+            {/* #4334 (the founder 13.12): on screws — how many a downspout takes; the joints' fasteners in the client's estimate */}
+            {use.dsJoin === "screw" ? (
+              <Step testID="gset-use-dsScrewsPerDs">
+                <Stepper label={t(k("u.dsScrewsPerDs"))} value={use.dsScrewsPerDs} min={USE_NUMS.dsScrewsPerDs.min} max={USE_NUMS.dsScrewsPerDs.max} onChange={(v) => put("gset-use-dsScrewsPerDs", ["use", "dsScrewsPerDs"], v)} />
+              </Step>
+            ) : null}
+            <Switch testID="gset-use-joinInEstimate" on={use.joinInEstimate} onChange={(v) => put("gset-use-joinInEstimate", ["use", "joinInEstimate"], v)} label={t(k("u.joinInEstimate"))} />
             <Switch testID="gset-use-sealantColor" on={use.sealantByColor} onChange={(v) => put("gset-use-sealantColor", ["use", "sealantByColor"], v)} label={t(k("u.sealantColor"))} />
             {use.sealantByColor ? <T v="caption" tone="mut">{t(k("u.rebindHint"))}</T> : null}
             {/* spec П18.15: the supplier's fasteners — sizes only, never a brand; defaults «проверить» */}
@@ -495,6 +547,12 @@ export default function GutterSettingsScreen() {
             <Field label={t(k("u.anchor"))} testID="gset-use-anchor">
               <ChoiceChips items={ANCHORS.map((x) => ({ key: x, label: t(k(`u.anchor.${ANCHOR_KEY[x]}`)) }))} value={use.anchor} onChange={(x) => put("gset-use-anchor", ["use", "anchor"], x)} />
             </Field>
+            {/* #4335 (the founder 13.12: «шурупы тоже в смету, клиент пусть видит»): the downspout's wall screws and anchors in the estimate */}
+            <Switch testID="gset-use-wallInEstimate" on={use.wallInEstimate} onChange={(v) => put("gset-use-wallInEstimate", ["use", "wallInEstimate"], v)} label={t(k("u.wallInEstimate"))} />
+            {/* #4338 (the founder 13.12: the full list of materials in the estimate and the invoice): the «Materials» appendix, on by default */}
+            <Switch testID="gset-use-appendixEstimate" on={use.appendixEstimate} onChange={(v) => put("gset-use-appendixEstimate", ["use", "appendixEstimate"], v)} label={t("mod.gutters.docAppx.set.estimate")} />
+            <Switch testID="gset-use-appendixInvoice" on={use.appendixInvoice} onChange={(v) => put("gset-use-appendixInvoice", ["use", "appendixInvoice"], v)} label={t("mod.gutters.docAppx.set.invoice")} />
+            <T v="caption" tone="mut">{t("mod.gutters.docAppx.set.hint")}</T>
             <Switch testID="gset-use-spikeBySize" on={use.spikeBySize} onChange={(v) => put("gset-use-spikeBySize", ["use", "spikeBySize"], v)} label={t(k("u.spikeBySize"))} />
             {use.spikeBySize && SPIKE_SIZES.map((sz) => (
               <Field key={sz} label={t(k("u.spike"), { size: inch(sz) })} testID={`gset-use-spike-${sz}`}>

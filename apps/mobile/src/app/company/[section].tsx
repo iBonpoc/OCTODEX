@@ -20,6 +20,10 @@ import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
+import { useConfirm } from "@/ui/confirmDialog";
+import { seeCosts } from "@/features/access";
+import { companyMarkupBps, markupCandidates } from "@/data/companyMarkup";
+import { MarkupInput, MarkupTitle, markupPct } from "@/features/CompanyMarkupField";
 
 const ENTITY: EntityType[] = ["llc", "corporation", "sole_proprietor", "partnership", "other"];
 // license kinds are examples, not a rule of any state (#2065): «other» first, a California one is just one of them
@@ -49,6 +53,14 @@ export default function CompanySection() {
   // spec 26 §3 (07.11): the office sees the company settings, only the director changes them
   const ro = store.role !== "director";
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company"));
+  // #2437 Б: the company's markup on materials — who sees our costs sees it, the director changes it (its own table and write,
+  // never in the company's patch); empty while the company has no number of its own (the server's 1500 is not a choice)
+  const seesCosts = seeCosts(store.db, store.role, store.mode);
+  const [mk, setMk] = useState<number | null>(c?.materialMarkupBps ?? null);
+  const [mkBad, setMkBad] = useState(false);
+  const [dialog, ask] = useConfirm();
+  const markupUndo = () =>
+    step === "documents" && !ro && seesCosts && mk !== null && !mkBad && mk !== c?.materialMarkupBps ? store.setCompanyMaterialMarkup(mk) : null;
 
   if (!c || !draft) {
     return (
@@ -58,6 +70,35 @@ export default function CompanySection() {
     );
   }
   const set = (p: Partial<Company>) => setDraft((d) => (d ? { ...d, ...p } : d));
+  const markupDirty = step === "documents" && !ro && seesCosts && mk !== (c.materialMarkupBps ?? null);
+  const askLeave = async (proceed: () => void) => {
+    const k = await ask({
+      title: t("tpl.leaveTitle"),
+      text: t("tpl.leaveText"),
+      actions: [
+        { key: "stay", label: t("fr8.tab.stay"), tone: "cancel", testID: "co-leave-stay" },
+        { key: "leave", label: t("tpl.leave"), tone: "danger", testID: "co-leave-go" },
+      ],
+      testID: "co-leave-ask",
+    });
+    if (k === "leave") proceed();
+  };
+  const candidates = step === "documents" && seesCosts ? markupCandidates(store.db.catalog).length : 0;
+  const applyMarkup = async () => {
+    const pct = markupPct(companyMarkupBps(c));
+    const k = await ask({
+      title: t("cmk.apply.title", { pct }),
+      text: t("cmk.apply.text", { n: String(candidates) }),
+      actions: [
+        { key: "cancel", label: t("cmk.apply.cancel"), tone: "cancel", testID: "co-markup-apply-cancel" },
+        { key: "go", label: t("cmk.apply.go"), tone: "primary", testID: "co-markup-apply-go" },
+      ],
+      testID: "co-markup-apply-ask",
+    });
+    if (k !== "go") return;
+    const r = store.applyCompanyMarkup();
+    if (r.n) toast.show(t("cmk.applied", { pct, n: String(r.n) }), r.undo);
+  };
   const goNext = () => {
     const next = steps[idx + 1];
     if (isWizard && next) router.replace(`/company/${next}?wizard=1`);
@@ -67,9 +108,13 @@ export default function CompanySection() {
   const save = () => {
     // the time zone and the schedule are saved by «Расписание» (П4a), the lead assignee by «Продажи»: a section opened
     // before must not roll them back
-    const { licenses: _l, contacts: _c, id: _i, timezone: _tz, scheduleSettings: _s, businessHours: _h, leadDefaultAssigneeId: _a, ...patch } = draft;
-    const undo = store.saveCompany({ ...patch, skipped: draft.skipped.filter((s) => s !== step) });
+    const { licenses: _l, contacts: _c, id: _i, timezone: _tz, scheduleSettings: _s, businessHours: _h, leadDefaultAssigneeId: _a, materialMarkupBps: _m, ...patch } = draft;
+    const undo0 = store.saveCompany({ ...patch, skipped: draft.skipped.filter((s) => s !== step) });
+    const undo1 = markupUndo();
+    const undo = undo1 ? store.undoTogether([undo0, undo1]) : undo0;
     toast.show(store.online ? t("co.saved") : t("offline.queued"), undo);
+    // a new markup and materials without one: the screen stays — its next step «Применить N% к материалам» is here (crm-review)
+    if (undo1 && !isWizard && candidates > 0) return;
     goNext();
   };
   const listSection = step === "contacts" || step === "licenses";
@@ -82,9 +127,10 @@ export default function CompanySection() {
     // the name is on step 1 only: an empty name (step 1 skipped) does not stop what is typed on this step from being kept
     const changed = !listSection && JSON.stringify(draft) !== opened.current;
     if (changed && !ro) {
-      const { licenses: _l, contacts: _c, id: _i, timezone: _tz, scheduleSettings: _s, businessHours: _h, leadDefaultAssigneeId: _a, ...patch } = draft;
+      const { licenses: _l, contacts: _c, id: _i, timezone: _tz, scheduleSettings: _s, businessHours: _h, leadDefaultAssigneeId: _a, materialMarkupBps: _m, ...patch } = draft;
       store.saveCompany({ ...patch, skipped: draft.skipped.filter((s) => s !== step) });
     }
+    if (!ro) markupUndo();
     router.replace(`/company/${prev}?wizard=1`);
   };
   const skip = () => {
@@ -98,6 +144,8 @@ export default function CompanySection() {
       title={t(stepTitle(step))}
       back={back}
       subtitle={isWizard ? t("co.stepOf", { i: idx + 1, n: steps.length }) : undefined}
+      // crm-review of #2437 Б: a markup typed and not saved is not dropped silently by «‹» / Esc
+      onLeave={markupDirty ? (proceed) => void askLeave(proceed) : undefined}
     >
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
       <T v="body" tone="mut">
@@ -226,6 +274,31 @@ export default function CompanySection() {
               <PctField bps={draft.estimate.depositBps} maxBps={10000} onChange={(b) => set({ estimate: { ...draft.estimate, depositBps: b } })} />
             ) : null}
           </FieldGroup>
+          {seesCosts ? (
+            <FieldGroup testID="co-group-markup">
+              <MarkupTitle title={t("cmk.help.title")} to="/catalog" toLabel={t("cmk.help.toCatalog")} testID="co-markup-help" />
+              {/* the founder (#4343): a company without its own number is asked for one — the fallback is said, not offered; said at the field itself (DS §13.2) */}
+              <MarkupInput
+                bps={mk}
+                onChange={setMk}
+                onBad={setMkBad}
+                label={t("cmk.label")}
+                testID="co-markup"
+                error={!ro && mk === null && c.materialMarkupBps === undefined ? t("cmk.unset", { pct: markupPct(companyMarkupBps(c)) }) : undefined}
+              />
+              {/* the founder 13.12: materials with markup 0 get the company's number only by this button — asked, with «Вернуть» */}
+              {!ro && c.materialMarkupBps !== undefined && mk === c.materialMarkupBps && candidates > 0 ? (
+                <View testID="co-markup-apply">
+                  <Button
+                    label={t("cmk.apply", { pct: markupPct(c.materialMarkupBps), n: String(candidates) })}
+                    variant="secondary"
+                    full
+                    onPress={applyMarkup}
+                  />
+                </View>
+              ) : null}
+            </FieldGroup>
+          ) : null}
           <FieldGroup testID="co-group-terms">
             <CompanyTerms est={draft.estimate} onChange={(estimate) => set({ estimate })} />
           </FieldGroup>
@@ -266,12 +339,13 @@ export default function CompanySection() {
             {listSection ? (
               <Button label={steps[idx + 1] ? t("co.next") : t("co.finish")} icon="chevronRight" full onPress={goNext} />
             ) : (
-              <Button label={isWizard ? (steps[idx + 1] ? t("co.saveNext") : t("co.finish")) : t("ue.save")} icon="check" full disabled={!draft.name.trim()} onPress={save} />
+              <Button label={isWizard ? (steps[idx + 1] ? t("co.saveNext") : t("co.finish")) : t("ue.save")} icon="check" full disabled={!draft.name.trim() || mkBad} onPress={save} />
             )}
           </View>
         </RowView>
       )}
       {isWizard && !ro ? <Button label={t("co.skip")} variant="ghost" full onPress={skip} /> : null}
+      {dialog}
     </Screen>
   );
 }

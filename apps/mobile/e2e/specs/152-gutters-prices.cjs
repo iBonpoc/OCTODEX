@@ -6,7 +6,8 @@
  * - «Создать позицию» on one row: one item, its data marked placeholder (no mark shown, #1873);
  * - «Создать позиции сразу»: all the missing ones, each a TEST price (placeholder), «Отменить» takes them back; again → made;
  *   a second press is not offered, the catalog has no duplicates (one item per id and per properties);
- * - the $ on «Просмотр замера» (#700): with every item at a real price — no «тестовые цены», and the $ follows the install price;
+ * - the $ on «Просмотр замера» (#700): with every item at a real price — the sum in whole dollars (#4331: a sum only when all are priced),
+ *   no «тестовые цены», and the $ follows the install price;
  * - the office and sales change prices; a tech reads only; the trial over: read only.
  * Finds things by testID and the store; waits on what it checks.
  */
@@ -34,7 +35,7 @@ exports.run = async (h) => {
     s.db = new Function("db", `return (${src})(db)`)(s.db);
     localStorage.setItem(k, JSON.stringify(s));
   }, [KEY, fn.toString()]);
-  // the total is on «Просмотр замера» (#700): «Готово», read it, back to the canvas
+  // the total is on «Просмотр замера» (#700): «Готово», read it, back to the canvas; #4331: null — no sum (a line without a price)
   const money = async () => (await viewTotal(p)).total;
   // a card's testID says its state: gpr-miss-<part> (not in the list), gpr-test-<part> (a test price), gpr-found-<part>
   const card = (state, key) => tid(`gpr-${state}-${key}`);
@@ -84,12 +85,17 @@ exports.run = async (h) => {
   await tid("gpr-missing-n-action").getByRole("button").dblclick();
   await waitFor(async () => (await gutterItems()).length > before + 10, "all the missing items made");
   const made = (await gutterItems()).filter((x) => x.id !== "own-install-4");
-  h.expect(made.every((x) => x.placeholder === true && Number.isInteger(x.priceCents) && x.priceCents >= 0), "every made item is a sample price in whole cents (rule 9)");
+  h.expect(made.every((x) => Number.isInteger(x.priceCents) && x.priceCents >= 0), "every made item has a price in whole cents (rule 8)");
+  // #4178: the founder's list is the starting cost — those items are not samples (the default gutter 435¢ ÷ 2.6 ↑ = $1.68/ft, markup 0);
+  // the rest stay samples (rule 9)
+  const gut = made.find((x) => x.attributes && x.attributes.part === "gutter" && x.attributes.size === "5" && x.attributes.gauge === ".027");
+  h.expect(gut && gut.placeholder === false && gut.costCents === 168 && gut.markupFromCompany === true && gut.markupBps === 1500 && gut.priceCents === 193, `#4178 + #4376: the default gutter at the founder's cost, the price with the company's 15 % (${gut && [gut.costCents, gut.priceCents, gut.markupBps, gut.placeholder]})`);
+  h.expect(made.every((x) => x.placeholder === true || (x.placeholder === false && x.costCents > 0)), "every made item is a sample or the founder's cost");
   await pressUndo(p);
   await waitFor(async () => (await gutterItems()).length === before, "«Отменить»: the made items are gone");
   await tid("gpr-missing-n-action").getByRole("button").click();
   await waitFor(async () => (await gutterItems()).length > before + 10, "made again");
-  await waitFor(async () => (await tid("gpr-missing-n-action").count()) === 0 && (await tid("gpr-all-found").count()) === 1, "nothing left to make: no second press");
+  await waitFor(async () => (await tid("gpr-missing-n-action").count()) === 0 && (await tid("gpr-samples").count()) === 1, "nothing left to make: no second press; #4364 the sample prices to set");
   h.expect((await missingCards()) === 0, "no row is missing");
   const all = await gutterItems();
   const sig = all.map((x) => `${x.unit}|${JSON.stringify(Object.entries(x.attributes).sort())}`);
@@ -116,7 +122,7 @@ exports.run = async (h) => {
   await skipLength(p);
   await waitFor(async () => (await p.getByTestId("draw-svg").first().locator("line:not([id^=halo])").count()) === 1, "one run");
   const v0 = await viewTotal(p);
-  h.expect(v0.total > 0, "a $ on the review");
+  h.expect(v0.total !== null && v0.total > 0, `every item priced: the whole-dollar sum on the review (#4331) (${v0.total})`);
   h.expect(!v0.test, "every part from the price list at a real price: no sample-price mark");
   const m0 = v0.total;
   // the same measurement again (?m=…): «Править чертёж» goes back in history, and the address changes after the screen

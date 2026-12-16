@@ -58,9 +58,11 @@ exports.run = async (h) => {
   await sheetGone(p);
 
   // no one yet: «Сейчас» says so, its one step is «Привязать…»
-  h.expect(/без клиента/.test(await text("view-now")), `a draft: «Сейчас» says it has no client (${await text("view-now")})`);
+  h.expect(/выберите клиента/.test(await text("view-now")), `a draft: «Сейчас» says to choose a client (#4364) (${await text("view-now")})`);
   await pressWhenStill(tid("view-action-link"));
   await tid("link-sheet").waitFor({ timeout: 5000 });
+  // #4364 PR-В: «Выбрать клиента» opens on the clients — the lead is on the first tab
+  await tid("link-tabs").getByRole("tab").nth(0).click();
   await tid("link-search").locator("input").fill(lead.name.split(" ")[0]);
   await tid(`link-lead-${lead.id}`).waitFor({ timeout: 3000 });
   await tid(`link-lead-${lead.id}`).getByRole("button").click();

@@ -118,6 +118,7 @@ export function MultiValueField<L extends string>({
   fieldLabel,
   invalid,
   noteFor,
+  autoFocusId,
   testID,
 }: {
   rows: MultiValue<L>[];
@@ -148,6 +149,8 @@ export function MultiValueField<L extends string>({
   invalid?: boolean;
   /** a quiet line under a row (`caption mut`): «основной» under the first number when there are several */
   noteFor?: (row: MultiValue<L>, index: number) => string | undefined;
+  /** #4369: the row whose field takes the keyboard when it appears («＋ Email» of a lead opens the sheet on the email) */
+  autoFocusId?: string;
   /** the group; a row — `<testID>-row-<i>`, its parts `-remove` / `-label` / `-value`; the «＋» — `<testID>-add` */
   testID?: string;
 }) {
@@ -167,7 +170,7 @@ export function MultiValueField<L extends string>({
                 {renderValue ? (
                   renderValue(r, i)
                 ) : (
-                  <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={fieldLabel ?? typeName} float={!!fieldLabel} invalid={invalid && i === 0} a11yLabel={fieldLabel ? typeName : undefined} testID={id ? `${id}-value` : undefined} />
+                  <TextField type={valueType} value={r.value} onChangeText={(v) => onChange(r.id, { value: v })} placeholder={placeholder} label={fieldLabel ?? typeName} float={!!fieldLabel} invalid={invalid && i === 0} autoFocus={!!autoFocusId && r.id === autoFocusId} a11yLabel={fieldLabel ? typeName : undefined} testID={id ? `${id}-value` : undefined} />
                 )}
               </View>
               {/* #2954 (founder 26.11: «почему это всё в отдельной строке?»): «＋» stands in the last row, after «🗑» and a gap — no line
