@@ -1,7 +1,7 @@
 /** IconRow limits: row ≤ 5, inline ≤ 2; the over-limit is cut and named (BUILD-PLAN §1 поток Б). */
 import { describe, expect, it } from "vitest";
 import { component, font } from "@octo/design-tokens";
-import { ICON_ROW_MAX, iconRowCell, iconRowItems } from "../src/ui/iconRowRules";
+import { ICON_ROW_MAX, iconRowCell, iconRowItems, iconRowStart } from "../src/ui/iconRowRules";
 
 const six = ["a", "b", "c", "d", "e", "f"];
 describe("IconRow limits", () => {
@@ -47,5 +47,19 @@ describe("IconRow cell at the system text size (DS §4.3)", () => {
     const total = words.reduce((a, b) => a + b, 0) + 4 * component.iconRow.gap;
     expect(words.every((w) => w <= cell(1.25).maxWidth)).toBe(true);
     expect(total).toBeLessThanOrEqual(358);
+  });
+});
+
+// #4435 (DS §12.2а п.8, design-review): an object's row of 1–2 actions («Чертёж» of an estimate) starts at the left edge
+describe("IconRow: 1–2 cells at the left edge", () => {
+  it("1 and 2 cells of a row — left, each its 64; from 3 — across the width as before", () => {
+    expect(iconRowStart(1, "row")).toBe(true);
+    expect(iconRowStart(2, "row")).toBe(true);
+    expect(iconRowStart(3, "row")).toBe(false);
+    expect(iconRowStart(5, "row")).toBe(false);
+  });
+  it("the header's inline pair is not touched", () => {
+    expect(iconRowStart(1, "inline")).toBe(false);
+    expect(iconRowStart(2, "inline")).toBe(false);
   });
 });

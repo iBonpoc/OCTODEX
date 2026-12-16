@@ -2,7 +2,7 @@
  * e2e 146 — «Замер» из заявки и объекта (docs/specs/33-gutters-screens.md П21 M5b; стык S4g). Every view.
  * - the module off: the lead card has no «Замер» (founder О2: a module not active adds nothing);
  * - the trial on: the lead → «Замер» → the canvas of a new measurement linked to the lead (and its property); draw →
- *   saved; back to the lead → «Открыть замер» opens the same measurement with its drawing;
+ *   saved; back to the lead → «Чертёж» opens the same measurement with its drawing;
  * - a property → «Замер»: its own new measurement linked to it.
  * Finds things by testID; waits on what it checks.
  */
@@ -68,10 +68,10 @@ exports.run = async (h) => {
   h.expect((await tid("draw-to-lead").count()) === 0, "on a lead: no «Привязать»");
   await h.shot("canvas");
 
-  // back on the lead: «Открыть замер» opens the same one's card (spec 33 П25.3 В), «Править чертёж» — its drawing
+  // back on the lead: «Чертёж» opens the same one's card (spec 33 П25.3 В), «Править чертёж» — its drawing
   await h.go(`/lead/${lead.id}`);
   await measureBtn().waitFor({ timeout: 8000 });
-  h.expect(/Открыть замер/.test(await measureBtn().innerText()), "«Открыть замер»");
+  h.expect(/Чертёж/.test(await measureBtn().innerText()), "«Чертёж» (#4443)");
   await measureBtn().getByRole("button").click();
   await waitFor(() => /\/module\/gutters\/view/.test(p.url()) && idInUrl() === mid, "the same measurement's card");
   await tid("view-screen").waitFor({ timeout: 8000 });

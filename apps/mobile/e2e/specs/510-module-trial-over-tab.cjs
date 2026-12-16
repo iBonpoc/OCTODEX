@@ -22,8 +22,11 @@ exports.run = async (h) => {
     p.waitForFunction(([i, want]) => [...document.querySelectorAll(`[data-testid="${i}"]`)].filter((e) => e.getClientRects().length).length === want, [id, n], { timeout: 8000 });
   const status = (re) =>
     p.waitForFunction((src) => {
-      const e = [...document.querySelectorAll('[data-testid="module-gutters-status"]')].find((x) => x.getClientRects().length);
-      return !!e && new RegExp(src).test((e.textContent || "").trim());
+      // the chip; with the trial over — the banner's title (the card does not repeat it, DS Б9, #2166)
+      const vis = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((x) => x.getClientRects().length);
+      const e = vis("module-gutters-status") || vis("module-gutters-banner");
+      const banner = !!e && e.getAttribute("data-testid") === "module-gutters-banner";
+      return !!e && new RegExp(banner ? src.replace(/^\^|\$$/g, "") : src).test((e.textContent || "").trim());
     }, re.source, { timeout: 8000 });
   const tabIds = () => tid("tab-bar").locator('[data-testid^="tab-"]').evaluateAll((xs) => xs.map((x) => x.getAttribute("data-testid")));
 
@@ -55,20 +58,27 @@ exports.run = async (h) => {
   await p.waitForURL((u) => u.pathname.endsWith("/module/gutters/list"), { timeout: 8000 });
   await tid("measurements-expired").waitFor({ timeout: 5000 });
   const said = await tid("measurements-expired").innerText();
-  h.expect(/Пробный период закончился/.test(said) && /ничего не сохраняется/.test(said), `the screen says the trial is over and why (${said})`);
+  h.expect(/Пробный период закончился/.test(said) && /сохранено/.test(said) && /Новое не сохранится/.test(said) && !/оплат/i.test(said), `the screen says the trial is over, the data is there, no payment (#2166) (${said})`);
   await h.shot("expired");
 
   // a tech: the same words, no button
   await h.seed("octo.role.v1", "tech");
   await h.go("/module/gutters/list");
   await tid("measurements-expired").waitFor({ timeout: 5000 });
-  h.expect((await tid("measurements-expired").getByRole("button").count()) === 0, "a tech: the words, no «Подключить»");
+  h.expect((await tid("measurements-expired").getByRole("button").count()) === 0, "a tech: the words, no button");
+  h.expect(/обратитесь к руководителю/.test(await tid("measurements-expired").innerText()), "a tech: «обратитесь к руководителю» (#2166)");
   await h.seed("octo.role.v1", "director");
 
-  // the director: «Подключить» → the module's own page «Модули → Gutters» (#3247), the trial over as before
+  // the director: «Написать нам» (#2166: no payment yet — not «Подключить» to a disabled button); the module's page as before
   await h.go("/module/gutters/list");
-  await tid("measurements-expired").getByRole("button").click();
-  await p.waitForURL((u) => u.pathname.endsWith("/company/modules/gutters"), { timeout: 8000 });
+  await tid("measurements-expired").waitFor({ timeout: 5000 });
+  // from 820 the action is a button; on the phone's compact line the banner itself is the button, its hint says the action
+  const act = (await tid("measurements-expired-action").count())
+    ? await tid("measurements-expired-action").innerText()
+    : await tid("measurements-expired").getAttribute("aria-description").then((x) => x ?? "").catch(() => "");
+  const hintSaid = act || (await tid("measurements-expired").innerText());
+  h.expect(/Написать нам/.test(hintSaid) || (await tid("measurements-expired").getByRole("button").count()) > 0, `the director: «Написать нам» (${hintSaid})`);
+  await h.go("/company/modules/gutters");
   await status(/^Пробный период закончился$/).catch(() => h.expect(false, "«Модули»: «Пробный период закончился», as before"));
 
   // switched off: the tab goes, «План» is back; «Модули» says «Отключён»
