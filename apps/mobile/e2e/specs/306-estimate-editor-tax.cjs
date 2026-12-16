@@ -79,10 +79,15 @@ exports.run = async (h) => {
   await tid("est-tax-ask-no").getByRole("button").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="est-tax-ask"]').length === 0, null, { timeout: 3000 });
   h.expect((await tid("est-tax-partial").count()) === 1, "«Не менять»: still the old setting");
-  // a press on the chosen «%» changes nothing: no question again (code review of #2454)
+  // #4416 (crm-review, decision of the lead's shift 39): the tax's toggle is a switch — a press on «%» turns it OFF and asks nothing (was:
+  // a press on the chosen «%» changed nothing); an old «по видам» setting cannot be turned on as it was, so its off says «Вернуть» (rule 5)
   await tid("est-tax-row-mode-pct").click();
-  await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // a question that must NOT come: two frames
-  h.expect((await p.getByTestId("est-tax-ask").locator("visible=true").count()) === 0, "a press on the chosen «%» asks nothing");
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode-off"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "true"), null, { timeout: 3000 });
+  h.expect((await p.getByTestId("est-tax-ask").locator("visible=true").count()) === 0, "a press on «%» turns the tax off and asks nothing");
+  await h.shot("tax-off-toast");
+  h.expect(await line.undo(h), "«Вернуть» on the toast of the old setting's off");
+  await tid("est-tax-partial").waitFor({ timeout: 3000 });
+  h.expect(true, "«Вернуть»: the old setting by kind is back, on");
   await tid("est-tax-partial").getByRole("button").click();
   await tid("est-tax-ask-yes").getByRole("button").click();
   await tid("est-tax-rate").waitFor({ timeout: 3000 });

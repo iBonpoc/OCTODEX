@@ -1,46 +1,42 @@
 /**
- * #4406 (rule 33, DS §13.2): a coil of a profile × size with no blank width is said on the measurement, never a guessed number (#4411).
- * The rule of the warning: which pairs, the stored widths, the typed width; the settings reach the engine.
+ * #4460 (founder 16.12, #4411: «Зачем тебе ширина заготовки койл? Пусть поставщик с этим разбирается. Поставщик знает, для какого
+ * гаттерса какой нужен койл»): the coil's blank width is no longer asked, warned of or printed — the coil names the gutter it is for.
+ * Was #4406 (a warning «Нет ширины заготовки coil»). The engine's `blankIn` / `coil_blank_missing` go in the second step (rule 16).
  */
 import { describe, expect, it } from "vitest";
 import { computeGutterParts } from "@octo/estimating-engine";
-import { blankMissing, blankOf, pairsText, readBlank, readBlanks } from "@/modules/gutters/coilBlank";
+import { readBlank, readBlanks } from "@/modules/gutters/coilBlank";
+import { partView } from "@/modules/gutters/prices";
 import { readRules, toRulesOverride } from "@/modules/gutters/settings";
+import { tFor } from "@/i18n/translate";
 
 const run = (id: string, profile: string, size: string) => ({
   id, lengthIn: 240, story: 1, profile, size, material: "aluminum", color: "white", hanger: "hidden", ends: [{ kind: "cap" as const }, { kind: "cap" as const }],
 });
 const calc = (runs: ReturnType<typeof run>[], settings: unknown = {}) =>
   computeGutterParts({ runs: runs as never, corners: [], downspouts: [] }, toRulesOverride(settings));
+const coils = (r: ReturnType<typeof calc>) => r.parts.filter((p) => p.key.startsWith("coil."));
 
-describe("unit:gutterCoilBlank — no blank width is said, not guessed (#4406)", () => {
-  it("K 4″ and half round 6″ without a width: both pairs, once each, in the engine's order", () => {
-    const r = calc([run("1", "k", "4"), run("2", "k", "4"), run("3", "half_round", "6"), run("4", "k", "6")]);
-    expect(blankMissing(r.advice)).toEqual([{ profile: "k", size: "4" }, { profile: "half_round", size: "6" }]);
-    expect(pairsText(blankMissing(r.advice), (p) => ({ k: "K-Style", half_round: "Half Round" })[p] ?? p)).toBe("K-Style 4″, Half Round 6″");
+describe("unit:gutterCoilBlank — the supplier picks the coil's blank width (#4460)", () => {
+  it("С1: the coil names the gutter it is for, never a width — with the engine's width (K 5″) and without one (K 4″)", () => {
+    const r = calc([run("1", "k", "5"), run("2", "k", "4"), run("3", "half_round", "6")]);
+    for (const lang of ["en", "ru", "es"] as const) {
+      const titles = coils(r).map((p) => partView(tFor(lang), p).title);
+      expect(titles).toHaveLength(3);
+      for (const x of titles) expect(x).toMatch(/^\S+ \d″ /); // «Coil 5″ K-Style»
+      expect(titles.join("|")).not.toMatch(/11 7\/8|11\.875/);
+    }
+    expect(partView(tFor("en"), coils(r).find((p) => p.attrs.profile === "k" && p.attrs.size === "5")!).title).toBe("Coil 5″ K-Style");
   });
-  it("K 5″ and 6″ have the engine's width — no warning", () => {
-    expect(blankMissing(calc([run("1", "k", "5"), run("2", "k", "6")]).advice)).toEqual([]);
+  it("С2: the width is not a property of the coil either", () => {
+    const p = coils(calc([run("1", "k", "5")]))[0]!;
+    expect(p.attrs.blankIn).toBe("11.875"); // the engine still has it (the second step drops it)
+    expect(partView(tFor("en"), p).props.join(" ")).not.toMatch(/11 7\/8|11\.875|blank/i);
   });
-  it("the company's width in the settings reaches the engine: the warning goes, the coil line carries it", () => {
-    const r = calc([run("1", "k", "4")], { rules: { coilBlankIn: { "k.4": "9.5" } } });
-    expect(blankMissing(r.advice)).toEqual([]);
-    expect(r.parts.find((p) => p.key.startsWith("coil."))!.attrs.blankIn).toBe("9.5");
-  });
-  it("sections, not a coil — no width needed, no warning", () => {
-    expect(blankMissing(calc([run("1", "k", "4")], { rules: { seamless: false } }).advice)).toEqual([]);
-  });
-  it("a typed width: inches as a positive decimal (a comma too); anything else is not a width", () => {
-    expect(readBlank("11.875")).toBe("11.875");
+  it("С3: widths a company saved before still read (the engine takes them until the second step); broken ones are no width", () => {
     expect(readBlank(" 11,875 ")).toBe("11.875");
-    expect(readBlank("15")).toBe("15");
     for (const bad of ["", "0", "-1", "abc", "11 7/8", "1e3", "100"]) expect(readBlank(bad)).toBeNull();
-  });
-  it("stored widths: broken ones are no width; the engine's own K 5″ / 6″ stand unless written", () => {
     expect(readBlanks({ "k.4": "9.5", "k.8": "abc", "bad key": "3", "half_round.6": 7 })).toEqual({ "k.4": "9.5" });
     expect(readRules({ rules: { coilBlankIn: { "k.4": "9.5" } } }).coilBlankIn).toEqual({ "k.4": "9.5" });
-    expect(blankOf({}, { profile: "k", size: "5" })).toBe("11.875");
-    expect(blankOf({ "k.5": "12" }, { profile: "k", size: "5" })).toBe("12");
-    expect(blankOf({}, { profile: "k", size: "4" })).toBeUndefined();
   });
 });

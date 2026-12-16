@@ -7,3 +7,7 @@ supabase/.branches/
 supabase/functions/.local-ca.crt
 # the cloud scenarios build into their own folder (e2e/cloud/cloud.cjs)
 apps/mobile/dist-cloud/
+# secrets: local env files are never committed (#4470); an example with no values may be
+.env
+.env.*
+!.env.example

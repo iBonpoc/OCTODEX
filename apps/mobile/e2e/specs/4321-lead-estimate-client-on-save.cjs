@@ -4,10 +4,26 @@
  * toast takes both back. Both sides of the handoff (the lead's card, the saved data) are checked.
  */
 const { objSection } = require("../objectScreen.cjs");
+const { sheetGone } = require("../sheet.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
   const line = require("../estimateLine.cjs");
+  // #4455 (CHECKS §9 №11): «＋ Позиция» stands 22 px lower in the builder's first frames (and once «Начать заново» took the draft's
+  // line away); a press on a button that moves under the pointer is cancelled by RN — no row opened, `fill` waited 30 s. Press it
+  // once it has stood in one place for 10 frames.
+  const addStands = () => p.waitForFunction(() => new Promise((r) => {
+    let prev = null;
+    let still = 0;
+    const f = () => {
+      const b = [...document.querySelectorAll('[data-testid="est-add-new"]')].map((e) => e.getBoundingClientRect()).find((x) => x.height > 0);
+      const k = b ? `${b.x},${b.y},${b.width},${b.height}` : null;
+      still = k && k === prev ? still + 1 : 0;
+      prev = k;
+      still >= 10 ? r(true) : requestAnimationFrame(f);
+    };
+    f();
+  }), null, { timeout: 8000 });
   await h.go("/today");
   const db0 = await h.db();
   const lead = db0.leads.find((l) => !l.customerId && !["won", "lost"].includes(l.status));
@@ -35,6 +51,7 @@ exports.run = async (h) => {
   await objSection(p, "lead-screen", "estimates");
   await p.getByTestId("lead-new-estimate").locator("visible=true").first().click();
   await p.waitForURL(/\/estimate\/new/, { timeout: 8000 });
+  await addStands();
   await line.addCustom(h, "Gutter cleaning", "250");
   await h.go(`/lead/${lead.id}`);
   s = await state();
@@ -50,6 +67,9 @@ exports.run = async (h) => {
   h.expect((await p.getByText("Выберите клиента", { exact: true }).locator("visible=true").count()) === 0, "«Начать заново»: no «Выберите клиента»");
 
   // «Готово»: the client and the estimate together
+  // (the «Удалить черновик?» sheet is gone and the builder has stood after the draft's line went)
+  await sheetGone(p);
+  await addStands();
   await line.addCustom(h, "Gutter cleaning", "250");
   await p.getByTestId("ue-save").locator("visible=true").first().click();
   await p.waitForFunction((lid) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.leadId === lid && e.doc), lead.id, { timeout: 8000 });

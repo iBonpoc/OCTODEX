@@ -102,6 +102,15 @@ export function pickLine(
   return it.subtitle ?? (it.at && atKey ? t(atKey, { day: dayWord(it.at, true) }) : undefined);
 }
 
+/** #4471: a lead's step a module gives (`ModuleDef.leadStep`): make the estimate of its thing, or update the one made of it. Only these
+ *  two — the step after them («Отправить смету») stays the core's (`leadStepOf`); a module never gives it */
+export interface ModuleLeadStep {
+  kind: "make" | "update";
+  labelKey: DictKey;
+  icon: import("@/ui/primitives").IconKey;
+  href: string;
+}
+
 /** a module's change as the queue carries it (Op "module.op"): what to do and with what */
 export interface ModuleOpIn {
   kind: string;
@@ -262,6 +271,12 @@ export interface ModuleDef {
    * Pure; `data` — DB.moduleData[key]. The core makes the order; the module never knows the supplier.
    */
   purchaseLines?: (job: import("@/data/types").Job, db: import("@/data/types").DB, data: unknown) => import("@/features/purchaseOrders").ModulePurchaseLine[];
+  /**
+   * #4471 (#4461 А, решение руководителя смены 41): the lead's one step in «Сейчас» that comes from the module's thing — «Сделать смету» /
+   * «Обновить смету» from a measurement (DS §12.2а п.1: a step, never «open»). The core's `leadStepOf` asks it; the core never knows
+   * what the thing is. Pure; `data` — DB.moduleData[key]; null — the module has nothing for this lead.
+   */
+  leadStep?: (lead: { id: string; propertyId?: string }, db: import("@/data/types").DB, data: unknown) => ModuleLeadStep | null;
   /**
    * #4338: pages the module adds at the end of the client's INVOICE (the «Materials» appendix: what goes on the house — words only, no
    * prices): the same shape as an estimate's attached pages (features/docPages; the core prints them as it prints those). Pure; `data` —
@@ -437,6 +452,21 @@ export function variantWordOf(db: import("@/data/types").DB, attr: string, t: (k
     if (w) return w;
   }
   return attr;
+}
+
+/** #4471: the lead's step from a module — the first active module that has one; a module that fails gives none (as purchaseLines) */
+export function moduleLeadStep(db: import("@/data/types").DB, leadId: string, now = Date.now()): (ModuleLeadStep & { module: string }) | null {
+  const lead = db.leads.find((l) => l.id === leadId);
+  if (!lead) return null;
+  for (const d of activeModules(db.company, now)) {
+    try {
+      const s = d.leadStep?.({ id: lead.id, ...(lead.propertyId ? { propertyId: lead.propertyId } : {}) }, db, db.moduleData?.[d.key]);
+      if (s) return { ...s, module: d.key };
+    } catch {
+      // a module that fails adds nothing: the lead keeps the core's own step
+    }
+  }
+  return null;
 }
 
 /** S11g: the lines every active module adds to a job's supplier order (a module that fails adds none) */
