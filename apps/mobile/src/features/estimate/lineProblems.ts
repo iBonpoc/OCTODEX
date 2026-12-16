@@ -59,3 +59,20 @@ export function nextProblem(list: ProblemLine[], last: string | null, order: str
 export function marksBeside<M extends string>(marks: M[], problems: LineProblem[]): M[] {
   return problems.includes("noPrice") ? marks.filter((m) => m !== "noPrice") : marks;
 }
+
+/**
+ * #4454 (rule 33: what is wrong + what to do, seen by the eye): from 820 the problem banners are one line 44 (`Banner compact`,
+ * DS §15.3) and their «what to do» is only for the screen reader. So the open line says it — a quiet `caption` under the field the
+ * banner opens it at: «Цена» — «Поставьте цену — без неё смету не отправить. Деталь не нужна — количество 0.», «Себестоимость» — «Укажите себестоимость…» (the
+ * what-to-do of each, design review: the banner's own no-cost words had none). The phone shows the full banner
+ * with its words under the list — not twice there. Only in the line a banner opened (`fromBanner`): a new line is $0 until its price
+ * is typed — the words would come with every new line and jump the fields under them as the price is typed. Never on a signed
+ * estimate (nothing to fix) nor on «Экран для клиента».
+ */
+export function rowProblemHints(probs: LineProblem[], o: { wide: boolean; fromBanner: boolean; locked?: boolean; clientScreen?: boolean }): Partial<Record<"price" | "cost", "est.prob.rowPriceHint" | "est.prob.rowCostHint">> {
+  if (!o.wide || !o.fromBanner || o.locked || o.clientScreen) return {};
+  return {
+    ...(probs.includes("noPrice") ? { price: "est.prob.rowPriceHint" as const } : {}),
+    ...(probs.includes("noCost") ? { cost: "est.prob.rowCostHint" as const } : {}),
+  };
+}

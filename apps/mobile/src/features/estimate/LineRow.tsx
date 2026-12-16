@@ -14,7 +14,7 @@ import { useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { RowView } from "@/ui/surfaces";
 import { shownQty, lineMarks } from "@/features/estimateDoc";
-import { lineProblems, marksBeside } from "./lineProblems";
+import { lineProblems, marksBeside, rowProblemHints, type LineProblem } from "./lineProblems";
 import { canHide, hiddenSpend, isHidden, rowActions, rowFigures, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
@@ -99,6 +99,9 @@ export interface LineRowProps {
   /** DS §12.12 №5: the screen asks the folded row to open its menu (a finger's hold let go in place, SortableList onHoldStill);
    *  each new number opens it once */
   menuAsk?: number;
+  /** #4454: from 820 (the problem banners are one line, their words only for the screen reader) — the open line says what to do
+   *  under the field with the problem — only in the line a banner opened (`revealAt`) */
+  problemHints?: boolean;
   /** #2424: `false` — the list draws the hidden line's dashed frame around the whole row with its «≡» (`SortableList rowFrame`) */
   frame?: boolean;
 }
@@ -183,6 +186,25 @@ function LineRowView(p: LineRowProps) {
   const probs = lineProblems(l, { costsVisible: p.costsVisible, clientScreen: p.clientScreen });
   const hasNoPrice = probs.includes("noPrice");
   const hasNoCost = probs.includes("noCost");
+  // the problems the banner opened this line with — the words stay while it is open (the first digit typed does not jump the fields
+  // under them; design- and crm-review), gone when it closes (opened again by hand — no words)
+  const [bannerProbs, setBannerProbs] = useState<LineProblem[] | null>(null);
+  useEffect(() => {
+    if (p.revealAt) setBannerProbs(probs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.revealAt]);
+  useEffect(() => {
+    if (!open) setBannerProbs(null);
+  }, [open]);
+  const hints = rowProblemHints(bannerProbs ?? [], { wide: !!p.problemHints, fromBanner: !!bannerProbs, locked: p.locked, clientScreen: p.clientScreen });
+  const hintLine = (k: "price" | "cost") =>
+    hints[k] ? (
+      <View testID={`est-hint-${k}-${l.id}`}>
+        <T v="caption" tone="mut">
+          {t(hints[k]!)}
+        </T>
+      </View>
+    ) : null;
   // #4415: one «Без цены» per row — the module's mark steps aside where the row's chip says it
   const rowMarks = marksBeside(marks, probs);
   // the right side of a folded row: the line's sum ($0 for a hidden line — the client pays nothing for it); the hidden
@@ -386,6 +408,7 @@ function LineRowView(p: LineRowProps) {
           <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus testID={`est-price-${l.id}`} />
         </View>
       </RowView>
+      {hintLine("price")}
       {ownUnit ? <TextField type="unit" value={l.unit} onChangeText={(v) => p.api.change(l.id, { unit: v })} placeholder="ea" label={t("est.row.unitOwn")} testID={`est-unit-own-${l.id}`} /> : null}
       {/* «Вид» — a list, not segments (the founder: «это тоже должен быть селектор»); the cost — only for who sees costs */}
       {/* #2426: one grid with the row above — «Вид» under «Кол-во · Ед.», the cost under «Цена» (`kindWidth`) */}
@@ -399,6 +422,8 @@ function LineRowView(p: LineRowProps) {
           </View>
         ) : null}
       </RowView>
+      {/* #4454: under the whole row, as the price's (design review 2: in half a column it wrapped to 4 lines) */}
+      {hintLine("cost")}
       {figures ? (
         <View testID={`est-figures-${l.id}`} style={{ gap: space[1] }}>
           <T v="caption" tabular>
