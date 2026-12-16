@@ -74,7 +74,10 @@ describe("titles — the part's name English on every language (#2979), the rest
   it("RU", () => {
     expect(partTitleText(ru, partWindowFor("run", "part", { n: 1 })!)).toBe("Gutter 1");
     expect(partTitleText(ru, partWindowFor("ds", "part", { n: 2 })!)).toBe("Downspout №\u00a02");
-    expect(partTitleText(ru, partWindowFor("corner", "part", { n: 3 })!)).toBe("Corner 3");
+    // #3805: a corner has no number on the canvas — the window names it by its two gutters, as the canvas labels them, the lower first
+    expect(partTitleText(ru, partWindowFor("corner", "part", { corner: [1, 2] })!)).toBe("Corner · №\u00a01 и №\u00a02");
+    expect(partTitleText(ru, partWindowFor("corner", "part", { n: 3, corner: [4, 2] })!)).toBe("Corner · №\u00a02 и №\u00a04");
+    expect(partTitleText(ru, partWindowFor("corner", "part")!)).toBe("Corner"); // kind or angle unknown — the name alone, never «Corner 1»
     expect(partTitleText(ru, partWindowFor("end", "part", { side: "L" })!)).toBe("Gutter end · L"); // #3830 п.3: the window is of the end, cap or not
     expect(partTitleText(ru, partWindowFor("run", "tool")!)).toBe("Для новых gutter");
     expect(partTitleText(ru, partWindowFor("ds", "tool")!)).toBe("Для новых downspout");
@@ -83,10 +86,11 @@ describe("titles — the part's name English on every language (#2979), the rest
     const en = tFor("en");
     expect(partTitleText(en, partWindowFor("run", "part", { n: 4 })!)).toBe("Gutter 4");
     expect(partTitleText(en, partWindowFor("end", "drawn", { n: 3, side: "R" })!)).toBe("Gutter end · R");
-    expect(partTitleText(en, partWindowFor("corner", "drawn", { n: 3, side: "R" })!)).toBe("Corner 3");
+    expect(partTitleText(en, partWindowFor("corner", "drawn", { n: 3, side: "R", corner: [3, 1] })!)).toBe("Corner · #1 and #3");
   });
   it("ES keeps the part's English name", () => {
     expect(partTitleText(es, partWindowFor("run", "part", { n: 1 })!)).toBe("Gutter 1");
     expect(partTitleText(es, partWindowFor("run", "tool")!)).toMatch(/gutter$/);
+    expect(partTitleText(es, partWindowFor("corner", "part", { corner: [1, 2] })!)).toBe("Corner · n.º\u00a01 y n.º\u00a02");
   });
 });

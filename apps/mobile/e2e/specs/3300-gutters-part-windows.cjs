@@ -64,7 +64,7 @@ exports.run = async (h) => {
   await canvasAt(p, at[0], at[1]);
   await doubleTap(p, at[0], at[1]);
   await tid("corner-sheet").waitFor({ timeout: 5000 });
-  h.expect(/^Corner 1$/.test((await tid("sheet-title").innerText()).trim()), "С4: the window «Corner 1» in its head");
+  h.expect(/^Corner · (№|#)\s?1 (и|and) (№|#)\s?2$/.test((await tid("sheet-title").innerText()).trim()), "С4: the window named by its gutters «Corner · № 1 и № 2», as the canvas labels them (#3805)");
   h.expect((await tid("corner-cut").count()) === 1 && (await tid("corner-sketch").count()) === 0 && (await tid("corner-triangle").count()) === 0, "С9: «Раскрой» open, the sketch and «Угол по замеру» folded");
   h.expect((await tid("corner-method").count()) === 1, "the way the corner is made — in the corner's window");
   // #3830 п.2: nothing changed yet — «Сохранить» stands dimmed and does not take a press; after the first edit it is the main button

@@ -1265,8 +1265,10 @@ function DrawCanvas() {
   const endTitle = endRun && endSheet ? partTitleText(t, partWindowFor("end", "part", { side: capSide(endSheet.end, houseSides(drawing)(endRun)) })!) : undefined;
   const cornersNow = cornerSheet ? findCorners(drawing) : [];
   const corner = cornerSheet ? cornersNow.find((f) => f.id === cornerSheet) : undefined;
-  const cornerTitle = corner ? partTitleText(t, partWindowFor("corner", "part", { n: cornersNow.indexOf(corner) + 1 })!) : undefined;
   const cut = corner ? cornerCut(drawing, corner) : null;
+  // #3805: a corner has no number on the canvas — its window names it by its two gutters, by the canvas's own count (canvas/partNo.ts)
+  const cornerRuns = corner ? corner.runs.map((r) => nos.run.get(r.id)) : [];
+  const cornerTitle = corner ? partTitleText(t, partWindowFor("corner", "part", cornerRuns.every((n): n is number => n !== undefined) ? { corner: [cornerRuns[0]!, cornerRuns[1]!] } : {})!) : undefined;
   /** the corner is a joint of three ends or more (#4096): each gutter at it, by its number — the window's «Отсоединить Gutter N» */
   const cornerJoint = corner ? (() => {
     const ends = jointEnds(drawing, corner.at, drawing.runs.find((r) => r.id === corner.runs[0].id));

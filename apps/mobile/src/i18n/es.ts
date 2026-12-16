@@ -4089,6 +4089,7 @@ export const es: Dict = {
   "mod.gutters.outlet.splashOn": "Gutter №\u00a0{n}",
   "mod.gutters.outlet.splashCrew": "Splash guard en Gutter №\u00a0{n}",
   "mod.gutters.win.corner": "Corner {n}",
+  "mod.gutters.win.cornerOf": "Corner · n.º\u00a0{a} y n.º\u00a0{b}",
   "mod.gutters.win.end": "Gutter end · {s}",
   "mod.gutters.win.newRun": "Para nuevos gutter",
   "mod.gutters.win.newDs": "Para nuevos downspout",
