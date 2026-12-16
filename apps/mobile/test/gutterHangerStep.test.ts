@@ -46,6 +46,11 @@ describe("#4463 PR-Б: шаг у каждого крепления", () => {
     const b = withHangerStep(a, "hidden", 18);
     expect((b.rules as Record<string, unknown>).hangerSpacingIn).toBe(18);
     expect(readRules(b).hangerStepIn.spike).toBe(30);
+    // ревью №1: шаг обычного K меняет только его — остальные крепления держат свой (24)
+    const c = withHangerStep({ rules: { hangerSpacingIn: 24 } }, "hidden", 30);
+    expect(readRules(c).hangerStepIn).toMatchObject({ hidden: 30, spike: 24, hangfast: 24, hr_shank_fascia: 24 });
+    expect((c.rules as Record<string, unknown>).hangerSpacingIn).toBe(30);
+    expect(new Set(Object.entries(toRulesOverride(c).hangerSpacingIn ?? {}).filter(([k]) => k !== "hidden").map(([, v]) => v))).toEqual(new Set([24]));
     // вне диапазона — не читается, остаётся старый общий шаг
     expect(readRules({ rules: { hangerSpacingIn: 20, hangerStepIn: { spike: 99 } } }).hangerStepIn.spike).toBe(20);
   });
@@ -83,8 +88,11 @@ describe("#4463 PR-Б: «обычное» крепление семьи, кра�
     expect(qty(toMeasurement(edged), {})).toEqual(qty(toMeasurement(d), {}));
   });
   it("С6: «Сделать обычным» пишет всю семью одной записью (K-Style, Fascia, Box)", () => {
-    const raw = withUsualHanger({ v: 1 }, "rafter", "box");
-    expect(raw).toEqual({ v: 1, hangerUsual: { k: "rafter" } });
+    const raw = withUsualHanger({ v: 1, rules: { hangerStepIn: { rafter: 30 } } }, "rafter", "box");
+    expect(raw.hangerUsual).toEqual({ k: "rafter" });
+    // старый общий шаг = шагу нового обычного K (старое приложение); шаги остальных записаны и не сдвинулись
+    expect((raw.rules as Record<string, unknown>).hangerSpacingIn).toBe(30);
+    expect(readRules(raw).hangerStepIn).toMatchObject({ rafter: 30, hidden: 24, spike: 24 });
     expect(choicesFor(raw).hangerUsual).toMatchObject({ k: "rafter", fascia: "rafter", box: "rafter", half_round: "hr_shank_fascia" });
     expect(withUsualHanger(raw, "hr_regal_bar", "euro").hangerUsual).toEqual({ k: "rafter", half_round: "hr_regal_bar" });
   });

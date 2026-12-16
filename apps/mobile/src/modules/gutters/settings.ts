@@ -320,11 +320,17 @@ export function newDsAttrs(ch: Choices) {
  * too, as the step of the usual K-Style hanger: an older app on another phone of the company reads only it.
  */
 export function withHangerStep(raw: unknown, kit: string, stepIn: number): Record<string, unknown> {
-  const next = setPath(raw, ["rules", "hangerStepIn", kit], stepIn);
-  return setPath(next, ["rules", "hangerSpacingIn"], readRules(next).hangerStepIn[choicesFor(next).hangerUsual.k]);
+  // every hanger's step as read now is written down first: the old one step changes below, and a hanger with no step of its own
+  // would follow it (code review №1 — the usual K-Style's step moved every other hanger's)
+  const own = { ...readRules(raw).hangerStepIn, [kit]: stepIn };
+  return oldStep(setPath(raw, ["rules", "hangerStepIn"], own));
 }
-/** #4463 PR-Б «Сделать обычным»: the family's usual hanger — every profile of the family (K-Style, Fascia, Box · Half Round, Euro), one write */
-export const withUsualHanger = (raw: unknown, kit: string, profile: string): Record<string, unknown> => setPath(raw, ["hangerUsual", familyOf(profile)], kit);
+/** the old one step = the usual K-Style hanger's (an older app reads only it); every hanger's own step is already written */
+const oldStep = (next: Record<string, unknown>) => setPath(next, ["rules", "hangerSpacingIn"], readRules(next).hangerStepIn[choicesFor(next).hangerUsual.k]);
+/** #4463 PR-Б «Сделать обычным»: the family's usual hanger — every profile of the family (K-Style, Fascia, Box · Half Round, Euro), one write;
+ *  the steps are written down and the old one step follows the new usual K-Style (an older app counts its new gutters as this one) */
+export const withUsualHanger = (raw: unknown, kit: string, profile: string): Record<string, unknown> =>
+  oldStep(setPath(setPath(raw, ["rules", "hangerStepIn"], readRules(raw).hangerStepIn), ["hangerUsual", familyOf(profile)], kit));
 
 /**
  * One change of the stored settings: the value at `path` (undefined — the key is removed, the default again). Every other
