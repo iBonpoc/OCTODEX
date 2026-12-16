@@ -12,7 +12,8 @@ import { space } from "@octo/design-tokens";
 import type { Person } from "@/data/types";
 import { useStore } from "@/data/store";
 import { RelatedBlock } from "@/features/RelatedBlock";
-import { relatedOf, type RelatedKind, type RelatedOf } from "@/features/related";
+import type { RelatedKind, RelatedOf } from "@/features/related";
+import { hasRelatedRows } from "@/features/relatedRows";
 import { useI18n, type DictKey } from "@/i18n";
 import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
 import { openContact } from "@/ui/listCard";
@@ -52,7 +53,8 @@ export function ObjectFold({
 }) {
   const { t } = useI18n();
   const { db, role } = useStore();
-  const hasLinks = !!related && relatedOf(db, related.of, role).some((l) => !(related.hide ?? []).includes(l.kind));
+  // #4450: the modules' rows count too — an estimate without a lead and a job still shows its «Чертёж» in «Связано»
+  const hasLinks = !!related && hasRelatedRows(db, related.of, role, related.hide);
   const os = Platform.OS as OS;
   const p = foldPeople(people, name);
   const open = (a: ContactAction | undefined, personId?: string) => a && (onContact && (a.kind === "call" || a.kind === "sms") ? onContact(a, personId) : openContact(a));

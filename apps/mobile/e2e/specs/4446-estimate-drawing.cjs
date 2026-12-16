@@ -1,7 +1,7 @@
 /**
  * e2e 4446 — DS §12.2а (rule 34, #4435): an estimate made of a Gutters drawing has «Чертёж» in its row of actions, under the
  * title, at the left edge; the press opens the measurement's card (not the canvas). An estimate without lines of a drawing has
- * no such cell. Every view. The measurement and the two estimates are put in before the app loads (h.seed); finds by testID.
+ * no such cell. #4450: an estimate of a drawing without a lead and a job still has «⌄ → Связано» with its «Чертёж». Every view. The measurement and the two estimates are put in before the app loads (h.seed); finds by testID.
  */
 const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
@@ -28,10 +28,10 @@ exports.run = async (h) => {
   st.db.moduleData = { ...(st.db.moduleData || {}), gutters: g };
   // a lead on the estimate: «⌄ → Связано» shows (the chain lead → drawing)
   const lead = st.db.leads.find((l) => l.customerId === base.customerId) || st.db.leads[0];
-  const clone = (id, withSource) => ({
+  const clone = (id, withSource, noLead) => ({
     ...JSON.parse(JSON.stringify(base)),
     id,
-    leadId: lead.id,
+    leadId: noLead ? undefined : lead.id,
     number: undefined,
     status: "draft",
     doc: {
@@ -41,7 +41,8 @@ exports.run = async (h) => {
   });
   const DRAW = "e2e4435-draw";
   const PLAIN = "e2e4435-plain";
-  st.db.estimates = [...st.db.estimates.filter((e) => e.id !== DRAW && e.id !== PLAIN), clone(DRAW, true), clone(PLAIN, false)];
+  const ALONE = "e2e4450-alone";
+  st.db.estimates = [...st.db.estimates.filter((e) => ![DRAW, PLAIN, ALONE].includes(e.id)), clone(DRAW, true), clone(PLAIN, false), clone(ALONE, true, true)];
   await h.seed(KEY, st);
 
   // С1: the estimate of a drawing — «Чертёж» in the row under the title, at its left edge
@@ -73,4 +74,13 @@ exports.run = async (h) => {
   await h.go(`/estimate/${PLAIN}`);
   await tid("est-send").first().waitFor({ timeout: 8000 });
   h.expect((await tid("est-act-drawing").count()) === 0, "no «Чертёж» on an estimate not made of a drawing");
+
+  // С4 (#4450): a drawing, no lead and no job — «⌄ → Связано» is drawn with its «Чертёж» (was hidden: the panel counted links only)
+  await h.go(`/estimate/${ALONE}`);
+  await tid("est-act-drawing").waitFor({ timeout: 8000 });
+  await tid("estimate-head-toggle").click();
+  await tid("est-fold").waitFor({ timeout: 5000 });
+  await tid("related-module-gutters-drawing").waitFor({ timeout: 5000 });
+  h.expect((await tid("related-lead").count()) === 0 && (await tid("related-job").count()) === 0, "no lead and no job in «Связано»");
+  await h.shot("alone-fold");
 };
