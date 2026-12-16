@@ -78,6 +78,9 @@ export interface ModuleAction {
   pick?: { titleKey: DictKey; items: { id: string; title: string; subtitle?: string; href: string }[] };
   /** #2271: nowhere to go yet (no address): the press shows this line under the buttons instead of a transition */
   noteKey?: DictKey;
+  /** #4442 (founder 18.11 «не пропадать молча», О2): the action opens what is already there (a drawing) — it stays after the
+   *  trial is over, the thing opens for reading; one that makes or changes something has no flag and goes with the trial */
+  opens?: true;
   /** #3247, place `page`: the group of the module's page this row stands in («Работа», «Настройки»); a line under its title */
   groupKey?: DictKey;
   subtitleKey?: DictKey;
@@ -384,9 +387,14 @@ export function modulePageGroups(d: ModuleDef, ctx: PlaceCtx, data: unknown, fal
 
 export function placeActions(place: ModulePlace, company: Pick<Company, "modules"> | null | undefined, ctx: PlaceCtx, now = Date.now(), moduleData?: Record<string, unknown>): (ModuleAction & { module: string })[] {
   const byTrade = (TRADE_PLACES as readonly ModulePlace[]).includes(place);
-  return activeModules(company, now)
-    .filter((d) => !byTrade || servesTrade(d.trades, ctx.trade))
-    .flatMap((d) => (d.places?.[place]?.(ctx, moduleData?.[d.key]) ?? []).map((a) => ({ ...a, module: d.key })));
+  // #4442: a usable module — all its actions; its trial over — only those that open what is there (`opens`, read-only, О2);
+  // switched off by the director — nothing (as before)
+  return allModules()
+    .map((d) => ({ d, access: moduleState(company?.modules?.[d.key], now).access }))
+    .filter(({ d, access }) => (moduleUsable(access) || access === "expired") && (!byTrade || servesTrade(d.trades, ctx.trade)))
+    .flatMap(({ d, access }) =>
+      (d.places?.[place]?.(ctx, moduleData?.[d.key]) ?? []).filter((a) => moduleUsable(access) || a.opens).map((a) => ({ ...a, module: d.key })),
+    );
 }
 
 /**
