@@ -78,3 +78,33 @@ describe("the wait in the row (design/gorix-ds/GORIX-DS.md §12.11 №16, audit 
     expect(leadWaitPlace({ kind: "wait", days: 3, action: "none", status: "neutral", about: "estimate" })).toBeNull();
   });
 });
+
+describe("#4473: the estimate's own steps in «Сейчас» (module «Сделать / Обновить смету», then «Отправить смету»)", () => {
+  const o = { servable: true, tech: false };
+  const visit: LeadTurn = { kind: "step", status: "warn" };
+  it("С1: with the module's step — it, before «Составить смету», «Что дальше?» and the wait; make and update alike", () => {
+    expect(leadStepOf(lead({ status: "booked" }), visit, { ...o, module: "make" })).toBe("module");
+    expect(leadStepOf(lead({ status: "replied" }), { kind: "noStep", status: "warn" }, { ...o, module: "make" })).toBe("module");
+    expect(leadStepOf(lead({ status: "estimate_sent" }), { kind: "wait", days: 3, action: "remind", status: "warn", about: "estimate" }, { ...o, module: "update" })).toBe("module");
+    // the module's step comes before the draft: the draft is behind its drawing
+    expect(leadStepOf(lead({ status: "booked" }), visit, { ...o, module: "update", draft: true })).toBe("module");
+  });
+  it("С2: no module step (none, or the module off) — the lead's draft → «Отправить смету»; no draft — the old steps", () => {
+    expect(leadStepOf(lead({ status: "booked" }), visit, { ...o, draft: true })).toBe("send");
+    expect(leadStepOf(lead({ status: "replied" }), { kind: "noStep", status: "warn" }, { ...o, draft: true })).toBe("send");
+    expect(leadStepOf(lead({ status: "booked" }), visit, o)).toBe("estimate");
+    expect(leadStepOf(lead({ status: "replied" }), { kind: "noStep", status: "warn" }, o)).toBe("next");
+  });
+  it("С3: more urgent first — the client's message, a client we do not serve, a planned task, snoozed, closed", () => {
+    const x = { ...o, module: "make" as const, draft: true };
+    expect(leadStepOf(lead({ status: "booked" }), { kind: "reply", minutes: 2, attempts: 0, status: "info" }, x)).toBe("reply");
+    expect(leadStepOf(lead({ status: "booked", customerId: "c1" }), visit, { ...x, servable: false })).toBe("client");
+    // booked with a task: the estimate stays the step (as before) — its own one, not a second new estimate
+    expect(leadStepOf(lead({ status: "booked" }), { kind: "step", title: "Call back", status: "info" }, x)).toBe("module");
+    expect(leadStepOf(lead({ status: "booked" }), { kind: "step", title: "Call back", status: "info" }, { ...o, draft: true })).toBe("send");
+    expect(leadStepOf(lead({ status: "booked" }), { kind: "step", title: "Call back", status: "info" }, o)).toBe("estimate");
+    expect(leadStepOf(lead({ status: "replied" }), { kind: "step", title: "Call back", status: "info" }, x)).toBe("tasks");
+    expect(leadStepOf(lead({ status: "replied" }), { kind: "snoozed", until: "2026-12-01", status: "neutral" }, x)).toBe("unsnooze");
+    expect(leadStepOf(lead({ status: "lost" }), { kind: "done", status: "neutral" }, x)).toBe("reopen");
+  });
+});

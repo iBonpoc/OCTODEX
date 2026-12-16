@@ -14,7 +14,7 @@ import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
 import { Image, Linking, Platform, View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { visitPropertyId } from "@/data/selectors";
 import { peopleForLead } from "@/data/people";
@@ -40,6 +40,8 @@ import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { ReplySheet, useTick } from "@/features/sheets";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ModulePlaces } from "@/modules/ModulePlaces";
+import { moduleLeadStep } from "@/modules/registry";
+import { canSeeClientLink } from "@/features/estimateSign";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, TextField } from "@/ui/controls";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
@@ -172,7 +174,11 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     store.touchLead(l.id, "sms");
     toast.show(q(t("toast.reminded", { name: l.name })), store.markReminded(l.id));
   };
-  const step = leadStepOf(l, turn, { servable, tech: role === "tech", lostReason: !!l.lostReason });
+  // #4473: the estimate's own steps — the module's («Сделать / Обновить смету» from its thing) for whom may make one here, then the
+  // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
+  const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
+  const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft").sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
+  const step = leadStepOf(l, turn, { servable, tech: role === "tech", lostReason: !!l.lostReason, ...(modStep ? { module: modStep.kind } : {}), draft: !!draft });
   const reasonOf = (s: LeadStep): string | undefined => {
     switch (s) {
       case "reply":
@@ -187,6 +193,10 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return turn.kind === "wait" ? t("proto.leads.why.remind", { n: turn.days }) : undefined;
       case "estimate":
         return turn.kind === "step" && turn.dueAt ? t("proto.leads.why.estimate", { date: day(turn.dueAt) }) : undefined;
+      case "module":
+        return undefined;
+      case "send":
+        return draft ? t("cc.why.send", { n: draft.number || draft.title || "" }) : undefined;
       case "tasks":
         return turn.kind === "step" ? [turn.title, turn.dueAt ? `${day(turn.dueAt)} ${time(turn.dueAt)}` : undefined].filter(Boolean).join(" · ") || undefined : undefined;
       case "unsnooze":
@@ -210,6 +220,12 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return { ...base, label: t("lead.remind"), onPress: remind };
       case "estimate":
         return { ...base, label: t("lead.makeEstimate"), onPress: makeEstimate };
+      case "module":
+        return modStep
+          ? { ...base, testID: `lead-next-module-${modStep.kind}`, label: t(modStep.labelKey), onPress: () => router.push(modStep.href as Href) }
+          : { ...base, label: t("lead.makeEstimate"), onPress: makeEstimate };
+      case "send":
+        return { ...base, label: t("cc.next.send"), onPress: () => draft && router.push(`/estimate/${draft.id}?send=1`) };
       case "tasks": {
         // on «Задачи» itself the step is the task: «Выполнено» (with «Отменить»), not a jump to where you already are
         const first = openTasks(db, l.id)[0];
