@@ -97,13 +97,13 @@ describe("the documents follow the format, in every language", () => {
       });
     }
   }
-  it("parts: the quantity of a length and the coil's blank in the format", () => {
+  it("parts: the quantity of a length in the format; the coil names its gutter, never a blank width (#4460)", () => {
     const en = tFor("en");
     expect(partQty(en, { qty: "73.1666666667", unit: "ft" }, "mm")).toBe("22,301 mm");
     expect(partQty(en, { qty: "10", unit: "ft" }, "ftin")).toBe("10′");
     const coil = parts.find((p) => p.key.startsWith("coil."))!;
-    expect(partName(en, coil, "mm")).toContain("302 mm");
-    expect(partName(en, coil)).toContain("11 7/8″");
+    expect(partName(en, coil, "mm")).not.toMatch(/302 mm|11 7\/8″/); // the supplier picks the width (founder 16.12, #4411)
+    expect(partName(en, coil)).toContain("Coil 5″ K-Style");
   });
 });
 
