@@ -53,7 +53,7 @@ exports.run = async (h) => {
   await enableGutters(p);
   await waitFor(async () => !!(await db())?.company?.modules?.gutters?.enabled, "the trial is on");
   // #4495: «in the estimate» is off by default — this spec is about the page, so the company turns it on
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "estimate");
   await tid("gset-use-appendixEstimate").waitFor({ timeout: 8000 });
   await tid("gset-use-appendixEstimate").scrollIntoViewIfNeeded();
   h.expect((await tid("gset-use-appendixEstimate").getByRole("switch").getAttribute("aria-checked")) === "false", "«in the estimate» off by default (#4495)");
