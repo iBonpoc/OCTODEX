@@ -34,8 +34,7 @@
        "gauge": ".032",
        "finish": "painted",
        "color": "black",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 3016,
@@ -573,8 +572,7 @@
        "gauge": ".032",
        "finish": "painted",
        "color": "black",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 1958,
@@ -1072,8 +1070,7 @@
        "material": "aluminum",
        "gauge": ".027",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 672,
@@ -1478,8 +1475,7 @@
        "size": "5",
        "material": "aluminum",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 480,
@@ -1507,8 +1503,7 @@
        "size": "6",
        "material": "aluminum",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "15"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 480,
@@ -2027,8 +2022,7 @@
        "size": "5",
        "material": "aluminum",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 480,
@@ -2056,8 +2050,7 @@
        "size": "6",
        "material": "aluminum",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "15"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 480,
@@ -2576,8 +2569,7 @@
        "size": "5",
        "material": "aluminum",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "11.875"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 480,
@@ -2605,8 +2597,7 @@
        "size": "6",
        "material": "aluminum",
        "color": "white",
-       "buy": "coil",
-       "blankIn": "15"
+       "buy": "coil"
       },
       "coilBreakdown": {
        "drawnIn": 480,

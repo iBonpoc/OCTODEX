@@ -36,7 +36,7 @@ describe("a 4″ gutter in the engine (#4402)", () => {
     const parts = computeGutterParts(four).parts;
     const coil = parts.find((p) => p.attrs.buy === "coil");
     expect(coil?.attrs.size).toBe("4");
-    expect(coil?.attrs.blankIn).toBeUndefined();
+    expect(coil && "blankIn" in coil.attrs).toBe(false);
     expect(parts.some((p) => p.attrs.part === "hanger" && p.attrs.size === "4")).toBe(true);
   });
 });

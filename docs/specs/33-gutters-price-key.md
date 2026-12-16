@@ -49,7 +49,7 @@
 | Материал | `material` | aluminum, steel, galvalume, copper, zinc (`MATERIALS`) | листовые детали |
 | Толщина | `gauge` | aluminum .027/.032, steel и galvalume 26ga/24ga, copper 16oz/20oz … (`GAUGES_BY_MATERIAL`) | листовые детали, где задана |
 | Отделка | `finish` | painted, mill (copper и zinc — только mill, `MILL_ONLY`) | листовые детали; у позиции **с цветом** и без `finish` отделка читается как painted (§4.1) |
-| Подтип детали | `style` (колено A/B/угол), `lengthIn` (офсет, секция, guard), `to` (переходник), `corner` (in/out), `hanger`, `guard` (тип), `eaveBox`, `pipe`, `buy` (coil/section), `blankIn`, `stickIn`, `rivet`, `screw`, `custom` | как в движке | по детали |
+| Подтип детали | `style` (колено A/B/угол), `lengthIn` (офсет, секция, guard), `to` (переходник), `corner` (in/out), `hanger`, `guard` (тип), `eaveBox`, `pipe`, `buy` (coil/section), `stickIn` (`blankIn` снят, #4479), `rivet`, `screw`, `custom` | как в движке | по детали |
 | Работа | `work`, `story` | install, downspout, corner_cut, … ; этаж 1–4 | только работа (labor) — без изменений |
 
 **Не оси цены:** `color` (решение основателя 16.11), `side` (левая и правая заглушка — одна позиция, как и было).
