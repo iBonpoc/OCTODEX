@@ -110,5 +110,7 @@ exports.run = async (h) => {
   await p.goBack();
   await tid("view-action-open").waitFor({ timeout: 8000 });
   await pressWhenStill(tid("view-action-open"));
-  await waitFor(() => new RegExp(`/estimate/${est.id}$`).test(new URL(p.url()).pathname), `«Открыть смету» opens ${est.number} (${p.url()})`);
+  // #4472 (one address of an estimate, exitStep.estimateHref): a draft or a sent one opens in the editor, a signed one — its card;
+  // the seed's EST-0006 is sent — the editor with that estimate
+  await waitFor(() => { const u = new URL(p.url()); return u.pathname === "/estimate/new" && u.searchParams.get("id") === est.id; }, `«Открыть смету» opens ${est.number} (${est.status}) in the editor`);
 };
