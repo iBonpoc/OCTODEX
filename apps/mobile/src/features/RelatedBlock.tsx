@@ -8,6 +8,8 @@ import { Button } from "@/ui/controls";
 import { T, type IconKey } from "@/ui/primitives";
 import { RowView } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
+import { placeActions } from "@/modules/registry";
+import { useModulePress } from "@/modules/ModulePlaces";
 
 const WORD: Record<RelatedKind, DictKey> = {
   lead: "job3.rel.lead",
@@ -49,18 +51,36 @@ export function RelatedBlock({
   const { t } = useI18n();
   const all = relatedOf(db, of, role).filter((l) => !hide.includes(l.kind));
   const links = ordered ? [...all].sort((a, b) => RELATED_ORDER.indexOf(a.kind) - RELATED_ORDER.indexOf(b.kind)) : all;
-  if (!links.length && !action) return null;
+  // #4435 (DS §12.2а п.7): the measurement is in the chain lead → measurement → estimate; the core knows no trade — a module's
+  // place `estimate` names it («Чертёж» of Gutters), the same action as the estimate's row
+  const est = of.type === "estimate" ? db.estimates.find((x) => x.id === of.id) : undefined;
+  const mods = est ? placeActions("estimate", db.company, { role, estimateId: est.id, estimate: est }, undefined, db.moduleData) : [];
+  const { press, ui } = useModulePress(mods);
+  if (!links.length && !mods.length && !action) return null;
   const parts = links.map((l) => {
     const label = [t(WORD[l.kind]), l.text].filter(Boolean).join(" ");
     return { l, label, shown: NAMED.includes(l.kind) && l.text ? l.text : label, go: () => router.push(l.href as never) };
   });
+  // where the module's rows stand: right after the last of client · address · lead (the chain before the estimate)
+  const before = new Set<RelatedKind>(["customer", "property", "lead"]);
+  const lastBefore = parts.reduce((n, p, i) => (before.has(p.l.kind) ? i + 1 : n), 0);
+  const modsAt = lastBefore;
+  const modRows = mods.map((a) => (
+    <GroupRow key={`${a.module}-${a.id}`} testID={`related-module-${a.module}-${a.id}`} title={t(a.labelKey)} lead={{ icon: a.icon }} chevron onPress={() => press(a)} />
+  ));
   // DS §7.5 / rule 12 (#3065): the parents are rows «›» of one group «Связано», not a line of chip-buttons
   if (!line)
     return (
       <ListGroup title={t("job3.rel.title")} testID="related-line">
-        {parts.map(({ l, shown, go }) => (
-          <GroupRow key={l.kind} testID={`related-${l.kind}`} title={shown} lead={{ icon: ICON[l.kind] }} chevron onPress={go} />
+        {parts.map(({ l, shown, go }, i) => (
+          <Fragment key={l.kind}>
+            {/* the module's rows after the lead (or first, if no lead) — before the estimate's job and invoice */}
+            {mods.length && i === modsAt ? modRows : null}
+            <GroupRow testID={`related-${l.kind}`} title={shown} lead={{ icon: ICON[l.kind] }} chevron onPress={go} />
+          </Fragment>
         ))}
+        {mods.length && modsAt >= parts.length ? modRows : null}
+        {ui}
         {/* what is missing here, named in reach of the thumb (#1664) */}
         {action ? <GroupRow key="action" testID={action.testID} title={action.label} lead={{ icon: "plus" }} chevron onPress={action.onPress} /> : null}
       </ListGroup>

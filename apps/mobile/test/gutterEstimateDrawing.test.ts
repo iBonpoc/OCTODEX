@@ -57,7 +57,7 @@ describe("#4435: «Чертёж» of an estimate made of a drawing", () => {
   });
   it("С5: only the drawings of THIS estimate — another measurement of the same address is not offered", () => {
     const db = dbWith([M("m1", "2026-12-01T10:00:00Z"), M("other", "2026-12-09T10:00:00Z")]);
-    expect(measurementsOfEstimate(db.moduleData.gutters, est([line("a", "m1")])).map((m) => m.id)).toEqual(["m1"]);
+    expect(measurementsOfEstimate(db.moduleData?.gutters, est([line("a", "m1")])).map((m) => m.id)).toEqual(["m1"]);
   });
   it("С6: no estimate in the place's context (an older core) → nothing", () => {
     const db = dbWith([M("m1", "2026-12-01T10:00:00Z")]);

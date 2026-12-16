@@ -30,3 +30,14 @@ export function iconRowCell(fontScale: number, labelW: number, labelMaxScale: nu
   const k = Math.min(Math.max(fontScale || 1, 1), labelMaxScale);
   return { equal: k <= 1, maxWidth: Math.round(labelW * k) };
 }
+
+/** below this many cells a `row` is an object's row of actions in the making (DS §12.2а п.8, #4435): it starts at the left edge */
+export const ICON_ROW_SPREAD_MIN = 3;
+/**
+ * #4435 (DS §12.2а п.8, design-review): a `row` of 1–2 cells («Чертёж» of an estimate; later «Изменить · Чертёж») stands at the left
+ * edge under the title, each cell its 64 — not spread across 358 (a lone circle in the middle reads as a floating button) and not
+ * moving when a third comes. From 3 cells — across the width as before.
+ */
+export function iconRowStart(count: number, variant: IconRowVariant): boolean {
+  return variant === "row" && count < ICON_ROW_SPREAD_MIN;
+}

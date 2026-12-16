@@ -47,6 +47,8 @@ export interface PlaceCtx {
   /** #3247: a job's card — the job (its client and property come in the fields above) and its estimate, if any */
   jobId?: string;
   estimateId?: string;
+  /** #4435: an estimate's screen — the estimate itself (its lines tell a module what it was made of: «Чертёж», DS §12.2а) */
+  estimate?: Pick<import("@/data/types").Estimate, "id" | "doc">;
   /** the leads of this address or client (a lead that got the address: what was made on the lead shows here too —
    *  spec 33 П24 Б4, S4h) */
   leadIds?: string[];

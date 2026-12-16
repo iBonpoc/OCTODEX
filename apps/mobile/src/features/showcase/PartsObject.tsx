@@ -90,6 +90,8 @@ export function PartsObject() {
         labels={{ expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) }}
       />
       <IconRow testID="showcase-icon-row" actions={row} />
+      {/* #4435 (DS §12.2а п.8): an object's row of one action starts at the left edge, its own 64 — not a lone circle in the middle */}
+      <IconRow testID="showcase-icon-row-one" actions={[act("one", "ruler", t("mod.gutters.drawing"))]} />
       {/* #4015: the one head's parts 3 and 4 — the contact row (call · SMS · route; the row opens the person) and the summary (the sum
           once, the steps as a pair the whole width: the second left, the main right) */}
       <ContactRow
