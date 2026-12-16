@@ -11,7 +11,7 @@
  * stay untouched (review #372 №2–3): an older phone never deletes a newer phone's settings.
  */
 import {
-  DEFAULT_GUARD_KITS, DEFAULT_GUTTER_RULES, DEFAULT_WALL_KIT_BY_WALL, DEFAULT_HANGER_BY_MOUNT, DEFAULT_HANGER_KITS, DEFAULT_JOINTS, DEFAULT_WALL_KITS, GUTTER_MOUNTS, type DsBottomKind, type GutterMount, type GutterProfile,
+  DEFAULT_GUARD_KITS, DEFAULT_GUTTER_RULES, DEFAULT_HANGER_BY_MOUNT, DEFAULT_HANGER_KITS, DEFAULT_JOINTS, DEFAULT_WALL_KITS, GUTTER_MOUNTS, type DsBottomKind, type GutterMount, type GutterProfile,
   type GutterRulesOverride, type JointKind,
   ANCHORS,
   DEFAULT_SPIKE_LENGTH_IN,
@@ -70,8 +70,7 @@ export interface Choices {
   palette: string[];
   /** hanger kit by profile and roof edge (spec П18.6) */
   hangerByMount: Record<GutterProfile, Record<GutterMount, string>>;
-  /** wall kit by downspout shape and wall (spec П18.7). #4463 (founder 16.12: «стена для даунспот — не надо»): the module's kit for
-   *  each wall; a stored `wallKitByWall` / `off.wallKits` is not read (rule 16 step 1) */
+  /** wall kit by downspout shape and wall (spec П18.7); #4463: no longer on the settings screen — dropped with the hangers' step (К1, PR-Б) */
   wallKitByWall: Record<DsShape, Record<Wall, string>>;
   run: RunDefaults;
   ds: DsDefaults;
@@ -205,7 +204,7 @@ function readOffer(raw: Record<string, unknown>): Offer {
     dsSizes: { rect: subset(ds.rect, DS_SIZES.rect), round: subset(ds.round, DS_SIZES.round) },
     dsStyles: subset(o.dsStyles, DS_STYLES),
     bottoms: subset(o.bottoms, DS_BOTTOMS),
-    wallKits: [...ALL_WALL_KITS],
+    wallKits: subset(o.wallKits, ALL_WALL_KITS),
   };
 }
 
@@ -246,8 +245,21 @@ export function choicesFor(raw: unknown): Choices {
       ];
     }),
   ) as Choices["hangerByMount"];
+  const byWall = obj(r.wallKitByWall);
   const wallKitByWall = Object.fromEntries(
-    DS_SHAPES.map((sh) => [sh, Object.fromEntries(WALLS.map((w) => [w, DEFAULT_WALL_KIT_BY_WALL[sh]?.[w] ?? WALL_KITS_BY_WALL[sh][w][0]!]))]),
+    DS_SHAPES.map((sh) => {
+      const mine = obj(byWall[sh]);
+      return [
+        sh,
+        Object.fromEntries(
+          WALLS.map((w) => {
+            const all = WALL_KITS_BY_WALL[sh][w];
+            const kits = all.filter((id) => offer.wallKits.includes(id));
+            return [w, one(mine[w], kits.length ? kits : all, kits[0] ?? all[0]!)];
+          }),
+        ),
+      ];
+    }),
   ) as Choices["wallKitByWall"];
 
   const ru = obj(r.run);
