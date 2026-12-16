@@ -7,7 +7,7 @@
  */
 import { moduleHref, type ModuleDef } from "../registry";
 import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp } from "./data";
-import { engineStaleMeasurements, measurementsOfEstimate, staleMeasurements } from "./estimateLink";
+import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, staleMeasurements } from "./estimateLink";
 import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
@@ -24,9 +24,9 @@ function measure(data: unknown, by: { leadId?: string; propertyId?: string; lead
   if (m) {
     // #4443 (DS §12.2а п.6): opening what is there — «Чертёж» `ruler`, the one word and icon of the estimate's row (#4435)
     const open = { id: "measure", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href, opens: true as const };
-    // M8b (S5g): something is drawn → «Смета из замера»: the measurement's review opens and makes or updates it (П23.8, П20.25)
-    const drawn = g.elements.some((e) => e.measurementId === m.id && e.kind === "run");
-    return drawn ? [open, { id: "estimate", labelKey: "mod.gutters.est.fromLead" as const, icon: "plus" as const, href: `${view}?m=${encodeURIComponent(m.id)}&estimate=1` }] : [open];
+    // #4472 (#4461, DS §12.2а п.6–7): no «＋ Смета из замера» here any more — leaving the canvas makes the estimate, and the lead's step
+    // («Сделать смету» / «Обновить смету») is given in «Сейчас» through `leadStep` below
+    return [open];
   }
   // a new one — «Замер gutter» (founder 09.11, #697) with the mark of «Новый замер» (`measure`); `pencil` is «Изменить» alone (#4443)
   return [{ id: "measure", labelKey: "mod.gutters.measure" as const, icon: "measure" as const, href }];
@@ -44,6 +44,8 @@ const gutters: ModuleDef = {
   priceCentsMonthly: 3000,
   // #3405: «Замер желобов» on a lead and a visit of the gutters direction (or of an unknown one), not on a roofing lead
   trades: ["gutters"],
+  // #4472 (#4471): the lead's step from its drawing — «Сделать смету» / «Обновить смету»; «Отправить смету» after it is the core's
+  leadStep: (lead, db, data) => gutterLeadStep(view, lead, db, data),
   places: {
     // everyone who measures (П11): owner, admin, office, sales, tech; a subcontractor has no measuring role here
     lead: (ctx, data) => (ctx.leadId ? measure(data, { leadId: ctx.leadId, ...(ctx.propertyId ? { propertyId: ctx.propertyId } : {}) }) : []),

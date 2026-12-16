@@ -326,13 +326,12 @@ describe("unit:gutterData — M5b: places and «Сделать заявкой» 
     expect(placeActions("lead", on, ctx, undefined, data)).toEqual([expect.objectContaining({ labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m1" })]); // #4443 «Чертёж»; П25.3 В: the card, not the canvas
     expect(placeActions("lead", on, { role: "director" }, undefined, data)).toEqual([]);
   });
-  it("M8b: something drawn on the lead's measurement → also «Смета из замера» (the review makes or updates it, #698)", async () => {
+  it("#4472: something drawn on the lead's measurement → only «Чертёж» (no «＋ Смета из замера»; the step is the module's `leadStep`)", async () => {
     const { placeActions } = await import("../src/modules/registry");
     const ctx = { role: "sales" as const, leadId: "l1" };
     const data = { gutters: { ...g([{ leadId: "l1" }]), elements: [{ ...E, measurementId: "m0" }] } };
     expect(placeActions("lead", on, ctx, undefined, data).map((a) => [a.labelKey, a.href])).toEqual([
       ["mod.gutters.drawing", "/module/gutters/view?m=m0"],
-      ["mod.gutters.est.fromLead", "/module/gutters/view?m=m0&estimate=1"],
     ]);
   });
   it("property: its own measurements; home: «Новый замер» — «Для кого замер?» first (#3247); nothing while the module is not active", async () => {
