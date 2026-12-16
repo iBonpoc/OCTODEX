@@ -15,6 +15,7 @@ import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { HeaderIcons } from "@/ui/templates/parts";
 import { RowView } from "@/ui/surfaces";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
+import { FoldFact, FoldRow } from "@/ui/foldRow";
 import { ModeRow } from "@/ui/modeRow";
 import { MoneyField, PctField } from "@/features/fields";
 import { NowCard } from "@/ui/nowCard";
@@ -35,6 +36,7 @@ export function PartsLists() {
   const { t } = useI18n();
   const toast = useToast();
   const [date, setDate] = useState<DayKey>(todayKey());
+  const [fold, setFold] = useState<string | null>("f1");
   const [chip, setChip] = useState("all");
   const [tile, setTile] = useState("overdue");
   const [taskDone, setTaskDone] = useState(false);
@@ -140,6 +142,26 @@ export function PartsLists() {
           <GroupRow title={t("att.overdue", { name: DEMO[1]!.name })} subtitle={`${DEMO[1]!.line} · ${t("ds.proto.separateExtra")}`} lead={{ initials: DEMO[1]!.initials }} value={DEMO[1]!.cents} wrap onPress={said(DEMO[1]!.name)} testID="showcase-row-wrap" />
           <GroupRow title={t("intake.set.copyCode")} subtitle={t("intake.set.codeHint")} lead={{ icon: "doc" }} subtitleLines={2} onPress={said(t("intake.set.copyCode"))} testID="showcase-row-sub2" />
           <GroupRow title={t("est.np.title", { n: 2 })} subtitle={t("est.np.hint")} lead={{ icon: "warn", tone: "warn" }} subtitleLines={2} onPress={said(t("est.np.hint"))} testID="showcase-row-warn" />
+        </ListGroup>
+        {/* DS §8.3а (#4495, founder 16.12): a document's line — its own card that opens in place, one at a time; shut: the name, «кол-во ×
+            цена», the sum and «⌄»; open: the facts in full (the estimate on screen, on site and on /p/) */}
+        <ListGroup separate title={t("ds.proto.foldRow")} testID="showcase-group-fold">
+          {DEMO.slice(0, 2).map((d, i) => (
+            <FoldRow
+              key={d.id}
+              testID={`showcase-fold-${i + 1}`}
+              title={d.name}
+              qty={d.line}
+              detail={DEMO[2]!.line}
+              figure={d.cents}
+              open={fold === `f${i + 1}`}
+              onToggle={() => setFold(fold === `f${i + 1}` ? null : `f${i + 1}`)}
+              hint={t(fold === `f${i + 1}` ? "estc.close" : "estc.open")}
+            >
+              <FoldFact label={t("estc.details")} value={DEMO[2]!.line} />
+              <FoldFact numeric label={t("estc.price")} value={d.cents} />
+            </FoldRow>
+          ))}
         </ListGroup>
         {/* DS §5.5 (#3519, review of #3566): a row with a decision — the ONE step that settles it is a WORD (`verb`: on 390 under the
             words, from 820 at the right end), the contact ways are icons; the sum and the StatusPill the last line (`statusBelow`); a

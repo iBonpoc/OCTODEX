@@ -434,7 +434,8 @@ export interface Use {
   /** #4335: the screws and anchors holding a downspout to the wall are lines of the client's estimate (default yes, the founder 13.12) */
   wallInEstimate: boolean;
   /** #4338 (founder 13.12: the full list of materials in the estimate and the invoice): the «Materials» appendix — a page at the end of the client's
-   *  estimate / invoice (what goes on the house, no prices, no order-only parts); both on by default */
+   *  estimate / invoice (what goes on the house, no prices, no order-only parts). The invoice's — on by default; the estimate's — off
+   *  (#4495, founder 16.12 #4496 «А»: one list — the estimate's lines carry what the appendix added, «1 left + 1 right», «3 × 10′ lengths») */
   appendixEstimate: boolean;
   appendixInvoice: boolean;
   /** the joints of the downspouts AND the gutters (#4334: the founder «саморезы вместо заклёпок», by default screws) */
@@ -531,7 +532,7 @@ export function readUse(raw: unknown): Use {
     dsScrewsPerDs: num(u.dsScrewsPerDs, USE_NUMS.dsScrewsPerDs, USE_NUMS.dsScrewsPerDs.def),
     joinInEstimate: bool(u.joinInEstimate, true),
     wallInEstimate: bool(u.wallInEstimate, true),
-    appendixEstimate: bool(u.appendixEstimate, true),
+    appendixEstimate: bool(u.appendixEstimate, false),
     appendixInvoice: bool(u.appendixInvoice, true),
     guardPieceFt: Object.fromEntries(GUARD_KINDS.map((id) => [id, num(g[id], USE_NUMS.guardPieceFt, Math.round(DEFAULT_GUARD_KITS[id]!.pieceIn / 12))])),
     spikeBySize: bool(u.spikeBySize, false),
