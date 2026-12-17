@@ -4,7 +4,8 @@
  * - 1280: the summary (`invoice-balance`) stands in the right column `invoice-screen-side`, `layout.sidePanel` 360 wide, and only
  *   there (not repeated on the left); «Принять оплату» is in the first screen and stays seen after the body scrolls to its end;
  * - 390 / 820: one column — no side column; the person's row, the summary and the first card under them end on one right edge
- *   (вариант Б: no «лесенка» of 560 and the whole column on 820). i1: overdue, no receipts — its auto-reminders card is the card below.
+ *   (вариант Б: no «лесенка» of 560 and the whole column on 820). i1: overdue, no receipts — its «how to pay» card (`invoice-no-how`)
+ *   is the card below (#3009: the auto-reminders stub card is gone).
  */
 const SIDE = 360;
 
@@ -21,6 +22,8 @@ exports.run = async (h) => {
   await tid("invoice-screen").waitFor({ timeout: 8000 });
   await tid("invoice-balance").waitFor({ timeout: 5000 });
   const w = h.layout.width;
+  // #3009: no «Автонапоминания» switch — it was a stub (kept nothing, sent nothing); «Напомнить» is the step
+  h.expect((await p.getByTestId("invoice-auto-remind").count()) === 0, `${h.layout.width}: no auto-reminders stub on the invoice`);
   const pay = ["invoice-take-payment", "invoice-act-pay", "invoice-take-payment-second"];
   const payBox = async () => {
     for (const id of pay) if ((await visCount(id)) > 0) return tid(id).boundingBox();
@@ -35,7 +38,7 @@ exports.run = async (h) => {
     // #4259: the route is the row's last circle now (call · SMS · route on every object)
     const contactEnd = await box("invoice-contact-map");
     const sum = await box("invoice-balance");
-    const card = await box("invoice-auto-remind");
+    const card = await box("invoice-no-how");
     h.expect(Math.abs(right(contactEnd) - right(card)) <= 1, `${w}: the person's row ends where the cards do (${right(contactEnd)} vs ${right(card)})`);
     h.expect(Math.abs(right(sum) - right(card)) <= 1, `${w}: the summary ends where the cards do (${right(sum)} vs ${right(card)})`);
     // DS §12.13.0 п.4 (#4020): the step pair is the whole width of the summary — «Принять оплату» ends at its right edge (never «by words»)
@@ -54,8 +57,8 @@ exports.run = async (h) => {
   const sum = await box("invoice-balance");
   h.expect(sum.x >= side.x - 1 && sum.x + sum.width <= side.x + side.width + 1, "1280: the summary stands inside the side column");
   h.expect((await visCount("invoice-balance")) === 1, "1280: the summary is not repeated on the left");
-  // #4259: «Связано» went into «⌄» — the body is read by its auto-reminder card
-  const body = await box("invoice-auto-remind");
+  // #4259: «Связано» went into «⌄» — the body is read by its «how to pay» card (#3009: the auto-reminders stub is gone)
+  const body = await box("invoice-no-how");
   h.expect(body.x + body.width <= side.x + 1, "1280: the body stands left of the side column");
   const vh = p.viewportSize().height;
   const pb = await payBox();
