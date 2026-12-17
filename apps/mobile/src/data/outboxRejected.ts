@@ -41,6 +41,8 @@ export const REJECT_REASONS = {
   // row_version_conflict (rejectedOf names it so)
   client_changed_meanwhile: "client.rej.changedMeanwhileWhy",
   lead_changed_meanwhile: "client.rej.changedMeanwhileLeadWhy",
+  // #795 PR-3 (update_job_checked / set_job_tags with a base): another phone changed the job's fields or tags first
+  job_changed_meanwhile: "job.rej.changedMeanwhileWhy",
   // step 17 C3 (migration 20261109120000): the merge of two clients
   merge_payment_in_flight: "clientDup.rej.inFlight",
   merge_already_merged: "clientDup.rej.merged",
@@ -156,6 +158,8 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // #795 PR-2: another phone changed the client (its fields or people) or the lead's people first — a card, never a silent loss
   if ((op.k === "customer.update" || op.k === "customer.people") && hint === "row_version_conflict") return { ...base, what: "client", href: `/client/${op.id}`, labelKey: "client.rej.changedMeanwhile", reason: "client_changed_meanwhile" };
   if (op.k === "lead.people" && hint === "row_version_conflict") return { ...base, what: "change", href: `/lead/${op.id}`, labelKey: "client.rej.changedMeanwhileLead", reason: "lead_changed_meanwhile" };
+  // #795 PR-3: another phone changed the job (its tax, type, tags, category) first — a card on the job, never a silent loss
+  if ((op.k === "job.update" || op.k === "job.tags" || op.k === "job.category") && hint === "row_version_conflict") return { ...base, what: "job", href: `/job/${op.id}`, labelKey: "job.rej.changedMeanwhile", reason: "job_changed_meanwhile" };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
@@ -284,17 +288,6 @@ export function parseRejected(raw: string | null): RejectedOp[] {
 }
 
 /**
- * The module is not active on the server (trial over, not paid — founder О2): every waiting change of this module of the
- * person sending goes at once (each would be refused five times and hold the queue — spec 33 П21.1). Other people's ops
- * and every other op (the core's: leads, payments…) stay as they are.
- */
-export function dropModuleOps(items: readonly OwnedItem[], module: string, who: Owner | null): { kept: OwnedItem[]; gone: OwnedItem[] } {
-  const mine = new Set(mineOf(items, who).map((x) => x.id));
-  const isGone = (x: OwnedItem) => mine.has(x.id) && x.op.k === "module.op" && x.op.module === module;
-  return { kept: items.filter((x) => !isGone(x)), gone: items.filter(isGone) };
-}
-
-/**
  * A module's settings refused as «changed by someone else first» (row_version_conflict): this write and every later
  * waiting settings write of the module go. Each later one was built on this one's base (the phone counts the version up
  * for its own writes), so sending it after the refusal would quietly overwrite the other person's change (review #372 №1).
@@ -396,13 +389,38 @@ export function settingsRejected(prev: readonly RejectedOp[], module: string, co
   return [...freshRejected(prev, now).filter((x) => x.id !== id), rec];
 }
 
-/** the one card «not saved: the trial is over» per module and person; a later batch adds to its count */
+const moduleCardId = (module: string, who: Owner | null) => `module.${module}.${who?.userId ?? ""}.${who?.companyId ?? ""}`;
+
+/**
+ * The one card «not saved on the server: the module is not active» per module and person. #808 (spec 85): the changes are
+ * not erased — they wait on the phone (data/outboxParked.ts) and go when the module is usable again; `count` is how many
+ * wait now (not added to the card's count: the same changes are counted once).
+ */
 export function moduleRejected(prev: readonly RejectedOp[], module: string, count: number, error: string, now: number, who: Owner | null, labelKey?: string): RejectedOp[] {
-  const id = `module.${module}.${who?.userId ?? ""}.${who?.companyId ?? ""}`;
-  const was = prev.find((x) => x.id === id && sameOwner(x.owner ?? null, who));
+  const id = moduleCardId(module, who);
   const rec: RejectedOp = {
-    id, ...(who ? { owner: who } : {}), kind: "module.op", what: "module", href: "/company/modules", module, count: (was?.count ?? 0) + count,
+    id, ...(who ? { owner: who } : {}), kind: "module.op", what: "module", href: "/company/modules", module, count,
     ...(labelKey ? { labelKey } : {}), error, at: new Date(now).toISOString(),
   };
   return [...freshRejected(prev, now).filter((x) => x.id !== id), rec];
+}
+
+/** #808: the card says how many wait NOW — a change made after the refusal waits with them (code-reviewer №6); the same array
+ *  when every card already says so */
+export function withModuleCounts(prev: readonly RejectedOp[], count: (module: string) => number, who: Owner | null): readonly RejectedOp[] {
+  let changed = false;
+  const out = prev.map((x) => {
+    if (x.kind !== "module.op" || !x.module || x.id !== moduleCardId(x.module, who)) return x;
+    const n = count(x.module);
+    if (n <= 0 || n === x.count) return x;
+    changed = true;
+    return { ...x, count: n };
+  });
+  return changed ? out : prev;
+}
+
+/** #808: the module is usable again and its waiting changes go — its card goes (the same array when it has none) */
+export function withoutModuleCards(prev: readonly RejectedOp[], modules: readonly string[], who: Owner | null): readonly RejectedOp[] {
+  const ids = new Set(modules.map((m) => moduleCardId(m, who)));
+  return prev.some((x) => ids.has(x.id)) ? prev.filter((x) => !ids.has(x.id)) : prev;
 }

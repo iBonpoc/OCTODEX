@@ -506,10 +506,14 @@ export async function loadModuleData(modules: Record<string, CompanyModule>, rea
   );
   return out;
 }
-/** a fresh read without a module's data (its read failed) keeps the phone's copy of it */
-export function keepModuleData<T extends { moduleData?: Record<string, unknown>; company?: Pick<Company, "modules"> | null }>(next: T, prev: { moduleData?: Record<string, unknown> } | null | undefined): T {
+/**
+ * a fresh read without a module's data (its read failed) keeps the phone's copy of it. #808 (spec 85): so does a module whose
+ * changes wait on the phone for it to be usable again (`parked`, data/outboxParked.ts) — even if the read has its data:
+ * nobody could write it on the server meanwhile, and the phone's copy holds what waits
+ */
+export function keepModuleData<T extends { moduleData?: Record<string, unknown>; company?: Pick<Company, "modules"> | null }>(next: T, prev: { moduleData?: Record<string, unknown> } | null | undefined, parked?: ReadonlySet<string>): T {
   const had = prev?.moduleData ?? {};
-  const keep = Object.keys(had).filter((k) => !(k in (next.moduleData ?? {})) && next.company?.modules?.[k] && moduleDef(k)?.load);
+  const keep = Object.keys(had).filter((k) => (parked?.has(k) || (!(k in (next.moduleData ?? {})) && next.company?.modules?.[k])) && moduleDef(k)?.load);
   if (!keep.length) return next;
   return { ...next, moduleData: { ...next.moduleData, ...Object.fromEntries(keep.map((k) => [k, had[k]])) } };
 }

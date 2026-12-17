@@ -16,6 +16,17 @@ export function lineTitleParts(name: string): { title: string; props?: string } 
   return props ? { title: name.slice(0, at).trim(), props } : { title: name.slice(0, at).trim() };
 }
 
+/**
+ * #4370 п.2 (founder 13.12: «описание/спецификация материалов — то, что в скобках»; leader's call 17.12 «А»): a line printed in ONE line
+ * (the estimate's PDF, the change order's PDF) — a module's name «title · property · property» reads «title (property, property)». The data
+ * keep « · » (the cards of #4495 part the title by it, a price-list item made by the module is known by it); a name without « · » — a
+ * name typed by hand, brackets or not — is as typed.
+ */
+export function lineTitleInline(name: string): string {
+  const { title, props } = lineTitleParts(name);
+  return props ? `${title} (${props.split(" · ").map((x) => x.trim()).filter(Boolean).join(", ")})` : name;
+}
+
 /** the open card's «Детали»: the name's properties, then the description — none, when neither */
 export function lineDetails(name: string, description?: string): string | undefined {
   const parts = [lineTitleParts(name).props, description?.trim()].filter(Boolean);

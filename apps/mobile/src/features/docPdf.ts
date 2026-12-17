@@ -10,6 +10,7 @@
 import { APP_NAME } from "@/config/product";
 import { findJob } from "@/data/jobs";
 import { coNameOf, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
+import { lineTitleInline } from "./estimate/lineCard";
 import { contractInvoices, isContractKind, jobCreditCents } from "@/features/contractKind";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
 import { print as P, type PrintStyle, type PrintStyleName } from "@octo/design-tokens";
@@ -278,7 +279,7 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
   // #4319 PR-6: the document's blocks (DS §19.2а) — the client, the address, the job as cards; the lines as a table; the tax and the total
   // under it; how the client agreed. Sums as before.
   const rows: DocRow[] = lines.map((l) => ({
-    cells: [coNameOf(l.name), [l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" "), signed(l.unitPriceCents), signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))],
+    cells: [lineTitleInline(coNameOf(l.name)), [l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" "), signed(l.unitPriceCents), signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents)))],
   }));
   // the last three columns are numbers
   const numbers = 3;

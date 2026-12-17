@@ -76,11 +76,12 @@ import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { leavingSummary, MONEY_KINDS } from "./syncLink";
 import { jobCancelRefusal, type JobCancelRefusal } from "@/features/jobCancel";
 import { copyOfRejectedEstimate } from "./rejectedEstimateCopy";
-import { dropGroupPriceOps, dropModuleOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
+import { dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, moduleRejected, withModuleCounts, withoutModuleCards, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
 import { adoptLegacy, mineOf, onSharedForget, OUTBOX_KEY, othersOf, sameOwner, unsentOf, unsentPhotosOf, type OwnedItem } from "./outboxOwner";
+import { moduleRowSig, parkedCount, parkedModules, parkModuleOps, sendableOf, unparkUsable } from "./outboxParked";
 import { removedUnsent, unsentIn as unsentInOf, withoutUnsentIn, type RemovedUnsent } from "@/features/closedCompany";
 export { mineOf, type OwnedItem } from "./outboxOwner";
 import { companyToday, setZone } from "@/features/zone";
@@ -947,7 +948,8 @@ export function StoreProvider({
    */
   /** «Доп. работы»: a save of this change order still waits in this phone's queue (spec 82 §4.4: then no row_version is sent) */
   const ownSaveWaits = (coId: string) => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck && o.op.k === "co.save" && o.op.id === coId);
-  const pendingLive = () => mineOf(outboxRef.current, whoRef.current).some((o) => !o.stuck);
+  // #808 (spec 85): a module's changes parked until the module is usable again hold neither the read nor anything else
+  const pendingLive = () => mineOf(sendableOf(outboxRef.current, whoRef.current), whoRef.current).some((o) => !o.stuck);
   // the op being sent now: «Отменить изменение…» and «Повторить» wait for its answer (review #259 №5)
   const inFlight = useRef<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -1025,11 +1027,23 @@ export function StoreProvider({
         const fresh = staleRole.current?.key === cacheKeyRef.current;
         if (fresh) staleRole.current = null;
         // spec 36: the history read on open stays (the full read has none)
-        const base = fresh ? next : keepCostHistory(keepModuleData(next, dbRef.current), dbRef.current);
+        // #808 (spec 85): a module whose changes wait for it to be usable again keeps the phone's copy — nobody could write it
+        // on the server meanwhile, the copy holds what waits (also on the read that lets them go: they are not sent yet)
+        const parked = parkedModules(outboxRef.current, whoRef.current);
+        const base = fresh ? next : keepCostHistory(keepModuleData(next, dbRef.current, parked), dbRef.current);
         // #1431: a photo's file on this phone and why the cloud refused it — only the phone knows them
         setDb(keepReceiptLocal(keepPhotoLocal(base, dbRef.current), dbRef.current));
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
+        // #808: the module is usable again (paid, switched on) — its waiting changes go in their order, its card goes
+        if (parked.size && !fresh) {
+          const back = unparkUsable(outboxRef.current, whoRef.current, (m) => moduleActive(next.company, m), (m) => moduleRowSig(next.company?.modules?.[m]));
+          if (back.modules.length) {
+            outboxRef.current = [...back.items];
+            setOutbox(outboxRef.current);
+            setRejected((prev) => [...withoutModuleCards(prev, back.modules, whoRef.current)]);
+          }
+        }
       }
       setSyncError(null);
       answered();
@@ -1040,7 +1054,7 @@ export function StoreProvider({
     } finally {
       setLoading(false);
     }
-  }, [company, auth.userId, setDb]);
+  }, [company, auth.userId, setDb, setOutbox, setRejected]);
 
   // wave 7б-2: points waiting for their visit's step to reach the server (one per visit, the newest)
   const waitingPoints = useRef<Record<string, { p: VisitPoint; source: "status_change" | "foreground" }>>({});
@@ -1173,6 +1187,8 @@ export function StoreProvider({
       outboxRef.current = outboxRef.current.filter((x) => !owed.includes(x.id));
       setOutbox(outboxRef.current);
     }
+    // #808: the card of a module whose changes wait says how many wait now (one made after the refusal waits with them)
+    if (parkedModules(outboxRef.current, w).size) setRejected((prev) => withModuleCounts(prev, (m) => parkedCount(outboxRef.current, w, m), w) as RejectedOp[]);
     /** sent in this round: owed in the mark if the outbox write is refused */
     const sentNow: string[] = [];
     /** the mark of the op on its way kept fresh while it goes (a photo on a slow network — review of #4422 №2) */
@@ -1187,7 +1203,8 @@ export function StoreProvider({
     try {
       for (;;) {
         // in order; what needs a held op waits; the toast's «Отменить» window first: an undone op never reaches the server
-        const item = nextToSend(outboxRef.current, w, held, Date.now());
+        // #808: what waits for a module to be usable again is not sent (it would be refused) and holds nothing
+        const item = nextToSend(sendableOf(outboxRef.current, w), w, held, Date.now());
         if (!item) break;
         inFlight.current = item.id;
         // #4367: the other windows see it is on its way (no «Убрать», no «Отменить», no fold into it there); taken back
@@ -1325,27 +1342,21 @@ export function StoreProvider({
           }
           // the server said «no»: a try; the last one drops it (never because of the network)
           clearFails(item.id);
-          // the module is not active on the server (trial over — founder О2): all its waiting changes go at once with
-          // one card that says what was not saved and where to connect it; the core's ops stay (spec 33 П21.1)
+          // the module is not active on the server (trial over, not paid — founder О2): all its waiting changes leave the
+          // sending at once (spec 33 П21.1: never five refusals each), but none is erased — #808, #4298 (spec 85; the founder
+          // 18.11, #2169): they wait on the phone, the phone's copy of the module's data stays, one card says they are not on
+          // the server yet; a read that shows the module usable again sends them in their order. The core's ops stay.
           if (item.op.k === "module.op" && isModuleInactive(e)) {
             const mod = item.op.module;
-            const { kept, gone } = dropModuleOps(outboxRef.current, mod, w);
-            outboxRef.current = kept;
-            for (const g of gone) {
+            const { items: next, parked } = parkModuleOps(outboxRef.current, mod, w, moduleRowSig(dbRef.current.company?.modules?.[mod]));
+            outboxRef.current = next;
+            for (const g of parked) {
               opPause.current.delete(g.id);
-              // their «Отменить» has nothing to take back: the toast just closes, not «too late» (#1266)
+              // sent once already, past its toast: «Отменить» has nothing to take back — the toast just closes (#1266)
               deadOps.current.add(g.id);
             }
-            // the phone's copy of the module's data holds what was just dropped: it goes until the next read (a canvas
-            // that saves again then sends its measurement whole — review M5a №4)
-            const cur = dbRef.current;
-            if (cur.moduleData && mod in cur.moduleData) {
-              const { [mod]: _gone, ...rest } = cur.moduleData;
-              dbRef.current = { ...cur, moduleData: rest };
-              setDb(dbRef.current);
-            }
             dropped = true;
-            setRejected((prev) => moduleRejected(prev, mod, gone.length, msg, Date.now(), w, moduleDef(mod)?.rejectedKey));
+            setRejected((prev) => moduleRejected(prev, mod, parkedCount(outboxRef.current, w, mod), msg, Date.now(), w, moduleDef(mod)?.rejectedKey));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -1373,7 +1384,7 @@ export function StoreProvider({
           // template go now (each was built on this one's version), one card, the truth read again
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
           // after five tries that hold the queue (code-reviewer №10). PR-2: the same for a client's fields and a client's / lead's people
-          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people") && isRowConflict(e)) {
+          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category") && isRowConflict(e)) {
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
@@ -1810,7 +1821,7 @@ export function StoreProvider({
     // only while something of mine can go: an op paused after a failure, waiting for a stuck one or inside the pause of
     // the queue does not hold the switch for the whole `ms` (code-review №6); one inside its «Отменить» window is waited
     // for (it goes in a few seconds, and the toast would not outlive the switch)
-    const canGo = () => Date.now() >= nextTry.current && liveOf(outboxRef.current, w, (o) => (opPause.current.get(o.id) ?? 0) > Date.now()).length > 0;
+    const canGo = () => Date.now() >= nextTry.current && liveOf(sendableOf(outboxRef.current, w), w, (o) => (opPause.current.get(o.id) ?? 0) > Date.now()).length > 0;
     while (Date.now() < end && sameOwner(whoRef.current, w) && onlineRef.current && (canGo() || inFlight.current !== null)) {
       void flush();
       await new Promise((r) => setTimeout(r, 250));
@@ -3365,14 +3376,15 @@ export function StoreProvider({
       },
       setJobTax: (jobId, tax) => {
         const prev = taxBefore(dbRef.current, jobId);
-        mutate("job.update", (d) => withJobTax(d, jobId, tax), { k: "job.update", id: jobId, ...tax });
+        // #795 PR-3: each write says what it was made from (the store at that moment) — another phone's tax meanwhile is refused
+        mutate("job.update", (d) => withJobTax(d, jobId, tax), { k: "job.update", id: jobId, ...tax, was: prev });
         const ready = (v?: unknown) => {
           const d = (v as DB | undefined) ?? dbRef.current;
           return !lineChangeRefusal(d, withJobTax(d, jobId, prev), jobId);
         };
         return markUndo(() => {
           if (!ready()) return false;
-          mutate("job.update", (d) => withJobTax(d, jobId, prev), { k: "job.update", id: jobId, ...prev });
+          mutate("job.update", (d) => withJobTax(d, jobId, prev), { k: "job.update", id: jobId, ...prev, was: taxBefore(dbRef.current, jobId) });
           return true;
         }, ready);
       },
@@ -3380,18 +3392,27 @@ export function StoreProvider({
         // a tag switched off since cannot be put back (job_tags_insert): «Отменить» leaves it out
         const active = new Set(dbRef.current.tags.filter((x) => x.active).map((x) => x.id));
         const prev = (dbRef.current.jobs.find((j) => j.id === jobId)?.tagIds ?? []).filter((id) => active.has(id));
-        const put = (ids: ID[]) => mutate("job.tags", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, tagIds: ids } : j)) }), { k: "job.tags", id: jobId, tagIds: ids });
+        // #795 PR-3: the tags the phone has when it writes (none known — no check)
+        const put = (ids: ID[]) => {
+          const base = dbRef.current.jobs.find((j) => j.id === jobId)?.tagIds;
+          return mutate("job.tags", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, tagIds: ids } : j)) }), { k: "job.tags", id: jobId, tagIds: ids, ...(base ? { base: [...base] } : {}) });
+        };
         put(tagIds);
         return markUndo(() => (put(prev), true));
       },
       setJobType: (jobId, jobTypeId) => {
         const prev = dbRef.current.jobs.find((j) => j.id === jobId)?.jobTypeId ?? null;
-        const put = (id: ID | null) => mutate("job.type", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, jobTypeId: id ?? undefined } : j)) }), { k: "job.update", id: jobId, jobTypeId: id });
+        const put = (id: ID | null) =>
+          mutate("job.type", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, jobTypeId: id ?? undefined } : j)) }), {
+            k: "job.update", id: jobId, jobTypeId: id, was: { jobTypeId: dbRef.current.jobs.find((j) => j.id === jobId)?.jobTypeId ?? null },
+          });
         put(jobTypeId);
         return markUndo(() => (put(prev), true));
       },
       setJobCategory: (id, serviceCategoryId) =>
-        mutate("job.category", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === id ? { ...j, serviceCategoryId } : j)) }), { k: "job.category", id, serviceCategoryId: serviceCategoryId ?? null }),
+        mutate("job.category", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === id ? { ...j, serviceCategoryId } : j)) }), {
+          k: "job.category", id, serviceCategoryId: serviceCategoryId ?? null, was: { serviceCategoryId: dbRef.current.jobs.find((j) => j.id === id)?.serviceCategoryId ?? null },
+        }),
       setEstimateCategory: (id, serviceCategoryId) =>
         mutate("estimate.category", (d) => ({ ...d, estimates: d.estimates.map((e) => (e.id === id ? { ...e, serviceCategoryId } : e)) }), { k: "estimate.category", id, serviceCategoryId: serviceCategoryId ?? null }),
       saveTag: (tg) => {
