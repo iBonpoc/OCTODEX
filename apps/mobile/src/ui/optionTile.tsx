@@ -99,7 +99,7 @@ export function OptionTiles<K extends string>({
   /** #495 а (DS §А2б, design-review 17.12): another choice of the same group, other in kind («Rain Chain» under the four pipes) — a second
    *  row on the left, each tile the width and height of the first row's; one `radiogroup` for both rows, the arrows go through all */
   more?: { key: K; label: string; icon: IconKey }[];
-  /** долги #4607 (DS §А2б): the words over the second row («Вместо трубы») — why it stands apart; none — no line */
+  /** долги #4607 (DS §А2б): the words over the second row («Вместо downspout») — why it stands apart; none — no line */
   moreLabel?: string;
   /** each tile — `<testID>-<key>`; its mark — `<testID>-<key>-check` */
   testID?: string;
