@@ -23,7 +23,7 @@ export interface HouseCard {
 
 const k = (s: string) => `mod.gutters.view.${s}` as DictKey;
 
-export function houseCards(t: Tr, spec: Pick<MeasureSpec, "runs" | "ds" | "corners">, fmt: LenFormat): HouseCard[] {
+export function houseCards(t: Tr, spec: Pick<MeasureSpec, "runs" | "ds" | "corners" | "chains">, fmt: LenFormat): HouseCard[] {
   // a word of the dictionary, or the value itself when the company named it its own way (a colour of its own)
   const word = (key: string, raw: string) => {
     const v = t(key as DictKey);
@@ -63,6 +63,16 @@ export function houseCards(t: Tr, spec: Pick<MeasureSpec, "runs" | "ds" | "corne
       }),
     });
   });
+  // #495 а PR-2 (П49): the rain chains — one card, each chain its length and storey (its own number, as the canvas «D…»)
+  if (spec.chains?.length) {
+    cards.push({
+      key: "chains",
+      title: t("mod.gutters.attr.kind.chain").replace("\n", " "),
+      qty: t(k("houseN"), { n: spec.chains.length }),
+      figure: len(spec.chains.reduce((a, x) => a + x.lengthIn, 0)),
+      facts: spec.chains.map((x) => ({ label: t(k("houseDs"), { n: x.n }), value: [len(x.lengthIn), story(x.story)].filter(Boolean).join(" · ") })),
+    });
+  }
   if (spec.corners.length) {
     const by = new Map<string, number>();
     for (const c of spec.corners) by.set(c.kind, (by.get(c.kind) ?? 0) + 1);

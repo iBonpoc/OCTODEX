@@ -4,7 +4,7 @@
  * plan (A, B, C …), the downspouts. Pure; quantities are the estimate's (the engine's parts), not counted here. Nothing is invented: what the measurement does not say is
  * `undefined` here and «TBD» / «VERIFY» on the sheet.
  */
-import { bendOf, defaultElbowsFor, defaultOffsetsFor, fieldBendOf, resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
+import { bendOf, defaultElbowsFor, dsStoryOf, defaultOffsetsFor, fieldBendOf, resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
 import { capSide, cornerChoiceOf, findCorners, houseSides, runEnds, runLengthIn, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../../geometry";
 import { deg1 } from "../../canvas/cornerAngle";
 
@@ -57,6 +57,9 @@ export interface ShopDs {
   dropIn?: number;
   /** an outlet only (#4160): no pipe — the tag is «O1» (its own count, canvas/partNo.ts), no elbows, offsets or drop (dashes) */
   outlet?: true;
+  /** #495 а PR-2: a rain chain — its tag in the pipes' row («DS…», as the canvas «D…»), no size, elbows or offsets (dashes); its drop
+   *  is the chain's length (as the engine counts it) */
+  chain?: true;
 }
 export interface ShopTag { tag: string; kind: "capL" | "capR" | "miter"; cornerKind?: FoundCorner["kind"]; angleDeg?: number; outward: number; inward: number; qty: number; /** of them cut on site from the gutter (the rest are parts of the estimate) */ cut: number }
 export interface ShopModel { chains: ShopChain[]; ds: ShopDs[]; tags: ShopTag[]; stories: number[] }
@@ -169,6 +172,11 @@ export function shopModel(d0: Drawing, storyFt?: number, corner: CornerChoice["m
     if (x.outletOnly) {
       const n = ++outlets;
       return { n, tag: `O${n}`, seg, at, fromEndIn, size: String(x.size), color: x.color, material: x.material, outlet: true, elbows: [], offsets: [] };
+    }
+    if (x.chain) {
+      const n = ++pipes;
+      const len = x.heightIn ?? (storyFt ? dsStoryOf(x, seg.story) * storyFt * 12 : undefined);
+      return { n, tag: `DS${n}`, seg, at, fromEndIn, size: "", chain: true, elbows: [], offsets: [], ...(len !== undefined ? { dropIn: len } : {}) };
     }
     const n = ++pipes;
     return {

@@ -55,9 +55,9 @@ describe("the mark of a downspout by its kind (#4157)", () => {
     expect(painter).toContain("dsMarkPath(d.kind, x, y, r, d.alongX)");
     expect(painter).toMatch(/id=\{`ds-\$\{d\.id\}`\}/);
     const scene = src("src/modules/gutters/canvas/scene.ts");
-    expect(scene).toContain("kind: dsMarkKind(s.shape, s.dsStyle)");
+    expect(scene).toContain("kind: dsMarkKind(s.shape, s.dsStyle, s.chain)");
     const bp = src("src/modules/gutters/view/blueprint.ts");
-    expect(bp).toContain("dsMarkKind(s.shape, s.dsStyle)");
+    expect(bp).toContain("dsMarkKind(s.shape, s.dsStyle, s.chain)");
   });
   it("С4. the PDF drawing: a square (a paper box and four lines) or a circle; ribs — two lines inside the square, ticks round the circle", () => {
     const one = (shape: "rect" | "round", dsStyle: "plain" | "corrugated"): DocPrim[] => {

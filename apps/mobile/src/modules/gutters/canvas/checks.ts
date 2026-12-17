@@ -215,7 +215,7 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   for (const x of d.downspouts) {
     const run = byId.get(x.runId);
     const kind = x.bottom?.kind;
-    if (!run || x.outletOnly || x.install === false || run.attrs.install === false || !kind || !BOTTOM_BY_FT.has(kind) || bottomLenOf(x.bottom.lengthIn) > 0) continue;
+    if (!run || x.outletOnly || x.chain || x.install === false || run.attrs.install === false || !kind || !BOTTOM_BY_FT.has(kind) || bottomLenOf(x.bottom.lengthIn) > 0) continue;
     out.push({ code: "ds_bottom_no_len", key: `ds_bottom_no_len:${x.id}:${kind}`, runIds: [x.runId], downspoutId: x.id });
   }
   // #4197 PR-2a: an outlet's water falls onto the gutter below — none there, nowhere to go. Only an outlet put up on a gutter put up
@@ -324,7 +324,8 @@ function mixedHints(d: Pick<Drawing, "runs" | "downspouts">): DrawingHint[] {
     });
   }
   const live = new Set(runs.map((r) => r.id));
-  const pipes = d.downspouts.filter((x) => !x.outletOnly && x.install !== false && live.has(x.runId));
+  // #495 а PR-2: a rain chain is no pipe of another kind — not «разные водостоки» (its own kind by the founder's word, П49)
+  const pipes = d.downspouts.filter((x) => !x.outletOnly && !x.chain && x.install !== false && live.has(x.runId));
   const dv = group(pipes, dsVariant, () => 0).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   if (dv.length > 1) {
     const first = [...pipes].sort((a, b) => a.id.localeCompare(b.id))[0]!;

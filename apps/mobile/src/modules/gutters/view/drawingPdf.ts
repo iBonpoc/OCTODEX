@@ -111,7 +111,14 @@ export function drawingPdfHtml(x: DrawingPdfInput): string {
     : "";
   const title = t(crew ? "mod.gutters.pdf.titleCrew" : "mod.gutters.pdf.title");
   const meta = [`${t("mod.gutters.pdf.date")}: ${x.date}`, x.who, x.address].filter(Boolean) as string[];
-  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${outlets}${partsTable}${specTable}`;
+  // #495 а PR-2: the rain chains — their own rows (no size, elbows or bottom): «Downspout 1 · Rain Chain» and its length · storey
+  const chainWord = t("mod.gutters.attr.kind.chain").replace("\n", " ");
+  const chains = spec.chains?.length
+    ? `<h2>${esc(chainWord)}</h2><table>${spec.chains
+        .map((c) => `<tr><td><b>${esc(t("mod.gutters.view.houseDs", { n: c.n }))}</b> · ${esc(chainWord)}</td><td>${story ? esc(t("mod.gutters.story", { n: c.story })) : ""}</td><td class="r">${esc(len(c.lengthIn))}</td></tr>`)
+        .join("")}</table>`
+    : "";
+  const body = `${sheet ? sheetSvg(sheet) : ""}${runsTable}${corners}${ds}${chains}${outlets}${partsTable}${specTable}`;
   return docPage({ title, meta, footer: [title, x.company.name].filter(Boolean).join(" · "), company: x.company, body, opts: x.opts });
 }
 
