@@ -5317,6 +5317,9 @@ export const es: Dict = {
   "client.rej.changedMeanwhileWhy": "Alguien cambió los mismos datos del cliente desde otro teléfono. Abra el cliente, revise y haga sus cambios de nuevo.",
   "client.rej.changedMeanwhileLead": "Las personas del lead se cambiaron en otro teléfono — sus cambios no se guardaron",
   "client.rej.changedMeanwhileLeadWhy": "Alguien cambió las personas y teléfonos del lead desde otro teléfono. Abra el lead, revise y haga sus cambios de nuevo.",
+  // #795 PR-3: a job's fields or tags changed on another phone first
+  "job.rej.changedMeanwhile": "El trabajo se cambió en otro teléfono — sus cambios no se guardaron",
+  "job.rej.changedMeanwhileWhy": "Alguien cambió lo mismo del trabajo (impuesto, tipo, etiquetas o categoría) desde otro teléfono. Abra el trabajo, revise y haga su cambio de nuevo.",
   "clientDup.rej.inFlight": "Hay un pago o reembolso en curso de la otra ficha. Las fichas vuelven a ser dos: únalas cuando termine.",
   "clientDup.rej.merged": "Una de las fichas ya está unida a otra. Las fichas se muestran como en el servidor: revise si aún hace falta unirlas.",
   "clientDup.rej.cardMergedTitle": "Cambio del cliente no guardado",

@@ -4093,6 +4093,7 @@ begin
                         'resend_invitation(uuid)', 'resend_signed_copy(uuid)', 'revoke_estimate_link(uuid)', 'revoke_invitation(uuid)',
                         'save_customer_people(uuid,jsonb)', 'save_customer_people(uuid,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_estimate_version(uuid,uuid,text,jsonb,jsonb,jsonb,jsonb,uuid,bigint)',  -- #795
                         'save_lead_people(uuid,jsonb)', 'save_lead_people(uuid,jsonb,jsonb)', 'update_customer_checked(uuid,jsonb,jsonb)',  -- #795 PR-2
+                        'set_job_tags(uuid,uuid[],uuid[])', 'update_job_checked(uuid,jsonb,jsonb)',  -- #795 PR-3
                         'send_estimate(uuid,text)', 'set_customer_tags(uuid,uuid[])', 'set_gate_code(uuid,text)',
                         'set_job_tags(uuid,uuid[])', 'set_location_consent(uuid,boolean)', 'set_member_status(uuid,uuid,text)',
                         'set_my_prefs(uuid,boolean)', 'snooze_attention(uuid,text,timestamp with time zone)', 'set_push_kind(uuid,text,boolean)', 'set_share_location(uuid,boolean)',
@@ -24440,5 +24441,109 @@ select tst.ok(not has_function_privilege('anon', 'public.update_customer_checked
           and (select not prosecdef from pg_proc where oid = 'public.update_customer_checked(uuid,jsonb,jsonb)'::regprocedure),
   'T760 rule 18: the checked saves are for authenticated only, security invoker');
 \echo 'T757-T760 a client or a lead edited on an older copy is refused, not written over'
+
+-- ======================================================================================================================
+-- T761–T764 (#795 PR-3): a job's edit made on an older copy is refused, not written over — compared by the values edited
+-- from (update_job_checked, set_job_tags with a base), never by row_version (the server's own writes move it: a status,
+-- the contract total recounted on every line)
+-- ======================================================================================================================
+:as_super
+insert into public.jobs (id, company_id, title, customer_id, property_id, status, description) values
+  ('e7610000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T761 job', 'c3700000-0000-4000-8000-000000000001', 'd3700000-0000-4000-8000-000000000001', 'draft', 'Old text');
+-- T761: a field changed from the value it had — saved; the repeat (a lost answer) — no conflict
+:as_office_a
+select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"description": "Mine"}', '{"description": "Old text"}');
+select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"description": "Mine"}', '{"description": "Old text"}');
+:as_super
+select tst.ok((select description = 'Mine' from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'),
+  'T761 a field edited from its server value is saved; the repeat is no conflict');
+-- T761: another phone changed it meanwhile — refused, nothing written (red before #795: the PATCH wrote over)
+:as_office_a
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"description": "Late", "tax_enabled": true}', '{"description": "Old text", "tax_enabled": false}')$q$,
+  '%changed on another phone%', 'T761 a field another phone changed meanwhile: refused');
+:as_super
+select tst.ok((select description = 'Mine' and not tax_enabled from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'),
+  'T761 refused: no field of that edit is written');
+-- T761: the server's own writes (a status, the contract total) and another field — no conflict
+update public.jobs set status = 'scheduled', contract_total_cents = 12300 where id = 'e7610000-0000-4000-8000-000000000001';
+:as_office_a
+select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"service_category_id": null}', '{"service_category_id": null}');
+select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"job_type_id": null, "description": "Mine 2"}', '{"job_type_id": null, "description": "Mine"}');
+:as_super
+select tst.ok((select description = 'Mine 2' from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'),
+  'T761 row_version moved by the server: the edit goes through');
+
+-- T762: the tax — ppm compared as written; the server's own basis points (t03 ppm → bps) are no false conflict
+:as_office_a
+select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_enabled": true, "tax_rate_ppm": 88750}', '{"tax_enabled": false, "tax_rate_ppm": null}');
+select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 95000}', '{"tax_rate_ppm": 88750}');
+:as_super
+select tst.ok((select tax_enabled and tax_rate_ppm = 95000 and tax_rate_bps = 950 from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'),
+  'T762 the tax saved over its server value; the basis points follow (t03)');
+:as_office_a
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 70000}', '{"tax_rate_ppm": 88750}')$q$,
+  '%changed on another phone%', 'T762 a tax another phone changed meanwhile: refused');
+-- T762: a trigger's own refusal comes with its own code — sales may not change the tax (t13), never «changed on another phone»
+:as_sales_a
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 70000}', '{"tax_rate_ppm": 95000}')$q$,
+  '%only the office changes the tax%', 'T762 the tax rights trigger answers itself through the checked save (42501, not a conflict)');
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 70000}', '{"tax_rate_ppm": 1}')$q$,
+  '%only the office changes the tax%', 'T762 sales with an old value of the tax: «only the office», not «changed on another phone»');
+-- the tax sent unchanged (the basis points with another field): no refusal for sales — as t13, a change only
+select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_bps": 950, "description": "Sales text"}', '{"tax_rate_bps": 950, "description": "Mine 2"}');
+:as_super
+select tst.ok((select tax_rate_ppm = 95000 from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'), 'T762 the refused tax is not written');
+-- the rate is two columns: ppm sent with the basis points it had — another phone's rate in basis points only (an older
+-- build: 9 %, ppm none) is a conflict, never recounted away by t03 (code-reviewer №1)
+:as_super
+update public.jobs set tax_rate_ppm = null, tax_rate_bps = 900 where id = 'e7610000-0000-4000-8000-000000000001';
+:as_office_a
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": 88750, "tax_rate_bps": 888}', '{"tax_rate_ppm": null, "tax_rate_bps": 888}')$q$,
+  '%changed on another phone%', 'T762 a rate another phone set in basis points only: refused, not recounted away');
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"tax_rate_ppm": "88750"}', '{"tax_rate_ppm": null}')$q$,
+  '%bad value%', 'T762 a value of the wrong JSON type is refused (22023)');
+:as_super
+select tst.ok((select tax_rate_bps = 900 and tax_rate_ppm is null from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'), 'T762 the other phone''s 9 % stays');
+
+-- T763: the tags — a set, from the one the phone had
+create temp table t763 (k text primary key, id uuid);
+grant all on t763 to authenticated;
+insert into t763 select 'vip', id from public.tags where company_id = 'ca000000-0000-0000-0000-000000000000' and name = 'VIP';
+insert into t763 select 'reg', id from public.tags where company_id = 'ca000000-0000-0000-0000-000000000000' and name = 'Regular';
+:as_office_a
+select public.set_job_tags('e7610000-0000-4000-8000-000000000001', array[(select id from t763 where k = 'vip')], '{}');
+select public.set_job_tags('e7610000-0000-4000-8000-000000000001', array[(select id from t763 where k = 'vip')], '{}');
+select tst.fails_like($q$select public.set_job_tags('e7610000-0000-4000-8000-000000000001', array[(select id from t763 where k = 'reg')], '{}')$q$,
+  '%changed on another phone%', 'T763 tags saved from an older set: refused (red before #795 — the set was replaced)');
+select public.set_job_tags('e7610000-0000-4000-8000-000000000001', array[(select id from t763 where k = 'reg'), (select id from t763 where k = 'vip')],
+  array[(select id from t763 where k = 'vip'), (select id from t763 where k = 'vip')]);
+:as_super
+select tst.ok((select count(*) = 2 from public.job_tags where job_id = 'e7610000-0000-4000-8000-000000000001'),
+  'T763 tags from the server''s set (order and repeats do not matter): saved; the repeat is no conflict');
+
+-- T764: rights — the tech, another company: «not found», never a conflict; only the job's fields; rule 18
+:as_tech_a
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"description": "Tech"}', '{"description": "Mine 2"}')$q$,
+  '%job not found%', 'T764 the tech never edits a job''s fields through the checked save');
+select tst.fails_like($q$select public.set_job_tags('e7610000-0000-4000-8000-000000000001', '{}', '{}')$q$,
+  '%job not found%', 'T764 the tech never sets the tags of a job he does not see (no visit of his)');
+:as_owner_b
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"description": "B"}', null)$q$,
+  '%job not found%', 'T764 another company cannot edit our job');
+select tst.fails_like($q$select public.set_job_tags('e7610000-0000-4000-8000-000000000001', '{}', array['c7580000-0000-4000-8000-000000000009'::uuid])$q$,
+  '%job not found%', 'T764 another company with a base: «not found», never a conflict');
+:as_office_a
+select tst.fails_like($q$select public.update_job_checked('e7610000-0000-4000-8000-000000000001', '{"status": "completed"}', null)$q$,
+  '%not a job field%', 'T764 a column outside the list is refused (status, contract_total… never through this)');
+:as_super
+select tst.ok((select description = 'Sales text' and status = 'scheduled' from public.jobs where id = 'e7610000-0000-4000-8000-000000000001'), 'T764 our job untouched');
+select tst.ok(not has_function_privilege('anon', 'public.update_job_checked(uuid,jsonb,jsonb)', 'execute')
+          and not has_function_privilege('anon', 'public.set_job_tags(uuid,uuid[],uuid[])', 'execute')
+          and has_function_privilege('authenticated', 'public.update_job_checked(uuid,jsonb,jsonb)', 'execute')
+          and has_function_privilege('authenticated', 'public.set_job_tags(uuid,uuid[],uuid[])', 'execute')
+          and (select not prosecdef from pg_proc where oid = 'public.update_job_checked(uuid,jsonb,jsonb)'::regprocedure)
+          and (select not prosecdef from pg_proc where oid = 'public.set_job_tags(uuid,uuid[],uuid[])'::regprocedure),
+  'T764 rule 18: the checked saves are for authenticated only, security invoker');
+\echo 'T761-T764 a job edited on an older copy is refused, not written over'
 
 \echo 'ALL TESTS PASSED'

@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import { tFor } from "../src/i18n/translate";
-import { lineDetails, lineTitleParts, totalsShown } from "../src/features/estimate/lineCard";
+import { lineDetails, lineTitleInline, lineTitleParts, totalsShown } from "../src/features/estimate/lineCard";
 import type { ClientRow } from "../src/features/clientLayout";
 import { partName, sampleJob } from "../src/modules/gutters/prices";
 import { linesFromParts, resyncLines, type ModuleLine } from "../src/modules/gutters/estimate";
@@ -115,3 +115,29 @@ describe("unit:estimateLineCards — the «Materials» appendix", () => {
     expect(readUse({ v: 1, use: { appendixEstimate: true } }).appendixEstimate).toBe(true);
   });
 });
+
+// #4370 п.2 (founder 13.12 «то, что в скобках»; leader 17.12 «А»): a line printed in one line — the PDFs — reads «title (props)»; the data
+// and the cards of #4495 keep « · »
+describe("#4370: a line printed in one line — the specification in brackets", () => {
+  it("a module's name «title · props» → «title (A, B, C)»; every language the same form", () => {
+    expect(lineTitleInline("5″ K-Style Gutter · Aluminum · 0.027″ · White")).toBe("5″ K-Style Gutter (Aluminum, 0.027″, White)");
+    for (const l of ["en", "ru", "es"] as const) {
+      const part = { key: "g", kind: "material", unit: "ft", qty: "10", section: "gutter", use: "estimate", attrs: { part: "gutter", profile: "k", size: "5", material: "aluminum", gauge: ".027", color: "white" } } as unknown as PartQty;
+      const n = lineTitleInline(partName(tFor(l), part));
+      expect(n).toMatch(/^[^·()]+ \([^·()]+\)$/);
+    }
+  });
+  it("a name typed by hand — as typed: no « · », brackets or not", () => {
+    expect(lineTitleInline("Gutter guard (front)")).toBe("Gutter guard (front)");
+    expect(lineTitleInline("Labor")).toBe("Labor");
+    expect(lineTitleInline("Clean-up · ")).toBe("Clean-up · ");
+  });
+  it("the PDFs print it: the estimate's and the change order's line name go through it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = (f: string) => readFileSync(join(__dirname, "..", "src", "features", f), "utf8");
+    expect(src("estimatePdf.ts")).toContain("const ln = lineTitleInline(l.name);");
+    expect(src("docPdf.ts")).toContain("lineTitleInline(coNameOf(l.name))");
+  });
+});
+
