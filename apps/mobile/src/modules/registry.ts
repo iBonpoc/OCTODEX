@@ -109,6 +109,8 @@ export interface ModuleLeadStep {
   labelKey: DictKey;
   icon: import("@/ui/primitives").IconKey;
   href: string;
+  /** #4493: why this step, in words under it in «Сейчас» (DS §12.2а: a step says why) — the module's own; none — no line */
+  reasonKey?: DictKey;
 }
 
 /** a module's change as the queue carries it (Op "module.op"): what to do and with what */
@@ -276,7 +278,8 @@ export interface ModuleDef {
   /**
    * #4471 (#4461 А, решение руководителя смены 41): the lead's one step in «Сейчас» that comes from the module's thing — «Сделать смету» /
    * «Обновить смету» from a measurement (DS §12.2а п.1: a step, never «open»). The core's `leadStepOf` asks it; the core never knows
-   * what the thing is. Pure; `data` — DB.moduleData[key]; null — the module has nothing for this lead.
+   * what the thing is. Pure; `data` — DB.moduleData[key]; null — the module has nothing for this lead. `reasonKey` (#4493) — the
+   * module's «why» under the step («Замер готов — сметы по нему ещё нет», «Замер изменился после сметы»): `update` always says why.
    */
   leadStep?: (lead: { id: string; propertyId?: string }, db: import("@/data/types").DB, data: unknown) => ModuleLeadStep | null;
   /**

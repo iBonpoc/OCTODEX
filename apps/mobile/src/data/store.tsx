@@ -21,6 +21,7 @@ import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
 import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
 import { applyOp, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
+import { leadWorkNext } from "./leadWork";
 import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
 import { keepLast, stepPending } from "@/features/location";
@@ -3062,6 +3063,7 @@ export function StoreProvider({
         const doc: EstimateDoc = { ...saved.doc, savedAt };
         const sum = summarize(doc);
         const versionId = uid();
+        const work = { statusId: uid(), at: savedAt };
         return mutate(
           "estimate.save",
           (d) => {
@@ -3084,7 +3086,9 @@ export function StoreProvider({
             const used = !prev && templateId0
               ? { estimateTemplates: (d.estimateTemplates ?? []).map((t) => (t.id === templateId0 ? { ...t, uses: (t.uses ?? 0) + 1, lastUsedAt: new Date().toISOString() } : t)) }
               : {};
-            return { ...d, ...used, estimates: prev ? d.estimates.map((e) => (e.id === id ? next : e)) : [...d.estimates, next] };
+            const withEst = { ...d, ...used, estimates: prev ? d.estimates.map((e) => (e.id === id ? next : e)) : [...d.estimates, next] };
+            // #4529: a new estimate on a lead, or a lead given to it — the lead is «На связи» (as the server's t60 on estimates)
+            return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
           { k: "estimate.save", id, versionId, customerId, propertyId, leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );

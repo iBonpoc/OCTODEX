@@ -194,7 +194,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "estimate":
         return turn.kind === "step" && turn.dueAt ? t("proto.leads.why.estimate", { date: day(turn.dueAt) }) : undefined;
       case "module":
-        return undefined;
+        // #4493: the module says why its step («Замер готов — сметы по нему ещё нет», «Замер изменился после сметы»)
+        return modStep?.reasonKey ? t(modStep.reasonKey) : undefined;
       case "send":
         // #4493: the draft's sum beside its number — what goes to the client (rule 31: whole dollars on a step)
         return draft ? t("lead.next.sendWhy", { n: draft.number || draft.title || "", sum: moneyWhole(draft.totalCents) }) : undefined;
