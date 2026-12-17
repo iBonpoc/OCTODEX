@@ -245,7 +245,7 @@ function ManyPick() {
   const { t, money } = useI18n();
   const [open, setOpen] = useState(false);
   const [got, setGot] = useState<string[]>([]);
-  const items = ["Gutter guard", "Downspout 3×4", "Corner outside", "End cap"].map((label, i) => ({ key: `s${i}`, label, subtitle: `${money(1200)} / ea` }));
+  const items = ["Paint roller", "Outlet cover", "Light switch", "Drywall screws"].map((label, i) => ({ key: `s${i}`, label, subtitle: `${money(1200)} / ea` }));
   return (
     <Card>
       <View testID="showcase-rows-many" style={{ gap: space[2] }}>
