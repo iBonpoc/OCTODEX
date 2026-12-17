@@ -22,6 +22,9 @@ exports.run = async (h) => {
 
   await h.go("/client/c1");
   await expectOneAccent(h, "client card");
+  // #2626 п.2: «Сейчас» shows one job's figures («Оплачено» of that job); only the client's total is «Оплачено всего»
+  const now = (await vis("client-now").innerText()).replace(/\s+/g, " ");
+  h.expect(/Оплачено \$/.test(now) && !/Оплачено всего/.test(now), `«Сейчас»: the job's own «Оплачено» (${now.slice(0, 160)})`);
   // the header's panel (contacts, addresses, facts) — the number, the main person's phones first, then the spouse
   h.expect(/CLT-0001/.test(await inner("client-facts")), "client number in the header's panel");
   // #4259: the status a line under the name — «◷ Активный · VIP» (no column right of the rule)
@@ -37,7 +40,8 @@ exports.run = async (h) => {
   // «Счета»: owes / paid / still to bill once each, the invoice and the receipt
   await section("money");
   const money = await inner("client-money");
-  h.expect(/\$0\.00[\s\S]*Долг[\s\S]*\$582(?![.\d])[\s\S]*Оплачено/.test(money), `owes / paid (one word each, #1417): ${money.slice(0, 120)}`);
+  // #2626 п.2: the client's total is «Оплачено всего» (as the overview's tile), never the bare word of one job's figures
+  h.expect(/\$0\.00[\s\S]*Долг[\s\S]*\$582(?![.\d])[\s\S]*Оплачено всего/.test(money), `owes / paid in total (one word each, #1417, #2626): ${money.slice(0, 120)}`);
   h.expect(/INV-0105/.test(money) && /RCT-0102/.test(money), "invoices: invoice and receipt");
 
   // «＋ → Новая задача» — the one task form (TaskSheet), the client is already «к чему»; open tasks live in «Журнал»
