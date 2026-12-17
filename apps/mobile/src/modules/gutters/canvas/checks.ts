@@ -19,6 +19,10 @@
  *                  (the canvas's «Не хватает downspout» says that). The key has `need`: more water — a new place.
  *  - `outlet_nowhere` an outlet only (#4160: no pipe) with no gutter put up under it a storey lower (#4197 PR-2a, `water.ts`): the water
  *                  falls nowhere. «Всё верно» keeps it on the downspout (the key names its gutter: moved to another gutter — a new place).
+ *  - `mixed_gutter` #4508 (founder 16.12: «если в одном чертеже два разных типа гаттерса или размера… уведомление… сделать
+ *                  одинаковыми»): the gutters put up are of more than one profile or size. `variants` — each kind, the longest first.
+ *  - `mixed_ds`    #4508: the downspouts put up (a pipe, not an outlet only) are of more than one kind (shape and style) or size;
+ *                  `variants` — the most first. Kept «Всё верно» on the first downspout; the key names the kinds: a new kind — the hint again.
  * A hint the contractor marked «Всё верно» (#4163, was «Так задумано») (its `key` in `checkOk` of the run or the downspout it names) is not returned.
  * Lengths: the typed length wins over the drawn one (`runLengthIn`); a gutter that only comes off («Только снять», spec 73) is no
  * gutter for the water.
@@ -28,7 +32,13 @@ import { drawnLengthIn, isOpenEnd, runLengthIn, sameStory, type Drawing, type Dr
 
 const runBelowId = (d: Pick<Drawing, "runs">, x: DrawnDownspout) => runBelow(d, x)?.id;
 
-export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load";
+export type CheckCode = "no_ds" | "far_ds" | "near_corner" | "ds_off_run" | "ds_bottom_no_len" | "outlet_nowhere" | "ds_load" | "mixed_gutter" | "mixed_ds";
+/** #4508: what one kind of a mixed drawing is — its key (`runVariant` / `dsVariant`), how many, and the gutters' length */
+export interface HintVariant { key: string; count: number; lengthIn: number }
+/** a gutter's kind for #4508: profile and size («k:5») */
+export const runVariant = (r: Pick<DrawnRun, "attrs">) => `${r.attrs.profile}:${r.attrs.size}`;
+/** a downspout's kind for #4508: shape, style and size («rect:plain:2x3») */
+export const dsVariant = (x: Pick<DrawnDownspout, "shape" | "dsStyle" | "size">) => `${x.shape}:${x.dsStyle ?? "plain"}:${x.size}`;
 /** the hints of the estimate, not of the drawing (#4189): never «Всё верно» — the sheet's group «Смета» (spec 79 §5.6) */
 export const ESTIMATE_CODES: ReadonlySet<CheckCode> = new Set<CheckCode>(["ds_bottom_no_len"]);
 /** the bottoms the engine counts by the foot (`gutterParts.ts`: drain — `ft(bottom.lengthIn)`); #4191: a flex extension is one piece
@@ -56,6 +66,8 @@ export interface DrawingHint {
   /** ds_load: the downspouts put up on the chain and how many its water wants */
   have?: number;
   need?: number;
+  /** mixed_gutter / mixed_ds: the kinds found, the main one first (gutters — by length, downspouts — by count) */
+  variants?: HintVariant[];
 }
 
 /** the drop a gutter is hung with, inches per 10 ft (the trade's usual 1/4″) */
@@ -262,7 +274,53 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
       }
     }
   }
+  out.push(...mixedHints(d));
   return out.filter((h) => ok.has(h.key) === kept);
+}
+
+/** #4508: the kinds of the gutters put up and of the downspouts (pipes put up on a gutter put up) — a hint each when more than one */
+function mixedHints(d: Pick<Drawing, "runs" | "downspouts">): DrawingHint[] {
+  const out: DrawingHint[] = [];
+  const group = <T,>(items: T[], key: (x: T) => string, len: (x: T) => number) => {
+    const m = new Map<string, HintVariant & { items: T[] }>();
+    for (const x of items) {
+      const k = key(x);
+      const v = m.get(k) ?? { key: k, count: 0, lengthIn: 0, items: [] };
+      v.count++;
+      v.lengthIn += len(x);
+      v.items.push(x);
+      m.set(k, v);
+    }
+    return [...m.values()];
+  };
+  const runs = d.runs.filter(water);
+  const rv = group(runs, runVariant, runLengthIn).sort((a, b) => b.lengthIn - a.lengthIn || b.count - a.count || a.key.localeCompare(b.key));
+  if (rv.length > 1) {
+    const head = runs.map((r) => r.id).sort()[0]!;
+    out.push({
+      code: "mixed_gutter",
+      key: `mixed_gutter:${rv.map((v) => v.key).sort().join("|")}`,
+      holder: head,
+      // the place: the gutters not of the main kind first
+      runIds: rv.slice(1).flatMap((v) => v.items.map((r) => r.id)),
+      variants: rv.map(({ key, count, lengthIn }) => ({ key, count, lengthIn })),
+    });
+  }
+  const live = new Set(runs.map((r) => r.id));
+  const pipes = d.downspouts.filter((x) => !x.outletOnly && x.install !== false && live.has(x.runId));
+  const dv = group(pipes, dsVariant, () => 0).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+  if (dv.length > 1) {
+    const first = [...pipes].sort((a, b) => a.id.localeCompare(b.id))[0]!;
+    const odd = dv.slice(1).flatMap((v) => v.items);
+    out.push({
+      code: "mixed_ds",
+      key: `mixed_ds:${dv.map((v) => v.key).sort().join("|")}`,
+      downspoutId: first.id,
+      runIds: [...new Set(odd.map((x) => x.runId))],
+      variants: dv.map(({ key, count, lengthIn }) => ({ key, count, lengthIn })),
+    });
+  }
+  return out;
 }
 
 /** what «Всё верно» keeps: a hint, or the canvas's warning of a chain short of downspouts (#4028, `ShortChain`) */

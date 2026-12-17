@@ -104,6 +104,8 @@ import { cornerChoiceOf, cornerCut, findCorners, capSide, houseSides, splashOff,
 import { localUndo, type GuardedUndo } from "@/data/undo";
 import { drawingChecks, markOk, shownHints, unmarkOk, type DrawingHint } from "../canvas/checks";
 import { ChecksSheet } from "./ChecksSheet";
+import { SameSheet } from "./SameSheet";
+import { sameDownspouts, sameGutters } from "../canvas/same";
 import { canvasNoPrice, checksCount } from "./checksPrice";
 import { measurementTotal } from "../estimate";
 
@@ -370,6 +372,9 @@ function DrawCanvas() {
   const [checksOpen, setChecksOpen] = useState(false);
   // #4189: a downspout whose window opens once «Проверка чертежа» has gone (its bottom has no length — the field is there)
   const dsAfterChecks = useRef<string | null>(null);
+  /** #4508: «Сделать одинаковыми» — its sheet opens once «Проверка чертежа» has gone (never two windows at once, #743) */
+  const sameAfterChecks = useRef<DrawingHint | null>(null);
+  const [sameFor, setSameFor] = useState<DrawingHint | null>(null);
   // «Конец желоба» (a double tap on a free end, #1273): the run and its end
   const [endSheet, setEndSheet] = useState<{ id: string; end: 0 | 1 } | null>(null);
   /** the gutters whose face was just flipped from the end cap's window (#3830 п.4): lit for `blinkSteps × blinkStepMs` (0.5 s) */
@@ -2474,8 +2479,11 @@ function DrawCanvas() {
         }}
         drawing={drawing}
         fmt={ch.lenFormat}
-        onClose={() => { dsAfterChecks.current = null; setChecksOpen(false); }}
+        onClose={() => { dsAfterChecks.current = null; sameAfterChecks.current = null; setChecksOpen(false); }}
         onExited={() => {
+          const same = sameAfterChecks.current;
+          sameAfterChecks.current = null;
+          if (same) setSameFor(same);
           const id = dsAfterChecks.current;
           dsAfterChecks.current = null;
           // picked something else meanwhile: the person's wish is no longer this window
@@ -2484,6 +2492,11 @@ function DrawCanvas() {
         // the place on the canvas: its gutter picked (a downspout off every gutter has no place — the sheet only closes)
         onGo={(h: DrawingHint) => {
           setChecksOpen(false);
+          // #4508: kinds of gutter or downspout mixed — the choice «Сделать одинаковыми» once the sheet has gone
+          if (h.code === "mixed_gutter" || h.code === "mixed_ds") {
+            sameAfterChecks.current = h;
+            return;
+          }
           // #4189 (design / crm review 11.12): a bottom with no length — the downspout itself picked, brought into sight and its window
           // opened on the length's field once the sheet has gone (2 presses to fix instead of 4)
           // #4197 PR-2a: an outlet with nowhere for its water — the same: the outlet picked, its window («Поставить downspout») after the sheet
@@ -2525,6 +2538,20 @@ function DrawCanvas() {
           toast.show(t("mod.gutters.check.okDone"), localUndo(() => { const now = cur.current.drawing; commit(unmarkOk(now, h), now, true); }));
         }}
         onBack={(h: DrawingHint) => commit(unmarkOk(cur.current.drawing, h))}
+      />
+      <SameSheet
+        hint={sameFor}
+        fmt={ch.lenFormat}
+        onClose={() => setSameFor(null)}
+        // one drawing: one step of «Назад» and «Вернуть» on the toast for 5 s (rule 5); the estimate follows the drawing as after a change by hand
+        onPick={(h, key) => {
+          setSameFor(null);
+          const before = cur.current.drawing;
+          const next = h.code === "mixed_gutter" ? sameGutters(before, key, ch) : sameDownspouts(before, key, ch);
+          if (next === before) return;
+          commit(next);
+          toast.show(t("mod.gutters.check.sameDone"), localUndo(() => commit(before, cur.current.drawing, true)));
+        }}
       />
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={deleteNow} onClose={() => setAskDelete(null)} />
       <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} />
