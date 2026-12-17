@@ -31,8 +31,9 @@ begin
   end loop;
   -- each value its column's JSON type (a number never compared as «825.0» against «825»; an object never written as text)
   for v_k in select k from jsonb_object_keys(p_set) k loop
-    if jsonb_typeof(p_set -> v_k) <> 'null' and jsonb_typeof(p_set -> v_k) <> case v_k when 'tax_enabled' then 'boolean'
-         when 'tax_rate_bps' then 'number' when 'tax_rate_ppm' then 'number' else 'string' end then
+    -- (the case in brackets: plpgsql's IF takes the first THEN it meets)
+    if jsonb_typeof(p_set -> v_k) <> 'null' and jsonb_typeof(p_set -> v_k) <> (case v_k when 'tax_enabled' then 'boolean'
+         when 'tax_rate_bps' then 'number' when 'tax_rate_ppm' then 'number' else 'string' end) then
       raise exception 'update_job_checked: bad value' using errcode = '22023';
     end if;
   end loop;
