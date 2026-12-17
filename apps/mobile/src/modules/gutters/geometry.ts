@@ -1,4 +1,4 @@
-import type { MeasurementInput, MeasuredCorner, MeasuredDownspout, MeasuredRun, RunEnd } from "@octo/estimating-engine";
+import { dsStoryOf, type MeasurementInput, type MeasuredChain, type MeasuredCorner, type MeasuredDownspout, type MeasuredRun, type RunEnd } from "@octo/estimating-engine";
 import { cornerTolDeg, deg1 } from "./canvas/cornerAngle";
 import type { Facade } from "./draw/facade";
 
@@ -63,6 +63,10 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splas
   auto?: true;
   /** «Так задумано» on the drawing's checks (spec 79 §5.2) for a downspout off every gutter */
   checkOk?: string[];
+  /** #495 а PR-2 (founder #4583 «А», spec 33-gutters-canvas П49): a rain chain in the downspout's place — the kind «Цепь». The pipe's own
+   *  attributes stay stored and unused (back to a pipe — the pipe it was, С6); the engine gets it as a chain (`toMeasurement` → `chains`):
+   *  its length is `heightIn` (none — storey × storey height), its storey `story` (none — its gutter's). Rule 16: a new optional field */
+  chain?: true;
 }
 
 export interface CornerChoice {
@@ -505,12 +509,17 @@ export function toMeasurement(d0: Drawing, defaultCorner: CornerChoice = { metho
   const footColor = (x: { color?: string; bottom: MeasuredDownspout["bottom"] }): MeasuredDownspout["bottom"] =>
     x.bottom?.kind === "extension" && x.color && !x.bottom.color ? { ...x.bottom, color: x.color } : x.bottom;
   // #4197 PR-2b: the switch of an outlet only goes to the engine as the gutter it falls on (none below — no part)
-  const downspouts: MeasuredDownspout[] = d.downspouts.filter((x) => byId.has(x.runId)).map((x0) => {
+  const onRun = d.downspouts.filter((x) => byId.has(x.runId));
+  // #495 а PR-2: a chain is no pipe — no size, elbows, bottom or wall; the engine counts Rain Chain by the foot and its adapter (П49 С4)
+  const chains: MeasuredChain[] = onRun.filter((x) => x.chain && x.install !== false).map((x) => ({
+    id: x.id, runId: x.runId, story: dsStoryOf(x, byId.get(x.runId)!.attrs.story), ...(x.heightIn ? { lengthIn: x.heightIn } : {}),
+  }));
+  const downspouts: MeasuredDownspout[] = onRun.filter((x) => !x.chain).map((x0) => {
     const { atIn: _at, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, ...x } = x0;
     const on = x0.outletOnly && x0.splashGuard ? runBelow(d, x0)?.id : undefined;
     return { ...x, bottom: footColor(x), ...(on ? { splashGuardOn: on } : {}) };
   });
-  return { runs, corners, downspouts };
+  return { runs, corners, downspouts, ...(chains.length ? { chains } : {}) };
 }
 
 /**

@@ -25,7 +25,7 @@ const GROUPS: SpecGroup[] = ["coil", "gutter", "corners", "ds", "hangers", "scre
 /** the #8 × ½″ screw of the joints (its colour is the stock's, #4334) */
 const isJointScrew = (p: PartQty) => /^screw\.8x05(\.|$)/.test(p.key);
 
-export function pdfSpecRows(t: Tr, spec: Pick<MeasureSpec, "parts" | "corners" | "ds">, fmt: LenFormat = "ftin"): SpecRow[] {
+export function pdfSpecRows(t: Tr, spec: Pick<MeasureSpec, "parts" | "corners" | "ds" | "chains">, fmt: LenFormat = "ftin"): SpecRow[] {
   const rows: SpecRow[] = [];
   const one = (group: SpecGroup, p: PartQty, qty = partQty(t, p, fmt), more: string[] = []) => {
     // an end cap says its side (L / R): two rows of one name would read as a mistake
@@ -64,5 +64,7 @@ export function pdfSpecRows(t: Tr, spec: Pick<MeasureSpec, "parts" | "corners" |
     const v = partView(t, { key: "ds", kind: "material", attrs: { shape: g.shape, size: g.size, ...(g.dsStyle ? { dsStyle: g.dsStyle } : {}), ...(g.material ? { material: g.material } : {}), ...(g.color ? { color: g.color } : {}) } }, fmt);
     rows.push({ group: "ds", title: v.title, props: v.props.filter(Boolean), qty: `${partQty(t, { qty: String(g.ns.length), unit: "ea" }, fmt)} · ${fmtLen(g.lengthIn, fmt)}` });
   }
+  // #495 а PR-2: the rain chains — one row: how many and the length of them all
+  if (spec.chains?.length) rows.push({ group: "ds", title: t("mod.gutters.attr.kind.chain").replace("\n", " "), props: [], qty: `${partQty(t, { qty: String(spec.chains.length), unit: "ea" }, fmt)} · ${fmtLen(spec.chains.reduce((a, c) => a + c.lengthIn, 0), fmt)}` });
   return GROUPS.flatMap((g) => rows.filter((r) => r.group === g));
 }

@@ -8,10 +8,11 @@
  *
  * Every proportion is of the mark's radius (`drawing.dsR + drawing.nodeR`), no size of its own (rule 1).
  */
-import { dsKindOf, type DsKind } from "./attrs";
+import { dsKindOfDs, type DsKindKey } from "./attrs";
 
-export type DsMarkKind = DsKind["key"];
-export const dsMarkKind = (shape: string | undefined, style: string | undefined): DsMarkKind => dsKindOf(shape ?? "rect", style).key;
+export type DsMarkKind = DsKindKey;
+/** #495 а PR-2: a chain (`chain`) has its own mark whatever pipe is stored under it */
+export const dsMarkKind = (shape: string | undefined, style: string | undefined, chain?: true): DsMarkKind => dsKindOfDs({ shape: shape ?? "rect", ...(style ? { dsStyle: style } : {}), ...(chain ? { chain } : {}) }).key;
 
 /** an outlet only (#4160; leader's decision 11.12, design-review — variant (3)): the same shape, this part of the mark's radius, no number
  *  inside — its «O1» stands beside it in the canvas's own labels; small, as an outlet is a hole in the gutter, not a pipe down the wall */
@@ -34,6 +35,12 @@ export const PRINT_RIB_AT = 0.5;
 export const PRINT_RIB_HALF = 0.75;
 export const PRINT_TEETH = 8;
 export const PRINT_TOOTH = 1.4;
+
+/** #495 а PR-2 (П49): a rain chain — an upright capsule (a link of the chain, as the icon `dsChain`): this part of the radius across, this
+ *  part along; «D1» still fits inside. On paper (view/blueprint.ts) — the disc and a small link over and under it, of `PRINT_LINK` of r */
+export const CHAIN_HALF_W = 0.78;
+export const CHAIN_HALF_H = 1.12;
+export const PRINT_LINK = 0.4;
 
 const n = (v: number) => Math.round(v * 100) / 100;
 
@@ -58,6 +65,12 @@ export function teethPoints(cx: number, cy: number, r: number): [number, number]
  */
 export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, alongX = false): string {
   if (kind === "roundPlain") return `M${n(cx - r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`;
+  if (kind === "chain") {
+    // two half-circles joined by the straight sides, clockwise from the top of the right side
+    const w = r * CHAIN_HALF_W;
+    const h = r * CHAIN_HALF_H - w;
+    return `M${n(cx + w)} ${n(cy - h)}V${n(cy + h)}a${n(w)} ${n(w)} 0 0 1 ${n(-2 * w)} 0V${n(cy - h)}a${n(w)} ${n(w)} 0 0 1 ${n(2 * w)} 0Z`;
+  }
   if (kind === "roundRibbed") return "M" + teethPoints(cx, cy, r).map(([x, y]) => `${x} ${y}`).join("L") + "Z";
   const R = r * SQUARE;
   const q = R * SQUARE_ROUND;
