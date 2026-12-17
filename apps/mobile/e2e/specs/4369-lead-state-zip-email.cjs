@@ -4,6 +4,7 @@
  * С1 the new lead form has Email, State (the company's by default) and ZIP; a wrong email / ZIP is said under its field and
  *    nothing is saved; right — the lead keeps all three.
  * С2 a lead without an email: «＋ Email» of «Не хватает для сметы» opens the people sheet with the keyboard in an EMAIL field.
+ * С2б (#4493) «⊕ ZIP» of the same block opens the address sheet with the keyboard in the ZIP field.
  * С3 the lead made a client (S3): its property has the lead's state and ZIP.
  * By testID; waits on what it checks.
  */
@@ -66,6 +67,18 @@ exports.run = async (h) => {
   await p.keyboard.type("omar@example.com");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).click();
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === id)?.email === "omar@example.com", omar.id, { timeout: 5000 });
+
+  // ---- С2б (#4493, DS §13.2): «⊕ ZIP» opens the address sheet with the keyboard in the ZIP field, not on the street
+  await vis("lead-missing-zip").waitFor({ timeout: 8000 });
+  await vis("lead-missing-zip").getByRole("button").first().click();
+  await p.waitForFunction(() => {
+    const a = document.activeElement;
+    return !!a && a.tagName === "INPUT" && !!a.closest('[data-testid="lead-address-zip"]');
+  }, null, { timeout: 5000 });
+  await h.shot("plus-zip");
+  await p.keyboard.type("89502");
+  await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).first().click();
+  await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === id)?.zip === "89502", omar.id, { timeout: 5000 });
 
   // ---- С3: the lead made a client — the property has its state and ZIP
   await h.go(`/lead/${made.id}`);
