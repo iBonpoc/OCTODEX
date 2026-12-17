@@ -7,8 +7,8 @@ import { useToast } from "./overlays";
 import { pullRefreshPlan, runPullRefresh } from "./pullRefreshRule";
 
 export function usePullRefresh(): () => Promise<void> {
-  const { mode, online, refresh } = useStore();
+  const { mode, online, refresh, syncNow } = useStore();
   const { t } = useI18n();
   const toast = useToast();
-  return useCallback(() => runPullRefresh(pullRefreshPlan({ mode, online }), { refresh, offline: () => toast.show(t("list.refresh.offline")), wait: () => new Promise<void>((r) => setTimeout(r, motion.durSlow)) }), [mode, online, refresh, toast, t]);
+  return useCallback(() => runPullRefresh(pullRefreshPlan({ mode, online }), { send: syncNow, refresh, offline: () => toast.show(t("list.refresh.offline")), wait: () => new Promise<void>((r) => setTimeout(r, motion.durSlow)) }), [mode, online, refresh, syncNow, toast, t]);
 }

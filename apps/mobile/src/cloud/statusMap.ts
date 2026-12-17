@@ -3,7 +3,7 @@
  * the app shows a shorter one. Pure data — test/storyMap.test.ts checks that every status allowed by the migrations
  * has a translation here, so a new status in the database can't silently fall back to a default.
  */
-import type { CreditNoteStatus, CustomerStatus, EstimateStatus, JobStatus, LeadStatus, MembershipStatus, PaymentMethod } from "@/data/types";
+import { DECLINE_REASONS, LOST_REASONS, type CreditNoteStatus, type CustomerStatus, type EstimateStatus, type JobStatus, type LeadStatus, type MembershipStatus, type PaymentMethod } from "@/data/types";
 
 /** app lead status → public.leads.status (what the app writes) */
 export const leadStatusToDb: Record<LeadStatus, string> = {
@@ -22,7 +22,8 @@ export const jobStatus: Record<string, JobStatus> = {
   draft: "unscheduled",
   scheduled: "scheduled",
   in_progress: "in_progress",
-  on_hold: "scheduled",
+  // #789: a started job paused — «в работе», not «назначена» (that promises a date it may not have); the server writes none yet
+  on_hold: "in_progress",
   completed: "done",
   closed: "done",
 };
@@ -46,16 +47,34 @@ export const leadStatus: Record<string, LeadStatus> = {
   won: "won",
   lost: "lost",
   declined: "declined",
+  // an archived lead is won or lost / declined before it (docs/04); its own one is read from the row — leadStatusFromDb (#2707)
   archived: "lost",
 };
+/** our refusal's reasons (a lead «declined»), not the client's — what is only in DECLINE_REASONS */
+const OUR_REFUSAL: readonly string[] = DECLINE_REASONS.filter((r) => !(LOST_REASONS as readonly string[]).includes(r));
+/**
+ * #789 / #2707: public.leads.status → the app's, with the row for `archived` (the server writes none today — the archive is
+ * archived_at — but a newer server or an import may): won (won_via set) stays won, our refusal stays declined, else lost.
+ * An unknown status is new (as before).
+ */
+export function leadStatusFromDb(status: string, row: { won_via?: unknown; lost_reason?: unknown }): LeadStatus {
+  if (status === "archived") {
+    if (row.won_via) return "won";
+    return typeof row.lost_reason === "string" && OUR_REFUSAL.includes(row.lost_reason) ? "declined" : "lost";
+  }
+  return leadStatus[status] ?? "new";
+}
 export const estimateStatus: Record<string, EstimateStatus> = {
   draft: "draft",
   sent: "sent",
   viewed: "sent",
   awaiting_countersign: "awaiting_countersign",
+  // #789: the estimate's expiry is a sign of «sent» — «Истекла» by validUntil (spec 65, attention, estimateSign.linkOpen), not a status
   expired: "sent",
   approved: "approved",
   declined: "declined",
+  // #789: the client's «no» after signing (CA HIC rescission, docs/04 §9) — for the app the client declined; its own word comes
+  // with that step (story map §5 first). The server writes none yet.
   cancelled_by_customer: "declined",
 };
 

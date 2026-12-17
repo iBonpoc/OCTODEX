@@ -92,6 +92,15 @@ describe("eas.json", () => {
     expect(eas.cli.appVersionSource).toBe("remote");
     expect(eas.build.production.autoIncrement).toBe(true);
   });
+  // the cloud iPhone (Expo simulator) build: the same preview channel, never the store's build number, no submit
+  it("the simulator build takes updates from preview and is a simulator build only", () => {
+    const sim = eas.build.simulator;
+    expect(sim.channel).toBe("preview");
+    expect(sim.ios.simulator).toBe(true);
+    expect(sim.extends).toBeUndefined();
+    expect(sim.autoIncrement).toBeUndefined();
+    expect(eas.submit.simulator).toBeUndefined();
+  });
 });
 
 describe("app.json: what the build and Expo Go share (spec 30, п.8–9)", () => {
