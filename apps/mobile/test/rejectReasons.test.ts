@@ -26,6 +26,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       estimate_total_mismatch: "sync.stuck.reason.estimateTotalChanged",
       // #2474: the client signed while the phone's edit waited (cloud/ops.ts saveEstimate — the phone's own refusal)
       estimate_signed_meanwhile: "est.rej.signedMeanwhileWhy",
+      // #795: another phone saved or sent it first
+      estimate_changed_meanwhile: "est.rej.changedMeanwhileWhy",
       invoice_over_contract: "inv.rej.overContract",
       invoice_has_payments: "inv.void.rej.paid",
       invoice_void_forbidden: "inv.void.rej.role",

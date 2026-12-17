@@ -207,7 +207,7 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
       live<Row>("visit_assignees", "visit_id, user_id, created_at"),
       live<Row>("leads"),
       live<Row>("estimates"),
-      live<Row>("estimate_versions", "id, estimate_id, totals, sent_at, locked_at, calc_inputs, tax_enabled, tax_rate_bps, tax_rate_ppm, deposit_rule, template_id"),
+      live<Row>("estimate_versions", "id, estimate_id, totals, sent_at, locked_at, calc_inputs, tax_enabled, tax_rate_bps, tax_rate_ppm, deposit_rule, template_id, row_version"),
       live<Row>("estimate_options", "id, version_id, name, position, created_at, discount_mode, discount_value"),
       live<Row>("estimate_line_items", "id, option_id, name, quantity, line_total_cents, is_optional, client_visible, position, taxable"),
       every<Row>("estimate_approvals", "estimate_id, option_id, signer_name, channel, selection, signature_svg, signed_at, party, signer_user_id, signer_title, signer_his, method, decision, version_id"),
@@ -607,6 +607,8 @@ export async function loadCompanyDB(companyId: string, userId: string): Promise<
     const depInv = depositJob ? invoices.find((i) => i.job_id === depositJob.id && i.kind === "deposit" && i.status === "sent") : undefined;
     return {
       id: s(e.id),
+      // #795: the version a save from this phone is checked against (row_version exists since the core migration)
+      ...(ver && typeof ver.row_version === "number" ? { serverVersion: { versionId: s(ver.id), rowVersion: ver.row_version } } : {}),
       serviceCategoryId: (e.service_category_id as string | null) ?? undefined,
       customerId: s(e.customer_id),
       propertyId: s(e.property_id),
