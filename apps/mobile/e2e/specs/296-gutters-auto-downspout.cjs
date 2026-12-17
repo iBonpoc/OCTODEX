@@ -5,7 +5,7 @@
  * stored elements; waits on what it checks (no pauses). The money: the review's total is a whole-dollar sum only when every line is priced
  * (#4331) — the spec prices them all, so it reads a sum.
  */
-const { skipLength, closeDsMenu, viewTotal, enableGutters, DS_MARK } = require("../gutters.cjs");
+const { openSetPage, skipLength, closeDsMenu, viewTotal, enableGutters, DS_MARK } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // this spec is about them (the runner switches them off for the others)
@@ -102,7 +102,7 @@ exports.run = async (h) => {
 
   // the company's setting (Gutters → Правила): off — a new line has no downspout by itself
   const have = (await dsOf()).length;
-  await h.go("/module/gutters/settings");
+  await openSetPage(h, "measure");
   await tid("gset-rule-dsAuto").scrollIntoViewIfNeeded();
   await tid("gset-rule-dsAuto").click();
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.settings?.rules?.dsAuto) === false, KEY, { timeout: 8000 });

@@ -1,8 +1,8 @@
 /**
- * e2e 291 — «Слои» на холсте и «Вынос крыши» в настройках (#930, #932; spec 33 П33). Every view.
+ * e2e 291 — «Слои» на холсте (#930; spec 33 П33). Every view.
  * - a run and a downspout drawn (the grid too); «⋯» → «Слои» → «Подписи» off: no length word on the canvas; on again: it is back;
  *   «Водостоки» off: no downspout mark; the gutter stays (the drawing is not changed);
- * - Настройки Gutters → «Дом и крыша» → «Вынос крыши»: 2 ft by default, another pick is kept after a reload.
+ * - Настройки Gutters: no «Вынос крыши» any more (#4463, founder 16.12 — it was read nowhere).
  * Finds things by testID; waits on what it checks (no pauses).
  */
 const { openProps, skipLength, sheetGone, enableGutters } = require("../gutters.cjs");
@@ -89,19 +89,9 @@ exports.run = async (h) => {
   const stored = await p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run").length, KEY);
   h.expect(stored === 1, `the run is in the store (${stored})`);
 
-  // the roof's overhang: 2 ft by default, a pick is kept
+  // #4463 (founder 16.12): the roof's overhang left the settings (it was stored and read nowhere)
   await h.go("/module/gutters/settings");
-  await tid("gset-house").waitFor({ timeout: 8000 });
-  const button = tid("gset-roof-overhang-button");
-  await button.waitFor({ timeout: 5000 });
-  h.expect(/(^|\s)2′/.test(await button.innerText()), "2 ft by default: " + (await button.innerText()));
-  await button.click();
-  // 10 overhangs (0…6 ft): not a menu but the sheet-list (DS Б0, #3635) — its row is `<field>-picker-<key>`
-  await tid("gset-roof-overhang-picker-3").click();
-  await tid("gset-roof-overhang-picker").waitFor({ state: "detached", timeout: 5000 });
-  await p.waitForFunction(() => /3′/.test(document.querySelector('[data-testid="gset-roof-overhang-button"]')?.textContent || ""), null, { timeout: 5000 });
-  await h.go("/module/gutters/settings");
-  await tid("gset-roof-overhang-button").waitFor({ timeout: 8000 });
-  h.expect(/3′/.test(await tid("gset-roof-overhang-button").innerText()), "3 ft is kept after a reload");
+  await tid("gset-screen").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("gset-roof-overhang").count()) === 0 && (await p.getByTestId("gset-house").count()) === 0, "no roof overhang in the settings");
   await h.shot("settings");
 };

@@ -24,7 +24,7 @@ exports.run = async (h) => {
   // a tap on the side card brings it to the centre — looking only, the chosen colour stays
   await vis("showcase-arc-card-royal").click();
   await centreIs(/Royal Brown, 5 из 11/);
-  h.expect(/Musket Brown/.test(await chosen()), "tap: still Musket Brown chosen");
+  h.expect(/Musket Brown/.test(await chosen()), "tap: still Musket Brown chosen"); // i18n-old: ok (a colour name of the showcase, not the removed settings label)
 
   // a slow drag to the left moves the row forward
   const box = await vis("showcase-arc-row").boundingBox();
@@ -38,7 +38,7 @@ exports.run = async (h) => {
   const after = await valueText();
   const n = Number((after.match(/, (\d+) из 11/) || [])[1]);
   h.expect(n >= 6 && n <= 8, `drag left: a later colour in the centre (${after})`);
-  h.expect(/Musket Brown/.test(await chosen()), "drag: still Musket Brown chosen");
+  h.expect(/Musket Brown/.test(await chosen()), "drag: still Musket Brown chosen"); // i18n-old: ok (a colour name of the showcase)
 
   // «Выбрать «…»» chooses the centre
   const name = after.split(",")[0];

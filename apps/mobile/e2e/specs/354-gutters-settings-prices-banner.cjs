@@ -30,6 +30,10 @@ exports.run = async (h) => {
   await tid("gset-locked").waitFor({ timeout: 8000 });
   h.expect(/Модуль не подключён/.test(await tid("gset-locked").innerText()), "the settings say the module is off in the banner");
   await tid("gset-locked-action").getByRole("button", { name: "Подключить" }).waitFor({ timeout: 3000 });
+  // #4463: a page behind a root row says it the same way
+  await h.go("/module/gutters/settings-estimate");
+  await tid("gset-locked").waitFor({ timeout: 8000 });
+  await tid("gset-locked-action").getByRole("button", { name: "Подключить" }).waitFor({ timeout: 3000 });
   await h.shot("settings-locked");
 
   // prices, off: one banner, nothing to make

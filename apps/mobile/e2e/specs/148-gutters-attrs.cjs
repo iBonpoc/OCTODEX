@@ -6,7 +6,7 @@
  *   25′ 6″ → «Длина с чертежа» under the fields goes, the label follows; a bad tape (12 in) says so and changes nothing; #4163: no
  *   reset button — the fields emptied give the line's own length back (the note returns, nothing in the store);
  *   «Назад» on the canvas takes the tape back;
- * - a downspout: «Круглый» → size 3″; wall «Кирпич» → its default wall kit;
+ * - a downspout: «Круглый» → size 3″; no wall and no wall kit on the drawing (#4463, founder 16.12: the company's «Стены обычно»);
  * - every value is a field (SelectField, #2412 G1): the field shows the value, a menu or a list picks it; «Ещё» on every width;
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
@@ -163,7 +163,7 @@ exports.run = async (h) => {
   // #2412 G1 (every width): Вид · Размер, elbows, offsets, Низ, Верх on top; one «Ещё» (colour, material, wall…) — closed for this new element
   // #4158: elbows, offsets, Этаж · Своя высота, Низ · Верх, then «Сменить вид ›» — the kind and the size on its page
   for (const id of ["attr-elbow-qty", "attr-bottom", "attr-head", "attr-ds-kind-open"]) h.expect((await tid(id).count()) === 1, `${id} on top`);
-  for (const id of ["attr-color", "attr-wall", "attr-wall-kit"]) h.expect((await tid(id).count()) === 0, `${id} under «Ещё»`);
+  for (const id of ["attr-color"]) h.expect((await tid(id).count()) === 0, `${id} under «Ещё»`);
   h.expect((await tid("attr-more").count()) === 1, "one «Ещё», closed for the new element");
   // the kind: tiles with icons (#2980), the chosen one checked
   h.expect((await attrChosen(p, "attr-ds-kind")) === "rectPlain", "rectangular, smooth by default");
@@ -172,12 +172,12 @@ exports.run = async (h) => {
   await waitFor(async () => (await chosen("attr-ds-size")) === "3″", "round: the size follows (3″)");
   await kindFor(p, "attr-bottom"); // «‹ Назад» from «Вид downspout» (#4158) to the window
   await more();
-  await choose("attr-wall", "brick");
-  await waitFor(async () => (await chosen("attr-wall-kit")) === "Conductor band + anchors", "brick: its default wall kit");
+  // #4463 (founder 16.12: «стена для даунспот — не надо»): «Ещё» has no wall and no wall kit
+  h.expect((await tid("attr-wall").count()) === 0 && (await tid("attr-wall-kit").count()) === 0, "no wall on the drawing");
   await h.shot("downspout");
   await waitFor(async () => {
     const d = (await stored()).find((e) => e.kind === "downspout");
-    return d && d.attrs.shape === "round" && d.attrs.size === "3" && d.attrs.wall === "brick";
+    return d && d.attrs.shape === "round" && d.attrs.size === "3";
   }, "the store: the downspout's attributes");
 
   // a reload: all of it is back

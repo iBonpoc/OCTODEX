@@ -574,5 +574,22 @@ async function enableGutters(p) {
   if (await enable.count()) await enable.first().getByRole("button").click();
 }
 
+/** #4463: a page of the module's settings (gutter, downspout, hangers, measure, estimate, more) — by its address; the root's rows open the same */
+async function openSetPage(h, part) {
+  await h.go(`/module/gutters/settings-${part}`);
+  await h.page.getByTestId(`gset-page-${part}`).locator("visible=true").waitFor({ timeout: 8000 });
+}
+/** a value of a settings field (SelectField): its menu up to 6 values (`<field>-<key>`), its list past 6 (`<field>-picker-<key>`) — DS Б0 */
+async function setPick(p, field, key) {
+  await p.getByTestId(`${field}-button`).locator("visible=true").click();
+  const opt = p.locator(`[data-testid="${field}-${key}"], [data-testid="${field}-picker-${key}"]`).locator("visible=true");
+  await opt.first().click();
+  // the menu / the list closes by itself (a field inside a sheet keeps that sheet open)
+  await p.waitForFunction((f) => ![...document.querySelectorAll(`[data-testid^="${f}-"]`)].some((e) => e.getAttribute("data-testid") !== `${f}-button` && e.getAttribute("data-testid") !== `${f}-warn` && e.getBoundingClientRect().height > 0), field, { timeout: 5000 }).catch(() => {});
+}
+/** what a settings field (SelectField) shows */
+const setShown = async (p, field) => (await p.getByTestId(`${field}-button`).locator("visible=true").innerText()).replace(/\s+/g, " ").trim();
+
 module.exports = {
+  openSetPage, setPick, setShown,
   DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };

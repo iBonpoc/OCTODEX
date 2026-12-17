@@ -39,12 +39,13 @@ describe("чтение настроек", () => {
     expect(ch.offer.hangers).toEqual(MODULE_OFFER.hangers);
     expect(ch.offer.dsSizes.rect).toEqual(["3x4"]);
     expect(ch.offer.bottoms).toEqual(["drain"]);
-    expect(ch.palette).toEqual(["Musket Brown", "Clay"]);
+    // #4463: the stored palette is not read — the one big list for everyone
+    expect(ch.palette).toEqual([...DEFAULT_PALETTE]);
     // умолчания всегда из того, что компания ставит
     expect(ch.run.profile).toBe("k");
     expect(ch.run.size).toBe("5");
     expect(ch.run.gauge).toBe(".032");
-    expect(ch.run.color).toBe("Musket Brown");
+    expect(ch.run.color).toBe("white");
     // крепление другого семейства (shank на K) не принимается; spike — да
     expect(ch.hangerByMount.k.fascia).toBe("hidden");
     expect(ch.hangerByMount.k.rafter).toBe("spike");
@@ -130,18 +131,19 @@ describe("шторка и новые элементы по настройкам 
       hangers: MODULE_OFFER.hangers.filter((id) => !KEEP_HANGERS.includes(id)),
       wallKits: MODULE_OFFER.wallKits.filter((id) => !KEEP_WALL.includes(id)),
     },
+    // #4463: a company's own palette is not read any more (rule 16 step 1) — the one big list
     palette: ["Musket Brown", "Black"],
-    run: { profile: "k", size: "6", material: "aluminum", gauge: ".032", color: "Black", mount: "fascia" },
+    run: { profile: "k", size: "6", material: "aluminum", gauge: ".032", color: "black", mount: "fascia" },
     hangerByMount: { k: { fascia: "spike" } },
     wallKitByWall: { rect: { wood: "sickle_hook" }, round: { wood: "pipe_cleat" } },
-    ds: { shape: "rect", size: "3x4", color: "Black", wall: "wood" },
+    ds: { shape: "rect", size: "3x4", color: "black", wall: "wood" },
   });
   it("новая линия — профиль, размер, толщина, цвет и крепление компании", () => {
-    expect(newRunAttrs(ch, 2)).toMatchObject({ profile: "k", size: "6", gauge: ".032", color: "Black", finish: "painted", mount: "fascia", hanger: "spike", story: 2 });
+    expect(newRunAttrs(ch, 2)).toMatchObject({ profile: "k", size: "6", gauge: ".032", color: "black", finish: "painted", mount: "fascia", hanger: "spike", story: 2 });
   });
   it("новый даунспот — набор к стене компании записан явно, движок считает его", () => {
     const d = newDsAttrs(ch);
-    expect(d).toMatchObject({ shape: "rect", size: "3x4", color: "Black", wall: "sickle_hook" });
+    expect(d).toMatchObject({ shape: "rect", size: "3x4", color: "black", wall: "sickle_hook" });
     const D: Drawing = { runs: [{ id: "r", a: [0, 0], b: [240, 0], attrs: newRunAttrs(ch) }], downspouts: [{ ...d, id: "d", runId: "r", atIn: 120 }] };
     const parts = computeGutterParts(toMeasurement(D)).parts;
     expect(parts.some((p) => p.attrs.part === "sickle_hook")).toBe(true);
@@ -153,7 +155,7 @@ describe("шторка и новые элементы по настройкам 
     expect(hangerKitsFor("half_round", ch)).toEqual(["hr_shank_fascia"]);
     // набор компании для стены — первым
     expect(wallKitsFor("rect", "wood", ch)).toEqual(["sickle_hook", "ds_strap"]);
-    expect(withCurrent(ch.palette, "white")).toEqual(["Musket Brown", "Black", "white"]);
+    expect(withCurrent(ch.palette, "white")).toEqual([...DEFAULT_PALETTE]);
     expect(withCurrent(ch.offer.profiles, "box")).toEqual(["k", "half_round", "box"]);
     expect(withCurrent(ch.offer.profiles, "k")).toEqual(["k", "half_round"]);
   });
@@ -181,7 +183,7 @@ describe("шторка и новые элементы по настройкам 
   });
   it("покраска после меди — цвет компании; стена — набор компании", () => {
     const r = changeRun({ ...DEFAULT_RUN_ATTRS, material: "copper", finish: "mill", color: undefined }, { material: "aluminum", finish: "painted" }, ch);
-    expect(r.color).toBe("Black");
+    expect(r.color).toBe("black");
     const d = changeDs({ ...DEFAULT_DS_ATTRS, wall: "brick" }, { wall: "wood" }, ch);
     expect(d.wall).toBe("sickle_hook");
     expect(wallOf(d.shape, d.wall)).toEqual({ wall: "wood", kit: "sickle_hook" });
@@ -231,7 +233,8 @@ describe("M7c: правила и расходники компании → дв�
   });
   it("чужие и вне диапазона значения — умолчание", () => {
     const r = readRules({ rules: { storyFt: 99, wastePct: -1, hangerSpacingIn: 24.5, dsStickFt: 11, corner: "glue", rainBasis: "x" } });
-    expect(r).toMatchObject({ storyFt: 10, wasteFt: 10, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut", rainBasis: "smacna" });
+    expect(r).not.toHaveProperty("rainBasis"); // #4463: nothing read it
+    expect(r).toMatchObject({ storyFt: 10, wasteFt: 10, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
     const u = readUse({ use: { joints: { endcap: { rivets: 99 } }, pointsPerTube: 0 } });
     expect(u.joints.endcap).toEqual({ rivets: 2, sealant: 1 });
     expect(u.pointsPerTube).toBe(8);
@@ -396,5 +399,14 @@ describe("#1355: запас на отход — 10 ft на каждый вид �
     expect(coil({ rules: { wastePct: 0 } })).toBe(300);
     // …а если футы уже записаны, они главнее
     expect(coil({ rules: { wastePct: 0, wasteFt: 10 } })).toBe(310);
+  });
+});
+
+describe("#4463: цвет по умолчанию из старой палитры поставщика", () => {
+  it("«Black» (Berger) — это «black» общего списка, не белый (ревью кода №2)", () => {
+    const ch = choicesFor({ palette: ["Black"], run: { color: "Black" }, ds: { color: " LINEN " } });
+    expect(ch.run.color).toBe("black");
+    expect(ch.ds.color).toBe("linen");
+    expect(choicesFor({ run: { color: "Nope" } }).run.color).toBe("white");
   });
 });
