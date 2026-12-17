@@ -1,5 +1,5 @@
 /**
- * e2e 487 — #487 (founder 09.11: «инструментом „Водосток“ нажимаешь на уже стоящий элемент — угол, заглушку, водосток — ставится новый
+ * e2e 4571 — #487 (founder 09.11: «инструментом „Водосток“ нажимаешь на уже стоящий элемент — угол, заглушку, водосток — ставится новый
  * водосток. Должно выбираться то, на что нажал»). With «Водосток»: a tap on a corner or on a gutter's free end (its cap) puts NO downspout
  * there (it picks what stands, the common rule of #1563); a tap on the gutter's own length still puts one (founder 15.11: «как сейчас —
  * оставить»). Every view. Finds things by testID and the stored drawing; waits on what it checks.
