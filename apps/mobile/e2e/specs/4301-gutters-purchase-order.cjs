@@ -5,6 +5,7 @@
  *   corner, one downspout) makes its estimate — the client's gutter line is 56 ft (С6: the estimate as before);
  * - the job of that estimate → «Заказ поставщику»: the gutter item is ONE line in the coil's feet (more than 56 — the 10 ft waste and
  *   the corner), its note names the coil and the runs «34′ · 22′» (С1); the downspout — whole 10′ pieces (С4); no pounds anywhere.
+ * - #495 (б): the demo's downspout without a kind of its own is priced as plain (the founder's price), not a sample.
  * Finds things by testID / stored data; waits on what it checks.
  */
 const { objSection } = require("../objectScreen.cjs");
@@ -37,6 +38,11 @@ exports.run = async (h) => {
   const estGutter = lines.find((l) => l.catalogItemId === gutterItem.id);
   h.expect(estGutter && Number(estGutter.quantity) === 56, `С6: the client's gutter line is 56 ft, as drawn (${estGutter && estGutter.quantity})`);
   h.expect(!lines.some((l) => /coil/i.test(l.name)), "С6: no coil in the client's estimate");
+  // #495 (б): the demo's downspout has no kind of its own (drawn before the kind was asked) — it is plain: the founder's plain pipe price,
+  // never a sample or the corrugated one
+  const dsLine = lines.find((l) => l.catalogItemId === dsItem.id);
+  h.expect(!!dsLine && !dsItem.placeholder && dsItem.attributes.dsStyle !== "corrugated" && dsLine.unitPriceCents === dsItem.priceCents && dsLine.unitPriceCents > 0,
+    `#495 б: the kind-less downspout takes a plain item at the founder's price (${JSON.stringify({ item: dsItem.attributes, placeholder: dsItem.placeholder, price: dsLine && dsLine.unitPriceCents })})`);
 
   // the job of that estimate → the supplier order
   const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
