@@ -396,6 +396,22 @@ export function HeaderPlate({ top, testID = "screen-head-plate" }: { top: number
   );
 }
 
+/** #4593: marks beside a title that may wrap — the height of the title's first line (an invisible space), the marks centred on it */
+function FirstLine({ children }: { children: ReactNode }) {
+  const [lineH, setLineH] = useState(0);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: lineH || undefined }}>
+      {/* the line's height, measured from an invisible space of the title's size (no copy of the words) */}
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ position: "absolute", opacity: 0 }} onLayout={(e) => setLineH(e.nativeEvent.layout.height)}>
+        <T v="display" w="semibold">
+          {" "}
+        </T>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 /* ---------- the big block ---------- */
 /**
  * The title on one line, the same on every platform (DS: «сжимается до 22,5 по fitMinScale, потом «…»»; no `adjustsFontSizeToFit`):
@@ -574,10 +590,10 @@ export function HeaderBig({
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
         {/* the name keeps its room first (up to two thirds of the line); the two lines take what is left and cut with «…»;
             with no two lines the name has the whole line (e2e 457: «Настройки приложения» was cut at 66 % on 390) */}
-        <Animated.View style={[{ flexDirection: "row", alignItems: "center", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
+        {/* #4593: a wrapped name keeps «⌄» and «?» on its FIRST line (centred on it), the same place as with one line (design review) */}
+        <Animated.View style={[{ flexDirection: "row", alignItems: "flex-start", gap: space[2], flexShrink: 0, maxWidth: sub && (sub.line1 || sub.line2) ? "66%" : "100%", transformOrigin: "left center" }, titleLook]}>
           {titleText}
-          {chevron}
-          {help}
+          {chevron || help ? <FirstLine>{chevron}{help}</FirstLine> : null}
         </Animated.View>
         {sub && (sub.line1 || sub.line2) ? (
           <Animated.View style={[{ flex: 1, flexDirection: "row", alignItems: "center", gap: space[3], minWidth: 0 }, subLook]}>
