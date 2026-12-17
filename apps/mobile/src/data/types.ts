@@ -560,6 +560,8 @@ export interface CallInput {
   subjectType: "lead" | "customer" | "job";
   subjectId: ID;
   contactId?: ID;
+  /** #4530: «Клиент звонил — не взяли» — the client's call we missed (outcome no_answer); none — our call */
+  direction?: "in";
   outcome: CallOutcome;
   durationMin?: number;
   note?: string;

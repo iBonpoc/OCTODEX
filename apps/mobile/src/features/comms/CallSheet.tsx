@@ -54,6 +54,8 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
   const [place, setPlace] = useState<CallPreset>(preset);
   const [query, setQuery] = useState("");
   const [outcome, setOutcome] = useState<CallOutcome | undefined>(undefined);
+  // #4530: «Клиент звонил» — the client's call we missed (its only outcome: nobody took it; no minutes)
+  const [incoming, setIncoming] = useState(false);
   const [minutes, setMinutes] = useState(0);
   const [note, setNote] = useState("");
   const all = callPlaces(db, role);
@@ -61,7 +63,11 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
   const people = place.subjectType && place.subjectId ? peopleOfSubject(db, place.subjectType, place.subjectId) : [];
   // one person: the call is with them; several: the one picked (or none)
   const contactId = place.contactId ?? (people.length === 1 ? people[0]!.id : undefined);
-  const draft: Partial<CallInput> = { subjectType: place.subjectType, subjectId: place.subjectId, contactId, outcome, durationMin: minutes || undefined, note: note.trim() || undefined };
+  // #4530: only a lead has «whose turn» — «Клиент звонил» is offered on a lead only
+  const inOk = incoming && place.subjectType === "lead";
+  const draft: Partial<CallInput> = inOk
+    ? { subjectType: place.subjectType, subjectId: place.subjectId, contactId, outcome: "no_answer", direction: "in", note: note.trim() || undefined }
+    : { subjectType: place.subjectType, subjectId: place.subjectId, contactId, outcome, durationMin: minutes || undefined, note: note.trim() || undefined };
   const ok = callReady(draft);
   // from a client: only its jobs of the technician and his leads there (no search); else everything he may write to
   const atClient = preset.customerId && !preset.subjectId ? callPlacesAtClient(db, role, preset.customerId) : [];
@@ -74,12 +80,12 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
     if (saved.current || !callReady(draft)) return;
     saved.current = true;
     const undo = store.logCall(draft);
-    toast.show(store.online ? t(draft.outcome === "answered" ? "w6.call.savedYes" : "w6.call.savedNo") : t("offline.queued"), undo);
+    toast.show(store.online ? t(inOk ? "lead.call.inMissedToast" : draft.outcome === "answered" ? "w6.call.savedYes" : "w6.call.savedNo") : t("offline.queued"), undo);
     onClose();
   };
 
   return (
-    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("w6.call.title")} dirty={!!outcome || !!note.trim() || minutes > 0} onSave={ok ? save : undefined}>
+    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("w6.call.title")} dirty={inOk || !!outcome || !!note.trim() || minutes > 0} onSave={ok ? save : undefined}>
       <View style={{ gap: space[3] }}>
         <Field label={t("w6.call.to")}>
           {chosen ? (
@@ -113,11 +119,20 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
             <ChoiceChips<string> value={place.contactId ?? ""} onChange={(id) => setPlace((x) => ({ ...x, contactId: id }))} items={people.map((p) => ({ key: p.id, label: p.name }))} />
           </Field>
         ) : null}
-        <Field label={t("w6.call.outcome")}>
-          <ChoiceChips<CallOutcome> value={outcome ?? ("" as CallOutcome)} onChange={setOutcome} items={CALL_OUTCOMES.map((o) => ({ key: o, label: t(CALL_OUTCOME[o].label) }))} />
-          {!outcome ? <T v="caption" tone="mut">{t("w6.call.outcomeHint")}</T> : null}
-        </Field>
-        <Stepper label={t("w6.call.minutes")} unit={t("sch.min")} value={minutes} step={1} min={0} max={240} onChange={setMinutes} />
+        {place.subjectType === "lead" ? (
+          <View testID="call-direction">
+            <ChoiceChips<"out" | "in"> value={incoming ? "in" : "out"} onChange={(k) => setIncoming(k === "in")} items={[{ key: "out", label: t("lead.call.dirOut") }, { key: "in", label: t("lead.call.inMissed") }]} />
+          </View>
+        ) : null}
+        {inOk ? null : (
+          <>
+            <Field label={t("w6.call.outcome")}>
+              <ChoiceChips<CallOutcome> value={outcome ?? ("" as CallOutcome)} onChange={setOutcome} items={CALL_OUTCOMES.map((o) => ({ key: o, label: t(CALL_OUTCOME[o].label) }))} />
+              {!outcome ? <T v="caption" tone="mut">{t("w6.call.outcomeHint")}</T> : null}
+            </Field>
+            <Stepper label={t("w6.call.minutes")} unit={t("sch.min")} value={minutes} step={1} min={0} max={240} onChange={setMinutes} />
+          </>
+        )}
         <Field label={t("w6.call.note")} optional>
           <TextField type="note" value={note} onChangeText={setNote} placeholder={t("w6.call.notePh")} />
         </Field>
