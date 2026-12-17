@@ -63,7 +63,9 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
   const people = place.subjectType && place.subjectId ? peopleOfSubject(db, place.subjectType, place.subjectId) : [];
   // one person: the call is with them; several: the one picked (or none)
   const contactId = place.contactId ?? (people.length === 1 ? people[0]!.id : undefined);
-  const draft: Partial<CallInput> = incoming
+  // #4530: only a lead has «whose turn» — «Клиент звонил» is offered on a lead only
+  const inOk = incoming && place.subjectType === "lead";
+  const draft: Partial<CallInput> = inOk
     ? { subjectType: place.subjectType, subjectId: place.subjectId, contactId, outcome: "no_answer", direction: "in", note: note.trim() || undefined }
     : { subjectType: place.subjectType, subjectId: place.subjectId, contactId, outcome, durationMin: minutes || undefined, note: note.trim() || undefined };
   const ok = callReady(draft);
@@ -78,12 +80,12 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
     if (saved.current || !callReady(draft)) return;
     saved.current = true;
     const undo = store.logCall(draft);
-    toast.show(store.online ? t(incoming ? "lead.call.inMissedToast" : draft.outcome === "answered" ? "w6.call.savedYes" : "w6.call.savedNo") : t("offline.queued"), undo);
+    toast.show(store.online ? t(inOk ? "lead.call.inMissedToast" : draft.outcome === "answered" ? "w6.call.savedYes" : "w6.call.savedNo") : t("offline.queued"), undo);
     onClose();
   };
 
   return (
-    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("w6.call.title")} dirty={incoming || !!outcome || !!note.trim() || minutes > 0} onSave={ok ? save : undefined}>
+    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("w6.call.title")} dirty={inOk || !!outcome || !!note.trim() || minutes > 0} onSave={ok ? save : undefined}>
       <View style={{ gap: space[3] }}>
         <Field label={t("w6.call.to")}>
           {chosen ? (
@@ -117,10 +119,12 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
             <ChoiceChips<string> value={place.contactId ?? ""} onChange={(id) => setPlace((x) => ({ ...x, contactId: id }))} items={people.map((p) => ({ key: p.id, label: p.name }))} />
           </Field>
         ) : null}
-        <View testID="call-direction">
-          <ChoiceChips<"out" | "in"> value={incoming ? "in" : "out"} onChange={(k) => setIncoming(k === "in")} items={[{ key: "out", label: t("lead.call.dirOut") }, { key: "in", label: t("lead.call.inMissed") }]} />
-        </View>
-        {incoming ? null : (
+        {place.subjectType === "lead" ? (
+          <View testID="call-direction">
+            <ChoiceChips<"out" | "in"> value={incoming ? "in" : "out"} onChange={(k) => setIncoming(k === "in")} items={[{ key: "out", label: t("lead.call.dirOut") }, { key: "in", label: t("lead.call.inMissed") }]} />
+          </View>
+        ) : null}
+        {inOk ? null : (
           <>
             <Field label={t("w6.call.outcome")}>
               <ChoiceChips<CallOutcome> value={outcome ?? ("" as CallOutcome)} onChange={setOutcome} items={CALL_OUTCOMES.map((o) => ({ key: o, label: t(CALL_OUTCOME[o].label) }))} />

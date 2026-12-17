@@ -4,6 +4,8 @@
  * the lead's data and the queue's shape; the lead after it — «Ответить» first again, its reason says how many calls were missed,
  * the history line and the «Звонки» row say «Клиент звонил — не взяли». The server moves last_inbound_at (db T740–T748).
  */
+const { objSection } = require("../objectScreen.cjs");
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
@@ -33,8 +35,12 @@ exports.run = async (h) => {
   await h.go(`/lead/${lead.id}`);
   await tid("lead-next-reply").waitFor({ timeout: 8000 });
   const now = await tid("lead-now").innerText();
-  h.expect(/Клиент звонил/.test(now) && /1/.test(now), `the reason says the client called once: ${now}`);
+  h.expect(now.includes("Клиент звонил, не взяли: 1"), `the reason says the client called once: ${now}`);
   await h.shot("lead-missed-call");
+
+  // the lead's history: the line says so
+  await objSection(p, "lead-screen", "history");
+  await h.expectText(/Клиент звонил — не взяли/, "the history line «Клиент звонил — не взяли»");
 
   // «Звонки»: the row says «Клиент звонил — не взяли»
   await h.go("/calls");

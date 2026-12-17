@@ -9,7 +9,7 @@ import { isInspectionOf, isOpenVisit, sameDayIn, visitPropertyId, workDaysAfter 
 import { businessHoursOf, companyTz } from "@/features/scheduleSettings";
 import type { StatusName } from "@octo/design-tokens";
 import { LEAD_SETTINGS_DEFAULT, type LeadSettings } from "./leadSettings";
-import { DECLINE_REASONS, LOST_REASONS, type Customer, type DB, type Lead, type LeadStatus, type Person, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
+import { DECLINE_REASONS, LOST_REASONS, type Activity, type Customer, type DB, type Lead, type LeadStatus, type Person, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
 import { memberName } from "./team";
 import type { DictKey } from "@/i18n";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
@@ -137,8 +137,8 @@ const isMissedOutcome = (o: string | undefined) => o === "no_answer" || o === "v
  */
 export function lastTalkAt(db: Pick<DB, "activities">, l: Pick<Lead, "id" | "lastOutboundAt">): string | undefined {
   let at: string | undefined;
-  for (const a of db.activities) {
-    if (a.subjectType !== "lead" || a.subjectId !== l.id || a.direction === "in" || !TALK_KINDS.includes(a.kind)) continue;
+  for (const a of leadEvents(db, l.id)) {
+    if (a.direction === "in" || !TALK_KINDS.includes(a.kind)) continue;
     if (a.kind === "call" && isMissedOutcome(a.meta?.outcome)) continue;
     if (!at || a.at > at) at = a.at;
   }
@@ -146,7 +146,24 @@ export function lastTalkAt(db: Pick<DB, "activities">, l: Pick<Lead, "id" | "las
 }
 /** the client's calls we missed after our last talk — the number on «Ответить» */
 export function missedInCalls(db: Pick<DB, "activities">, l: Pick<Lead, "id">, talk: string | undefined): number {
-  return db.activities.filter((a) => a.subjectType === "lead" && a.subjectId === l.id && a.kind === "call" && a.direction === "in" && (!talk || a.at > talk)).length;
+  return leadEvents(db, l.id).filter((a) => a.kind === "call" && a.direction === "in" && (!talk || a.at > talk)).length;
+}
+/** the lead events, grouped once per activities list (leadTurn runs for every lead of a list: one pass, not one per lead) */
+const byLead = new WeakMap<readonly Activity[], Map<string, Activity[]>>();
+function leadEvents(db: Pick<DB, "activities">, leadId: string): Activity[] {
+  let m = byLead.get(db.activities);
+  if (!m) {
+    m = new Map();
+    for (const a of db.activities) if (a.subjectType === "lead") (m.get(a.subjectId) ?? m.set(a.subjectId, []).get(a.subjectId)!).push(a);
+    byLead.set(db.activities, m);
+  }
+  return m.get(leadId) ?? [];
+}
+/** #4530: snoozed and the client has not come back since our last talk (a missed call brings it back to the lists) */
+export function isHeld(db: Pick<DB, "activities">, l: Lead, now = Date.now()): boolean {
+  if (!isSnoozed(l, now)) return false;
+  const talk = lastTalkAt(db, l);
+  return !(l.lastInboundAt && (!talk || l.lastInboundAt > talk));
 }
 
 /* ---------- whose turn ---------- */
@@ -252,10 +269,11 @@ export function filterLeads(db: DB, role: Role, f: { filter: LeadFilter; sourceI
   return db.leads
     .filter((l) => canSeeLead(role, db.me, l))
     .filter((l) =>
-      f.filter === "open" ? isOpenLead(l) && !isSnoozed(l, now)
-      : f.filter === "mine" ? isOpenLead(l) && !isSnoozed(l, now) && l.assigneeId === db.me
-      : f.filter === "waiting" ? waitingMinutes(l, now) !== null && !isSnoozed(l, now)
-      : f.filter === "snoozed" ? isSnoozed(l, now)
+      // #4530: a snoozed lead whose client came back (a missed call) is open again
+      f.filter === "open" ? isOpenLead(l) && !isHeld(db, l, now)
+      : f.filter === "mine" ? isOpenLead(l) && !isHeld(db, l, now) && l.assigneeId === db.me
+      : f.filter === "waiting" ? waitingMinutes(l, now) !== null && !isHeld(db, l, now)
+      : f.filter === "snoozed" ? isHeld(db, l, now)
       : f.filter === "won" ? l.status === "won"
       : isClosedLead(l),
     )

@@ -87,3 +87,17 @@ describe("whose turn after a missed call", () => {
     expect(leadTurn(d2, lead(d2), undefined, NOW).kind).not.toBe("reply");
   });
 });
+
+describe("the lists see a snoozed lead come back (review #4530 №1)", () => {
+  it("snoozed — in «Отложенные»; after the client's missed call — in «Открытые», not in «Отложенные»", async () => {
+    const { filterLeads } = await import("../src/features/leads");
+    const until = new Date(NOW + 30 * 86_400_000).toISOString();
+    const d0 = dbWith({ snoozedUntil: until });
+    const ids = (d: DB, filter: "open" | "snoozed") => filterLeads(d, "director", { filter }, NOW).map((l) => l.id);
+    expect(ids(d0, "open")).toEqual([]);
+    expect(ids(d0, "snoozed")).toEqual(["L"]);
+    const d = mark(d0, 10);
+    expect(ids(d, "open")).toEqual(["L"]);
+    expect(ids(d, "snoozed")).toEqual([]);
+  });
+});

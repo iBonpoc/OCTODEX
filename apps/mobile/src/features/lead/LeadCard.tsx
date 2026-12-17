@@ -278,7 +278,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       return toast.show(q(t("proto.leads.answeredToast", { source: src.name })));
     }
     if (k === "unsnooze") return toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id));
-    if (k === "missedIn") return toast.show(t("lead.call.inMissedToast"), store.logCall({ subjectType: "lead", subjectId: l.id, outcome: "no_answer", direction: "in" }));
+    if (k === "missedIn") return toast.show(q(t("lead.call.inMissedToast")), store.logCall({ subjectType: "lead", subjectId: l.id, outcome: "no_answer", direction: "in" }));
     setSheet(k as SheetName);
   };
 
