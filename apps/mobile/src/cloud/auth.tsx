@@ -9,6 +9,7 @@ import { supabase } from "./client";
 import { forgetThisPhone } from "@/features/pushNative";
 import { acceptLegal, legalStatus } from "./legal";
 import { finishDeletion, profileDeleted, wipeIfPending } from "./account";
+import { forgetSignedPhotos } from "./signedPhotos";
 import { forgetSignOutMark, signOutAndMark, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending } from "./signOutWipe";
 import { lastCompanyKey, orderMemberships, parseMemberships, pendingLastKey, pickActive, rereadDelay, sameMemberships, type Membership } from "./membershipSync";
 import { authEventPlan, goneChecker } from "@/features/deleteAccount";
@@ -512,6 +513,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return error?.message ?? null;
       },
       signOut: async (o) => {
+        forgetSignedPhotos(); // #1080: no signed photo address of this person stays in memory
         await AsyncStorage.removeItem(PENDING_LEGAL_KEY).catch(() => {});
         // while still signed in: this phone stops getting the person's pushes (never throws, ≤ 8 s; docs/specs/27-push.md)
         await forgetThisPhone();
