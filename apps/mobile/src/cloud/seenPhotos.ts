@@ -1,82 +1,119 @@
 /**
- * #1080 PR-2 (docs/specs/86 §3а): a photo of another device, once seen, is kept on this phone — `Paths.cache/seen/<user>/<file>.jpg`
- * (audit G-photo-path §5, variant А). The next time it is shown from that file: no signed address, no network (rule 6),
- * no reload every 13 minutes. A picture after `uploaded` never changes (the bucket's policy does not let it be replaced),
- * so a file by the photo's id is safe to keep.
- * - Per person: another person on this phone never sees what the first one saw; sign-out wipes the whole folder
- *   (cloud/auth.tsx signOut → forgetSeenPhotos) — a client's house does not stay on the phone after it.
- * - At most SEEN_MAX_BYTES: the oldest files go first.
- * - A download that failed leaves no half file; it is tried again at the next showing.
+ * #1080 PR-2 (docs/specs/86 §3а): a photo of another device, once seen, is kept on this phone —
+ * `Paths.cache/seen/<user>/<company>/<file>.jpg` (audit G-photo-path §5, variant А). The next time it is shown from that
+ * file: no signed address, no network (rule 6), no reload every 13 minutes. A picture after `uploaded` never changes (the
+ * bucket's policy does not let it be replaced), so a file by the photo's id is safe to keep.
+ * - Per person and company: another person on this phone never sees what the first one saw; when the person opens the app,
+ *   the folders of other people and of companies they left go (security-check PR-2); sign-out wipes the whole folder
+ *   (cloud/auth.tsx → forgetSeenPhotos) — a client's house does not stay on the phone after it.
+ * - A download goes to `<file>.jpg.<n>.part` and is moved in place only when whole (Android writes straight into the
+ *   destination: a phone switched off midway would leave a cut picture forever — code review PR-2); a failed one leaves
+ *   nothing and is not tried again for a minute.
+ * - «The file is here» is checked again every 30 s (iOS may empty Caches while the app sleeps).
+ * - At most SEEN_MAX_BYTES per person and company: the oldest files go first; the size is counted in memory.
  * The web keeps nothing of its own (the browser's cache does). Pure but for the file system given (test/seenPhotos.test.ts).
  */
+import { needsCloud, photoKey, type ShownPhoto } from "./signedPhotos";
 
 /** the folder's limit: the oldest files go above it (≈ 500 photos of ~0.4 MB) */
 export const SEEN_MAX_BYTES = 200 * 1024 * 1024;
+/** «the file is here» is believed this long, then checked again */
+export const SEEN_RECHECK_MS = 30_000;
+/** a download that failed is not tried again before this */
+export const SEEN_RETRY_MS = 60_000;
 
 export type SeenFs = {
   /** the folder of all the people's seen photos (`file://…/Caches/seen`), or null — no such folder (the web) */
   root: () => string | null;
   exists: (uri: string) => boolean;
-  /** download `url` to the file `uri` (its folder made first); rejects on any failure */
+  /** download `url` to the file `uri` (its folder made first); rejects on any failure (expo-file-system: a non-2xx too) */
   download: (url: string, uri: string) => Promise<void>;
+  /** move a whole download in place (over a file there) */
+  move: (from: string, to: string) => void;
   list: (dir: string) => { uri: string; size: number; modified: number; dir?: boolean }[];
   /** a file, or a folder with all in it */
   remove: (uri: string, dir?: boolean) => void;
 };
 
-const safe = (s: string) => s.replace(/[^A-Za-z0-9-]/g, "");
+/** a name part used as is, or null: a uuid-like id only — anything else is never a path (no «..», no «/», no two ids made one) */
+const part = (s: string): string | null => (/^[A-Za-z0-9-]{1,64}$/.test(s) ? s : null);
+const name = (uri: string) => {
+  const u = uri.replace(/\/+$/, ""); // a folder's uri ends with «/»
+  return u.slice(u.lastIndexOf("/") + 1);
+};
 
-/** The seen photos of one person (pure but for the file system). */
+/** The seen photos of one person in one company (pure but for the file system and the clock). */
 export class SeenPhotos {
-  private here = new Map<string, boolean>();
+  private here = new Map<string, { has: boolean; at: number }>();
   private loading = new Set<string>();
+  private failedAt = new Map<string, number>();
   private listeners = new Set<() => void>();
   private gen = 0;
+  private total: number | null = null;
+  private n = 0;
 
   constructor(
     private fs: SeenFs,
     private userId: string,
+    private companyId: string,
+    private now: () => number = Date.now,
   ) {}
 
   private dir(): string | null {
     const root = this.fs.root();
-    return root ? `${root.replace(/\/$/, "")}/${safe(this.userId)}` : null;
+    const u = part(this.userId);
+    const c = part(this.companyId);
+    return root && u && c ? `${root.replace(/\/$/, "")}/${u}/${c}` : null;
+  }
+
+  private fileOf(fileId: string): string | null {
+    const dir = this.dir();
+    const id = part(fileId);
+    return dir && id ? `${dir}/${id}.jpg` : null;
   }
 
   /** the file of a photo on this phone, or undefined (not seen yet / no folder) */
   uri(fileId: string): string | undefined {
-    const dir = this.dir();
-    if (!dir) return undefined;
-    const uri = `${dir}/${safe(fileId)}.jpg`;
-    let has = this.here.get(uri);
-    if (has === undefined) {
+    const uri = this.fileOf(fileId);
+    if (!uri) return undefined;
+    const t = this.now();
+    let h = this.here.get(uri);
+    if (!h || t - h.at >= SEEN_RECHECK_MS) {
+      let has = false;
       try {
         has = this.fs.exists(uri);
       } catch {
         has = false;
       }
-      this.here.set(uri, has);
+      this.here.set(uri, (h = { has, at: t }));
     }
-    return has ? uri : undefined;
+    return h.has ? uri : undefined;
   }
 
-  /** keep the picture of `url` for the photo (once; nothing when there is no folder or it is already kept) */
+  /** keep the picture of `url` for the photo (once; nothing when there is no folder, it is kept, or it failed a minute ago) */
   keep(fileId: string, url: string): void {
-    const dir = this.dir();
-    if (!dir || this.uri(fileId)) return;
-    const uri = `${dir}/${safe(fileId)}.jpg`;
-    if (this.loading.has(uri)) return;
+    const uri = this.fileOf(fileId);
+    if (!uri || this.uri(fileId) || this.loading.has(uri)) return;
+    const failed = this.failedAt.get(uri);
+    if (failed != null && this.now() - failed < SEEN_RETRY_MS) return;
     this.loading.add(uri);
     const gen = this.gen;
+    const tmp = `${uri}.${this.now().toString(36)}${++this.n}.part`;
     void this.fs
-      .download(url, uri)
+      .download(url, tmp)
       .then(() => {
-        if (gen !== this.gen) return void this.drop(uri); // signed out meanwhile: nothing stays
-        this.here.set(uri, true);
-        this.trim(dir, uri);
+        // signed out meanwhile: only this download's own part goes (never a file a new sign-in kept)
+        if (gen !== this.gen) return void this.drop(tmp);
+        this.fs.move(tmp, uri);
+        this.here.set(uri, { has: true, at: this.now() });
+        this.failedAt.delete(uri);
+        this.grow(uri);
         this.tell();
       })
-      .catch(() => this.drop(uri)) // no half file; tried again at the next showing
+      .catch(() => {
+        this.drop(tmp);
+        this.failedAt.set(uri, this.now());
+      })
       .finally(() => this.loading.delete(uri));
   }
 
@@ -85,7 +122,7 @@ export class SeenPhotos {
     return () => void this.listeners.delete(f);
   }
 
-  /** sign-out: the person's folder goes with every other person's (forgetSeenPhotos) */
+  /** sign-out: nothing of a download on its way is kept */
   forget(): void {
     this.gen++;
     this.here.clear();
@@ -95,30 +132,55 @@ export class SeenPhotos {
     try {
       if (this.fs.exists(uri)) this.fs.remove(uri);
     } catch {
-      /* the next sweep */
+      /* the next sign-out */
     }
   }
 
-  /** above the limit: the oldest files go (never the one just kept) */
-  private trim(dir: string, keep: string): void {
-    let files: { uri: string; size: number; modified: number }[];
+  /** the folder's files (parts left by a download cut midway go here) */
+  private files(dir: string): { uri: string; size: number; modified: number }[] {
+    let all: { uri: string; size: number; modified: number; dir?: boolean }[];
     try {
-      files = this.fs.list(dir);
+      all = this.fs.list(dir);
     } catch {
-      return;
+      return [];
     }
+    const out: { uri: string; size: number; modified: number }[] = [];
+    for (const f of all) {
+      if (f.dir) continue;
+      if (name(f.uri).endsWith(".part") && !this.loadingPart(f.uri)) this.drop(f.uri);
+      else if (name(f.uri).endsWith(".jpg")) out.push(f);
+    }
+    return out;
+  }
+
+  private loadingPart(uri: string): boolean {
+    return [...this.loading].some((u) => uri.startsWith(`${u}.`));
+  }
+
+  /** a file kept: counted, and above the limit the oldest go (never the one just kept). The folder is read once, then counted */
+  private grow(kept: string): void {
+    const dir = this.dir();
+    if (!dir) return;
+    if (this.total == null) this.total = this.files(dir).reduce((n, f) => n + f.size, 0);
+    else {
+      const f = this.files(dir).find((x) => x.uri === kept);
+      this.total += f?.size ?? 0;
+    }
+    if (this.total <= SEEN_MAX_BYTES) return;
+    const files = this.files(dir).sort((a, b) => a.modified - b.modified);
     let total = files.reduce((n, f) => n + f.size, 0);
-    for (const f of [...files].sort((a, b) => a.modified - b.modified)) {
+    for (const f of files) {
       if (total <= SEEN_MAX_BYTES) break;
-      if (f.uri === keep) continue;
+      if (f.uri === kept) continue;
       try {
         this.fs.remove(f.uri);
-        this.here.set(f.uri, false);
+        this.here.set(f.uri, { has: false, at: this.now() });
         total -= f.size;
       } catch {
         /* the next time */
       }
     }
+    this.total = total;
   }
 
   private tell(): void {
@@ -126,34 +188,77 @@ export class SeenPhotos {
   }
 }
 
-let shared: { userId: string; seen: SeenPhotos } | null = null;
+let shared: { who: string; seen: SeenPhotos } | null = null;
+let pruned = "";
 let fsGiven: SeenFs | null | undefined;
 /** tests: the file system to use (undefined — the phone's) */
 export function setSeenFs(fs: SeenFs | null | undefined): void {
   fsGiven = fs;
   shared = null;
+  pruned = "";
+}
+const fsNow = () => (fsGiven !== undefined ? fsGiven : deviceFs());
+
+/**
+ * the seen photos of the person signed in, in the company open (null — no folder: the web). `companies` — every company of
+ * the person: the folders of other people and of companies left go (once per such list).
+ */
+export function seenPhotosOf(userId: string, companyId: string, companies: readonly string[]): SeenPhotos | null {
+  const fs = fsNow();
+  const root = fs?.root();
+  if (!fs || !root) return null;
+  const mark = `${userId}|${[...companies].sort().join(",")}`;
+  if (pruned !== mark) {
+    pruned = mark;
+    prune(fs, root, userId, companies);
+  }
+  const who = `${userId}|${companyId}`;
+  if (shared?.who !== who) shared = { who, seen: new SeenPhotos(fs, userId, companyId) };
+  return shared.seen;
 }
 
-/** the seen photos of the person signed in (null — no folder: the web) */
-export function seenPhotosOf(userId: string): SeenPhotos | null {
-  const fs = fsGiven !== undefined ? fsGiven : deviceFs();
-  if (!fs || !fs.root()) return null;
-  if (shared?.userId !== userId) shared = { userId, seen: new SeenPhotos(fs, userId) };
-  return shared.seen;
+function prune(fs: SeenFs, root: string, userId: string, companies: readonly string[]): void {
+  try {
+    for (const d of fs.list(root)) if (name(d.uri) !== userId) fs.remove(d.uri, d.dir);
+    const mine = `${root.replace(/\/$/, "")}/${userId}`;
+    if (!part(userId) || !fs.exists(mine)) return;
+    for (const d of fs.list(mine)) if (!companies.includes(name(d.uri))) fs.remove(d.uri, d.dir);
+  } catch {
+    /* the next opening */
+  }
 }
 
 /** sign-out: every seen photo leaves the phone */
 export function forgetSeenPhotos(): void {
   shared?.seen.forget();
   shared = null;
-  const fs = fsGiven !== undefined ? fsGiven : deviceFs();
+  pruned = "";
+  const fs = fsNow();
   const root = fs?.root();
   if (!fs || !root) return;
   try {
     for (const d of fs.list(root)) fs.remove(d.uri, d.dir);
   } catch {
-    /* nothing kept, or the next sign-out */
+    /* nothing kept, or the next opening (seenPhotosOf removes other people's folders) */
   }
+}
+
+/**
+ * The address a tile loads (pure; cloud/photoUrl.ts): the copy on this phone; else the copy kept when it was seen; else
+ * the signed address of the cloud's file — and once it comes, the phone keeps the picture. Nothing for a refused or
+ * preparing photo (no object), nor without a cloud company.
+ */
+export function pickUrl(
+  p: ShownPhoto,
+  c: { companyId?: string; photos?: { url: (key: string) => string | undefined } | null; kept?: Pick<SeenPhotos, "uri" | "keep"> | null },
+): string | undefined {
+  if (p.uri) return p.uri;
+  if (!c.photos || !c.companyId || !needsCloud(p)) return undefined;
+  const file = c.kept?.uri(p.id);
+  if (file) return file;
+  const url = c.photos.url(photoKey(c.companyId, p.id));
+  if (url) c.kept?.keep(p.id, url);
+  return url;
 }
 
 let device: SeenFs | null | undefined;
@@ -173,6 +278,11 @@ function deviceFs(): SeenFs | null {
         const file = new File(uri);
         file.parentDirectory.create({ intermediates: true, idempotent: true });
         await File.downloadFileAsync(url, file, { idempotent: true });
+      },
+      move: (from, to) => {
+        const dest = new File(to);
+        if (dest.exists) dest.delete();
+        new File(from).moveSync(dest);
       },
       list: (dir) => {
         const d = new Directory(dir);

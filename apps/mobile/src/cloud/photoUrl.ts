@@ -16,8 +16,8 @@
 import { useEffect, useMemo, useReducer } from "react";
 import { useAuth } from "./auth";
 import { supabase } from "./client";
-import { seenPhotosOf } from "./seenPhotos";
-import { needsCloud, photoKey, signedPhotosOf, type ShownPhoto, type SignFn } from "./signedPhotos";
+import { pickUrl, seenPhotosOf } from "./seenPhotos";
+import { signedPhotosOf, type ShownPhoto, type SignFn } from "./signedPhotos";
 
 export { photoKey, type ShownPhoto } from "./signedPhotos";
 
@@ -33,11 +33,13 @@ const signWithSupabase: SignFn = async (paths, seconds) => {
  * the picture). Re-renders when addresses or kept files come.
  */
 export function usePhotoUrls(): (p: ShownPhoto) => string | undefined {
-  const { company, userId } = useAuth();
+  const { company, userId, memberships } = useAuth();
   const cloud = company && userId ? { companyId: company.companyId, photos: signedPhotosOf(userId, company.companyId, signWithSupabase) } : null;
   const [seen, bump] = useReducer((n: number) => n + 1, 0);
   const photos = cloud?.photos;
-  const kept = cloud && userId ? seenPhotosOf(userId) : null;
+  const companies = memberships.map((m) => m.companyId).join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- by the list of companies, not the array's identity
+  const kept = useMemo(() => (company && userId ? seenPhotosOf(userId, company.companyId, companies.split(",")) : null), [userId, company?.companyId, companies]);
   useEffect(() => {
     if (!photos) return;
     const off = photos.subscribe(bump);
@@ -50,15 +52,7 @@ export function usePhotoUrls(): (p: ShownPhoto) => string | undefined {
   }, [photos, kept]);
   const companyId = cloud?.companyId;
   return useMemo(
-    () => (p: ShownPhoto) => {
-      if (p.uri) return p.uri;
-      if (!photos || !companyId || !needsCloud(p)) return undefined;
-      const file = kept?.uri(p.id);
-      if (file) return file;
-      const url = photos.url(photoKey(companyId, p.id));
-      if (url) kept?.keep(p.id, url);
-      return url;
-    },
+    () => (p: ShownPhoto) => pickUrl(p, { companyId, photos, kept }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `seen`: a new function when addresses came (the screen reads again)
     [photos, kept, companyId, seen],
   );
