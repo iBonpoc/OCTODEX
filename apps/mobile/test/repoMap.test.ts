@@ -118,8 +118,8 @@ describe("loadCompanyDB — other fields (wave П-1)", () => {
   it("files: one list; the photos of a visit are a view on the same rows", async () => {
     const db = await loadCompanyDB(CO, "u1");
     expect(db.files).toEqual([
-      { id: "f1", kind: "photo", jobId: "j1", visitId: "v1", customerId: undefined, stage: "after", storageKey: "co-1/f1.jpg", at: "2026-11-05T10:00:00Z" },
-      { id: "f2", kind: "document", jobId: undefined, visitId: undefined, customerId: "c1", stage: undefined, storageKey: "co-1/f2.pdf", at: "2026-11-05T11:00:00Z" },
+      { id: "f1", kind: "photo", jobId: "j1", visitId: "v1", customerId: undefined, stage: "after", storageKey: "co-1/f1.jpg", inCloud: true, at: "2026-11-05T10:00:00Z" },
+      { id: "f2", kind: "document", jobId: undefined, visitId: undefined, customerId: "c1", stage: undefined, storageKey: "co-1/f2.pdf", inCloud: true, at: "2026-11-05T11:00:00Z" },
     ]);
     // #1080: the key is written — the file is in the cloud (another phone shows it)
     expect(db.visits[0]!.photos).toEqual([{ id: "f1", kind: "after", uri: undefined, inCloud: true }]);
@@ -355,6 +355,17 @@ describe("loadCompanyDB — a photo the cloud refused (#1431)", () => {
       // #1080: the row came, the file not yet — never asked of the bucket
       { id: "f4", kind: "before", uri: undefined, inCloud: false },
     ]);
+  });
+  it("#4628: a client's / module's file knows whether the cloud has it — the row came, the file not yet: false (never asked)", async () => {
+    rows.files = [
+      { id: "c1f", kind: "photo", customer_id: "c1", storage_key: "co-1/c1f.jpg", created_at: "2026-11-05T10:00:00Z", upload_status: "uploaded" },
+      { id: "c2f", kind: "photo", customer_id: "c1", storage_key: null, created_at: "2026-11-05T11:00:00Z", upload_status: "local" },
+      { id: "c3f", kind: "photo", customer_id: "c1", storage_key: null, created_at: "2026-11-05T12:00:00Z", upload_status: "uploading" },
+      { id: "c4f", kind: "photo", customer_id: "c1", storage_key: null, created_at: "2026-11-05T13:00:00Z" },
+    ];
+    const db = await loadCompanyDB(CO, "u1");
+    const f = (id: string) => db.files!.find((x) => x.id === id)!;
+    expect([f("c1f").inCloud, f("c2f").inCloud, f("c3f").inCloud, f("c4f").inCloud]).toEqual([true, false, false, undefined]);
   });
   it("#1441: a module's photo (measurement_id) with upload_status 'failed' is marked in db.files; uploaded and local are not", async () => {
     rows.files = [
