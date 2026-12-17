@@ -7,17 +7,21 @@
  * Nothing — `empty` («На сегодня всё · завтра 9:00»).
  */
 import { View } from "react-native";
-import { font, rhythm, size, space, spaceHalf, type StatusName } from "@octo/design-tokens";
+import { component, font, rhythm, size, space, spaceHalf, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, ProgressBar } from "./controls";
 import { NumberTrio, ProgressWords } from "./figures";
 import { ButtonPair } from "./pairs";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { Card, RowView } from "./surfaces";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { StatusPill } from "./statusPill";
 import type { IconAction, MainAction } from "./templates/types";
 
 export interface NowCardProps {
+  /** #4591 (founder 17.12, #4588 п.3 А; DS §12.12): something waits on us and time runs — the 2-pt frame in the status tone (warn; past
+   *  15 min or overdue — bad). At rest no frame; one per screen; never yellow (the yellow is the main button) */
+  urgent?: "warn" | "bad";
   /** «ДАЛЬШЕ · 8:30–12:30» (drawn in capitals) */
   kicker: string;
   /** «через 10 мин» on the right (or `status`) */
@@ -62,13 +66,18 @@ export interface NowCardProps {
   trioLook?: "cells" | "plain";
 }
 
-export function NowCard({ kicker, when, soon, window: span, big, mainIcon, status, title, sub, address, main, second, icon, trio, progress, onPress, empty, testID, bare, words, trioLook }: NowCardProps) {
+export function NowCard({ urgent, kicker, when, soon, window: span, big, mainIcon, status, title, sub, address, main, second, icon, trio, progress, onPress, empty, testID, bare, words, trioLook }: NowCardProps) {
   const { c } = useTheme();
   // v2 макет 1: the card's own rhythm over the Card's gap 8
   const gapAt = (n: number) => (big ? { marginTop: n - space[2] } : null);
   return (
     <View testID={testID}>
-      <Card onPress={!main && title ? onPress : undefined} accessibilityLabel={[kicker, when, title, sub].filter(Boolean).join(", ")}>
+      <Card
+        onPress={!main && title ? onPress : undefined}
+        accessibilityLabel={[kicker, when, title, sub].filter(Boolean).join(", ")}
+        // drawn inside: the padding gives back the frame's width, so the card keeps its size when the frame comes and goes (no jump)
+        style={urgent ? { borderWidth: component.urgentFrame, borderTopWidth: component.urgentFrame, borderColor: c.status[urgent].text, borderTopColor: c.status[urgent].text, padding: NEST_OUTERS.card.pad - component.urgentFrame } : undefined}
+      >
         {bare && title ? null : (
         <RowView style={{ justifyContent: "space-between" }}>
           <T v="micro" w="semibold" tone="mut" style={{ flex: soon || span ? undefined : 1, flexShrink: 1, textTransform: "uppercase", letterSpacing: big ? font.size.micro * KICK_TRACKING : undefined }} numberOfLines={1}>

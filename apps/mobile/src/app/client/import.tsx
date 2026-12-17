@@ -301,12 +301,11 @@ export default function ImportClients() {
           {plan.skip.length && !run ? (
             <CardList>
               {plan.skip.slice(0, SKIP_SHOWN).map((s) => (
-                // a duplicate is skipped on purpose (grey); a broken row needs a look (warn edge)
+                // a duplicate is skipped on purpose (grey); a broken row needs a look (the warn «!» icon; #4591: no coloured edge in a list row)
                 <ListCard
                   key={s.row.line}
                   density="compact"
                   lead={s.reason === "dupClient" || s.reason === "dupFile" ? { kind: "icon", icon: "users" } : { kind: "icon", icon: "alert", tone: "warn" }}
-                  edge={s.reason === "dupClient" || s.reason === "dupFile" ? null : "warn"}
                   title={t("client.import.line", { n: s.row.line, name: s.row.name || "—" })}
                   when={[t(SKIP_LABEL[s.reason], { who: s.who ?? "", max: IMPORT_MAX_ROWS }), s.whoStatus ? t(clientStatusChip[s.whoStatus].l) : null].filter(Boolean).join(" · ")}
                 />
@@ -348,7 +347,6 @@ export default function ImportClients() {
                           key={a.line}
                           density="compact"
                           lead={a.result === "dup_added" || a.reason === "dupClient" || a.reason === "dupFile" ? { kind: "icon", icon: "users", tone: a.result === "dup_added" ? "warn" : undefined } : { kind: "icon", icon: "alert", tone: "warn" }}
-                          edge={a.result === "skipped" && a.reason !== "dupClient" && a.reason !== "dupFile" ? "warn" : null}
                           title={t("client.import.line", { n: a.line, name: nameOf(a.line) })}
                           when={answerLabel(a)}
                         />
