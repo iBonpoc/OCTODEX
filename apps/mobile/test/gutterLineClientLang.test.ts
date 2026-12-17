@@ -4,7 +4,8 @@ import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem } from "../src/data/types";
 import { tFor } from "../src/i18n/translate";
 import { linesFromParts } from "../src/modules/gutters/estimate";
-import { matchAttrs, partName } from "../src/modules/gutters/prices";
+import { computeGutterParts } from "@octo/estimating-engine";
+import { laborRows, materialRows, matchAttrs, missingItems, partName, sampleJob } from "../src/modules/gutters/prices";
 import { moduleNamed } from "../src/modules/gutters/moduleNamed";
 
 const anchor = { key: "anchor:plastic", kind: "material", unit: "ea", qty: "4", section: "hangers", use: "estimate", attrs: { part: "anchor", anchor: "plastic" } } as unknown as PartQty;
@@ -28,5 +29,17 @@ describe("#4468: имя строки сметы — на языке клиент
   it("строки с ценой позиции остаются привязаны к ней", () => {
     const l = linesFromParts([anchor], [made(ruName)], (p) => partName(tFor("en"), p), () => "l1", undefined, undefined, undefined, undefined, undefined, moduleNamed)[0]!;
     expect(l).toMatchObject({ catalogItemId: "it-anchor", unitPriceCents: 50 });
+  });
+  it("только имена: у всего образца работы цены, количества, позиции и сумма строк те же, что без правки", () => {
+    const parts = computeGutterParts(sampleJob({})).parts;
+    // the items «создать» makes on a Russian screen
+    const catalog = missingItems("11111111-1111-4111-8111-111111111111", [...materialRows({}), ...laborRows()], [], (p) => partName(ru, p));
+    const en = (p: PartQty) => partName(tFor("en"), p);
+    const was = linesFromParts(parts, catalog, en, () => "l");
+    const now = linesFromParts(parts, catalog, en, () => "l", undefined, undefined, undefined, undefined, undefined, moduleNamed);
+    const money = (ls: typeof was) => ls.map((l) => [l.quantity, l.unitPriceCents, l.unitCostCents, l.catalogItemId, l.group, l.unit]);
+    expect(money(now)).toEqual(money(was));
+    expect(now.some((l, i) => l.name !== was[i]!.name)).toBe(true);
+    expect(now.filter((l) => /[А-Яа-яЁё]/.test(l.name))).toEqual([]);
   });
 });
