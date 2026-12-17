@@ -165,8 +165,10 @@ export default function MeasurementsScreen() {
       back={asTab ? undefined : back}
       // DS §12.2: «?» first on the right of the header
       help={t("mod.gutters.list.help")}
+      // #4297: the trial is over — nothing is saved, so nothing new is started here (the drawing would be lost, rule 6); the banner
+      // over the list says why and what to do
       right={
-        more ? (
+        expired ? more : more ? (
           <RowView>
             {add}
             {more}
@@ -193,11 +195,15 @@ export default function MeasurementsScreen() {
           icon="measure"
           testID="measurements-empty"
           title={t("mod.gutters.list.empty")}
-          hint={t("mod.gutters.list.emptyHint")}
+          // «всё сохраняется само» is not true after the trial: the banner says what is
+          hint={expired ? undefined : t("mod.gutters.list.emptyHint")}
+          // #4297: no start after the trial — the banner above holds the one action (rule 34)
           action={
-            <View testID="measurements-empty-new">
-              <Button label={t("mod.gutters.list.new")} icon="plus" variant="primary" onPress={startNew} />
-            </View>
+            expired ? undefined : (
+              <View testID="measurements-empty-new">
+                <Button label={t("mod.gutters.list.new")} icon="plus" variant="primary" onPress={startNew} />
+              </View>
+            )
           }
         />
       ) : (
