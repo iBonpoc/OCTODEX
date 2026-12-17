@@ -55,9 +55,10 @@ exports.run = async (h) => {
   // a typed markup is not dropped silently: the way up asks first («Остаться» keeps it)
   await tid("co-markup").locator("input").first().blur();
   await escOnPage(p);
-  await tid("co-leave-ask").waitFor({ timeout: 3000 });
+  // #2010: the same question as every form (useLeaveGuard): «Выйти» / «Отмена»
+  await tid("tpl-confirm-yes").waitFor({ timeout: 3000 });
   await h.shot("leave-ask");
-  await tid("co-leave-stay").click();
+  await tid("tpl-confirm-no").click();
   h.expect((await tid("co-markup").locator("input").first().inputValue()) === "18", "«Остаться» keeps the typed markup");
   await h.click("Сохранить");
   await kept((k) => JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.materialMarkupBps === 1800, DB_KEY);

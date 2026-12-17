@@ -18,6 +18,7 @@ import { T } from "@/ui/primitives";
 import { usableItems } from "@/features/catalogMatch";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
+import { useLeaveGuard } from "@/ui/templates";
 
 const blank = (): ChecklistTemplate => ({
   id: newId(),
@@ -53,8 +54,15 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
   const [tpl, setTpl] = useState<ChecklistTemplate>(() => saved ?? blank());
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const back = backToList;
   const ro = !canEditTemplates(store.role);
+  // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the template differs from what opened;
+  // after «Сохранить» or «В архив» the screen goes on its own (`lift`)
+  const [opened] = useState(() => JSON.stringify(tpl));
+  const guard = useLeaveGuard({ dirty: !ro && JSON.stringify(tpl) !== opened, back: backToList });
+  const back = () => {
+    guard.lift();
+    backToList();
+  };
   const set = (p: Partial<ChecklistTemplate>) => {
     setError(null);
     setTpl((x) => ({ ...x, ...p }));
@@ -93,7 +101,7 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
   };
 
   return (
-    <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} back={back}>
+    <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} back={guard.back}>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
       {tpl.archivedAt ? <StatusChip status="neutral" label={t("chk2.archived")} /> : null}
       <ReadOnly value={ro}>
@@ -201,6 +209,7 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
         })}
         <Button label={t("ue.save")} icon="check" full onPress={() => setPicking(false)} />
       </Sheet>
+      {guard.sheet}
     </Screen>
   );
 }
