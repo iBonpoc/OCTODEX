@@ -1373,7 +1373,7 @@ export function StoreProvider({
           // template go now (each was built on this one's version), one card, the truth read again
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
           // after five tries that hold the queue (code-reviewer №10). PR-2: the same for a client's fields and a client's / lead's people
-          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people") && isRowConflict(e)) {
+          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category") && isRowConflict(e)) {
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
@@ -3365,14 +3365,15 @@ export function StoreProvider({
       },
       setJobTax: (jobId, tax) => {
         const prev = taxBefore(dbRef.current, jobId);
-        mutate("job.update", (d) => withJobTax(d, jobId, tax), { k: "job.update", id: jobId, ...tax });
+        // #795 PR-3: each write says what it was made from (the store at that moment) — another phone's tax meanwhile is refused
+        mutate("job.update", (d) => withJobTax(d, jobId, tax), { k: "job.update", id: jobId, ...tax, was: prev });
         const ready = (v?: unknown) => {
           const d = (v as DB | undefined) ?? dbRef.current;
           return !lineChangeRefusal(d, withJobTax(d, jobId, prev), jobId);
         };
         return markUndo(() => {
           if (!ready()) return false;
-          mutate("job.update", (d) => withJobTax(d, jobId, prev), { k: "job.update", id: jobId, ...prev });
+          mutate("job.update", (d) => withJobTax(d, jobId, prev), { k: "job.update", id: jobId, ...prev, was: taxBefore(dbRef.current, jobId) });
           return true;
         }, ready);
       },
@@ -3380,18 +3381,27 @@ export function StoreProvider({
         // a tag switched off since cannot be put back (job_tags_insert): «Отменить» leaves it out
         const active = new Set(dbRef.current.tags.filter((x) => x.active).map((x) => x.id));
         const prev = (dbRef.current.jobs.find((j) => j.id === jobId)?.tagIds ?? []).filter((id) => active.has(id));
-        const put = (ids: ID[]) => mutate("job.tags", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, tagIds: ids } : j)) }), { k: "job.tags", id: jobId, tagIds: ids });
+        // #795 PR-3: the tags the phone has when it writes (none known — no check)
+        const put = (ids: ID[]) => {
+          const base = dbRef.current.jobs.find((j) => j.id === jobId)?.tagIds;
+          return mutate("job.tags", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, tagIds: ids } : j)) }), { k: "job.tags", id: jobId, tagIds: ids, ...(base ? { base: [...base] } : {}) });
+        };
         put(tagIds);
         return markUndo(() => (put(prev), true));
       },
       setJobType: (jobId, jobTypeId) => {
         const prev = dbRef.current.jobs.find((j) => j.id === jobId)?.jobTypeId ?? null;
-        const put = (id: ID | null) => mutate("job.type", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, jobTypeId: id ?? undefined } : j)) }), { k: "job.update", id: jobId, jobTypeId: id });
+        const put = (id: ID | null) =>
+          mutate("job.type", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, jobTypeId: id ?? undefined } : j)) }), {
+            k: "job.update", id: jobId, jobTypeId: id, was: { jobTypeId: dbRef.current.jobs.find((j) => j.id === jobId)?.jobTypeId ?? null },
+          });
         put(jobTypeId);
         return markUndo(() => (put(prev), true));
       },
       setJobCategory: (id, serviceCategoryId) =>
-        mutate("job.category", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === id ? { ...j, serviceCategoryId } : j)) }), { k: "job.category", id, serviceCategoryId: serviceCategoryId ?? null }),
+        mutate("job.category", (d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === id ? { ...j, serviceCategoryId } : j)) }), {
+          k: "job.category", id, serviceCategoryId: serviceCategoryId ?? null, was: { serviceCategoryId: dbRef.current.jobs.find((j) => j.id === id)?.serviceCategoryId ?? null },
+        }),
       setEstimateCategory: (id, serviceCategoryId) =>
         mutate("estimate.category", (d) => ({ ...d, estimates: d.estimates.map((e) => (e.id === id ? { ...e, serviceCategoryId } : e)) }), { k: "estimate.category", id, serviceCategoryId: serviceCategoryId ?? null }),
       saveTag: (tg) => {
