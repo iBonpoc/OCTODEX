@@ -40,7 +40,8 @@ describe("#4591: when «Сейчас» wears the urgent frame", () => {
     expect(s).not.toMatch(/borderColor: c\.acc/);
   });
   it("only the screens' one NowCard asks for it: the lead, Главная, «Выезды»", () => {
-    expect(src("features/lead/LeadCard.tsx")).toMatch(/urgent=\{leadUrgency\(turn, settings\)\}/);
+    expect(src("features/lead/LeadCard.tsx")).toMatch(/const urgent = leadUrgency\(turn, settings\)/);
+    expect(src("features/lead/LeadCard.tsx")).toMatch(/urgent=\{urgent\} status=\{urgentWord\}/);
     expect(src("app/(tabs)/today.tsx")).toMatch(/urgent: visitUrgency\(st\)/);
     expect(src("app/(tabs)/visits.tsx")).toMatch(/urgent: visitUrgency\(st\)/);
   });
