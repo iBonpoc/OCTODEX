@@ -87,7 +87,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     expect(rejectedHint(r, "director")).toBe("clients.rej.owes");
     const att = buildAttention(makeSeed(), "director", NOW, { rejected: [r] }).find((x) => x.kind === "rejected")!;
     expect(att).toMatchObject({ label: "att.rejected.client", hint: "clients.rej.owes", href: "/client/c2" });
-    expect(rejectedOf(st, SERVER_TEXT, NOW, me, undefined)).toBeNull();
+    // #787: without the code — the general card «не сохранено» on the client, never dropped silently
+    expect(rejectedOf(st, SERVER_TEXT, NOW, me, undefined)).toMatchObject({ what: "change", href: "/client/c2" });
   });
   it("a quick estimate signed on site sends first: its refusal is the same card", () => {
     const sign = { ...send, op: { k: "estimate.sign", id: "e2", signer: "Ann", svg: "M0 0" } as unknown as Op };
@@ -104,17 +105,17 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     expect(r).toMatchObject({ what: "estimate", href: "/estimate/e3", kind: "estimate.approve", reason: "estimate_lines_mismatch" });
     expect(rejectedHint(r, "director")).toBe("sync.stuck.reason.estimateLinesSigned");
   });
-  it("a refused send without a known code: as before, not kept (not money)", () => {
-    expect(rejectedOf(send, SERVER_TEXT, NOW, me)).toBeNull();
-    expect(rejectedOf(send, SERVER_TEXT, NOW, me, "something_else")).toBeNull();
+  it("#787: a refused send without a known code — the general card on its estimate, no reason (never dropped silently)", () => {
+    expect(rejectedOf(send, SERVER_TEXT, NOW, me)).toMatchObject({ what: "change", href: "/estimate/e1" });
+    expect(rejectedOf(send, SERVER_TEXT, NOW, me, "something_else")).not.toHaveProperty("reason");
   });
   it("#3639: a tech's late estimate or measurement on a property deleted meanwhile — a card, never dropped silently", () => {
     const add = { id: "q2", op: { k: "estimate.add", id: "e2" } as unknown as Op, at: "2026-11-08T10:00:00.000Z", tries: 4, owner: me } as OwnedItem;
     const mod = { id: "q3", op: { k: "module.op", module: "gutters", kind: "measurement.save", payload: {} } as Op, at: "2026-11-08T10:00:00.000Z", tries: 4, owner: me } as OwnedItem;
     expect(rejectedOf(add, "property_deleted: the property was deleted", NOW, me, "property_deleted")).toMatchObject({ what: "estimate", href: "/estimate/e2", labelKey: "sync.rej.propertyDeletedTitle", reason: "property_deleted" });
     expect(rejectedOf(mod, "property_deleted: the property was deleted", NOW, me, "property_deleted")).toMatchObject({ what: "module", href: "/module/gutters/draw", labelKey: "sync.rej.propertyDeletedTitle", reason: "property_deleted" });
-    // without the hint a non-money op stays as before (no card)
-    expect(rejectedOf(add, "x", NOW, me)).toBeNull();
+    // #787: without the hint — the general card «не сохранено», never dropped silently
+    expect(rejectedOf(add, "x", NOW, me)).toMatchObject({ what: "change" });
   });
   it("#3131: a refused «Доп. работы» op is money — a card on its job, with the reason when known, never dropped", () => {
     const save = { id: "q4", op: { k: "co.save", id: "co1", jobId: "j1", lines: [], expectedCents: 100 } as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me } as OwnedItem;
