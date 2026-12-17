@@ -106,6 +106,7 @@
 | e2e | 4615 | #4615 (cloud) |
 | e2e | 4607 | #495а PR-2 (`4607-gutters-ds-chain.cjs`) |
 | e2e | 1080 | #1080 (cloud) |
+| e2e | 2010 | #2010 (`2010-leave-guard-forms.cjs`) |
 | migration | 20261118160000 | #611 |
 | T | 765–768 | #611 |
 

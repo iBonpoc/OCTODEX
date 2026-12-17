@@ -21,6 +21,7 @@ import { Button, ChoiceChips, IconButton, ReadOnly, StatusChip, Stepper, Toggle,
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, Empty, RowView, Screen } from "@/ui/surfaces";
+import { useLeaveGuard } from "@/ui/templates";
 
 /** Monday first, as the Plan's week */
 const DAYS_ORDER: WeekDay[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -37,6 +38,10 @@ export default function CompanySchedule() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/company"));
   // spec 26 §3 (07.11): the office sees the schedule settings, only the director changes them
   const ro = store.role !== "director";
+  // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the zone, the hours or the settings differ
+  // from what opened; after «Сохранить» the screen goes on its own (`lift`)
+  const [opened] = useState(() => JSON.stringify([c?.timezone ?? "America/Los_Angeles", scheduleSettingsOf(c), businessHoursOf(c)]));
+  const guard = useLeaveGuard({ dirty: !ro && JSON.stringify([tz, s, hours]) !== opened, back });
   if (!c) {
     return (
       <Screen title={t("schs.title")} back={back}>
@@ -52,6 +57,7 @@ export default function CompanySchedule() {
     // the zone only when it was chosen here: saving the hours does not send it (docs/specs/22 §1.3)
     const undo = store.saveCompany({ ...zonePatch(tz, c.timezone), scheduleSettings: s, businessHours: hours });
     toast.show(store.online ? t("co.saved") : t("offline.queued"), undo);
+    guard.lift();
     back();
   };
   // the example under the window: «Клиент увидит: “Ivan приедет 10:00–12:00”»
@@ -63,7 +69,7 @@ export default function CompanySchedule() {
   );
 
   return (
-    <Screen form title={t("schs.title")} back={back} subtitle={t("schs.who")}>
+    <Screen form title={t("schs.title")} back={guard.back} subtitle={t("schs.who")}>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
       <ReadOnly value={ro}>
       <Card>
@@ -136,6 +142,7 @@ export default function CompanySchedule() {
 
       </ReadOnly>
       {ro ? null : <Button label={t("ue.save")} icon="check" full onPress={save} />}
+      {guard.sheet}
     </Screen>
   );
 }

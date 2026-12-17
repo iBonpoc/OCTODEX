@@ -24,6 +24,7 @@ import { Button, ChoiceChips, IconButton, StatusChip, TextField, Toggle } from "
 import { T } from "@/ui/primitives";
 import { Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
 import { Card, Divider, Empty, ListRow, RowView, Screen } from "@/ui/surfaces";
+import { useLeaveGuard } from "@/ui/templates";
 import { NotFound } from "@/ui/emptyStates";
 import { localUndo } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
@@ -62,6 +63,14 @@ export default function PurchaseOrderScreen() {
   const moreRef = useRef<ComponentRef<typeof View>>(null);
   const back = () =>
     router.canGoBack() ? router.back() : router.replace(canEditOrders(role) ? "/purchase-orders" : found?.jobId ? `/job/${found.jobId}` : "/");
+  const dirty = !!o && (isNew ? touched : touched && JSON.stringify(o) !== JSON.stringify(found));
+  // #2010 (rule 5): «назад», the swipe, the Android «Назад», the browser's back ask while the order has unsaved edits (`dirty` was
+  // there, the back did not look at it); a save of a new order, «Отправить», «Отменить заказ» go on their own (`lift`)
+  const guard = useLeaveGuard({ dirty, back });
+  const done = () => {
+    guard.lift();
+    back();
+  };
   if (!found || !o) {
     return (
       <Screen title={t("po.order")} back={back}>
@@ -80,7 +89,6 @@ export default function PurchaseOrderScreen() {
     setO((x) => (x ? { ...x, ...p } : x));
   };
   const setLine = (lid: string, p: Partial<PurchaseOrderLine>) => set({ lines: o.lines.map((l) => (l.id === lid ? { ...l, ...p } : l)) });
-  const dirty = isNew ? touched : touched && JSON.stringify(o) !== JSON.stringify(found);
   const dateBad = !!dateText.trim() && !isoDate(dateText);
   const total = costs ? orderTotalCents(o) : undefined;
   const title = found.number ? t("po.number", { number: found.number }) : isNew ? t("po.new") : t("po.noNumber");
@@ -88,7 +96,10 @@ export default function PurchaseOrderScreen() {
   const save = () => {
     toast.show(t("po.saved"), store.savePurchaseOrder(o));
     setTouched(false);
-    if (isNew) router.replace(`/purchase-order/${o.id}`);
+    if (isNew) {
+      guard.lift();
+      router.replace(`/purchase-order/${o.id}`);
+    }
   };
   const send = () => {
     // one tap is one send (review SUP2-б №2)
@@ -109,13 +120,13 @@ export default function PurchaseOrderScreen() {
       { lang: "en" },
     );
     saveEstimatePdf(html, `PO ${found.number ?? ""}`.trim()).catch(() => toast.show(t("err.pdfSave")));
-    back();
+    done();
   };
   const cancel = () => {
     store.cancelPurchaseOrder(o.id);
     setAskCancel(false);
     toast.show(t("po.cancelled"));
-    back();
+    done();
   };
   const saveReceive = () => {
     if (!receiving) return;
@@ -142,7 +153,7 @@ export default function PurchaseOrderScreen() {
   ) : undefined;
 
   return (
-    <Screen form title={title} back={back} right={more} subtitle={[supName ?? t("po.noSupplier"), job ? job.title : t("po.stock")].join(" · ")}>
+    <Screen form title={title} back={guard.back} right={more} subtitle={[supName ?? t("po.noSupplier"), job ? job.title : t("po.stock")].join(" · ")}>
       <Card>
         <RowView style={{ justifyContent: "space-between" }}>
           <View testID="po-status">
@@ -306,6 +317,7 @@ export default function PurchaseOrderScreen() {
           </View>
         </View>
       </Sheet>
+      {guard.sheet}
     </Screen>
   );
 }
