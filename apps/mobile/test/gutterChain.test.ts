@@ -148,9 +148,16 @@ describe("rain chain — the window's title and «оставить outlet» (д�
 
 // #4628 (хвост #1080): a measurement's photo with its file in the cloud says so to the strip
 describe("stripPhotoOf (#4628)", () => {
-  it("a file with `storageKey` is in the cloud; none — not known (asked as before)", () => {
-    expect(stripPhotoOf({ id: "f1", kind: "photo", at: "2026-12-17T12:00:00Z", storageKey: "c/f1.jpg" })).toEqual({ id: "f1", kind: "before", uri: undefined, inCloud: true });
-    expect(stripPhotoOf({ id: "f2", kind: "photo", at: "2026-12-17T12:00:00Z", uri: "blob:x" })).toEqual({ id: "f2", kind: "before", uri: "blob:x" });
+  const at = "2026-12-17T12:00:00Z";
+  it("the row's word goes to the strip as it is: in the cloud — true", () => {
+    expect(stripPhotoOf({ id: "f1", kind: "photo", at, storageKey: "c/f1.jpg", inCloud: true })).toEqual({ id: "f1", kind: "before", uri: undefined, inCloud: true });
+  });
+  it("the row came, the file not yet — false (never asked), even with no `storageKey` (CHECKS §9 №181)", () => {
+    expect(stripPhotoOf({ id: "f2", kind: "photo", at, inCloud: false })).toEqual({ id: "f2", kind: "before", uri: undefined, inCloud: false });
+  });
+  it("not known (an older cache, the demo, this phone's own photo) — no word: asked as before; `storageKey` alone says nothing", () => {
+    expect(stripPhotoOf({ id: "f3", kind: "photo", at, uri: "blob:x" })).toEqual({ id: "f3", kind: "before", uri: "blob:x" });
+    expect(stripPhotoOf({ id: "f4", kind: "photo", at, storageKey: "c/f4.jpg" })).not.toHaveProperty("inCloud");
   });
   it("a refused one keeps its mark", () => {
     const upload = { failed: "refused" as const, at: "2026-12-17T12:00:00Z" };
