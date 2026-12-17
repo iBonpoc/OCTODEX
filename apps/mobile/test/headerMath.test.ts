@@ -312,6 +312,29 @@ describe("the title on one line: shrinks to 22,5, then «…» — the same on e
   });
 });
 
+describe("#4593: an object's title — up to 2 lines at full size (3 with a large text), then smaller to 22,5, then «…»", () => {
+  it("fits one line — 1 line; wraps — 2 lines at full size; longer — 2 lines smaller; never under fitMinScale", async () => {
+    const { fitLines, WRAP_FILL } = await import("../src/ui/templates/headerMath");
+    const { font } = await import("@octo/design-tokens");
+    expect(fitLines(300, 358)).toEqual({ lines: 1, scale: 1 });
+    // «Carpet, railing, bulb, haul-away» (~450 on 358): two lines, full size
+    expect(fitLines(450, 358)).toEqual({ lines: 2, scale: 1 });
+    const cap = 358 * (1 + WRAP_FILL);
+    expect(fitLines(cap, 358)).toEqual({ lines: 2, scale: 1 });
+    expect(fitLines(cap * 1.2, 358).scale).toBeCloseTo(1 / 1.2);
+    expect(fitLines(cap * 10, 358)).toEqual({ lines: font.fitLines, scale: font.fitMinScale });
+    // not measured yet — one line, as before
+    expect([fitLines(0, 358), fitLines(400, 0)]).toEqual([{ lines: 1, scale: 1 }, { lines: 1, scale: 1 }]);
+  });
+  it("a large system text — up to 3 lines before it shrinks", async () => {
+    const { fitLines, WRAP_FILL } = await import("../src/ui/templates/headerMath");
+    const { font } = await import("@octo/design-tokens");
+    expect(fitLines(700, 358, font.fitLinesLargeFrom)).toEqual({ lines: font.fitLinesLarge, scale: 1 });
+    expect(fitLines(700, 358, 1).lines).toBe(font.fitLines);
+    expect(fitLines(700, 358, 1).scale).toBeCloseTo((358 * (1 + WRAP_FILL)) / 700);
+  });
+});
+
 describe("the web lets go on a pause; the contacts panel over the folded row", () => {
   it("a pause of 120 ms between the ends goes to the nearer one; at an end (an e2e scrollTo to the bottom) or the top — stays", async () => {
     const { pauseTarget } = await import("../src/ui/templates/headerMath");
