@@ -24134,8 +24134,8 @@ select tst.ok((select abs(extract(epoch from last_inbound_at - (now() - interval
 insert into public.activities (company_id, subject_type, subject_id, kind, direction, meta, at) values
   ('ca000000-0000-0000-0000-000000000000', 'lead', '27270000-0000-4000-8000-000000000001', 'call', 'in', '{"outcome":"no_answer"}', now() + interval '3 days');
 :as_super
-select tst.ok((select last_inbound_at <= now() from public.leads where id = '27270000-0000-4000-8000-000000000001'),
-  'T729 never in the future');
+select tst.ok((select last_inbound_at = now() from public.leads where id = '27270000-0000-4000-8000-000000000001'),
+  'T729 a time in the future is held at now');
 -- T730: our own unanswered call (outgoing) does not touch last_inbound_at (it counts an attempt, as before)
 create temp table t730 as select last_inbound_at from public.leads where id = '27270000-0000-4000-8000-000000000001';
 :as_office_a
@@ -24145,7 +24145,7 @@ insert into public.activities (company_id, subject_type, subject_id, kind, direc
 select tst.ok((select l.last_inbound_at = t.last_inbound_at and l.call_attempts = 1 and l.status = 'new'
                  from public.leads l, t730 t where l.id = '27270000-0000-4000-8000-000000000001'),
   'T730 our missed call counts an attempt and leaves last_inbound_at');
--- T731: a tech marks it on his lead — the lead's column moves (he may not write it himself)
+-- T731: a tech marks it on his lead — the lead's column moves
 :as_tech727
 insert into public.activities (company_id, subject_type, subject_id, kind, direction, meta) values
   ('ca000000-0000-0000-0000-000000000000', 'lead', '27270000-0000-4000-8000-000000000002', 'call', 'in', '{"outcome":"no_answer"}');
@@ -24159,11 +24159,44 @@ select tst.blocked($q$insert into public.activities (company_id, subject_type, s
   'T732 a tech does not mark a call on a lead he does not see');
 :as_super
 select tst.ok((select last_inbound_at is null from public.leads where id = '27270000-0000-4000-8000-000000000003'), 'T732 …and its last_inbound_at stays empty');
+-- T734: what is not a missed call of a live lead moves nothing — an event written already deleted, another kind coming in
+-- (a repeated intake), a client's (not a lead's) incoming call, a lead in the trash, another company's lead id
+insert into public.leads (id, company_id, source_id, contact_name, phone) values
+  ('27270000-0000-4000-8000-000000000004', 'ca000000-0000-0000-0000-000000000000', null, 'T734 quiet', '+13235550734'),
+  ('27270000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', null, 'T734 trash', '+13235550735');
+insert into public.leads (id, company_id, source_id, contact_name, phone) values
+  ('27270000-0000-4000-8000-00000000000b', 'cb000000-0000-0000-0000-000000000000', null, 'T734 company B', '+13235550736');
+update public.leads set deleted_at = now() where id = '27270000-0000-4000-8000-000000000005';
+:as_office_a
+insert into public.activities (company_id, subject_type, subject_id, kind, direction, meta, deleted_at) values
+  ('ca000000-0000-0000-0000-000000000000', 'lead', '27270000-0000-4000-8000-000000000004', 'call', 'in', '{"outcome":"no_answer"}', now());
+insert into public.activities (company_id, subject_type, subject_id, kind, direction, meta) values
+  ('ca000000-0000-0000-0000-000000000000', 'lead', '27270000-0000-4000-8000-000000000004', 'sms', 'in', '{}'),
+  ('ca000000-0000-0000-0000-000000000000', 'customer', 'c1a00000-0000-0000-0000-000000000001', 'call', 'in', '{"outcome":"no_answer"}'),
+  ('ca000000-0000-0000-0000-000000000000', 'lead', '27270000-0000-4000-8000-000000000005', 'call', 'in', '{"outcome":"no_answer"}'),
+  ('ca000000-0000-0000-0000-000000000000', 'lead', '27270000-0000-4000-8000-00000000000b', 'call', 'in', '{"outcome":"no_answer"}');
+:as_super
+select tst.ok(tst.cnt($q$select 1 from public.leads where id in ('27270000-0000-4000-8000-000000000004', '27270000-0000-4000-8000-000000000005',
+                          '27270000-0000-4000-8000-00000000000b') and last_inbound_at is not null$q$) = 0,
+  'T734 a deleted event, another kind, a client''s call, a lead in the trash, another company''s lead — nothing moves');
+-- T735: a repeat from the queue (the same id, insert or nothing) changes nothing more
+create temp table t735 as select last_inbound_at from public.leads where id = '27270000-0000-4000-8000-000000000002';
+:as_tech727
+insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, meta) values
+  ('a7350000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'lead', '27270000-0000-4000-8000-000000000002', 'call', 'in', '{"outcome":"no_answer"}')
+  on conflict do nothing;
+insert into public.activities (id, company_id, subject_type, subject_id, kind, direction, meta) values
+  ('a7350000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'lead', '27270000-0000-4000-8000-000000000002', 'call', 'in', '{"outcome":"no_answer"}')
+  on conflict do nothing;
+:as_super
+select tst.ok(tst.cnt($q$select 1 from public.activities where id = 'a7350000-0000-4000-8000-000000000001'$q$) = 1
+          and (select l.last_inbound_at = t.last_inbound_at from public.leads l, t735 t where l.id = '27270000-0000-4000-8000-000000000002'),
+  'T735 a repeat of the same mark writes one event and moves nothing more');
 -- T733: rule 18 — the trigger function is nobody's to call
 select tst.ok(not has_function_privilege('authenticated', 'app.tg_lead_inbound()', 'execute')
           and not has_function_privilege('anon', 'app.tg_lead_inbound()', 'execute'),
   'T733 rule 18: app.tg_lead_inbound is for nobody');
 rollback;
-\echo 'T727-T733 a missed call from the client moves last_inbound_at ok'
+\echo 'T727-T735 a missed call from the client moves last_inbound_at ok'
 
 \echo 'ALL TESTS PASSED'
