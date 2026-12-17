@@ -9,9 +9,9 @@
  * `preview` — the showcase frame instead of the Screen.
  */
 import { useMemo, useState, type ReactNode } from "react";
+import { ColumnGapCtx, EDITOR_COLUMN_GAP } from "../inBlock";
 import { View } from "react-native";
 import { useIsFocused, usePreventRemove } from "expo-router";
-import { space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { MainStep, type MainStepTotal } from "../mainStep";
 import { Screen, useFooterShown } from "../surfaces";
@@ -68,11 +68,14 @@ export function EditorScreen(p: EditorScreenProps) {
   const back = () => (p.dirty ? setLeave(true) : p.back());
   const right = items.length ? <MoreButton items={items} onMore={onMore} testID={`${p.testID}-more`} /> : null;
   const body = (
-    <View style={{ gap: space[4] }}>
+    // #4358: the column tells a form block its gap — the block stands rhythm.blockGap under what is above it (DS §11 п.17)
+    <ColumnGapCtx.Provider value={EDITOR_COLUMN_GAP}>
+    <View style={{ gap: EDITOR_COLUMN_GAP }}>
       {p.children}
       {p.summary}
       {layout.body.includes("main") ? step : null}
     </View>
+    </ColumnGapCtx.Provider>
   );
   const ask = leave ? { title: t("tpl.leaveTitle"), text: t("tpl.leaveText"), yes: t("tpl.leave"), onYes: () => leaveNow(held, lift, p.back) } : null;
   return (

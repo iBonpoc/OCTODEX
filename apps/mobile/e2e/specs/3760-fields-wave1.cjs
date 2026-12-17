@@ -1,7 +1,8 @@
 /**
  * #3760 wave 1 (founder decisions #3760 / #3761, DS §11 п.5, п.2): a form's caption over ONE text field goes inside the field (the
  * floating label), anything else keeps it above; the error frame is `status.bad.text` and is seen (≥ 3:1 to the field).
- * «Новый клиент»: «Имя» inside the first-name field, «Телефон» / «Email» inside the phone and email fields, no caption «Имя» above;
+ * «Новый клиент» (since #4358 the form is in blocks, DS §11 п.17): «Имя», «Телефон», «Email» — each row's own caption, small over the
+ * value inside the block (no frame of the field), no second «Имя»; the error frame is the row's, red and seen against the block;
  * «Источник» etc. untouched. «Новое событие»: «Название» inside its field, «Кто» (chips) still above; a try without a name shows the
  * error with a frame that reads; the raised label is not cut by the sheet's top. Optional fields say « · необязательно» (DS §11 п.4);
  * the phones' wrong frame is on the first phone field, not around its row. The choice rule — test/labelInside.test.ts.
@@ -14,6 +15,32 @@ exports.run = async (h) => {
     const frame = await vis(fieldId).locator("> div").first().boundingBox();
     return label && frame && label.y >= frame.y - 1 && label.y + label.height <= frame.y + frame.height + 1;
   };
+  // #4358: a block's row — the caption over the value, both inside the row (the block draws the card, the row no frame of its own)
+  const captionOver = async (fieldId) => {
+    const label = await vis(`${fieldId}-label`).boundingBox();
+    const value = await vis(fieldId).locator("input, textarea").first().boundingBox();
+    return label && value && label.y + label.height <= value.y + 1;
+  };
+  // the row's error frame (the box around the input) against the block's own fill (WCAG 1.4.11 ≥ 3:1)
+  const rowFrameContrast = (fieldId) =>
+    p.evaluate((id) => {
+      const root = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent);
+      const frame = root && root.querySelector("input, textarea").parentElement;
+      const rgb = (s) => {
+        const c = document.createElement("canvas").getContext("2d");
+        c.fillStyle = "#000"; c.fillStyle = s; c.fillRect(0, 0, 1, 1);
+        return [...c.getImageData(0, 0, 1, 1).data];
+      };
+      let a = frame;
+      while (a && ["transparent", "rgba(0, 0, 0, 0)"].includes(getComputedStyle(a).backgroundColor)) a = a.parentElement;
+      const bodyBg = rgb(getComputedStyle(document.body).backgroundColor);
+      const mix = (x, y) => [0, 1, 2].map((i) => x[i] * (x[3] / 255) + y[i] * (1 - x[3] / 255));
+      const fill = mix(rgb(getComputedStyle(a || document.body).backgroundColor), bodyBg);
+      const stroke = mix(rgb(getComputedStyle(frame).borderTopColor), fill);
+      const lum = (c) => c.map((v) => v / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const [m, n] = [lum(stroke), lum(fill)].sort((x, y) => y - x);
+      return parseFloat(getComputedStyle(frame).borderTopWidth) >= 1 ? (m + 0.05) / (n + 0.05) : 0;
+    }, fieldId);
   // the frame's stroke against the field's own fill (WCAG 1.4.11 ≥ 3:1)
   const frameContrast = (fieldId) =>
     p.evaluate((id) => {
@@ -39,9 +66,9 @@ exports.run = async (h) => {
   await vis("client-save").waitFor({ timeout: 8000 });
   await vis("field-clientName-label").waitFor({ timeout: 5000 });
   h.expect((await vis("field-clientName-label").innerText()).trim() === "Имя", "«Имя» is the first-name field's own label");
-  h.expect(await insideFrame("field-clientName"), "at rest «Имя» sits inside the field");
-  h.expect((await vis("client-phones-row-0-value-label").innerText()).trim() === "Телефон", "«Телефон» inside the phone field");
-  h.expect((await vis("client-emails-row-0-value-label").innerText()).trim() === "Email", "«Email» inside the email field");
+  h.expect(await captionOver("field-clientName"), "«Имя» — the row's caption over its value (in a block, #4358)");
+  h.expect((await vis("client-phones-row-0-value-label").innerText()).trim() === "Телефон", "«Телефон» — the phone row's caption");
+  h.expect((await vis("client-emails-row-0-value-label").innerText()).trim() === "Email", "«Email» — the email row's caption");
   // the caption above is gone: no visible «Имя» outside the field
   const above = await p.locator("text=/^Имя$/").locator("visible=true").count();
   h.expect(above === 1, `one «Имя» on the screen — the field's own label (${above})`);
@@ -54,11 +81,11 @@ exports.run = async (h) => {
   // a try with an empty form: the error frame reads (bad.text, not bad.fill)
   await vis("client-save").click();
   await vis("field-clientName-error").waitFor({ timeout: 3000 });
-  const cr = await frameContrast("field-clientName");
+  const cr = await rowFrameContrast("field-clientName");
   h.expect(cr >= 3, `the error frame is seen on the field (${cr.toFixed(2)}:1 ≥ 3)`);
   // «Нужен телефон или email»: the frame is on the first phone's own field, not around the row (picker + field + «＋»)
   await vis("field-reach-error").waitFor({ timeout: 3000 });
-  const pcr = await frameContrast("client-phones-row-0-value");
+  const pcr = await rowFrameContrast("client-phones-row-0-value");
   h.expect(pcr >= 3, `the phone field's own frame is red and seen (${pcr.toFixed(2)}:1 ≥ 3)`);
   const rowFrame = await vis("field-reach").evaluate((el) => getComputedStyle(el.firstElementChild).borderTopWidth);
   h.expect(rowFrame === "0px", `no red frame around the whole phone row (${rowFrame})`);
