@@ -8,7 +8,8 @@
  * Red before #1080: no tile had an <img> (the app never asked the cloud for the picture).
  * С15: a visit's photo whose row says the file has not come (upload_status 'local') is never asked of the bucket (no sign
  * request names it) — and the visit's taken photo is shown from the cloud as the client's.
- * #4628: the same for a client's photo with no visit (ClientFiles): its row says the file has not come — never asked.
+ * #4628: the same for a client's photo with no visit (ClientFiles) and for a measurement's photo (Gutters, «Просмотр замера»):
+ * its row says the file has not come — never asked.
  * The data is this run's own (rule 19): a client, a place, a job, a visit and four files rows of company A made through psql (DB_URL, as 489).
  */
 const { execFileSync } = require("node:child_process");
@@ -18,7 +19,7 @@ const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Ma
 // a 16×16 JPEG: what the other phone sent
 const JPEG = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCCiiiu45T/2Q==", "base64");
 
-exports.run = async (h, { seed }) => {
+exports.run = async (h, { seed, admin }) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const a1 = seed.users.a1;
@@ -85,4 +86,33 @@ exports.run = async (h, { seed }) => {
   h.expect(signed.some((k) => k.endsWith(`${V1}.jpg`)), `the taken visit photo was signed (${signed.join(", ")})`);
   h.expect(!signed.some((k) => k.includes(V2)), `С15: the visit photo whose file has not come is never asked (${signed.join(", ")})`);
   await h.shot("visit");
+
+  // #4628 (Gutters): a measurement's photos the same — the one in the cloud is shown, the one whose file has not come is never
+  // asked of the bucket (FileItem.inCloud → stripPhotoOf, #4641 / #4642). «Просмотр замера» shows the measurement's photos.
+  const { enableGutters } = require("../../gutters.cjs");
+  const { waitRows } = require("../signIn.cjs");
+  await enableGutters(p);
+  await waitRows(admin, `company_modules?select=enabled&company_id=eq.${A}&module_key=eq.gutters`, (r) => r.length === 1 && r[0].enabled, "the Gutters trial");
+  const M = uuid(); const G1 = uuid(); const G2 = uuid();
+  psql(`
+    insert into public.gutter_measurements (id, company_id, property_id, label) values ('${M}', '${A}', '${P}', 'Nightly 1080 ${run}');
+    insert into public.files (id, company_id, kind, measurement_id, storage_key, mime, size, upload_status) values
+      ('${G1}', '${A}', 'photo', '${M}', '${A}/${G1}.jpg', 'image/jpeg', ${JPEG.length}, 'uploaded'),
+      ('${G2}', '${A}', 'photo', '${M}', null, null, null, 'local');`);
+  const up3 = await fetch(`${seed.url.replace(/\/$/, "")}/storage/v1/object/files/${A}/${G1}.jpg`, {
+    method: "POST", headers: { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "image/jpeg" }, body: JPEG,
+  });
+  h.expect(up3.ok, `the measurement photo's file is in the bucket (${up3.status})`);
+  await h.go(`/module/gutters/view?m=${M}`);
+  // the measurement's sections (Segmented — role tab): «Фото»
+  const photosTab = p.getByRole("tab", { name: "Фото" }).locator("visible=true").first();
+  await photosTab.waitFor({ timeout: 20000 });
+  await photosTab.click();
+  await tid("view-photos").waitFor({ timeout: 10000 });
+  await tid(`photo-thumb-${G1}`).waitFor({ timeout: 20000 });
+  await loaded(`photo-thumb-${G1}`);
+  h.expect((await p.locator(`[data-testid="photo-thumb-${G2}"] img`).count()) === 0, "the measurement photo not sent is the picture sign");
+  h.expect(signed.some((k) => k.endsWith(`${G1}.jpg`)), `the measurement photo in the cloud was signed (${signed.join(", ")})`);
+  h.expect(!signed.some((k) => k.includes(G2)), `#4628: the measurement photo whose file has not come is never asked (${signed.join(", ")})`);
+  await h.shot("measurement");
 };
