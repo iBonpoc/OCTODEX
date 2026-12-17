@@ -339,6 +339,7 @@ export const ru = {
   "att.rejected.invoice": "Счёт не записан на сервере",
   "att.rejected.payment": "Оплата не записана на сервере",
   "att.rejected.expense": "Расход не записан на сервере",
+  "att.rejected.change": "Изменение не сохранено на сервере",
   "att.rejected.module": "Изменения модуля не сохранены: модуль не активен ({count})",
   "att.rejectedChip": "Не записано",
   "sync.rejected.title": "Сервер отказал",

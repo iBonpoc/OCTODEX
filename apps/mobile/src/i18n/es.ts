@@ -340,6 +340,7 @@ export const es: Dict = {
   "att.rejected.invoice": "Factura no guardada en el servidor",
   "att.rejected.payment": "Pago no guardado en el servidor",
   "att.rejected.expense": "Gasto no guardado en el servidor",
+  "att.rejected.change": "Cambio no guardado en el servidor",
   "att.rejected.module": "Cambios del complemento no guardados: el complemento no está activo ({count})",
   "att.rejectedChip": "No guardado",
   "sync.rejected.title": "El servidor lo rechazó",
