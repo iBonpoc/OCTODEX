@@ -243,7 +243,8 @@ describe("#4253 — the warn tone of the hints' triangle (ChecksSheet)", async (
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../src/modules/gutters/draw/ChecksSheet.tsx", import.meta.url), "utf8");
   it("the estimate's hint, the price item and a hint not kept — warn; a kept one — no tone", () => {
-    expect(src.match(/lead=\{\{ icon: "warn", tone: "warn" \}\}/g)).toHaveLength(2);
+    // the estimate's hint, the price item and (#4508) a mixed-kinds hint not kept
+    expect(src.match(/lead=\{\{ icon: "warn", tone: "warn" \}\}/g)).toHaveLength(3);
     expect(src).toContain('lead={isKept ? { icon: "warn" } : { icon: "warn", tone: "warn" }}');
     expect(src).not.toMatch(/lead=\{\{ icon: "warn" \}\}/);
   });
