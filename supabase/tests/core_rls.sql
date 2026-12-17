@@ -24099,4 +24099,28 @@ select tst.ok(current_setting('app.status_reason', true) = 'outer'
 rollback;
 \echo 'T713-T726 the first estimate or a drawn measurement moves a new lead ok'
 
+-- T727 (#3057, spec 70 §5 «Две сметы — два телефона»): the estimate of a measurement has an id made of the measurement
+-- (newEstimateId); two phones that press «Готово» offline send the SAME id the way cloud/ops saveEstimate does — an insert
+-- ON CONFLICT (id) DO NOTHING. The second one leaves the first row as it is: one estimate, the first phone's.
+begin;
+:as_office_a
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title, created_via, number) values
+  ('3e057000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', null, 'T727 phone A', 'manual', '')
+  on conflict (id) do nothing;
+:as_tech_a
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title, created_via, number) values
+  ('3e057000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', null, 'T727 phone B', 'manual', '')
+  on conflict (id) do nothing;
+:as_office_a
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title, created_via, number) values
+  ('3e057000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c1a00000-0000-0000-0000-000000000001', 'd1a00000-0000-0000-0000-000000000001', null, 'T727 phone A again', 'manual', '')
+  on conflict (id) do nothing;
+:as_super
+select tst.ok((select count(*) from public.estimates where id = '3e057000-0000-4000-8000-000000000001') = 1,
+  'T727 the same estimate id from two phones and a replay: one row');
+select tst.ok((select title from public.estimates where id = '3e057000-0000-4000-8000-000000000001') = 'T727 phone A',
+  'T727 the second insert leaves the first row as it is (the title of the first phone)');
+rollback;
+\echo 'T727 the same estimate id from two phones: one estimate ok'
+
 \echo 'ALL TESTS PASSED'

@@ -11,6 +11,7 @@ import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, staleM
 import { starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
+import { demoCatalog } from "./demoCatalog";
 import { gutterPurchaseLines } from "./purchase";
 import { appendixDropped, gutterDocPages } from "./docAppendix";
 
@@ -217,8 +218,9 @@ const gutters: ModuleDef = {
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
   fullScreen: ["draw", ...(benchOfferedHere() ? ["bench"] : [])],
-  // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house)
-  demo: { example: (db) => demoExample(db) },
+  // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house); #4533: and its price list
+  // (the founder's starting costs) — a draft from a measurement in the demo has a sum
+  demo: { example: (db) => demoExample(db), catalog: (db) => demoCatalog(db) },
   screens: {
     draw: () => require("./draw/DrawScreen").default,
     view: () => require("./view/ViewScreen").default,
