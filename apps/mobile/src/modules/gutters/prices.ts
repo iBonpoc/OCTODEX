@@ -546,6 +546,14 @@ function partWord(t: Tr, part: string | undefined, key: string): string {
  */
 export function partName(t: Tr, p: PartQty, fmt: LenFormat = "ftin"): string {
   const v = partView(t, p, fmt);
+  // #4370 п.2 (founder 13.12: «описание/спецификация материалов — то, что в скобках»): a short name, its specification in brackets —
+  // «5″ K-Style Gutter (Aluminum, 0.027″, White)»; nothing to say — the name alone
+  return v.props.length ? `${v.title} (${v.props.join(", ")})` : v.title;
+}
+
+/** the name as `partName` wrote it before #4370 («5″ K-Style Gutter · Aluminum · White»): an item the module named then is still the module's */
+export function partNameDotted(t: Tr, p: PartQty, fmt: LenFormat = "ftin"): string {
+  const v = partView(t, p, fmt);
   return [v.title, ...v.props].join(" · ");
 }
 

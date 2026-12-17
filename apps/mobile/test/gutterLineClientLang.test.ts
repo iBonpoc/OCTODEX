@@ -19,9 +19,17 @@ describe("#4468: имя строки сметы — на языке клиент
   const ruName = partName(ru, anchor);
   it("позиция названа модулем по-русски — клиенту en/es своё слово, не «пластиковый»", () => {
     expect(ruName).toContain("пластиковый");
-    expect(lineName("en", made(ruName))).toBe("Anchor · plastic");
+    // #4370 п.2: the specification in brackets
+    expect(lineName("en", made(ruName))).toBe("Anchor (plastic)");
     expect(lineName("es", made(ruName))).toContain("de plástico");
     expect(lineName("ru", made(ruName))).toBe(ruName);
+  });
+  // #4370 п.2: an item the module named BEFORE the brackets («Anchor · пластиковый») is still the module's — the client's words, the new form
+  it("#4370: позиция, названная модулем прежним видом (через « · »), — тоже модульная: клиенту новое имя на его языке", () => {
+    const dotted = ruName.replace(/ \((.*)\)$/, (_m, x: string) => ` · ${x.split(", ").join(" · ")}`);
+    expect(dotted).toBe("Anchor · пластиковый");
+    expect(lineName("en", made(dotted))).toBe("Anchor (plastic)");
+    expect(lineName("ru", made(dotted))).toBe(ruName);
   });
   it("позиция, названная человеком, — его имя на любом языке клиента", () => {
     expect(lineName("en", made("Анкер пластиковый 8 мм"))).toBe("Анкер пластиковый 8 мм");
