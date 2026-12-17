@@ -331,6 +331,11 @@ interface StoreCtx {
    */
   sendBeforeSwitch: (ms?: number) => Promise<number>;
   refresh: () => Promise<void>;
+  /**
+   * #4557 (pull to refresh, DS §14.6): my waiting changes go now — the pause after a failed try is skipped (as when the network is
+   * back); resolves when this round is done. Nothing waiting — nothing sent. The caller reads the server after it (`refresh`).
+   */
+  syncNow: () => Promise<void>;
   loading: boolean;
   advanceVisit: (id: ID) => Undo;
   /** #1558: only a file made anew here (`prepPicked`) — or the original kept on this phone as «preparing» (never sent) */
@@ -1428,6 +1433,13 @@ export function StoreProvider({
     if (reload) await (reload as () => Promise<void>)();
   }, [sendRound]);
 
+  // #4557: the pull's «send now» — the same as the network coming back (`back` below), but awaited
+  const syncNow = useCallback(async () => {
+    if (mode !== "cloud") return;
+    nextTry.current = 0;
+    if (mine(outboxRef.current).length) await flush();
+  }, [mode, flush]);
+
   useEffect(() => {
     if (mode !== "cloud") return;
     refresh();
@@ -2011,6 +2023,7 @@ export function StoreProvider({
       companyLoaded: mode !== "cloud" || !!db.company,
       sendBeforeSwitch,
       refresh,
+      syncNow,
       loading,
       setOnline: (v) => {
         setOnlineState(v);
@@ -3809,7 +3822,7 @@ export function StoreProvider({
       resetDemo: () => (mode === "demo" ? mutate("demo.reset", () => makeSeed(appLangNow() ?? "en")) : NO_UNDO),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [db, mode, company, role, online, link, pendingQueue.length, unsentAll, queuedPhotos, unsentPhotos, removedKey, notSavedOnDevice, outbox, rejected, sendingId, syncError, loading, mutate, undoTogether, setRole, setQueue, refresh, flush, auth.userId],
+    [db, mode, company, role, online, link, pendingQueue.length, unsentAll, queuedPhotos, unsentPhotos, removedKey, notSavedOnDevice, outbox, rejected, sendingId, syncError, loading, mutate, undoTogether, setRole, setQueue, refresh, syncNow, flush, auth.userId],
   );
 
   // nothing is written while a state is not loaded: the screen only reads again (A-01)
