@@ -928,7 +928,9 @@ export function TextField({
         placeholder={placeholder}
         // #3430: with a floating label the example is there only in a focused empty field (at rest it would read as a value, #3429);
         // the attribute stays, so the field is still found by it
-        placeholderTextColor={isFloat && !showExample(fState) ? "transparent" : c.mut}
+        // #4358 (design review А2): in a block the caption over the value names the field — the example only while focused too («Pasadena»,
+        // «(555) 555-0100» at rest read as filled in)
+        placeholderTextColor={(isFloat && !showExample(fState)) || (capOk && !focused) ? "transparent" : c.mut}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
         keyboardType={f.kb ?? "default"}
