@@ -1633,6 +1633,7 @@ export const es: Dict = {
   "lead.next.inDays": "{n} d",
   "lead.next.remindTask": "Dar seguimiento: {name}",
   "lead.next.close": "Cerrar prospecto",
+  "lead.next.sendWhy": "Presupuesto {n} por {sum} en borrador — el cliente no lo ha visto",
   "lead.next.skip": "Después",
   "lead.book.saved": "Visita {date} a las {time}",
   "lead.book.note": "Nota para el técnico",
