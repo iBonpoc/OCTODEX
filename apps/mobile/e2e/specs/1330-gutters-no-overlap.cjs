@@ -46,7 +46,8 @@ exports.run = async (h) => {
   const to = b.x + b.width * 0.8;
   await p.mouse.move(at[0], at[1]);
   await p.mouse.down();
-  await p.waitForTimeout(650); // held: longer than the long-press time
+  const t0 = await p.evaluate(() => performance.now());
+  await p.waitForFunction((t) => performance.now() - t > 650, t0); // held: a long press (500 ms) takes it
   for (let i = 1; i <= 10; i++) await p.mouse.move(at[0] + ((to - at[0]) * i) / 10, at[1]);
   // the toast says why while the finger is still down (its words: the toast has no testID of its own)
   await p.getByText(/лёг бы вдоль другого/).first().waitFor({ timeout: 5000 });
