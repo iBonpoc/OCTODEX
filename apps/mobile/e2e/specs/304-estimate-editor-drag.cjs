@@ -86,7 +86,10 @@ exports.run = async (h) => {
   const last = all.filter((x) => x.startsWith("l:")).pop();
   await drag(`l:${last.slice(2)}`, async () => {
     const sBox = await tid(`est-section-${sec.slice(2)}`).boundingBox();
-    return sBox.y + sBox.height + 12;
+    // #4590: an open section ends with its «＋ Позиция · Каталог» row — the place «into it» is between the heading's middle and
+    // that row's middle; aim at the midpoint (a fixed +12 under the heading came near the row's middle and fell after it under load)
+    const aBox = await p.getByTestId(`est-add-row-${sec.slice(2)}`).locator("visible=true").first().boundingBox().catch(() => null);
+    return aBox ? (sBox.y + sBox.height / 2 + aBox.y + aBox.height / 2) / 2 : sBox.y + sBox.height + 12;
   });
   await p.waitForFunction(([s, l]) => { const els = [...document.querySelectorAll('[data-testid^="est-line-"], [data-testid^="est-section-"]')].map((e) => e.getAttribute("data-testid")); return els.indexOf(`est-line-${l}`) === els.indexOf(`est-section-${s}`) + 1; }, [sec.slice(2), last.slice(2)], { timeout: 4000 });
   await line.undo(h);
@@ -127,7 +130,10 @@ exports.run = async (h) => {
   const orderNow = (await order()).join(" ");
   await drag(`l:${inRoof.slice(2)}`, async () => {
     const sBox = await tid(`est-section-${sec.slice(2)}`).boundingBox();
-    return sBox.y + sBox.height + 12;
+    // #4590: an open section ends with its «＋ Позиция · Каталог» row — the place «into it» is between the heading's middle and
+    // that row's middle; aim at the midpoint (a fixed +12 under the heading came near the row's middle and fell after it under load)
+    const aBox = await p.getByTestId(`est-add-row-${sec.slice(2)}`).locator("visible=true").first().boundingBox().catch(() => null);
+    return aBox ? (sBox.y + sBox.height / 2 + aBox.y + aBox.height / 2) / 2 : sBox.y + sBox.height + 12;
   });
   await p.waitForFunction(([s, l]) => { const els = [...document.querySelectorAll('[data-testid^="est-line-"], [data-testid^="est-section-"]')].map((e) => e.getAttribute("data-testid")); return els.indexOf(`est-line-${l}`) === els.indexOf(`est-section-${s}`) + 1; }, [sec.slice(2), inRoof.slice(2)], { timeout: 4000 });
   const lineShown = () => p.evaluate((l) => [...document.querySelectorAll(`[data-testid="est-line-${l}"]`)].some((e) => e.offsetParent !== null), inRoof.slice(2));
