@@ -2,7 +2,7 @@
  * Sheets of the client card (docs/specs/04 §7.2; spec 56 wave 4): people (several phones / emails each, as iPhone «Контакты»),
  * tags (company list with checks, + new), the reason of «Не обслуживаем».
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import * as Crypto from "expo-crypto";
 import { space } from "@octo/design-tokens";
@@ -26,7 +26,7 @@ const LABELS: PhoneLabel[] = ["mobile", "home", "work", "other"];
 
 export function PeopleSheet({ visible, customer, onClose }: { visible: boolean; customer: Customer; onClose: () => void }) {
   const store = useStore();
-  return <PeopleEditSheet visible={visible} mainName={customer.name} people={peopleOf(customer)} onSave={(p) => store.saveCustomerPeople(customer.id, p)} onClose={onClose} />;
+  return <PeopleEditSheet visible={visible} mainName={customer.name} people={peopleOf(customer)} onSave={(p, base) => store.saveCustomerPeople(customer.id, p, base)} onClose={onClose} />;
 }
 
 type PhoneRow = { k: string; number: string; label: PhoneLabel };
@@ -61,8 +61,8 @@ export function PeopleEditSheet({
   focus?: "email";
   mainName: string;
   people: Person[];
-  /** returns the undo for the toast */
-  onSave: (people: Person[]) => GuardedUndo;
+  /** returns the undo for the toast; `base` — the list the sheet opened with (#795 PR-2: a save over another phone's is refused) */
+  onSave: (people: Person[], base: Person[]) => GuardedUndo;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -72,8 +72,15 @@ export function PeopleEditSheet({
   const key = JSON.stringify(initial);
   // the email row that takes the keyboard at the opening (#4369); a sheet opened with no focus — none
   const [focusRow, setFocusRow] = useState<string | undefined>();
+  // #795 PR-2: the list the edits are made from. The sheet follows the store until it is touched (another phone's save comes in
+  // while it is open): then it keeps the person's edits and this base — their save is checked against it, not lost by a reset
+  const base = useRef<Person[]>(initial);
+  const wasVisible = useRef(false);
   useEffect(() => {
-    if (visible) {
+    const opening = visible && !wasVisible.current;
+    wasVisible.current = visible;
+    if (visible && (opening || !dirty)) {
+      base.current = JSON.parse(key) as Person[];
       const fresh = toEd(JSON.parse(key) as Person[]);
       if (focus === "email" && fresh[0]) {
         const empty = fresh[0].emails.find((x) => !x.address.trim());
@@ -99,7 +106,7 @@ export function PeopleEditSheet({
   const save = () => {
     // the main contact is the client / lead itself: same name
     const out = fromEd(people).map((p, i) => (i === 0 ? { ...p, name: mainName, role: "main" as const } : p));
-    toast.show(t("person.saved"), onSave(out));
+    toast.show(t("person.saved"), onSave(out, base.current));
     setDirty(false);
     onClose();
   };

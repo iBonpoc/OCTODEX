@@ -13,6 +13,7 @@ import { useRequiredForm } from "@/ui/requiredForm";
 import { Segmented } from "@/ui/controls";
 import { SortableList } from "@/features/SortableList";
 import { moveLine, sameLayout, viewRows } from "@/features/sectionLayout";
+import { ButtonPair } from "@/ui/pairs";
 import { Button } from "@/ui/controls";
 import { ModeRow } from "@/ui/modeRow";
 import { RatePctField } from "@/features/fields";
@@ -206,7 +207,9 @@ function TaxSample() {
 function LiveDrag() {
   const { t } = useI18n();
   const [lines, setLines] = useState(demoLines);
-  const rows = viewRows({ lines, sections: [] });
+  // #4590 (DS §8.2а): the quiet «＋ Позиция · Каталог» at the group's end adds a sample row right there
+  const rows = viewRows({ lines, sections: [] }, new Set(), true);
+  const add = () => setLines((ls) => [...ls, { ...demoLines()[0]!, id: `demo${ls.length + 1}-${Date.now()}`, name: String(ls.length + 1) }]);
   return (
     <Card>
       <View testID="showcase-rows-live" style={{ gap: space[1] }}>
@@ -221,7 +224,15 @@ function LiveDrag() {
             setLines(r.option.lines);
             return "moved";
           }}
-          renderRow={(r) => (r.type === "line" ? <View style={{ minHeight: space[8], justifyContent: "center" }}><T v="body">{`${t("ds.rows.liveItem")} ${r.line.name}`}</T></View> : null)}
+          renderRow={(r) =>
+            r.type === "line" ? (
+              <View style={{ minHeight: space[8], justifyContent: "center" }}><T v="body">{`${t("ds.rows.liveItem")} ${r.line.name}`}</T></View>
+            ) : r.type === "add" ? (
+              <View testID="showcase-rows-add">
+                <ButtonPair main={{ label: t("est.row.addShort"), icon: "plus", variant: "ghost", onPress: add }} second={{ label: t("cat.title"), icon: "catalog", variant: "ghost", onPress: add }} equal />
+              </View>
+            ) : null
+          }
         />
       </View>
     </Card>

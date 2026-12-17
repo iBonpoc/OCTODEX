@@ -40,14 +40,14 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
-import { cleanPeople, docLanguageFor, leadPeopleOf, mainContact, nextClientNumber } from "./people";
+import { cleanPeople, docLanguageFor, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf } from "./people";
 import { appLangNow, tFor, type DocLang } from "@/i18n/translate";
 import { findJob, jobOfEstimate, nextJobNumber } from "./jobs";
 import { visitDueCents } from "@/features/visitDue";
 import { withNewJob, type NewJobInput } from "@/features/newJob";
 import { lineChangeRefusal, lineSaveUndo, taxBefore, withJobLine, withJobTax, withoutJobLine, type JobTaxSet } from "@/features/jobLines";
 import { jobStatusAfterSchedule, jobStatusAfterStep, withJobDone } from "@/features/jobDone";
-import { applyCustomerPatch, type CustomerPatch } from "./customerPatch";
+import { applyCustomerPatch, customerWasOf, type CustomerPatch } from "./customerPatch";
 import { statusAfterManualWin } from "@/features/clientRows";
 import { inheritCategory } from "@/features/serviceCategories";
 import { rescheduled, canCancel, canNoShow, canReschedule, hasPlannedInspection, jobRollsBack, leadRollsBack, mayMarkNoShow, noShowJobRollsBack, stepChange, withAssignees } from "@/features/schedule";
@@ -423,7 +423,8 @@ interface StoreCtx {
   assignLead: (id: ID, memberId: ID) => Undo;
   setLeadCost: (id: ID, cents: number) => Undo;
   /** all people of a lead in one save (the first is the lead itself); once the lead has a client, its people are the client's */
-  saveLeadPeople: (leadId: ID, people: Person[]) => Undo;
+  /** #795 PR-2 `base`: the list the sheet opened with (null — no check; absent — the lead's list in the store now) */
+  saveLeadPeople: (leadId: ID, people: Person[], base?: Person[] | null) => Undo;
   saveTask: (t: Omit<Task, "id"> & { id?: ID }) => { id: ID; undo: Undo };
   /** an event or a day off of the Plan (wave 5): nothing is saved while eventProblems finds something */
   saveCalendarEvent: (e: Omit<CalendarEvent, "id"> & { id?: ID }) => { id: ID; undo: Undo } | null;
@@ -557,9 +558,12 @@ interface StoreCtx {
   /** New client entered by hand (not from a lead): active client with one property. */
   addCustomer: (c: { name: string; phone: string; email?: string; sourceId: ID; address: string; city: string }) => { id: ID; propertyId: ID; undo: Undo };
   /** wave П-1: also the name parts and the address for invoices (billing null = same as the property) */
-  updateCustomer: (id: ID, patch: CustomerPatch) => Undo;
+  /** #795 PR-2 `opened`: the client as the editor opened it — a field changed on another phone meanwhile is refused, not
+   *  written over (null — no check: a client just made here; absent — the client in the store now) */
+  updateCustomer: (id: ID, patch: CustomerPatch, opened?: Customer | null) => Undo;
   /** people of a client (several phones / emails each); the first person is the main one */
-  saveCustomerPeople: (id: ID, people: Person[]) => Undo;
+  /** #795 PR-2 `base`: the list the sheet opened with (null — no check; absent — the client's list in the store now) */
+  saveCustomerPeople: (id: ID, people: Person[], base?: Person[] | null) => Undo;
   setCustomerTags: (id: ID, tagIds: ID[]) => Undo;
   setCustomerStatus: (id: ID, status: CustomerStatus, reason?: string) => Undo;
   /** step 17 C3 (docs/specs/04 §13): dropId's people, properties, leads, documents and money move to keepId; dropId is
@@ -1368,8 +1372,8 @@ export function StoreProvider({
           // an estimate template changed on another phone first (spec 07 §12.7): this save and the later ones of the same
           // template go now (each was built on this one's version), one card, the truth read again
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
-          // after five tries that hold the queue (code-reviewer №10)
-          if (item.op.k === "estimate.save" && isRowConflict(e)) {
+          // after five tries that hold the queue (code-reviewer №10). PR-2: the same for a client's fields and a client's / lead's people
+          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people") && isRowConflict(e)) {
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
@@ -1890,15 +1894,17 @@ export function StoreProvider({
   };
 
   /** all people of a client in one save (one RPC on the server) */
-  const saveCustomerPeople = (id: ID, people: Person[]): Undo => {
+  const saveCustomerPeople = (id: ID, people: Person[], base0?: Person[] | null): Undo => {
     const clean = cleanPeople(people, uid);
+    // #795 PR-2: the list it was made from — a list the server gave only (peopleBaseOf), else no check
+    const base = base0 === null ? undefined : peopleBaseOf(base0 ?? dbRef.current.customers.find((c) => c.id === id)?.people);
     const main = clean[0];
     const phone = main?.phones.find((p) => p.primary)?.number ?? main?.phones[0]?.number ?? "";
     const email = main?.emails.find((e) => e.primary)?.address ?? main?.emails[0]?.address;
     return mutate(
       "customer.people",
       (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? { ...c, people: clean, phone, email } : c)) }),
-      { k: "customer.people", id, people: clean },
+      { k: "customer.people", id, people: clean, ...(base ? { base } : {}) },
     );
   };
 
@@ -2458,17 +2464,18 @@ export function StoreProvider({
       },
       setLeadCost: (id, cents) =>
         mutate("lead.cost", (d) => ({ ...d, leads: d.leads.map((x) => (x.id === id ? { ...x, costCents: cents } : x)) }), { k: "lead.cost", leadId: id, cents }),
-      saveLeadPeople: (leadId, people) => {
+      saveLeadPeople: (leadId, people, base0) => {
         const l = dbRef.current.leads.find((x) => x.id === leadId);
         if (!l) return NO_UNDO;
         const named = people.map((p, i) => (i === 0 ? { ...p, name: l.name, role: "main" as const } : p));
-        if (l.customerId && dbRef.current.customers.some((c) => c.id === l.customerId)) return saveCustomerPeople(l.customerId, named);
+        if (l.customerId && dbRef.current.customers.some((c) => c.id === l.customerId)) return saveCustomerPeople(l.customerId, named, base0);
+        const base = base0 === null ? undefined : peopleBaseOf(base0 ?? l.people);
         const clean = cleanPeople(named, uid);
         const { phone, email } = mainContact(clean);
         return mutate(
           "lead.people",
           (d) => ({ ...d, leads: d.leads.map((x) => (x.id === leadId ? { ...x, people: clean, phone, email, phone2: undefined, phone2Label: undefined, contacts: undefined } : x)) }),
-          { k: "lead.people", id: leadId, people: clean },
+          { k: "lead.people", id: leadId, people: clean, ...(base ? { base } : {}) },
         );
       },
       saveTask: (t) => {
@@ -3398,8 +3405,13 @@ export function StoreProvider({
         );
         return { id, undo };
       },
-      updateCustomer: (id, patch) =>
-        mutate("customer.update", (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? applyCustomerPatch(c, patch) : c)) }), { k: "customer.update", id, ...patch }),
+      updateCustomer: (id, patch, opened) => {
+        // #795 PR-2: what the edited fields held when the editor opened — the server refuses a field changed meanwhile
+        const from = opened === null ? undefined : opened ?? dbRef.current.customers.find((c) => c.id === id);
+        return mutate("customer.update", (d) => ({ ...d, customers: d.customers.map((c) => (c.id === id ? applyCustomerPatch(c, patch) : c)) }), {
+          k: "customer.update", id, ...patch, ...(from ? { was: customerWasOf(from, patch) } : {}),
+        });
+      },
       saveProperty: (p0) => {
         // #2065: an address with no state takes the company's (the server's column defaults to «CA» — no state of the core)
         const cs = (dbRef.current.company?.address.state ?? "").trim().toUpperCase();
