@@ -30,7 +30,7 @@ import { type FabCtx, type FabItem, type FabSet } from "@/nav/sections";
 import { badgeState } from "@/data/syncLink";
 import { screenPath } from "./screenPath";
 import { breadcrumbs, collapseCrumbs, navContext, type Crumb, type Label } from "@/nav/hierarchy";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
 import { avoidBehavior, useKeyboardHeight } from "./keyboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -40,6 +40,7 @@ import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderPare
 import { foldRoom, panelCloses, pauseTarget, settleTarget, stickShift, type HeaderKind } from "./templates/headerMath";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useStore } from "@/data/store";
+import { pullControl } from "./pullRefreshBox";
 import { useI18n, type DictKey } from "@/i18n";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { HelpButton, Menu, Scrim } from "./overlays";
@@ -1306,7 +1307,7 @@ export function Screen({
                 onScrollBegin?.();
               }}
               onScroll={scrollHandler}
-              refreshControl={pull ? <RefreshControl refreshing={pulling} onRefresh={pull} tintColor={c.mut} colors={[c.mut]} progressBackgroundColor={c.surf} progressViewOffset={top} /> : undefined}
+              refreshControl={pull ? pullControl({ refreshing: pulling, onRefresh: pull, top, c }) : undefined}
             >
               <ScrollLockCtx.Provider value={setScrollLocked}>
                 <ScreenScrollCtx.Provider value={screenScroll}>{content}</ScreenScrollCtx.Provider>
