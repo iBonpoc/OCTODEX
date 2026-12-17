@@ -31,7 +31,6 @@ import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { Card } from "@/ui/surfaces";
-import { ToggleRow } from "@/ui/toggleRow";
 import { ObjectScreen, type MainAction } from "@/ui/templates";
 import { MoreButton } from "@/ui/templates/parts";
 import { ContactRow } from "@/ui/contactRow";
@@ -51,7 +50,8 @@ import { docMoney } from "@/features/docPdf";
  * The one head (DS §12.13.0, #4015 PR 4): «Счёт · INV-0101» over the client 30 → the status and one fact («⊗ Просрочен 9 дн ·
  * напоминаний не было») → the client's row (`ContactRow`: ☎ · SMS, the tap opens the client) → the summary (`HeadSummary`: «К оплате»
  * $X once, what it is for, then the pair «Напомнить / Отправить» · «Принять оплату»; paid — «Оплачено полностью», no step) →
- * the change, the parts, the payments (none — one quiet line), «Автонапоминания», «Связано» and the dates. «⋯» — sending, the
+ * the change, the parts, the payments (none — one quiet line), «Связано» and the dates. (#3009: the «Автонапоминания» switch was a
+ * stub — kept nothing, sent nothing — and is gone until auto-reminders exist; «Напомнить» is the step.) «⋯» — sending, the
  * link, PDF, «Аннулировать…» red last.
  * `pay` — open the payment sheet at once (a swipe «Принять оплату» in the list: `/invoice/<id>?pay=1`).
  */
@@ -67,7 +67,6 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
   const voiding = useVoidInvoice(inv);
   const [pay, setPay] = useState(false);
   const [remindOpen, setRemindOpen] = useState(false);
-  const [auto, setAuto] = useState(false);
   const cust = db.customers.find((c) => c.id === inv.customerId);
   // a cancelled job keeps its invoices (wave П-1): look in both lists
   const job = findJob(db, inv.jobId);
@@ -310,11 +309,6 @@ export function InvoiceObject({ inv, back, pay: payNow, frame }: { inv: Invoice;
           </T>
         </View>
       )}
-      {canRemind ? (
-        <Card>
-          <ToggleRow variant="row" testID="invoice-auto-remind" label={t("proto.money.autoRemind")} caption={t("proto.money.autoRemindCaption")} value={auto} onChange={setAuto} />
-        </Card>
-      ) : null}
       {/* #4259: who and what it is tied to, and its dates — in «⌄» (Связано, Сведения) */}
     </GroupedList>
   );
