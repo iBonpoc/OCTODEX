@@ -14,6 +14,7 @@ import { NumberTrio, ProgressWords } from "./figures";
 import { ButtonPair } from "./pairs";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { Card, RowView } from "./surfaces";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { StatusPill } from "./statusPill";
 import type { IconAction, MainAction } from "./templates/types";
 
@@ -74,7 +75,8 @@ export function NowCard({ urgent, kicker, when, soon, window: span, big, mainIco
       <Card
         onPress={!main && title ? onPress : undefined}
         accessibilityLabel={[kicker, when, title, sub].filter(Boolean).join(", ")}
-        style={urgent ? { borderWidth: component.urgentFrame, borderTopWidth: component.urgentFrame, borderColor: c.status[urgent].text, borderTopColor: c.status[urgent].text } : undefined}
+        // drawn inside: the padding gives back the frame's width, so the card keeps its size when the frame comes and goes (no jump)
+        style={urgent ? { borderWidth: component.urgentFrame, borderTopWidth: component.urgentFrame, borderColor: c.status[urgent].text, borderTopColor: c.status[urgent].text, padding: NEST_OUTERS.card.pad - component.urgentFrame } : undefined}
       >
         {bare && title ? null : (
         <RowView style={{ justifyContent: "space-between" }}>
