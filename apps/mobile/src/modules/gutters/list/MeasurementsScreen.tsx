@@ -32,6 +32,7 @@ import { Menu } from "@/ui/overlays";
 import { asMeasurementFilter, filterMeasurements, MEASUREMENT_FILTERS, measurementList, type MeasurementFilter, type MeasurementItem } from "../measurements";
 import { MeasurementView } from "../view/ViewScreen";
 import { initialsOf } from "@/features/invoice/moneySummary";
+import { usePullRefresh } from "@/ui/pullRefresh";
 
 const CHIP: Record<MeasurementFilter, DictKey> = {
   all: "mod.gutters.list.f.all",
@@ -43,6 +44,7 @@ const CHIP: Record<MeasurementFilter, DictKey> = {
 
 export default function MeasurementsScreen() {
   const store = useStore();
+  const pullRefresh = usePullRefresh(); // #4557: the list reads the server on a pull (phones), as the core lists
   const { t, day, moneyWhole } = useI18n();
   const { device } = useDevice();
   const draw = moduleHref("gutters", "draw");
@@ -158,6 +160,7 @@ export default function MeasurementsScreen() {
 
   return (
     <Screen
+      onRefresh={pullRefresh}
       // the tab's own word (DS §12.13: the title is the menu word, exactly; founder 29.11: «Замеры (Водостоки Gutters)» — непонятно):
       // «Gutters» over the groups «Черновики» and «Замеры», no second line
       title={t("mod.gutters.list.tab")}

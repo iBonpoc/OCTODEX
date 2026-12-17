@@ -19,6 +19,7 @@ import { Screen } from "../surfaces";
 import { CreateButton, HeaderIcons, MoreButton, TemplateFrame } from "./parts";
 import { templateLayout } from "./templateRules";
 import type { CreateAction, IconAction, MoreAction } from "./types";
+import { usePullRefresh } from "../pullRefresh";
 
 export interface CalendarScreenProps {
   title: string;
@@ -55,6 +56,8 @@ export interface CalendarScreenProps {
 }
 
 export function CalendarScreen(p: CalendarScreenProps) {
+  // #4557 (DS §14.6): the schedule reads the server on a pull (phones)
+  const onRefresh = usePullRefresh();
   const layout = templateLayout("calendar", {
     icons: !!p.headerIcons?.length,
     create: !!p.create,
@@ -149,6 +152,7 @@ export function CalendarScreen(p: CalendarScreenProps) {
     <Screen
       testID={p.testID}
       title={month.title}
+      onRefresh={onRefresh}
       head={{
         kind: "root",
         kicker: p.kicker ?? p.dayTitle,
